@@ -621,7 +621,7 @@
   --tile-wash-ok: rgba(60, 160, 100, 0.32);
   --tile-wash-warn: rgba(230, 120, 60, 0.35);
   --tile-wash-car: rgba(30, 150, 120, 0.34);
-  --tile-wash-energy: rgba(212, 170, 60, 0.36);
+  --tile-wash-energy: rgba(160, 190, 50, 0.38);
   --tile-wash-security: rgba(90, 110, 200, 0.34);
   --tile-wash-air: rgba(70, 160, 200, 0.34);
   --tile-wash-media: rgba(150, 90, 200, 0.34);
@@ -631,9 +631,28 @@
   --tile-glow-ok: #3ca064;
   --tile-glow-warn: #e6783c;
   --tile-glow-car: #1e9678;
-  --tile-glow-energy: #d4aa3c;
+  --tile-glow-energy: #9cbc32;
   --tile-glow-security: #5a6ec8;
   --tile-glow-air: #46a0c8;
   --tile-glow-media: #965ac8;
   --tile-glow-bad: #d24646;
+  /* the drawn objects' tints (src/ui/objects/): five steps of a light surface, the glass of a window or a lens, the ground shadow, and the part that does not light */
+  --o-hi: #ffffff;
+  --o-1: #f4f1ec;
+  --o-2: #ddd7cc;
+  --o-3: #bdb5a8;
+  --o-4: #6b645a;
+  --o-glass: rgba(120, 150, 190, 0.38);
+  --o-shadow: rgba(60, 50, 40, 0.16);
+  --o-off: #c9c1b4;
+}
+.app[data-theme='dark'] {
+  --o-hi: #dfe3ef;
+  --o-1: #b7bdd0;
+  --o-2: #8f95ab;
+  --o-3: #6a7088;
+  --o-4: #2b2e3b;
+  --o-glass: rgba(150, 180, 230, 0.34);
+  --o-shadow: rgba(0, 0, 0, 0.35);
+  --o-off: #6a7088;
 }
