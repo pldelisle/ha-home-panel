@@ -158,7 +158,7 @@ A wash is a fill from the left sized to `level` when the tile has one, and a 135
 ### The dock
 
 - The descriptor registry (`src/shell/features.ts`) is unchanged; the dock is a third drawing of the same rows.
-- On a tablet it shows every section the house has; past eight it scrolls sideways. On a phone it shows the four `phoneBar` sections and More.
+- On a tablet it shows every section the house has; past eight it scrolls sideways. On a phone it shows the four `phoneBar` sections and More. It shows icons only; a button's name is its accessible name and its tooltip.
 - The `home-panel-sidebar` setting is read once to migrate (`open` or `collapsed` are both the dock) and then ignored.
 
 ### Material
@@ -229,5 +229,6 @@ A2 and A3 are the only tickets that touch every baseline; A8 touches the navigat
 ## Further Notes
 
 - The sketches are the reference for layout and proportion, not for values: where a sketch and `tokens.css` differ after A2, the token wins and the sketch is corrected.
-- Two questions the sketches leave open, to settle in A1: whether the tablet dock carries labels at rest, and whether Home keeps the large house picture now that the house is also the wallpaper.
+- Decided by the owner on 2026-11-30: the dock shows icons only, with no labels (each button keeps its accessible name and a tooltip); glass in the content layer and the dock in place of the sidebar are accepted with their costs, the first to be judged on the wall tablet after A2 and A3.
+- Left open until A6: whether Home keeps the large house picture now that the house is also the wallpaper. The wallpaper is blurred past recognition, so A6 builds Home with the picture and the question is settled on the built pane.
 - The order A2, A3, A4 then Home is chosen so that the owner sees the new look on the pane he opens most within four pull requests.
