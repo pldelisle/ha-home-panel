@@ -1,5 +1,5 @@
 /*
- * The code field a lock's question holds when the lock asks for one (lock-ask.ts), shared by the lock tiles and the lock sheet, which both ask.
+ * The code field a device's question holds when the device asks for one (ask.ts), shared by every device's tiles and sheet, which all ask.
  */
 .code {
   display: grid;

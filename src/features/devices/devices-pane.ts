@@ -1,0 +1,30 @@
+// <hp-devices-pane>: the Devices subject's pane. Until its tab comes (spec 31, B16) it holds only the device sheets it draws over the screen:
+// the cover's, asked for by a tile in a room or in Security; the pane stays hidden behind it, so the tab does not change.
+// Pattern: humble object (Meszaros, xUnit Test Patterns): the descriptor binds the open sheet's device to it (ADR 0021), and it mounts that sheet.
+// Must not: read an entity (the sheet does), or open or close a sheet itself.
+import {LitElement, html, nothing} from 'lit';
+import '../../devices/cover-sheet.ts'; // defines <hp-cover-sheet>
+
+export class DevicesPane extends LitElement {
+  static override properties = {coverId: {}};
+  /** Bound by the registry's template to the cover whose sheet the sheet host has open, or undefined. */
+  declare coverId: string | undefined;
+
+  constructor() {
+    super();
+    this.coverId = undefined;
+  }
+
+  // a sheet exists only while the sheet host has it open, so a closed one listens to nothing
+  protected override render() {
+    return this.coverId ? html`<hp-cover-sheet .coverId=${this.coverId}></hp-cover-sheet>` : nothing;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'hp-devices-pane': DevicesPane;
+  }
+}
+
+if (!customElements.get('hp-devices-pane')) customElements.define('hp-devices-pane', DevicesPane);

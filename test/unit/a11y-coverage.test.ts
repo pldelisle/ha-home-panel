@@ -20,11 +20,14 @@ const featureSheets = Object.values(featureModules).flatMap(m =>
 const scanned = [...spec.matchAll(/scanDialog\(house, '([^']+)'/g)].map(m => m[1]);
 
 describe('the accessibility spec covers the registry', () => {
+  // Devices is in the registry for its room part and its sheets, and has no tab until spec 31's B16
   test('the registry has the ten tabs the spec scans, and the phone bar the spec opens', () => {
-    expect(FEATURES.map(f => f.key)).toEqual(TABLET_TABS);
+    expect(FEATURES.filter(f => f.key !== 'devices').map(f => f.key)).toEqual(TABLET_TABS);
     expect(FEATURES.filter(f => f.phoneBar).map(f => f.key)).toEqual(PHONE_TABS);
     // the tabs under More are reached through the sheet, which the spec lists tile by tile
-    expect(UNDER_MORE.map(f => f.key)).toEqual(TABLET_TABS.filter(k => !PHONE_TABS.includes(k)));
+    expect(UNDER_MORE.filter(f => f.key !== 'devices').map(f => f.key)).toEqual(
+      TABLET_TABS.filter(k => !PHONE_TABS.includes(k)),
+    );
   });
 
   test('the spec scans every tab, in the full and the bare house, in English and French', () => {

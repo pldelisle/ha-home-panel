@@ -5,3 +5,12 @@
 
 /** A lock's sheet (its actions, its latch, its battery), drawn by the Security pane over the screen on every tab: its request says which lock (`{id}`). */
 export const LOCK_SHEET = 'security.lock';
+
+/** A cover's sheet (Open, Stop, Close, its position and its tilt), drawn by the Devices pane over the screen on every tab: its request says which cover (`{id}`). */
+export const COVER_SHEET = 'devices.cover';
+
+/** The id of the device a sheet is asked to show, or undefined for any other detail: the descriptor binds it to the pane. */
+export const entityIdOf = (detail: unknown): string | undefined => {
+  const id = (detail as {id?: unknown} | null | undefined)?.id;
+  return typeof id === 'string' ? id : undefined;
+};

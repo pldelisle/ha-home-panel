@@ -1,7 +1,7 @@
 // securityFeature: the descriptor of the Security subject, which the registry lists and the shell draws the rail, the pane and the More word from.
 // Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data and one `pane` template, and its element is
 // linked by importing this module. The pane binds the camera and the sensor whose sheet is open to the sheet host's answers (ADR 0021).
-// Its `room` part is the room's locks, cameras and sensors (ADR 0039): each opens its sheet over the room view.
+// Its `room` part is the room's locks, garage doors, cameras and sensors (ADR 0039): each opens its sheet over the room view.
 // The More word is `securityMoreWord` over the provider's doors and motion, the legacy panel's rule (#277); the tab is always shown.
 // Must not: draw or hold state, import another feature, or read an entity other than through `readSecurity` (the camera sources and the shared door and motion provider).
 import {html} from 'lit';
@@ -14,6 +14,7 @@ import {registriesOf} from '../../core/registry.ts';
 import {doorMotionSensors} from '../../providers/door-motion.ts';
 import {securityMoreWord} from './model.ts';
 import {readSecurity, securityAreas} from './inputs.ts';
+import {gatedCovers, readCovers} from '../../devices/covers.ts';
 import {readLocks} from '../../devices/locks.ts';
 
 export const securityFeature: FeatureDescriptor = {
@@ -41,7 +42,10 @@ export const securityFeature: FeatureDescriptor = {
       const {hass} = store;
       if (!hass) return [];
       const registries = registriesOf(hass);
-      const lockAreas = readLocks(hass, store.config, store.names).flatMap(lock => (lock.areaId ? [lock.areaId] : []));
+      const lockAreas = [
+        ...readLocks(hass, store.config, store.names),
+        ...gatedCovers(readCovers(hass, store.config, store.names)),
+      ].flatMap(device => (device.areaId ? [device.areaId] : []));
       return [
         ...new Set([...securityAreas(readSecurity(hass.states, registries, store.names), registries), ...lockAreas]),
       ];

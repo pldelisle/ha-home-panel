@@ -15,6 +15,7 @@ import {liveIds} from '../../../src/features/live/ids.ts';
 import {mediaIds} from '../../../src/features/media/ids.ts';
 import {peopleIds} from '../../../src/features/people/ids.ts';
 import {securityIds} from '../../../src/features/security/ids.ts';
+import {coverIds, gatedCovers, readCovers} from '../../../src/devices/covers.ts';
 import {lockIds, readLocks} from '../../../src/devices/locks.ts';
 import {stackIds} from '../../../src/features/stack/ids.ts';
 import {weatherIds} from '../../../src/features/weather/ids.ts';
@@ -114,10 +115,16 @@ describe('the full test house', () => {
 
   // the spec's rule: an entity another subject already reads is never drawn twice. Every subject's reads are its `ids`; the smart stack
   // reads the calendars for today's events, which the calendar tile shows on Home, the same pane, by design (spec 31, "The kinds, in detail").
-  // The locks are Security's own device tiles (spec 31, "Where a tile shows"): what Security reads of them is the kind's home, not a second reading.
+  // The locks and the garage doors are Security's own device tiles (spec 31, "Where a tile shows"): what Security reads of them is the kinds' home,
+  // not a second reading; the device layer draws them, once, wherever they are placed.
   test('no entity is read by another subject and counted as a device', () => {
     const store = storeOf(fullHouse, LINK_CFG);
-    const home = new Set(store.hass ? lockIds(readLocks(store.hass, store.config, store.names)) : []);
+    const {hass, config, names} = store;
+    const home = new Set(
+      hass
+        ? [...lockIds(readLocks(hass, config, names)), ...coverIds(gatedCovers(readCovers(hass, config, names)))]
+        : [],
+    );
     const read = new Set([
       ...airIds(store),
       ...automationIds(store),
