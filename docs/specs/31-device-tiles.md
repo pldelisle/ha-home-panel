@@ -73,7 +73,7 @@ A household that adds a device to Home Assistant and gives it an area sees it in
 ### What counts: one provider
 
 - `src/providers/entity-kinds.ts` reads the states and the registries and returns, per kind, the entities that count, each with its area, its device and its name owner. It is the only place that knows the rule in the Solution.
-- **Claimed entities.** Each existing provider that reads a `switch`, `lock`, `fan`, `cover`, `sensor` or `binary_sensor` exports the ids it reads (`claimed(states, registries)`); `entity-kinds` subtracts their union. A new subject that reads such an entity adds itself to the list, and a test fails when an entity is drawn by two subjects in the test house.
+- **Claimed entities.** Each existing provider that reads a `switch`, `lock`, `fan`, `cover`, `sensor` or `binary_sensor` exports the ids it reads (`claimed(states, registries, config)`: the config, because several providers find their entities by its keys); `entity-kinds` subtracts their union with what the config gives another subject (the Home modes and scenes, the light links' switches, the Away switch, the heat pump). The list of claims is `CLAIMS` in `entity-kinds.ts`. A new subject that reads such an entity adds itself to the list, and a test fails when an entity is drawn by two subjects in the test house.
 - **Excluded by default:** entities with an `entity_category`, entities hidden or disabled, `switch` entities whose device has a `light` or `climate` entity (a relay behind a thermostat is not a lamp), and `input_boolean` helpers with no area.
 - The config MAY list `devices.hide: [entity ids or globs]` and `devices.show: [entity ids]`; `show` wins over the defaults and never over `claimed`.
 

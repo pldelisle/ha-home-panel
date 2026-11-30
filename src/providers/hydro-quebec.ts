@@ -37,3 +37,10 @@ export function hydroQuebec(states: HassEntities, config: ResolvedConfig): Hydro
     peakReporting: peak !== null,
   };
 }
+
+/** What Energy reads of Hydro-Québec, so no other subject draws it (spec 31): the balance and the two peak flags. */
+export const claimed = (
+  _states: HassEntities,
+  _registries: unknown,
+  {entities: e}: Pick<ResolvedConfig, 'entities'>,
+): string[] => [e.hq, e.hqPeak, e.hqUpcoming].filter((id): id is string => !!id);

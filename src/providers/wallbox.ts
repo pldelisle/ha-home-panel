@@ -158,3 +158,10 @@ export const wallboxCommands = {
     holds: [pauseHold(target.id)],
   }),
 };
+
+/** What the Car and Energy read of the charger, so no other subject draws it (spec 31): its switch, its lock and its sensors, as the config names them. */
+export const claimed = (
+  _states: HassEntities,
+  _registries: unknown,
+  {entities: e}: Pick<ResolvedConfig, 'entities'>,
+): string[] => [e.evP, e.wbStatus, e.wbAmps, e.wbPause, e.wbLock, e.wbPrice].filter((id): id is string => !!id);

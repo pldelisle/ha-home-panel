@@ -214,3 +214,6 @@ export function milaIds(registries: Registries): string[] {
   if (station) ids.push(...stationIds(station));
   return ids;
 }
+
+/** What Air reads, so no other subject draws it (spec 31): each purifier's fan and sensors and the outdoor station's. */
+export const claimed = (_states: HassEntities, registries: Registries): string[] => milaIds(registries);

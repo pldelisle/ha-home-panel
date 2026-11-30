@@ -5,7 +5,7 @@ import {describe, expect, test} from 'vitest';
 import {fakeHass} from '../fake-hass.ts';
 import {houseOf, readingOf, recorded, type Player} from '../features/media/support.ts';
 import {CAMERA_SOURCES} from '../../../src/providers/cameras.ts';
-import {protectCameras} from '../../../src/providers/unifi-protect.ts';
+import {claimed, protectCameras} from '../../../src/providers/unifi-protect.ts';
 
 type House = ReturnType<typeof houseOf>;
 const camerasOf = (house: House) => {
@@ -219,5 +219,17 @@ describe('the motion sensor of a camera', () => {
     const house = houseOf([camera('camera.porch'), motion('binary_sensor.porch_motion')]);
     delete house.states['binary_sensor.porch_motion'];
     expect(camerasOf(house)[0]).toMatchObject({motion: null, motionId: 'binary_sensor.porch_motion'});
+  });
+});
+
+describe('claimed', () => {
+  test('is each camera’s motion sensor, so no device tile draws it (spec 31); a camera with none claims nothing', () => {
+    const house = houseOf([
+      camera('camera.porch_high'),
+      motion('binary_sensor.porch_motion'),
+      camera('camera.yard', {device_id: 'd2'}),
+    ]);
+    const {states, registries} = readingOf(house);
+    expect(claimed(states, registries)).toEqual(['binary_sensor.porch_motion']);
   });
 });

@@ -58,3 +58,10 @@ export function protectCameras(states: HassEntities, registries: Registries, nam
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** The name resolver `claimed` hands `protectCameras`: the ids are all it keeps, so a name is its own key. */
+const KEYS_AS_NAMES: Names = {name: key => key};
+
+/** What the camera tiles read of Protect beyond the cameras, so no other subject draws it (spec 31): each camera's motion sensor. */
+export const claimed = (states: HassEntities, registries: Registries): string[] =>
+  protectCameras(states, registries, KEYS_AS_NAMES).flatMap(camera => (camera.motionId ? [camera.motionId] : []));
