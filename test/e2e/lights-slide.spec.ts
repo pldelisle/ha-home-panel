@@ -3,6 +3,7 @@
 // a room view's tile as well. Driven as a person drives it; what is read back is the tile's drawing and the calls Home Assistant got.
 import {test, expect, type House} from './fixtures';
 import {FULL_CFG, LINK_CFG} from './houses';
+import {openRoom} from './rooms-nav';
 import {callData, callsMessage, OFFICE_TILE} from './lights';
 
 const lightCalls = (house: House) => house.calls.filter(c => /^light\.turn_(on|off) /.test(c));
@@ -146,8 +147,8 @@ test.describe('a room view', () => {
   test.use({houseOpts: {cfg: FULL_CFG}});
 
   test('the same tile dims its room by a slide', async ({house}) => {
-    test.skip(test.info().project.name === 'phone', 'room views are reached from the tablet’s sidebar');
-    await house.root().locator('#rail [data-room="office"]').click();
+    test.skip(test.info().project.name === 'phone', 'room views are reached from the tablet’s room cards');
+    await openRoom(house, 'office');
     const tile = house.root().locator('#pane-room hp-light-tile .lcell[data-lsheet="office"]');
     await expect(tile.locator('.state')).toHaveText('78%');
     await slide(house, 0.12, tile);

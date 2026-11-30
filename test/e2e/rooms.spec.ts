@@ -1,56 +1,41 @@
-// Room views (#506, ADR 0039): the Liquid Glass sidebar lists a row for each room that has a tile, a row opens that room's view, the Lights part
-// switches the room and opens the room's sheet over the view, and a remembered room the house no longer has shows Home. Driven as a person
-// drives it: the rows, the bulb, the tile; what is read back is the screen's roles, text and the calls Home Assistant got.
+// Room views (#506, ADR 0039, ADR 0043): under Liquid Glass a tablet's Home shows a card for each room that has a tile and the dock's Rooms entry opens a sheet of them, a card opens that
+// room's view, the Lights part switches the room and opens the room's sheet over the view, and a remembered room the house no longer has shows Home. Driven as a person
+// drives it: the cards, the bulb, the tile; what is read back is the screen's roles, text and the calls Home Assistant got.
 import {test, expect, expectCall, tabletOnly, phoneOnly, fontsLoaded, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {addPorchCamera} from './room-camera';
+import {openRoom} from './rooms-nav';
 
 test.beforeEach(({house}) => fontsLoaded(house));
 
-const rooms = (house: House) => house.root().locator('#rail .rroom');
 const pane = (house: House) => house.root().locator('#pane-room');
-const openRoom = async (house: House, areaId: string) => {
-  await house.root().locator(`#rail [data-room="${areaId}"]`).click();
-  await expect(pane(house)).toBeVisible();
-};
+// the Rooms entry of the tablet's dock: selected while a room view shows
+const roomsEntry = (house: House) => house.root().locator('#rail #roomstab');
 
 test.describe('the rooms of the full house', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 
-  test('the sidebar lists the rooms that have a light or a thermostat, sorted by name, after a Rooms heading', async ({
+  test('Home’s room cards list the rooms that have a light or a thermostat, sorted by name; the dock lists none of them', async ({
     house,
   }) => {
     tabletOnly();
-    await house.root().getByRole('button', {name: 'Show sidebar'}).click();
-    await expect(house.root().locator('#rail .rhead').nth(1)).toHaveText('Rooms');
-    await expect(rooms(house).locator('span')).toHaveText(['Bedroom', 'Garage', 'Kitchen', 'Living room', 'Office']);
-    // each row is a tab of the same list, with its area and its name; the Other tile (no area) is not a room
-    await expect(rooms(house)).toHaveCount(5);
-    for (const row of await rooms(house).all()) {
-      await expect(row).toHaveAttribute('role', 'tab');
-      await expect(row).toHaveAttribute('aria-selected', 'false');
-    }
-    await expect(house.root().getByRole('tab', {name: 'Office'})).toHaveAttribute('data-room', 'office');
-    // the toggle stays put while the list scrolls: the list, not the rail, is the scroller
+    await house.tab('home');
+    await expect(house.root().locator('#hroomcards hp-room-card')).toHaveCount(5);
     expect(
       await house
         .root()
-        .locator('#rail .rtabs')
-        .evaluate(e => getComputedStyle(e).overflowY),
-    ).toBe('auto');
+        .locator('#hroomcards hp-room-card')
+        .evaluateAll(cards => cards.map(c => c.getAttribute('area-id'))),
+    ).toEqual(['bedroom', 'garage', 'kitchen', 'living_room', 'office']);
+    // the Other tile (no area) is not a room; the rail has no row for a room, only the Rooms entry
+    await expect(house.root().locator('#rail [data-room]')).toHaveCount(0);
+    await expect(roomsEntry(house)).toHaveCount(1);
   });
 
-  test('collapsed, a row is an icon with its name on hover', async ({house}) => {
-    tabletOnly();
-    await expect(house.root().getByRole('tab', {name: 'Living room'})).toHaveAttribute('title', 'Living room');
-    expect((await rooms(house).first().boundingBox())?.width).toBeLessThanOrEqual(72);
-  });
-
-  test('a row opens its room: the name, the Lights section and the room remembered', async ({house}) => {
+  test('a card opens its room: the name, the Lights section and the room remembered', async ({house}) => {
     tabletOnly();
     await openRoom(house, 'office');
-    await expect(house.root().locator('#rail [data-room="office"]')).toHaveAttribute('aria-selected', 'true');
-    await expect(house.root().locator('#rail [data-room="kitchen"]')).toHaveAttribute('aria-selected', 'false');
+    await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'true');
     // no section is the selected one, and no other pane shows
     await expect(house.root().locator('#rail [data-tab="home"]')).toHaveAttribute('aria-selected', 'false');
     await expect(house.root().locator('#pane-home')).toBeHidden();
@@ -60,12 +45,12 @@ test.describe('the rooms of the full house', () => {
     await expect(pane(house).locator('.subject > h3')).toHaveText(['Lights', 'Climate', 'Air', 'Security']);
     await expect(pane(house).locator('hp-light-tile .name')).toHaveText(['Office']);
     expect(await house.page.evaluate(() => localStorage.getItem('home-panel-tab'))).toBe('room:office');
-    // another row, then a section, takes the room's place
+    // another card, then a section, takes the room's place
     await openRoom(house, 'kitchen');
     await expect(pane(house).locator('hp-light-tile .name')).toHaveText(['Kitchen']);
     await house.tab('lights');
     await expect(pane(house)).toBeHidden();
-    await expect(house.root().locator('#rail [data-room="kitchen"]')).toHaveAttribute('aria-selected', 'false');
+    await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'false');
   });
 
   test("the bulb switches the room through the Lights tab's commands", async ({house}) => {
@@ -83,7 +68,7 @@ test.describe('the rooms of the full house', () => {
     await pane(house).locator('.lcell[data-lsheet="office"] .tap').click();
     await expect(house.root().locator('#sh-light')).toBeVisible();
     // the tab did not change: the room's view is still the one selected, and the Lights pane is in the page only behind the sheet
-    await expect(house.root().locator('#rail [data-room="office"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'true');
     await expect(pane(house)).toBeVisible();
     await expect(house.root().locator('#rail [data-tab="lights"]')).toHaveAttribute('aria-selected', 'false');
     await expect(house.root().locator('#pane-lights')).toHaveClass(/behind/);
@@ -103,15 +88,6 @@ test.describe('the rooms of the full house', () => {
     await expect(house.root().locator('#sh-light')).toBeHidden();
     await expect(house.root().locator('#pane-lights')).not.toHaveClass(/behind/);
   });
-
-  test('the keyboard walks the sections and then the rooms in one list', async ({house}) => {
-    tabletOnly();
-    await house.root().locator('#rail [data-tab="cams"]').focus();
-    await house.page.keyboard.press('ArrowDown');
-    await expect(house.root().locator('#rail [data-room="bedroom"]')).toBeFocused();
-    await house.page.keyboard.press('ArrowUp');
-    await expect(house.root().locator('#rail [data-tab="cams"]')).toBeFocused();
-  });
 });
 
 // a browser that remembers a room the house does not have
@@ -130,7 +106,7 @@ rememberedAttic.describe('a remembered room the house does not have', () => {
     await expect(house.root().locator('#pane-home')).toBeVisible();
     await expect(house.root().locator('#rail [data-tab="home"]')).toHaveAttribute('aria-selected', 'true');
     await expect(pane(house)).toBeHidden();
-    await expect(rooms(house).first()).toHaveAttribute('aria-selected', 'false');
+    await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'false');
   });
 });
 
@@ -164,14 +140,14 @@ test.describe('the climate of a room', () => {
     await expect(sheet(house).getByRole('dialog')).toBeVisible();
     await expect(sheet(house).locator('hp-climate-detail h3')).toHaveText('Office');
     // the tab did not change: the room is still the one selected, and the Climate pane is in the page only behind the sheet
-    await expect(house.root().locator('#rail [data-room="office"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'true');
     await expect(house.root().locator('#rail [data-tab="climate"]')).toHaveAttribute('aria-selected', 'false');
     await expect(house.root().locator('#pane-climate')).toHaveClass(/behind/);
     await expect(pane(house)).toBeVisible();
     await sheet(house).getByRole('button', {name: 'Close'}).click();
     await expect(sheet(house).getByRole('dialog')).toBeHidden();
     await expect(pane(house)).toBeVisible();
-    await expect(house.root().locator('#rail [data-room="office"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'true');
   });
 });
 
@@ -221,7 +197,7 @@ test.describe('the Air part of a room', () => {
     await openRoom(house, 'office');
     await card(house).getByRole('button', {name: /^CO₂/}).click();
     await expect(house.root().locator('hp-air-history hp-sheet')).toHaveAttribute('open', '');
-    await expect(house.root().locator('#rail [data-room="office"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'true');
     await expect(house.root().locator('#pane-air')).toHaveClass(/behind/);
     await house.page.keyboard.press('Escape');
     await expect(house.root().locator('hp-air-history')).toHaveCount(0);
@@ -236,7 +212,7 @@ test.describe('the Air part of a room', () => {
     await expect(sheet).toHaveAttribute('open', '');
     await expect(sheet.locator('h2[slot="title"]')).toHaveText('Air quality');
     await expect(sheet.locator('hp-air-detail hp-air-room')).toHaveCount(1);
-    await expect(house.root().locator('#rail [data-room="office"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'true');
     await expect(house.root().locator('#rail [data-tab="air"]')).toHaveAttribute('aria-selected', 'false');
     await expect(house.root().locator('#pane-air')).toHaveClass(/behind/);
     await house.page.keyboard.press('Escape');
@@ -254,7 +230,7 @@ test.describe('the Air part of a room', () => {
     await expect(house.root().locator('#pane-air hp-air-pane hp-sheet')).toHaveAttribute('open', '');
     // the office's area is deleted in Home Assistant: its light and its purifier are in no room any more
     await house.removeArea('office');
-    await expect(house.root().locator('#rail [data-room="office"]')).toHaveCount(0);
+    await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'false');
     await expect(house.root().locator('hp-sheet[open]')).toHaveCount(0);
     await expect(house.root().locator('#pane-home')).toBeVisible();
     await expect(pane(house)).toBeHidden();
@@ -315,7 +291,7 @@ test.describe('Media in a room view', () => {
     // the card is slotted, so it is the sheet element's child and not the panel's
     await expect(house.root().locator('#pane-media hp-sheet hp-speaker-pod')).toHaveCount(1);
     // the tab did not change: the room's view is still the one selected, and the Media pane is in the page only behind the sheet
-    await expect(house.root().locator('#rail [data-room="living_room"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'true');
     await expect(pane(house)).toBeVisible();
     await expect(house.root().locator('#rail [data-tab="media"]')).toHaveAttribute('aria-selected', 'false');
     await expect(house.root().locator('#pane-media')).toHaveClass(/behind/);
@@ -334,7 +310,7 @@ test.describe('Media in a room view', () => {
     await expect(
       house.root().locator('#pane-media hp-sheet').getByRole('button', {name: 'Turn the TV off'}),
     ).toBeVisible();
-    await expect(house.root().locator('#rail [data-room="living_room"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'true');
   });
 });
 
@@ -386,7 +362,7 @@ test.describe('the Security part of a room', () => {
       'src',
       '/api/camera_proxy_stream/camera.porch?token=tok',
     );
-    await expect(house.root().locator('#rail [data-room="living_room"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'true');
     await expect(pane(house)).toBeVisible();
     await house.page.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
@@ -401,7 +377,7 @@ test.describe('the Security part of a room', () => {
       .getByRole('button', {name: /^Front door/})
       .click();
     await expect(house.root().locator('hp-sensor-history hp-sheet h2')).toHaveText('Front door');
-    await expect(house.root().locator('#rail [data-room="living_room"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'true');
     await house.page.keyboard.press('Escape');
     await expect(house.root().locator('hp-sensor-history')).toHaveCount(0);
     await expect(pane(house)).toBeVisible();
@@ -417,8 +393,8 @@ test.describe('the Security part of a room', () => {
   });
 });
 
-// Rooms where the sidebar is not (#511): the phone's Home draws a Rooms row of chips and its More sheet lists the rooms; Material's tablet has the
-// row too; the Liquid Glass tablet has the sidebar's group instead, so no row. A room view on the phone has a Back button to Home.
+// Rooms where there are no room cards (#511): the phone's Home draws a Rooms row of chips and its More sheet lists the rooms; Material's tablet has the
+// row too; the Liquid Glass tablet has the cards instead, so no row. A room view on the phone has a Back button to Home.
 const chips = (house: House) => house.root().locator('#hrooms .hroom');
 const selectedTabs = (house: House) => house.root().locator('#rail .rtab[aria-selected="true"]');
 // where focus is, through every shadow root, as the element's chain of ancestors up to the document: does it sit inside the selector's element
@@ -509,7 +485,9 @@ test.describe('rooms on the phone, Liquid Glass', () => {
     await expect(selectedTabs(house)).toHaveCount(0);
   });
 
-  test('a room view on a tablet has no Back button, and the Home pane no row beside the sidebar', async ({house}) => {
+  test('a room view on a tablet has no Back button, and the Home pane no row beside its room cards', async ({
+    house,
+  }) => {
     tabletOnly();
     await expect(house.root().locator('#hrooms')).toHaveCount(0);
     await openRoom(house, 'office');
@@ -536,7 +514,7 @@ test.describe('rooms on the phone, in French', () => {
 test.describe('rooms under Material', () => {
   test.use({houseOpts: {cfg: FULL_CFG, design: 'material', time: AFTERNOON, frozen: true}});
 
-  test("the tablet's Home shows the Rooms row, its rail has no Rooms group, and a chip opens a room the rail does not select", async ({
+  test("the tablet's Home shows the Rooms row, its rail has no Rooms entry, and a chip opens a room the rail does not select", async ({
     house,
   }) => {
     tabletOnly();
@@ -546,7 +524,7 @@ test.describe('rooms under Material', () => {
     const row = await house.root().locator('#hrooms').boundingBox();
     expect(row!.y).toBeGreaterThanOrEqual(tiles!.y + tiles!.height);
     expect(row!.y).toBeLessThan(tiles!.y + tiles!.height + 40);
-    await expect(house.root().locator('#rail .rhead, #rail .rroom')).toHaveCount(0);
+    await expect(house.root().locator('#rail #roomstab')).toHaveCount(0);
     // the assist chip: 32 px high, with a 48 px hit area: a tap 6 px above its edge still opens the room
     const chip = chips(house).first();
     expect((await chip.boundingBox())?.height).toBe(32);

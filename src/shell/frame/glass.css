@@ -1,8 +1,7 @@
 /* ---- Liquid Glass (v1.18.0), Mercury drop material since v1.19.0: almost no tint, a soft white inner glow, a 15 px blur and (Chromium) a noise distortion of the backdrop.
    .gl on .app = glass on (Status popup: Glass None / Dawn / Lake / Meadow, localStorage home-panel-glass), data-wp = the wallpaper.
    Material = a thin fill + the backdrop blurred and saturated + a light rim; the lens (Chromium only) is the shell's `mc` class and the `#glass-distortion` filter (src/ui/lens.ts). ---- */
-/* thin glass: the bar, the rail and the header's round buttons (the header's chips draw their own) */
-.app.tabsv.gl .rail,
+/* thin glass: the header's round buttons (the header's chips draw their own; the dock is dock.css's) */
 .app.gl .head button.icon {
   background: var(--hp-frost-fill, var(--g-fill));
   border: 0;
@@ -17,32 +16,6 @@
   -webkit-backdrop-filter: var(--g-bd);
   backdrop-filter: var(--g-bd);
   box-shadow: var(--g-edge);
-}
-/* phone: the bar floats as a capsule; the open section sits in a lighter capsule of its own, tinted with the section's colour */
-.app.tabsv.gl.cp .rail {
-  /* the page scrolls under the capsule, which carries the labels: dense glass, so that what is under it cannot take the labels' 4.5:1 */
-  background: var(--hp-frost-dense, var(--g-dense));
-  left: 14px;
-  right: 14px;
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-  border-radius: var(--shape-feature);
-  padding: 6px 8px;
-  gap: 2px;
-}
-.app.tabsv.gl.cp .wrap {
-  padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
-}
-.app.tabsv.gl.cp .rtab[aria-selected='true'] {
-  background: var(--nav-sel-bg);
-  border-radius: var(--shape-nav-item);
-}
-/* iPad: the rail is the same capsule, standing on the page */
-.app.tabsv.gl:not(.cp) .rail {
-  border-radius: var(--shape-sheet);
-  padding: 10px 6px;
-}
-.app.tabsv.gl:not(.cp) .rtab[aria-selected='true'] {
-  background: var(--nav-sel-bg);
 }
 /* the wallpaper: a fixed layer behind the page (iOS ignores background-attachment:fixed), soft colour washes for the glass to bend */
 .app.tabsv.gl {
@@ -149,10 +122,7 @@
     radial-gradient(50% 42% at 60% 90%, var(--wp-sand-3), transparent 70%);
 }
 /* The content layer (cards, tiles and wells) is the kit's: src/ui/styles/glass.css holds its recipe (ADR 0042, docs/design.md "Two layers"). What is left here is the
-   navigation layer's and the wallpaper's: the rail, the header's round buttons, the popup, the Mercury drop and the text colours over the wallpaper. */
-.app.tabsv.gl .rtab:not([aria-selected='true']):active {
-  background: var(--g-fill);
-}
+   navigation layer's and the wallpaper's: the header's round buttons, the popup, the Mercury drop and the text colours over the wallpaper (the dock is dock.css's). */
 /* Mercury drop (v1.19.0): Chromium bends the backdrop with a blurred fractal-noise displacement map (#glass-distortion in the JS); WebKit keeps the frosted look */
 .app.gl.mc {
   --g-bd: blur(var(--g-blur)) saturate(1.5) url(#glass-distortion);
@@ -169,7 +139,6 @@
 }
 /* Reduce Transparency: the navigation layer turns back into near-solid surfaces (the content layer's tokens change in the kit's glass.css) */
 @media (prefers-reduced-transparency: reduce) {
-  .app.tabsv.gl .rail,
   .app.gl .head button.icon,
   .app.gl .pop {
     -webkit-backdrop-filter: none;

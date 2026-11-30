@@ -5,6 +5,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, expectCall, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
+import {openRoom} from './rooms-nav';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 test.beforeEach(() => tabletOnly());
@@ -13,10 +14,6 @@ const FAN = 'fan.bedroom_ceiling_fan';
 const room = (house: House) => house.root().locator('#pane-room');
 const tile = (house: House, id: string) => room(house).locator(`hp-device-tile[data-entity="${id}"]`);
 const sheet = (house: House) => house.root().locator('hp-fan-sheet');
-const openRoom = async (house: House, areaId: string) => {
-  await house.root().locator(`#rail [data-room="${areaId}"]`).click();
-  await expect(room(house)).toBeVisible();
-};
 
 test('the living room’s plug says the power it draws and turns off at once; the helper turns on', async ({house}) => {
   await openRoom(house, 'living_room');
@@ -67,7 +64,7 @@ test('the fan’s sheet: the switch, the speed, a preset, the oscillation and th
   await expectCall(house, /^fan\.set_direction \{"entity_id":"fan\.bedroom_ceiling_fan","direction":"reverse"\}$/);
   await sheet(house).locator('[data-control="power"]').getByRole('switch').click();
   await expectCall(house, /^fan\.turn_off \{"entity_id":"fan\.bedroom_ceiling_fan"\}$/);
-  await expect(house.root().locator('#rail [data-room="bedroom"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(room(house)).toBeVisible();
   await house.page.keyboard.press('Escape');
   await expect(sheet(house)).toHaveCount(0);
   await expect(room(house)).toBeVisible();

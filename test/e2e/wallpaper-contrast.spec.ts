@@ -189,7 +189,9 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
               () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))),
             );
             const texts = await collect(house);
-            expect(texts.length, `the ${tab} pane shows some text`).toBeGreaterThan(3);
+            // the phone's Climate pane, whose room tiles are read from their buttons (aria-hidden, so exempt), measures its title and its line: the dock's
+            // buttons are icons, their names clipped to nothing, so no tab labels are counted with them as the rail's and the bar's were
+            expect(texts.length, `the ${tab} pane shows some text`).toBeGreaterThan(1);
             const bad = await shortfalls(house, texts, await withoutText(house));
             if (bad.length) failing[tab] = bad;
           });

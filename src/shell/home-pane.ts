@@ -2,7 +2,7 @@
 // stack), the six tiles with the Security card, and the scenes row. The shell imports features; a feature never imports the shell or another feature (ADR 0017).
 // Pattern: a humble composition (Meszaros, xUnit Test Patterns), the composition root's child: each card is its feature's element on its
 // own ids (ADR 0012), drawn in light DOM (ADR 0032) so the pane's parts stay items of the `.pane-home` grid, styled by home-pane.css.
-// On a phone the weather card carries a button over it, named by `weatherCardLabel`, that shows the Weather tab, rather than being a button around its words. It loads the Energy and Water heater tiles' history (`HomeHistory`) and hands it down. Where the sidebar does not list the rooms, a Rooms row of chips right under the tiles shows a room (the descriptor's env says which, `roomsInSidebar`); where it does (the Liquid Glass tablet), a Rooms section of room cards under the scenes row (spec 30 A6). It has no heading: the header's greeting is Home's one title (#426). Must not: read
+// On a phone the weather card carries a button over it, named by `weatherCardLabel`, that shows the Weather tab, rather than being a button around its words. It loads the Energy and Water heater tiles' history (`HomeHistory`) and hands it down. Where the rooms are not cards (the phone, Material), a Rooms row of chips right under the tiles shows a room (the descriptor's env says which, `roomCards`); where they are (the Liquid Glass tablet, which has no room list in its dock), a Rooms section of room cards under the scenes row (spec 30 A6). It has no heading: the header's greeting is Home's one title (#426). Must not: read
 // an entity but through `weatherCardLabelIds`, word anything (the cards and the readers do), or hold logic beyond placing them and that load.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
@@ -34,7 +34,7 @@ export class HomePane extends LitElement {
   static override properties = {
     active: {type: Boolean, reflect: true},
     rooms: {attribute: false},
-    roomsInSidebar: {type: Boolean},
+    roomCards: {type: Boolean},
     env: {attribute: false},
     stackEmpty: {state: true},
     scenesEmpty: {state: true},
@@ -43,8 +43,8 @@ export class HomePane extends LitElement {
   declare active: boolean;
   /** The rooms of the house, from the shell (`roomList`): the Rooms row's chips. */
   declare rooms: readonly Room[];
-  /** Set by the shell, by the rule that draws the sidebar's Rooms group (`renderRail`): the sidebar lists the rooms, so this pane draws no row. */
-  declare roomsInSidebar: boolean;
+  /** Set by the shell (`FeatureEnv.roomCards`): the Liquid Glass design on a screen wider than a phone, where the rooms are cards under the scenes row and no chips row. */
+  declare roomCards: boolean;
   /** What a descriptor may read, from the shell: the room cards ask the subjects for their chips and capsules through it. */
   declare env: FeatureEnv | undefined;
   /** The stack and the scenes said they have nothing: their slot is hidden, as the legacy panel hid it. */
@@ -61,7 +61,7 @@ export class HomePane extends LitElement {
     super();
     this.active = false;
     this.rooms = [];
-    this.roomsInSidebar = false;
+    this.roomCards = false;
     this.env = undefined;
     this.stackEmpty = true;
     this.scenesEmpty = true;
@@ -94,14 +94,14 @@ export class HomePane extends LitElement {
     if (this.compact) this.dispatchEvent(new TabSelectEvent(weatherFeature.key));
   };
 
-  // a chip asks the shell for its room, as a row of the sidebar does
+  // a chip asks the shell for its room, as a card does
   private readonly openRoom = (areaId: string): void => {
     this.dispatchEvent(new TabSelectEvent({room: areaId}));
   };
 
-  // The Rooms row (ADR 0039): where the Liquid Glass sidebar does not list the rooms (the phone, Material's rail), one chip for each, in a row that scrolls sideways.
+  // The Rooms row (ADR 0039): where the rooms are not cards (the phone, Material's rail), one chip for each, in a row that scrolls sideways.
   private renderRooms() {
-    if (this.roomsInSidebar || !this.rooms.length) return nothing;
+    if (this.roomCards || !this.rooms.length) return nothing;
     const {t} = this.storeController.store;
     return html`<nav class="hrooms" id="hrooms" aria-label=${t('nav.rooms')}>
       ${repeat(
@@ -115,10 +115,10 @@ export class HomePane extends LitElement {
     </nav>`;
   }
 
-  // The Rooms section (spec 30 ticket A6): under the scenes row, one card with the room's picture for each room, where the Liquid Glass sidebar lists the rooms
-  // too (the phone and Material's tablet have the chips row above instead). The status view above it is the owner's and stays whole.
+  // The Rooms section (spec 30 ticket A6): under the scenes row, one card with the room's picture for each room, where the dock does not list the rooms
+  // (the phone and Material's tablet have the chips row above instead). The status view above it is the owner's and stays whole.
   private renderRoomCards() {
-    if (this.compact || !this.roomsInSidebar || !this.rooms.length) return nothing;
+    if (this.compact || !this.roomCards || !this.rooms.length) return nothing;
     const {t} = this.storeController.store;
     return html`<section class="hrc" id="hroomcards" aria-labelledby="hroomcards-h">
       <h2 id="hroomcards-h" class="hrc-title">${t('nav.rooms')}</h2>

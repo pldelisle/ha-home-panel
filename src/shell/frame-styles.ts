@@ -1,4 +1,4 @@
-// The frame's stylesheet: the legacy panel's sheet that outlived it (the rail, the panes, the overlays, the glass, the motion, and the
+// The frame's stylesheet: the legacy panel's sheet that outlived it (the rail, the dock, the panes, the overlays, the glass, the motion, and the
 // rules the Home pane and the header read in this root's light DOM, ADR 0032, ADR 0033), with the kit's files at the place each held.
 // Pattern: one text the shell adopts as a constructed sheet (Lit docs, Styles); Vite runs each `?inline` file through Lightning CSS. The order is
 // the cascade: motion.css comes last because it overrides the others (the reasons for each place are in git history, src/styles.js).
@@ -27,6 +27,7 @@ import settings from '../ui/styles/settings.css?inline';
 import kitGlass from '../ui/styles/glass.css?inline';
 import glass from './frame/glass.css?inline';
 import wallpaper from './frame/wallpaper.css?inline';
+import dock from './frame/dock.css?inline';
 import ring from '../ui/styles/ring.css?inline';
 import motion from './frame/motion.css?inline';
 import keyframes from '../ui/styles/motion.css?inline';
@@ -56,6 +57,7 @@ export const FRAME_CSS: string = [
   kitGlass,
   glass,
   wallpaper,
+  dock,
   ring,
   motion,
   keyframes,

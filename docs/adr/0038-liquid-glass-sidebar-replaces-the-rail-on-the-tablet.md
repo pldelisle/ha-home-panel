@@ -1,6 +1,6 @@
 # 0038: Under Liquid Glass the tablet's rail is a sidebar, collapsed by default and tinted by section
 
-Status: accepted (2026-11-18)
+Status: superseded by [0043](0043-a-dock-replaces-the-sidebar-under-liquid-glass.md) (2026-11-30)
 
 ## Context
 

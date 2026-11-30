@@ -1,14 +1,14 @@
 # Design rules
 
 The rules every pane follows, so that what can be tapped looks tappable and nothing else does. They sit under the glass look
-(the recipe in `src/ui/styles/glass.css`, the wallpaper and the navigation layer in `src/shell/frame/glass.css`) and hold with glass off too. The tokens are in `src/ui/styles/tokens.css`; the published design system
+(the recipe in `src/ui/styles/glass.css`, the wallpaper and the navigation layer in `src/shell/frame/glass.css`, the dock in `src/shell/frame/dock.css`) and hold with glass off too. The tokens are in `src/ui/styles/tokens.css`; the published design system
 mirrors them.
 
 ## Two layers
 
 The panel has two layers, and under Liquid Glass **both are glass** (ADR 0042, which supersedes the rule this section held until v3).
 
-- The **navigation layer** is the rail or the dock, the phone's tab bar, the header's round buttons and capsules (the live pill, Settings), popovers,
+- The **navigation layer** is the header's round buttons and capsules (the live pill, Settings), popovers (the dock is not of it: it floats over the content and draws the content layer's recipe, see "The dock"),
   toasts, dialogs (`<hp-dialog>`, ADR 0036: a question over the page, in the top layer) and a sheet's frame and its close button. It is thin, clear
   glass over the wallpaper, with the Chromium lens. Its tokens are `--g-fill`, `--g-dense`, `--g-edge`, `--g-bd`, `--nav-sel-bg`, `--nav-sel-fg` and
   `--g-nav-rim-s`; the glass strength setting moves this layer only.
@@ -45,8 +45,8 @@ Live (the backdrop blur above), Light (a pre-blurred copy of the wallpaper under
 wallpaper are spec 30's A3. **Material is not affected**: its surfaces stay tonal and opaque (ADR 0037), and `glass.css` draws no fill, blur, rim, lift or wash for it, and no fill, blur, rim or lift with
 glass off, where a surface that carries the class is the solid card or well (with the wash over it, except under Material).
 
-- The rail and the phone's tab bar draw as an iPadOS tab bar: every section in grey (`--fg2`), the chosen one in the one blue
-  (`--nav-sel-fg`), icon and label alike, on a darker neutral fill (`--nav-sel-bg`). A section never colours the navigation.
+- The dock (Liquid Glass) and Material's rail and bar (see "The dock") draw as an iPadOS tab bar does: every section in grey (`--fg2`), the chosen one in the one blue
+  (`--nav-sel-fg`) on a darker neutral fill (`--nav-sel-bg`). A section never colours the navigation.
 - A pane's or a sheet's title icon stands bare beside the title, on no fill: it is part of the title, not a button.
 
 ## Three surfaces
@@ -286,7 +286,7 @@ Lights and Weather give the same sunrise and sunset.
 - **Who's home** is the stack's card of rows: a 52 px avatar, the name at 17 px and 800, "Arrived" or "Left" and the time under it, and the Home or Away capsule at the end. A person who is home has a green ring on the avatar and a green tint on the row (the colour of a closed door); the word says it first.
 - **The Security card** is wide: the summary and a `›`, up to four camera thumbnails and a row for each door and motion sensor. A row wears the tile's tint from the corner (closed green, open orange, motion the security colour) and a sensor at rest is a plain well; `sensorTile` decides, so the card and the Security tab say the same.
 - **The scenes row** is five tiles of a small badge, the name and when it last ran; a scene just run and a mode that is on take a corner tint.
-- **The Rooms** are a section of room cards under the scenes row where the Liquid Glass sidebar also lists them. Where the sidebar does not (the phone, Material's tablet, a narrow tablet) the chips row stays, as ADR 0039 has it. Each card's picture, readings and capsules come from `roomCardView`: the config's `rooms[].image` and `rooms[].icon` (found through the room's thermostat) or the area's picture in Home Assistant's registry, the readings the subjects give (`room.chip`) and the capsules (`room.capsule`: the lights on, the blinds, the heating).
+- **The Rooms** are a section of room cards under the scenes row on a screen that is not a phone, under Liquid Glass, where the dock lists no rooms (its Rooms entry opens a sheet of them, and the phone's More sheet lists them too). The phone and Material keep the chips row, as ADR 0039 has it. Each card's picture, readings and capsules come from `roomCardView`: the config's `rooms[].image` and `rooms[].icon` (found through the room's thermostat) or the area's picture in Home Assistant's registry, the readings the subjects give (`room.chip`) and the capsules (`room.capsule`: the lights on, the blinds, the heating).
 
 Why: one tile anatomy is learned once (HIG, Consistency); a tint says again what a word has said (HIG, Color: never the only way to tell). Enforced by `test/unit/shell/glance-tile-model.test.ts`, `test/unit/ui/device-tile-view.test.ts` (the summary), `test/unit/shell/room-card-view.test.ts` and `test/e2e/home.spec.ts`.
 
@@ -298,6 +298,22 @@ Why: one tile anatomy is learned once (HIG, Consistency); a tint says again what
   never looks like one of them, and the people under the greeting are status text (see "Status is text"), not buttons; so is the peak chip ("Critical peak now"), text with a warning dot.
 - The date is written once, under the greeting; a pane's sub-line does not repeat it.
 - **The header never moves between tabs.** On a tablet the clock stays top right and the controls keep their place on every tab, whatever the title beside them; Home's greeting is its one title, so Home draws no pane header under it. Enforced by `test/e2e/header.spec.ts` ("the header's place", at the tablet's two widths and in both languages).
+
+## The dock
+
+**Under Liquid Glass, navigation is a dock** (spec 30 ticket A8, ADR 0043, which supersedes the sidebar of ADR 0038): a glass pill of round, icon-only buttons that floats at the bottom of the screen, centred on a tablet and across it on a phone. Material keeps its navigation rail and bar.
+
+- **It is the rail's `<nav>` and tablist drawn differently.** `role="tab"`, one tab stop (the open tab's), the arrow keys (Left and Right: the dock lies sideways, on the phone too), Home and End, Enter or Space, `aria-controls` and `aria-selected` are the shell's and do not change; `aria-orientation` is `horizontal`. Why: WAI-ARIA Authoring Practices, Tabs. Enforced by `test/e2e/a11y.spec.ts` ("the section tabs keyboard pattern") and `test/e2e/dock.spec.ts`.
+- **Icons only.** A button's name is its text, which the dock clips to nothing so a screen reader reads it and nothing is drawn, and its tooltip (`title`). The pane's own title says where you are. Why: the owner's decision of 2026-11-30; HIG, Tab bars (a label may go when the icon is clear, so the name stays for assistive technology).
+- **Sizes** (tokens `--dock-*`, `tokens.css`): a pill 64 px high on a tablet and 62 px on a phone, buttons 50 px round with a 24 px icon, 20 px (12 px on a phone) above the bottom edge and the safe area. They follow the text size (`--tx`) up to one and a half times, so they are touch targets that grow with Larger Text.
+- **The open one** has the selection fill (`--nav-sel-bg`), the one blue on its icon (`--nav-sel-fg`, 4.5:1 on the fill) and the glow `--dock-glow` (`0 0 18px rgba(80,140,230,.45)`), whichever section it is. The pill clips the glow, so it reads as light inside the glass.
+- **What it holds.** The tablet's dock shows every section the house has, in the registry's order with Home first, then a Rooms entry when the house has a room. It is as wide as eight buttons and half of a ninth at most and scrolls sideways past them (the half shows that there is more); the open button is scrolled into view. The phone's shows the four sections of the bar and More.
+- **The Rooms entry** (the tablet's alone) opens the Rooms sheet, a row for each room, as More opens the More sheet; it is selected while a room view shows. A room is also reached from Home's room cards, and `room:<area_id>` still works as the `tab` setting. The phone reaches rooms from More and from Home's chips.
+- **One blur.** The pill is the one blurred surface of its stack: the recipe's fill over `--glass-blur`, the rim and the lift (the same tokens as a card), and the buttons inside it blur nothing. Light paints the pre-blurred copy of the wallpaper under the fill, Off and Reduce Transparency the card colour, More Contrast a visible ring; with glass off it is the solid card. Enforced by `test/e2e/dock.spec.ts` ("blurs once") and `test/e2e/wallpaper.spec.ts`.
+- **The page keeps clear of it.** Every pane ends `--dock-clear` above the bottom (the dock, the space under it, a little air and the safe area), and a toast rises above it. A sheet, a dialog and the idle clock cover it (the dock is under their z-index).
+- **The `home-panel-sidebar` setting is retired**: both of its values mean the dock, and the key is neither read nor changed.
+
+Why: the sidebar took a column of the screen at every moment; a floating pill gives it back to the content and puts navigation where a thumb is.
 
 ## Type and words
 

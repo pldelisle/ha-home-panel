@@ -689,10 +689,27 @@
 .app[data-design='material'] {
   --nav-rail-w: 96px;
 }
-/* The Liquid Glass tablet's sidebar (#491): open, and collapsed to a strip of icons (the page's first column is the one in use, tabs.css). */
+/* The dock (spec 30 ticket A8, ADR 0043, src/shell/frame/dock.css): every design but Material draws its navigation as a floating pill of round icon buttons, 64 px high
+   on a tablet and 62 px on a phone, its buttons 50 px, the open one with the selection fill, the one blue on its icon and a glow. The sizes follow the text size
+   (`--tx`, up to one and a half times: the dock is a row of touch targets, not a line of text). The tablet's dock is as wide as eight buttons and half of a ninth at most and scrolls sideways past them, the half showing that there is more
+   (`--dock-max`); the phone's runs across the screen. `--dock-clear` is what every pane leaves under its content: the dock, the space under it, a little air and the safe area. */
 .app {
-  --sidebar-w: 280px;
-  --sidebar-w-collapsed: 72px;
+  --dock-scale: min(var(--tx, 1), 1.5);
+  --dock-h: calc(64px * var(--dock-scale));
+  --dock-btn: calc(50px * var(--dock-scale));
+  --dock-icon: calc(24px * var(--dock-scale));
+  --dock-gap: calc(6px * var(--dock-scale));
+  --dock-pad: calc((var(--dock-h) - var(--dock-btn)) / 2);
+  --dock-bottom: 20px;
+  --dock-side: 20px;
+  --dock-max: calc(var(--dock-pad) + 8 * (var(--dock-btn) + var(--dock-gap)) + var(--dock-btn) / 2);
+  --dock-clear: calc(var(--dock-h) + var(--dock-bottom) + 24px + env(safe-area-inset-bottom, 0px));
+  --dock-glow: 0 0 18px rgba(80, 140, 230, 0.45);
+}
+.app.cp {
+  --dock-h: calc(62px * var(--dock-scale));
+  --dock-bottom: 12px;
+  --dock-side: 14px;
 }
 /* The device tile (<hp-device-tile>, spec 30 ticket A4, docs/design.md "The device tile"). A size is a number of `cqmin`, a hundredth of the tile's
    short side, with a pixel floor under it, so one element is a phone's small square and a tablet's wide tile. The numbers are the approved sketch's at a

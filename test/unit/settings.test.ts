@@ -29,7 +29,6 @@ const DEFAULTS = {
   tab: 'home',
   design: 'apple',
   seed: 'house',
-  sidebar: 'collapsed',
   blur: 'live',
 };
 
@@ -55,7 +54,6 @@ describe('reading', () => {
       'home-panel-tab': 'climate',
       'home-panel-design': 'material',
       'home-panel-seed': 'meadow',
-      'home-panel-sidebar': 'open',
       'home-panel-blur': 'light',
     });
     expect(createSettings(storage).get()).toEqual({
@@ -67,7 +65,6 @@ describe('reading', () => {
       tab: 'climate',
       design: 'material',
       seed: 'meadow',
-      sidebar: 'open',
       blur: 'light',
     });
   });
@@ -94,17 +91,23 @@ describe('reading', () => {
     expect(createSettings(throwing, android).get().design).toBe('material');
   });
 
-  test('the sidebar is collapsed unless the stored value says open', () => {
-    expect(createSettings(mapStorage().storage).get().sidebar).toBe('collapsed');
-    expect(createSettings(mapStorage({'home-panel-sidebar': 'open'}).storage).get().sidebar).toBe('open');
-    for (const junk of ['', 'Open', 'expanded', 'collapsed', 'true'])
-      expect(createSettings(mapStorage({'home-panel-sidebar': junk}).storage).get().sidebar).toBe('collapsed');
+  test('the sidebar of 2.x is retired: whatever it stored, the settings have no such field and read the other keys as ever (ADR 0043)', () => {
+    for (const stored of ['open', 'collapsed', 'junk']) {
+      const settings = createSettings(
+        mapStorage({'home-panel-sidebar': stored, 'home-panel-theme': 'dark'}).storage,
+      ).get();
+      expect(settings).not.toHaveProperty('sidebar');
+      expect(settings.theme).toBe('dark');
+    }
   });
 
-  test('the sidebar is written under its own key', () => {
-    const {map, storage} = mapStorage();
-    createSettings(storage).set('sidebar', 'open');
+  test('the retired sidebar key is neither read nor changed: a write of another setting leaves it as it was', () => {
+    const {map, storage} = mapStorage({'home-panel-sidebar': 'open'});
+    const settings = createSettings(storage);
+    settings.get();
+    settings.set('theme', 'dark');
     expect(map.get('home-panel-sidebar')).toBe('open');
+    expect([...map.keys()].sort()).toEqual(['home-panel-settings', 'home-panel-sidebar', 'home-panel-theme']);
   });
 
   test('the blur is live unless the stored value names Light or Off', () => {
@@ -171,7 +174,6 @@ describe('writing', () => {
       tab: 'energy',
       design: 'apple',
       seed: 'house',
-      sidebar: 'collapsed',
       blur: 'live',
     });
   });

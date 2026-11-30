@@ -5,6 +5,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, expectCall, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
+import {openRoom} from './rooms-nav';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 test.beforeEach(() => tabletOnly());
@@ -15,10 +16,6 @@ const room = (house: House) => house.root().locator('#pane-room');
 const tileIn = (scope: ReturnType<House['root']>, id: string) => scope.locator(`hp-device-tile[data-entity="${id}"]`);
 const sent = (house: House) => house.calls.filter(c => c.startsWith('cover.'));
 const sheet = (house: House) => house.root().locator('hp-cover-sheet');
-const openRoom = async (house: House, areaId: string) => {
-  await house.root().locator(`#rail [data-room="${areaId}"]`).click();
-  await expect(room(house)).toBeVisible();
-};
 
 test('the garage door is on the Security tab, and opening it asks first and sends nothing until Open', async ({
   house,
@@ -83,7 +80,7 @@ test('a blind’s sheet has Open, Stop, Close, the position and the tilt; the ro
   await expectCall(house, /^cover\.open_cover \{"entity_id":"cover\.bedroom_blind"\}$/);
   await sheet(house).locator('[data-slider="tilt"] input').fill('80');
   await expectCall(house, /^cover\.set_cover_tilt_position \{"entity_id":"cover\.bedroom_blind","tilt_position":80\}$/);
-  await expect(house.root().locator('#rail [data-room="bedroom"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(room(house)).toBeVisible();
   await house.page.keyboard.press('Escape');
   await expect(sheet(house)).toHaveCount(0);
   await expect(room(house)).toBeVisible();

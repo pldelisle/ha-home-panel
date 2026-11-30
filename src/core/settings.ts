@@ -1,9 +1,9 @@
-// The per-browser settings (theme, text size, wallpaper, glass level, blur, last tab, design, sidebar) behind a storage parameter.
+// The per-browser settings (theme, text size, wallpaper, glass level, blur, last tab, design) behind a storage parameter.
 // Pattern: a Storage-like parameter (accept dependencies, don't create them: Ousterhout, A Philosophy of Software
 // Design); parse at the edge, so a bad value becomes the default (King, Parse, don't validate).
 // Observer (Gamma et al., Design Patterns): `subscribe` tells a listener after each write, so what reads a setting need not poll.
 // The device's default design comes in as a parameter too (`SettingsDefaults`), from `deviceDesign`.
-// Must not: touch localStorage or any global, throw on a bad or blocked storage, or change a key or a stored value.
+// Must not: touch localStorage or any global, throw on a bad or blocked storage, or change a key or a stored value (a retired key stays where it is).
 
 import {parseBlur} from './blur.ts';
 import {parseSeed} from './seeds.ts';
@@ -28,8 +28,6 @@ export interface Settings {
   design: string;
   /** Under Material, the seed the palette is built from (`house`, `dawn`, ...); anything else parses to `house`, and Apple keeps it for the way back. */
   seed: string;
-  /** The Liquid Glass tablet's sidebar: `collapsed` (an icon strip, the default) or `open` (icons and labels); anything else parses to `collapsed`. */
-  sidebar: string;
   /** How the glass is blurred: `live` (the default), `light` (a pre-blurred copy of the wallpaper) or `off` (solid); anything else parses to `live` (`core/blur.ts`). */
   blur: string;
 }
@@ -50,9 +48,10 @@ const KEYS: Record<keyof Settings, string> = {
   tab: 'home-panel-tab',
   design: 'home-panel-design',
   seed: 'home-panel-seed',
-  sidebar: 'home-panel-sidebar',
   blur: 'home-panel-blur',
 };
+// `home-panel-sidebar` (`collapsed` or `open`, 2.x) is retired by ADR 0043: both values mean the dock, so there is nothing to carry over, and the key is neither read nor
+// changed. A value left in the browser is harmless, and a return to 2.x finds the choice it made.
 const VERSION_KEY = 'home-panel-settings';
 const VERSION = '1';
 
@@ -95,7 +94,6 @@ export function createSettings(storage: KeyValueStorage, defaults: SettingsDefau
       tab: read('tab') || 'home',
       design: design(),
       seed: parseSeed(read('seed')),
-      sidebar: read('sidebar') === 'open' ? 'open' : 'collapsed',
       blur: parseBlur(read('blur')),
     }),
 
