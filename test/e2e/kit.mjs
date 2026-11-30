@@ -1,0 +1,226 @@
+// The harness's kit page: every size, tone, state and drawn object of <hp-device-tile> (spec 30 ticket A4), drawn inside the panel's own frame so that the
+// tiles read the real tokens, the appearance context and the store. `harness.html?kit=1` mounts it over the panel; a spec calls `mountKit(window.panel)`.
+// The words are the page's own English: a kit fixture, not the panel's strings. `window.kit.events` records what the tiles say (a tap, a level), in order.
+const OBJECTS = [
+  'door',
+  'lamp',
+  'ceilingLight',
+  'thermostat',
+  'radiator',
+  'heatPump',
+  'blind',
+  'garage',
+  'plug',
+  'fan',
+  'purifier',
+  'speaker',
+  'television',
+  'camera',
+  'car',
+  'charger',
+  'waterHeater',
+  'vacuum',
+  'alarm',
+];
+// a tone, a thing that wears it, and what it says when on
+const TONES = [
+  ['neutral', 'fan', 'Fan', 'Off'],
+  ['light', 'lamp', 'Reading lamp', 'On'],
+  ['heat', 'thermostat', 'Living room', '21.5°'],
+  ['energy', 'plug', 'Kettle', '1.8 kW'],
+  ['security', 'camera', 'Driveway', 'Live'],
+  ['car', 'car', 'The car', 'Charging'],
+  ['air', 'purifier', 'Office', 'Good'],
+  ['media', 'speaker', 'Kitchen', 'Playing'],
+  ['ok', 'door', 'Front door', 'Locked'],
+  ['warn', 'garage', 'Garage', 'Open'],
+  ['bad', 'alarm', 'Alarm', 'Triggered'],
+];
+
+const STYLE = `
+#kit { position: fixed; inset: 0; z-index: 50; overflow: auto; padding: 24px 16px 48px; background: var(--bg); color: var(--fg); font-family: var(--f-body); }
+#kit h2 { margin: 28px 0 12px; font-size: 15px; }
+#kit h2:first-child { margin-top: 0; }
+#kit .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+#kit .step { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: var(--fg2); }
+#kit button.mini { width: 30px; height: 30px; border-radius: 15px; border: 0; background: var(--card); color: var(--fg); font: inherit; }
+`;
+
+function tile(props, size) {
+  const el = document.createElement('hp-device-tile');
+  Object.assign(el, props);
+  if (size) {
+    el.style.width = `${size[0]}px`;
+    el.style.height = `${size[1]}px`;
+  }
+  return el;
+}
+
+function section(kit, id, title) {
+  const h = document.createElement('h2');
+  h.textContent = title;
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.dataset.kit = id;
+  kit.append(h, row);
+  return row;
+}
+
+function labelled(el, text) {
+  const wrap = document.createElement('div');
+  wrap.className = 'step';
+  wrap.append(el, text);
+  return wrap;
+}
+
+function stepper() {
+  const wrap = document.createElement('span');
+  wrap.slot = 'controls';
+  wrap.style.display = 'inline-flex';
+  wrap.style.gap = '6px';
+  for (const label of ['−', '+']) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mini';
+    b.textContent = label;
+    b.setAttribute('aria-label', label === '+' ? 'Warmer' : 'Cooler');
+    b.addEventListener('click', () => window.kit.events.push({type: 'control', label}));
+    wrap.append(b);
+  }
+  return wrap;
+}
+
+/** Draws the kit over `panel`'s frame and returns its element. */
+export async function mountKit(panel) {
+  await panel.updateComplete;
+  await customElements.whenDefined('hp-device-tile');
+  const app = panel.shadowRoot.querySelector('.app');
+  const kit = document.createElement('div');
+  kit.id = 'kit';
+  const style = document.createElement('style');
+  style.textContent = STYLE;
+  kit.append(style);
+  window.kit = {events: []};
+  for (const type of ['tile-tap', 'level-input', 'level-change'])
+    kit.addEventListener(type, e => window.kit.events.push({type, id: e.target.id, level: e.detail?.level}));
+
+  // sizes: where the tile gives up its controls (under 230 px tall), its object (under 180 wide) and its kind line (under 130 tall)
+  const sizes = section(kit, 'sizes', 'Sizes');
+  for (const [w, h] of [
+    [120, 120],
+    [150, 150],
+    [175, 175],
+    [179, 229],
+    [180, 230],
+    [200, 200],
+    [200, 240],
+    [340, 170],
+    [175, 340],
+  ]) {
+    const t = tile(
+      {
+        kind: 'Lights · 4 bulbs',
+        name: 'Living room',
+        state: '64 %',
+        tone: 'light',
+        active: true,
+        level: 0.64,
+        object: 'lamp',
+        acts: true,
+        slide: true,
+      },
+      [w, h],
+    );
+    t.dataset.size = `${w}x${h}`;
+    t.append(stepper());
+    sizes.append(labelled(t, `${w} × ${h}`));
+  }
+
+  // tones: each on, with the thing that wears it
+  const tones = section(kit, 'tones', 'Tones');
+  for (const [tone, object, name, state] of TONES) {
+    const t = tile({name, state, tone, active: tone !== 'neutral', object}, [200, 200]);
+    t.dataset.tone = tone;
+    tones.append(labelled(t, tone));
+  }
+
+  // states: at rest, on, a level, a look, unavailable, and words that do not fit
+  const states = section(kit, 'states', 'States');
+  const STATES = [
+    ['rest', {name: 'Front door', state: 'Unlocked', tone: 'ok', object: 'door', acts: true}],
+    ['on', {name: 'Front door', state: 'Locked', tone: 'ok', active: true, object: 'door', acts: true}],
+    [
+      'level',
+      {name: 'Reading lamp', state: '64 %', tone: 'light', active: true, level: 0.64, object: 'lamp', slide: true},
+    ],
+    ['level at rest', {name: 'Reading lamp', state: 'Off', tone: 'light', level: 0, object: 'lamp', slide: true}],
+    ['attention', {name: 'Garage', state: 'Open', tone: 'warn', attention: true, object: 'garage', acts: true}],
+    ['attention, no tone', {name: 'Basement', state: 'Leak', attention: true, object: 'plug'}],
+    [
+      'unavailable',
+      {
+        name: 'Hallway',
+        state: 'Off',
+        tone: 'light',
+        active: true,
+        object: 'ceilingLight',
+        acts: true,
+        unavailable: true,
+      },
+    ],
+    [
+      'long words',
+      {
+        kind: 'Heating · Living room and the whole of the hall',
+        name: 'The thermostat in the long hallway',
+        state: 'Heating to 21.5°',
+        tone: 'heat',
+        active: true,
+        object: 'thermostat',
+      },
+    ],
+  ];
+  for (const [label, props] of STATES) {
+    const t = tile(props, [200, 200]);
+    t.dataset.state = label;
+    states.append(labelled(t, label));
+  }
+
+  // the object set: the kind line is each drawing's own word
+  const objects = section(kit, 'objects', 'Objects');
+  for (const object of OBJECTS) {
+    const t = tile({name: object, state: 'On', tone: 'light', active: true, object}, [200, 200]);
+    t.dataset.object = object;
+    objects.append(labelled(t, object));
+  }
+
+  // one to slide: its owner sets the level it is told, as a subject would
+  const slide = section(kit, 'slide', 'Slide');
+  const slider = tile(
+    {
+      kind: 'Light',
+      name: 'Office',
+      state: '40 %',
+      tone: 'light',
+      active: true,
+      level: 0.4,
+      object: 'lamp',
+      acts: true,
+      slide: true,
+    },
+    [220, 170],
+  );
+  slider.id = 'slide-tile';
+  const say = e => {
+    slider.level = e.detail.level;
+    slider.state = `${Math.round(e.detail.level * 100)} %`;
+  };
+  slider.addEventListener('level-input', say);
+  slider.addEventListener('level-change', say);
+  slide.append(slider);
+
+  app.append(kit);
+  // the tiles draw as soon as the object set arrives
+  await Promise.all([...kit.querySelectorAll('hp-device-tile')].map(t => t.updateComplete));
+  return kit;
+}

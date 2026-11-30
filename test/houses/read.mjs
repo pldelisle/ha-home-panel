@@ -170,14 +170,55 @@ function historyOf(now, ids) {
   );
 }
 
+/** The start of the local day `day` days after `now`'s (a day of a change of offset is 23 or 25 hours, so each day is found anew). */
+const dayFrom = (now, day, timeZone) => dayStart(dayStart(now, timeZone) + day * 864e5 + 12 * 36e5, timeZone);
+
+/** The local date (`2026-11-08`) of instant `t` in `timeZone`, as Home Assistant writes an all-day event or a due date. */
+const localDate = (t, timeZone) => new Intl.DateTimeFormat('en-CA', {timeZone}).format(t);
+
+/**
+ * A calendar's events as `calendar/event/subscribe` pushes them (`{events}`): those that end after `start` and begin before
+ * `end`, by start, a timed one with ISO instants and an all-day one with local dates.
+ */
+function calendarEvents(events, msg, now, timeZone) {
+  const from = Date.parse(msg.start),
+    to = Date.parse(msg.end);
+  return events
+    .map(({summary, day, at, hours, allDay}, i) => {
+      const t0 = dayFrom(now, day, timeZone),
+        start = allDay ? t0 : t0 + at[0] * 36e5 + at[1] * 6e4,
+        end = allDay ? dayFrom(now, day + 1, timeZone) : start + hours * 36e5;
+      return {start, end, summary, allDay, uid: `${msg.entity_id}-${i}`};
+    })
+    .filter(e => e.end > from && e.start < to)
+    .sort((a, b) => a.start - b.start)
+    .map(({start, end, summary, allDay, uid}) => ({
+      start: allDay ? localDate(start, timeZone) : new Date(start).toISOString(),
+      end: allDay ? localDate(end, timeZone) : new Date(end).toISOString(),
+      summary,
+      description: null,
+      location: null,
+      uid,
+      recurrence_id: null,
+      rrule: null,
+    }));
+}
+
+/** A to-do list's items as `todo/item/list` answers and `todo/item/subscribe` pushes them, with `dueDay` read into a local date. */
+const todoItems = (items, now, timeZone) =>
+  items.map(({dueDay, ...item}) =>
+    dueDay === undefined ? item : {...item, due: localDate(dayFrom(now, dueDay, timeZone) + 12 * 36e5, timeZone)},
+  );
+
 /**
  * Reads `house` at the instant `now` (milliseconds), with local wall-clock markers resolved in `timeZone` (the host's
  * zone when undefined). Options: `frenchAreas` renames the areas as a French-speaking household does; `automations`
  * replaces the house's own list. Returns `{states, entities, devices, areas}` and the replies of the websocket calls the
- * panel makes against the registry and the recorder: `ws(msg)` answers a message the way the harness always has.
+ * panel makes against the registry and the recorder: `ws(msg)` answers a message the way the harness always has, and
+ * `subscription(msg)` is the first message a subscription hears (the calendars' events, the to-do lists' items), or null.
  */
 /**
- * @param {{states: object, entities: object, devices: object, areas: object, automations: any[]}} house
+ * @param {{states: object, entities: object, devices: object, areas: object, automations: any[], calendars?: object, todos?: object}} house
  * @param {{now: number, timeZone?: string, frenchAreas?: boolean, automations?: any[]}} options
  */
 export function readHouse(house, {now, timeZone, frenchAreas = false, automations = house.automations} = {}) {
@@ -197,6 +238,11 @@ export function readHouse(house, {now, timeZone, frenchAreas = false, automation
     'history/history_during_period': m => historyOf(now, m.entity_ids ?? []),
     camera_thumbnail: () => ({}),
     'lovelace/resources': () => [],
+    'todo/item/list': m => ({items: todoItems(house.todos?.[m.entity_id] ?? [], now, timeZone)}),
+  };
+  const pushes = {
+    'calendar/event/subscribe': m => ({events: calendarEvents(house.calendars?.[m.entity_id] ?? [], m, now, timeZone)}),
+    'todo/item/subscribe': m => ({items: todoItems(house.todos?.[m.entity_id] ?? [], now, timeZone)}),
   };
   return {
     states,
@@ -207,5 +253,7 @@ export function readHouse(house, {now, timeZone, frenchAreas = false, automation
     types: Object.keys(replies),
     /** the reply to a registry or recorder message; `{}` for a type the house does not answer */
     ws: msg => (Object.hasOwn(replies, msg.type) ? replies[msg.type](msg) : {}),
+    /** the first message a subscription hears, for the types the house pushes; null for any other */
+    subscription: msg => (Object.hasOwn(pushes, msg.type) ? pushes[msg.type](msg) : null),
   };
 }

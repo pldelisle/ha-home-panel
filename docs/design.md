@@ -42,8 +42,8 @@ What the old rule protected stays protected:
 **This departs from Apple's Human Interface Guidelines on purpose.** The HIG (Materials) says "Don't use Liquid Glass in the content layer", and the panel
 did not until the owner approved the v3 sketches on 2026-11-30 (ADR 0042 holds the reasons and the costs). The strength is the Blur setting's:
 Live (the backdrop blur above), Light (a pre-blurred copy of the wallpaper under the fill, no backdrop filter) and Off (solid); the setting and the
-wallpaper are spec 30's A3. **Material is not affected**: its surfaces stay tonal and opaque (ADR 0037), and `glass.css` draws nothing for it or with
-glass off, where a surface that carries the class is the solid card or well.
+wallpaper are spec 30's A3. **Material is not affected**: its surfaces stay tonal and opaque (ADR 0037), and `glass.css` draws no fill, blur, rim, lift or wash for it, and no fill, blur, rim or lift with
+glass off, where a surface that carries the class is the solid card or well (with the wash over it, except under Material).
 
 - The rail and the phone's tab bar draw as an iPadOS tab bar: every section in grey (`--fg2`), the chosen one in the one blue
   (`--nav-sel-fg`), icon and label alike, on a darker neutral fill (`--nav-sel-bg`). A section never colours the navigation.
@@ -74,6 +74,15 @@ A card in a sheet or a compact pane takes `--shape-card-compact`.
   history, the Automations list); a tile that acts and opens nothing (a scene, a bulb) has none, and a light tile is two sibling
   buttons, the row that opens the room and the bulb that switches it, never one inside the other.
 - Nested shapes take the smaller radius: card 26 (22 with glass off), then wells and controls 16, then icon squares 10–12.
+
+## A room card and its picture
+
+A room is a card with a photograph behind it, `<hp-room-card>` (`src/ui/room-card.ts`, spec 30, A5). Home and the Rooms list draw one for each room.
+
+- **The picture comes from, in order:** `rooms[].image` in the config (found through the room's thermostat, which says its area), the area's own picture in Home Assistant (`areas[].picture`, no setting needed), then none (a `/local` picture is loaded at its full size, so the configuration reference asks for about 600 px wide; `roomPicture`, `src/core/room-picture.ts`). With none, or when the picture does not load, the card takes the glass surface and the room's icon, large and quiet in a corner, with the page's own text colours.
+- **Text on a photograph always has a veil.** The picture is `object-fit: cover`, lazy-loaded and decoration (`alt=""`); a dark gradient (`--room-veil`) is held under the text at the top and the bottom and fades out past it, so white text (`--room-ink`) holds its contrast on a pale picture. More Contrast makes the veil stronger. This is the one place text is white in both themes, since it sits on a photograph and never on the page.
+- **What it says:** the name in bold, the readings the room's subjects give over it (`room.chip`, ADR 0039: "21°", "45 %"), and capsules along the bottom (lights, blinds, heating) of dark glass, `--room-capsule-bg` with a `--room-capsule-blur` blur; a capsule over a pale surface is a well, `--card2`. Under Reduce Transparency a capsule is solid.
+- **A tap goes to one place, the room view,** so the whole card is one `<button>` with a plain `›` at its top right (see "Three surfaces"). Its accessible name is its text, the name first, then the readings and the capsules: the picture adds nothing a person who cannot see it needs.
 
 ## Shape and motion
 
@@ -130,6 +139,20 @@ value, so a second design language can redefine the set in one place. No rule wr
   `inherit`) stays as it is: it is geometry, not design.
 - A new rule picks the token for what the element is, never one that merely has the right number; a role with no token yet gets a
   new one in `tokens.css`, with the test as the guard.
+
+## The device tile
+
+**A device is drawn by `<hp-device-tile>` and by nothing else** ([ADR 0044](adr/0044-one-device-tile.md), spec 30 ticket A4). A subject passes a view model (`kind`, `name`, `state`, `tone`, `active`, `attention`, `level`, `object`, `unavailable`, and `icon`, `acts`, `slide`), may fill the slots `controls` and `aside`, and never styles the tile: a feature's stylesheet does not select into it. A well that only shows a figure (`.tile` as a `<div>`) is not a device and is not changed.
+
+- **One anatomy.** A rounded-square badge with the icon at the top left, the aside (small capsules) at the top right, the kind line over the name in bold, the state large at the bottom left, a drawn object at the bottom right, and a wash behind it all. The state is always a word on the tile: colour never carries it alone, and the accessible name holds the name and the state ("Front door, Locked").
+- **It sizes itself.** The tile is `container-type: size`; its type, padding and badge are numbers of `cqmin` with pixel floors (`--tile-*` in `tokens.css`), so one element is a phone's small square and a tablet's wide tile. It gives up its controls under 230 px of height, its object under 180 px of width and its kind line under 130 px of height, never its name or its state.
+- **The wash shows the state or the level.** At rest there is none. When `active` or `attention` is set, a tile with a `level` takes a fill from the left sized to it, and any other takes a 135 degree gradient; both are the tone's colour (`--tile-wash-<tone>`; the tones are the subjects' own and `ok`, `warn` and `bad`). The element sets `--hp-tone` and `--hp-wash` for the glass recipe (ADR 0042) and `--hp-surface-tone` for what draws inside it. An unreachable device is neutral, says "Unavailable" and refuses the tap and the slide.
+- **It acts as what it is.** A `<button>` when a tap acts (`acts`): an overlay that holds no content, so the owner's controls are not inside a button, and a tap says `tile-tap`. A press that moves 10 px is no tap; a vertical move is the page's. When `slide` is set a sideways slide sets the level (`level-input` while it moves, `level-change` when the hand ends) and the tile is also a focusable `slider` with the arrow keys, the page keys, Home and End. The owner holds the level and gives it back.
+- **The objects are the panel's own drawings.** Nineteen, in one style (three-quarter view, soft shading, no outlines), as inline SVG in one lazy chunk (`src/ui/objects/`), each part in one of five steps of a light or a dark surface and the part that lights (a lamp's bulb, a screen) in the tone's glow. GlassHome's pictures are not used.
+- **Each design draws it its own way.** Liquid Glass draws the tile on the glass of the content layer with the wash above; Material draws a tonal container (neutral at rest, primary container when active, error container when it needs a look), the object, a thin track in place of the fill, and no wash, rim or blur.
+- **A state change crossfades**; under Reduce Motion it swaps.
+
+Why: one anatomy is learned once (HIG, Consistency); the state in words and a name that holds it is HIG, Accessibility; a tile that is a button, or a slider, says what it is. Enforced by `test/unit/ui/device-tile-view.test.ts` and `tile-slide.test.ts` (the rules), `test/e2e/device-tile.spec.ts` on the harness's kit page (`harness.html?kit=1`: every size, tone, state and object) and its baselines in `test/e2e/visual/device-tile.spec.ts`.
 
 ## Telling the person what a tap does
 

@@ -1,0 +1,334 @@
+// <hp-device-tile>: the one tile that draws a device (ADR 0044), in its own shadow root: a badge, the kind over the name, the state large, a drawn object
+// and a wash that shows the state or the level, with the slots `controls` and `aside`. It is a button when a tap acts and a slider when a slide sets a level.
+// Pattern: humble object (Meszaros, xUnit Test Patterns; Feathers, The Humble Dialog Box) over the pure `tileView` and `tile-slide`: it draws what they
+// return, forwards pointer positions and keys to them, and tells its owner by `tile-tap`, `level-input` and `level-change` (Lit docs, Events); the owner holds
+// the model and the level (a controlled component). The object set is one lazy chunk (ADR 0041), asked for the first time a tile has an object to draw.
+// Must not: send a command, hold the level past a slide, know what a device is (a subject's provider and model do), or be styled by a feature (it passes a model).
+import {ContextConsumer} from '@lit/context';
+import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
+import {ifDefined} from 'lit/directives/if-defined.js';
+import {keyed} from 'lit/directives/keyed.js';
+import {styleMap} from 'lit/directives/style-map.js';
+import {unsafeSVG} from 'lit/directives/unsafe-svg.js';
+import {en} from '../core/i18n/en.ts';
+import type {Translate} from '../core/i18n/messages.ts';
+import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
+import {storeContext} from './contexts.ts';
+import {tileView, type Tone} from './device-tile-view.ts';
+import {ico, type IconName} from './icons.ts';
+import type {ObjectKey} from './object-keys.ts';
+import {common, glass} from './styles/index.ts';
+import {forShadow} from './styles/host.ts';
+import {levelByKey, move, press, release, type Gesture} from './tile-slide.ts';
+import tileOwn from './device-tile.element.css?inline';
+
+/** What the tile says when its level moves: the level now, 0 to 1. `level-input` is every step of a slide or a key; `level-change` is the one a hand ends on. */
+export interface LevelDetail {
+  level: number;
+}
+
+const IDLE: Gesture = {phase: 'idle'};
+
+// the object set is fetched once, the first time any tile has an object; every later tile draws it at once
+type Drawings = Readonly<Record<ObjectKey, string>>;
+let drawings: Drawings | undefined;
+let loading: Promise<void> | undefined;
+const loadDrawings = (): Promise<void> =>
+  (loading ??= import('./objects/objects.ts').then(
+    set => {
+      drawings = set.DRAWINGS;
+    },
+    (error: unknown) => {
+      loading = undefined;
+      throw error;
+    },
+  ));
+
+// the words a tile says before the store's catalog reaches it: the English catalog's own, which has no placeholder
+const english: Translate = key => en[key];
+
+export class HpDeviceTile extends LitElement {
+  static override properties = {
+    kind: {},
+    name: {},
+    state: {},
+    tone: {reflect: true},
+    active: {type: Boolean, reflect: true},
+    attention: {type: Boolean, reflect: true},
+    level: {type: Number},
+    object: {reflect: true},
+    unavailable: {type: Boolean, reflect: true},
+    icon: {},
+    acts: {type: Boolean, reflect: true},
+    slide: {type: Boolean, reflect: true},
+  };
+  /** The small line over the name ("Door", "Lights · 4 bulbs"), already in the panel's language; the object's own word when left out. */
+  declare kind: string | undefined;
+  declare name: string;
+  /** The state or the value, shown large and always. */
+  declare state: string;
+  /** The colour the tile takes when it is active or needs a look. */
+  declare tone: Tone;
+  /** On, open or running. */
+  declare active: boolean;
+  /** Needs a look. */
+  declare attention: boolean;
+  /** 0 to 1, or undefined for a tile with none: the wash is a fill from the left, and a slide sets it. */
+  declare level: number | undefined;
+  /** A drawing of the thing itself: a key of the object set. */
+  declare object: ObjectKey | undefined;
+  /** The device cannot be reached: the tile says so, refuses the tap and the slide. */
+  declare unavailable: boolean;
+  /** The badge's icon; the object's when left out. */
+  declare icon: IconName | undefined;
+  /** A tap acts: the tile is a `<button>`, and says `tile-tap`. */
+  declare acts: boolean;
+  /** A sideways slide sets `level`: the tile is also a `slider`, with the arrow keys. */
+  declare slide: boolean;
+
+  // The host is a size container, a square when its layout gives it no height (device-tile.element.css); the shell's appearance reaches it as host attributes.
+  static override styles = [common, glass, unsafeCSS(forShadow(tileOwn))];
+
+  private store: {t: Translate} | undefined;
+  private gesture: Gesture = IDLE;
+  // the level a slide shows while the finger is down, so the fill follows it before the owner answers
+  private dragLevel: number | undefined;
+  // the press moved past the slop: the click that follows is no tap
+  private noTap = false;
+  // the state a new one replaces, drawn fading out beside it
+  private was: string | undefined;
+
+  constructor() {
+    super();
+    // data-theme, design, compact and glass come from the shell as host attributes the rules test
+    new AppearanceConsumer(this);
+    new ContextConsumer(this, {
+      context: storeContext,
+      subscribe: false,
+      callback: store => {
+        this.store = store;
+        this.requestUpdate();
+      },
+    });
+    this.name = '';
+    this.state = '';
+    this.tone = 'neutral';
+    this.active = false;
+    this.attention = false;
+    this.unavailable = false;
+    this.acts = false;
+    this.slide = false;
+  }
+
+  private get words(): Translate {
+    return this.store?.t ?? english;
+  }
+
+  private view() {
+    return tileView(
+      {
+        kind: this.kind,
+        name: this.name,
+        state: this.state,
+        tone: this.tone,
+        active: this.active,
+        attention: this.attention,
+        level: this.dragLevel ?? this.level,
+        object: this.object,
+        unavailable: this.unavailable,
+        icon: this.icon,
+        acts: this.acts,
+        slide: this.slide,
+      },
+      this.words,
+    );
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    const v = this.view();
+    this.style.setProperty('--tile-glow', v.tone === 'neutral' ? 'var(--o-off)' : `var(--tile-glow-${v.tone})`);
+    // a tile whose drawing cannot be fetched stays without its object (the rest of it is complete) and asks again on its next update
+    if (this.object && !drawings)
+      loadDrawings().then(
+        () => this.requestUpdate(),
+        () => undefined,
+      );
+    // the old state fades out beside the new one, unless the household asked for less motion
+    const before = changed.get('state');
+    if (this.hasUpdated && before && !this.reduceMotion()) this.was = before;
+  }
+
+  private reduceMotion(): boolean {
+    return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  protected override render() {
+    const v = this.view();
+    const group = !v.tappable && !v.slidable;
+    const percent = v.percent;
+    // the glass recipe's knobs (ADR 0042), on the surface itself because a knob does not inherit: the tone, and its diagonal wash, strong when the tile is
+    // lit and absent at rest; a level's fill is the tile's own (`.wash.fill`, painted from the recipe's `--hp-surface-tone`)
+    const knobs = {
+      '--hp-tone': v.tone === 'neutral' ? 'transparent' : `var(--tile-wash-${v.tone})`,
+      '--hp-wash': v.wash.shape === 'diagonal' ? '100%' : '0%',
+    };
+    return html`<div
+      class="dt hp-glass ${v.lit ? 'lit' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${
+        this.gesture.phase === 'sliding' ? 'sliding' : ''
+      }"
+      style=${styleMap(knobs)}
+      role=${ifDefined(group ? ('group' as const) : undefined)}
+      aria-label=${group ? v.label : nothing}
+      aria-description=${group && v.kind ? v.kind : nothing}
+      @pointerdown=${this.onDown}
+      @pointermove=${this.onMove}
+      @pointerup=${this.onUp}
+      @pointercancel=${this.onUp}
+    >
+      ${
+        v.wash.shape === 'fill'
+          ? html`<div class="wash fill" style=${styleMap({'--fill': String(v.wash.fraction)})}></div>`
+          : nothing
+      }
+      <div class="dt-head">
+        <span class="badge" aria-hidden="true">${ico(v.icon, 22)}</span>
+        <span class="aside"><slot name="aside"></slot></span>
+      </div>
+      <div class="who" aria-hidden="true">
+        ${v.kind ? html`<span class="kind">${v.kind}</span>` : nothing}<span class="name">${v.name}</span>
+      </div>
+      <div class="controls"><slot name="controls"></slot></div>
+      <div class="dt-foot" aria-hidden="true">
+        <span class="state"
+          >${keyed(v.state, html`<span class="now ${this.was === undefined ? '' : 'swap'}">${v.state}</span>`)}${
+            this.was === undefined
+              ? nothing
+              : html`<span class="now was" @animationend=${this.endSwap}>${this.was}</span>`
+          }</span
+        >
+      </div>
+      ${
+        this.object && drawings
+          ? html`<svg class="obj" viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+              ${unsafeSVG(drawings[this.object])}
+            </svg>`
+          : nothing
+      }
+      ${
+        percent !== undefined
+          ? html`<div class="track" style=${styleMap({'--fill': String(percent / 100)})} aria-hidden="true"></div>`
+          : nothing
+      }
+      ${
+        this.acts
+          ? html`<button
+              type="button"
+              class="tap"
+              aria-label=${v.label}
+              aria-description=${v.kind || nothing}
+              aria-disabled=${v.tappable ? 'false' : 'true'}
+              @click=${this.onClick}
+            ></button>`
+          : nothing
+      }
+      ${
+        v.slidable
+          ? html`<div
+              class="slider"
+              role="slider"
+              tabindex="0"
+              aria-label=${v.name}
+              aria-orientation="horizontal"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow=${percent ?? 0}
+              aria-valuetext=${v.state}
+              @keydown=${this.onKey}
+            ></div>`
+          : nothing
+      }
+    </div>`;
+  }
+
+  private readonly endSwap = (): void => {
+    this.was = undefined;
+    this.requestUpdate();
+  };
+
+  // A press on the owner's controls or the aside is theirs, not the tile's.
+  private ownedBySlot(e: Event): boolean {
+    const origin = e.composedPath()[0];
+    return origin instanceof Element && origin.closest('[slot]')?.parentElement === this;
+  }
+
+  private readonly onDown = (e: PointerEvent): void => {
+    const v = this.view();
+    if ((!v.tappable && !v.slidable) || (e.pointerType === 'mouse' && e.button !== 0) || this.ownedBySlot(e)) return;
+    this.noTap = false;
+    this.gesture = press(e.clientX, e.clientY, v.level ?? 0);
+  };
+
+  private readonly onMove = (e: PointerEvent): void => {
+    if (this.gesture.phase === 'idle') return;
+    const before = this.gesture.phase;
+    const m = move(this.gesture, e.clientX, e.clientY, this.clientWidth);
+    this.gesture = m.gesture;
+    if (m.tapCancelled) this.noTap = true;
+    if (m.gesture.phase !== 'sliding') return;
+    // a slide that nobody may set is only a cancelled tap
+    if (!this.view().slidable) return;
+    if (before === 'pressed') {
+      // the finger stays on the tile wherever it goes, and the page keeps its vertical scroll (touch-action)
+      (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      this.requestUpdate();
+    }
+    if (m.level !== undefined && m.level !== this.dragLevel) {
+      this.dragLevel = m.level;
+      this.emit('level-input', m.level);
+      this.requestUpdate();
+    }
+  };
+
+  private readonly onUp = (): void => {
+    const done = release(this.gesture);
+    this.gesture = IDLE;
+    const level = this.dragLevel;
+    this.dragLevel = undefined;
+    if (done.change && level !== undefined) this.emit('level-change', level);
+    this.requestUpdate();
+  };
+
+  // The button turns Enter and Space into a click as well, which no press moved: a tap. A click after a slide is no tap.
+  private readonly onClick = (e: Event): void => {
+    e.stopPropagation();
+    if (this.noTap || !this.view().tappable) return;
+    this.dispatchEvent(new CustomEvent('tile-tap', {bubbles: true, composed: true}));
+  };
+
+  private readonly onKey = (e: KeyboardEvent): void => {
+    const v = this.view();
+    if (!v.slidable || e.altKey || e.ctrlKey || e.metaKey) return;
+    const next = levelByKey(v.level ?? 0, e.key);
+    if (next === null) return;
+    e.preventDefault();
+    this.emit('level-input', next);
+    this.emit('level-change', next);
+  };
+
+  private emit(name: 'level-input' | 'level-change', level: number): void {
+    this.dispatchEvent(new CustomEvent<LevelDetail>(name, {bubbles: true, composed: true, detail: {level}}));
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'hp-device-tile': HpDeviceTile;
+  }
+  interface HTMLElementEventMap {
+    'tile-tap': CustomEvent<void>;
+    'level-input': CustomEvent<LevelDetail>;
+    'level-change': CustomEvent<LevelDetail>;
+  }
+}
+
+if (!customElements.get('hp-device-tile')) customElements.define('hp-device-tile', HpDeviceTile);

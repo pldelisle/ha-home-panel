@@ -123,6 +123,10 @@
   --shape-card: 22px;
   --shape-stat-tile: 20px;
   --shape-card-compact: 18px;
+  /* the device tile (<hp-device-tile>, spec 30): its corner, a phone's, and the square its icon sits on */
+  --shape-tile: var(--glass-radius);
+  --shape-tile-compact: var(--glass-radius-phone);
+  --shape-tile-badge: 14px;
   /* inside a card: a well shows a value, a control is tapped (the same size today, two roles for a language that tells them apart) */
   --shape-well: 16px;
   --shape-control: 16px;
@@ -206,6 +210,18 @@
   --focus-color: var(--c-home);
   --focus-width: 2px;
   --focus-offset: 2px;
+  /* the room card with a picture (spec 30, A5): white text on a dark veil at the top and the bottom of the picture, held solid under the text and
+     faded out past it, and capsules of dark glass; the same in light and dark, since the text sits on a photograph and never on the page */
+  --room-ink: #ffffff;
+  --room-veil: rgba(8, 9, 12, 0.55);
+  --room-veil-hold: 40px;
+  --room-veil-fade: 104px;
+  --room-veil-strong: rgba(8, 9, 12, 0.82);
+  --room-placeholder: #2b2a28;
+  --room-capsule-bg: rgba(20, 20, 24, 0.45);
+  --room-capsule-solid: rgba(20, 20, 24, 0.78);
+  --room-capsule-blur: 12px;
+  --room-height: 168px;
 }
 .app[data-theme='dark'] {
   --wp-dawn-base: #17151b;
@@ -382,6 +398,9 @@
   --shape-card: var(--shape-extra-large);
   --shape-stat-tile: var(--shape-large);
   --shape-card-compact: var(--shape-large-increased);
+  --shape-tile: var(--shape-extra-large);
+  --shape-tile-compact: var(--shape-extra-large);
+  --shape-tile-badge: var(--shape-large-increased);
   --shape-well: var(--shape-medium);
   --shape-control: var(--shape-large);
   --shape-switch: var(--shape-full);
@@ -624,4 +643,46 @@
 .app {
   --sidebar-w: 280px;
   --sidebar-w-collapsed: 72px;
+}
+/* The device tile (<hp-device-tile>, spec 30 ticket A4, docs/design.md "The device tile"). A size is a number of `cqmin`, a hundredth of the tile's
+   short side, with a pixel floor under it, so one element is a phone's small square and a tablet's wide tile. The numbers are the approved sketch's at a
+   tile 200 px square, the size where the object first shows (spec 30: it goes under 180 px of width): the badge 42 px is 21, the kind line 11.5 px is 5.75, the
+   name 15 px is 7.5, the state 30 px is 15 and the padding and the object's inset (12 to 14 px) are 6.5; the same numbers give a phone's two-column tile of
+   175 px its 36 px badge and its 26 px state, and the floors keep a smaller tile legible. The wash of a tone is the sketch's
+   (light on, heating, closed or locked, open, a car charging) or, for the tones the sketches do not colour, chosen here to sit with them; the glow is
+   the same colour opaque, for the badge and for the part of a drawing that lights. Both designs read the same values: Material draws no wash. */
+.app {
+  --tile-pad: 6.5;
+  --tile-pad-min: 10px;
+  --tile-badge: 21;
+  --tile-badge-min: 36px;
+  --tile-kind: 5.75;
+  --tile-kind-min: 11px;
+  --tile-name: 7.5;
+  --tile-name-min: 13px;
+  --tile-state: 15;
+  --tile-state-min: 22px;
+  --tile-object: 36;
+  /* the ink on a lit badge: dark on every glow, at 3:1 or more for an icon */
+  --tile-ink: #22201e;
+  --tile-wash-light: rgba(245, 170, 60, 0.45);
+  --tile-wash-heat: rgba(220, 100, 50, 0.38);
+  --tile-wash-ok: rgba(60, 160, 100, 0.32);
+  --tile-wash-warn: rgba(230, 120, 60, 0.35);
+  --tile-wash-car: rgba(30, 150, 120, 0.34);
+  --tile-wash-energy: rgba(212, 170, 60, 0.36);
+  --tile-wash-security: rgba(90, 110, 200, 0.34);
+  --tile-wash-air: rgba(70, 160, 200, 0.34);
+  --tile-wash-media: rgba(150, 90, 200, 0.34);
+  --tile-wash-bad: rgba(210, 70, 70, 0.4);
+  --tile-glow-light: #f5aa3c;
+  --tile-glow-heat: #e0643a;
+  --tile-glow-ok: #3ca064;
+  --tile-glow-warn: #e6783c;
+  --tile-glow-car: #1e9678;
+  --tile-glow-energy: #d4aa3c;
+  --tile-glow-security: #5a6ec8;
+  --tile-glow-air: #46a0c8;
+  --tile-glow-media: #965ac8;
+  --tile-glow-bad: #d24646;
 }

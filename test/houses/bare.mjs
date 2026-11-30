@@ -55,4 +55,7 @@ export const user = {name: 'Alex Example', is_admin: true};
 export const services = {adaptive_lighting: {}};
 /** The automations the Automations tab lists: none in the bare house. */
 export const automations = [];
-export const house = {states, entities, devices, areas, automations, config, user, services};
+/** The calendars' events and the to-do lists' items: none in the bare house. */
+export const calendars = {};
+export const todos = {};
+export const house = {states, entities, devices, areas, automations, calendars, todos, config, user, services};

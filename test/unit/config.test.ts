@@ -105,6 +105,21 @@ test('rooms: the configured list, in order, with names, icons and sensor overrid
   expect(c.rooms[0].temp).toBe('sensor.kids_temp');
 });
 
+test('rooms: an image is the room card’s picture, trimmed; none or a blank one is null', () => {
+  const c = resolveConfig(
+    {
+      rooms: [
+        {climate: 'climate.bedroom', image: ' /local/rooms/bedroom.webp '},
+        'climate.garage',
+        {climate: 'climate.x', image: ''},
+      ],
+    },
+    states,
+  );
+  expect(c.rooms.map(r => r.image)).toStrictEqual(['/local/rooms/bedroom.webp', null, null]);
+  expect(c.rooms.map(r => r.explicitIcon)).toStrictEqual([null, null, null]);
+});
+
 test('people: configured names, else person entities by first name', () => {
   expect(resolveConfig({}, states).people).toStrictEqual(['Alex', 'Sam']);
   expect(resolveConfig({people: 'Jo'}, states).people).toStrictEqual(['Jo']);

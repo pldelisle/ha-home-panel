@@ -5,8 +5,8 @@
    `src/styles/globals.css` of that package); the rules are written for this panel's tokens and are not copied.
    Pattern: custom properties registered with @property and `inherits: false` (MDN, CSS Properties and Values API), so a surface inside a surface never takes
    its parent's tint; a child that needs the tone reads `--hp-surface-tone`, an ordinary inheriting mirror the surface sets.
-   Must not: hold a value (every colour, size and strength is a `--glass-*` token in tokens.css), draw anything for Material or with glass off (every rule below
-   sits under `.app.gl`; a surface that carries the class draws the solid card or well there), or blur a surface that sits inside another.
+   Must not: hold a value (every colour, size and strength is a `--glass-*` token in tokens.css), draw the fill, blur, rim or lift for Material or with glass off (those rules sit under `.app.gl`;
+   a surface that carries the class is the solid card or well there, with the wash over it except under Material, which draws no wash), or blur a surface that sits inside another.
 
    HOW AN ELEMENT TAKES THE RECIPE
    1. Adopt the sheet in the element's own root:  `import {glass} from '../ui/styles/index.ts'` and `static styles = [common, glass, ...]`
@@ -38,12 +38,28 @@
   inherits: false;
   initial-value: 1;
 }
-/* Where the recipe does not apply (glass off, and Material, which draws its own tonal surfaces) a surface is the solid card or well. */
+/* The wash is the recipe's under every look but Material's: a diagonal tint from the tone, absent at rest. Glass off keeps it over the solid card or
+   well (the state word is always there; the tint only says it again); with glass on it sits over the fill (below). Material draws tonal surfaces. */
+.hp-glass,
+.hp-glass-well {
+  --hp-surface-tone: var(--hp-tone, transparent);
+  --hp-wash-layer: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--hp-tone, transparent) var(--hp-wash, 0%), transparent),
+    color-mix(in srgb, var(--hp-tone, transparent) calc(var(--hp-wash, 0%) / 3), transparent)
+  );
+}
 .hp-glass {
-  background: var(--card);
+  background: var(--hp-wash-layer), var(--card);
   box-shadow: var(--shadow);
 }
 .hp-glass-well {
+  background: var(--hp-wash-layer), var(--card2);
+}
+.app[data-design='material'] .hp-glass {
+  background: var(--card);
+}
+.app[data-design='material'] .hp-glass-well {
   background: var(--card2);
 }
 .app.gl {
@@ -86,18 +102,19 @@
 }
 /* the surfaces: a card or a tile is the fill over a blur, a well is the fill alone (it sits inside a surface and tints, it does not blur).
    The frame's own `.card` takes the recipe too, with no change of markup. */
+.app.gl .card {
+  --hp-surface-tone: var(--hp-tone, transparent);
+  --hp-wash-layer: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--hp-tone, transparent) var(--hp-wash, 0%), transparent),
+    color-mix(in srgb, var(--hp-tone, transparent) calc(var(--hp-wash, 0%) / 3), transparent)
+  );
+}
 .app.gl .hp-glass,
 .app.gl .card,
 .app.gl .hp-glass-well {
-  --hp-surface-tone: var(--hp-tone, transparent);
   --hp-in-glass: 1;
-  background:
-    linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--hp-tone, transparent) var(--hp-wash, 0%), transparent),
-      color-mix(in srgb, var(--hp-tone, transparent) calc(var(--hp-wash, 0%) / 3), transparent)
-    ),
-    var(--hp-fill);
+  background: var(--hp-wash-layer), var(--hp-fill);
 }
 .app.gl .hp-glass,
 .app.gl .card {

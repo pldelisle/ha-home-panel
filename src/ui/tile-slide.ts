@@ -1,0 +1,80 @@
+// The device tile's gestures as pure functions: a press becomes a tap, a sideways slide that sets a level, or a vertical move the page keeps;
+// and the keys of its slider. Pattern: a state machine as a pure transition function (ADR 0005, the humble object): the element forwards pointer
+// positions and keys and draws what comes back, as the kit's `seg-keys.ts` does for a radio group; the WAI-ARIA Authoring Practices' slider keys.
+// Must not: read an element, a pointer event or the clock, send a command (the tile's owner does, from `level-change`), or know what a level stands for.
+
+/** How far a press may move, in either direction, before it is no longer a tap (spec 30, "Gestures"). */
+export const TAP_SLOP = 10;
+
+/** What a finger on the tile is doing. */
+export type Gesture =
+  | {phase: 'idle'}
+  /** Down, not yet past the slop: a tap if it lifts here. */
+  | {phase: 'pressed'; x: number; y: number; level: number}
+  /** Sideways: the level moves with `x` from where the slide was decided. */
+  | {phase: 'sliding'; x: number; level: number}
+  /** Vertical: the page's; the tile takes no more of it. */
+  | {phase: 'paging'};
+
+export interface Moved {
+  gesture: Gesture;
+  /** The level the slide is at now; undefined when the move sets none. */
+  level: number | undefined;
+  /** The press can no longer be a tap. */
+  tapCancelled: boolean;
+}
+
+const clamp = (level: number): number => Math.min(1, Math.max(0, level));
+
+/** A finger goes down at (x, y) on a tile whose level is `level` (0 for a tile with none). */
+export const press = (x: number, y: number, level: number): Gesture => ({phase: 'pressed', x, y, level});
+
+/** The finger is at (x, y) now, on a tile `width` pixels wide. */
+export function move(gesture: Gesture, x: number, y: number, width: number): Moved {
+  switch (gesture.phase) {
+    case 'idle':
+      return {gesture, level: undefined, tapCancelled: false};
+    case 'paging':
+      return {gesture, level: undefined, tapCancelled: true};
+    case 'sliding':
+      return {
+        gesture,
+        level: width > 0 ? clamp(gesture.level + (x - gesture.x) / width) : gesture.level,
+        tapCancelled: true,
+      };
+    case 'pressed': {
+      const dx = Math.abs(x - gesture.x);
+      const dy = Math.abs(y - gesture.y);
+      if (Math.max(dx, dy) < TAP_SLOP) return {gesture, level: undefined, tapCancelled: false};
+      // a slide starts where it was decided, so the level does not jump by the slop; a tie is the page's
+      if (dx > dy)
+        return {gesture: {phase: 'sliding', x, level: gesture.level}, level: gesture.level, tapCancelled: true};
+      return {gesture: {phase: 'paging'}, level: undefined, tapCancelled: true};
+    }
+  }
+}
+
+/** The finger lifts (or the browser takes the gesture): a tap, a committed level, or neither. */
+export function release(gesture: Gesture): {tap: boolean; change: boolean} {
+  return {tap: gesture.phase === 'pressed', change: gesture.phase === 'sliding'};
+}
+
+/** The step of an arrow key and of a page key, as a fraction of the whole. */
+const STEP = 0.05;
+const PAGE = 0.1;
+const DELTA: Readonly<Record<string, number>> = {
+  ArrowRight: STEP,
+  ArrowUp: STEP,
+  ArrowLeft: -STEP,
+  ArrowDown: -STEP,
+  PageUp: PAGE,
+  PageDown: -PAGE,
+};
+
+/** The level a key on the slider asks for, or null for a key that is not the slider's. Rounded to hundredths, so a float error never reaches the owner. */
+export function levelByKey(level: number, key: string): number | null {
+  if (key === 'Home') return 0;
+  if (key === 'End') return 1;
+  const step = DELTA[key];
+  return step === undefined ? null : clamp(Math.round((level + step) * 100) / 100);
+}

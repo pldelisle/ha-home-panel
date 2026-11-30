@@ -108,17 +108,18 @@ test.describe('one blur per stack', () => {
   });
 });
 
-test.describe('where the recipe does not apply', () => {
-  for (const [id, name] of [
-    ['#outer-off', 'glass off'],
-    ['#outer-material', 'Material'],
-  ] as const) {
-    test(`${name} draws the solid card: no blur, no wash`, async ({page}) => {
-      expect(await filter(page, id)).toBe('none');
-      expect(await style(page, id, 'background-image')).toBe('none');
-      expect(await style(page, id, 'background-color')).not.toMatch(/rgba\(/); // opaque
-    });
-  }
+test.describe('where the glass does not apply', () => {
+  test('glass off draws the solid card with the wash over it: no blur', async ({page}) => {
+    expect(await filter(page, '#outer-off')).toBe('none');
+    expect(await style(page, '#outer-off', 'background-image')).toContain('linear-gradient'); // the tone's wash
+    expect(await style(page, '#outer-off', 'background-color')).not.toMatch(/rgba\(/); // opaque
+  });
+
+  test('Material draws the solid card: no blur, no wash', async ({page}) => {
+    expect(await filter(page, '#outer-material')).toBe('none');
+    expect(await style(page, '#outer-material', 'background-image')).toBe('none');
+    expect(await style(page, '#outer-material', 'background-color')).not.toMatch(/rgba\(/);
+  });
 });
 
 test.describe('solid surfaces', () => {

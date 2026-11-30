@@ -113,6 +113,17 @@ describe('CommandRunner, runHolding', () => {
     expect(store.read('tv:on', false)).toBe(false);
   });
 
+  test('holds for the command’s own ttlMs when it has one, else the overlay’s twenty seconds', async () => {
+    const {runner, store} = setup();
+    await runner.runHolding({...turnOn, holds: ['cover:pos'], ttlMs: 30_000}, 40);
+    await runner.runHolding({...turnOn, holds: ['tv:on']}, true);
+    const now = Date.now();
+    expect(store.nextExpiry()).toBeGreaterThan(now + 15_000);
+    expect(store.nextExpiry()).toBeLessThanOrEqual(now + 20_000);
+    store.release('tv:on');
+    expect(store.nextExpiry()).toBeGreaterThan(now + 25_000);
+  });
+
   test('a command that holds nothing is just sent', async () => {
     const {runner, runService} = setup();
     await expect(runner.runHolding({domain: 'd', service: 's'}, 1)).resolves.toBe(true);

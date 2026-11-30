@@ -52,9 +52,9 @@ export class CommandRunner {
     return this.runAll([cmd]);
   }
 
-  /** Shows `value` under each of the command's `holds`, then runs it: a tap that is sent at once and shows what it asked for until Home Assistant agrees. */
+  /** Shows `value` under each of the command's `holds` (for its `ttlMs` when it has one), then runs it: a tap that is sent at once and shows what it asked for until Home Assistant agrees. */
   runHolding(cmd: Command, value: unknown): Promise<boolean> {
-    for (const key of cmd.holds ?? []) this.options.overlay.hold(key, value);
+    for (const key of cmd.holds ?? []) this.options.overlay.hold(key, value, cmd.ttlMs);
     return this.run(cmd);
   }
 
