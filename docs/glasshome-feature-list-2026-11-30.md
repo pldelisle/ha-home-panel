@@ -20,8 +20,8 @@ Not read: the Reddit comments, the GitHub repositories, the Discord, and the man
 from `llms-full.txt`). In the demo, a widget's sheet could not be opened (a hold could not be simulated), and Bedroom and
 Hallway were not opened.
 
-Confidence: facts marked _(summary)_ in the first pass came through a model summary; those the second pass confirmed have lost
-the mark.
+Confidence: facts marked _(summary)_ came through a model summary of a long page in the first pass. The second pass read the
+manual's own pages and found none of them wrong, but the marks are kept where a row was not checked word for word.
 
 ## GlassHome in one paragraph
 
