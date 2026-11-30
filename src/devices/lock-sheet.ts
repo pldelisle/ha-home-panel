@@ -7,8 +7,9 @@ import {repeat} from 'lit/directives/repeat.js';
 import {LockAsker} from './lock-ask.ts';
 import {lockIds, lockSheet, readLocks, type LockInputs} from './locks.ts';
 import {LOCK_SHEET} from './sheets.ts';
-import askCss from './lock-ask.css?inline';
-import sheetOwn from './lock-sheet.element.css?inline';
+import askCss from './ask.css?inline';
+import sheetCss from './sheet.css?inline';
+import own from './lock-sheet.element.css?inline';
 import type {PanelStore} from '../core/store.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {SheetDismissEvent} from '../ui/events.ts';
@@ -21,7 +22,12 @@ export class LockSheet extends LitElement {
   /** Which lock: the id the tile asked for, bound by the pane from the sheet host's detail. */
   declare lockId: string | undefined;
 
-  static override styles = [common, unsafeCSS(forShadow(askCss)), unsafeCSS(forShadow(sheetOwn))];
+  static override styles = [
+    common,
+    unsafeCSS(forShadow(askCss)),
+    unsafeCSS(forShadow(sheetCss)),
+    unsafeCSS(forShadow(own)),
+  ];
 
   private readonly storeController = new StoreController(this, {
     ids: store => {
@@ -44,7 +50,7 @@ export class LockSheet extends LitElement {
 
   protected override willUpdate(): void {
     this.lock = this.find(this.storeController.store);
-    this.asker.check(this.lock ? [this.lock] : []);
+    this.asker.checkLocks(this.lock ? [this.lock] : []);
   }
 
   protected override render() {
@@ -61,14 +67,14 @@ export class LockSheet extends LitElement {
         @sheet-close=${this.dismiss}
       >
         <div slot="sub">${view.state}</div>
-        <div class="acts">
+        <div class="dacts">
           ${repeat(
             view.actions,
             a => a.action,
             a =>
               html`<button
                 type="button"
-                class="act"
+                class="dact"
                 data-action=${a.action}
                 ?disabled=${!a.enabled}
                 @click=${() => this.asker.act(lock, a.action)}
@@ -77,7 +83,7 @@ export class LockSheet extends LitElement {
               </button>`,
           )}
         </div>
-        ${view.battery ? html`<p class="battery">${view.battery}</p>` : nothing}
+        ${view.battery ? html`<p class="dnote">${view.battery}</p>` : nothing}
       </hp-sheet>
       ${this.asker.render()}`;
   }

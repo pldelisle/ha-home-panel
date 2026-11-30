@@ -1,0 +1,23 @@
+// What the Devices subject places (spec 31): the covers no other subject places, by area, and none before the house has been heard.
+import {describe, expect, test} from 'vitest';
+import {devicesAreas, devicesCovers, roomCovers} from '../../../../src/features/devices/inputs.ts';
+import {FULL_CFG} from '../../../e2e/houses.ts';
+import {fullHouse, storeOf} from '../media/support.ts';
+
+describe('the Devices subject’s covers', () => {
+  const store = storeOf(fullHouse, FULL_CFG);
+
+  test('every cover but the garage door, which is Security’s', () => {
+    expect(devicesCovers(store).map(c => c.id)).toEqual(['cover.living_room_blind', 'cover.bedroom_blind']);
+  });
+
+  test('a room’s, and the areas they are in', () => {
+    expect(roomCovers(store, 'bedroom').map(c => c.id)).toEqual(['cover.bedroom_blind']);
+    expect(roomCovers(store, 'garage')).toEqual([]);
+    expect(devicesAreas(store)).toEqual(['living_room', 'bedroom']);
+  });
+
+  test('nothing before the house has been heard', () => {
+    expect(devicesCovers({hass: null, config: store.config, names: store.names})).toEqual([]);
+  });
+});

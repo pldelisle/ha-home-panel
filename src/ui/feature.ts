@@ -8,9 +8,9 @@ import type {MessageKey} from '../core/i18n/en.ts';
 import type {PanelStore} from '../core/store.ts';
 import type {IconName} from './icons.ts';
 
-/** The ten subjects of the panel, in rail order. */
+/** The subjects of the panel, in rail order: the ten tabs, and Devices, which has a room part and no tab yet (spec 31, B16 adds it). */
 export type FeatureKey =
-  'home' | 'lights' | 'climate' | 'weather' | 'car' | 'energy' | 'air' | 'media' | 'cams' | 'auto';
+  'home' | 'lights' | 'climate' | 'weather' | 'car' | 'energy' | 'air' | 'media' | 'devices' | 'cams' | 'auto';
 
 /** What a descriptor may read: this panel's store and the sheet host's answers. */
 export interface FeatureEnv {
@@ -41,6 +41,8 @@ export interface RoomPart {
   areas(env: FeatureEnv): readonly string[];
   /** Its tiles for one area; its element asks for the feature's own sheets as the pane does. */
   part(env: FeatureEnv, areaId: string): TemplateResult;
+  /** Whether the room part shows; absent means it follows the tab's `available`. Devices draws its rooms before it has a tab (spec 31). */
+  shown?(env: FeatureEnv): boolean;
   /** A short reading for the room's header ("21°", "45 %"), or null; Climate fills it, the Air ticket will. */
   chip?(env: FeatureEnv, areaId: string): string | null;
   /** One capsule for the room's card ("2 lights on", "Heating to 21°"), or null when the subject has nothing to say for the area; Lights and Climate fill it. */

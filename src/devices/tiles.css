@@ -1,0 +1,32 @@
+/*
+ * The rules every device row shares (the lock's, the cover's; each element's `:host` is its own file): a small heading, a row of device tiles that wraps, each tile square, and the tile's aside button that opens the device's sheet.
+ */
+.heading {
+  margin: 0 0 8px;
+  font-size: calc(15px * var(--tx));
+  font-weight: 600;
+  color: var(--fg2);
+}
+.devrow {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+:host([compact]) .devrow {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.details {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.details:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: 2px;
+}

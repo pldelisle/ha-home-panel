@@ -1,4 +1,4 @@
-// <hp-security-pane>: the Security tab: the header with the summary, the locks, the cameras' card and the doors-and-motion card, and over them
+// <hp-security-pane>: the Security tab: the header with the summary, the locks, the garage doors, the cameras' card and the doors-and-motion card, and over them
 // the sheet of the camera, the sensor or the lock that is open.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over a view model: `securityModel` runs in `willUpdate` and the template
 // only places what it returns; a store controller on `securityIds` (ADR 0012), paused while the pane is off screen, and the kit's
@@ -9,12 +9,14 @@ import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {HISTORY_TTL_MS, type SheetRange} from './history.ts';
 import {securityIds} from './ids.ts';
 import {readSecurity} from './inputs.ts';
+import {gatedCovers, readCovers, type CoverInputs} from '../../devices/covers.ts';
 import {readLocks, type LockInputs} from '../../devices/locks.ts';
 import {SNAPSHOT_MS, securityModel, type SecurityViewModel} from './model.ts';
 import './camera-card.ts'; // defines <hp-camera-card>
 import './camera-sheet.ts'; // defines <hp-camera-sheet>
 import '../../devices/lock-sheet.ts'; // defines <hp-lock-sheet>
 import '../../devices/lock-tiles.ts'; // defines <hp-lock-tiles>
+import '../../devices/cover-tiles.ts'; // defines <hp-cover-tiles>
 import './sensor-card.ts'; // defines <hp-sensor-card>
 import './sensor-history.ts'; // defines <hp-sensor-history>
 import paneOwn from './security-pane.element.css?inline';
@@ -50,6 +52,7 @@ export class SecurityPane extends LitElement {
   private readonly storeController = new StoreController(this, {ids: store => securityIds(store)});
   private view: SecurityViewModel | undefined;
   private locks: LockInputs[] = [];
+  private garages: CoverInputs[] = [];
   private historyCache: StatisticsCache | undefined;
   /** The range the history sheet last showed, kept for the panel's life and handed to each opening. */
   private historyRange: SheetRange = 'day';
@@ -85,6 +88,7 @@ export class SecurityPane extends LitElement {
     const {hass} = store;
     if (!hass) return;
     this.locks = readLocks(hass, store.config, store.names);
+    this.garages = gatedCovers(readCovers(hass, store.config, store.names));
     this.view = securityModel(readSecurity(hass.states, registriesOf(hass), store.names), {
       now: Date.now(),
       t: store.t,
@@ -120,6 +124,7 @@ export class SecurityPane extends LitElement {
         <div slot="sub">${view.summary}</div>
       </hp-pane-header>
       <hp-lock-tiles .locks=${this.locks}></hp-lock-tiles>
+      <hp-cover-tiles .covers=${this.garages} .heading=${t('devices.cover.garageHeading')}></hp-cover-tiles>
       <hp-camera-card .view=${view.cameras}></hp-camera-card>
       ${view.sensors.hidden ? nothing : html`<hp-sensor-card .view=${view.sensors}></hp-sensor-card>`}${this.renderSheets()}`;
   }
