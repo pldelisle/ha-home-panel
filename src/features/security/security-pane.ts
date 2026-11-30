@@ -1,5 +1,5 @@
-// <hp-security-pane>: the Security tab: the header with the summary, the cameras' card and the doors-and-motion card, and over them
-// the sheet of the camera or the sensor that is open.
+// <hp-security-pane>: the Security tab: the header with the summary, the locks, the cameras' card and the doors-and-motion card, and over them
+// the sheet of the camera, the sensor or the lock that is open.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over a view model: `securityModel` runs in `willUpdate` and the template
 // only places what it returns; a store controller on `securityIds` (ADR 0012), paused while the pane is off screen, and the kit's
 // tick controller, which draws again every ten seconds: that is what asks a camera for a new snapshot. It owns the history cache and the range the history last showed.
@@ -9,9 +9,12 @@ import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {HISTORY_TTL_MS, type SheetRange} from './history.ts';
 import {securityIds} from './ids.ts';
 import {readSecurity} from './inputs.ts';
+import {readLocks, type LockInputs} from './locks.ts';
 import {SNAPSHOT_MS, securityModel, type SecurityViewModel} from './model.ts';
 import './camera-card.ts'; // defines <hp-camera-card>
 import './camera-sheet.ts'; // defines <hp-camera-sheet>
+import './lock-sheet.ts'; // defines <hp-lock-sheet>
+import './lock-tiles.ts'; // defines <hp-lock-tiles>
 import './sensor-card.ts'; // defines <hp-sensor-card>
 import './sensor-history.ts'; // defines <hp-sensor-history>
 import paneOwn from './security-pane.element.css?inline';
@@ -30,6 +33,7 @@ export class SecurityPane extends LitElement {
     active: {type: Boolean, reflect: true},
     cameraId: {},
     historyId: {},
+    lockId: {},
   };
   /** Set by the shell: this pane is the tab on screen. A hidden pane listens to no entity, draws no snapshot and keeps what it drew. */
   declare active: boolean;
@@ -37,12 +41,15 @@ export class SecurityPane extends LitElement {
   declare cameraId: string | undefined;
   /** Bound by the registry's template to the sensor whose history the sheet host has open, or undefined. */
   declare historyId: string | undefined;
+  /** Bound by the registry's template to the lock whose sheet the sheet host has open, or undefined. */
+  declare lockId: string | undefined;
 
   // The element's own rules, its `:host` and the header's place, are in security-pane.element.css.
   static override styles = [common, unsafeCSS(forShadow(paneOwn))];
 
   private readonly storeController = new StoreController(this, {ids: store => securityIds(store)});
   private view: SecurityViewModel | undefined;
+  private locks: LockInputs[] = [];
   private historyCache: StatisticsCache | undefined;
   /** The range the history sheet last showed, kept for the panel's life and handed to each opening. */
   private historyRange: SheetRange = 'day';
@@ -52,6 +59,7 @@ export class SecurityPane extends LitElement {
     this.active = false;
     this.cameraId = undefined;
     this.historyId = undefined;
+    this.lockId = undefined;
     // the cache is the pane's: a sheet is drawn and dropped as it opens and closes, and a client never changes for a given tree
     new ContextConsumer(this, {
       context: apiContext,
@@ -76,6 +84,7 @@ export class SecurityPane extends LitElement {
     if (!this.active) return;
     const {hass} = store;
     if (!hass) return;
+    this.locks = readLocks(hass, store.config, store.names);
     this.view = securityModel(readSecurity(hass.states, registriesOf(hass), store.names), {
       now: Date.now(),
       t: store.t,
@@ -94,7 +103,7 @@ export class SecurityPane extends LitElement {
             @range-chosen=${this.onHistoryRange}
           ></hp-sensor-history>`
         : nothing
-    }`;
+    }${this.lockId ? html`<hp-lock-sheet .lockId=${this.lockId}></hp-lock-sheet>` : nothing}`;
   }
 
   private readonly onHistoryRange = (event: CustomEvent<{range: SheetRange}>): void => {
@@ -103,13 +112,14 @@ export class SecurityPane extends LitElement {
 
   protected override render() {
     // A sheet over another tab (the Home card opens it): the pane is behind it and draws nothing but it, so the tab stays.
-    if (!this.active && (this.cameraId || this.historyId)) return this.renderSheets();
+    if (!this.active && (this.cameraId || this.historyId || this.lockId)) return this.renderSheets();
     const view = this.view;
     if (!view) return nothing;
     const {t} = this.storeController.store;
     return html`<hp-pane-header .icon=${'shield'} .color=${'var(--m-purple)'} .heading=${t('security.title')}>
         <div slot="sub">${view.summary}</div>
       </hp-pane-header>
+      <hp-lock-tiles .locks=${this.locks}></hp-lock-tiles>
       <hp-camera-card .view=${view.cameras}></hp-camera-card>
       ${view.sensors.hidden ? nothing : html`<hp-sensor-card .view=${view.sensors}></hp-sensor-card>`}${this.renderSheets()}`;
   }
