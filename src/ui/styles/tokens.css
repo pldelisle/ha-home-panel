@@ -210,6 +210,18 @@
   --focus-color: var(--c-home);
   --focus-width: 2px;
   --focus-offset: 2px;
+  /* the room card with a picture (spec 30, A5): white text on a dark veil at the top and the bottom of the picture, held solid under the text and
+     faded out past it, and capsules of dark glass; the same in light and dark, since the text sits on a photograph and never on the page */
+  --room-ink: #ffffff;
+  --room-veil: rgba(8, 9, 12, 0.55);
+  --room-veil-hold: 40px;
+  --room-veil-fade: 104px;
+  --room-veil-strong: rgba(8, 9, 12, 0.82);
+  --room-placeholder: #2b2a28;
+  --room-capsule-bg: rgba(20, 20, 24, 0.45);
+  --room-capsule-solid: rgba(20, 20, 24, 0.78);
+  --room-capsule-blur: 12px;
+  --room-height: 168px;
 }
 .app[data-theme='dark'] {
   --wp-dawn-base: #17151b;

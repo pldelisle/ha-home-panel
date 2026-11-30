@@ -14,7 +14,8 @@ import {ico} from '../ui/icons.ts';
 import '../ui/pane-header.ts'; // defines <hp-pane-header>
 import {common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
-import {roomColor, roomIcon, subjectsOf} from './rooms.ts';
+import {roomColor, roomIcon} from './rooms.ts';
+import {subjectsOf} from './room.ts';
 import roomPaneOwn from './room-pane.element.css?inline';
 
 export class RoomPane extends LitElement {
