@@ -276,7 +276,13 @@ test.describe('Media in a room view', () => {
   }) => {
     tabletOnly();
     await openRoom(house, 'living_room');
-    await expect(pane(house).locator('.subject > h3')).toHaveText(['Lights', 'Climate', 'Media', 'Security']);
+    await expect(pane(house).locator('.subject > h3')).toHaveText([
+      'Lights',
+      'Climate',
+      'Media',
+      'Devices',
+      'Security',
+    ]);
     await expect(pane(house).locator('hp-media-tile .tx b')).toHaveText(['Samsung TV', 'speaker']);
     // a room with no player has no Media section (the kitchen's Security is its back door's lock)
     await openRoom(house, 'kitchen');
@@ -345,11 +351,11 @@ test.describe('the Security part of a room', () => {
     await expect(section(house).locator(':scope > h3')).toHaveText('Security');
     await expect(section(house).locator('hp-camera-card .camlbl b')).toHaveText(['Porch']);
     await expect(section(house).locator('hp-sensor-card .schip b')).toHaveText(['Front door']);
-    // the room's locks come first (its front door's), then the cameras' card, then the sensors'
+    // the room's locks come first (its front door's), then its garage doors (none), then the cameras' card, then the sensors'
     const order = await section(house)
       .locator('hp-security-room > *')
       .evaluateAll(cards => cards.map(c => c.localName));
-    expect(order).toEqual(['hp-lock-tiles', 'hp-camera-card', 'hp-sensor-card']);
+    expect(order).toEqual(['hp-lock-tiles', 'hp-cover-tiles', 'hp-camera-card', 'hp-sensor-card']);
     // a door that opens is a later state change: the camera keeps its registry row, so it stays in the room
     await house.setState('binary_sensor.front_door', {state: 'on'});
     await expect(section(house).locator('hp-sensor-card .schip.warn em')).toHaveText('Open');

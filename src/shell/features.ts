@@ -1,4 +1,4 @@
-// The registry of the panel's ten subjects, in rail order: the rail, the phone's bar and the panes are drawn from it.
+// The registry of the panel's subjects, in rail order: the rail, the phone's bar and the panes are drawn from it (Devices has no tab yet: its `available` says no).
 // Pattern: registry (Fowler, Patterns of Enterprise Application Architecture, Registry) of plug-ins (Plugin): adding a
 // subject is one folder and one line here; every subject is a feature's own descriptor since the Automations move (#273).
 // `sidebarRows` orders them for the Liquid Glass sidebar (ADR 0038); the registry's own order is the rail's and the bar's.
@@ -8,6 +8,7 @@ import {airFeature} from '../features/air/index.ts';
 import {automationsFeature} from '../features/automations/index.ts';
 import {carFeature} from '../features/car/index.ts';
 import {climateFeature} from '../features/climate/index.ts';
+import {devicesFeature} from '../features/devices/index.ts';
 import {energyFeature} from '../features/energy/index.ts';
 import {lightsFeature} from '../features/lights/index.ts';
 import {mediaFeature} from '../features/media/index.ts';
@@ -24,6 +25,7 @@ export const FEATURES: readonly FeatureDescriptor[] = [
   energyFeature,
   airFeature,
   mediaFeature,
+  devicesFeature,
   securityFeature,
   automationsFeature,
 ];

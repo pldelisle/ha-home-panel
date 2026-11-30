@@ -8,8 +8,9 @@ import {repeat} from 'lit/directives/repeat.js';
 import {LockAsker} from './lock-ask.ts';
 import {lockTile, type LockInputs} from './locks.ts';
 import {LOCK_SHEET} from './sheets.ts';
-import askCss from './lock-ask.css?inline';
-import tilesOwn from './lock-tiles.element.css?inline';
+import askCss from './ask.css?inline';
+import tilesCss from './tiles.css?inline';
+import own from './lock-tiles.element.css?inline';
 import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {SheetRequestEvent} from '../ui/events.ts';
@@ -23,7 +24,12 @@ export class LockTiles extends LitElement {
   /** The locks to draw, read by the owner. */
   declare locks: readonly LockInputs[];
 
-  static override styles = [common, unsafeCSS(forShadow(askCss)), unsafeCSS(forShadow(tilesOwn))];
+  static override styles = [
+    common,
+    unsafeCSS(forShadow(askCss)),
+    unsafeCSS(forShadow(tilesCss)),
+    unsafeCSS(forShadow(own)),
+  ];
 
   // the catalog only: the owner hands the locks down on every change it hears
   private readonly storeController = new StoreController(this, {ids: () => []});
@@ -36,14 +42,14 @@ export class LockTiles extends LitElement {
   }
 
   protected override willUpdate(): void {
-    this.asker.check(this.locks);
+    this.asker.checkLocks(this.locks);
   }
 
   protected override render() {
     if (!this.locks.length) return nothing;
     const {t} = this.storeController.store;
     return html`<h3 class="heading">${t('devices.lock.heading')}</h3>
-      <div class="locks">
+      <div class="devrow">
         ${repeat(
           this.locks,
           lock => lock.id,

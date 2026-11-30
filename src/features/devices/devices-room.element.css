@@ -1,0 +1,8 @@
+/*
+ * <hp-devices-room>'s own rules: its place in a room view's section, one row of devices under another.
+ */
+:host {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}

@@ -172,18 +172,12 @@ test.describe('between the phone and the tablet (700 px)', () => {
   test('the rail is as it was: the registry order, no tooltips, no toggle', async ({house}) => {
     tabletOnly();
     const tabs = rail(house).locator('[data-tab]');
-    expect(await tabs.evaluateAll(els => els.map(e => (e as HTMLElement).dataset.tab))).toEqual([
-      'home',
-      'lights',
-      'climate',
-      'weather',
-      'car',
-      'energy',
-      'air',
-      'media',
-      'cams',
-      'auto',
-    ]);
+    // the shown tabs: Devices is in the registry with no tab yet (spec 31, B16), so its button is hidden
+    expect(
+      await tabs.evaluateAll(els =>
+        els.filter(e => !(e as HTMLElement).hidden).map(e => (e as HTMLElement).dataset.tab),
+      ),
+    ).toEqual(['home', 'lights', 'climate', 'weather', 'car', 'energy', 'air', 'media', 'cams', 'auto']);
     expect(await tabs.evaluateAll(els => els.filter(e => e.hasAttribute('title')).length)).toBe(0);
     await expect(toggle(house)).toBeHidden();
     await expect(rail(house).locator('.rhead')).toHaveCount(0);

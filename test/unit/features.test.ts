@@ -8,6 +8,7 @@ import {createStore} from '../../src/core/store.ts';
 import {airFeature} from '../../src/features/air/index.ts';
 import {automationsFeature} from '../../src/features/automations/index.ts';
 import {climateFeature} from '../../src/features/climate/index.ts';
+import {devicesFeature} from '../../src/features/devices/index.ts';
 import {lightsFeature} from '../../src/features/lights/index.ts';
 import {energyFeature} from '../../src/features/energy/index.ts';
 import {mediaFeature} from '../../src/features/media/index.ts';
@@ -21,7 +22,7 @@ import {roomList} from '../../src/shell/rooms.ts';
 import {FR_MAP} from '../../src/i18n/fr.js';
 
 describe('the registry', () => {
-  test('lists the ten subjects in rail order', () => {
+  test('lists the eleven subjects in rail order: the ten tabs, and Devices after Media, which has no tab yet', () => {
     expect(FEATURES.map(f => f.key)).toEqual([
       'home',
       'lights',
@@ -31,9 +32,11 @@ describe('the registry', () => {
       'energy',
       'air',
       'media',
+      'devices',
       'cams',
       'auto',
     ]);
+    expect(devicesFeature.available?.({} as never)).toBe(false);
   });
 
   test('puts Home, Lights, Climate and Car on the phone bar and the rest under More', () => {
@@ -50,6 +53,7 @@ describe('the registry', () => {
       'var(--c-grid)',
       'var(--ok)',
       'var(--c-home)',
+      'var(--m-blue)',
       'var(--m-purple)',
       'var(--c-heat)',
     ]);
@@ -60,7 +64,8 @@ describe('the registry', () => {
   // read the same
   test('reads the rail in French as the rewrite map did', () => {
     const labels: [keyof typeof en, string][] = [
-      ...FEATURES.map(f => [f.title, en[f.title]] as [keyof typeof en, string]),
+      // Devices has no rail label yet (spec 31, B16): the map never knew it
+      ...FEATURES.filter(f => f.key !== 'devices').map(f => [f.title, en[f.title]] as [keyof typeof en, string]),
     ];
     // the More sheet's Close button, which the sheet draws from the catalog (its title, line and the bar's More left the map
     // after a byte comparison; the French baseline of the sheet holds them)
@@ -73,8 +78,8 @@ describe('the registry', () => {
     expect(fr['nav.more']).toBe(fr['more.title']);
   });
 
-  test('lists under More the six subjects the phone bar does not hold', () => {
-    expect(UNDER_MORE.map(f => f.key)).toEqual(['weather', 'energy', 'air', 'media', 'cams', 'auto']);
+  test('lists under More the subjects the phone bar does not hold (Devices is hidden there by its `available`)', () => {
+    expect(UNDER_MORE.map(f => f.key)).toEqual(['weather', 'energy', 'air', 'media', 'devices', 'cams', 'auto']);
   });
 });
 
@@ -299,6 +304,7 @@ describe('the Liquid Glass sidebar rows', () => {
       'energy',
       'air',
       'media',
+      'devices',
       'cams',
     ]);
   });
@@ -318,8 +324,15 @@ describe('the rooms of the registry', () => {
     return {store, sheetOpen: () => false, sheetDetail: () => undefined, room: null};
   };
 
-  test('Lights, Climate, Air, Media and Security have a room part; Lights and Media give no reading for the header', () => {
-    expect(FEATURES.filter(f => f.room).map(f => f.key)).toEqual(['lights', 'climate', 'air', 'media', 'cams']);
+  test('Lights, Climate, Air, Media, Devices and Security have a room part; Lights and Media give no reading for the header', () => {
+    expect(FEATURES.filter(f => f.room).map(f => f.key)).toEqual([
+      'lights',
+      'climate',
+      'air',
+      'media',
+      'devices',
+      'cams',
+    ]);
     expect(lightsFeature.room).not.toHaveProperty('chip');
     expect(mediaFeature.room).not.toHaveProperty('chip');
     expect(climateFeature.room).toHaveProperty('chip');
@@ -366,6 +379,32 @@ describe('the Security part of a room view', () => {
 
   test('lists the areas of the door and motion sensors, then of the locks, and none before the house has been heard', () => {
     expect(securityFeature.room?.areas(env())).toEqual([]);
-    expect(securityFeature.room?.areas(env(fakeHass.fromHouse(full)))).toEqual(['living_room', 'office', 'kitchen']);
+    expect(securityFeature.room?.areas(env(fakeHass.fromHouse(full)))).toEqual([
+      'living_room',
+      'office',
+      'kitchen',
+      'garage',
+    ]);
+  });
+});
+
+describe('the Devices part of a room view', () => {
+  const env = (house?: ReturnType<typeof fakeHass.fromHouse>) => {
+    const store = createStore({defaultTimeZone: 'America/Toronto', resolve: resolveConfig});
+    if (house) store.setHass(house);
+    return {store, sheetOpen: () => false, sheetDetail: () => undefined, room: null, rooms: [], sidebarRooms: false};
+  };
+
+  test('lists the areas of the covers no other subject places (the garage door is Security’s), shown with no tab', () => {
+    expect(devicesFeature.room?.areas(env())).toEqual([]);
+    expect(devicesFeature.room?.areas(env(fakeHass.fromHouse(full)))).toEqual(['living_room', 'bedroom']);
+    expect(devicesFeature.room?.shown?.(env())).toBe(true);
+    expect(devicesFeature.overSheets).toEqual(['devices.cover']);
+  });
+
+  test('its rooms are in the house’s list though it has no tab', () => {
+    const e = env(fakeHass.fromHouse(full));
+    const rooms = roomList([devicesFeature], e, e.store.names, 'en').map(r => r.areaId);
+    expect(rooms).toEqual(['bedroom', 'living_room']);
   });
 });

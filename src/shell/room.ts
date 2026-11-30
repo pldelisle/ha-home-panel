@@ -20,10 +20,13 @@ export const roomIcon = (name: string): RoomIcon => {
   return icon === 'therm' ? 'house' : icon;
 };
 
+/** Whether a subject's room part shows: its own answer, else its tab's (a hidden section has no tiles in a room). */
+export const roomShown = (f: FeatureDescriptor, env: FeatureEnv): boolean =>
+  f.room?.shown ? f.room.shown(env) : f.available?.(env) !== false;
+
 /** The subjects with tiles in the room, in registry order: those with a room part that the house shows and that list the area. */
 export const subjectsOf = (
   features: readonly FeatureDescriptor[],
   env: FeatureEnv,
   areaId: string,
-): FeatureDescriptor[] =>
-  features.filter(f => f.room && f.available?.(env) !== false && f.room.areas(env).includes(areaId));
+): FeatureDescriptor[] => features.filter(f => f.room && roomShown(f, env) && f.room.areas(env).includes(areaId));

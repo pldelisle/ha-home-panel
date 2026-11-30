@@ -5,7 +5,7 @@
 // Must not: read an entity or the DOM, draw, or know which subject fills a room: the descriptors answer.
 import type {FeatureDescriptor, FeatureEnv, FeatureKey} from '../ui/feature.ts';
 import type {Names} from '../core/i18n/names.ts';
-import {roomIcon, subjectsOf, type Room} from './room.ts';
+import {roomIcon, roomShown, subjectsOf, type Room} from './room.ts';
 import {visibleTab} from './features.ts';
 
 export {roomIcon, subjectsOf, type Room}; // defined in room.ts, which the Home pane imports: this module imports the registry, which imports the pane
@@ -52,7 +52,7 @@ export function roomList(
 ): Room[] {
   const areas = new Set<string>();
   for (const f of features) {
-    if (!f.room || f.available?.(env) === false) continue;
+    if (!f.room || !roomShown(f, env)) continue;
     for (const id of f.room.areas(env)) if (id) areas.add(id);
   }
   const collator = collatorOf(locale);

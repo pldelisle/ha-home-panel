@@ -62,7 +62,7 @@ test('the latch is only in the sheet, and always asks', async ({house}) => {
   await tile(house, 'lock.front_door').locator('button.details').click();
   const open = sheet(house).locator('[data-action="open"]');
   await expect(open).toHaveText('Open the latch');
-  await expect(sheet(house).locator('.battery')).toHaveText('Battery 85%');
+  await expect(sheet(house).locator('.dnote')).toHaveText('Battery 85%');
   await open.click();
   const question = sheet(house).locator('hp-dialog[data-ask="lock"] dialog');
   await expect(question).toBeVisible();
