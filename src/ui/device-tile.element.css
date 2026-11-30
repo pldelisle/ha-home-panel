@@ -173,6 +173,7 @@
 }
 
 /* ---- the anatomy ---- */
+/* no z-index of its own: one would make it a stacking context under the tap, and the aside's buttons could not be pressed */
 .dt-head {
   /* no z-index: one would make a stacking context under the tap (z 2) and trap the aside's z 3 beneath it, so nothing in the aside could be pressed */
   position: relative;

@@ -37,8 +37,16 @@ describe('the test house', () => {
     expect(inputs.sensors.map(s => s.id)).toEqual(['binary_sensor.front_door', 'binary_sensor.hall_motion']);
   });
 
-  test('its ids are the two sensors and nothing else', () => {
-    expect(securityIds(storeOf(fullHouse))).toEqual(['binary_sensor.front_door', 'binary_sensor.hall_motion']);
+  test('its ids are the two sensors, then the locks with their batteries (the charger’s lock is counted while no charger is configured)', () => {
+    expect(securityIds(storeOf(fullHouse))).toEqual([
+      'binary_sensor.front_door',
+      'binary_sensor.hall_motion',
+      'lock.charger_lock',
+      'lock.front_door',
+      'sensor.front_door_lock_battery',
+      'lock.back_door',
+      'sensor.back_door_lock_battery',
+    ]);
   });
 });
 
@@ -55,7 +63,7 @@ describe('the recorded house', () => {
     const ids = securityIds(storeOf(hass));
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toEqual(expect.arrayContaining([...cameras.map(c => c.id), ...sensors.map(s => s.id)]));
-    expect(ids.filter(id => !/^(camera|binary_sensor|sensor)\./.test(id))).toEqual([]);
+    expect(ids.filter(id => !/^(camera|binary_sensor|sensor|lock)\./.test(id))).toEqual([]);
   });
 });
 
