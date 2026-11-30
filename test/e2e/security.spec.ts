@@ -43,7 +43,7 @@ test('the tab shows the house cameras and sensors, doors first, under the summar
   await expect(tiles(house).locator('.name')).toHaveText(['Front door', 'Hall motion']);
   await expect(tiles(house).locator('.state .now')).toHaveText(['Closed', 'Motion now']);
   await expect(tiles(house).locator('.kind')).toHaveText(['Door · 1 h ago', 'Motion']);
-  await expect(tiles(house).locator('[tone="security"]')).toHaveCount(1);
+  await expect(sensors(house).locator('hp-device-tile[tone="security"]')).toHaveCount(1);
 });
 
 // "Motion now" is a status, not a link: the text colour with a dot, never the blue that says "tap me"
