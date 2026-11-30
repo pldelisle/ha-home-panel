@@ -8,18 +8,12 @@
   display: block;
   min-width: 0;
 }
+/* the card is a glass surface (`class="hp-glass"`, the kit's recipe, ADR 0042): its fill, blur, rim and lift are the recipe's; only its box is set here. It blurs
+   once: the tile that heads it tints and does not blur again. */
 .aqcard {
-  background: var(--card);
   border-radius: var(--shape-card);
   padding: 16px;
-  box-shadow: var(--shadow);
   min-width: 0;
-}
-:host([glass]) .aqcard {
-  background: var(--g-card);
-  -webkit-backdrop-filter: var(--m-bd);
-  backdrop-filter: var(--m-bd);
-  box-shadow: var(--m-edge);
 }
 /* the purifier's tile (`<hp-device-tile>`, spec 30 A10) heads the card: a wide one, tall enough for the kit to keep its kind line (it drops it under 130 px of
    height); its look is the kit's. At the Larger text size the type grows and the tile with it. */
@@ -61,12 +55,4 @@
   font-size: calc(12px * var(--tx));
   color: var(--fg2);
   margin: 0;
-}
-/* Reduce Transparency: the glass turns back into a near-solid card, as the legacy rules did */
-@media (prefers-reduced-transparency: reduce) {
-  :host([glass]) .aqcard {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: var(--card);
-  }
 }

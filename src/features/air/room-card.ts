@@ -26,7 +26,7 @@ import type {SegChangeDetail, SegOption} from '../../ui/seg.ts';
 import '../../ui/stepper.ts'; // defines <hp-stepper>
 import type {StepDetail} from '../../ui/stepper.ts';
 import {tile as kitTile} from '../../ui/tile.ts';
-import {common, tiles} from '../../ui/styles/index.ts';
+import {common, glass, tiles} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
 /** How long the stepper waits for the taps to stop before it sends the speed: the legacy `airControl`'s 900 ms. */
@@ -43,7 +43,7 @@ export class AirRoom extends LitElement {
   declare room: RoomDetail | undefined;
 
   // The element's own rules, its card and what only its tree has, are in room-card.element.css.
-  static override styles = [common, tiles, unsafeCSS(forShadow(roomOwn))];
+  static override styles = [common, glass, tiles, unsafeCSS(forShadow(roomOwn))];
 
   // the catalog for the runner's toasts, and no entity: `ids` is empty, so no state change reaches the card
   private readonly storeController = new StoreController(this, {ids: () => []});
@@ -79,7 +79,7 @@ export class AirRoom extends LitElement {
     const {room} = this;
     if (!room) return nothing;
     const {kind, name, state, tone, active, attention, object, icon} = purifierTileModel(room);
-    return html`<div class=${`aqcard lv${room.tone}`}>
+    return html`<div class=${`aqcard hp-glass lv${room.tone}`}>
         <h3 class="sr">${room.name}</h3>
         <hp-device-tile
           class="aqtile"
