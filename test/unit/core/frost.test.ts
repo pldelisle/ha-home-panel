@@ -57,6 +57,14 @@ describe('boxBlur', () => {
     expect([...data]).toEqual(before);
   });
 
+  it('changes nothing with a blur too narrow for a box of one pixel each side (a sigma of 0.55)', () => {
+    const data = flat(5, 5, [0, 0, 0]);
+    data[(2 * 5 + 2) * 4] = 200;
+    const before = [...data];
+    boxBlur(data, 5, 5, 0.55);
+    expect([...data]).toEqual(before);
+  });
+
   it('spreads a bright pixel into its neighbours and lowers its peak, the wider the radius the more', () => {
     const make = () => {
       const data = flat(31, 31, [0, 0, 0]);
