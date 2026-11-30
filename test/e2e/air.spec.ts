@@ -47,7 +47,7 @@ test.describe('on a phone', () => {
       '1 purifier · Moderate · Office: PM2.5 20',
     );
     await expect(detail(house)).toBeVisible();
-    await expect(room(house).locator('.aqhead h3')).toHaveText('Office');
+    await expect(room(house).locator('h3')).toHaveText('Office');
     await expect(room(house).locator('.tile .k')).toHaveText(['PM2.5', 'CO₂', 'VOC', 'CO', 'PM1', 'PM10', 'Humidity']);
     await expect(room(house).getByRole('radio', {name: 'Automagic'})).toHaveAttribute('aria-checked', 'true');
     await expect(pane(house).locator(':scope > hp-pane-header hp-range-tabs [role="tab"]')).toHaveText([
@@ -198,9 +198,15 @@ test.describe('on a tablet', () => {
     await expect(detail(house).locator('hp-pane-header h2')).toHaveText('Air quality');
     await expect(detail(house).locator('hp-pane-header [slot="sub"]')).toHaveText('Moderate · Office: PM2.5 20');
     await expect(room(house)).toHaveCount(1);
-    await expect(room(house).locator('.aqhead h3')).toHaveText('Office');
-    await expect(room(house).locator('.aqhead p')).toHaveText('PM2.5 moderate · 21.4°');
-    await expect(room(house).locator('.aqhead .status')).toHaveText('Moderate');
+    await expect(room(house).locator('h3')).toHaveText('Office');
+    // the purifier's tile: the room, its level large, what is high as its kind line, in the warning's tone as the air is above good
+    const head = room(house).locator('hp-device-tile');
+    await expect(head.locator('.name')).toHaveText('Office');
+    await expect(head.locator('.kind')).toHaveText('PM2.5 moderate · 21.4°');
+    await expect(head.locator('.state')).toHaveText('Moderate');
+    await expect(head).toHaveAttribute('tone', 'warn');
+    await expect(head.getByRole('group')).toHaveAccessibleName('Office, Moderate');
+    await expect(head.locator('button')).toHaveCount(0);
     await expect(room(house).locator('.tile .k')).toHaveText(['PM2.5', 'CO₂', 'VOC', 'CO', 'PM1', 'PM10', 'Humidity']);
     await expect(room(house).locator('.tile .v').first()).toHaveText('20µg/m³');
     await expect(room(house).locator('.tile.hi')).toHaveCount(1);
@@ -375,7 +381,8 @@ test.describe('on a tablet', () => {
     await expect(detail(house).getByRole('heading', {name: /^Outdoor air/})).toHaveText('Outdoor air, last 24 hours');
     await expect(canvas).toBeVisible();
     expect(await periods(house, 'sensor.outdoor_aqi'), 'the day again is the cache').toEqual(['5minute', 'hour']);
-    expect(house.chunkRequests, 'the chart library').toHaveLength(1);
+    // the purifier's tile asks for the object set's own chunk; the library is the one that holds ApexCharts
+    expect(house.chunksWith('ApexCharts'), 'the chart library').toHaveLength(1);
   });
 
   test('a tap on CO₂ opens its history: the chart over the day, and Week asks the recorder again; Escape closes it', async ({

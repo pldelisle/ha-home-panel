@@ -1,4 +1,4 @@
-// <hp-air-room>: one purifier's card in the Air detail: the room and its state, seven tiles that open their reading's history, and the Automagic or Manual control with the fan's stepper.
+// <hp-air-room>: one purifier's card in the Air detail: the room and its level as a `<hp-device-tile>` in the air tone, seven tiles that open their reading's history, and the Automagic or Manual control with the fan's stepper.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `RoomDetail`; a tap holds the value it asks for in the panel's overlay
 // store and runs the feature's command (ADR 0023); the stepper's taps go through `debounce(900)`, so a burst is one `fan.set_percentage`.
 // A send still waiting is cancelled in `disconnectedCallback` and its speed released, as Media's pods do; connecting arms nothing.
@@ -8,7 +8,8 @@ import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import {K, MAX_PCT, MIN_PCT, PCT_STEP, setMode, setSpeed, type Mode} from './commands.ts';
 import type {HistoryRequest, Metric} from './history.ts';
-import {toneClass, type RoomControl, type RoomDetail} from './model.ts';
+import type {RoomControl, RoomDetail} from './model.ts';
+import {purifierTileModel} from './purifier-tile.ts';
 import roomOwn from './room-card.element.css?inline';
 import {HISTORY_SHEET} from './sheets.ts';
 import {debounce} from '../../core/timing.ts';
@@ -19,12 +20,13 @@ import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {SheetRequestEvent} from '../../ui/events.ts';
 import {lens} from '../../ui/lens.ts';
 import {figureCell} from '../../ui/figure-cell.ts';
+import '../../ui/device-tile.ts'; // defines <hp-device-tile>
 import '../../ui/seg.ts'; // defines <hp-seg>
 import type {SegChangeDetail, SegOption} from '../../ui/seg.ts';
 import '../../ui/stepper.ts'; // defines <hp-stepper>
 import type {StepDetail} from '../../ui/stepper.ts';
 import {tile as kitTile} from '../../ui/tile.ts';
-import {common, status, tiles} from '../../ui/styles/index.ts';
+import {common, tiles} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
 /** How long the stepper waits for the taps to stop before it sends the speed: the legacy `airControl`'s 900 ms. */
@@ -41,7 +43,7 @@ export class AirRoom extends LitElement {
   declare room: RoomDetail | undefined;
 
   // The element's own rules, its card and what only its tree has, are in room-card.element.css.
-  static override styles = [common, status, tiles, unsafeCSS(forShadow(roomOwn))];
+  static override styles = [common, tiles, unsafeCSS(forShadow(roomOwn))];
 
   // the catalog for the runner's toasts, and no entity: `ids` is empty, so no state change reaches the card
   private readonly storeController = new StoreController(this, {ids: () => []});
@@ -76,14 +78,20 @@ export class AirRoom extends LitElement {
   protected override render() {
     const {room} = this;
     if (!room) return nothing;
+    const {kind, name, state, tone, active, attention, object, icon} = purifierTileModel(room);
     return html`<div class=${`aqcard lv${room.tone}`}>
-        <div class="aqhead">
-          <div>
-            <h3>${room.name}</h3>
-            <p>${room.headline}</p>
-          </div>
-          <span class=${`status ${toneClass(room.tone)}`}><i aria-hidden="true"></i>${room.state}</span>
-        </div>
+        <h3 class="sr">${room.name}</h3>
+        <hp-device-tile
+          class="aqtile"
+          .kind=${kind}
+          .name=${name}
+          .state=${state}
+          .tone=${tone ?? 'neutral'}
+          .active=${active ?? false}
+          .attention=${attention ?? false}
+          .object=${object}
+          .icon=${icon}
+        ></hp-device-tile>
         <div class="tiles aqt">
           ${repeat(
             room.tiles,

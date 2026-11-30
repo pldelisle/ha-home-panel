@@ -120,6 +120,8 @@ export interface RoomDetail {
   state: string;
   /** "CO₂ moderate, VOC moderate · 21.4°", "Clean air", "Mila index 68", "No readings". */
   headline: string;
+  /** The purifier's fan answers and runs: the room's tile takes the air tone's wash. */
+  fanOn: boolean;
   tiles: Tile[];
   control: RoomControl;
 }
@@ -313,6 +315,7 @@ function roomDetail(room: AirRoomInputs, rating: RoomRating, deps: AirModelDeps)
     tone,
     state: rating.level < 0 ? DASH : t(LEVEL_WORDS[tone]),
     headline: joined(headline, room.readings.temperature === null ? '' : temperature(fmt, room.readings.temperature)),
+    fanOn: room.fan.available && room.fan.on,
     tiles: tilesOf(room, rating, deps),
     control: controlOf(room, deps),
   };

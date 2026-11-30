@@ -46,11 +46,14 @@ test('Home’s people say home or away in text with a dot, not in a capsule', as
   expect(await contrast(house)).toEqual([]);
 });
 
-test('the Air ratings, the room’s and the outside’s, are text with a dot', async ({house}) => {
+test('the Air rating of the outside is text with a dot, and the room’s is its purifier tile’s large word', async ({
+  house,
+}) => {
   await openAir(house);
   const detail = house.root().locator('#pane-air hp-air-detail');
-  await expect(detail.locator('hp-air-room .status')).toHaveText('Moderate');
-  await expectPlainText(detail.locator('hp-air-room .status, .aqsum .status'), 2);
+  await expect(detail.locator('hp-air-room hp-device-tile .state')).toHaveText('Moderate');
+  await expect(detail.locator('hp-air-room .status')).toHaveCount(0);
+  await expectPlainText(detail.locator('.aqsum .status'), 1);
   await expect(detail.locator('.aqsum .status')).toHaveText('Good');
   expect(await contrast(house)).toEqual([]);
 });

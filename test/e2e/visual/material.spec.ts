@@ -390,18 +390,17 @@ test.describe('phone, light, components', () => {
     houseOpts: {cfg: FULL_CFG, theme: 'light', design: 'material', time: AFTERNOON, frozen: true},
   });
 
-  test('Climate: a stat tile is a card, and a room that heats turns primary-container', async ({house}) => {
+  test('Climate: a device tile is a tonal container, and a room that heats turns primary-container', async ({
+    house,
+  }) => {
     await house.tab('climate');
-    const heating = house.root().locator('hp-climate-pane hp-stat-tile[key="bedroom"] .stile');
-    const idle = house.root().locator('hp-climate-pane hp-stat-tile[key="garage"] .stile');
+    const heating = house.root().locator('hp-climate-pane hp-device-tile[data-key="bedroom"] .dt');
+    const idle = house.root().locator('hp-climate-pane hp-device-tile[data-key="garage"] .dt');
     await expect(heating).toBeVisible();
     expect(await style(heating, 'background-color')).toBe(await role(house, '--md-primary-container'));
-    expect(await style(heating.locator('.ic'), 'background-color')).toBe(await role(house, '--md-primary'));
+    expect(await style(heating.locator('.badge'), 'background-color')).toBe(await role(house, '--md-primary'));
     expect(await style(idle, 'background-color')).toBe(await role(house, '--card'));
-    expect(await style(idle, 'border-top-left-radius')).toBe('16px');
-    expect(await style(idle, 'min-height')).toBe('128px');
-    expect(await style(idle.locator('.ic'), 'background-color')).toBe(await role(house, '--control'));
-    expect(await style(idle.locator('.ic'), 'border-top-left-radius')).toBe('20px');
+    expect(await style(idle.locator('.badge'), 'background-color')).toBe(await role(house, '--control'));
     await settled(house);
     await expect(house.page).toHaveScreenshot('material-climate-phone-light-en.png', SHOT);
   });
@@ -624,7 +623,7 @@ test.describe('phone, light, seven modes', () => {
       },
     });
     await house.tab('climate');
-    await house.root().locator('hp-climate-pane hp-stat-tile[key="hp"] button').click();
+    await house.root().locator('hp-climate-pane hp-device-tile[data-key="hp"] button').click();
   });
 
   test('the group is four buttons and More, drawn chosen with the mode behind it', async ({house}) => {
