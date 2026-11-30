@@ -47,6 +47,37 @@
   color: var(--fg2);
   flex-basis: 100%;
 }
+/* Under Liquid Glass an alert is glass like the cards under it (spec 30, A11): the tint stays the alert's own (a sixth of its colour) but mixes into the card's glass fill, not into the opaque card; it is a top-level surface, so
+   it blurs once. Reduce Transparency gives the solid card back, and so does the cascade above it. */
+.app.gl .walert {
+  background: color-mix(in srgb, var(--warn) 16%, var(--g-card));
+  -webkit-backdrop-filter: var(--m-bd);
+  backdrop-filter: var(--m-bd);
+  box-shadow: var(--m-edge);
+}
+.app.gl .walert.crit {
+  background: color-mix(in srgb, var(--crit) 16%, var(--g-card));
+}
+.app.gl .walert.ok,
+.app.gl .walert.none {
+  background: var(--g-card);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app.gl .walert {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    background: color-mix(in srgb, var(--warn) 16%, var(--card));
+  }
+  .app.gl .walert.crit {
+    background: color-mix(in srgb, var(--crit) 16%, var(--card));
+  }
+  .app.gl .walert.ok,
+  .app.gl .walert.none {
+    background: var(--card);
+    box-shadow: var(--shadow);
+  }
+}
 .walert.none span {
   font-weight: 500;
 }

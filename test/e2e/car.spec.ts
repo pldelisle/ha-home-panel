@@ -5,6 +5,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type {Locator} from '@playwright/test';
 import {test, expect, expectCall, phoneOnly, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
+import {setDesign} from './settings-controls';
 
 test.use({houseOpts: {cfg: FULL_CFG}});
 
@@ -804,5 +805,41 @@ test.describe('in French', () => {
     ]);
     await expect(sheet.locator('.foot b')).toHaveText("Choisissez d'abord une température d'habitacle.");
     await expect(sheet.getByRole('button', {name: 'Enregistrer'})).toBeDisabled();
+  });
+});
+
+// spec 30, A11: while the car charges the summary card wears the car-charging wash, as a gradient of `--tile-wash-car` over its fill; plugged in and waiting is not charging, and Material draws none
+test.describe('the charging wash', () => {
+  const card = (house: House) => summary(house).locator('.inner');
+  const gradient = (house: House) => card(house).evaluate(el => getComputedStyle(el).backgroundImage);
+
+  test('the card has it while the car charges, says Charging, and drops it when the car only waits', async ({
+    house,
+  }) => {
+    await house.tab('car');
+    await expect(summary(house).locator('.facts li').first()).toHaveText('Charging');
+    await expect(card(house)).toHaveClass(/\bcharging\b/);
+    expect(await gradient(house)).toContain('linear-gradient');
+    // the knob the glass recipe's children read
+    await expect(card(house)).toHaveCSS('--hp-surface-tone', /\S/);
+    await house.setState('sensor.fordpass_test_elvehcharging', {state: 'NOT_CHARGING'});
+    await expect(summary(house).locator('.facts li').first()).toHaveText('Plugged in');
+    await expect(card(house)).not.toHaveClass(/\bcharging\b/);
+    expect(await gradient(house)).toBe('none');
+  });
+
+  test('Material draws no wash', async ({house}) => {
+    await setDesign(house, 'material');
+    await house.tab('car');
+    await expect(summary(house).locator('.facts li').first()).toHaveText('Charging');
+    await expect(card(house)).toHaveClass(/\bcharging\b/);
+    expect(await gradient(house)).toBe('none');
+  });
+
+  test('Reduce Transparency keeps the wash on the solid card', async ({house}) => {
+    await house.page.emulateMedia({reducedTransparency: 'reduce'});
+    await house.tab('car');
+    await expect(card(house)).toHaveClass(/\bcharging\b/);
+    expect(await gradient(house)).toContain('linear-gradient');
   });
 });
