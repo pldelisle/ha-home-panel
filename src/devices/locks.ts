@@ -1,21 +1,21 @@
 // The house's locks (spec 31, ticket B4): which ones Security shows, read from the entity-kinds provider, and what each tile, question and sheet says.
 // Pattern: inputs read by a provider (ADR 0025) and pure view functions over them (ADR 0044, "the model is computed by a pure function"), table-tested in Node.
 // A held command (ADR 0023) shows as Home Assistant's own transient word: the overlay holds the end state (`locked`), the tile says Locking until the lock agrees.
-// The lock lives in Security, its home (spec 31, "Where a tile shows"): a feature may not import another, so the Devices subject will compose it, not copy it.
+// It is in the device layer (src/devices/): Security places the tiles and draws the sheet today, and the Devices subject (spec 31, B16) will place the same tiles.
 // Must not: send a command, read the clock or the DOM, keep a code, or word a state outside the catalog (a state Home Assistant adds later is shown sentence-cased).
-import {capitalise} from '../../core/figures.ts';
-import type {ResolvedConfig} from '../../core/config.ts';
-import type {PanelHass} from '../../core/hass.ts';
-import type {MessageKey} from '../../core/i18n/en.ts';
-import type {Translate} from '../../core/i18n/messages.ts';
-import type {Names} from '../../core/i18n/names.ts';
-import {entitiesByDevice, registriesOf} from '../../core/registry.ts';
-import {isAvailable, numberOf, textAttributeOf} from '../../core/states.ts';
-import {deviceKeys} from '../../providers/device-commands.ts';
-import {supports} from '../../providers/device-features.ts';
-import {entityKinds} from '../../providers/entity-kinds.ts';
-import type {TileModel} from '../../ui/device-tile-view.ts';
-import type {Overlay} from '../../ui/overlay-store.ts';
+import {capitalise} from '../core/figures.ts';
+import type {ResolvedConfig} from '../core/config.ts';
+import type {PanelHass} from '../core/hass.ts';
+import type {MessageKey} from '../core/i18n/en.ts';
+import type {Translate} from '../core/i18n/messages.ts';
+import type {Names} from '../core/i18n/names.ts';
+import {entitiesByDevice, registriesOf} from '../core/registry.ts';
+import {isAvailable, numberOf, textAttributeOf} from '../core/states.ts';
+import {deviceKeys} from '../providers/device-commands.ts';
+import {supports} from '../providers/device-features.ts';
+import {entityKinds} from '../providers/entity-kinds.ts';
+import type {TileModel} from '../ui/device-tile-view.ts';
+import type {Overlay} from '../ui/overlay-store.ts';
 
 /** One lock as the tiles and the sheet read it. */
 export interface LockInputs {

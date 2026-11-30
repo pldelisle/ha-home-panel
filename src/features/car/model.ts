@@ -136,6 +136,8 @@ export interface SummaryBlock extends CarArtView {
   charge: string;
   range: string;
   soc: SocBar;
+  /** The car is charging now: the card takes the car-charging wash (spec 30, A11). Plugged in and waiting is not charging. */
+  charging: boolean;
   facts: Fact[];
 }
 
@@ -347,6 +349,7 @@ function summaryBlockOf(car: CarInputs, deps: CarModelDeps): SummaryBlock {
     charge: percent(fmt, car.soc) ?? DASH,
     range: car.range === null ? '' : t('car.range', {n: whole(fmt, car.range)}),
     soc: socBar(car, deps),
+    charging: car.charging,
     facts: [plugFact(car, deps), ...factsOf(car, deps)],
   };
 }

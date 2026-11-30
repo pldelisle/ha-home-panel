@@ -456,7 +456,20 @@ test.describe('Material', () => {
       expect(v.shadow).toBe('none');
       expect(v.blur).toBe('none');
     }
-    expect(new Set([rest.background, on.background, attention.background]).size, 'three tonal containers').toBe(3);
+    // the tonal roles themselves: the scheme's primary container when on, its error container on attention, and neither at rest
+    const role = (name: string) =>
+      house.page.evaluate(n => {
+        const probe = document.createElement('i');
+        probe.style.backgroundColor = `var(${n})`;
+        document.querySelector('home-panel')!.shadowRoot!.querySelector('.app')!.append(probe);
+        const colour = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return colour;
+      }, name);
+    expect(on.background, 'on is primary-container').toBe(await role('--md-primary-container'));
+    expect(attention.background, 'attention is error-container').toBe(await role('--md-error-container'));
+    expect(rest.background, 'rest is neither').not.toBe(on.background);
+    expect(rest.background, 'rest is neither').not.toBe(attention.background);
     await expect(tile(kit, '[data-state="on"]').locator('.obj')).toBeVisible();
     // a level is a thin track, where Apple has a fill
     await expect(tile(kit, '[data-state="level"]').locator('.track')).toBeVisible();

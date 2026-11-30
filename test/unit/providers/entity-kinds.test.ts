@@ -15,7 +15,7 @@ import {liveIds} from '../../../src/features/live/ids.ts';
 import {mediaIds} from '../../../src/features/media/ids.ts';
 import {peopleIds} from '../../../src/features/people/ids.ts';
 import {securityIds} from '../../../src/features/security/ids.ts';
-import {lockIds, readLocks} from '../../../src/features/security/locks.ts';
+import {lockIds, readLocks} from '../../../src/devices/locks.ts';
 import {stackIds} from '../../../src/features/stack/ids.ts';
 import {weatherIds} from '../../../src/features/weather/ids.ts';
 import {registriesOf} from '../../../src/core/registry.ts';

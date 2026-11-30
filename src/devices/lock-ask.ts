@@ -4,12 +4,12 @@
 // Must not: keep a code past the call (the field is emptied when the dialog closes, and the code goes into the call's data only), word a string, or read an entity.
 import {html, nothing, type ReactiveController, type ReactiveControllerHost} from 'lit';
 import {asks, lockQuestion, type LockAction, type LockInputs} from './locks.ts';
-import type {Translate} from '../../core/i18n/messages.ts';
-import {lockCommands, type DeviceCommand} from '../../providers/device-commands.ts';
-import {CommandRunner} from '../../ui/commands.ts';
-import {OptimisticController} from '../../ui/controllers/optimistic.ts';
-import type {Overlay} from '../../ui/overlay-store.ts';
-import '../../ui/dialog.ts'; // defines <hp-dialog>
+import type {Translate} from '../core/i18n/messages.ts';
+import {lockCommands, type DeviceCommand} from '../providers/device-commands.ts';
+import {CommandRunner} from '../ui/commands.ts';
+import {OptimisticController} from '../ui/controllers/optimistic.ts';
+import type {Overlay} from '../ui/overlay-store.ts';
+import '../ui/dialog.ts'; // defines <hp-dialog>
 
 /** The command of an action, with the code when one was typed. */
 const commandOf = (lock: LockInputs, action: LockAction, code?: string): DeviceCommand =>

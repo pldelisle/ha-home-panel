@@ -161,6 +161,8 @@
      Apple look keeps its shape: the Material design tightens the corners, common.css) */
   --shape-pill: 999px;
   --shape-pill-pressed: 999px;
+  /* a capsule that is not a button, drawn inside one (a room card's): as round as a pill, and it keeps its ends while the button around it is pressed */
+  --shape-capsule: 999px;
   /* the one big floating action (All off), at rest and pressed, and a segmented control's chosen option */
   --shape-fab: 999px;
   --shape-fab-pressed: 999px;
@@ -421,6 +423,7 @@
   --shape-snackbar: var(--shape-extra-small);
   --shape-menu: var(--shape-extra-small);
   --shape-pill: var(--shape-full);
+  --shape-capsule: var(--shape-full);
   /* a button at rest is a pill; pressed, its corners tighten (common.css reads this on :active) */
   --shape-pill-pressed: var(--shape-large);
   --shape-fab: var(--shape-large);
