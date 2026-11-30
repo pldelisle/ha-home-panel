@@ -44,6 +44,15 @@ strength setting moves the navigation layer only.
 - A request for reduced transparency (`prefers-reduced-transparency: reduce`) makes the navigation layer solid too, and drops the
   cards' blur.
 
+## A room card and its picture
+
+A room is a card with a photograph behind it, `<hp-room-card>` (`src/ui/room-card.ts`, spec 30, A5). Home and the Rooms list draw one for each room.
+
+- **The picture comes from, in order:** `rooms[].image` in the config (found through the room's thermostat, which says its area), the area's own picture in Home Assistant (`areas[].picture`, no setting needed), then none (`roomPicture`, `src/core/room-picture.ts`). With none, or when the picture does not load, the card takes the glass surface and the room's icon, large and quiet in a corner, with the page's own text colours.
+- **Text on a photograph always has a veil.** The picture is `object-fit: cover`, lazy-loaded and decoration (`alt=""`); a dark gradient (`--room-veil`) is held under the text at the top and the bottom and fades out past it, so white text (`--room-ink`) holds its contrast on a pale picture. More Contrast makes the veil stronger. This is the one place text is white in both themes, since it sits on a photograph and never on the page.
+- **What it says:** the name in bold, the readings the room's subjects give over it (`room.chip`, ADR 0039: "21°", "45 %"), and capsules along the bottom (lights, blinds, heating) of dark glass, `--room-capsule-bg` with a `--room-capsule-blur` blur; a capsule over a pale surface is a well, `--card2`. Under Reduce Transparency a capsule is solid.
+- **A tap goes to one place, the room view,** so the whole card is one `<button>` with a plain `›` at its top right (see "Three surfaces"). Its accessible name is its text, the name first, then the readings and the capsules: the picture adds nothing a person who cannot see it needs.
+
 ## Shape and motion
 
 Every corner and every easing is a token declared once on `.app` (`src/ui/styles/tokens.css`), named by the role it plays and not by its

@@ -33,6 +33,8 @@ export interface DeviceRegistryEntry {
 export interface AreaRegistryEntry {
   area_id: string;
   name: string;
+  /** The picture the household gave the area in Home Assistant (a path on its own server, such as `/api/image/serve/<id>/512x512`), or null. */
+  picture?: string | null;
 }
 
 /** The profile's language and formats (hass.locale). */

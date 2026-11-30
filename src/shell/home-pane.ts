@@ -21,6 +21,7 @@ import '../features/stack/index.ts'; // defines <hp-smart-stack>
 import {weatherCardLabel, weatherCardLabelIds, weatherFeature} from '../features/weather/index.ts'; // defines <hp-weather-card>
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {ico} from '../ui/icons.ts';
+import '../ui/room-card.ts'; // defines <hp-room-card>, which Home's room cards (spec 30, A6) are drawn with
 import {TickController} from '../ui/controllers/tick.ts';
 import {appearanceContext, statisticsCacheContext} from '../ui/contexts.ts';
 import {TabSelectEvent, type EmptyEvent} from '../ui/events.ts';
