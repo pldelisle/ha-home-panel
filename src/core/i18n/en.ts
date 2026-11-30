@@ -1658,7 +1658,6 @@ export const en = {
   'ui.tile.kind.lights': 'Lights',
   // the device tiles (spec 31): what every kind shares, then one group per kind, its states agreeing with the kind in French (src/devices/locks.ts)
   'devices.title': 'Devices',
-  'devices.room': 'Devices',
   'devices.cancel': 'Cancel',
   'devices.close': 'Close',
   'devices.battery': 'Battery {n}%',
@@ -1704,6 +1703,20 @@ export const en = {
   'devices.cover.ask.openLine': 'Anyone outside can then walk in.',
   'devices.cover.position': 'Position',
   'devices.cover.tilt': 'Tilt',
+  'devices.on': 'On',
+  'devices.off': 'Off',
+  'devices.switch.heading': 'Plugs and switches',
+  'devices.switch.toggle': 'Toggle',
+  'devices.switch.power': '{state} · {power} W',
+  'devices.fan.heading': 'Fans',
+  'devices.fan.speed': 'Speed',
+  'devices.fan.preset': 'Mode',
+  'devices.fan.presetNone': 'Normal',
+  'devices.fan.oscillate': 'Oscillation',
+  'devices.fan.oscillateLine': 'Turns from side to side',
+  'devices.fan.direction': 'Direction',
+  'devices.fan.forward': 'Forward',
+  'devices.fan.reverse': 'Reverse',
 } as const;
 
 /** Every message key; a key exists when it is written in `en`. */

@@ -290,6 +290,19 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'devices.cover', 'hp-cover-sheet hp-sheet .sheet');
     });
 
+    test('a fan’s sheet has no serious or critical finding', async ({house}) => {
+      // the rail lists the rooms on a tablet, Home's Rooms row on a phone
+      await house
+        .root()
+        .locator(isPhone(house) ? '#hrooms .hroom[data-room="bedroom"]' : '#rail [data-room="bedroom"]')
+        .click();
+      await house
+        .root()
+        .locator('#pane-room hp-fan-tiles hp-device-tile[data-entity="fan.bedroom_ceiling_fan"] button.details')
+        .click();
+      await scanDialog(house, 'devices.fan', 'hp-fan-sheet hp-sheet .sheet');
+    });
+
     test.describe('with charging sessions', () => {
       test.use({
         houseOpts: {
