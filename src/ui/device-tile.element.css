@@ -104,9 +104,9 @@
 }
 
 /* ---- the anatomy ---- */
+/* no z-index of its own: one would make it a stacking context under the tap, and the aside's buttons could not be pressed */
 .dt-head {
   position: relative;
-  z-index: 1;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;

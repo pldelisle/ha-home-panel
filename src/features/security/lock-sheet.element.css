@@ -1,0 +1,35 @@
+/*
+ * <hp-lock-sheet>'s own rules: the host takes no room (the sheet is fixed to the screen), the row of actions and the battery line.
+ */
+:host {
+  display: contents;
+}
+.acts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+.act {
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: var(--shape-card-compact);
+  background: var(--tile-off);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.act:disabled {
+  color: var(--fg3);
+  cursor: default;
+}
+.act:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: 2px;
+}
+.battery {
+  margin: 14px 2px 0;
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx));
+}
