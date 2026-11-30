@@ -192,9 +192,6 @@
     backdrop-filter: none;
     background: var(--room-capsule-solid);
   }
-  .plain .cap {
-    background: var(--card2);
-  }
 }
 @media (prefers-contrast: more) {
   .veil {
@@ -206,12 +203,14 @@
 
 /* ---- Material: a tonal container, no blur (spec 30, A14) ----
    The card is `--card` with no shadow (`--shadow` is none under Material), its press is the state layer and not a scale (`--press-scale-tile` is 1). Over a
-   picture the veil stays, since white text never sits on a photograph without one, but the capsules are solid, where Liquid Glass blurs what is behind them. */
+   picture the veil stays, since white text never sits on a photograph without one, but the capsules are solid, as under Reduce Transparency above, where
+   Liquid Glass blurs what is behind them. A capsule over no picture is already the `.plain .cap` well, which beats `.cap` in both cases. The capsule keeps its
+   round ends: `--shape-pill` becomes `--shape-pill-pressed` under a pressed button (common.css), and a capsule is not the button. */
 :host([design='material']) .cap {
+  border-radius: var(--shape-full);
+}
+:host([design='material']) .pic .cap {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   background: var(--room-capsule-solid);
-}
-:host([design='material']) .plain .cap {
-  background: var(--card2);
 }

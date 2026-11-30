@@ -147,6 +147,25 @@ test.describe('Material', () => {
     await expect(card(house).locator('button')).toHaveCSS('box-shadow', 'none');
   });
 
+  test('a pressed card keeps its capsules round', async ({house}) => {
+    await mount(house, {image: PICTURE, capsules: [{icon: 'bulb', label: '2 lights on'}]});
+    const radius = () =>
+      card(house)
+        .locator('.cap')
+        .first()
+        .evaluate(el => getComputedStyle(el).borderTopLeftRadius);
+    const rest = await radius();
+    const box = (await card(house).getByRole('button').boundingBox())!;
+    await house.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await house.page.mouse.down();
+    try {
+      expect(await radius()).toBe(rest);
+    } finally {
+      await house.page.mouse.up();
+    }
+    expect(parseFloat(rest)).toBeGreaterThan(100);
+  });
+
   test('a room with no picture is a neutral container with a neutral capsule', async ({house}) => {
     await mount(house, {image: null, figures: ['19°'], capsules: [{icon: 'bulb', label: '2 lights on'}]});
     const button = card(house).locator('button.plain');
