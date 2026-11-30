@@ -34,20 +34,8 @@
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
 }
-/* with glass on, a room without a picture is a card of the glass material */
-.app.gl .rc.plain {
-  background: var(--g-card);
-  -webkit-backdrop-filter: var(--m-bd);
-  backdrop-filter: var(--m-bd);
-  box-shadow: var(--m-edge);
-}
-@media (prefers-reduced-transparency: reduce) {
-  .app.gl .rc.plain {
-    background: var(--card);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
+/* a room without a picture is a card of the glass recipe (`class="hp-glass"` in the template, src/ui/styles/glass.css, ADR 0042): its fill, blur, rim and lift, solid
+   under Reduce Transparency, More Contrast, glass off and Material */
 @media (prefers-reduced-motion: reduce) {
   .rc {
     transition: none;
