@@ -118,7 +118,8 @@
 }
 .app.gl .hp-glass,
 .app.gl .card {
-  --hp-fill: var(--glass-fill);
+  /* the Light blur (frame/wallpaper.css) gives `--hp-frost-card`, the fill over a pre-blurred copy of the wallpaper, and takes the live blur away (`--glass-blur: none`) */
+  --hp-fill: var(--hp-frost-card, var(--glass-fill));
   /* what sits inside does not blur again, whichever way it takes the recipe: the class reads --glass-blur, the surfaces that keep their markup read this */
   --m-bd: none;
   -webkit-backdrop-filter: var(--glass-blur);

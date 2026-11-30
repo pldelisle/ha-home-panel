@@ -117,10 +117,15 @@ const reminder = block({
   lead: optional(number()),
 });
 
+// what `wallpaper:` may say: the house picture (the default), or none of it
+const WALLPAPERS = ['house', 'none'] as const;
+
 /** The `config:` block under `panel_custom:`, as a person writes it; every key is optional. */
 export const panelConfig = block({
   people: optional(oneOrList(string())),
   house_image: optional(either(isRecord, block({day: optional(string()), night: optional(string())}), string())),
+  // the house picture is also the wallpaper behind every pane (spec 30); `none` takes that role away and keeps the picture on the Home card
+  wallpaper: optional(enums(WALLPAPERS)),
   car: optional(block({name: optional(string()), color: optional(string()), battery_kwh: optional(number())})),
   // the snake_case names (ENTITY_ALIAS) or the camelCase keys (DEFAULT_ENTITIES) to an entity id; empty or null clears
   // the default. Which keys are valid is checked beside the schema, against those two lists
@@ -202,6 +207,8 @@ export interface ResolvedConfig {
   alAreas: Record<string, string>;
   /** null when there is no house picture. Both are set when it is not null (one falls back to the other). */
   house: {day: string | null; night: string | null} | null;
+  /** Whether the house picture is also the wallpaper (`house`, the default) or the config turned that off (`none`); the picture stays on the Home card either way. */
+  wallpaper: 'house' | 'none';
   car: {name: string | null; color: string | null; battery_kwh: number | null};
   /** The `names:` block as written, or an empty record; the store's name resolver reads it. */
   names: Record<string, Record<string, string>>;
@@ -319,7 +326,10 @@ function problemOf(failure: Failure): ProblemAt {
     return problemAt(at, 'config.askCheatSheetNotHttps', {got: String(value)});
   if (failure.refinement === 'pattern') return problemAt(at, 'config.notATime', {got: String(value)});
   if (failure.type === 'enums' && (typeof value === 'string' || typeof value === 'number'))
-    return problemAt(at, 'config.notOneOf', {got: String(value), options: ROOM_ICONS.join(', ')});
+    return problemAt(at, 'config.notOneOf', {
+      got: String(value),
+      options: pathOf(at) === 'wallpaper' ? WALLPAPERS.join(', ') : ROOM_ICONS.join(', '),
+    });
   if (failure.type === 'enums') return problemAt(at, 'config.wrongType', {expected: 'text', got: kindOf(value)});
   if (failure.type === 'pair') return problemAt(at, 'config.notAPair');
   return problemAt(at, 'config.wrongType', {expected: WORD_OF_TYPE[failure.type] ?? 'other', got: kindOf(value)});
@@ -509,6 +519,7 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
     splitLightAreas: asList(cfg.split_light_areas), // HA areas whose light groups each get their own tile
     alAreas: {...cfg.adaptive_lighting_areas},
     house: house && house.day ? house : null,
+    wallpaper: cfg.wallpaper === 'none' ? 'none' : 'house',
     // a name (or an id) to one name per language; the name resolver in the core reads it
     names: cfg.names ?? {},
     climateStation: climateStationOf(cfg.climate_station),

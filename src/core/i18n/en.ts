@@ -170,6 +170,13 @@ export const en = {
   'settings.transparency.clear': 'Clear',
   // the switch under the glass settings: the cards turn to glass too, as before 2026-11 (the content layer is opaque by default)
   'settings.glassCards': 'Transparent cards',
+  // the Blur choice under the glass: how the glass is blurred (core/blur.ts); Reduce Transparency turns it Off whatever is chosen
+  'settings.blur.title': 'Blur',
+  'settings.blur.live': 'Live',
+  'settings.blur.light': 'Light',
+  'settings.blur.off': 'Off',
+  'settings.blur.hint':
+    'Live blurs what is behind each surface. Light paints a frosted copy of the wallpaper instead, which an older tablet draws more smoothly. Off is solid.',
   'settings.version': 'Home panel v{version}',
   'settings.versionStatistics': 'Home panel v{version} · statistics refreshed every 15 minutes',
   // the configuration card: a title, a lead line, one message per kind of problem (src/core/config.ts), a footer;

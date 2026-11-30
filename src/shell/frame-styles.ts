@@ -26,6 +26,7 @@ import more from '../ui/styles/more.css?inline';
 import settings from '../ui/styles/settings.css?inline';
 import kitGlass from '../ui/styles/glass.css?inline';
 import glass from './frame/glass.css?inline';
+import wallpaper from './frame/wallpaper.css?inline';
 import ring from '../ui/styles/ring.css?inline';
 import motion from './frame/motion.css?inline';
 import keyframes from '../ui/styles/motion.css?inline';
@@ -54,6 +55,7 @@ export const FRAME_CSS: string = [
   settings,
   kitGlass,
   glass,
+  wallpaper,
   ring,
   motion,
   keyframes,

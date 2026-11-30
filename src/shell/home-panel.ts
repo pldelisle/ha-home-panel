@@ -10,6 +10,7 @@ import {ref} from 'lit/directives/ref.js';
 import {repeat} from 'lit/directives/repeat.js';
 import {ContextProvider} from '@lit/context';
 import {createApi} from '../core/api.ts';
+import {isWebKit} from '../core/blur.ts';
 import {resolveConfig} from '../core/config.ts';
 import type {PanelHass} from '../core/hass.ts';
 import {browserDefaults} from '../core/i18n/browser.ts';
@@ -36,6 +37,7 @@ import {OverlayStore} from '../ui/overlay-store.ts';
 import {ico} from '../ui/icons.ts';
 import type {SheetDismissEvent, SheetRequestEvent, TabSelectEvent, ToastEvent} from '../ui/events.ts';
 import {AppearanceController} from './appearance.ts';
+import {WallpaperController} from './wallpaper.ts';
 import {AskWatch} from './ask-watch.ts';
 import type {FeatureDescriptor, FeatureEnv, FeatureKey} from '../ui/feature.ts';
 import {CATEGORIES, FEATURES, UNDER_MORE, isFeatureKey, sidebarRows} from './features.ts';
@@ -78,6 +80,9 @@ const MORE_CONTRAST = '(prefers-contrast: more)';
 // url() filters and keeps the frosted glass of the CSS. Asked once: the engine does not change.
 const LENS_OK =
   typeof navigator !== 'undefined' && 'userAgentData' in navigator && CSS.supports('backdrop-filter', 'url(#x)');
+
+// Whether this engine is WebKit, where a live blur ghosts over the Automations flow charts (core/blur.ts). Asked once: the engine does not change.
+const WEBKIT = typeof navigator !== 'undefined' && isWebKit(navigator.userAgent);
 
 // The one adapter wiring for storage: only src/core/settings.ts reads or writes it. Blocked site data makes touching
 // localStorage throw, so the settings then keep their defaults.
@@ -202,7 +207,14 @@ export class HomePanel extends LitElement {
     dark: new MediaQueryController(this, DARK),
     reducedTransparency: new MediaQueryController(this, REDUCED_TRANSPARENCY),
     moreContrast: new MediaQueryController(this, MORE_CONTRAST),
+    webkit: WEBKIT,
+    section: () => this.section ?? null,
     touches: listener => this.idle.onTouch(listener),
+  });
+  // the house picture as the wallpaper, and its blurred copy for the Light blur: two custom properties on the frame (wallpaper.ts)
+  private readonly wallpaper: WallpaperController = new WallpaperController(this, {
+    store: this.store,
+    appearance: () => this.appearance.value,
   });
   // which sheet is open, Escape and where focus goes back to; the shell registers its two popups with it
   private readonly sheets = new SheetMediator(this, {
@@ -590,13 +602,15 @@ export class HomePanel extends LitElement {
         gc: a.glass.cards,
         txl: a.largeText,
         live: a.live,
-        mc: a.glass.on && LENS_OK && !a.reducedTransparency,
+        mc: a.glass.on && LENS_OK && a.blur === 'live',
       })}"
       id="app"
       lang=${lang}
       data-theme=${a.theme}
       data-design=${a.design}
       data-wp=${ifDefined(a.glass.wallpaper ?? undefined)}
+      data-blur=${a.blur}
+      data-house=${ifDefined(this.wallpaper.picture === null ? undefined : '')}
       @sheet-request=${this.onSheetRequest}
       @sheet-dismiss=${this.onSheetDismiss}
       @tab-select=${this.onTabSelect}

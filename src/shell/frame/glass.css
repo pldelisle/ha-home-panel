@@ -4,7 +4,7 @@
 /* thin glass: the bar, the rail and the header's round buttons (the header's chips draw their own) */
 .app.tabsv.gl .rail,
 .app.gl .head button.icon {
-  background: var(--g-fill);
+  background: var(--hp-frost-fill, var(--g-fill));
   border: 0;
   -webkit-backdrop-filter: var(--g-bd);
   backdrop-filter: var(--g-bd);
@@ -12,7 +12,7 @@
 }
 /* dense glass: surfaces that carry text (the Status popup, phone sheets) fill and blur more; the toast's own rules are <hp-toast>'s */
 .app.gl .pop {
-  background: var(--g-dense);
+  background: var(--hp-frost-dense, var(--g-dense));
   border: 0;
   -webkit-backdrop-filter: var(--g-bd);
   backdrop-filter: var(--g-bd);
@@ -20,6 +20,8 @@
 }
 /* phone: the bar floats as a capsule; the open section sits in a lighter capsule of its own, tinted with the section's colour */
 .app.tabsv.gl.cp .rail {
+  /* the page scrolls under the capsule, which carries the labels: dense glass, so that what is under it cannot take the labels' 4.5:1 */
+  background: var(--hp-frost-dense, var(--g-dense));
   left: 14px;
   right: 14px;
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));

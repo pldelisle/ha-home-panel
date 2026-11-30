@@ -8,6 +8,7 @@
 import {createContext} from '@lit/context';
 import type {PanelApi} from '../core/api.ts';
 import type {StatisticsArchive} from '../core/archive-statistics.ts';
+import type {Blur} from '../core/blur.ts';
 import type {ForecastEntry} from '../core/ha.ts';
 import type {SeedId} from '../core/seeds.ts';
 import type {PanelSettings} from '../core/settings.ts';
@@ -62,6 +63,11 @@ export interface Appearance {
   readonly largeText: boolean;
   /** The device asks for less transparency. */
   readonly reducedTransparency: boolean;
+  /**
+   * How the glass is blurred now: the Blur setting, as Reduce Transparency (Off) and WebKit in the Automations pane (Light instead of Live) leave it.
+   * Live is backdrop blur, Light a pre-blurred copy of the wallpaper under the fill, Off solid surfaces.
+   */
+  readonly blur: Blur;
   /** Under Material, the seed the palette is built from (an id of core/seeds.ts); under Apple, the choice waiting for the way back. */
   readonly seed: SeedId;
   /** The device asks for more contrast (`prefers-contrast: more`): Material's scheme is built at contrast level 1. */

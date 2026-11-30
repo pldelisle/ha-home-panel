@@ -35,6 +35,20 @@ export function glassWallpaper(glass: string, sky: () => string, design = 'apple
   return glass === 'sky' ? sky() : glass;
 }
 
+/**
+ * The picture that is the wallpaper, or null: the house picture of the config (the day's in light, the night's in dark), when glass is on and the
+ * config has not turned the role off with `wallpaper: none`. Null leaves the glass wallpaper of the Glass setting, and the Sky, as they were.
+ */
+export function housePicture(
+  house: {day: string | null; night: string | null} | null,
+  wallpaper: 'house' | 'none',
+  glassOn: boolean,
+  dark: boolean,
+): string | null {
+  if (!house || wallpaper === 'none' || !glassOn) return null;
+  return (dark ? (house.night ?? house.day) : (house.day ?? house.night)) || null;
+}
+
 /** The fill-alpha multiplier (`--g-m`) for a transparency level of 0 to 100: 0 is 1.8 times denser, 50 is 1, 100 is 0.2. */
 export function glassDensity(level: number): number {
   return DENSEST - level * PER_LEVEL;
