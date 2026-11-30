@@ -199,7 +199,7 @@ for (const viewport of ['tablet', 'phone'] as const) {
             if (theme === 'light')
               test('room view with climate', async ({house}) => {
                 await house.root().locator('#rail [data-room="living_room"]').click();
-                await expect(house.root().locator('#pane-room hp-climate-room hp-stat-tile button')).toBeVisible();
+                await expect(house.root().locator('#pane-room hp-climate-room hp-device-tile button')).toBeVisible();
                 await house.page.mouse.move(0, 0);
                 await expect(house.page).toHaveScreenshot(`room-view-climate-${viewport}-${theme}-en.png`, ROOM_SHOT);
               });

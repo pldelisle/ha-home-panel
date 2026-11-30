@@ -139,7 +139,7 @@ rememberedAttic.describe('a remembered room the house does not have', () => {
 test.describe('the climate of a room', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 
-  const tile = (house: House) => pane(house).locator('hp-climate-room hp-stat-tile button');
+  const tile = (house: House) => pane(house).locator('hp-climate-room hp-device-tile');
   const sheet = (house: House) => house.root().locator('#pane-climate hp-climate-pane hp-sheet');
 
   test('the room shows its thermostat’s tile and its temperature', async ({house}) => {
@@ -192,7 +192,7 @@ test.describe('the Air part of a room', () => {
     await expect(pane(house).locator('.subject > h3')).toHaveText(['Lights', 'Climate', 'Air', 'Security']);
     await expect(pane(house).locator('hp-pane-header .readings li')).toHaveText(['20.4°', '38 %']);
     await expect(card(house)).toHaveCount(1);
-    await expect(card(house).locator('.aqhead h3')).toHaveText('Office');
+    await expect(card(house).locator('h3')).toHaveText('Office');
     await expect(card(house).getByRole('radio', {name: 'Automagic'})).toHaveAttribute('aria-checked', 'true');
     await expect(card(house).locator('.tile .k')).toHaveText(['PM2.5', 'CO₂', 'VOC', 'CO', 'PM1', 'PM10', 'Humidity']);
     await openRoom(house, 'kitchen');

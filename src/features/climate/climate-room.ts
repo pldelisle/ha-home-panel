@@ -1,4 +1,4 @@
-// <hp-climate-room>: the Climate part of a room view: the room's thermostat as the Climate tab's phone tile draws it.
+// <hp-climate-room>: the Climate part of a room view: the room's thermostat as the Climate tab's phone tile (a device tile) draws it.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `climateItemsIn`, the tab's own `climateItems` cut to one area (ADR 0039): the same tile
 // (`climateTile`), worded by the same function, in the same grid. A tap asks for the tab's detail sheet on that room (`DETAIL_SHEET`), which the Climate
 // pane draws over the screen and stays in the page behind (`over`), so the room view stays.
@@ -7,7 +7,7 @@ import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import roomOwn from './climate-room.element.css?inline';
 import tilesOwn from './climate-tiles.css?inline';
-import {climateTile} from './climate-tiles.ts';
+import {climateTile, tileKey} from './climate-tiles.ts';
 import {climateIds} from './ids.ts';
 import {readClimate} from './inputs.ts';
 import type {ClimateItem} from './items.ts';
@@ -17,7 +17,6 @@ import {registriesOf} from '../../core/registry.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {SheetRequestEvent} from '../../ui/events.ts';
-import type {TileOpenDetail} from '../../ui/stat-tile.ts';
 import {common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
@@ -56,7 +55,7 @@ export class ClimateRoom extends LitElement {
 
   protected override render() {
     if (!this.items.length) return nothing;
-    return html`<div class="ctiles2" @tile-open=${this.onTile}>
+    return html`<div class="ctiles2" @tile-tap=${this.onTile}>
       ${repeat(
         this.items,
         ({id}) => id,
@@ -66,9 +65,9 @@ export class ClimateRoom extends LitElement {
   }
 
   // a tile's tap: the tab's detail opens on that room, over the room view
-  private readonly onTile = (e: CustomEvent<TileOpenDetail>): void => {
+  private readonly onTile = (e: Event): void => {
     e.stopPropagation();
-    this.dispatchEvent(new SheetRequestEvent(DETAIL_SHEET, {sel: e.detail.key}));
+    this.dispatchEvent(new SheetRequestEvent(DETAIL_SHEET, {sel: tileKey(e)}));
   };
 }
 

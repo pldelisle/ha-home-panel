@@ -22,7 +22,8 @@ src/features/air/
   air-detail.ts            <hp-air-detail>: the rooms, the outside block and the outdoor air block with its two charts (the US AQI and the AQHI, each on its own scale); air-detail.element.css
   air-history.ts           <hp-air-history>: a tile's sheet (#382): one reading in the tapped room over Day, Week or Month, with the station's PM2.5 beside PM2.5; air-history.element.css
   air-room-part.ts              <hp-air-room-part>: the Air part of a room view (ADR 0039): the room's purifier cards (`roomDetailsIn`) and a button that opens the detail's sheet over the room; air-room-part.element.css
-  room-card.ts             <hp-air-room>: a purifier's seven tiles, each a button that asks for its history (`air.history`, `{metric, room}`), and its Automagic or Manual control with the debounced stepper; room-card.element.css
+  purifier-tile.ts         purifierTileModel(room): TileModel: a purifier's room as `<hp-device-tile>` (air tone, the level as the state, what is high as the kind line; the warning's or the alarm's tone above good)
+  room-card.ts             <hp-air-room>: a purifier's head (a `<hp-device-tile>`, spec 30 A10), its seven tiles, each a button that asks for its history (`air.history`, `{metric, room}`), and its Automagic or Manual control with the debounced stepper; room-card.element.css
   styles.css               the `.aqsum` state line, adopted by the detail
 ```
 
