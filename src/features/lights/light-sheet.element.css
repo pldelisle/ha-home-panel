@@ -6,23 +6,17 @@
 :host {
   display: contents;
 }
-/* The sheet takes the content layer's glass (ADR 0042) in the colour of the room's lights, as its tile does: while the room is on, a 135 degree wash of the
-   light's own colour (`--lc`, set on the panel) over the glass, and the recipe's knobs set for the surface (`--hp-tone`, `--hp-wash`, `--hp-rim`, `--hp-lift`;
-   `--hp-surface-tone` is the mirror its rows read). The wash is painted here until the recipe's stylesheet paints it from the knobs. Material's sheet is its own. */
-.app.gl #sh-light > .panel {
-  --hp-tone: transparent;
-  --hp-wash: 0%;
-  --hp-rim: 1;
-  --hp-lift: 1;
-  --hp-surface-tone: transparent;
+/* The panel is a glass surface of the recipe (ADR 0042: `hp-glass` on it, the knobs here): while the room is on it is washed in the colour of the room's lights,
+   as its tile is. The kit's sheet rule paints its panel from `--g-dense`, `--g-bd` and `--g-edge` and is more specific than the class, so under glass those three
+   read the recipe's own fill, blur and edge; nothing here writes a glass value. */
+.app.gl #sh-light > .panel.hp-glass {
+  --g-dense: var(--hp-wash-layer), var(--hp-fill);
+  --g-bd: var(--glass-blur);
+  --g-edge: var(--m-edge);
 }
-.app.gl #sh-light > .panel.on {
+.panel.on {
   --hp-tone: color-mix(in srgb, var(--lc, var(--warn)) 40%, transparent);
   --hp-wash: 100%;
-  --hp-surface-tone: var(--hp-tone);
-  background:
-    linear-gradient(135deg, var(--hp-surface-tone), color-mix(in srgb, var(--hp-surface-tone) 20%, transparent) 70%),
-    var(--g-dense);
 }
 /* the sheet: narrow on a tablet; power on the left of the title, Done on the right (changes apply as you go) */
 .app:not(.cp) #sh-light > .panel {

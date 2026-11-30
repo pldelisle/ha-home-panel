@@ -5,6 +5,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type {Locator} from '@playwright/test';
 import {test, expect, expectCall, phoneOnly, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
+import {setDesign, setTheme} from './settings-controls';
 
 test.use({houseOpts: {cfg: FULL_CFG}});
 
@@ -805,4 +806,133 @@ test.describe('in French', () => {
     await expect(sheet.locator('.foot b')).toHaveText("Choisissez d'abord une température d'habitacle.");
     await expect(sheet.getByRole('button', {name: 'Enregistrer'})).toBeDisabled();
   });
+});
+
+// spec 30, A11: while the car charges the summary card wears the car-charging wash, as a gradient of `--tile-wash-car` over its fill; plugged in and waiting is not charging, and Material draws none
+type Rgb = [number, number, number];
+// a translucent colour as Chromium writes it: rgba(...) with an alpha under 1
+const TRANSLUCENT = /^rgba\(.*, 0\.\d+\)$/;
+
+// Playwright's emulateMedia has no reducedTransparency (it is silently ignored), so this asks Chromium directly, as live-pill.spec.ts does
+const reduceTransparency = async (house: House) => {
+  const cdp = await house.page.context().newCDPSession(house.page);
+  await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
+  expect(await house.page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches)).toBe(true);
+};
+
+/** Runs in the page, on `<hp-car-summary>`: the contrast of each text of the card against the strongest end of the wash, over the card's fill over the given wallpaper. */
+function contrastOnWash(host: Element, wallpaper: Rgb): {text: string; ratio: number}[] {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  const ctx = canvas.getContext('2d', {willReadFrequently: true})!;
+  // any CSS colour (rgb, rgba, color(srgb ...) from colour-mix) as [r, g, b, alpha]; a colour the canvas cannot read is an error, not black
+  const px = (css: string): [number, number, number, number] => {
+    ctx.fillStyle = '#010203';
+    ctx.fillStyle = css;
+    if (ctx.fillStyle === '#010203') throw new Error(`unreadable colour: ${css}`);
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+    return [r, g, b, a / 255];
+  };
+  const over = (below: Rgb, [r, g, b, a]: [number, number, number, number]): Rgb => [
+    r * a + below[0] * (1 - a),
+    g * a + below[1] * (1 - a),
+    b * a + below[2] * (1 - a),
+  ];
+  const lum = ([r, g, b]: Rgb) => {
+    const f = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const ratio = (a: Rgb, b: Rgb) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const inner = host.shadowRoot!.querySelector('.inner')!;
+  const style = getComputedStyle(inner);
+  const [r, g, b, a] = px(style.getPropertyValue('--hp-tone'));
+  const wash = parseFloat(style.getPropertyValue('--hp-wash')) / 100;
+  // the wallpaper, the card's colour layer, then the wash at its strongest (the gradient's start)
+  const ground = over(over(wallpaper, px(style.backgroundColor)), [r, g, b, a * wash]);
+  const texts = host.shadowRoot!.querySelectorAll(
+    '.carhero .t, .autonomy, .carhero .t small, .socscale span, .facts .status',
+  );
+  return [...texts].map(node => ({
+    text: `${node.className || node.tagName} "${node.textContent?.trim()}"`,
+    ratio: ratio(over(ground, px(getComputedStyle(node).color)), ground),
+  }));
+}
+
+test.describe('the charging wash', () => {
+  const card = (house: House) => summary(house).locator('.inner');
+  const gradient = (house: House) => card(house).evaluate(el => getComputedStyle(el).backgroundImage);
+  /** the colour layer under the gradient */
+  const fillOf = (house: House) => card(house).evaluate(el => getComputedStyle(el).backgroundColor);
+
+  test('the card has it while the car charges, says Charging, and drops it when the car only waits', async ({
+    house,
+  }) => {
+    await house.tab('car');
+    await expect(summary(house).locator('.facts li').first()).toHaveText('Charging');
+    await expect(card(house)).toHaveClass(/\bcharging\b/);
+    expect(await gradient(house)).toContain('linear-gradient');
+    // the knob the glass recipe's children read
+    await expect(card(house)).toHaveCSS('--hp-surface-tone', /\S/);
+    await house.setState('sensor.fordpass_test_elvehcharging', {state: 'NOT_CHARGING'});
+    await expect(summary(house).locator('.facts li').first()).toHaveText('Plugged in');
+    await expect(card(house)).not.toHaveClass(/\bcharging\b/);
+    expect(await gradient(house)).toBe('none');
+  });
+
+  test('Material draws no wash', async ({house}) => {
+    await setDesign(house, 'material');
+    await house.tab('car');
+    await expect(summary(house).locator('.facts li').first()).toHaveText('Charging');
+    await expect(card(house)).toHaveClass(/\bcharging\b/);
+    expect(await gradient(house)).toBe('none');
+  });
+
+  test('Reduce Transparency keeps the wash and puts it on the solid card colour; the glass fill is translucent without it', async ({
+    house,
+  }) => {
+    await house.tab('car');
+    await expect(card(house)).toHaveClass(/\bcharging\b/);
+    await expect(summary(house)).toHaveAttribute('glass', '');
+    // glass: a translucent fill under the gradient, and the backdrop blur
+    expect(await fillOf(house)).toMatch(TRANSLUCENT);
+    await expect(card(house)).not.toHaveCSS('backdrop-filter', 'none');
+    await reduceTransparency(house);
+    expect(await gradient(house)).toContain('linear-gradient');
+    // the colour layer under the gradient is the solid card (light theme: white), and the blur is gone
+    expect(await fillOf(house)).toBe('rgb(255, 255, 255)');
+    await expect(card(house)).toHaveCSS('backdrop-filter', 'none');
+  });
+
+  test('the battery bar’s track is a glass well, and the solid well under Reduce Transparency', async ({house}) => {
+    await house.tab('car');
+    const track = summary(house).locator('.socbar');
+    expect(await track.evaluate(el => getComputedStyle(el).backgroundColor)).toMatch(TRANSLUCENT);
+    await reduceTransparency(house);
+    expect(await track.evaluate(el => getComputedStyle(el).backgroundColor)).toMatch(/^rgb\(/);
+  });
+
+  // spec 30, Testing Decisions: contrast is computed from the colours the page really draws, over the wallpaper's two ends. The card's glass is translucent, so its text
+  // is measured over the lightest wallpaper in the light theme and the darkest in the dark one (the ends each theme's wallpapers reach), and over the solid card under Reduce Transparency.
+  for (const theme of ['light', 'dark'] as const) {
+    for (const mode of ['glass', 'solid'] as const) {
+      test(`the text on the charging wash keeps 4.5:1: ${theme} theme, ${mode}`, async ({house}) => {
+        await setTheme(house, theme);
+        // unlocked: the warning word is on the card as well
+        await house.setState('lock.fordpass_test_doorlock', {state: 'unlocked'});
+        await house.tab('car');
+        await expect(card(house)).toHaveClass(/\bcharging\b/);
+        await expect(summary(house).locator('.facts .status.warn')).toHaveText('Unlocked');
+        if (mode === 'solid') await reduceTransparency(house);
+        const wallpaper: Rgb = theme === 'light' ? [255, 255, 255] : [0, 0, 0];
+        const ratios = await summary(house).evaluate(contrastOnWash, wallpaper);
+        expect(ratios.length, 'the texts measured').toBeGreaterThanOrEqual(6);
+        for (const {text, ratio} of ratios) expect(ratio, text).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
 });

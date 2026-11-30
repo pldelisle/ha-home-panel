@@ -34,20 +34,8 @@
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
 }
-/* with glass on, a room without a picture is a card of the glass material */
-.app.gl .rc.plain {
-  background: var(--g-card);
-  -webkit-backdrop-filter: var(--m-bd);
-  backdrop-filter: var(--m-bd);
-  box-shadow: var(--m-edge);
-}
-@media (prefers-reduced-transparency: reduce) {
-  .app.gl .rc.plain {
-    background: var(--card);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
+/* a room without a picture is a card of the glass recipe (`class="hp-glass"` in the template, src/ui/styles/glass.css, ADR 0042): its fill, blur, rim and lift, solid
+   under Reduce Transparency, More Contrast, glass off and Material */
 @media (prefers-reduced-motion: reduce) {
   .rc {
     transition: none;
@@ -57,7 +45,8 @@
   }
 }
 
-/* the picture fills the card; the veil is the card's own layer above it, dark at the top and at the bottom */
+/* the picture fills the card; the veil is a layer of its own above it, dark at the top and at the bottom. It is an element, not the button's `::before`,
+   which Material's state layer (common.css) takes for itself. */
 .pic {
   color: var(--room-ink);
   background: var(--room-placeholder); /* what shows until the picture has loaded, dark enough for the white text */
@@ -73,11 +62,11 @@
   user-select: none;
   -webkit-user-drag: none;
 }
-.pic::before {
-  content: '';
+.veil {
   position: absolute;
   inset: 0;
   z-index: -1;
+  pointer-events: none;
   background:
     linear-gradient(to bottom, var(--room-veil) var(--room-veil-hold), transparent var(--room-veil-fade)),
     linear-gradient(to top, var(--room-veil) var(--room-veil-hold), transparent var(--room-veil-fade));
@@ -164,7 +153,7 @@
   gap: 5px;
   max-width: 100%;
   padding: 5px 10px 5px 8px;
-  border-radius: var(--shape-pill);
+  border-radius: var(--shape-capsule);
   font-size: calc(12px * var(--tx));
   font-weight: 700;
   line-height: 1.2;
@@ -191,14 +180,22 @@
     backdrop-filter: none;
     background: var(--room-capsule-solid);
   }
-  .plain .cap {
-    background: var(--card2);
-  }
 }
 @media (prefers-contrast: more) {
-  .pic::before {
+  .veil {
     background:
       linear-gradient(to bottom, var(--room-veil-strong) var(--room-veil-hold), transparent var(--room-veil-fade)),
       linear-gradient(to top, var(--room-veil-strong) var(--room-veil-hold), transparent var(--room-veil-fade));
   }
+}
+
+/* ---- Material: a tonal container, no blur (spec 30, A14) ----
+   The card is `--card` with no shadow (`--shadow` is none under Material), its press is the state layer and not a scale (`--press-scale-tile` is 1). Over a
+   picture the veil stays, since white text never sits on a photograph without one, but the capsules are solid, as under Reduce Transparency above, where
+   Liquid Glass blurs what is behind them. A capsule over no picture is already the `.plain .cap` well, which beats `.cap` in both cases. The capsule is
+   `--shape-capsule`, not `--shape-pill`, which becomes `--shape-pill-pressed` under a pressed button (common.css): a capsule is not the button, and keeps its ends. */
+:host([design='material']) .pic .cap {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: var(--room-capsule-solid);
 }

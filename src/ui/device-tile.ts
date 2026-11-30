@@ -17,7 +17,7 @@ import {storeContext} from './contexts.ts';
 import {tileView, type Tone} from './device-tile-view.ts';
 import {ico, type IconName} from './icons.ts';
 import type {ObjectKey} from './object-keys.ts';
-import {common} from './styles/index.ts';
+import {common, glass} from './styles/index.ts';
 import {forShadow} from './styles/host.ts';
 import {levelByKey, move, press, release, type Gesture} from './tile-slide.ts';
 import tileOwn from './device-tile.element.css?inline';
@@ -87,7 +87,7 @@ export class HpDeviceTile extends LitElement {
   declare slide: boolean;
 
   // The host is a size container, a square when its layout gives it no height (device-tile.element.css); the shell's appearance reaches it as host attributes.
-  static override styles = [common, unsafeCSS(forShadow(tileOwn))];
+  static override styles = [common, glass, unsafeCSS(forShadow(tileOwn))];
 
   private store: {t: Translate} | undefined;
   private gesture: Gesture = IDLE;
@@ -185,7 +185,7 @@ export class HpDeviceTile extends LitElement {
     const group = !this.acts && !v.slidable;
     const percent = v.percent;
     return html`<div
-      class="dt ${v.lit ? 'lit' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${
+      class="dt hp-glass ${v.lit ? 'lit' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${
         this.gesture.phase === 'sliding' ? 'sliding' : ''
       }"
       role=${ifDefined(group ? ('group' as const) : undefined)}
@@ -197,12 +197,9 @@ export class HpDeviceTile extends LitElement {
       @pointercancel=${this.onUp}
     >
       ${
-        v.wash.shape === 'none'
-          ? nothing
-          : html`<div
-              class="wash ${v.wash.shape}"
-              style=${styleMap({'--fill': v.wash.shape === 'fill' ? String(v.wash.fraction) : ''})}
-            ></div>`
+        v.wash.shape === 'fill'
+          ? html`<div class="wash fill" style=${styleMap({'--fill': String(v.wash.fraction)})}></div>`
+          : nothing
       }
       <div class="dt-head">
         <span class="badge" aria-hidden="true">${ico(v.icon, 22)}</span>
