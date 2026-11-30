@@ -301,7 +301,9 @@ test.describe('Media in a room view', () => {
   test('a tap opens the controls sheet over the room, and the room stays', async ({house}) => {
     tabletOnly();
     await openRoom(house, 'living_room');
-    await tile(house, 'speaker').getByText('speaker', {exact: true}).click();
+    await tile(house, 'speaker')
+      .getByRole('button', {name: /^speaker, /})
+      .click();
     const sheet = house.root().getByRole('dialog', {name: 'Speakers'});
     await expect(sheet).toBeVisible();
     // the card is slotted, so it is the sheet element's child and not the panel's
@@ -319,7 +321,9 @@ test.describe('Media in a room view', () => {
   test("the television's tile opens its box in the sheet over the room", async ({house}) => {
     tabletOnly();
     await openRoom(house, 'living_room');
-    await tile(house, 'Samsung TV').getByText('Samsung TV', {exact: true}).click();
+    await tile(house, 'Samsung TV')
+      .getByRole('button', {name: /^Samsung TV, /})
+      .click();
     await expect(house.root().getByRole('dialog', {name: 'Samsung TV'})).toBeVisible();
     await expect(
       house.root().locator('#pane-media hp-sheet').getByRole('button', {name: 'Turn the TV off'}),

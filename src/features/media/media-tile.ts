@@ -1,10 +1,9 @@
 // <hp-media-tile>: one player on the phone's Media tab and in a room view: the kit's `<hp-device-tile>` (ADR 0044, spec 30 A12) over `mediaTileModel`, with the television's power
-// button (<hp-tv-power>, the box's own) or a speaker's play button in the tile's `controls` slot, which the tile shows from 230 px of height: the Media grid gives its tiles that height.
+// button (<hp-tv-power>, the box's own) or a speaker's play button in the tile's `aside` slot, at the top right, where the kit keeps it above the tile's tap at every size.
 // Pattern: humble object (Meszaros) over the model's `MediaTileView`; a tap on the tile asks the shell for its controls' sheet by a `SheetRequestEvent` (ADR 0021), a slide of the
 // finger or an arrow key sets a speaker's volume (the level the pod's slider sets: one overlay key, one `volume_set` once the hand rests, `debounce(450)`, ADR 0023), and a tap on
 // its control, a sibling of the tile's own tap and never inside it, holds the value it asks for and runs the feature's command (ADR 0023).
-// The play button is a plain `<button>` slotted into the tile, and not an element of ours: the tile keeps a press on a slotted node out of its slide by finding the `[slot]`
-// from the press's own target, which a custom element's shadow root hides.
+// The tile keeps a press on a slotted node out of its slide, a custom element's (<hp-tv-power>) included, so neither control starts one.
 // Must not: read an entity or the store's state (the pane hands it `tile`), word a string, style the tile, send a level per step, or open the sheet from its control.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
@@ -92,11 +91,11 @@ export class MediaTile extends LitElement {
   private renderControl(control: MediaControlView) {
     return control.kind === 'power'
       ? html`<hp-tv-power
-          slot="controls"
+          slot="aside"
           .tv=${{...control.tv, on: control.on, available: !control.disabled, powerLabel: control.label}}
         ></hp-tv-power>`
       : html`<button
-          slot="controls"
+          slot="aside"
           type="button"
           class=${classMap({play: true, on: control.playing})}
           aria-label=${control.label}

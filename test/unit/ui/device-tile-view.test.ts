@@ -56,8 +56,18 @@ describe('the tone and the wash', () => {
     ],
     ['lit with no tone has nothing to wash with', {active: true}, {tone: 'neutral', lit: true, wash: {shape: 'none'}}],
     [
+      'washed: a calm thing wears its tone without being lit (a closed door), and Material leaves it neutral',
+      {tone: 'ok', washed: true},
+      {tone: 'ok', lit: false, wash: {shape: 'diagonal'}},
+    ],
+    [
+      'washed with no tone has nothing to wash with',
+      {washed: true},
+      {tone: 'neutral', lit: false, wash: {shape: 'none'}},
+    ],
+    [
       'unavailable is neutral and unlit, however it was asked',
-      {tone: 'light', active: true, attention: true, level: 0.5, unavailable: true},
+      {tone: 'light', active: true, attention: true, washed: true, level: 0.5, unavailable: true},
       {tone: 'neutral', lit: false, wash: {shape: 'none'}},
     ],
     [

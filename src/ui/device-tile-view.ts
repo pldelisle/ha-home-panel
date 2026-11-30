@@ -35,6 +35,8 @@ export interface TileModel {
   active?: boolean;
   /** It needs a look: the same wash, and `warn` when the tile has no tone of its own. */
   attention?: boolean;
+  /** The tile wears its tone's wash without being on: a calm state that still has a colour (a closed door's green). It is not lit, so Material keeps it neutral. */
+  washed?: boolean;
   /** 0 to 1: a light's brightness, a blind's position, a battery. The wash is then a fill from the left. */
   level?: number;
   object?: ObjectKey;
@@ -68,6 +70,8 @@ export interface TileView {
   lit: boolean;
   /** It needs a look and can be reached: Material turns the tile to its error container. */
   attention: boolean;
+  /** Not lit, and the wash shows all the same (the model's `washed`, reachable). */
+  washed: boolean;
   wash: Wash;
   /** The level kept in 0 to 1; undefined with no level (a slide starts from 0 then). */
   level: number | undefined;
@@ -122,8 +126,9 @@ export function tileView(model: TileModel, t: Translate): TileView {
   // a tile that needs a look but has no colour of its own takes the warning's, so the look is never lost
   const tone: Tone = lit && given === 'neutral' && model.attention === true ? 'warn' : given;
   const state = unavailable ? t(UNAVAILABLE) : model.state;
+  const washed = !unavailable && model.washed === true;
   const wash: Wash =
-    !lit || tone === 'neutral'
+    !(lit || washed) || tone === 'neutral'
       ? {shape: 'none'}
       : level === undefined
         ? {shape: 'diagonal'}
@@ -135,6 +140,7 @@ export function tileView(model: TileModel, t: Translate): TileView {
     label: `${model.name}, ${state}`,
     tone,
     lit,
+    washed,
     attention: !unavailable && model.attention === true,
     wash,
     level,

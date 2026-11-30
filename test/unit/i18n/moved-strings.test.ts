@@ -76,11 +76,17 @@ const ofMove = (prefix: string, except: string[]) =>
 // a move: its fixture, the prefix of the keys it introduced, the folders that say them, and the keys outside the prefix it
 // also introduced (the kit's `common.failed` came with Media's command layer; the kit says it, in src/ui/), and the keys under the prefix it
 // did not (the room view's Back button, `room.back`, #511, is the shell's: src/shell/room-pane.ts; Climate's heating bars' names, #626; the Status
-// checks of the house's own monitoring, which came after the move and were never the legacy layer's)
+// checks of the house's own monitoring, which came after the move and were never the legacy layer's; the speaker's state words and the camera's Live mark, A12)
 describe.each([
   ['weather', 'weather.', ['src/features/weather/', 'src/providers/', 'src/core/i18n/'], []],
-  ['media', 'media.', ['src/features/media/', 'src/providers/'], ['common.failed']],
-  ['security', 'security.', ['src/features/security/'], []],
+  [
+    'media',
+    'media.',
+    ['src/features/media/', 'src/providers/'],
+    ['common.failed'],
+    ['media.state.playing', 'media.state.paused', 'media.state.idle', 'media.state.unavailable'],
+  ],
+  ['security', 'security.', ['src/features/security/'], [], ['security.live']],
   ['air', 'air.', ['src/features/air/', 'src/providers/'], []],
   ['energy', 'energy.', ['src/features/energy/', 'src/providers/'], ['common.noReading']],
   ['climate', 'climate.', ['src/features/climate/'], [], ['climate.chart.heating', 'climate.chart.heatingTime']],

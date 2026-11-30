@@ -149,7 +149,8 @@
   opacity: 0;
   transition: opacity var(--motion-fade-ms) var(--motion-fade);
 }
-.lit .wash {
+.lit .wash,
+.washed .wash {
   opacity: 1;
 }
 .wash.diagonal {

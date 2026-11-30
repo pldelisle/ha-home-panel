@@ -1,15 +1,11 @@
 /*
- * <hp-media-tile>'s own rules: its host's, the place its device tile takes in the pane's grid, and the play button it slots into the tile's `controls`. The tile's look
+ * <hp-media-tile>'s own rules: its host's, the place its device tile takes in the pane's grid, and the play button it slots into the tile's `aside`. The tile's look
  * is the kit's `<hp-device-tile>` (ADR 0044, spec 30 A12), which no rule here selects into; the television's power button is <hp-tv-power>'s own.
  */
-/* the tile is the item of the pane's grid, and is 230 px tall: the kit's tile drops its controls under that height, and a player's power or play button is its control */
+/* the tile is the item of the pane's grid, at the kit's own size: a player's power or play button sits in its aside, which shows at every size */
 :host {
   display: block;
   min-width: 0;
-}
-hp-device-tile {
-  aspect-ratio: auto;
-  height: 230px;
 }
 /* the power button sits level with a speaker's play button */
 hp-tv-power {

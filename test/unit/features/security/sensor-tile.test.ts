@@ -42,19 +42,21 @@ describe('a door', () => {
       state: 'Open',
       tone: 'warn',
       active: true,
+      washed: false,
       attention: true,
       object: 'door',
       acts: true,
     });
   });
 
-  test('closed: the closed wash (ok) and no look needed, and the word says Closed', () => {
+  test('closed: the closed wash (ok), but not active (a door at rest is not "on"), and the word says Closed', () => {
     expect(tileOf({})).toEqual({
       kind: 'Door · 12 min ago',
       name: 'Front door',
       state: 'Closed',
       tone: 'ok',
-      active: true,
+      active: false,
+      washed: true,
       attention: false,
       object: 'door',
       acts: true,
@@ -66,6 +68,7 @@ describe('a door', () => {
       state: 'Offline',
       tone: 'neutral',
       active: false,
+      washed: false,
       attention: false,
       kind: 'Door',
     });
@@ -85,6 +88,7 @@ describe('a motion sensor', () => {
       state: 'Motion now',
       tone: 'security',
       active: true,
+      washed: false,
       attention: false,
       icon: 'walk',
       acts: true,
@@ -118,6 +122,8 @@ describe('what the tile draws of it', () => {
     const closed = view({});
     expect([open.tone, open.wash.shape, open.state]).toEqual(['warn', 'diagonal', 'Open']);
     expect([closed.tone, closed.wash.shape, closed.state]).toEqual(['ok', 'diagonal', 'Closed']);
+    // only the open door is lit: Material draws a closed door neutral, not in the container a lit lamp has
+    expect([open.lit, closed.lit, closed.washed]).toEqual([true, false, true]);
     expect(open.label).toBe('Front door, Open');
   });
 

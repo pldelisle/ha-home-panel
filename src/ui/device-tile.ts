@@ -55,6 +55,7 @@ export class HpDeviceTile extends LitElement {
     tone: {reflect: true},
     active: {type: Boolean, reflect: true},
     attention: {type: Boolean, reflect: true},
+    washed: {type: Boolean, reflect: true},
     level: {type: Number},
     object: {reflect: true},
     unavailable: {type: Boolean, reflect: true},
@@ -73,6 +74,8 @@ export class HpDeviceTile extends LitElement {
   declare active: boolean;
   /** Needs a look. */
   declare attention: boolean;
+  /** The wash shows though the tile is not on: a calm state with a colour of its own (a closed door). */
+  declare washed: boolean;
   /** 0 to 1, or undefined for a tile with none: the wash is a fill from the left, and a slide sets it. */
   declare level: number | undefined;
   /** A drawing of the thing itself: a key of the object set. */
@@ -117,6 +120,7 @@ export class HpDeviceTile extends LitElement {
     this.tone = 'neutral';
     this.active = false;
     this.attention = false;
+    this.washed = false;
     this.unavailable = false;
     this.acts = false;
     this.slide = false;
@@ -135,6 +139,7 @@ export class HpDeviceTile extends LitElement {
         tone: this.tone,
         active: this.active,
         attention: this.attention,
+        washed: this.washed,
         level: this.dragLevel ?? this.level,
         object: this.object,
         unavailable: this.unavailable,
@@ -185,7 +190,7 @@ export class HpDeviceTile extends LitElement {
     const group = !this.acts && !v.slidable;
     const percent = v.percent;
     return html`<div
-      class="dt ${v.lit ? 'lit' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${
+      class="dt ${v.lit ? 'lit' : ''} ${v.washed && !v.lit ? 'washed' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${
         this.gesture.phase === 'sliding' ? 'sliding' : ''
       }"
       role=${ifDefined(group ? ('group' as const) : undefined)}

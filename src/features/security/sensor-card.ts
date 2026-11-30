@@ -64,6 +64,7 @@ export class SensorCard extends LitElement {
       .tone=${tile.tone ?? 'neutral'}
       .active=${tile.active ?? false}
       .attention=${tile.attention ?? false}
+      .washed=${tile.washed ?? false}
       .object=${tile.object}
       .icon=${tile.icon}
       acts

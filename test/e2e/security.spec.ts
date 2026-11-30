@@ -78,13 +78,16 @@ test('a closed door takes the closed wash, an open one the open wash, each with 
   const door = tiles(house).first();
   await expect(door.locator('.state .now')).toHaveText('Closed');
   await expect(door).toHaveAttribute('tone', 'ok');
-  await expect(door).toHaveAttribute('active', '');
+  // a closed door at rest is not active (Material draws it neutral, not as a lit lamp), and still wears its green
+  await expect(door).not.toHaveAttribute('active', '');
+  await expect(door).toHaveAttribute('washed', '');
   await expect(door).not.toHaveAttribute('attention', '');
   await expect(door.locator('.wash.diagonal')).toHaveCount(1);
   await house.setState('binary_sensor.front_door', {state: 'on'});
   await expect(sensors(house).locator('.right b.warn')).toHaveText('1 door open');
   await expect(door.locator('.state .now')).toHaveText('Open');
   await expect(door).toHaveAttribute('tone', 'warn');
+  await expect(door).toHaveAttribute('active', '');
   await expect(door).toHaveAttribute('attention', '');
   await expect(door.locator('.wash.diagonal')).toHaveCount(1);
   await house.setState('binary_sensor.front_door', {state: 'unavailable'});
