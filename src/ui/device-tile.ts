@@ -55,12 +55,15 @@ export class HpDeviceTile extends LitElement {
     tone: {reflect: true},
     active: {type: Boolean, reflect: true},
     attention: {type: Boolean, reflect: true},
+    washed: {type: Boolean, reflect: true},
     level: {type: Number},
     object: {reflect: true},
     unavailable: {type: Boolean, reflect: true},
     icon: {},
     acts: {type: Boolean, reflect: true},
     slide: {type: Boolean, reflect: true},
+    slideLabel: {},
+    hint: {},
   };
   /** The small line over the name ("Door", "Lights · 4 bulbs"), already in the panel's language; the object's own word when left out. */
   declare kind: string | undefined;
@@ -73,6 +76,8 @@ export class HpDeviceTile extends LitElement {
   declare active: boolean;
   /** Needs a look. */
   declare attention: boolean;
+  /** The wash shows though the tile is not on: a calm state with a colour of its own (a closed door). */
+  declare washed: boolean;
   /** 0 to 1, or undefined for a tile with none: the wash is a fill from the left, and a slide sets it. */
   declare level: number | undefined;
   /** A drawing of the thing itself: a key of the object set. */
@@ -85,6 +90,10 @@ export class HpDeviceTile extends LitElement {
   declare acts: boolean;
   /** A sideways slide sets `level`: the tile is also a `slider`, with the arrow keys. */
   declare slide: boolean;
+  /** The slider's name for a screen reader ("Kitchen volume"); the tile's name when left out. */
+  declare slideLabel: string | undefined;
+  /** What a tap does, read after the kind line ("Opens the controls"). */
+  declare hint: string | undefined;
 
   // The host is a size container, a square when its layout gives it no height (device-tile.element.css); the shell's appearance reaches it as host attributes.
   static override styles = [common, glass, unsafeCSS(forShadow(tileOwn))];
@@ -117,6 +126,7 @@ export class HpDeviceTile extends LitElement {
     this.tone = 'neutral';
     this.active = false;
     this.attention = false;
+    this.washed = false;
     this.unavailable = false;
     this.acts = false;
     this.slide = false;
@@ -135,12 +145,15 @@ export class HpDeviceTile extends LitElement {
         tone: this.tone,
         active: this.active,
         attention: this.attention,
+        washed: this.washed,
         level: this.dragLevel ?? this.level,
         object: this.object,
         unavailable: this.unavailable,
         icon: this.icon,
         acts: this.acts,
         slide: this.slide,
+        slideLabel: this.slideLabel,
+        hint: this.hint,
       },
       this.words,
     );
@@ -185,7 +198,7 @@ export class HpDeviceTile extends LitElement {
     const group = !this.acts && !v.slidable;
     const percent = v.percent;
     return html`<div
-      class="dt hp-glass ${v.lit ? 'lit' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${
+      class="dt hp-glass ${v.lit ? 'lit' : ''} ${v.washed && !v.lit ? 'washed' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${
         this.gesture.phase === 'sliding' ? 'sliding' : ''
       }"
       role=${ifDefined(group ? ('group' as const) : undefined)}
@@ -236,7 +249,7 @@ export class HpDeviceTile extends LitElement {
               type="button"
               class="tap"
               aria-label=${v.label}
-              aria-description=${v.kind || nothing}
+              aria-description=${v.description || nothing}
               aria-disabled=${v.tappable ? 'false' : 'true'}
               @click=${this.onClick}
             ></button>`
@@ -248,7 +261,7 @@ export class HpDeviceTile extends LitElement {
               class="slider"
               role="slider"
               tabindex="0"
-              aria-label=${v.name}
+              aria-label=${v.sliderLabel}
               aria-orientation="horizontal"
               aria-valuemin="0"
               aria-valuemax="100"

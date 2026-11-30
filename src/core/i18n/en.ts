@@ -96,6 +96,9 @@ export const en = {
   'media.percent': '{percent}%',
   'media.play': 'Play',
   'media.pause': 'Pause',
+  'media.state.playing': 'Playing',
+  'media.state.paused': 'Paused',
+  'media.state.idle': 'Idle',
   'media.speakerState':
     '{name} · {state, select, unavailable {Unavailable} paused {Paused} off {Off} other {Not playing}}',
   // the toasts of the commands (src/features/media/commands.ts)
@@ -439,6 +442,7 @@ export const en = {
   'security.openLive': 'Open {name} live',
   'security.cameraOffline': 'The camera is offline.',
   'security.liveView': '{name} live',
+  'security.live': 'Live',
   'security.close': 'Close',
   'security.state.idle': 'Idle',
   'security.state.recording': 'Recording',

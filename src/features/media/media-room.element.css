@@ -1,14 +1,17 @@
 /*
- * <hp-media-room>'s own rules: its place in a room view's section and the grid of its tiles. The tile's own look is <hp-media-tile>'s.
+ * <hp-media-room>'s own rules: its place in a room view's section and the grid of its tiles. The tile's own look is the kit's device tile, placed by <hp-media-tile>.
  */
 :host {
   display: block;
   min-width: 0;
 }
-/* each tile is a wide one with its volume under it, so the columns are as wide as the tile needs rather than a fixed count */
+/* the tiles are device tiles: as many columns as fit at 184 px, wide enough for the tile's drawing (180 px); two on the phone */
 .mrtiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 184px), 1fr));
   gap: 12px;
   align-items: start;
+}
+:host([compact]) .mrtiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }

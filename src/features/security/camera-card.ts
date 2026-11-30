@@ -75,7 +75,10 @@ export class CameraCard extends LitElement {
             : html`<span class="camoff">${ico('cam', 26)}</span>`
         }<span class="camlbl"
           ><b>${tile.name}</b><small>${tile.moving ? html`<i class="mdot"></i>` : nothing}${tile.when}</small></span
-        >
+        >${
+          // after the label in the markup, so the button's name starts with the camera's; the veil and the corner put it on the picture's top
+          tile.live ? html`<span class="live"><i aria-hidden="true"></i>${tile.live}</span>` : nothing
+        }
       </button>`;
   }
 
