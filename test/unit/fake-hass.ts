@@ -119,6 +119,9 @@ export type HouseModule = {
   user: NonNullable<PanelHass['user']>;
   services: NonNullable<PanelHass['services']>;
   automations: Array<{entity_id: string; config: {id: string; alias?: string; mode?: string}; noRun?: boolean}>;
+  /** the calendars' events and the to-do lists' items (test/houses/full.mjs); the reader answers their subscriptions */
+  calendars?: object;
+  todos?: object;
 };
 
 export type FromHouseOptions = {
@@ -151,7 +154,14 @@ function fromHouse(house: HouseModule, opts: FromHouseOptions = {}): FakeHass {
     areas: read.areas as PanelHass['areas'],
     user: house.user,
     services: house.services,
-    connection: {subscribeMessage: () => Promise.resolve(() => Promise.resolve())},
+    connection: {
+      // the house's calendars and to-do lists push their first message at once, as Home Assistant does
+      subscribeMessage: (callback, msg) => {
+        const first: unknown = read.subscription(msg);
+        if (first) callback(first as never);
+        return Promise.resolve(() => Promise.resolve());
+      },
+    },
     ...init,
     config,
   });
