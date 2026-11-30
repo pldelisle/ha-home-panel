@@ -1,6 +1,6 @@
 # Spec 40: Arrange and custom pages. Hold to edit, drag to order, a size per tile, hide and add, a page of your own in the dock, a wide layout and a swipe between sections
 
-Parent: [glasshome-parity-plan-2026-11-30.md](../glasshome-parity-plan-2026-11-30.md), phase 3. Issue: to be opened with the tickets.
+Parent: [glasshome-parity-plan-2026-11-30.md](../glasshome-parity-plan-2026-11-30.md), phase 3. Issue: #688.
 Recipe: [23 Lights](23-lights.md) for Arrange as it is today (the drag controller, the order in Home Assistant's system data), [ADR 0039](../adr/0039-room-views.md) for room views, [ADR 0044](../adr/0044-one-device-tile.md) for the tile that is arranged.
 Depends on: Home in the new look and the dock of [30 Design refresh](30-design-refresh.md) (its tickets A6, A7 and A8) for the tickets that draw; the device kinds of [31 Every kind of device](31-device-tiles.md) (its B4 and B16) for the library's full choice. The pure tickets depend on nothing.
 Blocks: [41 Make it yours and the wall tablet](41-yours-and-wall-tablet.md) (a person's own layout, a tablet's start page) and [42 Install and settings on screen](42-install-and-settings.md) (nothing in this spec is a YAML option, so that spec has nothing of it to edit).
@@ -145,6 +145,8 @@ The maintainer:
 - Keys live under `arrange.*` (the bar, the menu, the sizes, the announcements, the dialogs) and `library.*`. Every key has its French. Sizes are named Small, Wide, Large and Full row.
 
 ### The moves
+
+The issues are #689 to #705, in the order of the table. C1 to C4 can start today; C5 waits for Home in the new look (spec 30's A6 and A7).
 
 | Ticket | What it delivers                                                                                                                           | Blocked by     | Visible |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------- | ------- |
