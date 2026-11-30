@@ -303,12 +303,14 @@ test('on a phone a sheet opened from a tab covers the screen, its backdrop from 
   phoneOnly();
   // the suite runs with Reduce Motion (playwright.config.ts), which has no entrance animation and so never had the bug: motion is on here, as on most phones
   await house.page.emulateMedia({reducedMotion: 'no-preference'});
-  for (const [tab, room] of [
-    ['climate', 'Bedroom'],
-    ['lights', 'Kitchen'],
+  // what a person taps: Climate's room is a device tile, whose tap is the button over the whole tile; Lights' is its name
+  for (const [tab, room, target] of [
+    ['climate', 'Bedroom', 'hp-device-tile[data-key="bedroom"] button.tap'],
+    ['lights', 'Kitchen', undefined],
   ] as const) {
     await house.tab(tab);
-    await house.root().locator(`#pane-${tab}`).getByText(room).first().click();
+    const pane = house.root().locator(`#pane-${tab}`);
+    await (target ? pane.locator(target) : pane.getByText(room).first()).click();
     const sheet = house.root().locator(`#pane-${tab} .sheet`).filter({visible: true}).first();
     await expect(sheet).toBeVisible();
     const viewport = house.page.viewportSize()!;
