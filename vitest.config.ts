@@ -23,11 +23,13 @@ export default defineConfig({
         'src/features/car/keys.ts', // the overlay keys, one typed function each; proven through the commands' and the controls' unit tests
         'src/features/car/loader.ts', // a controller over the statistics cache, tested with a fake cache, store and host; the pane that mounts it is proven by the harness
         'src/features/climate/sender.ts', // a controller over the overlay and the runner, tested with fakes and a fake clock; its two elements are proven by the harness
+        'src/devices/locks.ts', // the device layer's pure models (spec 31); its elements are proven by the harness
         'src/ui/{ranges,seg-keys,steps,thin-axis,toast-schedule,tile-slide,device-tile-view,object-keys}.ts', // the kit's pure files; its elements are proven by the harness
         'src/ui/commands.ts', // the command layer: the runner, the store and its controller are tested with fakes (ADR 0023)
         'src/ui/overlay-store.ts',
         'src/ui/controllers/{optimistic,armed,windowed-history,system-data}.ts',
         'src/ui/styles/host.ts',
+        'src/ui/styles/glass-properties.ts',
         'src/shell/features.ts',
         'src/shell/ask-watch.ts', // the Ask button's watch of the AI Task entity, a controller tested with a fake store and host
         'src/shell/sheets.ts', // the ids of the shell's own sheet and popup, constants only
@@ -71,6 +73,7 @@ export default defineConfig({
         'src/features/stack/loader.ts': {statements: 100},
         'src/features/car/loader.ts': {statements: 100},
         'src/features/climate/sender.ts': {statements: 100},
+        'src/devices/locks.ts': {statements: 100},
         'src/ui/ranges.ts': {statements: 100},
         'src/ui/seg-keys.ts': {statements: 100},
         'src/ui/steps.ts': {statements: 100},
@@ -86,6 +89,7 @@ export default defineConfig({
         'src/ui/controllers/windowed-history.ts': {statements: 100},
         'src/ui/controllers/system-data.ts': {statements: 100},
         'src/ui/styles/host.ts': {statements: 100},
+        'src/ui/styles/glass-properties.ts': {statements: 100},
         'src/shell/drift.ts': {statements: 100},
         'src/shell/features.ts': {statements: 100},
         'src/shell/ask-watch.ts': {statements: 100},

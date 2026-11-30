@@ -55,6 +55,7 @@ import {parseView, roomColor, roomIcon, roomList, roomTab, visibleView, type Roo
 import {SheetMediator} from './sheet-host.ts';
 import {MORE_SHEET} from './sheets.ts';
 import {ensureFonts} from '../ui/fonts.ts';
+import {registerGlassProperties} from '../ui/styles/glass-properties.ts';
 import {lens} from '../ui/lens.ts';
 import '../ui/toast.ts'; // defines <hp-toast>
 import {focusTo, stopAt} from '../ui/tabs-keys.ts';
@@ -856,6 +857,7 @@ export class HomePanel extends LitElement {
   private connectFrame(): void {
     if (!this.isConnected) return;
     ensureFonts(); // Manrope and JetBrains Mono from the panel's own fonts/ folder, declared in the document once
+    registerGlassProperties(); // the glass recipe's four knobs, registered in the document (@property is ignored in a shadow root), once
     // Escape tries the popups in the order they registered: the Status checks close first, then the settings
     this.statusOff?.();
     this.statusOff = this.sheets.registerPopup({isOpen: () => this.statusOpen, close: () => this.closeStatus()});

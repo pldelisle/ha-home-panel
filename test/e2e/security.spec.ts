@@ -82,18 +82,29 @@ test('a closed door takes the closed wash, an open one the open wash, each with 
   await expect(door).not.toHaveAttribute('active', '');
   await expect(door).toHaveAttribute('washed', '');
   await expect(door).not.toHaveAttribute('attention', '');
-  await expect(door.locator('.wash.diagonal')).toHaveCount(1);
+  // the diagonal is the recipe's, painted from the host's data-hp-wash (the tile draws no element for it)
+  await expect(door).toHaveAttribute('data-hp-wash', 'diagonal');
   await house.setState('binary_sensor.front_door', {state: 'on'});
   await expect(sensors(house).locator('.right b.warn')).toHaveText('1 door open');
   await expect(door.locator('.state .now')).toHaveText('Open');
   await expect(door).toHaveAttribute('tone', 'warn');
   await expect(door).toHaveAttribute('active', '');
   await expect(door).toHaveAttribute('attention', '');
-  await expect(door.locator('.wash.diagonal')).toHaveCount(1);
+  // the diagonal is the recipe's, painted from the host's data-hp-wash (the tile draws no element for it)
+  await expect(door).toHaveAttribute('data-hp-wash', 'diagonal');
   await house.setState('binary_sensor.front_door', {state: 'unavailable'});
   await expect(door.locator('.state .now')).toHaveText('Offline');
   await expect(door).toHaveAttribute('tone', 'neutral');
+  await expect(door).toHaveAttribute('data-hp-wash', 'none');
   await expect(door.locator('.wash')).toHaveCount(0);
+});
+
+// one blur per stack (glass.css): the sensors' card is the glass recipe's and blurs, and the tiles inside it tint and do not blur again
+test("the sensors' card blurs once, and the tiles inside it do not blur again", async ({house}) => {
+  await house.tab('cams');
+  await expect(sensors(house).locator('.sencard')).toHaveClass(/hp-glass/);
+  await expect(sensors(house).locator('.sencard')).not.toHaveCSS('backdrop-filter', 'none');
+  await expect(tiles(house).first().locator('.dt')).toHaveCSS('backdrop-filter', 'none');
 });
 
 test('a sensor tile is a button named by its name and its word, and a tile of the pane is a use of the kit tile', async ({

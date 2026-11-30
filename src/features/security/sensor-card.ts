@@ -12,7 +12,7 @@ import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import '../../ui/device-tile.ts'; // defines <hp-device-tile>
 import {SheetRequestEvent} from '../../ui/events.ts';
 import {lens} from '../../ui/lens.ts';
-import {common} from '../../ui/styles/index.ts';
+import {common, glass} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
 export class SensorCard extends LitElement {
@@ -23,7 +23,7 @@ export class SensorCard extends LitElement {
   declare view: SecurityViewModel['sensors'] | undefined;
 
   // The element's own rules, the card's chrome as the host's and what only its tree has, are in sensor-card.element.css.
-  static override styles = [common, unsafeCSS(forShadow(cardOwn))];
+  static override styles = [common, glass, unsafeCSS(forShadow(cardOwn))];
 
   constructor() {
     super();
@@ -36,7 +36,7 @@ export class SensorCard extends LitElement {
     if (!view) return nothing;
     const {line} = view;
     // the box is an inner element: the glass's lens is looked up from the root the rule's element is in, and a host is in the pane's
-    return html`<div class="sencard">
+    return html`<div class="sencard hp-glass">
         <div class="top">
           <span class="lbl">${view.title}</span
           ><span class="right"

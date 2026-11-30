@@ -2,33 +2,19 @@
  * <hp-sensor-card>'s own rules: the card's box, its title line with the amber count, and the grid its device tiles sit in (spec 30 A12: the chips that were
  * here are `<hp-device-tile>`s, drawn by the kit). Known copies of rules the Home card and the other legacy cards still draw: `.card`, `.card .top`,
  * `.card .top .right` and `.lbl` (base.css, glass.css), read here as `.sencard`, `.top`, `.right` and `.lbl`; a shadow root cannot reach the legacy rule.
- * The box is the camera card's too: see its header for the kit sheet.
+ * The box is the glass recipe's (the kit's `glass` sheet, `class="hp-glass"`).
  */
 :host {
   display: block;
   min-width: 0;
 }
 .sencard {
-  background: var(--card);
+  /* the surface is the glass recipe's (`class="hp-glass"`, ADR 0042): its fill, blur, rim and lift under glass, the solid card otherwise; the device tiles inside tint and do not blur again */
   border: 0;
   border-radius: var(--shape-card);
   padding: 20px;
-  box-shadow: var(--shadow);
   min-width: 0;
   position: relative;
-}
-:host([glass]) .sencard {
-  background: var(--g-card);
-  -webkit-backdrop-filter: var(--m-bd);
-  backdrop-filter: var(--m-bd);
-  box-shadow: var(--m-edge);
-}
-@media (prefers-reduced-transparency: reduce) {
-  :host([glass]) .sencard {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: var(--card);
-  }
 }
 .top {
   display: flex;

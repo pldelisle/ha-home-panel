@@ -1,4 +1,4 @@
-// Static server for the end-to-end tests: /panel/* comes from dist/ (the built panel), /houses/* from test/houses/ (the made-up
+// Static server for the end-to-end tests: /panel/* comes from dist/ (the built panel), /styles/* from src/ui/styles/ (the kit's own stylesheets, for the kit's test pages), /houses/* from test/houses/ (the made-up
 // houses, plain ES modules the unit tests import too), everything else from test/e2e/ (harness.html). Started by Playwright as its web server; PORT picks the port (default 4173).
 import http from 'node:http';
 import {createReadStream, existsSync, statSync} from 'node:fs';
@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DIST = resolve(HERE, '..', '..', 'dist');
 const HOUSES = resolve(HERE, '..', 'houses');
+const STYLES = resolve(HERE, '..', '..', 'src', 'ui', 'styles');
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
@@ -28,8 +29,10 @@ export function createServer() {
       ? resolve(DIST, '.' + u.slice(6))
       : u.startsWith('/houses/')
         ? resolve(HOUSES, '.' + u.slice(7))
-        : resolve(HERE, '.' + (u === '/' ? '/harness.html' : u));
-    const inside = [DIST, HOUSES, HERE].some(dir => f.startsWith(dir + '/'));
+        : u.startsWith('/styles/')
+          ? resolve(STYLES, '.' + u.slice(7))
+          : resolve(HERE, '.' + (u === '/' ? '/harness.html' : u));
+    const inside = [DIST, HOUSES, STYLES, HERE].some(dir => f.startsWith(dir + '/'));
     if (!inside || !existsSync(f) || !statSync(f).isFile()) {
       res.writeHead(404);
       return res.end();

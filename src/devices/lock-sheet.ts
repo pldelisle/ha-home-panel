@@ -9,12 +9,12 @@ import {lockIds, lockSheet, readLocks, type LockInputs} from './locks.ts';
 import {LOCK_SHEET} from './sheets.ts';
 import askCss from './lock-ask.css?inline';
 import sheetOwn from './lock-sheet.element.css?inline';
-import type {PanelStore} from '../../core/store.ts';
-import {StoreController} from '../../ui/controllers/store-controller.ts';
-import {SheetDismissEvent} from '../../ui/events.ts';
-import '../../ui/sheet.ts'; // defines <hp-sheet>
-import {common} from '../../ui/styles/index.ts';
-import {forShadow} from '../../ui/styles/host.ts';
+import type {PanelStore} from '../core/store.ts';
+import {StoreController} from '../ui/controllers/store-controller.ts';
+import {SheetDismissEvent} from '../ui/events.ts';
+import '../ui/sheet.ts'; // defines <hp-sheet>
+import {common} from '../ui/styles/index.ts';
+import {forShadow} from '../ui/styles/host.ts';
 
 export class LockSheet extends LitElement {
   static override properties = {lockId: {}};
