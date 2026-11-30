@@ -419,6 +419,17 @@ span.cclb {
 .app.gl .gtrow {
   display: flex;
 }
+/* the Blur choice and its hint under the glass: drawn with glass on only, like the slider */
+.ccm.list.glassonly,
+.ccv.glassonly {
+  display: none;
+}
+.app.gl .ccm.list.glassonly {
+  display: flex;
+}
+.app.gl .ccv.glassonly {
+  display: block;
+}
 /* Transparent cards (2026-11): a list row with its switch, under the slider; hidden when Glass is None */
 .gcrow {
   display: none;

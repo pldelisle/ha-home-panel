@@ -44,6 +44,33 @@ strength setting moves the navigation layer only.
 - A request for reduced transparency (`prefers-reduced-transparency: reduce`) makes the navigation layer solid too, and drops the
   cards' blur.
 
+## The wallpaper and the Blur setting
+
+Under Liquid Glass the house's own picture is the wallpaper (spec 30, ADR 0042). The `house_image` of the config, the day's in light and the night's in dark,
+fills the screen behind every pane, fixed while the content scrolls, blurred (`--wall-blur`, 34 px, 30 px on a phone), saturated (`--wall-sat`),
+scaled (`--wall-scale`, so that the blur's soft edge falls off screen) and under a veil, a wash of the page's own cream in light and of a night blue in dark.
+The veil is at least 55% (`--wall-veil-min`) and is as thick as the picture needs (at most 92%, `--wall-veil-max`): the shell reads the blurred copy's
+darkest and lightest parts and thickens the veil until the ground behind bare text is as light (light theme) or as dark (dark theme) as `--wall-veil-lum`
+says, which is what the secondary text colour needs for 4.5:1 with room for a glass fill on top (`src/shell/wallpaper.ts` writes `--wall-veil-alpha`). A picture
+that suits its theme keeps to about the 55%; a dark photograph under the light theme, or a bright one under dark, is veiled until it reads, and shows less. No one
+opacity could do both extremes in both themes, which is why the token is a floor and a target.
+`wallpaper: none` in the config takes the picture away
+(it stays on the Home card); with no picture the glass wallpapers of the Glass setting, and the Sky, show as before and are the base colour under it.
+The wallpaper is Liquid Glass's: Material draws none.
+
+- **The Blur setting** in the Glass submenu of the Settings popup, kept per device (`home-panel-blur`): **Live** (the default) blurs what is behind
+  each surface; **Light** paints a pre-blurred copy of the wallpaper under the surface's fill and uses no `backdrop-filter`; **Off** is solid, the
+  card colour. Reduce Transparency is Off, whatever is chosen. On WebKit, where a live blur ghosts over the Automations flow charts, Live is Light inside
+  that pane. The rules are `resolveBlur` (`src/core/blur.ts`); the frame says the result in `data-blur`.
+- **The frosted fallback.** The copy is the middle of the picture as the scaled wallpaper shows it, drawn once to an offscreen canvas, blurred by the
+  wallpaper's and the glass's blur together (`--frost-blur`) and saturated by both (`--frost-sat`), and kept as an object URL in `--hp-frost-img`
+  (`src/shell/wallpaper.ts`). A surface paints it fixed to the viewport, under its fill and the veil, so what scrolls behind it is hidden and nothing is
+  blurred live. The copy is opaque and a few kilobytes. A glass wallpaper has no picture to copy: Light paints its base colour. A surface opts in by
+  reading `background: var(--hp-frost-fill, var(--g-fill))` (`--hp-frost-dense` for the dense fill), which is the whole of its hook. On iOS
+  `background-attachment: fixed` is drawn as scroll, so the copy is then laid on the surface and not on the screen: a few shades off, which a blur this wide hides.
+- **Contrast** is measured on the pixels: `test/e2e/wallpaper-contrast.spec.ts` draws each pane over a plain white and a plain black picture, with
+  the text taken out, and holds every text to 4.5:1 and every large figure to 3:1.
+
 ## Shape and motion
 
 Every corner and every easing is a token declared once on `.app` (`src/ui/styles/tokens.css`), named by the role it plays and not by its

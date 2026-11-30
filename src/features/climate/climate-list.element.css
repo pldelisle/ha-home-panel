@@ -106,6 +106,10 @@
   background: var(--nav-sel-bg);
   box-shadow: var(--g-shadow);
 }
+/* the chosen row's tint darkens (in light) or lightens (in dark) what is behind it, which the secondary colour was not drawn for: its second line is the text colour */
+:host([glass]) .citem[aria-selected='true'] .sb {
+  color: var(--fg);
+}
 :host([glass]) .citem.on .ic {
   background: color-mix(in srgb, var(--c-wh) 22%, var(--g-sel));
 }

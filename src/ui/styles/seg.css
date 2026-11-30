@@ -70,6 +70,10 @@
   box-shadow: var(--seg-thumb-edge);
   border-color: transparent;
 }
+/* the glass thumb is lighter than the card the secondary colour was drawn for: in dark, `--fg2` on it is 3.4:1 (test/e2e/wallpaper-contrast.spec.ts) */
+.app.gl .seg button[aria-checked='true'] small {
+  color: var(--fg);
+}
 @media (prefers-reduced-transparency: reduce) {
   .app.gl .seg {
     background: var(--card2);

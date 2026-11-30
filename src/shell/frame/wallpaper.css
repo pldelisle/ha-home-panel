@@ -1,0 +1,50 @@
+/* ---- The wallpaper from the house and the blur setting (spec 30, ADR 0042). ----
+   data-house on .app: the house picture (config `house_image`, day or night) is the wallpaper; the shell writes it as --hp-wall and its blurred copy
+   as --hp-frost-img (src/shell/wallpaper.ts). Without it the glass wallpapers of glass.css stay as they are.
+   data-blur on .app: live (backdrop blur), light (a pre-blurred copy of the wallpaper under each surface's fill, no backdrop filter) or off (solid).
+   Reduce Transparency is off, and WebKit inside the Automations pane is light: the shell decides, this file draws. */
+/* the picture: the same fixed layer the glass wallpapers use, blurred, saturated and scaled, with the veil over it; scaling pushes the blur's soft edge off screen */
+.app.gl[data-house]::before {
+  background:
+    linear-gradient(var(--wall-veil), var(--wall-veil)),
+    var(--hp-wall, none) center / cover no-repeat,
+    var(--wbase, var(--bg));
+  filter: blur(var(--wall-blur)) saturate(var(--wall-sat));
+  transform: scale(var(--wall-scale));
+  /* a picture does not drift: the washes of a glass wallpaper do (motion.css) */
+  animation: none;
+}
+/* Light: the surfaces that carry their own fill paint the copy under it, fixed to the viewport so that it lines up with the wallpaper and costs nothing
+   while the page scrolls. The copy is opaque, so what scrolls behind a surface is hidden, as a live blur would blur it. Each layer, top to bottom: the
+   fill, the veil, the copy, the wallpaper's base colour (all there is before the copy is drawn, and for a glass wallpaper, which has no picture to copy).
+   A surface reads `background: var(--hp-frost-fill, var(--g-fill))` and so needs no rule of its own. */
+.app.gl[data-blur='light'] {
+  --g-bd: none;
+  --m-bd: none;
+  --hp-frost-fill:
+    linear-gradient(var(--g-fill), var(--g-fill)), linear-gradient(var(--wall-veil), var(--wall-veil)),
+    var(--hp-frost-img, none) center / cover fixed var(--wbase, var(--bg));
+  --hp-frost-dense:
+    linear-gradient(var(--g-dense), var(--g-dense)), linear-gradient(var(--wall-veil), var(--wall-veil)),
+    var(--hp-frost-img, none) center / cover fixed var(--wbase, var(--bg));
+}
+/* Off: every glass surface is solid, as Reduce Transparency has always made the rail, the popups and the cards */
+.app.gl[data-blur='off'][data-theme] {
+  --g-bd: none;
+  --m-bd: none;
+  --g-fill: var(--card);
+  --g-dense: var(--card);
+  --g-card: var(--card);
+  --g-card-on: var(--card);
+  --g-card-off: var(--card2);
+  --g-tile: var(--card2);
+  --g-sel: var(--card);
+  --g-edge-s: 0 0 #0000;
+  --m-edge: var(--shadow);
+}
+/* the scrim behind a sheet blurs the page live; Light and Off do not */
+.app.gl[data-blur='light'] .sheet,
+.app.gl[data-blur='off'] .sheet {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

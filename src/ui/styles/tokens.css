@@ -559,6 +559,31 @@
   --nav-sel-fg: #9abff2;
   --g-shadow: 0 0 21px -8px rgba(255, 255, 255, 0.12);
 }
+/* The wallpaper from the house (spec 30, frame/wallpaper.css): the house picture, full bleed, blurred, saturated and scaled, with a veil over it so that
+   text keeps its contrast on the lightest and the darkest picture. The veil is at least --wall-veil-min thick; the shell reads the picture and thickens it,
+   up to --wall-veil-max, until the ground behind the text is as light (light theme, text is dark) or as dark (dark theme) as --wall-veil-lum says, which is
+   what the secondary text colour needs for 4.5:1 with room for a glass fill on top (src/shell/wallpaper.ts writes --wall-veil-alpha). The frosted copy for the Light blur bakes in these and the
+   glass's own blur and saturation (--frost-blur, --frost-sat: the recipe's tile blur), so a surface under Light looks as the Live blur would. */
+.app {
+  --wall-blur: 34px;
+  --wall-sat: 1.25;
+  --wall-scale: 1.15;
+  --wall-veil-rgb: 244, 240, 234;
+  --wall-veil-min: 0.55;
+  --wall-veil-max: 0.92;
+  --wall-veil-lum: 0.68;
+  --wall-veil-alpha: var(--wall-veil-min);
+  --wall-veil: rgba(var(--wall-veil-rgb), var(--wall-veil-alpha));
+  --frost-blur: 28px;
+  --frost-sat: 1.8;
+}
+.app.cp {
+  --wall-blur: 30px;
+}
+.app[data-theme='dark'] {
+  --wall-veil-rgb: 10, 12, 20;
+  --wall-veil-lum: 0.03;
+}
 /* The Material phone's navigation bar (#466): its height without the bottom safe-area inset. The bar, the page's room under its content and what floats
    above the bar (the snackbar) read it. */
 .app.cp[data-design='material'] {

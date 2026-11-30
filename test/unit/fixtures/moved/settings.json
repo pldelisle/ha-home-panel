@@ -59,6 +59,26 @@
       "written": "Maison"
     },
     {
+      "key": "settings.blur.title",
+      "written": "Flou"
+    },
+    {
+      "key": "settings.blur.live",
+      "written": "Direct"
+    },
+    {
+      "key": "settings.blur.light",
+      "written": "Léger"
+    },
+    {
+      "key": "settings.blur.off",
+      "written": "Aucun"
+    },
+    {
+      "key": "settings.blur.hint",
+      "written": "Direct floute ce qui est derrière chaque surface. Léger peint plutôt une copie givrée du fond d'écran, que les tablettes plus anciennes affichent plus fluidement. Aucun est opaque."
+    },
+    {
       "key": "settings.sleepNow",
       "was": "Dormir maintenant"
     },

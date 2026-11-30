@@ -52,7 +52,7 @@
 }
 /* dense glass, as the Status popup's: a confirmation fills and blurs more, and is a capsule */
 .app.gl .toast:not(.err) {
-  background: var(--g-dense);
+  background: var(--hp-frost-dense, var(--g-dense));
   border: 0;
   -webkit-backdrop-filter: var(--g-bd);
   backdrop-filter: var(--g-bd);

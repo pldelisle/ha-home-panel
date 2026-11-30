@@ -9,6 +9,7 @@
 // Must not: apply a setting, open or close itself (its container is the shell's, Done only asks), or know the idle timer.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, type PropertyValues} from 'lit';
+import {BLURS} from '../core/blur.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
 import type {PanelSettings} from '../core/settings.ts';
 import {
@@ -52,6 +53,13 @@ const GLASSES: readonly (readonly [string, MessageKey])[] = [
   ['sand', 'settings.glass.sand'],
   ['sky', 'settings.glass.sky'],
 ];
+
+// the three blurs, in the order the Blur group lists them: the value the settings keep and the message that names it
+const BLUR_NAMES: Record<(typeof BLURS)[number], MessageKey> = {
+  live: 'settings.blur.live',
+  light: 'settings.blur.light',
+  off: 'settings.blur.off',
+};
 
 // the seeds, in the order the popup lists them, and the message that names each: the wallpapers' names, and House's own
 const SEED_NAMES: Record<SeedId, MessageKey> = {
@@ -278,23 +286,40 @@ export class SettingsPopup extends LitElement {
   // everything the Glass module holds, as large as it goes: the named swatches, the slider and Transparent cards; under Material the seeds
   private glassBody(material: boolean) {
     const {t} = this.store.store;
-    const {cards} = this.settingsNow();
+    const {cards, blur} = this.settingsNow();
     return html`<div class="ccm wide swatchmod full">
-      ${this.swatchGroup(material, false)}
-      ${
-        material
-          ? nothing
-          : html`${this.transparencyRow()}
-              <div class="gcrow">
-                <span>${t('settings.glassCards')}</span>
-                <hp-switch
-                  .checked=${cards === 'glass'}
-                  .label=${t('settings.glassCards')}
-                  @change=${this.onCards}
-                ></hp-switch>
-              </div>`
-      }
-    </div>`;
+        ${this.swatchGroup(material, false)}
+        ${
+          material
+            ? nothing
+            : html`${this.transparencyRow()}
+                <div class="gcrow">
+                  <span>${t('settings.glassCards')}</span>
+                  <hp-switch
+                    .checked=${cards === 'glass'}
+                    .label=${t('settings.glassCards')}
+                    @change=${this.onCards}
+                  ></hp-switch>
+                </div>`
+        }
+      </div>
+      ${material ? nothing : this.blurGroup(blur)}`;
+  }
+
+  // Live, Light or Off, a check on the one chosen (as the Design submenu); with glass off there is nothing to blur, so the group is not drawn (settings.css)
+  private blurGroup(blur: string) {
+    const {t} = this.store.store;
+    return html`<div class="ccv glassonly"><b>${t('settings.blur.title')}</b></div>
+      <div class="ccm wide list glassonly" role="group" aria-label=${t('settings.blur.title')}>
+        ${BLURS.map(
+          value =>
+            html`<button type="button" class="ccopt" aria-pressed=${value === blur} data-blur-set=${value}>
+              <span>${t(BLUR_NAMES[value])}</span
+              ><span class="cck">${value === blur ? ico('check', 20) : nothing}</span>
+            </button>`,
+        )}
+      </div>
+      <div class="ccv glassonly">${t('settings.blur.hint')}</div>`;
   }
 
   private transparencyRow() {
@@ -437,6 +462,11 @@ export class SettingsPopup extends LitElement {
     if (design !== undefined) {
       source.set('design', design);
       this.go('modules', 'design');
+      return;
+    }
+    const blur = target.closest<HTMLElement>('[data-blur-set]')?.dataset.blurSet;
+    if (blur !== undefined) {
+      source.set('blur', blur);
       return;
     }
     const glass = target.closest<HTMLElement>('[data-gl]')?.dataset.gl;

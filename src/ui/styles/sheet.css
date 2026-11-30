@@ -186,7 +186,7 @@ button.icon:focus-visible {
   border-radius: var(--shape-card-compact);
 }
 .app.gl .sheet > .panel {
-  background: var(--g-dense);
+  background: var(--hp-frost-dense, var(--g-dense));
   border: 0;
   -webkit-backdrop-filter: var(--g-bd);
   backdrop-filter: var(--g-bd);
@@ -205,7 +205,7 @@ button.icon:focus-visible {
   background: var(--fg2);
 }
 .app.gl .sheet button.icon.close {
-  background: var(--g-fill);
+  background: var(--hp-frost-fill, var(--g-fill));
   box-shadow: var(--g-nav-rim-s);
 }
 .app.gl .sheet button.icon.close {

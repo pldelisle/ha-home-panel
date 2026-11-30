@@ -4,7 +4,7 @@
 /* thin glass: the bar, the rail and the header's round buttons (the header's chips draw their own) */
 .app.tabsv.gl .rail,
 .app.gl .head button.icon {
-  background: var(--g-fill);
+  background: var(--hp-frost-fill, var(--g-fill));
   border: 0;
   -webkit-backdrop-filter: var(--g-bd);
   backdrop-filter: var(--g-bd);
@@ -12,7 +12,7 @@
 }
 /* dense glass: surfaces that carry text (the Status popup, phone sheets) fill and blur more; the toast's own rules are <hp-toast>'s */
 .app.gl .pop {
-  background: var(--g-dense);
+  background: var(--hp-frost-dense, var(--g-dense));
   border: 0;
   -webkit-backdrop-filter: var(--g-bd);
   backdrop-filter: var(--g-bd);
@@ -20,6 +20,8 @@
 }
 /* phone: the bar floats as a capsule; the open section sits in a lighter capsule of its own, tinted with the section's colour */
 .app.tabsv.gl.cp .rail {
+  /* the page scrolls under the capsule, which carries the labels: dense glass, so that what is under it cannot take the labels' 4.5:1 */
+  background: var(--hp-frost-dense, var(--g-dense));
   left: 14px;
   right: 14px;
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
@@ -33,8 +35,7 @@
 .app.tabsv.gl.cp .rtab[aria-selected='true'] {
   background: var(--nav-sel-bg);
   border-radius: var(--shape-nav-item);
-}
-/* iPad: the rail is the same capsule, standing on the page */
+} /* iPad: the rail is the same capsule, standing on the page */
 .app.tabsv.gl:not(.cp) .rail {
   border-radius: var(--shape-sheet);
   padding: 10px 6px;
@@ -197,12 +198,14 @@
   --fg2: #57544f;
 }
 .app.gl:not([data-theme='dark']) {
+  --nav-sel-fg: #25497a;
   --t-ev: #086050;
   --t-home: #2f5a90;
   --t-wh: #8c4421;
 }
 .app.gl[data-theme='dark'] {
   --fg2: #b0ada7;
+  --nav-sel-fg: #c3d8f6;
 }
 .app.gl:not([data-theme='dark']) .pane .ph .sub {
   color: var(--fg);

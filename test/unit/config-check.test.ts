@@ -228,6 +228,17 @@ describe('config.notOneOf', () => {
     expect(ROOM_ICONS.join(', ')).toBe('sofa, door, desk, bed, bath, drop, car, house, therm');
   });
 
+  test('a wallpaper other than house or none names those two', () => {
+    expect(checkConfig({wallpaper: 'none'})).toEqual([]);
+    expect(checkConfig({wallpaper: 'sky'})).toEqual([
+      {
+        path: 'wallpaper',
+        key: 'config.notOneOf',
+        values: {path: 'wallpaper', got: 'sky', options: 'house, none'},
+      },
+    ]);
+  });
+
   test('a number outside the list is named, and what is not text or a number is a wrong type, not a word in the list', () => {
     expect(checkConfig({rooms: [{climate: 'climate.a', icon: 5}]})[0].values).toEqual({
       path: 'rooms[0].icon',

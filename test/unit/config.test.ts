@@ -122,6 +122,17 @@ test('house image: one URL for both themes, or day and night', () => {
   expect(resolveConfig({house_image: {}}).house).toBe(null);
 });
 
+test('wallpaper: the house picture is the wallpaper unless the config says none', () => {
+  expect(resolveConfig({}).wallpaper).toBe('house');
+  expect(resolveConfig({house_image: '/local/h.png', wallpaper: 'house'}).wallpaper).toBe('house');
+  expect(resolveConfig({house_image: '/local/h.png', wallpaper: 'none'}).wallpaper).toBe('none');
+  // the picture stays on the Home card: `none` takes away the wallpaper role only
+  expect(resolveConfig({house_image: '/local/h.png', wallpaper: 'none'}).house).toStrictEqual({
+    day: '/local/h.png',
+    night: '/local/h.png',
+  });
+});
+
 test('scenes, modes, Adaptive Lighting areas and car pass through', () => {
   const c = resolveConfig({
     scenes: ['scene.a'],

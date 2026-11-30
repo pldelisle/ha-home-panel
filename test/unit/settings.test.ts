@@ -30,6 +30,7 @@ const DEFAULTS = {
   design: 'apple',
   seed: 'house',
   sidebar: 'collapsed',
+  blur: 'live',
 };
 
 describe('reading', () => {
@@ -44,7 +45,7 @@ describe('reading', () => {
     }
   });
 
-  test('stored values are read from the seven keys', () => {
+  test('stored values are read from the keys', () => {
     const {storage} = mapStorage({
       'home-panel-theme': 'dark',
       'home-panel-text': 'large',
@@ -55,6 +56,7 @@ describe('reading', () => {
       'home-panel-design': 'material',
       'home-panel-seed': 'meadow',
       'home-panel-sidebar': 'open',
+      'home-panel-blur': 'light',
     });
     expect(createSettings(storage).get()).toEqual({
       theme: 'dark',
@@ -66,6 +68,7 @@ describe('reading', () => {
       design: 'material',
       seed: 'meadow',
       sidebar: 'open',
+      blur: 'light',
     });
   });
 
@@ -102,6 +105,20 @@ describe('reading', () => {
     const {map, storage} = mapStorage();
     createSettings(storage).set('sidebar', 'open');
     expect(map.get('home-panel-sidebar')).toBe('open');
+  });
+
+  test('the blur is live unless the stored value names Light or Off', () => {
+    expect(createSettings(mapStorage().storage).get().blur).toBe('live');
+    expect(createSettings(mapStorage({'home-panel-blur': 'light'}).storage).get().blur).toBe('light');
+    expect(createSettings(mapStorage({'home-panel-blur': 'off'}).storage).get().blur).toBe('off');
+    for (const junk of ['', 'Light', 'heavy', 'true'])
+      expect(createSettings(mapStorage({'home-panel-blur': junk}).storage).get().blur).toBe('live');
+  });
+
+  test('the blur is written under its own key', () => {
+    const {map, storage} = mapStorage();
+    createSettings(storage).set('blur', 'off');
+    expect(map.get('home-panel-blur')).toBe('off');
   });
 
   test('cards are solid unless the stored value says glass', () => {
@@ -155,6 +172,7 @@ describe('writing', () => {
       design: 'apple',
       seed: 'house',
       sidebar: 'collapsed',
+      blur: 'live',
     });
   });
 

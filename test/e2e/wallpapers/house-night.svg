@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <!-- the same made-up house by night, with lit windows -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0f1730" />
+      <stop offset="1" stop-color="#2a2433" />
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#sky)" />
+  <rect y="700" width="1600" height="300" fill="#1d2a22" />
+  <rect x="520" y="420" width="560" height="320" fill="#4a4358" />
+  <polygon points="480,430 800,230 1120,430" fill="#2b2230" />
+  <rect x="760" y="560" width="90" height="180" fill="#3a3030" />
+  <rect x="580" y="500" width="110" height="90" fill="#f2c46b" />
+  <rect x="910" y="500" width="110" height="90" fill="#f2c46b" />
+</svg>

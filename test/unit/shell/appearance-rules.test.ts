@@ -1,6 +1,13 @@
 // The appearance rules (src/shell/appearance-rules.ts), over the values the legacy class's apply methods were given.
 import {describe, expect, test} from 'vitest';
-import {glassDensity, glassWallpaper, isDark, isLargeText, textScale} from '../../../src/shell/appearance-rules.ts';
+import {
+  glassDensity,
+  glassWallpaper,
+  housePicture,
+  isDark,
+  isLargeText,
+  textScale,
+} from '../../../src/shell/appearance-rules.ts';
 
 describe('isDark', () => {
   test('dark is dark and light is light, whatever the device says', () => {
@@ -97,5 +104,25 @@ describe('textScale', () => {
     expect(isLargeText(1.24)).toBe(false);
     expect(isLargeText(textScale('larger', 17))).toBe(true);
     expect(isLargeText(textScale('large', 17))).toBe(false);
+  });
+});
+
+describe('housePicture', () => {
+  const house = {day: '/local/day.webp', night: '/local/night.webp'};
+  test('is the day picture in light and the night picture in dark', () => {
+    expect(housePicture(house, 'house', true, false)).toBe('/local/day.webp');
+    expect(housePicture(house, 'house', true, true)).toBe('/local/night.webp');
+  });
+
+  test('is none without a picture, with the config saying wallpaper none, or with glass off', () => {
+    expect(housePicture(null, 'house', true, false)).toBeNull();
+    expect(housePicture(house, 'none', true, false)).toBeNull();
+    expect(housePicture(house, 'house', false, false)).toBeNull();
+  });
+
+  test('takes the other picture when one of the two is missing', () => {
+    expect(housePicture({day: '/d.webp', night: null}, 'house', true, true)).toBe('/d.webp');
+    expect(housePicture({day: null, night: '/n.webp'}, 'house', true, false)).toBe('/n.webp');
+    expect(housePicture({day: null, night: null}, 'house', true, false)).toBeNull();
   });
 });
