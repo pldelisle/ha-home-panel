@@ -130,7 +130,7 @@ describe('the one-rule-one-file check', () => {
 });
 
 describe('the files as written', () => {
-  const folders = [LEGACY, KIT, 'src/ui', 'src/shell', 'src/features'];
+  const folders = [LEGACY, KIT, 'src/ui', 'src/shell', 'src/devices', 'src/features'];
   const files = Object.fromEntries(
     folders.flatMap(folder => cssFiles(folder)).map(file => [file, readFileSync(join(ROOT, file), 'utf8')]),
   );

@@ -5,7 +5,7 @@
 import {registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {readSecurity} from './inputs.ts';
-import {lockIds, readLocks} from './locks.ts';
+import {lockIds, readLocks} from '../../devices/locks.ts';
 
 /** The ids of every camera, motion sensor, door or motion sensor, battery and illuminance sibling, and lock the house has. */
 export function securityIds({hass, names, config}: Pick<PanelStore, 'hass' | 'names' | 'config'>): string[] {

@@ -11,11 +11,11 @@ import {
   shownState,
   stateWord,
   type LockInputs,
-} from '../../../../src/features/security/locks.ts';
-import {deviceKeys} from '../../../../src/providers/device-commands.ts';
-import type {Overlay} from '../../../../src/ui/overlay-store.ts';
-import {FULL_CFG} from '../../../e2e/houses.ts';
-import {depsOf, fullHouse, storeOf} from '../media/support.ts';
+} from '../../../src/devices/locks.ts';
+import {deviceKeys} from '../../../src/providers/device-commands.ts';
+import type {Overlay} from '../../../src/ui/overlay-store.ts';
+import {FULL_CFG} from '../../e2e/houses.ts';
+import {depsOf, fullHouse, storeOf} from '../features/media/support.ts';
 
 const none: Overlay = (_key, current) => current;
 const holding =

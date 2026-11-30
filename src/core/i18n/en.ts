@@ -1639,7 +1639,7 @@ export const en = {
   'ui.tile.kind.vacuum': 'Vacuum',
   'ui.tile.kind.alarm': 'Alarm',
   'ui.tile.kind.lights': 'Lights',
-  // the device tiles (spec 31): what every kind shares, then one group per kind, its states agreeing with the kind in French (src/features/*/locks.ts)
+  // the device tiles (spec 31): what every kind shares, then one group per kind, its states agreeing with the kind in French (src/devices/locks.ts)
   'devices.cancel': 'Cancel',
   'devices.close': 'Close',
   'devices.battery': 'Battery {n}%',

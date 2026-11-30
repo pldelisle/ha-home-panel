@@ -14,7 +14,7 @@ import {registriesOf} from '../../core/registry.ts';
 import {doorMotionSensors} from '../../providers/door-motion.ts';
 import {securityMoreWord} from './model.ts';
 import {readSecurity, securityAreas} from './inputs.ts';
-import {readLocks} from './locks.ts';
+import {readLocks} from '../../devices/locks.ts';
 
 export const securityFeature: FeatureDescriptor = {
   key: 'cams',
