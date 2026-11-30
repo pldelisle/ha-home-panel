@@ -81,6 +81,7 @@ export class RoomCard extends LitElement {
             />`
           : html`<span class="glyph" aria-hidden="true">${ico(this.icon, 56)}</span>`
       }
+      ${picture ? html`<span class="veil" aria-hidden="true"></span>` : nothing}
       <span class="rc-head">
         <span class="name">${this.name}</span>
         ${

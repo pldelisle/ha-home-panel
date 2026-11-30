@@ -1,9 +1,10 @@
 // <hp-car-summary>: the top of the Car tab: the charge and the range beside the car's picture, the battery bar with the limit Ford sets, and the facts under it (charging, the doors, the lock),
 // each said once (docs/apple-hig-audit-car-2026-11-17.md, finding 3).
 // Pattern: humble object (Meszaros, xUnit Test Patterns) placing the model's `SummaryBlock`; it keeps no state: whether the photo failed is the pane's (`imageFailed`, handed down through the detail),
-// and the drawn car then replaces it, through `carArt` and `socBar`.
+// and the drawn car then replaces it, through `carArt` and `socBar`. While the car charges the card wears the car-charging wash (spec 30, A11): the model says whether (`charging`), the stylesheet paints it.
 // Must not: read an entity or the clock, word a string or place a mark (the model does), or know the detail it is in.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
+import {classMap} from 'lit/directives/class-map.js';
 import {repeat} from 'lit/directives/repeat.js';
 import {carArt} from './car-art.ts';
 import ownCss from './car-summary.element.css?inline';
@@ -44,7 +45,7 @@ export class CarSummary extends LitElement {
   protected override render() {
     const block = this.view;
     if (!block) return nothing;
-    return html`<div class="inner fill">
+    return html`<div class=${classMap({inner: true, fill: true, charging: block.charging})}>
         <div class="carhero">
           <div>
             <div class="t">${block.charge}<small>%</small></div>

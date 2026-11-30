@@ -7,6 +7,7 @@ const PROVIDERS = '^src/providers/';
 const UI = '^src/ui/';
 const ENTRY = '^src/main\\.js$';
 const FEATURES = '^src/features/';
+const DEVICES = '^src/devices/';
 
 module.exports = {
   forbidden: [
@@ -35,18 +36,26 @@ module.exports = {
       to: {path: '^src/', pathNot: [UI, CORE]},
     },
     {
+      name: 'devices-import-inward-only',
+      severity: 'error',
+      comment:
+        'The device layer is what several features place (a lock in Security and in Devices, spec 31): it may use the core, the UI kit and the providers, and never a feature or the shell, so any feature can import it.',
+      from: {path: DEVICES},
+      to: {path: '^src/', pathNot: [DEVICES, CORE, UI, PROVIDERS]},
+    },
+    {
       name: 'features-import-inward-only',
       severity: 'error',
       comment:
-        'A feature may use the core, the UI kit and the providers. It must not reach the shell that composes it.',
+        'A feature may use the core, the UI kit, the providers and the device layer. It must not reach the shell that composes it.',
       from: {path: FEATURES},
-      to: {path: '^src/', pathNot: [FEATURES, CORE, UI, PROVIDERS]},
+      to: {path: '^src/', pathNot: [FEATURES, CORE, UI, PROVIDERS, DEVICES]},
     },
     {
       name: 'features-not-each-other',
       severity: 'error',
       comment:
-        'A feature folder can be moved or deleted on its own only if no other feature imports it. Shared code goes down to the UI kit or the core.',
+        'A feature folder can be moved or deleted on its own only if no other feature imports it. Shared code goes down to the device layer, the UI kit or the core.',
       from: {path: '^src/features/([^/]+)/'},
       to: {path: FEATURES, pathNot: '^src/features/$1/'},
     },

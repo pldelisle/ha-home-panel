@@ -10,13 +10,13 @@ import {lockTile, type LockInputs} from './locks.ts';
 import {LOCK_SHEET} from './sheets.ts';
 import askCss from './lock-ask.css?inline';
 import tilesOwn from './lock-tiles.element.css?inline';
-import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
-import {StoreController} from '../../ui/controllers/store-controller.ts';
-import {SheetRequestEvent} from '../../ui/events.ts';
-import {ico} from '../../ui/icons.ts';
-import {common} from '../../ui/styles/index.ts';
-import {forShadow} from '../../ui/styles/host.ts';
-import '../../ui/device-tile.ts'; // defines <hp-device-tile>
+import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
+import {StoreController} from '../ui/controllers/store-controller.ts';
+import {SheetRequestEvent} from '../ui/events.ts';
+import {ico} from '../ui/icons.ts';
+import {common} from '../ui/styles/index.ts';
+import {forShadow} from '../ui/styles/host.ts';
+import '../ui/device-tile.ts'; // defines <hp-device-tile>
 
 export class LockTiles extends LitElement {
   static override properties = {locks: {attribute: false}};
