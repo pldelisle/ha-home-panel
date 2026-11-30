@@ -75,6 +75,33 @@ A card in a sheet or a compact pane takes `--shape-card-compact`.
   with the bulb that switches it in the tile's `aside` slot, a sibling of the tap and never inside it.
 - Nested shapes take the smaller radius: card 26 (22 with glass off), then wells and controls 16, then icon squares 10–12.
 
+## The wallpaper and the Blur setting
+
+Under Liquid Glass the house's own picture is the wallpaper (spec 30, ADR 0042). The `house_image` of the config, the day's in light and the night's in dark,
+fills the screen behind every pane, fixed while the content scrolls, blurred (`--wall-blur`, 34 px, 30 px on a phone), saturated (`--wall-sat`),
+scaled (`--wall-scale`, so that the blur's soft edge falls off screen) and under a veil, a wash of the page's own cream in light and of a night blue in dark.
+The veil is at least 55% (`--wall-veil-min`) and is as thick as the picture needs (at most 92%, `--wall-veil-max`): the shell reads the blurred copy's
+darkest and lightest parts and thickens the veil until the ground behind bare text is as light (light theme) or as dark (dark theme) as `--wall-veil-lum`
+says, which is what the secondary text colour needs for 4.5:1 with room for a glass fill on top (`src/shell/wallpaper.ts` writes `--wall-veil-alpha`). A picture
+that suits its theme keeps to about the 55%; a dark photograph under the light theme, or a bright one under dark, is veiled until it reads, and shows less. No one
+opacity could do both extremes in both themes, which is why the token is a floor and a target.
+`wallpaper: none` in the config takes the picture away
+(it stays on the Home card); with no picture the glass wallpapers of the Glass setting, and the Sky, show as before and are the base colour under it.
+The wallpaper is Liquid Glass's: Material draws none.
+
+- **The Blur setting** in the Glass submenu of the Settings popup, kept per device (`home-panel-blur`): **Live** (the default) blurs what is behind
+  each surface; **Light** paints a pre-blurred copy of the wallpaper under the surface's fill and uses no `backdrop-filter`; **Off** is solid, the
+  card colour. Reduce Transparency is Off, whatever is chosen. On WebKit, where a live blur ghosts over the Automations flow charts, Live is Light inside
+  that pane. The rules are `resolveBlur` (`src/core/blur.ts`); the frame says the result in `data-blur`.
+- **The frosted fallback.** The copy is the middle of the picture as the scaled wallpaper shows it, drawn once to an offscreen canvas, blurred by the
+  wallpaper's and the glass's blur together (`--frost-blur`) and saturated by both (`--frost-sat`), and kept as an object URL in `--hp-frost-img`
+  (`src/shell/wallpaper.ts`). A surface paints it fixed to the viewport, under its fill and the veil, so what scrolls behind it is hidden and nothing is
+  blurred live. The copy is opaque and a few kilobytes. A glass wallpaper has no picture to copy: Light paints its base colour. A surface opts in by
+  reading `background: var(--hp-frost-fill, var(--g-fill))` (`--hp-frost-dense` for the dense fill), which is the whole of its hook; the recipe's cards and tiles (`.card`, `.hp-glass`) read `--hp-fill: var(--hp-frost-card, var(--glass-fill))`. Under Light `--glass-blur` is `none`, and under Off the recipe's fills are the card colours, as Reduce Transparency makes them. The copy bakes in the recipe's `--glass-blur-radius` and `--glass-saturation` (`--frost-blur`, `--frost-sat` read them). The wallpaper itself is drawn from the copy under Light and Off, with no filter on the full-screen layer; a copy that cannot be made (a picture from another origin) gets the thickest veil. On iOS
+  `background-attachment: fixed` is drawn as scroll, so the copy is then laid on the surface and not on the screen: a few shades off, which a blur this wide hides.
+- **Contrast** is measured on the pixels: `test/e2e/wallpaper-contrast.spec.ts` draws each pane over a plain white and a plain black picture, with
+  the text taken out, and holds every text to 4.5:1 and every large figure to 3:1.
+
 ## A room card and its picture
 
 A room is a card with a photograph behind it, `<hp-room-card>` (`src/ui/room-card.ts`, spec 30, A5). Home and the Rooms list draw one for each room.
@@ -153,6 +180,7 @@ value, so a second design language can redefine the set in one place. No rule wr
 - **The objects are the panel's own drawings.** Nineteen, in one style (three-quarter view, soft shading, no outlines), as inline SVG in one lazy chunk (`src/ui/objects/`), each part in one of five steps of a light or a dark surface and the part that lights (a lamp's bulb, a screen) in the tone's glow. GlassHome's pictures are not used.
 - **Each design draws it its own way.** Liquid Glass draws the tile on the glass of the content layer with the wash above; Material draws a tonal container (neutral at rest, primary container when active, error container when it needs a look, the tone's own colour dropped for the scheme's), the object, a thin track in place of the fill, and no wash, rim or blur; its press is the state layer of every Material button, and a change of tone fades on the effects curve.
 - **A state change crossfades**; under Reduce Motion it swaps. Under Material the tone is a colour that fades, and with Reduce Motion `common.css` makes it the shortest effects duration (`--motion-effects-fast-ms`) rather than a swap.
+- **Climate and Air are its first uses (A10).** Climate's phone grid and a room view's thermostat are device tiles in the heating tone (`climateTileModel`): the room's name, its reading as the state, its status line ("Heating · 1.2 kW", "Holding 21°", "Off") as the kind line, the thermostat drawn (the heat pump, for the heat pump) wherever the tile is 180 px wide or more (so not on a phone's two-across room tiles, which the kit leaves without it), lit only while the thing heats, and a tap that opens the detail; the house's is a wide one across the top. A thermostat that cannot be reached is `attention`, not `unavailable`, so its tile still opens the detail that says what is wrong. Air's purifier card is headed by a device tile in the air tone (`purifierTileModel`): the room, its level as the state, what is high as the kind line, the purifier drawn, lit while the fan runs, moderate air takes the warning's tone and poor air the alarm's, and only poor air is `attention` (the wash whatever the fan does, Material's error container). It is no button: the tiles below it open the histories. The tablet's list of rooms, the gauge and the dial, the readings' wells, the charts and the heat map are not devices and are not changed.
 
 Why: one anatomy is learned once (HIG, Consistency); the state in words and a name that holds it is HIG, Accessibility; a tile that is a button, or a slider, says what it is. Enforced by `test/unit/ui/device-tile-view.test.ts` and `tile-slide.test.ts` (the rules), `test/e2e/device-tile.spec.ts` on the harness's kit page (`harness.html?kit=1`: every size, tone, state and object) and its baselines in `test/e2e/visual/device-tile.spec.ts`.
 
@@ -180,7 +208,7 @@ A filled capsule means "tap me" in this panel (the live pill), so a fact never w
 a small coloured dot, never a filled capsule.** The kit's `.status` (`src/ui/styles/status.css`) is plain text with an `<i
 aria-hidden>` dot before it; the dot's tone is `.ok`, `.warn` (its word in the warning text colour) or `.bad`, and the word always
 stays, so the tone is never carried by colour alone. **`.ok` is good news only** (charging, locked, a good rating): what is merely happening, such as "Motion now" on the Home card (`src/features/security/sensor-status.ts`; on the Security tab it is the sensor tile's large word), takes no tone and keeps the neutral dot, since green would say it is fine and blue (the tint) would say it can be tapped. It has no fill, so the card's glass shows through. The Car's facts, the
-Automations' dates and runs, Air's ratings, Home's people, Climate's and Energy's states and the header's peak chip use it. Why: HIG, Buttons (a button's style says it can be tapped) and
+Automations' dates and runs, Air's outside rating (a room's is its purifier tile's large word), Home's people, Climate's and Energy's states and the header's peak chip use it. Why: HIG, Buttons (a button's style says it can be tapped) and
 Color (never colour alone). Nothing forbids a capsule mechanically yet: the e2e specs find the `.status` text (`air.spec.ts`,
 `automations.spec.ts`), and `test/e2e/a11y.spec.ts` holds its 4.5:1 contrast with no rule switched off (`DISABLED_RULES` is empty).
 

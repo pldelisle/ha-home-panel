@@ -571,7 +571,7 @@
   /* the navigation layer: the chosen section's darker neutral fill and its blue (4.5:1 on that fill, on a card or on glass), and the
      rim of the round buttons over a sheet (the content layer's tokens change under .app.gl, glass.css) */
   --nav-sel-bg: rgba(79, 76, 73, 0.13);
-  --nav-sel-fg: #2f5a90;
+  --nav-sel-fg: #25497a;
   --g-nav-rim-s: inset 0 0 8px -3px var(--g-hi), inset 0 0 0 1px var(--g-ring);
   /* the content layer's material: a plain blur, no lens, and the plain edge (glass.css sets them under .app.gl) */
   --m-bd: blur(var(--g-blur)) saturate(1.2);
@@ -585,7 +585,7 @@
   --g-glow: rgba(255, 255, 255, 0.08);
   --g-sel: rgba(255, 255, 255, calc(0.12 * var(--g-m, 1)));
   --nav-sel-bg: rgba(255, 255, 255, 0.14);
-  --nav-sel-fg: #9abff2;
+  --nav-sel-fg: #c3d8f6;
   --g-shadow: 0 0 21px -8px rgba(255, 255, 255, 0.12);
 }
 /* The glass recipe's values for the content layer under Liquid Glass (ADR 0042, spec 30 "Values from the approved sketches", the A2 rows): the card's and the
@@ -603,7 +603,9 @@
   /* a card and a tile: 42 % of the card colour over a 28 px blur of the wallpaper at saturation 1.8; the stronger fill is a thermostat or heat pump that is on */
   --glass-fill: rgba(255, 255, 255, 0.42);
   --glass-fill-strong: rgba(255, 255, 255, 0.6);
-  --glass-blur: blur(28px) saturate(1.8);
+  --glass-blur-radius: 28px;
+  --glass-saturation: 1.8;
+  --glass-blur: blur(var(--glass-blur-radius)) saturate(var(--glass-saturation));
   /* a well sits inside a surface: a faint darkening, no blur, no rim */
   --glass-well-fill: rgba(60, 50, 40, 0.07);
   /* the rim: a light line inside the top edge, and a faint ring */
@@ -636,6 +638,31 @@
   .app[data-theme='dark'] {
     --glass-text-2: #d6d2cb;
   }
+}
+/* The wallpaper from the house (spec 30, frame/wallpaper.css): the house picture, full bleed, blurred, saturated and scaled, with a veil over it so that
+   text keeps its contrast on the lightest and the darkest picture. The veil is at least --wall-veil-min thick; the shell reads the picture and thickens it,
+   up to --wall-veil-max, until the ground behind the text is as light (light theme, text is dark) or as dark (dark theme) as --wall-veil-lum says, which is
+   what the secondary text colour needs for 4.5:1 with room for a glass fill on top (src/shell/wallpaper.ts writes --wall-veil-alpha). The frosted copy for the Light blur bakes in these and the
+   glass's own blur and saturation (--frost-blur, --frost-sat: the recipe's blur radius and saturation, --glass-blur-radius and --glass-saturation), so a surface under Light looks as the Live blur would. */
+.app {
+  --wall-blur: 34px;
+  --wall-sat: 1.25;
+  --wall-scale: 1.15;
+  --wall-veil-rgb: 244, 240, 234;
+  --wall-veil-min: 0.55;
+  --wall-veil-max: 0.92;
+  --wall-veil-lum: 0.68;
+  --wall-veil-alpha: var(--wall-veil-min);
+  --wall-veil: rgba(var(--wall-veil-rgb), var(--wall-veil-alpha));
+  --frost-blur: var(--glass-blur-radius);
+  --frost-sat: var(--glass-saturation);
+}
+.app.cp {
+  --wall-blur: 30px;
+}
+.app[data-theme='dark'] {
+  --wall-veil-rgb: 10, 12, 20;
+  --wall-veil-lum: 0.03;
 }
 /* The Material phone's navigation bar (#466): its height without the bottom safe-area inset. The bar, the page's room under its content and what floats
    above the bar (the snackbar) read it. */

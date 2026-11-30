@@ -144,7 +144,7 @@
   outline-offset: var(--focus-offset);
 }
 :host([glass]) .cheat-sheet {
-  background: var(--g-fill);
+  background: var(--hp-frost-fill, var(--g-fill));
   box-shadow: var(--g-nav-rim-s);
 }
 :host([design='material']) .cheat-sheet {

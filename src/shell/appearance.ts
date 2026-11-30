@@ -4,6 +4,7 @@
 // Must not: read localStorage (the settings module does), hold a rule (the rules do), or write into the frame beyond `.app`'s inline custom properties.
 import {ContextProvider} from '@lit/context';
 import type {LitElement, ReactiveController} from 'lit';
+import {parseBlur, resolveBlur} from '../core/blur.ts';
 import {createFormatters} from '../core/i18n/format.ts';
 import {englishLocale} from '../core/i18n/locale.ts';
 import type {PanelSettings} from '../core/settings.ts';
@@ -30,6 +31,10 @@ export interface AppearanceOptions {
   reducedTransparency: MediaQueryController;
   /** `prefers-contrast: more`: Material's scheme is built at its high contrast level. */
   moreContrast: MediaQueryController;
+  /** The engine is WebKit (`core/blur.ts`): the Automations pane then draws Light glass in place of Live. Asked once: the engine does not change. */
+  webkit: boolean;
+  /** The section shown (a descriptor's key), or null while a room view is: where the Blur setting may give way. */
+  section: () => string | null;
   /** Calls the listener on every touch of the panel (the idle timer's four listeners); returns the way out. */
   touches: (listener: () => void) => () => void;
 }
@@ -52,6 +57,7 @@ const same = (a: Appearance, b: Appearance): boolean =>
   a.textScale === b.textScale &&
   a.largeText === b.largeText &&
   a.reducedTransparency === b.reducedTransparency &&
+  a.blur === b.blur &&
   a.seed === b.seed &&
   a.moreContrast === b.moreContrast &&
   a.live === b.live;
@@ -182,7 +188,7 @@ export class AppearanceController implements ReactiveController {
   }
 
   private compute(): Appearance {
-    const {settings, compact, dark, reducedTransparency, moreContrast} = this.options;
+    const {settings, compact, dark, reducedTransparency, moreContrast, webkit, section} = this.options;
     const set = settings.get();
     if (this.staleProbe) this.readProbe();
     const design = set.design === 'material' ? 'material' : 'apple';
@@ -202,6 +208,11 @@ export class AppearanceController implements ReactiveController {
       textScale: scale,
       largeText: isLargeText(scale),
       reducedTransparency: reducedTransparency.matches,
+      blur: resolveBlur(parseBlur(set.blur), {
+        reducedTransparency: reducedTransparency.matches,
+        webkit,
+        section: section(),
+      }),
       seed: parseSeed(set.seed),
       moreContrast: moreContrast.matches,
       live: this.touched,

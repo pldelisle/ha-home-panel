@@ -11,7 +11,7 @@ import './climate-detail.ts'; // defines <hp-climate-detail>
 import './climate-list.ts'; // defines <hp-climate-list>
 import {chartPlace} from './chart-place.ts';
 import tilesOwn from './climate-tiles.css?inline';
-import {climateTile} from './climate-tiles.ts';
+import {climateTile, tileKey} from './climate-tiles.ts';
 import {detailIcon} from './climate-detail.ts';
 import type {SelectDetail} from './climate-list.ts';
 import paneOwn from './climate-pane.element.css?inline';
@@ -37,7 +37,6 @@ import '../../ui/range-tabs.ts'; // defines <hp-range-tabs>
 import type {RangeChangeDetail, RangeTab} from '../../ui/range-tabs.ts';
 import {RANGES, type Range} from '../../ui/ranges.ts';
 import '../../ui/sheet.ts'; // defines <hp-sheet>
-import type {TileOpenDetail} from '../../ui/stat-tile.ts';
 import {chart, common, inner} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
@@ -210,7 +209,7 @@ export class ClimatePane extends LitElement {
 
   // The phone's grid: one tile for the house, across the top, each room and the heat pump; a tile asks for the sheet on its room.
   private renderTiles({tiles}: ClimateViewModel) {
-    return html`<div class="ctiles2" @tile-open=${this.onTile}>
+    return html`<div class="ctiles2" @tile-tap=${this.onTile}>
       ${repeat(
         tiles,
         ({id}) => id,
@@ -315,10 +314,11 @@ export class ClimatePane extends LitElement {
   };
 
   // a tile's tap: the sheet opens on that room, which the pane remembers as the one shown
-  private readonly onTile = (e: CustomEvent<TileOpenDetail>): void => {
+  private readonly onTile = (e: Event): void => {
     e.stopPropagation();
-    this.selection = e.detail.key;
-    this.dispatchEvent(new SheetRequestEvent(DETAIL_SHEET, {sel: e.detail.key}));
+    const sel = tileKey(e);
+    this.selection = sel;
+    this.dispatchEvent(new SheetRequestEvent(DETAIL_SHEET, {sel}));
   };
 }
 

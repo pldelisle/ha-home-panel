@@ -18,7 +18,7 @@ dialog {
   font: inherit;
 }
 :host([glass]) dialog {
-  background: var(--g-dense);
+  background: var(--hp-frost-dense, var(--g-dense));
   -webkit-backdrop-filter: var(--g-bd);
   backdrop-filter: var(--g-bd);
   box-shadow: var(--pop-shadow), var(--g-edge);
