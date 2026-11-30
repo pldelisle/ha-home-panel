@@ -1,0 +1,6 @@
+/*
+ * <hp-fan-sheet>'s own rules: its host, which takes no room: the sheet is fixed to the screen. The rules it shares with the other devices' are in sheet.css.
+ */
+:host {
+  display: contents;
+}

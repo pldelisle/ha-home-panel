@@ -14,3 +14,6 @@ export const entityIdOf = (detail: unknown): string | undefined => {
   const id = (detail as {id?: unknown} | null | undefined)?.id;
   return typeof id === 'string' ? id : undefined;
 };
+
+/** A fan's sheet (its speed, presets, oscillation and direction), drawn by the Devices pane over the screen on every tab: its request says which fan (`{id}`). */
+export const FAN_SHEET = 'devices.fan';
