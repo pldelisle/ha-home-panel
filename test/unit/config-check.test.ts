@@ -47,7 +47,16 @@ describe('what is valid', () => {
       checkConfig({
         rooms: [
           'climate.a',
-          {climate: 'climate.b', name: 'B', icon: 'bed', key: 'b', temperature: 's.t', target: 's.u', power: 's.p'},
+          {
+            climate: 'climate.b',
+            name: 'B',
+            icon: 'bed',
+            key: 'b',
+            image: '/local/b.webp',
+            temperature: 's.t',
+            target: 's.u',
+            power: 's.p',
+          },
         ],
         light_links: [['a', 'b'], {lights: ['c', 'd'], switch: 'input_boolean.l'}],
         names: {Salon: {en: 'Living room', fr: 'Salon'}},

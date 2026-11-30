@@ -1,0 +1,491 @@
+/*
+ * <hp-device-tile>'s look (spec 30 ticket A4, ADR 0044): one anatomy for every device. A badge and the aside at the top, the kind over the name, the
+ * controls in the middle, the state large at the bottom left, a drawn object at the bottom right and a wash behind it all that shows the state or the level.
+ *
+ * It is a size container: every size is a number of `cqmin` from tokens.css with a pixel floor, and it drops its controls under 230 px of height, its object
+ * under 180 px of width and its kind line under 130 px of height, in that order as it shrinks.
+ *
+ * The wash is the tile's own for now: a fill from the left for a level, a 135 degree gradient for a state of two, both from `--hp-surface-tone`, the
+ * inheriting mirror of the glass recipe's `--hp-tone` that the element sets (ADR 0042). When `src/ui/styles/glass.css` (A2, #642) is in the tree the
+ * recipe paints the diagonal from `--hp-tone` and `--hp-wash` itself: the `.wash.diagonal` rule and the surface of `.dt` below then give way to it, and
+ * the fill, which is the tile's own geometry, stays.
+ * Material draws a tonal container (neutral at rest, primary container when active, error container when it needs a look): no wash, no rim, no blur.
+ */
+:host {
+  display: block;
+  position: relative;
+  /* a tile no layout gave a height is square; a grid or a flex row that sizes it overrides this */
+  aspect-ratio: 1;
+  min-width: 0;
+  container-type: size;
+  border-radius: var(--shape-tile);
+  /* the glass recipe's knobs and their inheriting mirror, from the attributes the element reflects (data-hp-tone, data-hp-wash), so an owner's `style` binding cannot wipe them */
+  --hp-tone: transparent;
+  --hp-wash: 0%;
+  --hp-surface-tone: transparent;
+  --tile-glow: var(--o-off);
+}
+:host([data-hp-tone='light']) {
+  --hp-surface-tone: var(--tile-wash-light);
+  --tile-glow: var(--tile-glow-light);
+}
+:host([data-hp-tone='light'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-light);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='heat']) {
+  --hp-surface-tone: var(--tile-wash-heat);
+  --tile-glow: var(--tile-glow-heat);
+}
+:host([data-hp-tone='heat'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-heat);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='energy']) {
+  --hp-surface-tone: var(--tile-wash-energy);
+  --tile-glow: var(--tile-glow-energy);
+}
+:host([data-hp-tone='energy'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-energy);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='security']) {
+  --hp-surface-tone: var(--tile-wash-security);
+  --tile-glow: var(--tile-glow-security);
+}
+:host([data-hp-tone='security'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-security);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='car']) {
+  --hp-surface-tone: var(--tile-wash-car);
+  --tile-glow: var(--tile-glow-car);
+}
+:host([data-hp-tone='car'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-car);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='air']) {
+  --hp-surface-tone: var(--tile-wash-air);
+  --tile-glow: var(--tile-glow-air);
+}
+:host([data-hp-tone='air'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-air);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='media']) {
+  --hp-surface-tone: var(--tile-wash-media);
+  --tile-glow: var(--tile-glow-media);
+}
+:host([data-hp-tone='media'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-media);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='ok']) {
+  --hp-surface-tone: var(--tile-wash-ok);
+  --tile-glow: var(--tile-glow-ok);
+}
+:host([data-hp-tone='ok'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-ok);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='warn']) {
+  --hp-surface-tone: var(--tile-wash-warn);
+  --tile-glow: var(--tile-glow-warn);
+}
+:host([data-hp-tone='warn'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-warn);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='bad']) {
+  --hp-surface-tone: var(--tile-wash-bad);
+  --tile-glow: var(--tile-glow-bad);
+}
+:host([data-hp-tone='bad'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-bad);
+  --hp-wash: 100%;
+}
+:host([compact]) {
+  border-radius: var(--shape-tile-compact);
+}
+:host([unavailable]) {
+  cursor: default;
+}
+/* a tile that slides: a vertical move is the page's and a sideways one the slide's; any other tile lets a row of tiles scroll sideways */
+:host([slide]) .dt {
+  touch-action: pan-y;
+}
+
+.dt {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  row-gap: calc(var(--tile-pad) * 0.5cqmin);
+  padding: max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin));
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: var(--fg);
+  font-family: var(--f-body);
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+:host([glass]) .dt {
+  background: var(--g-card);
+  -webkit-backdrop-filter: var(--m-bd);
+  backdrop-filter: var(--m-bd);
+  box-shadow: var(--m-edge);
+}
+
+/* ---- the wash ---- */
+.wash {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-fade-ms) var(--motion-fade);
+}
+.lit .wash {
+  opacity: 1;
+}
+.wash.diagonal {
+  background: linear-gradient(
+    135deg,
+    var(--hp-surface-tone),
+    color-mix(in srgb, var(--hp-surface-tone) 25%, transparent)
+  );
+}
+.wash.fill {
+  right: auto;
+  width: calc(var(--fill, 0) * 100%);
+  background: var(--hp-surface-tone);
+  transition:
+    opacity var(--motion-fade-ms) var(--motion-fade),
+    width var(--motion-fade-ms) var(--motion-fade);
+}
+/* under a finger the fill follows it at once */
+.dt.sliding .wash.fill {
+  transition: none;
+}
+
+/* ---- the anatomy ---- */
+/* no z-index of its own: one would make it a stacking context under the tap, and the aside's buttons could not be pressed */
+.dt-head {
+  /* no z-index: one would make a stacking context under the tap (z 2) and trap the aside's z 3 beneath it, so nothing in the aside could be pressed */
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: calc(var(--tile-pad) * 0.5cqmin);
+}
+.badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: max(var(--tile-badge-min), calc(var(--tile-badge) * 1cqmin));
+  aspect-ratio: 1;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  color: var(--fg);
+}
+.badge svg {
+  width: 52%;
+  height: 52%;
+}
+.lit .badge {
+  background: var(--tile-glow);
+  color: var(--tile-ink);
+}
+/* the capsules at the top right (a battery, a Live mark): the owner's, above the tile's tap */
+.aside {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: calc(var(--tile-pad) * 0.4cqmin);
+  min-width: 0;
+}
+.who {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.kind {
+  font-weight: 600;
+  font-size: max(calc(var(--tile-kind-min) * var(--tx)), calc(var(--tile-kind) * 1cqmin * var(--tx)));
+  line-height: 1.25;
+  color: var(--fg2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.name {
+  font-weight: 800;
+  font-size: max(calc(var(--tile-name-min) * var(--tx)), calc(var(--tile-name) * 1cqmin * var(--tx)));
+  line-height: 1.2;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+/* the owner's controls (a stepper, a play button): they sit above the tile's own tap, and drop out when the tile is short */
+.controls {
+  position: relative;
+  z-index: 3;
+  align-self: end;
+  justify-self: start;
+  max-width: 100%;
+}
+.dt-foot {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  /* the state clears the object, which sits to its right */
+  grid-row: 4;
+}
+.state {
+  position: relative;
+  display: block;
+  font-family: var(--f-num);
+  font-weight: 800;
+  font-size: max(calc(var(--tile-state-min) * var(--tx)), calc(var(--tile-state) * 1cqmin * var(--tx)));
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+/* a new state fades in over the one it replaces, which fades out where it was; Reduce Motion swaps them */
+.state .now {
+  display: block;
+}
+.state .was {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.obj {
+  position: absolute;
+  z-index: 0;
+  right: max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin));
+  bottom: max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin));
+  width: calc(var(--tile-object) * 1cqmin);
+  aspect-ratio: 1;
+  pointer-events: none;
+  /* the part of a drawing that lights is neutral at rest and the tile's glow when it is on */
+  --o-glow: var(--o-off);
+}
+.lit .obj {
+  --o-glow: var(--tile-glow);
+}
+.obj .h {
+  fill: var(--o-hi);
+}
+.obj .b {
+  fill: var(--o-1);
+}
+.obj .s {
+  fill: var(--o-2);
+}
+.obj .d {
+  fill: var(--o-3);
+}
+.obj .k {
+  fill: var(--o-4);
+}
+.obj .gl {
+  fill: var(--o-glass);
+}
+.obj .g {
+  fill: var(--o-glow);
+}
+.obj .sh {
+  fill: var(--o-shadow);
+}
+.obj .ln,
+.obj .lk,
+.obj .lg {
+  fill: none;
+  stroke-linecap: round;
+}
+.obj .ln {
+  stroke: var(--o-3);
+  stroke-width: 1.6;
+}
+.obj .lk {
+  stroke: var(--o-4);
+  stroke-width: 1.4;
+}
+.obj .lg {
+  stroke: var(--o-glow);
+  stroke-width: 3.2;
+}
+/* heat that rises and a screen that shows: only while the thing is on */
+.obj .on {
+  opacity: 0;
+}
+.lit .obj .on {
+  opacity: 1;
+}
+.na .obj {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+.na .name,
+.na .kind,
+.na .state {
+  opacity: 0.7;
+}
+
+/* ---- what the tile is to a hand ---- */
+/* the tap and the slider are overlays: the button holds no content (a button cannot hold the owner's controls), and the slider part is a focus stop */
+.tap,
+.slider {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+}
+.tap {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.tap[aria-disabled='true'] {
+  cursor: default;
+}
+.slider {
+  pointer-events: none;
+}
+.tap:focus-visible,
+.slider:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+:host(:not([design='material'])) .tap:not([aria-disabled='true']):active {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+
+/* ---- container queries: the tile gives up what does not fit, controls first, then the object, then the kind line ---- */
+@container (height < 230px) {
+  .controls {
+    display: none;
+  }
+}
+@container (width < 180px) {
+  .obj {
+    display: none;
+  }
+}
+@container (height < 130px) {
+  .kind {
+    display: none;
+  }
+}
+
+/* ---- Material: a tonal container, no wash, no rim, no blur (ADR 0044) ---- */
+:host([design='material']) .dt {
+  background: var(--card);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  font-family: var(--f-body);
+}
+:host([design='material']) .wash {
+  display: none;
+}
+:host([design='material']) .badge {
+  border-radius: var(--shape-tile-badge);
+  background: var(--control);
+  color: var(--on-control);
+}
+:host([design='material']) .state,
+:host([design='material']) .name {
+  font-weight: 500;
+}
+:host([design='material']) .state {
+  font-family: var(--f-num);
+  letter-spacing: 0;
+}
+:host([design='material']) .lit {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+:host([design='material']) .lit .badge {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+:host([design='material']) .lit .kind {
+  color: inherit;
+}
+:host([design='material']) .attn {
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+}
+:host([design='material']) .attn .badge {
+  background: var(--md-error);
+  color: var(--md-on-error);
+}
+/* a level has no wash in Material, so it is a thin track along the bottom, the one thing the tile draws for it */
+.track {
+  display: none;
+}
+:host([design='material']) .track {
+  display: block;
+  position: absolute;
+  z-index: 1;
+  left: max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin));
+  right: max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin));
+  bottom: calc(var(--tile-pad) * 0.4cqmin);
+  height: var(--shape-track);
+  border-radius: var(--shape-track);
+  background: color-mix(in srgb, currentcolor 16%, transparent);
+  pointer-events: none;
+}
+:host([design='material']) .track::after {
+  content: '';
+  display: block;
+  width: calc(var(--fill, 0) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: currentcolor;
+}
+
+/* ---- motion ---- */
+@keyframes tile-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes tile-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .state .now.swap {
+    animation: tile-fade-in var(--motion-fade-ms) var(--motion-fade) both;
+  }
+  .state .was {
+    animation: tile-fade-out var(--motion-fade-ms) var(--motion-fade) both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wash,
+  .wash.fill {
+    transition: none;
+  }
+  .state .was {
+    display: none;
+  }
+}

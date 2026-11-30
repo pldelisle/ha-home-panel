@@ -104,3 +104,11 @@ export function hiloGateway(states: HassEntities, config: ResolvedConfig): HiloG
   if (!gateway) return null;
   return {on: gateway.state === 'on', disconnected: !!gateway.attributes.disconnected};
 }
+
+/** What Energy and the Status checks read of Hilo, so no other subject draws it (spec 31): its rates, challenge, rewards and gateway. */
+export const claimed = (
+  _states: HassEntities,
+  _registries: unknown,
+  {entities: e}: Pick<ResolvedConfig, 'entities'>,
+): string[] =>
+  [e.rate, e.rateLow, e.rateMed, e.rateReward, e.defi, e.rewards, e.gateway].filter((id): id is string => !!id);

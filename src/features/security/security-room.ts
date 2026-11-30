@@ -1,14 +1,16 @@
-// <hp-security-room>: the Security part of a room view: the room's cameras, then its door and motion sensors.
+// <hp-security-room>: the Security part of a room view: the room's locks, its cameras, then its door and motion sensors.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `securityModel`, run on the inputs cut to one area (ADR 0039): the same
 // `<hp-camera-card>` and `<hp-sensor-card>` the Security tab places, read by `readSecurity`. A tap asks for the camera's sheet or the
-// sensor's history (`CAMERA_SHEET`, `HISTORY_SHEET`), which the Security pane draws and stays in the page behind (`overSheets`), so the room stays.
+// sensor's history (`CAMERA_SHEET`, `HISTORY_SHEET`), and a lock's button its sheet (`LOCK_SHEET`), which the Security pane draws and stays in the page behind (`overSheets`), so the room stays.
 // It exists only while its room is shown, so it listens to nothing and asks for no snapshot otherwise; the live view is the camera sheet's, mounted only while it is open.
 // Must not: draw a sheet, mount a stream, read an entity itself, or draw a card the room has nothing for (the empty cameras card is the tab's).
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {securityIds} from './ids.ts';
 import {readSecurity, securityInArea} from './inputs.ts';
+import {locksInArea, readLocks, type LockInputs} from './locks.ts';
 import {SNAPSHOT_MS, securityModel, type SecurityViewModel} from './model.ts';
 import './camera-card.ts'; // defines <hp-camera-card>
+import './lock-tiles.ts'; // defines <hp-lock-tiles>
 import './sensor-card.ts'; // defines <hp-sensor-card>
 import roomOwn from './security-room.element.css?inline';
 import {registriesOf} from '../../core/registry.ts';
@@ -30,6 +32,7 @@ export class SecurityRoom extends LitElement {
 
   private readonly storeController = new StoreController(this, {ids: store => securityIds(store)});
   private view: SecurityViewModel | undefined;
+  private locks: LockInputs[] = [];
 
   constructor() {
     super();
@@ -45,6 +48,7 @@ export class SecurityRoom extends LitElement {
     const {hass} = store;
     if (!hass) return;
     const registries = registriesOf(hass);
+    this.locks = locksInArea(readLocks(hass, store.config, store.names), this.areaId);
     this.view = securityModel(
       securityInArea(readSecurity(hass.states, registries, store.names), registries, this.areaId),
       {
@@ -58,9 +62,10 @@ export class SecurityRoom extends LitElement {
   protected override render() {
     const view = this.view;
     if (!view) return nothing;
-    return html`${view.cameras.empty ? nothing : html`<hp-camera-card .view=${view.cameras}></hp-camera-card>`}${
-      view.sensors.hidden ? nothing : html`<hp-sensor-card .view=${view.sensors}></hp-sensor-card>`
-    }`;
+    return html`<hp-lock-tiles .locks=${this.locks}></hp-lock-tiles
+      >${view.cameras.empty ? nothing : html`<hp-camera-card .view=${view.cameras}></hp-camera-card>`}${
+        view.sensors.hidden ? nothing : html`<hp-sensor-card .view=${view.sensors}></hp-sensor-card>`
+      }`;
   }
 }
 

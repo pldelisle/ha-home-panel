@@ -82,3 +82,10 @@ export function securityDigest(
   const level: SecurityDigestLevel = state === 'ok' || state === 'watch' || state === 'act' ? state : 'unknown';
   return {level, summary: text(textAttributeOf(states, id, 'summary'))};
 }
+
+/** What the Status checks read of the house's monitoring, so no other subject draws it (spec 31): the alerts and the digest. */
+export const claimed = (
+  _states: HassEntities,
+  _registries: unknown,
+  {entities: e}: Pick<ResolvedConfig, 'entities'>,
+): string[] => [e.infraAlerts, e.securityDigest].filter((id): id is string => !!id);

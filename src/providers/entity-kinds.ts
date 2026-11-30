@@ -1,0 +1,187 @@
+// Which entities the device tiles show (spec 31): per kind, every entity that counts, with its area, its device and the id its name is asked by, and none that another subject already reads.
+// Pattern: a specification (Evans and Fowler, "Specifications") applied once over the states and the registries; the claims of the other providers are unioned
+// and subtracted (ADR 0025: a shared reading lives in a provider), so "is this switch already the charger's" has one answer.
+// Must not: word anything, read the clock or the DOM, draw a tile, or count an entity another subject claims, whatever the config's `show` says.
+import type {ResolvedConfig} from '../core/config.ts';
+import type {HassEntities, Registries} from '../core/hass.ts';
+import {areaOf, entitiesByDevice, isHidden, nameOwner} from '../core/registry.ts';
+import {claimed as adaptiveLighting} from './adaptive-lighting.ts';
+import {claimed as doorMotion} from './door-motion.ts';
+import {claimed as environmentCanada} from './environment-canada.ts';
+import {claimed as fordpass} from './fordpass.ts';
+import {claimed as hilo} from './hilo.ts';
+import {claimed as homeTemperatures} from './home-temperatures.ts';
+import {claimed as hydroQuebec} from './hydro-quebec.ts';
+import {claimed as infraMonitoring} from './infra-monitoring.ts';
+import {claimed as mila} from './mila.ts';
+import {claimed as power} from './power.ts';
+import {claimed as sun} from './sun.ts';
+import {claimed as unifiProtect} from './unifi-protect.ts';
+import {claimed as wallbox} from './wallbox.ts';
+
+/** The kinds of device spec 31 draws, in the order of its table. */
+export const DEVICE_KINDS = [
+  'lock',
+  'cover',
+  'switch',
+  'fan',
+  'vacuum',
+  'alarm',
+  'humidifier',
+  'waterHeater',
+  'valve',
+  'timer',
+  'battery',
+  'leak',
+  'calendar',
+  'todo',
+] as const;
+export type DeviceKind = (typeof DEVICE_KINDS)[number];
+
+/** One entity that counts: its kind, where it sits and whose name it goes by. */
+export interface CountedEntity {
+  id: string;
+  kind: DeviceKind;
+  /** Its area, else its device's; null when it has none (it shows in Devices only). */
+  areaId: string | null;
+  deviceId: string | null;
+  /** The id the name resolver is asked for it (its device's when the device is named, else its own). */
+  nameOwner: string;
+}
+
+/** The kinds whose domain alone decides: every entity of the domain is one. */
+const BY_DOMAIN: Readonly<Record<string, DeviceKind>> = {
+  lock: 'lock',
+  cover: 'cover',
+  switch: 'switch',
+  input_boolean: 'switch',
+  fan: 'fan',
+  vacuum: 'vacuum',
+  alarm_control_panel: 'alarm',
+  humidifier: 'humidifier',
+  water_heater: 'waterHeater',
+  valve: 'valve',
+  timer: 'timer',
+  calendar: 'calendar',
+  todo: 'todo',
+};
+
+const domainOf = (id: string): string => id.slice(0, id.indexOf('.'));
+
+/** The kind of `id`, or null: a domain of the table, a battery (`sensor` or `binary_sensor` of class battery) or a leak (`binary_sensor` of class moisture). */
+export function kindOf(id: string, states: HassEntities): DeviceKind | null {
+  const domain = domainOf(id);
+  if (Object.hasOwn(BY_DOMAIN, domain)) return BY_DOMAIN[domain];
+  const deviceClass = states[id]?.attributes.device_class;
+  if ((domain === 'sensor' || domain === 'binary_sensor') && deviceClass === 'battery') return 'battery';
+  if (domain === 'binary_sensor' && deviceClass === 'moisture') return 'leak';
+  return null;
+}
+
+/** A claim: the ids one subject reads. Each provider that reads a switch, lock, fan, cover, sensor or binary sensor exports one as `claimed`. */
+export type Claim = (states: HassEntities, registries: Registries, config: ResolvedConfig) => readonly string[];
+
+/** Every provider's claim, the union of which no device tile draws. A new subject that reads such an entity adds its claim here. */
+export const CLAIMS: readonly Claim[] = [
+  adaptiveLighting,
+  doorMotion,
+  environmentCanada,
+  fordpass,
+  hilo,
+  homeTemperatures,
+  hydroQuebec,
+  infraMonitoring,
+  mila,
+  power,
+  sun,
+  unifiProtect,
+  wallbox,
+];
+
+/** What the config gives to another subject: the Home modes and scenes, the light links' switches, the Away switch, the heat pump. */
+const configClaim: Claim = (_states, _registries, config) => [
+  ...config.modes,
+  ...config.scenes,
+  ...config.lightLinks.flatMap(link => (link.sw ? [link.sw] : [])),
+  ...[config.entities.away, config.entities.hp].filter((id): id is string => !!id),
+];
+
+/** Every id another subject reads: the union of the claims. */
+export function claimedIds(
+  states: HassEntities,
+  registries: Registries,
+  config: ResolvedConfig,
+  claims: readonly Claim[] = CLAIMS,
+): Set<string> {
+  return new Set([...claims, configClaim].flatMap(claim => claim(states, registries, config)));
+}
+
+/** A `hide` entry as a test: an entity id, or a glob whose `*` stands for any run of characters. */
+function matcher(pattern: string): (id: string) => boolean {
+  if (!pattern.includes('*')) return id => id === pattern;
+  const re = new RegExp(
+    '^' +
+      pattern
+        .split('*')
+        .map(part => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+        .join('.*') +
+      '$',
+  );
+  return id => re.test(id);
+}
+
+/** Why the default rule leaves an entity out, or null when it counts: hidden, a configuration or diagnostic entity, a light's or a thermostat's relay, a helper with no area. */
+function leftOutByDefault(
+  id: string,
+  kind: DeviceKind,
+  registries: Registries,
+  byDevice: Map<string, string[]>,
+): string | null {
+  const entry = registries.entities?.[id];
+  if (isHidden(id, registries)) return 'hidden';
+  if (entry?.entity_category) return 'category';
+  if (kind === 'switch' && domainOf(id) === 'switch' && entry?.device_id) {
+    const siblings = byDevice.get(entry.device_id) ?? [];
+    if (siblings.some(sibling => sibling.startsWith('light.') || sibling.startsWith('climate.'))) return 'relay';
+  }
+  if (domainOf(id) === 'input_boolean' && !areaOf(id, registries)) return 'no-area';
+  return null;
+}
+
+/**
+ * Per kind, the entities that count, in the order of the states: an entity of a kind that is not hidden, not a configuration or
+ * diagnostic entity, not a switch on a device with a light or a thermostat, not an `input_boolean` with no area, not in `devices.hide`,
+ * and not read by another subject. `devices.show` wins over the default rule and over `hide`, never over another subject's claim.
+ */
+export function entityKinds(
+  states: HassEntities,
+  registries: Registries,
+  config: ResolvedConfig,
+  claims: readonly Claim[] = CLAIMS,
+): Record<DeviceKind, CountedEntity[]> {
+  const out = Object.fromEntries(DEVICE_KINDS.map(kind => [kind, [] as CountedEntity[]])) as Record<
+    DeviceKind,
+    CountedEntity[]
+  >;
+  const claimed = claimedIds(states, registries, config, claims);
+  const byDevice = entitiesByDevice(registries);
+  const shown = new Set(config.devices.show);
+  const hidden = config.devices.hide.map(matcher);
+  for (const id of Object.keys(states)) {
+    const kind = kindOf(id, states);
+    if (!kind || claimed.has(id)) continue;
+    if (
+      !shown.has(id) &&
+      (leftOutByDefault(id, kind, registries, byDevice) !== null || hidden.some(matches => matches(id)))
+    )
+      continue;
+    out[kind].push({
+      id,
+      kind,
+      areaId: areaOf(id, registries) || null,
+      deviceId: registries.entities?.[id]?.device_id || null,
+      nameOwner: nameOwner(id, registries),
+    });
+  }
+  return out;
+}

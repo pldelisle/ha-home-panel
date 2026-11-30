@@ -85,3 +85,12 @@ export function doorMotionSensors(states: HassEntities, registries: Registries, 
   }
   return out.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'door' ? -1 : 1) || a.name.localeCompare(b.name));
 }
+
+/** The name resolver `claimed` hands `doorMotionSensors`: the ids are all it keeps, so a name is its own key. */
+const KEYS_AS_NAMES: Names = {name: key => key};
+
+/** What Security and the rooms draw of the door and motion sensors, so no other subject draws it (spec 31): each sensor, its battery and its light level. */
+export const claimed = (states: HassEntities, registries: Registries): string[] =>
+  doorMotionSensors(states, registries, KEYS_AS_NAMES).flatMap(sensor =>
+    [sensor.id, sensor.batteryId, sensor.illuminanceId].filter((id): id is string => !!id),
+  );

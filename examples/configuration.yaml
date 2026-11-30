@@ -47,8 +47,10 @@ panel_custom:
         infra_alerts: sensor.infra_alerts
         security_digest: sensor.security_digest
       # rooms on the Climate tab, in this order (default: every thermostat except the heat pump)
+      # image: a picture of the room for its card, a URL (a file under www/ is /local/...). Make it about card size, around 600 px wide: a /local file is loaded at full size. The card is the picture behind the room's name and readings.
+      # Left out, the card uses the picture given to the room's area in Home Assistant, and without one it is a glass card with the room's icon.
       rooms:
-        - {climate: climate.living_room, name: Living room, icon: sofa}
+        - {climate: climate.living_room, name: Living room, icon: sofa, image: /local/home-panel/living-room.webp}
         - {climate: climate.office, icon: desk, temperature: sensor.office_temperature}
         - climate.bedroom
       # scene tiles in this order (others follow alphabetically)

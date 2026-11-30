@@ -20,11 +20,15 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Tile** — A compact block for one thing. Either a well that shows a value and does nothing (a weather figure, a total with no chart), or a control that acts: a room on the Lights tab (the bulb switches the room, the row beside it opens its sheet), a scene, or a value tile with a chevron that leads to its data. Avoid: row (the sideways dimmer row that tiles replaced).
 
+**Device tile** — The one tile that draws a device (`<hp-device-tile>`, ADR 0044, spec 30): a badge, the kind over the name, the state in large type, a drawn object (one of nineteen) and a wash that shows the state or the level. It is a button when a tap acts and also a slider when a sideways slide sets a level. A subject passes it a model and never styles it. Avoid: card (a card holds things; a device tile shows one device).
+
 **Well** — The surface that shows a value or a state and does nothing when tapped: flat, no rim, shadow or pointer (`.tile` as a `<div>`). A control is its opposite, raised above the wells (`docs/design.md`, "Three surfaces").
 
 **Control** — Anything a tap acts on inside a card, drawn raised on `--ctl-bg`; a tile that opens something is one (`.tile.tilebtn`, with a chevron). A filled capsule is always a control.
 
 **Card** — A glass surface that groups one subject's content, such as the Home card, a smart-stack card or a live-activity card.
+
+**Room card** — A card for a room with its picture behind it, its name, its readings over the name and capsules along the bottom; a tap opens the room view; `<hp-room-card>` (spec 30, A5). The picture is the config's `rooms[].image`, else the area's picture in Home Assistant, else none, and then the card is glass with the room's icon. Avoid: room tile (a room on the Lights tab is a Tile).
 
 **Status** — A fact the panel reports, written as text with a small coloured dot before it (`.status`, `src/ui/styles/status.css`): the Car's facts, an automation's date and run, Air's ratings, who is home. The dot's tone (ok, warn, bad) adds to the word and never replaces it. Never a filled capsule, which is a button's shape. Avoid: status pill, badge (the pane header's is the icon square). Not the Status checks, the list behind the attention pill.
 

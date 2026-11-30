@@ -90,6 +90,7 @@ const room = either(
     name: optional(string()),
     icon: optional(enums(ROOM_ICONS)),
     key: optional(string()),
+    image: optional(string()),
     temperature: optional(string()),
     target: optional(string()),
     power: optional(string()),
@@ -153,6 +154,8 @@ export const panelConfig = block({
   ),
   // the AI Task entity behind the Ask sheet; without the block there is no Ask button and no code of the feature loads
   ask: optional(ask),
+  // the device tiles (spec 31): entity ids or globs (`switch.*_led`) left out, and entity ids shown that the default rule leaves out
+  devices: optional(block({hide: optional(oneOrList(string())), show: optional(oneOrList(string()))})),
   // a name per language, for the name Home Assistant gives (the exact name), an entity id, an area id or a device id
   names: optional(dictionary(dictionary(string()))),
   // Home Assistant adds this to every custom panel's config; it is not ours to check
@@ -172,6 +175,10 @@ export interface RoomSpec {
   n: string | null;
   /** The config's icon when it is in ROOM_ICONS, else guessIcon() of the room's name. */
   icon: RoomIcon;
+  /** The config's `icon` when it is in ROOM_ICONS, else null: the room card prefers it to a guess from the area's name. */
+  explicitIcon: RoomIcon | null;
+  /** The config's `image`: the room card's picture, a URL; null when none is named (the area's picture in Home Assistant is the next source). */
+  image: string | null;
   climate: string;
   temp: string;
   target: string;
@@ -213,6 +220,8 @@ export interface ResolvedConfig {
   ask: {entity: string; exclude: string[]; cheatSheet: string | null} | null;
   /** The `climate_station` as written: an ECCC climate identifier, false for none, null to look for the nearest. */
   climateStation: string | false | null;
+  /** The device tiles' `hide` (entity ids or globs) and `show` (entity ids); both empty without the block (spec 31). */
+  devices: {hide: string[]; show: string[]};
 }
 /** What resolveConfig reads of hass.states: each entity's attributes (the friendly name). */
 export type ConfigStates = Record<string, {attributes: Record<string, unknown>}>;
@@ -422,6 +431,8 @@ function roomSpec(r: Infer<typeof room>, states: ConfigStates): RoomSpec {
     explicitKey: settings.key || null,
     n: name,
     icon: settings.icon ?? guessIcon(name || friendlyName || thermostat),
+    explicitIcon: settings.icon ?? null,
+    image: settings.image?.trim() || null,
     climate: settings.climate,
     temp: settings.temperature || `sensor.${thermostat}_temperature`,
     target: settings.target || `sensor.${thermostat}_target_temperature`,
@@ -512,6 +523,7 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
     // a name (or an id) to one name per language; the name resolver in the core reads it
     names: cfg.names ?? {},
     climateStation: climateStationOf(cfg.climate_station),
+    devices: {hide: asList(cfg.devices?.hide), show: asList(cfg.devices?.show)},
     ask: cfg.ask
       ? {entity: cfg.ask.entity, exclude: asList(cfg.ask.exclude), cheatSheet: cfg.ask.cheat_sheet ?? null}
       : null,

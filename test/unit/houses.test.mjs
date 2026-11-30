@@ -24,6 +24,8 @@ describe('the houses load', () => {
       devices: h.devices,
       areas: h.areas,
       automations: h.automations,
+      calendars: h.calendars,
+      todos: h.todos,
       config: h.config,
       user: h.user,
       services: h.services,
@@ -274,5 +276,154 @@ describe('readHouse', () => {
     expect((await rows('hour')).every(row => row.start % 36e5 === 0)).toBe(true);
     expect((await rows('5minute')).every(row => row.start % 3e5 === 0)).toBe(true);
     expect((await rows('hour')).at(-1).start).toBe(Date.parse('2026-11-07T08:00:00-05:00'));
+  });
+});
+
+// spec 31: one of each kind of device, so every later ticket has something to draw; the bare house keeps none
+describe('the devices of every kind', () => {
+  const hass = fakeHass.fromHouse(full);
+  const KINDS = [
+    'lock',
+    'cover',
+    'switch',
+    'input_boolean',
+    'fan',
+    'vacuum',
+    'alarm_control_panel',
+    'humidifier',
+    'water_heater',
+    'valve',
+    'timer',
+    'calendar',
+    'todo',
+  ];
+  const ofDomain = (h, domain) => Object.keys(h.states).filter(id => id.startsWith(domain + '.'));
+  const ofClass = (h, domain, deviceClass) =>
+    ofDomain(h, domain).filter(id => h.states[id].attributes.device_class === deviceClass);
+
+  test('the full house has the devices the spec lists, each in a known area', () => {
+    expect(ofDomain(hass, 'lock')).toEqual([
+      'lock.charger_lock',
+      'lock.fordpass_test_doorlock',
+      'lock.front_door',
+      'lock.back_door',
+    ]);
+    expect(hass.states['lock.front_door'].attributes.supported_features & 1).toBe(1); // the latch
+    expect(hass.states['lock.back_door'].state).toBe('jammed');
+    expect(ofDomain(hass, 'cover')).toEqual(['cover.garage_door', 'cover.living_room_blind', 'cover.bedroom_blind']);
+    expect(hass.states['cover.garage_door'].attributes.device_class).toBe('garage');
+    expect(hass.states['cover.bedroom_blind'].attributes.supported_features & 128).toBe(128); // tilt to a position
+    expect(hass.states['sensor.reading_lamp_plug_power'].attributes.device_class).toBe('power');
+    expect(hass.entities['sensor.reading_lamp_plug_power'].device_id).toBe(
+      hass.entities['switch.reading_lamp_plug'].device_id,
+    );
+    expect(ofDomain(hass, 'vacuum').map(id => hass.states[id].state)).toEqual(['cleaning', 'error']);
+    expect(hass.states['alarm_control_panel.house_alarm'].attributes).toMatchObject({
+      code_arm_required: true,
+      code_format: 'number',
+    });
+    expect(hass.states['timer.kitchen_timer'].attributes.finishes_at).toBe(
+      new Date(REFERENCE_MS + 6 * 60e3).toISOString(),
+    );
+    const batteries = ofClass(hass, 'sensor', 'battery').map(id => Number(hass.states[id].state));
+    expect(batteries).toHaveLength(4);
+    expect(batteries.filter(level => level <= 20)).toEqual([12]);
+    expect(ofClass(hass, 'binary_sensor', 'moisture').map(id => hass.states[id].state)).toEqual(['on', 'off']);
+    expect(ofDomain(hass, 'calendar')).toEqual(['calendar.family', 'calendar.recycling']);
+    expect(ofDomain(hass, 'todo')).toEqual(['todo.shopping_list', 'todo.chores']);
+    for (const domain of KINDS.filter(d => !['calendar', 'todo'].includes(d)))
+      for (const id of ofDomain(hass, domain).filter(
+        id => !/charger|fordpass|adaptive_lighting|kids_bedtime|kitchen_lights_linked/.test(id),
+      ))
+        expect(hass.areas[hass.entities[id]?.area_id], id).toBeDefined();
+  });
+
+  test('the full house has the entities that must not count: a configuration switch and a light’s relay', () => {
+    expect(hass.entities['switch.reading_lamp_plug_child_lock'].entity_category).toBe('config');
+    const relay = hass.entities['switch.office_ceiling_relay'].device_id;
+    expect(Object.values(hass.entities).some(e => e.device_id === relay && e.entity_id.startsWith('light.'))).toBe(
+      true,
+    );
+  });
+
+  test('no new device shares a device with an entity the panel already shows', () => {
+    const before = new Set(['l1', 'l2', 's1', 's2', 'tv1', 'air0', 'air1']);
+    for (const id of KINDS.flatMap(d => ofDomain(hass, d)))
+      if (!['switch.office_ceiling_relay', 'fan.office_purifier'].includes(id))
+        expect(before.has(hass.entities[id]?.device_id), id).toBe(false);
+  });
+
+  test('a calendar’s state is its next event, never today, so the smart stack shows what it showed', () => {
+    for (const id of ofDomain(hass, 'calendar'))
+      expect(Date.parse(hass.states[id].attributes.start_time), id).toBeGreaterThanOrEqual(
+        Date.parse('2026-11-08T05:00:00Z'),
+      );
+  });
+
+  test('the calendars push their week, by start, on `calendar/event/subscribe`', () => {
+    const {subscription} = readHouse(full.house, {now: REFERENCE_MS, timeZone: TOWN_ZONE});
+    const week = id =>
+      subscription({
+        type: 'calendar/event/subscribe',
+        entity_id: id,
+        start: '2026-11-07T05:00:00.000Z',
+        end: '2026-11-14T05:00:00.000Z',
+      }).events;
+    const family = week('calendar.family');
+    expect(family.map(e => e.summary)).toEqual([
+      'Swimming lesson',
+      'Dentist',
+      'Parent-teacher meeting',
+      'Soccer practice',
+      'Dinner with friends',
+    ]);
+    // the next event is the one the entity's state names
+    expect(family[0].start).toBe(hass.states['calendar.family'].attributes.start_time);
+    expect(family[0]).toMatchObject({start: '2026-11-08T14:00:00.000Z', end: '2026-11-08T15:00:00.000Z'});
+    // an all-day event has local dates, its end the day after
+    expect(week('calendar.recycling')[0]).toMatchObject({
+      summary: 'Recycling pickup',
+      start: '2026-11-09',
+      end: '2026-11-10',
+    });
+    // only what falls in the window
+    expect(
+      subscription({
+        type: 'calendar/event/subscribe',
+        entity_id: 'calendar.family',
+        start: '2026-11-09T00:00:00Z',
+        end: '2026-11-10T00:00:00Z',
+      }).events.map(e => e.summary),
+    ).toEqual(['Dentist']);
+    expect(week('calendar.unknown')).toEqual([]);
+  });
+
+  test('the to-do lists answer `todo/item/list` and push the same items on `todo/item/subscribe`', async () => {
+    const {items} = await hass.callWS({type: 'todo/item/list', entity_id: 'todo.shopping_list'});
+    expect(items.map(i => i.summary)).toEqual(['Milk', 'Eggs', 'Coffee beans', 'Bread']);
+    expect(items.filter(i => i.status === 'needs_action')).toHaveLength(
+      Number(hass.states['todo.shopping_list'].state),
+    );
+    expect(items[2].due).toBe('2026-11-08');
+    const heard = [];
+    await hass.connection.subscribeMessage(msg => heard.push(msg), {
+      type: 'todo/item/subscribe',
+      entity_id: 'todo.chores',
+    });
+    expect(heard).toHaveLength(1);
+    expect(heard[0].items.filter(i => i.status === 'needs_action')).toHaveLength(
+      Number(hass.states['todo.chores'].state),
+    );
+    // a subscription the house does not push hears nothing
+    await hass.connection.subscribeMessage(msg => heard.push(msg), {type: 'weather/subscribe_forecast'});
+    expect(heard).toHaveLength(1);
+  });
+
+  test('the bare house gains none', async () => {
+    const h = fakeHass.fromHouse(bare);
+    for (const domain of KINDS) expect(ofDomain(h, domain), domain).toEqual([]);
+    expect(bare.calendars).toEqual({});
+    expect(bare.todos).toEqual({});
+    expect(await h.callWS({type: 'todo/item/list', entity_id: 'todo.shopping_list'})).toEqual({items: []});
   });
 });

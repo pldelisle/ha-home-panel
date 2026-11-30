@@ -17,6 +17,8 @@ export interface Command extends Call {
   done?: {key: MessageKey; values?: MessageValues};
   /** The optimistic keys this command set: released on failure, and only they. */
   holds?: readonly string[];
+  /** How long each of `holds` is held when Home Assistant does not report it (the overlay's twenty seconds when unset). */
+  ttlMs?: number;
   /** A second try when the first rejects (the TV's wake-on-LAN button); its success is the command's, and `done` is said. */
   fallback?: Call;
 }

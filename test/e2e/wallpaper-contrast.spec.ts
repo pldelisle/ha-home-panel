@@ -135,7 +135,8 @@ async function withoutText(house: House): Promise<Buffer> {
 const shortfalls = (house: House, texts: Seen[], png: Buffer) =>
   house.page.evaluate(
     async ([texts, base64]) => {
-      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+      const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], {type: 'image/png'}));
       const canvas = document.createElement('canvas');
       canvas.width = bitmap.width;
       canvas.height = bitmap.height;

@@ -65,6 +65,7 @@ Without a `config:` block, the panel finds what it can by itself: the weather en
 Add a `config:` block under the panel to name the rest of your devices, pick the room order or add a picture of your house.
 [examples/configuration.yaml](examples/configuration.yaml) lists every option.
 The house picture is also the wallpaper behind every pane under Liquid Glass, blurred and veiled; `wallpaper: none` keeps it on the weather card and takes it away from behind the panes. Settings has a Blur choice, Live, Light or Off, for a tablet that struggles with live blur.
+A room's card shows a picture behind its name: the `image` you give the room under `rooms:` (a URL, such as a file under `www/`; keep it to about the size of the card, around 600 px wide, because a `/local` file is loaded as it is), else the picture you gave the room's area in Home Assistant, else a glass card with the room's icon.
 A setting the panel cannot use (a misspelled key, a value of the wrong type, an icon outside the list) is ignored and the rest of the block still applies, and a card at the top of the Home tab, shown to admins only, names each one and the spelling meant when it is close.
 
 ```yaml
@@ -76,7 +77,7 @@ A setting the panel cannot use (a misspelled key, a value of the wrong type, an 
         water_heater_temperature: sensor.water_heater_temperature
         ev_charger_power: sensor.charger_power
       rooms:
-        - {climate: climate.living_room, name: Living room, icon: sofa}
+        - {climate: climate.living_room, name: Living room, icon: sofa, image: /local/home-panel/living-room.webp}
         - climate.bedroom
       scenes: [scene.dinner, scene.movie_night]
 ```
