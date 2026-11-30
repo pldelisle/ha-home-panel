@@ -8,7 +8,13 @@ import type {Command} from '../../core/commands.ts';
 import type {Messages} from '../../core/i18n/messages.ts';
 import {CommandRunner} from '../../ui/commands.ts';
 import {OptimisticController} from '../../ui/controllers/optimistic.ts';
+import {hasManualControlService} from '../../providers/adaptive-lighting.ts';
 import {pairOf, setBrightness, toggleArea, type CommandTile, type LightServices} from './commands.ts';
+
+/** What the house's Home Assistant can do for a room's commands (`hass.services`, which may not have arrived yet). */
+export const lightServices = (services: Parameters<typeof hasManualControlService>[0]): LightServices => ({
+  manualControl: hasManualControlService(services),
+});
 
 export class LightsCommands {
   private readonly optimistic: OptimisticController;

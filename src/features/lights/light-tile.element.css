@@ -1,6 +1,6 @@
 /*
- * <hp-light-tile>'s own rules: the room's place in the grid (a size for the device tile to fill), the bulb laid over the tile's top right corner, the grip Arrange
- * shows in its place, and the colour of the room's lights that the cell hands the device tile through its tokens. The anatomy, the wash and the glass are the kit's
+ * <hp-light-tile>'s own rules: the room's place in the grid (a size for the device tile to fill), the bulb in the tile's aside slot, the grip Arrange shows in its
+ * place, and the colour of the room's lights that the cell hands the device tile through its tokens. The anatomy, the wash and the glass are the kit's
  * (`<hp-device-tile>`, ADR 0044); no rule here selects into it but its size. The host is the grid item of the pane's rows.
  */
 :host {
@@ -20,10 +20,10 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  /* a container of the tile's own size, so the bulb sits and scales where the tile's badge and padding do (`--tile-*` are in cqmin) */
-  container-type: size;
-  --edge: max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin));
-  --bulb: max(40px, calc(var(--tile-badge) * 1cqmin));
+  --bulb: 44px;
+}
+:host([compact]) .lcell {
+  --bulb: 40px;
 }
 /* the colour the lights show is the tile's wash and its badge's and drawing's glow: the device tile reads its tone's tokens, so the cell overrides them for its own tree.
    A pale white (a warm bulb) keeps its text readable on the dark surface by washing less of it in. */
@@ -40,12 +40,8 @@
   height: 100%;
   aspect-ratio: auto;
 }
-/* the bulb: a round switch over the tile's top right corner, above its tap (a sibling of the tile, never inside its button); lit in the colour of the room's lights */
+/* the bulb: a round switch in the tile's aside slot, above its tap (the kit lets a press there be the owner's); lit in the colour of the room's lights */
 .lbulb {
-  position: absolute;
-  z-index: 1;
-  top: var(--edge);
-  right: var(--edge);
   width: var(--bulb);
   height: var(--bulb);
   border-radius: 50%;
@@ -74,9 +70,6 @@
 }
 /* while arranging the grip takes the bulb's place: the tile is dragged, not switched */
 .lgrip {
-  position: absolute;
-  top: var(--edge);
-  right: var(--edge);
   display: grid;
   place-items: center;
   width: 36px;

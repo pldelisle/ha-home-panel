@@ -77,7 +77,7 @@
   background: var(--card2);
 }
 .app.gl #sh-light .ldone {
-  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  background: var(--g-inset);
   box-shadow: var(--g-edge-s);
 }
 .lsbody {
@@ -121,7 +121,7 @@
   cursor: pointer;
 }
 .app.gl .lchip {
-  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  background: var(--g-inset);
   box-shadow: var(--g-edge-s);
 }
 .lchip[aria-pressed='true'],

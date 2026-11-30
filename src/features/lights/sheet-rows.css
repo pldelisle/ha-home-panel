@@ -8,7 +8,7 @@
 }
 .app.gl .lgrp {
   /* inside the sheet's glass: a tint over it, not a second blur or an opaque card */
-  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  background: var(--g-inset);
   box-shadow: var(--g-edge-s);
 }
 .lgr {

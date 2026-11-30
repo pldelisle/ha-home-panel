@@ -1370,7 +1370,6 @@ export const en = {
   'lights.onIn': 'on in {on} of {total}',
   'lights.offEverywhere': 'Off everywhere',
   'lights.sunMark': '{kind, select, sunrise {Sunrise} noon {Noon} other {Sunset}} {time}',
-  'lights.kind': 'Lights',
   'lights.bulbCount': '{n, plural, one {# bulb} other {# bulbs}}',
   'lights.linkedTo': 'Linked with {name}',
   'lights.areaLights': '{name} lights',
@@ -1639,6 +1638,7 @@ export const en = {
   'ui.tile.kind.waterHeater': 'Water heater',
   'ui.tile.kind.vacuum': 'Vacuum',
   'ui.tile.kind.alarm': 'Alarm',
+  'ui.tile.kind.lights': 'Lights',
   // the device tiles (spec 31): what every kind shares, then one group per kind, its states agreeing with the kind in French (src/features/*/locks.ts)
   'devices.cancel': 'Cancel',
   'devices.close': 'Close',

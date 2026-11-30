@@ -158,10 +158,6 @@
       }
     },
     {
-      "key": "lights.kind",
-      "values": {}
-    },
-    {
       "key": "lights.bulbCount",
       "values": {
         "n": 3

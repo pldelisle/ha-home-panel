@@ -9,8 +9,8 @@ const lightCalls = (house: House) => house.calls.filter(c => /^light\.turn_(on|o
 const officeTile = (house: House) => house.root().locator(`${OFFICE_TILE}:visible`);
 
 /** a finger down in the middle of the tile, moved sideways by `fraction` of its width, and lifted */
-const slide = async (house: House, fraction: number) => {
-  const box = (await officeTile(house).boundingBox())!;
+const slide = async (house: House, fraction: number, tile = officeTile(house)) => {
+  const box = (await tile.boundingBox())!;
   const y = box.y + box.height * 0.6;
   const x = box.x + box.width * 0.5;
   await house.page.mouse.move(x, y);
@@ -85,11 +85,77 @@ test.describe('the full house', () => {
     expect(callData(lightCalls(house)[0]).brightness_pct).toBe(83);
   });
 
-  test('a tap on the tile still opens the sheet, and the bulb still switches the room', async ({house}) => {
+  test('a tap on the tile still opens the sheet and sets no level', async ({house}) => {
     await house.tab('lights');
     await officeTile(house).locator('.tap').click();
     await expect(house.root().locator('#sh-light')).toBeVisible();
     expect(lightCalls(house), 'a tap sets no level').toEqual([]);
+  });
+
+  test('the bulb in the tile’s corner switches the room and opens no sheet', async ({house}) => {
+    await house.tab('lights');
+    await officeTile(house).locator('button.lbulb[data-a="office"]').click();
+    await expect
+      .poll(() => lightCalls(house).length, callsMessage(house, 'the bulb switches the room'))
+      .toBeGreaterThan(0);
+    expect(lightCalls(house)[0]).toMatch(/^light\.turn_off .*office_1/);
+    await expect(house.root().locator('#sh-light')).toBeHidden();
+  });
+
+  test('a key from off turns the room on, and the tile goes back to rest when the house does not follow', async ({
+    house,
+  }) => {
+    await house.setState('light.office_1', {state: 'off'});
+    await house.tab('lights');
+    const tile = officeTile(house);
+    await expect(tile.locator('.state')).toHaveText('Off');
+    await tile.getByRole('slider', {name: 'Office'}).focus();
+    await house.page.keyboard.press('ArrowRight');
+    await expect.poll(() => lightCalls(house).length, callsMessage(house, 'a key sends the level')).toBeGreaterThan(0);
+    expect(callData(lightCalls(house)[0]).brightness_pct).toBe(5);
+    // the made-up house does not answer the call: the level is held for a moment, then the tile is the room's again, off and unlit
+    await expect(tile.locator('.dt')).not.toHaveClass(/lit/, {timeout: 6000});
+    await expect(tile.locator('.state')).toHaveText('Off');
+  });
+
+  test('an unreachable room says so and still opens its sheet, with no slider', async ({house}) => {
+    await house.setState('light.office_1', {state: 'unavailable'});
+    await house.tab('lights');
+    const tile = officeTile(house);
+    await expect(tile.locator('.state')).toHaveText('Unavailable');
+    await expect(tile.getByRole('slider')).toHaveCount(0);
+    await expect(tile.locator('button.lbulb')).toBeDisabled();
+    await tile.locator('.tap').click();
+    await expect(house.root().locator('#sh-light')).toBeVisible();
+  });
+
+  test('while arranging, the tile is no slider and a sideways drag dims nothing', async ({house}) => {
+    test.skip(test.info().project.name === 'phone', 'Arrange is the tablet’s bar here; the phone shares the tile');
+    await house.tab('lights');
+    await house.root().locator('#ledit').click();
+    await expect(house.root().locator('hp-lights-pane')).toHaveAttribute('editing');
+    const tile = officeTile(house);
+    await expect(tile.getByRole('slider')).toHaveCount(0);
+    await slide(house, 0.2);
+    await house.page.waitForTimeout(600);
+    expect(lightCalls(house), callsMessage(house, 'arranging dims nothing')).toEqual([]);
+  });
+});
+
+test.describe('a room view', () => {
+  test.use({houseOpts: {cfg: FULL_CFG}});
+
+  test('the same tile dims its room by a slide', async ({house}) => {
+    test.skip(test.info().project.name === 'phone', 'room views are reached from the tablet’s sidebar');
+    await house.root().locator('#rail [data-room="office"]').click();
+    const tile = house.root().locator('#pane-room hp-light-tile .lcell[data-lsheet="office"]');
+    await expect(tile.locator('.state')).toHaveText('78%');
+    await slide(house, 0.12, tile);
+    await expect
+      .poll(() => lightCalls(house).length, callsMessage(house, 'the room view dims the room'))
+      .toBeGreaterThan(0);
+    expect(lightCalls(house)[0]).toMatch(/^light\.turn_on .*office_1/);
+    expect(Number(callData(lightCalls(house)[0]).brightness_pct)).toBeGreaterThan(78);
   });
 });
 

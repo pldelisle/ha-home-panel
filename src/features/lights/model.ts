@@ -119,13 +119,13 @@ function tileState(tile: LightTile, t: Translate): string {
  */
 function tileKind(tile: LightTile, t: Translate, short: boolean, partner: string | null): string {
   const {state, mode, ids} = tile;
-  if (short && partner) return joined(t('lights.kind'), t('lights.linkedTo', {name: partner}));
+  if (short && partner) return joined(t('ui.tile.kind.lights'), t('lights.linkedTo', {name: partner}));
   const count =
     state.any && state.on.length < ids.length
       ? t('lights.someOn', {on: String(state.on.length), total: String(ids.length)})
       : t('lights.bulbCount', {n: ids.length});
   return joined(
-    t('lights.kind'),
+    t('ui.tile.kind.lights'),
     count,
     state.any
       ? mode.mode

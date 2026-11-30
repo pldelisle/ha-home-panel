@@ -1,7 +1,7 @@
 // <hp-light-tile>: one room of the Lights tab as a use of the kit's `<hp-device-tile>` (ADR 0044): the wash is the room's brightness in the colour of its
 // lights, a sideways slide dims it, the bulb at the top right switches the room and the rest of the tile opens the room's sheet.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `TileView`: it hands the device tile a model and says what was done, with events up
-// (Lit docs, Events); the bulb is a sibling of the device tile laid over its top right corner, never a button inside the tile's button (Apple HIG, Lists and tables).
+// (Lit docs, Events); the bulb is a button in the tile's `aside` slot, a sibling of the tile's own tap and never inside it (Apple HIG, Lists and tables).
 // Must not: run a service call (the pane does), read the store or an entity, hold a string the household reads, open a sheet itself, or style the device tile.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {styleMap} from 'lit/directives/style-map.js';
@@ -30,8 +30,13 @@ export class AreaLevelEvent extends CustomEvent<{key: string; percent: number}> 
   }
 }
 
-/** How long the level a slide ended on stays drawn while Home Assistant answers; a refused call puts the tile back after it. */
+/**
+ * How long the level a slide ended on stays drawn while Home Assistant answers, at most; a refused call puts the tile back after it. The kit's tile keeps
+ * a slid fill for one second of its own (`level-change` and then a timeout); this is the room's, which outlasts it and ends sooner when the house agrees.
+ */
 const HELD_MS = 2500;
+/** The house agrees with the held level within this much (a percent and a half: Home Assistant's brightness is a byte, the tile's level whole percents). */
+const AGREES = 0.015;
 
 export class LightTile extends LitElement {
   static override properties = {
@@ -45,8 +50,9 @@ export class LightTile extends LitElement {
   // The element's own rules, its `:host` and what only its tree has, are in light-tile.element.css.
   static override styles = [common, unsafeCSS(forShadow(tileOwn))];
 
-  // the level a slide ended on, drawn until the room's own brightness moves (or `HELD_MS` passes), so the tile does not snap back while the call is out
-  private held: {level: number; from: number} | undefined;
+  // the level a slide ended on, drawn until the room's own brightness reaches it (or `HELD_MS` passes), so the tile does not snap back while the call is out,
+  // nor flicker to a level Adaptive Lighting passes through on the way
+  private held: {level: number} | undefined;
   private heldTimer: ReturnType<typeof setTimeout> | undefined;
   // a slide from off is under the finger: the tile is lit for it, so the fill shows
   private peeking = false;
@@ -67,7 +73,8 @@ export class LightTile extends LitElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     // the house answered: its brightness is the tile's again
-    if (changed.has('tile') && this.held && this.tile && this.tile.level !== this.held.from) this.release();
+    if (changed.has('tile') && this.held && this.tile && Math.abs(this.tile.level - this.held.level) <= AGREES)
+      this.release();
   }
 
   private release(): void {
@@ -95,31 +102,33 @@ export class LightTile extends LitElement {
         .active=${tile.on || this.peeking || (this.held?.level ?? 0) > 0}
         .level=${level}
         .object=${tile.object}
-        .unavailable=${!tile.available}
+        .unavailable=${false}
         .acts=${true}
-        .slide=${!this.editing}
+        .slide=${!this.editing && tile.available}
         @tile-tap=${this.onTap}
         @level-input=${this.onInput}
         @level-change=${this.onChange}
         @pointerup=${this.onLift}
         @pointercancel=${this.onLift}
-      ></hp-device-tile>
-      ${
-        this.editing
-          ? html`<span class="lgrip" aria-hidden="true">${ico('grip', 20)}</span>`
-          : html`<button
-              type="button"
-              class="lbulb"
-              role="switch"
-              aria-checked=${tile.on ? 'true' : 'false'}
-              aria-label=${tile.bulbLabel}
-              data-a=${tile.key}
-              ?disabled=${!tile.available}
-              @click=${this.onBulb}
-            >
-              ${ico('bulb', 22)}
-            </button>`
-      }
+      >
+        ${
+          this.editing
+            ? html`<span slot="aside" class="lgrip" aria-hidden="true">${ico('grip', 20)}</span>`
+            : html`<button
+                type="button"
+                slot="aside"
+                class="lbulb"
+                role="switch"
+                aria-checked=${tile.on ? 'true' : 'false'}
+                aria-label=${tile.bulbLabel}
+                data-a=${tile.key}
+                ?disabled=${!tile.available}
+                @click=${this.onBulb}
+              >
+                ${ico('bulb', 22)}
+              </button>`
+        }
+      </hp-device-tile>
     </div>`;
   }
 
@@ -152,7 +161,9 @@ export class LightTile extends LitElement {
     const tile = this.tile;
     if (this.editing || !tile) return;
     const {level} = e.detail;
-    this.held = {level, from: tile.level};
+    // a key ends where it starts: the tile is lit by the held level from here, not by the slide's
+    this.peeking = false;
+    this.held = {level};
     clearTimeout(this.heldTimer);
     this.heldTimer = setTimeout(() => {
       this.release();

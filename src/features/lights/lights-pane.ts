@@ -25,7 +25,7 @@ import {lightIds} from './ids.ts';
 import {SYSTEM_DATA_KEY} from './order.ts';
 import {readLights, type LightsInputs, type LightTile as Room} from './inputs.ts';
 import {lightsModel, sheetModel, unitsOf, type LightsViewModel, type SheetView} from './model.ts';
-import {LightsCommands} from './lights-commands.ts';
+import {LightsCommands, lightServices} from './lights-commands.ts';
 import type {AreaLevelEvent, AreaToggleEvent} from './light-tile.ts';
 import type {SheetIntentEvent, SliderWords} from './light-sheet.ts';
 import type {SliderChangeEvent} from './light-slider.ts';
@@ -40,7 +40,6 @@ import {rejectionReason, type PanelApi} from '../../core/api.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import {registriesOf} from '../../core/registry.ts';
 import {sunToday} from '../../providers/sun.ts';
-import {hasManualControlService} from '../../providers/adaptive-lighting.ts';
 import {DragReorderController} from '../../ui/controllers/drag-reorder.ts';
 import {apiContext} from '../../ui/contexts.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
@@ -313,7 +312,7 @@ export class LightsPane extends LitElement {
   }
 
   private services(): LightServices {
-    return {manualControl: hasManualControlService(this.storeController.store.hass?.services)};
+    return lightServices(this.storeController.store.hass?.services);
   }
 
   // a release or an arrow key: the level by hand, which takes the room off Auto
