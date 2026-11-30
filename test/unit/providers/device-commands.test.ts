@@ -1,0 +1,403 @@
+// The device commands as data (spec 31): each call, what it holds and for how long, and the transient state shown meanwhile.
+// Pattern: table tests over pure command builders (Meszaros, xUnit Test Patterns, parameterized test).
+// Must not: send anything or hold a house.
+import {describe, expect, test} from 'vitest';
+import {
+  COVER_TTL_MS,
+  DEVICE_TTL_MS,
+  alarmCommands,
+  coverCommands,
+  deviceKeys,
+  fanCommands,
+  humidifierCommands,
+  lockCommands,
+  switchCommands,
+  timerCommands,
+  todoCommands,
+  vacuumCommands,
+  valveCommands,
+  waterHeaterCommands,
+  type DeviceCommand,
+} from '../../../src/providers/device-commands.ts';
+
+const L = 'lock.front_door',
+  C = 'cover.blind',
+  S = 'switch.plug',
+  F = 'fan.ceiling',
+  V = 'vacuum.robot',
+  A = 'alarm_control_panel.house',
+  H = 'humidifier.bedroom',
+  W = 'water_heater.tank',
+  VL = 'valve.garden',
+  T = 'timer.kitchen',
+  TD = 'todo.shopping';
+
+/** `[name, command, call, data, hold key, target, pending, ttl]`; a null hold is a command that shows nothing at once. */
+type Row = [string, DeviceCommand, string, Record<string, unknown>, string | null, unknown, string | undefined, number];
+
+const rows: Row[] = [
+  ['lock', lockCommands.lock(L), 'lock.lock', {}, deviceKeys.state(L), 'locked', 'locking', DEVICE_TTL_MS],
+  [
+    'lock with a code',
+    lockCommands.lock(L, '1234'),
+    'lock.lock',
+    {code: '1234'},
+    deviceKeys.state(L),
+    'locked',
+    'locking',
+    DEVICE_TTL_MS,
+  ],
+  ['unlock', lockCommands.unlock(L), 'lock.unlock', {}, deviceKeys.state(L), 'unlocked', 'unlocking', DEVICE_TTL_MS],
+  ['open the latch', lockCommands.open(L), 'lock.open', {}, deviceKeys.state(L), 'open', 'opening', DEVICE_TTL_MS],
+  ['open a cover', coverCommands.open(C), 'cover.open_cover', {}, deviceKeys.state(C), 'open', 'opening', COVER_TTL_MS],
+  [
+    'close a cover',
+    coverCommands.close(C),
+    'cover.close_cover',
+    {},
+    deviceKeys.state(C),
+    'closed',
+    'closing',
+    COVER_TTL_MS,
+  ],
+  ['stop a cover', coverCommands.stop(C), 'cover.stop_cover', {}, null, undefined, undefined, COVER_TTL_MS],
+  [
+    'a cover position',
+    coverCommands.setPosition(C, 40),
+    'cover.set_cover_position',
+    {position: 40},
+    deviceKeys.position(C),
+    40,
+    undefined,
+    COVER_TTL_MS,
+  ],
+  [
+    'a cover tilt',
+    coverCommands.setTilt(C, 50),
+    'cover.set_cover_tilt_position',
+    {tilt_position: 50},
+    deviceKeys.tilt(C),
+    50,
+    undefined,
+    COVER_TTL_MS,
+  ],
+  [
+    'a switch on',
+    switchCommands.turn(S, true),
+    'homeassistant.turn_on',
+    {},
+    deviceKeys.state(S),
+    'on',
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'a switch off',
+    switchCommands.turn(S, false),
+    'homeassistant.turn_off',
+    {},
+    deviceKeys.state(S),
+    'off',
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  ['a fan on', fanCommands.turn(F, true), 'fan.turn_on', {}, deviceKeys.state(F), 'on', undefined, DEVICE_TTL_MS],
+  ['a fan off', fanCommands.turn(F, false), 'fan.turn_off', {}, deviceKeys.state(F), 'off', undefined, DEVICE_TTL_MS],
+  [
+    'a fan speed',
+    fanCommands.setPercentage(F, 60),
+    'fan.set_percentage',
+    {percentage: 60},
+    deviceKeys.percentage(F),
+    60,
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'a fan preset',
+    fanCommands.setPreset(F, 'breeze'),
+    'fan.set_preset_mode',
+    {preset_mode: 'breeze'},
+    deviceKeys.preset(F),
+    'breeze',
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'a fan oscillation',
+    fanCommands.oscillate(F, true),
+    'fan.oscillate',
+    {oscillating: true},
+    deviceKeys.oscillating(F),
+    true,
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'a fan direction',
+    fanCommands.setDirection(F, 'reverse'),
+    'fan.set_direction',
+    {direction: 'reverse'},
+    deviceKeys.direction(F),
+    'reverse',
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'start a vacuum',
+    vacuumCommands.start(V),
+    'vacuum.start',
+    {},
+    deviceKeys.state(V),
+    'cleaning',
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'pause a vacuum',
+    vacuumCommands.pause(V),
+    'vacuum.pause',
+    {},
+    deviceKeys.state(V),
+    'paused',
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'send a vacuum home',
+    vacuumCommands.returnToBase(V),
+    'vacuum.return_to_base',
+    {},
+    deviceKeys.state(V),
+    'returning',
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  ['locate a vacuum', vacuumCommands.locate(V), 'vacuum.locate', {}, null, undefined, undefined, DEVICE_TTL_MS],
+  [
+    'a vacuum fan speed',
+    vacuumCommands.setFanSpeed(V, 'max'),
+    'vacuum.set_fan_speed',
+    {fan_speed: 'max'},
+    deviceKeys.fanSpeed(V),
+    'max',
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'arm home',
+    alarmCommands.arm(A, 'home'),
+    'alarm_control_panel.alarm_arm_home',
+    {},
+    deviceKeys.state(A),
+    'armed_home',
+    'arming',
+    DEVICE_TTL_MS,
+  ],
+  [
+    'arm away with a code',
+    alarmCommands.arm(A, 'away', '0000'),
+    'alarm_control_panel.alarm_arm_away',
+    {code: '0000'},
+    deviceKeys.state(A),
+    'armed_away',
+    'arming',
+    DEVICE_TTL_MS,
+  ],
+  [
+    'arm night',
+    alarmCommands.arm(A, 'night'),
+    'alarm_control_panel.alarm_arm_night',
+    {},
+    deviceKeys.state(A),
+    'armed_night',
+    'arming',
+    DEVICE_TTL_MS,
+  ],
+  [
+    'disarm with a code',
+    alarmCommands.disarm(A, '0000'),
+    'alarm_control_panel.alarm_disarm',
+    {code: '0000'},
+    deviceKeys.state(A),
+    'disarmed',
+    'disarming',
+    DEVICE_TTL_MS,
+  ],
+  [
+    'a humidifier on',
+    humidifierCommands.turn(H, true),
+    'humidifier.turn_on',
+    {},
+    deviceKeys.state(H),
+    'on',
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'a humidifier target',
+    humidifierCommands.setHumidity(H, 45),
+    'humidifier.set_humidity',
+    {humidity: 45},
+    deviceKeys.humidity(H),
+    45,
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'a humidifier mode',
+    humidifierCommands.setMode(H, 'eco'),
+    'humidifier.set_mode',
+    {mode: 'eco'},
+    deviceKeys.mode(H),
+    'eco',
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'a water heater target',
+    waterHeaterCommands.setTemperature(W, 55),
+    'water_heater.set_temperature',
+    {temperature: 55},
+    deviceKeys.temperature(W),
+    55,
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'a water heater mode',
+    waterHeaterCommands.setMode(W, 'eco'),
+    'water_heater.set_operation_mode',
+    {operation_mode: 'eco'},
+    deviceKeys.mode(W),
+    'eco',
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'a water heater away',
+    waterHeaterCommands.setAway(W, true),
+    'water_heater.set_away_mode',
+    {away_mode: true},
+    deviceKeys.away(W),
+    true,
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'open a valve',
+    valveCommands.open(VL),
+    'valve.open_valve',
+    {},
+    deviceKeys.state(VL),
+    'open',
+    'opening',
+    DEVICE_TTL_MS,
+  ],
+  [
+    'close a valve',
+    valveCommands.close(VL),
+    'valve.close_valve',
+    {},
+    deviceKeys.state(VL),
+    'closed',
+    'closing',
+    DEVICE_TTL_MS,
+  ],
+  [
+    'a valve position',
+    valveCommands.setPosition(VL, 30),
+    'valve.set_valve_position',
+    {position: 30},
+    deviceKeys.position(VL),
+    30,
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  ['start a timer', timerCommands.start(T), 'timer.start', {}, deviceKeys.state(T), 'active', undefined, DEVICE_TTL_MS],
+  ['pause a timer', timerCommands.pause(T), 'timer.pause', {}, deviceKeys.state(T), 'paused', undefined, DEVICE_TTL_MS],
+  [
+    'cancel a timer',
+    timerCommands.cancel(T),
+    'timer.cancel',
+    {},
+    deviceKeys.state(T),
+    'idle',
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'finish a timer',
+    timerCommands.finish(T),
+    'timer.finish',
+    {},
+    deviceKeys.state(T),
+    'idle',
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'check an item',
+    todoCommands.setDone(TD, 'u1', true),
+    'todo.update_item',
+    {item: 'u1', status: 'completed'},
+    deviceKeys.item(TD, 'u1'),
+    'completed',
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'uncheck an item',
+    todoCommands.setDone(TD, 'u1', false),
+    'todo.update_item',
+    {item: 'u1', status: 'needs_action'},
+    deviceKeys.item(TD, 'u1'),
+    'needs_action',
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+  [
+    'add an item',
+    todoCommands.add(TD, 'Milk'),
+    'todo.add_item',
+    {item: 'Milk'},
+    null,
+    undefined,
+    undefined,
+    DEVICE_TTL_MS,
+  ],
+];
+
+describe('every device command, as data', () => {
+  test.each(rows)('%s', (_, cmd, call, data, hold, target, pending, ttl) => {
+    expect(`${cmd.domain}.${cmd.service}`).toBe(call);
+    const id = cmd.data?.entity_id as string;
+    expect(cmd.data).toEqual({entity_id: id, ...data});
+    expect(cmd.holds).toEqual(hold === null ? undefined : [hold]);
+    expect(cmd.target).toEqual(target);
+    expect(cmd.pending).toBe(pending);
+    expect(cmd.ttlMs).toBe(ttl);
+    // silent: the tile shows the change, so no toast is said
+    expect(cmd.done).toBeUndefined();
+    // plain data: it survives a JSON round trip
+    expect(JSON.parse(JSON.stringify(cmd))).toEqual(cmd);
+  });
+
+  test('ten seconds for a device, thirty for a cover', () => {
+    expect(DEVICE_TTL_MS).toBe(10_000);
+    expect(COVER_TTL_MS).toBe(30_000);
+  });
+
+  test('a code goes into the call only when one was typed', () => {
+    expect(lockCommands.unlock(L, '').data).toEqual({entity_id: L});
+    expect(alarmCommands.disarm(A).data).toEqual({entity_id: A});
+  });
+
+  test('two kinds of value of one entity never share a key, nor two items of one list', () => {
+    const keys = Object.entries(deviceKeys).map(([name, key]) =>
+      name === 'item' ? deviceKeys.item(F, 'a') : (key as (id: string) => string)(F),
+    );
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(deviceKeys.item(TD, 'a')).not.toBe(deviceKeys.item(TD, 'b'));
+  });
+});
