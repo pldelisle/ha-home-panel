@@ -4,6 +4,7 @@ Reports and plans about the panel, moved here from Claude artifacts. Names, plac
 
 | Doc                                                              | Date       | What it covers                                                                                                 |
 | ---------------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------- |
+| [showcase-website-plan.md](showcase-website-plan.md)             | 2026-11-30 | A static website for the panel: stack, hosting, live demo, screenshot pipeline, content outline and phases     |
 | [production-grade-plan.md](production-grade-plan.md)             | 2026-11-07 | Moving the panel to TypeScript + Lit in six release-sized phases, then shipping it as a HACS integration       |
 | [apple-hig-audit-2026-11-07.md](apple-hig-audit-2026-11-07.md)   | 2026-11-07 | Fifteen ranked refactors to follow Apple's Human Interface Guidelines more closely (glass, sheets, tabs)       |
 | [apple-hig-review-2026-11-06.md](apple-hig-review-2026-11-06.md) | 2026-11-06 | First full review of the panel against Apple's HIG, with measured sizes, contrast and sketches                 |
