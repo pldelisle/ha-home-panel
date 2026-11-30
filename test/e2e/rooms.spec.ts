@@ -277,7 +277,7 @@ test.describe('Media in a room view', () => {
     tabletOnly();
     await openRoom(house, 'living_room');
     await expect(pane(house).locator('.subject > h3')).toHaveText(['Lights', 'Climate', 'Media', 'Security']);
-    await expect(pane(house).locator('hp-media-tile .tx b')).toHaveText(['Samsung TV', 'speaker']);
+    await expect(pane(house).locator('hp-media-tile hp-device-tile .name')).toHaveText(['Samsung TV', 'speaker']);
     // a room with no player has no Media section
     await openRoom(house, 'kitchen');
     await expect(pane(house).locator('.subject > h3')).toHaveText(['Lights']);
@@ -344,7 +344,7 @@ test.describe('the Security part of a room', () => {
     await openRoom(house, 'living_room');
     await expect(section(house).locator('h3')).toHaveText('Security');
     await expect(section(house).locator('hp-camera-card .camlbl b')).toHaveText(['Porch']);
-    await expect(section(house).locator('hp-sensor-card .schip b')).toHaveText(['Front door']);
+    await expect(section(house).locator('hp-sensor-card hp-device-tile .name')).toHaveText(['Front door']);
     // the cameras' card comes before the sensors'
     const order = await section(house)
       .locator('hp-security-room > *')
@@ -352,14 +352,14 @@ test.describe('the Security part of a room', () => {
     expect(order).toEqual(['hp-camera-card', 'hp-sensor-card']);
     // a door that opens is a later state change: the camera keeps its registry row, so it stays in the room
     await house.setState('binary_sensor.front_door', {state: 'on'});
-    await expect(section(house).locator('hp-sensor-card .schip.warn em')).toHaveText('Open');
+    await expect(section(house).locator('hp-sensor-card hp-device-tile[tone="warn"] .state .now')).toHaveText('Open');
     await expect(section(house).locator('hp-camera-card .camlbl b')).toHaveText(['Porch']);
   });
 
   test('a room with only a sensor draws no cameras card, not even the tab empty state', async ({house}) => {
     tabletOnly();
     await openRoom(house, 'office');
-    await expect(section(house).locator('hp-sensor-card .schip b')).toHaveText(['Hall motion']);
+    await expect(section(house).locator('hp-sensor-card hp-device-tile .name')).toHaveText(['Hall motion']);
     await expect(section(house).locator('hp-camera-card')).toHaveCount(0);
   });
 

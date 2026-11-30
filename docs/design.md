@@ -135,7 +135,7 @@ Why: one anatomy is learned once (HIG, Consistency); the state in words and a na
 A filled capsule means "tap me" in this panel (the live pill), so a fact never wears one. **A status is text with
 a small coloured dot, never a filled capsule.** The kit's `.status` (`src/ui/styles/status.css`) is plain text with an `<i
 aria-hidden>` dot before it; the dot's tone is `.ok`, `.warn` (its word in the warning text colour) or `.bad`, and the word always
-stays, so the tone is never carried by colour alone. **`.ok` is good news only** (charging, locked, a good rating): what is merely happening, such as "Motion now" on Home and Security (`src/features/security/sensor-status.ts`), takes no tone and keeps the neutral dot, since green would say it is fine and blue (the tint) would say it can be tapped. It has no fill, so the card's glass shows through. The Car's facts, the
+stays, so the tone is never carried by colour alone. **`.ok` is good news only** (charging, locked, a good rating): what is merely happening, such as "Motion now" on the Home card (`src/features/security/sensor-status.ts`; on the Security tab it is the sensor tile's large word), takes no tone and keeps the neutral dot, since green would say it is fine and blue (the tint) would say it can be tapped. It has no fill, so the card's glass shows through. The Car's facts, the
 Automations' dates and runs, Air's ratings, Home's people, Climate's and Energy's states and the header's peak chip use it. Why: HIG, Buttons (a button's style says it can be tapped) and
 Color (never colour alone). Nothing forbids a capsule mechanically yet: the e2e specs find the `.status` text (`air.spec.ts`,
 `automations.spec.ts`), and `test/e2e/a11y.spec.ts` holds its 4.5:1 contrast with no rule switched off (`DISABLED_RULES` is empty).
@@ -167,12 +167,24 @@ plain language, not with a placeholder. Enforced by `test/unit/format.test.ts` a
 ## One control per device
 
 **A device gets the same control on every screen size**; the layout changes, not the control. The TV is its power button
-(`<hp-tv-power>`, `src/features/media/tv-power.ts`) in the iPad's box and in the phone's tile, and a speaker's volume is the slider with
-its − and + (`<hp-volume-control>`, `src/features/media/volume-control.ts`) in the pod and in the tile. Each is its own element that
-both layouts compose, so the two can never drift; a feature that needs a device on a second screen reuses the element and does not
-draw a second one (a switch on the phone and a button on the iPad). A play-or-pause button shows the one it does, and a toast names what the
+(`<hp-tv-power>`, `src/features/media/tv-power.ts`) in the iPad's box and in the phone's tile, and a speaker's volume is one level with one
+overlay key and one command: the slider with its − and + (`<hp-volume-control>`, `src/features/media/volume-control.ts`) in the pod, and the
+slide of the finger or the arrow keys on the tile (`<hp-device-tile>` with `slide`, spec 30 A12), which draw the same level and send the same
+`volume_set` once the hand rests. Each is its own element that both layouts compose, so the two can never drift; a feature that needs a device on a second screen reuses the
+element and does not draw a second one (a switch on the phone and a button on the iPad). A play-or-pause button shows the one it does, and a toast names what the
 card names (the room). Why: HIG, Toggles and Sliders: one thing is one control, wherever it is drawn. Enforced by
 `test/e2e/media.spec.ts` on the tablet and phone projects.
+
+## Cameras, sensors and players
+
+**Security's doors and motion sensors and Media's television and speakers are device tiles** (spec 30 A12, [ADR 0044](adr/0044-one-device-tile.md)), passed to `<hp-device-tile>` by `sensorTile` and `mediaTileModel`, which are pure functions of the model's rows and tested without a DOM (`test/unit/features/security/sensor-tile.test.ts`, `test/unit/features/media/tile-model.test.ts`). A feature's stylesheet only places the tile in its grid.
+
+- **A door says its state and wears its wash.** An open door takes the open wash (`warn`, `--tile-wash-warn`, 230/120/60 at .35) and needs a look; a closed one takes the closed wash (`ok`, `--tile-wash-ok`, 60/160/100 at .32); both say **Open** or **Closed** in the large type, so colour never carries it alone. A motion sensor that sees someone takes the security wash and says "Motion now"; one that sees nobody has none. A sensor off the air is neutral and says "Offline", and its tap still opens its history. The kind line after "Door" or "Motion" carries what the old row's second line did: since when, the light, a low battery.
+- **A camera is a picture, and its Live mark is a status.** A camera tile is the camera's snapshot, asked for again every ten seconds, with its name and its motion line on a veil; it is not a device tile, which draws no picture. When Home Assistant says the camera is `streaming` or `recording` the tile shows **Live**: white text on the same veil as a room card's (`--room-veil`, `--room-ink`), with a dot (`--cam-dot`), at the picture's top left, and no capsule, since a fact never wears one. The mark never starts anything: a stream plays only in the camera's sheet, as before, and nothing autoplays on a tab, a Home card or a room view.
+- **The attention glow lies over the surface.** The Home card's glow (a door opens or motion starts: two amber pulses, 2.8 seconds) is drawn on an overlay (`.seccard::after`), not on the card's own shadow, so it works over any surface the card has: the glass recipe's rim and lift (ADR 0042) or Material's flat one. Under Reduce Motion it is a still amber ring.
+- **A player's control rides on its tile.** The television's power button and a speaker's play button sit in the tile's `controls` slot, which the kit shows from 230 px of height, so the Media grid makes its tiles 230 px tall (two columns on a phone, as many as fit at 184 px on a tablet); the tile's own tap opens the controls' sheet. A speaker's volume is the tile's level: a slide or the arrow keys set it, and the fill shows it. The tablet's television box and speaker pods are cards of controls (cover, track, volume with its − and +, four keys), not tiles, and stay as they are.
+
+Why: one anatomy is learned once (HIG, Consistency); the state in words and a name that holds it is HIG, Accessibility; a fact over a picture needs a veil (HIG, Color and Materials). Enforced by `test/e2e/security.spec.ts` (the washes and their words, the Live mark, the glow's overlay) and `test/e2e/media.spec.ts` (the tiles, the slide and the keys).
 
 ## A sheet drawn in a tab is a region
 

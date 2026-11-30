@@ -22,7 +22,8 @@ src/features/security/
   security-pane.ts         <hp-security-pane>
   security-card.ts         <hp-security-card>: the Home card, placed by the shell's Home pane
   camera-card.ts           <hp-camera-card>
-  sensor-card.ts           <hp-sensor-card>
+  sensor-card.ts           <hp-sensor-card>: the doors and motion as device tiles (spec 30 A12)
+  sensor-tile.ts           sensorTile(row): TileModel, the row as the kit's device tile model (the open and closed washes, the word, the kind line), pure
   camera-sheet.ts          <hp-camera-sheet>
   camera-stream.ts         mountCameraStream(box, {hass, stateObj, alt, offline}): {destroy()}
   sensor-history.ts        <hp-sensor-history>
@@ -46,3 +47,7 @@ src/features/security/
 `<hp-security-card>` is the Home tab's compact card, and the Home-card bridge's second use ([ADR 0024](../../../docs/adr/0024-home-card-bridge.md)): `build()` writes its tag into `#hsec` once per draw, and nothing else. It runs `securityModel` in `willUpdate` and places `home` (the line, the first four cameras, the rows or the hint); it listens to `securityIds` and draws again every ten seconds while connected, which asks a camera for a new snapshot. Its host is `display: contents` and its box is an inner element, so the container takes none and the card is an item of the guest's grid, with the glass on the inner box ([ADR 0026](../../../docs/adr/0026-bridged-card-draws-its-own-box.md)). The header dispatches `tab-select` with `cams`, which the shell's frame hears; a camera or a sensor dispatches a `SheetRequestEvent`.
 
 The glow is element state over `newlyActive`: the card keeps the last `home.active` as `previous`, undefined until its first draw, so the first draw never glows; a non-empty list sets the `glow` class on the box for 2.8 seconds, one timer that a second sensor starts again and that its disconnection clears. Its box, `.lbl`, chevron (`.chev`, the legacy `.go`), hint (`.nosens`, the legacy `.hint`) and `.sic` rules are copies of the legacy sheet's under selectors of their own (named in its `.element.css`), as the styles-split test wants, which the Home move (spec 24, #268) deletes with the bridge. #227 deleted the legacy panel's `cameras()` and `sensorState()`; what is left of Security there reads `doorMotionSensors` (the stack's door card, the attention list, the More word) and formats with the legacy formatters until #254 (spec 22, the Status checks' rules) and #265 (spec 24, the stack's rules) move them; #256 and #266 delete those readers.
+
+## The new surfaces (spec 30, A12)
+
+The door and motion sensors on the tab are `<hp-device-tile>`s (ADR 0044): `sensorTile` turns each `SensorRow` into the kit's `TileModel` (an open door is `warn` and needs a look, a closed one is `ok`, a motion sensor that sees someone is `security`, one off the air is neutral and says "Offline"), and the sensor card places them in a grid and styles nothing of the tile. The row's `kindLabel` and `sub` make the kind line ("Door · for 12 min · battery 9%"). A camera's tile stays its snapshot, and the model's `live` is the word "Live" while Home Assistant says the camera is `streaming` or `recording`, which the tile and the Home card's thumbnail mark with a status (text and a dot on a veil, no capsule); the mark starts no stream, the sheet is still the only place one plays. The Home card's rows are unchanged, and its glow is drawn on an overlay (`.seccard::after`) so it lies over whatever surface the card has. Rules and reasons: `docs/design.md`, "Cameras, sensors and players".

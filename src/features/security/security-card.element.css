@@ -10,7 +10,6 @@
   display: contents;
 }
 .seccard {
-  --hsh: var(--shadow);
   background: var(--card);
   border: 0;
   border-radius: var(--shape-card);
@@ -26,7 +25,6 @@
   padding: 14px;
 }
 :host([glass]) .seccard {
-  --hsh: var(--m-edge);
   background: var(--g-card);
   -webkit-backdrop-filter: var(--m-bd);
   backdrop-filter: var(--m-bd);
@@ -39,43 +37,45 @@
     background: var(--card);
   }
 }
-/* Attention glow (v1.19.6): a door opening or motion starting makes the card's edge pulse amber twice, then settle */
-.seccard.glow {
+/* Attention glow (v1.19.6): a door opening or motion starting makes the card's edge pulse amber twice, then settle. It is drawn on an overlay, not on the
+   card's own box-shadow: the surface's rim and lift (the glass recipe's, ADR 0042) are whatever the surface says, and the glow lies over them whichever they are */
+.seccard::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.seccard.glow::after {
   animation: attn 2.6s ease-out;
 }
 @keyframes attn {
   0%,
   100% {
     box-shadow:
-      var(--hsh),
       inset 0 0 0 0 transparent,
       0 0 0 0 transparent;
   }
   12% {
     box-shadow:
-      var(--hsh),
       inset 0 0 0 2px color-mix(in srgb, var(--warn) 90%, transparent),
       0 0 28px 4px color-mix(in srgb, var(--warn) 50%, transparent);
   }
   45% {
     box-shadow:
-      var(--hsh),
       inset 0 0 0 1.5px color-mix(in srgb, var(--warn) 50%, transparent),
       0 0 12px 0 color-mix(in srgb, var(--warn) 20%, transparent);
   }
   60% {
     box-shadow:
-      var(--hsh),
       inset 0 0 0 2px color-mix(in srgb, var(--warn) 85%, transparent),
       0 0 24px 3px color-mix(in srgb, var(--warn) 45%, transparent);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .seccard.glow {
+  .seccard.glow::after {
     animation: none;
-    box-shadow:
-      var(--hsh),
-      inset 0 0 0 2px var(--warn);
+    box-shadow: inset 0 0 0 2px var(--warn);
   }
 }
 .hh {
@@ -174,6 +174,30 @@
 }
 .hcam .hcn b {
   color: #ffd28a;
+}
+/* the Live mark: a status over the picture, text with a dot on the veil (docs/design.md "Cameras and sensors") */
+.hcam .live {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px 16px;
+  text-align: left;
+  font-size: calc(10.5px * var(--tx));
+  font-weight: 700;
+  color: var(--room-ink);
+  background: linear-gradient(var(--room-veil), transparent);
+  pointer-events: none;
+}
+.hcam .live i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cam-dot);
 }
 .hsens {
   display: grid;

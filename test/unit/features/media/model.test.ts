@@ -115,6 +115,7 @@ describe('the full test house, in English', () => {
         title: 'Test tone',
         artist: 'Nobody',
         subLine: 'Nobody',
+        stateLabel: 'Playing',
         picture: null,
         volume: {
           percent: 35,
@@ -140,6 +141,9 @@ describe('the full test house, in English', () => {
         sheetTitle: 'Samsung TV',
         description: 'Opens the controls',
         subLine: 'On · Netflix',
+        kindLabel: 'Television',
+        state: 'On',
+        detail: 'Netflix',
         track: false,
         on: true,
         picture: null,
@@ -159,6 +163,9 @@ describe('the full test house, in English', () => {
         sheetTitle: 'Speakers',
         description: 'Opens the controls',
         subLine: 'Test tone · Nobody',
+        kindLabel: 'Speaker',
+        state: 'Playing',
+        detail: 'Test tone · Nobody',
         track: true,
         on: true,
         picture: null,
@@ -299,7 +306,12 @@ describe('the television', () => {
   test('is unavailable without a wake button: not responding, the power button disabled', () => {
     const vm = tvOnly({state: 'unavailable', source: null, summarySource: null});
     expect(vm.tv).toMatchObject({available: false, on: false, status: 'Not responding'});
-    expect(vm.tiles[0]).toMatchObject({subLine: 'Not responding', control: {disabled: true}});
+    expect(vm.tiles[0]).toMatchObject({
+      subLine: 'Not responding',
+      state: 'Not responding',
+      detail: '',
+      control: {disabled: true},
+    });
     expect(vm.summary).toBe('TV off');
   });
 
@@ -345,6 +357,22 @@ describe('a speaker', () => {
     expect(lines({state: 'off', title: null}).subLine).toBe('HomePod mini · Off');
     expect(lines({state: 'unavailable', available: false}).subLine).toBe('HomePod mini · Unavailable');
     expect(lines({state: 'playing', title: ''}).loaded).toBe(false);
+  });
+
+  // the device tile says one word large (spec 30 A12)
+  test('says one word for what it does: Playing, Paused, Idle, Off or Unavailable, in French too', () => {
+    const word = (over: Partial<SpeakerInputs>, language: Language = 'en') =>
+      modelOf({tv: null, speakers: [speaker(over)]}, language).speakers[0].stateLabel;
+    expect(word({})).toBe('Playing');
+    expect(word({state: 'paused', title: null})).toBe('Paused');
+    expect(word({state: 'idle', title: null})).toBe('Idle');
+    expect(word({state: 'standby', title: null})).toBe('Off');
+    expect(word({state: 'off', title: null})).toBe('Off');
+    expect(word({state: 'unavailable', available: false})).toBe('Unavailable');
+    expect(word({}, 'fr')).toBe('En lecture');
+    expect(word({state: 'paused', title: null}, 'fr')).toBe('En pause');
+    expect(word({state: 'idle', title: null}, 'fr')).toBe('Au repos');
+    expect(word({state: 'unavailable', available: false}, 'fr')).toBe('Indisponible');
   });
 
   test('says it in French as the layer worded it, "Not playing" after a name included', () => {

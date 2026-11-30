@@ -16,6 +16,8 @@ const PICTURE = '/api/camera_proxy/camera.porch?token=x';
 const pane = (house: House) => house.root().locator('#pane-cams hp-security-pane');
 const cameras = (house: House) => pane(house).locator('hp-camera-card');
 const sensors = (house: House) => pane(house).locator('hp-sensor-card');
+// the sensors are device tiles (spec 30 A12): a tile's own words are in its shadow root, which a locator reaches through
+const tiles = (house: House) => sensors(house).locator('hp-device-tile');
 
 const addPorch = (house: House) =>
   house.setState(PORCH, {
@@ -38,9 +40,10 @@ test('the tab shows the house cameras and sensors, doors first, under the summar
   await expect(cameras(house).locator('.camlbl small')).toHaveText(['Idle']);
   await expect(sensors(house).locator('.lbl')).toHaveText('Doors & motion');
   await expect(sensors(house).locator('.right')).toHaveText('Door closed');
-  await expect(sensors(house).locator('.schip b')).toHaveText(['Front door', 'Hall motion']);
-  await expect(sensors(house).locator('.schip em')).toHaveText(['Closed', 'Motion now']);
-  await expect(sensors(house).locator('.schip.act')).toHaveCount(1);
+  await expect(tiles(house).locator('.name')).toHaveText(['Front door', 'Hall motion']);
+  await expect(tiles(house).locator('.state .now')).toHaveText(['Closed', 'Motion now']);
+  await expect(tiles(house).locator('.kind')).toHaveText(['Door · 1 h ago', 'Motion']);
+  await expect(tiles(house).locator('[tone="security"]')).toHaveCount(1);
 });
 
 // "Motion now" is a status, not a link: the text colour with a dot, never the blue that says "tap me"
@@ -57,16 +60,6 @@ const looksOf = (text: Locator) =>
     return {fontFamily, fontSize, fontWeight, letterSpacing};
   });
 
-test('"Motion now" is in the text colour with a dot, on the tab', async ({house}) => {
-  await house.tab('cams');
-  const now = sensors(house).locator('.schip.act em');
-  await expect(now.locator('i')).toHaveCount(1);
-  expect(await colourOf(now)).toBe(await colourOf(sensors(house).locator('.schip.act b')));
-  // a dot you can see, and the words in the face and size of the other chip's
-  expect(await dotOf(now)).toEqual({width: 8, height: 8, fill: expect.stringMatching(/^rgb/)});
-  expect(await looksOf(now.locator('.status'))).toEqual(await looksOf(sensors(house).locator('.schip:not(.act) em')));
-});
-
 test('a house without a camera shows the empty state and its link to the integration', async ({house}) => {
   await house.tab('cams');
   await expect(cameras(house).locator('.camempty b')).toHaveText('No cameras yet');
@@ -79,11 +72,37 @@ test('a house without a camera shows the empty state and its link to the integra
   expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
 
-test('a door that opens shows in amber, and the chip takes its tone', async ({house}) => {
+// a door is a device tile whose wash is the open one or the closed one, and whose large word is Open or Closed: the colour never says it alone
+test('a closed door takes the closed wash, an open one the open wash, each with its word', async ({house}) => {
   await house.tab('cams');
+  const door = tiles(house).first();
+  await expect(door.locator('.state .now')).toHaveText('Closed');
+  await expect(door).toHaveAttribute('tone', 'ok');
+  await expect(door).toHaveAttribute('active', '');
+  await expect(door).not.toHaveAttribute('attention', '');
+  await expect(door.locator('.wash.diagonal')).toHaveCount(1);
   await house.setState('binary_sensor.front_door', {state: 'on'});
   await expect(sensors(house).locator('.right b.warn')).toHaveText('1 door open');
-  await expect(sensors(house).locator('.schip.warn em')).toHaveText('Open');
+  await expect(door.locator('.state .now')).toHaveText('Open');
+  await expect(door).toHaveAttribute('tone', 'warn');
+  await expect(door).toHaveAttribute('attention', '');
+  await expect(door.locator('.wash.diagonal')).toHaveCount(1);
+  await house.setState('binary_sensor.front_door', {state: 'unavailable'});
+  await expect(door.locator('.state .now')).toHaveText('Offline');
+  await expect(door).toHaveAttribute('tone', 'neutral');
+  await expect(door.locator('.wash')).toHaveCount(0);
+});
+
+test('a sensor tile is a button named by its name and its word, and a tile of the pane is a use of the kit tile', async ({
+  house,
+}) => {
+  await house.tab('cams');
+  await expect(tiles(house)).toHaveCount(2);
+  await expect(doorChip(house)).toHaveAccessibleName('Front door, Closed');
+  await expect(sensors(house).getByRole('button', {name: 'Hall motion, Motion now'})).toBeVisible();
+  // the tile draws the door; the motion sensor has no drawing and wears the walker on its badge
+  await expect(tiles(house).first().locator('svg.obj')).toBeVisible();
+  await expect(tiles(house).last().locator('svg.obj')).toHaveCount(0);
 });
 
 const cameraSheet = (house: House) => house.root().locator('hp-camera-sheet');
@@ -108,6 +127,25 @@ test('a tap on a camera opens its sheet with its name, its state and the live im
   await house.page.keyboard.press('Escape');
   await expect(cameraSheet(house)).toHaveCount(0);
   await expect(porchTile(house)).toBeFocused();
+});
+
+// the mark says the camera is on the air; the tile stays a snapshot, so no more is played on a tab than before
+test('a camera that streams or records wears the Live mark, an idle or offline one does not, and the tile plays nothing', async ({
+  house,
+}) => {
+  await addPorch(house);
+  await house.tab('cams');
+  const live = cameras(house).locator('.cam .live');
+  await expect(live).toHaveCount(0);
+  await house.setState(PORCH, {state: 'streaming'});
+  await expect(live).toHaveText('Live');
+  await expect(porchTile(house)).toHaveAccessibleName(/^Porch/);
+  await house.setState(PORCH, {state: 'recording'});
+  await expect(live).toHaveText('Live');
+  await expect(cameras(house).locator('.cam video, .cam ha-camera-stream, .cam img[src*="stream"]')).toHaveCount(0);
+  await expect(cameraSheet(house)).toHaveCount(0);
+  await house.setState(PORCH, {state: 'unavailable'});
+  await expect(live).toHaveCount(0);
 });
 
 test('an offline camera says so in its sheet, with no stream', async ({house}) => {
@@ -264,7 +302,7 @@ test('a pane on another tab keeps its snapshot stamp when ten seconds pass', asy
 test('a thermostat change draws nothing in the pane or its cards', async ({house}) => {
   await addPorch(house);
   await house.tab('cams');
-  await expect(sensors(house).locator('.schip')).toHaveCount(2);
+  await expect(tiles(house)).toHaveCount(2);
   await house.mutations.reset();
   await house.setState('climate.living_room', {attributes: {temperature: 23}});
   await house.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -312,10 +350,14 @@ test.describe('the Home card', () => {
     await expect(box(house)).not.toHaveClass(/glow/);
     await house.setState(MOTION, {state: 'on'});
     await expect(box(house)).toHaveClass(/glow/);
+    // the glow is drawn on an overlay over whatever surface the card has (this run asks for reduced motion, so it is the still ring)
+    const ring = () => box(house).evaluate(el => getComputedStyle(el, '::after').boxShadow);
+    expect(await ring()).toContain('inset');
     await house.clock.fastForward(2_700);
     await expect(box(house)).toHaveClass(/glow/);
     await house.clock.fastForward(200);
     await expect(box(house)).not.toHaveClass(/glow/);
+    expect(await ring()).toBe('none');
   });
 
   // the guest writes the tag once: a card written again would lose the reading it compares with, and glow at every change of the house.

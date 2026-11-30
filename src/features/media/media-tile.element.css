@@ -1,42 +1,68 @@
-/* <hp-media-tile>'s own rules: its host's, the row's, and the volume's line under them. Its look is the kit's `.stile` (stat-tile.css), the play button's included. */
-/* no box of its own: the tile is the item of the pane's list */
+/*
+ * <hp-media-tile>'s own rules: its host's, the place its device tile takes in the pane's grid, and the play button it slots into the tile's `controls`. The tile's look
+ * is the kit's `<hp-device-tile>` (ADR 0044, spec 30 A12), which no rule here selects into; the television's power button is <hp-tv-power>'s own.
+ */
+/* the tile is the item of the pane's grid, and is 230 px tall: the kit's tile drops its controls under that height, and a player's power or play button is its control */
 :host {
-  display: contents;
-}
-/* the tile is a box of two sibling buttons: the row (picture, name, line) opens the sheet and the control beside it acts. The row
-   grows over the tile's padding on the three sides it shares, so a tap anywhere but on the control is still the row's. */
-.stile .mrow {
-  flex: 1;
+  display: block;
   min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: -12px 0 -12px -14px;
-  padding: 12px 0 12px 14px;
-  border: 0;
-  border-radius: inherit;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-  -webkit-tap-highlight-color: transparent;
 }
-.stile .mrow:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: var(--focus-offset);
-}
-/* a speaker's volume takes a line of its own under the row and the play button: the tile wraps, and the control's row fills the line */
-.stile.wide.home {
-  flex-wrap: wrap;
-}
-/* the − and + and the track's rest take the tile's raised colour, as the pod's take the card's */
-hp-volume-control {
-  --vol-well: var(--card2);
+hp-device-tile {
+  aspect-ratio: auto;
+  height: 230px;
 }
 /* the power button sits level with a speaker's play button */
 hp-tv-power {
   --power-size: 44px;
+}
+/* a speaker's play button: a round control raised above the tile, filled while the speaker plays, as the power button is while the set is on */
+.play {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ctl-bg);
+  box-shadow: var(--ctl-edge);
+  color: var(--fg);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.play.on {
+  background: var(--c-home);
+  color: #fff;
+}
+.play:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.play:active {
+  transform: scale(var(--press-scale-cell));
+}
+.play:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .play {
+    transition:
+      transform var(--motion-press-ms) var(--motion-standard),
+      border-radius var(--motion-press-ms) var(--motion-standard),
+      background-color var(--motion-fade-ms) var(--motion-fade),
+      box-shadow var(--motion-fade-ms) var(--motion-fade),
+      color var(--motion-fade-ms) var(--motion-fade);
+  }
+}
+/* Material's icon button: a pill that tightens its corners under a finger (common.css), tonal at rest and primary while the speaker plays */
+:host([design='material']) .play {
+  border-radius: var(--shape-pill);
+  background: var(--control);
+  color: var(--on-control);
+  box-shadow: none;
+}
+:host([design='material']) .play.on {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
 }

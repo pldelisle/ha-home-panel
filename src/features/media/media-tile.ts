@@ -1,26 +1,33 @@
-// <hp-media-tile>: one player on the phone's Media tab, the kit's wide summary tile with the television's power button (<hp-tv-power>, the box's own) or a speaker's play button.
-// Pattern: humble object (Meszaros) over the model's `MediaTileView`; a tap on the tile's row asks the shell for its controls' sheet by a
-// `SheetRequestEvent` (ADR 0021), and a tap on its control, a sibling of the row and never inside it, holds the value it asks for and runs the feature's command (ADR 0023).
-// A speaker's tile composes <hp-volume-control> under the row, a sibling of the row's button too: a slider inside a button is nested-interactive.
-// Its look is the kit's `.stile` rules, adopted (ADR 0019), as `<hp-stat-tile>` draws them.
-// Must not: read an entity or the store's state (the pane hands it `tile`), word a string, or open the sheet from its control.
+// <hp-media-tile>: one player on the phone's Media tab and in a room view: the kit's `<hp-device-tile>` (ADR 0044, spec 30 A12) over `mediaTileModel`, with the television's power
+// button (<hp-tv-power>, the box's own) or a speaker's play button in the tile's `controls` slot, which the tile shows from 230 px of height: the Media grid gives its tiles that height.
+// Pattern: humble object (Meszaros) over the model's `MediaTileView`; a tap on the tile asks the shell for its controls' sheet by a `SheetRequestEvent` (ADR 0021), a slide of the
+// finger or an arrow key sets a speaker's volume (the level the pod's slider sets: one overlay key, one `volume_set` once the hand rests, `debounce(450)`, ADR 0023), and a tap on
+// its control, a sibling of the tile's own tap and never inside it, holds the value it asks for and runs the feature's command (ADR 0023).
+// The play button is a plain `<button>` slotted into the tile, and not an element of ours: the tile keeps a press on a slotted node out of its slide by finding the `[slot]`
+// from the press's own target, which a custom element's shadow root hides.
+// Must not: read an entity or the store's state (the pane hands it `tile`), word a string, style the tile, send a level per step, or open the sheet from its control.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
-import {ifDefined} from 'lit/directives/if-defined.js';
-import {K, speakerPlayPause} from './commands.ts';
+import {K, speakerPlayPause, speakerVolume} from './commands.ts';
 import type {MediaControlView, MediaTileView} from './model.ts';
 import {CONTROLS_SHEET} from './sheets.ts';
+import {mediaTileModel} from './tile-model.ts';
 import tileOwn from './media-tile.element.css?inline';
 import './tv-power.ts'; // defines <hp-tv-power>
-import './volume-control.ts'; // defines <hp-volume-control>
+import {debounce} from '../../core/timing.ts';
 import {CommandRunner} from '../../ui/commands.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {OptimisticController} from '../../ui/controllers/optimistic.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
+import '../../ui/device-tile.ts'; // defines <hp-device-tile>
+import type {LevelDetail} from '../../ui/device-tile.ts';
 import {SheetRequestEvent} from '../../ui/events.ts';
 import {ico} from '../../ui/icons.ts';
-import {common, statTile} from '../../ui/styles/index.ts';
+import {common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
+
+/** How long the tile waits for the slide or the keys to stop before it sends the volume: the pod's own wait. */
+const VOLUME_DEBOUNCE_MS = 450;
 
 export class MediaTile extends LitElement {
   static override properties = {
@@ -29,8 +36,8 @@ export class MediaTile extends LitElement {
   /** The player as the pane's model says it, held values included. */
   declare tile: MediaTileView | undefined;
 
-  // The element's own rules, its `:host` and what only its tree has, are in media-tile.element.css.
-  static override styles = [common, statTile, unsafeCSS(forShadow(tileOwn))];
+  // The element's own rules, its `:host`, the tile's place and its play button, are in media-tile.element.css.
+  static override styles = [common, unsafeCSS(forShadow(tileOwn))];
 
   // the catalog for the runner's toasts, and no entity: `ids` is empty, so no state change reaches the tile
   private readonly storeController = new StoreController(this, {ids: () => []});
@@ -39,47 +46,65 @@ export class MediaTile extends LitElement {
     overlay: this.optimistic,
     t: () => this.storeController.store.t,
   });
+  // one wait per tile: the last level of a slide or a burst of keys is the one sent
+  private readonly sendVolume = debounce((speaker: {id: string; room: string}, level: number) => {
+    this.waiting = undefined;
+    void this.commands.run(speakerVolume(speaker, level));
+  }, VOLUME_DEBOUNCE_MS);
+  /** The speaker whose level waits to be sent; its hold is released if the tile leaves the document first. */
+  private waiting: string | undefined;
 
   constructor() {
     super();
-    // `glass` and `compact` come from the shell as host attributes the kit's tile rules test
+    // `glass` and `compact` come from the shell as host attributes the tile's rules test
     new AppearanceConsumer(this);
   }
 
-  // lit-analyzer does not know `aria-description` (a screen reader reads it after the role and the name); the ignore covers this one tag
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.sendVolume.cancel();
+    if (this.waiting) this.optimistic.release(K.volume(this.waiting));
+    this.waiting = undefined;
+  }
+
   protected override render() {
     const tile = this.tile;
     if (!tile) return nothing;
-    return html`<!-- @ts-ignore -->
-      <div class=${classMap({stile: true, wide: true, home: true, on: tile.on})}>
-        <button type="button" class="mrow" aria-description=${tile.description} @click=${this.open}>
-          <span class=${classMap({ic: true, art: tile.picture !== null})}>
-            ${tile.picture ? html`<img src=${tile.picture} alt="" loading="lazy" />` : ico(tile.icon, 20)}
-          </span>
-          <span class="tx">
-            <b>${tile.title}</b>
-            <small translate=${ifDefined(tile.track ? 'no' : undefined)}>${tile.subLine}</small>
-          </span>
-        </button>
-        ${this.renderControl(tile.control)}
-      </div>`;
+    const model = mediaTileModel(tile);
+    return html`<hp-device-tile
+      .kind=${model.kind}
+      .name=${model.name}
+      .state=${model.state}
+      .tone=${model.tone ?? 'neutral'}
+      .active=${model.active ?? false}
+      .object=${model.object}
+      .level=${model.level}
+      .slide=${model.slide ?? false}
+      acts
+      @tile-tap=${this.open}
+      @level-input=${this.onInput}
+      @level-change=${this.onChange}
+    >
+      ${this.renderControl(tile.control)}
+    </hp-device-tile>`;
   }
 
   private renderControl(control: MediaControlView) {
     return control.kind === 'power'
       ? html`<hp-tv-power
+          slot="controls"
           .tv=${{...control.tv, on: control.on, available: !control.disabled, powerLabel: control.label}}
         ></hp-tv-power>`
       : html`<button
-            type="button"
-            class=${classMap({pp2: true, on: control.playing})}
-            aria-label=${control.label}
-            ?disabled=${control.disabled}
-            @click=${this.onPlay}
-          >
-            ${ico(control.icon, 20)}
-          </button>
-          <hp-volume-control .speaker=${control.speaker} .volume=${control.volume}></hp-volume-control>`;
+          slot="controls"
+          type="button"
+          class=${classMap({play: true, on: control.playing})}
+          aria-label=${control.label}
+          ?disabled=${control.disabled}
+          @click=${this.onPlay}
+        >
+          ${ico(control.icon, 20)}
+        </button>`;
   }
 
   // arrow fields, so the template hands the same functions at every render
@@ -96,6 +121,24 @@ export class MediaTile extends LitElement {
     const play = !control.playing;
     this.optimistic.hold(K.state(control.speaker.id), play ? 'playing' : 'paused');
     void this.commands.run(speakerPlayPause(control.speaker, play));
+  };
+
+  // the level shows at once (the hold draws the pane again) and is sent once the hand or the keys stop
+  private readonly onInput = (e: CustomEvent<LevelDetail>): void => {
+    e.stopPropagation();
+    const control = this.tile?.control;
+    if (control?.kind !== 'play') return;
+    this.optimistic.hold(K.volume(control.speaker.id), e.detail.level);
+    this.waiting = control.speaker.id;
+  };
+
+  private readonly onChange = (e: CustomEvent<LevelDetail>): void => {
+    e.stopPropagation();
+    const control = this.tile?.control;
+    if (control?.kind !== 'play') return;
+    this.optimistic.hold(K.volume(control.speaker.id), e.detail.level);
+    this.waiting = control.speaker.id;
+    this.sendVolume(control.speaker, e.detail.level);
   };
 }
 

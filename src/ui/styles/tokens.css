@@ -222,6 +222,9 @@
   --room-capsule-solid: rgba(20, 20, 24, 0.78);
   --room-capsule-blur: 12px;
   --room-height: 168px;
+  /* the Live mark and the motion dot on a camera's picture (spec 30, A12): a status, so text with a dot and no capsule, in `--room-ink` on the room card's veil
+     (`--room-veil`), the same in light and dark since it sits on a picture; the dot is the one red a camera uses for "something is happening here" */
+  --cam-dot: #f26d5b;
 }
 .app[data-theme='dark'] {
   --wp-dawn-base: #17151b;
