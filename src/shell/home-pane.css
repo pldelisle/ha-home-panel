@@ -224,6 +224,10 @@ hp-room-cards {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
 }
+/* the card clips (the hero's rounded corners), so the phone's button over it draws its focus ring inside the card, where it can be seen (WCAG 2.4.7) */
+.app.gl .hwx-open:focus-visible {
+  outline-offset: calc(-1 * var(--focus-width));
+}
 /* The Rooms row (ADR 0039, #511), where the sidebar does not list the rooms: a row of chips that scrolls sideways, right under the six tiles (in the
    right column on a tablet, across the pane on the phone, where the column is `display: contents`). The chip is the kit's assist chip (list.css, with
    the Material design's) as a button; under Material its hit area is 48px, as the 32px chip is only what is drawn. */

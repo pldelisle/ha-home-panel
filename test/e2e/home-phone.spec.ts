@@ -44,14 +44,32 @@ for (const width of [393, 320]) {
           expect(cut).toEqual([]);
         });
 
-        test('each tile holds its words: the line ends above the tile’s foot', async ({house}) => {
+        test('each tile holds its words, at the text sizes that keep two across: the line ends above the tile’s foot', async ({
+          house,
+        }) => {
           await house.tab('home');
           const tiles = house.root().locator('#htiles hp-glance-tile hp-device-tile');
           await expect(tiles).toHaveCount(6);
-          for (const tile of await tiles.all()) {
-            const [box, line] = await Promise.all([tile.boundingBox(), tile.locator('.line').boundingBox()]);
-            expect(line!.y + line!.height).toBeLessThanOrEqual(box!.y + box!.height);
-            expect(line!.x + line!.width).toBeLessThanOrEqual(box!.x + box!.width);
+          for (const size of ['normal', 'large'] as const) {
+            await setTextSize(house, size);
+            await house.page.keyboard.press('Escape');
+            await expect(house.root().locator('#pane-home #hwx')).toBeVisible();
+            // "Large" still has the tiles two across, and its words are bigger than the box a fixed height would give them
+            const columns = await house
+              .root()
+              .locator('#htiles')
+              .evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+            expect(columns, size).toBe(2);
+            for (const tile of await tiles.all()) {
+              const [box, line] = await Promise.all([tile.boundingBox(), tile.locator('.line').boundingBox()]);
+              expect(line!.y + line!.height, size).toBeLessThanOrEqual(box!.y + box!.height);
+              expect(line!.x + line!.width, size).toBeLessThanOrEqual(box!.x + box!.width);
+              const cut = await tile.locator('.line').evaluate(el => {
+                const style = getComputedStyle(el);
+                return Math.round(el.scrollHeight / parseFloat(style.lineHeight)) > Number(style.webkitLineClamp);
+              });
+              expect(cut, `${size}: a status line is cut`).toBe(false);
+            }
           }
         });
 
@@ -101,6 +119,41 @@ for (const width of [393, 320]) {
     }
   }
 }
+
+// the card clips its corners, so the button over it must draw its focus ring inside the card (WCAG 2.4.7)
+test.describe('the weather card’s focus ring', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
+
+  test('is drawn inside the card, where it can be seen', async ({house}) => {
+    await house.tab('home');
+    const button = house.root().locator('#pane-home #hwx .hwx-open');
+    for (let i = 0; i < 40 && !(await button.evaluate(el => el.matches(':focus'))); i++)
+      await house.page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    const ring = await button.evaluate(el => {
+      const style = getComputedStyle(el);
+      return {
+        style: style.outlineStyle,
+        width: parseFloat(style.outlineWidth),
+        offset: parseFloat(style.outlineOffset),
+        visible: el.matches(':focus-visible'),
+      };
+    });
+    expect(ring.visible).toBe(true);
+    expect(ring.style).not.toBe('none');
+    expect(ring.width).toBeGreaterThan(0);
+    // the ring's outer edge is at or inside the button's box, which fills the card that clips it
+    expect(ring.offset + ring.width).toBeLessThanOrEqual(0);
+    const [card, box] = await Promise.all([
+      house.root().locator('#pane-home #hwx').boundingBox(),
+      button.boundingBox(),
+    ]);
+    expect(box!.x).toBeGreaterThanOrEqual(card!.x);
+    expect(box!.y).toBeGreaterThanOrEqual(card!.y);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(card!.x + card!.width);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(card!.y + card!.height);
+  });
+});
 
 // the house picture stays at the foot of the hero, and Larger text puts the tiles in one column: at the narrowest phone nothing leaves its card or the page
 test.describe('with the house picture, at Larger text, at 320 px', () => {

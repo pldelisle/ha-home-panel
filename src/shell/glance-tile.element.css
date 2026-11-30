@@ -16,13 +16,18 @@
   inset: 0;
   aspect-ratio: auto;
 }
-/* a phone's tile is a smaller box, two across (spec 30 ticket A7): room for the badge row, the 24 px figure and a status line of three lines, which a phone as narrow as 320 px
-   needs for the Lights tile's longest line; the tile's box is fixed (a size container), so the host gives it the height its words need */
+/* a phone's tile is a smaller box, two across */
 :host([compact]) {
-  min-height: 132px;
+  min-height: 116px;
+}
+/* Liquid Glass (spec 30 ticket A7): room for the badge row, the 24 px figure and a status line of three lines, which a phone as narrow as 320 px needs for the Lights
+   tile's longest line; the tile's box is fixed (a size container), so the host gives it the height its words need, and the words grow with the text size, so does it.
+   Material keeps its 116 px. */
+:host([compact]:not([design='material'])) {
+  min-height: calc(132px * var(--tx));
 }
 @media (max-width: 359px) {
-  :host([compact]) {
-    min-height: 156px;
+  :host([compact]:not([design='material'])) {
+    min-height: calc(156px * var(--tx));
   }
 }

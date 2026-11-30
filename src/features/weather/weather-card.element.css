@@ -71,7 +71,8 @@
 :host([glass]:not([compact])) .hhouse .house {
   max-width: 340px;
 }
-.app.tabsv.cp .hbig .num {
+/* a phone's figure under Material; under Liquid Glass it is the hero's (below) */
+.app.tabsv.cp:not(.gl) .hbig .num {
   font-size: calc(60px * var(--tx));
 }
 .app.tabsv.cp .hhouse .house {
