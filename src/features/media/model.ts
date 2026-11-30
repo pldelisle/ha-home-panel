@@ -87,6 +87,8 @@ export interface SpeakerView {
   artist: string | null;
   /** The artist (else the album) of a loaded track; else the name and why nothing plays. */
   subLine: string;
+  /** One word for what the speaker is doing, which the device tile says large: "Playing", "Paused", "Idle", "Off" or "Unavailable". */
+  stateLabel: string;
   picture: string | null;
   /** Null when the player cannot set a volume or reports none: no stepper. */
   volume: VolumeView | null;
@@ -122,6 +124,12 @@ export interface MediaTileView {
   /** The tile's description for a screen reader: it opens the controls. */
   description: string;
   subLine: string;
+  /** The device tile's kind word: "Television" or "Speaker". */
+  kindLabel: string;
+  /** What the device tile says large: the television's "On", "Off" or "Not responding", a speaker's `stateLabel`. */
+  state: string;
+  /** What follows the kind word on the device tile: the television's input, a speaker's track and artist; empty when there is none. */
+  detail: string;
   /** The sub-line is a track's title and artist, which a browser's translator leaves as they are. */
   track: boolean;
   on: boolean;
@@ -210,6 +218,15 @@ function speakerView(speaker: SpeakerInputs, {t, overlay, names}: MediaModelDeps
     title: loaded ? speaker.title : null,
     artist: loaded ? speaker.artist || null : null,
     subLine: loaded ? speaker.artist || speaker.album || '' : nothing,
+    stateLabel: !live
+      ? t('ui.tile.unavailable')
+      : playing
+        ? t('media.state.playing')
+        : state === 'paused'
+          ? t('media.state.paused')
+          : state === 'off' || state === 'standby'
+            ? t('media.off')
+            : t('media.state.idle'),
     picture: loaded ? speaker.picture : null,
     volume:
       can(VOLUME_SET) && volume !== null
@@ -288,6 +305,9 @@ function tvTile(tv: TvView, t: Translate): MediaTileView {
     description: t('media.opensControls'),
     // not the muted status: the phone's tile never said it
     subLine: tv.available && tv.on ? `${t('media.on')}${tv.sourceLabel ? ` · ${tv.sourceLabel}` : ''}` : tv.status,
+    kindLabel: t('ui.tile.kind.television'),
+    state: tv.available && tv.on ? t('media.on') : tv.status,
+    detail: tv.available && tv.on ? tv.sourceLabel : '',
     track: false,
     on: tv.on,
     picture: null,
@@ -310,6 +330,9 @@ function speakerTile(speaker: SpeakerView, t: Translate): MediaTileView {
     sheetTitle: t('media.speakers'),
     description: t('media.opensControls'),
     subLine: speaker.loaded ? `${speaker.title}${speaker.artist ? ` · ${speaker.artist}` : ''}` : speaker.subLine,
+    kindLabel: t('ui.tile.kind.speaker'),
+    state: speaker.stateLabel,
+    detail: speaker.loaded ? `${speaker.title}${speaker.artist ? ` · ${speaker.artist}` : ''}` : '',
     track: speaker.loaded,
     on: speaker.playing,
     picture: speaker.picture,

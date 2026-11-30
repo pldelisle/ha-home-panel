@@ -75,11 +75,14 @@ hp-pane-header {
   display: grid;
   gap: 12px;
 }
-/* the phone's list: one tile a row */
+/* the phone's list: device tiles, two a row (spec 30: the same tiles in two columns on a phone) */
 .mtiles {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+.mtiles .hint {
+  grid-column: 1 / -1;
 }
 /* a card in the sheet a tile opens, as the legacy card sheet drew one (`#cardhost > .card`, phone.css, deleted in #239) */
 hp-sheet > .mcard {

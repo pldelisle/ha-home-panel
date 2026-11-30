@@ -26,6 +26,9 @@ const CAMERA_STATES: ReadonlyMap<string, MessageKey> = new Map([
   ['streaming', 'security.state.streaming'],
 ]);
 
+/** The camera states that mean the camera is on the air, so its tile wears the Live mark. The mark never starts a stream: the tile shows a snapshot and the sheet plays the view, as before. */
+const LIVE_STATES: ReadonlySet<string> = new Set(['streaming', 'recording']);
+
 export interface SecurityModelDeps {
   /** The instant the model is read at, in milliseconds: the stamp, every "ago" and every "for". */
   now: number;
@@ -46,6 +49,8 @@ export interface CameraTile {
   label: string;
   /** The Home card's tag after the name while it moves: "· motion"; empty otherwise. */
   tag: string;
+  /** "Live" while the camera is on the air (Home Assistant says `streaming` or `recording`), which the tile marks; empty otherwise, and always for a camera that is offline or idle. */
+  live: string;
   /** The camera sheet's line: "Idle · motion now", "Offline · last motion 5 min ago". */
   detail: string;
 }
@@ -56,6 +61,8 @@ export interface SensorRow {
   id: string;
   kind: SensorKind;
   name: string;
+  /** "Door" or "Motion": the first part of the tile's kind line. */
+  kindLabel: string;
   tone: SensorTone;
   /** "Open", "Closed", "Motion now", "No motion" or "Offline". */
   main: string;
@@ -140,6 +147,7 @@ export function cameraTile(camera: CameraInputs, deps: SecurityModelDeps): Camer
     offline: !camera.available,
     label: t('security.openLive', {name: camera.name}),
     tag: moving ? t('security.motionTag') : '',
+    live: camera.available && LIVE_STATES.has(camera.state) ? t('security.live') : '',
     detail: joined(state, motion?.line ?? ''),
   };
 }
@@ -154,7 +162,13 @@ function forDuration(since: number, {now, t, fmt}: SecurityModelDeps): string {
 function sensorRow(sensor: SensorInputs, deps: SecurityModelDeps): SensorRow {
   const {now, t, fmt} = deps;
   const label = t('security.history', {name: sensor.name});
-  const base = {id: sensor.id, kind: sensor.kind, name: sensor.name, label};
+  const base = {
+    id: sensor.id,
+    kind: sensor.kind,
+    name: sensor.name,
+    kindLabel: t(sensor.kind === 'door' ? 'security.door' : 'security.motion'),
+    label,
+  };
   if (!sensor.available) return {...base, tone: 'off', status: false, main: t('security.offline'), sub: ''};
   const low =
     sensor.battery !== null && sensor.battery < BATTERY_LOW

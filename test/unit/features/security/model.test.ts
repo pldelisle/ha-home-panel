@@ -111,8 +111,21 @@ describe('the camera tiles', () => {
       offline: false,
       label: 'Open Porch live',
       tag: '',
+      live: '',
       detail: 'Idle · last motion 5 min ago',
     });
+  });
+
+  // the mark says the camera is on the air; it starts nothing, and an idle or offline camera never wears it
+  test('a camera that streams or records wears the Live mark; an idle one, an unknown state or an offline one does not', () => {
+    const live = (state: string, available = true, language: Language = 'en') =>
+      modelOf({cameras: [camera({state, available})], sensors: []}, language).cameras.tiles[0].live;
+    expect(live('streaming')).toBe('Live');
+    expect(live('recording')).toBe('Live');
+    expect(live('idle')).toBe('');
+    expect(live('paused')).toBe('');
+    expect(live('recording', false)).toBe('');
+    expect(live('streaming', true, 'fr')).toBe('En direct');
   });
 
   test('the stamp changes every ten seconds and not before; a picture with no query gets a ?', () => {
