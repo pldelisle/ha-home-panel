@@ -128,11 +128,11 @@ Why: one anatomy is learned once (HIG, Consistency); the state in words and a na
 A card that is not a device tile can still show that its subject is on or needs a look, with the tile's **wash** (spec 30, ticket A11; ADR 0042). The Car's summary card is the first: while the car charges it takes `--tile-wash-car` as a 135 degree gradient over its own fill.
 
 - **The model decides, the stylesheet paints.** `SummaryBlock.charging` (`src/features/car/model.ts`) is true only while the charging sensor says so: plugged in and waiting is not charging. The element adds a class and sets the recipe's knobs on the card (`--hp-tone`, `--hp-wash`) and their inheriting mirror (`--hp-surface-tone`); until the glass recipe (`src/ui/styles/glass.css`) paints from the knobs, the card's own rule draws the gradient from them over the card colour, the glass fill or, under Reduce Transparency, the card colour again.
-- **The state is a word first.** "Charging" is the summary's first fact; the wash adds to it and never replaces it. Inside the card the secondary text and a warning word are drawn a step darker (a step lighter in dark) so they hold 4.5:1 on the strongest end of the wash, where the plain colours reach 3.4:1.
+- **The state is a word first.** "Charging" is the summary's first fact; the wash adds to it and never replaces it. Inside the card the secondary text steps a quarter of the way toward the first text colour, and a warning word halfway from its own warning colour toward it (`--charging-ink2` and `--charging-warn`), so both hold 4.5:1 on the strongest end of the wash, where the plain colours reach 3.4:1 and 3.7:1 (in the dark theme the step is toward lighter).
 - **Material draws none** (a tonal container, no wash).
 - The rest of Energy, Car and Weather take only the surface: their charts, the energy flow, the Car's controls and dialogs and the radar are drawn as before, and a surface they own (a weather alert, the battery bar's track) is glass like the cards beside it, solid under Reduce Transparency.
 
-Enforced by `test/unit/features/car/model.test.ts` (`charging`) and `test/e2e/car.spec.ts` (the wash, and its absence when the car is only plugged in).
+Enforced by `test/unit/features/car/model.test.ts` (`charging`) and `test/e2e/car.spec.ts` (the wash and its absence when the car is only plugged in or under Material, the solid card under Reduce Transparency through Chromium's own emulation, and the contrast of every text on the wash, computed from the colours drawn, light and dark, glass over the theme's extreme wallpaper and solid).
 
 ## Telling the person what a tap does
 

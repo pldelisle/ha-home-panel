@@ -210,3 +210,49 @@ test.describe('in French', () => {
     );
   });
 });
+
+// spec 30, A11: under Liquid Glass an alert is glass like the cards, at every level (a translucent fill, the blur and the same rim), and solid with no shadow when transparency is reduced
+test.describe('the alerts on glass', () => {
+  test.use({
+    houseOpts: {
+      cfg: {
+        ...FULL_CFG,
+        entities: {...FULL_CFG.entities, warnings: 'sensor.ec_warnings', statements: 'sensor.ec_statements'},
+      },
+      time: AFTERNOON,
+    },
+  });
+
+  test('a critical and an informative alert are glass, and solid under Reduce Transparency', async ({house}) => {
+    await house.setState('sensor.ec_warnings', {state: '1', attributes: {alert_1: 'Winter storm warning'}});
+    await house.setState('sensor.ec_statements', {state: '1', attributes: {alert_1: 'Special weather statement'}});
+    await house.tab('weather');
+    const alerts = detail(house).locator('.walert');
+    await expect(alerts).toHaveCount(2);
+    await expect(alerts.first()).toHaveClass(/\bcrit\b/);
+    await expect(alerts.last()).toHaveClass(/\bok\b/);
+    const read = () =>
+      alerts.evaluateAll(nodes =>
+        nodes.map(node => {
+          const style = getComputedStyle(node);
+          return {fill: style.backgroundColor, blur: style.backdropFilter, shadow: style.boxShadow};
+        }),
+      );
+    const glass = await read();
+    for (const {fill, blur, shadow} of glass) {
+      expect(fill).toMatch(/^rgba\(.*, 0\.\d+\)$|^color\(srgb [^/]*\/ 0\.\d+\)$/);
+      expect(blur).not.toBe('none');
+      expect(shadow).not.toBe('none');
+    }
+    // the same rim at every level
+    expect(new Set(glass.map(({shadow}) => shadow)).size).toBe(1);
+    const cdp = await house.page.context().newCDPSession(house.page);
+    await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
+    expect(await house.page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches)).toBe(true);
+    for (const {fill, blur, shadow} of await read()) {
+      expect(fill).toMatch(/^rgb\(|^color\(srgb [^/]*\)$/);
+      expect(blur).toBe('none');
+      expect(shadow).toBe('none');
+    }
+  });
+});
