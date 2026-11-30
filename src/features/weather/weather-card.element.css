@@ -78,6 +78,21 @@
   max-width: 220px;
   margin: 2px auto;
 }
+/* Liquid Glass on a phone (spec 30 ticket A7): the same hero in a phone's size, a 68 px figure over the sky, the house at the foot of the card, in the sky's ink */
+:host([glass][compact]) .hbig .num {
+  font-size: calc(68px * var(--tx));
+  letter-spacing: -0.04em;
+}
+:host([glass][compact]) .hbig {
+  gap: 12px;
+  margin-top: 4px;
+}
+:host([glass][compact]) .hbig .hc {
+  font-weight: 800;
+}
+:host([glass][compact]) .sunline {
+  font-weight: 600;
+}
 /* Material's type roles: see tokens.css. */
 :host([design='material']) .hbig .num {
   font: var(--type-display-large);

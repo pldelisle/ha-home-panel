@@ -16,7 +16,13 @@
   inset: 0;
   aspect-ratio: auto;
 }
-/* a phone's tile is a smaller box, two across */
+/* a phone's tile is a smaller box, two across (spec 30 ticket A7): room for the badge row, the 24 px figure and a status line of three lines, which a phone as narrow as 320 px
+   needs for the Lights tile's longest line; the tile's box is fixed (a size container), so the host gives it the height its words need */
 :host([compact]) {
-  min-height: 116px;
+  min-height: 132px;
+}
+@media (max-width: 359px) {
+  :host([compact]) {
+    min-height: 156px;
+  }
 }
