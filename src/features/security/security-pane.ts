@@ -9,12 +9,12 @@ import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {HISTORY_TTL_MS, type SheetRange} from './history.ts';
 import {securityIds} from './ids.ts';
 import {readSecurity} from './inputs.ts';
-import {readLocks, type LockInputs} from './locks.ts';
+import {readLocks, type LockInputs} from '../../devices/locks.ts';
 import {SNAPSHOT_MS, securityModel, type SecurityViewModel} from './model.ts';
 import './camera-card.ts'; // defines <hp-camera-card>
 import './camera-sheet.ts'; // defines <hp-camera-sheet>
-import './lock-sheet.ts'; // defines <hp-lock-sheet>
-import './lock-tiles.ts'; // defines <hp-lock-tiles>
+import '../../devices/lock-sheet.ts'; // defines <hp-lock-sheet>
+import '../../devices/lock-tiles.ts'; // defines <hp-lock-tiles>
 import './sensor-card.ts'; // defines <hp-sensor-card>
 import './sensor-history.ts'; // defines <hp-sensor-history>
 import paneOwn from './security-pane.element.css?inline';

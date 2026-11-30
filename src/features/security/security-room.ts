@@ -7,10 +7,10 @@
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {securityIds} from './ids.ts';
 import {readSecurity, securityInArea} from './inputs.ts';
-import {locksInArea, readLocks, type LockInputs} from './locks.ts';
+import {locksInArea, readLocks, type LockInputs} from '../../devices/locks.ts';
 import {SNAPSHOT_MS, securityModel, type SecurityViewModel} from './model.ts';
 import './camera-card.ts'; // defines <hp-camera-card>
-import './lock-tiles.ts'; // defines <hp-lock-tiles>
+import '../../devices/lock-tiles.ts'; // defines <hp-lock-tiles>
 import './sensor-card.ts'; // defines <hp-sensor-card>
 import roomOwn from './security-room.element.css?inline';
 import {registriesOf} from '../../core/registry.ts';
