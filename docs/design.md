@@ -100,6 +100,20 @@ value, so a second design language can redefine the set in one place. No rule wr
 - A new rule picks the token for what the element is, never one that merely has the right number; a role with no token yet gets a
   new one in `tokens.css`, with the test as the guard.
 
+## The device tile
+
+**A device is drawn by `<hp-device-tile>` and by nothing else** ([ADR 0044](adr/0044-one-device-tile.md), spec 30 ticket A4). A subject passes a view model (`kind`, `name`, `state`, `tone`, `active`, `attention`, `level`, `object`, `unavailable`, and `icon`, `acts`, `slide`), may fill the slots `controls` and `aside`, and never styles the tile: a feature's stylesheet does not select into it. A well that only shows a figure (`.tile` as a `<div>`) is not a device and is not changed.
+
+- **One anatomy.** A rounded-square badge with the icon at the top left, the aside (small capsules) at the top right, the kind line over the name in bold, the state large at the bottom left, a drawn object at the bottom right, and a wash behind it all. The state is always a word on the tile: colour never carries it alone, and the accessible name holds the name and the state ("Front door, Locked").
+- **It sizes itself.** The tile is `container-type: size`; its type, padding and badge are numbers of `cqmin` with pixel floors (`--tile-*` in `tokens.css`), so one element is a phone's small square and a tablet's wide tile. It gives up its controls under 230 px of height, its object under 180 px of width and its kind line under 130 px of height, never its name or its state.
+- **The wash shows the state or the level.** At rest there is none. When `active` or `attention` is set, a tile with a `level` takes a fill from the left sized to it, and any other takes a 135 degree gradient; both are the tone's colour (`--tile-wash-<tone>`; the tones are the subjects' own and `ok`, `warn` and `bad`). The element sets `--hp-tone` and `--hp-wash` for the glass recipe (ADR 0042) and `--hp-surface-tone` for what draws inside it. An unreachable device is neutral, says "Unavailable" and refuses the tap and the slide.
+- **It acts as what it is.** A `<button>` when a tap acts (`acts`): an overlay that holds no content, so the owner's controls are not inside a button, and a tap says `tile-tap`. A press that moves 10 px is no tap; a vertical move is the page's. When `slide` is set a sideways slide sets the level (`level-input` while it moves, `level-change` when the hand ends) and the tile is also a focusable `slider` with the arrow keys, the page keys, Home and End. The owner holds the level and gives it back.
+- **The objects are the panel's own drawings.** Nineteen, in one style (three-quarter view, soft shading, no outlines), as inline SVG in one lazy chunk (`src/ui/objects/`), each part in one of five steps of a light or a dark surface and the part that lights (a lamp's bulb, a screen) in the tone's glow. GlassHome's pictures are not used.
+- **Each design draws it its own way.** Liquid Glass draws the tile on the glass of the content layer with the wash above; Material draws a tonal container (neutral at rest, primary container when active, error container when it needs a look), the object, a thin track in place of the fill, and no wash, rim or blur.
+- **A state change crossfades**; under Reduce Motion it swaps.
+
+Why: one anatomy is learned once (HIG, Consistency); the state in words and a name that holds it is HIG, Accessibility; a tile that is a button, or a slider, says what it is. Enforced by `test/unit/ui/device-tile-view.test.ts` and `tile-slide.test.ts` (the rules), `test/e2e/device-tile.spec.ts` on the harness's kit page (`harness.html?kit=1`: every size, tone, state and object) and its baselines in `test/e2e/visual/device-tile.spec.ts`.
+
 ## Telling the person what a tap does
 
 - Say it with the surface and the `›`, not with words. No "Tap to …" lines: a scene that has never run says "Never run", not

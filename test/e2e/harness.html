@@ -20,6 +20,7 @@
       //                so the weather views of the visual baselines stay as they are)
       //   &french_areas=1  the areas (and the thermostats named after them) carry French names, Salon for Living room, as a
       //                French-speaking household gives them in Home Assistant; the panel reads them in the language of the profile (#134)
+      //   &kit=1       the device tile's kit page over the panel (kit.mjs), for a look by hand and for device-tile.spec.ts
       //   &two=1       a second panel, window.panel2, in the same page and fed the same hass, with the full house limited to two
       //                rooms and one person (spec 10: each panel shows its own house)
       // window.PANEL_CFG (set before the page loads) becomes the panel's config, as panel_custom's `config:` would.
@@ -224,6 +225,8 @@
           for (const p of panels) p.hass = {...hass};
         },
       };
+      // ?kit=1 draws the kit page (kit.mjs) over the panel: every size, tone, state and object of <hp-device-tile>
+      if (params.get('kit') === '1') await (await import('/kit.mjs')).mountKit(el);
     </script>
   </body>
 </html>

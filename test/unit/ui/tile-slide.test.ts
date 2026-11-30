@@ -1,0 +1,93 @@
+// The device tile's gestures: a press that becomes a tap, a sideways slide that sets a level, or a vertical move the page keeps,
+// and the keys of its slider. The element only forwards pointer positions and keys to these.
+import {describe, expect, test} from 'vitest';
+import {levelByKey, move, press, release, TAP_SLOP, type Gesture} from '../../../src/ui/tile-slide.ts';
+
+const W = 200; // the tile's width in pixels
+
+describe('a press that stays under the slop is a tap', () => {
+  test('a small move changes nothing and does not cancel the tap', () => {
+    const g = press(100, 50, 0.4);
+    const m = move(g, 100 + TAP_SLOP - 1, 50 - (TAP_SLOP - 1), W);
+    expect(m).toEqual({gesture: g, level: undefined, tapCancelled: false});
+    expect(release(m.gesture)).toEqual({tap: true, change: false});
+  });
+  test('the slop is 10 px, and the tenth pixel cancels', () => {
+    expect(TAP_SLOP).toBe(10);
+    expect(move(press(0, 0, 0), 10, 0, W).tapCancelled).toBe(true);
+    expect(move(press(0, 0, 0), 0, -10, W).tapCancelled).toBe(true);
+  });
+});
+
+describe('past the slop, the larger axis decides', () => {
+  test('sideways is a slide that starts where it was decided: the level does not jump', () => {
+    const m = move(press(100, 50, 0.4), 112, 53, W);
+    expect(m.gesture).toEqual({phase: 'sliding', x: 112, level: 0.4});
+    expect(m.level).toBe(0.4);
+    expect(m.tapCancelled).toBe(true);
+  });
+  test('vertical is the page’s: no level, the tap cancelled, and the rest of the gesture ignored', () => {
+    const m = move(press(100, 50, 0.4), 103, 80, W);
+    expect(m).toEqual({gesture: {phase: 'paging'}, level: undefined, tapCancelled: true});
+    const later = move(m.gesture, 180, 90, W);
+    expect(later).toEqual({gesture: {phase: 'paging'}, level: undefined, tapCancelled: true});
+    expect(release(later.gesture)).toEqual({tap: false, change: false});
+  });
+  test('a diagonal that is as wide as it is tall is left to the page', () => {
+    expect(move(press(0, 0, 0), 12, 12, W).gesture).toEqual({phase: 'paging'});
+  });
+});
+
+describe('a slide', () => {
+  const sliding: Gesture = {phase: 'sliding', x: 100, level: 0.4};
+  test.each([
+    [120, 0.5], // 20 px of 200 is a tenth
+    [100, 0.4],
+    [60, 0.2],
+    [-500, 0], // never below nothing
+    [900, 1], // nor above everything
+  ])('to x %s sets %s', (x, level) => {
+    const m = move(sliding, x, 3, W);
+    expect(m.level).toBeCloseTo(level, 5);
+    expect(m.gesture).toBe(sliding);
+    expect(m.tapCancelled).toBe(true);
+  });
+  test('a vertical wander mid-slide does not end it', () => {
+    expect(move(sliding, 110, 400, W).level).toBeCloseTo(0.45, 5);
+  });
+  test('a tile with no width keeps its level', () => {
+    expect(move(sliding, 150, 0, 0).level).toBe(0.4);
+  });
+  test('releasing it commits the level and is no tap', () => {
+    expect(release(sliding)).toEqual({tap: false, change: true});
+  });
+});
+
+test('nothing is pressed, nothing moves and nothing is released', () => {
+  const idle: Gesture = {phase: 'idle'};
+  expect(move(idle, 50, 50, W)).toEqual({gesture: idle, level: undefined, tapCancelled: false});
+  expect(release(idle)).toEqual({tap: false, change: false});
+});
+
+describe('the slider’s keys', () => {
+  test.each([
+    ['ArrowRight', 0.4, 0.45],
+    ['ArrowUp', 0.4, 0.45],
+    ['ArrowLeft', 0.4, 0.35],
+    ['ArrowDown', 0.4, 0.35],
+    ['PageUp', 0.4, 0.5],
+    ['PageDown', 0.4, 0.3],
+    ['Home', 0.4, 0],
+    ['End', 0.4, 1],
+    ['ArrowRight', 0.98, 1],
+    ['ArrowLeft', 0.02, 0],
+    ['ArrowRight', 0.35, 0.4], // a float error never reaches the owner
+    ['ArrowLeft', 0.3, 0.25],
+  ])('%s from %s gives %s', (key, from, to) => {
+    expect(levelByKey(from, key)).toBe(to);
+  });
+  test('a key that is not the slider’s is left alone', () => {
+    expect(levelByKey(0.4, 'Enter')).toBeNull();
+    expect(levelByKey(0.4, 'Tab')).toBeNull();
+  });
+});

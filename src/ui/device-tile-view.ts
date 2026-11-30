@@ -1,0 +1,144 @@
+// What a device tile says and wears for a model: the words, the tone and the wash, whether it is a button or a slider, and its accessible name.
+// Pattern: a pure view function over a view model (ADR 0044, "the model is computed by a pure function"; Feathers, The Humble Dialog Box):
+// `<hp-device-tile>` draws what `tileView` returns and holds none of it, so the rules are a table test in Node (ADR 0005).
+// Must not: read an element, the DOM or a locale (the caller hands `t`), or know a subject: what a lock or a light means is its provider's.
+import type {MessageKey} from '../core/i18n/en.ts';
+import type {Translate} from '../core/i18n/messages.ts';
+import type {IconName} from './icons.ts';
+import {kindMessage, type ObjectKey} from './object-keys.ts';
+
+/** The colours a tile takes, by what it is: the subjects' own, and `ok`, `warn` and `bad` for a state. `neutral` has none. tokens.css draws each (`--tile-wash-<tone>`). */
+export const TONES = [
+  'neutral',
+  'light',
+  'heat',
+  'energy',
+  'security',
+  'car',
+  'air',
+  'media',
+  'ok',
+  'warn',
+  'bad',
+] as const;
+export type Tone = (typeof TONES)[number];
+
+/** What a subject passes: its words already worded, and flags, never a style (ADR 0044). */
+export interface TileModel {
+  /** The small line over the name ("Door", "Lights · 4 bulbs"); the object's own word when left out. */
+  kind?: string;
+  name: string;
+  /** The state or the value, shown large and always: colour never carries a state alone. */
+  state: string;
+  tone?: Tone;
+  /** The thing is on, open or running: the tile takes its tone's wash. */
+  active?: boolean;
+  /** It needs a look: the same wash, and `warn` when the tile has no tone of its own. */
+  attention?: boolean;
+  /** 0 to 1: a light's brightness, a blind's position, a battery. The wash is then a fill from the left. */
+  level?: number;
+  object?: ObjectKey;
+  unavailable?: boolean;
+  /** The badge's icon; the object's when left out. */
+  icon?: IconName;
+  /** A tap acts (or opens a sheet): the tile is a button. */
+  acts?: boolean;
+  /** A sideways slide sets `level`: the tile is also a slider. */
+  slide?: boolean;
+}
+
+export type Wash =
+  | {shape: 'none'}
+  /** A state of two: a gradient at 135 degrees. */
+  | {shape: 'diagonal'}
+  /** A level: a fill from the left, this much of the width. */
+  | {shape: 'fill'; fraction: number};
+
+export interface TileView {
+  kind: string;
+  name: string;
+  state: string;
+  /** What a screen reader calls the tile: the name and the state ("Front door, Locked"). */
+  label: string;
+  tone: Tone;
+  /** Active or in need of a look, and reachable: the wash shows. */
+  lit: boolean;
+  /** It needs a look and can be reached: Material turns the tile to its error container. */
+  attention: boolean;
+  wash: Wash;
+  /** The level kept in 0 to 1; undefined with no level (a slide starts from 0 then). */
+  level: number | undefined;
+  /** The level in whole percents, for the slider and the track; undefined with no level. */
+  percent: number | undefined;
+  /** A tap acts and the device can be reached: the tile is a `<button>`. */
+  tappable: boolean;
+  /** A slide may set the level: a focusable `slider`. */
+  slidable: boolean;
+  icon: IconName;
+  object: ObjectKey | undefined;
+}
+
+// the badge's icon for an object, among the icons the kit draws; a subject that knows better passes `icon`
+const ICON_OF: Readonly<Record<ObjectKey, IconName>> = {
+  door: 'door',
+  lamp: 'bulb',
+  ceilingLight: 'bulb',
+  thermostat: 'therm',
+  radiator: 'therm',
+  heatPump: 'therm',
+  blind: 'sun',
+  garage: 'house',
+  plug: 'bolt',
+  fan: 'fan',
+  purifier: 'aq',
+  speaker: 'spk',
+  television: 'tv',
+  camera: 'cam',
+  car: 'car',
+  charger: 'bolt',
+  waterHeater: 'drop',
+  vacuum: 'house',
+  alarm: 'shield',
+};
+
+/** The icon a tile of this object wears on its badge. */
+export const iconFor = (object: ObjectKey | undefined): IconName => (object ? ICON_OF[object] : 'house');
+
+const UNAVAILABLE: MessageKey = 'ui.tile.unavailable';
+
+// a level kept in 0 to 1; a value that is not a number is no level
+const levelOf = (level: number | undefined): number | undefined =>
+  level === undefined || Number.isNaN(level) ? undefined : Math.min(1, Math.max(0, level));
+
+/** What the tile draws for `model`, in the language `t` speaks. */
+export function tileView(model: TileModel, t: Translate): TileView {
+  const unavailable = model.unavailable === true;
+  const level = levelOf(model.level);
+  const lit = !unavailable && (model.active === true || model.attention === true);
+  const given = unavailable ? 'neutral' : (model.tone ?? 'neutral');
+  // a tile that needs a look but has no colour of its own takes the warning's, so the look is never lost
+  const tone: Tone = lit && given === 'neutral' && model.attention === true ? 'warn' : given;
+  const state = unavailable ? t(UNAVAILABLE) : model.state;
+  const wash: Wash =
+    !lit || tone === 'neutral'
+      ? {shape: 'none'}
+      : level === undefined
+        ? {shape: 'diagonal'}
+        : {shape: 'fill', fraction: level};
+  return {
+    kind: model.kind || (model.object ? t(kindMessage(model.object)) : ''),
+    name: model.name,
+    state,
+    label: `${model.name}, ${state}`,
+    tone,
+    lit,
+    attention: !unavailable && model.attention === true,
+    wash,
+    level,
+    percent: level === undefined ? (model.slide ? 0 : undefined) : Math.round(level * 100),
+    tappable: model.acts === true && !unavailable,
+    slidable: model.slide === true && !unavailable,
+    icon: model.icon ?? iconFor(model.object),
+    object: model.object,
+  };
+}
