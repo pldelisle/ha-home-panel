@@ -119,6 +119,8 @@
 .app.gl .hp-glass,
 .app.gl .card {
   --hp-fill: var(--glass-fill);
+  /* what sits inside does not blur again, whichever way it takes the recipe: the class reads --glass-blur, the surfaces that keep their markup read this */
+  --m-bd: none;
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   box-shadow:
@@ -131,7 +133,9 @@
   box-shadow: none;
 }
 /* One blur per stack: a surface inside a surface tints and does not blur again. Inside one root the descendant selectors say it; across roots (a tile
-   element inside a card element) the surface's own `--hp-in-glass` reaches its descendants by inheritance and a style query reads it. */
+   element inside a card element) the surface's own `--hp-in-glass` reaches its descendants by inheritance and a style query reads it. Style queries on custom
+   properties are absent in Firefox, so there a surface inside another surface's shadow root may blur twice (the descendant selectors still hold in one root, and
+   `--m-bd: none` above holds for the surfaces that read tokens). */
 .app.gl .hp-glass .hp-glass,
 .app.gl .hp-glass .card,
 .app.gl .card .hp-glass,

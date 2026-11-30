@@ -189,16 +189,23 @@
 }
 /* Transparent cards (the setting, the panel's look before 2026-11) moves the content layer's glass tokens (src/ui/styles/glass.css) toward clear glass; here and not in the kit's sheet because an element has no host attribute for it, and it reads the tokens by inheritance, the owner's choice; it gives way to More Contrast and Reduce Transparency */
 @media not (prefers-contrast: more) {
-  @media not (prefers-reduced-transparency: reduce) {
-    .app.gl.gc {
-      --glass-fill: rgba(255, 255, 255, calc(0.14 * var(--g-m, 1)));
-      --glass-fill-strong: rgba(255, 255, 255, calc(0.4 * var(--g-m, 1)));
-      --glass-well-fill: rgba(255, 255, 255, calc(0.12 * var(--g-m, 1)));
-    }
-    .app.gl.gc[data-theme='dark'] {
-      --glass-fill: rgba(255, 255, 255, calc(0.06 * var(--g-m, 1)));
-      --glass-fill-strong: rgba(255, 255, 255, calc(0.16 * var(--g-m, 1)));
-      --glass-well-fill: rgba(255, 255, 255, calc(0.06 * var(--g-m, 1)));
-    }
+  .app.gl.gc {
+    --glass-fill: rgba(255, 255, 255, calc(0.14 * var(--g-m, 1)));
+    --glass-fill-strong: rgba(255, 255, 255, calc(0.4 * var(--g-m, 1)));
+    --glass-well-fill: rgba(255, 255, 255, calc(0.12 * var(--g-m, 1)));
+  }
+  .app.gl.gc[data-theme='dark'] {
+    --glass-fill: rgba(255, 255, 255, calc(0.06 * var(--g-m, 1)));
+    --glass-fill-strong: rgba(255, 255, 255, calc(0.16 * var(--g-m, 1)));
+    --glass-well-fill: rgba(255, 255, 255, calc(0.06 * var(--g-m, 1)));
+  }
+}
+/* after the block above, and a positive query: `not (prefers-reduced-transparency: reduce)` is false where the browser does not know the feature, which would switch the setting off there */
+@media (prefers-reduced-transparency: reduce) {
+  .app.gl.gc,
+  .app.gl.gc[data-theme='dark'] {
+    --glass-fill: var(--card);
+    --glass-fill-strong: var(--card);
+    --glass-well-fill: var(--card2);
   }
 }

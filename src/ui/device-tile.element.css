@@ -119,6 +119,10 @@
   /* the recipe's knobs do not inherit: the surface takes the host's by the keyword, so the tone and the wash the host's attributes set are the ones it paints (glass.css) */
   --hp-tone: inherit;
   --hp-wash: inherit;
+  /* the surface sets its own mirror from `--hp-tone` (glass.css), and on a level tile the host's tone is the fill's while the diagonal's is none: the fill reads the host's */
+  --hp-surface-tone: inherit;
+  /* the diagonal fades in and out with the state (`--hp-wash` is a registered percentage, so it animates) */
+  transition: --hp-wash var(--motion-fade-ms) var(--motion-fade);
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -468,6 +472,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .dt,
   .wash,
   .wash.fill {
     transition: none;

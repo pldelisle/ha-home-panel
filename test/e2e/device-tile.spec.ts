@@ -147,6 +147,10 @@ test.describe('the wash', () => {
     const [whole, part] = await Promise.all([t.boundingBox(), fill.boundingBox()]);
     expect(part!.width / whole!.width).toBeCloseTo(0.64, 1);
     expect(part!.x).toBeCloseTo(whole!.x, 0);
+    // the fill is painted in the tile's tone, not clear: the surface's own mirror must not reset the host's
+    expect(await fill.evaluate(el => getComputedStyle(el).backgroundColor)).not.toMatch(
+      /^(transparent|rgba\(0, 0, 0, 0\))$/,
+    );
   });
 
   test('takes the tone’s colour, and a tile that needs a look with no tone of its own takes the warning’s', async ({
