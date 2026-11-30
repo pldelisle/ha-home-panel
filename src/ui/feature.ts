@@ -25,6 +25,14 @@ export interface FeatureEnv {
   readonly rooms: readonly {readonly areaId: string; readonly name: string}[];
   /** Whether the Liquid Glass sidebar is drawn and lists the rooms, so Home draws no Rooms row (the one rule `renderRail` draws the sidebar's group by). */
   readonly sidebarRooms: boolean;
+  /** The subjects of the panel, in registry order: Home's room cards ask each for its chip and its capsule for a room (spec 30, A6). */
+  readonly features: readonly FeatureDescriptor[];
+}
+
+/** What a room card's capsule says and which kind of thing it is about (the shell draws the icon): "2 lights on", "Blinds closed", "Heating to 21°". */
+export interface RoomCapsuleFact {
+  kind: 'lights' | 'blinds' | 'heating';
+  label: string;
 }
 
 /** A subject's part of a room view (ADR 0039): which areas it has tiles in, and its tiles for one of them. */
@@ -35,6 +43,8 @@ export interface RoomPart {
   part(env: FeatureEnv, areaId: string): TemplateResult;
   /** A short reading for the room's header ("21°", "45 %"), or null; Climate fills it, the Air ticket will. */
   chip?(env: FeatureEnv, areaId: string): string | null;
+  /** One capsule for the room's card ("2 lights on", "Heating to 21°"), or null when the subject has nothing to say for the area; Lights and Climate fill it. */
+  capsule?(env: FeatureEnv, areaId: string): RoomCapsuleFact | null;
 }
 
 export interface FeatureDescriptor {

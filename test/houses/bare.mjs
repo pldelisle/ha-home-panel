@@ -48,7 +48,13 @@ b.add(
 
 export const {states, entities, devices, areas} = b.data;
 /** The house's `hass.config`: its zone and place (made up), which the clock markers and the weather read. */
-export const config = {time_zone: 'America/Toronto', latitude: 43.65, longitude: -79.38, country: 'CA'};
+export const config = {
+  time_zone: 'America/Toronto',
+  latitude: 43.65,
+  longitude: -79.38,
+  country: 'CA',
+  location_name: 'Maple House',
+};
 /** The signed-in user (an admin; the harness's `?admin=0` turns that off). */
 export const user = {name: 'Alex Example', is_admin: true};
 /** The services the house offers beyond Home Assistant's own. */

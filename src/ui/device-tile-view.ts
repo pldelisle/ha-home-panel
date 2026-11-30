@@ -51,6 +51,13 @@ export interface TileModel {
   slideLabel?: string;
   /** What a tap does, said after the kind line to a screen reader ("Opens the controls"); nothing when left out. */
   hint?: string;
+  /**
+   * A summary tile (Home's status view): a grey status line under the figure ("Salon 100% · Office 78%"), and the name beside the badge in place of under it.
+   * The line is said after the name and the figure, so a screen reader hears all the tile's words.
+   */
+  line?: string;
+  /** A plain `›` at the top right: the tile leads somewhere (a summary's tab). */
+  chevron?: boolean;
 }
 
 /** The model a subject passes; spec 31 names it so. */
@@ -73,6 +80,12 @@ export interface TileView {
   description: string;
   /** The slider's name: the owner's `slideLabel`, else the name. */
   sliderLabel: string;
+  /** A summary tile: its name sits beside the badge and a status line follows the figure. */
+  summary: boolean;
+  /** The summary's status line; empty with none, and while the device cannot be reached. */
+  line: string;
+  /** A `›` at the top right. */
+  chevron: boolean;
   tone: Tone;
   /** Active or in need of a look, and reachable: the wash shows. */
   lit: boolean;
@@ -142,11 +155,15 @@ export function tileView(model: TileModel, t: Translate): TileView {
         ? {shape: 'diagonal'}
         : {shape: 'fill', fraction: level};
   const kind = model.kind || (model.object ? t(kindMessage(model.object)) : '');
+  const line = unavailable ? '' : (model.line ?? '');
   return {
     kind,
     name: model.name,
     state,
-    label: `${model.name}, ${state}`,
+    label: [model.name, state, line].filter(Boolean).join(', '),
+    summary: !!model.line,
+    line,
+    chevron: model.chevron === true,
     description: [kind, model.hint].filter(Boolean).join('. '),
     sliderLabel: model.slideLabel || model.name,
     tone,

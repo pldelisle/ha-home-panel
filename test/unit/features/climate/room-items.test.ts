@@ -2,7 +2,12 @@
 // for the rules it does not exercise (two thermostats in one area, one in its device's area, none in an area, one that reads nothing).
 import {describe, expect, test} from 'vitest';
 import {readClimate} from '../../../../src/features/climate/inputs.ts';
-import {climateChip, climateItemsIn, climateRoomAreas} from '../../../../src/features/climate/room-items.ts';
+import {
+  climateCapsule,
+  climateChip,
+  climateItemsIn,
+  climateRoomAreas,
+} from '../../../../src/features/climate/room-items.ts';
 import {registriesOf} from '../../../../src/core/registry.ts';
 import {depsOf, fullHouse, houseOf, storeOf, type Language, type Player} from '../media/support.ts';
 import type {FakeHass} from '../../fake-hass.ts';
@@ -17,6 +22,7 @@ function roomOf(hass: FakeHass, config: object = {}, language: Language = 'en') 
     areas: climateRoomAreas(store.config, registries),
     items: (areaId: string) => climateItemsIn(inputs, areaId, registries, deps),
     chip: (areaId: string) => climateChip(inputs, areaId, registries, deps.fmt),
+    capsule: (areaId: string) => climateCapsule(inputs, areaId, registries, deps),
   };
 }
 const thermostat = (id: string, reading: number | null, row: Player[3] = {}): Player => [
@@ -93,5 +99,31 @@ describe('literal houses', () => {
     const room = roomOf(hass, rooms('den'));
     expect(room.items('den')).toMatchObject([{id: 'den', tone: 'bad'}]);
     expect(room.chip('den')).toBeNull();
+  });
+});
+
+describe('the heating capsule of a room card', () => {
+  test('a room that heats says so with the setpoint it heats to, in both languages', () => {
+    expect(roomOf(fullHouse).capsule('living_room')).toEqual({kind: 'heating', label: 'Heating to 21°'});
+    expect(roomOf(fullHouse, {}, 'fr').capsule('living_room')).toEqual({kind: 'heating', label: 'Chauffage à 21°'});
+  });
+
+  test('a room that holds a setpoint without heating says it holds it', () => {
+    expect(roomOf(fullHouse).capsule('office')).toEqual({kind: 'heating', label: 'Holding 21°'});
+  });
+
+  test('a room with no thermostat, or only one that is off, has no capsule', () => {
+    expect(roomOf(fullHouse).capsule('attic')).toBeNull();
+    const off = houseOf(
+      [['climate.den', 'off', {current_temperature: 19, temperature: 5}, {area_id: 'den'}]],
+      [],
+      AREAS,
+    );
+    expect(roomOf(off, rooms('den')).capsule('den')).toBeNull();
+  });
+
+  test('a thermostat that cannot be reached has none either', () => {
+    const lost = houseOf([thermostat('den', null, {area_id: 'den'})], [], AREAS);
+    expect(roomOf(lost, rooms('den')).capsule('den')).toBeNull();
   });
 });

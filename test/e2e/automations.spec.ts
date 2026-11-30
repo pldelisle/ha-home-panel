@@ -309,7 +309,11 @@ test.describe('the Automations pane on a phone', () => {
     const pane = house.root().locator('hp-automations-pane');
     await expect(pane.locator('hp-run-timeline + hp-automation-list')).toBeAttached();
     await expect(pane.locator('.augraph')).toHaveCount(0);
-    expect(house.chunkRequests, 'chunks asked for before a flow is opened').toEqual([]);
+    // Home's tiles ask for their object set; no library is asked for before a flow is opened
+    expect(
+      house.chunkRequests.filter(u => !/\/chunks\/objects-/.test(u)),
+      'chunks asked for before a flow is opened',
+    ).toEqual([]);
     await pane.locator('.aurow[data-au="front_door_light"]').click();
     const sheet = pane.locator('hp-sheet .sheet');
     await expect(sheet).toBeVisible();

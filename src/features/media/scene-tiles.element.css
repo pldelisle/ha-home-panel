@@ -97,6 +97,34 @@
   backdrop-filter: var(--m-bd);
   box-shadow: var(--m-edge);
 }
+/* Liquid Glass (spec 30 ticket A6, the sketch's scenes row): a small rounded-square badge, the name and when it last ran; a scene just run and a mode that is on
+   take a tint from the corner (the closed green and the house's colour), over the glass */
+.app.gl .scenetile {
+  grid-template-columns: 38px minmax(0, 1fr);
+  column-gap: 12px;
+  --hp-wash-layer: linear-gradient(135deg, var(--tint, transparent), transparent 78%);
+  background: var(--hp-wash-layer), var(--g-card);
+}
+.app.gl .scenetile .pic {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.app.gl .scene.active {
+  --tint: var(--tile-wash-ok);
+}
+.app.gl .mode.active {
+  --tint: var(--tile-wash-security);
+}
+.app.gl .scene.active .pic,
+.app.gl .mode.active .pic {
+  background: var(--tile-glow-ok);
+  color: var(--tile-ink);
+}
+.app.gl .mode.active .pic {
+  background: var(--tile-glow-security);
+}
 @media (prefers-reduced-transparency: reduce) {
   .app.gl .scenetile {
     -webkit-backdrop-filter: none;

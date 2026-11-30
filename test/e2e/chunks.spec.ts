@@ -1,4 +1,4 @@
-// The libraries are lazy chunks: the Home tab fetches none, the first tab that draws a chart fetches ApexCharts once, and
+// The libraries are lazy chunks: the Home tab fetches none (only the tiles' object set), the first tab that draws a chart fetches ApexCharts once, and
 // the Automations tab fetches Mermaid. `house.chunkRequests` lists what the panel asked for under chunks/ and
 // `house.chunks` what arrived, with its text, so a library is told by what is inside the chunk, not by a file name
 // (names carry a content hash).
@@ -13,6 +13,10 @@ const APEX = 'ApexCharts';
 const MERMAID = 'mermaidAPI';
 
 test.beforeEach(tabletOnly);
+
+// Home's summary tiles draw their objects, so Home asks for the object set (device-tile.spec.ts); what these tests are about is the libraries, which Home never asks for
+const OBJECTS = /\/chunks\/objects-/;
+const libraries = (house: House) => house.chunkRequests.filter(u => !OBJECTS.test(u));
 
 // the library's own <style id="apexcharts-css"> is in the shadow root, the panel's old #apexcss is not, and a tooltip that
 // has not been asked for is hidden (opacity 0 comes from the library's stylesheet only)
@@ -34,7 +38,7 @@ test.describe('lazy chunks', () => {
   test('the charts library is fetched when the Climate tab opens, not on Home', async ({house}) => {
     // four minutes pass on Home (the idle screen comes at five): a timer that fetched the library later would fire
     await house.clock.runFor(4 * 60_000);
-    expect(house.chunkRequests, 'chunks asked for on the Home tab').toEqual([]);
+    expect(libraries(house), 'chunks asked for on the Home tab').toEqual([]);
 
     await house.tab('climate');
     await expect.poll(() => house.chunksWith(APEX), 'chunks holding ApexCharts on the Climate tab').toHaveLength(1);
@@ -47,7 +51,7 @@ test.describe('lazy chunks', () => {
     await house.tab('weather');
     await expect(house.root().locator('hp-weather-detail hp-chart .apexcharts-canvas').first()).toBeVisible();
     await expect.poll(() => house.chunksWith(APEX)).toEqual([apex]);
-    expect(house.chunkRequests).toEqual([apex]);
+    expect(libraries(house)).toEqual([apex]);
   });
 
   test('the charts are styled by the library after the panel is rebuilt', async ({house}) => {
@@ -64,7 +68,7 @@ test.describe('lazy chunks', () => {
 
   test('the Weather tab, opened first, fetches the library and draws its charts', async ({house}) => {
     await house.clock.runFor(60_000);
-    expect(house.chunkRequests, 'chunks asked for on the Home tab').toEqual([]);
+    expect(libraries(house), 'chunks asked for on the Home tab').toEqual([]);
     await house.tab('weather');
     await expect.poll(() => house.chunksWith(APEX)).toHaveLength(1);
     // the seven-day chart, drawn in its own <hp-chart> once the library is there
@@ -122,7 +126,7 @@ test.describe('lazy chunks', () => {
   test('Mermaid is fetched when the Automations tab opens, not on Home', async ({house}) => {
     // four minutes pass on Home (the idle screen comes at five): a timer that fetched Mermaid later would fire
     await house.clock.runFor(4 * 60_000);
-    expect(house.chunkRequests, 'chunks asked for on the Home tab').toEqual([]);
+    expect(libraries(house), 'chunks asked for on the Home tab').toEqual([]);
 
     await house.tab('auto');
     await expect(house.root().locator('#pane-auto .augraph svg').first()).toBeVisible({timeout: 10_000});
@@ -159,7 +163,7 @@ test.describe('the Ask feature chunk', () => {
     await withAsk(house);
     // four minutes pass on Home with the button drawn: a timer or a subscription that fetched the feature would fire
     await house.clock.runFor(4 * 60_000);
-    expect(house.chunkRequests, 'chunks asked for on the Home tab, with the Ask button drawn').toEqual([]);
+    expect(libraries(house), 'chunks asked for on the Home tab, with the Ask button drawn').toEqual([]);
     // a tab with no chart: opening one does not fetch the feature either
     await house.tab('lights');
     await house.tab('home');

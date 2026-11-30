@@ -6,8 +6,11 @@ import {test, expect, phoneOnly, tabletOnly, type House} from './fixtures';
 import {FULL_CFG} from './houses';
 
 const tiles = (house: House) => house.root().locator('#htiles hp-glance-tile');
+// a tile is the kit's device tile in summary mode (ADR 0044): its name, its figure and its one button
 const tile = (house: House, key: string) =>
-  house.root().locator(`#htiles hp-glance-tile[data-key="${key}"] button.htile`);
+  house.root().locator(`#htiles hp-glance-tile[data-key="${key}"] hp-device-tile .tap`);
+const figure = (house: House, key: string) =>
+  house.root().locator(`#htiles hp-glance-tile[data-key="${key}"] hp-device-tile .state .now:not(.was)`);
 // the house with every subject, so all six tiles show
 test.use({houseOpts: {cfg: FULL_CFG}});
 
@@ -17,7 +20,7 @@ const nextFrames = (house: House) =>
 test.describe('the tiles', () => {
   test('are the six subjects in order, each with its figure', async ({house}) => {
     await house.tab('home');
-    await expect(tiles(house).locator('.lbl')).toHaveText([
+    await expect(tiles(house).locator('.name')).toHaveText([
       'Lights',
       'Climate',
       'Car',
@@ -26,15 +29,15 @@ test.describe('the tiles', () => {
       'Water heater',
     ]);
     await house.setState('sensor.fordpass_test_soc', {state: '64'});
-    await expect(tile(house, 'car').locator('.hv')).toHaveText('64%');
+    await expect(figure(house, 'car')).toHaveText('64%');
   });
 
   test('a thermostat change draws the Climate tile again and nothing else in the pane', async ({house}) => {
     await house.tab('home');
-    const before = await tile(house, 'climate').locator('.hv').textContent();
+    const before = await figure(house, 'climate').textContent();
     await house.mutations.reset();
     await house.setState('climate.living_room', {attributes: {current_temperature: 30}});
-    await expect(tile(house, 'climate').locator('.hv')).not.toHaveText(before ?? '');
+    await expect(figure(house, 'climate')).not.toHaveText(before ?? '');
     await nextFrames(house);
     expect(await house.mutations.count('hp-glance-tile[data-key="climate"]'), 'the Climate tile').toBeGreaterThan(0);
     const others =
@@ -52,7 +55,10 @@ test.describe('the tiles', () => {
 
 test('a tile is named without the "›" read aloud', async ({house}) => {
   await house.tab('home');
-  await expect(tile(house, 'lights').locator('.go')).toHaveAttribute('aria-hidden', 'true');
+  await expect(house.root().locator('#htiles hp-glance-tile[data-key="lights"] hp-device-tile .chev')).toHaveAttribute(
+    'aria-hidden',
+    'true',
+  );
   await expect(
     house
       .root()
@@ -63,8 +69,9 @@ test('a tile is named without the "›" read aloud', async ({house}) => {
 
 test('a tile’s chevron is a plain trailing "›" in the tertiary colour, with no box of its own', async ({house}) => {
   await house.tab('home');
-  const chevron = await tile(house, 'lights')
-    .locator('.go')
+  const chevron = await house
+    .root()
+    .locator('#htiles hp-glance-tile[data-key="lights"] hp-device-tile .chev')
     .evaluate(el => {
       const probe = document.createElement('span');
       probe.style.color = 'var(--fg3)';
@@ -178,6 +185,6 @@ test.describe('a car that reports after the first load', () => {
     await house.tab('home');
     await expect(tile(house, 'car')).toHaveCount(0);
     await house.setState('sensor.fordpass_test_soc', {state: '50'});
-    await expect(tile(house, 'car').locator('.hv')).toHaveText('50%');
+    await expect(figure(house, 'car')).toHaveText('50%');
   });
 });

@@ -6,9 +6,11 @@
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {Person} from '../../providers/people.ts';
 
-/** One person's chip: the name as the config gives it, and the word for where they are. */
+/** One person's chip: the name as the config gives it, its initial for an avatar, and the word for where they are. */
 export interface PersonChip {
   name: string;
+  /** The first letter of the name in capitals: the avatar's letter ("" for a name with none). */
+  initial: string;
   home: boolean;
   /** "home" or "away", lower case as the chip shows it. */
   state: string;
@@ -27,7 +29,12 @@ export function peopleModel(people: Person[], deps: {t: Translate}): PeopleViewM
   const {t} = deps;
   return {
     label: t('people.whosHome'),
-    chips: people.map(({name, home}) => ({name, home, state: t(home ? 'people.home' : 'people.away')})),
+    chips: people.map(({name, home}) => ({
+      name,
+      initial: [...name.trim()][0]?.toLocaleUpperCase() ?? '',
+      home,
+      state: t(home ? 'people.home' : 'people.away'),
+    })),
     hint: people.length ? null : t('people.noOneTracked'),
   };
 }

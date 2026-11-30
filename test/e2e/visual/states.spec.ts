@@ -254,7 +254,7 @@ test.describe('Status checks', () => {
     // the tiles' last lines are masked: CI drew their text a sub-pixel apart from one run to the next (#268), and the Home
     // baselines already show them; this one is about the popup, the pill and the Security card
     await expect(house.page).toHaveScreenshot('status-checks-tablet-light-en.png', {
-      mask: [house.root().locator('hp-glance-tile .hs')],
+      mask: [house.root().locator('hp-glance-tile .line')],
     });
   });
 });

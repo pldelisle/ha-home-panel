@@ -20,6 +20,19 @@ hp-home-pane {
   flex-direction: column;
   gap: 10px;
 }
+/* The status view's left column is up to 400 px (the sketch's boards 16 and 17; it was 340, `.pane-home` in tabs.css), and under Liquid Glass on a tablet the weather
+   card is a hero: the sky behind the sun line, the 92 px figure and the house at the foot of the card (spec 30 ticket A6). The sky is opaque, so the card
+   keeps the recipe's rim and lift and draws no blur, and its texts take the sky's ink (tokens.css, --hero-*). */
+.app.gl:not(.cp) .hwx {
+  --hp-fill: var(--hero-sky);
+  --fg: var(--hero-ink);
+  --fg2: var(--hero-ink-2);
+  color: var(--hero-ink);
+  padding-bottom: 8px;
+  overflow: hidden;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 /* smart stack (2.9.0), a card of its own: it takes whatever height the tiles beside it leave under the weather and Who's home, never more,
    so the row never grows for it (size containment); on a short card the footer line goes and the big numbers shrink */
 .hstk {
@@ -112,10 +125,40 @@ hp-home-pane {
 .hscenes[hidden] {
   display: none;
 }
+/* The Rooms section (spec 30 ticket A6): under the scenes row, across both columns, one room card for each room; the grid is the pane's and `<hp-room-cards>`
+   draws its cards straight into it */
+.hrc {
+  grid-column: 1/-1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.hrc-title {
+  margin: 4px 4px 0;
+  font-family: var(--f-num);
+  font-weight: var(--num-w);
+  font-size: calc(20px * var(--tx));
+  letter-spacing: -0.01em;
+}
+.hrc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px;
+}
+hp-room-cards {
+  display: contents;
+}
 .htiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
+}
+/* on a narrow tablet the right column is about 540 px: three tiles to a row would be 150 px each, too narrow for a name, a figure and a line, so they go two across */
+@media (max-width: 1100px) {
+  .htiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 /* the card's box is <hp-security-card>'s; its container takes no box of its own */
 #hsec {

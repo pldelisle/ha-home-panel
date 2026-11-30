@@ -79,14 +79,14 @@ test.describe('phone', () => {
     await expect(house.root().locator('.lcell.on[data-lsheet="kitchen"] .state:visible')).toHaveText('59%');
   });
 
-  test('the Home tile values are 24 px', async ({house}) => {
+  test('the Home tile values are one size, about 24 px', async ({house}) => {
     await house.tab('home');
     const sizes = await house
       .root()
-      .locator('.htile .hv')
-      .evaluateAll(es => es.map(e => getComputedStyle(e).fontSize));
-    expect(sizes.length).toBeGreaterThan(0);
-    expect(new Set(sizes)).toEqual(new Set(['24px']));
+      .locator('#htiles hp-device-tile .state .now')
+      .evaluateAll(es => es.map(e => Math.round(parseFloat(getComputedStyle(e).fontSize))));
+    expect(sizes).toHaveLength(6);
+    expect(new Set(sizes)).toEqual(new Set([24]));
   });
 });
 
@@ -94,16 +94,18 @@ test.describe('tablet', () => {
   test.beforeEach(tabletOnly);
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 
-  test('the Lights tile keeps its colour temperature; the Home tile values are 32 px', async ({house}) => {
+  test('the Lights tile keeps its colour temperature; the Home tile values are one size, about 28 px', async ({
+    house,
+  }) => {
     await house.tab('lights');
     await expect(house.root().locator('.lcell.on .kind:visible').first()).toContainText('2 of 3 on · 3000 K');
     await house.tab('home');
     const sizes = await house
       .root()
-      .locator('.htile .hv')
-      .evaluateAll(es => es.map(e => getComputedStyle(e).fontSize));
-    expect(sizes.length).toBeGreaterThan(0);
-    expect(new Set(sizes)).toEqual(new Set(['32px']));
+      .locator('#htiles hp-device-tile .state .now')
+      .evaluateAll(es => es.map(e => Math.round(parseFloat(getComputedStyle(e).fontSize))));
+    expect(sizes).toHaveLength(6);
+    expect(new Set(sizes)).toEqual(new Set([28]));
   });
 });
 

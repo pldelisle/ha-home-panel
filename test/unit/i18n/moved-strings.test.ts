@@ -112,7 +112,21 @@ describe.each([
   ['lights', 'lights.', ['src/features/lights/'], []],
   ['people', 'people.', ['src/features/people/'], []],
   ['stack', 'stack.', ['src/features/stack/'], []],
-  ['home', 'home.', ['src/shell/'], []],
+  // the room card's capsules (spec 30, A6) are new words of the redesign, not moved ones: the catalogs' own test covers their French
+  [
+    'home',
+    'home.',
+    ['src/shell/'],
+    [],
+    [
+      'home.room.blindsAt',
+      'home.room.blindsClosed',
+      'home.room.blindsOpen',
+      'home.room.heating',
+      'home.room.heatingNow',
+      'home.room.lightsOff',
+    ],
+  ],
   ['chart', 'chart.', ['src/ui/'], []],
   ['ranges', 'range.', ['src/ui/'], []],
   ['settings', 'settings.', ['src/shell/'], []],

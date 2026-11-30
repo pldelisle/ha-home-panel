@@ -631,6 +631,19 @@
   --glass-rim-ring: rgba(255, 255, 255, 0.12);
   --glass-lift-color: rgba(0, 0, 0, 0.6);
 }
+/* The weather hero's sky (spec 30 ticket A6, the sketch's weather card): a top-to-bottom gradient behind the temperature and the house, and the ink on it. The sky is
+   opaque, so the ink is chosen for the sky and not the wallpaper: dark on the light sky (6:1 or more at its bluest), light on the night sky. The curve of the hours and the
+   range bars of the days belong to the Weather tab's own hero; Home's card (the owner's status view of 2026-11-30) has none. */
+.app {
+  --hero-sky: linear-gradient(180deg, #7fb1e6 0%, #b8d6f2 55%, #e9e2d6 100%);
+  --hero-ink: #14202e;
+  --hero-ink-2: #243447;
+}
+.app[data-theme='dark'] {
+  --hero-sky: linear-gradient(180deg, #0f1730 0%, #1c2547 55%, #2a2433 100%);
+  --hero-ink: #f5f2ec;
+  --hero-ink-2: #d0cbc3;
+}
 @media (prefers-contrast: more) {
   .app {
     --glass-text-2: #403c38;

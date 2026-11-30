@@ -681,11 +681,11 @@ test.describe('Home’s tiles with no reading', () => {
     house,
   }) => {
     await house.tab('home');
-    const energy = house.root().locator('#htiles hp-glance-tile[data-key="energy"] button.htile');
-    await expect(energy.locator('.hv')).toHaveCount(0);
-    await expect(energy.locator('.hs').first()).toHaveText('No reading');
+    const energy = house.root().locator('#htiles hp-glance-tile[data-key="energy"] hp-device-tile');
+    await expect(energy.locator('.line')).toHaveText(/^No reading/);
+    await expect(energy.locator('.state .now')).toHaveText('');
     await house.setState('sensor.house_power', {state: '850', attributes: {unit_of_measurement: 'W'}});
-    await expect(energy.locator('.hv')).toBeVisible();
+    await expect(energy.locator('.state .now')).not.toHaveText('');
   });
 });
 

@@ -231,6 +231,24 @@
   text-align: left;
   cursor: pointer;
 }
+/* Liquid Glass (spec 30 ticket A6, the sketch's status view): the rows are wells, and a row that says something wears its tone's tint from the corner, the one
+   the Security tab's tiles wear (`sensorTile`): closed green, open orange, motion the security colour; a sensor at rest is a plain well. The word says it first. */
+:host([glass]) .hsen {
+  background: var(--g-tile);
+  box-shadow: none;
+}
+:host([glass]) .hsen[data-tint] {
+  background: linear-gradient(135deg, var(--tint), transparent 80%), var(--g-tile);
+}
+:host([glass]) .hsen[data-tint='ok'] {
+  --tint: var(--tile-wash-ok);
+}
+:host([glass]) .hsen[data-tint='warn'] {
+  --tint: var(--tile-wash-warn);
+}
+:host([glass]) .hsen[data-tint='security'] {
+  --tint: var(--tile-wash-security);
+}
 .hsen:focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);

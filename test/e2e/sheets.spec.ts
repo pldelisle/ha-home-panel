@@ -100,7 +100,7 @@ test('on a phone the energy tile opens a sheet over the page, and Escape closes 
   expect(await focused(house)).toBe('button.icon.close');
   await house.page.keyboard.press('Escape');
   await expect(energySheet(house)).toBeHidden();
-  expect(await focused(house)).toBe('button.htile[energy]');
+  expect(await focused(house)).toBe('button.tap');
 });
 
 test('a tap on the scrim and the Close button close a phone sheet', async ({house}) => {

@@ -17,6 +17,17 @@ const colour = (house: House, selector: string) =>
     .locator(selector)
     .evaluate(e => getComputedStyle(e).color);
 
+// a section's colour on its Home tile: the glow token the tile's tone is made of (a summary tile's icon is drawn in the ink, its tone is the glow and the wash)
+const glow = (house: House, name: string) =>
+  house.root().evaluate((panel, name) => {
+    const probe = document.createElement('span');
+    probe.style.color = `var(--tile-glow-${name})`;
+    panel.shadowRoot!.querySelector('.app')!.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  }, name);
+
 test.describe('the sidebar on the tablet', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 
@@ -98,15 +109,12 @@ test.describe('the sidebar on the tablet', () => {
     await expect.poll(async () => (await rail(house).boundingBox())?.width).toBe(280);
   });
 
-  test('the open row takes its section colour: the colour of its icon on its Home card', async ({house}) => {
+  test('the open row takes its section colour: the colour of its tone on its Home tile', async ({house}) => {
     tabletOnly();
     await house.tab('home');
     for (const key of ['lights', 'climate'])
-      await expect(house.root().locator(`#htiles hp-glance-tile[data-key="${key}"] button.htile`)).toBeVisible();
-    const card = {
-      lights: await colour(house, '#htiles hp-glance-tile[data-key="lights"] .hh > span:first-child'),
-      climate: await colour(house, '#htiles hp-glance-tile[data-key="climate"] .hh > span:first-child'),
-    };
+      await expect(house.root().locator(`#htiles hp-glance-tile[data-key="${key}"] hp-device-tile .tap`)).toBeVisible();
+    const card = {lights: await glow(house, 'light'), climate: await glow(house, 'heat')};
     for (const key of ['lights', 'climate'] as const) {
       await house.root().locator(`[data-tab="${key}"]`).click();
       const open = `#rail [data-tab="${key}"][aria-selected="true"]`;
@@ -156,13 +164,22 @@ test.describe('the sidebar on the tablet', () => {
 test.describe('the sidebar, dark', () => {
   test.use({houseOpts: {cfg: FULL_CFG, theme: 'dark', time: AFTERNOON, frozen: true}});
 
-  test('the open row icon is exactly the colour of its icon on its Home card', async ({house}) => {
+  test('the open row icon is the colour of its tone on its Home tile, softened', async ({house}) => {
     tabletOnly();
     await house.tab('home');
-    const card = await colour(house, '#htiles hp-glance-tile[data-key="lights"] .hh > span:first-child');
+    const card = await glow(house, 'light');
     await house.root().locator('[data-tab="lights"]').click();
     await expect(house.root().locator('#rail [data-tab="lights"][aria-selected="true"]')).toBeVisible();
-    expect(await colour(house, '#rail [data-tab="lights"] svg')).toBe(card);
+    // the icon is the section's tone pulled toward the text for contrast, so it is nearer the tone than the ink
+    const rgb = (c: string) =>
+      c
+        .match(/[\d.]+/g)!
+        .slice(0, 3)
+        .map(Number);
+    const distance = (a: string, b: string) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
+    const icon = await colour(house, '#rail [data-tab="lights"] svg');
+    expect(icon).not.toBe('rgb(245, 242, 236)');
+    expect(distance(icon, card)).toBeLessThan(distance(icon, 'rgb(245, 242, 236)'));
   });
 });
 

@@ -153,7 +153,7 @@
 /* Home pane: weather and house left, six tiles and two cards right */
 .pane-home {
   display: grid;
-  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
   gap: 16px;
   align-items: stretch;
 }

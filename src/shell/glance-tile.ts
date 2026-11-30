@@ -1,22 +1,22 @@
-// <hp-glance-tile>: one at-a-glance tile of the Home pane: the feature's icon and label, a big figure and a line, as the feature's
-// `glance` reader worded them; a tap shows the feature's tab, or on a phone opens the sheet the tile names.
-// Pattern: humble object (Meszaros, xUnit Test Patterns) over a `GlanceView` (spec 24): six readers, one tile, so the tiles stay alike;
+// <hp-glance-tile>: one at-a-glance tile of the Home pane, a summary of one subject: its icon and name, a big figure and a line, as the feature's `glance`
+// reader worded them, drawn by the kit's `<hp-device-tile>` (spec 30 ticket A6, ADR 0044); a tap shows the feature's tab, or on a phone opens the sheet the tile names.
+// Pattern: humble object (Meszaros, xUnit Test Patterns) over a `GlanceView` (spec 24) and `glanceTileModel`: six readers, one tile, so the tiles stay alike;
 // each tile subscribes to its own source's ids (ADR 0012), so a thermostat draws the Climate tile again and no other. Draws nothing where its reader says null.
-// Must not: word anything (the reader does), load (the pane hands the history), or open a sheet or a tab itself (it asks, with an event).
+// Must not: word anything (the reader does), load (the pane hands the history), style the device tile (it passes a model), or open a sheet or a tab itself (it asks, with an event).
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import tileOwn from './glance-tile.element.css?inline';
+import {glanceTileModel} from './glance-tile-model.ts';
 import type {GlanceDeps, GlanceSource} from './home-tiles.ts';
 import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {SheetRequestEvent, TabSelectEvent} from '../ui/events.ts';
 import type {GlanceView} from '../ui/glance.ts';
-import {ico} from '../ui/icons.ts';
-import {lens} from '../ui/lens.ts';
+import '../ui/device-tile.ts'; // defines <hp-device-tile>
 import {common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 
 export class GlanceTile extends LitElement {
-  // The element's own rules, its `:host` and the tile with its parts, are in glance-tile.element.css.
+  // The element's own rules, its `:host` and the box the tile fills, are in glance-tile.element.css.
   static override styles = [common, unsafeCSS(forShadow(tileOwn))];
   static override properties = {
     source: {attribute: false},
@@ -68,19 +68,24 @@ export class GlanceTile extends LitElement {
   protected override render() {
     const view = this.view;
     if (!view) return nothing;
-    return html`<button
-        type="button"
-        class="htile${view.charging ? ' chg' : ''}"
-        data-pane=${view.go.tab}
-        data-opens=${this.phoneSheet ?? nothing}
-        @click=${this.onTap}
-      >
-        <span class="hh"
-          ><span style="color:${view.color}">${ico(view.icon, 22)}</span><span class="lbl">${view.label}</span
-          ><span class="go" aria-hidden="true">›</span></span
-        ><span class=${view.missing ? 'hs' : 'hv num'}>${view.value}</span><span class="hs">${view.line}</span>
-      </button>
-      ${lens}`;
+    const m = glanceTileModel(view);
+    // the device tile's own tap is the button; the tap it says is caught here, the one place that knows where a tile leads
+    return html`<hp-device-tile
+      class="htile"
+      .name=${m.name}
+      .state=${m.state}
+      .line=${m.line}
+      .icon=${m.icon}
+      .tone=${m.tone ?? 'neutral'}
+      .object=${m.object}
+      ?washed=${m.washed}
+      ?active=${m.active}
+      ?acts=${m.acts}
+      ?chevron=${m.chevron}
+      data-pane=${view.go.tab}
+      data-opens=${this.phoneSheet ?? nothing}
+      @tile-tap=${this.onTap}
+    ></hp-device-tile>`;
   }
 }
 

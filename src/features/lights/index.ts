@@ -1,11 +1,12 @@
 // lightsFeature: the descriptor of the Lights subject, which the registry lists and the shell draws the rail, the phone's bar and the pane from.
 // Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data and one `pane` template, and its element is
 // linked by importing this module. Lights sits on the phone's bar, so the More sheet never lists it and it has no summary. The pane
-// binds the room whose sheet is open to the sheet host's answer (ADR 0021). Its `room` part is the Lights tiles of a room view (ADR 0039).
+// binds the room whose sheet is open to the sheet host's answer (ADR 0021). Its `room` part is the Lights tiles of a room view (ADR 0039) and the lights capsule of the room's card (spec 30, A6).
 // It re-exports `glance`, the Home pane's tile reader (glance.ts, #267), and the ids that tile subscribes to (#268).
 // Must not: draw or hold state, import another feature, or read an entity itself.
 import {html} from 'lit';
 import {lightRoomAreas} from './model.ts';
+import {lightsCapsule} from './room-capsule.ts';
 import {ROOM_SHEET, roomKeyOf} from './sheets.ts';
 import './lights-pane.ts'; // defines <hp-lights-pane>
 import './lights-room.ts'; // defines <hp-lights-room>
@@ -32,6 +33,18 @@ export const lightsFeature: FeatureDescriptor = {
       return hass ? lightRoomAreas(lightAreas(hass.states, registriesOf(hass), store.names, store.config)) : [];
     },
     part: (_env, areaId) => html`<hp-lights-room .areaId=${areaId}></hp-lights-room>`,
+    // the room card's capsule: how many of the area's lights are on
+    capsule: ({store}, areaId) => {
+      const {hass} = store;
+      return hass
+        ? lightsCapsule(
+            lightAreas(hass.states, registriesOf(hass), store.names, store.config),
+            hass.states,
+            areaId,
+            store.t,
+          )
+        : null;
+    },
   },
 };
 export {glance} from './glance.ts';
