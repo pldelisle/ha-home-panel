@@ -33,17 +33,17 @@ export const lightsFeature: FeatureDescriptor = {
       return hass ? lightRoomAreas(lightAreas(hass.states, registriesOf(hass), store.names, store.config)) : [];
     },
     part: (_env, areaId) => html`<hp-lights-room .areaId=${areaId}></hp-lights-room>`,
-    // the room card's capsule: how many of the area's lights are on
-    capsule: ({store}, areaId) => {
+    // the room cards' capsules: how many of each area's lights are on, the Lights tab's tiles read once for all the cards
+    capsules: ({store}, areaIds) => {
       const {hass} = store;
-      return hass
-        ? lightsCapsule(
-            lightAreas(hass.states, registriesOf(hass), store.names, store.config),
-            hass.states,
-            areaId,
-            store.t,
-          )
-        : null;
+      if (!hass) return new Map();
+      const tiles = lightAreas(hass.states, registriesOf(hass), store.names, store.config);
+      return new Map(
+        areaIds.flatMap(areaId => {
+          const fact = lightsCapsule(tiles, hass.states, areaId, store.t);
+          return fact ? [[areaId, fact] as const] : [];
+        }),
+      );
     },
   },
 };

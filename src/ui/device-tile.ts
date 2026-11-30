@@ -64,6 +64,7 @@ export class HpDeviceTile extends LitElement {
     slide: {type: Boolean, reflect: true},
     slideLabel: {},
     hint: {},
+    summary: {type: Boolean},
     line: {},
     chevron: {type: Boolean},
   };
@@ -96,7 +97,9 @@ export class HpDeviceTile extends LitElement {
   declare slideLabel: string | undefined;
   /** What a tap does, read after the kind line ("Opens the controls"). */
   declare hint: string | undefined;
-  /** A summary tile's grey status line under the figure; the name then sits beside the badge. */
+  /** A summary tile (Home's status view): the name sits beside the badge and the figure is larger. */
+  declare summary: boolean;
+  /** A summary tile's grey status line under the figure. */
   declare line: string | undefined;
   /** A plain `›` at the top right, for a tile that leads to a tab. */
   declare chevron: boolean;
@@ -137,6 +140,7 @@ export class HpDeviceTile extends LitElement {
     this.acts = false;
     this.slide = false;
     this.chevron = false;
+    this.summary = false;
   }
 
   private get words(): Translate {
@@ -161,6 +165,7 @@ export class HpDeviceTile extends LitElement {
         slide: this.slide,
         slideLabel: this.slideLabel,
         hint: this.hint,
+        summary: this.summary,
         line: this.line,
         chevron: this.chevron,
       },

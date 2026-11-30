@@ -4,7 +4,7 @@ import {describe, expect, test} from 'vitest';
 import type {FeatureDescriptor, FeatureEnv, RoomCapsuleFact} from '../../../src/ui/feature.ts';
 import type {RoomIcon} from '../../../src/core/room-icons.ts';
 import {createMessages} from '../../../src/core/i18n/messages.ts';
-import {roomCardView} from '../../../src/shell/room-card-view.ts';
+import {roomCardViews} from '../../../src/shell/room-card-view.ts';
 
 const {t} = createMessages({language: 'en', tag: 'en-CA'});
 const cover = (id: string, state: string, attributes: object): [string, object] => [
@@ -20,6 +20,7 @@ const feature = (
   available?: boolean,
   areas: readonly string[] = ['living_room', 'bedroom'],
   capsule?: (areaId: string) => RoomCapsuleFact | null,
+  asked?: string[][],
 ): FeatureDescriptor =>
   ({
     key,
@@ -28,7 +29,12 @@ const feature = (
       areas: () => areas,
       part: () => ({}) as never,
       chip: chip && ((_env: FeatureEnv, id: string) => chip(id)),
-      capsule: capsule && ((_env: FeatureEnv, id: string) => capsule(id)),
+      capsules:
+        capsule &&
+        ((_env: FeatureEnv, ids: readonly string[]) => {
+          asked?.push([...ids]);
+          return new Map(ids.flatMap(id => (capsule(id) ? [[id, capsule(id)!] as const] : [])));
+        }),
     },
   }) as unknown as FeatureDescriptor;
 const registries = {
@@ -49,9 +55,9 @@ const view = (
   features: FeatureDescriptor[],
   rooms: {climate: string; image: string | null; explicitIcon?: RoomIcon | null}[] = [],
   on: FeatureEnv = env,
-) => roomCardView({areaId, name}, features, on, rooms, registries);
+) => roomCardViews([{areaId, name}], features, on, rooms, registries)[0];
 
-describe('roomCardView', () => {
+describe('roomCardViews', () => {
   test('is the room’s name, its icon guessed from the name and its area', () => {
     expect(view('bedroom', 'Chambre', [])).toMatchObject({areaId: 'bedroom', name: 'Chambre', icon: 'bed'});
     expect(view('attic', 'Attic', [])).toMatchObject({icon: 'house'});
@@ -117,5 +123,28 @@ describe('roomCardView', () => {
   test('a store before its first states has no blinds, and a subject with no capsule adds none', () => {
     const early = {room: null, store: {t, hass: undefined}} as unknown as FeatureEnv;
     expect(view('living_room', 'Living room', [feature('lights')], [], early).capsules).toEqual([]);
+  });
+
+  test('asks each subject once for the whole render, with the areas it lists, and reads no room twice', () => {
+    const asked: string[][] = [];
+    const features = [
+      feature(
+        'lights',
+        undefined,
+        undefined,
+        ['living_room', 'bedroom'],
+        () => ({kind: 'lights', label: '1 light on'}),
+        asked,
+      ),
+      feature('air', undefined, undefined, ['bedroom']),
+    ];
+    const rooms = [
+      {areaId: 'living_room', name: 'Living room'},
+      {areaId: 'bedroom', name: 'Bedroom'},
+      {areaId: 'attic', name: 'Attic'},
+    ];
+    const views = roomCardViews(rooms, features, env, [], registries);
+    expect(asked).toEqual([['living_room', 'bedroom']]);
+    expect(views.map(v => v.capsules.length)).toEqual([1, 1, 0]);
   });
 });

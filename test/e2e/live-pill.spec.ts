@@ -3,7 +3,7 @@
 // State changes go through the harness, the way Home Assistant hands the panel a new hass.
 // Test titles start with the check's number in docs/specs/01-playwright-test.md.
 import type {Locator} from '@playwright/test';
-import {test, expect, expectCall, type House} from './fixtures';
+import {test, expect, expectCall, isPhone, type House} from './fixtures';
 import {FULL_CFG} from './houses';
 import {pill, stopCharging, openFrontDoor, openPopup} from './live';
 
@@ -101,7 +101,10 @@ const expectSolidWhenReduced = async (house: House, main: Locator) => {
   await expect(main).toHaveCount(1);
   const glass = await main.evaluate(e => getComputedStyle(e).backgroundColor);
   expect(glass).not.toMatch(OPAQUE); // see-through
-  expect(await main.evaluate(e => getComputedStyle(e).backdropFilter)).not.toBe('none');
+  // a tablet's pill sits in the header's glass bar, which blurs for it (its own blur is off there); a phone's pill blurs on its own
+  const blur = await main.evaluate(e => getComputedStyle(e).backdropFilter);
+  if (isPhone(house)) expect(blur).not.toBe('none');
+  else expect(blur).toBe('none');
   await reduceTransparency(house);
   await expect(main).toHaveCSS('backdrop-filter', 'none');
   await expect(main).toHaveCSS('background-color', OPAQUE);

@@ -119,6 +119,8 @@ describe.each([
     ['src/shell/'],
     [],
     [
+      'home.header.lightsOff',
+      'home.header.power',
       'home.room.blindsAt',
       'home.room.blindsClosed',
       'home.room.blindsOpen',

@@ -20,16 +20,23 @@ export interface Blinds {
 const openness = (position: number | null, state: string): number =>
   position !== null ? Math.min(100, Math.max(0, position)) : state === 'closed' ? 0 : 100;
 
-/** The area's blinds, or null when it has none (a blind with no area is in no room; one that is unavailable is left out). */
-export function blindsIn(states: HassEntities, registries: Registries, areaId: string): Blinds | null {
-  const open: number[] = [];
-  for (const [id, state] of Object.entries(states)) {
-    if (!id.startsWith('cover.') || !(BLIND_CLASSES as readonly unknown[]).includes(state.attributes.device_class))
-      continue;
-    if (!isAvailable(state) || areaOf(id, registries) !== areaId) continue;
-    open.push(openness(numberAttributeOf(states, id, 'current_position'), state.state));
+/** The blinds of every area at once, one walk of the states: an area with none is not in the map (a blind with no area is in no room; one that is unavailable is left out). */
+export function blindsByArea(states: HassEntities, registries: Registries): ReadonlyMap<string, Blinds> {
+  const open = new Map<string, number[]>();
+  for (const id of blindIds(states)) {
+    const state = states[id];
+    const areaId = areaOf(id, registries);
+    if (!isAvailable(state) || !areaId) continue;
+    const list = open.get(areaId) ?? [];
+    list.push(openness(numberAttributeOf(states, id, 'current_position'), state.state));
+    open.set(areaId, list);
   }
-  return open.length ? {count: open.length, open: Math.round(open.reduce((sum, v) => sum + v, 0) / open.length)} : null;
+  return new Map(
+    [...open].map(([areaId, list]) => [
+      areaId,
+      {count: list.length, open: Math.round(list.reduce((sum, v) => sum + v, 0) / list.length)},
+    ]),
+  );
 }
 
 /** The entity ids of every blind of the house, so a reader's store tells it when one moves: a walk of the states' keys, since which covers are blinds is the answer. */

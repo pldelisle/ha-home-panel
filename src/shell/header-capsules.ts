@@ -28,7 +28,14 @@ export class HeaderCapsules extends LitElement {
       capsules,
       capsule => capsule.key,
       capsule =>
-        html`<button type="button" class="hcap" data-key=${capsule.key} data-go=${capsule.tab} @click=${this.open}>
+        html`<button
+          type="button"
+          class="hcap"
+          aria-label=${capsule.name}
+          data-key=${capsule.key}
+          data-go=${capsule.tab}
+          @click=${this.open}
+        >
           ${ico(capsule.icon, 16)}<span>${capsule.label}</span>
         </button>`,
     )}`;

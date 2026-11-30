@@ -45,8 +45,11 @@ export interface RoomPart {
   shown?(env: FeatureEnv): boolean;
   /** A short reading for the room's header ("21°", "45 %"), or null; Climate fills it, the Air ticket will. */
   chip?(env: FeatureEnv, areaId: string): string | null;
-  /** One capsule for the room's card ("2 lights on", "Heating to 21°"), or null when the subject has nothing to say for the area; Lights and Climate fill it. */
-  capsule?(env: FeatureEnv, areaId: string): RoomCapsuleFact | null;
+  /**
+   * The capsule of each room's card ("2 lights on", "Heating to 21°") for the areas asked, as a map by area id with no entry for an area the subject has nothing to say about;
+   * asked once for all the cards of a render, so a subject reads the house once and not once for each room. Lights and Climate fill it.
+   */
+  capsules?(env: FeatureEnv, areaIds: readonly string[]): ReadonlyMap<string, RoomCapsuleFact>;
 }
 
 export interface FeatureDescriptor {

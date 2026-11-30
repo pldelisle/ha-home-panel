@@ -40,6 +40,8 @@ export const fr: Record<MessageKey, string> = {
   'home.outside': '{n}° dehors',
   'home.attention': '{n, plural, one {# élément à vérifier} other {# éléments à vérifier}}',
   'home.clock.updated': 'Mis à jour à {time}',
+  'home.header.lightsOff': 'Lumières éteintes',
+  'home.header.power': 'Puissance de la maison, {power}',
   'home.room.lightsOff': 'Lumières éteintes',
   'home.room.heating': 'Chauffage à {n}°',
   'home.room.heatingNow': 'Chauffage en marche',

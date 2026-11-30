@@ -4,6 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, tabletOnly, phoneOnly, fontsLoaded} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
+import {pill} from './live';
 
 test.beforeEach(({house}) => fontsLoaded(house));
 
@@ -20,6 +21,15 @@ test.describe('the full house on a tablet', () => {
       await expect(tile.locator('.dt-foot .state')).toBeVisible();
       await expect(tile.locator('.chev')).toBeVisible();
     }
+  });
+
+  test('a tap on a tile’s chevron is a tap on the tile: it shows the tab', async ({house}) => {
+    await house.tab('home');
+    const chevron = house.root().locator('#htiles hp-glance-tile[data-key="climate"] hp-device-tile .chev');
+    await expect(chevron).toBeVisible();
+    // the press goes through the chevron to the tile's tap beneath it (the chevron is a drawing), so the hit target is the tap and not the chevron: the click is forced to the chevron's place
+    await chevron.click({force: true});
+    await expect(house.root().locator('#pane-climate')).toBeVisible();
   });
 
   test('the weather card is a hero on a sky, and its figure is large', async ({house}) => {
@@ -73,6 +83,28 @@ test.describe('the header bar on a wide tablet', () => {
     await expect(house.root().locator('#pane-lights')).toBeVisible();
   });
 
+  test('blurs once: the bar’s glass blurs, and nothing in the bar blurs again', async ({house}) => {
+    await house.page.setViewportSize({width: 1440, height: 900});
+    await house.tab('home');
+    await expect(pill(house)).toBeVisible(); // the car charges in this house: the pill is in the bar
+    const {bar, again} = await house.page.evaluate(() => {
+      const head = document.querySelector('home-panel')!.shadowRoot!.querySelector('.head.bar')!;
+      const again: string[] = [];
+      const visit = (root: ParentNode) => {
+        for (const el of root.querySelectorAll('*')) {
+          if (el.matches('.pop, hp-settings-popup, hp-status-popup')) continue; // the popups hang below the bar and blur on their own
+          const filter = getComputedStyle(el).backdropFilter;
+          if (filter && filter !== 'none') again.push(`${el.localName}.${el.className}`);
+          if (el.shadowRoot) visit(el.shadowRoot);
+        }
+      };
+      visit(head);
+      return {bar: getComputedStyle(head, '::before').backdropFilter, again};
+    });
+    expect(bar).toContain('blur(');
+    expect(again).toEqual([]);
+  });
+
   test('at 1180 px the capsules give way and the greeting, the people and the clock stay on one row', async ({
     house,
   }) => {
@@ -99,10 +131,37 @@ test.describe('on a phone', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
   test.beforeEach(() => phoneOnly());
 
+  test('the tiles draw no chevron, as before: the whole card is the target', async ({house}) => {
+    await house.tab('home');
+    await expect(house.root().locator('#htiles hp-glance-tile hp-device-tile').first()).toBeVisible();
+    await expect(house.root().locator('#htiles hp-device-tile .chev').first()).toBeHidden();
+  });
+
   test('Home has no bar, no capsules and no Rooms section', async ({house}) => {
     await house.tab('home');
     await expect(house.root().locator('.head.bar')).toHaveCount(0);
     await expect(house.root().locator('.hcap')).toHaveCount(0);
     await expect(house.root().locator('#hroomcards')).toHaveCount(0);
+  });
+});
+
+// Material keeps the layout it had: no chevron on a tile (the state layer says it is tappable, #468), the left column 340 px and three tiles to a row at 1024 px
+test.describe('Material on a tablet', () => {
+  test.use({
+    viewport: {width: 1024, height: 768},
+    houseOpts: {cfg: FULL_CFG, design: 'material', time: AFTERNOON, frozen: true},
+  });
+  test.beforeEach(() => tabletOnly());
+
+  test('the tiles draw no chevron, the left column is 340 px and the tiles are three across', async ({house}) => {
+    await house.tab('home');
+    await expect(house.root().locator('#htiles hp-device-tile .chev').first()).toBeHidden();
+    const left = await house.root().locator('#pane-home .hleft').boundingBox();
+    expect(Math.round(left!.width)).toBe(340);
+    const columns = await house
+      .root()
+      .locator('#htiles')
+      .evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    expect(columns).toBe(3);
   });
 });

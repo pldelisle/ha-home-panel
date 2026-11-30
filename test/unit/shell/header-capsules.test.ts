@@ -19,12 +19,16 @@ describe('headerCapsules', () => {
     expect(capsules[1]).toMatchObject({icon: 'bolt', tab: 'energy'});
     // the formatter's space before the unit is a no-break one
     expect(capsules[1].label.replace(/\s/g, ' ')).toBe('3.2 kW');
+    // the power says what it is to a screen reader; the lights already do
+    expect(capsules[1].name.replace(/\s/g, ' ')).toBe('House power, 3.2 kW');
+    expect(capsules[0].name).toBe(capsules[0].label);
   });
 
   test('speak French with the decimal comma', () => {
     const [lights, energy] = headerCapsules(french);
     expect(lights.label).toMatch(/allumée/);
     expect(energy.label.replace(/\s/g, ' ')).toBe('3,2 kW');
+    expect(energy.name.replace(/\s/g, ' ')).toBe('Puissance de la maison, 3,2 kW');
   });
 
   test('lights that are all off say so, and a grid that reads nothing leaves its capsule out', () => {

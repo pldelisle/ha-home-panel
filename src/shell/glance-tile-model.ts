@@ -41,6 +41,7 @@ export function glanceTileModel(view: GlanceView): TileModel {
     object: look?.object,
     washed: look !== undefined,
     active: view.charging === true,
+    summary: true,
     chevron: true,
     acts: true,
   };

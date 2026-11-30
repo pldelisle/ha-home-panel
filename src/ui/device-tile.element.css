@@ -327,6 +327,19 @@
   font-size: calc(20px * var(--tx));
   line-height: 1;
 }
+/* the chevron is only a drawing: a tap on it is the tile's, so the aside that holds it (z 3, above the tap) lets the press through to the tap beneath;
+   the owner's own controls in the aside's slot keep theirs */
+.sum .aside {
+  pointer-events: none;
+}
+.sum .aside ::slotted(*) {
+  pointer-events: auto;
+}
+/* a phone and Material draw no chevron: the whole card is the target there, as the tiles were before (#468) */
+:host([compact]) .chev,
+:host([design='material']) .chev {
+  display: none;
+}
 
 /* a new state fades in over the one it replaces, which fades out where it was; Reduce Motion swaps them */
 .state .now {

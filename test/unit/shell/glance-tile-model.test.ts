@@ -21,6 +21,7 @@ describe('glanceTileModel', () => {
       state: '4 on',
       line: 'Kitchen 59% · Office 78%',
       icon: 'bulb',
+      summary: true,
       chevron: true,
       acts: true,
     });

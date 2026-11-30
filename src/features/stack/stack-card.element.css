@@ -312,16 +312,16 @@
   background: linear-gradient(135deg, var(--tile-wash-ok), transparent 78%), var(--g-tile);
 }
 :host([glass]) .sp b {
-  font-size: 17px;
+  font-size: calc(17px * var(--tx));
   font-weight: 800;
 }
 :host([glass]) .sp small {
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--tx));
 }
 :host([glass]) .sav {
   width: 52px;
   height: 52px;
-  font-size: 20px;
+  font-size: calc(20px * var(--tx));
   font-weight: 800;
 }
 :host([glass]) .sp.home .sav {
@@ -331,7 +331,7 @@
     0 0 0 4.5px var(--tile-glow-ok);
 }
 :host([glass]) .stag {
-  font-size: 13px;
+  font-size: calc(13px * var(--tx));
   padding: 5px 12px;
 }
 :host .sev {

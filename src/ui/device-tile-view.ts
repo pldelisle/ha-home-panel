@@ -51,9 +51,10 @@ export interface TileModel {
   slideLabel?: string;
   /** What a tap does, said after the kind line to a screen reader ("Opens the controls"); nothing when left out. */
   hint?: string;
+  /** A summary tile (Home's status view): the name sits beside the badge in place of under it, and the figure is larger. Said by the owner of the tile, not guessed from its line. */
+  summary?: boolean;
   /**
-   * A summary tile (Home's status view): a grey status line under the figure ("Salon 100% · Office 78%"), and the name beside the badge in place of under it.
-   * The line is said after the name and the figure, so a screen reader hears all the tile's words.
+   * A summary tile's grey status line under the figure ("Salon 100% · Office 78%"). It is said after the name and the figure, so a screen reader hears all the tile's words.
    */
   line?: string;
   /** A plain `›` at the top right: the tile leads somewhere (a summary's tab). */
@@ -161,7 +162,7 @@ export function tileView(model: TileModel, t: Translate): TileView {
     name: model.name,
     state,
     label: [model.name, state, line].filter(Boolean).join(', '),
-    summary: !!model.line,
+    summary: model.summary === true,
     line,
     chevron: model.chevron === true,
     description: [kind, model.hint].filter(Boolean).join('. '),

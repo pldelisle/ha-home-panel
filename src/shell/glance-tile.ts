@@ -74,6 +74,7 @@ export class GlanceTile extends LitElement {
       class="htile"
       .name=${m.name}
       .state=${m.state}
+      ?summary=${m.summary}
       .line=${m.line}
       .icon=${m.icon}
       .tone=${m.tone ?? 'neutral'}

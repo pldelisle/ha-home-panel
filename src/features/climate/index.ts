@@ -38,12 +38,18 @@ export const climateFeature: FeatureDescriptor = {
       const registries = registriesOf(hass);
       return climateChip(readClimate(hass.states, registries, store.config), areaId, registries, store.fmt);
     },
-    // the room card's capsule: heating to a setpoint, or holding one
-    capsule: ({store}, areaId) => {
-      const {hass} = store;
-      if (!hass) return null;
+    // the room cards' capsules: heating to a setpoint, or holding one, the thermostats read once for all the cards
+    capsules: (env, areaIds) => {
+      const {hass} = env.store;
+      if (!hass) return new Map();
       const registries = registriesOf(hass);
-      return climateCapsule(readClimate(hass.states, registries, store.config), areaId, registries, store);
+      const climate = readClimate(hass.states, registries, env.store.config);
+      return new Map(
+        areaIds.flatMap(areaId => {
+          const fact = climateCapsule(climate, areaId, registries, env.store);
+          return fact ? [[areaId, fact] as const] : [];
+        }),
+      );
     },
   },
 };

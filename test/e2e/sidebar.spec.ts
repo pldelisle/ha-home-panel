@@ -17,16 +17,20 @@ const colour = (house: House, selector: string) =>
     .locator(selector)
     .evaluate(e => getComputedStyle(e).color);
 
-// a section's colour on its Home tile: the glow token the tile's tone is made of (a summary tile's icon is drawn in the ink, its tone is the glow and the wash)
-const glow = (house: House, name: string) =>
-  house.root().evaluate((panel, name) => {
-    const probe = document.createElement('span');
-    probe.style.color = `var(--tile-glow-${name})`;
-    panel.shadowRoot!.querySelector('.app')!.append(probe);
-    const colour = getComputedStyle(probe).color;
-    probe.remove();
-    return colour;
-  }, name);
+// what the open row's icon must be, from the rail's own token: the section's colour (`--tab-c`), and in the light theme that colour pulled toward the text colour, as the
+// rule says; resolved on the row itself, since the token is set there
+const railIcon = (house: House, key: string, light: boolean) =>
+  house
+    .root()
+    .locator(`#rail [data-tab="${key}"]`)
+    .evaluate((row, light) => {
+      const probe = document.createElement('span');
+      probe.style.color = light ? 'color-mix(in srgb, var(--tab-c) 60%, var(--fg))' : 'var(--tab-c)';
+      row.append(probe);
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    }, light);
 
 test.describe('the sidebar on the tablet', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
@@ -109,28 +113,17 @@ test.describe('the sidebar on the tablet', () => {
     await expect.poll(async () => (await rail(house).boundingBox())?.width).toBe(280);
   });
 
-  test('the open row takes its section colour: the colour of its tone on its Home tile', async ({house}) => {
+  test('the open row takes its section colour: the section’s token, pulled toward the text on the light grounds', async ({
+    house,
+  }) => {
     tabletOnly();
     await house.tab('home');
-    for (const key of ['lights', 'climate'])
-      await expect(house.root().locator(`#htiles hp-glance-tile[data-key="${key}"] hp-device-tile .tap`)).toBeVisible();
-    const card = {lights: await glow(house, 'light'), climate: await glow(house, 'heat')};
     for (const key of ['lights', 'climate'] as const) {
       await house.root().locator(`[data-tab="${key}"]`).click();
       const open = `#rail [data-tab="${key}"][aria-selected="true"]`;
       await expect(house.root().locator(open)).toBeVisible();
-      // light theme: the icon is the colour pulled toward the text colour so it keeps 3:1 on the light grounds, so it is the card's colour, darker
-      const icon = await colour(house, `${open} svg`);
-      // rgb(...) in 0-255, or color(srgb ...) in 0-1: the brightness is the sum of the three channels on one scale
-      const sum = (c: string) => {
-        const [r, g, b] = c
-          .match(/[\d.]+/g)!
-          .slice(0, 3)
-          .map(Number);
-        return (r + g + b) * (c.startsWith('color(') ? 255 : 1);
-      };
-      expect(icon, `${key}: the row's icon is not the card's colour`).not.toBe(card[key]);
-      expect(sum(icon), `${key}: the row's icon is darker`).toBeLessThan(sum(card[key]));
+      // light theme: the icon is the colour pulled toward the text colour so it keeps 3:1 on the light grounds
+      expect(await colour(house, `${open} svg`), `${key}: the row's icon`).toBe(await railIcon(house, key, true));
       // the row's fill is the navigation layer's neutral selection, not the section's colour; the label keeps the text colour
       const neutral = await house
         .root()
@@ -164,22 +157,12 @@ test.describe('the sidebar on the tablet', () => {
 test.describe('the sidebar, dark', () => {
   test.use({houseOpts: {cfg: FULL_CFG, theme: 'dark', time: AFTERNOON, frozen: true}});
 
-  test('the open row icon is the colour of its tone on its Home tile, softened', async ({house}) => {
+  test('the open row icon is exactly the section’s colour', async ({house}) => {
     tabletOnly();
     await house.tab('home');
-    const card = await glow(house, 'light');
     await house.root().locator('[data-tab="lights"]').click();
     await expect(house.root().locator('#rail [data-tab="lights"][aria-selected="true"]')).toBeVisible();
-    // the icon is the section's tone pulled toward the text for contrast, so it is nearer the tone than the ink
-    const rgb = (c: string) =>
-      c
-        .match(/[\d.]+/g)!
-        .slice(0, 3)
-        .map(Number);
-    const distance = (a: string, b: string) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
-    const icon = await colour(house, '#rail [data-tab="lights"] svg');
-    expect(icon).not.toBe('rgb(245, 242, 236)');
-    expect(distance(icon, card)).toBeLessThan(distance(icon, 'rgb(245, 242, 236)'));
+    expect(await colour(house, '#rail [data-tab="lights"] svg')).toBe(await railIcon(house, 'lights', false));
   });
 });
 

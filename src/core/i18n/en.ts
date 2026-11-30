@@ -44,6 +44,8 @@ export const en = {
   'home.outside': '{n}° outside',
   'home.attention': '{n, plural, one {# item needs attention} other {# items need attention}}',
   'home.clock.updated': 'Updated {time}',
+  'home.header.lightsOff': 'Lights off',
+  'home.header.power': 'House power, {power}',
   'home.room.lightsOff': 'Lights off',
   'home.room.heating': 'Heating to {n}°',
   'home.room.heatingNow': 'Heating',

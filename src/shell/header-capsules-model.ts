@@ -19,6 +19,8 @@ export interface HeaderCapsule {
   icon: IconName;
   /** "4 lights on", "Lights off", "3.2 kW". */
   label: string;
+  /** What a screen reader says for the button: the label, with the power named ("House power, 3.2 kW"), since "3.2 kW" alone does not say what it is. */
+  name: string;
   /** Where a tap goes. */
   tab: FeatureKey;
 }
@@ -29,11 +31,13 @@ export function headerCapsules({hass, config, names, t, fmt}: CapsuleStore): Hea
   const on = lightAreas(hass.states, registriesOf(hass), names, config)
     .flatMap(area => area.ids)
     .filter(id => hass.states[id]?.state === 'on').length;
-  const capsules: HeaderCapsule[] = [
-    {key: 'lights', icon: 'bulb', label: on ? t('lights.lightsOn', {n: on}) : t('home.room.lightsOff'), tab: 'lights'},
-  ];
+  const lights = on ? t('lights.lightsOn', {n: on}) : t('home.header.lightsOff');
+  const capsules: HeaderCapsule[] = [{key: 'lights', icon: 'bulb', label: lights, name: lights, tab: 'lights'}];
   const kw = powerNow(hass.states, config).grid;
-  if (kw !== null) capsules.push({key: 'energy', icon: 'bolt', label: power(fmt, kw * 1000), tab: 'energy'});
+  if (kw !== null) {
+    const label = power(fmt, kw * 1000);
+    capsules.push({key: 'energy', icon: 'bolt', label, name: t('home.header.power', {power: label}), tab: 'energy'});
+  }
   return capsules;
 }
 

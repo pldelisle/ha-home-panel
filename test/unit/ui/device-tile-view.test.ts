@@ -43,13 +43,17 @@ describe('a summary tile: a status line under the figure and a chevron', () => {
   test('without a line the tile is the usual one: no summary, no line, no chevron', () => {
     expect(tileView(base, t)).toMatchObject({summary: false, line: '', chevron: false});
   });
-  test('a line makes it a summary, and a screen reader hears it after the name and the figure', () => {
-    const v = tileView({name: 'Lights', state: '4 on', line: 'Kitchen 59% · Office 78%', chevron: true, acts: true}, t);
+  test('the summary flag makes it a summary, and a screen reader hears the line after the name and the figure', () => {
+    const v = tileView(
+      {name: 'Lights', state: '4 on', summary: true, line: 'Kitchen 59% · Office 78%', chevron: true, acts: true},
+      t,
+    );
     expect(v).toMatchObject({summary: true, line: 'Kitchen 59% · Office 78%', chevron: true});
     expect(v.label).toBe('Lights, 4 on, Kitchen 59% · Office 78%');
   });
-  test('an empty line is no summary, and an unavailable device keeps only its own word', () => {
-    expect(tileView({...base, line: ''}, t).summary).toBe(false);
+  test('a line alone is no summary, a summary with no line is one, and an unavailable device keeps only its own word', () => {
+    expect(tileView({...base, line: 'Idle'}, t).summary).toBe(false);
+    expect(tileView({...base, summary: true, line: ''}, t).summary).toBe(true);
     expect(tileView({...base, line: 'Idle', unavailable: true}, t).label).toBe('Front door, Unavailable');
   });
 });

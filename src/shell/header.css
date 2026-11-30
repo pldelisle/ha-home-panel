@@ -122,6 +122,16 @@ hp-header {
     var(--glass-lift-geometry) var(--glass-lift-color);
   pointer-events: none;
 }
+/* the bar blurs once: what the wallpaper shows through the bar is blurred by the bar's own glass, and a chip, a bubble or a round button of the bar that blurred again would blur
+   the bar's blur (a second pass over a surface that is already soft, and a second layer for the compositor); the custom property reaches into the elements' shadow roots.
+   What hangs below the bar (the Status popup, the settings, drawn over the cards and not the bar) keeps its own. */
+.app.gl .head.bar #chips {
+  --m-bd: none;
+}
+.app.gl .head.bar button.icon {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 .hpeople,
 .hcaps {
   display: flex;

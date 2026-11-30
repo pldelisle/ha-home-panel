@@ -1,5 +1,5 @@
 // <hp-room-cards>: Home's Rooms section, one `<hp-room-card>` for each room of the house (spec 30 ticket A6; the owner's status view keeps these under the scenes row).
-// Pattern: a humble composition (Meszaros, xUnit Test Patterns) over `roomCardView`: the shell hands it the descriptors' environment, the config's rooms and the
+// Pattern: a humble composition (Meszaros, xUnit Test Patterns) over `roomCardViews`: the shell hands it the descriptors' environment, the config's rooms and the
 // registries are read here (`store.config.rooms`, `registriesOf(hass)`) and the view says what each card draws; drawn in light DOM (ADR 0032) so the grid is the
 // Home pane's. It listens to what the cards say (the lights, the thermostats and the blinds), not to every entity (ADR 0012).
 // Must not: decide what a card says (the view does), open a room (the card's `TabSelectEvent` does), or draw when the house has no room.
@@ -12,7 +12,7 @@ import {blindIds} from '../providers/blinds.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import type {FeatureEnv} from '../ui/feature.ts';
 import '../ui/room-card.ts'; // defines <hp-room-card>
-import {roomCardView} from './room-card-view.ts';
+import {roomCardViews} from './room-card-view.ts';
 
 export class RoomCards extends LitElement {
   static override properties = {env: {attribute: false}, active: {type: Boolean}};
@@ -45,21 +45,19 @@ export class RoomCards extends LitElement {
     const {env} = this;
     const {hass, config} = this.storeController.store;
     if (!env || !hass || !env.rooms.length) return nothing;
-    const registries = registriesOf(hass);
+    const views = roomCardViews(env.rooms, env.features, env, config.rooms, registriesOf(hass));
     return repeat(
-      env.rooms,
-      room => room.areaId,
-      room => {
-        const view = roomCardView(room, env.features, env, config.rooms, registries);
-        return html`<hp-room-card
+      views,
+      view => view.areaId,
+      view =>
+        html`<hp-room-card
           .areaId=${view.areaId}
           .name=${view.name}
           .icon=${view.icon}
           .image=${view.image}
           .figures=${view.figures}
           .capsules=${view.capsules}
-        ></hp-room-card>`;
-      },
+        ></hp-room-card>`,
     );
   }
 }
