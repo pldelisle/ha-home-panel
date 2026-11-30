@@ -219,6 +219,64 @@ export async function mountKit(panel) {
   slider.addEventListener('level-change', say);
   slide.append(slider);
 
+  // one that slides with a real <hp-stepper> in its controls: the stepper's buttons are in its own shadow root, and a press on them is the owner's
+  const withStepper = tile(
+    {
+      kind: 'Climate',
+      name: 'Study',
+      state: '40 %',
+      tone: 'heat',
+      active: true,
+      level: 0.4,
+      object: 'thermostat',
+      acts: true,
+      slide: true,
+    },
+    [220, 250],
+  );
+  withStepper.id = 'stepper-tile';
+  const owned = document.createElement('hp-stepper');
+  owned.slot = 'controls';
+  Object.assign(owned, {value: 40, step: 5, min: 0, max: 100, incrementLabel: 'More', decrementLabel: 'Less'});
+  owned.setAttribute('aria-label', 'Study level');
+  owned.addEventListener('step-change', e =>
+    window.kit.events.push({type: 'control', label: 'step', level: e.detail.value}),
+  );
+  withStepper.append(owned);
+  // a press in the aside is the owner's too: a capsule button at the top right
+  const capsule = document.createElement('button');
+  capsule.slot = 'aside';
+  capsule.type = 'button';
+  capsule.className = 'mini';
+  capsule.textContent = '!';
+  capsule.setAttribute('aria-label', 'Battery');
+  capsule.addEventListener('click', () => window.kit.events.push({type: 'control', label: 'aside'}));
+  withStepper.append(capsule);
+  slide.append(withStepper);
+
+  // a slider whose state word has no number in it, and a tile that acts and slides but cannot be reached
+  const word = tile(
+    {
+      kind: 'Blind',
+      name: 'Shade',
+      state: 'Half open',
+      tone: 'light',
+      active: true,
+      level: 0.5,
+      object: 'blind',
+      slide: true,
+    },
+    [200, 170],
+  );
+  word.id = 'word-tile';
+  slide.append(word);
+  const gone = tile(
+    {name: 'Den', state: 'Off', tone: 'light', object: 'lamp', acts: true, slide: true, unavailable: true},
+    [200, 170],
+  );
+  gone.id = 'gone-tile';
+  slide.append(gone);
+
   app.append(kit);
   // the tiles draw as soon as the object set arrives
   await Promise.all([...kit.querySelectorAll('hp-device-tile')].map(t => t.updateComplete));
