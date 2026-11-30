@@ -25,8 +25,8 @@ import {lightIds} from './ids.ts';
 import {SYSTEM_DATA_KEY} from './order.ts';
 import {readLights, type LightsInputs, type LightTile as Room} from './inputs.ts';
 import {lightsModel, sheetModel, unitsOf, type LightsViewModel, type SheetView} from './model.ts';
-import {LightsCommands} from './lights-commands.ts';
-import type {AreaToggleEvent} from './light-tile.ts';
+import {LightsCommands, lightServices} from './lights-commands.ts';
+import type {AreaLevelEvent, AreaToggleEvent} from './light-tile.ts';
 import type {SheetIntentEvent, SliderWords} from './light-sheet.ts';
 import type {SliderChangeEvent} from './light-slider.ts';
 import type {LinkPickEvent} from './link-picker.ts';
@@ -40,7 +40,6 @@ import {rejectionReason, type PanelApi} from '../../core/api.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import {registriesOf} from '../../core/registry.ts';
 import {sunToday} from '../../providers/sun.ts';
-import {hasManualControlService} from '../../providers/adaptive-lighting.ts';
 import {DragReorderController} from '../../ui/controllers/drag-reorder.ts';
 import {apiContext} from '../../ui/contexts.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
@@ -275,6 +274,7 @@ export class LightsPane extends LitElement {
       class=${kind}
       id=${ifDefined(kind === 'ltiles' ? 'ltiles' : undefined)}
       @area-toggle=${this.onToggle}
+      @area-level=${this.onLevel}
       @pointerdown=${reorder.onPointerDown}
       @pointermove=${reorder.onPointerMove}
       @pointerup=${reorder.onPointerUp}
@@ -297,6 +297,12 @@ export class LightsPane extends LitElement {
     void this.commands.toggleArea(this.inputs?.tiles ?? [], e.detail.key);
   };
 
+  // a slide on a tile ended: the room is set to that brightness by hand, through the sheet's own command
+  private readonly onLevel = (e: AreaLevelEvent): void => {
+    e.stopPropagation();
+    void this.commands.dim(this.inputs?.tiles ?? [], e.detail.key, e.detail.percent, this.services());
+  };
+
   /** The sheet's room and its partner, which act as one room; empty when the room is gone. */
   private sheetPair(): Room[] {
     // the house as it is now, not as the last draw read it: a release follows a hold that drew nothing
@@ -306,7 +312,7 @@ export class LightsPane extends LitElement {
   }
 
   private services(): LightServices {
-    return {manualControl: hasManualControlService(this.storeController.store.hass?.services)};
+    return lightServices(this.storeController.store.hass?.services);
   }
 
   // a release or an arrow key: the level by hand, which takes the room off Auto

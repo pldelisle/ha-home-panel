@@ -58,7 +58,7 @@ test('Enter on a tile opens the light sheet, Close takes focus, and Escape hands
   expect(await focused(house)).toBe('button.close.ldone');
   await house.page.keyboard.press('Escape');
   await expect(lightSheet(house)).toBeHidden();
-  expect(await focused(house)).toMatch(/^button\.lrow\[office\]$/);
+  expect(await focused(house)).toMatch(/^button\.tap$/);
 });
 
 test('Done hands focus back to the tile as well', async ({house}) => {
@@ -66,7 +66,7 @@ test('Done hands focus back to the tile as well', async ({house}) => {
   await house.page.keyboard.press('Enter');
   await house.root().locator('#sh-light .ldone').click();
   await expect(lightSheet(house)).toBeHidden();
-  expect(await focused(house)).toMatch(/^button\.lrow\[office\]$/);
+  expect(await focused(house)).toMatch(/^button\.tap$/);
 });
 
 test('on a tablet the energy tile shows the Energy pane with its panel inline, and opens no sheet over the page', async ({
@@ -303,14 +303,14 @@ test('on a phone a sheet opened from a tab covers the screen, its backdrop from 
   phoneOnly();
   // the suite runs with Reduce Motion (playwright.config.ts), which has no entrance animation and so never had the bug: motion is on here, as on most phones
   await house.page.emulateMedia({reducedMotion: 'no-preference'});
-  // what a person taps: Climate's room is a device tile, whose tap is the button over the whole tile; Lights' is its name
-  for (const [tab, room, target] of [
-    ['climate', 'Bedroom', 'hp-device-tile[data-key="bedroom"] button.tap'],
-    ['lights', 'Kitchen', undefined],
+  // what a person taps: a device tile's tap is the button over the whole tile, and its name is under it
+  for (const [tab, target] of [
+    ['climate', 'hp-device-tile[data-key="bedroom"] button.tap'],
+    ['lights', '.lcell[data-lsheet="kitchen"] .tap'],
   ] as const) {
     await house.tab(tab);
     const pane = house.root().locator(`#pane-${tab}`);
-    await (target ? pane.locator(target) : pane.getByText(room).first()).click();
+    await pane.locator(target).click();
     const sheet = house.root().locator(`#pane-${tab} .sheet`).filter({visible: true}).first();
     await expect(sheet).toBeVisible();
     const viewport = house.page.viewportSize()!;

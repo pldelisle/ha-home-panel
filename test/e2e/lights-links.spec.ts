@@ -33,7 +33,7 @@ test.describe('as an admin', () => {
     tabletOnly();
     const root = house.root();
     await house.tab('lights');
-    await root.locator('#pane-lights .lcell[data-lsheet="light.kitchen_island"] .tx').click();
+    await root.locator('#pane-lights .lcell[data-lsheet="light.kitchen_island"] .tap').click();
     await expect(root.locator('#lsheet .lnav .lval')).toHaveText('Sink');
 
     await root.locator('#lsheet .lnav').click();
@@ -81,7 +81,7 @@ test.describe('as an admin', () => {
     tabletOnly();
     const root = house.root();
     await house.tab('lights');
-    await root.locator('#pane-lights .lcell[data-lsheet="light.kitchen_island"] .tx').click();
+    await root.locator('#pane-lights .lcell[data-lsheet="light.kitchen_island"] .tap').click();
     await root.locator('#lsheet .lnav').click();
     await expect(root.locator('#lsheet .lback')).toBeFocused();
     await root.locator('#lsheet .lback').click();
@@ -95,7 +95,7 @@ test.describe('as an admin', () => {
     const root = house.root();
     await house.tab('lights');
     await expect(root.locator('#ltiles .llink.on')).toHaveCount(2);
-    await root.locator('#ltiles .lcell[data-lsheet="light.kitchen_island"] .tx').click();
+    await root.locator('#ltiles .lcell[data-lsheet="light.kitchen_island"] .tap').click();
     await expect(root.locator('#sh-light')).toBeVisible();
     await expect(root.locator('#lsheet .lnav')).toBeVisible();
   });
@@ -108,7 +108,7 @@ test.describe('as someone who is not an admin', () => {
     tabletOnly();
     const root = house.root();
     await house.tab('lights');
-    await root.locator(`${OFFICE_TILE} .tx`).click();
+    await root.locator(`${OFFICE_TILE} .tap`).click();
     await expect(root.locator('#lsheet .lnav')).toBeDisabled();
   });
 });

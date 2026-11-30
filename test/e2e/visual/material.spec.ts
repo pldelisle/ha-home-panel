@@ -545,7 +545,7 @@ test.describe('phone, light, room tiles', () => {
     houseOpts: {cfg: FULL_CFG, theme: 'light', design: 'material', time: AFTERNOON, frozen: true},
   });
 
-  test('Lights: a room that is on is primary-container with a primary bulb, one that is off a control', async ({
+  test('Lights: a room that is on is primary-container with a primary bulb, one that is off the card', async ({
     house,
   }) => {
     // the full house lights every room: the Office goes off, so the pane shows both kinds
@@ -558,16 +558,15 @@ test.describe('phone, light, room tiles', () => {
     await expect(dark).toBeVisible();
     await settled(house);
     expect(await lit.evaluate(el => el.style.getPropertyValue('--lc'))).not.toBe('');
-    expect(await style(lit, 'background-color')).toBe(await role(house, '--md-primary-container'));
-    expect(await style(lit, 'box-shadow')).toBe('none');
-    expect(await style(lit, 'color')).toBe(await role(house, '--md-on-primary-container'));
+    // the room is the kit's device tile (`.dt`): a tonal container with no wash, rim or blur; the bulb over its corner is the room's own
+    expect(await style(lit.locator('.dt'), 'background-color')).toBe(await role(house, '--md-primary-container'));
+    expect(await style(lit.locator('.dt'), 'box-shadow')).toBe('none');
+    expect(await style(lit.locator('.dt'), 'color')).toBe(await role(house, '--md-on-primary-container'));
     expect(await style(lit.locator('.lbulb'), 'background-color')).toBe(await role(house, '--md-primary'));
-    expect(await style(dark, 'background-color')).toBe(await role(house, '--control'));
-    expect(await style(dark, 'color')).toBe(await role(house, '--on-control'));
-    expect(await style(dark, 'border-top-left-radius')).toBe('16px');
+    expect(await style(dark.locator('.dt'), 'background-color')).toBe(await role(house, '--card'));
     expect(await style(dark.locator('.lbulb'), 'border-top-left-radius')).toBe('20px');
-    // an off room's bulb is a quiet square of the content's colour
-    expect(await style(dark.locator('.lbulb'), 'color')).toBe(await role(house, '--on-control'));
+    // an off room's bulb is a quiet square of the tile's own ink
+    expect(await style(dark.locator('.lbulb'), 'color')).toBe(await style(dark.locator('.dt'), 'color'));
     expect(await style(dark.locator('.lbulb'), 'background-color')).toMatch(/0\.12\)$/);
     await expect(house.page).toHaveScreenshot('material-lights-phone-light-en.png', SHOT);
   });

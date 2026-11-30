@@ -1,4 +1,4 @@
-// LightsCommands: what the Lights elements share to switch lights: the optimistic values, the command runner and the tile's bulb.
+// LightsCommands: what the Lights elements share to switch lights: the optimistic values, the command runner, the tile's bulb and its slide.
 // Pattern: a Lit reactive controller composing the kit's `OptimisticController` and `CommandRunner` (ADR 0023), lifted out of <hp-lights-pane>
 // so <hp-lights-room> (ADR 0039) sends the same commands through the same runner instead of a copy; the commands themselves are
 // `commands.ts`'s pure tables.
@@ -8,7 +8,13 @@ import type {Command} from '../../core/commands.ts';
 import type {Messages} from '../../core/i18n/messages.ts';
 import {CommandRunner} from '../../ui/commands.ts';
 import {OptimisticController} from '../../ui/controllers/optimistic.ts';
-import {pairOf, toggleArea, type CommandTile} from './commands.ts';
+import {hasManualControlService} from '../../providers/adaptive-lighting.ts';
+import {pairOf, setBrightness, toggleArea, type CommandTile, type LightServices} from './commands.ts';
+
+/** What the house's Home Assistant can do for a room's commands (`hass.services`, which may not have arrived yet). */
+export const lightServices = (services: Parameters<typeof hasManualControlService>[0]): LightServices => ({
+  manualControl: hasManualControlService(services),
+});
 
 export class LightsCommands {
   private readonly optimistic: OptimisticController;
@@ -29,5 +35,11 @@ export class LightsCommands {
   toggleArea<T extends CommandTile>(tiles: T[], key: string): Promise<boolean> {
     const tile = tiles.find(t => t.key === key);
     return tile ? this.runner.runAll(toggleArea(pairOf(tile, tiles))) : Promise.resolve(true);
+  }
+
+  /** A slide on the tile ended: the room (and its partner) is set to `percent` by hand, as the sheet's brightness pill does. Nothing when the tile is gone. */
+  dim<T extends CommandTile>(tiles: T[], key: string, percent: number, services: LightServices): Promise<boolean> {
+    const tile = tiles.find(t => t.key === key);
+    return tile ? this.runner.runAll(setBrightness(pairOf(tile, tiles), percent, services)) : Promise.resolve(true);
   }
 }

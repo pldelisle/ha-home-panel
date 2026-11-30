@@ -556,6 +556,8 @@
   --g-hi: rgba(255, 255, 255, 0.7);
   --g-glow: rgba(255, 255, 255, 0.3);
   --g-sel: rgba(255, 255, 255, calc(0.3 * var(--g-m, 1)));
+  /* a tint of the ink over a glass surface, for what sits inside one (a sheet's rows, chips and Done): it tints the glass and does not blur it again */
+  --g-inset: color-mix(in srgb, var(--fg) 8%, transparent);
   --g-shadow: 0 0 21px -8px rgba(255, 255, 255, 0.3);
   --g-blur: 15px;
   --g-edge: inset 0 0 12px -4px var(--g-hi), inset 0 0 0 1px var(--g-ring), var(--g-shadow);

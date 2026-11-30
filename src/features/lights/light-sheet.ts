@@ -18,7 +18,7 @@ import {SwipeToClose} from '../../ui/controllers/swipe-to-close.ts';
 import {SheetDismissEvent} from '../../ui/events.ts';
 import {ico} from '../../ui/icons.ts';
 import {lens} from '../../ui/lens.ts';
-import {common, motion, sheet} from '../../ui/styles/index.ts';
+import {common, glass, motion, sheet} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import '../../ui/switch.ts'; // defines <hp-switch>
 
@@ -57,7 +57,14 @@ export class LightSheet extends LitElement {
   declare private picking: boolean;
 
   // the kit's chrome and keyframes, the feature's grouped rows, then the element's own rules (light-sheet.element.css)
-  static override styles = [common, motion, sheet, unsafeCSS(forShadow(rowsCss)), unsafeCSS(forShadow(sheetOwn))];
+  static override styles = [
+    common,
+    motion,
+    sheet,
+    glass,
+    unsafeCSS(forShadow(rowsCss)),
+    unsafeCSS(forShadow(sheetOwn)),
+  ];
 
   private readonly appearance = new AppearanceConsumer(this);
   // on a phone, dragged down by its grabber or its title to close, as the legacy sheet was; a press on a control is the control's
@@ -86,7 +93,7 @@ export class LightSheet extends LitElement {
     const tint = v.power.tint || 'var(--warn)';
     return html`<div class="sheet" id="sh-light" @click=${this.onBackdrop}>
         <div
-          class="panel"
+          class="panel hp-glass${v.power.on ? ' on' : ''}"
           role="dialog"
           aria-modal="true"
           aria-labelledby="lshh"
