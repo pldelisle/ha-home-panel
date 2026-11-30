@@ -4,7 +4,7 @@
 // that are the integration's own (the fold, the alert attributes, the feels-like kind) live here, named, and the model asks;
 // `warningCount` is the Status checks' read of the warnings sensor (spec 22).
 // Must not: read the clock, format a string the household reads, or import a feature.
-import type {EntityKey} from '../core/config.ts';
+import type {EntityKey, ResolvedConfig} from '../core/config.ts';
 import {EC_SUFFIX} from '../core/entities.ts';
 import type {HassEntities} from '../core/hass.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
@@ -239,3 +239,7 @@ export const environmentCanadaSource: WeatherSource = {
     return read;
   },
 };
+
+/** What Weather reads of Environment Canada, so no other subject draws it (spec 31): its sensors, as the config names or discovery finds them. */
+export const claimed = (_states: HassEntities, _registries: unknown, config: ResolvedConfig): readonly string[] =>
+  environmentCanadaSource.ids(config);

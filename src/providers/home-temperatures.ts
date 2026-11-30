@@ -30,3 +30,9 @@ export function readHomeTemperatures(states: HassEntities, config: ResolvedConfi
     outside: numberAttributeOf(states, weather, 'temperature') ?? numberOf(states, outT),
   };
 }
+
+/** What Climate and the header read of the rooms' sensors, so no other subject draws it (spec 31): each room's temperature and target, and the outdoor sensor. */
+export const claimed = (_states: HassEntities, _registries: unknown, config: ResolvedConfig): string[] => [
+  ...homeTemperatureIds(config),
+  ...config.rooms.map(room => room.target).filter(Boolean),
+];

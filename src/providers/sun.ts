@@ -71,3 +71,10 @@ export function sunToday(
   const {rise, set, noon} = sunTimes(latitude, longitude, day);
   return {rise, set, noon};
 }
+
+/** What the sun's readers read, so no other subject draws it (spec 31): the sun and its three next-event sensors. */
+export const claimed = (
+  _states: HassEntities,
+  _registries: unknown,
+  {entities: e}: Pick<ResolvedConfig, 'entities'>,
+): string[] => [...new Set([...SUN_IDS, e.sun, e.rising, e.setting, e.dawn].filter((id): id is string => !!id))];

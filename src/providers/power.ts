@@ -126,3 +126,13 @@ export function powerNow(states: HassEntities, config: Pick<ResolvedConfig, 'ent
       : null,
   };
 }
+
+/** What Energy and Climate read of the power flow, so no other subject draws it (spec 31): the meter, the water heater, the charger and each room's power sensor. */
+export const claimed = (
+  _states: HassEntities,
+  _registries: unknown,
+  {entities: e, rooms}: Pick<ResolvedConfig, 'entities' | 'rooms'>,
+): string[] =>
+  [e.grid, e.gridLive, e.energy, e.whP, e.whT, e.whE, e.evP, ...rooms.map(room => room.power)].filter(
+    (id): id is string => !!id,
+  );

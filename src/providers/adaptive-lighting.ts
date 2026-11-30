@@ -167,3 +167,7 @@ export function curveKelvin({minK, maxK, sun}: AlCurve, t: number): number {
 
 /** Whether the house can take lights off Auto without switching Adaptive Lighting off: the integration's services are there. */
 export const hasManualControlService = (services: PanelHass['services']): boolean => !!services?.adaptive_lighting;
+
+/** What the Lights subject reads of the integration, so no other subject draws it (spec 31): every one of its switches, the twins too. */
+export const claimed = (states: HassEntities): string[] =>
+  Object.keys(states).filter(id => /^switch\.(?:[a-z0-9_]+_)?adaptive_lighting_/.test(id));

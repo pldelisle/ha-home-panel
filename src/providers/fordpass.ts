@@ -467,3 +467,9 @@ export function readCar(
     lockAvailable: isAvailable(states[lock]),
   };
 }
+
+/** What the Car subject reads, so no other subject draws it (spec 31): every entity of the car, its lock and switches with them. */
+export const claimed = (states: HassEntities): string[] => {
+  const car = findCar(states);
+  return car ? carEntityIds(car) : [];
+};
