@@ -55,6 +55,21 @@ test.describe('what it is to a screen reader', () => {
     await expect(slider).toHaveAttribute('aria-valuetext', '40 %');
   });
 
+  test('a slider whose state has no number says its percent, and one that cannot be reached is named once', async ({
+    house,
+  }) => {
+    const kit = await openKit(house);
+    const word = tile(kit, '#word-tile').getByRole('slider', {name: 'Shade'});
+    await expect(word).toHaveAttribute('aria-valuetext', '50 %');
+    // acts, slides and unreachable: the button says it, and the tile is not a group too
+    await expect(kit.getByLabel('Den, Unavailable')).toHaveCount(1);
+    await expect(tile(kit, '#gone-tile').getByRole('button', {name: 'Den, Unavailable'})).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await expect(tile(kit, '#gone-tile').getByRole('slider')).toHaveCount(0);
+  });
+
   test('the owner’s controls are not inside the button, and a press on them is theirs', async ({house}) => {
     const kit = await openKit(house);
     const big = tile(kit, '[data-size="200x240"]');
@@ -138,18 +153,39 @@ test.describe('the wash', () => {
     house,
   }) => {
     const kit = await openKit(house);
+    // what the glass recipe reads off the host: the computed value of the two properties, and of the tone behind the surface
     const mirror = (selector: string) =>
-      tile(kit, selector)
-        .locator('.dt')
-        .evaluate(el => ({
-          tone: el.style.getPropertyValue('--hp-tone'),
-          wash: el.style.getPropertyValue('--hp-wash'),
-        }));
-    expect(await mirror('[data-tone="light"]')).toEqual({tone: 'var(--tile-wash-light)', wash: '100%'});
-    expect(await mirror('[data-tone="neutral"]')).toEqual({tone: 'transparent', wash: '0%'});
-    expect(await mirror('[data-state="attention, no tone"]')).toEqual({tone: 'var(--tile-wash-warn)', wash: '100%'});
+      tile(kit, selector).evaluate(el => {
+        const s = getComputedStyle(el);
+        return {
+          tone: s.getPropertyValue('--hp-tone').trim(),
+          wash: s.getPropertyValue('--hp-wash').trim(),
+          surface: s.getPropertyValue('--hp-surface-tone').trim(),
+          attr: el.getAttribute('data-hp-tone'),
+        };
+      });
+    const light = await mirror('[data-tone="light"]');
+    expect(light.attr).toBe('light');
+    expect(light.tone).toMatch(/^(#f5aa3c|rgba\(245, 170, 60)/i); // the token as the stylesheet wrote it
+    expect(light.wash).toBe('100%');
+    // the knob is registered with the document (glass-properties.ts), so it computes as a colour; the mirror is the token's text
+    expect(light.surface).toMatch(/^(#f5aa3c|rgba\(245, 170, 60)/i);
+    const neutral = await mirror('[data-tone="neutral"]');
+    expect(neutral).toMatchObject({wash: '0%', surface: 'transparent'});
+    expect(neutral.tone).toMatch(/^(transparent|rgba\(0, 0, 0, 0\))$/); // a registered colour computes transparent as rgba(0, 0, 0, 0)
+    const attention = await mirror('[data-state="attention, no tone"]');
+    expect(attention.attr).toBe('warn');
+    expect(attention.wash).toBe('100%');
+    expect(attention.tone).not.toBe('transparent');
     // the fill is the tile's own: the recipe's diagonal is switched off for it
     expect((await mirror('[data-state="level"]')).wash).toBe('0%');
+    // an owner's `style=` on the tag does not wipe them: they come from the tag's attributes, not its inline style
+    const survives = await tile(kit, '[data-tone="light"]').evaluate(async el => {
+      el.setAttribute('style', 'width: 200px; height: 200px');
+      await (el as unknown as {updateComplete: Promise<boolean>}).updateComplete;
+      return getComputedStyle(el).getPropertyValue('--hp-wash').trim();
+    });
+    expect(survives).toBe('100%');
   });
 
   test('the state word is always shown, whatever the tone', async ({house}) => {
@@ -215,6 +251,88 @@ test.describe('the slide', () => {
     changes = (await heard(house)).filter(e => e.type === 'level-change');
     expect(changes.at(-1)!.level).toBe(1);
     await expect(tile(kit, '#slide-tile').getByRole('slider')).toHaveAttribute('aria-valuenow', '100');
+  });
+
+  test('after a slide, Enter on the tile’s button is a tap', async ({house}) => {
+    const kit = await openKit(house);
+    await slide(house, 60, 0);
+    expect((await heard(house)).filter(e => e.type === 'level-change')).toHaveLength(1);
+    await forget(house);
+    await tile(kit, '#slide-tile').getByRole('button').focus();
+    await house.page.keyboard.press('Enter');
+    expect((await heard(house)).map(e => e.type)).toEqual(['tile-tap']);
+    // and Space, the same
+    await forget(house);
+    await house.page.keyboard.press('Space');
+    expect((await heard(house)).map(e => e.type)).toEqual(['tile-tap']);
+  });
+
+  test('after a cancelled tap (10 px down), Enter is a tap too', async ({house}) => {
+    const kit = await openKit(house);
+    await slide(house, 0, 10, 3);
+    expect(await heard(house)).toEqual([]);
+    await tile(kit, '#slide-tile').getByRole('button').focus();
+    await house.page.keyboard.press('Enter');
+    expect((await heard(house)).map(e => e.type)).toEqual(['tile-tap']);
+  });
+
+  test('the owner’s <hp-stepper> in the controls is theirs: pressing its + starts no slide and is no tap', async ({
+    house,
+  }) => {
+    const kit = await openKit(house);
+    const t = tile(kit, '#stepper-tile');
+    await t.scrollIntoViewIfNeeded();
+    await t.getByRole('button', {name: 'More'}).click();
+    // a slow press, with the pointer moving a little, as a finger does
+    const box = (await t.getByRole('button', {name: 'More'}).boundingBox())!;
+    await house.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await house.page.mouse.down();
+    await house.page.mouse.move(box.x + box.width / 2 + 14, box.y + box.height / 2, {steps: 4});
+    await house.page.mouse.up();
+    const events = await heard(house);
+    expect(events.filter(e => e.type === 'level-input' || e.type === 'level-change' || e.type === 'tile-tap')).toEqual(
+      [],
+    );
+    expect(events.filter(e => e.type === 'control').every(e => e.level === 45)).toBe(true);
+    expect(events.some(e => e.type === 'control')).toBe(true);
+  });
+
+  test('a button in the aside gets the press, not the tile: no tap, no slide', async ({house}) => {
+    const kit = await openKit(house);
+    const t = tile(kit, '#stepper-tile');
+    await t.scrollIntoViewIfNeeded();
+    await t.getByRole('button', {name: 'Battery'}).click();
+    expect(await heard(house)).toEqual([{type: 'control', label: 'aside'}]);
+    // and a slide that starts on it moves no level
+    await forget(house);
+    const box = (await t.getByRole('button', {name: 'Battery'}).boundingBox())!;
+    await house.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await house.page.mouse.down();
+    await house.page.mouse.move(box.x - 60, box.y + box.height / 2, {steps: 6});
+    await house.page.mouse.up();
+    expect((await heard(house)).filter(e => e.type !== 'control')).toEqual([]);
+  });
+
+  test('the fill stays where a slide left it until the owner’s level comes, and a slide is vertical-pan only', async ({
+    house,
+  }) => {
+    const kit = await openKit(house);
+    const t = tile(kit, '#word-tile');
+    // no owner here sets the level back: the tile holds what the hand left for a moment, not snapping to 0.5
+    await t.scrollIntoViewIfNeeded();
+    const box = (await t.boundingBox())!;
+    await house.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await house.page.mouse.down();
+    await house.page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2, {steps: 8});
+    await house.page.mouse.up();
+    const fill = await t.locator('.wash.fill').boundingBox();
+    expect(fill!.width / box.width).toBeGreaterThan(0.6);
+    const [slidesY, restsY] = await Promise.all([
+      t.evaluate(el => getComputedStyle(el.shadowRoot!.querySelector('.dt')!).touchAction),
+      tile(kit, '[data-state="on"]').evaluate(el => getComputedStyle(el.shadowRoot!.querySelector('.dt')!).touchAction),
+    ]);
+    expect(slidesY).toBe('pan-y');
+    expect(restsY).toBe('manipulation');
   });
 
   test('a move of 9 px is still a tap; 10 px is not', async ({house}) => {
