@@ -28,6 +28,21 @@ const surface = (house: House) =>
       color: style.backgroundColor,
     };
   });
+/** the content layer's surfaces, as the recipe draws them: a frame card (the Home pane's) and a device tile (a lock's, on the Security pane) */
+async function content(house: House) {
+  const read = (el: Element) => {
+    const style = getComputedStyle(el);
+    return {backdrop: style.backdropFilter, image: style.backgroundImage, color: style.backgroundColor};
+  };
+  const card = await house.root().locator('.card').first().evaluate(read);
+  if (isPhone(house)) {
+    await house.root().locator('#moretab').click();
+    await house.root().locator('#morelist hp-stat-tile[key="cams"] button').click();
+    await expect(house.root().locator('#pane-cams')).toBeVisible();
+  } else await house.tab('cams');
+  const tile = await house.root().locator('#pane-cams hp-device-tile .dt').first().evaluate(read);
+  return {card, tile};
+}
 /** Live, Light or Off, as the Glass submenu offers them */
 async function chooseBlur(house: House, blur: 'live' | 'light' | 'off') {
   await openSubmenu(house, 'glass');
@@ -124,6 +139,12 @@ test.describe('the Blur setting', () => {
     expect(light.backdrop).toBe('none');
     expect(light.image).toContain('blob:');
     expect(light.attachment).toContain('fixed');
+    // the content layer's cards and tiles too: the copy under their fill, and not a backdrop filter
+    const {card, tile} = await content(house);
+    for (const one of [card, tile]) {
+      expect(one.backdrop).toBe('none');
+      expect(one.image).toContain('blob:');
+    }
     // and the copy is small, an image, and blurred past recognition: a few kilobytes at most
     const copy = await app(house).evaluate(async el => {
       const url = (el as HTMLElement).style.getPropertyValue('--hp-frost-img').replace(/^url\("|"\)$/g, '');
@@ -155,6 +176,14 @@ test.describe('the Blur setting', () => {
     expect(off.backdrop).toBe('none');
     expect(off.image).toBe('none');
     expect(off.color).toBe('rgb(255, 255, 255)');
+    // the cards and the tiles are solid too: no filter, no picture, the card's own colour
+    const {card, tile} = await content(house);
+    for (const one of [card, tile]) {
+      expect(one.backdrop).toBe('none');
+      expect(one.image).not.toContain('blob:');
+      expect(one.color).toBe('rgb(255, 255, 255)');
+    }
+    await house.tab('home');
     await setTheme(house, 'dark');
     expect((await surface(house)).color).toBe('rgb(47, 45, 42)');
   });

@@ -7,6 +7,7 @@ import badgeText from './badge.css?inline';
 import buttonText from './button.css?inline';
 import chartText from './chart.css?inline';
 import commonText from './common.css?inline';
+import glassText from './glass.css?inline';
 import heroText from './hero.css?inline';
 import innerText from './inner.css?inline';
 import listText from './list.css?inline';
@@ -61,3 +62,5 @@ export const list = adopt(listText);
 export const status = adopt(statusText);
 /** A chart's legend and its tooltip's font. */
 export const chart = adopt(chartText);
+/** The glass recipe of the content layer (ADR 0042): the fill, rim, wash and lift a card, a tile or a well takes with `class="hp-glass"`; how is in the file's header. */
+export const glass = adopt(glassText);

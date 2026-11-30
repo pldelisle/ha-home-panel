@@ -8,7 +8,7 @@ import type {PropertyValues} from 'lit';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
 import {TabSelectEvent} from './events.ts';
 import {ico, type IconName} from './icons.ts';
-import {common} from './styles/index.ts';
+import {common, glass} from './styles/index.ts';
 import roomCardOwn from './room-card.element.css?inline';
 import {forShadow} from './styles/host.ts';
 
@@ -42,7 +42,7 @@ export class RoomCard extends LitElement {
   /** The picture could not be loaded: the card is drawn as if it had none. */
   declare failed: boolean;
 
-  static override styles = [common, unsafeCSS(forShadow(roomCardOwn))];
+  static override styles = [common, glass, unsafeCSS(forShadow(roomCardOwn))];
 
   constructor() {
     super();
@@ -67,7 +67,7 @@ export class RoomCard extends LitElement {
     // The picture is decoration (`alt=""`): the name, the readings and the capsules are text and carry the card's name. It loads lazily, only
     // near the screen, and decodes off the main thread; it is requested as the household named it, a Home Assistant area picture being
     // a rendition of its own size already.
-    return html`<button type="button" class=${picture ? 'rc pic' : 'rc plain'} @click=${this.open}>
+    return html`<button type="button" class=${picture ? 'rc pic' : 'rc plain hp-glass'} @click=${this.open}>
       ${
         picture
           ? html`<img

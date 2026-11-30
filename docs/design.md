@@ -1,31 +1,64 @@
 # Design rules
 
 The rules every pane follows, so that what can be tapped looks tappable and nothing else does. They sit under the glass look
-(`src/shell/frame/glass.css`) and hold with glass off too. The tokens are in `src/ui/styles/tokens.css`; the published design system
+(the recipe in `src/ui/styles/glass.css`, the wallpaper and the navigation layer in `src/shell/frame/glass.css`) and hold with glass off too. The tokens are in `src/ui/styles/tokens.css`; the published design system
 mirrors them.
 
 ## Two layers
 
-Apple's rule (HIG, Materials): "Don't use Liquid Glass in the content layer." Liquid Glass is the **navigation layer** only: the
-rail and the phone's tab bar, the header's round buttons and capsules (the live pill, Settings), popovers, toasts,
-dialogs (`<hp-dialog>`, ADR 0036: a question over the page, in the top layer) and a sheet's frame and its close button.
-Everything a pane shows is the **content layer**, and stays opaque with glass on: the
-wallpaper shows faintly through a card's near-opaque fill and plain blur, never through its wells or controls. The glass tokens of
-the navigation layer are `--g-fill`, `--g-dense`, `--g-edge`, `--g-bd` (with the Chromium lens), `--nav-sel-bg`, `--nav-sel-fg` and
-`--g-nav-rim-s`; the content layer's are `--g-card`, `--g-tile`, `--m-bd` and `--m-edge` (`src/ui/styles/tokens.css` and `src/shell/frame/glass.css`). The glass
-strength setting moves the navigation layer only.
+The panel has two layers, and under Liquid Glass **both are glass** (ADR 0042, which supersedes the rule this section held until v3).
+
+- The **navigation layer** is the rail or the dock, the phone's tab bar, the header's round buttons and capsules (the live pill, Settings), popovers,
+  toasts, dialogs (`<hp-dialog>`, ADR 0036: a question over the page, in the top layer) and a sheet's frame and its close button. It is thin, clear
+  glass over the wallpaper, with the Chromium lens. Its tokens are `--g-fill`, `--g-dense`, `--g-edge`, `--g-bd`, `--nav-sel-bg`, `--nav-sel-fg` and
+  `--g-nav-rim-s`; the glass strength setting moves this layer only.
+- The **content layer** is everything a pane shows: cards, tiles and the wells inside them. It is **one recipe of four parts**, written once in
+  `src/ui/styles/glass.css` and valued in `tokens.css` (`--glass-*`):
+  - a translucent **fill** (42 % of the card colour) over a live **blur** of the wallpaper (28 px, saturation 1.8);
+  - a **rim**: a light hairline inside the top edge and a faint ring;
+  - a **tone wash**: a diagonal tint in the colour of what the thing is, absent at rest, strong when it is on or needs a look;
+  - a soft **lift** shadow.
+
+  Four custom properties tune a surface: `--hp-tone` (a colour), `--hp-wash` (a percentage), `--hp-rim` and `--hp-lift` (0 to 1). They are registered
+  with `@property` and `inherits: false`, so **a surface inside a surface never takes its parent's tint**; a child that needs the tone reads
+  `--hp-surface-tone`, an inheriting mirror the surface sets. A surface inside a glass surface **tints and does not blur again**: one blur per stack.
+  No feature writes its own glass: an element adopts the kit's `glass` sheet and puts `class="hp-glass"` (a card or a tile) or `class="hp-glass-well"` on the
+  surface, as the header of `glass.css` says; a surface that keeps its own markup reads the recipe's resting values from `--g-card`, `--g-tile`, `--m-bd` and
+  `--m-edge`.
+
+What the old rule protected stays protected:
+
+- **Text never sits on a picture without a veil.** The wallpaper's veil is a later ticket's (spec 30, A3); until it lands, the wallpapers are soft
+  colour washes and the card's fill is what text sits on.
+- **A control still reads as raised above a well.** Controls (`--ctl-bg`, `--ctl-edge`) stay the solid card colour; wells are a faint darkening with no rim.
+- **Colour never carries a state alone**: a wash comes with the state word.
+- **Contrast is measured over the wallpaper.** Text keeps 4.5:1 and large figures 3:1, on the lightest and the darkest wallpaper, in light and dark.
+  Text on glass is `--fg` and `--fg2` set from `--glass-text` and `--glass-text-2` (darker than on a solid card); axe runs on every pane in both themes and
+  with More Contrast (`test/e2e/a11y.spec.ts`).
+- **Reduce Transparency and More Contrast give solid surfaces.** The fill is the card colour, the blur is none, and under More Contrast the ring is the
+  text colour at 40 % so the edge shows. They change tokens, so the class and the surfaces that read tokens follow together
+  (`prefers-reduced-transparency: reduce` also makes the navigation layer solid).
+
+**This departs from Apple's Human Interface Guidelines on purpose.** The HIG (Materials) says "Don't use Liquid Glass in the content layer", and the panel
+did not until the owner approved the v3 sketches on 2026-11-30 (ADR 0042 holds the reasons and the costs). The strength is the Blur setting's:
+Live (the backdrop blur above), Light (a pre-blurred copy of the wallpaper under the fill, no backdrop filter) and Off (solid); the setting and the
+wallpaper are spec 30's A3. **Material is not affected**: its surfaces stay tonal and opaque (ADR 0037), and `glass.css` draws no fill, blur, rim, lift or wash for it, and no fill, blur, rim or lift with
+glass off, where a surface that carries the class is the solid card or well (with the wash over it, except under Material).
 
 - The rail and the phone's tab bar draw as an iPadOS tab bar: every section in grey (`--fg2`), the chosen one in the one blue
   (`--nav-sel-fg`), icon and label alike, on a darker neutral fill (`--nav-sel-bg`). A section never colours the navigation.
 - A pane's or a sheet's title icon stands bare beside the title, on no fill: it is part of the title, not a button.
 
-## Three surfaces in the content layer
+## Three surfaces
 
-| Surface | What it is                                             | Look                                                                              | Radius           |
-| ------- | ------------------------------------------------------ | --------------------------------------------------------------------------------- | ---------------- |
-| Card    | holds one subject's content                            | `--card` and `--shadow`; glass: `--g-card` (near-opaque), `--m-bd` and `--m-edge` | 22 px            |
-| Well    | shows a value or a state, and does nothing when tapped | `--card2`; glass: `--g-tile` (near-opaque), no rim                                | 16 px            |
-| Control | anything a tap acts on inside a card                   | `--ctl-bg` and `--ctl-edge`: raised above the wells, the same with glass on       | 16 px, pills 999 |
+| Surface | What it is                                             | Look under glass                                                                                                | Solid (glass off, Material) | Radius                   |
+| ------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------ |
+| Card    | holds one subject's content; a device tile             | the recipe: `--glass-fill` over `--glass-blur`, the rim, the wash and the lift (`class="hp-glass"`)             | `--card` and `--shadow`     | 26 px (24 px on a phone) |
+| Well    | shows a value or a state, and does nothing when tapped | `--glass-well-fill`, no blur, no rim, no shadow (`class="hp-glass-well"`, `--g-tile`); it tints, it never blurs | `--card2`                   | 16 px                    |
+| Control | anything a tap acts on inside a card                   | `--ctl-bg` and `--ctl-edge`: the solid card colour, raised above the wells, the same with glass on or off       | the same                    | 16 px, pills 999         |
+
+The radii are tokens: a card's is `--shape-card`, which `.app.gl` sets from `--glass-radius` and `--glass-radius-phone`; the header bar's is `--glass-radius-bar` (22 px).
+A card in a sheet or a compact pane takes `--shape-card-compact`.
 
 - A control is never drawn as a well, and a well never gets a rim, a shadow or a pointer.
 - **A value tile with a chevron leads to its data; a tile without one is not a button.** If a tile opens something (a history, or
@@ -40,9 +73,7 @@ strength setting moves the navigation layer only.
   top-right corner, in `--fg3`, with no box: a boxed chevron reads as a second button). A card with controls inside it is not itself tappable; if it also leads somewhere, its header row carries a plain `›`, as the tiles do (the Security card). A row that opens something ends in a plain `›` (a light tile's row, the Car's departure and charging
   history, the Automations list); a tile that acts and opens nothing (a scene, a bulb) has none, and a light tile is two sibling
   buttons, the row that opens the room and the bulb that switches it, never one inside the other.
-- Nested shapes take the smaller radius: card 22, then wells and controls 16, then icon squares 10–12.
-- A request for reduced transparency (`prefers-reduced-transparency: reduce`) makes the navigation layer solid too, and drops the
-  cards' blur.
+- Nested shapes take the smaller radius: card 26 (22 with glass off), then wells and controls 16, then icon squares 10–12.
 
 ## The wallpaper and the Blur setting
 
@@ -66,7 +97,7 @@ The wallpaper is Liquid Glass's: Material draws none.
   wallpaper's and the glass's blur together (`--frost-blur`) and saturated by both (`--frost-sat`), and kept as an object URL in `--hp-frost-img`
   (`src/shell/wallpaper.ts`). A surface paints it fixed to the viewport, under its fill and the veil, so what scrolls behind it is hidden and nothing is
   blurred live. The copy is opaque and a few kilobytes. A glass wallpaper has no picture to copy: Light paints its base colour. A surface opts in by
-  reading `background: var(--hp-frost-fill, var(--g-fill))` (`--hp-frost-dense` for the dense fill), which is the whole of its hook. On iOS
+  reading `background: var(--hp-frost-fill, var(--g-fill))` (`--hp-frost-dense` for the dense fill), which is the whole of its hook; the recipe's cards and tiles (`.card`, `.hp-glass`) read `--hp-fill: var(--hp-frost-card, var(--glass-fill))`. Under Light `--glass-blur` is `none`, and under Off the recipe's fills are the card colours, as Reduce Transparency makes them. The copy bakes in the recipe's `--glass-blur-radius` and `--glass-saturation` (`--frost-blur`, `--frost-sat` read them). The wallpaper itself is drawn from the copy under Light and Off, with no filter on the full-screen layer; a copy that cannot be made (a picture from another origin) gets the thickest veil. On iOS
   `background-attachment: fixed` is drawn as scroll, so the copy is then laid on the surface and not on the screen: a few shades off, which a blur this wide hides.
 - **Contrast** is measured on the pixels: `test/e2e/wallpaper-contrast.spec.ts` draws each pane over a plain white and a plain black picture, with
   the text taken out, and holds every text to 4.5:1 and every large figure to 3:1.

@@ -124,8 +124,8 @@
   --shape-stat-tile: 20px;
   --shape-card-compact: 18px;
   /* the device tile (<hp-device-tile>, spec 30): its corner, a phone's, and the square its icon sits on */
-  --shape-tile: 26px;
-  --shape-tile-compact: 24px;
+  --shape-tile: var(--glass-radius);
+  --shape-tile-compact: var(--glass-radius-phone);
   --shape-tile-badge: 14px;
   /* inside a card: a well shows a value, a control is tapped (the same size today, two roles for a language that tells them apart) */
   --shape-well: 16px;
@@ -581,11 +581,62 @@
   --nav-sel-fg: #c3d8f6;
   --g-shadow: 0 0 21px -8px rgba(255, 255, 255, 0.12);
 }
+/* The glass recipe's values for the content layer under Liquid Glass (ADR 0042, spec 30 "Values from the approved sketches", the A2 rows): the card's and the
+   tile's fill, blur, rim and lift, the well's fill, the text and the radii. Nothing else writes one of these: src/ui/styles/glass.css reads them (how an
+   element takes the recipe is in its header), and the dark values below are the same names. The rim is two light lines, one inside the top edge and one
+   ring; the lift is the shadow's shape and its colour apart, so a surface can scale the colour (`--hp-lift`) and not the shape. The Material design and
+   glass off read none of them. */
+.app {
+  /* text, first and second, on glass (a step darker than the solid card's, for the wallpaper behind) */
+  --glass-text: #22201e;
+  --glass-text-2: #4f4a45;
+  /* the face: the body face of today in two weights, 600 and 800 (800 draws with the 700 file, src/ui/fonts.ts) */
+  --glass-weight: 600;
+  --glass-weight-strong: 800;
+  /* a card and a tile: 42 % of the card colour over a 28 px blur of the wallpaper at saturation 1.8; the stronger fill is a thermostat or heat pump that is on */
+  --glass-fill: rgba(255, 255, 255, 0.42);
+  --glass-fill-strong: rgba(255, 255, 255, 0.6);
+  --glass-blur-radius: 28px;
+  --glass-saturation: 1.8;
+  --glass-blur: blur(var(--glass-blur-radius)) saturate(var(--glass-saturation));
+  /* a well sits inside a surface: a faint darkening, no blur, no rim */
+  --glass-well-fill: rgba(60, 50, 40, 0.07);
+  /* the rim: a light line inside the top edge, and a faint ring */
+  --glass-rim-top-geometry: inset 0 1px 0;
+  --glass-rim-ring-geometry: inset 0 0 0 1px;
+  --glass-rim-top: rgba(255, 255, 255, 0.95);
+  --glass-rim-ring: rgba(255, 255, 255, 0.55);
+  /* the lift: the shadow's shape and its colour apart, so a surface can scale the colour (`--hp-lift`) and not the shape */
+  --glass-lift-geometry: 0 20px 44px -24px;
+  --glass-lift-color: rgba(60, 50, 40, 0.35);
+  /* the radii: a card (a phone's is smaller) and the header bar */
+  --glass-radius: 26px;
+  --glass-radius-phone: 24px;
+  --glass-radius-bar: 22px;
+}
+.app[data-theme='dark'] {
+  --glass-text: #f5f2ec;
+  --glass-text-2: #c2bdb5;
+  --glass-fill: rgba(28, 30, 40, 0.42);
+  --glass-fill-strong: rgba(52, 56, 72, 0.6);
+  --glass-well-fill: rgba(0, 0, 0, 0.2);
+  --glass-rim-top: rgba(255, 255, 255, 0.24);
+  --glass-rim-ring: rgba(255, 255, 255, 0.12);
+  --glass-lift-color: rgba(0, 0, 0, 0.6);
+}
+@media (prefers-contrast: more) {
+  .app {
+    --glass-text-2: #403c38;
+  }
+  .app[data-theme='dark'] {
+    --glass-text-2: #d6d2cb;
+  }
+}
 /* The wallpaper from the house (spec 30, frame/wallpaper.css): the house picture, full bleed, blurred, saturated and scaled, with a veil over it so that
    text keeps its contrast on the lightest and the darkest picture. The veil is at least --wall-veil-min thick; the shell reads the picture and thickens it,
    up to --wall-veil-max, until the ground behind the text is as light (light theme, text is dark) or as dark (dark theme) as --wall-veil-lum says, which is
    what the secondary text colour needs for 4.5:1 with room for a glass fill on top (src/shell/wallpaper.ts writes --wall-veil-alpha). The frosted copy for the Light blur bakes in these and the
-   glass's own blur and saturation (--frost-blur, --frost-sat: the recipe's tile blur), so a surface under Light looks as the Live blur would. */
+   glass's own blur and saturation (--frost-blur, --frost-sat: the recipe's blur radius and saturation, --glass-blur-radius and --glass-saturation), so a surface under Light looks as the Live blur would. */
 .app {
   --wall-blur: 34px;
   --wall-sat: 1.25;
@@ -596,8 +647,8 @@
   --wall-veil-lum: 0.68;
   --wall-veil-alpha: var(--wall-veil-min);
   --wall-veil: rgba(var(--wall-veil-rgb), var(--wall-veil-alpha));
-  --frost-blur: 28px;
-  --frost-sat: 1.8;
+  --frost-blur: var(--glass-blur-radius);
+  --frost-sat: var(--glass-saturation);
 }
 .app.cp {
   --wall-blur: 30px;

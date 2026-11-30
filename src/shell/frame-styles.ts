@@ -24,6 +24,7 @@ import inner from '../ui/styles/inner.css?inline';
 import chart from '../ui/styles/chart.css?inline';
 import more from '../ui/styles/more.css?inline';
 import settings from '../ui/styles/settings.css?inline';
+import kitGlass from '../ui/styles/glass.css?inline';
 import glass from './frame/glass.css?inline';
 import wallpaper from './frame/wallpaper.css?inline';
 import ring from '../ui/styles/ring.css?inline';
@@ -52,6 +53,7 @@ export const FRAME_CSS: string = [
   chart,
   more,
   settings,
+  kitGlass,
   glass,
   wallpaper,
   ring,
