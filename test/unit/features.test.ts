@@ -364,8 +364,8 @@ describe('the Security part of a room view', () => {
     return {store, sheetOpen: () => false, sheetDetail: () => undefined, room: null};
   };
 
-  test('lists the areas of the door and motion sensors, and none before the house has been heard', () => {
+  test('lists the areas of the door and motion sensors, then of the locks, and none before the house has been heard', () => {
     expect(securityFeature.room?.areas(env())).toEqual([]);
-    expect(securityFeature.room?.areas(env(fakeHass.fromHouse(full)))).toEqual(['living_room', 'office']);
+    expect(securityFeature.room?.areas(env(fakeHass.fromHouse(full)))).toEqual(['living_room', 'office', 'kitchen']);
   });
 });
