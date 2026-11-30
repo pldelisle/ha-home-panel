@@ -1,6 +1,6 @@
 # Spec 41: Make it yours and the wall tablet. A look that follows the person, your own photo and colour, a paper surface, dark by the sun, your own layout; and for a screen on the wall, sleep settings, kiosk mode and look-only
 
-Parent: [glasshome-parity-plan-2026-11-30.md](../glasshome-parity-plan-2026-11-30.md), phases 4 and 5. Issue: to be opened with the tickets.
+Parent: [glasshome-parity-plan-2026-11-30.md](../glasshome-parity-plan-2026-11-30.md), phases 4 and 5. Issue: #706.
 Recipe: the settings module and the Settings popup (`src/core/settings.ts`, `src/shell/settings-popup.ts`), the appearance (`src/shell/appearance.ts`), the idle timer (`src/shell/idle-timer.ts`, [26 Idle clock](26-idle-clock.md)) and the wallpaper of [30 Design refresh](30-design-refresh.md).
 Depends on: the wallpaper and the Blur setting of spec 30 (its A3, landed) for the look; the saved layouts of [40 Arrange and custom pages](40-arrange-and-pages.md) for a person's own layout only; the device kinds of [31](31-device-tiles.md) for the sensitive kinds only. Everything else depends on nothing.
 Blocks: [42 Install and settings on screen](42-install-and-settings.md), which opens these settings from its Settings page.
@@ -150,6 +150,8 @@ The owner and the maintainer:
 - Keys live under `settings.*` (the look, This screen, People) and `arrange.owner.*`. Every key has its French.
 
 ### The moves
+
+The issues are #707 to #723, in the order of the table. D1, D2, D3 and D11 can start today.
 
 | Ticket | What it delivers                                                                                                            | Blocked by | Visible |
 | ------ | --------------------------------------------------------------------------------------------------------------------------- | ---------- | ------- |
