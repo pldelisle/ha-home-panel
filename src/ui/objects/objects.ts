@@ -1,0 +1,247 @@
+// The device tile's object set: the nineteen drawings of spec 30 as the inner markup of a 96 by 96 inline SVG, the one lazy chunk of the tile.
+// Pattern: a lazy chunk of static data (ADR 0041, vite.config.ts `LAZY_SOURCES`): the tile asks for it with one `import()` when it first draws an
+// object, and the browser keeps it. One style, three-quarter view and soft shading, no outlines: a thing is its light face, its shaded side and its top,
+// and a ground shadow. A part has a class, never a colour: `.h .b .s .d .k` step from the lightest face to the darkest detail, `.gl` is glass and
+// `.g` the part that lights (a lamp's bulb, a screen) with the tile's tone; the tile's own stylesheet gives each class its two tints, for a light and a dark surface.
+// Must not: import anything (a chunk of the panel's own code that imports the panel file is counted by test/unit/dist.test.mjs, and this one needs nothing),
+// carry a colour or a brand's shape, or be read from outside the tile. The drawings are the panel's own; GlassHome's pictures are not used (ADR 0044).
+import type {ObjectKey} from '../object-keys.ts';
+
+// the ground shadow every object stands on
+const GROUND = '<ellipse class="sh" cx="48" cy="88" rx="30" ry="4"/>';
+
+const draw = (inner: string, ground = GROUND): string => ground + inner;
+
+/** The drawings by key, as markup for the inside of `<svg viewBox="0 0 96 96">`. */
+export const DRAWINGS: Readonly<Record<ObjectKey, string>> = {
+  // a front door: a slab with its near edge showing, two raised panels, a handle
+  door: draw(
+    '<path class="d" d="M21 10 28 12V88L21 85Z"/>' +
+      '<path class="b" d="M28 12 70 18V82L28 88Z"/>' +
+      '<path class="s" d="M35 23 63 26V47L35 46Z"/>' +
+      '<path class="s" d="M35 54 63 54V76L35 79Z"/>' +
+      '<path class="h" opacity=".55" d="M35 23 63 26 63 29 35 26Z"/>' +
+      '<path class="h" opacity=".55" d="M35 54 63 54 63 57 35 57Z"/>' +
+      '<circle class="k" cx="64" cy="52" r="3"/>' +
+      '<path class="k" d="M62 47 65.5 47.4V52H62Z"/>',
+  ),
+  // a table lamp: a drum shade that lights from under, a stem, a round foot
+  lamp: draw(
+    '<ellipse class="s" cx="48" cy="79" rx="18" ry="5"/>' +
+      '<ellipse class="b" cx="48" cy="77" rx="18" ry="5"/>' +
+      '<path class="d" d="M45 40H51V77H45Z"/>' +
+      '<path class="s" d="M30 14H66L78 46H18Z"/>' +
+      '<path class="b" d="M30 14H48V46H18Z"/>' +
+      '<ellipse class="b" cx="48" cy="14" rx="18" ry="4"/>' +
+      '<ellipse class="g" cx="48" cy="46" rx="30" ry="6.5"/>' +
+      '<ellipse class="h" opacity=".5" cx="48" cy="14" rx="12" ry="2.4"/>',
+  ),
+  // a pendant: the cord, a canopy, a dome that lights from under
+  ceilingLight: draw(
+    '<path class="k" d="M47 8H49V34H47Z"/>' +
+      '<ellipse class="d" cx="48" cy="8" rx="11" ry="3"/>' +
+      '<path class="s" d="M18 62C18 44 31 34 48 34S78 44 78 62Z"/>' +
+      '<path class="b" d="M18 62C18 44 31 34 48 34V62Z"/>' +
+      '<path class="h" opacity=".55" d="M26 50C29 43 36 39 43 37 36 41 31 46 29 52Z"/>' +
+      '<ellipse class="d" cx="48" cy="62" rx="30" ry="6"/>' +
+      '<ellipse class="g" cx="48" cy="62" rx="24" ry="4.2"/>',
+    '<ellipse class="sh" cx="48" cy="88" rx="22" ry="3.4"/>',
+  ),
+  // a round wall thermostat: the disc with its thickness, a dark face, the set point as an arc that lights
+  thermostat: draw(
+    '<circle class="d" cx="51" cy="50" r="33"/>' +
+      '<circle class="b" cx="46" cy="45" r="33"/>' +
+      '<circle class="s" cx="46" cy="45" r="27"/>' +
+      '<circle class="k" cx="46" cy="45" r="23"/>' +
+      '<path class="lg" d="M31 61A21 21 0 1 1 61 61"/>' +
+      '' +
+      '<circle class="g" cx="46" cy="45" r="3.4"/>' +
+      '<path class="h" opacity=".5" d="M24 28C30 19 40 14 50 13 40 17 31 24 27 33Z"/>',
+    '<ellipse class="sh" cx="50" cy="90" rx="26" ry="3.2"/>',
+  ),
+  // a panel radiator on its wall pipes: six fins under a top grille, heat rising off it when it is on
+  radiator: draw(
+    '<path class="s" d="M12 28H84L90 21H18Z"/>' +
+      '<path class="d" d="M84 28 90 21V70L84 76Z"/>' +
+      [0, 1, 2, 3, 4, 5]
+        .map(
+          i =>
+            `<rect class="b" x="${12 + i * 12.4}" y="28" width="9.6" height="48" rx="4.8"/>` +
+            `<rect class="h" opacity=".5" x="${14 + i * 12.4}" y="30" width="2.4" height="40" rx="1.2"/>`,
+        )
+        .join('') +
+      '<rect class="k" x="20" y="76" width="5" height="8" rx="1.5"/>' +
+      '<rect class="k" x="72" y="76" width="5" height="8" rx="1.5"/>' +
+      '<path class="lg on" d="M30 15C27 11 33 8 30 4M48 15C45 11 51 8 48 4M66 15C63 11 69 8 66 4"/>',
+  ),
+  // an outdoor heat pump: a box with its fan behind a grille, the side and the top showing
+  heatPump: draw(
+    '<path class="s" d="M80 24 90 17V66L80 76Z"/>' +
+      '<path class="h" d="M14 24 24 17H90L80 24Z"/>' +
+      '<rect class="b" x="14" y="24" width="66" height="52" rx="3"/>' +
+      '<circle class="k" cx="47" cy="50" r="21"/>' +
+      '<path class="d" d="M47 50 47 32A18 18 0 0 1 62.6 41ZM47 50 62.6 59A18 18 0 0 1 47 68ZM47 50 31.4 59A18 18 0 0 1 31.4 41Z"/>' +
+      '<circle class="s" cx="47" cy="50" r="4"/>' +
+      '<circle class="lk" cx="47" cy="50" r="12"/>' +
+      '<circle class="lk" cx="47" cy="50" r="19"/>' +
+      '<rect class="g" x="66" y="66" width="8" height="3.4" rx="1.7"/>' +
+      '<rect class="k" x="20" y="76" width="8" height="5" rx="1.5"/>' +
+      '<rect class="k" x="66" y="76" width="8" height="5" rx="1.5"/>',
+  ),
+  // a window with its roller blind part way down: the headrail, the slats and the bar
+  blind: draw(
+    '<path class="d" d="M14 10 20 14V82L14 78Z"/>' +
+      '<rect class="s" x="20" y="14" width="62" height="68" rx="2"/>' +
+      '<rect class="gl" x="25" y="19" width="52" height="58"/>' +
+      '<path class="h" opacity=".4" d="M25 77 25 62 54 19H68L31 77Z"/>' +
+      '<rect class="d" x="22" y="15" width="58" height="6" rx="3"/>' +
+      '<rect class="b" x="25" y="21" width="52" height="30"/>' +
+      '<path class="ln" d="M25 27H77M25 33H77M25 39H77M25 45H77"/>' +
+      '<rect class="d" x="25" y="51" width="52" height="4" rx="2"/>' +
+      '<path class="lk" d="M72 55V66"/>' +
+      '<circle class="k" cx="72" cy="68" r="2.4"/>',
+  ),
+  // a garage door: the gable over four panels, a row of small lights
+  garage: draw(
+    '<path class="s" d="M8 30 48 10 88 30Z"/>' +
+      '<path class="b" d="M48 10 88 30H48Z"/>' +
+      '<path class="d" d="M88 30V84H82V30Z"/>' +
+      '<rect class="b" x="14" y="30" width="68" height="54"/>' +
+      '<path class="s" d="M14 43H82V45H14ZM14 57H82V59H14ZM14 71H82V73H14Z"/>' +
+      '<rect class="gl" x="20" y="34" width="12" height="6" rx="1.5"/>' +
+      '<rect class="gl" x="36" y="34" width="12" height="6" rx="1.5"/>' +
+      '<rect class="gl" x="52" y="34" width="12" height="6" rx="1.5"/>' +
+      '<rect class="gl" x="68" y="34" width="9" height="6" rx="1.5"/>' +
+      '<rect class="k" x="42" y="76" width="12" height="3.4" rx="1.7"/>',
+  ),
+  // a smart plug: the body with its side, two pin sockets and a light
+  plug: draw(
+    '<path class="d" d="M70 28 78 22V68L70 74Z"/>' +
+      '<rect class="b" x="20" y="18" width="50" height="56" rx="12"/>' +
+      '<path class="h" opacity=".5" d="M26 30C26 24 31 22 36 22H52C45 24 34 26 30 36Z"/>' +
+      '<circle class="s" cx="45" cy="42" r="14"/>' +
+      '<rect class="k" x="37.5" y="36" width="3.4" height="11" rx="1.7"/>' +
+      '<rect class="k" x="49.1" y="36" width="3.4" height="11" rx="1.7"/>' +
+      '<circle class="g" cx="45" cy="64" r="3.2"/>',
+  ),
+  // a pedestal fan: the guard and its three blades, a neck and a round foot
+  fan: draw(
+    '<ellipse class="s" cx="48" cy="84" rx="19" ry="4.4"/>' +
+      '<ellipse class="b" cx="48" cy="82" rx="19" ry="4.4"/>' +
+      '<path class="d" d="M45 62H51V82H45Z"/>' +
+      '<circle class="s" cx="50" cy="38" r="30"/>' +
+      '<circle class="b" cx="48" cy="36" r="30"/>' +
+      '<circle class="gl" cx="48" cy="36" r="25"/>' +
+      '<path class="d" d="M48 36 48 13A25 25 0 0 1 68 27ZM48 36 68 47A25 25 0 0 1 48 61ZM48 36 28 47A25 25 0 0 1 28 25Z" opacity=".85"/>' +
+      '<circle class="lk" cx="48" cy="36" r="13"/>' +
+      '<circle class="lk" cx="48" cy="36" r="21"/>' +
+      '<circle class="k" cx="48" cy="36" r="5"/>',
+  ),
+  // a tower air purifier: a tall rounded body, a grille near the top, a light ring near the foot
+  purifier: draw(
+    '<path class="s" d="M66 20C66 14 70 12 74 12V74C74 78 70 80 66 80Z"/>' +
+      '<rect class="b" x="24" y="12" width="46" height="68" rx="12"/>' +
+      '<ellipse class="h" cx="47" cy="14" rx="18" ry="3.6"/>' +
+      '<path class="ln" d="M33 24H61M33 29H61M33 34H61M33 39H61M33 44H61"/>' +
+      '<rect class="d" x="32" y="55" width="30" height="14" rx="7"/>' +
+      '<rect class="g" x="35" y="60" width="24" height="4" rx="2"/>',
+  ),
+  // a smart speaker: a drum with a mesh side and a ring of light on its lid
+  speaker: draw(
+    '<path class="s" d="M26 28H70V70A22 8 0 0 1 26 70Z"/>' +
+      '<path class="b" d="M26 28H48V78A22 8 0 0 1 26 70Z"/>' +
+      '<path class="ln" d="M26 42H70M26 50H70M26 58H70M26 66H70" opacity=".7"/>' +
+      '<ellipse class="b" cx="48" cy="28" rx="22" ry="8"/>' +
+      '<ellipse class="lg" cx="48" cy="28" rx="15" ry="4.8"/>' +
+      '<ellipse class="h" opacity=".5" cx="44" cy="26" rx="8" ry="2"/>',
+  ),
+  // a flat television on a stand: a thin bezel, a screen that glows when it is on, a reflection across the glass
+  television: draw(
+    '<rect class="k" x="10" y="18" width="76" height="48" rx="3.5"/>' +
+      '<rect class="gl" x="13" y="21" width="70" height="42" rx="1.5"/>' +
+      '<rect class="g on" opacity=".55" x="13" y="21" width="70" height="42" rx="1.5"/>' +
+      '<path class="h" opacity=".4" d="M13 21H44L22 63H13Z"/>' +
+      '<path class="d" d="M43 66H53V74H43Z"/>' +
+      '<ellipse class="s" cx="48" cy="77" rx="20" ry="3.8"/>' +
+      '<ellipse class="b" cx="48" cy="75.5" rx="20" ry="3.8"/>',
+    '<ellipse class="sh" cx="48" cy="82" rx="26" ry="3.6"/>',
+  ),
+  // a dome camera on its mount: the wall plate, the base, the dome and a lens that looks out of it
+  camera: draw(
+    '<rect class="d" x="38" y="12" width="20" height="14" rx="3"/>' +
+      '<path class="d" d="M45 24H51V38H45Z"/>' +
+      '<ellipse class="s" cx="48" cy="66" rx="30" ry="9"/>' +
+      '<path class="s" d="M18 62H78V66A30 9 0 0 1 18 66Z"/>' +
+      '<ellipse class="b" cx="48" cy="62" rx="30" ry="9"/>' +
+      '<path class="b" d="M22 62C22 44 33 34 48 34S74 44 74 62Z"/>' +
+      '<path class="h" opacity=".5" d="M27 56C29 47 35 41 43 38 36 43 33 49 33 56Z"/>' +
+      '<circle class="k" cx="58" cy="52" r="11"/>' +
+      '<circle class="gl" cx="58" cy="52" r="6.6"/>' +
+      '<circle class="h" opacity=".7" cx="55.6" cy="49.6" r="2"/>' +
+      '<circle class="g" cx="70" cy="42" r="2.2"/>',
+    '<ellipse class="sh" cx="48" cy="82" rx="28" ry="3.6"/>',
+  ),
+  // a small car, side on and a little from the front: the body, the cabin glass, two wheels and a headlight
+  car: draw(
+    '<path class="s" d="M8 66V56C8 52 11 50 15 49L28 46C33 36 40 31 49 31H62C70 31 77 36 82 45L88 48C91 49 92 51 92 55V66Z"/>' +
+      '<path class="b" d="M8 58V56C8 52 11 50 15 49L28 46C33 36 40 31 49 31H62C70 31 77 36 82 45L88 48C91 49 92 51 92 55V58Z"/>' +
+      '<path class="gl" d="M32 46C36 39 41 35 49 35H60C66 35 71 39 75 46Z"/>' +
+      '<path class="d" d="M54 35 56 35 56 46 54 46Z"/>' +
+      '<path class="h" opacity=".45" d="M33 45C37 39 42 36 49 36H52C45 39 40 42 38 45Z"/>' +
+      '<rect class="g" x="86" y="52" width="6" height="4" rx="2"/>' +
+      '<circle class="k" cx="27" cy="67" r="10"/>' +
+      '<circle class="k" cx="74" cy="67" r="10"/>' +
+      '<circle class="s" cx="27" cy="67" r="4.6"/>' +
+      '<circle class="s" cx="74" cy="67" r="4.6"/>',
+    '<ellipse class="sh" cx="50" cy="82" rx="42" ry="3.6"/>',
+  ),
+  // a wall charger for a car: the box with a light bar, the holster and a cable that loops to the handle
+  charger: draw(
+    '<path class="d" d="M66 22 74 17V66L66 72Z"/>' +
+      '<rect class="b" x="24" y="14" width="42" height="58" rx="9"/>' +
+      '<path class="h" opacity=".5" d="M29 24C29 19 33 17 37 17H50C43 19 34 22 32 30Z"/>' +
+      '<rect class="g" x="32" y="24" width="26" height="4.4" rx="2.2"/>' +
+      '<circle class="k" cx="45" cy="48" r="9"/>' +
+      '<circle class="s" cx="45" cy="48" r="5"/>' +
+      '<path class="lk" d="M45 57C45 74 66 82 72 70"/>' +
+      '<rect class="d" x="68" y="56" width="11" height="17" rx="4" transform="rotate(14 73 64)"/>',
+    '<ellipse class="sh" cx="48" cy="88" rx="26" ry="3.2"/>',
+  ),
+  // a water heater: a tall tank with its two pipes on top, a dial and a bar that lights with the heat
+  waterHeater: draw(
+    '<path class="s" d="M26 18H70V76A22 7 0 0 1 26 76Z"/>' +
+      '<path class="b" d="M26 18H50V83A24 7 0 0 1 26 76Z"/>' +
+      '<ellipse class="h" cx="48" cy="18" rx="22" ry="7"/>' +
+      '<rect class="k" x="33" y="6" width="6" height="12" rx="2"/>' +
+      '<rect class="k" x="57" y="6" width="6" height="12" rx="2"/>' +
+      '<circle class="d" cx="48" cy="40" r="7.5"/>' +
+      '<circle class="s" cx="48" cy="40" r="4.4"/>' +
+      '<rect class="k" x="37" y="56" width="22" height="7" rx="3.5"/>' +
+      '<rect class="g" x="39" y="58" width="14" height="3" rx="1.5"/>',
+  ),
+  // a robot vacuum: a low disc seen from above and a little from the side, with its button and its sensor
+  vacuum: draw(
+    '<path class="d" d="M12 56V64A36 14 0 0 0 84 64V56Z"/>' +
+      '<ellipse class="s" cx="48" cy="56" rx="36" ry="15"/>' +
+      '<ellipse class="b" cx="48" cy="52" rx="36" ry="15"/>' +
+      '<ellipse class="s" cx="48" cy="52" rx="26" ry="9.6"/>' +
+      '<circle class="h" cx="42" cy="51" r="7"/>' +
+      '<circle class="g" cx="42" cy="51" r="3"/>' +
+      '<circle class="k" cx="64" cy="48" r="5"/>' +
+      '<circle class="gl" cx="64" cy="47.4" r="2.6"/>' +
+      '<path class="lk" d="M16 60A34 13 0 0 0 80 60" opacity=".5"/>',
+    '<ellipse class="sh" cx="48" cy="82" rx="38" ry="4.4"/>',
+  ),
+  // an alarm keypad: the panel with its screen, a keypad of twelve keys and a light
+  alarm: draw(
+    '<path class="d" d="M68 24 76 18V72L68 78Z"/>' +
+      '<rect class="b" x="22" y="12" width="46" height="66" rx="8"/>' +
+      '<rect class="k" x="29" y="19" width="32" height="14" rx="3"/>' +
+      '<rect class="g" opacity=".8" x="32" y="23" width="14" height="3.6" rx="1.8"/>' +
+      '<circle class="g" cx="56" cy="26" r="2.2"/>' +
+      [0, 1, 2, 3]
+        .flatMap(r => [0, 1, 2].map(c => `<circle class="s" cx="${33 + c * 12}" cy="${42 + r * 8.6}" r="3.3"/>`))
+        .join('') +
+      '<path class="h" opacity=".5" d="M26 20C26 15 29 14 33 14H45C38 16 31 19 29 27Z"/>',
+  ),
+};

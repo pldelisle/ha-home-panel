@@ -1617,6 +1617,27 @@ export const en = {
   'ask.send': 'Ask',
   // the sheet's code is a chunk of its own, fetched when the button is first tapped; this is said when it cannot be
   'ask.loadFailed': "The Ask sheet didn't load. Try again.",
+  // the device tile (src/ui/device-tile.ts, spec 30): what it says of a device it cannot reach, and the kind line of each drawn object when its owner gives none
+  'ui.tile.unavailable': 'Unavailable',
+  'ui.tile.kind.door': 'Door',
+  'ui.tile.kind.lamp': 'Lamp',
+  'ui.tile.kind.ceilingLight': 'Ceiling light',
+  'ui.tile.kind.thermostat': 'Thermostat',
+  'ui.tile.kind.radiator': 'Radiator',
+  'ui.tile.kind.heatPump': 'Heat pump',
+  'ui.tile.kind.blind': 'Blind',
+  'ui.tile.kind.garage': 'Garage door',
+  'ui.tile.kind.plug': 'Plug',
+  'ui.tile.kind.fan': 'Fan',
+  'ui.tile.kind.purifier': 'Air purifier',
+  'ui.tile.kind.speaker': 'Speaker',
+  'ui.tile.kind.television': 'Television',
+  'ui.tile.kind.camera': 'Camera',
+  'ui.tile.kind.car': 'Car',
+  'ui.tile.kind.charger': 'Charger',
+  'ui.tile.kind.waterHeater': 'Water heater',
+  'ui.tile.kind.vacuum': 'Vacuum',
+  'ui.tile.kind.alarm': 'Alarm',
 } as const;
 
 /** Every message key; a key exists when it is written in `en`. */
