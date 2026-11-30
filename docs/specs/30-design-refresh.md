@@ -1,6 +1,6 @@
 # Spec 30: Design refresh. One tile anatomy, glass in the content layer, a wallpaper from the house, a dock; the v3 look from the approved sketches
 
-Parent: [glasshome-parity-plan-2026-11-30.md](../glasshome-parity-plan-2026-11-30.md), phase 4's look and the table in "What the second pass changed". Issue: to be opened with the tickets.
+Parent: [glasshome-parity-plan-2026-11-30.md](../glasshome-parity-plan-2026-11-30.md), phase 4's look and the table in "What the second pass changed". Issue: #640.
 Recipe: the UI kit and tokens (`src/ui/`, `src/ui/styles/tokens.css`), [design.md](../design.md), and [glasshome-what-to-borrow-2026-11-30.md](../glasshome-what-to-borrow-2026-11-30.md) items 1 to 4.
 Depends on: nothing.
 Blocks: the visible tickets of [31 Every kind of device](31-device-tiles.md), which draw with this spec's device tile.
@@ -184,7 +184,7 @@ A wash is a fill from the left sized to `level` when the tile has one, and a 135
 
 ### The moves
 
-Ticket numbers are assigned when the issues are opened. "Baselines" names what is re-recorded.
+The issues are #642 to #655, in the order of the table (A1 is this spec and its ADRs, and has no issue). "Baselines" names what is re-recorded.
 
 | Ticket | What it delivers                                                                                                                                                               | Blocked by | Baselines                                                               |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ----------------------------------------------------------------------- |

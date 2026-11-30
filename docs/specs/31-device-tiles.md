@@ -1,6 +1,6 @@
 # Spec 31: Every kind of device. Locks, covers, switches, fans, vacuums, the alarm, timers, batteries, the calendar and the to-do list, each as a device tile in its room
 
-Parent: [glasshome-parity-plan-2026-11-30.md](../glasshome-parity-plan-2026-11-30.md), phase 1. Issue: to be opened with the tickets.
+Parent: [glasshome-parity-plan-2026-11-30.md](../glasshome-parity-plan-2026-11-30.md), phase 1. Issue: #641.
 Recipe: [27 Network](27-network.md) for a provider and a model per kind, "Anatomy of a feature" in [architecture.md](../architecture.md), and [ADR 0039](../adr/0039-room-views.md) for a subject's room part.
 Depends on: the device tile of [30 Design refresh](30-design-refresh.md) (its ticket A4) for the tickets that draw. The pure tickets (kinds, commands, the test house) depend on nothing.
 Blocks: arranging and custom pages (plan phase 3), which arrange these tiles.
@@ -119,7 +119,7 @@ A household that adds a device to Home Assistant and gives it an area sees it in
 
 ### The moves
 
-Ticket numbers are assigned when the issues are opened. B1 to B3 are pure and can start today; every other ticket draws and waits for spec 30's device tile (A4).
+The issues are #656 to #671, in the order of the table. B1 to B3 are pure and can start today; every other ticket draws and waits for spec 30's device tile (A4).
 
 | Ticket | What it delivers                                                                                                                                  | Blocked by     | Visible |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------- |
