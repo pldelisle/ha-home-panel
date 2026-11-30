@@ -60,7 +60,7 @@
 /* the picture fills the card; the veil is the card's own layer above it, dark at the top and at the bottom */
 .pic {
   color: var(--room-ink);
-  background: #2b2a28; /* what shows until the picture has loaded, dark enough for the white text */
+  background: var(--room-placeholder); /* what shows until the picture has loaded, dark enough for the white text */
 }
 .photo {
   position: absolute;
@@ -189,7 +189,7 @@
   .cap {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    background: rgb(20 20 24 / 0.78);
+    background: var(--room-capsule-solid);
   }
   .plain .cap {
     background: var(--card2);
@@ -197,9 +197,8 @@
 }
 @media (prefers-contrast: more) {
   .pic::before {
-    opacity: 1;
     background:
-      linear-gradient(to bottom, rgb(8 9 12 / 0.82) var(--room-veil-hold), transparent var(--room-veil-fade)),
-      linear-gradient(to top, rgb(8 9 12 / 0.82) var(--room-veil-hold), transparent var(--room-veil-fade));
+      linear-gradient(to bottom, var(--room-veil-strong) var(--room-veil-hold), transparent var(--room-veil-fade)),
+      linear-gradient(to top, var(--room-veil-strong) var(--room-veil-hold), transparent var(--room-veil-fade));
   }
 }

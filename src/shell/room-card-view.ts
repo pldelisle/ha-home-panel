@@ -3,12 +3,12 @@
 // the shell asks each subject only for its chip (ADR 0017), and `<hp-room-card>` draws what comes back and knows nothing of the house.
 // Must not: read an entity or the DOM, draw, or know which subject gives which chip: the descriptors answer.
 import type {Registries} from '../core/hass.ts';
-import {roomPicture, type RoomImage} from '../core/room-picture.ts';
+import {roomConfiguredIcon, roomPicture, type ConfiguredRoom} from '../core/room-picture.ts';
 import type {RoomIcon} from '../core/room-icons.ts';
 import type {FeatureDescriptor, FeatureEnv} from '../ui/feature.ts';
-import {roomIcon, type Room} from './room.ts';
+import {roomIcon, subjectsOf, type Room} from './room.ts';
 
-/** One room as the card draws it. */
+/** One room as the card draws it. The icon is the config's `rooms[].icon` for the room when it names one, else guessed from the name. */
 export interface RoomCardView {
   areaId: string;
   name: string;
@@ -21,25 +21,25 @@ export interface RoomCardView {
 
 /**
  * The card of a room: the picture is the config's `rooms[].image`, else the area's picture in Home Assistant, else none; the chips are those of the
- * subjects the house shows, each asked once for this area, and a subject with nothing to say is left out.
+ * subjects that list the area, each asked once for this area, and a subject with nothing to say is left out.
  */
 export function roomCardView(
   room: Room,
   features: readonly FeatureDescriptor[],
   env: FeatureEnv,
-  configured: readonly RoomImage[],
+  configured: readonly ConfiguredRoom[],
   registries: Registries,
 ): RoomCardView {
   const figures: string[] = [];
-  for (const f of features) {
-    if (f.available?.(env) === false) continue;
+  // the subjects that have tiles in this room, as the room view takes them (`subjectsOf`): a subject that lists other areas has nothing to say here
+  for (const f of subjectsOf(features, env, room.areaId)) {
     const chip = f.room?.chip?.(env, room.areaId);
     if (chip) figures.push(chip);
   }
   return {
     areaId: room.areaId,
     name: room.name,
-    icon: roomIcon(room.name),
+    icon: roomConfiguredIcon(room.areaId, configured, registries) ?? roomIcon(room.name),
     image: roomPicture(room.areaId, configured, registries),
     figures,
   };

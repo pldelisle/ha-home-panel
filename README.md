@@ -64,7 +64,7 @@ It only writes under `www/home-panel/`, a staging folder `www/.home-panel-stagin
 Without a `config:` block, the panel finds what it can by itself: the weather entity, thermostats, people, lights, sensors and a FordPass car.
 Add a `config:` block under the panel to name the rest of your devices, pick the room order or add a picture of your house.
 [examples/configuration.yaml](examples/configuration.yaml) lists every option.
-A room's card shows a picture behind its name: the `image` you give the room under `rooms:` (a URL, such as a file under `www/`), else the picture you gave the room's area in Home Assistant, else a glass card with the room's icon.
+A room's card shows a picture behind its name: the `image` you give the room under `rooms:` (a URL, such as a file under `www/`; keep it to about the size of the card, around 600 px wide, because a `/local` file is loaded as it is), else the picture you gave the room's area in Home Assistant, else a glass card with the room's icon.
 A setting the panel cannot use (a misspelled key, a value of the wrong type, an icon outside the list) is ignored and the rest of the block still applies, and a card at the top of the Home tab, shown to admins only, names each one and the spelling meant when it is close.
 
 ```yaml

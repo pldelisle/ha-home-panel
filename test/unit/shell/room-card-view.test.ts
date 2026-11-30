@@ -2,14 +2,20 @@
 // Pure over literal inputs: a descriptor is a plain object with a room part, the registries a literal.
 import {describe, expect, test} from 'vitest';
 import type {FeatureDescriptor, FeatureEnv} from '../../../src/ui/feature.ts';
+import type {RoomIcon} from '../../../src/core/room-icons.ts';
 import {roomCardView} from '../../../src/shell/room-card-view.ts';
 
 const env = {room: null} as unknown as FeatureEnv;
-const feature = (key: string, chip?: (areaId: string) => string | null, available?: boolean): FeatureDescriptor =>
+const feature = (
+  key: string,
+  chip?: (areaId: string) => string | null,
+  available?: boolean,
+  areas: readonly string[] = ['living_room', 'bedroom'],
+): FeatureDescriptor =>
   ({
     key,
     available: available === undefined ? undefined : () => available,
-    room: {areas: () => [], part: () => ({}) as never, chip: chip && ((_env: FeatureEnv, id: string) => chip(id))},
+    room: {areas: () => areas, part: () => ({}) as never, chip: chip && ((_env: FeatureEnv, id: string) => chip(id))},
   }) as unknown as FeatureDescriptor;
 const registries = {
   entities: {'climate.living': {entity_id: 'climate.living', area_id: 'living_room'}},
@@ -22,13 +28,20 @@ const view = (
   areaId: string,
   name: string,
   features: FeatureDescriptor[],
-  rooms: {climate: string; image: string | null}[] = [],
+  rooms: {climate: string; image: string | null; explicitIcon?: RoomIcon | null}[] = [],
 ) => roomCardView({areaId, name}, features, env, rooms, registries);
 
 describe('roomCardView', () => {
   test('is the room’s name, its icon guessed from the name and its area', () => {
     expect(view('bedroom', 'Chambre', [])).toMatchObject({areaId: 'bedroom', name: 'Chambre', icon: 'bed'});
     expect(view('attic', 'Attic', [])).toMatchObject({icon: 'house'});
+  });
+
+  test('wears the icon the config gives the room, else the guess from its name', () => {
+    const rooms = [{climate: 'climate.living', image: null, explicitIcon: 'desk' as const}];
+    expect(view('living_room', 'Living room', [], rooms).icon).toBe('desk');
+    expect(view('living_room', 'Living room', [], [{climate: 'climate.living', image: null}]).icon).toBe('sofa');
+    expect(view('bedroom', 'Bedroom', [], rooms).icon).toBe('bed');
   });
 
   test('takes the picture in the order of the config, the area, none', () => {
@@ -48,5 +61,11 @@ describe('roomCardView', () => {
     expect(view('living_room', 'Living room', features).figures).toEqual(['21°', '45 %']);
     expect(view('bedroom', 'Bedroom', features).figures).toEqual(['40 %']);
     expect(view('bedroom', 'Bedroom', []).figures).toEqual([]);
+  });
+
+  test('asks only the subjects that list the area, as the room view does', () => {
+    const features = [feature('air', () => '45 %', undefined, ['bedroom']), feature('climate', () => '21°')];
+    expect(view('living_room', 'Living room', features).figures).toEqual(['21°']);
+    expect(view('bedroom', 'Bedroom', features).figures).toEqual(['45 %', '21°']);
   });
 });

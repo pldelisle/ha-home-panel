@@ -5,10 +5,10 @@
 // Must not: read an entity or the DOM, draw, or know which subject fills a room: the descriptors answer.
 import type {FeatureDescriptor, FeatureEnv, FeatureKey} from '../ui/feature.ts';
 import type {Names} from '../core/i18n/names.ts';
-import {roomIcon, type Room} from './room.ts';
+import {roomIcon, subjectsOf, type Room} from './room.ts';
 import {visibleTab} from './features.ts';
 
-export {roomIcon, type Room}; // defined in room.ts, which the Home pane imports: this module imports the registry, which imports the pane
+export {roomIcon, subjectsOf, type Room}; // defined in room.ts, which the Home pane imports: this module imports the registry, which imports the pane
 
 /** What the `tab` setting names: a section of the panel (not yet checked against the registry), or a room by its area id. */
 export type View = {kind: 'feature'; key: string} | {kind: 'room'; areaId: string};
@@ -39,14 +39,6 @@ export function parseView(tab: string): View {
     ? {kind: 'room', areaId: tab.slice(PREFIX.length)}
     : {kind: 'feature', key: tab};
 }
-
-/** The subjects with tiles in the room, in registry order: those with a room part that the house shows and that list the area. */
-export const subjectsOf = (
-  features: readonly FeatureDescriptor[],
-  env: FeatureEnv,
-  areaId: string,
-): FeatureDescriptor[] =>
-  features.filter(f => f.room && f.available?.(env) !== false && f.room.areas(env).includes(areaId));
 
 /**
  * The rooms of the house: every area some shown subject lists in `room.areas`, once, named by the resolver and sorted by that name with the

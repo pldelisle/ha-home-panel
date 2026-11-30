@@ -117,6 +117,7 @@ test('rooms: an image is the room card’s picture, trimmed; none or a blank one
     states,
   );
   expect(c.rooms.map(r => r.image)).toStrictEqual(['/local/rooms/bedroom.webp', null, null]);
+  expect(c.rooms.map(r => r.explicitIcon)).toStrictEqual([null, null, null]);
 });
 
 test('people: configured names, else person entities by first name', () => {

@@ -168,6 +168,8 @@ export interface RoomSpec {
   n: string | null;
   /** The config's icon when it is in ROOM_ICONS, else guessIcon() of the room's name. */
   icon: RoomIcon;
+  /** The config's `icon` when it is in ROOM_ICONS, else null: the room card prefers it to a guess from the area's name. */
+  explicitIcon: RoomIcon | null;
   /** The config's `image`: the room card's picture, a URL; null when none is named (the area's picture in Home Assistant is the next source). */
   image: string | null;
   climate: string;
@@ -415,6 +417,7 @@ function roomSpec(r: Infer<typeof room>, states: ConfigStates): RoomSpec {
     explicitKey: settings.key || null,
     n: name,
     icon: settings.icon ?? guessIcon(name || friendlyName || thermostat),
+    explicitIcon: settings.icon ?? null,
     image: settings.image?.trim() || null,
     climate: settings.climate,
     temp: settings.temperature || `sensor.${thermostat}_temperature`,
