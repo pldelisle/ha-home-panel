@@ -157,6 +157,12 @@
   gap: 16px;
   align-items: stretch;
 }
+/* the status view's left column under Liquid Glass on a tablet is up to 400 px (the sketch's boards 16 and 17); under 1000 px the pane is one column, as it was */
+@media (min-width: 1001px) {
+  .app.gl:not(.cp) .pane-home {
+    grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
+  }
+}
 .hbot {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);

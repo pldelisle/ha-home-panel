@@ -12,5 +12,5 @@ export const homeFeature: FeatureDescriptor = {
   icon: 'house',
   color: 'var(--c-grid)',
   phoneBar: true,
-  pane: env => html`<hp-home-pane .rooms=${env.rooms} .roomsInSidebar=${env.sidebarRooms}></hp-home-pane>`,
+  pane: env => html`<hp-home-pane .rooms=${env.rooms} .roomsInSidebar=${env.sidebarRooms} .env=${env}></hp-home-pane>`,
 };

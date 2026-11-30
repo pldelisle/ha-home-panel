@@ -1,151 +1,22 @@
 /*
- * <hp-glance-tile>'s own rules: the host lays out nothing, so the tile is an item of the Home pane's `.htiles` grid, as the legacy
- * tiles were; then the tile, its header row with the label and the chevron, the figure, the line, the glass, the press and the Car
- * tile's pulse while it charges. Moved from the legacy `.htile` rules (tabs.css, glass.css, motion.css, phone.css), which the Home
- * move (#268) deleted. The label and the chevron fold in the rules of the kit's `.lbl` and `.go` (base.css, glass.css, motion.css), which other cards still draw.
+ * <hp-glance-tile>'s own rules: the host is the box the summary tile fills, an item of the Home pane's `.htiles` grid, and the tile in it is the kit's
+ * `<hp-device-tile>` (spec 30 ticket A6), which draws the surface, the badge, the figure, the line, the chevron, the wash and the press. Only the box is here:
+ * the tile is a size container with no height of its own, so the host gives it one and the tile fills it (an absolute box has a definite height, which
+ * the tile's container units need). The legacy `.htile` rules (cards, glass, press, the Car's pulse) went with the button they drew; the car's badge
+ * now glows while it charges, as every lit tile's does.
  */
 :host {
-  display: contents;
+  display: block;
+  position: relative;
+  min-width: 0;
+  min-height: 164px;
 }
 .htile {
-  min-height: 150px;
-  border: 0;
-  border-radius: var(--shape-card);
-  background: var(--card);
-  box-shadow: var(--shadow);
-  padding: 16px 18px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  min-width: 0;
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
 }
-.htile:active {
-  transform: scale(var(--press-scale-tile));
-}
-.htile:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: var(--focus-offset);
-}
-.htile .hh {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-}
-.htile .hh .lbl {
-  letter-spacing: 0.04em;
-  text-transform: none;
-  font-size: calc(15px * var(--tx));
-  font-weight: 600;
-  color: var(--fg);
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* a plain trailing chevron, as the light rows and the Car's rows draw it: no box of its own */
-.htile .hh .go {
-  display: grid;
-  place-items: center;
-  color: var(--fg3);
-  flex: none;
-}
-.htile .hv {
-  font-size: calc(32px * var(--tx));
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  margin-top: 10px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-.htile .hs {
-  font-size: calc(12.5px * var(--tx));
-  color: var(--fg2);
-  margin-top: 4px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.app.gl .htile {
-  background: var(--g-card);
-  -webkit-backdrop-filter: var(--m-bd);
-  backdrop-filter: var(--m-bd);
-  box-shadow: var(--m-edge);
-}
-@media (prefers-reduced-transparency: reduce) {
-  .app.gl .htile {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: var(--card);
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .htile {
-    transition:
-      transform var(--motion-press-ms) var(--motion-standard),
-      border-radius var(--motion-press-ms) var(--motion-standard),
-      background-color var(--motion-fade-ms) var(--motion-fade),
-      box-shadow var(--motion-fade-ms) var(--motion-fade),
-      color var(--motion-fade-ms) var(--motion-fade);
-  }
-}
-/* the Car tile's icon pulses while the car charges */
-.htile.chg .hh > span:first-child {
-  display: inline-block;
-  animation: chgpulse 2.2s ease-in-out infinite;
-}
-@keyframes chgpulse {
-  50% {
-    transform: scale(1.15);
-    filter: drop-shadow(0 0 5px var(--c-ev));
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .htile.chg .hh > span:first-child {
-    animation: none;
-  }
-}
-.app.tabsv.cp .htile {
+/* a phone's tile is a smaller box, two across */
+:host([compact]) {
   min-height: 116px;
-  padding: 14px;
-  border-radius: var(--shape-stat-tile);
-}
-.app.tabsv.cp .htile .hv {
-  font-size: calc(24px * var(--tx));
-  margin-top: 8px;
-}
-.app.tabsv.cp .htile .hs {
-  font-size: calc(12px * var(--tx));
-}
-.app.tabsv.cp .htile .hh .lbl {
-  font-size: calc(14px * var(--tx));
-}
-.app.tabsv.cp .htile .hh .go {
-  display: none;
-}
-/* Material's type roles: see tokens.css. */
-:host([design='material']) .htile .hh .lbl {
-  font: var(--type-title-small);
-  letter-spacing: var(--track-title-small);
-}
-:host([design='material']) .htile .hv {
-  font: var(--type-headline-small);
-  letter-spacing: var(--track-headline-small);
-  font-variant-numeric: tabular-nums;
-}
-:host([design='material']) .htile .hs {
-  font: var(--type-body-small);
-  letter-spacing: var(--track-body-small);
-}
-/* Material shows that a whole card is tappable with the state layer (common.css) and draws no chevron: the Apple look's plain `›` is its own (#468) */
-:host([design='material']) .htile .hh .go {
-  display: none;
 }

@@ -64,6 +64,9 @@ export class HpDeviceTile extends LitElement {
     slide: {type: Boolean, reflect: true},
     slideLabel: {},
     hint: {},
+    summary: {type: Boolean},
+    line: {},
+    chevron: {type: Boolean},
   };
   /** The small line over the name ("Door", "Lights · 4 bulbs"), already in the panel's language; the object's own word when left out. */
   declare kind: string | undefined;
@@ -94,6 +97,12 @@ export class HpDeviceTile extends LitElement {
   declare slideLabel: string | undefined;
   /** What a tap does, read after the kind line ("Opens the controls"). */
   declare hint: string | undefined;
+  /** A summary tile (Home's status view): the name sits beside the badge and the figure is larger. */
+  declare summary: boolean;
+  /** A summary tile's grey status line under the figure. */
+  declare line: string | undefined;
+  /** A plain `›` at the top right, for a tile that leads to a tab. */
+  declare chevron: boolean;
 
   // The host is a size container, a square when its layout gives it no height (device-tile.element.css); the shell's appearance reaches it as host attributes.
   static override styles = [common, glass, unsafeCSS(forShadow(tileOwn))];
@@ -130,6 +139,8 @@ export class HpDeviceTile extends LitElement {
     this.unavailable = false;
     this.acts = false;
     this.slide = false;
+    this.chevron = false;
+    this.summary = false;
   }
 
   private get words(): Translate {
@@ -154,6 +165,9 @@ export class HpDeviceTile extends LitElement {
         slide: this.slide,
         slideLabel: this.slideLabel,
         hint: this.hint,
+        summary: this.summary,
+        line: this.line,
+        chevron: this.chevron,
       },
       this.words,
     );
@@ -198,7 +212,7 @@ export class HpDeviceTile extends LitElement {
     const group = !this.acts && !v.slidable;
     const percent = v.percent;
     return html`<div
-      class="dt hp-glass ${v.lit ? 'lit' : ''} ${v.washed && !v.lit ? 'washed' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${
+      class="dt hp-glass ${v.lit ? 'lit' : ''} ${v.washed && !v.lit ? 'washed' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${v.summary ? 'sum' : ''} ${
         this.gesture.phase === 'sliding' ? 'sliding' : ''
       }"
       role=${ifDefined(group ? ('group' as const) : undefined)}
@@ -216,11 +230,18 @@ export class HpDeviceTile extends LitElement {
       }
       <div class="dt-head">
         <span class="badge" aria-hidden="true">${ico(v.icon, 22)}</span>
-        <span class="aside"><slot name="aside"></slot></span>
+        ${v.summary ? html`<span class="who" aria-hidden="true"><span class="name">${v.name}</span></span>` : nothing}
+        <span class="aside"
+          ><slot name="aside"></slot>${v.chevron ? html`<span class="chev" aria-hidden="true">›</span>` : nothing}</span
+        >
       </div>
-      <div class="who" aria-hidden="true">
-        ${v.kind ? html`<span class="kind">${v.kind}</span>` : nothing}<span class="name">${v.name}</span>
-      </div>
+      ${
+        v.summary
+          ? nothing
+          : html`<div class="who" aria-hidden="true">
+              ${v.kind ? html`<span class="kind">${v.kind}</span>` : nothing}<span class="name">${v.name}</span>
+            </div>`
+      }
       <div class="controls"><slot name="controls"></slot></div>
       <div class="dt-foot" aria-hidden="true">
         <span class="state"
@@ -229,7 +250,7 @@ export class HpDeviceTile extends LitElement {
               ? nothing
               : html`<span class="now was" @animationend=${this.endSwap}>${this.was}</span>`
           }</span
-        >
+        >${v.line ? html`<span class="line">${v.line}</span>` : nothing}
       </div>
       ${
         this.object && drawings

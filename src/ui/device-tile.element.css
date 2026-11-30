@@ -168,6 +168,7 @@
 /* ---- the anatomy ---- */
 /* no z-index of its own: one would make it a stacking context under the tap, and the aside's buttons could not be pressed */
 .dt-head {
+  grid-row: 1;
   /* no z-index: one would make a stacking context under the tap (z 2) and trap the aside's z 3 beneath it, so nothing in the aside could be pressed */
   position: relative;
   display: flex;
@@ -204,6 +205,7 @@
   min-width: 0;
 }
 .who {
+  grid-row: 2;
   position: relative;
   z-index: 1;
   min-width: 0;
@@ -231,6 +233,7 @@
 }
 /* the owner's controls (a stepper, a play button): they sit above the tile's own tap, and drop out when the tile is short */
 .controls {
+  grid-row: 3;
   position: relative;
   z-index: 3;
   align-self: end;
@@ -254,6 +257,90 @@
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
+/* ---- a summary tile (Home's status view): the name beside the badge, a plain chevron at the top right, a grey line under a bigger figure ---- */
+.dt.sum {
+  grid-template-rows: auto 1fr auto;
+  /* the wash is a corner's: the tone at the top left, gone by two thirds of the way across (the recipe's own gradient tints the whole surface) */
+  --hp-wash-layer: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--hp-tone, transparent) var(--hp-wash, 0%), transparent),
+    transparent 72%
+  );
+}
+.sum .dt-foot {
+  grid-row: 3;
+}
+.sum .dt-head {
+  align-items: center;
+}
+.sum .who {
+  grid-row: auto;
+  flex: 1;
+  align-self: center;
+}
+.sum .name {
+  font-size: max(calc(15px * var(--tx)), calc(var(--tile-name) * 1.1cqmin * var(--tx)));
+  /* a long word of a narrow tile (French "Chauffe-eau" at 1024 px) breaks at its hyphen and shows both halves */
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 1.1;
+}
+.sum .line {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+.sum .state {
+  /* the figure grows with the tile's short side and never past a seventh of its width, so a long word ("Moderate") keeps clear of the object at the right */
+  font-size: min(
+    max(calc(var(--tile-state-min) * 1.2 * var(--tx)), calc(var(--tile-state) * 1.5cqmin * var(--tx))),
+    calc(14cqw * var(--tx))
+  );
+}
+.sum .obj {
+  width: calc(var(--tile-object) * 0.85cqmin);
+}
+.line {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin-top: calc(var(--tile-pad) * 0.4cqmin);
+  /* clear of the object at the bottom right */
+  max-width: calc(100% - var(--tile-object) * 0.7cqmin);
+  font-size: max(calc(12px * var(--tx)), calc(var(--tile-kind) * 1.1cqmin * var(--tx)));
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--fg2);
+}
+@container (width < 180px) {
+  .line {
+    max-width: 100%;
+  }
+}
+/* a plain trailing chevron with no box of its own: the tile's tap is the button */
+.chev {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--fg3);
+  font-size: calc(20px * var(--tx));
+  line-height: 1;
+}
+/* the chevron is only a drawing: a tap on it is the tile's, so the aside that holds it (z 3, above the tap) lets the press through to the tap beneath;
+   the owner's own controls in the aside's slot keep theirs */
+.sum .aside {
+  pointer-events: none;
+}
+.sum .aside ::slotted(*) {
+  pointer-events: auto;
+}
+/* a phone and Material draw no chevron: the whole card is the target there, as the tiles were before (#468) */
+:host([compact]) .chev,
+:host([design='material']) .chev {
+  display: none;
+}
+
 /* a new state fades in over the one it replaces, which fades out where it was; Reduce Motion swaps them */
 .state .now {
   display: block;

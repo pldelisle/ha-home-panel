@@ -8,10 +8,13 @@ import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {keyed} from 'lit/directives/keyed.js';
 import './clock-line.ts'; // defines <hp-clock-line>
 import './greeting.ts'; // defines <hp-greeting>
+import './header-capsules.ts'; // defines <hp-header-capsules>
 import headerCss from './header.css?inline';
 import './settings-popup.ts'; // defines <hp-settings-popup>
 import '../features/live/index.ts'; // defines <hp-peak-chip>, <hp-live-pill> and <hp-status-popup>
+import '../features/people/index.ts'; // defines <hp-who-avatars>
 import '../features/weather/index.ts'; // defines <hp-weather-chip>
+import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {ico} from '../ui/icons.ts';
 
@@ -68,6 +71,7 @@ export class Header extends LitElement {
 
   // the catalog's words only: the header reads no entity
   private readonly storeController = new StoreController(this, {ids: () => []});
+  private readonly appearance = new AppearanceConsumer(this);
 
   constructor() {
     super();
@@ -99,16 +103,37 @@ export class Header extends LitElement {
     this.dispatchEvent(new SettingsToggleEvent());
   };
 
+  // The bar (spec 30 ticket A6): on Home under Liquid Glass on a tablet the header is a glass bar and carries who is home and the two capsules between the greeting and
+  // the controls; every other tab, the phone and Material keep the plain header, which draws none of them.
+  private get bar(): boolean {
+    const a = this.appearance.value;
+    return this.tab === 'home' && !!a && a.glass.on && !a.compact;
+  }
+
+  // the house's own name, as Home Assistant has it, over the people: a caption of the bar, none when the house has none
+  private renderPeople() {
+    const name = this.storeController.store.hass?.config.location_name;
+    return html`<div class="hpeople">
+      ${name ? html`<span class="hhouse">${name}</span>` : nothing}<hp-who-avatars></hp-who-avatars>
+    </div>`;
+  }
+
   // The weather chip is drawn anew whenever the pill changes, as the legacy header redrew it: the pill moves the chips, and Chromium
   // keeps a moved glass chip's old sub-pixel raster where a new one is drawn fresh.
   protected override render() {
     const {t} = this.storeController.store;
-    return html`<header class="head${this.tab === 'home' ? '' : ' slim'}">
+    return html`<header class="head${this.tab === 'home' ? '' : ' slim'}${this.bar ? ' bar' : ''}">
       <button class="icon menu" id="menu" type="button" aria-label="Open the sidebar" @click=${this.openSidebar}>
         ${ico('menu')}
       </button>
       <hp-greeting class="hello" id="hello" .attention=${this.attention} ?hidden=${this.tab !== 'home'}></hp-greeting>
       ${this.tab === 'home' ? nothing : html`<h1 class="sr">${t('header.panel')}</h1>`}
+      ${
+        this.bar
+          ? html`${this.renderPeople()}
+              <div class="hcaps"><hp-header-capsules></hp-header-capsules></div>`
+          : nothing
+      }
       <div class="chips">
         <div id="chips">
           ${keyed(this.liveKey, html`<hp-weather-chip .slim=${this.live}></hp-weather-chip>`)}<hp-peak-chip

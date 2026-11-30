@@ -34,7 +34,8 @@ async function content(house: House) {
     const style = getComputedStyle(el);
     return {backdrop: style.backdropFilter, image: style.backgroundImage, color: style.backgroundColor};
   };
-  const card = await house.root().locator('.card').first().evaluate(read);
+  // not the weather card: on a tablet it is a hero on an opaque sky of its own
+  const card = await house.root().locator('.card:not(#hwx)').first().evaluate(read);
   if (isPhone(house)) {
     await house.root().locator('#moretab').click();
     await house.root().locator('#morelist hp-stat-tile[key="cams"] button').click();

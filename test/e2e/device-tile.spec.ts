@@ -7,20 +7,23 @@ import {forget, heard, openKit, tile} from './device-tile';
 
 const OBJECTS_CHUNK = /\/panel\/chunks\/objects-/;
 
-test('the nineteen drawings are one lazy chunk: the Home page fetches none, the first tile with an object fetches it once', async ({
+test('the nineteen drawings are one lazy chunk: Home’s summary tiles fetch it once, and the kit’s tiles ask for no more', async ({
   house,
 }) => {
+  // the Home page's summary tiles each draw an object, so the set is asked for once there
+  await expect(house.root().locator('#htiles hp-device-tile .obj').first()).toBeAttached();
   expect(
     house.chunkRequests.filter(u => OBJECTS_CHUNK.test(u)),
     'chunks asked for on the Home page',
-  ).toEqual([]);
+  ).toHaveLength(1);
   const kit = await openKit(house);
+  // the kit page is a page of its own: one more load, one more request, and the nineteen tiles on it ask for it once between them
   const asked = house.chunkRequests.filter(u => OBJECTS_CHUNK.test(u));
-  expect(asked, 'the object set is asked for once, whatever the number of tiles').toHaveLength(1);
+  expect(asked, 'the object set is asked for once a page, whatever the number of tiles').toHaveLength(2);
   await expect(kit.locator('.row[data-kit="objects"] hp-device-tile')).toHaveCount(19);
   for (const t of await kit.locator('.row[data-kit="objects"] hp-device-tile').all())
     await expect(t.locator('.obj')).toBeVisible();
-  expect(house.chunksWith('class="sh"')).toHaveLength(1);
+  expect(house.chunksWith('class="sh"')).toHaveLength(2); // the one set, once for each of the two pages
 });
 
 test.describe('what it is to a screen reader', () => {

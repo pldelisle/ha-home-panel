@@ -18,8 +18,8 @@ describe.each([
     expect(peopleModel(people, deps)).toEqual({
       label,
       chips: [
-        {name: 'Alex', home: true, state: home},
-        {name: 'Sam', home: false, state: away},
+        {name: 'Alex', initial: 'A', home: true, state: home},
+        {name: 'Sam', initial: 'S', home: false, state: away},
       ],
       hint: null,
     });
@@ -28,6 +28,15 @@ describe.each([
   test('no one tracked: no chip, and the hint', () => {
     expect(peopleModel([], deps)).toEqual({label, chips: [], hint});
   });
+});
+
+test('the initial is the first letter of the name in capitals, whatever alphabet or accent, and nothing for a name with none', () => {
+  const initials = (names: string[]) =>
+    peopleModel(
+      names.map(name => ({name, home: true})),
+      depsOf(fullHouse, 'en'),
+    ).chips.map(chip => chip.initial);
+  expect(initials(['alex', 'Étienne', 'Žofia', ' Mia', '😀 Bot', ''])).toEqual(['A', 'É', 'Ž', 'M', '😀', '']);
 });
 
 test('peopleIds lists the configured people’s entities, and nothing before Home Assistant answers', () => {

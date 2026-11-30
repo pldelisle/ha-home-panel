@@ -262,6 +262,7 @@ export class HomePanel extends LitElement {
       room: this.room,
       rooms: this.rooms,
       sidebarRooms: this.sidebarRooms,
+      features: FEATURES,
     };
   }
 

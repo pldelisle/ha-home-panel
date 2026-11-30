@@ -68,7 +68,10 @@ test('a range is read from the recorder once: Month asks, going back to Week is 
   await expect(history(house).locator('.inner h3').first()).toHaveText('Wind, last 7 days');
   await expect(history(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
   expect((await mine(house)).length, 'the week again').toBe(2);
-  expect(house.chunkRequests, 'the chart library').toHaveLength(1);
+  expect(
+    house.chunkRequests.filter(u => !/\/chunks\/objects-/.test(u)),
+    'the chart library',
+  ).toHaveLength(1);
 });
 
 test('opening it, choosing a range and closing it are one request and one dismissal and no toast, and closing frees the chart', async ({

@@ -65,7 +65,7 @@ function part(p: BodyPart): TemplateResult {
       return html`<div class="spl">
         ${p.people.map(
           person =>
-            html`<div class="sp">
+            html`<div class=${person.home ? 'sp home' : 'sp'}>
               <span class=${person.home ? 'sav' : 'sav away'}>${person.initial}</span>
               <div><b>${person.name}</b><small>${person.line}</small></div>
               <span class=${person.home ? 'stag ok' : 'stag'}>${person.tag}</span>

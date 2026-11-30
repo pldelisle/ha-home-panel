@@ -31,6 +31,19 @@ const focused = (house: House) =>
     return `${el.localName}${el.id ? '#' + el.id : ''}${el.classList.length ? '.' + [...el.classList].join('.') : ''}${data ? `[${data}]` : ''}`;
   });
 
+// the Home tile that holds the focus, by its subject's key, through every shadow root: the host of the focused button, not only its class
+const focusedTile = (house: House) =>
+  house.page.evaluate(() => {
+    let el: Element | null = document.activeElement;
+    while (el) {
+      const root = el.shadowRoot?.activeElement ?? null;
+      if (!root) break;
+      if (el.localName === 'hp-glance-tile') return (el as HTMLElement).dataset.key ?? '';
+      el = root;
+    }
+    return el?.localName === 'hp-glance-tile' ? ((el as HTMLElement).dataset.key ?? '') : '';
+  });
+
 // what an element does to ask upward: dispatch an event from itself, composed so that it leaves its shadow root
 const dispatch = (house: House, type: string, detail: object) =>
   house
@@ -100,7 +113,8 @@ test('on a phone the energy tile opens a sheet over the page, and Escape closes 
   expect(await focused(house)).toBe('button.icon.close');
   await house.page.keyboard.press('Escape');
   await expect(energySheet(house)).toBeHidden();
-  expect(await focused(house)).toBe('button.htile[energy]');
+  expect(await focused(house)).toBe('button.tap');
+  expect(await focusedTile(house), 'the tile that has the focus again').toBe('energy');
 });
 
 test('a tap on the scrim and the Close button close a phone sheet', async ({house}) => {

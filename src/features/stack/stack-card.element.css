@@ -295,6 +295,45 @@
   background: color-mix(in srgb, var(--ok) 22%, transparent);
   color: var(--ok);
 }
+/* Who's home under Liquid Glass (spec 30 ticket A6, the sketch's status view): each person a row of its own, a well with a 52 px avatar, the name in 17 px at 800,
+   what they did and when under it, and the Home or Away capsule at the end; a person who is home has a green ring on the avatar and a green tint on the row,
+   the colour of a closed door (`--tile-wash-ok`), and the word is always there. */
+:host([glass]) .spl {
+  gap: 10px;
+  margin-top: 14px;
+}
+:host([glass]) .sp {
+  gap: 14px;
+  padding: 10px 14px 10px 12px;
+  border-radius: var(--shape-well);
+  background: var(--g-tile);
+}
+:host([glass]) .sp.home {
+  background: linear-gradient(135deg, var(--tile-wash-ok), transparent 78%), var(--g-tile);
+}
+:host([glass]) .sp b {
+  font-size: calc(17px * var(--tx));
+  font-weight: 800;
+}
+:host([glass]) .sp small {
+  font-size: calc(13.5px * var(--tx));
+}
+:host([glass]) .sav {
+  width: 52px;
+  height: 52px;
+  font-size: calc(20px * var(--tx));
+  font-weight: 800;
+}
+:host([glass]) .sp.home .sav {
+  /* the ring stands off the avatar by a hair of the row's own colour */
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 4.5px var(--tile-glow-ok);
+}
+:host([glass]) .stag {
+  font-size: calc(13px * var(--tx));
+  padding: 5px 12px;
+}
 :host .sev {
   display: flex;
   gap: 12px;

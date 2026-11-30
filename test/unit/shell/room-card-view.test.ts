@@ -1,24 +1,49 @@
 // roomCardView (src/shell/room-card-view.ts): what a room card is told about one room: its name and icon, its picture and the chips its subjects give.
 // Pure over literal inputs: a descriptor is a plain object with a room part, the registries a literal.
 import {describe, expect, test} from 'vitest';
-import type {FeatureDescriptor, FeatureEnv} from '../../../src/ui/feature.ts';
+import type {FeatureDescriptor, FeatureEnv, RoomCapsuleFact} from '../../../src/ui/feature.ts';
 import type {RoomIcon} from '../../../src/core/room-icons.ts';
-import {roomCardView} from '../../../src/shell/room-card-view.ts';
+import {createMessages} from '../../../src/core/i18n/messages.ts';
+import {roomCardViews} from '../../../src/shell/room-card-view.ts';
 
-const env = {room: null} as unknown as FeatureEnv;
+const {t} = createMessages({language: 'en', tag: 'en-CA'});
+const cover = (id: string, state: string, attributes: object): [string, object] => [
+  `cover.${id}`,
+  {entity_id: `cover.${id}`, state, attributes: {device_class: 'blind', ...attributes}},
+];
+const envOf = (...covers: [string, object][]) =>
+  ({room: null, store: {t, hass: {states: Object.fromEntries(covers)}}}) as unknown as FeatureEnv;
+const env = envOf();
 const feature = (
   key: string,
   chip?: (areaId: string) => string | null,
   available?: boolean,
   areas: readonly string[] = ['living_room', 'bedroom'],
+  capsule?: (areaId: string) => RoomCapsuleFact | null,
+  asked?: string[][],
 ): FeatureDescriptor =>
   ({
     key,
     available: available === undefined ? undefined : () => available,
-    room: {areas: () => areas, part: () => ({}) as never, chip: chip && ((_env: FeatureEnv, id: string) => chip(id))},
+    room: {
+      areas: () => areas,
+      part: () => ({}) as never,
+      chip: chip && ((_env: FeatureEnv, id: string) => chip(id)),
+      capsules:
+        capsule &&
+        ((_env: FeatureEnv, ids: readonly string[]) => {
+          asked?.push([...ids]);
+          return new Map(ids.flatMap(id => (capsule(id) ? [[id, capsule(id)!] as const] : [])));
+        }),
+    },
   }) as unknown as FeatureDescriptor;
 const registries = {
-  entities: {'climate.living': {entity_id: 'climate.living', area_id: 'living_room'}},
+  entities: {
+    'climate.living': {entity_id: 'climate.living', area_id: 'living_room'},
+    ...Object.fromEntries(
+      ['shade', 'a', 'b'].map(id => [`cover.${id}`, {entity_id: `cover.${id}`, area_id: 'living_room'}]),
+    ),
+  },
   areas: {
     living_room: {area_id: 'living_room', name: 'Living room', picture: '/api/image/serve/abc/512x512'},
     bedroom: {area_id: 'bedroom', name: 'Bedroom'},
@@ -29,9 +54,10 @@ const view = (
   name: string,
   features: FeatureDescriptor[],
   rooms: {climate: string; image: string | null; explicitIcon?: RoomIcon | null}[] = [],
-) => roomCardView({areaId, name}, features, env, rooms, registries);
+  on: FeatureEnv = env,
+) => roomCardViews([{areaId, name}], features, on, rooms, registries)[0];
 
-describe('roomCardView', () => {
+describe('roomCardViews', () => {
   test('is the room’s name, its icon guessed from the name and its area', () => {
     expect(view('bedroom', 'Chambre', [])).toMatchObject({areaId: 'bedroom', name: 'Chambre', icon: 'bed'});
     expect(view('attic', 'Attic', [])).toMatchObject({icon: 'house'});
@@ -67,5 +93,58 @@ describe('roomCardView', () => {
     const features = [feature('air', () => '45 %', undefined, ['bedroom']), feature('climate', () => '21°')];
     expect(view('living_room', 'Living room', features).figures).toEqual(['21°']);
     expect(view('bedroom', 'Bedroom', features).figures).toEqual(['45 %', '21°']);
+  });
+
+  test('gives capsules in the order lights, blinds, heating, whichever order the registry lists the subjects in', () => {
+    const features = [
+      feature('climate', undefined, undefined, undefined, () => ({kind: 'heating', label: 'Heating to 21°'})),
+      feature('lights', undefined, undefined, undefined, () => ({kind: 'lights', label: '2 lights on'})),
+    ];
+    const withBlind = envOf(cover('shade', 'open', {current_position: 40}));
+    expect(view('living_room', 'Living room', features, [], withBlind).capsules).toEqual([
+      {icon: 'bulb', label: '2 lights on'},
+      {icon: 'sun', label: 'Blind 40 % open'},
+      {icon: 'therm', label: 'Heating to 21°'},
+    ]);
+  });
+
+  test('words the blinds by how far open they are: all closed, all open, or the mean', () => {
+    const blinds = (...covers: unknown[][]) => view('living_room', 'Living room', [], [], envOf(...covers)).capsules;
+    expect(blinds(cover('a', 'closed', {current_position: 0}))).toEqual([{icon: 'sun', label: 'Blind closed'}]);
+    expect(blinds(cover('a', 'open', {current_position: 100}), cover('b', 'open', {}))).toEqual([
+      {icon: 'sun', label: 'Blinds open'},
+    ]);
+    expect(blinds(cover('a', 'open', {current_position: 100}), cover('b', 'closed', {current_position: 0}))).toEqual([
+      {icon: 'sun', label: 'Blinds 50 % open'},
+    ]);
+    expect(blinds()).toEqual([]);
+  });
+
+  test('a store before its first states has no blinds, and a subject with no capsule adds none', () => {
+    const early = {room: null, store: {t, hass: undefined}} as unknown as FeatureEnv;
+    expect(view('living_room', 'Living room', [feature('lights')], [], early).capsules).toEqual([]);
+  });
+
+  test('asks each subject once for the whole render, with the areas it lists, and reads no room twice', () => {
+    const asked: string[][] = [];
+    const features = [
+      feature(
+        'lights',
+        undefined,
+        undefined,
+        ['living_room', 'bedroom'],
+        () => ({kind: 'lights', label: '1 light on'}),
+        asked,
+      ),
+      feature('air', undefined, undefined, ['bedroom']),
+    ];
+    const rooms = [
+      {areaId: 'living_room', name: 'Living room'},
+      {areaId: 'bedroom', name: 'Bedroom'},
+      {areaId: 'attic', name: 'Attic'},
+    ];
+    const views = roomCardViews(rooms, features, env, [], registries);
+    expect(asked).toEqual([['living_room', 'bedroom']]);
+    expect(views.map(v => v.capsules.length)).toEqual([1, 1, 0]);
   });
 });

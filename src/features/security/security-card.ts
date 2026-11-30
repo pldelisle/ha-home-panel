@@ -5,12 +5,14 @@
 // Must not: read an entity itself (`readSecurity` does), glow on its first draw, keep a timer past its disconnection, or open a sheet (it asks).
 import {LitElement, html, nothing, svg, unsafeCSS} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
+import {ifDefined} from 'lit/directives/if-defined.js';
 import {repeat} from 'lit/directives/repeat.js';
 import {newlyActive, type ActiveSnapshot} from './activity.ts';
 import {securityIds} from './ids.ts';
 import {readSecurity} from './inputs.ts';
 import {SNAPSHOT_MS, securityModel, type CameraTile, type SecurityViewModel, type SensorRow} from './model.ts';
 import {sensorStatus} from './sensor-status.ts';
+import {sensorTile} from './sensor-tile.ts';
 import {CAMERA_SHEET, HISTORY_SHEET} from './sheets.ts';
 import cardOwn from './security-card.element.css?inline';
 import {registriesOf} from '../../core/registry.ts';
@@ -135,10 +137,21 @@ export class SecurityCard extends LitElement {
       </button>`;
   }
 
-  // a sensor off the air has the tone `off`, which dims its line; a door that is open is `warn`, a motion sensor that sees it `act`
+  // a sensor off the air has the tone `off`, which dims its line; a door that is open is `warn`, a motion sensor that sees it `act`.
+  // Under Liquid Glass the row wears the tint the Security tab's tile has (`sensorTile`, one rule): a closed door green, an open one orange, motion the
+  // security colour, and a sensor at rest (no motion, offline) is a plain well.
   private renderSensor(row: SensorRow) {
+    const look = sensorTile(row);
+    const tint = look.washed || look.active ? look.tone : undefined;
     return html`<!-- @ts-ignore -->
-      <button type="button" class="hsen" data-id=${row.id} aria-description=${row.label} @click=${this.openHistory}>
+      <button
+        type="button"
+        class="hsen"
+        data-id=${row.id}
+        data-tint=${ifDefined(tint)}
+        aria-description=${row.label}
+        @click=${this.openHistory}
+      >
         <span class="sic">${ico(row.kind === 'door' ? 'door' : 'walk', 20)}</span>
         <div>
           <b>${row.name}</b

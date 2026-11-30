@@ -65,3 +65,29 @@ describe('the A2 rows of the approved sketches', () => {
     expect(recipe.match(/#[0-9a-f]{3,8}\b|rgba?\(|\d+px|blur\(/gi)).toBeNull();
   });
 });
+
+// the A6 rows: the weather hero's sky is a token, in light and dark, and the card that wears it reads it by name
+const A6 = {
+  'sky (light)': '#7fb1e6 0%, #b8d6f2 55%, #e9e2d6 100%',
+  'sky (dark)': '#0f1730 0%, #1c2547 55%, #2a2433 100%',
+};
+
+describe('the A6 rows of the approved sketches', () => {
+  for (const [what, literal] of Object.entries(A6)) {
+    test(`the weather hero's ${what} is a token and no other file writes it`, () => {
+      expect(files[TOKENS], `${literal} is in tokens.css`).toContain(literal);
+      const elsewhere = Object.entries(files)
+        .filter(([file, css]) => file !== TOKENS && css.includes(literal))
+        .map(([file]) => file);
+      expect(elsewhere).toEqual([]);
+    });
+  }
+
+  test('the Home pane paints the hero from the token, and the header bar takes the recipe radius and fill by name', () => {
+    expect(files['src/shell/home-pane.css']).toContain('--hp-fill: var(--hero-sky)');
+    const header = files['src/shell/header.css'];
+    expect(header).toContain('var(--glass-radius-bar)');
+    expect(header).toContain('var(--glass-fill)');
+    expect(header).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
+  });
+});

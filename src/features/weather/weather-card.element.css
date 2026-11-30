@@ -47,6 +47,30 @@
 .app[data-theme='dark'] .hhouse .house.night {
   display: block;
 }
+/* Liquid Glass on a tablet: the hero of the sketch's status view, a 92 px figure over the sky (the sky is the card's, home-pane.css), the sun line above it and
+   the house at the bottom of the card, and every text in the sky's ink (--hero-ink, tokens.css) */
+:host([glass]:not([compact])) .hbig .num {
+  font-size: calc(92px * var(--tx));
+  letter-spacing: -0.04em;
+}
+:host([glass]:not([compact])) .hbig {
+  gap: 16px;
+  margin-top: 6px;
+}
+:host([glass]:not([compact])) .hbig .hc {
+  font-size: calc(20px * var(--tx));
+  font-weight: 800;
+}
+:host([glass]:not([compact])) .sunline {
+  font-weight: 600;
+}
+/* the card's own height is the column's: the house sits at its foot */
+:host([glass]:not([compact])) .hhouse {
+  margin-top: auto;
+}
+:host([glass]:not([compact])) .hhouse .house {
+  max-width: 340px;
+}
 .app.tabsv.cp .hbig .num {
   font-size: calc(60px * var(--tx));
 }

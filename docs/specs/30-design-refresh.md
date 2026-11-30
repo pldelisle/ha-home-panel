@@ -133,6 +133,8 @@ Boards 1 to 4 of the sketch canvas are the reference; boards 5 to 15 are redrawn
 | Weather hero curve      | 3.5 px in `#1aa0e6`, a 7 px dot for now with a white ring, 6 px range bars for three days                                                    | The curve in `#8fb6ff`              | A6     |
 | Dock                    | A 64 px pill (62 px on a phone), 50 px icon buttons; the current one has the selection fill, a blue icon and `0 0 18px rgba(80,140,230,.45)` | Same                                | A8     |
 
+On Home the weather hero is kept as the status view has it, by the owner's decision of 2026-11-30 (see the build of ticket A6): the sky, the sun times, the figure and the house picture, without the hours' curve and the days' range bars; the curve row above is drawn on the Weather tab, where the forecast is, and not in the hero.
+
 A wash is a fill from the left sized to `level` when the tile has one, and a 135° gradient when the state is one of two. The figures are starting points: a value that fails the contrast check on the lightest or darkest wallpaper is changed in `tokens.css`, and the sketch is corrected after.
 
 ### The device tile
