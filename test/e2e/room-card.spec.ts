@@ -62,8 +62,8 @@ test.describe('with a picture', () => {
     await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(640);
     await expect(card(house).locator('.name')).toHaveCSS('color', 'rgb(255, 255, 255)');
     const veil = await card(house)
-      .locator('button.pic')
-      .evaluate(b => getComputedStyle(b, '::before').backgroundImage);
+      .locator('.veil')
+      .evaluate(v => getComputedStyle(v).backgroundImage);
     expect(veil).toContain('linear-gradient');
     expect(veil.match(/linear-gradient/g)).toHaveLength(2); // the top and the bottom
   });
@@ -121,4 +121,69 @@ test('a picture that cannot be loaded leaves the card as if it had none', async 
   await mount(house, {image: '/no-such-picture.webp'});
   await expect(card(house).locator('img')).toHaveCount(0);
   await expect(card(house).locator('button.plain')).toBeVisible();
+});
+
+// Material draws the room card as a tonal container: no blur anywhere, the veil kept under a picture's text (the state layer must not take it over),
+// a quiet neutral card with its icon when there is no picture (spec 30, A14).
+test.describe('Material', () => {
+  test.use({houseOpts: {design: 'material'}});
+
+  test('a picture keeps its veil, hovered or not, and its capsules are solid: no blur', async ({house}) => {
+    await mount(house, {image: PICTURE, figures: ['21°'], capsules: [{icon: 'bulb', label: '2 lights on'}]});
+    const veil = card(house).locator('.veil');
+    const look = () =>
+      veil.evaluate(el => {
+        const s = getComputedStyle(el);
+        return {opacity: s.opacity, image: s.backgroundImage};
+      });
+    const rest = await look();
+    expect(rest.opacity).toBe('1');
+    expect(rest.image.match(/linear-gradient/g)).toHaveLength(2);
+    await card(house).getByRole('button').hover();
+    expect(await look()).toEqual(rest);
+    const cap = card(house).locator('.cap').first();
+    await expect(cap).toHaveCSS('backdrop-filter', 'none');
+    await expect(cap).toHaveCSS('background-color', 'rgba(20, 20, 24, 0.78)');
+    await expect(card(house).locator('button')).toHaveCSS('box-shadow', 'none');
+  });
+
+  test('a pressed card keeps its capsules round', async ({house}) => {
+    await mount(house, {image: PICTURE, capsules: [{icon: 'bulb', label: '2 lights on'}]});
+    const radius = () =>
+      card(house)
+        .locator('.cap')
+        .first()
+        .evaluate(el => getComputedStyle(el).borderTopLeftRadius);
+    const rest = await radius();
+    const box = (await card(house).getByRole('button').boundingBox())!;
+    await house.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await house.page.mouse.down();
+    try {
+      expect(await radius()).toBe(rest);
+    } finally {
+      await house.page.mouse.up();
+    }
+    expect(parseFloat(rest)).toBeGreaterThan(100);
+  });
+
+  test('a room with no picture is a neutral container with a neutral capsule', async ({house}) => {
+    await mount(house, {image: null, figures: ['19°'], capsules: [{icon: 'bulb', label: '2 lights on'}]});
+    const button = card(house).locator('button.plain');
+    await expect(button).toHaveCSS('box-shadow', 'none');
+    await expect(button).toHaveCSS('backdrop-filter', 'none');
+    await expect(card(house).locator('.cap').first()).toHaveCSS('backdrop-filter', 'none');
+  });
+
+  for (const theme of ['light', 'dark'] as const)
+    test.describe(theme, () => {
+      test.use({houseOpts: {design: 'material', theme}});
+      for (const image of [PICTURE, null])
+        test(`has no serious or critical accessibility finding, ${image ? 'with a picture' : 'without'}`, async ({
+          house,
+        }) => {
+          await mount(house, {image, figures: ['21°'], capsules: [{icon: 'bulb', label: '2 lights on'}]});
+          const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+          expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+        });
+    });
 });

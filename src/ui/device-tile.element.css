@@ -400,6 +400,10 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   font-family: var(--f-body);
+  /* the tone changes as a colour does in Material, on the effects curve, where Apple's wash fades in */
+  transition:
+    background-color var(--motion-effects-default-ms) var(--motion-effects),
+    color var(--motion-effects-default-ms) var(--motion-effects);
 }
 :host([design='material']) .wash {
   display: none;
@@ -408,6 +412,9 @@
   border-radius: var(--shape-tile-badge);
   background: var(--control);
   color: var(--on-control);
+  transition:
+    background-color var(--motion-effects-default-ms) var(--motion-effects),
+    color var(--motion-effects-default-ms) var(--motion-effects);
 }
 :host([design='material']) .state,
 :host([design='material']) .name {
