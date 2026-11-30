@@ -35,7 +35,8 @@
 .app.tabsv.gl.cp .rtab[aria-selected='true'] {
   background: var(--nav-sel-bg);
   border-radius: var(--shape-nav-item);
-} /* iPad: the rail is the same capsule, standing on the page */
+}
+/* iPad: the rail is the same capsule, standing on the page */
 .app.tabsv.gl:not(.cp) .rail {
   border-radius: var(--shape-sheet);
   padding: 10px 6px;
@@ -198,14 +199,12 @@
   --fg2: #57544f;
 }
 .app.gl:not([data-theme='dark']) {
-  --nav-sel-fg: #25497a;
   --t-ev: #086050;
   --t-home: #2f5a90;
   --t-wh: #8c4421;
 }
 .app.gl[data-theme='dark'] {
   --fg2: #b0ada7;
-  --nav-sel-fg: #c3d8f6;
 }
 .app.gl:not([data-theme='dark']) .pane .ph .sub {
   color: var(--fg);

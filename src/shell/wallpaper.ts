@@ -24,6 +24,11 @@ export interface WallpaperOptions {
 // the copy's long side: enough for a blur this wide, small enough to cost nothing to draw or to keep
 const LONG_SIDE = 192;
 
+// a picture's copy is made for a shape of screen (its blur is worked in canvas pixels from the screen's): a phone or not, upright or on its side
+const shape = (): string =>
+  `${window.innerWidth >= window.innerHeight ? 'wide' : 'tall'}${window.innerWidth < 600 ? '-compact' : ''}`;
+const RESIZE_MS = 200;
+
 // a custom property's value as a number, or the fallback when it is empty or not one (`34px` and `1.25` both read)
 const numberOf = (value: string, fallback: number): number => {
   const n = parseFloat(value);
@@ -34,7 +39,7 @@ type Held = '--hp-wall' | '--hp-frost-img' | '--wall-veil-alpha';
 
 export class WallpaperController implements ReactiveController {
   private readonly draw: NonNullable<WallpaperOptions['draw']>;
-  // each picture's copy and range; null when it could not be made (kept, so a picture that fails is not tried at every draw)
+  // each picture's copy and range, by picture and shape of screen; null when it could not be made (kept, so a picture that fails is not tried at every draw)
   private readonly copies = new Map<string, Frosted | null>();
   private readonly drawing = new Set<string>();
   private readonly held = new Map<Held, string>();
@@ -59,9 +64,19 @@ export class WallpaperController implements ReactiveController {
   hostConnected(): void {
     // what was written is gone with the old frame
     this.held.clear();
+    window.addEventListener('resize', this.onResize);
   }
 
+  // a turn of the screen or a window of another size has the copy made again for its shape, once the resizing has stopped
+  private resizing: ReturnType<typeof setTimeout> | undefined;
+  private readonly onResize = (): void => {
+    clearTimeout(this.resizing);
+    this.resizing = setTimeout(() => this.paint(), RESIZE_MS);
+  };
+
   hostDisconnected(): void {
+    window.removeEventListener('resize', this.onResize);
+    clearTimeout(this.resizing);
     for (const copy of this.copies.values()) if (copy) URL.revokeObjectURL(copy.url);
     this.copies.clear();
     this.veils.clear();
@@ -82,11 +97,34 @@ export class WallpaperController implements ReactiveController {
     if (!app) return;
     const picture = this.picture;
     const src = picture === null ? null : new URL(picture, document.baseURI).href;
-    const copy = src === null ? undefined : this.copies.get(src);
+    const key = src === null ? null : `${src}|${shape()}`;
+    const copy = key === null ? undefined : this.copyFor(key);
     this.set(app, '--hp-wall', src === null ? undefined : cssUrl(src));
     this.set(app, '--hp-frost-img', copy ? cssUrl(copy.url) : undefined);
-    this.set(app, '--wall-veil-alpha', copy && src !== null ? this.veil(app, src, copy) : undefined);
-    if (src !== null && !this.copies.has(src) && !this.drawing.has(src)) void this.make(app, src);
+    this.set(app, '--wall-veil-alpha', this.alpha(app, src, key, copy));
+    if (src !== null && key !== null && !this.copies.has(key) && !this.drawing.has(key)) void this.make(app, src, key);
+  }
+
+  // this shape's copy; until it is made, the one made for another shape of the same picture (soft enough to stand in), so that a turn of the screen does not flash
+  private copyFor(key: string): Frosted | null | undefined {
+    if (this.copies.has(key)) return this.copies.get(key);
+    const picture = key.slice(0, key.lastIndexOf('|') + 1);
+    for (const [other, copy] of this.copies) if (copy && other.startsWith(picture)) return copy;
+    return undefined;
+  }
+
+  // the veil's thickness: the picture's own when it has been read; the thickest the token allows when it could not be (a picture from another
+  // origin cannot be read, and may be anything); the token's least until the copy is being drawn
+  private alpha(
+    app: HTMLElement,
+    src: string | null,
+    key: string | null,
+    copy: Frosted | null | undefined,
+  ): string | undefined {
+    if (src === null || key === null) return undefined;
+    if (copy) return this.veil(app, src, copy);
+    if (copy === null) return String(numberOf(getComputedStyle(app).getPropertyValue('--wall-veil-max'), 0.92));
+    return undefined;
   }
 
   // how thick the veil is for this picture in this theme: the token's range and target, the picture's own range of light
@@ -123,8 +161,8 @@ export class WallpaperController implements ReactiveController {
     }
   }
 
-  private async make(app: HTMLElement, src: string): Promise<void> {
-    this.drawing.add(src);
+  private async make(app: HTMLElement, src: string, key: string): Promise<void> {
+    this.drawing.add(key);
     const style = getComputedStyle(app);
     const token = (name: string, fallback: number) => numberOf(style.getPropertyValue(name), fallback);
     const look: FrostLook = {
@@ -137,13 +175,16 @@ export class WallpaperController implements ReactiveController {
       viewH: window.innerHeight,
     };
     const made = await this.draw(src, look);
-    this.drawing.delete(src);
+    this.drawing.delete(key);
     // the panel left the page while the picture was being drawn: nobody will revoke what it makes now
     if (!this.host.isConnected) {
       if (made) URL.revokeObjectURL(made.url);
       return;
     }
-    this.copies.set(src, made);
+    // a draw that began before the panel was taken out and put back finds the copy its twin made: one URL stays, so that none is left unrevoked
+    const earlier = this.copies.get(key);
+    if (earlier) URL.revokeObjectURL(earlier.url);
+    this.copies.set(key, made);
     this.paint();
   }
 }
