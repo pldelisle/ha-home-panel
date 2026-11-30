@@ -22,6 +22,49 @@ household arrange and style** what the panel composed, and **make it installable
 the sandbox, the accounts, the licence and the Android app are answers to problems the panel does not have, because it lives
 inside Home Assistant.
 
+## At a glance
+
+One row per area. **Have**: the panel does it. **Ahead**: the panel does more. **Partly**: some of it. **Missing**: none of it.
+**Not needed**: Home Assistant already does it for a panel that lives inside it. The tables under "Feature by feature" give
+the detail and the phase that closes each gap.
+
+| Area                                           | GlassHome                                           | The panel                                                                              | Status     |
+| ---------------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------- |
+| Weather                                        | Forecast, animated widget                           | Forecast, radar, warnings                                                              | Have       |
+| Lights                                         | On/off, brightness, colour disc                     | Room tiles, brightness, warmth, Adaptive Lighting, linked rooms; no free colour picker | Partly     |
+| Climate                                        | Dial, modes, humidifier, water heater               | Dial, modes, heat pump, heatmaps; no humidifier or water-heater control                | Partly     |
+| Energy                                         | Flow, grid, solar and battery                       | Live flow, Sankey, utility peaks and challenges; no solar or battery                   | Partly     |
+| Media                                          | Player, album art, music library                    | TV remote, speakers, now playing; no library browsing                                  | Partly     |
+| Cameras                                        | Live, talk button, full screen                      | Live view and thumbnails only                                                          | Partly     |
+| Rooms, people, scenes                          | Area, Person and Scenes widgets                     | Room views, Who's home, scenes row                                                     | Have       |
+| Sensor history                                 | One line or bar chart                               | Day, Week, Month, Year on every figure, but only for sensors the panel knows           | Partly     |
+| Calendar and to-do                             | Calendar, week view, to-do list                     | Today card in the smart stack only                                                     | Partly     |
+| Locks, blinds, garage, vacuum, alarm, switches | A widget for each                                   | None, apart from the car's lock                                                        | Missing    |
+| Car                                            | Community widgets (PRO)                             | A full Car tab                                                                         | Ahead      |
+| Automations                                    | Nothing                                             | Flow charts and a timeline                                                             | Ahead      |
+| Ask a question                                 | Nothing                                             | The Ask sheet                                                                          | Ahead      |
+| Notifications                                  | A notification area                                 | Live-activity pill, attention pill, status checks                                      | Have       |
+| Detail sheets                                  | Yes                                                 | Yes                                                                                    | Have       |
+| Arrange the screen                             | Hold, drag, resize, anywhere                        | Drag order on the Lights tab only                                                      | Partly     |
+| Own dashboards                                 | Any number, with a dock                             | Fixed tabs plus room views                                                             | Partly     |
+| TV or monitor layout                           | A 16-column wide layout                             | Phone and tablet only                                                                  | Missing    |
+| Themes                                         | Nine themes, five materials                         | Liquid Glass with wallpapers, Material with seven seeds, light and dark                | Have       |
+| Theme studio, own photo                        | Yes (PRO to save)                                   | No                                                                                     | Missing    |
+| Per-person look                                | Follows the person                                  | Saved per browser                                                                      | Partly     |
+| Wall-tablet sleep                              | Delay, night window, dim or black, wake on presence | Idle clock after 5 minutes with the smart stack; no settings                           | Partly     |
+| Per-person access                              | Rooms, look only, per dashboard                     | Admin or not                                                                           | Missing    |
+| Invites, pairing codes, own login              | Yes                                                 | Home Assistant's users                                                                 | Not needed |
+| Install                                        | Two minutes, no YAML                                | Zip, YAML block, restart                                                               | Missing    |
+| Settings on screen                             | Everything                                          | Appearance only; the rest is YAML                                                      | Missing    |
+| Tour, what's new                               | Yes                                                 | No                                                                                     | Missing    |
+| Phone app                                      | An Android app                                      | Home Assistant's iOS and Android apps                                                  | Have       |
+| Remote access                                  | VPN, or PRO for a public address                    | Whatever reaches Home Assistant                                                        | Have       |
+| Languages                                      | English                                             | English and French                                                                     | Ahead      |
+| Offline, accessibility                         | Yes                                                 | Yes, tested in CI                                                                      | Have       |
+| Widget store, SDK, sandbox                     | 299 widgets                                         | None, and no third-party code to sandbox                                               | Not needed |
+| Demo and website                               | Both                                                | A README                                                                               | Missing    |
+| Open source                                    | The app is closed                                   | All MIT                                                                                | Ahead      |
+
 ## Where the panel is already ahead
 
 Worth keeping in view, and worth showing on the website:
