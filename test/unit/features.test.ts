@@ -395,11 +395,11 @@ describe('the Devices part of a room view', () => {
     return {store, sheetOpen: () => false, sheetDetail: () => undefined, room: null, rooms: [], sidebarRooms: false};
   };
 
-  test('lists the areas of the covers no other subject places (the garage door is Security’s), shown with no tab', () => {
+  test('lists the areas of the devices no other subject places (the garage door is Security’s), shown with no tab', () => {
     expect(devicesFeature.room?.areas(env())).toEqual([]);
     expect(devicesFeature.room?.areas(env(fakeHass.fromHouse(full)))).toEqual(['living_room', 'bedroom']);
     expect(devicesFeature.room?.shown?.(env())).toBe(true);
-    expect(devicesFeature.overSheets).toEqual(['devices.cover']);
+    expect(devicesFeature.overSheets).toEqual(['devices.cover', 'devices.fan']);
   });
 
   test('its rooms are in the house’s list though it has no tab', () => {

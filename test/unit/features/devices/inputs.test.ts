@@ -1,6 +1,14 @@
-// What the Devices subject places (spec 31): the covers no other subject places, by area, and none before the house has been heard.
+// What the Devices subject places (spec 31): the covers, switches and fans no other subject places, by area, and none before the house has been heard.
 import {describe, expect, test} from 'vitest';
-import {devicesAreas, devicesCovers, roomCovers} from '../../../../src/features/devices/inputs.ts';
+import {
+  devicesAreas,
+  devicesCovers,
+  devicesFans,
+  devicesSwitches,
+  roomCovers,
+  roomFans,
+  roomSwitches,
+} from '../../../../src/features/devices/inputs.ts';
 import {FULL_CFG} from '../../../e2e/houses.ts';
 import {fullHouse, storeOf} from '../media/support.ts';
 
@@ -17,7 +25,22 @@ describe('the Devices subject’s covers', () => {
     expect(devicesAreas(store)).toEqual(['living_room', 'bedroom']);
   });
 
+  test('the plug and the helper in the living room, the fan in the bedroom', () => {
+    expect(roomSwitches(store, 'living_room').map(s => s.id)).toEqual([
+      'switch.reading_lamp_plug',
+      'input_boolean.guest_mode',
+    ]);
+    expect(roomFans(store, 'bedroom').map(f => f.id)).toEqual(['fan.bedroom_ceiling_fan']);
+    expect(roomFans(store, 'living_room')).toEqual([]);
+  });
+
   test('nothing before the house has been heard', () => {
-    expect(devicesCovers({hass: null, config: store.config, names: store.names})).toEqual([]);
+    const unheard = {hass: null, config: store.config, names: store.names};
+    expect([devicesCovers(unheard), devicesSwitches(unheard), devicesFans(unheard), devicesAreas(unheard)]).toEqual([
+      [],
+      [],
+      [],
+      [],
+    ]);
   });
 });
