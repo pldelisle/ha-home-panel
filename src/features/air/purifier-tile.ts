@@ -10,7 +10,8 @@ const TONE_OF_LEVEL: readonly Tone[] = ['air', 'warn', 'bad'];
 
 /**
  * The tile of one purifier's room: the room's name, its level as the large word and what is high as the kind line. It wears the air tone's wash while the
- * fan runs, and needs a look (the warning's or the alarm's wash) when the air is above good, whatever the fan does. It is no button: nothing opens from it.
+ * fan runs; moderate air takes the warning's tone and poor air the alarm's, and only poor air `attention` (the wash whatever the fan does, and Material's error container).
+ * It is no button: nothing opens from it.
  */
 export function purifierTileModel({name, state, headline, tone, fanOn}: RoomDetail): TileModel {
   return {
@@ -19,7 +20,7 @@ export function purifierTileModel({name, state, headline, tone, fanOn}: RoomDeta
     state,
     tone: TONE_OF_LEVEL[tone],
     active: fanOn,
-    attention: tone > 0,
+    attention: tone === 2,
     object: 'purifier',
     icon: 'aq',
   };

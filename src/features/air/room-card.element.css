@@ -21,11 +21,15 @@
   backdrop-filter: var(--m-bd);
   box-shadow: var(--m-edge);
 }
-/* the purifier's tile (`<hp-device-tile>`, spec 30 A10) heads the card: a wide one, tall enough that its kind line shows (130 px); its look is the kit's */
+/* the purifier's tile (`<hp-device-tile>`, spec 30 A10) heads the card: a wide one, tall enough for the kit to keep its kind line (it drops it under 130 px of
+   height); its look is the kit's. At the Larger text size the type grows and the tile with it. */
 .aqtile {
   aspect-ratio: auto;
   height: 140px;
   margin-bottom: 10px;
+}
+:host([large-text]) .aqtile {
+  height: 200px;
 }
 .aqt {
   grid-template-columns: repeat(4, minmax(0, 1fr));

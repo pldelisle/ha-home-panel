@@ -21,14 +21,14 @@ const office = (): RoomDetail => {
 const literal = (over: Partial<RoomDetail>): RoomDetail => ({...office(), ...over});
 
 describe('a purifier’s tile', () => {
-  test('the test house’s office: a moderate room whose fan runs is a tile that needs a look, with its reason as the kind line', () => {
+  test('the test house’s office: a moderate room whose fan runs wears the warning’s wash, with its reason as the kind line, and is no alarm', () => {
     expect(purifierTileModel(office())).toEqual({
       kind: 'PM2.5 moderate · 21.4°',
       name: 'Office',
       state: 'Moderate',
       tone: 'warn',
       active: true,
-      attention: true,
+      attention: false,
       object: 'purifier',
       icon: 'aq',
     });
@@ -42,6 +42,12 @@ describe('a purifier’s tile', () => {
     const idle = purifierTileModel({...good, fanOn: false});
     expect(idle).toMatchObject({tone: 'air', active: false, attention: false});
     expect(tileView(idle, t).wash).toEqual({shape: 'none'});
+  });
+
+  test('moderate air with the fan off keeps the warning’s tone but is at rest: Material’s error container is for poor air only', () => {
+    const moderate = literal({tone: 1, state: 'Moderate', fanOn: false});
+    expect(purifierTileModel(moderate)).toMatchObject({tone: 'warn', active: false, attention: false});
+    expect(tileView(purifierTileModel(moderate), t).wash).toEqual({shape: 'none'});
   });
 
   test('poor air is the alarm’s tone, and it needs a look whether or not the fan runs', () => {
