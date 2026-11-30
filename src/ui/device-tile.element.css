@@ -19,31 +19,101 @@
   min-width: 0;
   container-type: size;
   border-radius: var(--shape-tile);
-  /* the drawn object's two tints, and the part of it that lights: a light surface here, a dark one below */
-  --o-hi: #ffffff;
-  --o-1: #f4f1ec;
-  --o-2: #ddd7cc;
-  --o-3: #bdb5a8;
-  --o-4: #6b645a;
-  --o-glass: rgba(120, 150, 190, 0.38);
-  --o-shadow: rgba(60, 50, 40, 0.16);
-  --o-off: #c9c1b4;
+  /* the glass recipe's knobs and their inheriting mirror, from the attributes the element reflects (data-hp-tone, data-hp-wash), so an owner's `style` binding cannot wipe them */
+  --hp-tone: transparent;
+  --hp-wash: 0%;
+  --hp-surface-tone: transparent;
+  --tile-glow: var(--o-off);
 }
-:host([data-theme='dark']) {
-  --o-hi: #dfe3ef;
-  --o-1: #b7bdd0;
-  --o-2: #8f95ab;
-  --o-3: #6a7088;
-  --o-4: #2b2e3b;
-  --o-glass: rgba(150, 180, 230, 0.34);
-  --o-shadow: rgba(0, 0, 0, 0.35);
-  --o-off: #6a7088;
+:host([data-hp-tone='light']) {
+  --hp-surface-tone: var(--tile-wash-light);
+  --tile-glow: var(--tile-glow-light);
+}
+:host([data-hp-tone='light'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-light);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='heat']) {
+  --hp-surface-tone: var(--tile-wash-heat);
+  --tile-glow: var(--tile-glow-heat);
+}
+:host([data-hp-tone='heat'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-heat);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='energy']) {
+  --hp-surface-tone: var(--tile-wash-energy);
+  --tile-glow: var(--tile-glow-energy);
+}
+:host([data-hp-tone='energy'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-energy);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='security']) {
+  --hp-surface-tone: var(--tile-wash-security);
+  --tile-glow: var(--tile-glow-security);
+}
+:host([data-hp-tone='security'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-security);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='car']) {
+  --hp-surface-tone: var(--tile-wash-car);
+  --tile-glow: var(--tile-glow-car);
+}
+:host([data-hp-tone='car'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-car);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='air']) {
+  --hp-surface-tone: var(--tile-wash-air);
+  --tile-glow: var(--tile-glow-air);
+}
+:host([data-hp-tone='air'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-air);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='media']) {
+  --hp-surface-tone: var(--tile-wash-media);
+  --tile-glow: var(--tile-glow-media);
+}
+:host([data-hp-tone='media'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-media);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='ok']) {
+  --hp-surface-tone: var(--tile-wash-ok);
+  --tile-glow: var(--tile-glow-ok);
+}
+:host([data-hp-tone='ok'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-ok);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='warn']) {
+  --hp-surface-tone: var(--tile-wash-warn);
+  --tile-glow: var(--tile-glow-warn);
+}
+:host([data-hp-tone='warn'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-warn);
+  --hp-wash: 100%;
+}
+:host([data-hp-tone='bad']) {
+  --hp-surface-tone: var(--tile-wash-bad);
+  --tile-glow: var(--tile-glow-bad);
+}
+:host([data-hp-tone='bad'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-bad);
+  --hp-wash: 100%;
 }
 :host([compact]) {
   border-radius: var(--shape-tile-compact);
 }
 :host([unavailable]) {
   cursor: default;
+}
+/* a tile that slides: a vertical move is the page's and a sideways one the slide's; any other tile lets a row of tiles scroll sideways */
+:host([slide]) .dt {
+  touch-action: pan-y;
 }
 
 .dt {
@@ -59,8 +129,7 @@
   box-shadow: var(--shadow);
   color: var(--fg);
   font-family: var(--f-body);
-  /* a vertical move is the page's; a sideways one is the slide's */
-  touch-action: pan-y;
+  touch-action: manipulation;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -78,7 +147,7 @@
   z-index: 0;
   pointer-events: none;
   opacity: 0;
-  transition: opacity var(--motion-fade-ms, 200ms) var(--motion-fade, ease);
+  transition: opacity var(--motion-fade-ms) var(--motion-fade);
 }
 .lit .wash {
   opacity: 1;
@@ -95,8 +164,8 @@
   width: calc(var(--fill, 0) * 100%);
   background: var(--hp-surface-tone);
   transition:
-    opacity var(--motion-fade-ms, 200ms) var(--motion-fade, ease),
-    width var(--motion-fade-ms, 200ms) var(--motion-fade, ease);
+    opacity var(--motion-fade-ms) var(--motion-fade),
+    width var(--motion-fade-ms) var(--motion-fade);
 }
 /* under a finger the fill follows it at once */
 .dt.sliding .wash.fill {
@@ -104,9 +173,10 @@
 }
 
 /* ---- the anatomy ---- */
+/* no z-index of its own: one would make it a stacking context under the tap, and the aside's buttons could not be pressed */
 .dt-head {
+  /* no z-index: one would make a stacking context under the tap (z 2) and trap the aside's z 3 beneath it, so nothing in the aside could be pressed */
   position: relative;
-  z-index: 1;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -404,10 +474,10 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .state .now.swap {
-    animation: tile-fade-in var(--motion-fade-ms, 200ms) var(--motion-fade, ease) both;
+    animation: tile-fade-in var(--motion-fade-ms) var(--motion-fade) both;
   }
   .state .was {
-    animation: tile-fade-out var(--motion-fade-ms, 200ms) var(--motion-fade, ease) both;
+    animation: tile-fade-out var(--motion-fade-ms) var(--motion-fade) both;
   }
 }
 @media (prefers-reduced-motion: reduce) {

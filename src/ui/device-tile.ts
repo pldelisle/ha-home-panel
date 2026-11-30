@@ -95,6 +95,8 @@ export class HpDeviceTile extends LitElement {
   private dragLevel: number | undefined;
   // the press moved past the slop: the click that follows is no tap
   private noTap = false;
+  // lets go of a slide's level when the owner never sends one
+  private settling: ReturnType<typeof setTimeout> | undefined;
   // the state a new one replaces, drawn fading out beside it
   private was: string | undefined;
 
@@ -147,12 +149,11 @@ export class HpDeviceTile extends LitElement {
   protected override willUpdate(changed: PropertyValues<this>): void {
     const v = this.view();
     // the glass recipe's knobs (ADR 0042) and their inheriting mirror: the tone's wash, strong when the tile is lit and absent at rest; a fill is the tile's own
-    const tone = v.tone === 'neutral' ? 'transparent' : `var(--tile-wash-${v.tone})`;
-    const wash = v.wash.shape === 'diagonal' ? '100%' : '0%';
-    this.style.setProperty('--hp-tone', tone);
-    this.style.setProperty('--hp-wash', wash);
-    this.style.setProperty('--hp-surface-tone', tone);
-    this.style.setProperty('--tile-glow', v.tone === 'neutral' ? 'var(--o-off)' : `var(--tile-glow-${v.tone})`);
+    // (device-tile.element.css sets them from these two attributes, which an owner's `style` binding cannot wipe)
+    this.setAttribute('data-hp-tone', v.tone);
+    this.setAttribute('data-hp-wash', v.wash.shape);
+    // a level the owner has set is the truth again; until then the one a slide ended on stays, so the fill does not snap back
+    if (changed.has('level') && this.gesture.phase !== 'sliding') this.settle();
     // a tile whose drawing cannot be fetched stays without its object (the rest of it is complete) and asks again on its next update
     if (this.object && !drawings)
       loadDrawings().then(
@@ -164,13 +165,24 @@ export class HpDeviceTile extends LitElement {
     if (this.hasUpdated && before && !this.reduceMotion()) this.was = before;
   }
 
+  // The level a slide showed is let go: the owner's has come, or it never will.
+  private settle(): void {
+    clearTimeout(this.settling);
+    this.dragLevel = undefined;
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearTimeout(this.settling);
+  }
+
   private reduceMotion(): boolean {
     return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   protected override render() {
     const v = this.view();
-    const group = !v.tappable && !v.slidable;
+    const group = !this.acts && !v.slidable;
     const percent = v.percent;
     return html`<div
       class="dt ${v.lit ? 'lit' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${
@@ -244,7 +256,7 @@ export class HpDeviceTile extends LitElement {
               aria-valuemin="0"
               aria-valuemax="100"
               aria-valuenow=${percent ?? 0}
-              aria-valuetext=${v.state}
+              aria-valuetext=${/\d/.test(v.state) ? v.state : `${percent ?? 0} %`}
               @keydown=${this.onKey}
             ></div>`
           : nothing
@@ -259,14 +271,15 @@ export class HpDeviceTile extends LitElement {
 
   // A press on the owner's controls or the aside is theirs, not the tile's.
   private ownedBySlot(e: Event): boolean {
-    const origin = e.composedPath()[0];
-    return origin instanceof Element && origin.closest('[slot]')?.parentElement === this;
+    // the path runs through a slotted element's own shadow root (an <hp-stepper>'s button), so the slotted child is looked for along it
+    return e.composedPath().some(n => n instanceof Element && n.parentElement === this && n.hasAttribute('slot'));
   }
 
   private readonly onDown = (e: PointerEvent): void => {
     const v = this.view();
     if ((!v.tappable && !v.slidable) || (e.pointerType === 'mouse' && e.button !== 0) || this.ownedBySlot(e)) return;
     this.noTap = false;
+    this.settle();
     this.gesture = press(e.clientX, e.clientY, v.level ?? 0);
   };
 
@@ -295,15 +308,23 @@ export class HpDeviceTile extends LitElement {
     const done = release(this.gesture);
     this.gesture = IDLE;
     const level = this.dragLevel;
-    this.dragLevel = undefined;
-    if (done.change && level !== undefined) this.emit('level-change', level);
+    if (done.change && level !== undefined) {
+      this.emit('level-change', level);
+      // the fill stays where the hand left it until the owner's level arrives, or for a second
+      clearTimeout(this.settling);
+      this.settling = setTimeout(() => {
+        this.settle();
+        this.requestUpdate();
+      }, 1000);
+    } else this.dragLevel = undefined;
     this.requestUpdate();
   };
 
-  // The button turns Enter and Space into a click as well, which no press moved: a tap. A click after a slide is no tap.
+  // The button turns Enter and Space into a click as well, which no press moved (`detail` is 0): a tap, whatever the last press did. A click after a slide is no tap.
   private readonly onClick = (e: Event): void => {
     e.stopPropagation();
-    if (this.noTap || !this.view().tappable) return;
+    const fromKeyboard = (e as MouseEvent).detail === 0;
+    if ((this.noTap && !fromKeyboard) || !this.view().tappable) return;
     this.dispatchEvent(new CustomEvent('tile-tap', {bubbles: true, composed: true}));
   };
 

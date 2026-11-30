@@ -272,6 +272,15 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'security.history', 'hp-sensor-history hp-sheet .sheet');
     });
 
+    test('a lock’s sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'cams');
+      await house
+        .root()
+        .locator('#pane-cams hp-lock-tiles hp-device-tile[data-entity="lock.front_door"] button.details')
+        .click();
+      await scanDialog(house, 'security.lock', 'hp-lock-sheet hp-sheet .sheet');
+    });
+
     test.describe('with charging sessions', () => {
       test.use({
         houseOpts: {
