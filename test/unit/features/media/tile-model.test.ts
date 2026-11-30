@@ -57,6 +57,7 @@ describe('the television', () => {
         active: true,
         object: 'television',
         acts: true,
+        hint: 'Opens the controls',
       },
     ]);
   });
@@ -91,8 +92,11 @@ describe('a speaker', () => {
         active: true,
         object: 'speaker',
         acts: true,
+        hint: 'Opens the controls',
         level: 0.35,
         slide: true,
+        slideLabel: 'Living room volume',
+        washed: true,
       },
     ]);
   });
@@ -102,6 +106,21 @@ describe('a speaker', () => {
     expect(paused).toMatchObject({kind: 'Speaker · Test tone · Nobody', state: 'Paused', active: false, level: 0.35});
     const idle = modelsOf({tv: null, speakers: [speakerInputs({state: 'idle', title: null})]})[0];
     expect(idle).toMatchObject({kind: 'Speaker', state: 'Idle', active: false, slide: true});
+  });
+
+  test('with a volume shows it as a fill while not playing: the level is washed, so a slide has something to move', () => {
+    const {t} = depsOf(fullHouse, 'en');
+    for (const state of ['paused', 'idle', 'off']) {
+      const view = tileView(modelsOf({tv: null, speakers: [speakerInputs({state})]})[0], t);
+      expect([state, view.lit, view.wash]).toEqual([state, false, {shape: 'fill', fraction: 0.35}]);
+    }
+  });
+
+  test('the slider is named for the volume, the tap for the speaker', () => {
+    const {t} = depsOf(fullHouse, 'en');
+    const view = tileView(modelsOf({tv: null, speakers: [speakerInputs()]})[0], t);
+    expect([view.sliderLabel, view.label]).toEqual(['Living room volume', 'Living room, Playing']);
+    expect(view.description).toBe('Speaker · Test tone · Nobody. Opens the controls');
   });
 
   test('that cannot set a volume has no level and no slide', () => {
@@ -114,6 +133,7 @@ describe('a speaker', () => {
     const [model] = modelsOf({tv: null, speakers: [speakerInputs({state: 'unavailable', available: false})]});
     expect(model).toMatchObject({state: 'Unavailable', active: false});
     expect(model.slide).toBeUndefined();
+    expect(model.washed).toBeUndefined();
   });
 
   test('in French, the kind word and the state', () => {

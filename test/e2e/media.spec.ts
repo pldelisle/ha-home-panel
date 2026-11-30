@@ -254,7 +254,7 @@ test.describe('the phone', () => {
     await expect(speaker.locator('.state .now')).toHaveText('Playing');
     await expect(speaker.locator('.kind')).toHaveText('Speaker · Test tone · Nobody');
     await expect(speaker.locator('.wash.fill')).toHaveCSS('width', /^\d/);
-    await expect(tile(house, 'Living room').getByRole('slider', {name: 'Living room'})).toHaveAttribute(
+    await expect(tile(house, 'Living room').getByRole('slider', {name: 'Living room volume'})).toHaveAttribute(
       'aria-valuenow',
       '35',
     );
@@ -267,7 +267,7 @@ test.describe('the phone', () => {
   test("the arrow keys set a speaker's volume: each step shows at once, one volume_set goes when the keys stop, and nothing opens", async ({
     house,
   }) => {
-    const slider = tile(house, 'Living room').getByRole('slider', {name: 'Living room'});
+    const slider = tile(house, 'Living room').getByRole('slider', {name: 'Living room volume'});
     await slider.press('ArrowUp');
     await slider.press('ArrowUp');
     await expect(slider).toHaveAttribute('aria-valuenow', '45');
@@ -277,6 +277,36 @@ test.describe('the phone', () => {
     );
     expect(calls(house, 'media_player.volume_set'), 'one call for the burst').toHaveLength(1);
     await expect(house.root().getByRole('dialog'), 'a key on the volume opens nothing').toHaveCount(0);
+  });
+
+  test("a slide across a paused speaker's tile draws its fill, so the hand has something to move", async ({house}) => {
+    await house.setState(SPEAKER, {state: 'paused'});
+    const speaker = tile(house, 'Living room').locator('hp-device-tile');
+    await expect(speaker.locator('.state .now')).toHaveText('Paused');
+    // not lit, and still its volume as a fill in the media colour (not transparent)
+    const fill = speaker.locator('.wash.fill');
+    await expect(fill).toBeVisible();
+    await expect(fill).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    const box = (await speaker.boundingBox())!;
+    const before = (await fill.boundingBox())!.width;
+    expect(before).toBeGreaterThan(0);
+    const y = box.y + box.height * 0.6;
+    await house.page.mouse.move(box.x + box.width * 0.3, y);
+    await house.page.mouse.down();
+    await house.page.mouse.move(box.x + box.width * 0.9, y, {steps: 8});
+    // under the finger the fill follows it, before the hand lets go
+    await expect.poll(async () => (await fill.boundingBox())!.width).toBeGreaterThan(before + 20);
+    await house.page.mouse.up();
+    await expectCall(house, /^media_player\.volume_set /);
+    await expect(house.root().getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('the slider is named for the volume, and the tap says it opens the controls', async ({house}) => {
+    const speaker = tile(house, 'Living room').locator('hp-device-tile');
+    await expect(speaker.getByRole('slider')).toHaveAccessibleName('Living room volume');
+    await expect(speaker.getByRole('button', {name: 'Living room, Playing'})).toHaveAccessibleDescription(
+      /Opens the controls/,
+    );
   });
 
   test("a slide across a speaker's tile sets its volume, and a slide is no tap: the sheet stays shut", async ({

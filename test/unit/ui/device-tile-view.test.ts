@@ -24,6 +24,15 @@ describe('the words', () => {
     expect(tileView({...base, kind: '', object: 'waterHeater'}, french).kind).toBe('Chauffe-eau');
     expect(tileView(base, t).kind).toBe('');
   });
+  test('a screen reader hears the kind line then the hint after the name, and the slider is named by the owner or by the name', () => {
+    expect(tileView({...base, kind: 'Speaker · Test tone', hint: 'Opens the controls'}, t).description).toBe(
+      'Speaker · Test tone. Opens the controls',
+    );
+    expect(tileView({...base, hint: 'Opens the controls'}, t).description).toBe('Opens the controls');
+    expect(tileView(base, t).description).toBe('');
+    expect(tileView({...base, slide: true}, t).sliderLabel).toBe('Front door');
+    expect(tileView({...base, slide: true, slideLabel: 'Kitchen volume'}, t).sliderLabel).toBe('Kitchen volume');
+  });
   test('an unavailable device says so in the panel’s language, whatever state it was given', () => {
     expect(tileView({...base, unavailable: true}, t).state).toBe('Unavailable');
     expect(tileView({...base, unavailable: true}, french).label).toBe('Front door, Indisponible');

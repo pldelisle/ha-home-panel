@@ -99,7 +99,6 @@ export const en = {
   'media.state.playing': 'Playing',
   'media.state.paused': 'Paused',
   'media.state.idle': 'Idle',
-  'media.state.unavailable': 'Unavailable',
   'media.speakerState':
     '{name} · {state, select, unavailable {Unavailable} paused {Paused} off {Off} other {Not playing}}',
   // the toasts of the commands (src/features/media/commands.ts)

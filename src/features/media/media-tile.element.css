@@ -28,7 +28,7 @@ hp-tv-power {
 }
 .play.on {
   background: var(--c-home);
-  color: #fff;
+  color: var(--on-tint);
 }
 .play:disabled {
   opacity: 0.4;

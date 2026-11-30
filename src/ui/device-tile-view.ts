@@ -47,6 +47,10 @@ export interface TileModel {
   acts?: boolean;
   /** A sideways slide sets `level`: the tile is also a slider. */
   slide?: boolean;
+  /** What the slider is called for a screen reader ("Kitchen volume"); the name when left out. */
+  slideLabel?: string;
+  /** What a tap does, said after the kind line to a screen reader ("Opens the controls"); nothing when left out. */
+  hint?: string;
 }
 
 /** The model a subject passes; spec 31 names it so. */
@@ -65,6 +69,10 @@ export interface TileView {
   state: string;
   /** What a screen reader calls the tile: the name and the state ("Front door, Locked"). */
   label: string;
+  /** What a screen reader reads after the name of the tap: the kind line, then the hint. */
+  description: string;
+  /** The slider's name: the owner's `slideLabel`, else the name. */
+  sliderLabel: string;
   tone: Tone;
   /** Active or in need of a look, and reachable: the wash shows. */
   lit: boolean;
@@ -133,11 +141,14 @@ export function tileView(model: TileModel, t: Translate): TileView {
       : level === undefined
         ? {shape: 'diagonal'}
         : {shape: 'fill', fraction: level};
+  const kind = model.kind || (model.object ? t(kindMessage(model.object)) : '');
   return {
-    kind: model.kind || (model.object ? t(kindMessage(model.object)) : ''),
+    kind,
     name: model.name,
     state,
     label: `${model.name}, ${state}`,
+    description: [kind, model.hint].filter(Boolean).join('. '),
+    sliderLabel: model.slideLabel || model.name,
     tone,
     lit,
     washed,

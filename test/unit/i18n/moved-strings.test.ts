@@ -84,7 +84,7 @@ describe.each([
     'media.',
     ['src/features/media/', 'src/providers/'],
     ['common.failed'],
-    ['media.state.playing', 'media.state.paused', 'media.state.idle', 'media.state.unavailable'],
+    ['media.state.playing', 'media.state.paused', 'media.state.idle'],
   ],
   ['security', 'security.', ['src/features/security/'], [], ['security.live']],
   ['air', 'air.', ['src/features/air/', 'src/providers/'], []],

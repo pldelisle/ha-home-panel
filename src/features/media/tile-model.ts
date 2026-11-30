@@ -17,9 +17,13 @@ export function mediaTileModel(tile: MediaTileView): TileModel {
     active: tile.on,
     object: tile.kind === 'tv' ? 'television' : 'speaker',
     acts: true,
+    hint: tile.description,
   };
   const {control} = tile;
-  // a speaker that reports a volume and can set it: the volume is the level, and a slide sets it
-  if (control.kind === 'play' && control.volume) return {...base, level: control.volume.level, slide: true};
+  // a speaker that reports a volume and can set it: the volume is the level, and a slide sets it. The level is washed whether or not the speaker plays,
+  // so a slide on a paused or idle one still draws its fill under glass (Material draws the track), and the slider is named for the volume, not the speaker
+  if (control.kind === 'play' && control.volume) {
+    return {...base, level: control.volume.level, slide: true, slideLabel: control.volume.label, washed: true};
+  }
   return base;
 }

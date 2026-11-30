@@ -219,7 +219,7 @@ function speakerView(speaker: SpeakerInputs, {t, overlay, names}: MediaModelDeps
     artist: loaded ? speaker.artist || null : null,
     subLine: loaded ? speaker.artist || speaker.album || '' : nothing,
     stateLabel: !live
-      ? t('media.state.unavailable')
+      ? t('ui.tile.unavailable')
       : playing
         ? t('media.state.playing')
         : state === 'paused'

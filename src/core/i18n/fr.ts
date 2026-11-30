@@ -93,7 +93,6 @@ export const fr: Record<MessageKey, string> = {
   'media.state.playing': 'En lecture',
   'media.state.paused': 'En pause',
   'media.state.idle': 'Au repos',
-  'media.state.unavailable': 'Indisponible',
   'media.speakerState':
     '{name} · {state, select, unavailable {Indisponible} paused {En pause} off {Éteint} other {Not\u00a0: en lecture}}',
   'media.tvTurningOn': 'Allumage de la télé',

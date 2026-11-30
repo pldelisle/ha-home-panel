@@ -79,6 +79,9 @@ export class MediaTile extends LitElement {
       .object=${model.object}
       .level=${model.level}
       .slide=${model.slide ?? false}
+      .slideLabel=${model.slideLabel}
+      .hint=${model.hint}
+      .washed=${model.washed ?? false}
       acts
       @tile-tap=${this.open}
       @level-input=${this.onInput}

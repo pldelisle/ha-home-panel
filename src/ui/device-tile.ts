@@ -62,6 +62,8 @@ export class HpDeviceTile extends LitElement {
     icon: {},
     acts: {type: Boolean, reflect: true},
     slide: {type: Boolean, reflect: true},
+    slideLabel: {},
+    hint: {},
   };
   /** The small line over the name ("Door", "Lights · 4 bulbs"), already in the panel's language; the object's own word when left out. */
   declare kind: string | undefined;
@@ -88,6 +90,10 @@ export class HpDeviceTile extends LitElement {
   declare acts: boolean;
   /** A sideways slide sets `level`: the tile is also a `slider`, with the arrow keys. */
   declare slide: boolean;
+  /** The slider's name for a screen reader ("Kitchen volume"); the tile's name when left out. */
+  declare slideLabel: string | undefined;
+  /** What a tap does, read after the kind line ("Opens the controls"). */
+  declare hint: string | undefined;
 
   // The host is a size container, a square when its layout gives it no height (device-tile.element.css); the shell's appearance reaches it as host attributes.
   static override styles = [common, unsafeCSS(forShadow(tileOwn))];
@@ -146,6 +152,8 @@ export class HpDeviceTile extends LitElement {
         icon: this.icon,
         acts: this.acts,
         slide: this.slide,
+        slideLabel: this.slideLabel,
+        hint: this.hint,
       },
       this.words,
     );
@@ -244,7 +252,7 @@ export class HpDeviceTile extends LitElement {
               type="button"
               class="tap"
               aria-label=${v.label}
-              aria-description=${v.kind || nothing}
+              aria-description=${v.description || nothing}
               aria-disabled=${v.tappable ? 'false' : 'true'}
               @click=${this.onClick}
             ></button>`
@@ -256,7 +264,7 @@ export class HpDeviceTile extends LitElement {
               class="slider"
               role="slider"
               tabindex="0"
-              aria-label=${v.name}
+              aria-label=${v.sliderLabel}
               aria-orientation="horizontal"
               aria-valuemin="0"
               aria-valuemax="100"
