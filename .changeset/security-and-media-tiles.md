@@ -1,0 +1,5 @@
+---
+'ha-home-panel': minor
+---
+
+Security and Media take the new tiles. On the Security tab each door and motion sensor is a tile with its own picture and its state in large letters: an open door is tinted orange and says "Open", a closed one is tinted green and says "Closed", a sensor that sees someone says "Motion now", and one that has lost its connection says "Offline". Tapping a tile still opens its history. A camera shows a small "Live" mark on its picture while it is streaming or recording; the pictures still refresh every ten seconds and the live view still plays only when you open the camera, so nothing starts playing by itself. The Home card's amber glow when a door opens or motion starts works on the new surface too. In Media, the television and each speaker are tiles on the phone and in a room: the power or play button sits on the tile, and sliding a finger across a speaker's tile (or pressing the arrow keys on it) sets its volume. The tablet's television and speaker cards are unchanged.

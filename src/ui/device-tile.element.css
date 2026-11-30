@@ -147,7 +147,9 @@
   opacity: 0;
   transition: opacity var(--motion-fade-ms) var(--motion-fade);
 }
-.lit .wash {
+.lit .wash,
+.washed .wash {
+  /* the fill's: the diagonal is the recipe's, painted from `data-hp-wash` on the host, which `washed` reaches through the tile view's wash */
   opacity: 1;
 }
 .wash.fill {

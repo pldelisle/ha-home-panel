@@ -202,7 +202,7 @@ test.describe('the phone', () => {
   test("a tap on the television's tile opens its box in a sheet, and Escape closes it and gives the tile its focus back", async ({
     house,
   }) => {
-    await tile(house, 'Samsung TV').getByText('Samsung TV', {exact: true}).click();
+    await tile(house, 'Samsung TV').getByRole('button', {name: 'Samsung TV, On'}).click();
     await expect(panel(house, 'Samsung TV')).toBeVisible();
     await expect(sheet(house).getByRole('button', {name: 'Turn the TV off'})).toBeVisible();
     await house.page.keyboard.press('Escape');
@@ -241,19 +241,90 @@ test.describe('the phone', () => {
     await expect(house.root().locator('#toast')).toHaveText('Living room paused');
   });
 
-  test("a speaker's tile has the volume slider with its − and +, beside its row and not inside it", async ({house}) => {
-    const living = tile(house, 'Living room');
-    const slider = living.getByRole('slider', {name: 'Living room volume'});
-    await expect(slider).toHaveValue('35');
-    await living.getByRole('button', {name: 'Volume up'}).click();
-    await expect(slider).toHaveValue('40');
+  // a tile is the kit's device tile (spec 30 A12): its words and its fill are the tile's, and a speaker's volume is the level its slide or its keys set
+  test('draws each player as a device tile: the television is On with its drawing, the speaker Playing with its volume as the fill', async ({
+    house,
+  }) => {
+    const tv = tile(house, 'Samsung TV').locator('hp-device-tile');
+    await expect(tv.locator('.state .now')).toHaveText('On');
+    await expect(tv.locator('.kind')).toHaveText('Television · Netflix');
+    await expect(tv).toHaveAttribute('tone', 'media');
+    await expect(tv).toHaveAttribute('active', '');
+    const speaker = tile(house, 'Living room').locator('hp-device-tile');
+    await expect(speaker.locator('.state .now')).toHaveText('Playing');
+    await expect(speaker.locator('.kind')).toHaveText('Speaker · Test tone · Nobody');
+    await expect(speaker.locator('.wash.fill')).toHaveCSS('width', /^\d/);
+    await expect(tile(house, 'Living room').getByRole('slider', {name: 'Living room volume'})).toHaveAttribute(
+      'aria-valuenow',
+      '35',
+    );
+    // a speaker that pauses is still a tile with its level, and no longer lit
+    await house.setState(SPEAKER, {state: 'paused'});
+    await expect(speaker.locator('.state .now')).toHaveText('Paused');
+    await expect(speaker).not.toHaveAttribute('active', '');
+  });
+
+  test("the arrow keys set a speaker's volume: each step shows at once, one volume_set goes when the keys stop, and nothing opens", async ({
+    house,
+  }) => {
+    const slider = tile(house, 'Living room').getByRole('slider', {name: 'Living room volume'});
+    await slider.press('ArrowUp');
+    await slider.press('ArrowUp');
+    await expect(slider).toHaveAttribute('aria-valuenow', '45');
     await expectCall(
       house,
-      /^media_player\.volume_set \{"entity_id":"media_player\.living_room_speaker","volume_level":0\.4\}$/,
+      /^media_player\.volume_set \{"entity_id":"media_player\.living_room_speaker","volume_level":0\.45\}$/,
     );
-    await expect(house.root().getByRole('dialog'), 'a tap on the volume opens nothing').toHaveCount(0);
-    // the slider is a sibling of the row's button, never inside any button (nested-interactive)
-    expect(await slider.evaluate(el => el.closest('button'))).toBeNull();
+    expect(calls(house, 'media_player.volume_set'), 'one call for the burst').toHaveLength(1);
+    await expect(house.root().getByRole('dialog'), 'a key on the volume opens nothing').toHaveCount(0);
+  });
+
+  test("a slide across a paused speaker's tile draws its fill, so the hand has something to move", async ({house}) => {
+    await house.setState(SPEAKER, {state: 'paused'});
+    const speaker = tile(house, 'Living room').locator('hp-device-tile');
+    await expect(speaker.locator('.state .now')).toHaveText('Paused');
+    // not lit, and still its volume as a fill in the media colour (not transparent)
+    const fill = speaker.locator('.wash.fill');
+    await expect(fill).toBeVisible();
+    await expect(fill).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    const box = (await speaker.boundingBox())!;
+    const before = (await fill.boundingBox())!.width;
+    expect(before).toBeGreaterThan(0);
+    const y = box.y + box.height * 0.6;
+    await house.page.mouse.move(box.x + box.width * 0.3, y);
+    await house.page.mouse.down();
+    await house.page.mouse.move(box.x + box.width * 0.9, y, {steps: 8});
+    // under the finger the fill follows it, before the hand lets go
+    await expect.poll(async () => (await fill.boundingBox())!.width).toBeGreaterThan(before + 20);
+    await house.page.mouse.up();
+    await expectCall(house, /^media_player\.volume_set /);
+    await expect(house.root().getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('the slider is named for the volume, and the tap says it opens the controls', async ({house}) => {
+    const speaker = tile(house, 'Living room').locator('hp-device-tile');
+    await expect(speaker.getByRole('slider')).toHaveAccessibleName('Living room volume');
+    await expect(speaker.getByRole('button', {name: 'Living room, Playing'})).toHaveAccessibleDescription(
+      /Opens the controls/,
+    );
+  });
+
+  test("a slide across a speaker's tile sets its volume, and a slide is no tap: the sheet stays shut", async ({
+    house,
+  }) => {
+    const box = (await tile(house, 'Living room').locator('hp-device-tile').boundingBox())!;
+    const y = box.y + box.height * 0.6;
+    await house.page.mouse.move(box.x + box.width * 0.3, y);
+    await house.page.mouse.down();
+    await house.page.mouse.move(box.x + box.width * 0.5, y, {steps: 6});
+    await house.page.mouse.move(box.x + box.width * 0.8, y, {steps: 6});
+    await house.page.mouse.up();
+    await expectCall(
+      house,
+      /^media_player\.volume_set \{"entity_id":"media_player\.living_room_speaker","volume_level":0\.[5-9]\d*\}$/,
+    );
+    expect(calls(house, 'media_player.volume_set'), 'one call for the slide').toHaveLength(1);
+    await expect(house.root().getByRole('dialog')).toHaveCount(0);
   });
 
   test('draws a tile per player, and leaves the box and the pods to the sheets', async ({house}) => {

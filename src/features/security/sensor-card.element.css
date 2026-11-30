@@ -1,36 +1,20 @@
 /*
- * <hp-sensor-card>'s own rules: the card's box, its title line with the amber count, and the grid of chips with their
- * icon square, name and line, in the tones of a door that is open, a motion sensor that sees someone and a sensor that is off the air.
- * Moved from the legacy `.sgrid` and `.schip` rules (extra.css, phone.css, tabs.css, glass.css, motion.css), which #224 deleted. Known
- * copies of rules the Home card and the other legacy cards still draw: `.card`, `.card .top`, `.card .top .right` and `.lbl` (base.css,
- * glass.css), and `.sic` (extra.css, glass.css; the Home card's rows draw it until #226), read here as `.sencard`, `.top`, `.right`, `.lbl`
- * and `.schip .sic`; a shadow root cannot reach the legacy rule. The box is the camera card's too: see its header for the kit sheet.
+ * <hp-sensor-card>'s own rules: the card's box, its title line with the amber count, and the grid its device tiles sit in (spec 30 A12: the chips that were
+ * here are `<hp-device-tile>`s, drawn by the kit). Known copies of rules the Home card and the other legacy cards still draw: `.card`, `.card .top`,
+ * `.card .top .right` and `.lbl` (base.css, glass.css), read here as `.sencard`, `.top`, `.right` and `.lbl`; a shadow root cannot reach the legacy rule.
+ * The box is the glass recipe's (the kit's `glass` sheet, `class="hp-glass"`).
  */
 :host {
   display: block;
   min-width: 0;
 }
 .sencard {
-  background: var(--card);
+  /* the surface is the glass recipe's (`class="hp-glass"`, ADR 0042): its fill, blur, rim and lift under glass, the solid card otherwise; the device tiles inside tint and do not blur again */
   border: 0;
   border-radius: var(--shape-card);
   padding: 20px;
-  box-shadow: var(--shadow);
   min-width: 0;
   position: relative;
-}
-:host([glass]) .sencard {
-  background: var(--g-card);
-  -webkit-backdrop-filter: var(--m-bd);
-  backdrop-filter: var(--m-bd);
-  box-shadow: var(--m-edge);
-}
-@media (prefers-reduced-transparency: reduce) {
-  :host([glass]) .sencard {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: var(--card);
-  }
 }
 .top {
   display: flex;
@@ -58,127 +42,22 @@
   text-transform: none;
   color: var(--fg);
 }
-/* one column on a tablet, where the card sits beside the cameras'; two on the phone */
+/* the sensors are device tiles (ADR 0044): the grid sizes them and the tile draws itself. As many as fit at 184 px, so the drawing (180 px of width) and the kind line (130 px of height) stay. */
 .sgrid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(184px, 1fr));
+  gap: 12px;
 }
+.sgrid hp-device-tile {
+  aspect-ratio: 5 / 4;
+}
+/* two columns on the phone, square: a tile 154 px wide is still tall enough for its kind line */
 :host([compact]) .sgrid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.schip {
-  appearance: none;
-  -webkit-appearance: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  border: 0;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
   gap: 10px;
-  background: var(--ctl-bg);
-  box-shadow: var(--ctl-edge);
-  border-radius: var(--shape-control);
-  padding: 12px 14px;
-  min-width: 0;
 }
-.schip:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: var(--focus-offset);
-}
-.schip:active {
-  transform: scale(var(--press-scale));
-}
-@media (prefers-reduced-motion: no-preference) {
-  .schip {
-    transition:
-      transform var(--motion-press-ms) var(--motion-standard),
-      border-radius var(--motion-press-ms) var(--motion-standard),
-      background-color var(--motion-fade-ms) var(--motion-fade),
-      box-shadow var(--motion-fade-ms) var(--motion-fade),
-      color var(--motion-fade-ms) var(--motion-fade);
-  }
-}
-.schip > div {
-  min-width: 0;
-}
-.schip b {
-  display: block;
-  font-size: calc(13.5px * var(--tx));
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.schip span:not(.sic) {
-  display: block;
-  font-size: calc(12px * var(--tx));
-  color: var(--fg2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.schip em {
-  font-style: normal;
-  font-weight: 600;
-  color: var(--fg);
-}
-/* the kit's status inside the em keeps the line's size, and stays the kit's flex row: `.schip span:not(.sic)` above makes a span a block, which would
-   collapse its dot to nothing */
-.schip em .status {
-  display: inline-flex;
-  font-size: inherit;
-  color: inherit;
-}
-.schip .sic {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--shape-icon-md);
-  display: grid;
-  place-items: center;
-  background: var(--card2);
-  color: var(--fg3);
-  flex: none;
-}
-:host([glass]) .schip .sic {
-  background: var(--g-tile);
-  border-color: transparent;
-}
-.schip.warn .sic {
-  color: var(--warn);
-  background: color-mix(in srgb, var(--warn) 18%, var(--card));
-}
-.schip.warn em {
-  color: var(--t-warn);
-}
-.schip.act .sic {
-  color: var(--c-home);
-  background: color-mix(in srgb, var(--c-home) 16%, var(--card));
-}
-:host([glass]) .schip.warn .sic {
-  background: color-mix(in srgb, var(--warn) 20%, var(--g-sel));
-}
-:host([glass]) .schip.act .sic {
-  background: color-mix(in srgb, var(--c-home) 18%, var(--g-sel));
-}
-.schip.off {
-  opacity: 0.6;
-}
-@media (max-width: 720px) {
-  .schip {
-    padding: 8px 10px;
-    gap: 8px;
-  }
-  .schip b,
-  .schip span:not(.sic) {
-    white-space: normal;
-  }
-  .schip .sic {
-    width: 26px;
-    height: 26px;
-  }
+:host([compact]) .sgrid hp-device-tile {
+  aspect-ratio: 1;
 }
 /* Material's type roles: see tokens.css. */
 :host([design='material']) .top .lbl {

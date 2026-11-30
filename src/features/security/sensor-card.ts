@@ -1,19 +1,18 @@
-// <hp-sensor-card>: the Security tab's doors and motion: a chip per sensor, doors first, with its state and what follows it, and the doors' line.
-// Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `sensors` view, chips keyed by id (Lit docs, repeat);
-// a tap asks the shell for the sensor's history sheet (ADR 0021).
-// Must not: read an entity or the clock, word a string, or open the sheet (it asks).
+// <hp-sensor-card>: the Security tab's doors and motion: a device tile per sensor, doors first, and the doors' line.
+// Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `sensors` view, tiles keyed by id (Lit docs, repeat), each one a use of the
+// kit's `<hp-device-tile>` over `sensorTile` (ADR 0044: the card passes a model and never styles the tile); a tap asks the shell for the sensor's history sheet (ADR 0021).
+// Must not: read an entity or the clock, word a string, style the tile, or open the sheet (it asks).
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
-import {classMap} from 'lit/directives/class-map.js';
 import {repeat} from 'lit/directives/repeat.js';
 import type {SecurityViewModel, SensorRow} from './model.ts';
-import {sensorStatus} from './sensor-status.ts';
+import {sensorTile} from './sensor-tile.ts';
 import {HISTORY_SHEET} from './sheets.ts';
 import cardOwn from './sensor-card.element.css?inline';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
+import '../../ui/device-tile.ts'; // defines <hp-device-tile>
 import {SheetRequestEvent} from '../../ui/events.ts';
-import {ico} from '../../ui/icons.ts';
 import {lens} from '../../ui/lens.ts';
-import {common, status} from '../../ui/styles/index.ts';
+import {common, glass} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
 export class SensorCard extends LitElement {
@@ -24,7 +23,7 @@ export class SensorCard extends LitElement {
   declare view: SecurityViewModel['sensors'] | undefined;
 
   // The element's own rules, the card's chrome as the host's and what only its tree has, are in sensor-card.element.css.
-  static override styles = [common, status, unsafeCSS(forShadow(cardOwn))];
+  static override styles = [common, glass, unsafeCSS(forShadow(cardOwn))];
 
   constructor() {
     super();
@@ -37,7 +36,7 @@ export class SensorCard extends LitElement {
     if (!view) return nothing;
     const {line} = view;
     // the box is an inner element: the glass's lens is looked up from the root the rule's element is in, and a host is in the pane's
-    return html`<div class="sencard">
+    return html`<div class="sencard hp-glass">
         <div class="top">
           <span class="lbl">${view.title}</span
           ><span class="right"
@@ -48,29 +47,30 @@ export class SensorCard extends LitElement {
           ${repeat(
             view.rows,
             row => row.id,
-            row => this.renderChip(row),
+            row => this.renderTile(row),
           )}
         </div>
       </div>
       ${lens}`;
   }
 
-  // a sensor that is off the air has the tone `off`, which dims it; the icon is the door's or the walker's
-  private renderChip(row: SensorRow) {
-    // lit-analyzer does not know `aria-description` (a screen reader reads it after the name); the ignore covers this one tag
-    return html`<!-- @ts-ignore -->
-      <button
-        type="button"
-        class=${classMap({schip: true, warn: row.tone === 'warn', act: row.tone === 'act', off: row.tone === 'off'})}
-        data-id=${row.id}
-        aria-description=${row.label}
-        @click=${this.open}
-      >
-        <span class="sic">${ico(row.kind === 'door' ? 'door' : 'walk', 17)}</span>
-        <div>
-          <b>${row.name}</b><span><em>${sensorStatus(row)}</em>${row.sub ? ` · ${row.sub}` : nothing}</span>
-        </div>
-      </button>`;
+  // a sensor that is off the air says Offline and wears no wash; the tile is a button (`acts`), named by its name and its word, and its kind line says the rest
+  private renderTile(row: SensorRow) {
+    const tile = sensorTile(row);
+    return html`<hp-device-tile
+      .kind=${tile.kind}
+      .name=${tile.name}
+      .state=${tile.state}
+      .tone=${tile.tone ?? 'neutral'}
+      .active=${tile.active ?? false}
+      .attention=${tile.attention ?? false}
+      .washed=${tile.washed ?? false}
+      .object=${tile.object}
+      .icon=${tile.icon}
+      acts
+      data-id=${row.id}
+      @tile-tap=${this.open}
+    ></hp-device-tile>`;
   }
 
   // an arrow field, so the template hands the same function at every render

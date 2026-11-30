@@ -35,6 +35,8 @@ export interface TileModel {
   active?: boolean;
   /** It needs a look: the same wash, and `warn` when the tile has no tone of its own. */
   attention?: boolean;
+  /** The tile wears its tone's wash without being on: a calm state that still has a colour (a closed door's green). It is not lit, so Material keeps it neutral. */
+  washed?: boolean;
   /** 0 to 1: a light's brightness, a blind's position, a battery. The wash is then a fill from the left. */
   level?: number;
   object?: ObjectKey;
@@ -45,6 +47,10 @@ export interface TileModel {
   acts?: boolean;
   /** A sideways slide sets `level`: the tile is also a slider. */
   slide?: boolean;
+  /** What the slider is called for a screen reader ("Kitchen volume"); the name when left out. */
+  slideLabel?: string;
+  /** What a tap does, said after the kind line to a screen reader ("Opens the controls"); nothing when left out. */
+  hint?: string;
 }
 
 /** The model a subject passes; spec 31 names it so. */
@@ -63,11 +69,17 @@ export interface TileView {
   state: string;
   /** What a screen reader calls the tile: the name and the state ("Front door, Locked"). */
   label: string;
+  /** What a screen reader reads after the name of the tap: the kind line, then the hint. */
+  description: string;
+  /** The slider's name: the owner's `slideLabel`, else the name. */
+  sliderLabel: string;
   tone: Tone;
   /** Active or in need of a look, and reachable: the wash shows. */
   lit: boolean;
   /** It needs a look and can be reached: Material turns the tile to its error container. */
   attention: boolean;
+  /** Not lit, and the wash shows all the same (the model's `washed`, reachable). */
+  washed: boolean;
   wash: Wash;
   /** The level kept in 0 to 1; undefined with no level (a slide starts from 0 then). */
   level: number | undefined;
@@ -122,19 +134,24 @@ export function tileView(model: TileModel, t: Translate): TileView {
   // a tile that needs a look but has no colour of its own takes the warning's, so the look is never lost
   const tone: Tone = lit && given === 'neutral' && model.attention === true ? 'warn' : given;
   const state = unavailable ? t(UNAVAILABLE) : model.state;
+  const washed = !unavailable && model.washed === true;
   const wash: Wash =
-    !lit || tone === 'neutral'
+    !(lit || washed) || tone === 'neutral'
       ? {shape: 'none'}
       : level === undefined
         ? {shape: 'diagonal'}
         : {shape: 'fill', fraction: level};
+  const kind = model.kind || (model.object ? t(kindMessage(model.object)) : '');
   return {
-    kind: model.kind || (model.object ? t(kindMessage(model.object)) : ''),
+    kind,
     name: model.name,
     state,
     label: `${model.name}, ${state}`,
+    description: [kind, model.hint].filter(Boolean).join('. '),
+    sliderLabel: model.slideLabel || model.name,
     tone,
     lit,
+    washed,
     attention: !unavailable && model.attention === true,
     wash,
     level,

@@ -117,9 +117,33 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #f26d5b;
+  background: var(--cam-dot);
   margin-right: 5px;
   vertical-align: 1px;
+}
+/* the Live mark: a status over the picture, text with a dot and no capsule, on a veil held at the top (docs/design.md "Cameras and sensors") */
+.cam .live {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 20px;
+  text-align: left;
+  font-size: calc(11px * var(--tx));
+  font-weight: 700;
+  color: var(--room-ink);
+  background: linear-gradient(var(--room-veil), transparent);
+  pointer-events: none;
+}
+.cam .live i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cam-dot);
 }
 .camempty {
   display: flex;

@@ -215,7 +215,11 @@ for (const viewport of ['tablet', 'phone'] as const) {
             // the Media part of a room view (#509): the speakers' controls over the room, whose own view stays behind the sheet
             test('room view with the speakers sheet over it', async ({house}) => {
               await house.root().locator('#rail [data-room="living_room"]').click();
-              await house.root().locator('#pane-room hp-media-tile').getByText('speaker', {exact: true}).click();
+              await house
+                .root()
+                .locator('#pane-room hp-media-tile')
+                .getByRole('button', {name: /^speaker/})
+                .click();
               await expect(house.root().getByRole('dialog', {name: 'Speakers'})).toBeVisible();
               await house.page.mouse.move(0, 0);
               await expect(house.page).toHaveScreenshot(`room-view-media-sheet-${viewport}-${theme}-en.png`, ROOM_SHOT);

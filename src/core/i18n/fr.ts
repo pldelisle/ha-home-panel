@@ -90,6 +90,9 @@ export const fr: Record<MessageKey, string> = {
   'media.percent': '{percent}\u202f%',
   'media.play': 'Lecture',
   'media.pause': 'Pause',
+  'media.state.playing': 'En lecture',
+  'media.state.paused': 'En pause',
+  'media.state.idle': 'Au repos',
   'media.speakerState':
     '{name} · {state, select, unavailable {Indisponible} paused {En pause} off {Éteint} other {Not\u00a0: en lecture}}',
   'media.tvTurningOn': 'Allumage de la télé',
@@ -421,6 +424,7 @@ export const fr: Record<MessageKey, string> = {
   'security.openLive': 'Ouvrir {name} en direct',
   'security.cameraOffline': 'La caméra est hors ligne.',
   'security.liveView': '{name} en direct',
+  'security.live': 'En direct',
   'security.close': 'Fermer',
   'security.state.idle': 'Au repos',
   'security.state.recording': 'Enregistrement',

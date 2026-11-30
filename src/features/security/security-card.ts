@@ -129,7 +129,9 @@ export class SecurityCard extends LitElement {
           tile.picture
             ? html`<img src=${tile.picture} alt="" loading="lazy" />`
             : html`<span class="camoff">${ico('cam', 24)}</span>`
-        }<span class="hcn">${tile.name}${tile.tag ? html` <b>${tile.tag}</b>` : nothing}</span>
+        }<span class="hcn">${tile.name}${tile.tag ? html` <b>${tile.tag}</b>` : nothing}</span>${
+          tile.live ? html`<span class="live"><i aria-hidden="true"></i>${tile.live}</span>` : nothing
+        }
       </button>`;
   }
 
