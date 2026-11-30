@@ -47,6 +47,9 @@ export interface TileModel {
   slide?: boolean;
 }
 
+/** The model a subject passes; spec 31 names it so. */
+export type DeviceTileModel = TileModel;
+
 export type Wash =
   | {shape: 'none'}
   /** A state of two: a gradient at 135 degrees. */
