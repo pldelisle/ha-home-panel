@@ -5,10 +5,9 @@
  * It is a size container: every size is a number of `cqmin` from tokens.css with a pixel floor, and it drops its controls under 230 px of height, its object
  * under 180 px of width and its kind line under 130 px of height, in that order as it shrinks.
  *
- * The wash is the tile's own for now: a fill from the left for a level, a 135 degree gradient for a state of two, both from `--hp-surface-tone`, the
- * inheriting mirror of the glass recipe's `--hp-tone` that the element sets (ADR 0042). When `src/ui/styles/glass.css` (A2, #642) is in the tree the
- * recipe paints the diagonal from `--hp-tone` and `--hp-wash` itself: the `.wash.diagonal` rule and the surface of `.dt` below then give way to it, and
- * the fill, which is the tile's own geometry, stays.
+ * The surface is the glass recipe's (`class="hp-glass"` on `.dt`, src/ui/styles/glass.css, ADR 0042): its fill, blur, rim and lift, and the 135 degree
+ * wash for a state of two, from the `--hp-tone` and `--hp-wash` the element sets on `.dt` (a knob does not inherit). What stays here is the tile's own
+ * geometry: the fill from the left for a level, painted from `--hp-surface-tone`, the recipe's inheriting mirror of the tone.
  * Material draws a tonal container (neutral at rest, primary container when active, error container when it needs a look): no wash, no rim, no blur.
  */
 :host {
@@ -117,6 +116,13 @@
 }
 
 .dt {
+  /* the recipe's knobs do not inherit: the surface takes the host's by the keyword, so the tone and the wash the host's attributes set are the ones it paints (glass.css) */
+  --hp-tone: inherit;
+  --hp-wash: inherit;
+  /* the surface sets its own mirror from `--hp-tone` (glass.css), and on a level tile the host's tone is the fill's while the diagonal's is none: the fill reads the host's */
+  --hp-surface-tone: inherit;
+  /* the diagonal fades in and out with the state (`--hp-wash` is a registered percentage, so it animates) */
+  transition: --hp-wash var(--motion-fade-ms) var(--motion-fade);
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -125,19 +131,11 @@
   grid-template-rows: auto auto 1fr auto;
   row-gap: calc(var(--tile-pad) * 0.5cqmin);
   padding: max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin));
-  background: var(--card);
-  box-shadow: var(--shadow);
   color: var(--fg);
   font-family: var(--f-body);
   touch-action: manipulation;
   -webkit-user-select: none;
   user-select: none;
-}
-:host([glass]) .dt {
-  background: var(--g-card);
-  -webkit-backdrop-filter: var(--m-bd);
-  backdrop-filter: var(--m-bd);
-  box-shadow: var(--m-edge);
 }
 
 /* ---- the wash ---- */
@@ -151,13 +149,6 @@
 }
 .lit .wash {
   opacity: 1;
-}
-.wash.diagonal {
-  background: linear-gradient(
-    135deg,
-    var(--hp-surface-tone),
-    color-mix(in srgb, var(--hp-surface-tone) 25%, transparent)
-  );
 }
 .wash.fill {
   right: auto;
@@ -400,6 +391,10 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   font-family: var(--f-body);
+  /* the tone changes as a colour does in Material, on the effects curve, where Apple's wash fades in */
+  transition:
+    background-color var(--motion-effects-default-ms) var(--motion-effects),
+    color var(--motion-effects-default-ms) var(--motion-effects);
 }
 :host([design='material']) .wash {
   display: none;
@@ -408,6 +403,9 @@
   border-radius: var(--shape-tile-badge);
   background: var(--control);
   color: var(--on-control);
+  transition:
+    background-color var(--motion-effects-default-ms) var(--motion-effects),
+    color var(--motion-effects-default-ms) var(--motion-effects);
 }
 :host([design='material']) .state,
 :host([design='material']) .name {
@@ -481,6 +479,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .dt,
   .wash,
   .wash.fill {
     transition: none;

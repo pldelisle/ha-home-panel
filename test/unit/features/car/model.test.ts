@@ -147,6 +147,7 @@ describe('the test house, in English', () => {
       charge: '64',
       range: '280 km range',
       soc: {fill: 64, limit: 90, label: 'Battery 64 percent, charge limit 90 percent'},
+      charging: true,
       facts: [
         {text: 'Charging', tone: 'ok'},
         {text: 'Locked', tone: 'plain'},
@@ -612,6 +613,8 @@ describe('the other shapes of a car', () => {
     expect(vm.summary.line).toBe('Away · 64% · 280 km · plugged in');
     expect(vm.detail?.summary.facts[0]).toEqual({text: 'Plugged in', tone: 'plain'});
     expect(vm.detail?.summary.facts).toContainEqual({text: 'Unlocked', tone: 'warn'});
+    // the card takes the charging wash only while the car charges: plugged in is not charging
+    expect(vm.detail?.summary.charging).toBe(false);
   });
 
   test('unplugged, a zone’s own name, no range and no lock: no leading dot, the zone as the tracker names it', () => {
@@ -632,6 +635,7 @@ describe('the other shapes of a car', () => {
     });
     expect(vm.detail?.summary.soc.scale.limit).toBe('');
     expect(vm.detail?.summary.facts[0]).toEqual({text: 'Unplugged', tone: 'plain'});
+    expect(vm.detail?.summary.charging).toBe(false);
     expect(vm.summary.line).toBe('Work · 12% · unplugged');
     expect(vm.detail?.status.rows.map(row => row.label)).not.toContain('Full range');
   });

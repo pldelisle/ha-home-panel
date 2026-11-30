@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The glass recipe</title>
+    <!-- The kit's test page for src/ui/styles/glass.css (ADR 0042): a tinted surface inside a tinted surface, in light and dark, with glass on,
+         with glass off and under Material, and an element that takes the recipe from inside its own shadow root.
+         The sheets are the kit's own files, served from src/ui/styles/ (test/e2e/server.mjs); nothing here is the panel. The page is a
+         document, so the @property rules of glass.css register the four knobs themselves. -->
+    <link rel="stylesheet" href="/styles/tokens.css" />
+    <link rel="stylesheet" href="/styles/glass.css" />
+    <style>
+      body {
+        margin: 0;
+        font-family: sans-serif;
+      }
+      .app {
+        position: relative;
+        min-height: 0;
+        padding: 20px 16px;
+        display: block;
+        background:
+          radial-gradient(60% 50% at 12% 8%, var(--wp-dawn-1), transparent 70%),
+          radial-gradient(55% 45% at 88% 16%, var(--wp-dawn-2), transparent 70%), var(--wp-dawn-base);
+      }
+      .app[data-theme='dark'] {
+        background:
+          radial-gradient(60% 50% at 12% 8%, var(--wp-dawn-1), transparent 70%),
+          radial-gradient(55% 45% at 88% 16%, var(--wp-dawn-2), transparent 70%), var(--wp-dawn-base);
+      }
+      .hp-glass {
+        padding: 14px;
+        margin: 0 0 12px;
+        border-radius: var(--shape-card);
+      }
+      .hp-glass-well {
+        padding: 8px 10px;
+        margin-top: 8px;
+        border-radius: var(--shape-well);
+      }
+      h2 {
+        margin: 0 0 4px;
+        font-size: 17px;
+      }
+      p {
+        margin: 0;
+        color: var(--fg2);
+      }
+      .amber {
+        --hp-tone: rgba(245, 170, 60, 0.45);
+        --hp-wash: 100%;
+      }
+      .green {
+        --hp-tone: rgba(60, 160, 100, 0.32);
+        --hp-wash: 100%;
+      }
+      .mirror {
+        display: block;
+        margin-top: 6px;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--hp-surface-tone);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="app gl" id="light" data-theme="light">
+        <section class="hp-glass amber" id="outer" aria-label="Outer">
+          <h2>Outer, amber</h2>
+          <p>Heating, on</p>
+          <i class="mirror" id="outer-mirror"></i>
+          <div class="hp-glass green" id="inner" aria-label="Inner">
+            <h2>Inner, green</h2>
+            <p>Locked</p>
+            <i class="mirror" id="inner-mirror"></i>
+          </div>
+          <div class="hp-glass" id="inner-plain" aria-label="Inner at rest">
+            <h2>Inner at rest</h2>
+            <p>Off</p>
+            <i class="mirror" id="inner-plain-mirror"></i>
+          </div>
+          <div class="hp-glass-well" id="well"><p>A well: 21.5°</p></div>
+          <glass-host id="cross"></glass-host>
+        </section>
+        <section class="hp-glass" id="alone" aria-label="Alone">
+          <h2>Alone, at rest</h2>
+          <p>One blur</p>
+        </section>
+      </div>
+      <div class="app gl" id="dark" data-theme="dark">
+        <section class="hp-glass amber" id="outer-dark" aria-label="Outer, dark">
+          <h2>Outer, amber</h2>
+          <p>Heating, on</p>
+          <div class="hp-glass green" id="inner-dark" aria-label="Inner, dark">
+            <h2>Inner, green</h2>
+            <p>Locked</p>
+          </div>
+        </section>
+      </div>
+      <div class="app" id="off" data-theme="light">
+        <section class="hp-glass amber" id="outer-off" aria-label="Glass off">
+          <h2>Glass off</h2>
+          <p>Solid card</p>
+        </section>
+      </div>
+      <div class="app" id="material" data-theme="light" data-design="material">
+        <section class="hp-glass amber" id="outer-material" aria-label="Material">
+          <h2>Material</h2>
+          <p>Tonal card</p>
+        </section>
+      </div>
+    </main>
+    <script>
+      // An element that takes the recipe from inside its own shadow root, as a kit element does: the sheet's `.app.gl` becomes the host,
+      // which is what src/ui/styles/host.ts does at build time (its own unit test proves that); the `<hp-glass>` surface sits in the
+      // root, inside the outer card of the page.
+      customElements.define(
+        'glass-host',
+        class extends HTMLElement {
+          async connectedCallback() {
+            const css = await (await fetch('/styles/glass.css')).text();
+            const sheet = new CSSStyleSheet();
+            sheet.replaceSync(
+              css
+                .replaceAll('.app.gl.cp', ':host(.never)')
+                .replaceAll('.app.gl.gc', ':host(.never)')
+                .replaceAll('.app.gl', ':host'),
+            );
+            const root = this.attachShadow({mode: 'open'});
+            root.adoptedStyleSheets = [sheet];
+            root.innerHTML = `<div class="hp-glass" id="cross-inner" style="padding:10px"><h2 style="margin:0;font-size:17px">Inside an element</h2><p style="margin:0;color:var(--fg2)">Its own root</p></div>`;
+            this.dataset.ready = '1';
+          }
+        },
+      );
+    </script>
+  </body>
+</html>

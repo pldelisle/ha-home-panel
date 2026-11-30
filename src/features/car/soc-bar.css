@@ -26,6 +26,15 @@
   font-size: calc(11.5px * var(--tx));
   color: var(--fg2);
 }
+/* under Liquid Glass the track is a well on glass, as the other wells are; Reduce Transparency makes it the solid well again */
+:host([glass]) .socbar {
+  background: var(--g-tile);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :host([glass]) .socbar {
+    background: var(--card2);
+  }
+}
 /* Material's type roles: see tokens.css. */
 :host([design='material']) .socscale {
   font: var(--type-label-small);

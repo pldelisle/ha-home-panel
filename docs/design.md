@@ -1,31 +1,64 @@
 # Design rules
 
 The rules every pane follows, so that what can be tapped looks tappable and nothing else does. They sit under the glass look
-(`src/shell/frame/glass.css`) and hold with glass off too. The tokens are in `src/ui/styles/tokens.css`; the published design system
+(the recipe in `src/ui/styles/glass.css`, the wallpaper and the navigation layer in `src/shell/frame/glass.css`) and hold with glass off too. The tokens are in `src/ui/styles/tokens.css`; the published design system
 mirrors them.
 
 ## Two layers
 
-Apple's rule (HIG, Materials): "Don't use Liquid Glass in the content layer." Liquid Glass is the **navigation layer** only: the
-rail and the phone's tab bar, the header's round buttons and capsules (the live pill, Settings), popovers, toasts,
-dialogs (`<hp-dialog>`, ADR 0036: a question over the page, in the top layer) and a sheet's frame and its close button.
-Everything a pane shows is the **content layer**, and stays opaque with glass on: the
-wallpaper shows faintly through a card's near-opaque fill and plain blur, never through its wells or controls. The glass tokens of
-the navigation layer are `--g-fill`, `--g-dense`, `--g-edge`, `--g-bd` (with the Chromium lens), `--nav-sel-bg`, `--nav-sel-fg` and
-`--g-nav-rim-s`; the content layer's are `--g-card`, `--g-tile`, `--m-bd` and `--m-edge` (`src/ui/styles/tokens.css` and `src/shell/frame/glass.css`). The glass
-strength setting moves the navigation layer only.
+The panel has two layers, and under Liquid Glass **both are glass** (ADR 0042, which supersedes the rule this section held until v3).
+
+- The **navigation layer** is the rail or the dock, the phone's tab bar, the header's round buttons and capsules (the live pill, Settings), popovers,
+  toasts, dialogs (`<hp-dialog>`, ADR 0036: a question over the page, in the top layer) and a sheet's frame and its close button. It is thin, clear
+  glass over the wallpaper, with the Chromium lens. Its tokens are `--g-fill`, `--g-dense`, `--g-edge`, `--g-bd`, `--nav-sel-bg`, `--nav-sel-fg` and
+  `--g-nav-rim-s`; the glass strength setting moves this layer only.
+- The **content layer** is everything a pane shows: cards, tiles and the wells inside them. It is **one recipe of four parts**, written once in
+  `src/ui/styles/glass.css` and valued in `tokens.css` (`--glass-*`):
+  - a translucent **fill** (42 % of the card colour) over a live **blur** of the wallpaper (28 px, saturation 1.8);
+  - a **rim**: a light hairline inside the top edge and a faint ring;
+  - a **tone wash**: a diagonal tint in the colour of what the thing is, absent at rest, strong when it is on or needs a look;
+  - a soft **lift** shadow.
+
+  Four custom properties tune a surface: `--hp-tone` (a colour), `--hp-wash` (a percentage), `--hp-rim` and `--hp-lift` (0 to 1). They are registered
+  with `@property` and `inherits: false`, so **a surface inside a surface never takes its parent's tint**; a child that needs the tone reads
+  `--hp-surface-tone`, an inheriting mirror the surface sets. A surface inside a glass surface **tints and does not blur again**: one blur per stack.
+  No feature writes its own glass: an element adopts the kit's `glass` sheet and puts `class="hp-glass"` (a card or a tile) or `class="hp-glass-well"` on the
+  surface, as the header of `glass.css` says; a surface that keeps its own markup reads the recipe's resting values from `--g-card`, `--g-tile`, `--m-bd` and
+  `--m-edge`.
+
+What the old rule protected stays protected:
+
+- **Text never sits on a picture without a veil.** The wallpaper's veil is a later ticket's (spec 30, A3); until it lands, the wallpapers are soft
+  colour washes and the card's fill is what text sits on.
+- **A control still reads as raised above a well.** Controls (`--ctl-bg`, `--ctl-edge`) stay the solid card colour; wells are a faint darkening with no rim.
+- **Colour never carries a state alone**: a wash comes with the state word.
+- **Contrast is measured over the wallpaper.** Text keeps 4.5:1 and large figures 3:1, on the lightest and the darkest wallpaper, in light and dark.
+  Text on glass is `--fg` and `--fg2` set from `--glass-text` and `--glass-text-2` (darker than on a solid card); axe runs on every pane in both themes and
+  with More Contrast (`test/e2e/a11y.spec.ts`).
+- **Reduce Transparency and More Contrast give solid surfaces.** The fill is the card colour, the blur is none, and under More Contrast the ring is the
+  text colour at 40 % so the edge shows. They change tokens, so the class and the surfaces that read tokens follow together
+  (`prefers-reduced-transparency: reduce` also makes the navigation layer solid).
+
+**This departs from Apple's Human Interface Guidelines on purpose.** The HIG (Materials) says "Don't use Liquid Glass in the content layer", and the panel
+did not until the owner approved the v3 sketches on 2026-11-30 (ADR 0042 holds the reasons and the costs). The strength is the Blur setting's:
+Live (the backdrop blur above), Light (a pre-blurred copy of the wallpaper under the fill, no backdrop filter) and Off (solid); the setting and the
+wallpaper are spec 30's A3. **Material is not affected**: its surfaces stay tonal and opaque (ADR 0037), and `glass.css` draws no fill, blur, rim, lift or wash for it, and no fill, blur, rim or lift with
+glass off, where a surface that carries the class is the solid card or well (with the wash over it, except under Material).
 
 - The rail and the phone's tab bar draw as an iPadOS tab bar: every section in grey (`--fg2`), the chosen one in the one blue
   (`--nav-sel-fg`), icon and label alike, on a darker neutral fill (`--nav-sel-bg`). A section never colours the navigation.
 - A pane's or a sheet's title icon stands bare beside the title, on no fill: it is part of the title, not a button.
 
-## Three surfaces in the content layer
+## Three surfaces
 
-| Surface | What it is                                             | Look                                                                              | Radius           |
-| ------- | ------------------------------------------------------ | --------------------------------------------------------------------------------- | ---------------- |
-| Card    | holds one subject's content                            | `--card` and `--shadow`; glass: `--g-card` (near-opaque), `--m-bd` and `--m-edge` | 22 px            |
-| Well    | shows a value or a state, and does nothing when tapped | `--card2`; glass: `--g-tile` (near-opaque), no rim                                | 16 px            |
-| Control | anything a tap acts on inside a card                   | `--ctl-bg` and `--ctl-edge`: raised above the wells, the same with glass on       | 16 px, pills 999 |
+| Surface | What it is                                             | Look under glass                                                                                                | Solid (glass off, Material) | Radius                   |
+| ------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------ |
+| Card    | holds one subject's content; a device tile             | the recipe: `--glass-fill` over `--glass-blur`, the rim, the wash and the lift (`class="hp-glass"`)             | `--card` and `--shadow`     | 26 px (24 px on a phone) |
+| Well    | shows a value or a state, and does nothing when tapped | `--glass-well-fill`, no blur, no rim, no shadow (`class="hp-glass-well"`, `--g-tile`); it tints, it never blurs | `--card2`                   | 16 px                    |
+| Control | anything a tap acts on inside a card                   | `--ctl-bg` and `--ctl-edge`: the solid card colour, raised above the wells, the same with glass on or off       | the same                    | 16 px, pills 999         |
+
+The radii are tokens: a card's is `--shape-card`, which `.app.gl` sets from `--glass-radius` and `--glass-radius-phone`; the header bar's is `--glass-radius-bar` (22 px).
+A card in a sheet or a compact pane takes `--shape-card-compact`.
 
 - A control is never drawn as a well, and a well never gets a rim, a shadow or a pointer.
 - **A value tile with a chevron leads to its data; a tile without one is not a button.** If a tile opens something (a history, or
@@ -37,12 +70,10 @@ strength setting moves the navigation layer only.
   and Climate's Warmest and Coolest. Enforced by `test/e2e/climate.spec.ts` (the description)
   and `test/e2e/air.spec.ts` (the description); `test/e2e/a11y.spec.ts` fails a button that holds another (`nestedInteractive`).
 - A whole card is tappable only when the whole card goes to one place (the Home tiles, which show a plain `›` in their
-  top-right corner, in `--fg3`, with no box: a boxed chevron reads as a second button). A card with controls inside it is not itself tappable; if it also leads somewhere, its header row carries a plain `›`, as the tiles do (the Security card). A row that opens something ends in a plain `›` (a light tile's row, the Car's departure and charging
-  history, the Automations list); a tile that acts and opens nothing (a scene, a bulb) has none, and a light tile is two sibling
-  buttons, the row that opens the room and the bulb that switches it, never one inside the other.
-- Nested shapes take the smaller radius: card 22, then wells and controls 16, then icon squares 10–12.
-- A request for reduced transparency (`prefers-reduced-transparency: reduce`) makes the navigation layer solid too, and drops the
-  cards' blur.
+  top-right corner, in `--fg3`, with no box: a boxed chevron reads as a second button). A card with controls inside it is not itself tappable; if it also leads somewhere, its header row carries a plain `›`, as the tiles do (the Security card). A row that opens something ends in a plain `›` (the Car's departure and charging
+  history, the Automations list); a tile that acts and opens nothing (a scene, a bulb) has none, and a light tile is a device tile, a button that opens the room,
+  with the bulb that switches it in the tile's `aside` slot, a sibling of the tap and never inside it.
+- Nested shapes take the smaller radius: card 26 (22 with glass off), then wells and controls 16, then icon squares 10–12.
 
 ## A room card and its picture
 
@@ -51,6 +82,7 @@ A room is a card with a photograph behind it, `<hp-room-card>` (`src/ui/room-car
 - **The picture comes from, in order:** `rooms[].image` in the config (found through the room's thermostat, which says its area), the area's own picture in Home Assistant (`areas[].picture`, no setting needed), then none (a `/local` picture is loaded at its full size, so the configuration reference asks for about 600 px wide; `roomPicture`, `src/core/room-picture.ts`). With none, or when the picture does not load, the card takes the glass surface and the room's icon, large and quiet in a corner, with the page's own text colours.
 - **Text on a photograph always has a veil.** The picture is `object-fit: cover`, lazy-loaded and decoration (`alt=""`); a dark gradient (`--room-veil`) is held under the text at the top and the bottom and fades out past it, so white text (`--room-ink`) holds its contrast on a pale picture. More Contrast makes the veil stronger. This is the one place text is white in both themes, since it sits on a photograph and never on the page.
 - **What it says:** the name in bold, the readings the room's subjects give over it (`room.chip`, ADR 0039: "21°", "45 %"), and capsules along the bottom (lights, blinds, heating) of dark glass, `--room-capsule-bg` with a `--room-capsule-blur` blur; a capsule over a pale surface is a well, `--card2`. Under Reduce Transparency a capsule is solid.
+- **Material draws it as a tonal container** (spec 30, A14): `--card` and no shadow, with no blur anywhere. A picture keeps its veil (white text never sits on a photograph without one) and the capsules over it are solid (`--room-capsule-solid`), where Liquid Glass blurs; with no picture the card is a neutral container with its icon and `--card2` capsules. The veil is an element of its own (`.veil`), not the button's `::before`, which Material's state layer takes for itself (a hover would have turned the veil off).
 - **A tap goes to one place, the room view,** so the whole card is one `<button>` with a plain `›` at its top right (see "Three surfaces"). Its accessible name is its text, the name first, then the readings and the capsules: the picture adds nothing a person who cannot see it needs.
 
 ## Shape and motion
@@ -72,7 +104,7 @@ value, so a second design language can redefine the set in one place. No rule wr
 | Bar and track ends  | `--shape-track-lg`, `-md`, `--shape-track`, `--shape-bar`, `-sm`, `-xs`                                                                                              | 6, 5, 4, 3, 2, 1 px                               |
 | Inline code         | `--shape-code`                                                                                                                                                       | 6 px                                              |
 | Status list, chip   | `--shape-list-item` (a row), `--shape-list-group` (the group's first and last row), `--shape-chip`                                                                   | 16, 16, 999 px                                    |
-| Pill                | `--shape-pill`                                                                                                                                                       | 999 px                                            |
+| Pill, capsule       | `--shape-pill` (a button); `--shape-capsule` (a capsule drawn inside a button, which keeps its ends while the button is pressed)                                     | 999 px                                            |
 | Easing              | `--motion-standard` (every press and entrance), `--motion-spring` (the switch knob), `--motion-sheet-spring`, `--motion-pop`, `--motion-overshoot` (the dial's knob) | `cubic-bezier(0.2, 0.8, 0.2, 1)` and four springs |
 | Duration            | `--motion-press-ms`, `--motion-pane-ms`, `--motion-sheet-ms`, `--motion-sheet-spring-ms`, `--motion-pop-ms`, `--motion-switch-ms`                                    | 180, 280, 320, 460, 300, 220 ms                   |
 
@@ -116,12 +148,24 @@ value, so a second design language can redefine the set in one place. No rule wr
 - **One anatomy.** A rounded-square badge with the icon at the top left, the aside (small capsules) at the top right, the kind line over the name in bold, the state large at the bottom left, a drawn object at the bottom right, and a wash behind it all. The state is always a word on the tile: colour never carries it alone, and the accessible name holds the name and the state ("Front door, Locked").
 - **It sizes itself.** The tile is `container-type: size`; its type, padding and badge are numbers of `cqmin` with pixel floors (`--tile-*` in `tokens.css`), so one element is a phone's small square and a tablet's wide tile. It gives up its controls under 230 px of height, its object under 180 px of width and its kind line under 130 px of height, never its name or its state.
 - **The wash shows the state or the level.** At rest there is none. When `active` or `attention` is set, a tile with a `level` takes a fill from the left sized to it, and any other takes a 135 degree gradient; both are the tone's colour (`--tile-wash-<tone>`; the tones are the subjects' own and `ok`, `warn` and `bad`). The element reflects its tone and wash as `data-hp-tone` and `data-hp-wash`, from which its own stylesheet sets `--hp-tone` and `--hp-wash` for the glass recipe (ADR 0042) and `--hp-surface-tone` for what draws inside it, so an owner's `style` on the tag cannot wipe them. An unreachable device is neutral, says "Unavailable" and refuses the tap and the slide.
+- **Lights are its first subject** (spec 30 ticket A9). A room's `<hp-light-tile>` passes `tone: light`, `level` (its mean brightness), `object` (a ceiling light for a room of several bulbs, else a lamp), `acts` and, outside Arrange, `slide`; the kind line is "Lights", how many bulbs (or how many are on), the mode or the colour temperature (a phone's leaves the temperature out, and says who the room is linked with in place of the bulbs and the mode) and the partner; the state is Off, the brightness or Unavailable. The wash is the colour the lights show: the tile's cell gives its own tree the `--tile-wash-light` and `--tile-glow-light` of that colour, so no feature selects into the tile. A tap opens the room's sheet; a slide, or an arrow key on the slider, dims the room and its partner by the sheet's own command (`setBrightness`: the room leaves Auto, then the level, or off under one percent); the bulb, a round switch in the `aside` slot, switches the room. The tile keeps the level a slide ended on until the house reaches it (2.5 s at most). An unreachable room still opens its sheet: the tile says "Unavailable" and only the slide and the bulb are off. A room's sheet panel is a glass surface of the recipe (`class="hp-glass"`), with `--hp-tone` and `--hp-wash` set on it to the colour of its lights while the room is on.
 - **It acts as what it is.** A `<button>` when a tap acts (`acts`): an overlay that holds no content, so the owner's controls are not inside a button, and a tap says `tile-tap`. A press that moves 10 px is no tap; a vertical move is the page's. When `slide` is set a sideways slide sets the level (`level-input` while it moves, `level-change` when the hand ends) and the tile is also a focusable `slider` with the arrow keys, the page keys, Home and End. The owner holds the level and gives it back.
 - **The objects are the panel's own drawings.** Nineteen, in one style (three-quarter view, soft shading, no outlines), as inline SVG in one lazy chunk (`src/ui/objects/`), each part in one of five steps of a light or a dark surface and the part that lights (a lamp's bulb, a screen) in the tone's glow. GlassHome's pictures are not used.
-- **Each design draws it its own way.** Liquid Glass draws the tile on the glass of the content layer with the wash above; Material draws a tonal container (neutral at rest, primary container when active, error container when it needs a look), the object, a thin track in place of the fill, and no wash, rim or blur.
-- **A state change crossfades**; under Reduce Motion it swaps.
+- **Each design draws it its own way.** Liquid Glass draws the tile on the glass of the content layer with the wash above; Material draws a tonal container (neutral at rest, primary container when active, error container when it needs a look, the tone's own colour dropped for the scheme's), the object, a thin track in place of the fill, and no wash, rim or blur; its press is the state layer of every Material button, and a change of tone fades on the effects curve.
+- **A state change crossfades**; under Reduce Motion it swaps. Under Material the tone is a colour that fades, and with Reduce Motion `common.css` makes it the shortest effects duration (`--motion-effects-fast-ms`) rather than a swap.
 
 Why: one anatomy is learned once (HIG, Consistency); the state in words and a name that holds it is HIG, Accessibility; a tile that is a button, or a slider, says what it is. Enforced by `test/unit/ui/device-tile-view.test.ts` and `tile-slide.test.ts` (the rules), `test/e2e/device-tile.spec.ts` on the harness's kit page (`harness.html?kit=1`: every size, tone, state and object) and its baselines in `test/e2e/visual/device-tile.spec.ts`.
+
+## A card that wears a state: the Car's charging wash
+
+A card that is not a device tile can still show that its subject is on or needs a look, with the tile's **wash** (spec 30, ticket A11; ADR 0042). The Car's summary card is the first: while the car charges it takes `--tile-wash-car` as a 135 degree gradient over its own fill.
+
+- **The model decides, the stylesheet paints.** `SummaryBlock.charging` (`src/features/car/model.ts`) is true only while the charging sensor says so: plugged in and waiting is not charging. The element adds a class and sets the recipe's knobs on the card (`--hp-tone`, `--hp-wash`) and their inheriting mirror (`--hp-surface-tone`); until the glass recipe (`src/ui/styles/glass.css`) paints from the knobs, the card's own rule draws the gradient from them over the card colour, the glass fill or, under Reduce Transparency, the card colour again.
+- **The state is a word first.** "Charging" is the summary's first fact; the wash adds to it and never replaces it. Inside the card the secondary text steps a quarter of the way toward the first text colour, and a warning word halfway from its own warning colour toward it (`--charging-ink2` and `--charging-warn`), so both hold 4.5:1 on the strongest end of the wash, where the plain colours reach 3.4:1 and 3.7:1 (in the dark theme the step is toward lighter).
+- **Material draws none** (a tonal container, no wash).
+- The rest of Energy, Car and Weather take only the surface: their charts, the energy flow, the Car's controls and dialogs and the radar are drawn as before, and a surface they own (a weather alert, the battery bar's track) is glass like the cards beside it, solid under Reduce Transparency.
+
+Enforced by `test/unit/features/car/model.test.ts` (`charging`) and `test/e2e/car.spec.ts` (the wash and its absence when the car is only plugged in or under Material, the solid card under Reduce Transparency through Chromium's own emulation, and the contrast of every text on the wash, computed from the colours drawn, light and dark, glass over the theme's extreme wallpaper and solid).
 
 ## Telling the person what a tap does
 

@@ -70,6 +70,10 @@
   box-shadow: var(--seg-thumb-edge);
   border-color: transparent;
 }
+/* the second line of the chosen segment is in the text colour: the secondary one on the dark thumb is 4.1:1 (glass text, tokens.css) */
+.app.gl .seg button[aria-checked='true'] small {
+  color: var(--fg);
+}
 @media (prefers-reduced-transparency: reduce) {
   .app.gl .seg {
     background: var(--card2);

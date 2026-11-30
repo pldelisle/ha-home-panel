@@ -58,11 +58,11 @@ test.describe('the rooms of the full house', () => {
     // the Office has a light, a thermostat, a purifier and the hall motion sensor: one section each, in the registry's order
     await expect(pane(house).locator('.subject')).toHaveCount(4);
     await expect(pane(house).locator('.subject > h3')).toHaveText(['Lights', 'Climate', 'Air', 'Security']);
-    await expect(pane(house).locator('hp-light-tile .tx b')).toHaveText(['Office']);
+    await expect(pane(house).locator('hp-light-tile .name')).toHaveText(['Office']);
     expect(await house.page.evaluate(() => localStorage.getItem('home-panel-tab'))).toBe('room:office');
     // another row, then a section, takes the room's place
     await openRoom(house, 'kitchen');
-    await expect(pane(house).locator('hp-light-tile .tx b')).toHaveText(['Kitchen']);
+    await expect(pane(house).locator('hp-light-tile .name')).toHaveText(['Kitchen']);
     await house.tab('lights');
     await expect(pane(house)).toBeHidden();
     await expect(house.root().locator('#rail [data-room="kitchen"]')).toHaveAttribute('aria-selected', 'false');
@@ -80,7 +80,7 @@ test.describe('the rooms of the full house', () => {
   test('a tile opens the Lights room sheet over the room, and the room stays', async ({house}) => {
     tabletOnly();
     await openRoom(house, 'office');
-    await pane(house).locator('.lrow[data-lsheet="office"]').click();
+    await pane(house).locator('.lcell[data-lsheet="office"] .tap').click();
     await expect(house.root().locator('#sh-light')).toBeVisible();
     // the tab did not change: the room's view is still the one selected, and the Lights pane is in the page only behind the sheet
     await expect(house.root().locator('#rail [data-room="office"]')).toHaveAttribute('aria-selected', 'true');
@@ -95,7 +95,7 @@ test.describe('the rooms of the full house', () => {
   test("choosing a section while the room's sheet is open closes the sheet", async ({house}) => {
     tabletOnly();
     await openRoom(house, 'office');
-    await pane(house).locator('.lrow[data-lsheet="office"]').click();
+    await pane(house).locator('.lcell[data-lsheet="office"] .tap').click();
     await expect(house.root().locator('#sh-light')).toBeVisible();
     // the sheet's backdrop covers the rail, so the row is chosen as the keyboard or a script would
     await house.root().locator('#rail [data-tab="climate"]').dispatchEvent('click');

@@ -58,7 +58,7 @@ test('Enter on a tile opens the light sheet, Close takes focus, and Escape hands
   expect(await focused(house)).toBe('button.close.ldone');
   await house.page.keyboard.press('Escape');
   await expect(lightSheet(house)).toBeHidden();
-  expect(await focused(house)).toMatch(/^button\.lrow\[office\]$/);
+  expect(await focused(house)).toMatch(/^button\.tap$/);
 });
 
 test('Done hands focus back to the tile as well', async ({house}) => {
@@ -66,7 +66,7 @@ test('Done hands focus back to the tile as well', async ({house}) => {
   await house.page.keyboard.press('Enter');
   await house.root().locator('#sh-light .ldone').click();
   await expect(lightSheet(house)).toBeHidden();
-  expect(await focused(house)).toMatch(/^button\.lrow\[office\]$/);
+  expect(await focused(house)).toMatch(/^button\.tap$/);
 });
 
 test('on a tablet the energy tile shows the Energy pane with its panel inline, and opens no sheet over the page', async ({
@@ -308,7 +308,11 @@ test('on a phone a sheet opened from a tab covers the screen, its backdrop from 
     ['lights', 'Kitchen'],
   ] as const) {
     await house.tab(tab);
-    await house.root().locator(`#pane-${tab}`).getByText(room).first().click();
+    const pane = house.root().locator(`#pane-${tab}`);
+    // a light tile's name is under the device tile's tap button, which is what a finger presses
+    await (
+      tab === 'lights' ? pane.locator('.lcell[data-lsheet="kitchen"] .tap') : pane.getByText(room).first()
+    ).click();
     const sheet = house.root().locator(`#pane-${tab} .sheet`).filter({visible: true}).first();
     await expect(sheet).toBeVisible();
     const viewport = house.page.viewportSize()!;
