@@ -138,14 +138,19 @@ test.describe('the wash', () => {
     const kit = await openKit(house);
     await expect(tile(kit, '[data-state="rest"]').locator('.wash')).toHaveCount(0);
     await expect(tile(kit, '[data-state="level at rest"]').locator('.wash')).toHaveCount(0);
-    const diagonal = tile(kit, '[data-state="on"]').locator('.wash.diagonal');
-    await expect(diagonal).toHaveCount(1);
-    expect(await diagonal.evaluate(el => getComputedStyle(el).backgroundImage)).toContain('linear-gradient(135deg');
+    // the diagonal is the glass recipe's (ADR 0042): a gradient on the tile's own surface, with no element of its own
+    await expect(tile(kit, '[data-state="on"]').locator('.wash')).toHaveCount(0);
+    const surface = tile(kit, '[data-state="on"]').locator('.dt');
+    expect(await surface.evaluate(el => getComputedStyle(el).backgroundImage)).toContain('linear-gradient(135deg');
     const t = tile(kit, '[data-state="level"]');
     const fill = t.locator('.wash.fill');
     const [whole, part] = await Promise.all([t.boundingBox(), fill.boundingBox()]);
     expect(part!.width / whole!.width).toBeCloseTo(0.64, 1);
     expect(part!.x).toBeCloseTo(whole!.x, 0);
+    // the fill is painted in the tile's tone, not clear: the surface's own mirror must not reset the host's
+    expect(await fill.evaluate(el => getComputedStyle(el).backgroundColor)).not.toMatch(
+      /^(transparent|rgba\(0, 0, 0, 0\))$/,
+    );
   });
 
   test('takes the tone’s colour, and a tile that needs a look with no tone of its own takes the warning’s', async ({
@@ -167,9 +172,11 @@ test.describe('the wash', () => {
     expect(light.attr).toBe('light');
     expect(light.tone).toMatch(/^(#f5aa3c|rgba\(245, 170, 60)/i); // the token as the stylesheet wrote it
     expect(light.wash).toBe('100%');
-    expect(light.surface).toBe(light.tone);
+    // the knob is registered with the document (glass-properties.ts), so it computes as a colour; the mirror is the token's text
+    expect(light.surface).toMatch(/^(#f5aa3c|rgba\(245, 170, 60)/i);
     const neutral = await mirror('[data-tone="neutral"]');
-    expect(neutral).toMatchObject({tone: 'transparent', wash: '0%', surface: 'transparent'});
+    expect(neutral).toMatchObject({wash: '0%', surface: 'transparent'});
+    expect(neutral.tone).toMatch(/^(transparent|rgba\(0, 0, 0, 0\))$/); // a registered colour computes transparent as rgba(0, 0, 0, 0)
     const attention = await mirror('[data-state="attention, no tone"]');
     expect(attention.attr).toBe('warn');
     expect(attention.wash).toBe('100%');
