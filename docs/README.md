@@ -13,3 +13,4 @@ Reports and plans about the panel, moved here from Claude artifacts. Names, plac
 | [adr/](adr/README.md)                                                        | 2026-11-08 | The architecture decision records, one decision each, with the source it leans on                              |
 | [glasshome-feature-list-2026-11-30.md](glasshome-feature-list-2026-11-30.md) | 2026-11-30 | What GlassHome 1.5 does, feature by feature, read from its public site                                         |
 | [glasshome-parity-plan-2026-11-30.md](glasshome-parity-plan-2026-11-30.md)   | 2026-11-30 | The panel against GlassHome, feature by feature, and a plan in seven phases to match it where that makes sense |
+| [showcase-website-plan.md](showcase-website-plan.md)                         | 2026-11-30 | A static website for the panel: stack, hosting, live demo, screenshot pipeline, content outline and phases     |
