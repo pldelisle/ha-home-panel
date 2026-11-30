@@ -65,6 +65,39 @@ the detail and the phase that closes each gap.
 | Demo and website                               | Both                                                | A README                                                                               | Missing    |
 | Open source                                    | The app is closed                                   | All MIT                                                                                | Ahead      |
 
+## What the second pass changed
+
+The first version of this plan was written from the site's text. A second pass the same day read the rest of the manual and
+opened the live demo and the widget browser (see the feature list). Four things change.
+
+1. **The catalog covers more than the plan assumed.** The 278 community widgets include a vacuum, a lawn mower, an alarm panel,
+   a floor plan, calendars, to-do lists, timers, waste collection, a heat pump, a water heater, and network and server health.
+   Phase 1's list of device kinds stands, and gains **timers** and **waste collection**; a **floor plan** stays out (see Not
+   planned). Three of those the panel already has or has specified: the heat pump, the water heater and the Network tab.
+2. **The gap in looks is specific, and smaller than "polish".** What makes the demo read as finished is listed under "What it
+   looks like" in the feature list. Against the panel:
+
+   | Trait of the demo                                                      | The panel today                                 | Proposal                                                          |
+   | ---------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------- |
+   | A rendered picture of the object on each tile (door, lamp, thermostat) | Icons only; a photo of the house and of the car | Phase 4: an illustration per device kind, drawn once as a set     |
+   | A photograph of each room behind its card                              | None                                            | Phase 4: a photo per room, with a default set                     |
+   | Weather over a landscape photograph, hours as one curve                | A weather card with the house picture           | Sketch it; cheap                                                  |
+   | One tile anatomy everywhere: badge, label, name, huge value            | Several tile kinds, by subject                  | For the sketches to settle; touches every baseline                |
+   | A tint per kind of thing, as a soft gradient                           | A colour per subject, on the badge              | Sketch it                                                         |
+   | Small capsules on a room card for lights, blinds, heat                 | Room views; no summary on a room tile           | Phase 3, with the Home pane                                       |
+   | A floating dock of icons                                               | Sidebar, rail or bottom bar                     | Keep: the sidebar is the Apple pattern the panel chose (ADR 0038) |
+
+3. **Editing is more forgiving than drag and drop.** No Save button, Undo on a move, "2 not on Phone" for what a layout lacks, a
+   three-minute timeout. Phase 3 should copy the first two and the timeout; with one flowing layout per device class the third
+   is not needed.
+4. **Their own list of weaknesses is the panel's opening.** No deep configuration, closed source, one author, a paid tier. The
+   website should lead with what the panel does that a canvas cannot: it composes itself, it keeps history, it explains the
+   house's automations, and it is open.
+
+Also new for phase 5: three sleep choices already match the plan; add the dock's **Hidden** mode as the model for kiosk mode.
+For phase 2: a **safe mode** is not needed (no third-party code), but "Copy diagnostics" should work on a phone through the
+share sheet, as theirs does.
+
 ## Where the panel is already ahead
 
 Worth keeping in view, and worth showing on the website:
@@ -202,7 +235,8 @@ The largest real gap for any house but this one. Today a lock, a blind or a robo
 
 - **A generic tile for each missing domain**, drawn by the UI kit and fed by a provider per domain, as the architecture already
   prescribes: `lock`, `cover` (blinds, garage door), `fan`, `switch` and outlets, `vacuum`, `alarm_control_panel`, `humidifier`,
-  `water_heater`, `valve`, plus read-only tiles for batteries, leak and other binary sensors. Each with a sheet and history.
+  `water_heater`, `valve`, `timer`, plus read-only tiles for batteries, leak and other binary sensors, and a waste-collection
+  card from a calendar. Each with a sheet and history.
 - **Where they show**: in the room view of their area (ADR 0039 already has the slot: a subject's `room` part), and in a new
   Devices subject for what has no room. Locks, the garage and the alarm join Security.
 - **Sensitive actions confirm**, as Unlock already does for the car (ADR 0036).
@@ -289,6 +323,7 @@ on evidence.
 - True per-person access control (G-61): it cannot be enforced from a frontend panel. It would need a server-side component and
   would still leave Home Assistant's own app as a side door, as GlassHome itself admits.
 - A movable header (G-09), Neon and Chalk materials, sharing themes with other homes.
+- A floor plan: it needs a drawing of each house and a way to place devices on it, which is a product of its own.
 - Support for old tablets (iPadOS 16 and 17): ADR 0008 sets the browser floor; changing it is its own decision.
 
 ## Order and dependencies
