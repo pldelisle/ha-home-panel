@@ -345,6 +345,29 @@ for (const lang of ['en', 'fr'] as const) {
   });
 }
 
+// The glass recipe (ADR 0042) makes the content layer translucent, so what the text sits on depends on the theme and on the person's own settings:
+// every shown tab in the dark theme, and with More Contrast on, where the surfaces are solid.
+test.describe('full house, dark', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, theme: 'dark'}});
+
+  test('no serious or critical finding on any shown tab, in the dark', async ({house}) => {
+    await everyTab(house);
+  });
+});
+
+test.describe('full house, More Contrast', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test.describe(theme, () => {
+      test.use({houseOpts: {cfg: FULL_CFG, theme}});
+
+      test('no serious or critical finding on any shown tab, with More Contrast', async ({house}) => {
+        await house.page.emulateMedia({contrast: 'more'});
+        await everyTab(house);
+      });
+    });
+  }
+});
+
 test.describe('bare house', () => {
   test.use({houseOpts: {house: 'bare'}});
 

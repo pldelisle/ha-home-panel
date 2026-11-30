@@ -43,7 +43,7 @@
   background: var(--nav-sel-bg);
 }
 /* the wallpaper: a fixed layer behind the page (iOS ignores background-attachment:fixed), soft colour washes for the glass to bend */
-.app.gl {
+.app.tabsv.gl {
   position: relative;
   z-index: 0;
   background: var(--wbase, var(--bg));
@@ -146,121 +146,59 @@
     radial-gradient(55% 48% at 86% 24%, var(--wp-sand-2), transparent 70%),
     radial-gradient(50% 42% at 60% 90%, var(--wp-sand-3), transparent 70%);
 }
-/* The content layer (HIG, Materials: "Don't use Liquid Glass in the content layer"; docs/design.md). Liquid Glass is the navigation
-   layer only: the rail and tab bar, the header's round buttons and capsules, popovers, toasts and the sheet frame. Cards are a
-   standard material: the card colour nearly opaque over a plain blur (--m-bd), with the plain edge (--m-edge); wells are the solid
-   secondary fill with no rim; a chosen segment or tab and every control inside a card are drawn as with glass off (--ctl-bg,
-   --ctl-edge from tokens.css). The glass strength setting (--g-m) moves the navigation layer only. */
-.app.gl {
-  --g-card: rgba(255, 255, 255, 0.86);
-  /* a thermostat or heat pump that is on: the card a step brighter and more opaque; one that is off: a step greyer (stat-tile.css, climate-list.element.css) */
-  --g-card-on: rgba(255, 255, 255, 0.97);
-  --g-card-off: rgba(243, 241, 237, 0.8);
-  --g-tile: rgba(243, 241, 237, 0.92);
-  --g-sel: var(--card);
-  --g-edge-s: 0 0 #0000;
-}
-.app.gl[data-theme='dark'] {
-  --g-card: rgba(47, 45, 42, 0.86);
-  --g-card-on: rgba(66, 63, 59, 0.94);
-  --g-card-off: var(--g-card);
-  --g-tile: rgba(56, 53, 50, 0.92);
-  --g-sel: var(--card);
-}
-.app.gl .card {
-  background: var(--g-card);
-  -webkit-backdrop-filter: var(--m-bd);
-  backdrop-filter: var(--m-bd);
-  box-shadow: var(--m-edge);
-}
-/* v1.18.2: every other surface follows. Top-level panels (sheet sections, room list) are glass cards; inner wells (rows,
-   segmented controls, tabs, steppers, sensor and speaker rows) take the tile fill; small buttons inside take the
-   selected-bubble fill; tinted "on" states mix their accent into the glass instead of the opaque card */
-.app.gl .more {
-  background: var(--g-tile);
-  box-shadow: var(--g-edge-s);
-}
+/* The content layer (cards, tiles and wells) is the kit's: src/ui/styles/glass.css holds its recipe (ADR 0042, docs/design.md "Two layers"). What is left here is the
+   navigation layer's and the wallpaper's: the rail, the header's round buttons, the popup, the Mercury drop and the text colours over the wallpaper. */
 .app.tabsv.gl .rtab:not([aria-selected='true']):active {
   background: var(--g-fill);
-}
-/* small icon squares (tile icons): tile fill, tinted states keep their accent */
-.app.gl .go {
-  background: var(--g-tile);
-  box-shadow: var(--g-edge-s);
 }
 /* Mercury drop (v1.19.0): Chromium bends the backdrop with a blurred fractal-noise displacement map (#glass-distortion in the JS); WebKit keeps the frosted look */
 .app.gl.mc {
   --g-bd: blur(var(--g-blur)) saturate(1.5) url(#glass-distortion);
 }
-/* text on the wallpaper or on clear glass is a shade darker than on a card (secondary text and the tinted accents), so it keeps 4.5:1 over the colour washes (dark theme already passes) */
-.app.gl {
-  --fg2: #57544f;
-}
+/* accent text on the wallpaper or on clear glass is a shade darker than on a card, so it keeps 4.5:1 over the colour washes (dark theme already passes) */
 .app.gl:not([data-theme='dark']) {
   --t-ev: #086050;
   --t-home: #2f5a90;
   --t-wh: #8c4421;
-}
-.app.gl[data-theme='dark'] {
-  --fg2: #b0ada7;
+  --t-warn: #7d5223;
 }
 .app.gl:not([data-theme='dark']) .pane .ph .sub {
   color: var(--fg);
 }
-/* Reduce Transparency, or Increase Contrast: the glass turns back into near-solid cards */
+/* Reduce Transparency: the navigation layer turns back into near-solid surfaces (the content layer's tokens change in the kit's glass.css) */
 @media (prefers-reduced-transparency: reduce) {
   .app.tabsv.gl .rail,
   .app.gl .head button.icon,
-  .app.gl .pop,
-  .app.gl .card {
+  .app.gl .pop {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background: var(--card);
   }
-  .app.gl .more {
-    background: var(--card2);
-  }
 }
-/* Transparent cards (the setting, the panel's look before 2026-11): the content layer is glass too, its tokens back to their
-   glass values; the owner's choice over Apple's rule, so it is off by default and gives way to Increase Contrast */
-@media not (prefers-contrast: more) {
-  .app.gl.gc {
-    --g-card: rgba(255, 255, 255, calc(0.14 * var(--g-m, 1)));
-    --g-card-on: rgba(255, 255, 255, calc(0.4 * var(--g-m, 1)));
-    --g-card-off: var(--g-card);
-    --g-tile: rgba(255, 255, 255, calc(0.12 * var(--g-m, 1)));
-    --g-sel: rgba(255, 255, 255, calc(0.3 * var(--g-m, 1)));
-    --g-edge-s: inset 0 0 8px -3px var(--g-hi), inset 0 0 0 1px var(--g-ring);
-    --m-bd: var(--g-bd);
-    --m-edge: var(--g-edge);
-    --ctl-bg: var(--g-sel);
-    --ctl-edge: var(--g-edge-s);
-  }
-  .app.gl.gc[data-theme='dark'] {
-    --g-card: rgba(255, 255, 255, calc(0.06 * var(--g-m, 1)));
-    --g-card-on: rgba(255, 255, 255, calc(0.16 * var(--g-m, 1)));
-    --g-tile: rgba(255, 255, 255, calc(0.06 * var(--g-m, 1)));
-    --g-sel: rgba(255, 255, 255, calc(0.12 * var(--g-m, 1)));
-  }
-}
+/* More Contrast: the navigation layer is solid-ish too */
 @media (prefers-contrast: more) {
-  .app.gl {
+  .app.gl:not([data-theme='dark']) {
     --g-m: 1 !important;
     --g-fill: rgba(255, 255, 255, 0.86);
     --g-dense: rgba(255, 255, 255, 0.95);
-    --g-sel: rgba(255, 255, 255, 0.95);
-    --g-card: rgba(255, 255, 255, 0.95);
-    --g-card-on: #fff;
-    --g-card-off: var(--g-card);
-    --g-tile: rgba(243, 241, 237, 0.95);
   }
   .app.gl[data-theme='dark'] {
-    --fg2: #cfccc6;
     --g-fill: rgba(40, 40, 44, 0.88);
     --g-dense: rgba(30, 30, 34, 0.95);
-    --g-sel: rgba(255, 255, 255, 0.2);
-    --g-card: rgba(47, 45, 42, 0.95);
-    --g-card-on: rgba(66, 63, 59, 0.97);
-    --g-tile: rgba(56, 53, 50, 0.95);
+  }
+}
+/* Transparent cards (the setting, the panel's look before 2026-11) moves the content layer's glass tokens (src/ui/styles/glass.css) toward clear glass; here and not in the kit's sheet because an element has no host attribute for it, and it reads the tokens by inheritance, the owner's choice; it gives way to More Contrast and Reduce Transparency */
+@media not (prefers-contrast: more) {
+  @media not (prefers-reduced-transparency: reduce) {
+    .app.gl.gc {
+      --glass-fill: rgba(255, 255, 255, calc(0.14 * var(--g-m, 1)));
+      --glass-fill-strong: rgba(255, 255, 255, calc(0.4 * var(--g-m, 1)));
+      --glass-well-fill: rgba(255, 255, 255, calc(0.12 * var(--g-m, 1)));
+    }
+    .app.gl.gc[data-theme='dark'] {
+      --glass-fill: rgba(255, 255, 255, calc(0.06 * var(--g-m, 1)));
+      --glass-fill-strong: rgba(255, 255, 255, calc(0.16 * var(--g-m, 1)));
+      --glass-well-fill: rgba(255, 255, 255, calc(0.06 * var(--g-m, 1)));
+    }
   }
 }

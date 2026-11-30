@@ -28,6 +28,7 @@ export default defineConfig({
         'src/ui/overlay-store.ts',
         'src/ui/controllers/{optimistic,armed,windowed-history,system-data}.ts',
         'src/ui/styles/host.ts',
+        'src/ui/styles/glass-properties.ts',
         'src/shell/features.ts',
         'src/shell/ask-watch.ts', // the Ask button's watch of the AI Task entity, a controller tested with a fake store and host
         'src/shell/sheets.ts', // the ids of the shell's own sheet and popup, constants only
@@ -83,6 +84,7 @@ export default defineConfig({
         'src/ui/controllers/windowed-history.ts': {statements: 100},
         'src/ui/controllers/system-data.ts': {statements: 100},
         'src/ui/styles/host.ts': {statements: 100},
+        'src/ui/styles/glass-properties.ts': {statements: 100},
         'src/shell/drift.ts': {statements: 100},
         'src/shell/features.ts': {statements: 100},
         'src/shell/ask-watch.ts': {statements: 100},

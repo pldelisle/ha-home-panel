@@ -1,0 +1,137 @@
+/* The glass recipe of the content layer: what a card and a well are under Liquid Glass (ADR 0042, spec 30, docs/design.md "Two layers" and "Three surfaces").
+   One stylesheet, one recipe of four parts: a translucent FILL over a live blur, a RIM (a light hairline inside the top edge and a faint ring), a TONE WASH
+   (a diagonal tint in the colour of what the thing is, absent at rest) and a LIFT (a soft shadow). No feature writes its own glass.
+   Credit: the rim, the wash and the knobs that do not inherit follow ideas in GlassHome's open `ui` package (MIT, Copyright (c) 2026 GlassHome Labs;
+   `src/styles/globals.css` of that package); the rules are written for this panel's tokens and are not copied.
+   Pattern: custom properties registered with @property and `inherits: false` (MDN, CSS Properties and Values API), so a surface inside a surface never takes
+   its parent's tint; a child that needs the tone reads `--hp-surface-tone`, an ordinary inheriting mirror the surface sets.
+   Must not: hold a value (every colour, size and strength is a `--glass-*` token in tokens.css), draw anything for Material or with glass off (every rule below
+   sits under `.app.gl`; a surface that carries the class draws the solid card or well there), or blur a surface that sits inside another.
+
+   HOW AN ELEMENT TAKES THE RECIPE
+   1. Adopt the sheet in the element's own root:  `import {glass} from '../ui/styles/index.ts'` and `static styles = [common, glass, ...]`
+      (the frame's own sheet, src/shell/frame-styles.ts, already holds it).
+   2. Put the class on the surface:  `class="hp-glass"` for a card or a tile, `class="hp-glass-well"` for a well (a value, no blur).
+   3. Tune it with the knobs, on that element and no other (they do not inherit):
+        --hp-tone   a colour (transparent at rest)           --hp-wash  a percentage, 0% to 100% (100% is the tone's own strength)
+        --hp-rim    0 to 1, the light edge                    --hp-lift  0 to 1, the shadow
+      e.g. `.tile.on { --hp-tone: var(--wash-light); --hp-wash: 100%; }`. A child reads the tone as `var(--hp-surface-tone)`.
+   4. Draw the radius with `--shape-card` and the text with `--fg` and `--fg2`; the recipe sets neither shape nor type.
+   The knobs are registered by `registerGlassProperties()` (glass-properties.ts): @property is ignored inside a shadow root, so the rules here register only in a document. */
+@property --hp-tone {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+@property --hp-wash {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+@property --hp-rim {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+@property --hp-lift {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+/* Where the recipe does not apply (glass off, and Material, which draws its own tonal surfaces) a surface is the solid card or well. */
+.hp-glass {
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.hp-glass-well {
+  background: var(--card2);
+}
+.app.gl {
+  /* text on glass: darker than the card's, so it holds 4.5:1 over the colour washes of the wallpaper (tokens.css, --glass-text) */
+  --fg: var(--glass-text);
+  --fg2: var(--glass-text-2);
+  /* a card, a little rounder */
+  --shape-card: var(--glass-radius);
+  /* the recipe at rest, for the surfaces that keep their own markup and read tokens (the Smart Stack, Climate's rooms, the sheets' inner cards...):
+     a fill, a blur, and the rim and the lift at their full strength, with no wash. A surface that needs a tone or a knob takes the class below. */
+  --g-card: var(--glass-fill);
+  --g-card-on: var(--glass-fill-strong);
+  --g-card-off: var(--glass-fill);
+  --g-tile: var(--glass-well-fill);
+  --g-sel: var(--card);
+  --g-edge-s: 0 0 transparent;
+  --m-bd: var(--glass-blur);
+  --m-edge:
+    var(--glass-rim-top-geometry) var(--glass-rim-top), var(--glass-rim-ring-geometry) var(--glass-rim-ring),
+    var(--glass-lift-geometry) var(--glass-lift-color);
+  /* More Contrast: a solid surface with a visible edge (the light rim goes, the ring turns into the text colour at 40 %).
+     Reduce Transparency: solid, with no blur. Both change a token, so the class and the surfaces that read tokens follow. */
+  @media (prefers-contrast: more) {
+    --glass-fill: var(--card);
+    --glass-fill-strong: var(--card);
+    --glass-well-fill: var(--card2);
+    --glass-blur: none;
+    --glass-rim-top: transparent;
+    --glass-rim-ring: color-mix(in srgb, var(--fg) 40%, transparent);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    --glass-fill: var(--card);
+    --glass-fill-strong: var(--card);
+    --glass-well-fill: var(--card2);
+    --glass-blur: none;
+  }
+}
+.app.gl.cp {
+  --shape-card: var(--glass-radius-phone);
+}
+/* the surfaces: a card or a tile is the fill over a blur, a well is the fill alone (it sits inside a surface and tints, it does not blur).
+   The frame's own `.card` takes the recipe too, with no change of markup. */
+.app.gl .hp-glass,
+.app.gl .card,
+.app.gl .hp-glass-well {
+  --hp-surface-tone: var(--hp-tone, transparent);
+  --hp-in-glass: 1;
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--hp-tone, transparent) var(--hp-wash, 0%), transparent),
+      color-mix(in srgb, var(--hp-tone, transparent) calc(var(--hp-wash, 0%) / 3), transparent)
+    ),
+    var(--hp-fill);
+}
+.app.gl .hp-glass,
+.app.gl .card {
+  --hp-fill: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    var(--glass-rim-top-geometry) color-mix(in srgb, var(--glass-rim-top) calc(var(--hp-rim, 1) * 100%), transparent),
+    var(--glass-rim-ring-geometry) color-mix(in srgb, var(--glass-rim-ring) calc(var(--hp-rim, 1) * 100%), transparent),
+    var(--glass-lift-geometry) color-mix(in srgb, var(--glass-lift-color) calc(var(--hp-lift, 1) * 100%), transparent);
+}
+.app.gl .hp-glass-well {
+  --hp-fill: var(--glass-well-fill);
+  box-shadow: none;
+}
+/* One blur per stack: a surface inside a surface tints and does not blur again. Inside one root the descendant selectors say it; across roots (a tile
+   element inside a card element) the surface's own `--hp-in-glass` reaches its descendants by inheritance and a style query reads it. */
+.app.gl .hp-glass .hp-glass,
+.app.gl .hp-glass .card,
+.app.gl .card .hp-glass,
+.app.gl .card .card {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@container style(--hp-in-glass: 1) {
+  .app.gl .hp-glass,
+  .app.gl .card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* the frame's own wells that keep their markup: the More list's tiles and a tile's small icon square */
+.app.gl .more,
+.app.gl .go {
+  background: var(--g-tile);
+  box-shadow: var(--g-edge-s);
+}

@@ -559,6 +559,55 @@
   --nav-sel-fg: #9abff2;
   --g-shadow: 0 0 21px -8px rgba(255, 255, 255, 0.12);
 }
+/* The glass recipe's values for the content layer under Liquid Glass (ADR 0042, spec 30 "Values from the approved sketches", the A2 rows): the card's and the
+   tile's fill, blur, rim and lift, the well's fill, the text and the radii. Nothing else writes one of these: src/ui/styles/glass.css reads them (how an
+   element takes the recipe is in its header), and the dark values below are the same names. The rim is two light lines, one inside the top edge and one
+   ring; the lift is the shadow's shape and its colour apart, so a surface can scale the colour (`--hp-lift`) and not the shape. The Material design and
+   glass off read none of them. */
+.app {
+  /* text, first and second, on glass (a step darker than the solid card's, for the wallpaper behind) */
+  --glass-text: #22201e;
+  --glass-text-2: #4f4a45;
+  /* the face: the body face of today in two weights, 600 and 800 (800 draws with the 700 file, src/ui/fonts.ts) */
+  --glass-weight: 600;
+  --glass-weight-strong: 800;
+  /* a card and a tile: 42 % of the card colour over a 28 px blur of the wallpaper at saturation 1.8; the stronger fill is a thermostat or heat pump that is on */
+  --glass-fill: rgba(255, 255, 255, 0.42);
+  --glass-fill-strong: rgba(255, 255, 255, 0.6);
+  --glass-blur: blur(28px) saturate(1.8);
+  /* a well sits inside a surface: a faint darkening, no blur, no rim */
+  --glass-well-fill: rgba(60, 50, 40, 0.07);
+  /* the rim: a light line inside the top edge, and a faint ring */
+  --glass-rim-top-geometry: inset 0 1px 0;
+  --glass-rim-ring-geometry: inset 0 0 0 1px;
+  --glass-rim-top: rgba(255, 255, 255, 0.95);
+  --glass-rim-ring: rgba(255, 255, 255, 0.55);
+  /* the lift: the shadow's shape and its colour apart, so a surface can scale the colour (`--hp-lift`) and not the shape */
+  --glass-lift-geometry: 0 20px 44px -24px;
+  --glass-lift-color: rgba(60, 50, 40, 0.35);
+  /* the radii: a card (a phone's is smaller) and the header bar */
+  --glass-radius: 26px;
+  --glass-radius-phone: 24px;
+  --glass-radius-bar: 22px;
+}
+.app[data-theme='dark'] {
+  --glass-text: #f5f2ec;
+  --glass-text-2: #c2bdb5;
+  --glass-fill: rgba(28, 30, 40, 0.42);
+  --glass-fill-strong: rgba(52, 56, 72, 0.6);
+  --glass-well-fill: rgba(0, 0, 0, 0.2);
+  --glass-rim-top: rgba(255, 255, 255, 0.24);
+  --glass-rim-ring: rgba(255, 255, 255, 0.12);
+  --glass-lift-color: rgba(0, 0, 0, 0.6);
+}
+@media (prefers-contrast: more) {
+  .app {
+    --glass-text-2: #403c38;
+  }
+  .app[data-theme='dark'] {
+    --glass-text-2: #d6d2cb;
+  }
+}
 /* The Material phone's navigation bar (#466): its height without the bottom safe-area inset. The bar, the page's room under its content and what floats
    above the bar (the snackbar) read it. */
 .app.cp[data-design='material'] {
