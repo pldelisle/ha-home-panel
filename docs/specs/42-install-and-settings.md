@@ -1,6 +1,6 @@
 # Spec 42: Install and settings on screen. A HACS integration that registers the panel, every option edited on screen and saved in Home Assistant, a welcome, a tour, what's new and diagnostics
 
-Parent: [glasshome-parity-plan-2026-11-30.md](../glasshome-parity-plan-2026-11-30.md), phase 2. Issue: to be opened with the tickets.
+Parent: [glasshome-parity-plan-2026-11-30.md](../glasshome-parity-plan-2026-11-30.md), phase 2. Issue: #725.
 Recipe: [13 Config schema](13-config-schema.md) and [ADR 0015](../adr/0015-parse-dont-validate-config.md) for the config as one closed shape with problems as values; [ADR 0007](../adr/0007-hacs-integration-deferred.md), which this spec reopens; the release workflow and the updater script the README describes.
 Depends on: nothing for the integration and the editor. The tour and What's new use the person's user data of [41 Make it yours and the wall tablet](41-yours-and-wall-tablet.md) (its D3). The editor edits whatever options exist when its tickets run, so it is best built after [31](31-device-tiles.md), [40](40-arrange-and-pages.md) and 41 have added theirs.
 Blocks: nothing.
@@ -149,6 +149,8 @@ The maintainer:
 - Keys live under `houseSettings.*` (one group per section, a label and a help per field), `welcome.*`, `tour.*`, `whatsNew.*` and `diagnostics.*`. Every key has its French. The integration's own strings (the config flow, the repair) are Home Assistant translation files in English and French.
 
 ### The moves
+
+The issues are #726 to #744, in the order of the table. E19 is the owner's (`ready-for-human`).
 
 | Ticket | What it delivers                                                                                                                    | Blocked by    | Visible |
 | ------ | ----------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------- |

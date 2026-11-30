@@ -217,6 +217,8 @@ Seven phases, each a handful of pull requests that ships on its own, in the orde
 kind the migration used (one spec or one element each): S is 1 to 3, M is 4 to 8, L is 9 or more. Every phase starts with a spec
 and, where it changes a decision on record, an ADR.
 
+Specs written since: phase 1 is [31](specs/31-device-tiles.md), phase 3 is [40](specs/40-arrange-and-pages.md), phases 4 and 5 are [30](specs/30-design-refresh.md) for the look and [41](specs/41-yours-and-wall-tablet.md) for the rest, and phase 2 is [42](specs/42-install-and-settings.md). The owner decided on 2026-11-30 that arranging is order and size, that v3 is for other houses too, and that phase 0 (the public demo) is dropped.
+
 ### Phase 0: a public demo (S)
 
 GlassHome's best sales tool is "Try the live demo". The panel already has the means: the Playwright harness draws the real
