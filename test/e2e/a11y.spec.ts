@@ -303,6 +303,19 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'devices.fan', 'hp-fan-sheet hp-sheet .sheet');
     });
 
+    test('a vacuum’s sheet has no serious or critical finding', async ({house}) => {
+      // the rail lists the rooms on a tablet, Home's Rooms row on a phone
+      await house
+        .root()
+        .locator(isPhone(house) ? '#hrooms .hroom[data-room="office"]' : '#rail [data-room="office"]')
+        .click();
+      await house
+        .root()
+        .locator('#pane-room hp-vacuum-tiles hp-device-tile[data-entity="vacuum.office_vacuum"] button.tap')
+        .click();
+      await scanDialog(house, 'devices.vacuum', 'hp-vacuum-sheet hp-sheet .sheet');
+    });
+
     test.describe('with charging sessions', () => {
       test.use({
         houseOpts: {
