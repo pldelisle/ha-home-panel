@@ -6,6 +6,24 @@
 :host {
   display: contents;
 }
+/* The sheet takes the content layer's glass (ADR 0042) in the colour of the room's lights, as its tile does: while the room is on, a 135 degree wash of the
+   light's own colour (`--lc`, set on the panel) over the glass, and the recipe's knobs set for the surface (`--hp-tone`, `--hp-wash`, `--hp-rim`, `--hp-lift`;
+   `--hp-surface-tone` is the mirror its rows read). The wash is painted here until the recipe's stylesheet paints it from the knobs. Material's sheet is its own. */
+.app.gl #sh-light > .panel {
+  --hp-tone: transparent;
+  --hp-wash: 0%;
+  --hp-rim: 1;
+  --hp-lift: 1;
+  --hp-surface-tone: transparent;
+}
+.app.gl #sh-light > .panel.on {
+  --hp-tone: color-mix(in srgb, var(--lc, var(--warn)) 40%, transparent);
+  --hp-wash: 100%;
+  --hp-surface-tone: var(--hp-tone);
+  background:
+    linear-gradient(135deg, var(--hp-surface-tone), color-mix(in srgb, var(--hp-surface-tone) 20%, transparent) 70%),
+    var(--g-dense);
+}
 /* the sheet: narrow on a tablet; power on the left of the title, Done on the right (changes apply as you go) */
 .app:not(.cp) #sh-light > .panel {
   width: min(560px, 100%);
@@ -59,7 +77,7 @@
   background: var(--card2);
 }
 .app.gl #sh-light .ldone {
-  background: var(--g-sel);
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
   box-shadow: var(--g-edge-s);
 }
 .lsbody {
@@ -103,7 +121,7 @@
   cursor: pointer;
 }
 .app.gl .lchip {
-  background: var(--g-tile);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
   box-shadow: var(--g-edge-s);
 }
 .lchip[aria-pressed='true'],

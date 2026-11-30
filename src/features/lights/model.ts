@@ -9,6 +9,7 @@ import type {MessageKey} from '../../core/i18n/en.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import {alCurve, curveKelvin, type AlCurve} from '../../providers/adaptive-lighting.ts';
+import type {ObjectKey} from '../../ui/object-keys.ts';
 import {alStripLayout} from './al-strip-layout.ts';
 import type {AdaptiveReading, LightsInputs, LightTile, SwitchReading} from './inputs.ts';
 
@@ -29,10 +30,17 @@ export interface LightsDeps {
 export interface TileView {
   key: string;
   name: string;
-  /** The line under the name, short on a phone. */
-  sub: string;
-  /** The tile's accessible name: the name, the full line and the partner. */
-  label: string;
+  /**
+   * The line over the name, which the device tile reads as the tile's description too: Lights, how many bulbs (or how many are on), the mode or the
+   * colour temperature (not on a phone) and the partner. The level is not in it: that is `state`.
+   */
+  kind: string;
+  /** The large figure: Off, the brightness, or Unavailable. */
+  state: string;
+  /** The brightness, 0 to 1: the wash's fill, which a slide sets. 0 while the room is off. */
+  level: number;
+  /** The drawing: a ceiling light for a room of several bulbs, else a lamp. */
+  object: ObjectKey;
   /** The bulb's accessible name. */
   bulbLabel: string;
   on: boolean;
@@ -86,15 +94,47 @@ const ON_WORDS: Record<'pane' | 'strip', Record<HowMany, MessageKey>> = {
 /** A tile's name: the Other tile's is the catalog's. */
 const nameOf = (tile: LightTile, t: Translate) => tile.name || t('lights.otherLights');
 
-/** The line under a tile's name: Unavailable, Off, or how many are on, the brightness, then the mode, else the colour temperature (not `short`). */
-function tileSub(tile: LightTile, t: Translate, short: boolean): string {
+/** The line under a room's name in its sheet and in the picker: Unavailable, Off, or how many are on, the brightness, then the mode, else the colour temperature. */
+function tileSub(tile: LightTile, t: Translate): string {
   const {state, mode, ids} = tile;
   if (!state.avail) return t('lights.unavailable');
   if (!state.any) return t('lights.off');
   return joined(
     state.on.length < ids.length ? t('lights.someOn', {on: String(state.on.length), total: String(ids.length)}) : '',
     t('lights.percent', {n: String(state.br)}),
-    mode.mode ? t('lights.mode', {mode: mode.mode}) : state.k && !short ? t('lights.kelvin', {k: String(state.k)}) : '',
+    mode.mode ? t('lights.mode', {mode: mode.mode}) : state.k ? t('lights.kelvin', {k: String(state.k)}) : '',
+  );
+}
+
+/** The large figure of a tile: Unavailable, Off, or the brightness. */
+function tileState(tile: LightTile, t: Translate): string {
+  const {state} = tile;
+  if (!state.avail) return t('lights.unavailable');
+  return state.any ? t('lights.percent', {n: String(state.br)}) : t('lights.off');
+}
+
+/**
+ * The line over a tile's name: Lights, how many bulbs (or how many are on), then the mode, else the colour temperature, then the partner. A phone's tile
+ * is half as wide (`short`): it leaves out the colour temperature, and says who the room is linked with in place of the bulbs and the mode.
+ */
+function tileKind(tile: LightTile, t: Translate, short: boolean, partner: string | null): string {
+  const {state, mode, ids} = tile;
+  if (short && partner) return joined(t('lights.kind'), t('lights.linkedTo', {name: partner}));
+  const count =
+    state.any && state.on.length < ids.length
+      ? t('lights.someOn', {on: String(state.on.length), total: String(ids.length)})
+      : t('lights.bulbCount', {n: ids.length});
+  return joined(
+    t('lights.kind'),
+    count,
+    state.any
+      ? mode.mode
+        ? t('lights.mode', {mode: mode.mode})
+        : state.k && !short
+          ? t('lights.kelvin', {k: String(state.k)})
+          : ''
+      : '',
+    partner ? t('lights.linkedTo', {name: partner}) : '',
   );
 }
 
@@ -106,15 +146,14 @@ export function tileView(tile: LightTile, tiles: LightTile[], deps: Pick<LightsD
   const {t} = deps;
   const partner = partnerOf(tile, tiles);
   const name = nameOf(tile, t);
-  const full = tileSub(tile, t, false);
   const linkedWith = partner ? nameOf(partner, t) : null;
   return {
     key: tile.key,
     name,
-    sub: deps.compact ? tileSub(tile, t, true) : full,
-    label: linkedWith
-      ? t('lights.tileLabelLinked', {name, sub: full, partner: linkedWith})
-      : t('lights.tileLabel', {name, sub: full}),
+    kind: tileKind(tile, t, deps.compact, linkedWith),
+    state: tileState(tile, t),
+    level: tile.state.any ? tile.state.br / 100 : 0,
+    object: tile.ids.length > 1 ? 'ceilingLight' : 'lamp',
     bulbLabel: t('lights.areaLights', {name}),
     on: tile.state.any,
     available: tile.state.avail,
@@ -274,7 +313,7 @@ export function sheetModel(
   return {
     key,
     title: name,
-    sub: tileSub(tile, t, false),
+    sub: tileSub(tile, t),
     power: {on: state.any, available: state.avail, label: t('lights.areaLights', {name}), tint: state.tint},
     brightness: {
       name: t('lights.brightness'),
@@ -340,7 +379,7 @@ export function sheetModel(
             return {
               key: other.key,
               name: nameOf(other, t),
-              sub: tileSub(other, t, false),
+              sub: tileSub(other, t),
               nowWith: elsewhere ? t('lights.nowWith', {name: nameOf(elsewhere, t)}) : '',
               checked: partner?.key === other.key,
             };

@@ -10,13 +10,14 @@ import {lightIds} from './ids.ts';
 import {readLights, type LightsInputs} from './inputs.ts';
 import {LightsCommands} from './lights-commands.ts';
 import {roomUnits, type Unit} from './model.ts';
-import type {AreaToggleEvent} from './light-tile.ts';
+import type {AreaLevelEvent, AreaToggleEvent} from './light-tile.ts';
 import {SYSTEM_DATA_KEY} from './order.ts';
 import {renderUnit} from './unit-rows.ts';
 import roomOwn from './lights-room.element.css?inline';
 import unitRows from './unit-rows.css?inline';
 import type {PanelApi} from '../../core/api.ts';
 import {registriesOf} from '../../core/registry.ts';
+import {hasManualControlService} from '../../providers/adaptive-lighting.ts';
 import {apiContext} from '../../ui/contexts.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
@@ -72,7 +73,7 @@ export class LightsRoom extends LitElement {
 
   protected override render() {
     if (!this.units.length) return nothing;
-    return html`<div class="lrows" @area-toggle=${this.onToggle}>
+    return html`<div class="lrows" @area-toggle=${this.onToggle} @area-level=${this.onLevel}>
       ${repeat(
         this.units,
         unit => unit.key,
@@ -85,6 +86,13 @@ export class LightsRoom extends LitElement {
   private readonly onToggle = (e: AreaToggleEvent): void => {
     e.stopPropagation();
     void this.commands.toggleArea(this.inputs?.tiles ?? [], e.detail.key);
+  };
+
+  // a slide on a tile: the same dimming the pane sends, for the same reason (a linked pair may cross rooms)
+  private readonly onLevel = (e: AreaLevelEvent): void => {
+    e.stopPropagation();
+    const manualControl = hasManualControlService(this.storeController.store.hass?.services);
+    void this.commands.dim(this.inputs?.tiles ?? [], e.detail.key, e.detail.percent, {manualControl});
   };
 }
 

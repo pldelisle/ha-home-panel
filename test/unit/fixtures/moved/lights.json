@@ -158,25 +158,22 @@
       }
     },
     {
-      "key": "lights.tileLabel",
-      "values": {
-        "name": "Kitchen",
-        "sub": "Off"
-      },
-      "fr": {
-        "sub": "Éteint"
-      }
+      "key": "lights.kind",
+      "values": {}
     },
     {
-      "key": "lights.tileLabelLinked",
+      "key": "lights.bulbCount",
       "values": {
-        "name": "Kitchen",
-        "sub": "Off",
-        "partner": "Office"
+        "n": 3
       },
-      "fr": {
-        "sub": "Éteint"
-      }
+      "written": "3 ampoules"
+    },
+    {
+      "key": "lights.linkedTo",
+      "values": {
+        "name": "Office"
+      },
+      "written": "Lié à Office"
     },
     {
       "key": "lights.areaLights",

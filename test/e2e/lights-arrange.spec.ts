@@ -24,7 +24,7 @@ test.describe('as an admin', () => {
     const centre = async (name: string) => {
       const tile = root
         .locator('#pane-lights .lcell')
-        .filter({has: house.page.locator('.tx b', {hasText: new RegExp(`^${name}$`)})});
+        .filter({has: house.page.locator('.name', {hasText: new RegExp(`^${name}$`)})});
       const box = await tile.boundingBox();
       return {x: box!.x + box!.width / 2, y: box!.y + box!.height / 2};
     };
@@ -69,7 +69,7 @@ test.describe('as an admin', () => {
     });
     await island.click();
     expect(await house.page.evaluate(() => (window as unknown as {heard: number}).heard), 'the tap is stopped').toBe(0);
-    const row = island.locator('.lrow');
+    const row = island.locator('.tap');
     await row.focus();
     await house.page.keyboard.press('ArrowDown');
     // read before the tiles' names, which taps the rail's tab

@@ -26,7 +26,7 @@ import {SYSTEM_DATA_KEY} from './order.ts';
 import {readLights, type LightsInputs, type LightTile as Room} from './inputs.ts';
 import {lightsModel, sheetModel, unitsOf, type LightsViewModel, type SheetView} from './model.ts';
 import {LightsCommands} from './lights-commands.ts';
-import type {AreaToggleEvent} from './light-tile.ts';
+import type {AreaLevelEvent, AreaToggleEvent} from './light-tile.ts';
 import type {SheetIntentEvent, SliderWords} from './light-sheet.ts';
 import type {SliderChangeEvent} from './light-slider.ts';
 import type {LinkPickEvent} from './link-picker.ts';
@@ -275,6 +275,7 @@ export class LightsPane extends LitElement {
       class=${kind}
       id=${ifDefined(kind === 'ltiles' ? 'ltiles' : undefined)}
       @area-toggle=${this.onToggle}
+      @area-level=${this.onLevel}
       @pointerdown=${reorder.onPointerDown}
       @pointermove=${reorder.onPointerMove}
       @pointerup=${reorder.onPointerUp}
@@ -295,6 +296,12 @@ export class LightsPane extends LitElement {
   private readonly onToggle = (e: AreaToggleEvent): void => {
     e.stopPropagation();
     void this.commands.toggleArea(this.inputs?.tiles ?? [], e.detail.key);
+  };
+
+  // a slide on a tile ended: the room is set to that brightness by hand, through the sheet's own command
+  private readonly onLevel = (e: AreaLevelEvent): void => {
+    e.stopPropagation();
+    void this.commands.dim(this.inputs?.tiles ?? [], e.detail.key, e.detail.percent, this.services());
   };
 
   /** The sheet's room and its partner, which act as one room; empty when the room is gone. */

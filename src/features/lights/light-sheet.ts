@@ -86,7 +86,7 @@ export class LightSheet extends LitElement {
     const tint = v.power.tint || 'var(--warn)';
     return html`<div class="sheet" id="sh-light" @click=${this.onBackdrop}>
         <div
-          class="panel"
+          class="panel${v.power.on ? ' on' : ''}"
           role="dialog"
           aria-modal="true"
           aria-labelledby="lshh"
