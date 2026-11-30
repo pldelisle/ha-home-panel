@@ -33,7 +33,8 @@ const deps = (language: Language = 'en', extra: Partial<LightsDeps> = {}): Light
   const {t, fmt} = depsOf(fullHouse, language);
   return {t, fmt, now: NOW, sun: SUN, compact: false, editing: false, isAdmin: true, ...extra};
 };
-const subs = (view: ReturnType<typeof lightsModel>) => view.tiles.map(tile => [tile.name, tile.sub]);
+// what a tile says besides its name: the line over it and the large state, as the device tile draws them
+const subs = (view: ReturnType<typeof lightsModel>) => view.tiles.map(tile => [tile.name, tile.kind, tile.state]);
 
 describe('lightsModel', () => {
   test('the test house in English: the line, the card and the tiles', () => {
@@ -43,15 +44,17 @@ describe('lightsModel', () => {
     expect(view.emptyHint).toBeNull();
     expect(view.allOff).toEqual({show: true, count: 4, label: 'All off'});
     expect(subs(view)).toEqual([
-      ['Kitchen', '2 of 3 on · 59% · 3000 K'],
-      ['Living room', '71% · 2700 K'],
-      ['Office', '78% · Auto'],
+      ['Kitchen', 'Lights · 2 of 3 on · 3000 K', '59%'],
+      ['Living room', 'Lights · 1 bulb · 2700 K', '71%'],
+      ['Office', 'Lights · 1 bulb · Auto', '78%'],
     ]);
     expect(view.tiles[0]).toEqual({
       key: 'kitchen',
       name: 'Kitchen',
-      sub: '2 of 3 on · 59% · 3000 K',
-      label: 'Kitchen: 2 of 3 on · 59% · 3000 K',
+      kind: 'Lights · 2 of 3 on · 3000 K',
+      state: '59%',
+      level: 0.59,
+      object: 'ceilingLight',
       bulbLabel: 'Kitchen lights',
       on: true,
       available: true,
@@ -73,18 +76,16 @@ describe('lightsModel', () => {
     const view = lightsModel(inputsOf(), deps('fr'));
     expect(view.summary).toBe('4 lumières allumées · Éclairage adaptatif actif partout');
     expect(subs(view)).toEqual([
-      ['Kitchen', '2 sur 3 allumées · 59 % · 3000 K'],
-      ['Living room', '71 % · 2700 K'],
-      ['Office', '78 % · Auto'],
+      ['Kitchen', 'Lumières · 2 sur 3 allumées · 3000 K', '59 %'],
+      ['Living room', 'Lumières · 1 ampoule · 2700 K', '71 %'],
+      ['Office', 'Lumières · 1 ampoule · Auto', '78 %'],
     ]);
-    expect(view.tiles[2].label).toBe('Office : 78 % · Auto');
     expect(view.strip?.right).toEqual({now: 'Maintenant', kelvin: '3800 K', state: 'actif partout'});
   });
 
   test('a phone’s tile leaves out the colour temperature, and its strip the marks’ names', () => {
     const view = lightsModel(inputsOf(), deps('en', {compact: true}));
-    expect(subs(view)[1]).toEqual(['Living room', '71%']);
-    expect(view.tiles[1].label).toBe('Living room: 71% · 2700 K');
+    expect(subs(view)[1]).toEqual(['Living room', 'Lights · 1 bulb', '71%']);
     expect(view.strip?.marks.map(m => m.text)).toEqual(['8:00 am', '2:00 pm', '7:00 pm']);
   });
 
@@ -121,8 +122,13 @@ describe('lightsModel', () => {
     expect(view.summary).toBe('1 light on · Adaptive Lighting on in 1 of 2');
     expect(view.strip?.right).toEqual({now: 'Now', kelvin: '5500 K', state: 'on in 1 of 2'});
     expect(subs(view)).toEqual([
-      ['Attic', 'Off'],
-      ['Den', '100% · Auto'],
+      ['Attic', 'Lights · 1 bulb', 'Off'],
+      ['Den', 'Lights · 1 bulb · Auto', '100%'],
+    ]);
+    // a light that is off has no level and no wash to show; one that is on fills to its brightness
+    expect(view.tiles.map(t => [t.on, t.level])).toEqual([
+      [false, 0],
+      [true, 1],
     ]);
   });
 
@@ -141,17 +147,20 @@ describe('lightsModel', () => {
     expect(view.allOff.show).toBe(false);
     expect(view.strip).toBeNull();
     expect(subs(view)).toEqual([
-      ['Den', 'Unavailable'],
-      ['Other lights', 'Off'],
+      ['Den', 'Lights · 1 bulb', 'Unavailable'],
+      ['Other lights', 'Lights · 1 bulb', 'Off'],
     ]);
+    expect(view.tiles.map(t => t.available)).toEqual([false, true]);
     expect(view.arrange.show).toBe(false);
     const fr = lightsModel(inputsOf(house, {}), deps('fr', {isAdmin: false}));
     expect([fr.summary, fr.card.right, ...subs(fr).flat()]).toEqual([
       'Toutes les lumières éteintes',
       'Tout éteindre',
       'Den',
+      'Lumières · 1 ampoule',
       'Indisponible',
       'Autres lumières',
+      'Lumières · 1 ampoule',
       'Éteint',
     ]);
   });
@@ -172,7 +181,15 @@ describe('lightsModel', () => {
       ['Office', 'Living room', 'first', true],
       ['Living room', 'Office', 'second', false],
     ]);
-    expect(view.tiles[0].label).toBe('Island: 59% · 3000 K · Sink');
+    expect(view.tiles[0].kind).toBe('Lights · 2 bulbs · 3000 K · Linked with Sink');
+    // a phone's line is half as wide: it says who the room is linked with in place of the bulbs and the mode
+    const phone = lightsModel(inputsOf(fullHouse, LINK_CFG), deps('en', {compact: true}));
+    expect(phone.tiles.map(t => t.kind)).toEqual([
+      'Lights · Linked with Sink',
+      'Lights · Linked with Island',
+      'Lights · Linked with Living room',
+      'Lights · Linked with Office',
+    ]);
     expect(view.arrange.show).toBe(true);
     const one = lightsModel(
       inputsOf(fullHouse, {

@@ -21,8 +21,7 @@ const cutLabels = (house: House, tab: 'home' | 'lights') =>
           const cs = getComputedStyle(e);
           if (cs.display === 'none' || !e.textContent.trim()) continue;
           const widthCut = cs.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth;
-          const wrapCut =
-            e.matches('.lcell .tx b, .lcell .tx small, .hh .right') && e.scrollHeight > e.clientHeight + 1;
+          const wrapCut = e.matches('.lcell .name, .lcell .kind, .hh .right') && e.scrollHeight > e.clientHeight + 1;
           if (widthCut || wrapCut) out.push(e.textContent.trim());
         }
       };
@@ -49,14 +48,14 @@ for (const lang of ['en', 'fr'] as const) {
 
     test('the Lights tab cuts none of the labels the issue names', async ({house}) => {
       await house.tab('lights');
-      // the lit kitchen tile: its sub-line is drawn in full (the phone drops the colour temperature) and is not among the cut labels
+      // the lit kitchen tile: the line over its name is drawn in full (the phone drops the colour temperature) and is not among the cut labels
       const phone = test.info().project.name === 'phone';
       const sub = {
-        en: phone ? '2 of 3 on · 59%' : '2 of 3 on · 59% · 3000 K',
-        fr: phone ? '2 sur 3 allumées · 59\u202f%' : '2 sur 3 allumées · 59\u202f% · 3000 K',
+        en: phone ? 'Lights · 2 of 3 on' : 'Lights · 2 of 3 on · 3000 K',
+        fr: phone ? 'Lumières · 2 sur 3 allumées' : 'Lumières · 2 sur 3 allumées · 3000 K',
       }[lang];
       // (found by its area id: in French the rooms read Bureau, Cuisine, Salon, so the kitchen is no longer the first lit tile)
-      await expect(house.root().locator('.lcell.on[data-lsheet="kitchen"] .tx small:visible').first()).toHaveText(sub);
+      await expect(house.root().locator('.lcell.on[data-lsheet="kitchen"] .kind:visible').first()).toHaveText(sub);
       const cut = await cutLabels(house, 'lights');
       for (const name of [...NAMED[lang], sub]) expect(cut, `"${name}" is cut`).not.toContain(name);
       expect(cut, 'labels cut on Lights').toEqual([]);
@@ -68,16 +67,16 @@ test.describe('phone', () => {
   test.beforeEach(phoneOnly);
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 
-  test('the Living room tile wraps its name to two lines and drops the colour temperature', async ({house}) => {
+  test('the Living room tile shows its whole name and drops the colour temperature', async ({house}) => {
     await house.tab('lights');
-    const name = house.root().locator('.lcell .tx b:visible', {hasText: 'Living room'});
+    const name = house.root().locator('.lcell .name:visible', {hasText: 'Living room'});
     await expect(name).toBeVisible();
-    // two lines of 15 px text, not one cut line
-    expect(await name.evaluate(e => e.getBoundingClientRect().height)).toBeGreaterThan(24);
-    expect(await name.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
-    const sub = house.root().locator('.lcell.on .tx small:visible').first();
-    await expect(sub).toContainText('2 of 3 on · 59%');
-    await expect(sub).not.toContainText('K');
+    // the name is not cut, on one line or two
+    expect(await name.evaluate(e => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1)).toBe(true);
+    const kind = house.root().locator('.lcell.on .kind:visible').first();
+    await expect(kind).toContainText('2 of 3 on');
+    await expect(kind).not.toContainText('K');
+    await expect(house.root().locator('.lcell.on[data-lsheet="kitchen"] .state:visible')).toHaveText('59%');
   });
 
   test('the Home tile values are 24 px', async ({house}) => {
@@ -97,7 +96,7 @@ test.describe('tablet', () => {
 
   test('the Lights tile keeps its colour temperature; the Home tile values are 32 px', async ({house}) => {
     await house.tab('lights');
-    await expect(house.root().locator('.lcell.on .tx small:visible').first()).toContainText('2 of 3 on · 59% · 3000 K');
+    await expect(house.root().locator('.lcell.on .kind:visible').first()).toContainText('2 of 3 on · 3000 K');
     await house.tab('home');
     const sizes = await house
       .root()

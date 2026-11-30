@@ -7,7 +7,8 @@
   background: var(--card2);
 }
 .app.gl .lgrp {
-  background: var(--g-tile);
+  /* inside the sheet's glass: a tint over it, not a second blur or an opaque card */
+  background: var(--g-inset);
   box-shadow: var(--g-edge-s);
 }
 .lgr {

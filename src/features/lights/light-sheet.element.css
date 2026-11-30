@@ -6,6 +6,18 @@
 :host {
   display: contents;
 }
+/* The panel is a glass surface of the recipe (ADR 0042: `hp-glass` on it, the knobs here): while the room is on it is washed in the colour of the room's lights,
+   as its tile is. The kit's sheet rule paints its panel from `--g-dense`, `--g-bd` and `--g-edge` and is more specific than the class, so under glass those three
+   read the recipe's own fill, blur and edge; nothing here writes a glass value. */
+.app.gl #sh-light > .panel.hp-glass {
+  --g-dense: var(--hp-wash-layer), var(--hp-fill);
+  --g-bd: var(--glass-blur);
+  --g-edge: var(--m-edge);
+}
+.panel.on {
+  --hp-tone: color-mix(in srgb, var(--lc, var(--warn)) 40%, transparent);
+  --hp-wash: 100%;
+}
 /* the sheet: narrow on a tablet; power on the left of the title, Done on the right (changes apply as you go) */
 .app:not(.cp) #sh-light > .panel {
   width: min(560px, 100%);
@@ -59,7 +71,7 @@
   background: var(--card2);
 }
 .app.gl #sh-light .ldone {
-  background: var(--g-sel);
+  background: var(--g-inset);
   box-shadow: var(--g-edge-s);
 }
 .lsbody {
@@ -103,7 +115,7 @@
   cursor: pointer;
 }
 .app.gl .lchip {
-  background: var(--g-tile);
+  background: var(--g-inset);
   box-shadow: var(--g-edge-s);
 }
 .lchip[aria-pressed='true'],
