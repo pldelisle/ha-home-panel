@@ -115,6 +115,9 @@
             console.log('WS', JSON.stringify(msg)); // the fixture's `ws` lists it, as it lists the system-data writes
             const entry = {callback, msg};
             subscriptions.add(entry);
+            // the house's calendars and to-do lists push their first message at once, as Home Assistant does
+            const first = read.subscription(msg);
+            if (first) callback(first);
             if (params.get('forecast') === '1' && msg.forecast_type === 'daily')
               callback({
                 forecast: Array.from({length: 6}, (_, i) => ({

@@ -1,11 +1,12 @@
 // The full test house: the bare house plus thermostats, lights, sensors, scenes, people, media, a car, an EV charger, a
-// water heater, Environment Canada style weather sensors, one Mila purifier with the outdoor station and three automations
-// (the Hilo card stays hidden).
+// water heater, Environment Canada style weather sensors, one Mila purifier with the outdoor station, three automations
+// (the Hilo card stays hidden), and one of every other kind of device of spec 31 (locks, covers, a plug, a fan, vacuums, an
+// alarm, a humidifier, a water heater, a valve, a timer, batteries, leak sensors, calendars and to-do lists).
 // Pattern: Object Mother (Fowler, ObjectMother) written with a Test Data Builder (Meszaros; Freeman and Pryce), exported as plain data.
 // Must not: hold behaviour or read a clock (times are markers from clock.mjs); nothing in it belongs to a real house.
 import * as bare from './bare.mjs';
 import {builder} from './build.mjs';
-import {fromNow} from './clock.mjs';
+import {fromNow, nextAt} from './clock.mjs';
 
 const b = builder(bare);
 const {areas} = b.data;
@@ -221,9 +222,274 @@ b.add('sensor.outdoor_station_distance', 6, {unit_of_measurement: 'km'}, station
 for (const [k, v] of Object.entries({trees: 'low', grass: 'none', weeds: 'none', mold: 'none'}))
   b.add(`sensor.outdoor_pollen_status_${k}`, v, {}, station);
 
+// every other kind of device (spec 31), one of each with made-up names, so each kind's tile has something to draw. None shares a
+// device with an entity above, so no existing reading changes (a battery beside a door sensor would show on its tile).
+const dev = (id, area_id, name, platform = 'demo') => [
+  {area_id, platform, device_id: id},
+  {id, area_id, name},
+];
+// locks: the front door with a latch (`open`) and a battery, and a jammed back door
+b.add(
+  'lock.front_door',
+  'locked',
+  {friendly_name: 'Front door lock', supported_features: 1},
+  ...dev('k1', 'living_room', 'Front door lock', 'zwave_js'),
+);
+b.add(
+  'sensor.front_door_lock_battery',
+  85,
+  {device_class: 'battery', unit_of_measurement: '%', friendly_name: 'Front door lock battery'},
+  ...dev('k1', 'living_room', 'Front door lock', 'zwave_js'),
+);
+b.add(
+  'lock.back_door',
+  'jammed',
+  {friendly_name: 'Back door lock', supported_features: 0},
+  ...dev('k2', 'kitchen', 'Back door lock', 'zwave_js'),
+);
+b.add(
+  'sensor.back_door_lock_battery',
+  64,
+  {device_class: 'battery', unit_of_measurement: '%', friendly_name: 'Back door lock battery'},
+  ...dev('k2', 'kitchen', 'Back door lock', 'zwave_js'),
+);
+// covers: a garage door (open, close, stop), a blind at 40 % (position), and a blind with tilt
+b.add(
+  'cover.garage_door',
+  'closed',
+  {device_class: 'garage', friendly_name: 'Garage door', supported_features: 1 | 2 | 8},
+  ...dev('c1', 'garage', 'Garage door'),
+);
+b.add(
+  'cover.living_room_blind',
+  'open',
+  {device_class: 'blind', current_position: 40, friendly_name: 'Living room blind', supported_features: 1 | 2 | 4 | 8},
+  ...dev('c2', 'living_room', 'Living room blind'),
+);
+b.add(
+  'cover.bedroom_blind',
+  'closed',
+  {
+    device_class: 'blind',
+    current_position: 0,
+    current_tilt_position: 50,
+    friendly_name: 'Bedroom blind',
+    supported_features: 255,
+  },
+  ...dev('c3', 'bedroom', 'Bedroom blind'),
+);
+// a plug with its power sensor, and two switches that do not count: its child lock (a configuration entity) and the office
+// ceiling light's relay (a switch on a device that has a light)
+b.add(
+  'switch.reading_lamp_plug',
+  'on',
+  {device_class: 'outlet', friendly_name: 'Reading lamp'},
+  ...dev('p1', 'living_room', 'Reading lamp plug'),
+);
+b.add(
+  'sensor.reading_lamp_plug_power',
+  42,
+  {device_class: 'power', unit_of_measurement: 'W', friendly_name: 'Reading lamp power'},
+  ...dev('p1', 'living_room', 'Reading lamp plug'),
+);
+b.add(
+  'switch.reading_lamp_plug_child_lock',
+  'off',
+  {friendly_name: 'Reading lamp child lock'},
+  {...dev('p1', 'living_room', 'Reading lamp plug')[0], entity_category: 'config'},
+);
+b.add(
+  'switch.office_ceiling_relay',
+  'on',
+  {friendly_name: 'Office ceiling relay'},
+  {area_id: 'office', platform: 'hue', device_id: 'l2'},
+);
+// a helper with an area, which counts as a switch (the two above with none do not)
+b.add(
+  'input_boolean.guest_mode',
+  'off',
+  {friendly_name: 'Guest mode'},
+  {area_id: 'living_room', platform: 'input_boolean'},
+);
+// a ceiling fan at 60 %, with presets, oscillation and direction
+b.add(
+  'fan.bedroom_ceiling_fan',
+  'on',
+  {
+    friendly_name: 'Bedroom ceiling fan',
+    percentage: 60,
+    percentage_step: 20,
+    preset_mode: null,
+    preset_modes: ['breeze', 'sleep'],
+    oscillating: false,
+    direction: 'forward',
+    supported_features: 63,
+  },
+  ...dev('f1', 'bedroom', 'Bedroom ceiling fan'),
+);
+// two vacuums: one cleaning, one stopped on an error
+const vacuum = {
+  fan_speed: 'standard',
+  fan_speed_list: ['quiet', 'standard', 'max'],
+  // pause, stop, return home, fan speed, battery, locate, state, start
+  supported_features: 4 | 8 | 16 | 32 | 64 | 512 | 4096 | 8192,
+};
+b.add(
+  'vacuum.kitchen_vacuum',
+  'cleaning',
+  {...vacuum, battery_level: 72, friendly_name: 'Kitchen vacuum'},
+  ...dev('v1', 'kitchen', 'Kitchen vacuum'),
+);
+b.add(
+  'vacuum.office_vacuum',
+  'error',
+  {...vacuum, battery_level: 31, error: 'Main brush stuck', friendly_name: 'Office vacuum'},
+  ...dev('v2', 'office', 'Office vacuum'),
+);
+// an alarm that asks for a code to arm and to disarm: home, away and night
+b.add(
+  'alarm_control_panel.house_alarm',
+  'disarmed',
+  {
+    code_format: 'number',
+    code_arm_required: true,
+    changed_by: null,
+    friendly_name: 'House alarm',
+    supported_features: 1 | 2 | 4,
+  },
+  ...dev('a1', 'living_room', 'House alarm'),
+);
+// a humidifier, a water heater and a valve
+b.add(
+  'humidifier.bedroom_humidifier',
+  'on',
+  {
+    device_class: 'humidifier',
+    humidity: 45,
+    current_humidity: 38,
+    min_humidity: 30,
+    max_humidity: 70,
+    mode: 'normal',
+    available_modes: ['normal', 'eco', 'sleep'],
+    friendly_name: 'Bedroom humidifier',
+    supported_features: 1,
+  },
+  ...dev('h1', 'bedroom', 'Bedroom humidifier'),
+);
+b.add(
+  'water_heater.tank',
+  'eco',
+  {
+    temperature: 50,
+    current_temperature: 49,
+    min_temp: 40,
+    max_temp: 60,
+    operation_mode: 'eco',
+    operation_list: ['eco', 'electric', 'off'],
+    away_mode: 'off',
+    friendly_name: 'Water heater',
+    // target temperature, operation mode, away mode, on and off
+    supported_features: 1 | 2 | 4 | 8,
+  },
+  ...dev('wh1', 'garage', 'Water heater'),
+);
+b.add(
+  'valve.garden_valve',
+  'closed',
+  {device_class: 'water', reports_position: false, friendly_name: 'Garden valve', supported_features: 1 | 2},
+  ...dev('vl1', 'garage', 'Garden valve'),
+);
+// a kitchen timer with six of its ten minutes left
+b.add(
+  'timer.kitchen_timer',
+  'active',
+  {
+    duration: '0:10:00',
+    remaining: '0:10:00',
+    finishes_at: fromNow(6 * 60e3),
+    editable: true,
+    friendly_name: 'Kitchen timer',
+  },
+  {area_id: 'kitchen', platform: 'timer'},
+);
+// two leak sensors, one wet, each with its battery (the wet one's is low: the fourth battery, with the two locks')
+b.add(
+  'binary_sensor.kitchen_sink_leak',
+  'on',
+  {device_class: 'moisture', friendly_name: 'Kitchen sink leak'},
+  ...dev('w1', 'kitchen', 'Kitchen sink leak sensor', 'zha'),
+);
+b.add(
+  'sensor.kitchen_sink_leak_battery',
+  12,
+  {device_class: 'battery', unit_of_measurement: '%', friendly_name: 'Kitchen sink leak battery'},
+  ...dev('w1', 'kitchen', 'Kitchen sink leak sensor', 'zha'),
+);
+b.add(
+  'binary_sensor.utility_leak',
+  'off',
+  {device_class: 'moisture', friendly_name: 'Utility room leak'},
+  ...dev('w2', 'garage', 'Utility room leak sensor', 'zha'),
+);
+b.add(
+  'sensor.utility_leak_battery',
+  97,
+  {device_class: 'battery', unit_of_measurement: '%', friendly_name: 'Utility room leak battery'},
+  ...dev('w2', 'garage', 'Utility room leak sensor', 'zha'),
+);
+// two calendars and two to-do lists, with no area. A calendar's state holds its next event, tomorrow at the earliest, so
+// Home's smart stack (today's events) stays as it was; the week is in `calendars`, the items in `todos`
+b.add('calendar.family', 'off', {
+  message: 'Swimming lesson',
+  start_time: nextAt(0, 0, 9 * 3600e3),
+  end_time: nextAt(0, 0, 10 * 3600e3),
+  all_day: false,
+  friendly_name: 'Family',
+});
+b.add('calendar.recycling', 'off', {
+  message: 'Recycling pickup',
+  start_time: nextAt(0, 0, 24 * 3600e3),
+  end_time: nextAt(0, 0, 48 * 3600e3),
+  all_day: true,
+  friendly_name: 'Recycling',
+});
+b.add('todo.shopping_list', '3', {friendly_name: 'Shopping list', supported_features: 1 | 4 | 8});
+b.add('todo.chores', '2', {friendly_name: 'Chores', supported_features: 1 | 4 | 8});
+
 export const {states, entities, devices} = b.data;
 export {areas};
 export const {config, user, services} = bare;
+/**
+ * The calendars' events, by calendar: `day` is days from today (local), `at` the local start and `hours` the length, or
+ * `allDay`. The reader turns them into what `calendar/event/subscribe` sends. None is today (see the calendar states above).
+ */
+export const calendars = {
+  'calendar.family': [
+    {summary: 'Swimming lesson', day: 1, at: [9, 0], hours: 1},
+    {summary: 'Dentist', day: 2, at: [15, 30], hours: 1},
+    {summary: 'Parent-teacher meeting', day: 3, at: [18, 0], hours: 1.5},
+    {summary: 'Soccer practice', day: 4, at: [17, 0], hours: 1.5},
+    {summary: 'Dinner with friends', day: 6, at: [19, 0], hours: 3},
+  ],
+  'calendar.recycling': [
+    {summary: 'Recycling pickup', day: 2, allDay: true},
+    {summary: 'Garbage pickup', day: 5, allDay: true},
+  ],
+};
+/** The to-do lists' items, by list, as `todo/item/subscribe` sends them; `dueDay` is days from today (local), read into `due`. */
+export const todos = {
+  'todo.shopping_list': [
+    {uid: 'shop-1', summary: 'Milk', status: 'needs_action'},
+    {uid: 'shop-2', summary: 'Eggs', status: 'needs_action'},
+    {uid: 'shop-3', summary: 'Coffee beans', status: 'needs_action', dueDay: 1},
+    {uid: 'shop-4', summary: 'Bread', status: 'completed'},
+  ],
+  'todo.chores': [
+    {uid: 'chore-1', summary: 'Water the plants', status: 'needs_action'},
+    {uid: 'chore-2', summary: 'Take out the bins', status: 'needs_action', dueDay: 2},
+    {uid: 'chore-3', summary: 'Change the furnace filter', status: 'completed'},
+  ],
+};
 /**
  * The automations the Automations tab lists, each `{entity_id, config}` (`noRun: true` for one with no run stored). The
  * reader adds their entities to the states and gives each one finished run today, so a test that serves other
@@ -271,4 +537,4 @@ export const automations = [
     },
   },
 ];
-export const house = {states, entities, devices, areas, automations, config, user, services};
+export const house = {states, entities, devices, areas, automations, calendars, todos, config, user, services};
