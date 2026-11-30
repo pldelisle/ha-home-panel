@@ -7,8 +7,10 @@
 export const CAMERA_SHEET = 'security.camera';
 /** A sensor's history, over the screen on every tab: its request says which sensor (`{id}`). */
 export const HISTORY_SHEET = 'security.history';
+/** A lock's sheet (its actions, its latch, its battery), over the screen on every tab: its request says which lock (`{id}`). */
+export const LOCK_SHEET = 'security.lock';
 
-/** The id of the camera or sensor a sheet is asked to show, or undefined for any other detail: the descriptor binds it to the pane. */
+/** The id of the camera, sensor or lock a sheet is asked to show, or undefined for any other detail: the descriptor binds it to the pane. */
 export const entityIdOf = (detail: unknown): string | undefined => {
   const id = (detail as {id?: unknown} | null | undefined)?.id;
   return typeof id === 'string' ? id : undefined;
