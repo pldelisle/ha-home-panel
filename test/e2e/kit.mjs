@@ -282,3 +282,68 @@ export async function mountKit(panel) {
   await Promise.all([...kit.querySelectorAll('hp-device-tile')].map(t => t.updateComplete));
   return kit;
 }
+
+// The page grid's kit page (spec 40 ticket C4): <hp-page-grid> at 2, 4 and 6 columns with the same twelve boxes of mixed sizes, each a plain box that
+// says its key and size, and one `plain` grid whose owner brings its own roles. `harness.html?kit=grid` mounts it; the grid has no words of its own.
+const GRID_BOXES = [
+  ['s1', 's'],
+  ['s2', 's'],
+  ['w1', 'w'],
+  ['l1', 'l'],
+  ['s3', 's'],
+  ['s4', 's'],
+  ['row1', 'row'],
+  ['w2', 'w'],
+  ['s5', 's'],
+  ['s6', 's'],
+  ['w3', 'w'],
+  ['s7', 's'],
+];
+
+const GRID_STYLE = `
+#kit .pg > div { display: flex; align-items: center; justify-content: center; border-radius: 12px; background: var(--card); color: var(--fg); font-size: 12px; overflow: hidden; }
+#kit .pg > [data-size="row"] { padding: 14px 0; }
+`;
+
+function gridBox([key, size]) {
+  const box = document.createElement('div');
+  box.dataset.key = key;
+  box.dataset.size = size;
+  box.textContent = `${key} · ${size}`;
+  return box;
+}
+
+/** Draws the page grid's kit page over `panel`'s frame and returns its element. */
+export async function mountGridKit(panel) {
+  await panel.updateComplete;
+  await customElements.whenDefined('hp-page-grid');
+  const app = panel.shadowRoot.querySelector('.app');
+  const kit = document.createElement('div');
+  kit.id = 'kit';
+  const style = document.createElement('style');
+  style.textContent = STYLE + GRID_STYLE;
+  kit.append(style);
+  for (const columns of [2, 4, 6]) {
+    const h = document.createElement('h2');
+    h.textContent = `${columns} columns`;
+    const grid = document.createElement('hp-page-grid');
+    grid.className = 'pg';
+    grid.columns = columns;
+    // one width for the three, so a baseline's size is the same whatever the viewport
+    grid.style.width = '720px';
+    grid.append(...GRID_BOXES.map(gridBox));
+    kit.append(h, grid);
+  }
+  const h = document.createElement('h2');
+  h.textContent = 'Plain';
+  const plain = document.createElement('hp-page-grid');
+  plain.className = 'pg';
+  plain.setAttribute('plain', '');
+  plain.columns = 2;
+  plain.style.width = '240px';
+  plain.append(...GRID_BOXES.slice(0, 2).map(gridBox));
+  kit.append(h, plain);
+  app.append(kit);
+  await Promise.all([...kit.querySelectorAll('hp-page-grid')].map(g => g.updateComplete));
+  return kit;
+}

@@ -191,6 +191,16 @@ value, so a second design language can redefine the set in one place. No rule wr
 
 Why: one anatomy is learned once (HIG, Consistency); the state in words and a name that holds it is HIG, Accessibility; a tile that is a button, or a slider, says what it is. Enforced by `test/unit/ui/device-tile-view.test.ts` and `tile-slide.test.ts` (the rules), `test/e2e/device-tile.spec.ts` on the harness's kit page (`harness.html?kit=1`: every size, tone, state and object) and its baselines in `test/e2e/visual/device-tile.spec.ts`.
 
+## The page grid
+
+**A page's items are laid out by `<hp-page-grid>` and by nothing else** (spec 40 ticket C4). It has `columns` (2, 4 or 6; anything else draws 4) and a default slot; each child carries `data-size` (`s`, `w`, `l`, `row`) and `data-key`, and stays in the owner's light DOM, so the owner's styles and `repeat` keys keep working and the DOM order is the visual order.
+
+- **Spans.** `s` is 1 × 1, `w` 2 × 1, `l` 2 × 2 and `row` every column at the height of its content. The grid is `grid-auto-flow: row`, never `dense`, so nothing jumps back into a hole. A span never passes the columns there are: the widest is 2 and a grid has two columns at least, so on a phone a `w` and an `l` are the full width.
+- **Square from the width.** The grid is a size container (`container-type: inline-size`) and a child's height is a number of its width: a column is `(100cqw - gaps) / columns`, an `s` and a `w` are one column high, an `l` is two and the gap between. A child's content never sets the height of an `s`, `w` or `l`; a `row` has none of its own.
+- **The gap is a token.** `--page-gap` (12px, `tokens.css`) between columns and rows.
+- **Roles.** `role="list"` on the grid and `role="listitem"` on each child that has no role of its own; `plain` says the owner brings its own, and the grid sets none (it takes back only the roles it set).
+- **It knows nothing** of layouts, edit mode, the store or the house: it imports Lit and the kit's styles. Enforced by `test/e2e/page-grid.spec.ts` on the harness's kit page (`harness.html?kit=grid`: twelve boxes at 2, 4 and 6 columns) and the baselines in `test/e2e/visual/page-grid.spec.ts`.
+
 ## A card that wears a state: the Car's charging wash
 
 A card that is not a device tile can still show that its subject is on or needs a look, with the tile's **wash** (spec 30, ticket A11; ADR 0042). The Car's summary card is the first: while the car charges it takes `--tile-wash-car` as a 135 degree gradient over its own fill.
