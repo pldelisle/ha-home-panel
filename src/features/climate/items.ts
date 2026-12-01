@@ -10,7 +10,7 @@ import {roomName, type RoomNameDeps} from '../../core/i18n/room-name.ts';
 import type {HeatPumpInputs} from '../../providers/heat-pump.ts';
 import type {IconName} from '../../ui/icons.ts';
 import {bareReading, type Reading} from '../../ui/reading.ts';
-import {isCooling, OFF_AT_OR_BELOW, type RoomPower} from '../../providers/power.ts';
+import {OFF_AT_OR_BELOW, onCoolingSide, type RoomPower} from '../../providers/power.ts';
 import type {ClimateInputs} from './inputs.ts';
 
 /** The heat pump's actions, and the modes that stand in for a missing action, that the catalog words, by what Home Assistant says; any other is shown as it says it. */
@@ -40,7 +40,9 @@ export interface ClimateItem extends Pick<Reading, 'value' | 'missing'> {
   active: boolean | null;
   /** A room whose thermostat offers `cool` or `heat_cool`: it drives a central system (what its tile is drawn as); absent for the house and the heat pump. */
   central?: boolean;
-  /** The heat pump, or a room on central heating, is cooling now (`isCooling`): its tile is blue, not warm. Absent otherwise. */
+  /** The heat pump, or a room on central heating, is on the cooling side (`onCoolingSide`: cooling, or in `cool` mode even while idle): its tile is blue, not warm. Absent otherwise. */
+  cool?: true;
+  /** The heat pump, or a room on central heating, is cooling now (its action says `cooling`): its tile is lit, as heating lights it. Absent otherwise. */
   cooling?: true;
 }
 
@@ -115,6 +117,7 @@ export function climateItems({rooms, heatPump, heatPumpOn}: ClimateInputs, deps:
       tone: room.heating ? 'on' : !room.available ? 'bad' : '',
       active: roomIsOn(room),
       central: room.central,
+      cool: room.central && room.cool ? true : undefined,
       cooling: room.central && room.cooling ? true : undefined,
     })),
   ];
@@ -127,7 +130,8 @@ export function climateItems({rooms, heatPump, heatPumpOn}: ClimateInputs, deps:
       ...bareReading(t, heatPump.available ? degreesOf(fmt, heatPump.temperature) : null),
       tone: !heatPump.available ? 'bad' : heatPumpOn ? 'on' : '',
       active: heatPump.present && heatPump.available && heatPump.mode !== 'off',
-      cooling: heatPump.available && isCooling(heatPump.action, heatPump.mode) ? true : undefined,
+      cool: heatPump.available && onCoolingSide(heatPump.action, heatPump.mode) ? true : undefined,
+      cooling: heatPump.available && heatPump.action === 'cooling' ? true : undefined,
     });
   }
   return items;

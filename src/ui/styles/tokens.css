@@ -777,6 +777,9 @@
   --o-off: #c9c1b4;
 }
 .app[data-theme='dark'] {
+  /* cooling's blue, a step lighter on a dark surface so the air lines and the digits keep their contrast; the other tones read the same in both */
+  --tile-wash-cool: rgba(90, 155, 240, 0.34);
+  --tile-glow-cool: #5c9ee8;
   --o-hi: #dfe3ef;
   --o-1: #b7bdd0;
   --o-2: #8f95ab;

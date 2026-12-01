@@ -173,18 +173,22 @@ describe('a room', () => {
     expect(read([]).central).toBe(false);
   });
 
-  test('a thermostat is cooling when its action says so, or, with no action, while its mode is cool', () => {
-    const cooling = (state: string, attributes: Record<string, unknown> = {}) =>
-      read([thermostat('den', state, attributes)]).cooling;
-    expect(cooling('cool', {hvac_action: 'cooling'})).toBe(true);
-    expect(cooling('heat_cool', {hvac_action: 'cooling'})).toBe(true);
-    expect(cooling('cool')).toBe(true);
-    expect(cooling('cool', {hvac_action: 'idle'})).toBe(false);
-    expect(cooling('heat', {hvac_action: 'heating'})).toBe(false);
-    expect(cooling('heat')).toBe(false);
-    expect(cooling('off')).toBe(false);
-    expect(cooling('unavailable', {hvac_action: 'cooling'})).toBe(false);
-    expect(read([]).cooling).toBe(false);
+  test('a thermostat is on the cooling side in cool mode, idle or not, or whenever its action says cooling; it cools now only when the action says so', () => {
+    const both = (state: string, attributes: Record<string, unknown> = {}) => {
+      const {cool, cooling} = read([thermostat('den', state, attributes)]);
+      return [cool, cooling];
+    };
+    expect(both('cool', {hvac_action: 'cooling'})).toEqual([true, true]);
+    expect(both('heat_cool', {hvac_action: 'cooling'})).toEqual([true, true]);
+    expect(both('cool')).toEqual([true, false]);
+    expect(both('cool', {hvac_action: 'idle'})).toEqual([true, false]);
+    expect(both('heat_cool', {hvac_action: 'idle'})).toEqual([false, false]);
+    expect(both('heat', {hvac_action: 'heating'})).toEqual([false, false]);
+    expect(both('heat')).toEqual([false, false]);
+    expect(both('off')).toEqual([false, false]);
+    expect(both('unavailable', {hvac_action: 'cooling'})).toEqual([false, false]);
+    const {cool, cooling} = read([]);
+    expect([cool, cooling]).toEqual([false, false]);
   });
 
   test('its name is left to roomName: the key, the config’s name and the thermostat’s own name (empty when it has none)', () => {

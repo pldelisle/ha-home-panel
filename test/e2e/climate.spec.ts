@@ -896,6 +896,25 @@ test.describe('the picture of a heating tile', () => {
       await expect(tileHost(house, 'office')).toHaveAttribute('object', 'baseboard');
     });
 
+    test('a save merges into what the house has now: a picture another screen chose meanwhile stays', async ({
+      house,
+    }) => {
+      await tile(house, 'bedroom').click();
+      await expect(picture(house).getByRole('radio').first()).toHaveAttribute('aria-checked', 'true');
+      // another screen saves the office's picture after this one read the house's value
+      await house.page.evaluate(() => {
+        window.SYSDATA = {home_panel: {pictures: {office: 'radiator'}, future: 1}};
+      });
+      await picture(house).getByRole('radio').nth(1).click();
+      await expect
+        .poll(() => house.ws.at(-1))
+        .toEqual({
+          type: 'frontend/set_system_data',
+          key: 'home_panel',
+          value: {pictures: {office: 'radiator', bedroom: 'convector'}, future: 1},
+        });
+    });
+
     test('the house’s sheet has no Picture row', async ({house}) => {
       await tile(house, 'house').click();
       await expect(controls(house)).toBeVisible();

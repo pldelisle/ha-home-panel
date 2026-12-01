@@ -30,7 +30,7 @@ import {
 import {lateHeatPumpStart, RANGE_WORDS, selectedKwh, selectedSeries, type ClimateHistoryData} from './history.ts';
 import type {HeatPumpTarget, RoomTarget} from './commands.ts';
 import {K} from './keys.ts';
-import type {HeaterPictures} from './tile-model.ts';
+import {roomPicture, type HeaterPictures} from './tile-model.ts';
 
 /** What the detail shows: `house`, `hp` or a room's key. A key that names nothing the house has shows the house. */
 export type ClimateSelection = string;
@@ -475,7 +475,7 @@ const PICTURE_WORDS: Readonly<Record<HeaterPicture, MessageKey>> = {
 
 /** The Picture row for a room's item key: the four pictures in the order the core lists them, the house's choice pressed, a baseboard while it has none. */
 function pictureView(key: string, {t, pictures}: ClimateModelDeps): PictureView {
-  const chosen = pictures && Object.hasOwn(pictures, key) ? pictures[key] : 'baseboard';
+  const chosen = roomPicture(pictures, key);
   return {
     key,
     label: t('climate.picture'),

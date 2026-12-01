@@ -1,8 +1,9 @@
 // <hp-climate-pane>: the Climate tab: on a phone the header with the summary, a grid of tiles and the detail's sheet (which a room view's tile opens over the room, on a tablet too); on a tablet the header with the range tabs, the list
 // beside the selected item's detail, and the heatmap under them. It keeps the selection and the range the person chose; the chart's colours (the line, the heating area, the setpoint) are read from the page's tokens when one is built.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over a view model: `climateModel` runs in `willUpdate` and the template places what it returns; a store
-// controller on `climateIds` (ADR 0012), paused while no part of the pane is on screen, and `ClimateHistory`, which loads the range shown (ADR 0028). The held values the model reads are the panel's overlay (ADR 0023).
-// Must not: read an entity itself (`readClimate` does), hold a string the household reads, call the API (the history controller asks the cache), send a command (the detail's controls do), or open the sheet (a tile asks).
+// controller on `climateIds` (ADR 0012), paused while no part of the pane is on screen, and `ClimateHistory`, which loads the range shown (ADR 0028). The held values the model reads are the panel's overlay (ADR 0023);
+// the heater pictures the house chose are read and an admin's choice saved through `SystemDataController`.
+// Must not: read an entity itself (`readClimate` does), hold a string the household reads, call the API but through its controllers (the history controller asks the cache), send a command (the detail's controls do), or open the sheet (a tile asks).
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
@@ -334,16 +335,19 @@ export class ClimatePane extends LitElement {
     this.requestUpdate();
   };
 
-  // an admin's tap on the Picture row: saved for every screen at once, shown here as soon as it is set; a refusal puts the old one back and says why
+  // an admin's tap on the Picture row: shown here at once, then merged into what the house has now (a choice another screen made meanwhile stays) and
+  // saved for every screen; a refusal puts the old one back and says why
   private readonly onPicture = (e: CustomEvent<PictureChange>): void => {
     e.stopPropagation();
     const {key, picture} = e.detail;
     const {t} = this.storeController.store;
-    this.systemData.set(withPicture(this.systemData.value, key, picture)).then(
-      () => void this.dispatchEvent(new ToastEvent(t('climate.pictureSaved'))),
-      (error: unknown) =>
-        void this.dispatchEvent(new ToastEvent(t('climate.pictureNotSaved', {reason: rejectionReason(error)}), true)),
-    );
+    this.systemData
+      .set(fresh => withPicture(fresh, key, picture))
+      .then(
+        () => void this.dispatchEvent(new ToastEvent(t('climate.pictureSaved'))),
+        (error: unknown) =>
+          void this.dispatchEvent(new ToastEvent(t('climate.pictureNotSaved', {reason: rejectionReason(error)}), true)),
+      );
   };
 
   // a tile's tap: the sheet opens on that room, which the pane remembers as the one shown

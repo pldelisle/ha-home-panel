@@ -102,26 +102,37 @@ describe('a tile that cools', () => {
   const pump = (over: Partial<ClimateItem>) =>
     literal({id: 'hp', icon: 'fan', name: 'Heat pump', tone: 'on', active: true, ...over});
 
-  test('heating keeps the heat tone, cooling by its action takes the cool one, and both are lit', () => {
+  test('heating keeps the heat tone and is lit; idle in heat mode keeps it, unlit', () => {
     expect(climateTileModel(pump({}))).toMatchObject({tone: 'heat', active: true});
-    expect(climateTileModel(pump({cooling: true}))).toMatchObject({tone: 'cool', active: true});
+    expect(climateTileModel(pump({tone: ''}))).toMatchObject({tone: 'heat', active: false});
   });
 
-  test('cooling by mode with no action (the item is not in its `on` tone) is lit and cool as well', () => {
-    expect(climateTileModel(pump({cooling: true, tone: '', active: true}))).toMatchObject({tone: 'cool', active: true});
+  test('cooling (its action says so) takes the cool tone and is lit, even with no power drawn', () => {
+    expect(climateTileModel(pump({cool: true, cooling: true}))).toMatchObject({tone: 'cool', active: true});
+    expect(climateTileModel(pump({cool: true, cooling: true, tone: ''}))).toMatchObject({tone: 'cool', active: true});
+    expect(climateTileModel(pump({cooling: true, tone: ''}))).toMatchObject({tone: 'cool', active: true});
   });
 
-  test('off keeps the rest: no wash, and the heat tone it always had', () => {
+  test('cool mode while it idles, or says no action, takes the cool tone but is not lit', () => {
+    expect(climateTileModel(pump({cool: true, tone: ''}))).toMatchObject({tone: 'cool', active: false});
+  });
+
+  test('off keeps the rest: no glow, and the heat tone it always had', () => {
     expect(climateTileModel(pump({tone: '', active: false}))).toMatchObject({tone: 'heat', active: false});
   });
 
   test('a central room’s thermostat cools too, and one that cannot be reached is the alarm’s tone whatever it was doing', () => {
-    expect(climateTileModel(literal({central: true, cooling: true, active: true}))).toMatchObject({
+    expect(climateTileModel(literal({central: true, cool: true, cooling: true, active: true}))).toMatchObject({
       tone: 'cool',
       active: true,
     });
-    expect(climateTileModel(literal({central: true, cooling: true, tone: 'bad'}))).toMatchObject({
+    expect(climateTileModel(literal({central: true, cool: true, active: true}))).toMatchObject({
+      tone: 'cool',
+      active: false,
+    });
+    expect(climateTileModel(literal({central: true, cool: true, cooling: true, tone: 'bad'}))).toMatchObject({
       tone: 'bad',
+      active: false,
       attention: true,
     });
   });

@@ -47,7 +47,9 @@ export interface RoomPower extends RoomNameInputs {
   maxTemp: number;
   /** The thermostat offers `cool` or `heat_cool`: it drives a central system, not a heater of the room alone (what a tile draws it as). */
   central: boolean;
-  /** The thermostat is cooling: its `hvac_action` says `cooling`, or it says none and its mode is `cool`. */
+  /** The thermostat is on the cooling side (`onCoolingSide`): its `hvac_action` says `cooling`, or its mode is `cool`, idle or not. */
+  cool: boolean;
+  /** The thermostat is cooling now: its `hvac_action` says `cooling` (as `heating` says it heats). */
   cooling: boolean;
   /** The thermostat says `heating`, or the room's power is over 50 W. */
   heating: boolean;
@@ -77,15 +79,16 @@ const offersCooling = (states: HassEntities, id: string): boolean => {
   return Array.isArray(modes) && modes.some(mode => mode === 'cool' || mode === 'heat_cool');
 };
 
-/** A unit is cooling when its action says so, or says none and its mode is `cool` (an action of `idle` is not cooling, whatever the mode). */
-export const isCooling = (action: string | null, mode: string | null): boolean =>
-  action === 'cooling' || (!action && mode === 'cool');
+/** A unit is on the cooling side when its action says `cooling`, whatever its mode, or its mode is `cool`, even while it idles; it cools now only while the action says `cooling`. */
+export const onCoolingSide = (action: string | null, mode: string | null): boolean =>
+  action === 'cooling' || mode === 'cool';
 
 /** One room's reading; its name is left to `roomName`, which needs the language. */
 export function roomPower(states: HassEntities, room: RoomSpec): RoomPower {
   const available = isAvailable(states[room.climate]);
   const power = kilowattsOf(states, room.power);
   const reading = available ? numberAttributeOf(states, room.climate, 'current_temperature') : null;
+  const action = available ? textAttributeOf(states, room.climate, 'hvac_action') : null;
   return {
     key: room.k,
     configuredName: room.n,
@@ -98,9 +101,9 @@ export function roomPower(states: HassEntities, room: RoomSpec): RoomPower {
     minTemp: (available ? numberAttributeOf(states, room.climate, 'min_temp') : null) ?? FROST_GUARD,
     maxTemp: (available ? numberAttributeOf(states, room.climate, 'max_temp') : null) ?? DEFAULT_MAX_TEMP,
     central: available && offersCooling(states, room.climate),
-    cooling: available && isCooling(textAttributeOf(states, room.climate, 'hvac_action'), textOf(states, room.climate)),
-    heating:
-      (available && textAttributeOf(states, room.climate, 'hvac_action') === 'heating') || (power ?? 0) > HEATING_KW,
+    cool: available && onCoolingSide(action, textOf(states, room.climate)),
+    cooling: action === 'cooling',
+    heating: action === 'heating' || (power ?? 0) > HEATING_KW,
     available,
     present: states[room.climate] !== undefined,
   };

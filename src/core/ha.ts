@@ -30,10 +30,10 @@ export interface HistoryPoint {
   attributes?: Record<string, unknown>;
 }
 
-/** The panel's value in Home Assistant's frontend system data (key `home_panel`). */
 /** What a room's heater can be drawn as: the four pictures an admin chooses among (a name of the panel's drawn objects, which `src/ui/object-keys.ts` holds). */
 export type HeaterPicture = 'baseboard' | 'convector' | 'radiator' | 'thermostat';
 
+/** The panel's value in Home Assistant's frontend system data (key `home_panel`). */
 export interface PanelSystemData {
   light_order?: string[] | null;
   light_links?: string[][];

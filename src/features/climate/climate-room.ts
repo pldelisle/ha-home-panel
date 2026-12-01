@@ -1,8 +1,8 @@
 // <hp-climate-room>: the Climate part of a room view: the room's thermostat as the Climate tab's phone tile (a device tile) draws it.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `climateItemsIn`, the tab's own `climateItems` cut to one area (ADR 0039): the same tile
 // (`climateTile`), worded by the same function, in the same grid. A tap asks for the tab's detail sheet on that room (`DETAIL_SHEET`), which the Climate
-// pane draws over the screen and stays in the page behind (`over`), so the room view stays.
-// Must not: draw a sheet, send a command (a room view only shows), read an entity itself (`readClimate` does), or import the shell or another feature.
+// pane draws over the screen and stays in the page behind (`over`), so the room view stays. The heater the tile draws is the house's choice, read through `SystemDataController`.
+// Must not: draw a sheet, send a command or save a choice (a room view only shows), read an entity itself (`readClimate` does), or import the shell or another feature.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
