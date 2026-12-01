@@ -4,14 +4,20 @@ import {
   devicesAreas,
   devicesCovers,
   devicesFans,
+  devicesHumidifiers,
   devicesSwitches,
+  devicesValves,
   devicesTimers,
   devicesVacuums,
+  devicesWaterHeaters,
   roomCovers,
   roomFans,
+  roomHumidifiers,
   roomSwitches,
   roomTimers,
   roomVacuums,
+  roomValves,
+  roomWaterHeaters,
 } from '../../../../src/features/devices/inputs.ts';
 import {FULL_CFG} from '../../../e2e/houses.ts';
 import {fullHouse, storeOf} from '../media/support.ts';
@@ -26,7 +32,7 @@ describe('the Devices subject’s covers', () => {
   test('a room’s, and the areas they are in', () => {
     expect(roomCovers(store, 'bedroom').map(c => c.id)).toEqual(['cover.bedroom_blind']);
     expect(roomCovers(store, 'garage')).toEqual([]);
-    expect(devicesAreas(store)).toEqual(['living_room', 'bedroom', 'kitchen', 'office']);
+    expect(devicesAreas(store)).toEqual(['living_room', 'bedroom', 'kitchen', 'office', 'garage']);
   });
 
   test('the plug and the helper in the living room, the fan in the bedroom', () => {
@@ -41,6 +47,14 @@ describe('the Devices subject’s covers', () => {
     expect(roomTimers(store, 'office')).toEqual([]);
   });
 
+  test('the humidifier in the bedroom, the water heater and the valve in the garage', () => {
+    expect(roomHumidifiers(store, 'bedroom').map(h => h.id)).toEqual(['humidifier.bedroom_humidifier']);
+    expect(roomHumidifiers(store, 'garage')).toEqual([]);
+    expect(roomWaterHeaters(store, 'garage').map(w => w.id)).toEqual(['water_heater.tank']);
+    expect(roomValves(store, 'garage').map(v => v.id)).toEqual(['valve.garden_valve']);
+    expect(roomValves(store, 'bedroom')).toEqual([]);
+  });
+
   test('nothing before the house has been heard', () => {
     const unheard = {hass: null, config: store.config, names: store.names};
     expect([
@@ -48,8 +62,11 @@ describe('the Devices subject’s covers', () => {
       devicesSwitches(unheard),
       devicesFans(unheard),
       devicesVacuums(unheard),
+      devicesHumidifiers(unheard),
+      devicesWaterHeaters(unheard),
+      devicesValves(unheard),
       devicesTimers(unheard),
       devicesAreas(unheard),
-    ]).toEqual([[], [], [], [], [], []]);
+    ]).toEqual([[], [], [], [], [], [], [], [], []]);
   });
 });

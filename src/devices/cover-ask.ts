@@ -3,7 +3,7 @@
 // Must not: word a string (`coverQuestion` does), or read an entity.
 import type {ReactiveControllerHost} from 'lit';
 import {DeviceAsker} from './ask.ts';
-import {asks, coverQuestion, type CoverAction, type CoverInputs} from './covers.ts';
+import {asks, asksPosition, coverQuestion, type CoverAction, type CoverInputs} from './covers.ts';
 import type {Translate} from '../core/i18n/messages.ts';
 import {coverCommands} from '../providers/device-commands.ts';
 
@@ -20,9 +20,16 @@ export class CoverAsker extends DeviceAsker {
     else this.send(COMMAND[action](cover.id));
   }
 
-  /** Sets the position, 0 (closed) to 100 (open): a slide's end or the sheet's slider. Never asks: a garage door has no slide. */
-  position(cover: CoverInputs, position: number): void {
-    this.send(coverCommands.setPosition(cover.id, Math.round(position)));
+  /** Sets the position, 0 (closed) to 100 (open): a slide's end or the sheet's slider. Asks first when it opens a closed garage door or gate; returns whether it asked, so the slider goes back. */
+  position(cover: CoverInputs, position: number): boolean {
+    const rounded = Math.round(position);
+    const command = () => coverCommands.setPosition(cover.id, rounded);
+    if (!asksPosition(cover, this.overlay, rounded)) {
+      this.send(command());
+      return false;
+    }
+    this.ask(cover.id, coverQuestion(cover, this.t()), command);
+    return true;
   }
 
   /** Sets the tilt, 0 to 100. */
