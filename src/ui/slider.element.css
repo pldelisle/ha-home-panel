@@ -1,0 +1,156 @@
+/*
+ * <hp-slider>'s look (spec 43, docs/design.md "Controls"): a rail that is a `sink` well `--control-h` tall, a fill that is the glass recipe in the slider's tone (`--hp-tone`, `--hp-wash: 90%`,
+ * no lift), markers, and one or two knobs of the shared shape. The rail keeps half a knob free at each end (`--kw` / 2, 14 px) so a knob at an end stays inside it; the fill bleeds under that
+ * margin to the rounded ends. A knob is placed by `left`, so its `scale` (not `transform`) is free to grow it. Material draws its own slider: a thin track and a 4 by 44 handle.
+ */
+:host {
+  display: block;
+  min-width: 0;
+  /* the knob's width, and so the rail's margin at each end: a knob's own width is the one number both are drawn from */
+  --kw: var(--control-h);
+  --kh: var(--control-h);
+}
+:host([disabled]) {
+  opacity: 0.45;
+}
+.sl-rail {
+  position: relative;
+  height: var(--kh);
+  cursor: pointer;
+  /* the page keeps the vertical pan; a sideways move is the slider's */
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+:host([disabled]) .sl-rail {
+  cursor: default;
+  pointer-events: none;
+}
+/* the hit area is 44 tall around the well (HIG, Sliders and Buttons: 44 pt), invisible */
+.sl-rail::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--kh) - 44px) / 2) 0;
+}
+.well {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--shape-pill);
+  /* the fill is clipped to the rounded ends; the knobs sit outside, so a grown knob is never cut */
+  overflow: hidden;
+}
+/* the fill: from the start (one knob) or between the two knobs; it ends at a knob's centre and, at the end of the scale, bleeds to the rail's rounded end */
+.sl-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: calc((1 - var(--e)) * (100% - var(--kw) / 2));
+}
+.sl-fill.range {
+  left: calc(var(--s) * (100% - var(--kw) / 2));
+}
+/* two tones: a 90 degree gradient from the first to the second, each at the wash's strength, in place of the recipe's diagonal wash */
+.sl-fill.two-tone {
+  --hp-wash-layer: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--tone-a) var(--hp-wash), transparent),
+    color-mix(in srgb, var(--tone-b) var(--hp-wash), transparent)
+  );
+}
+.mark {
+  position: absolute;
+  top: calc((var(--kh) - 12px) / 2);
+  left: calc(var(--f) * (100% - var(--kw)) + var(--kw) / 2 - 1px);
+  width: 2px;
+  height: 12px;
+  border-radius: var(--shape-bar-xs);
+  background: color-mix(in srgb, var(--fg) 60%, transparent);
+  pointer-events: none;
+}
+.knob {
+  position: absolute;
+  top: 0;
+  left: calc(var(--f) * (100% - var(--kw)));
+  width: var(--kw);
+  height: var(--kh);
+  box-sizing: border-box;
+  border-radius: var(--shape-knob);
+  background: var(--control-knob);
+  box-shadow: var(--control-knob-edge);
+  /* `scale` grows the knob in place; `transform` is left alone */
+  scale: 1;
+  outline: none;
+}
+.knob:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+/* the motion: a value that arrives from outside eases in; the one under a finger has no transition at all, and a knob grows while it is held or under a mouse */
+@media (prefers-reduced-motion: no-preference) {
+  .sl-fill {
+    transition:
+      left var(--motion-morph-ms) var(--motion-standard),
+      right var(--motion-morph-ms) var(--motion-standard);
+  }
+  .knob {
+    transition:
+      left var(--motion-morph-ms) var(--motion-standard),
+      scale var(--motion-expand-ms) var(--motion-standard);
+  }
+  .sl-rail.sliding .sl-fill {
+    transition: none;
+  }
+  .sl-rail.sliding .knob {
+    transition: scale var(--motion-expand-ms) var(--motion-standard);
+  }
+  @media (hover: hover) {
+    .sl-rail:not(.sliding) .knob:hover {
+      scale: 1.25;
+    }
+  }
+  .sl-rail.sliding .knob.held {
+    scale: 1.1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-fill,
+  .knob {
+    transition: none;
+  }
+}
+/* The Material slider (ADR 0037): a thin track in the outline-variant colour, the fill in the primary colour, and a 4 by 44 handle in the primary colour. The rail is 44 tall, the track 4 in its middle; the handle is
+   round-cornered and does not grow. */
+:host([design='material']) {
+  --kw: 4px;
+  --kh: 44px;
+}
+:host([design='material']) .sl-rail .well {
+  inset: calc((var(--kh) - 4px) / 2) 0;
+  border-radius: var(--shape-pill);
+  background: var(--md-outline-variant, var(--md-surface-container-highest));
+  box-shadow: none;
+}
+:host([design='material']) .sl-rail .sl-fill {
+  background: var(--md-primary);
+  box-shadow: none;
+  /* the track's ends are the rail's, and the handle is a thin bar: the fill runs to its centre */
+  right: calc((1 - var(--e)) * (100% - var(--kw)) + var(--kw) / 2);
+}
+:host([design='material']) .sl-rail .sl-fill.range {
+  left: calc(var(--s) * (100% - var(--kw)) + var(--kw) / 2);
+}
+:host([design='material']) .knob {
+  border-radius: var(--shape-knob);
+  background: var(--md-primary);
+  box-shadow: none;
+}
+:host([design='material']) .sl-rail .knob,
+:host([design='material']) .sl-rail.sliding .knob.held,
+:host([design='material']) .sl-rail:not(.sliding) .knob:hover {
+  scale: 1;
+}
+:host([design='material']) .mark {
+  background: var(--md-on-surface-variant, var(--fg2));
+}
