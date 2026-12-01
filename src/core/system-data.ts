@@ -9,7 +9,7 @@ import {pickSaved, type Item, type LayoutClass, type PageId, type SavedLayout} f
 /** The pictures an admin can give a room's heater, in the order the Picture row offers them. The core cannot import the kit, so a test holds them to its drawn objects. */
 export const HEATER_PICTURES: readonly HeaterPicture[] = ['baseboard', 'convector', 'radiator', 'thermostat'];
 
-/** The frontend system data's key that holds the panel's value, for every screen of the house: the panes and a room view read it, an admin's pane writes it. */
+/** The frontend system data's key that holds the panel's value, for every screen of the house (ADR 0046): the order and links of Lights, the layouts, the dock, the pages and the heater pictures. */
 export const SYSTEM_DATA_KEY = 'home_panel';
 
 const CLASSES: readonly LayoutClass[] = ['phone', 'tablet', 'wide'];

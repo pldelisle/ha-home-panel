@@ -24,6 +24,12 @@ export const fr: Record<MessageKey, string> = {
   'home.title': 'Maison',
   'arrange.item.stack': 'Pile intelligente',
   'arrange.item.scenes': 'Scènes',
+  'arrange.editPage': 'Modifier cette page',
+  'arrange.bar': 'Modification de la page',
+  'arrange.done': 'Terminé',
+  'arrange.editMode': 'Mode modification',
+  'arrange.moved': '{name}, position {position} sur {total}',
+  'arrange.notSaved': 'Impossible d’enregistrer la disposition\u00a0: {reason}',
   'home.upcoming.sunset': 'Coucher du soleil · le thème passe en sombre',
   'home.upcoming.sunrise': 'Lever du soleil · toutes les lumières éteintes, modes nuit désactivés',
   'home.upcoming.challenge':

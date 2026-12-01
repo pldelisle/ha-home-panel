@@ -24,6 +24,13 @@ export const en = {
   'home.title': 'Home',
   'arrange.item.stack': 'Smart stack',
   'arrange.item.scenes': 'Scenes',
+  // edit mode on Home (spec 40, the tracer): the Settings popup's entry, the edit bar, and what a screen reader hears
+  'arrange.editPage': 'Edit this page',
+  'arrange.bar': 'Edit this page',
+  'arrange.done': 'Done',
+  'arrange.editMode': 'Edit mode',
+  'arrange.moved': '{name}, position {position} of {total}',
+  'arrange.notSaved': "Couldn't save the layout: {reason}",
   // the phone's "Coming up" list on the Home pane (src/shell/upcoming.ts, #267)
   'home.upcoming.sunset': 'Sunset · theme turns dark',
   'home.upcoming.sunrise': 'Sunrise · every light off, night modes off',
