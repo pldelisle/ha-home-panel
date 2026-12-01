@@ -1,6 +1,6 @@
 // Whether a move of a slider's value crossed a step boundary or reached an end, so a control asks for one haptic per boundary and never one per pointer event.
 // Pattern: a pure function beside its element (ADR 0005: the element is a humble object, what it computes is tested in Node), the detent of a physical dial and of
-// the system's own sliders; follows the idea in GlassHome's open `ui` package (MIT, Copyright (c) 2026 GlassHome Labs), which ticks at each step of a slider.
+// the system's own sliders, which tick at each step.
 // The boundaries are `min`, `min + step`, `min + 2 * step` and so on, and an end; arriving on one counts going up and going down alike. Must not: read an element, an event, the DOM or a clock, or ask for the haptic (the element does).
 
 /** The range a slider moves in: its ends and the distance between two detents. */

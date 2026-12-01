@@ -1,7 +1,7 @@
 // A small physical answer to a touch: a tick when a switch flips, a segment changes or a slider crosses a detent, a bump when a confirmation's action fires.
 // Pattern: Home Assistant's frontend `forwardHaptic` contract. The frontend fires a `haptic` event on `window` and the companion apps (iOS and Android) play it, so the
 // panel asks the same way and gets real haptics on the household's iPad and iPhone with no permission; a plain Android browser falls back to `navigator.vibrate`
-// (8 ms for a light tick, 20 ms otherwise), as GlassHome's open widget SDK does (MIT, Copyright (c) 2026 GlassHome Labs, `framework/gestures/haptics.ts`).
+// (8 ms for a light tick, 20 ms otherwise).
 // Home Assistant's own frontend listens for the same event and calls `navigator.vibrate` itself when the person's profile has Vibrate on, so the fallback is only for a
 // standalone page (the kit's test page): in the panel it would cancel the frontend's pattern and buzz for a person who turned Vibrate off.
 // Must not: throw (a browser that refuses a vibration, a page with no `window`, a missing `navigator`), vibrate inside the companion app (it plays its own) or inside Home

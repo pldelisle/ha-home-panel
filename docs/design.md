@@ -145,7 +145,7 @@ value, so a second design language can redefine the set in one place. No rule wr
 - Durations that had no easing of their own are tokens too: `--motion-fade` and `--motion-fade-ms` (ease, 200 ms) are the cross-fade of a colour, a shadow and a
   state. A press is `--press-scale` (0.97, and so is a key or cell's `--press-scale-cell` and a tile's `--press-scale-tile`: every press dips the same 3 %; an icon's `--press-scale-icon` 0.86), what floats is `--elevation-1` (the switch's knob), `-2` (a menu) and
   `-3` (the toast), and the keyboard focus ring is `--focus-color`, `--focus-width`, `--focus-offset`.
-- **Nothing bounces but the switch's knob** (spec 43, GlassHome's rule): an easing is an exponential ease-out, a duration is on a short scale, and `--motion-sheet-spring`,
+- **Nothing bounces but the switch's knob** (spec 43): an easing is an exponential ease-out, a duration is on a short scale, and `--motion-sheet-spring`,
   `--motion-pop` and `--motion-overshoot` are kept as roles that read `--motion-standard`, so a rule that names one no longer overshoots. Under Reduce Motion the six short durations
   (`--motion-micro-ms`, `-state-ms`, `-expand-ms`, `-morph-ms`, `-hold-ms`, `--motion-sheet-slide-ms`) are `0ms`, set in one block of `tokens.css`; the rest of the motion keeps being
   handled where it is drawn. Material maps each new role to its own scale (`--motion-exit` is the effects fade, `--motion-morph` the spatial-default spring, the short durations the
@@ -183,8 +183,7 @@ value, so a second design language can redefine the set in one place. No rule wr
 ## Controls
 
 What a person touches inside a card (a switch, a slider, a segmented control, a button) is made of the same glass as the card and moves by one vocabulary. This is the foundation
-(spec 43, Controls 1, #768): the tokens, the well, the motion and the haptics; the controls that draw with them follow, one ticket each. The look and the feel follow GlassHome's open
-`ui` package and widget SDK (MIT, Copyright (c) 2026 GlassHome Labs): the values are read from them and written for this panel's tokens, and no file is copied. **Liquid Glass only:**
+(spec 43, Controls 1, #768): the tokens, the well, the motion and the haptics; the controls that draw with them follow, one ticket each. The values are written for this panel's tokens, and no file is copied. **Liquid Glass only:**
 Material (ADR 0037) keeps its own controls and takes the haptics.
 
 - **The well** is a control's empty part: a switch that is off, a slider's rail, a segmented control's track, a stepper's value. It is `class="sink"` (`src/ui/styles/glass.css`, under
@@ -206,7 +205,7 @@ Material (ADR 0037) keeps its own controls and takes the haptics.
 - **Haptics** (`src/ui/haptics.ts`): `haptic(kind)` with `selection`, `light`, `medium`, `heavy`, `success`, `warning` and `failure`. It fires Home Assistant's own `haptic` event on
   `window` (the frontend's `forwardHaptic` contract, which the companion apps on iOS and Android play, and which Home Assistant's own frontend handles by calling `navigator.vibrate` when the
   person's profile has Vibrate on). Only on a standalone page (the kit's test page: no `window.externalApp`, no `window.webkit.messageHandlers.externalBus` and no `home-assistant` element) does it call
-  `navigator.vibrate` itself, with 8 ms for `selection` and `light` and 20 ms for the rest; inside the panel that would cancel the frontend's pattern and buzz for a person who turned Vibrate off. It never throws, and Reduce Motion does not silence it: a haptic is not motion. A control asks for one at the moments GlassHome does (a switch flips, a segment changes, a
+  `navigator.vibrate` itself, with 8 ms for `selection` and `light` and 20 ms for the rest; inside the panel that would cancel the frontend's pattern and buzz for a person who turned Vibrate off. It never throws, and Reduce Motion does not silence it: a haptic is not motion. A control asks for one at these moments only (a switch flips, a segment changes, a
   slider crosses an end or a step, a tile's slide arms, a sheet's drag passes the point where it would close, and a confirmation's action fires), and never once per pointer event:
   `detent(from, to, {min, max, step})` (`src/ui/detent.ts`) says whether a move crossed a step boundary or reached an end, and the control asks only then (`hapticOnDetent` does both for a slider).
 - The control tokens are declared once on `.app` in `tokens.css` (the dark theme's `--control-well` and `--control-destructive` beside the glass values); a Material render of an element that

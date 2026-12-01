@@ -173,7 +173,7 @@
   --shape-segment-selected: 12px;
   /* a connected button group (Material's segmented control and range tabs): the corner where two buttons meet; its outer ends are --shape-pill */
   --shape-group-inner: 12px;
-  /* easings, GlassHome's ease-out vocabulary (spec 43, docs/design.md "Controls"): nothing bounces but the switch's knob. `--motion-standard` is something arriving
+  /* easings, the ease-out vocabulary (spec 43, docs/design.md "Controls"): nothing bounces but the switch's knob. `--motion-standard` is something arriving
      or growing (a press, an entrance, a fill); `--motion-exit` something leaving or shrinking; `--motion-morph` a sheet growing out of a tile or sliding up;
      `--motion-spring` the switch's knob, the one overshoot; the other three springs of before are the standard curve now, kept as roles for the rules that read them */
   --motion-standard: cubic-bezier(0.16, 1, 0.3, 1);
@@ -183,7 +183,7 @@
   --motion-sheet-spring: var(--motion-standard);
   --motion-pop: var(--motion-standard);
   --motion-overshoot: var(--motion-standard);
-  /* the durations that go with them, in ms: GlassHome's short scale first (a hover or a border, a tone or a chip swapping, a segment's thumb or a knob growing,
+  /* the durations that go with them, in ms: the short scale first (a hover or a border, a tone or a chip swapping, a segment's thumb or a knob growing,
      a shape becoming another, the fill of a hold, a phone's sheet sliding up), then the panel's own; Reduce Motion zeroes the short scale (below) */
   --motion-micro-ms: 120ms;
   --motion-state-ms: 160ms;
@@ -589,7 +589,7 @@
   --focus-color: var(--focus, var(--c-home));
   --focus-width: 3px;
 }
-/* Reduce Motion (spec 43): GlassHome's short scale is zeroed in this one place, in both designs, so a rule that reads one of these durations changes at once; the
+/* Reduce Motion (spec 43): the short scale is zeroed in this one place, in both designs, so a rule that reads one of these durations changes at once; the
    springs and the panel's own durations are handled where they are drawn (sheet.css, common.css) */
 @media (prefers-reduced-motion: reduce) {
   .app,

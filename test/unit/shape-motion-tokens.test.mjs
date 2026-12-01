@@ -126,10 +126,10 @@ test('the focus ring and what floats are tokens: no literal focus outline, no li
   ).toEqual([]);
 });
 
-// Spec 43, Controls 1 (#768): GlassHome's ease-out vocabulary. Every value is the ticket's, written once in tokens.css; Material maps the new roles to its own scale.
+// Spec 43, Controls 1 (#768): the ease-out vocabulary. Every value is the ticket's, written once in tokens.css; Material maps the new roles to its own scale.
 const declaredIn = (css, name) => css.match(new RegExp(`^\\s*${name}:\\s*([^;]+);`, 'm'))?.[1].trim();
 
-describe("GlassHome's ease-out motion vocabulary (spec 43)", () => {
+describe('the ease-out motion vocabulary (spec 43)', () => {
   const tokens = stripComments(readFileSync(join(ROOT, TOKENS), 'utf8'));
   const material = (tokens.match(MATERIAL_BLOCK) ?? []).join('\n');
   const apple = tokens.replace(REDUCE_MOTION_BLOCK, '').replace(MATERIAL_BLOCK, '');
