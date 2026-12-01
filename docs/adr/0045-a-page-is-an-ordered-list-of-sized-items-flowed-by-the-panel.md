@@ -22,6 +22,7 @@ The panel decides where everything goes: Home's blocks are placed by its pane's 
 - A tile cannot be put "in that corner", and a large tile can leave a gap at the end of a row, because the next item does not jump back to fill it. The editor shows the gap rather than hiding it.
 - A new page is a default list and nothing else, and a new kind of item is a registry entry that declares its sizes.
 - The saved shape is small (keys and sizes), so it can be validated at the edge and a bad value dropped without harm.
+- A room view with a saved layout loses its subject headings, which narrows ADR 0039's grouping by subject to the room's default.
 - Going to a free grid later would be a new decision and a migration, since a list carries no coordinates.
 
 ## Read

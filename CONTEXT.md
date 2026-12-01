@@ -26,7 +26,7 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Custom page** — A page an admin adds from the dock in edit mode, with a name and an icon, filled from the library; a dock section like any other, for every screen of the house, up to eight (`page:<id>`). Avoid: dashboard, view.
 
-**Room view** — What a room shows: every tile the panel has for one Home Assistant area, grouped by subject (Lights first), under the room's name and icon. Home's room cards show it, and so does a row of the dock's Rooms sheet on the tablet, of the More sheet on the phone and of Home's chips under Material; the `tab` setting is then `room:<area_id>` (ADR 0039, ADR 0043). A subject takes part through its descriptor's `room` part. Avoid: room page, area tab (a room's own light sheet is a Sheet, and the Lights tab's tile is a Tile).
+**Room view** — What a room shows: every tile the panel has for one Home Assistant area, grouped by subject (Lights first; once an admin saves a layout for it, in that layout's order without the subject headings, spec 40), under the room's name and icon. Home's room cards show it, and so does a row of the dock's Rooms sheet on the tablet, of the More sheet on the phone and of Home's chips under Material; the `tab` setting is then `room:<area_id>` (ADR 0039, ADR 0043). A subject takes part through its descriptor's `room` part. Avoid: room page, area tab (a room's own light sheet is a Sheet, and the Lights tab's tile is a Tile).
 
 **Pane header** — The block a pane opens with: a badge in the subject's colour, the title, a line under it and, on Lights, the Arrange buttons; the kit's `<hp-pane-header>`, with the line and the buttons as slotted nodes its pane fills. The summary panes' header (Climate, Weather, Car, Energy, Air) shows on the phone only, since a tablet's pane opens on a detail with its own; Home's shows on a tablet only.
 
@@ -70,7 +70,7 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Idle clock** — The big clock shown after 5 minutes without a touch on a wall tablet, or by "Sleep now" in the settings; the smart stack sits beside it, or under it on a portrait screen.
 
-**Arrange** — The act of editing a page in edit mode: ordering its items, sizing them, removing them and adding them from the library, as an admin, for every screen of the house. No longer the Lights tab's own button: the Lights tab is a page now, and its Arrange button enters edit mode; its order is saved as a layout, and Reset this page returns to the order by area.
+**Arrange** — The act of editing a page in edit mode: ordering its items, sizing them, removing them and adding them from the library, as an admin, for every screen of the house. Until spec 40 reaches Lights, Arrange is still the Lights tab's own button; then the Lights tab becomes a page, its Arrange button enters edit mode, its order is saved as a layout, and Reset this page returns to the order by area.
 
 **Linked rooms** — Two rooms whose switch, brightness and colour move together, still drawn as two ordinary tiles that sit side by side and move as one in edit mode; an admin picks the partner under "Linked with" in the room's sheet. Avoid: linked cards.
 
