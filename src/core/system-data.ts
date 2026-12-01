@@ -2,7 +2,7 @@
 // Pattern: parse, don't validate (King, 2019) and tolerant reader (Fowler), with superstruct as `src/core/config.ts` does (ADR 0015); spec 40, "The layout model" and "Saving".
 // A bad leaf is dropped and the rest kept; a key this panel does not know stays as it is, for an older or newer panel on another screen that wrote it.
 // Must not: throw, mutate its argument, touch the DOM or a global, remove `light_order` (an older panel still reads it), or import outside `src/core/`.
-import {enums, is, object, size, string, type Infer} from 'superstruct';
+import {is, size, string, type, type Infer} from 'superstruct';
 import type {PanelSystemData} from './ha.ts';
 import {pickSaved, type Item, type LayoutClass, type PageId, type SavedLayout} from './layout.ts';
 
@@ -12,8 +12,9 @@ const CLASSES: readonly LayoutClass[] = ['phone', 'tablet', 'wide'];
 export const MAX_PAGES = 8;
 export const MAX_PAGE_NAME = 24;
 
-const ItemStruct = object({key: size(string(), 1, Infinity), size: enums(['s', 'w', 'l', 'row'])});
-const PageStruct = object({id: size(string(), 1, Infinity), name: string(), icon: size(string(), 1, Infinity)});
+// `type` lets a field of a later version through; the size is any text, and `resolveLayout` gives a size the kind does not allow its default
+const ItemStruct = type({key: size(string(), 1, Infinity), size: size(string(), 1, Infinity)});
+const PageStruct = type({id: size(string(), 1, Infinity), name: string(), icon: size(string(), 1, Infinity)});
 
 type PageEntry = Infer<typeof PageStruct>;
 
@@ -53,7 +54,7 @@ function parsePages(raw: unknown): PageEntry[] | null {
   const pages: PageEntry[] = [];
   for (const entry of raw) {
     if (!is(entry, PageStruct) || seen.has(entry.id)) continue;
-    const name = entry.name.trim().slice(0, MAX_PAGE_NAME);
+    const name = Array.from(entry.name.trim()).slice(0, MAX_PAGE_NAME).join('').trimEnd();
     if (!name) continue;
     seen.add(entry.id);
     pages.push({id: entry.id, name, icon: entry.icon});
@@ -90,6 +91,7 @@ export function lightsLayout(data: PanelSystemData | null | undefined, cls: Layo
 
 /**
  * The patch that saves `layout` for a page and class, to give to `SystemDataController.set` (it merges one level deep, so the whole `layouts` is here).
+ * Give it the RAW value (`SystemDataController.value`), not the parsed one: the other pages and classes a newer panel wrote are copied as they are.
  * It names nothing else, so `light_order` and the keys of another version stay as they are.
  */
 export function withLayout(

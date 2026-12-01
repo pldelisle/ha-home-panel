@@ -56,7 +56,8 @@ describe('parseSystemData', () => {
       ['no key', {size: 's'}],
       ['a key that is not text', {key: 4, size: 's'}],
       ['an empty key', {key: '', size: 's'}],
-      ['a size that does not exist', {key: 'b', size: 'xl'}],
+      ['a size that is not text', {key: 'b', size: 4}],
+      ['an empty size', {key: 'b', size: ''}],
       ['no size', {key: 'b'}],
       ['null', null],
       ['text', 'b'],
@@ -77,6 +78,11 @@ describe('parseSystemData', () => {
       expect(of('a')).toEqual([]);
       expect(of(undefined)).toEqual([]);
     });
+  });
+
+  test('an item of a size this panel does not know is kept, for resolveLayout to default', () => {
+    const raw = {layouts: {home: {phone: {items: [{key: 'a', size: 'xl', extra: 1}], hidden: []}}}};
+    expect(parseSystemData(raw).layouts?.home?.phone?.items).toEqual([{key: 'a', size: 'xl'}]);
   });
 
   describe('dock', () => {
@@ -118,6 +124,17 @@ describe('parseSystemData', () => {
         ],
       }).pages;
       expect(pages?.map(p => p.name)).toEqual(['Guests', 'x'.repeat(24)]);
+    });
+
+    test('a page name is cut by characters, so an emoji is not split, and the cut leaves no trailing space', () => {
+      const name = `${'a'.repeat(23)} ${'\u{1F600}'.repeat(3)}`;
+      const pages = parseSystemData({
+        pages: [
+          {id: 'a', name, icon: 'i'},
+          {id: 'b', name: '\u{1F600}'.repeat(30), icon: 'i'},
+        ],
+      }).pages;
+      expect(pages?.map(p => p.name)).toEqual(['a'.repeat(23), '\u{1F600}'.repeat(24)]);
     });
 
     test('pages are cut to eight, counting the good ones only', () => {
@@ -201,6 +218,29 @@ describe('lightsLayout', () => {
     expect(lightsLayout({...saved('tablet', layout('light:z')), light_order: ['a']}, 'phone')).toEqual(
       layout('light:a'),
     );
+  });
+});
+
+describe('a save does not lose what a newer panel wrote', () => {
+  test('a patch merged into the raw value keeps an unknown class, an unknown item field and a ninth page', () => {
+    const raw = {
+      light_order: ['a'],
+      layouts: {
+        home: {phone: {items: [{key: 'x', size: 's', note: 'later'}], hidden: []}, xl: {items: [], hidden: []}},
+        'page:z': {tablet: layout('t')},
+      },
+      pages: Array.from({length: 9}, (_, i) => ({id: `p${i}`, name: `P${i}`, icon: 'i'})),
+    } as unknown as PanelSystemData;
+    const copy = structuredClone(raw);
+    const l = layout('light:b');
+    const written = {
+      ...raw,
+      ...{light_order: ['b', 'a']},
+      ...withLayout(raw, 'lights', 'phone', l),
+    } as unknown as typeof copy;
+    expect(written.pages).toEqual(copy.pages);
+    expect(written.layouts).toEqual({...copy.layouts, lights: {phone: l}});
+    expect(raw).toEqual(copy);
   });
 });
 

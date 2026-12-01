@@ -1,6 +1,7 @@
 // SystemDataController at the controller seam (ADR 0005): a fake API, a fake store and a fake host; no Lit element is mounted in Node.
 import {describe, expect, test, vi} from 'vitest';
 import type {PanelSystemData} from '../../../src/core/ha.ts';
+import {withLayout} from '../../../src/core/system-data.ts';
 import {SystemDataController} from '../../../src/ui/controllers/system-data.ts';
 
 /** An API whose reads are held until a test answers them, and whose writes succeed unless `refuse` is set. */
@@ -36,6 +37,25 @@ function setup(initial: PanelSystemData | null = {light_order: ['office']}) {
 }
 
 describe('SystemDataController', () => {
+  test("reads parsed, but a save writes the raw value back with the patch, so a newer panel's keys survive", async () => {
+    const raw = {
+      light_order: ['a'],
+      layouts: {
+        home: {phone: {items: [{key: 'x', size: 's', note: 'later'}], hidden: []}, xl: {items: [], hidden: []}},
+      },
+      pages: Array.from({length: 9}, (_, i) => ({id: `p${i}`, name: `P${i}`, icon: 'i'})),
+    } as unknown as PanelSystemData;
+    const copy = structuredClone(raw);
+    const {controller, writes, answer} = setup(raw);
+    controller.hostConnected();
+    await answer();
+    expect(controller.parsed.pages).toHaveLength(8);
+    expect(controller.parsed.layouts?.home).toEqual({phone: {items: [{key: 'x', size: 's'}], hidden: []}});
+    const layout = {items: [{key: 'light:a', size: 's' as const}], hidden: []};
+    await controller.set({light_order: ['b'], ...withLayout(controller.value, 'lights', 'phone', layout)});
+    expect(writes[0][1]).toEqual({...copy, light_order: ['b'], layouts: {...copy.layouts, lights: {phone: layout}}});
+  });
+
   test('registers with its host and reads once per generation, the same under every config', async () => {
     const {controller, api, host, state, answer} = setup();
     expect(host.addController).toHaveBeenCalledWith(controller);

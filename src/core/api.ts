@@ -18,7 +18,6 @@ import type {
 } from './ha.ts';
 import type {PanelHass} from './hass.ts';
 import type {PanelStore} from './store.ts';
-import {parseSystemData} from './system-data.ts';
 
 /** The unit every energy statistic is asked in, which `statistics` below sets in its `units` (the test of record-fixture pins the two together): a meter that counts in Wh in the house still arrives in kWh. */
 export const METER_UNIT = 'kWh';
@@ -107,6 +106,7 @@ export interface PanelApi {
   /**
    * What is stored under the key, or null when nothing is. System data does not depend on the panel's config, so a
    * caller that reads it for that reason passes `{stale: false}` and gets the reply whatever the config did meanwhile.
+   * It is the RAW value, so a save can write back what a newer panel put there; read it through `parseSystemData`.
    */
   getSystemData(key: string, options?: ReadOptions): Promise<PanelSystemData | null>;
   setSystemData(key: string, value: PanelSystemData): Promise<void>;
@@ -288,7 +288,7 @@ export function createApi(store: PanelStore): PanelApi {
     getSystemData(key, options) {
       return read<Wire<{value?: PanelSystemData | null}>, PanelSystemData | null>(
         {type: 'frontend/get_system_data', key},
-        wire => (wire?.value == null ? null : parseSystemData(wire.value)),
+        wire => wire?.value ?? null,
         options,
       );
     },

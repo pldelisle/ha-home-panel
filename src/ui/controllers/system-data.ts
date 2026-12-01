@@ -7,6 +7,7 @@ import type {ReactiveController, ReactiveControllerHost} from 'lit';
 import type {PanelApi} from '../../core/api.ts';
 import type {PanelSystemData} from '../../core/ha.ts';
 import type {PanelStore} from '../../core/store.ts';
+import {parseSystemData} from '../../core/system-data.ts';
 
 /** What the controller needs of its host: Lit's, and whether the pane is shown (another screen may have rearranged while it was not). */
 export type SystemDataHost = ReactiveControllerHost & {active: boolean};
@@ -18,8 +19,16 @@ export interface SystemDataDeps {
 }
 
 export class SystemDataController implements ReactiveController {
-  /** The key's value; null until the first reply, and when Home Assistant has none. */
+  /** The key's raw value, as Home Assistant has it (what a save merges into, so a newer panel's keys survive); null until the first reply, and when it has none. */
   value: PanelSystemData | null = null;
+  private parsedOf: {from: PanelSystemData | null; data: PanelSystemData} | null = null;
+
+  /** The value as this panel reads it: tolerant-parsed, empty when there is none. Read it; write through `set`. */
+  get parsed(): PanelSystemData {
+    if (!this.parsedOf || this.parsedOf.from !== this.value)
+      this.parsedOf = {from: this.value, data: parseSystemData(this.value)};
+    return this.parsedOf.data;
+  }
   /** The generation of the config the value was read under, and whether the host was shown then: a change of either reads again. */
   private generation = -1;
   private shown = false;
