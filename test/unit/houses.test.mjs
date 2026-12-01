@@ -326,9 +326,9 @@ describe('the devices of every kind', () => {
       new Date(REFERENCE_MS + 6 * 60e3).toISOString(),
     );
     const batteries = ofClass(hass, 'sensor', 'battery').map(id => Number(hass.states[id].state));
-    expect(batteries).toHaveLength(4);
+    expect(batteries).toHaveLength(5);
     expect(batteries.filter(level => level <= 20)).toEqual([12]);
-    expect(ofClass(hass, 'binary_sensor', 'moisture').map(id => hass.states[id].state)).toEqual(['on', 'off']);
+    expect(ofClass(hass, 'binary_sensor', 'moisture').map(id => hass.states[id].state)).toEqual(['off', 'off']);
     expect(ofDomain(hass, 'calendar')).toEqual(['calendar.family', 'calendar.recycling']);
     expect(ofDomain(hass, 'todo')).toEqual(['todo.shopping_list', 'todo.chores']);
     for (const domain of KINDS.filter(d => !['calendar', 'todo'].includes(d)))

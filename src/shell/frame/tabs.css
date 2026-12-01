@@ -442,9 +442,9 @@
   outline: none;
 }
 /* a section that says something needs a look now (an alarm going off, spec 31): its entry, and More on a phone when the section is under it,
-   take the alarm's red ring and glow; the entry's name says it too (`aria-label`), so the colour never carries it alone */
+   take the alarm's red ring and glow, and its label the text red (`--crit`, which reads at 4.5:1 on Material's surface where the glow's does not); the entry's name says it too (`aria-label`), so the colour never carries it alone */
 .rail .rtabs .rtab[data-alert] {
-  color: var(--tile-glow-bad);
+  color: var(--crit);
   box-shadow:
     0 0 0 2px var(--tile-glow-bad),
     0 0 18px var(--tile-glow-bad);

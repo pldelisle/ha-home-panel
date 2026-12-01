@@ -19,10 +19,13 @@ describe('liveIds', () => {
     });
     const inputs = readLive(states, registriesOf(fullHouse), store.config, store.names, NOW);
     const sensors = new Set(inputs.sensors.map(sensor => sensor.id));
+    const leaks = new Set(inputs.leaks.map(leak => leak.id));
     // the door and motion sensors are found by walking every binary sensor, and their light level is read for Security,
     // not for a check: neither is a read the pill must follow
     const read = [...asked].filter(
-      id => !(id.startsWith('binary_sensor.') && !sensors.has(id)) && !inputs.sensors.some(s => s.illuminanceId === id),
+      id =>
+        !(id.startsWith('binary_sensor.') && !sensors.has(id) && !leaks.has(id)) &&
+        !inputs.sensors.some(s => s.illuminanceId === id),
     );
     const ids = liveIds(store);
     expect(new Set(ids).size).toBe(ids.length);

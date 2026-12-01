@@ -64,8 +64,8 @@ export interface FeatureDescriptor {
   /** Whether the tab is shown; absent means always. */
   available?: (env: FeatureEnv) => boolean;
   /**
-   * What needs a look now, in words ("Alarm triggered"), or null: the section's navigation entry takes the attention glow and says it to a screen
-   * reader. Absent means never (spec 31: an alarm going off).
+   * What needs a look now, in words ("Alarm triggered", "Water leak"), or null: the section's navigation entry takes the attention glow and says it to a screen
+   * reader. Absent means never (spec 31: an alarm going off, a leak).
    */
   alert?: (env: FeatureEnv) => string | null;
   /** The word under the section in More; absent or null means none. */

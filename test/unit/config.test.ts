@@ -276,3 +276,12 @@ test('discovery reads a friendly name as the old resolver did: through String(),
   const room = resolveConfig({}, Object.fromEntries([st('climate.z', {friendly_name: ['Bedroom']})])).rooms;
   expect(room.map(r => r.icon)).toStrictEqual(['bed']);
 });
+
+test('devices.battery_low is the percent a battery is low at: 20 by default, and 0 or 100 fall back to it', () => {
+  expect(resolveConfig({}).devices.batteryLow).toBe(20);
+  expect(resolveConfig({devices: {battery_low: 35}}).devices.batteryLow).toBe(35);
+  expect(resolveConfig({devices: {battery_low: 1}}).devices.batteryLow).toBe(1);
+  expect(resolveConfig({devices: {battery_low: 99}}).devices.batteryLow).toBe(99);
+  expect(resolveConfig({devices: {battery_low: 0}}).devices.batteryLow).toBe(20);
+  expect(resolveConfig({devices: {battery_low: 100}}).devices.batteryLow).toBe(20);
+});

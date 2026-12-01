@@ -4,6 +4,7 @@ import {
   devicesAreas,
   devicesCovers,
   devicesFans,
+  devicesPins,
   devicesHumidifiers,
   devicesSwitches,
   devicesValves,
@@ -21,7 +22,7 @@ import {
   roomWaterHeaters,
 } from '../../../../src/features/devices/inputs.ts';
 import {calendarTile, readToday} from '../../../../src/devices/calendars.ts';
-import {FULL_CFG} from '../../../e2e/houses.ts';
+import {FULL_CFG, PINS_CFG} from '../../../e2e/houses.ts';
 import {entity} from '../../fake-hass.ts';
 import {fullHouse, houseOf, NOW, storeOf} from '../media/support.ts';
 
@@ -69,8 +70,39 @@ describe('the Devices subject’s covers', () => {
       devicesWaterHeaters(unheard),
       devicesValves(unheard),
       devicesTimers(unheard),
+      devicesPins(unheard),
       devicesAreas(unheard),
-    ]).toEqual([[], [], [], [], [], [], [], [], []]);
+    ]).toEqual([[], [], [], [], [], [], [], [], [], []]);
+  });
+});
+
+describe('the Devices subject’s pinned sensors', () => {
+  const store = storeOf(fullHouse, PINS_CFG);
+
+  test('every pin with its room, and the office, which has pins and devices, listed once', () => {
+    expect(devicesPins(store).map(p => [p.id, p.areaId])).toEqual([
+      ['sensor.house_power', null],
+      ['sensor.charger_status', null],
+      ['sensor.water_heater_temperature', 'office'],
+      ['sensor.fordpass_test_elvehplug', 'office'],
+    ]);
+    expect(devicesAreas(store)).toEqual(['living_room', 'bedroom', 'kitchen', 'office', 'garage']);
+  });
+
+  test('a pin in a room nothing else has tiles in makes it a room of the subject', () => {
+    const attic = storeOf(
+      houseOf([], [entity('sensor.house_power', '1', {unit_of_measurement: 'W'})], {attic: 'Attic'}),
+      {
+        ...FULL_CFG,
+        pins: [{entity: 'sensor.house_power', room: 'attic'}],
+      },
+    );
+    expect(devicesAreas(attic)).toEqual(['attic']);
+  });
+
+  test('a pin in a room the house does not have makes no room: it is Home’s', () => {
+    const nowhere = storeOf(fullHouse, {...FULL_CFG, pins: [{entity: 'sensor.house_power', room: 'nowhere'}]});
+    expect(devicesAreas(nowhere)).toEqual(['living_room', 'bedroom', 'kitchen', 'office', 'garage']);
   });
 });
 

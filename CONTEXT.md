@@ -60,6 +60,8 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Split light areas** — The areas listed under `split_light_areas`, which show one card per light group instead of one card for the whole area.
 
+**Pin** — A sensor named under `pins` in the config and shown as a figure tile, with its name, value and unit, on Home or in the room its `room` names; a numeric sensor with statistics adds a 24-hour sparkline. A pin does not claim its sensor: a subject that shows it as well shows it twice, by choice.
+
 **Auto** — The switch in a room's sheet that hands the room to Adaptive Lighting's schedule; moving a slider by hand takes the room off Auto until it is turned on again.
 
 **Night** — The switch in a room's sheet for Adaptive Lighting's sleep mode; turning Night on turns Auto on, turning Auto off ends Night, and moving a slider by hand ends Night.
