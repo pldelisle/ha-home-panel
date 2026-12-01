@@ -590,7 +590,7 @@ test.describe('sizes and the menu', () => {
     );
   });
 
-  test('all by keyboard: Enter on an item opens its menu, the arrows go through the entries, Enter moves it, Escape closes only the menu', async ({
+  test('all by keyboard: Enter or Space on an item opens its menu, the arrows go through the entries, Enter moves it, Escape closes only the menu, and the focus returns to the item', async ({
     house,
   }) => {
     await house.tab('home');
@@ -612,8 +612,20 @@ test.describe('sizes and the menu', () => {
     const moved = [...before];
     moved.splice(at - 1, 0, ...moved.splice(at, 1));
     await expect.poll(() => keys(house)).toEqual(moved);
-    await expect(menuButton(house, 'card:people')).toBeFocused();
-    // a menu opens from its button with the arrow, and Escape closes it, hands the focus back and leaves edit mode where it was
+    // asked from the item, a choice gives the focus back to the item
+    await expect(people).toBeFocused();
+    // Space opens it too, and Escape closes only the menu: the focus is the item's again and edit mode goes on
+    await house.page.keyboard.press('Space');
+    await expect(list).toBeVisible();
+    // the menu has taken the focus, and the entry is not pressed by the key coming up
+    await expect(list.locator(':focus')).toHaveCount(1);
+    expect(await keys(house)).toEqual(moved);
+    await house.page.keyboard.press('Escape');
+    await expect(list).toBeHidden();
+    await expect(people).toBeFocused();
+    await expect(pane(house)).toHaveAttribute('editing');
+    // from its button the menu opens with the arrow, Home and End go to the ends, and Escape gives the focus back to the button
+    await menuButton(house, 'card:people').focus();
     await house.page.keyboard.press('ArrowDown');
     await expect(list).toBeVisible();
     await house.page.keyboard.press('End');
@@ -630,6 +642,20 @@ test.describe('sizes and the menu', () => {
     // and Escape with no menu open leaves, as before
     await house.page.keyboard.press('Escape');
     await expect(pane(house)).not.toHaveAttribute('editing');
+  });
+
+  test('the menu button is the controls\u2019 one tab stop: the size handle is out of the tab order, the menu has every size', async ({
+    house,
+  }) => {
+    await house.tab('home');
+    await enter(house);
+    await expect(handle(house, 'card:people')).toHaveAttribute('tabindex', '-1');
+    await expect(menuButton(house, 'card:people')).not.toHaveAttribute('tabindex');
+    // the menu button comes first in its item's controls
+    const order = await controls(house, 'card:people').evaluate(box =>
+      [...box.querySelectorAll('button.btn')].map(b => b.className),
+    );
+    expect(order[0]).toContain('menu-btn');
   });
 
   test('the controls step aside while an item is lifted, and a drop puts them back', async ({house}) => {

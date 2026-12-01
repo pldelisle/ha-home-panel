@@ -41,7 +41,7 @@ export const en = {
   'arrange.resize': 'Change the size of {name}, now {size}',
   'arrange.moveEarlier': 'Move earlier',
   'arrange.moveLater': 'Move later',
-  'arrange.remove': 'Remove',
+  'arrange.menu.remove': 'Remove',
   // the phone's "Coming up" list on the Home pane (src/shell/upcoming.ts, #267)
   'home.upcoming.sunset': 'Sunset · theme turns dark',
   'home.upcoming.sunrise': 'Sunrise · every light off, night modes off',

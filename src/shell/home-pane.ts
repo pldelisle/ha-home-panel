@@ -63,6 +63,15 @@ const HEADING_KEY = 'heading:rooms';
 const FLIP_MS = 240;
 const FLIP_WAIT_MS = 1_000;
 
+/** An item's box in the grid, in pixels, as the layout has it (a wobble or a slide does not move it). */
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const boxOf = (el: HTMLElement): Box => ({x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight});
+
 export class HomePane extends LitElement {
   static override properties = {
     active: {type: Boolean, reflect: true},
@@ -120,9 +129,7 @@ export class HomePane extends LitElement {
   // the item the hand is on: the one lifted by a finger, or the one an arrow key was pressed on
   private grabbed: string | undefined;
   // where each item stood before an action that reflows the grid (a resize, a move from the menu), and until when the slide may still start: the grid reflows on the next draw
-  private flipFrom: {rects: Map<string, DOMRect>; until: number} | null = null;
-  // what the overlay was last given, so a draw that changes nothing for it does not draw it again
-  private controlsSeen = '';
+  private flipFrom: {boxes: Map<string, Box>; until: number} | null = null;
 
   constructor() {
     super();
@@ -238,10 +245,8 @@ export class HomePane extends LitElement {
   // The controls of every item, one overlay over the grid, while the page is edited; it steps aside while a finger holds an item.
   private renderControls(env: FeatureEnv) {
     if (!this.editing) return nothing;
-    const items = this.controlsOf(env);
-    this.controlsSeen = JSON.stringify(items);
     return html`<hp-item-controls
-      .items=${items}
+      .items=${this.controlsOf(env)}
       .labels=${this.controlLabels}
       ?hidden=${this.reorder.lifted !== null}
       @item-control=${this.onItemControl}
@@ -297,26 +302,20 @@ export class HomePane extends LitElement {
 
   // ---- sizes and the menu ----
 
-  // The overlay's items: each one drawn, with its names, its size and the sizes its kind allows, and whether it can go earlier or later among those drawn.
+  // The overlay's items: each one of the layout, with its names, its size and the sizes its kind allows. Which of them are drawn, and so whether one can go earlier or later, the overlay sees for itself.
   private controlsOf(env: FeatureEnv): ItemControl[] {
     const {t} = this.storeController.store;
-    const shown = this.shownKeys();
-    return this.layoutOf(env, this.layoutClass)
-      .items.filter(item => shown.includes(item.key))
-      .map(item => {
-        const name = itemName(item.key, env);
-        const at = shown.indexOf(item.key);
-        return {
-          key: item.key,
-          menuLabel: t('arrange.itemMenu', {name}),
-          resizeLabel: t('arrange.resize', {name, size: t(`arrange.size.${item.size}`)}),
-          size: item.size,
-          sizes: itemKind(item.key, env)?.sizes ?? [item.size],
-          canEarlier: at > 0,
-          canLater: at < shown.length - 1,
-          canRemove: false,
-        };
-      });
+    return this.layoutOf(env, this.layoutClass).items.map(item => {
+      const name = itemName(item.key, env);
+      return {
+        key: item.key,
+        menuLabel: t('arrange.itemMenu', {name}),
+        resizeLabel: t('arrange.resize', {name, size: t(`arrange.size.${item.size}`)}),
+        size: item.size,
+        sizes: itemKind(item.key, env)?.sizes ?? [item.size],
+        canRemove: false,
+      };
+    });
   }
 
   private get controlLabels(): ItemControlLabels {
@@ -324,7 +323,7 @@ export class HomePane extends LitElement {
     return {
       earlier: t('arrange.moveEarlier'),
       later: t('arrange.moveLater'),
-      remove: t('arrange.remove'),
+      remove: t('arrange.menu.remove'),
       sizes: {s: t('arrange.size.s'), w: t('arrange.size.w'), l: t('arrange.size.l'), row: t('arrange.size.row')},
     };
   }
@@ -344,7 +343,7 @@ export class HomePane extends LitElement {
   };
 
   // An item at another size: saved for every screen like a drop, and said ("Thermostat, wide").
-  private onResize(key: string, to?: string): void {
+  private onResize(key: string, to?: Size): void {
     const {env} = this;
     if (!env || !this.editing) return;
     const cls = this.layoutClass;
@@ -352,7 +351,7 @@ export class HomePane extends LitElement {
     const kind = itemKind(key, env);
     const current = items.find(item => item.key === key);
     if (!kind || !current) return;
-    const size = kind.sizes.includes(to as Size) ? (to as Size) : nextSize(kind.sizes, current.size);
+    const size = to && kind.sizes.includes(to) ? to : nextSize(kind.sizes, current.size);
     if (size === current.size) return;
     this.rememberPlaces();
     void this.save(resize(materialise(defaults, saved, keepingSaved(known, saved)), key, size), cls);
@@ -366,14 +365,14 @@ export class HomePane extends LitElement {
 
   // The items' places before the grid reflows, for the slide that follows the draw.
   private rememberPlaces(): void {
-    const rects = new Map<string, DOMRect>();
+    const boxes = new Map<string, Box>();
     for (const el of this.querySelectorAll<HTMLElement>('#hhome > [data-key]:not([hidden])'))
-      rects.set(el.dataset.key!, el.getBoundingClientRect());
-    this.flipFrom = {rects, until: Date.now() + FLIP_WAIT_MS};
+      boxes.set(el.dataset.key!, boxOf(el));
+    this.flipFrom = {boxes, until: Date.now() + FLIP_WAIT_MS};
   }
 
-  // The grid has reflowed: each item that stands elsewhere or at another size slides (and grows or shrinks) from where it was. The layout may change on a later draw than the action's, so the places are kept
-  // until something moved or a second has passed. Reduce Motion: the grid just reflows.
+  // The grid has reflowed: each item that stands elsewhere or at another size slides (and grows or shrinks) from where it was, measured in the grid's own pixels as the layout has it. The layout may change
+  // on a later draw than the action's, so the places are kept until something moved or a second has passed. The controls are gone while the items slide. Reduce Motion: the grid just reflows.
   private slide(): void {
     const from = this.flipFrom;
     if (!from) return;
@@ -381,26 +380,34 @@ export class HomePane extends LitElement {
       this.flipFrom = null;
       return;
     }
-    let moved = false;
+    const slides: Animation[] = [];
     for (const el of this.querySelectorAll<HTMLElement>('#hhome > [data-key]:not([hidden])')) {
-      const before = from.rects.get(el.dataset.key!);
+      const before = from.boxes.get(el.dataset.key!);
       if (!before) continue;
-      const now = el.getBoundingClientRect();
-      const dx = before.left - now.left;
-      const dy = before.top - now.top;
-      const sx = before.width / now.width;
-      const sy = before.height / now.height;
+      const now = boxOf(el);
+      const dx = before.x - now.x;
+      const dy = before.y - now.y;
+      const sx = before.w / now.w;
+      const sy = before.h / now.h;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) continue;
-      moved = true;
-      el.animate(
-        [
-          {transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`},
-          {transformOrigin: '0 0', transform: 'none'},
-        ],
-        {duration: FLIP_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'},
+      slides.push(
+        el.animate(
+          [
+            {transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`},
+            {transformOrigin: '0 0', transform: 'none'},
+          ],
+          {duration: FLIP_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'},
+        ),
       );
     }
-    if (moved) this.flipFrom = null;
+    if (slides.length === 0) return;
+    this.flipFrom = null;
+    const controls = this.querySelector('hp-item-controls');
+    if (!controls) return;
+    controls.sliding = true;
+    void Promise.allSettled(slides.map(slide => slide.finished)).then(() => {
+      controls.sliding = false;
+    });
   }
 
   // Writes the layout (the raw value is what a save merges into, so another page's or a newer panel's keys stay); a refusal puts the old one back and says why, until dismissed. Never rejects.
@@ -426,13 +433,23 @@ export class HomePane extends LitElement {
       .composedPath()
       .find((n): n is HTMLElement => n instanceof HTMLElement && n.parentElement === e.currentTarget);
     this.grabbed = unit && this.unitKey(unit);
-    // Enter or Space on an item opens its menu, so that the menu is a key from the item and not a Tab through every item first
+    // Enter or Space on an item opens its menu, so that the menu is a key from the item and not a Tab through every item first. Space opens it when the key is let go (`onKeyUp`): opened on the press, the
+    // release would press the entry that took the focus.
     if ((e.key === 'Enter' || e.key === ' ') && this.editing && unit && this.grabbed && e.composedPath()[0] === unit) {
       e.preventDefault();
-      this.querySelector('hp-item-controls')?.openMenu(this.grabbed);
+      if (e.key === 'Enter') this.querySelector('hp-item-controls')?.openMenu(this.grabbed, unit);
       return;
     }
     this.reorder.onKeyDown(e);
+  };
+
+  private readonly onKeyUp = (e: KeyboardEvent): void => {
+    const item = e.composedPath()[0];
+    const key = item instanceof HTMLElement && item.parentElement === e.currentTarget ? this.unitKey(item) : undefined;
+    if (e.key === ' ' && this.editing && key !== undefined) {
+      e.preventDefault();
+      this.querySelector('hp-item-controls')?.openMenu(key, item as HTMLElement);
+    }
   };
 
   private readonly onPointerUp = (e: PointerEvent): void => {
@@ -490,12 +507,6 @@ export class HomePane extends LitElement {
   protected override updated(): void {
     this.markUnits();
     this.slide();
-    // what the overlay shows (which items are drawn, so which can go earlier or later) depends on the cards that have since said they have nothing: a draw it was not given
-    if (this.editing && this.env && this.controlsSeen !== this.controlsKey(this.env)) this.requestUpdate();
-  }
-
-  private controlsKey(env: FeatureEnv): string {
-    return JSON.stringify(this.controlsOf(env));
   }
 
   protected override render() {
@@ -515,6 +526,7 @@ export class HomePane extends LitElement {
               @pointerup=${this.onPointerUp}
               @pointercancel=${this.onPointerUp}
               @keydown=${this.onKeyDown}
+              @keyup=${this.onKeyUp}
               @click=${this.reorder.onClickCapture}
               >${this.renderItems(env, this.compact)}${this.renderControls(env)}</hp-page-grid
             >`

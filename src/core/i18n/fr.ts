@@ -39,7 +39,7 @@ export const fr: Record<MessageKey, string> = {
   'arrange.resize': 'Changer la taille de {name}, actuellement {size}',
   'arrange.moveEarlier': 'Déplacer plus tôt',
   'arrange.moveLater': 'Déplacer plus tard',
-  'arrange.remove': 'Retirer',
+  'arrange.menu.remove': 'Retirer',
   'home.upcoming.sunset': 'Coucher du soleil · le thème passe en sombre',
   'home.upcoming.sunrise': 'Lever du soleil · toutes les lumières éteintes, modes nuit désactivés',
   'home.upcoming.challenge':

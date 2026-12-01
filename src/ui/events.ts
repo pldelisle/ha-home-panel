@@ -2,6 +2,7 @@
 // Pattern: events up, properties down (Lit docs, Events): an element never imports the shell, it dispatches one of these
 // from itself, and the shell, listening on its root, calls the sheet host or draws the toast; whoever composed the element hears `hp-empty` (the idle screen, since #276).
 // Must not: carry state the shell has to hand back, or be dispatched with `composed: false`: they cross shadow roots.
+import type {Size} from '../core/layout.ts';
 import type {FeatureKey} from './feature.ts';
 
 export interface SheetRequestDetail {
@@ -66,13 +67,12 @@ export class EmptyEvent extends CustomEvent<EmptyDetail> {
   }
 }
 
-/** What a press on an item's controls asks for: a tap on the size handle (`resize`, no size: the next one), a size chosen in its menu (`resize` with it), a move one place, or its removal. */
-export class ItemControlEvent extends CustomEvent<{
-  key: string;
-  action: 'resize' | 'earlier' | 'later' | 'remove';
-  size?: string;
-}> {
-  constructor(key: string, action: 'resize' | 'earlier' | 'later' | 'remove', size?: string) {
+/** What an item's controls ask for: a size (the handle's tap, or one chosen in the menu), a move one place, or its removal. */
+export type ItemAction = 'resize' | 'earlier' | 'later' | 'remove';
+
+/** A press on an item's controls: `resize` carries the size chosen in the menu, and none for a tap on the handle (the next one). */
+export class ItemControlEvent extends CustomEvent<{key: string; action: ItemAction; size?: Size}> {
+  constructor(key: string, action: ItemAction, size?: Size) {
     super('item-control', {bubbles: true, composed: true, detail: {key, action, size}});
   }
 }
