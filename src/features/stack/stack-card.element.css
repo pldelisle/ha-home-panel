@@ -119,6 +119,27 @@
     0 0 0 2px color-mix(in srgb, var(--crit) 75%, transparent),
     0 0 44px -6px color-mix(in srgb, var(--crit) 60%, transparent);
 }
+/* Beside the idle clock under Liquid Glass the card is a surface of the content layer's recipe (src/ui/styles/glass.css, ADR 0042), read from its tokens as Home's card is:
+   the fill (the Light blur's copy of the wallpaper under it when that is the setting), the live blur, the rim and the lift, over the wallpaper the panes have. A card that asks
+   for a look keeps its ring and its glow over the recipe's rim. With glass off and under Material the card is as above. */
+:host([glass][mode='idle']) .sc {
+  background: var(--hp-frost-card, var(--g-card));
+  -webkit-backdrop-filter: var(--m-bd);
+  backdrop-filter: var(--m-bd);
+  box-shadow: var(--m-edge);
+}
+:host([glass][mode='idle']) .sc.amber {
+  box-shadow:
+    var(--m-edge),
+    0 0 0 2px color-mix(in srgb, var(--warn) 70%, transparent),
+    0 0 40px -6px color-mix(in srgb, var(--warn) 60%, transparent);
+}
+:host([glass][mode='idle']) .sc.red {
+  box-shadow:
+    var(--m-edge),
+    0 0 0 2px color-mix(in srgb, var(--crit) 75%, transparent),
+    0 0 44px -6px color-mix(in srgb, var(--crit) 60%, transparent);
+}
 @keyframes scin {
   from {
     opacity: 0;

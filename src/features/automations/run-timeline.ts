@@ -11,14 +11,14 @@ import shared from './styles.css?inline';
 import own from './run-timeline.element.css?inline';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {lens} from '../../ui/lens.ts';
-import {common, status, tiles} from '../../ui/styles/index.ts';
+import {common, glass, status, tiles} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
 export class RunTimeline extends LitElement {
   static override properties = {view: {attribute: false}};
   declare view: TodayView | undefined;
 
-  static override styles = [common, status, tiles, unsafeCSS(forShadow(shared)), unsafeCSS(forShadow(own))];
+  static override styles = [common, glass, status, tiles, unsafeCSS(forShadow(shared)), unsafeCSS(forShadow(own))];
 
   constructor() {
     super();
@@ -30,7 +30,7 @@ export class RunTimeline extends LitElement {
     const v = this.view;
     if (!v) return nothing;
     const now = `${v.nowPct.toFixed(2)}%`;
-    return html`<section class="aubox autoday">
+    return html`<section class="aubox autoday hp-glass">
         <div class="auhead">
           <div>
             <h3>${v.title}</h3>

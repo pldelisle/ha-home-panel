@@ -44,6 +44,9 @@ describe('isWebKit', () => {
     'Mozilla/5.0 (Linux; Android 15; Pixel) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
   const EDGE =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0';
+  // a headless Chrome (a kiosk, or a test) writes the name as one word: Blink all the same
+  const HEADLESS_CHROME =
+    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.36 Safari/537.36';
   const FIREFOX = 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0';
   it('is true for Safari and for every browser on iOS, false for Blink and Gecko', () => {
     expect(isWebKit(SAFARI_MAC)).toBe(true);
@@ -52,6 +55,7 @@ describe('isWebKit', () => {
     expect(isWebKit(CHROME)).toBe(false);
     expect(isWebKit(ANDROID)).toBe(false);
     expect(isWebKit(EDGE)).toBe(false);
+    expect(isWebKit(HEADLESS_CHROME)).toBe(false);
     expect(isWebKit(FIREFOX)).toBe(false);
     expect(isWebKit('')).toBe(false);
   });
