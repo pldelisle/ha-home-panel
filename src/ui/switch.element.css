@@ -13,7 +13,8 @@
   --hp-tone: var(--switch-tone, var(--control-on));
   --hp-wash: 0%;
   width: 56px;
-  height: var(--control-h);
+  /* the fallback keeps the track 28 tall where no `.app` above defines the token (a bare switch on a page, as the harness mounts one): without it the button has no height and nothing can tap it */
+  height: var(--control-h, 28px);
   border-radius: var(--shape-switch);
   border: 0;
   padding: 0;
