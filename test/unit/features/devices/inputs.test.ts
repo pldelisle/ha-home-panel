@@ -7,12 +7,14 @@ import {
   devicesHumidifiers,
   devicesSwitches,
   devicesValves,
+  devicesTimers,
   devicesVacuums,
   devicesWaterHeaters,
   roomCovers,
   roomFans,
   roomHumidifiers,
   roomSwitches,
+  roomTimers,
   roomVacuums,
   roomValves,
   roomWaterHeaters,
@@ -41,6 +43,8 @@ describe('the Devices subject’s covers', () => {
     expect(roomFans(store, 'bedroom').map(f => f.id)).toEqual(['fan.bedroom_ceiling_fan']);
     expect(roomFans(store, 'living_room')).toEqual([]);
     expect(roomVacuums(store, 'office').map(v => v.id)).toEqual(['vacuum.office_vacuum']);
+    expect(roomTimers(store, 'kitchen').map(x => x.id)).toEqual(['timer.kitchen_timer']);
+    expect(roomTimers(store, 'office')).toEqual([]);
   });
 
   test('the humidifier in the bedroom, the water heater and the valve in the garage', () => {
@@ -61,7 +65,8 @@ describe('the Devices subject’s covers', () => {
       devicesHumidifiers(unheard),
       devicesWaterHeaters(unheard),
       devicesValves(unheard),
+      devicesTimers(unheard),
       devicesAreas(unheard),
-    ]).toEqual([[], [], [], [], [], [], [], []]);
+    ]).toEqual([[], [], [], [], [], [], [], [], []]);
   });
 });
