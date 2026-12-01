@@ -1,31 +1,28 @@
-// <hp-home-pane>: the Home tab: the config card, a column of one card per subject (the weather, Who's home and, on a tablet, the smart
-// stack), the six tiles with the Security card and, under it, the device tiles Home places (spec 31: the calendar, the to-do lists, the batteries and the pinned sensors, all in `<hp-devices-home>`), and the scenes row. The shell imports features; a feature never imports the shell or another feature (ADR 0017).
-// Pattern: a humble composition (Meszaros, xUnit Test Patterns), the composition root's child: each card is its feature's element on its
-// own ids (ADR 0012), drawn in light DOM (ADR 0032) so the pane's parts stay items of the `.pane-home` grid, styled by home-pane.css.
-// On a phone the weather card carries a button over it, named by `weatherCardLabel`, that shows the Weather tab, rather than being a button around its words. It loads the Energy and Water heater tiles' history (`HomeHistory`) and hands it down. Where the rooms are not cards (the phone, Material), a Rooms row of chips right under the tiles shows a room (the descriptor's env says which, `roomCards`); where they are (the Liquid Glass tablet, which has no room list in its dock), a Rooms section of room cards under the scenes row (spec 30 A6). It has no heading: the header's greeting is Home's one title (#426). Must not: read
+// <hp-home-pane>: the Home tab: the config card above a grid of items (`<hp-page-grid>`, 4 columns on a tablet and 2 on a phone) that today's status view lists (`homeDefaults`): the weather card,
+// Who's home, on a tablet the smart stack, the six tiles, the Security card and, under it, the device tiles Home places (spec 31: the calendar, the to-do lists, the batteries and the pinned sensors, all in `<hp-devices-home>`), the scenes row and the room cards. The shell imports features; a feature never imports the shell or another feature (ADR 0017).
+// Pattern: a humble composition (Meszaros, xUnit Test Patterns), the composition root's child: the layout is `resolveLayout` over the defaults and the item registry (`items.ts`, spec 40), and each item is its feature's element on its
+// own ids (ADR 0012), drawn in light DOM (ADR 0032) so the pane's parts are the grid's children, styled by home-pane.css.
+// On a phone the weather card carries a button over it, named by `weatherCardLabel`, that shows the Weather tab, rather than being a button around its words. It loads the Energy and Water heater tiles' history (`HomeHistory`) and hands it down. Where the rooms are not cards (the phone, Material), a Rooms row of chips right under the tiles shows a room (the descriptor's env says which, `roomCards`); where they are (the Liquid Glass tablet, which has no room list in its dock), a Rooms title and a card for each room under the scenes row (spec 30 A6). The chips, the device tiles and the title are not items yet: they sit where they did, and the tickets that arrange them make them so. It has no heading: the header's greeting is Home's one title (#426). Must not: read
 // an entity but through `weatherCardLabelIds`, word anything (the cards and the readers do), or hold logic beyond placing them and that load.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import './config-card.ts'; // defines <hp-config-card>
-import './glance-tile.ts'; // defines <hp-glance-tile>
 import {HomeHistory} from './home-history.ts';
-import './room-cards.ts'; // defines <hp-room-cards>, the Rooms section's cards (spec 30, A6)
+import {homeDefaults} from './home-defaults.ts';
+import {itemKind, itemKnown, type ItemContext} from './items.ts';
 import {roomIcon, type Room} from './room.ts';
 import paneCss from './home-pane.css?inline';
-import {GLANCE_SOURCES, type GlanceDeps} from './home-tiles.ts';
+import {resolveLayout} from '../core/layout.ts';
 import type {StatisticsCache} from '../core/statistics-cache.ts';
 import '../features/devices/index.ts'; // defines <hp-devices-home>, Home's device tiles (spec 31: the calendar, the to-do lists and the batteries)
-import '../features/media/index.ts'; // defines <hp-scene-tiles>
-import '../features/people/index.ts'; // defines <hp-who-card>
-import '../features/security/index.ts'; // defines <hp-security-card>
-import '../features/stack/index.ts'; // defines <hp-smart-stack>
-import {weatherCardLabel, weatherCardLabelIds, weatherFeature} from '../features/weather/index.ts'; // defines <hp-weather-card>
+import {weatherCardLabelIds, weatherFeature} from '../features/weather/index.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {ico} from '../ui/icons.ts';
 import {TickController} from '../ui/controllers/tick.ts';
 import {appearanceContext, statisticsCacheContext} from '../ui/contexts.ts';
-import {TabSelectEvent, type EmptyEvent} from '../ui/events.ts';
+import {TabSelectEvent} from '../ui/events.ts';
+import '../ui/page-grid.ts'; // defines <hp-page-grid>
 import type {FeatureEnv} from '../ui/feature.ts';
 
 /** The pane's rules, joined after the legacy sheet in the shell's root, where the pane draws (ADR 0032). */
@@ -37,8 +34,7 @@ export class HomePane extends LitElement {
     rooms: {attribute: false},
     roomCards: {type: Boolean},
     env: {attribute: false},
-    stackEmpty: {state: true},
-    scenesEmpty: {state: true},
+    filled: {state: true},
   };
   /** Set by the shell: this pane is the tab on screen. */
   declare active: boolean;
@@ -48,9 +44,8 @@ export class HomePane extends LitElement {
   declare roomCards: boolean;
   /** What a descriptor may read, from the shell: the room cards ask the subjects for their chips and capsules through it. */
   declare env: FeatureEnv | undefined;
-  /** The stack and the scenes said they have nothing: their slot is hidden, as the legacy panel hid it. */
-  declare private stackEmpty: boolean;
-  declare private scenesEmpty: boolean;
+  /** The keys of the cards (the stack, the scenes row) that said they have something: a card that has not is hidden, as the legacy panel hid it. */
+  declare private filled: ReadonlySet<string>;
 
   // the phone's weather card's name, which the weather entities move
   private readonly storeController = new StoreController(this, {ids: store => weatherCardLabelIds(store)});
@@ -64,8 +59,7 @@ export class HomePane extends LitElement {
     this.rooms = [];
     this.roomCards = false;
     this.env = undefined;
-    this.stackEmpty = true;
-    this.scenesEmpty = true;
+    this.filled = new Set();
     // the panel's one cache (ADR 0028), asked for before the history's controller so its first update finds it
     new ContextConsumer(this, {
       context: statisticsCacheContext,
@@ -104,7 +98,7 @@ export class HomePane extends LitElement {
   private renderRooms() {
     if (this.roomCards || !this.rooms.length) return nothing;
     const {t} = this.storeController.store;
-    return html`<nav class="hrooms" id="hrooms" aria-label=${t('nav.rooms')}>
+    return html`<nav class="hrooms" id="hrooms" data-size="row" data-fit aria-label=${t('nav.rooms')}>
       ${repeat(
         this.rooms,
         room => room.areaId,
@@ -116,71 +110,69 @@ export class HomePane extends LitElement {
     </nav>`;
   }
 
-  // The Rooms section (spec 30 ticket A6): under the scenes row, one card with the room's picture for each room, where the dock does not list the rooms
-  // (the phone and Material's tablet have the chips row above instead). The status view above it is the owner's and stays whole.
-  private renderRoomCards() {
-    if (this.compact || !this.roomCards || !this.rooms.length) return nothing;
+  // What a template asks of the pane (the item registry's `ItemContext`): the pane's live state and what the cards say upward.
+  private readonly context: ItemContext = {
+    compact: false,
+    active: false,
+    deps: {history: null, now: 0},
+    // a card is hidden until it says it has something, as the stack and the scenes row were
+    empty: key => !this.filled.has(key),
+    setEmpty: (key, empty) => {
+      if (this.filled.has(key) === !empty) return;
+      const next = new Set(this.filled);
+      if (empty) next.delete(key);
+      else next.add(key);
+      this.filled = next;
+    },
+    openWeather: () => this.openWeather(),
+  };
+
+  // The items, in the grid's order, each with the parts that are no item yet: the title of the room cards ahead of the first, the Rooms row's chips after the last tile, the device tiles after the Security card.
+  private renderItems(env: FeatureEnv, compact: boolean) {
+    const cls = compact ? 'phone' : 'tablet';
+    const items = resolveLayout(homeDefaults(env, cls), null, itemKnown(env, cls));
+    const ctx = Object.assign(this.context, {
+      compact,
+      active: this.active,
+      deps: {history: this.history.data, now: Date.now()},
+    });
+    const isTile = (key: string | undefined) => !!key?.startsWith('card:glance.');
     const {t} = this.storeController.store;
-    return html`<section class="hrc" id="hroomcards" aria-labelledby="hroomcards-h">
-      <h2 id="hroomcards-h" class="hrc-title">${t('nav.rooms')}</h2>
-      <div class="hrc-grid"><hp-room-cards .env=${this.env} .active=${this.active}></hp-room-cards></div>
-    </section>`;
+    const parts: {id: string; tpl: unknown}[] = [];
+    items.forEach((item, i) => {
+      if (item.key.startsWith('room:') && !items[i - 1]?.key.startsWith('room:'))
+        parts.push({
+          id: 'rooms-title',
+          tpl: html`<h2 id="hroomcards-h" class="hrc-title" data-size="row" data-fit>${t('nav.rooms')}</h2>`,
+        });
+      parts.push({id: item.key, tpl: itemKind(item.key)!.template(item.key, item.size, env, ctx)});
+      if (isTile(item.key) && !isTile(items[i + 1]?.key)) {
+        const chips = this.renderRooms();
+        if (chips !== nothing) parts.push({id: 'rooms-row', tpl: chips});
+      }
+      if (item.key === 'card:security')
+        parts.push({
+          id: 'devices',
+          tpl: html`<hp-devices-home data-size="row" data-fit .active=${this.active}></hp-devices-home>`,
+        });
+    });
+    return repeat(
+      parts,
+      part => part.id,
+      part => part.tpl,
+    );
   }
 
   protected override render() {
-    const compact = this.compact;
-    const rooms = this.renderRooms();
-    const data = this.history.data;
-    const deps: GlanceDeps = {history: data, now: Date.now()};
-    return html`<hp-config-card></hp-config-card>
-      <div class="hleft" id="hleft">
-        <div class="card hwx${compact ? ' tap' : ''}" id="hwx" data-pane=${compact ? weatherFeature.key : nothing}>
-          <hp-weather-card></hp-weather-card>${
-            compact
-              ? html`<button
-                  type="button"
-                  class="hwx-open"
-                  aria-label=${weatherCardLabel(this.storeController.store)}
-                  @click=${this.openWeather}
-                ></button>`
-              : nothing
-          }
-        </div>
-        <div class="card hwhoc" id="hwho"><hp-who-card></hp-who-card></div>
-        ${
-          compact
-            ? nothing
-            : html`<div
-                class="hstk"
-                id="hstk"
-                ?hidden=${this.stackEmpty}
-                @hp-empty=${(e: EmptyEvent) => (this.stackEmpty = e.detail.empty)}
-              >
-                <hp-smart-stack .mode=${'home'}></hp-smart-stack>
-              </div>`
-        }
-      </div>
-      <div class="hright${rooms === nothing ? '' : ' hrooms-on'}">
-        <div class="htiles" id="htiles">
-          ${repeat(
-            GLANCE_SOURCES,
-            source => source.key,
-            source => html`<hp-glance-tile .source=${source} .deps=${deps} .active=${this.active}></hp-glance-tile>`,
-          )}
-        </div>
-        ${rooms}
-        <div id="hsec"><hp-security-card></hp-security-card></div>
-        <hp-devices-home .active=${this.active}></hp-devices-home>
-      </div>
-      <div
-        class="hscenes"
-        id="hscenes"
-        ?hidden=${this.scenesEmpty}
-        @hp-empty=${(e: EmptyEvent) => (this.scenesEmpty = e.detail.empty)}
-      >
-        <hp-scene-tiles></hp-scene-tiles>
-      </div>
-      ${this.renderRoomCards()}`;
+    const {env} = this;
+    // the grid is the pane's: 4 columns on a tablet and 2 on a phone, 16 px apart as the status view was; it brings no roles, as its parts are cards and a landmark of their own
+    return html`<hp-config-card></hp-config-card>${
+        env
+          ? html`<hp-page-grid id="hhome" plain .columns=${this.compact ? 2 : 4}
+              >${this.renderItems(env, this.compact)}</hp-page-grid
+            >`
+          : nothing
+      }`;
   }
 }
 

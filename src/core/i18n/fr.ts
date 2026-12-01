@@ -22,6 +22,8 @@ export const fr: Record<MessageKey, string> = {
   // English on purpose, as the legacy layer leaves it; the French room name is the thermostat's own, which this is never asked for
   'room.bedroomOf': "{name}'s bedroom",
   'home.title': 'Maison',
+  'arrange.item.stack': 'Pile intelligente',
+  'arrange.item.scenes': 'Scènes',
   'home.upcoming.sunset': 'Coucher du soleil · le thème passe en sombre',
   'home.upcoming.sunrise': 'Lever du soleil · toutes les lumières éteintes, modes nuit désactivés',
   'home.upcoming.challenge':

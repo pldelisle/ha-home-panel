@@ -13,19 +13,17 @@ test.describe('tablet', () => {
   test.beforeEach(tabletOnly);
   test.use({houseOpts: {cfg: FULL_CFG, time: NIGHT}});
 
-  test('16 the Home column shows the stack without growing taller than the tiles beside it', async ({house}) => {
+  test('16 the Home grid shows the stack beside the weather card, no lower than it', async ({house}) => {
     const stack = house.root().locator('#hstk');
     await expect(stack).toBeVisible();
     expect(['car', 'music']).toContain(await cardKey(house, '#hstk'));
     await expect(stack.locator('.sdots i')).toHaveCount(2);
-    const [card, tiles] = await Promise.all([
-      house.root().locator('#hleft').boundingBox(),
-      house.root().locator('.hright').boundingBox(),
-    ]);
-    expect(
-      card!.height,
-      'the weather, Who’s home and the stack are no taller than the tiles and Security beside them',
-    ).toBeLessThanOrEqual(tiles!.height + 1);
+    // the grid puts the stack beside the weather card, which is as tall as the rows it spans: the stack never makes the row taller than the card it sits next to
+    const [stackBox, hero] = await Promise.all([stack.boundingBox(), house.root().locator('#hwx').boundingBox()]);
+    expect(stackBox!.y).toBeGreaterThan(hero!.y);
+    expect(stackBox!.y + stackBox!.height, 'the stack ends no lower than the weather card').toBeLessThanOrEqual(
+      hero!.y + hero!.height + 1,
+    );
   });
 
   test('17 a tap on the Home card opens what it is about', async ({house}) => {

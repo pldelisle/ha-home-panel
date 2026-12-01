@@ -383,7 +383,7 @@ test.describe('on a phone', () => {
     await tile(house, 'office').click();
     await sheet(house).locator('.close').click();
     await house.tab('home');
-    await house.root().locator('#htiles [data-opens="climate.detail"]').click();
+    await house.root().locator('#hhome [data-opens="climate.detail"]').click();
     await expect(sheet(house)).toHaveAttribute('open', '');
     await expect(detail(house).locator('h3')).toHaveText('Whole house');
   });

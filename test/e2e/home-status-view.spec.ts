@@ -14,7 +14,7 @@ test.describe('the full house on a tablet', () => {
 
   test('the six tiles are summary tiles: the name, a big figure and a line, in order', async ({house}) => {
     await house.tab('home');
-    const tiles = house.root().locator('#htiles hp-glance-tile hp-device-tile');
+    const tiles = house.root().locator('#hhome hp-glance-tile hp-device-tile');
     await expect(tiles).toHaveCount(6);
     for (const tile of await tiles.all()) {
       await expect(tile.locator('.dt.sum')).toBeVisible();
@@ -25,7 +25,7 @@ test.describe('the full house on a tablet', () => {
 
   test('a tap on a tile’s chevron is a tap on the tile: it shows the tab', async ({house}) => {
     await house.tab('home');
-    const chevron = house.root().locator('#htiles hp-glance-tile[data-key="climate"] hp-device-tile .chev');
+    const chevron = house.root().locator('#hhome hp-glance-tile[data-key="climate"] hp-device-tile .chev');
     await expect(chevron).toBeVisible();
     // the press goes through the chevron to the tile's tap beneath it (the chevron is a drawing), so the hit target is the tap and not the chevron: the click is forced to the chevron's place
     await chevron.click({force: true});
@@ -46,7 +46,7 @@ test.describe('the full house on a tablet', () => {
 
   test('every room has a card under the scenes, and a tap opens the room', async ({house}) => {
     await house.tab('home');
-    const section = house.root().locator('#pane-home #hroomcards');
+    const section = house.root().locator('#pane-home');
     await expect(section.getByRole('heading', {name: 'Rooms'})).toBeVisible();
     const cards = section.locator('hp-room-card');
     await expect(cards).toHaveCount(5);
@@ -63,7 +63,7 @@ test.describe('the full house on a tablet', () => {
 
   test('has no serious or critical accessibility finding', async ({house}) => {
     await house.tab('home');
-    await expect(house.root().locator('#pane-home #hroomcards hp-room-card')).toHaveCount(5);
+    await expect(house.root().locator('#pane-home #hhome hp-room-card')).toHaveCount(5);
     const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
     expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
   });
@@ -133,19 +133,19 @@ test.describe('on a phone', () => {
 
   test('the tiles draw no chevron, as before: the whole card is the target', async ({house}) => {
     await house.tab('home');
-    await expect(house.root().locator('#htiles hp-glance-tile hp-device-tile').first()).toBeVisible();
-    await expect(house.root().locator('#htiles hp-device-tile .chev').first()).toBeHidden();
+    await expect(house.root().locator('#hhome hp-glance-tile hp-device-tile').first()).toBeVisible();
+    await expect(house.root().locator('#hhome hp-device-tile .chev').first()).toBeHidden();
   });
 
   test('Home has no bar, no capsules and no Rooms section', async ({house}) => {
     await house.tab('home');
     await expect(house.root().locator('.head.bar')).toHaveCount(0);
     await expect(house.root().locator('.hcap')).toHaveCount(0);
-    await expect(house.root().locator('#hroomcards')).toHaveCount(0);
+    await expect(house.root().locator('hp-room-card')).toHaveCount(0);
   });
 });
 
-// Material keeps the layout it had: no chevron on a tile (the state layer says it is tappable, #468), the left column 340 px and three tiles to a row at 1024 px
+// Material keeps no chevron on a tile (the state layer says it is tappable, #468); Home is on the page grid like the other design's, four columns at 1024 px (#693)
 test.describe('Material on a tablet', () => {
   test.use({
     viewport: {width: 1024, height: 768},
@@ -153,15 +153,14 @@ test.describe('Material on a tablet', () => {
   });
   test.beforeEach(() => tabletOnly());
 
-  test('the tiles draw no chevron, the left column is 340 px and the tiles are three across', async ({house}) => {
+  test('the tiles draw no chevron and are four across, on the page grid', async ({house}) => {
     await house.tab('home');
-    await expect(house.root().locator('#htiles hp-device-tile .chev').first()).toBeHidden();
-    const left = await house.root().locator('#pane-home .hleft').boundingBox();
-    expect(Math.round(left!.width)).toBe(340);
+    await expect(house.root().locator('#hhome hp-device-tile .chev').first()).toBeHidden();
+    // the page grid's four equal columns (spec 40, #693): the tiles are four across at 1024 px, where the left column was 340 px and they were three
     const columns = await house
       .root()
-      .locator('#htiles')
-      .evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-    expect(columns).toBe(3);
+      .locator('#hhome hp-glance-tile')
+      .evaluateAll(es => new Set(es.map(e => Math.round(e.getBoundingClientRect().left))).size);
+    expect(columns).toBe(4);
   });
 });

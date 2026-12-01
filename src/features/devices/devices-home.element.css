@@ -1,7 +1,9 @@
 /*
- * <hp-devices-home>'s own rules: its host, which takes no box of its own, so the device tiles it holds are items of the Home pane's right column
- * and a house with no calendar adds no row and no gap.
+ * <hp-devices-home>'s own rules: its host is one row of the Home pane's page grid (the pane marks it `data-size="row"`), and the device tiles it holds are its rows, 16 px
+ * apart as the status view had them; a house with no calendar, list, low battery or pin leaves it empty.
  */
 :host {
-  display: contents;
+  display: grid;
+  gap: var(--page-gap, 16px);
+  min-width: 0;
 }

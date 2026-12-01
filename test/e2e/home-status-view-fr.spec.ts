@@ -10,7 +10,7 @@ test.beforeEach(() => tabletOnly());
 
 test('no name, figure or capsule of the tiles, the room cards and the header is cut', async ({house}) => {
   await house.tab('home');
-  await expect(house.root().locator('#pane-home #hroomcards hp-room-card')).toHaveCount(5);
+  await expect(house.root().locator('#pane-home #hhome hp-room-card')).toHaveCount(5);
   const cut = await house.page.evaluate(() => {
     const found: string[] = [];
     const visit = (root: ParentNode) => {
@@ -31,7 +31,7 @@ test('no name, figure or capsule of the tiles, the room cards and the header is 
 
 test('has no serious or critical accessibility finding', async ({house}) => {
   await house.tab('home');
-  await expect(house.root().locator('#pane-home #hroomcards hp-room-card')).toHaveCount(5);
+  await expect(house.root().locator('#pane-home #hhome hp-room-card')).toHaveCount(5);
   const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
   expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
 });

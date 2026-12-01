@@ -22,6 +22,8 @@ export const en = {
   'room.bedroomOf': "{name}'s bedroom",
   // the ten subjects, in rail order: the rail's label, the pane's heading and the More list
   'home.title': 'Home',
+  'arrange.item.stack': 'Smart stack',
+  'arrange.item.scenes': 'Scenes',
   // the phone's "Coming up" list on the Home pane (src/shell/upcoming.ts, #267)
   'home.upcoming.sunset': 'Sunset · theme turns dark',
   'home.upcoming.sunrise': 'Sunrise · every light off, night modes off',
