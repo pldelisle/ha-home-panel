@@ -6,7 +6,7 @@ Status: accepted (2026-11-30); takes effect with the glass recipe and wallpaper 
 
 `design.md` holds Apple's rule as "Two layers": Liquid Glass is the navigation layer only, and everything a pane shows stays opaque. The audit of 2026-11-07 put that rule first, and the panel has followed it since: a card's fill is near-opaque and the wallpaper barely shows.
 
-On 2026-11-30 the owner compared the panel with GlassHome and approved sketches in which every card and tile is translucent, tinted by its state, over a blurred picture of the house. The look is the point of the v3 release. It cannot be drawn while the rule stands, and a rule the code breaks is worse than no rule.
+On 2026-11-30 the owner compared the panel with the reference dashboard and approved sketches in which every card and tile is translucent, tinted by its state, over a blurred picture of the house. The look is the point of the v3 release. It cannot be drawn while the rule stands, and a rule the code breaks is worse than no rule.
 
 ## Decision
 
@@ -23,8 +23,8 @@ On 2026-11-30 the owner compared the panel with GlassHome and approved sketches 
 - Contrast depends on what is behind a surface, so the accessibility tests gain a lightest and a darkest synthetic wallpaper per pane.
 - Backdrop blur costs frames on an old wall tablet. Light exists for that, and the owner judges Live on the real device after the first two tickets, before any pane is redrawn.
 - The "Two layers" and "Three surfaces" sections of `design.md` are rewritten by the ticket that lands the recipe, not before: until then they describe the code.
-- The rim, the wash and the non-inheriting knobs follow ideas in GlassHome's MIT `ui` package; the stylesheet's header credits it and the README lists it.
+- The rules are written for the panel's tokens; no third-party code is copied, so no licence notice is needed. Code copied or adapted later carries its licence notice in the file's header.
 
 ## Read
 
-[Spec 30](../specs/30-design-refresh.md); [what to borrow from GlassHome](../glasshome-what-to-borrow-2026-11-30.md); Apple Human Interface Guidelines, Materials; ADR 0037 (the two designs); ADR 0004 (baselines).
+[Spec 30](../specs/30-design-refresh.md); [what to borrow from the reference dashboard](../reference-what-to-borrow-2026-11-30.md); Apple Human Interface Guidelines, Materials; ADR 0037 (the two designs); ADR 0004 (baselines).

@@ -1,6 +1,6 @@
 # Spec 42: Install and settings on screen. A HACS integration that registers the panel, every option edited on screen and saved in Home Assistant, a welcome, a tour, what's new and diagnostics
 
-Parent: [glasshome-parity-plan-2026-11-30.md](../glasshome-parity-plan-2026-11-30.md), phase 2. Issue: #725.
+Parent: [v3-parity-plan-2026-11-30.md](../v3-parity-plan-2026-11-30.md), phase 2. Issue: #725.
 Recipe: [13 Config schema](13-config-schema.md) and [ADR 0015](../adr/0015-parse-dont-validate-config.md) for the config as one closed shape with problems as values; [ADR 0007](../adr/0007-hacs-integration-deferred.md), which this spec reopens; the release workflow and the updater script the README describes.
 Depends on: nothing for the integration and the editor. The tour and What's new use the person's user data of [41 Make it yours and the wall tablet](41-yours-and-wall-tablet.md) (its D3). The editor edits whatever options exist when its tickets run, so it is best built after [31](31-device-tiles.md), [40](40-arrange-and-pages.md) and 41 have added theirs.
 Blocks: nothing.
@@ -10,7 +10,7 @@ The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be read as in RF
 
 ## Problem Statement
 
-**Someone in another house.** To try the panel they download a zip, unzip it into the right folder over a file share or SSH, paste a block into `configuration.yaml`, restart Home Assistant, and at each update repeat the copy and edit a `?v=` number. To name a sensor or reorder the rooms they write YAML against a reference file and restart again. GlassHome installs in two minutes and has no YAML. The owner decided on 2026-11-30 that v3 is for other houses too, which is the condition ADR 0007 set for reopening this.
+**Someone in another house.** To try the panel they download a zip, unzip it into the right folder over a file share or SSH, paste a block into `configuration.yaml`, restart Home Assistant, and at each update repeat the copy and edit a `?v=` number. To name a sensor or reorder the rooms they write YAML against a reference file and restart again. The reference dashboard installs in two minutes and has no YAML. The owner decided on 2026-11-30 that v3 is for other houses too, which is the condition ADR 0007 set for reopening this.
 
 **An admin of any house.** A misspelled key is reported on a card, which is good, and fixed in a text editor on another machine, which is not. Nothing tells a new household what the panel found by itself, what it could not find, or what changed in an update.
 
@@ -209,4 +209,4 @@ A good test here installs, saves or reads what a household would, and never asse
 - **Still open for the owner, not blocking:** the browser floor. Other houses' wall tablets are often older than Safari 26; ADR 0008 stands until he says otherwise, and the README's install section says so plainly.
 - The owner's own house moves last, in E19, because its options live in his private infrastructure repository and every deploy there is his to make.
 - The editor is built after the specs that add options so that it is built once; the completeness test is what keeps it whole afterwards: a pull request that adds an option fails until it adds the field.
-- GlassHome's "Copy diagnostics" works from a phone through the share sheet; so does this one.
+- The reference dashboard's "Copy diagnostics" works from a phone through the share sheet; so does this one.
