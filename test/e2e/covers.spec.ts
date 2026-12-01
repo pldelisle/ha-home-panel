@@ -95,3 +95,26 @@ test('the garage door’s sheet has no slider, and its Open asks', async ({house
   await expect(sheet(house).locator('hp-dialog[data-ask="cover"] dialog')).toBeVisible();
   expect(sent(house)).toEqual([]);
 });
+
+test('a garage door that sets a position asks before its slider opens it, and the slider goes back', async ({
+  house,
+}) => {
+  await house.setState(GARAGE, {
+    state: 'closed',
+    attributes: {device_class: 'garage', current_position: 0, supported_features: 1 | 2 | 4 | 8},
+  });
+  await house.tab('cams');
+  await tileIn(security(house), GARAGE).locator('button.details').click();
+  const slider = sheet(house).locator('[data-slider="position"] input');
+  await slider.fill('50');
+  const dialog = sheet(house).locator('hp-dialog[data-ask="cover"] dialog');
+  await expect(dialog).toBeVisible();
+  await expect(slider).toHaveValue('0');
+  expect(sent(house), 'the question sends nothing').toEqual([]);
+  await dialog.getByRole('button', {name: 'Cancel'}).click();
+  await expect(dialog).toBeHidden();
+  expect(sent(house)).toEqual([]);
+  await slider.fill('50');
+  await dialog.getByRole('button', {name: 'Open'}).click();
+  await expectCall(house, /^cover\.set_cover_position \{"entity_id":"cover\.garage_door","position":50\}$/);
+});

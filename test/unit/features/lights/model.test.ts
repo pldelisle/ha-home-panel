@@ -366,6 +366,135 @@ describe('sheetModel', () => {
   });
 });
 
+describe('sheetModel, the colour row', () => {
+  /** the office with Adaptive Lighting's colour switch off, its light showing a colour */
+  const free = (...changes: [string, string, Record<string, unknown>?][]) =>
+    withStates(
+      ['switch.adaptive_lighting_office_adapt_color', 'off'],
+      ['light.office_1', 'on', {color_mode: 'hs', hs_color: [240, 100], rgb_color: [0, 0, 255]}],
+      ...changes,
+    );
+  const row = (house: House, language: Language = 'en') =>
+    sheetModel('office', inputsOf(house), deps(language))!.colourRow;
+
+  test('a room with no colourful light has no row: the kitchen takes a colour temperature only', () => {
+    expect(sheetModel('kitchen', inputsOf(), deps())!.colourRow).toBeNull();
+  });
+
+  test('while Adaptive Lighting adapts the colour the row is a line that says why and the switch that stops it', () => {
+    expect(row(fullHouse)).toEqual({
+      kind: 'adapted',
+      title: 'Colour',
+      line: 'Adaptive Lighting sets the colour. Turn off Auto colour to pick your own.',
+      stop: {id: 'switch.adaptive_lighting_office_adapt_color', on: true, available: true, label: 'Auto colour'},
+    });
+    expect(row(fullHouse, 'fr')).toMatchObject({
+      title: 'Couleur',
+      line: 'L’éclairage adaptatif règle la couleur. Désactivez Couleur auto pour choisir la vôtre.',
+      stop: {label: 'Couleur auto'},
+    });
+  });
+
+  test('a light held by hand, the colour twin off or Adaptive Lighting off give the swatches back', () => {
+    for (const house of [
+      withStates(['switch.adaptive_lighting_office', 'on', {manual_control: ['light.office_1']}]),
+      withStates(['switch.adaptive_lighting_office_adapt_color', 'off']),
+      withStates(['switch.adaptive_lighting_office', 'off']),
+    ])
+      expect(row(house)).toMatchObject({kind: 'pick'});
+  });
+
+  test('eight swatches, the warm white first, and the one the light shows is checked', () => {
+    const view = row(free());
+    expect(view).toMatchObject({kind: 'pick', title: 'Colour', disabled: false, pickLabel: 'Pick a colour'});
+    const swatches = (view as {swatches: {key: string; label: string; hs: number[]; checked: boolean}[]}).swatches;
+    expect(swatches.map(s => [s.key, s.label, s.hs, s.checked])).toEqual([
+      ['warmWhite', 'Warm white', [29, 66], false],
+      ['red', 'Red', [0, 100], false],
+      ['yellow', 'Yellow', [50, 100], false],
+      ['green', 'Green', [120, 100], false],
+      ['cyan', 'Cyan', [180, 100], false],
+      ['blue', 'Blue', [240, 100], true],
+      ['purple', 'Purple', [280, 100], false],
+      ['pink', 'Pink', [330, 100], false],
+    ]);
+    expect(swatches[0]).toMatchObject({paint: 'rgb(255,167,87)'});
+    expect(swatches[5]).toMatchObject({paint: 'rgb(0,0,255)'});
+  });
+
+  test('the wheel’s sliders say the hue and the saturation, in English and French', () => {
+    expect(row(free())).toMatchObject({
+      wheel: {
+        label: 'Colour wheel',
+        hs: [240, 100],
+        hue: {label: 'Hue', value: 240, max: 359, text: '240°'},
+        saturation: {label: 'Saturation', value: 100, max: 100, text: '100%'},
+      },
+    });
+    expect(row(free(), 'fr')).toMatchObject({
+      pickLabel: 'Choisir une couleur',
+      wheel: {
+        label: 'Roue des couleurs',
+        hue: {label: 'Teinte', text: '240°'},
+        saturation: {label: 'Saturation', text: '100 %'},
+      },
+    });
+  });
+
+  test('the wheel’s sliders and their spoken values are whole numbers, a hue of 359.6 being 0°', () => {
+    const view = row(free(['light.office_1', 'on', {color_mode: 'hs', hs_color: [359.6, 99.5]}]));
+    expect(view).toMatchObject({
+      wheel: {
+        hue: {value: 0, text: '0°'},
+        saturation: {value: 100, text: '100%'},
+      },
+    });
+    expect(row(free(['light.office_1', 'on', {color_mode: 'hs', hs_color: [240.4, 49.5]}]))).toMatchObject({
+      wheel: {hue: {value: 240, text: '240°'}, saturation: {value: 50, text: '50%'}},
+    });
+  });
+
+  test('the warm white swatch is chosen by lights in the colour temperature mode at about 2700 K, and only then', () => {
+    const checked = (house: House) =>
+      (row(house) as {swatches: {key: string; kelvin?: number; checked: boolean}[]}).swatches
+        .filter(s => s.checked)
+        .map(s => s.key);
+    const white = (k: number) =>
+      free(['light.office_1', 'on', {color_mode: 'color_temp', color_temp_kelvin: k, hs_color: [29, 66]}]);
+    expect(checked(white(2700))).toEqual(['warmWhite']);
+    expect(checked(white(2750))).toEqual(['warmWhite']);
+    expect(checked(white(4000))).toEqual([]);
+    expect((row(free()) as {swatches: {kelvin?: number}[]}).swatches.map(s => s.kelvin)).toEqual([
+      2700,
+      ...Array<undefined>(7).fill(undefined),
+    ]);
+  });
+
+  test('the swatches are named in French', () => {
+    const view = row(free(), 'fr') as {swatches: {label: string}[]};
+    expect(view.swatches.map(s => s.label)).toEqual([
+      'Blanc chaud',
+      'Rouge',
+      'Jaune',
+      'Vert',
+      'Cyan',
+      'Bleu',
+      'Violet',
+      'Rose',
+    ]);
+  });
+
+  test('a light showing a white has no colour on the wheel and no swatch checked; an unreachable one disables the row', () => {
+    const white = withStates(['switch.adaptive_lighting_office_adapt_color', 'off']);
+    expect(row(white)).toMatchObject({
+      kind: 'pick',
+      wheel: {hs: null, hue: {value: 0, text: '0°'}, saturation: {value: 0, text: '0%'}},
+    });
+    expect((row(white) as {swatches: {checked: boolean}[]}).swatches.some(s => s.checked)).toBe(false);
+    expect(row(free(['light.office_1', 'unavailable']))).toMatchObject({kind: 'pick', disabled: true});
+  });
+});
+
 describe('the Lights part of a room view', () => {
   /** the room's blocks, each as its tiles' `[name, pair]` */
   const room = (inputs: ReturnType<typeof inputsOf>, areaId: string) =>

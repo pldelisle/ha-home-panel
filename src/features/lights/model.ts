@@ -11,6 +11,7 @@ import type {Translate} from '../../core/i18n/messages.ts';
 import {alCurve, curveKelvin, type AlCurve} from '../../providers/adaptive-lighting.ts';
 import type {ObjectKey} from '../../ui/object-keys.ts';
 import {alStripLayout} from './al-strip-layout.ts';
+import {sameColour, SWATCHES, WARM_WHITE_SPREAD_K, type Hs, type SwatchKey} from './colour.ts';
 import type {AdaptiveReading, LightsInputs, LightTile, SwitchReading} from './inputs.ts';
 
 export interface LightsDeps {
@@ -271,6 +272,41 @@ export interface SheetSwitchView extends SwitchReading {
   desc: string;
 }
 
+/** One of the colour row's eight swatches: what it is called, the colour it is painted in and sends, and whether the lights show it now. */
+export interface SwatchView {
+  key: SwatchKey;
+  label: string;
+  paint: string;
+  hs: Hs;
+  /** The colour temperature it sends to the lights that take one (the warm white's), else undefined. */
+  kelvin?: number;
+  checked: boolean;
+}
+
+/** One of the wheel's two sliders, the keyboard's way to the wheel: its name, its value and its words. */
+export interface WheelSlider {
+  label: string;
+  value: number;
+  max: number;
+  text: string;
+}
+
+/**
+ * The colour row of a room whose lights show any colour: while Adaptive Lighting adapts the colour it is only a line that says why, with the
+ * switch that stops it (`adapted`); otherwise eight swatches and a wheel with its two sliders. The wheel's dot sits at `hs`, null while the
+ * lights show no colour of their own (a white, or none lit).
+ */
+export type ColourRowView =
+  | {kind: 'adapted'; title: string; line: string; stop: SwitchReading & {label: string}}
+  | {
+      kind: 'pick';
+      title: string;
+      disabled: boolean;
+      pickLabel: string;
+      swatches: SwatchView[];
+      wheel: {label: string; hs: Hs | null; hue: WheelSlider; saturation: WheelSlider};
+    };
+
 export interface SheetView {
   key: string;
   title: string;
@@ -278,6 +314,8 @@ export interface SheetView {
   power: {on: boolean; available: boolean; label: string; tint: string};
   brightness: SliderView & {off: boolean};
   colour: (SliderView & {night: boolean; warm: string; mid: string; cool: string}) | null;
+  /** Null when none of the room's lights shows a colour. */
+  colourRow: ColourRowView | null;
   modes: {brightness: SheetSwitchView; colour: SheetSwitchView; night: SheetSwitchView | null} | null;
   bulbs: {label: string; chips: (SwitchReading & {label: string})[]} | null;
   link: {show: boolean; enabled: boolean; label: string; desc: string; value: string};
@@ -291,6 +329,61 @@ export interface SheetView {
 
 /** The colour pill's words for a colour temperature: warm to 3000 K, cool from 5000 K, neutral between. */
 const tone = (k: number) => (k <= 3000 ? 'warm' : k >= 5000 ? 'cool' : 'neutral');
+
+/** The colour row of a tile, null when none of its lights shows a colour. */
+function colourRowView(tile: LightTile, t: Translate): ColourRowView | null {
+  const {state, mode} = tile;
+  if (!state.colourable.length) return null;
+  const title = t('lights.colourRow');
+  // Adaptive Lighting adapts the colour while its switch is on, none of the lights is held by hand and the colour twin (the switch itself where
+  // the house has no twin) is on: the same test as the Auto colour row, which the line points to
+  if (tile.colour && mode.auto && mode.colourOn)
+    return {
+      kind: 'adapted',
+      title,
+      line: t('lights.colourAdapted'),
+      stop: {...tile.colour, on: true, label: t('lights.autoColour')},
+    };
+  const {hs} = state;
+  // whole numbers: Home Assistant stores fractions, a range input and its spoken value take whole steps (a hue of 359.6 is 0°, not 360°)
+  const hue = hs ? Math.round(hs[0]) % 360 : 0;
+  const saturation = hs ? Math.round(hs[1]) : 0;
+  return {
+    kind: 'pick',
+    title,
+    disabled: !state.avail,
+    pickLabel: t('lights.colourPick'),
+    swatches: SWATCHES.map(swatch => ({
+      key: swatch.key,
+      label: t('lights.swatch', {colour: swatch.key}),
+      paint: swatch.paint,
+      hs: swatch.hs,
+      kelvin: swatch.kelvin,
+      // the warm white is shown by lights in the colour temperature mode at about its kelvin, or by a colour mode at its hue and saturation
+      checked:
+        (swatch.kelvin !== undefined &&
+          state.white !== null &&
+          Math.abs(state.white - swatch.kelvin) <= WARM_WHITE_SPREAD_K) ||
+        (!!hs && sameColour(hs, swatch.hs)),
+    })),
+    wheel: {
+      label: t('lights.colourWheel'),
+      hs,
+      hue: {
+        label: t('lights.hue'),
+        value: hue,
+        max: 359,
+        text: t('lights.hueValue', {n: String(hue)}),
+      },
+      saturation: {
+        label: t('lights.saturation'),
+        value: saturation,
+        max: 100,
+        text: t('lights.percent', {n: String(saturation)}),
+      },
+    },
+  };
+}
 
 /** The room's sheet, for the tile `key`; null when the tile is gone (the sheet closes). */
 export function sheetModel(
@@ -340,6 +433,7 @@ export function sheetModel(
       mid: kelvinRGB((ct.min + ct.max) / 2),
       cool: kelvinRGB(ct.max),
     },
+    colourRow: colourRowView(tile, t),
     modes: tile.brightness &&
       tile.colour && {
         brightness: {

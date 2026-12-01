@@ -9,7 +9,7 @@ import {openRoom} from './rooms-nav';
 
 test.use({houseOpts: {cfg: PINS_CFG, time: AFTERNOON, frozen: true}});
 
-const home = (house: House) => house.root().locator('#hpins hp-pin-tiles');
+const home = (house: House) => house.root().locator('hp-devices-home hp-pin-tiles');
 const room = (house: House) => house.root().locator('#pane-room hp-pin-tiles');
 const tile = (where: ReturnType<typeof home>, id: string) => where.locator(`hp-device-tile[data-entity="${id}"]`);
 const state = (where: ReturnType<typeof home>, id: string) => tile(where, id).locator('.state .now:not(.was)');
@@ -122,6 +122,6 @@ test.describe('a house with no pin', () => {
 
   test('has no pinned section on Home', async ({house}) => {
     await house.tab('home');
-    await expect(house.root().locator('#hpins')).toBeHidden();
+    await expect(house.root().locator('hp-devices-home hp-pin-tiles')).toBeHidden();
   });
 });

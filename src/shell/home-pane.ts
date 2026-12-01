@@ -1,5 +1,5 @@
 // <hp-home-pane>: the Home tab: the config card, a column of one card per subject (the weather, Who's home and, on a tablet, the smart
-// stack), the six tiles with the Security card, the scenes row and the sensors pinned in the config (spec 31, B14). The shell imports features; a feature never imports the shell or another feature (ADR 0017).
+// stack), the six tiles with the Security card and, under it, the device tiles Home places (spec 31: the calendar, the to-do lists and the pinned sensors, all in `<hp-devices-home>`), and the scenes row. The shell imports features; a feature never imports the shell or another feature (ADR 0017).
 // Pattern: a humble composition (Meszaros, xUnit Test Patterns), the composition root's child: each card is its feature's element on its
 // own ids (ADR 0012), drawn in light DOM (ADR 0032) so the pane's parts stay items of the `.pane-home` grid, styled by home-pane.css.
 // On a phone the weather card carries a button over it, named by `weatherCardLabel`, that shows the Weather tab, rather than being a button around its words. It loads the Energy and Water heater tiles' history (`HomeHistory`) and hands it down. Where the rooms are not cards (the phone, Material), a Rooms row of chips right under the tiles shows a room (the descriptor's env says which, `roomCards`); where they are (the Liquid Glass tablet, which has no room list in its dock), a Rooms section of room cards under the scenes row (spec 30 A6). It has no heading: the header's greeting is Home's one title (#426). Must not: read
@@ -15,7 +15,7 @@ import {roomIcon, type Room} from './room.ts';
 import paneCss from './home-pane.css?inline';
 import {GLANCE_SOURCES, type GlanceDeps} from './home-tiles.ts';
 import type {StatisticsCache} from '../core/statistics-cache.ts';
-import '../features/devices/index.ts'; // defines <hp-pin-tiles>, the pinned sensors (spec 31, B14)
+import '../features/devices/index.ts'; // defines <hp-devices-home>, Home's device tiles (spec 31: the calendar and the to-do lists)
 import '../features/media/index.ts'; // defines <hp-scene-tiles>
 import '../features/people/index.ts'; // defines <hp-who-card>
 import '../features/security/index.ts'; // defines <hp-security-card>
@@ -39,7 +39,6 @@ export class HomePane extends LitElement {
     env: {attribute: false},
     stackEmpty: {state: true},
     scenesEmpty: {state: true},
-    pinsEmpty: {state: true},
   };
   /** Set by the shell: this pane is the tab on screen. */
   declare active: boolean;
@@ -52,8 +51,6 @@ export class HomePane extends LitElement {
   /** The stack and the scenes said they have nothing: their slot is hidden, as the legacy panel hid it. */
   declare private stackEmpty: boolean;
   declare private scenesEmpty: boolean;
-  /** No sensor is pinned to Home: the section is hidden. */
-  declare private pinsEmpty: boolean;
 
   // the phone's weather card's name, which the weather entities move
   private readonly storeController = new StoreController(this, {ids: store => weatherCardLabelIds(store)});
@@ -69,7 +66,6 @@ export class HomePane extends LitElement {
     this.env = undefined;
     this.stackEmpty = true;
     this.scenesEmpty = true;
-    this.pinsEmpty = true;
     // the panel's one cache (ADR 0028), asked for before the history's controller so its first update finds it
     new ContextConsumer(this, {
       context: statisticsCacheContext,
@@ -174,6 +170,7 @@ export class HomePane extends LitElement {
         </div>
         ${rooms}
         <div id="hsec"><hp-security-card></hp-security-card></div>
+        <hp-devices-home .active=${this.active}></hp-devices-home>
       </div>
       <div
         class="hscenes"
@@ -183,14 +180,6 @@ export class HomePane extends LitElement {
       >
         <hp-scene-tiles></hp-scene-tiles>
       </div>
-      <section
-        class="hpins"
-        id="hpins"
-        ?hidden=${this.pinsEmpty}
-        @hp-empty=${(e: EmptyEvent) => (this.pinsEmpty = e.detail.empty)}
-      >
-        <hp-pin-tiles .areaId=${null} .active=${this.active}></hp-pin-tiles>
-      </section>
       ${this.renderRoomCards()}`;
   }
 }

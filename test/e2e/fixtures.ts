@@ -22,6 +22,8 @@ declare global {
       setLanguage(lang: string): void;
       /** delivers a forecast to the live `weather/subscribe_forecast` subscriptions of that type */
       forecast(type: 'daily' | 'hourly', entries: object[]): void;
+      /** delivers a to-do list's items to the live `todo/item/subscribe` subscriptions of that list, as Home Assistant pushes them when they change */
+      todoItems(entityId: string, items: object[]): void;
       /** how many subscriptions with this message `type` the panel holds now */
       subscribed(type: string): number;
       /** the recorder answers every statistics request of this period ('all': of every period) with an error (null: it answers again) */
@@ -144,6 +146,8 @@ export type House = {
   register: (entityId: string, row: object) => Promise<void>;
   /** the next service call matching the pattern fails once (`window.house.failNext`): a command's failure path, as Home Assistant sends it */
   failNext: (pattern: string | null) => Promise<void>;
+  /** Home Assistant pushes the list's items (`{uid, summary, status, due?}`) to the panel's `todo/item/subscribe` subscription of that list (`window.house.todoItems`) */
+  todoItems: (entityId: string, items: object[]) => Promise<void>;
   /** the signed-in user's profile language changes ('fr' draws the panel again in French); later setState calls keep it */
   setLanguage: (lang: 'en' | 'fr') => Promise<void>;
   /** setState, with last_changed set `agoMs` before now on the page's own clock (faked or not) */
@@ -313,6 +317,8 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
       removeArea: areaId => page.evaluate(areaId => window.house.removeArea(areaId), areaId),
       setLanguage: lang => page.evaluate(lang => window.house.setLanguage(lang), lang),
       failNext: pattern => page.evaluate(pattern => window.house.failNext(pattern), pattern),
+      todoItems: (entityId, items) =>
+        page.evaluate(([entityId, items]) => window.house.todoItems(entityId, items), [entityId, items] as const),
       mutations: {
         count: hostSelector => page.evaluate(selector => window.mutationCount.count(selector), hostSelector),
         reset: () => page.evaluate(() => window.mutationCount.reset()),

@@ -1,0 +1,7 @@
+/*
+ * <hp-calendar-tile>'s own rules: its host, which takes no box of its own, so its row of one tile is an item of its owner's grid (Home's right column).
+ * The rules it shares with the other devices' tiles are in tiles.css.
+ */
+:host {
+  display: contents;
+}

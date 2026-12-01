@@ -8,7 +8,13 @@ import type {MessageKey} from '../../core/i18n/en.ts';
 import {temperature, whole, type Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import {outdoorLevel, rateRoom, type Level, type Pollutant, type RoomRating} from '../../providers/air-quality.ts';
-import {POLLEN_KINDS, type AirRoomInputs, type OutsideAirInputs, type PollenKind} from '../../providers/mila.ts';
+import {
+  humidityIn,
+  POLLEN_KINDS,
+  type AirRoomInputs,
+  type OutsideAirInputs,
+  type PollenKind,
+} from '../../providers/mila.ts';
 import type {Overlay} from '../../ui/overlay-store.ts';
 import {reading, type Reading} from '../../ui/reading.ts';
 import {RANGES, type Range} from '../../ui/ranges.ts';
@@ -396,11 +402,8 @@ export function roomHumidity(
   areaId: string,
   {t, fmt}: Pick<AirModelDeps, 't' | 'fmt'>,
 ): string | null {
-  const read = rooms
-    .filter(room => room.areaId === areaId)
-    .map(room => room.readings.humidity)
-    .filter((n): n is number => n !== null);
-  return read.length ? t('air.humidityChip', {n: whole(fmt, read.reduce((a, b) => a + b, 0) / read.length)}) : null;
+  const {value} = humidityIn(rooms, areaId);
+  return value === null ? null : t('air.humidityChip', {n: whole(fmt, value)});
 }
 
 /** The Air tab's view: the card, the detail and the sub-line, from the inputs, in the language `deps.t` words. */

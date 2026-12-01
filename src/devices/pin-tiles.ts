@@ -2,10 +2,11 @@
 // and, for a numeric sensor the recorder has statistics for, a sparkline of its last 24 hours in the tile's aside (spec 31, B14).
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `pinTile` and `pinSpark`, the pure views; the history comes through the panel's statistics
 // cache by `PinHistory`, asked once for each numeric pin and again only when the cache would let it go, whatever the sensor's own rate of change.
-// It says `hp-empty` when it has no pin to show, so Home hides its section. A pin has nothing to open, so its tile is no button.
+// It hides itself when it has no pin to show, as `<hp-todo-tiles>` does, and is paused with `active` (Home is the tab shown, or the room is): a hidden Home reads no
+// entity and asks the recorder for nothing. A pin has nothing to open, so its tile is no button.
 // Must not: read an entity but through `readPins`, send a command, call the API client (only the cache, through `PinHistory`), or draw a pin of another place.
 import {ContextConsumer} from '@lit/context';
-import {LitElement, html, nothing, svg, unsafeCSS} from 'lit';
+import {LitElement, html, nothing, svg, unsafeCSS, type PropertyValues} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import {PinHistory} from './pin-history.ts';
 import {numericPins, pinSpark, pinTile, pinsInArea, pinsOnHome, readPins, type PinInputs} from './pins.ts';
@@ -16,7 +17,6 @@ import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {TickController} from '../ui/controllers/tick.ts';
 import {statisticsCacheContext} from '../ui/contexts.ts';
-import {EmptyEvent} from '../ui/events.ts';
 import {common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 import '../ui/device-tile.ts'; // defines <hp-device-tile>
@@ -37,7 +37,6 @@ export class PinTiles extends LitElement {
   private cache: StatisticsCache | undefined;
   private readonly history = new PinHistory(this, () => ({cache: this.cache, store: this.storeController.store}));
   private pins: PinInputs[] = [];
-  private empty: boolean | undefined;
 
   constructor() {
     super();
@@ -62,18 +61,16 @@ export class PinTiles extends LitElement {
     this.history.release();
   }
 
-  protected override willUpdate(): void {
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has('active')) {
+      if (this.active) this.storeController.resume();
+      else this.storeController.pause();
+    }
     const {store} = this.storeController;
     const all = store.hass ? readPins(store.hass, store.config, store.names) : [];
     this.pins = this.areaId === null ? pinsOnHome(all) : pinsInArea(all, this.areaId);
+    this.hidden = this.pins.length === 0;
     if (this.active) this.history.ask(numericPins(this.pins).map(pin => pin.id));
-  }
-
-  protected override updated(): void {
-    const empty = this.pins.length === 0;
-    if (empty === this.empty) return;
-    this.empty = empty;
-    this.dispatchEvent(new EmptyEvent(empty));
   }
 
   protected override render() {

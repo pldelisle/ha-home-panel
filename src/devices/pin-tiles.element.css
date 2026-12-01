@@ -1,9 +1,12 @@
 /*
- * <hp-pin-tiles>'s own rules: its host, a block in its owner's column, and the sparkline in a tile's aside. The rules it shares with the other devices' are in tiles.css.
+ * <hp-pin-tiles>'s own rules: its host, a block, an item of the Home pane's right column (the last of the device tiles) or of a room's Devices part, hidden when nothing is pinned there, and the sparkline in a tile's aside. The rules it shares with the other devices' are in tiles.css.
  */
 :host {
   display: block;
   min-width: 0;
+}
+:host([hidden]) {
+  display: none;
 }
 .spark {
   display: block;
