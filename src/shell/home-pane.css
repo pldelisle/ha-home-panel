@@ -342,3 +342,122 @@ hp-home-pane {
 .app:not(.dk).editing .pane-home {
   padding-bottom: 96px;
 }
+/* ---- The dock in edit mode (spec 40, ticket C13). ----
+   In edit mode the dock's buttons that can move (every section but Home, the bar's own on a phone: `[data-unit]`) wobble, each draws a remove badge at its top left (`.dockrm`, a pointer's way: it is hidden from
+   assistive technology, which hides a section with the Delete key) and a finger on one drags it, so the browser does not take the gesture for a scroll. Under Reduce Motion nothing moves: the buttons take a dashed outline.
+   Home does not wobble: it is first and fixed. The lifted button lets the pointer through, so the one under the finger is the one that gives way (the kit's drag asks what is under it). */
+.rtab[data-unit] {
+  position: relative;
+  touch-action: none;
+  cursor: grab;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.rtab[data-unit][data-lifted] {
+  z-index: 5;
+  pointer-events: none;
+  cursor: grabbing;
+  box-shadow: var(--elevation-lifted);
+}
+.rtab .dockrm {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--crit);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+  cursor: pointer;
+}
+.rtab .dockrm::before {
+  content: '';
+  width: 10px;
+  height: 2px;
+  background: currentColor;
+}
+@keyframes hp-wobble-dock-a {
+  from {
+    rotate: -2.5deg;
+  }
+  to {
+    rotate: 2.5deg;
+  }
+}
+@keyframes hp-wobble-dock-b {
+  from {
+    rotate: 2.5deg;
+  }
+  to {
+    rotate: -2.5deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rtab[data-unit]:not([data-lifted]) {
+    animation: hp-wobble-dock-a 0.28s ease-in-out infinite alternate;
+  }
+  .rtab[data-unit]:not([data-lifted]):nth-child(even) {
+    animation-name: hp-wobble-dock-b;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rtab[data-unit]:not([data-lifted]) {
+    outline: 2px dashed var(--fg2);
+    outline-offset: -2px;
+  }
+}
+.rtab[data-unit]:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+/* the sections the dock hides: a row above the edit bar's buttons, out of its flow, so the bar keeps its shape; each is a button that shows its section again */
+.edithidden {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 8px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border-radius: var(--shape-card);
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+  transform: translateX(-50%);
+}
+.edithidden-h {
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx));
+  font-weight: 600;
+}
+.edithidden-show {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--shape-pill);
+  background: var(--g-inset);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  font-size: calc(14px * var(--tx));
+  cursor: pointer;
+}
+.edithidden-show:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}

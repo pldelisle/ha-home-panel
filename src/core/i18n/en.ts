@@ -31,6 +31,12 @@ export const en = {
   'arrange.editMode': 'Edit mode',
   'arrange.moved': '{name}, position {position} of {total}',
   'arrange.notSaved': "Couldn't save the layout: {reason}",
+  // the dock in edit mode (spec 40, "The dock and custom pages"): what a screen reader hears of its buttons and of the sections that were hidden
+  'arrange.dock.hint': 'Arrow keys move this section, Delete hides it from the dock',
+  'arrange.dock.hidden': 'Hidden sections',
+  'arrange.dock.show': 'Show {name} again, at the end of the dock',
+  'arrange.dock.hiddenSaid': '{name} hidden from the dock',
+  'arrange.dock.shownSaid': '{name} shown, at the end of the dock',
   // the phone's "Coming up" list on the Home pane (src/shell/upcoming.ts, #267)
   'home.upcoming.sunset': 'Sunset · theme turns dark',
   'home.upcoming.sunrise': 'Sunrise · every light off, night modes off',

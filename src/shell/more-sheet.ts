@@ -1,5 +1,5 @@
 // <hp-more-sheet>: the phone's More sheet, the sections the bar does not hold, one summary tile each, in its own shadow root.
-// Pattern: humble object (Meszaros, xUnit Test Patterns) drawn from the registry, composing the kit's <hp-sheet> for its chrome;
+// Pattern: humble object (Meszaros, xUnit Test Patterns) drawn from the dock's rows after the bar, composing the kit's <hp-sheet> for its chrome;
 // properties down, events up (Lit docs, Events): a tile's `tile-open` becomes the kit's `TabSelectEvent`; the sheet's `sheet-close` passes through.
 // Below the sections it lists the rooms, a Rooms heading and a row for each, since the phone has no room cards (ADR 0039, #511): the kit's list rows (`.arow`).
 // Must not: draw a sheet's chrome, choose the tab, listen for Escape or know which sheet is open (the shell and its host do), or import a feature.
@@ -29,7 +29,7 @@ export class MoreSheet extends LitElement {
     current: {},
     open: {type: Boolean, reflect: true},
   };
-  /** The sections it lists: the registry's descriptors that the phone's bar does not hold. */
+  /** The sections it lists: the dock's rows after the phone's bar (`dockRows`), in the dock's order. */
   declare features: readonly FeatureDescriptor[];
   /** Which tabs this house shows; a section it hides is not listed. */
   declare shown: Readonly<Partial<Record<FeatureKey, boolean>>>;

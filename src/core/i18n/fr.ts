@@ -30,6 +30,11 @@ export const fr: Record<MessageKey, string> = {
   'arrange.editMode': 'Mode modification',
   'arrange.moved': '{name}, position {position} sur {total}',
   'arrange.notSaved': 'Impossible d’enregistrer la disposition\u00a0: {reason}',
+  'arrange.dock.hint': 'Les flèches déplacent cette section, Suppr la masque de la barre de navigation',
+  'arrange.dock.hidden': 'Sections masquées',
+  'arrange.dock.show': 'Afficher {name} de nouveau, à la fin de la barre de navigation',
+  'arrange.dock.hiddenSaid': 'Section masquée de la barre de navigation\u00a0: {name}',
+  'arrange.dock.shownSaid': 'Section affichée à la fin de la barre de navigation\u00a0: {name}',
   'home.upcoming.sunset': 'Coucher du soleil · le thème passe en sombre',
   'home.upcoming.sunrise': 'Lever du soleil · toutes les lumières éteintes, modes nuit désactivés',
   'home.upcoming.challenge':
