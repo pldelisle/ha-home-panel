@@ -1,0 +1,120 @@
+// The layout model of an arrangeable page: item keys with sizes, what a page shows from its defaults and what was saved, and the edits.
+// Pattern: pure functions over plain data (Bernhardt, functional core); the rules generalise `src/features/lights/order.ts` and are spec 40, "The layout model".
+// Every edit returns a new value, in the style of a reducer (Redux, "Reducers"). Linked rooms move as one unit, as `order.ts` moves a pair.
+// Must not: touch the DOM or a global, import outside `src/core/`, mutate its arguments, throw on a saved value of a bad shape, or return a key twice.
+
+/** A page: `home`, `lights`, `devices`, a room by its area id, or a custom page by its id. */
+export type PageId = 'home' | 'lights' | 'devices' | `room:${string}` | `page:${string}`;
+
+/** The three layouts a page can be saved for. */
+export type LayoutClass = 'phone' | 'tablet' | 'wide';
+
+/** 1 x 1, 2 x 1, 2 x 2 and every column at the height of its content. */
+export type Size = 's' | 'w' | 'l' | 'row';
+
+/** One thing on a page: its key (a prefix and an id, such as `device:light.hall`) and its size. */
+export interface Item {
+  key: string;
+  size: Size;
+}
+
+/** What an admin saved for a page and a class: the items in order, and the keys of default items they removed. */
+export interface SavedLayout {
+  items: Item[];
+  hidden: string[];
+}
+
+/** What a kind of item allows: its sizes and the one it takes by default. */
+export interface KindRules {
+  sizes: readonly Size[];
+  default: Size;
+}
+
+/** The saved layouts of one page, by class. */
+export type SavedByClass = Partial<Record<LayoutClass, SavedLayout>>;
+
+/** A saved value is parsed at the edge, but this module still never trusts its shape. */
+const entries = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
+/** The items of a list, once each by key, the first place kept. */
+function dedupe(items: Item[]): Item[] {
+  const seen = new Set<string>();
+  return items.filter(i => !seen.has(i.key) && seen.add(i.key));
+}
+
+/**
+ * What the page shows: the saved items still known, in their order (a size the kind no longer allows becomes the kind's default), then every
+ * default item neither saved nor hidden, in default order. With nothing saved, the defaults.
+ */
+export function resolveLayout(
+  defaults: Item[],
+  saved: SavedLayout | null,
+  known: (key: string) => KindRules | null,
+): Item[] {
+  if (!saved) return dedupe(defaults);
+  const kept: Item[] = [];
+  for (const raw of entries(saved.items)) {
+    const key = (raw as {key?: unknown} | null)?.key;
+    if (typeof key !== 'string') continue;
+    const rules = known(key);
+    if (!rules) continue;
+    const size = (raw as {size?: unknown}).size;
+    kept.push({key, size: rules.sizes.includes(size as Size) ? (size as Size) : rules.default});
+  }
+  const skip = new Set<unknown>([...kept.map(i => i.key), ...entries(saved.hidden)]);
+  return dedupe([...kept, ...defaults.filter(d => !skip.has(d.key))]);
+}
+
+/** The saved layout for a class: its own, else for `wide` the `tablet` one, else none. `phone` never falls back. */
+export function pickSaved(byClass: SavedByClass | null | undefined, cls: LayoutClass): SavedLayout | null {
+  return byClass?.[cls] ?? (cls === 'wide' ? (byClass?.tablet ?? null) : null);
+}
+
+/**
+ * The saved layout an edit starts from: what the page shows now, with the keys already hidden kept hidden (none when nothing was saved).
+ * A key `known` rejects is dropped for good, so call it only once `hass` and the registries have loaded, not while an entity is briefly unknown.
+ */
+export function materialise(
+  defaults: Item[],
+  saved: SavedLayout | null,
+  known: (key: string) => KindRules | null,
+): SavedLayout {
+  const hidden = entries(saved?.hidden).filter((k): k is string => typeof k === 'string');
+  return {items: resolveLayout(defaults, saved, known), hidden};
+}
+
+/**
+ * The layout with `key` placed before `beforeKey` (null, or a key not on the page, means the end). A key in one of the `units` moves with the
+ * others of its unit, in their order on the page, and a place inside a unit is the place before that unit, so a unit is never split.
+ */
+export function move(layout: SavedLayout, key: string, beforeKey: string | null, units: string[][] = []): SavedLayout {
+  const unitOf = (k: string) => units.find(u => u.includes(k)) ?? [k];
+  const moving = new Set(unitOf(key));
+  const moved = layout.items.filter(i => moving.has(i.key));
+  if (!moved.length || (beforeKey !== null && moving.has(beforeKey))) return {...layout, items: [...layout.items]};
+  const rest = layout.items.filter(i => !moving.has(i.key));
+  const before = beforeKey === null ? [] : unitOf(beforeKey);
+  const found = rest.findIndex(i => before.includes(i.key));
+  const at = found < 0 ? rest.length : found;
+  return {...layout, items: [...rest.slice(0, at), ...moved, ...rest.slice(at)]};
+}
+
+/** The layout with `key` at another size; a key not on the page changes nothing. */
+export function resize(layout: SavedLayout, key: string, size: Size): SavedLayout {
+  return {...layout, items: layout.items.map(i => (i.key === key ? {...i, size} : i))};
+}
+
+/** The layout without `key`: a default item's key also goes to `hidden`, so it stays removed; any other is only taken out of the items. */
+export function remove(layout: SavedLayout, key: string, isDefault: boolean): SavedLayout {
+  const hidden = isDefault && !layout.hidden.includes(key) ? [...layout.hidden, key] : [...layout.hidden];
+  return {items: layout.items.filter(i => i.key !== key), hidden};
+}
+
+/** The layout with `key` appended at `size` (where it already is, it stays), and no longer hidden. */
+export function add(layout: SavedLayout, key: string, size: Size): SavedLayout {
+  const present = layout.items.some(i => i.key === key);
+  return {
+    items: present ? [...layout.items] : [...layout.items, {key, size}],
+    hidden: layout.hidden.filter(k => k !== key),
+  };
+}
