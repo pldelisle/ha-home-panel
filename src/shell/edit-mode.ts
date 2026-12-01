@@ -1,0 +1,157 @@
+// Edit mode's state: whether the page is being viewed, edited or has an item under a finger, and the three minutes without a touch that end it. A transition table (`nextEdit`, pure) inside a
+// Lit reactive controller that owns the one timer and the touch listeners; spec 40, "Edit mode" (the `library` state comes with Arrange 9).
+// Pattern: State, in its table form (Gamma et al., Design Patterns), as `idle-timer.ts` holds its own; reactive controller (Lit docs, Reactive Controllers). The three minutes are this controller's own
+// timer: the idle timer's five minutes count a pointer as a touch for the clock, and this one counts it for the editor, so neither knows the other.
+// Must not: touch the DOM beyond its listeners, know what the shell draws or saves, or decide whether a hold may enter (the owner sends `hold` only for an admin on an arrangeable page).
+import type {ReactiveController, ReactiveControllerHost} from 'lit';
+
+export type EditState = 'viewing' | 'editing' | 'dragging';
+
+/**
+ * What can happen to the page: a hold (800 ms, a right click, the menu key) or the Settings popup's "Edit this page" enters; Done, Escape, a change of section (`leave`), the panel going
+ * idle and three minutes without a touch (`timeout`) leave; an item lifted and put down are `dragStart` and `drop`.
+ */
+export type EditEvent = 'hold' | 'menuEdit' | 'done' | 'escape' | 'leave' | 'idle' | 'timeout' | 'dragStart' | 'drop';
+
+/**
+ * The transition table: a state, then the state each event leads to. Nothing is discarded by leaving: every change was saved as it was made.
+ *
+ * | State      | hold     | menuEdit | done    | escape  | leave   | idle    | timeout  | dragStart | drop    |
+ * | ---------- | -------- | -------- | ------- | ------- | ------- | ------- | -------- | --------- | ------- |
+ * | `viewing`  | editing  | editing  | viewing | viewing | viewing | viewing | viewing  | viewing   | viewing |
+ * | `editing`  | editing  | editing  | viewing | viewing | viewing | viewing | viewing  | dragging  | editing |
+ * | `dragging` | dragging | dragging | viewing | viewing | viewing | viewing | dragging | dragging  | editing |
+ *
+ * A finger that is down is a touch, so `timeout` leaves a drag in progress alone (the drop starts the three minutes over). `dragStart` and `drop` in `viewing` are stale events of a drag that
+ * outlived the mode: nothing.
+ */
+const TABLE: Readonly<Record<EditState, Readonly<Record<EditEvent, EditState>>>> = {
+  viewing: {
+    hold: 'editing',
+    menuEdit: 'editing',
+    done: 'viewing',
+    escape: 'viewing',
+    leave: 'viewing',
+    idle: 'viewing',
+    timeout: 'viewing',
+    dragStart: 'viewing',
+    drop: 'viewing',
+  },
+  editing: {
+    hold: 'editing',
+    menuEdit: 'editing',
+    done: 'viewing',
+    escape: 'viewing',
+    leave: 'viewing',
+    idle: 'viewing',
+    timeout: 'viewing',
+    dragStart: 'dragging',
+    drop: 'editing',
+  },
+  dragging: {
+    hold: 'dragging',
+    menuEdit: 'dragging',
+    done: 'viewing',
+    escape: 'viewing',
+    leave: 'viewing',
+    idle: 'viewing',
+    timeout: 'dragging',
+    dragStart: 'dragging',
+    drop: 'editing',
+  },
+};
+
+export const nextEdit = (state: EditState, event: EditEvent): EditState => TABLE[state][event];
+
+/** Timers behind a seam so a test needs no fake clock; at runtime the page's globals, read when called, so a faked clock applies. */
+export interface Timers {
+  setTimeout(run: () => void, ms: number): unknown;
+  clearTimeout(id: unknown): void;
+}
+
+const pageTimers: Timers = {
+  setTimeout: (run, ms) => globalThis.setTimeout(run, ms),
+  clearTimeout: id => globalThis.clearTimeout(id as ReturnType<typeof setTimeout>),
+};
+
+const TOUCHES = ['pointerdown', 'wheel', 'keydown'] as const;
+
+export interface EditModeOptions {
+  /** Without a touch for this long, edit mode ends (3 minutes). */
+  delayMs: number;
+  /** The state changed (never called for a stay), with the state it left; the shell draws it and says it. */
+  onChange: (state: EditState, before: EditState) => void;
+  /** Defaults to the page's timers. */
+  timers?: Timers;
+}
+
+/** The host: a Lit element, whose render root hears the touches. */
+export type EditModeHost = ReactiveControllerHost & {readonly renderRoot: EventTarget};
+
+export class EditMode implements ReactiveController {
+  private current: EditState = 'viewing';
+  private timer: unknown;
+  private readonly timers: Timers;
+
+  constructor(
+    private readonly host: EditModeHost,
+    private readonly options: EditModeOptions,
+  ) {
+    this.timers = options.timers ?? pageTimers;
+    host.addController(this);
+  }
+
+  get state(): EditState {
+    return this.current;
+  }
+
+  /** The page is being arranged: editing, or an item is lifted. */
+  get editing(): boolean {
+    return this.current !== 'viewing';
+  }
+
+  send(event: EditEvent): void {
+    const before = this.current;
+    const next = nextEdit(before, event);
+    this.current = next;
+    // the three minutes run while the page is edited; a touch, a drop or an entry starts them over
+    if (next === 'viewing') this.stop();
+    else if (before !== next || event === 'drop') this.start();
+    if (next !== before) {
+      this.host.requestUpdate();
+      this.options.onChange(next, before);
+    }
+  }
+
+  hostConnected(): void {
+    const {renderRoot} = this.host;
+    for (const type of TOUCHES) renderRoot.addEventListener(type, this.touched, {passive: true});
+    window.addEventListener('scroll', this.touched, {passive: true, capture: true});
+  }
+
+  // the page left the document: edit mode ends with it, and nothing is said
+  hostDisconnected(): void {
+    const {renderRoot} = this.host;
+    for (const type of TOUCHES) renderRoot.removeEventListener(type, this.touched);
+    window.removeEventListener('scroll', this.touched, {capture: true});
+    this.stop();
+    this.current = 'viewing';
+  }
+
+  private readonly touched = (): void => {
+    if (this.current === 'editing') this.start();
+  };
+
+  private start(): void {
+    this.stop();
+    this.timer = this.timers.setTimeout(() => {
+      this.timer = undefined;
+      this.send('timeout');
+    }, this.options.delayMs);
+  }
+
+  private stop(): void {
+    if (this.timer !== undefined) this.timers.clearTimeout(this.timer);
+    this.timer = undefined;
+  }
+}

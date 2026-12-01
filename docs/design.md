@@ -205,6 +205,15 @@ Why: one anatomy is learned once (HIG, Consistency); the state in words and a na
 - **Roles.** `role="list"` on the grid and `role="listitem"` on each child that has no role of its own. The grid sets no role on itself when it has one already or when a child has a role other than listitem; `plain` says the owner brings its own, and the grid sets none and takes back only the roles it set.
 - **It knows nothing** of layouts, edit mode, the store or the house: it imports Lit and the kit's styles. Enforced by `test/e2e/page-grid.spec.ts` on the harness's kit page (`harness.html?kit=grid`: twelve boxes at 2, 4 and 6 columns) and the baselines in `test/e2e/visual/page-grid.spec.ts`.
 
+## Edit mode on Home
+
+**From #694, an admin can arrange Home** (spec 40 ticket C6): a hold of 800 ms on the page (a right click or the menu key at once), or "Edit this page" in the Settings popup, and the page is edited until Done, Escape, another section, the panel going idle or three minutes without a touch. Nothing is discarded by leaving: every drop was saved as it was made.
+
+- **The items wobble**, in two alternating phases (`hp-wobble-a` and `hp-wobble-b`, `src/ui/styles/motion.css`, the odd and the even child), by a half degree on the `rotate` property, so the drag's own `transform` is left alone. Under Reduce Motion nothing moves: each item takes a 2 px dashed outline in `--fg2`, and the focused one its focus ring.
+- **The one in the hand** (`[data-lifted]`) stops wobbling, rises above the others (`--elevation-lifted`), and lets the pointer through, so that the item under the finger is the one the kit's drag moves out of the way. The Rooms title is a child of the grid but no item: it neither wobbles nor lifts, and it follows the first room card wherever the drag puts it.
+- **An item's content is `inert`** while the page is edited (a tap, a key and a slide do nothing), and the item itself is one stop of the keyboard with its name; the arrow keys move it one place and the page tells a screen reader ("Weather, position 2 of 9") through one polite live region the shell owns. `-webkit-touch-callout: none` and `user-select: none` are on the items always, since a hold would otherwise open iOS's callout first, and `touch-action: none` in edit mode, so the finger drags and does not scroll.
+- **The edit bar** (`.editbar`, a toolbar named "Edit this page") floats above the dock by the dock's own tokens (`--dock-bottom`, `--dock-h`), above Material's bar on a phone and at the foot of its screen on a tablet; the pane leaves room under its last row. It holds Done; Add, Undo and Reset come with their tickets.
+
 ## A card that wears a state: the Car's charging wash
 
 A card that is not a device tile can still show that its subject is on or needs a look, with the tile's **wash** (spec 30, ticket A11; ADR 0042). The Car's summary card is the first: while the car charges it takes `--tile-wash-car` as a 135 degree gradient over its own fill.

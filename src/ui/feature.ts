@@ -28,6 +28,8 @@ export interface FeatureEnv {
   readonly roomCards: boolean;
   /** The subjects of the panel, in registry order: Home's room cards ask each for its chip and its capsule for a room (spec 30, A6). */
   readonly features: readonly FeatureDescriptor[];
+  /** Edit mode is on (spec 40): the page, if it is arrangeable, takes no taps of its own and lets its items be dragged. Absent for a panel that has no edit mode. */
+  readonly editing?: boolean;
 }
 
 /** What every item's template is given by the page that draws it: its shape, whether it is on screen and what a card says upward (a card with nothing to show hides its item). */

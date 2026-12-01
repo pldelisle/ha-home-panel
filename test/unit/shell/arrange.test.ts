@@ -1,0 +1,76 @@
+// What a drop on Home asks of the layout (src/shell/arrange.ts): which item moved and before which, and the layout the drop saves. Orders are literals.
+import {describe, expect, test} from 'vitest';
+import {movedItem, reorderedLayout} from '../../../src/shell/arrange.ts';
+import type {SavedLayout} from '../../../src/core/layout.ts';
+
+describe('movedItem', () => {
+  test('an item dragged earlier is before the one that now follows it', () => {
+    expect(movedItem(['a', 'b', 'c', 'd'], ['a', 'd', 'b', 'c'])).toEqual({key: 'd', beforeKey: 'b'});
+  });
+
+  test('an item dragged later is before the one that now follows it', () => {
+    expect(movedItem(['a', 'b', 'c', 'd'], ['b', 'c', 'a', 'd'])).toEqual({key: 'a', beforeKey: 'd'});
+  });
+
+  test('an item dragged to the end has nothing after it', () => {
+    expect(movedItem(['a', 'b', 'c'], ['b', 'c', 'a'])).toEqual({key: 'a', beforeKey: null});
+  });
+
+  test('two neighbours that swapped are one move: the first of them goes after the second', () => {
+    expect(movedItem(['a', 'b', 'c'], ['b', 'a', 'c'])).toEqual({key: 'a', beforeKey: 'c'});
+  });
+
+  test('two neighbours that swapped are named for the one the hand was on', () => {
+    expect(movedItem(['a', 'b', 'c'], ['b', 'a', 'c'], 'b')).toEqual({key: 'b', beforeKey: 'a'});
+    expect(movedItem(['a', 'b', 'c'], ['b', 'a', 'c'], 'a')).toEqual({key: 'a', beforeKey: 'c'});
+    // a key that did not move is not the one: the move is found as before
+    expect(movedItem(['a', 'b', 'c'], ['a', 'c', 'b'], 'a')?.key).toBe('b');
+  });
+
+  test('the same order, or lists that are not one move apart, move nothing', () => {
+    expect(movedItem(['a', 'b'], ['a', 'b'])).toBeNull();
+    expect(movedItem(['a', 'b', 'c'], ['c', 'a', 'x'])).toBeNull();
+    expect(movedItem(['a', 'b', 'c'], ['b', 'a'])).toBeNull();
+  });
+});
+
+describe('reorderedLayout', () => {
+  const layout: SavedLayout = {
+    items: [
+      {key: 'card:weather', size: 'l'},
+      {key: 'card:people', size: 'w'},
+      {key: 'card:stack', size: 'w'},
+      {key: 'card:security', size: 'row'},
+    ],
+    hidden: ['card:scenes'],
+  };
+
+  test('the dragged item takes its new place and keeps its size, and the hidden keys stay hidden', () => {
+    const next = reorderedLayout(
+      layout,
+      ['card:weather', 'card:people', 'card:stack', 'card:security'],
+      ['card:security', 'card:weather', 'card:people', 'card:stack'],
+    );
+    expect(next?.items.map(i => `${i.key}:${i.size}`)).toEqual([
+      'card:security:row',
+      'card:weather:l',
+      'card:people:w',
+      'card:stack:w',
+    ]);
+    expect(next?.hidden).toEqual(['card:scenes']);
+  });
+
+  test('an item that is on the page but not drawn (a card with nothing to say) keeps its place among the rest', () => {
+    // the stack is saved but not drawn: three are shown, and the weather goes to just before the Security card
+    const next = reorderedLayout(
+      layout,
+      ['card:weather', 'card:people', 'card:security'],
+      ['card:people', 'card:weather', 'card:security'],
+    );
+    expect(next?.items.map(i => i.key)).toEqual(['card:people', 'card:stack', 'card:weather', 'card:security']);
+  });
+
+  test('a drop that moved nothing saves nothing', () => {
+    expect(reorderedLayout(layout, ['card:weather'], ['card:weather'])).toBeNull();
+  });
+});

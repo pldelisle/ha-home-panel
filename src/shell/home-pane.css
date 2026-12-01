@@ -238,3 +238,94 @@ hp-home-pane {
   margin: -8px -16px;
   padding: 8px 16px;
 }
+/* ---- Edit mode (spec 40, ticket C6): hold, drag to reorder, Done. ----
+   The grid's items are `#hhome > [data-key]`; the Rooms title (`heading:rooms`) is a child of the grid but no item, so it neither wobbles nor lifts. iOS's callout and text selection are off on the items, always:
+   a hold of 800 ms would otherwise open the callout first. In edit mode the items' content is `inert` (home-pane.ts), they wobble (two alternating phases, `rotate` so the drag's own `transform` is left alone) and
+   a finger on one drags it, so the browser does not take the gesture for a scroll. Under Reduce Motion nothing moves: the items take a dashed outline. */
+#hhome > [data-key] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#hhome[data-arranging] > [data-key]:not([data-key='heading:rooms']) {
+  touch-action: none;
+  cursor: grab;
+}
+#hhome[data-arranging] > [data-key]:not([data-key='heading:rooms']):focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+/* the one in the hand: above the others and lifted, it does not wobble, and it lets the pointer through, so the item under the finger is the one that gives way (the kit's drag asks what is under it) */
+#hhome[data-arranging] > [data-lifted] {
+  z-index: 5;
+  pointer-events: none;
+  cursor: grabbing;
+  box-shadow: var(--elevation-lifted);
+  opacity: 0.96;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #hhome[data-arranging] > [data-key]:not([data-key='heading:rooms'], [data-lifted]) {
+    animation: hp-wobble-a 0.28s ease-in-out infinite alternate;
+  }
+  #hhome[data-arranging] > [data-key]:not([data-key='heading:rooms'], [data-lifted]):nth-child(even) {
+    animation-name: hp-wobble-b;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hhome[data-arranging] > [data-key]:not([data-key='heading:rooms'], [data-lifted]) {
+    outline: 2px dashed var(--fg2);
+    outline-offset: -2px;
+  }
+  #hhome[data-arranging] > [data-key]:not([data-key='heading:rooms'], [data-lifted]):focus-visible,
+  #hhome[data-arranging] > [data-lifted] {
+    outline: var(--focus-width) solid var(--focus-color);
+    outline-offset: -2px;
+  }
+}
+/* the edit bar floats above the dock (the dock's own tokens say where), or above Material's bar on a phone and at the foot of its screen on a tablet; the page leaves room under its last row */
+.editbar {
+  position: fixed;
+  z-index: 13;
+  left: 50%;
+  bottom: calc(var(--dock-bottom) + var(--dock-h) + 12px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  gap: 8px;
+  padding: 6px;
+  border-radius: var(--shape-pill);
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+  transform: translateX(-50%);
+}
+.editbar[hidden] {
+  display: none;
+}
+.app:not(.dk) .editbar {
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+.app:not(.dk).cp .editbar {
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+.editdone {
+  min-height: 44px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: var(--shape-pill);
+  background: var(--nav-sel-bg);
+  color: var(--nav-sel-fg);
+  font: inherit;
+  font-weight: 600;
+  font-size: calc(16px * var(--tx));
+  cursor: pointer;
+}
+.editdone:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+.app.editing .pane-home {
+  padding-bottom: calc(var(--dock-clear) + 60px);
+}
+.app:not(.dk).editing .pane-home {
+  padding-bottom: 96px;
+}

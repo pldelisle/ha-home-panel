@@ -6,6 +6,7 @@
 // Under Material the glass choices are not drawn (glass is Apple's) and the seven seeds take their place, as swatches of each seed's own scheme (the Colour module).
 // A glass is a colour, so it is a swatch with its name and a check (HIG, Color). The decisions (the next appearance, the text steps) are core/settings-choices.ts's.
 // Its words are catalog messages: the French rewrite layer cannot see inside this root (ADR 0019, ADR 0013).
+// An admin on a page that can be arranged also gets "Edit this page" (`arrangeable`), which only asks (`edit-page`): the shell closes the popup and starts edit mode (spec 40).
 // Must not: apply a setting, open or close itself (its container is the shell's, Done only asks), or know the idle timer.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, type PropertyValues} from 'lit';
@@ -80,6 +81,7 @@ export class SettingsPopup extends LitElement {
     version: {},
     statistics: {type: Boolean},
     open: {type: Boolean},
+    arrangeable: {type: Boolean},
     view: {state: true},
   };
   /** The build's version, which the line at the foot says; the shell passes it so this file knows no build constant. */
@@ -88,6 +90,8 @@ export class SettingsPopup extends LitElement {
   declare statistics: boolean;
   /** The popup is showing: when it closes, it starts over at the modules. The shell passes it. */
   declare open: boolean;
+  /** An admin is on a page that can be arranged: "Edit this page" is drawn (spec 40). The shell passes it. */
+  declare arrangeable: boolean;
   declare private view: View;
 
   static override styles = [common, settings];
@@ -102,6 +106,7 @@ export class SettingsPopup extends LitElement {
     this.version = '';
     this.statistics = false;
     this.open = true;
+    this.arrangeable = false;
     this.view = 'modules';
     // The settings arrive by context when the popup connects, again at each reconnection; it follows them from then to its
     // disconnection, so one write, from here or from anywhere, is one render.
@@ -192,6 +197,14 @@ export class SettingsPopup extends LitElement {
           ><b>${t('settings.text.title')}</b><small>${t(textName ?? 'settings.text.auto')}</small></span
         >
       </button>
+      ${
+        this.arrangeable
+          ? html`<button type="button" class="ccm pill textsize editpage" data-edit="1">
+              <span class="ccic">${ico('grip', 22)}</span>
+              <span class="cclb"><b>${t('arrange.editPage')}</b></span>
+            </button>`
+          : nothing
+      }
       <div class="ccm wide swatchmod">
         <button type="button" class="cgh" data-open="glass">
           <b>${t(material ? 'settings.seed.title' : 'settings.glass.title')}</b>${ico('chev', 18)}
@@ -439,6 +452,10 @@ export class SettingsPopup extends LitElement {
       this.dispatchEvent(new CustomEvent('sleep-now', {bubbles: true, composed: true}));
       return;
     }
+    if (target.closest('[data-edit]')) {
+      this.dispatchEvent(new CustomEvent('edit-page', {bubbles: true, composed: true}));
+      return;
+    }
     if (target.closest('[data-done]')) {
       this.dispatchEvent(new CustomEvent('settings-close', {bubbles: true, composed: true}));
       return;
@@ -525,6 +542,7 @@ declare global {
   interface HTMLElementEventMap {
     'sleep-now': CustomEvent<void>;
     'settings-close': CustomEvent<void>;
+    'edit-page': CustomEvent<void>;
   }
 }
 

@@ -105,7 +105,12 @@
           m.type === 'frontend/get_system_data'
             ? {value: (window.SYSDATA || {})[m.key] ?? null}
             : m.type === 'frontend/set_system_data'
-              ? (console.log('WS', JSON.stringify(m)), ((window.SYSDATA = window.SYSDATA || {})[m.key] = m.value), null)
+              ? (console.log('WS', JSON.stringify(m)),
+                // a save the pattern names (`failNext('set_system_data')`) is refused once, as Home Assistant's socket refuses one, and stores nothing
+                failingCall !== null && m.type.includes(failingCall)
+                  ? ((failingCall = null),
+                    Promise.reject({code: 'unknown_error', message: 'the save failed on purpose'}))
+                  : (((window.SYSDATA = window.SYSDATA || {})[m.key] = m.value), null))
               : (asked.push(m),
                   m.type === 'recorder/statistics_during_period' && (failing === 'all' || m.period === failing))
                 ? Promise.reject(new Error('the recorder is down'))
@@ -189,7 +194,7 @@
         emptyStatistics(on) {
           empty = on;
         },
-        // the next service call whose `domain.service` contains the pattern rejects once, then calls work again (null: cancels it)
+        // the next service call whose `domain.service` contains the pattern rejects once, then calls work again (null: cancels it); `'set_system_data'` refuses the next save of the system data
         failNext(pattern) {
           failingCall = pattern;
         },
