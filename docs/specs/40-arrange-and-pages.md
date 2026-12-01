@@ -90,7 +90,7 @@ The maintainer:
   3. with no saved layout, the result is `defaults`.
      It never throws and never returns a key twice.
 - `wide` falls back to the saved `tablet` layout when it has none of its own; `phone` never falls back to another class.
-- The edits are pure functions too, each returning a new saved layout: `move(layout, key, beforeKey)`, `resize(layout, key, size)`, `remove(layout, key, isDefault)`, `add(layout, key, size)`, `reset()`. Undo is a stack of saved layouts kept by the edit controller, not a set of inverse operations.
+- The edits are pure functions too, each returning a new saved layout: `move(layout, key, beforeKey)`, `resize(layout, key, size)`, `remove(layout, key, isDefault)`, `add(layout, key, size)` and `materialise(defaults, saved, known)`, the saved layout an edit starts from. Reset is not a pure edit: it removes the page's class key from `layouts` (C8). Undo is a stack of saved layouts kept by the edit controller, not a set of inverse operations.
 - Linked rooms (spec 23) stay one unit: `move` moves a linked pair together, as `order.ts` does today. The link list stays where it is.
 
 ### What is saved, and the migration

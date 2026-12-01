@@ -70,7 +70,10 @@ export function pickSaved(byClass: SavedByClass | null | undefined, cls: LayoutC
   return byClass?.[cls] ?? (cls === 'wide' ? (byClass?.tablet ?? null) : null);
 }
 
-/** The saved layout an edit starts from: what the page shows now, with the keys already hidden kept hidden (none when nothing was saved). */
+/**
+ * The saved layout an edit starts from: what the page shows now, with the keys already hidden kept hidden (none when nothing was saved).
+ * A key `known` rejects is dropped for good, so call it only once `hass` and the registries have loaded, not while an entity is briefly unknown.
+ */
 export function materialise(
   defaults: Item[],
   saved: SavedLayout | null,
