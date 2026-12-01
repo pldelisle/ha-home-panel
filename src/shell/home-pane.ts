@@ -8,7 +8,6 @@ import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import './config-card.ts'; // defines <hp-config-card>
-import '../devices/todo-tiles.ts'; // defines <hp-todo-tiles>, one tile per to-do list (spec 31, B13)
 import './glance-tile.ts'; // defines <hp-glance-tile>
 import {HomeHistory} from './home-history.ts';
 import './room-cards.ts'; // defines <hp-room-cards>, the Rooms section's cards (spec 30, A6)
@@ -16,6 +15,7 @@ import {roomIcon, type Room} from './room.ts';
 import paneCss from './home-pane.css?inline';
 import {GLANCE_SOURCES, type GlanceDeps} from './home-tiles.ts';
 import type {StatisticsCache} from '../core/statistics-cache.ts';
+import '../features/devices/index.ts'; // defines <hp-todo-tiles>, one tile per to-do list (spec 31, B13)
 import '../features/media/index.ts'; // defines <hp-scene-tiles>
 import '../features/people/index.ts'; // defines <hp-who-card>
 import '../features/security/index.ts'; // defines <hp-security-card>

@@ -43,7 +43,7 @@ export class TodoTiles extends LitElement {
   protected override render() {
     if (!this.todos.length) return nothing;
     const {t} = this.storeController.store;
-    return html`<h3 class="heading">${t('devices.todo.heading')}</h3>
+    return html`<h2 class="heading">${t('devices.todo.heading')}</h2>
       <div class="devrow">
         ${repeat(
           this.todos,

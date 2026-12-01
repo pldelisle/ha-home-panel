@@ -103,14 +103,14 @@ describe('a tile', () => {
       'Opens the list',
     ]);
     const french = todoTile(listOf(), ITEMS, none, fr).model;
-    expect([french.kind, french.state, french.hint]).toEqual(['À faire', '2 restants', 'Ouvre la liste']);
+    expect([french.kind, french.state, french.hint]).toEqual(['À faire', '2 à faire', 'Ouvre la liste']);
   });
 
-  test('one item left: singular in French; the first is the first still open, so a checked first item is passed over at once', () => {
+  test('one item left: the same words in French; the first is the first still open, so a checked first item is passed over at once', () => {
     const list = listOf();
     const held = holding(deviceKeys.item(list.id, 'a'), 'completed');
     const model = todoTile(list, ITEMS, held, fr).model;
-    expect([model.state, model.line]).toEqual(['1 restant', 'Eggs']);
+    expect([model.state, model.line]).toEqual(['1 à faire', 'Eggs']);
   });
 
   test('nothing left says so, with no first item', () => {
@@ -185,6 +185,12 @@ describe('the sheet', () => {
     const loading = todoSheet(listOf({count: 2}), undefined, none, en, fmtEn);
     expect([loading.empty, loading.items, loading.state]).toEqual(['Loading the list…', [], '2 left']);
     expect(todoSheet(listOf({count: null}), undefined, none, en, fmtEn).state).toBe('Unavailable');
+  });
+
+  test('a list whose subscription failed says it could not load, in both languages; items that came win', () => {
+    expect(todoSheet(listOf(), undefined, none, en, fmtEn, true).empty).toBe('Couldn’t load the list');
+    expect(todoSheet(listOf(), undefined, none, fr, fmtFr, true).empty).toBe('Impossible de charger la liste');
+    expect(todoSheet(listOf(), ITEMS, none, en, fmtEn, true).empty).toBeNull();
   });
 
   test('only what the list supports: no create, no field; no update, no check; unreachable, neither', () => {

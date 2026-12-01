@@ -24,7 +24,7 @@ const openList = async (house: House, id: string) => {
 
 test('Home has one tile per list, saying the number left and the first item', async ({house}) => {
   await house.tab('home');
-  await expect(house.root().locator('hp-todo-tiles h3')).toHaveText('To-do lists');
+  await expect(house.root().locator('hp-todo-tiles h2')).toHaveText('To-do lists');
   await expect(tile(house, SHOPPING).locator('.state .now')).toHaveText('3 left');
   await expect(tile(house, SHOPPING)).toContainText('Milk');
   await expect(tile(house, SHOPPING).locator('.name')).toHaveText('Shopping list');
@@ -125,6 +125,19 @@ test('an empty field adds nothing; a failed add keeps the words typed', async ({
   expect(sent(house)).toEqual([]);
 });
 
+test('a sheet follows its list while it is open, and lets go of it on Escape', async ({house}) => {
+  await house.tab('home');
+  const SUBSCRIBE = 'todo/item/subscribe';
+  await expect(tile(house, CHORES)).toBeVisible();
+  const before = await house.subscribed(SUBSCRIBE);
+  await tile(house, CHORES).locator('button.tap').click();
+  await expect(sheet(house).locator('.titems')).toBeVisible();
+  await expect.poll(() => house.subscribed(SUBSCRIBE)).toBe(before + 1);
+  await house.page.keyboard.press('Escape');
+  await expect(sheet(house)).toHaveCount(0);
+  await expect.poll(() => house.subscribed(SUBSCRIBE)).toBe(before);
+});
+
 test('Escape closes the sheet and Home stays', async ({house}) => {
   await openList(house, CHORES);
   await house.page.keyboard.press('Escape');
@@ -137,7 +150,7 @@ test.describe('in French', () => {
 
   test('the tile and the sheet speak French, the due date with its colon spaced', async ({house}) => {
     await house.tab('home');
-    await expect(tile(house, SHOPPING).locator('.state .now')).toHaveText('3 restants');
+    await expect(tile(house, SHOPPING).locator('.state .now')).toHaveText('3 à faire');
     await tile(house, SHOPPING).locator('button.tap').click();
     await expect(item(house, 'shop-3').locator('.tdue')).toHaveText(/^Échéance : /);
     await expect(sheet(house).getByRole('button', {name: 'Ajouter'})).toBeVisible();

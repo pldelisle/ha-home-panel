@@ -19,6 +19,8 @@ export class TodoItemsController implements ReactiveController {
   private api: PanelApi | undefined;
   private readonly lists = new Map<string, readonly TodoItem[]>();
   private readonly subscriptions = new Map<string, Subscription>();
+  // lists whose subscription failed: not asked again until the host stops reading them, so a failure is not retried on every update
+  private readonly failures = new Set<string>();
 
   /** `ids` says which lists the host reads now, asked again before each update. */
   constructor(
@@ -50,6 +52,11 @@ export class TodoItemsController implements ReactiveController {
     return this.lists.get(id);
   }
 
+  /** Whether the list's subscription failed, so its items will not come. */
+  failed(id: string): boolean {
+    return this.failures.has(id);
+  }
+
   hostConnected(): void {
     this.sync();
   }
@@ -68,7 +75,8 @@ export class TodoItemsController implements ReactiveController {
     if (!store || !api || !this.host.isConnected) return;
     const wanted = new Set(store.hass?.connection ? this.ids(store) : []);
     for (const id of [...this.subscriptions.keys()]) if (!wanted.has(id)) this.stop(id);
-    for (const id of wanted) if (!this.subscriptions.has(id)) this.start(api, id);
+    for (const id of [...this.failures]) if (!wanted.has(id)) this.failures.delete(id);
+    for (const id of wanted) if (!this.subscriptions.has(id) && !this.failures.has(id)) this.start(api, id);
   }
 
   private start(api: PanelApi, id: string): void {
@@ -84,6 +92,12 @@ export class TodoItemsController implements ReactiveController {
       })
       .catch((error: unknown) => {
         console.warn('home-panel to-do', id, error);
+        // a subscription that never was must not stay as the list's: the sheet says it could not load
+        if (this.subscriptions.get(id) === subscription) {
+          this.subscriptions.delete(id);
+          this.failures.add(id);
+          this.host.requestUpdate();
+        }
         return null;
       });
   }
@@ -93,6 +107,6 @@ export class TodoItemsController implements ReactiveController {
     this.subscriptions.delete(id);
     // the items of a list the host no longer follows are not shown the next time it does
     this.lists.delete(id);
-    if (subscription) void subscription.end.then(unsubscribe => unsubscribe?.());
+    if (subscription) void subscription.end.then(unsubscribe => Promise.resolve(unsubscribe?.())).catch(() => {});
   }
 }

@@ -8,6 +8,7 @@ import {COVER_SHEET, FAN_SHEET, TODO_SHEET, VACUUM_SHEET} from './sheets.ts';
 import {devicesAreas} from './inputs.ts';
 import './devices-pane.ts'; // defines <hp-devices-pane>
 import './devices-room.ts'; // defines <hp-devices-room>
+import '../../devices/todo-tiles.ts'; // defines <hp-todo-tiles>, the to-do lists' tiles Home places (spec 31, B13)
 import {entityIdOf} from '../../devices/sheets.ts';
 import type {FeatureDescriptor} from '../../ui/feature.ts';
 

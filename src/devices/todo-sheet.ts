@@ -62,7 +62,7 @@ export class TodoSheet extends LitElement {
     const {todo} = this;
     if (!todo) return nothing;
     const {t, fmt} = this.storeController.store;
-    const view = todoSheet(todo, this.items.items(todo.id), this.runner.overlay, t, fmt);
+    const view = todoSheet(todo, this.items.items(todo.id), this.runner.overlay, t, fmt, this.items.failed(todo.id));
     return html`<hp-sheet
       .open=${true}
       .icon=${'check'}
@@ -134,8 +134,12 @@ export class TodoSheet extends LitElement {
     const summary = field.value.trim();
     if (!summary || this.adding) return;
     this.adding = true;
-    const accepted = await this.runner.run(todoCommands.add(id, summary));
-    this.adding = false;
+    let accepted: boolean;
+    try {
+      accepted = await this.runner.run(todoCommands.add(id, summary));
+    } finally {
+      this.adding = false;
+    }
     if (accepted && field.value.trim() === summary) field.value = '';
   }
 

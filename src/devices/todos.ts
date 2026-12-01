@@ -121,7 +121,7 @@ export interface TodoSheet {
   state: string;
   /** The items: those open in Home Assistant first, then the checked ones, each group in the list's order. A checked item stays where it was until the list reports it. */
   items: TodoSheetItem[];
-  /** The line for a list with no item, or for one whose items have not come yet; null when there are items. */
+  /** The line for a list with no item, for one whose items have not come yet, or for one that could not be followed; null when there are items. */
   empty: string | null;
   /** Items can be checked. */
   canCheck: boolean;
@@ -136,6 +136,7 @@ export function todoSheet(
   overlay: Overlay,
   t: Translate,
   fmt: DueFormat,
+  failed = false,
 ): TodoSheet {
   const ok = todo.available;
   const shown = items ?? [];
@@ -149,7 +150,9 @@ export function todoSheet(
       done: isDone(todo, item, overlay),
       due: dueText(item.due, fmt, t),
     })),
-    empty: shown.length ? null : t(items ? 'devices.todo.empty' : 'devices.todo.loading'),
+    empty: shown.length
+      ? null
+      : t(items ? 'devices.todo.empty' : failed ? 'devices.todo.failed' : 'devices.todo.loading'),
     canCheck: ok && todo.canCheck,
     add: ok && todo.canAdd ? {label: t('devices.todo.addLabel'), button: t('devices.todo.add')} : null,
   };
