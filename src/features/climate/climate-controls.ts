@@ -2,6 +2,8 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `ControlsView`: it switches on `kind` and computes nothing but the next setpoint (commands.ts). A tap shows its value at once in the panel's overlay and runs a
 // `Command` through the kit's `CommandRunner` (ADR 0023), through `ControlSender`: a setpoint waits 1,100 ms for the taps to stop, a mode goes now. The two questions are the kit's `<hp-dialog>` (ADR 0036), opened by `asking`;
 // `<hp-seg>` and `<hp-stepper>` are the kit's controls.
+// Under Liquid Glass (spec 43, Controls 9) the groups are toned by the unit's mode (`tone`: heat orange, cool blue, none for an automatic unit that is idle), a choice of four or fewer louver positions is a group too (more stay a select),
+// "Set all" is `.btn-tint` in heat's tone, "All off" and the room's quick buttons are `.btn-clear` (the one that is on is `.btn-tint`), and a setpoint's figure takes the tone's ink; Material keeps its controls.
 // Must not: read an entity or the store's states (the view has what it needs), build a command by hand (commands.ts does), word a question (the model does), send a setpoint per tap, send "all rooms" before its dialog's button, keep a thermostat's value (the overlay does), or save a picture (it says `picture-change`; the pane saves).
 import {LitElement, html, nothing, unsafeCSS, type TemplateResult} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
@@ -27,6 +29,7 @@ import {
 } from './commands.ts';
 import {temperature, temperatureFigure} from '../../core/i18n/format.ts';
 import {ControlSender} from './sender.ts';
+import type {ClimateTone} from './tone.ts';
 import type {AskView, ControlOption, ControlsView, PictureView} from './model.ts';
 import {CommandRunner} from '../../ui/commands.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
@@ -52,6 +55,15 @@ type Room = Extract<ControlsView, {kind: 'room'; offline?: false}>;
 
 /** The two buttons of "all rooms": each asks first, in a dialog of its own. */
 type AllKey = 'allset' | 'alloff';
+
+/** A louver choice of at most this many positions is a group of buttons; a unit with more keeps the select, so the controls do not grow. */
+const LOUVER_GROUP_MAX = 4;
+/** The colour a group wears for a tone (`<hp-seg tone>` takes a CSS colour); an automatic unit's has none, since both ends are lit. */
+const SEG_TONE: Readonly<Record<ClimateTone, string | undefined>> = {
+  heat: 'var(--tile-glow-heat)',
+  cool: 'var(--tile-glow-cool)',
+  both: undefined,
+};
 
 const segOptions = (options: readonly ControlOption[]): SegOption[] =>
   options.map(({value, label}) => ({value, label}));
@@ -116,9 +128,9 @@ export class ClimateControls extends LitElement {
 
   private renderHeatPump(hp: Hp) {
     const {t, fmt} = this.storeController.store;
-    const {mode, modes, target, fan, preset, swing, swingHorizontal} = hp;
+    const {mode, modes, target, fan, preset, swing, swingHorizontal, tone} = hp;
     return html`<div class="clbl">${t('climate.mode')}</div>
-      ${this.renderGroup(t('climate.hpModeLabel'), modes, (value, word) => this.sender.now(hpMode(hp, value, word), value))}
+      ${this.renderGroup(t('climate.hpModeLabel'), modes, (value, word) => this.sender.now(hpMode(hp, value, word), value), tone)}
       ${
         target
           ? html`<div class="crow">
@@ -126,6 +138,7 @@ export class ClimateControls extends LitElement {
                 this.compact
                   ? nothing
                   : html`<hp-stepper
+                      data-tone=${tone}
                       aria-label=${t('climate.target')}
                       .label=${t('climate.target')}
                       .value=${target.value ?? 0}
@@ -149,14 +162,17 @@ export class ClimateControls extends LitElement {
           : html`${
               fan
                 ? html`<div class="clbl">${t('climate.fan')}</div>
-                    ${this.renderGroup(t('climate.fanSpeed'), fan, (value, word) => this.sender.now(hpFan(hp, value, word), value))}`
+                    ${this.renderGroup(t('climate.fanSpeed'), fan, (value, word) => this.sender.now(hpFan(hp, value, word), value), tone)}`
                 : nothing
             }
             ${
               preset
                 ? html`<div class="clbl">${t('climate.preset')}</div>
-                    ${this.renderGroup(t('climate.preset'), preset, (value, word) =>
-                      this.sender.now(hpPreset(hp, value, word), value),
+                    ${this.renderGroup(
+                      t('climate.preset'),
+                      preset,
+                      (value, word) => this.sender.now(hpPreset(hp, value, word), value),
+                      tone,
                     )}`
                 : nothing
             }
@@ -169,9 +185,11 @@ export class ClimateControls extends LitElement {
     label: string,
     options: readonly ControlOption[],
     choose: (value: string, word: string) => void,
+    tone?: ClimateTone,
   ): TemplateResult {
     return html`<hp-seg
       .label=${label}
+      .tone=${tone && SEG_TONE[tone]}
       .moreLabel=${this.storeController.store.t('common.moreModes')}
       .selectedText=${(mode: string) => this.storeController.store.t('common.modeSelected', {mode})}
       .options=${segOptions(options)}
@@ -187,23 +205,35 @@ export class ClimateControls extends LitElement {
   private renderSwing(hp: Hp, swing: readonly ControlOption[]) {
     const {t} = this.storeController.store;
     return html`<div class="clbl">${t('climate.louvers')}</div>
-      <select
-        class="csel"
-        aria-label=${t('climate.louverPosition')}
-        @change=${(e: Event) => {
-          const {value} = e.target as HTMLSelectElement;
-          this.sender.now(hpSwing(hp, value, wordOf(swing, value)), value);
-        }}
-      >
-        ${repeat(
-          swing,
-          ({value}) => value,
-          ({value, label, checked}) => html`<option value=${value} ?selected=${checked}>${label}</option>`,
-        )}
-      </select>`;
+      ${this.renderPositions(t('climate.louverPosition'), swing, (value, word) => this.sender.now(hpSwing(hp, value, word), value), hp.tone)}`;
   }
 
-  // the louvers of a unit that sets each direction on its own: two selects side by side, up and down then side to side, each with its word above it
+  // a few positions are a group of buttons in the mode's tone, as the fan's and the preset's; many are a select, so a unit with a long list does not grow the controls, and Material keeps its select
+  private renderPositions(
+    label: string,
+    options: readonly ControlOption[],
+    send: (value: string, word: string) => void,
+    tone: ClimateTone,
+  ): TemplateResult {
+    if (this.appearance.value?.design !== 'material' && options.length <= LOUVER_GROUP_MAX)
+      return this.renderGroup(label, options, send, tone);
+    return html`<select
+      class="csel"
+      aria-label=${label}
+      @change=${(e: Event) => {
+        const {value} = e.target as HTMLSelectElement;
+        send(value, wordOf(options, value));
+      }}
+    >
+      ${repeat(
+        options,
+        ({value}) => value,
+        ({value, label: words, checked}) => html`<option value=${value} ?selected=${checked}>${words}</option>`,
+      )}
+    </select>`;
+  }
+
+  // the louvers of a unit that sets each direction on its own: one choice per direction, up and down then side to side, each with its word above it
   private renderLouvers(hp: Hp, vertical: readonly ControlOption[] | null, horizontal: readonly ControlOption[]) {
     const {t} = this.storeController.store;
     const column = (
@@ -212,23 +242,10 @@ export class ClimateControls extends LitElement {
       options: readonly ControlOption[],
       send: (value: string, word: string) => void,
     ) =>
-      html`<label class="cdir">
+      html`<div class="cdir">
         <span>${word}</span>
-        <select
-          class="csel"
-          aria-label=${label}
-          @change=${(e: Event) => {
-            const {value} = e.target as HTMLSelectElement;
-            send(value, wordOf(options, value));
-          }}
-        >
-          ${repeat(
-            options,
-            ({value}) => value,
-            ({value, label: words, checked}) => html`<option value=${value} ?selected=${checked}>${words}</option>`,
-          )}
-        </select>
-      </label>`;
+        ${this.renderPositions(label, options, send, hp.tone)}
+      </div>`;
     return html`<div class="clbl">${t('climate.louvers')}</div>
       <div class="cdirs">
         ${
@@ -265,6 +282,7 @@ export class ClimateControls extends LitElement {
     return html`<div class="clbl">${t('climate.allRooms')}</div>
       <div class="crow">
         <hp-stepper
+          data-tone="heat"
           aria-label=${t('climate.setEveryRoomTo')}
           .label=${t('climate.setEveryRoomTo')}
           .value=${value}
@@ -276,10 +294,10 @@ export class ClimateControls extends LitElement {
           .incrementLabel=${t('climate.raiseAll')}
           @step-change=${this.onAllStep}
         ></hp-stepper>
-        <button type="button" class="abtn" @click=${() => (this.asking = 'allset')}>
+        <button type="button" class="btn-tint all-set" @click=${() => (this.asking = 'allset')}>
           ${t('climate.setAllTo', {n: degrees})}
         </button>
-        <button type="button" class="abtn" @click=${() => (this.asking = 'alloff')}>${t('climate.allOff')}</button>
+        <button type="button" class="btn-clear" @click=${() => (this.asking = 'alloff')}>${t('climate.allOff')}</button>
       </div>
       <p class="chint">${t('climate.frostGuardHint')}</p>
       ${dialog('allset', asks.set(value))} ${dialog('alloff', asks.off)}`;
@@ -304,12 +322,13 @@ export class ClimateControls extends LitElement {
 
   private renderRoom(room: Room) {
     const {t, fmt} = this.storeController.store;
-    const {setpoint, quick} = room;
+    const {setpoint, quick, tone} = room;
     return html`<div class="crow">
         ${
           this.compact
             ? nothing
             : html`<hp-stepper
+                data-tone=${setpoint.off ? nothing : tone}
                 aria-label=${t('climate.dial.setpoint')}
                 .label=${t('climate.dial.setpoint')}
                 .value=${setpoint.value}
@@ -322,13 +341,14 @@ export class ClimateControls extends LitElement {
                 @step-change=${(e: CustomEvent<StepDetail>) => this.onRoomStep(room, e.detail.value)}
               ></hp-stepper>`
         }
-        <div class="quick">
+        <div class="quick" data-tone=${tone}>
           ${repeat(
             quick,
             ({label}) => label,
             ({value, label, pressed}) =>
               html`<button
                 type="button"
+                class=${pressed ? 'btn-tint' : 'btn-clear'}
                 aria-pressed=${pressed ? 'true' : 'false'}
                 @click=${() => this.askRoom(room, quickSetpoint(value, setpoint.lo, setpoint.hi))}
               >

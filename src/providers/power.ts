@@ -53,6 +53,8 @@ export interface RoomPower extends RoomNameInputs {
   cooling: boolean;
   /** The thermostat says `heating`, or the room's power is over 50 W. */
   heating: boolean;
+  /** The thermostat's state, its `hvac_mode` (`heat`, `cool`, `heat_cool`, `off`...); null when it is unavailable or missing. */
+  mode: string | null;
   /** False when the thermostat is missing, `unavailable` or `unknown`. */
   available: boolean;
   /** The thermostat is in the states, whatever its state: an unavailable one is "not reporting", a missing one is no thermostat. */
@@ -104,6 +106,7 @@ export function roomPower(states: HassEntities, room: RoomSpec): RoomPower {
     cool: available && onCoolingSide(action, textOf(states, room.climate)),
     cooling: action === 'cooling',
     heating: action === 'heating' || (power ?? 0) > HEATING_KW,
+    mode: available ? textOf(states, room.climate) : null,
     available,
     present: states[room.climate] !== undefined,
   };

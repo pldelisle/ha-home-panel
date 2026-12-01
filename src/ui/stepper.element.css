@@ -32,6 +32,8 @@
 }
 .sv b {
   font-size: calc(22px * var(--tx));
+  /* an owner that says what the value is (a setpoint, in its tone) sets `--stepper-ink`; the value takes the text colour otherwise */
+  color: var(--stepper-ink, currentcolor);
 }
 .sv small {
   font-size: calc(11px * var(--tx));

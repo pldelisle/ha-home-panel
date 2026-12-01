@@ -834,6 +834,10 @@
   --tile-glow-air: #46a0c8;
   --tile-glow-media: #965ac8;
   --tile-glow-bad: #d24646;
+  /* the tones' text colours (spec 43, Controls 9): heat's orange and cool's blue as ink, for the setpoint's figures on a card. The glow is too light for text on a light surface (3.9:1 at most),
+     so these are the same hues darkened until they hold 4.5:1 over the lightest ground the glass allows; the dark theme's glow already does, and cool's is a step lighter below */
+  --tone-ink-heat: #9c3d17;
+  --tone-ink-cool: #1a5aa8;
   /* the drawn objects' tints (src/ui/objects/): five steps of a light surface, the glass of a window or a lens, the ground shadow, and the part that does not light */
   --o-hi: #ffffff;
   --o-1: #f4f1ec;
@@ -848,6 +852,8 @@
   /* cooling's blue, a step lighter on a dark surface so the air lines and the digits keep their contrast; the other tones read the same in both */
   --tile-wash-cool: rgba(90, 155, 240, 0.34);
   --tile-glow-cool: #5c9ee8;
+  --tone-ink-heat: #f08a5e;
+  --tone-ink-cool: #7db4f5;
   --o-hi: #dfe3ef;
   --o-1: #b7bdd0;
   --o-2: #8f95ab;

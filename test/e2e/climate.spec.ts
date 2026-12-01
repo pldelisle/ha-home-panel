@@ -567,12 +567,15 @@ test.describe('the heat pump’s controls, on a tablet', () => {
     await expectCall(house, /^climate\.set_fan_mode \{"entity_id":"climate\.heat_pump","fan_mode":"quiet"\}$/);
     await controls(house).locator('hp-seg').nth(2).getByRole('radio', {name: 'Boost'}).click();
     await expectCall(house, /^climate\.set_preset_mode \{"entity_id":"climate\.heat_pump","preset_mode":"boost"\}$/);
-    await controls(house).getByLabel('Louver position').selectOption({label: 'Swing up and down'});
+    await controls(house)
+      .getByRole('radiogroup', {name: 'Louver position'})
+      .getByRole('radio', {name: 'Swing up and down'})
+      .click();
     await expectCall(house, /^climate\.set_swing_mode \{"entity_id":"climate\.heat_pump","swing_mode":"vertical"\}$/);
     await expect(house.root().locator('#toast')).toHaveText('Louvers: swing up and down');
   });
 
-  test('a unit that sets its side-to-side louvers apart has a select per direction, each with its own call', async ({
+  test('a unit that sets its side-to-side louvers apart has a choice per direction, each with its own call', async ({
     house,
   }) => {
     await house.setState('climate.heat_pump', {
@@ -585,27 +588,67 @@ test.describe('the heat pump’s controls, on a tablet', () => {
         swing_horizontal_mode: 'Horizontal_3',
       },
     });
-    const vertical = controls(house).getByLabel('Vertical louver position');
-    const horizontal = controls(house).getByLabel('Horizontal louver position');
-    await expect(vertical.locator('option')).toHaveText(['Swing', 'Position 1', 'Position 7']);
-    await expect(vertical).toHaveValue('Vertical_7');
-    await expect(horizontal).toHaveValue('Horizontal_3');
-    await expect(controls(house).getByLabel('Louver position', {exact: true})).toHaveCount(0);
-    await horizontal.selectOption({label: 'Swing'});
+    const vertical = controls(house).getByRole('radiogroup', {name: 'Vertical louver position'});
+    const horizontal = controls(house).getByRole('radiogroup', {name: 'Horizontal louver position'});
+    await expect(vertical.getByRole('radio')).toHaveText(['Swing', 'Position 1', 'Position 7']);
+    await expect(vertical.getByRole('radio', {checked: true})).toHaveText('Position 7');
+    await expect(horizontal.getByRole('radio', {checked: true})).toHaveText('Position 3');
+    await expect(controls(house).getByRole('radiogroup', {name: 'Louver position', exact: true})).toHaveCount(0);
+    await horizontal.getByRole('radio', {name: 'Swing'}).click();
     await expectCall(
       house,
       /^climate\.set_swing_horizontal_mode \{"entity_id":"climate\.heat_pump","swing_horizontal_mode":"horizontal"\}$/,
     );
     await expect(house.root().locator('#toast')).toHaveText('Horizontal louvers: swing');
-    await vertical.selectOption({label: 'Position 1'});
+    await vertical.getByRole('radio', {name: 'Position 1'}).click();
     await expectCall(house, /^climate\.set_swing_mode \{"entity_id":"climate\.heat_pump","swing_mode":"Vertical_1"\}$/);
+  });
+
+  // a long list of positions would not fit a row of buttons: it stays the select it was
+  test('a unit with many louver positions keeps a select, with its own call', async ({house}) => {
+    const swing = ['off', 'Vertical_1', 'Vertical_2', 'Vertical_3', 'Vertical_4', 'Vertical_5'];
+    await house.setState('climate.heat_pump', {...UNIT, attributes: {...UNIT.attributes, swing_modes: swing}});
+    const select = controls(house).getByLabel('Louver position');
+    await expect(select.locator('option')).toHaveCount(6);
+    await expect(controls(house).getByRole('radiogroup', {name: 'Louver position'})).toHaveCount(0);
+    await select.selectOption('Vertical_4');
+    await expectCall(house, /^climate\.set_swing_mode \{"entity_id":"climate\.heat_pump","swing_mode":"Vertical_4"\}$/);
+  });
+
+  test('its groups wear the mode’s colour: heat’s while it heats, cool’s in cool mode, none while it is automatic and idle', async ({
+    house,
+  }) => {
+    const thumbTone = (index: number) =>
+      controls(house)
+        .locator('hp-seg')
+        .nth(index)
+        .locator('.thumb')
+        .evaluate(el => el.style.getPropertyValue('--hp-tone'));
+    await expect.poll(() => thumbTone(0)).toBe('var(--tile-glow-heat)');
+    await expect.poll(() => thumbTone(1)).toBe('var(--tile-glow-heat)');
+    await house.setState('climate.heat_pump', {
+      state: 'heat_cool',
+      attributes: {...UNIT.attributes, hvac_action: 'idle'},
+    });
+    await expect.poll(() => thumbTone(0)).toBe('');
+    // a tap shows its mode at once, before the unit says it
+    await controls(house).locator('hp-seg').first().getByRole('radio', {name: 'Cool'}).click();
+    await expect.poll(() => thumbTone(0)).toBe('var(--tile-glow-cool)');
+    await expect.poll(() => thumbTone(2)).toBe('var(--tile-glow-cool)');
+  });
+
+  test('the target’s figure is in the mode’s ink, and cool mode turns it blue', async ({house}) => {
+    const figure = controls(house).locator('hp-stepper[aria-label="Target"] .sv b');
+    await expect(figure).toHaveCSS('color', 'rgb(156, 61, 23)');
+    await controls(house).locator('hp-seg').first().getByRole('radio', {name: 'Cool'}).click();
+    await expect(figure).toHaveCSS('color', 'rgb(26, 90, 168)');
   });
 
   test('a mode with no target has no stepper, and off has no fan, preset or louvers', async ({house}) => {
     const radios = controls(house).locator('hp-seg').first().getByRole('radio');
     await radios.nth(3).click();
     await expect(controls(house).locator('hp-stepper'), 'dry has no target').toHaveCount(0);
-    await expect(controls(house).locator('hp-seg')).toHaveCount(3);
+    await expect(controls(house).locator('hp-seg')).toHaveCount(4);
     await radios.nth(0).click();
     await expect(controls(house).locator('hp-seg'), 'off leaves the modes alone').toHaveCount(1);
     await expect(controls(house).locator('select')).toHaveCount(0);
@@ -829,6 +872,32 @@ test.describe('a room’s and the house’s controls, on a tablet', () => {
     await expect(house.root().locator('#toast')).toHaveText('All rooms set to 21.5°');
   });
 
+  test('“Set all” is a tint in heat’s tone, “All off” is clear glass, and a room’s quick buttons are clear with the one that is on tinted', async ({
+    house,
+  }) => {
+    const kind = (name: string | RegExp) => controls(house).getByRole('button', {name});
+    await expect(kind(/^Set all to/)).toHaveClass(/btn-tint/);
+    await expect(kind('All off')).toHaveClass(/btn-clear/);
+    expect(await kind(/^Set all to/).evaluate(el => getComputedStyle(el).getPropertyValue('--btn-tone'))).toBe(
+      '#e0643a',
+    );
+    await item(house, 'bedroom').click();
+    const quick = controls(house).locator('.quick button');
+    await expect(quick.filter({hasText: '21°'})).toHaveClass(/btn-tint/);
+    await expect(quick.filter({hasText: '19°'})).toHaveClass(/btn-clear/);
+    await expect(quick.first()).toHaveCSS('min-height', '44px');
+  });
+
+  test('the tiles that open a room’s chart dip on a press, as a button does', async ({house}) => {
+    const warmest = detail(house).locator('button.tile').first();
+    await expect(warmest).toBeVisible();
+    const box = (await warmest.boundingBox())!;
+    await house.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await house.page.mouse.down();
+    await expect(warmest).toHaveCSS('transform', 'matrix(0.97, 0, 0, 0.97, 0, 0)');
+    await house.page.mouse.up();
+  });
+
   test('Cancel, Escape and the backdrop send nothing, and a tap inside the dialog does not close it', async ({
     house,
   }) => {
@@ -941,6 +1010,168 @@ test.describe('the picture of a heating tile', () => {
       await tile(house, 'bedroom').click();
       await expect(controls(house)).toBeVisible();
       await expect(controls(house).locator('.clbl', {hasText: 'Picture'})).toHaveCount(0);
+    });
+  });
+});
+
+// the phone's dial (spec 43, Controls 9): the arc and the figure in the unit's tone, the knob that grows while it is held, and a tick in the hand at each half degree
+test.describe('the dial’s knob and arc, on a phone', () => {
+  const WITH_PUMP = {...FULL_CFG, entities: {...FULL_CFG.entities, heat_pump: 'climate.heat_pump'}};
+  test.use({houseOpts: {cfg: WITH_PUMP}});
+  const HEAT = 'rgb(224, 100, 58)';
+  const COOL = 'rgb(60, 130, 220)';
+  const UNIT = {
+    state: 'cool',
+    attributes: {
+      hvac_action: 'cooling',
+      current_temperature: 25,
+      temperature: 23,
+      min_temp: 16,
+      max_temp: 30,
+      hvac_modes: ['off', 'heat', 'cool', 'heat_cool'],
+    },
+  };
+  const dial = (house: House) => detail(house).locator('hp-dial');
+  const arc = (house: House) => dial(house).locator('.dact');
+  const figure = (house: House) => dial(house).locator('.dialc b');
+  const open = async (house: House, key: string) => {
+    phoneOnly();
+    await house.tab('climate');
+    await tile(house, key).click();
+    await expect(dial(house).locator('[role="slider"]')).toBeVisible();
+  };
+  // the setpoint under a pointer, as the drag tests above place it: 270 degrees round from 135 on the 5 to 30 scale
+  const pointerAt = async (house: House, value: number, lo = 5, hi = 30) => {
+    const box = (await dial(house).locator('svg').boundingBox())!;
+    const angle = ((135 + ((value - lo) / (hi - lo)) * 270) * Math.PI) / 180;
+    return {
+      x: box.x + box.width / 2 + Math.cos(angle) * box.width * 0.38,
+      y: box.y + box.height / 2 + Math.sin(angle) * box.width * 0.38,
+    };
+  };
+  const listen = (house: House) =>
+    house.page.evaluate(() => {
+      const heard: string[] = [];
+      (window as unknown as {heard: string[]}).heard = heard;
+      window.addEventListener('haptic', e => heard.push((e as CustomEvent<string>).detail));
+    });
+  const heard = (house: House) => house.page.evaluate(() => (window as unknown as {heard: string[]}).heard);
+
+  test('a drag over two degrees ticks four times, once for each half degree, and sends one call when the finger lifts', async ({
+    house,
+  }) => {
+    await open(house, 'bedroom');
+    await listen(house);
+    const from = await pointerAt(house, 21);
+    await house.page.mouse.move(from.x, from.y);
+    await house.page.mouse.down();
+    for (const value of [21.5, 22, 22.5, 23]) {
+      const to = await pointerAt(house, value);
+      await house.page.mouse.move(to.x, to.y, {steps: 4});
+    }
+    await expect(figure(house)).toHaveText('23.0°');
+    expect(await heard(house), 'one selection tick for each of the four half degrees, none for a pointer move').toEqual(
+      ['selection', 'selection', 'selection', 'selection'],
+    );
+    expect(setpoints(house), callsMessage(house, 'nothing is sent under the finger')).toEqual([]);
+    await house.page.mouse.up();
+    await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.bedroom","temperature":23\}$/);
+    await expectOneSetpoint(house, 'a drag is one call');
+    expect(await heard(house), 'lifting the finger is not a tick').toHaveLength(4);
+  });
+
+  test('a drag to the lowest and the highest setpoint ticks lightly at each end', async ({house}) => {
+    await open(house, 'bedroom');
+    await listen(house);
+    const from = await pointerAt(house, 21);
+    await house.page.mouse.move(from.x, from.y);
+    await house.page.mouse.down();
+    // the highest setpoint is at the bottom right of the arc, the lowest at the bottom left
+    const high = await pointerAt(house, 30);
+    await house.page.mouse.move(high.x, high.y, {steps: 6});
+    await expect(figure(house)).toHaveText('30.0°');
+    expect((await heard(house)).at(-1)).toBe('light');
+    const low = await pointerAt(house, 5);
+    await house.page.mouse.move(low.x, low.y, {steps: 12});
+    await expect(figure(house)).toHaveText('Off');
+    expect((await heard(house)).at(-1)).toBe('light');
+    await house.page.mouse.up();
+  });
+
+  test('the knob grows to 1.1 about its centre while it is held, and is the kit’s knob', async ({house}) => {
+    await open(house, 'bedroom');
+    const knob = dial(house).locator('span.dknob');
+    await expect(knob).toHaveCSS('scale', '1');
+    await expect(knob).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    expect(await knob.evaluate(el => getComputedStyle(el).boxShadow)).toContain('inset');
+    const from = await pointerAt(house, 21);
+    await house.page.mouse.move(from.x, from.y);
+    await house.page.mouse.down();
+    await expect(knob).toHaveCSS('scale', '1.1');
+    await house.page.mouse.up();
+    await expect(knob).toHaveCSS('scale', '1');
+  });
+
+  test('a heating room’s arc is heat’s orange and its figure heat’s ink', async ({house}) => {
+    await open(house, 'bedroom');
+    await expect(arc(house)).toHaveCSS('stroke', HEAT);
+    await expect(figure(house)).toHaveCSS('color', 'rgb(156, 61, 23)');
+    await expect(dial(house).locator('.dtrack')).toHaveCSS('stroke', 'rgba(0, 0, 0, 0.06)');
+  });
+
+  test('the heat pump cooling has a blue arc and a blue figure, and automatic and idle has both ends', async ({
+    house,
+  }) => {
+    await house.setState('climate.heat_pump', UNIT);
+    await open(house, 'hp');
+    await expect(arc(house)).toHaveCSS('stroke', COOL);
+    await expect(figure(house)).toHaveCSS('color', 'rgb(26, 90, 168)');
+    await house.setState('climate.heat_pump', {
+      state: 'heat_cool',
+      attributes: {...UNIT.attributes, hvac_action: 'idle'},
+    });
+    await expect(dial(house).locator('linearGradient stop')).toHaveCount(2);
+    expect(await arc(house).getAttribute('stroke')).toBe('url(#dialg)');
+    await house.setState('climate.heat_pump', {state: 'off', attributes: UNIT.attributes});
+    await expect(arc(house)).toHaveCount(0);
+  });
+
+  test.describe('in the dark theme', () => {
+    test.use({houseOpts: {cfg: WITH_PUMP, theme: 'dark'}});
+
+    test('cool is a lighter blue, and its figure holds 4.5:1', async ({house}) => {
+      await house.setState('climate.heat_pump', UNIT);
+      await open(house, 'hp');
+      await expect(arc(house)).toHaveCSS('stroke', 'rgb(92, 158, 232)');
+      await expect(figure(house)).toHaveCSS('color', 'rgb(125, 180, 245)');
+      const {violations} = await new AxeBuilder({page: house.page})
+        .include('home-panel')
+        .withRules(['color-contrast'])
+        .analyze();
+      expect(violations.flatMap(v => v.nodes.map(n => JSON.stringify(n.target)))).toEqual([]);
+    });
+  });
+
+  test('in the light theme the figure of a cooling unit holds 4.5:1', async ({house}) => {
+    await house.setState('climate.heat_pump', UNIT);
+    await open(house, 'hp');
+    const {violations} = await new AxeBuilder({page: house.page})
+      .include('home-panel')
+      .withRules(['color-contrast'])
+      .analyze();
+    expect(violations.flatMap(v => v.nodes.map(n => JSON.stringify(n.target)))).toEqual([]);
+  });
+
+  // the owner's design keeps its dial: the circle with its outline and the four-colour arc
+  test.describe('under Material', () => {
+    test.use({houseOpts: {cfg: WITH_PUMP, design: 'material'}});
+
+    test('the dial keeps its circle knob and its gradient', async ({house}) => {
+      await open(house, 'bedroom');
+      await expect(dial(house).locator('circle.dknob')).toHaveCount(1);
+      await expect(dial(house).locator('span.dknob')).toHaveCount(0);
+      expect(await arc(house).getAttribute('stroke')).toBe('url(#dialg)');
+      await expect(dial(house).locator('linearGradient stop')).toHaveCount(4);
     });
   });
 });
