@@ -427,6 +427,49 @@ test.describe('in edit mode', () => {
   });
 });
 
+test.describe('a save made on a house that keeps other things in its system data', () => {
+  test.use({
+    houseOpts: {
+      cfg: FULL_CFG,
+      time: AFTERNOON,
+      sysdata: {home_panel: {light_order: ['office'], light_links: [['a', 'b']]}},
+    },
+  });
+
+  test('writes what Home Assistant has now with the layout merged in: the Lights order and links survive', async ({
+    house,
+  }) => {
+    await house.tab('home');
+    await enter(house);
+    await drag(house, 'card:people', 'card:weather');
+    await expect.poll(() => lastSave(house)).toBeTruthy();
+    const value = (lastSave(house) as {value: Record<string, unknown>}).value;
+    expect(value.light_order).toEqual(['office']);
+    expect(value.light_links).toEqual([['a', 'b']]);
+    expect(Object.keys(value.layouts as object)).toEqual(['home']);
+  });
+});
+
+test.describe('a drop that lands after edit mode ended', () => {
+  test('is neither saved nor said: the live region keeps saying Done', async ({house}) => {
+    await house.tab('home');
+    await enter(house);
+    const a = await centre(house, 'card:people');
+    const b = await centre(house, 'card:weather');
+    await house.page.mouse.move(a.x, a.y);
+    await house.page.mouse.down();
+    await house.page.mouse.move(b.x, b.y);
+    // Done is pressed from the keyboard while the finger is still down
+    await bar(house).getByRole('button', {name: 'Done'}).focus();
+    await house.page.keyboard.press('Enter');
+    await expect(pane(house)).not.toHaveAttribute('editing');
+    await house.page.mouse.up();
+    await house.clock.runFor(100);
+    expect(saves(house)).toEqual([]);
+    await expect(live(house)).toHaveText('Done');
+  });
+});
+
 test.describe('after a reload with a layout saved for the house', () => {
   const saved = {
     home_panel: {

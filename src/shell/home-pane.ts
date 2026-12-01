@@ -20,7 +20,15 @@ import {itemKind, itemKnown, itemName, type HomeItemContext} from './items.ts';
 import {roomCardViews, type RoomCardView} from './room-card-view.ts';
 import paneCss from './home-pane.css?inline';
 import {rejectionReason, type PanelApi} from '../core/api.ts';
-import {materialise, pickSaved, resolveLayout, type Item, type LayoutClass, type SavedLayout} from '../core/layout.ts';
+import {
+  keepingSaved,
+  materialise,
+  pickSaved,
+  resolveLayout,
+  type Item,
+  type LayoutClass,
+  type SavedLayout,
+} from '../core/layout.ts';
 import {SYSTEM_DATA_KEY, withLayout} from '../core/system-data.ts';
 import type {StatisticsCache} from '../core/statistics-cache.ts';
 import {registriesOf} from '../core/registry.ts';
@@ -41,6 +49,8 @@ import type {FeatureEnv} from '../ui/feature.ts';
 export const homePaneStyles = unsafeCSS(paneCss);
 
 /** The Rooms title is a child of the grid that is no item: it is drawn ahead of the first room card, and never dragged. */
+/** How long Home waits for the saved layout before it draws the default one. */
+const SETTLE_MS = 500;
 const HEADING_KEY = 'heading:rooms';
 
 export class HomePane extends LitElement {
@@ -92,6 +102,11 @@ export class HomePane extends LitElement {
   });
   // the items this pane has given a focus stop, a name and an `inert` content in edit mode, so that leaving it takes back only those
   private readonly marked = new WeakSet<HTMLElement>();
+  // the house's layout is awaited for at most this long before Home is drawn with what it has: it would otherwise flash the default order first
+  private waited = false;
+  private waitTimer: ReturnType<typeof setTimeout> | undefined;
+  // the parts of an item's content this pane made `inert`, so that leaving takes back no `inert` that was there before
+  private readonly inerted = new WeakSet<Element>();
   // the item the hand is on: the one lifted by a finger, or the one an arrow key was pressed on
   private grabbed: string | undefined;
 
@@ -232,11 +247,17 @@ export class HomePane extends LitElement {
   // A drop or an arrow key: the layout the page shows, with the item placed where the drag left it, is saved for every screen, and the move is said.
   private onReorder(order: string[]): void {
     const {env} = this;
-    if (!env) return;
+    // a drop that lands after edit mode ended (a Done, an idle or a section change while a finger was down) is not saved and not said: the page is no longer being arranged
+    if (!env || !this.editing) return;
     const cls = this.layoutClass;
     const {defaults, known, saved} = this.layoutOf(env, cls);
     const shown = this.shownKeys();
-    const layout = reorderedLayout(materialise(defaults, saved, known), shown, order, this.grabbed);
+    const layout = reorderedLayout(
+      materialise(defaults, saved, keepingSaved(known, saved)),
+      shown,
+      order,
+      this.grabbed,
+    );
     const moved = movedItem(shown, order, this.grabbed);
     if (!layout || !moved) return;
     void this.save(layout, cls);
@@ -250,7 +271,7 @@ export class HomePane extends LitElement {
   // Writes the layout (the raw value is what a save merges into, so another page's or a newer panel's keys stay); a refusal puts the old one back and says why, until dismissed. Never rejects.
   private async save(layout: SavedLayout, cls: LayoutClass): Promise<void> {
     try {
-      await this.systemData.set(withLayout(this.systemData.value, 'home', cls, layout));
+      await this.systemData.set(fresh => withLayout(fresh, 'home', cls, layout));
     } catch (error) {
       const {t} = this.storeController.store;
       this.dispatchEvent(new ToastEvent(t('arrange.notSaved', {reason: rejectionReason(error)}), true));
@@ -300,9 +321,29 @@ export class HomePane extends LitElement {
         unit.removeAttribute('aria-label');
         unit.removeAttribute('data-lifted');
       }
-      if (on || !this.editing)
-        for (const part of [...unit.children, ...(unit.shadowRoot?.children ?? [])]) part.toggleAttribute('inert', on);
+      for (const part of [...unit.children, ...(unit.shadowRoot?.children ?? [])]) {
+        if (on) {
+          if (!part.hasAttribute('inert')) {
+            part.setAttribute('inert', '');
+            this.inerted.add(part);
+          }
+        } else if (this.inerted.delete(part)) part.removeAttribute('inert');
+      }
     }
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.waited = false;
+    this.waitTimer = setTimeout(() => {
+      this.waited = true;
+      this.requestUpdate();
+    }, SETTLE_MS);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearTimeout(this.waitTimer);
   }
 
   protected override updated(): void {
@@ -320,6 +361,7 @@ export class HomePane extends LitElement {
               plain
               .columns=${columns}
               ?data-arranging=${this.editing}
+              ?data-unsettled=${!this.systemData.settled && !this.waited}
               @pointerdown=${this.onPointerDown}
               @pointermove=${this.reorder.onPointerMove}
               @pointerup=${this.onPointerUp}

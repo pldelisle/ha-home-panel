@@ -199,7 +199,7 @@ export class SettingsPopup extends LitElement {
       </button>
       ${
         this.arrangeable
-          ? html`<button type="button" class="ccm pill textsize editpage" data-edit="1">
+          ? html`<button type="button" class="ccm pill editpage" data-edit="1">
               <span class="ccic">${ico('grip', 22)}</span>
               <span class="cclb"><b>${t('arrange.editPage')}</b></span>
             </button>`

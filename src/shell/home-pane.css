@@ -242,6 +242,10 @@ hp-home-pane {
    The grid's items are `#hhome > [data-key]`; the Rooms title (`heading:rooms`) is a child of the grid but no item, so it neither wobbles nor lifts. iOS's callout and text selection are off on the items, always:
    a hold of 800 ms would otherwise open the callout first. In edit mode the items' content is `inert` (home-pane.ts), they wobble (two alternating phases, `rotate` so the drag's own `transform` is left alone) and
    a finger on one drags it, so the browser does not take the gesture for a scroll. Under Reduce Motion nothing moves: the items take a dashed outline. */
+/* until the house's layout has arrived (at most half a second) the grid is laid out but not seen, so the default order does not flash before the saved one */
+#hhome[data-unsettled] {
+  visibility: hidden;
+}
 #hhome > [data-key] {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -254,6 +258,11 @@ hp-home-pane {
 #hhome[data-arranging] > [data-key]:not([data-key='heading:rooms']):focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
+}
+/* on a phone the items run the width of the screen and a finger on one drags it, so there would be nowhere to scroll from: in edit mode the grid is pulled 12px in from each side, and that gutter (with the gaps
+   between the items) is not an item, so a finger there scrolls the page as it always does */
+.app.cp.editing #hhome[data-arranging] {
+  margin-inline: 12px;
 }
 /* the one in the hand: above the others and lifted, it does not wobble, and it lets the pointer through, so the item under the finger is the one that gives way (the kit's drag asks what is under it) */
 #hhome[data-arranging] > [data-lifted] {
@@ -305,7 +314,7 @@ hp-home-pane {
   bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 }
 .app:not(.dk).cp .editbar {
-  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--nav-bar-h) + 12px + env(safe-area-inset-bottom, 0px));
 }
 .editdone {
   min-height: 44px;
@@ -322,6 +331,10 @@ hp-home-pane {
 .editdone:focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
+}
+/* a toast (a refused save) rises above the bar instead of over Done: the toast adds this to its own bottom (toast.element.css) */
+.app.editing {
+  --toast-lift: 72px;
 }
 .app.editing .pane-home {
   padding-bottom: calc(var(--dock-clear) + 60px);

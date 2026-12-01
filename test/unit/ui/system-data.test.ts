@@ -2,7 +2,7 @@
 import {describe, expect, test, vi} from 'vitest';
 import type {PanelSystemData} from '../../../src/core/ha.ts';
 import {withLayout} from '../../../src/core/system-data.ts';
-import {SystemDataController} from '../../../src/ui/controllers/system-data.ts';
+import {SystemDataController, type SystemDataPatch} from '../../../src/ui/controllers/system-data.ts';
 
 /** An API whose reads are held until a test answers them, and whose writes succeed unless `refuse` is set. */
 function setup(initial: PanelSystemData | null = {light_order: ['office']}) {
@@ -33,7 +33,15 @@ function setup(initial: PanelSystemData | null = {light_order: ['office']}) {
     reads.at(-1)!.resolve(value);
     await Promise.resolve();
   };
-  return {controller, api, host, state, reads, writes, answer};
+  /** A save, its fresh read answered with `fresh` (the house's value now), and the save awaited. */
+  const save = async (patch: SystemDataPatch, fresh: PanelSystemData | null = initial) => {
+    const done = controller.set(patch);
+    done.catch(() => {});
+    await Promise.resolve();
+    reads.at(-1)!.resolve(fresh);
+    await done;
+  };
+  return {controller, api, host, state, reads, writes, answer, save};
 }
 
 describe('SystemDataController', () => {
@@ -46,13 +54,13 @@ describe('SystemDataController', () => {
       pages: Array.from({length: 9}, (_, i) => ({id: `p${i}`, name: `P${i}`, icon: 'i'})),
     } as unknown as PanelSystemData;
     const copy = structuredClone(raw);
-    const {controller, writes, answer} = setup(raw);
+    const {controller, writes, answer, save} = setup(raw);
     controller.hostConnected();
     await answer();
     expect(controller.parsed.pages).toHaveLength(8);
     expect(controller.parsed.layouts?.home).toEqual({phone: {items: [{key: 'x', size: 's'}], hidden: []}});
     const layout = {items: [{key: 'light:a', size: 's' as const}], hidden: []};
-    await controller.set({light_order: ['b'], ...withLayout(controller.value, 'lights', 'phone', layout)});
+    await save(fresh => ({light_order: ['b'], ...withLayout(fresh, 'lights', 'phone', layout)}), raw);
     expect(writes[0][1]).toEqual({...copy, light_order: ['b'], layouts: {...copy.layouts, lights: {phone: layout}}});
   });
 
@@ -111,36 +119,95 @@ describe('SystemDataController', () => {
   });
 
   test('set writes through: the value changes at once, the host is told, and a read in flight cannot undo it', async () => {
-    const {controller, host, writes, answer} = setup();
+    const {controller, host, writes, reads, answer} = setup();
     controller.hostConnected();
-    await controller.set({light_links: [['a', 'b']]});
-    expect(controller.value).toEqual({light_links: [['a', 'b']]});
-    expect(writes).toEqual([['home_panel', {light_links: [['a', 'b']]}]]);
+    const done = controller.set({light_links: [['a', 'b']]});
+    expect(controller.value).toEqual({light_links: [['a', 'b']]}); // at once
     expect(host.requestUpdate).toHaveBeenCalledTimes(1);
-    await answer({light_order: ['stale']});
+    await Promise.resolve();
+    reads.at(-1)!.resolve(null);
+    await done;
+    expect(writes).toEqual([['home_panel', {light_links: [['a', 'b']]}]]);
+    reads[0].resolve({light_order: ['stale']});
+    await Promise.resolve();
     expect(controller.value).toEqual({light_links: [['a', 'b']]});
+    void answer;
+  });
+
+  test('a save made before any read is merged into a fresh read: with none, nothing is written and the caller is told', async () => {
+    const {controller, writes, reads} = setup(null);
+    const done = controller.set(fresh => ({light_links: [['a', 'b']], light_order: fresh?.light_order}));
+    done.catch(() => {});
+    await Promise.resolve();
+    expect(controller.value).toEqual({light_links: [['a', 'b']], light_order: undefined});
+    reads.at(-1)!.reject(new Error('no connection'));
+    await expect(done).rejects.toThrow('no connection');
+    expect(writes).toEqual([]);
+    expect(controller.value).toBeNull();
+  });
+
+  test("the fresh value's other keys survive a save made on a null or stale value", async () => {
+    const {controller, writes, save} = setup(null);
+    const layout = {items: [{key: 'card:people', size: 'w' as const}], hidden: []};
+    await save(fresh => withLayout(fresh, 'home', 'tablet', layout), {
+      light_order: ['kitchen'],
+      light_links: [['a', 'b']],
+    });
+    expect(writes[0][1]).toEqual({
+      light_order: ['kitchen'],
+      light_links: [['a', 'b']],
+      layouts: {home: {tablet: layout}},
+    });
+    expect(controller.value).toEqual(writes[0][1]);
   });
 
   test('a refused write keeps the old value and rejects with the reason, for the caller to say', async () => {
-    const {controller, state, answer} = setup();
+    const {controller, state, answer, save} = setup();
     controller.hostConnected();
     await answer();
     state.refuse = new Error('Unauthorized');
-    await expect(controller.set({light_order: null})).rejects.toEqual(state.refuse);
+    await expect(save({light_order: null})).rejects.toEqual(state.refuse);
     expect(controller.value).toEqual({light_order: ['office']});
   });
 
   test('a refused write that a later write overtook leaves the later value; with no store yet nothing is written and the caller is told', async () => {
-    const {controller, api, state} = setup(null);
+    const {controller, api, state, reads} = setup(null);
     state.refuse = new Error('Unauthorized');
     const first = controller.set({light_order: ['a']});
+    first.catch(() => {});
+    await Promise.resolve();
     state.refuse = null;
-    await controller.set({light_order: ['b']});
-    await expect(first).rejects.toThrow('Unauthorized');
+    const second = controller.set({light_order: ['b']});
+    await Promise.resolve();
+    reads[0].resolve(null);
+    reads[1].resolve(null);
+    await second;
+    await first.catch(() => {});
     expect(controller.value).toEqual({light_order: ['b']});
     state.deps = false;
     await expect(controller.set({light_order: ['c']})).rejects.toThrow('not connected');
     expect(controller.value).toEqual({light_order: ['b']});
     expect(api.setSystemData).toHaveBeenCalledTimes(2);
+  });
+
+  test('settled is true after the first reply, or the first failure, and false again when the host leaves', async () => {
+    const {controller, reads, host} = setup();
+    controller.hostConnected();
+    expect(controller.settled).toBe(false);
+    reads[0].resolve({light_order: ['office']});
+    await Promise.resolve();
+    expect(controller.settled).toBe(true);
+    controller.hostDisconnected();
+    expect(controller.settled).toBe(false);
+    expect(host.requestUpdate).toHaveBeenCalled();
+  });
+
+  test('a failed first read settles too', async () => {
+    const {controller, reads} = setup();
+    controller.hostConnected();
+    reads[0].reject(new Error('no connection'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(controller.settled).toBe(true);
   });
 });

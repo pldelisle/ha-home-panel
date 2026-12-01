@@ -2,12 +2,16 @@
 // read when its host is shown or the config changes and written through: Lights' order and links today, the scenes' order next.
 // Pattern: a Lit reactive controller over the API client (Lit, "Reactive controllers"), write-through as in Fowler's PoEAA caching notes:
 // the value changes at once and is put back if Home Assistant refuses it. The value is the same under every config, so a reply is never stale.
+// A save reads first (a stale or empty value would otherwise wipe keys this screen never saw).
 // Must not: toast, word or draw anything (the caller says "Couldn't save"), keep a reply that arrives after its host left, or hold a value per config.
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
 import type {PanelApi} from '../../core/api.ts';
 import type {PanelSystemData} from '../../core/ha.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {parseSystemData} from '../../core/system-data.ts';
+
+/** What a save changes: the keys to set, or a function of the freshly read raw value that gives them. */
+export type SystemDataPatch = Partial<PanelSystemData> | ((fresh: PanelSystemData | null) => Partial<PanelSystemData>);
 
 /** What the controller needs of its host: Lit's, and whether the pane is shown (another screen may have rearranged while it was not). */
 export type SystemDataHost = ReactiveControllerHost & {active: boolean};
@@ -21,6 +25,8 @@ export interface SystemDataDeps {
 export class SystemDataController implements ReactiveController {
   /** The key's raw value, as Home Assistant has it (what a save merges into, so a newer panel's keys survive); null until the first reply, and when it has none. */
   value: PanelSystemData | null = null;
+  /** True once the first read has answered or failed (or a save was made): what is drawn from `value` is then the house's, not the default. */
+  settled = false;
   private parsedOf: {from: PanelSystemData | null; data: PanelSystemData} | null = null;
 
   /** The value as this panel reads it: tolerant-parsed, empty when there is none. Read it; write through `set`. */
@@ -54,21 +60,32 @@ export class SystemDataController implements ReactiveController {
   hostDisconnected(): void {
     this.ticket++;
     this.shown = false;
+    this.settled = false;
   }
 
-  /** Merges `patch` into the value, tells the host, and saves it; a refused save puts the old value back and rejects with Home Assistant's reason, and a save before the panel has a connection rejects without a change. */
-  async set(patch: Partial<PanelSystemData>): Promise<void> {
+  /**
+   * Saves a patch merged into what Home Assistant has NOW: the value is shown changed at once, then a fresh read is awaited and the patch (or what `patch` makes of that fresh raw value) is merged into
+   * it and written, so a value this screen never read, or read long ago, is not overwritten. A refused read or write puts the old value back and rejects with the reason, and a read that fails writes nothing.
+   */
+  async set(patch: SystemDataPatch): Promise<void> {
     const deps = this.deps();
     if (!deps) throw new Error('The panel is not connected to Home Assistant yet');
     const before = this.value;
-    const next = {...before, ...patch};
-    this.value = next;
-    this.ticket++; // a read in flight is older than this write
+    const shown = {...before, ...(typeof patch === 'function' ? patch(before) : patch)};
+    this.value = shown;
+    const ticket = ++this.ticket; // a read in flight is older than this write
+    this.settled = true;
     this.host.requestUpdate();
     try {
+      const fresh = await deps.api.getSystemData(this.key, {stale: false});
+      const next = {...fresh, ...(typeof patch === 'function' ? patch(fresh) : patch)};
       await deps.api.setSystemData(this.key, next);
+      if (this.value === shown && ticket === this.ticket) {
+        this.value = next;
+        this.host.requestUpdate();
+      }
     } catch (error) {
-      if (this.value === next) {
+      if (this.value === shown) {
         this.value = before;
         this.host.requestUpdate();
       }
@@ -89,11 +106,22 @@ export class SystemDataController implements ReactiveController {
     const ticket = ++this.ticket;
     deps.api.getSystemData(this.key, {stale: false}).then(
       value => {
-        if (ticket !== this.ticket || JSON.stringify(value) === JSON.stringify(this.value)) return;
+        if (ticket !== this.ticket) return;
+        const was = this.settled;
+        this.settled = true;
+        if (JSON.stringify(value) === JSON.stringify(this.value)) {
+          if (!was) this.host.requestUpdate();
+          return;
+        }
         this.value = value;
         this.host.requestUpdate();
       },
-      () => {}, // nothing saved yet, or no connection: the tiles keep the order by area
+      () => {
+        // nothing saved yet, or no connection: the tiles keep the order by area
+        if (ticket !== this.ticket || this.settled) return;
+        this.settled = true;
+        this.host.requestUpdate();
+      },
     );
   }
 }

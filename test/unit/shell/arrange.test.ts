@@ -1,6 +1,7 @@
 // What a drop on Home asks of the layout (src/shell/arrange.ts): which item moved and before which, and the layout the drop saves. Orders are literals.
 import {describe, expect, test} from 'vitest';
 import {movedItem, reorderedLayout} from '../../../src/shell/arrange.ts';
+import {keepingSaved, materialise} from '../../../src/core/layout.ts';
 import type {SavedLayout} from '../../../src/core/layout.ts';
 
 describe('movedItem', () => {
@@ -72,5 +73,55 @@ describe('reorderedLayout', () => {
 
   test('a drop that moved nothing saves nothing', () => {
     expect(reorderedLayout(layout, ['card:weather'], ['card:weather'])).toBeNull();
+  });
+});
+
+describe('a layout shared by two designs', () => {
+  // the Glass tablet draws room cards and no Rooms row; Material's tablet the reverse; both save the tablet's layout
+  const rules = {sizes: ['w'] as const, default: 'w' as const};
+  const glassKnown = (key: string) =>
+    key === 'card:weather' || key === 'card:people' || key.startsWith('room:') ? rules : null;
+  const materialKnown = (key: string) =>
+    key === 'card:weather' || key === 'card:people' || key === 'card:rooms' ? rules : null;
+  const saved: SavedLayout = {
+    items: [
+      {key: 'card:weather', size: 'w'},
+      {key: 'room:kitchen', size: 'w'},
+      {key: 'card:people', size: 'w'},
+      {key: 'room:office', size: 'w'},
+    ],
+    hidden: [],
+  };
+
+  test('an edit on the other design keeps the first design’s items where they were', () => {
+    const defaults = [
+      {key: 'card:weather', size: 'w' as const},
+      {key: 'card:people', size: 'w' as const},
+      {key: 'card:rooms', size: 'w' as const},
+    ];
+    const next = reorderedLayout(
+      materialise(defaults, saved, keepingSaved(materialKnown, saved)),
+      ['card:weather', 'card:people', 'card:rooms'],
+      ['card:people', 'card:weather', 'card:rooms'],
+      'card:people',
+    );
+    expect(next?.items.map(i => i.key)).toEqual([
+      'card:people',
+      'card:weather',
+      'room:kitchen',
+      'room:office',
+      'card:rooms',
+    ]);
+    // back on Glass, its room cards are still in the order
+    expect(materialise([], next, glassKnown).items.map(i => i.key)).toEqual([
+      'card:people',
+      'card:weather',
+      'room:kitchen',
+      'room:office',
+    ]);
+  });
+
+  test('without it a key the screen does not know is dropped by the save', () => {
+    expect(materialise([], saved, materialKnown).items.map(i => i.key)).toEqual(['card:weather', 'card:people']);
   });
 });

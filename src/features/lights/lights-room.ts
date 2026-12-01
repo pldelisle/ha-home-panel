@@ -11,7 +11,7 @@ import {readLights, type LightsInputs} from './inputs.ts';
 import {LightsCommands, lightServices} from './lights-commands.ts';
 import {roomUnits, type Unit} from './model.ts';
 import type {AreaLevelEvent, AreaToggleEvent} from './light-tile.ts';
-import {SYSTEM_DATA_KEY} from './order.ts';
+import {SYSTEM_DATA_KEY} from '../../core/system-data.ts';
 import {renderUnit} from './unit-rows.ts';
 import roomOwn from './lights-room.element.css?inline';
 import unitRows from './unit-rows.css?inline';
