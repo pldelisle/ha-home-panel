@@ -132,7 +132,7 @@
   /* inside a card: a well shows a value, a control is tapped (the same size today, two roles for a language that tells them apart) */
   --shape-well: 16px;
   --shape-control: 16px;
-  --shape-switch: 15px;
+  --shape-switch: 14px;
   --shape-list-item: 16px;
   --shape-list-group: 16px;
   --shape-control-sm: 14px;
