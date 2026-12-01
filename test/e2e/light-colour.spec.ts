@@ -116,7 +116,7 @@ test('while Adaptive Lighting adapts the colour the row says why, and its switch
   const stop = adapted.locator('hp-switch[data-l="colourstop"] button');
   await expect(stop).toHaveAttribute('aria-checked', 'true');
   await stop.click();
-  await expectCall(house, new RegExp(`^switch\\.turn_off \\{"entity_id":"${COLOUR_SWITCH.replace(/\./g, '\\.')}"\\}`));
+  await expectCall(house, /^switch\.turn_off \{"entity_id":"switch\.adaptive_lighting_office_adapt_color"\}/);
   // the house answers: the colour switch is off, and the swatches are there
   await house.setState(COLOUR_SWITCH, {state: 'off'});
   await expect(row(house).locator('[role="radio"]')).toHaveCount(8);
