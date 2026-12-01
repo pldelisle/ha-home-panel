@@ -147,7 +147,7 @@
 /* The sink (spec 43): the recessed well of a control, dug into the card it sits on. The fill is `--control-well`, a faint veil (opaque under Reduce Transparency);
    the rim is inverted, a dark hairline inside the top edge and a light one inside the bottom, each scaled by `--hp-rim`; there is no lift and no blur (a well is
    inside a surface that blurs already), and no tone wash unless the control sets `--hp-tone` and `--hp-wash`: a control's fill is this same rule with a tone, at
-   90 % and no rim of its own to dim (a halo out of the groove would read as a leak). */
+   90 % (the switch's at 100 %) and no rim of its own to dim (a halo out of the groove would read as a leak). */
 .app.gl .sink {
   --hp-in-glass: 1;
   background: var(--hp-wash-layer), var(--control-well);

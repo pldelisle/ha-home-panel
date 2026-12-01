@@ -191,14 +191,14 @@ Material (ADR 0037) keeps its own controls and takes the haptics.
   (`--glass-sink-rim-top`, a dark hairline inside the top edge, and `--glass-sink-rim-bottom`, a light one inside the bottom, each scaled by `--hp-rim`), so it reads as dug into the
   card. It has no lift, no blur and no tone wash at rest. Under Reduce Transparency and More Contrast the well is opaque (`--card2`, a visible edge under More Contrast). With glass off
   and under Material it is the solid `--card2`.
-- **The fill** is a control's on or filled part: the sink with `--hp-tone` set and `--hp-wash: 90%`, and no lift (a halo out of the groove would read as a leak). The tone is
+- **The fill** is a control's on or filled part: the sink with `--hp-tone` set and `--hp-wash: 90%` (the switch alone takes 100%, as its ticket asks: an on switch is the full tone), and no lift (a halo out of the groove would read as a leak). The tone is
   `--control-on` (`var(--accent, var(--c-ev))`: the switch green until spec 41's accent lands) or the colour of what the control sets (the light's own, heat's `--tile-wash-heat`, cool's
   `--tile-wash-cool`, a mode's).
 - **The knob** is the one draggable object, for the switch, every slider and the dial: a square of `--control-h` (28 px) with the corner `--shape-knob` (12 px; Material's is full, a
   circle), in `--control-knob` (white in both themes; `--control-knob-off`, the same at 72%, on a switch that is off), with `--control-knob-edge` (a lit top edge, a shaded bottom edge and a small
   drop shadow). It grows to 1.1 while held and to 1.25 under a mouse, on `--motion-expand-ms`.
-- **The switch** (`<hp-switch>`, Controls 2, #769; every `<hp-switch-row>` gets it): a 56 by 28 track (`--control-h`), its radius `--shape-switch`, retuned from 15 to 14 px (`--shape-knob` plus the 2 px inset: concentric with the knob, so
-  a pill at this height; one token, no new one). Off it is the sink with the knob in `--control-knob-off`; on it is the sink with `--hp-tone: var(--switch-tone, var(--control-on))` at `--hp-wash: 100%`
+- **The switch** (`<hp-switch>`, Controls 2, #769; every `<hp-switch-row>` gets it): a 56 by 28 track (`--control-h`), its radius `--shape-switch`, retuned from 15 to 14 px (`--shape-knob` plus the 2 px inset, as the ticket gives it: half the
+  track's height, so a pill; one token, no new one). Off it is the sink with the knob in `--control-knob-off`; on it is the sink with `--hp-tone: var(--switch-tone, var(--control-on))` at `--hp-wash: 100%`
   and no rim (an owner sets `--switch-tone` on the element, the light sheet will pass the light's colour) and the knob in `--control-knob`. The knob is 24 by 24, 2 px in, with
   `--control-knob-edge`; its corner is `--shape-knob` scaled by 24/28 (about 10 px, the same rounded square as the sliders' knob a little smaller, rather than a circle, which reads as a different
   object beside them). It travels by `transform` on `--motion-spring` over `--motion-switch-ms`; the wash fades on `--motion-state-ms`; held (`:active`) the knob widens to 28 px on

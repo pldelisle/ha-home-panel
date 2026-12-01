@@ -2,7 +2,7 @@
  * <hp-switch>'s look: the panel's own track and knob, the panel's one copy since #263 deleted the legacy `.sw` rules (base.css, motion.css).
  * Apple look (spec 43, Controls 2, docs/design.md "Controls"): a 56 by `--control-h` (28) track and a 24 px knob 2 px in. Off, the track is the sink (glass.css: the recessed well) and the
  * knob is `--control-knob-off`; on, the track is the same sink with the tone washed in at full strength (`--switch-tone` if the owner sets one, else `--control-on`) and the knob is `--control-knob`.
- * The track's radius is `--shape-switch`, retuned to 14 px (the knob's 12 plus the 2 px inset: concentric with the knob, a pill at this height); the knob's is `--shape-knob` scaled by 24/28 (about 10 px: the same rounded
+ * The track's radius is `--shape-switch`, retuned to 14 px (`--shape-knob` plus the 2 px inset: half the track's height, a pill); the knob's is `--shape-knob` scaled by 24/28 (about 10 px: the same rounded
  * square as the sliders' 28 px knob, a little smaller, which reads better than a circle beside them). The knob travels with `transform` on `--motion-spring` over `--motion-switch-ms`, the one
  * overshoot; the track fades on `--motion-state-ms`; held, the knob widens to 28 px, as iOS does. Material's switch is the last block and keeps its own.
  */
