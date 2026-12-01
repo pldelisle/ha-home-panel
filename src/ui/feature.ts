@@ -63,6 +63,11 @@ export interface FeatureDescriptor {
   phoneBar: boolean;
   /** Whether the tab is shown; absent means always. */
   available?: (env: FeatureEnv) => boolean;
+  /**
+   * What needs a look now, in words ("Alarm triggered"), or null: the section's navigation entry takes the attention glow and says it to a screen
+   * reader. Absent means never (spec 31: an alarm going off).
+   */
+  alert?: (env: FeatureEnv) => string | null;
   /** The word under the section in More; absent or null means none. */
   summary?: (env: FeatureEnv) => string | null;
   /**
