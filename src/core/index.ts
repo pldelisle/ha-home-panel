@@ -5,6 +5,7 @@
 export * from './config.ts';
 export * from './figures.ts';
 export * from './hass.ts';
+export * from './layout.ts';
 export * from './i18n/browser.ts';
 export * from './i18n/format.ts';
 export * from './i18n/locale.ts';
