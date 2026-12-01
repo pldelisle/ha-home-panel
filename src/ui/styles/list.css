@@ -75,8 +75,9 @@ button.arow:focus-visible {
   background: color-mix(in srgb, var(--acc) 18%, var(--card));
   color: var(--acc-c, var(--acc));
 }
-/* the bang of a row that needs a look is a text, on the accent's own tint: the plain amber reaches 2.2:1 there over the lightest picture, so the ink steps most of the way toward the first text colour
-   (the accent's tint behind it, and the word beside it, stay as they were) */
+/* the bang of a row that needs a look is a text, on the accent's own tint: the plain amber reaches 1.9:1 to 2.5:1 there over the pictures in light (4.3:1 in dark), so the ink steps most of the way
+   toward the first text colour (the accent's tint behind it, and the word beside it, stay as they were). It is for every look that draws the bang on the tint; Material's container rules below set
+   `color` themselves and win. */
 .ic.acc:is(.warn, .crit) {
   --acc-c: color-mix(in srgb, var(--acc) 40%, var(--fg));
 }

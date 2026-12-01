@@ -9,7 +9,7 @@
 // Not measured: text drawn inside a chart's SVG (the chart's own colours are tested with the chart), a disabled control and decoration hidden from
 // screen readers (WCAG exempts both) and text that is not on screen.
 import {test, expect, eachShownTab, isPhone, type House} from './fixtures';
-import {AFTERNOON, FULL_CFG, PHONE_TABS} from './houses';
+import {AFTERNOON, PINS_CFG, PHONE_TABS} from './houses';
 import {openOfficeSheet} from './lights';
 import {goIdle} from './idle';
 import {openFrontDoor, openPopup, pill, stopCharging} from './live';
@@ -17,12 +17,12 @@ import {openRoom} from './rooms-nav';
 import {openSettings, openSubmenu} from './settings-controls';
 
 const PICTURES = {lightest: '/wallpapers/lightest.svg', darkest: '/wallpapers/darkest.svg'};
-const BLURS = ['live', 'light', 'off'] as const;
+type Blur = 'live' | 'light' | 'off';
 /**
  * The settings every picture and theme is read under: each Blur, and the transparency slider at both ends under Live and Light (0 makes the glass 1.8 times denser, 100 five times thinner than
  * the middle, `--g-m`): the panels that carry text (sheets, popups) keep their thickness at the thin end. The panes themselves are read under the Blur choices alone: the slider is the sheets'.
  */
-const SETTINGS: {blur: (typeof BLURS)[number]; glassT?: 0 | 100}[] = [
+const SETTINGS: {blur: Blur; glassT?: 0 | 100}[] = [
   {blur: 'live'},
   {blur: 'light'},
   {blur: 'off'},
@@ -271,7 +271,7 @@ const openFromMore = async (house: House, tab: string) => {
 };
 
 /** the blur setting, kept as the Glass submenu keeps it; the page is loaded again so that the whole frame starts from it */
-const setBlur = async (house: House, blur: (typeof BLURS)[number], glassT?: number) => {
+const setBlur = async (house: House, blur: Blur, glassT?: number) => {
   await house.page.evaluate(
     ([b, t]) => {
       localStorage.setItem('home-panel-blur', b);
@@ -291,17 +291,17 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
   for (const theme of THEMES)
     for (const {blur, glassT} of SETTINGS)
       test.describe(`over the ${wallpaper} wallpaper, in ${theme}, with ${blur} blur${glassT === undefined ? '' : ` and the transparency at ${glassT}`}`, () => {
-        test.use({houseOpts: {cfg: {...FULL_CFG, house_image: picture}, time: AFTERNOON, theme, frozen: true}});
+        test.use({houseOpts: {cfg: {...PINS_CFG, house_image: picture}, time: AFTERNOON, theme, frozen: true}});
 
         if (glassT === undefined)
           test('every pane holds 4.5:1 for text and 3:1 for a large figure', async ({house}) => {
             await setBlur(house, blur, glassT);
             const failing: Record<string, unknown> = {};
-            const check = async (tab: string) => {
+            const check = async (tab: string, label = tab) => {
               const bad = await measurePane(house, tab);
-              if (bad.length) failing[tab] = bad;
+              if (bad.length) failing[label] = bad;
             };
-            const opened = await eachShownTab(house, check);
+            const opened = await eachShownTab(house, tab => check(tab));
             // a phone's bar holds four tabs: the others are More's
             if (isPhone(house)) {
               await house.root().locator('#moretab').click();
@@ -328,7 +328,27 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
             // a room's own view: its picture and readings under the veil, then its tiles
             await openRoom(house, 'living_room');
             await check('room');
+            // the office's own view, which holds the pinned sensors of the room (spec 31, B14)
+            await openRoom(house, 'office');
+            await expect(house.root().locator('#pane-room hp-pin-tiles hp-device-tile')).toHaveCount(2);
+            await check('room', 'room (office)');
             expect(failing, 'texts under their contrast, by pane').toEqual({});
+          });
+
+        // the Devices tab (spec 31, B16) shows only for a device with no other home: a plug and a lock with no area arrive as Home Assistant adds them, and the tab is the dock's or More's
+        if (glassT === undefined)
+          test('the Devices pane, with its group for the devices with no room, holds 4.5:1', async ({house}) => {
+            await setBlur(house, blur, glassT);
+            await house.setState('switch.shed_plug', {
+              state: 'on',
+              attributes: {friendly_name: 'Shed plug', device_class: 'outlet'},
+            });
+            await house.setState('lock.shed_lock', {state: 'locked', attributes: {friendly_name: 'Shed lock'}});
+            if (isPhone(house)) await openFromMore(house, 'devices');
+            else await house.tab('devices');
+            await expect(house.root().locator('#pane-devices hp-devices-pane section.room').first()).toBeVisible();
+            const bad = await measurePane(house, 'devices');
+            expect(bad, 'texts under their contrast, in the Devices pane').toEqual([]);
           });
 
         test('the sheets, the popup and the idle clock hold 4.5:1 too', async ({house}) => {
@@ -396,6 +416,14 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
             attributes: {friendly_name: 'Porch', attribution: 'UniFi Protect', access_token: 'x'},
           });
           const sheets: [string, string, () => Promise<void>][] = [
+            [
+              'the batteries',
+              'hp-battery-sheet',
+              async () => {
+                await house.tab('home');
+                await root.locator('hp-devices-home hp-battery-tiles hp-device-tile button.tap').click();
+              },
+            ],
             [
               'a lock',
               'hp-lock-sheet',

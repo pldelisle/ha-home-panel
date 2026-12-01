@@ -132,6 +132,8 @@ Boards 1 to 4 of the sketch canvas are the reference; boards 5 to 15 are redrawn
 | Weather hero sky        | `#7fb1e6` to `#b8d6f2` to `#e9e2d6`                                                                                                          | `#0f1730` to `#1c2547` to `#2a2433` | A6     |
 | Weather hero curve      | 3.5 px in `#1aa0e6`, a 7 px dot for now with a white ring, 6 px range bars for three days                                                    | The curve in `#8fb6ff`              | A6     |
 | Dock                    | A 64 px pill (62 px on a phone), 50 px icon buttons; the current one has the selection fill, a blue icon and `0 0 18px rgba(80,140,230,.45)` | Same                                | A8     |
+| Sheet panel             | `rgba(255,255,255,.78)`, at least that thick whatever the transparency setting (`--g-dense-a`)                                               | `rgba(20,20,24,.68)`, same          | A15    |
+| Sheet wash              | The room's light colour at 40 % over the panel (`--glass-sheet-wash`)                                                                        | 12 %                                | A15    |
 
 On Home the weather hero is kept as the status view has it, by the owner's decision of 2026-11-30 (see the build of ticket A6): the sky, the sun times, the figure and the house picture, without the hours' curve and the days' range bars; the curve row above is drawn on the Weather tab, where the forecast is, and not in the hero.
 
