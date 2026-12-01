@@ -5,10 +5,12 @@ import {
   devicesCovers,
   devicesFans,
   devicesSwitches,
+  devicesTimers,
   devicesVacuums,
   roomCovers,
   roomFans,
   roomSwitches,
+  roomTimers,
   roomVacuums,
 } from '../../../../src/features/devices/inputs.ts';
 import {FULL_CFG} from '../../../e2e/houses.ts';
@@ -35,6 +37,8 @@ describe('the Devices subject’s covers', () => {
     expect(roomFans(store, 'bedroom').map(f => f.id)).toEqual(['fan.bedroom_ceiling_fan']);
     expect(roomFans(store, 'living_room')).toEqual([]);
     expect(roomVacuums(store, 'office').map(v => v.id)).toEqual(['vacuum.office_vacuum']);
+    expect(roomTimers(store, 'kitchen').map(x => x.id)).toEqual(['timer.kitchen_timer']);
+    expect(roomTimers(store, 'office')).toEqual([]);
   });
 
   test('nothing before the house has been heard', () => {
@@ -44,7 +48,8 @@ describe('the Devices subject’s covers', () => {
       devicesSwitches(unheard),
       devicesFans(unheard),
       devicesVacuums(unheard),
+      devicesTimers(unheard),
       devicesAreas(unheard),
-    ]).toEqual([[], [], [], [], []]);
+    ]).toEqual([[], [], [], [], [], []]);
   });
 });
