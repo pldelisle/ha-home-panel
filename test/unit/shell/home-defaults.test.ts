@@ -241,3 +241,13 @@ describe('the registry', () => {
     expect(itemName('card:rooms', env)).toBe('Rooms');
   });
 });
+
+describe('the room cards and the Rooms row are each known only where they are drawn', () => {
+  test('room cards need the dock on a screen that is not a phone; the Rooms row is the reverse', () => {
+    expect(itemKnown(full(true), 'tablet')('room:room_0')).not.toBeNull();
+    expect(itemKnown(full(false), 'tablet')('room:room_0')).toBeNull();
+    expect(itemKnown(full(true), 'phone')('room:room_0')).toBeNull();
+    expect(itemKnown(full(true), 'tablet')('card:rooms')).toBeNull();
+    expect(itemKnown(full(false), 'tablet')('card:rooms')).not.toBeNull();
+  });
+});

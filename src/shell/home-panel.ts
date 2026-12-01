@@ -1,6 +1,6 @@
 // <home-panel>, the one element Home Assistant mounts: it owns the store, the API client, the settings and the optimistic values, provides them through context and draws the frame from the registry in its one shadow root.
 // Pattern: composition root (Seemann, Dependency Injection Principles, Practices, and Patterns); humble object (Meszaros, xUnit Test Patterns): it forwards `hass`, `panel` and `narrow` and decides nothing the registry and the store decide.
-// A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state, which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
+// A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). Edit mode (spec 40, #694) is its to own: the state and its three minutes (`EditMode`), the hold that enters it (`PressHold`), the edit bar and the one live region. It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state, which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
 // Must not: decide what the store and the models decide. The legacy panel it hosted as its guest is gone (#277, ADR 0035).
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
@@ -35,6 +35,7 @@ import {
 } from '../ui/contexts.ts';
 import {OverlayStore} from '../ui/overlay-store.ts';
 import {ico} from '../ui/icons.ts';
+import {PressHold} from '../ui/controllers/press-hold.ts';
 import {SectionSwipe} from '../ui/controllers/section-swipe.ts';
 import {swipeTarget, type SwipeDirection} from '../ui/swipe.ts';
 import type {SheetDismissEvent, SheetRequestEvent, TabSelectEvent, ToastEvent} from '../ui/events.ts';
@@ -45,6 +46,8 @@ import type {FeatureDescriptor, FeatureEnv, FeatureKey} from '../ui/feature.ts';
 import {FEATURES, UNDER_MORE, isFeatureKey} from './features.ts';
 import {FRAME_CSS} from './frame-styles.ts';
 import './idle-screen.ts'; // defines <hp-idle-screen>
+import {EditMode, type EditState} from './edit-mode.ts';
+import type {EditAnnounceEvent, EditDragEvent} from './edit-events.ts';
 import {IdleTimer, type IdleState} from './idle-timer.ts';
 import {headerStyles, type AskToggleEvent, type SettingsToggleEvent} from './header.ts'; // defines <hp-header>
 import {homePaneStyles} from './home-pane.ts';
@@ -133,6 +136,7 @@ export class HomePanel extends LitElement {
     toastNow: {state: true},
     liveKey: {state: true},
     attention: {state: true},
+    announcement: {state: true},
   };
   declare hass: PanelHass | undefined;
   declare narrow: boolean;
@@ -155,6 +159,8 @@ export class HomePanel extends LitElement {
   declare private liveKey: number;
   /** How many Status checks need attention, which the header's greeting line says. */
   declare private attention: number;
+  /** What the polite live region says: edit mode's entry, each move, and Done. */
+  declare private announcement: string;
   private liveRunning = false;
 
   // The frame's rules (the rail, the panes, the overlays, the glass), then the Home pane's and the header's, which draw in this
@@ -194,8 +200,13 @@ export class HomePanel extends LitElement {
   // the Ask button is drawn once Home Assistant has the AI Task entity, which an integration loading late may add after the panel: the shell redraws when the entity appears or goes, and not for its state, which every question changes
   private readonly askWatch = new AskWatch(this, this.store);
   private readonly phone = new MediaQueryController(this, PHONE);
-  // Edit mode (spec 40, #694) does not exist yet: this is the seam it will set, and a swipe between sections never starts while it is true.
-  private editing = false;
+  // Edit mode (spec 40, #694): `viewing`, `editing` or `dragging`, and the three minutes without a touch that end it; a swipe between sections never starts while it is on. An admin's hold on Home (800 ms, a right click or the
+  // menu key) enters it, the Settings popup's "Edit this page" is the way in with no hold, and Done, Escape, a change of section, the panel going idle and the three minutes leave it.
+  private readonly edit = new EditMode(this, {
+    delayMs: 3 * 60_000,
+    onChange: (state, before) => this.onEditChange(state, before),
+  });
+  private readonly hold = new PressHold(this, {enabled: () => this.canEdit, onHold: () => this.edit.send('hold')});
   // a swipe on a phone shows the next or the previous dock row; the panes slide in from the side while `swiping` names it (motion.css)
   private swiping: SwipeDirection | null = null;
   private readonly sectionSwipe = new SectionSwipe(this, {
@@ -212,6 +223,7 @@ export class HomePanel extends LitElement {
     ready: () => this.hass !== undefined,
     onChange: state => {
       this.idleState = state;
+      if (state !== 'active') this.edit.send('idle');
     },
   });
   // theme, glass, text size, the page's background and `live`: one controller, which provides the value by context
@@ -244,6 +256,7 @@ export class HomePanel extends LitElement {
   // what the frame was last drawn for: the store's config generation and the language; a change after the first draw starts it over
   private drawnFor: string | undefined;
   private settingsOff: (() => void) | undefined;
+  private editOff: (() => void) | undefined;
   private statusOff: (() => void) | undefined;
   private availabilityOff: (() => void) | undefined;
   // which tabs this house shows, asked of the descriptors when the answer may have changed (the store told us)
@@ -282,7 +295,23 @@ export class HomePanel extends LitElement {
       rooms: this.rooms,
       roomCards: this.roomCards,
       features: FEATURES,
+      editing: this.editing,
     };
+  }
+
+  /** The page is being arranged: edit mode is on (editing, or an item under a finger). */
+  private get editing(): boolean {
+    return this.edit.editing;
+  }
+
+  /** The page is Home, which is arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
+  private get arrangeable(): boolean {
+    return this.answered && this.store.isAdmin && this.section === 'home';
+  }
+
+  /** A hold may enter edit mode now: Home is on screen with no sheet over it and the clock is not showing. */
+  private get canEdit(): boolean {
+    return this.arrangeable && this.sheets.shown === null && this.idleState === 'active';
   }
 
   /** When the history the shown pane reads was last answered, or null when that pane reads none: the header's clock line asks it each second. */
@@ -312,6 +341,7 @@ export class HomePanel extends LitElement {
     this.toastNow = null;
     this.liveKey = 0;
     this.attention = 0;
+    this.announcement = '';
     // each provider adds itself to this element as a controller and answers the context requests of every element below
     new ContextProvider(this, {context: storeContext, initialValue: this.store});
     new ContextProvider(this, {context: apiContext, initialValue: this.api});
@@ -417,6 +447,7 @@ export class HomePanel extends LitElement {
     this.sheets.forget(ASK_SHEET);
     this.statusOpen = false;
     this.settingsOpen = false;
+    this.edit.send('leave'); // the items it was editing are new elements
     this.epoch++;
     this.flush();
   }
@@ -483,6 +514,59 @@ export class HomePanel extends LitElement {
   private readonly onSleepNow = (): void => {
     this.settingsOpen = false;
     this.idle.sleepNow();
+  };
+
+  // the Settings popup's "Edit this page" (an admin's, on Home): the popup closes itself and the page is edited, with no hold
+  private readonly onEditPage = (e: Event): void => {
+    e.stopPropagation();
+    this.settingsOpen = false;
+    if (!this.arrangeable) return;
+    this.edit.send('menuEdit');
+    void this.focusShownView();
+  };
+
+  // Done: edit mode ends, and focus, which was on the button, goes to the page
+  private readonly onEditDone = (): void => {
+    this.edit.send('done');
+    void this.focusShownView();
+  };
+
+  // an item was lifted or put down: the edit state has a `dragging` between
+  private readonly onEditDrag = (e: EditDragEvent): void => {
+    e.stopPropagation();
+    this.edit.send(e.detail.phase === 'start' ? 'dragStart' : 'drop');
+  };
+
+  // the page worded a move, and the live region says it
+  private readonly onEditAnnounce = (e: EditAnnounceEvent): void => {
+    e.stopPropagation();
+    this.announcement = e.detail.message;
+  };
+
+  // edit mode began or ended: it is said, and the popups give way to it. A drag and its drop change nothing the household hears.
+  private onEditChange(state: EditState, before: EditState): void {
+    const {t} = this.store;
+    if (before === 'viewing') {
+      this.settingsOpen = false;
+      this.statusOpen = false;
+      this.announcement = t('arrange.editMode');
+    } else if (state === 'viewing') this.announcement = t('arrange.done');
+  }
+
+  // the panes' pointer: a swipe between sections on a phone, and the hold that enters edit mode; each hears every press and says for itself whether it is one
+  private readonly onPanesDown = (e: PointerEvent): void => {
+    this.sectionSwipe.onPointerDown(e);
+    this.hold.onPointerDown(e);
+  };
+
+  private readonly onPanesUp = (e: PointerEvent): void => {
+    this.sectionSwipe.onPointerUp(e);
+    this.hold.onPointerUp(e);
+  };
+
+  private readonly onPanesCancel = (e: PointerEvent): void => {
+    this.sectionSwipe.onPointerCancel();
+    this.hold.onPointerUp(e);
   };
 
   // a tile of the More sheet, a row of the Rooms sheet, a room card or the Home card's header asks for a tab: the sheets close (a no-op when they are not open), then the tab shows
@@ -623,6 +707,8 @@ export class HomePanel extends LitElement {
     this.visible = view.kind === 'room' ? 'home' : view.key;
     const was = this.room;
     this.room = view.kind === 'room' ? view.areaId : null;
+    // another section, or a room, ends edit mode: only Home is arranged (nothing is discarded)
+    if (this.edit.editing && this.section !== 'home') this.edit.send('leave');
     // a room that went away with a sheet open over it (its area was deleted) takes the sheet with it, as leaving the room by a tab does
     this.closeSheetsOver(was, this.room === was);
     // Another tab shows by another road than a tile of More (a card of Home, a house that stopped showing it): More closes,
@@ -651,6 +737,8 @@ export class HomePanel extends LitElement {
         cp: this.compact,
         tabsv: true,
         idle: this.idleState === 'idle',
+        editing: this.editing,
+        dragging: this.edit.state === 'dragging',
         dk: this.docked,
         gl: a.glass.on,
         gc: a.glass.cards,
@@ -675,9 +763,13 @@ export class HomePanel extends LitElement {
       @ask-toggle=${this.onAskToggle}
       @sleep-now=${this.onSleepNow}
       @settings-close=${this.closeSettingsToGear}
+      @edit-page=${this.onEditPage}
+      @edit-drag=${this.onEditDrag}
+      @edit-announce=${this.onEditAnnounce}
       @click=${this.onTapOutside}
     >
       ${keyed(this.epoch, this.renderWrap())} ${lens}
+      <div class="sr" role="status" aria-live="polite" aria-atomic="true">${this.announcement}</div>
       <hp-toast
         .open=${this.toastNow !== null}
         .message=${this.toastNow?.message ?? ''}
@@ -745,15 +837,20 @@ export class HomePanel extends LitElement {
         .historyAnsweredAt=${this.historyAnsweredAt}
         .tab=${this.tab}
         .attention=${this.attention}
+        .arrange=${this.arrangeable && !this.editing}
       ></hp-header>
       <div class="tabview" id="tabview">
         ${this.renderRail()}
         <div
           class="panes"
           data-swipe=${ifDefined(this.swiping ?? undefined)}
-          @pointerdown=${this.sectionSwipe.onPointerDown}
-          @pointerup=${this.sectionSwipe.onPointerUp}
-          @pointercancel=${this.sectionSwipe.onPointerCancel}
+          @pointerdown=${this.onPanesDown}
+          @pointermove=${this.hold.onPointerMove}
+          @pointerup=${this.onPanesUp}
+          @pointercancel=${this.onPanesCancel}
+          @contextmenu=${this.hold.onContextMenu}
+          @keydown=${this.hold.onKeyDown}
+          @click=${this.hold.onClickCapture}
         >
           ${repeat(
             FEATURES,
@@ -773,6 +870,15 @@ export class HomePanel extends LitElement {
           )}${this.renderRoom()}
         </div>
       </div>
+      ${this.renderEditBar()}
+    </div>`;
+  }
+
+  // The edit bar floats above the dock while the page is edited: Done only for now (Add, Undo and Reset come with their tickets). A toolbar with a name, as the controls of a page being arranged are.
+  private renderEditBar(): TemplateResult {
+    const {t} = this.store;
+    return html`<div class="editbar" role="toolbar" aria-label=${t('arrange.bar')} ?hidden=${!this.editing}>
+      <button type="button" class="editdone" @click=${this.onEditDone}>${t('arrange.done')}</button>
     </div>`;
   }
 
@@ -931,6 +1037,9 @@ export class HomePanel extends LitElement {
       isOpen: () => this.settingsOpen,
       close: () => this.closeSettingsToGear(),
     });
+    // and then edit mode, which Escape leaves once no sheet or popup is open
+    this.editOff?.();
+    this.editOff = this.sheets.registerPopup({isOpen: () => this.editing, close: () => this.edit.send('escape')});
     this.answered = true;
     this.phoneNow = this.phone.matches;
     this.toldCompact = this.phoneNow;
@@ -1021,6 +1130,8 @@ export class HomePanel extends LitElement {
     this.availabilityOff = undefined;
     this.settingsOff?.();
     this.settingsOff = undefined;
+    this.editOff?.();
+    this.editOff = undefined;
     // the toast goes with the panel: no timer runs for a panel off the page
     clearTimeout(this.toastTimer);
     this.toastTimer = undefined;

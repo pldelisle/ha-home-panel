@@ -47,6 +47,7 @@ export class Header extends LitElement {
     historyAnsweredAt: {attribute: false},
     tab: {type: String},
     attention: {type: Number},
+    arrange: {type: Boolean},
   };
   /** The Status checks are open under the pill. */
   declare statusOpen: boolean;
@@ -68,6 +69,8 @@ export class Header extends LitElement {
   declare tab: string;
   /** How many Status checks need attention: the greeting's line says it. */
   declare attention: number;
+  /** An admin is on a page that can be arranged: the settings popup offers "Edit this page". */
+  declare arrange: boolean;
 
   // the catalog's words only: the header reads no entity
   private readonly storeController = new StoreController(this, {ids: () => []});
@@ -85,6 +88,7 @@ export class Header extends LitElement {
     this.historyAnsweredAt = () => null;
     this.tab = 'home';
     this.attention = 0;
+    this.arrange = false;
   }
 
   protected override createRenderRoot(): HTMLElement {
@@ -178,6 +182,7 @@ export class Header extends LitElement {
         <hp-settings-popup
           .version=${__VERSION__}
           .statistics=${this.historyAt !== null}
+          .arrangeable=${this.arrange}
           .open=${this.settingsOpen}
         ></hp-settings-popup>
       </div>
