@@ -15,6 +15,7 @@
     "src/env.d.ts",
     "src/core/**/*.ts",
     "src/providers/**/*.ts",
+    "src/devices/**/*.ts",
     "src/features/**/*.ts",
     "src/shell/**/*.ts",
     "src/ui/**/*.ts"

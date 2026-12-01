@@ -1719,6 +1719,21 @@ export const en = {
   'devices.fan.direction': 'Direction',
   'devices.fan.forward': 'Forward',
   'devices.fan.reverse': 'Reverse',
+  'devices.vacuum.heading': 'Vacuums',
+  'devices.vacuum.state.docked': 'Docked',
+  'devices.vacuum.state.cleaning': 'Cleaning',
+  'devices.vacuum.state.returning': 'Returning',
+  'devices.vacuum.state.paused': 'Paused',
+  'devices.vacuum.state.idle': 'Idle',
+  'devices.vacuum.state.error': 'Error',
+  'devices.vacuum.errorText': 'Error: {text}',
+  'devices.vacuum.battery': 'Battery {n}%',
+  'devices.vacuum.hint': 'Opens the controls',
+  'devices.vacuum.action.start': 'Start',
+  'devices.vacuum.action.pause': 'Pause',
+  'devices.vacuum.action.returnHome': 'Return to the dock',
+  'devices.vacuum.action.locate': 'Locate',
+  'devices.vacuum.fanSpeed': 'Suction',
 } as const;
 
 /** Every message key; a key exists when it is written in `en`. */

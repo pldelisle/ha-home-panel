@@ -5,9 +5,11 @@ import {
   devicesCovers,
   devicesFans,
   devicesSwitches,
+  devicesVacuums,
   roomCovers,
   roomFans,
   roomSwitches,
+  roomVacuums,
 } from '../../../../src/features/devices/inputs.ts';
 import {FULL_CFG} from '../../../e2e/houses.ts';
 import {fullHouse, storeOf} from '../media/support.ts';
@@ -22,7 +24,7 @@ describe('the Devices subject’s covers', () => {
   test('a room’s, and the areas they are in', () => {
     expect(roomCovers(store, 'bedroom').map(c => c.id)).toEqual(['cover.bedroom_blind']);
     expect(roomCovers(store, 'garage')).toEqual([]);
-    expect(devicesAreas(store)).toEqual(['living_room', 'bedroom']);
+    expect(devicesAreas(store)).toEqual(['living_room', 'bedroom', 'kitchen', 'office']);
   });
 
   test('the plug and the helper in the living room, the fan in the bedroom', () => {
@@ -32,15 +34,17 @@ describe('the Devices subject’s covers', () => {
     ]);
     expect(roomFans(store, 'bedroom').map(f => f.id)).toEqual(['fan.bedroom_ceiling_fan']);
     expect(roomFans(store, 'living_room')).toEqual([]);
+    expect(roomVacuums(store, 'office').map(v => v.id)).toEqual(['vacuum.office_vacuum']);
   });
 
   test('nothing before the house has been heard', () => {
     const unheard = {hass: null, config: store.config, names: store.names};
-    expect([devicesCovers(unheard), devicesSwitches(unheard), devicesFans(unheard), devicesAreas(unheard)]).toEqual([
-      [],
-      [],
-      [],
-      [],
-    ]);
+    expect([
+      devicesCovers(unheard),
+      devicesSwitches(unheard),
+      devicesFans(unheard),
+      devicesVacuums(unheard),
+      devicesAreas(unheard),
+    ]).toEqual([[], [], [], [], []]);
   });
 });

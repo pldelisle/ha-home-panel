@@ -40,9 +40,9 @@ test.describe('the rooms of the full house', () => {
     await expect(house.root().locator('#rail [data-tab="home"]')).toHaveAttribute('aria-selected', 'false');
     await expect(house.root().locator('#pane-home')).toBeHidden();
     await expect(pane(house).locator('hp-pane-header h2')).toHaveText('Office');
-    // the Office has a light, a thermostat, a purifier and the hall motion sensor: one section each, in the registry's order
-    await expect(pane(house).locator('.subject')).toHaveCount(4);
-    await expect(pane(house).locator('.subject > h3')).toHaveText(['Lights', 'Climate', 'Air', 'Security']);
+    // the Office has a light, a thermostat, a purifier, a vacuum and the hall motion sensor: one section each, in the registry's order
+    await expect(pane(house).locator('.subject')).toHaveCount(5);
+    await expect(pane(house).locator('.subject > h3')).toHaveText(['Lights', 'Climate', 'Air', 'Devices', 'Security']);
     await expect(pane(house).locator('hp-light-tile .name')).toHaveText(['Office']);
     expect(await house.page.evaluate(() => localStorage.getItem('home-panel-tab'))).toBe('room:office');
     // another card, then a section, takes the room's place
@@ -165,7 +165,7 @@ test.describe('the Air part of a room', () => {
   }) => {
     tabletOnly();
     await openRoom(house, 'office');
-    await expect(pane(house).locator('.subject > h3')).toHaveText(['Lights', 'Climate', 'Air', 'Security']);
+    await expect(pane(house).locator('.subject > h3')).toHaveText(['Lights', 'Climate', 'Air', 'Devices', 'Security']);
     await expect(pane(house).locator('hp-pane-header .readings li')).toHaveText(['20.4°', '38 %']);
     await expect(card(house)).toHaveCount(1);
     await expect(card(house).locator('h3')).toHaveText('Office');
@@ -260,9 +260,9 @@ test.describe('Media in a room view', () => {
       'Security',
     ]);
     await expect(pane(house).locator('hp-media-tile hp-device-tile .name')).toHaveText(['Samsung TV', 'speaker']);
-    // a room with no player has no Media section (the kitchen's Security is its back door's lock)
+    // a room with no player has no Media section (the kitchen's Devices is its vacuum, its Security its back door's lock)
     await openRoom(house, 'kitchen');
-    await expect(pane(house).locator('.subject > h3')).toHaveText(['Lights', 'Security']);
+    await expect(pane(house).locator('.subject > h3')).toHaveText(['Lights', 'Devices', 'Security']);
     await expect(pane(house).locator('hp-media-tile')).toHaveCount(0);
   });
 
