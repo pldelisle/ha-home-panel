@@ -289,7 +289,7 @@ The test houses in `test/houses/` are made up. Keep real names, addresses and en
 ## Credits
 
 The colour palette comes from [Origami](https://github.com/hazymorning/origami) by hazymorning.
-The glass of the cards and tiles (its rim, its tone wash and the custom properties that do not inherit) follows ideas in the `ui` package of GlassHome, by GlassHome Labs under the MIT licence; the rules are written for this panel and are not copied.
+The glass of the cards and tiles (its rim, its tone wash and the custom properties that do not inherit) and the feel of the controls (the recessed well, the knob, the ease-out motion and the haptics) follow ideas in the `ui` package and the widget SDK of GlassHome, by GlassHome Labs under the MIT licence; the rules are written for this panel and are not copied.
 Charts are drawn by [ApexCharts](https://apexcharts.com) and automation flows by [Mermaid](https://mermaid.js.org).
 The typeface is [Manrope](https://github.com/sharanda/manrope) by the Manrope Project Authors, and code is set in [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) by the JetBrains Mono Project Authors, both under the SIL Open Font Licence 1.1 and packaged by [Fontsource](https://fontsource.org).
 They ship in the release's `fonts/` folder and loads from your own Home Assistant, so the panel never calls Google Fonts: a tablet tells no third party when it opens the dashboard, and the fonts work when the internet is down.

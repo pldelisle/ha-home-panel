@@ -60,7 +60,7 @@ glass off, where a surface that carries the class is the solid card or well (wit
 The radii are tokens: a card's is `--shape-card`, which `.app.gl` sets from `--glass-radius` and `--glass-radius-phone`; the header bar's is `--glass-radius-bar` (22 px).
 A card in a sheet or a compact pane takes `--shape-card-compact`.
 
-- A control is never drawn as a well, and a well never gets a rim, a shadow or a pointer.
+- A control is never drawn as a well, and a well never gets a rim, a shadow or a pointer. (The one exception is the recessed well a control sits in, its `sink`: it takes an inverted rim and still does nothing when tapped; see "Controls".)
 - **A value tile with a chevron leads to its data; a tile without one is not a button.** If a tile opens something (a history, or
   the chart and range it summarises), it is a control, the kit's `.tile.tilebtn` (`src/ui/styles/tiles.css`): a `<button>` raised on
   `--ctl-bg`, its figure followed by a `›`, and a screen-reader description of where it leads (`aria-description`: "Opens the
@@ -123,28 +123,33 @@ value, so a second design language can redefine the set in one place. No rule wr
 `inherit` aside) or a `cubic-bezier(...)`: `test/unit/shape-motion-tokens.test.mjs` fails it, and fails a token a rule reads but
 `tokens.css` does not declare.
 
-| Role                | Token                                                                                                                                                                | Today                                             |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Big surfaces        | `--shape-feature`, `--shape-slider`, `--shape-sheet`, `--shape-dialog`, `--shape-nav-item`                                                                           | 34, 32, 30, 26, 24 px                             |
-| Card                | `--shape-card`; inside a sheet or a compact pane `--shape-card-compact`                                                                                              | 22, 18 px                                         |
-| Stat tile           | `--shape-stat-tile`                                                                                                                                                  | 20 px                                             |
-| Well and control    | `--shape-well`, `--shape-control`, then `--shape-control-sm`, `--shape-switch`                                                                                       | 16, 16, 14, 15 px                                 |
-| List group          | `--shape-list-item` (a row), `--shape-list-group` (the group's outer ends)                                                                                           | 16, 16 px                                         |
-| Segment, focus ring | `--shape-segment` (a segmented control's option, a nested row), `--shape-focus`                                                                                      | 12, 8 px                                          |
-| Icon square         | `--shape-icon-xl`, `-lg`, `-md`, then `--shape-icon`, `--shape-icon-sm`                                                                                              | 13, 12, 11, 10, 9 px                              |
-| Bar and track ends  | `--shape-track-lg`, `-md`, `--shape-track`, `--shape-bar`, `-sm`, `-xs`                                                                                              | 6, 5, 4, 3, 2, 1 px                               |
-| Inline code         | `--shape-code`                                                                                                                                                       | 6 px                                              |
-| Status list, chip   | `--shape-list-item` (a row), `--shape-list-group` (the group's first and last row), `--shape-chip`                                                                   | 16, 16, 999 px                                    |
-| Pill, capsule       | `--shape-pill` (a button); `--shape-capsule` (a capsule drawn inside a button, which keeps its ends while the button is pressed)                                     | 999 px                                            |
-| Easing              | `--motion-standard` (every press and entrance), `--motion-spring` (the switch knob), `--motion-sheet-spring`, `--motion-pop`, `--motion-overshoot` (the dial's knob) | `cubic-bezier(0.2, 0.8, 0.2, 1)` and four springs |
-| Duration            | `--motion-press-ms`, `--motion-pane-ms`, `--motion-sheet-ms`, `--motion-sheet-spring-ms`, `--motion-pop-ms`, `--motion-switch-ms`, `--motion-swipe-ms`               | 180, 280, 320, 460, 300, 220, 200 ms              |
+| Role                | Token                                                                                                                                                                                                                                                                                                                                    | Today                                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Big surfaces        | `--shape-feature`, `--shape-slider`, `--shape-sheet`, `--shape-dialog`, `--shape-nav-item`                                                                                                                                                                                                                                               | 34, 32, 30, 26, 24 px                                                                            |
+| Card                | `--shape-card`; inside a sheet or a compact pane `--shape-card-compact`                                                                                                                                                                                                                                                                  | 22, 18 px                                                                                        |
+| Stat tile           | `--shape-stat-tile`                                                                                                                                                                                                                                                                                                                      | 20 px                                                                                            |
+| Well and control    | `--shape-well`, `--shape-control`, then `--shape-control-sm`, `--shape-switch`                                                                                                                                                                                                                                                           | 16, 16, 14, 15 px                                                                                |
+| List group          | `--shape-list-item` (a row), `--shape-list-group` (the group's outer ends)                                                                                                                                                                                                                                                               | 16, 16 px                                                                                        |
+| Segment, focus ring | `--shape-segment` (a segmented control's option, a nested row), `--shape-focus`                                                                                                                                                                                                                                                          | 12, 8 px                                                                                         |
+| Icon square         | `--shape-icon-xl`, `-lg`, `-md`, then `--shape-icon`, `--shape-icon-sm`                                                                                                                                                                                                                                                                  | 13, 12, 11, 10, 9 px                                                                             |
+| Bar and track ends  | `--shape-track-lg`, `-md`, `--shape-track`, `--shape-bar`, `-sm`, `-xs`                                                                                                                                                                                                                                                                  | 6, 5, 4, 3, 2, 1 px                                                                              |
+| Inline code         | `--shape-code`                                                                                                                                                                                                                                                                                                                           | 6 px                                                                                             |
+| Status list, chip   | `--shape-list-item` (a row), `--shape-list-group` (the group's first and last row), `--shape-chip`                                                                                                                                                                                                                                       | 16, 16, 999 px                                                                                   |
+| Pill, capsule       | `--shape-pill` (a button); `--shape-capsule` (a capsule drawn inside a button, which keeps its ends while the button is pressed)                                                                                                                                                                                                         | 999 px                                                                                           |
+| Easing              | `--motion-standard` (something arriving or growing: a press, an entrance, a fill), `--motion-exit` (leaving or shrinking), `--motion-morph` (a sheet growing out of a tile, or sliding up), `--motion-spring` (the switch knob, the one overshoot); `--motion-sheet-spring`, `--motion-pop`, `--motion-overshoot` are the standard curve | `cubic-bezier(0.16, 1, 0.3, 1)`, `(0.4, 0, 1, 1)`, `(0.32, 0.72, 0, 1)`, `(0.34, 1.56, 0.64, 1)` |
+| Duration            | `--motion-micro-ms`, `-state-ms`, `-expand-ms`, `-morph-ms`, `-hold-ms`, `--motion-sheet-slide-ms` (the short scale), then `--motion-press-ms`, `--motion-pane-ms`, `--motion-sheet-ms`, `--motion-sheet-spring-ms`, `--motion-pop-ms`, `--motion-switch-ms`, `--motion-swipe-ms`                                                        | 120, 160, 200, 300, 250, 500; 120, 280, 300, 460, 300, 300, 200 ms                               |
 
 - The swipe between sections on a phone (spec 40) brings the new pane in from the side: it starts `--swipe-shift` (56 px) over and faded, and takes `--motion-swipe-ms` on `--motion-standard`,
   from the right for the next section and from the left for the previous; under Reduce Motion the pane just swaps. A swipe never starts on a sliding tile, a chart, a range or text field, a
   sideways scroller or inside a sheet or dialog (an element opts out with `data-no-swipe`), nor within 20 px of the left screen edge (Safari's back gesture). The panes keep `touch-action: pan-y pinch-zoom` on the phone so a finger's sideways move reaches the swipe.
 - Durations that had no easing of their own are tokens too: `--motion-fade` and `--motion-fade-ms` (ease, 200 ms) are the cross-fade of a colour, a shadow and a
-  state. A press is `--press-scale` (0.96, a key or cell 0.97, a tile 0.98, an icon 0.86), what floats is `--elevation-1` (the switch's knob), `-2` (a menu) and
+  state. A press is `--press-scale` (0.97, and so is a key or cell's `--press-scale-cell` and a tile's `--press-scale-tile`: every press dips the same 3 %; an icon's `--press-scale-icon` 0.86), what floats is `--elevation-1` (the switch's knob), `-2` (a menu) and
   `-3` (the toast), and the keyboard focus ring is `--focus-color`, `--focus-width`, `--focus-offset`.
+- **Nothing bounces but the switch's knob** (spec 43, GlassHome's rule): an easing is an exponential ease-out, a duration is on a short scale, and `--motion-sheet-spring`,
+  `--motion-pop` and `--motion-overshoot` are kept as roles that read `--motion-standard`, so a rule that names one no longer overshoots. Under Reduce Motion the six short durations
+  (`--motion-micro-ms`, `-state-ms`, `-expand-ms`, `-morph-ms`, `-hold-ms`, `--motion-sheet-slide-ms`) are `0ms`, set in one block of `tokens.css`; the rest of the motion keeps being
+  handled where it is drawn. Material maps each new role to its own scale (`--motion-exit` is the effects fade, `--motion-morph` the spatial-default spring, the short durations the
+  effects' and the spatial ones') so no rule reads an undefined token.
 - The Material design (ADR 0037, #463) redefines these same tokens in `tokens.css` under `.app[data-design='material']`, on its own scale (`--shape-extra-small`
   4 ... `--shape-extra-large` 28, `--shape-full`, which only that block declares: a rule reads the role, never the scale). A card is 28 and flat, a stat tile 16,
   a well 12 and a control 16, a chip, a segment and the focus ring 8, a switch, a nav item and a pill full, a list row 4 (`--shape-list-item`) and the ends of its group 16 (`--shape-list-group`). `--shape-pill-pressed` is what a pill becomes under a
@@ -174,6 +179,38 @@ value, so a second design language can redefine the set in one place. No rule wr
   `inherit`) stays as it is: it is geometry, not design.
 - A new rule picks the token for what the element is, never one that merely has the right number; a role with no token yet gets a
   new one in `tokens.css`, with the test as the guard.
+
+## Controls
+
+What a person touches inside a card (a switch, a slider, a segmented control, a button) is made of the same glass as the card and moves by one vocabulary. This is the foundation
+(spec 43, Controls 1, #768): the tokens, the well, the motion and the haptics; the controls that draw with them follow, one ticket each. The look and the feel follow GlassHome's open
+`ui` package and widget SDK (MIT, Copyright (c) 2026 GlassHome Labs): the values are read from them and written for this panel's tokens, and no file is copied. **Liquid Glass only:**
+Material (ADR 0037) keeps its own controls and takes the haptics.
+
+- **The well** is a control's empty part: a switch that is off, a slider's rail, a segmented control's track, a stepper's value. It is `class="sink"` (`src/ui/styles/glass.css`, under
+  `.app.gl`, and `:host([glass])` inside an element): the fill at `--control-well` (a veil of black at 6% in the light theme and of white at 6% in the dark one), with the rim inverted
+  (`--glass-sink-rim-top`, a dark hairline inside the top edge, and `--glass-sink-rim-bottom`, a light one inside the bottom, each scaled by `--hp-rim`), so it reads as dug into the
+  card. It has no lift, no blur and no tone wash at rest. Under Reduce Transparency and More Contrast the well is opaque (`--card2`, a visible edge under More Contrast). With glass off
+  and under Material it is the solid `--card2`.
+- **The fill** is a control's on or filled part: the sink with `--hp-tone` set and `--hp-wash: 90%`, and no lift (a halo out of the groove would read as a leak). The tone is
+  `--control-on` (`var(--accent, var(--c-ev))`: the switch green until spec 41's accent lands) or the colour of what the control sets (the light's own, heat's `--tile-wash-heat`, cool's
+  `--tile-wash-cool`, a mode's).
+- **The knob** is the one draggable object, for the switch, every slider and the dial: a square of `--control-h` (28 px) with the corner `--shape-knob` (12 px; Material's is full, a
+  circle), in `--control-knob` (white in both themes; `--control-knob-off`, the same at 72%, on a switch that is off), with `--control-knob-edge` (a lit top edge, a shaded bottom edge and a small
+  drop shadow). It grows to 1.1 while held and to 1.25 under a mouse, on `--motion-expand-ms`.
+- **Other tokens:** `--control-destructive` is the red of a destructive button, readable on glass in both themes (`#b42318`, and `#ff8f85` in the dark theme).
+- **The motion** is the "Shape and motion" table above: `--motion-standard` for anything arriving or growing and for every press (`--press-scale`, 0.97, for a button, a key, a tile and a
+  row; an icon 0.86), `--motion-exit` for anything leaving or shrinking, `--motion-morph` for a sheet growing out of the tile that opened it (300 ms on a tablet) or sliding up (500 ms on a
+  phone, `--motion-sheet-slide-ms`), and the switch's knob on `--motion-spring` over `--motion-switch-ms` (300 ms), the one overshoot. A fill that follows a finger has no transition; one
+  that changes from outside eases for `--motion-morph-ms` (300 ms). A hold's fill takes `--motion-hold-ms` (250 ms).
+- **Haptics** (`src/ui/haptics.ts`): `haptic(kind)` with `selection`, `light`, `medium`, `heavy`, `success`, `warning` and `failure`. It fires Home Assistant's own `haptic` event on
+  `window` (the frontend's `forwardHaptic` contract, which the companion apps on iOS and Android play), and outside the companion app (no `window.externalApp`, no
+  `window.webkit.messageHandlers.externalBus`) calls `navigator.vibrate` with 8 ms for `selection` and `light` and 20 ms for the rest, which a plain Android browser plays and a desktop
+  ignores. It never throws, and Reduce Motion does not silence it: a haptic is not motion. A control asks for one at the moments GlassHome does (a switch flips, a segment changes, a
+  slider crosses an end or a step, a tile's slide arms, a sheet's drag passes the point where it would close, and a confirmation's action fires), and never once per pointer event:
+  `detent(from, to, {min, max, step})` (`src/ui/detent.ts`) says whether a move crossed a step boundary or reached an end, and the control asks only then (`hapticOnDetent` does both for a slider).
+- The control tokens are declared once on `.app` in `tokens.css` (the dark theme's `--control-well` and `--control-destructive` beside the glass values); a Material render of an element that
+  reads none of them is unchanged. `test/unit/glass-tokens.test.mjs` covers the sink and `test/unit/shape-motion-tokens.test.mjs` the motion, the press and the Reduce Motion block.
 
 ## The device tile
 
