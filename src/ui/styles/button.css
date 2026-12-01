@@ -1,13 +1,12 @@
 /* The buttons of a control panel (spec 43, Controls 5, docs/design.md "Controls"): three materials, written once.
    `.btn-clear` is control glass (the card at about 60 % over the surface, the rim, a little brighter under a finger or a pointer), `.btn-tint` the tone wash (55 %, 65 % on hover; the
-   tone is `--btn-tone`, default `--control-on`), `.btn-destructive` the tint in `--control-destructive`. `.key` (with one of them) squares the corners (`--shape-control`) and `.round` makes a circle.
+   tone is `--btn-tone`, default `--control-on`), `.btn-destructive` the tint in `--control-destructive-wash`. `.key` (with one of them) squares the corners (`--shape-control`) and `.round` makes a circle.
    `.abtn`, the pill button of a control panel ("Set all", "All off", Ask's Send), is `.btn-clear`, and `.abtn.primary` is `.btn-tint`, so its owners take the look with no new markup.
-   Under Liquid Glass the surface is translucent (opaque under Reduce Transparency); with glass off it is the solid card, and Material keeps its tonal button (ADR 0037, #468). */
+   Under Liquid Glass the surface is translucent (opaque under Reduce Transparency and More Contrast); with glass off it is the solid card, and Material keeps its tonal button (ADR 0037, #468). */
 .abtn,
 .btn-clear,
 .btn-tint,
 .btn-destructive {
-  --btn-ink: var(--fg);
   border: 0;
   border-radius: var(--shape-pill);
   padding: 10px 16px;
@@ -22,15 +21,17 @@
   font-size: calc(13px * var(--tx));
   cursor: pointer;
   background: var(--card);
-  color: var(--btn-ink);
+  color: var(--fg);
   box-shadow: var(--shadow);
 }
+/* glass off: a lighter wash over the solid card, since the solid card's text (`--fg`) is lighter than the glass text and does not hold 4.5:1 over 55 % */
 .btn-tint,
+.btn-destructive,
 .abtn.primary {
-  background: color-mix(in srgb, var(--btn-tone, var(--control-on)) 55%, var(--card));
+  background: color-mix(in srgb, var(--btn-tone, var(--control-on)) 35%, var(--card));
 }
 .btn-destructive {
-  --btn-tone: var(--control-destructive);
+  --btn-tone: var(--control-destructive-wash);
 }
 .abtn.key,
 .btn-clear.key,
@@ -64,21 +65,22 @@
 /* Liquid Glass: the clear button is the card colour at 60 % with the rim (no blur of its own: it sits inside a surface that blurs already); the tint is the tone at 55 %,
    65 % on hover, over nothing (the surface behind shows through). The text stays `--fg`, the glass text, which holds 4.5:1 over both washes in both themes. */
 .app.gl .abtn,
-.app.gl .btn-clear {
+.app.gl .btn-clear,
+.app.gl .btn-tint,
+.app.gl .btn-destructive {
   --hp-rim: 0.8;
-  background: color-mix(in srgb, var(--card) 60%, transparent);
   box-shadow:
     var(--glass-rim-top-geometry) color-mix(in srgb, var(--glass-rim-top) calc(var(--hp-rim) * 100%), transparent),
     var(--glass-rim-ring-geometry) color-mix(in srgb, var(--glass-rim-ring) calc(var(--hp-rim) * 100%), transparent);
 }
+.app.gl .abtn,
+.app.gl .btn-clear {
+  background: color-mix(in srgb, var(--card) 60%, transparent);
+}
 .app.gl .btn-tint,
 .app.gl .btn-destructive,
 .app.gl .abtn.primary {
-  --hp-rim: 0.8;
   background: color-mix(in srgb, var(--btn-tone, var(--control-on)) 55%, transparent);
-  box-shadow:
-    var(--glass-rim-top-geometry) color-mix(in srgb, var(--glass-rim-top) calc(var(--hp-rim) * 100%), transparent),
-    var(--glass-rim-ring-geometry) color-mix(in srgb, var(--glass-rim-ring) calc(var(--hp-rim) * 100%), transparent);
 }
 @media (hover: hover) {
   .app.gl .abtn:hover:not(:disabled),
@@ -92,8 +94,8 @@
     background: color-mix(in srgb, var(--btn-tone, var(--control-on)) 65%, transparent);
   }
 }
-/* Reduce Transparency: opaque fills (the same washes over the solid card) */
-@media (prefers-reduced-transparency: reduce) {
+/* Reduce Transparency and More Contrast: opaque fills (the same washes over the solid card), as glass.css makes the surfaces solid */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .app.gl .abtn,
   .app.gl .btn-clear {
     background: var(--card);
