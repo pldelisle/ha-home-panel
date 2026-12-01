@@ -4,6 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, expectCall, phoneOnly, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
+import {setDesign} from './settings-controls';
 
 test.use({houseOpts: {cfg: FULL_CFG}});
 
@@ -201,6 +202,65 @@ test.describe('the tablet', () => {
     await expect(slider(house)).toHaveAttribute('aria-valuenow', '30');
   });
 
+  // spec 43, Controls 10: the television's keys are clear glass, its power and the speaker's play are tinted in the Media hue, the − and + are clear round buttons
+  test('the keys are clear glass keys, the power and play tinted round buttons, and the − and + clear round ones, each keeping its name', async ({
+    house,
+  }) => {
+    await house.tab('media');
+    const box = house.root().locator('#pane-media hp-tv-box');
+    const keys = box.locator('.tvkeys button');
+    await expect(keys).toHaveCount(4);
+    for (const key of await keys.all()) await expect(key).toHaveClass(/\bbtn-clear\b.*\bkey\b|\bkey\b.*\bbtn-clear\b/);
+    await expect(box.getByRole('button', {name: 'Mute', exact: true})).toBeVisible();
+    await expect(power(house)).toHaveClass(/\bbtn-tint\b/);
+    await expect(power(house)).toHaveClass(/\bround\b/);
+    const play = pod(house).getByRole('button', {name: 'Pause', exact: true});
+    await expect(play).toHaveClass(/\bbtn-tint\b/);
+    await expect(play).toHaveClass(/\bround\b/);
+    for (const name of ['Volume down', 'Volume up']) {
+      const step = pod(house).getByRole('button', {name});
+      await expect(step).toHaveClass(/\bbtn-clear\b/);
+      await expect(step).toHaveClass(/\bround\b/);
+      expect((await step.boundingBox())!.width).toBe(44);
+    }
+    // the tint is the Media wash's hue at full strength while the set is on, and the same hue at 45 % once it is off
+    const tone = () => power(house).evaluate(el => getComputedStyle(el).getPropertyValue('--btn-tone').trim());
+    expect(await tone()).toMatch(/^#[0-9a-f]{6}$/i);
+    await power(house).click();
+    await expect(power(house)).toHaveAttribute('aria-pressed', 'false');
+    expect(await tone()).toContain('45%');
+  });
+
+  test('a press dips a key and the power button to 0.97', async ({house}) => {
+    await house.page.emulateMedia({reducedMotion: 'no-preference'});
+    await house.tab('media');
+    for (const target of [
+      house.root().locator('#pane-media hp-tv-box .tvkeys button').nth(1),
+      power(house),
+      pod(house).getByRole('button', {name: 'Volume up'}),
+    ]) {
+      const at = (await target.boundingBox())!;
+      await house.page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+      await house.page.mouse.down();
+      await expect
+        .poll(() => target.evaluate(el => getComputedStyle(el).transform))
+        .toBe('matrix(0.97, 0, 0, 0.97, 0, 0)');
+      await house.page.mouse.move(0, 0);
+      await house.page.mouse.up();
+    }
+  });
+
+  test('Material keeps its own remote keys and round buttons: 48 px keys, a rounded square play button', async ({
+    house,
+  }) => {
+    await setDesign(house, 'material');
+    await house.tab('media');
+    const key = house.root().locator('#pane-media hp-tv-box .tvkeys button').first();
+    expect((await key.boundingBox())!.height).toBe(48);
+    const step = pod(house).getByRole('button', {name: 'Volume up'});
+    expect(await step.evaluate(el => getComputedStyle(el).borderRadius)).not.toBe('50%');
+  });
+
   test("the television's play button says Pause while it plays and Play while it is paused", async ({house}) => {
     await house.tab('media');
     const box = house.root().locator('#pane-media hp-tv-box');
@@ -351,6 +411,20 @@ test.describe('the phone', () => {
     await expect(panel(house, 'Speakers')).toBeVisible();
     await expect(sheet(house).locator('hp-speaker-pod')).toHaveCount(1);
     await expect(sheet(house).getByText('1 speaker playing', {exact: true})).toBeVisible();
+  });
+
+  test("the tile's power and play buttons are the tinted round buttons of the Media hue, 44 px, and keep their names", async ({
+    house,
+  }) => {
+    for (const button of [
+      tile(house, 'Samsung TV').getByRole('button', {name: 'Turn the TV off'}),
+      tile(house, 'Living room').getByRole('button', {name: 'Pause', exact: true}),
+    ]) {
+      await expect(button).toHaveClass(/\bbtn-tint\b/);
+      await expect(button).toHaveClass(/\bround\b/);
+      const box = (await button.boundingBox())!;
+      expect([box.width, box.height]).toEqual([44, 44]);
+    }
   });
 
   test("the power button on the television's tile turns it off at once, and opens nothing", async ({house}) => {

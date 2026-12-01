@@ -453,6 +453,61 @@ test.describe('the controls', () => {
     expect(box?.height).toBe(32);
   });
 
+  // spec 43, Controls 10: the charger's amps take the car's colour, and the actions are the kit's clear glass buttons, not opaque cards
+  test('the amps are toned the car’s green, and the lock is the kit’s switch inside its row', async ({house}) => {
+    await openTab(house);
+    const amps = charger(house).locator('hp-seg');
+    expect(await amps.evaluate(el => el.shadowRoot!.querySelector<HTMLElement>('.thumb')!.style.cssText)).toContain(
+      '--hp-tone: var(--c-ev)',
+    );
+    await expect(
+      charger(house).locator('hp-switch-row hp-switch').getByRole('switch', {name: 'Lock charger'}),
+    ).toBeVisible();
+  });
+
+  test('the actions are clear glass buttons that keep their names, their icon and their line, and 44 px at least', async ({
+    house,
+  }) => {
+    await openTab(house);
+    const buttons = actions(house).locator('button.act');
+    await expect(buttons).toHaveText([/^\s*Unlock\s*Locked now\s*$/, /^\s*Pause charging\s*7\.1\skW\s*$/]);
+    for (const b of await buttons.all()) {
+      await expect(b).toHaveClass(/\bbtn-clear\b/);
+      await expect(b.locator('svg')).toHaveCount(1);
+      expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      // glass: a fill that is not the opaque card, and the rim that the kit's button draws
+      expect(await b.evaluate(el => getComputedStyle(el).backgroundColor)).toMatch(/\/ 0?\.\d+\)$|rgba\(/);
+      expect(await b.evaluate(el => getComputedStyle(el).boxShadow)).not.toBe('none');
+    }
+  });
+
+  test('a press dips an action and the departure and history rows to 0.97', async ({house}) => {
+    await house.page.emulateMedia({reducedMotion: 'no-preference'});
+    await openTab(house);
+    for (const target of [
+      actions(house).locator('button.act').first(),
+      departure(house).locator('.open'),
+      history(house).locator('.hist'),
+    ]) {
+      await target.scrollIntoViewIfNeeded();
+      const box = (await target.boundingBox())!;
+      await house.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await house.page.mouse.down();
+      await expect
+        .poll(() => target.evaluate(el => getComputedStyle(el).transform))
+        .toBe('matrix(0.97, 0, 0, 0.97, 0, 0)');
+      await house.page.mouse.move(0, 0);
+      await house.page.mouse.up();
+    }
+  });
+
+  test('Material keeps its tonal 56 px action blocks', async ({house}) => {
+    await setDesign(house, 'material');
+    await openTab(house);
+    const box = await actions(house).locator('button.act').first().boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(56);
+  });
+
   test('the charger has the current limit and its lock; the charge limit is the bar’s and the pause the actions row’s', async ({
     house,
   }) => {

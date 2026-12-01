@@ -216,6 +216,14 @@ Material (ADR 0037) keeps its own controls and takes the haptics.
   the solid card, and under Material they are its tonal button (unchanged). Owners of `.abtn`: Ask's suggestions, Retry, Cancel and Send (`primary`), the Air room's "details" button, Climate's "Set all" and "All off", and the to-do sheet's Add.
 - **The stepper** (`<hp-stepper>`): the − and the + are `.btn-clear.round` (44 px) and the value and its small word sit in a `sink` well between them, with no pill behind the three under Liquid Glass; a tap
   asks for one `haptic('selection')`. Its `part=button` and `part=value` are unchanged for owners.
+- **Car and Media** (spec 43, Controls 10, #777) take these controls and keep no restyling of their own. **Car:** the charger's amps are `<hp-seg>` with `tone` `var(--c-ev)` (the car's colour; the thumb is the green wash); the lock is `<hp-switch-row>`'s switch; the
+  actions row (`<hp-car-actions>`: Unlock or Lock, Start or Stop engine, Pause or Resume charging, Honk) is `.btn-clear.key` buttons, each with its icon and its second line (how things stand), no longer opaque cards on `--ctl-bg`
+  (the row's rules only lay the icon and the two lines out; a phone puts the icon above the words); the heaters in the Start question and the departure editor's switch are `<hp-switch>`; the departure and history rows
+  (list rows that open a sheet) dip to `--press-scale-cell` under a finger. **Media:** the television's four keys (Vol −, Vol +, Mute, play or pause) are `.btn-clear.key` (Mute while it holds is the warn colour over the key's glass); the
+  television's power button and a speaker's play button (in the pod and on the phone's tile) are `.btn-tint.round`, toned with the hue of the Media wash, `--tile-glow-media` (the wash opaque), at full
+  strength while the set is on or the speaker plays and at 45 % when off, so the state shows without the words (`aria-pressed` still says it; `src/features/media/round-button.css`); the pod's volume row is `<hp-slider>` between
+  `.btn-clear.round` − and +; the speaker's cover square keeps its look. Every button keeps its name and its command, and the confirmations still ask. **Material** keeps what it had: tonal 56 px action blocks, 48 px remote keys, the rounded-square
+  play button and the white − and +, which the elements restore over the kit's tonal buttons. Enforced by `test/e2e/car.spec.ts` and `test/e2e/media.spec.ts`.
 - **The motion** is the "Shape and motion" table above: `--motion-standard` for anything arriving or growing and for every press (`--press-scale`, 0.97, for a button, a key, a tile and a
   row; an icon 0.86), `--motion-exit` for anything leaving or shrinking, `--motion-morph` for a sheet growing out of the tile that opened it (300 ms on a tablet) or sliding up (500 ms on a
   phone, `--motion-sheet-slide-ms`), and the switch's knob on `--motion-spring` over `--motion-switch-ms` (300 ms), the one overshoot. A fill that follows a finger has no transition; one
@@ -387,7 +395,7 @@ plain language, not with a placeholder. Enforced by `test/unit/format.test.ts` a
 ## One control per device
 
 **A device gets the same control on every screen size**; the layout changes, not the control. The TV is its power button
-(`<hp-tv-power>`, `src/features/media/tv-power.ts`) in the iPad's box and in the phone's tile, and a speaker's volume is one level with one
+(`<hp-tv-power>`, `src/features/media/tv-power.ts`, a tinted round button) in the iPad's box and in the phone's tile, and a speaker's volume is one level with one
 overlay key and one command: the slider with its − and + (`<hp-volume-control>`, `src/features/media/volume-control.ts`) in the pod, and the
 slide of the finger or the arrow keys on the tile (`<hp-device-tile>` with `slide`, spec 30 A12), which draw the same level and send the same
 `volume_set` once the hand rests. Each is its own element that both layouts compose, so the two can never drift; a feature that needs a device on a second screen reuses the
