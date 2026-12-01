@@ -252,6 +252,38 @@ Why: one anatomy is learned once (HIG, Consistency); the state in words and a na
 - **One saved layout, three designs.** The tablet's layout is shared by every design, but the Glass tablet has room cards (`room:*`, no `card:rooms`) and Material's has the Rooms row (`card:rooms`, no room cards); each kind is `known` only where it is drawn. A drop keeps the saved items this screen does not know (`keepingSaved`), in their places, so a save on one design does not take the other's items out of the order. A save reads Home Assistant's value first and merges into that (`SystemDataController.set`), so another screen's keys and newer data are not overwritten.
 - **The edit bar** (`.editbar`, a toolbar named "Edit this page") floats above the dock by the dock's own tokens (`--dock-bottom`, `--dock-h`), above Material's bar on a phone and at the foot of its screen on a tablet; the pane leaves room under its last row, and a toast (a refused save) rises above it by `--toast-lift` (set on `.app.editing`) so that it never covers Done. It holds Done; Add, Undo and Reset come with their tickets. Home is held unseen (`visibility: hidden`, at most 500 ms) until the house's layout has been read, so the default order does not flash before the saved one.
 
+## Dashboards
+
+**Every pane but Home is a dashboard, as its ticket lands** ([ADR 0047](adr/0047-every-pane-but-home-is-a-dashboard.md), spec 44; the owner decided on 2026-12-01, for the rooms and the subjects both). A dashboard is the page grid (above) under a header bar. Until a pane's own ticket has landed it is drawn as it was; this section is what each of them moves to, and nothing in it changes Home.
+
+- **The bar** is `<hp-header-bar>`, a full-row glass bar (the card surface of "Three surfaces", `--glass-radius-bar`) drawn above the grid. From the left: the page's badge (its icon in a rounded square, the subject's colour), the name as the page's `h1` and an optional short sub-line; on the right, a row of **chips** and, where the pane has one, its range (Day, Week, Month, Year) as the kit's segmented control. A chip is a small glass capsule with an icon and a figure ("19.0 °C", "296 W", "2 heating"); like the status text of "Status is text with a dot" it says its figure in words and never by colour alone. On a phone the chips wrap under the name. The bar is not an item: an admin cannot move it or remove it, and it takes no part in edit mode.
+- **The shell's header row folds into the bar.** On a dashboard pane the clock and Settings stay at the end of the bar, and the weather and the car's capsule are chips on the panes that do not already show them. This is the one exception to "The header never moves between tabs" below: Home keeps its header, and every dashboard pane has the same bar, so the controls still keep their place from one dashboard to the next.
+- **The items** are tiles and cards of the item registry, in the sizes of the page grid (`s`, `w`, `l`, `row`). A **tile** is the device tile ([ADR 0044](adr/0044-one-device-tile.md)) or a figure tile; a **card** is a larger glass item with a title row and a body. The kit's four new cards are `<hp-chart-card>` (a title row, a figure and its unit, a curve through the panel's spline with the area under it, no chart library), `<hp-hero-card>` (a big figure, a sub-line, chips and a picture of an object or a photograph), `<hp-group-tile>` (a device tile for a group, with its count line, "2 of 3 on") and `<hp-row-card>` (a full-row strip with a title and a row of pills, such as scenes). Each is a size container that scales its content with its own size and gives up its controls first, as the device tile does.
+- **Only the look changes.** Nothing the household reads or does today is removed (owner, 2026-12-01: "I still want the history per tile when possible when I click on it"). A tap on any tile or card opens its sheet, which leads with that thing's history wherever Home Assistant records one (with the pane's range choice), then its controls; the tile's quick action (badge or power button, slide, stepper) stays on the tile.
+- **The details live in sheets.** What a pane showed inline beyond a tile (a room's history, the heatmaps, the car's charging sessions, the hourly forecast) opens in the sheet of the tile or card it belongs to. The hold stays edit mode's.
+- **A control sheet is full screen, with the history below.** A thermostat, the heat pump and any device with one big control (a light's two pills, a cover's position) open a full-screen sheet: the control (the dial) and its modes in the first screen, the full history (Day, Week, Month, Year, the heatmaps) below by scrolling, and a drag down from the top closes it (owner, 2026-12-01).
+- **Default layouts** are declared by each feature's descriptor (`dashboard.defaultLayout(cls)`) and saved under the feature's own key (`climate`, `car`; a room is `room:<area_id>`, a custom page `page:<id>`). Phone, tablet and wide take the same order, with `l` and `w` items at the full width on a phone.
+- **Both designs get the layout.** Liquid Glass draws the bar and the items on the glass of the content layer. Material gets the same bar, the same items and the same defaults, on its own surfaces: tonal containers, no blur, no rim, no wash, and its own radii and ripple. The layout is shared and the look is not, so a ticket that changes a dashboard checks its Material render as well as its glass one.
+- **Own work.** No outside files or pictures are copied; the objects are the panel's own.
+
+The panes, as each ticket fills them in (the default layouts are in spec 44, "The panes, as dashboards"):
+
+| Pane        | Dashboard | Ticket        |
+| ----------- | --------- | ------------- |
+| Climate     | not yet   | Dashboards 4  |
+| Lights      | not yet   | Dashboards 5  |
+| Energy      | not yet   | Dashboards 6  |
+| Car         | not yet   | Dashboards 7  |
+| Media       | not yet   | Dashboards 8  |
+| Air         | not yet   | Dashboards 9  |
+| Weather     | not yet   | Dashboards 10 |
+| Security    | not yet   | Dashboards 11 |
+| Automations | not yet   | Dashboards 12 |
+| Devices     | not yet   | Dashboards 12 |
+| A room      | not yet   | Dashboards 13 |
+
+Why: one layout is learned once, and a page of named things is quicker to scan than a column of text (HIG, Consistency; WCAG 2.2, 1.3.2 Meaningful Sequence, which the page grid already keeps). Enforced, once the tickets land, by a default-layout table test per pane, `test/e2e` specs per pane through the `hass` seam and axe on each pane.
+
 ## A card that wears a state: the Car's charging wash
 
 A card that is not a device tile can still show that its subject is on or needs a look, with the tile's **wash** (spec 30, ticket A11; ADR 0042). The Car's summary card is the first: while the car charges it takes `--tile-wash-car` as a 135 degree gradient over its own fill.
@@ -372,7 +404,7 @@ Why: one tile anatomy is learned once (HIG, Consistency); a tint says again what
 - The header's controls are the live pill and the round gear (Settings). A reading (the weather) is plain text beside them, so it
   never looks like one of them, and the people under the greeting are status text (see "Status is text"), not buttons; so is the peak chip ("Critical peak now"), text with a warning dot.
 - The date is written once, under the greeting; a pane's sub-line does not repeat it.
-- **The header never moves between tabs.** On a tablet the clock stays top right and the controls keep their place on every tab, whatever the title beside them; Home's greeting is its one title, so Home draws no pane header under it. Enforced by `test/e2e/header.spec.ts` ("the header's place", at the tablet's two widths and in both languages).
+- **The header never moves between tabs.** On a tablet the clock stays top right and the controls keep their place on every tab, whatever the title beside them; Home's greeting is its one title, so Home draws no pane header under it. Enforced by `test/e2e/header.spec.ts` ("the header's place", at the tablet's two widths and in both languages). On a dashboard pane (see "Dashboards") the header row folds into the pane's header bar, and the rule holds from one dashboard to the next.
 
 ## The dock
 
