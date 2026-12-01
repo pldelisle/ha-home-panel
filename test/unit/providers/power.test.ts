@@ -161,6 +161,36 @@ describe('a room', () => {
     expect(read([])).toMatchObject({minTemp: 5, maxTemp: 30});
   });
 
+  test('a thermostat that offers cool or heat_cool drives a central system; one that only heats is a heater of the room', () => {
+    const central = (attributes: Record<string, unknown>) => read([thermostat('den', 'heat', attributes)]).central;
+    expect(central({hvac_modes: ['off', 'heat', 'cool']})).toBe(true);
+    expect(central({hvac_modes: ['off', 'heat', 'heat_cool']})).toBe(true);
+    expect(central({hvac_modes: ['off', 'heat']})).toBe(false);
+    expect(central({hvac_modes: ['off', 'heat', 4, null]})).toBe(false);
+    expect(central({hvac_modes: 'cool'})).toBe(false);
+    expect(central({})).toBe(false);
+    expect(read([thermostat('den', 'unavailable', {hvac_modes: ['heat', 'cool']})]).central).toBe(false);
+    expect(read([]).central).toBe(false);
+  });
+
+  test('a thermostat is on the cooling side in cool mode, idle or not, or whenever its action says cooling; it cools now only when the action says so', () => {
+    const both = (state: string, attributes: Record<string, unknown> = {}) => {
+      const {cool, cooling} = read([thermostat('den', state, attributes)]);
+      return [cool, cooling];
+    };
+    expect(both('cool', {hvac_action: 'cooling'})).toEqual([true, true]);
+    expect(both('heat_cool', {hvac_action: 'cooling'})).toEqual([true, true]);
+    expect(both('cool')).toEqual([true, false]);
+    expect(both('cool', {hvac_action: 'idle'})).toEqual([true, false]);
+    expect(both('heat_cool', {hvac_action: 'idle'})).toEqual([false, false]);
+    expect(both('heat', {hvac_action: 'heating'})).toEqual([false, false]);
+    expect(both('heat')).toEqual([false, false]);
+    expect(both('off')).toEqual([false, false]);
+    expect(both('unavailable', {hvac_action: 'cooling'})).toEqual([false, false]);
+    const {cool, cooling} = read([]);
+    expect([cool, cooling]).toEqual([false, false]);
+  });
+
   test('its name is left to roomName: the key, the config’s name and the thermostat’s own name (empty when it has none)', () => {
     expect(read([thermostat('den')], {name: 'Entry'})).toMatchObject({
       key: 'den',

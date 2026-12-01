@@ -30,6 +30,9 @@ export interface HistoryPoint {
   attributes?: Record<string, unknown>;
 }
 
+/** What a room's heater can be drawn as: the four pictures an admin chooses among (a name of the panel's drawn objects, which `src/ui/object-keys.ts` holds). */
+export type HeaterPicture = 'baseboard' | 'convector' | 'radiator' | 'thermostat';
+
 /** The panel's value in Home Assistant's frontend system data (key `home_panel`). */
 export interface PanelSystemData {
   light_order?: string[] | null;
@@ -40,6 +43,8 @@ export interface PanelSystemData {
   dock?: {order: string[]; hidden: string[]};
   /** The house's custom pages, up to eight. */
   pages?: {id: string; name: string; icon: string}[];
+  /** The picture each room's heater is drawn as, by the Climate item's key, chosen by an admin and the same on every screen. Read by `parseSystemData`. */
+  pictures?: Record<string, HeaterPicture>;
 }
 
 /** One run in the list of automation traces (`trace/list`). */
