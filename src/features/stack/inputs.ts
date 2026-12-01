@@ -92,7 +92,7 @@ export interface StackInputs {
 /** What `readStack` takes besides the states: the instant, the formatters' days, the house's place, the forecast and the history. */
 export interface StackReading {
   now: number;
-  fmt: Pick<Formatters, 'isoDay'>;
+  fmt: Pick<Formatters, 'isoDay' | 'time24'>;
   location: Pick<PanelHass['config'], 'latitude' | 'longitude'>;
   forecast: ForecastEntry[];
   history: StackHistoryData | null;

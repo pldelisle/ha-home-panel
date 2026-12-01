@@ -1700,7 +1700,7 @@ export const fr: Record<MessageKey, string> = {
   'devices.calendar.from': 'À partir de {time}',
   'devices.calendar.until': "Jusqu'à {time}",
   'devices.calendar.range': 'De {start} à {end}',
-  'devices.calendar.dayOf': 'Jour {i} de {n}',
+  'devices.calendar.dayOf': 'Jour {i} sur {n}',
   'devices.calendar.untitled': 'Sans titre',
   'devices.calendar.week': '{from} – {to}',
   'devices.calendar.loading': 'Chargement…',

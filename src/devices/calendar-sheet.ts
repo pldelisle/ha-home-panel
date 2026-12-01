@@ -1,6 +1,6 @@
 // <hp-calendar-sheet>: the house's agenda: today and the next six days, each calendar's events under its name and the day they fall on. Read only.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `calendarSheet`, the pure view; `AgendaController` asks each calendar once when the sheet opens and
-// again when its entity changes, and the sheet draws what it holds.
+// again when its entity changes (and all of them when the week moves on past midnight: a minute's tick looks), and the sheet draws what it holds.
 // It listens to the calendars itself, since it is open over any tab while the pane behind it is paused, and exists only while it is open.
 // Must not: read an entity but through `readCalendars`, ask Home Assistant itself, send a command (creating an event is out of scope), or open or close a sheet itself.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
@@ -11,6 +11,7 @@ import {CALENDAR_SHEET} from './sheets.ts';
 import sheetCss from './sheet.css?inline';
 import own from './calendar-sheet.element.css?inline';
 import type {PanelStore} from '../core/store.ts';
+import {TickController} from '../ui/controllers/tick.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {SheetDismissEvent} from '../ui/events.ts';
 import '../ui/sheet.ts'; // defines <hp-sheet>
@@ -26,8 +27,18 @@ export class CalendarSheet extends LitElement {
   });
   private readonly agenda = new AgendaController(this, store => this.calendarsOf(store));
 
+  constructor() {
+    super();
+    // each minute the clock moves on: past midnight the week starts a day later, and the calendars are asked again
+    new TickController(this, 60_000);
+  }
+
   private calendarsOf({hass, config, names}: PanelStore): CalendarInputs[] {
     return hass ? readCalendars(hass, config, names) : [];
+  }
+
+  protected override willUpdate(): void {
+    this.agenda.rolled(Date.now());
   }
 
   protected override render() {
@@ -49,7 +60,7 @@ export class CalendarSheet extends LitElement {
         view.calendars,
         calendar => calendar.id,
         calendar =>
-          html`<section class="cal" data-calendar=${calendar.id}>
+          html`<section class="cal" data-calendar=${calendar.id} aria-busy=${calendar.loading ? 'true' : 'false'}>
             <h3 class="cname">${calendar.name}</h3>
             ${calendar.line ? html`<p class="dnote cline">${calendar.line}</p>` : nothing}
             ${repeat(

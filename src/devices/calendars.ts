@@ -2,7 +2,9 @@
 // Pattern: inputs read by a provider (ADR 0025: entity-kinds counts the calendars, `todaysEvents` reads today's, the smart stack's own reading) and pure
 // view functions over them (ADR 0044), table-tested in Node with a fixed `now`. The tile says today's next event and how many follow it; the sheet is
 // today and the next six days, each calendar's events under the day they fall on. A multi-day event is under each of its days, saying which day of how many;
-// an all-day event is a day key, not an instant, so it belongs to no zone until it is shown. Days are the formatters' (the browser's, unless Home Assistant names the house's).
+// an all-day event is a day key, not an instant, so it belongs to no zone until it is shown. Every time and day is in the formatters' zone (Home Assistant's), the tile's included.
+// The tile's reading is the provider's: a calendar entity holds only its next event, so "· N more" counts the other calendars' next events that are today's, not
+// every event of today, and an ongoing multi-day event that began before today is not the tile's (its start is not today). The sheet has the full list.
 // Must not: ask Home Assistant for the events (the sheet's controller does), read the clock (`now` is passed in) or the DOM, or offer an action: a calendar is read only.
 import type {ResolvedConfig} from '../core/config.ts';
 import type {AgendaEvent} from '../core/ha.ts';
@@ -46,7 +48,7 @@ export function readToday(
   hass: Reads,
   calendars: readonly CalendarInputs[],
   now: number,
-  fmt: Pick<Formatters, 'isoDay'>,
+  fmt: Pick<Formatters, 'isoDay' | 'time24'>,
 ): CalendarEvent[] {
   const counted = new Set(calendarIds(calendars));
   return todaysEvents(hass.states, registriesOf(hass), now, fmt).filter(event => counted.has(event.id));
@@ -198,6 +200,8 @@ export interface AgendaCalendar {
   name: string;
   /** What stands in place of the days: still asking, not readable, unavailable, or nothing planned; null when there are days to show. */
   line: string | null;
+  /** The calendar is being asked and has nothing to show yet. */
+  loading: boolean;
   days: AgendaDay[];
 }
 
@@ -256,7 +260,7 @@ export function calendarSheet(
             : shown.length
               ? null
               : t('devices.calendar.empty');
-      return {id, name, line, days: shown};
+      return {id, name, line, loading: available && answer.state === 'loading', days: shown};
     }),
   };
 }

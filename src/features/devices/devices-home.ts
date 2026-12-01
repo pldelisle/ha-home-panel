@@ -1,12 +1,12 @@
 // <hp-devices-home>: the Devices part of the Home pane (spec 31, "Where a tile shows"): the house's calendar tile, today's next event and the count after it,
 // as the device layer's tile; a tap asks for the agenda sheet, which the Devices pane draws over the screen. The to-do lists join it as their ticket lands.
-// Pattern: humble object (Meszaros, xUnit Test Patterns) over `homeCalendarTile`, with a store controller on the calendars' ids (ADR 0012), paused while Home is
+// Pattern: humble object (Meszaros, xUnit Test Patterns) over `calendarTile`, with a store controller on the calendars' ids (ADR 0012), paused while Home is
 // not the tab shown, as the pane's glance tiles are; a minute's tick moves "now", so an event that ended leaves the tile.
 // Must not: read an entity but through the device layer's readers, ask Home Assistant for events (the sheet does), draw a sheet, or draw anything for a house with no calendar.
 import {LitElement, html, unsafeCSS, type PropertyValues} from 'lit';
-import {calendarIds, type CalendarTile} from '../../devices/calendars.ts';
+import {calendarIds, calendarTile, readToday, type CalendarTile} from '../../devices/calendars.ts';
 import '../../devices/calendar-tile.ts'; // defines <hp-calendar-tile>
-import {homeCalendars, homeCalendarTile} from './inputs.ts';
+import {homeCalendars} from './inputs.ts';
 import own from './devices-home.element.css?inline';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
@@ -38,7 +38,11 @@ export class DevicesHome extends LitElement {
       if (this.active) this.storeController.resume();
       else this.storeController.pause();
     }
-    this.tile = homeCalendarTile(this.storeController.store, Date.now());
+    const {store} = this.storeController;
+    const {hass, fmt, t} = store;
+    const now = Date.now();
+    const calendars = homeCalendars(store);
+    this.tile = hass ? calendarTile(calendars, readToday(hass, calendars, now, fmt), now, fmt, t) : null;
   }
 
   protected override render() {

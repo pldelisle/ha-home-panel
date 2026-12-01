@@ -7,12 +7,12 @@ import {
   devicesSwitches,
   devicesVacuums,
   homeCalendars,
-  homeCalendarTile,
   roomCovers,
   roomFans,
   roomSwitches,
   roomVacuums,
 } from '../../../../src/features/devices/inputs.ts';
+import {calendarTile, readToday} from '../../../../src/devices/calendars.ts';
 import {FULL_CFG} from '../../../e2e/houses.ts';
 import {entity} from '../../fake-hass.ts';
 import {fullHouse, houseOf, NOW, storeOf} from '../media/support.ts';
@@ -52,7 +52,14 @@ describe('the Devices subject’s covers', () => {
   });
 });
 
-describe('Home’s calendar tile', () => {
+describe('Home’s calendars', () => {
+  /** What the Home part makes of them (`hp-devices-home` words the tile itself). */
+  const homeCalendarTile = (store: ReturnType<typeof storeOf>, now: number) => {
+    const {hass, fmt, t} = store;
+    const calendars = homeCalendars(store);
+    return hass ? calendarTile(calendars, readToday(hass, calendars, now, fmt), now, fmt, t) : null;
+  };
+
   test('the test house has two calendars and nothing today', () => {
     const store = storeOf(fullHouse, FULL_CFG);
     expect(homeCalendars(store).map(c => c.id)).toEqual(['calendar.family', 'calendar.recycling']);
@@ -77,8 +84,7 @@ describe('Home’s calendar tile', () => {
   test('no calendar, or no house heard yet, is no tile', () => {
     const store = storeOf(houseOf([], []));
     expect(homeCalendarTile(store, NOW)).toBeNull();
-    const unheard = {hass: null, config: store.config, names: store.names, t: store.t, fmt: store.fmt};
+    const unheard = {hass: null, config: store.config, names: store.names};
     expect(homeCalendars(unheard)).toEqual([]);
-    expect(homeCalendarTile(unheard, NOW)).toBeNull();
   });
 });

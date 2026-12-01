@@ -11,6 +11,7 @@ import {
   power,
   powerParts,
   startOfDay,
+  zonedInstant,
   temperature,
   temperatureFigure,
   type Formatters,
@@ -135,6 +136,39 @@ describe('startOfDay: the first instant of a day key in the zone', () => {
     expect(startIn('2026-11-02', 'America/Toronto')).toBe(Date.parse('2026-11-02T05:00:00Z'));
     expect(startIn('2026-11-10', 'America/St_Johns')).toBe(Date.parse('2026-11-10T03:30:00Z'));
     expect(startIn('2026-11-10', 'Pacific/Auckland')).toBe(Date.parse('2026-11-09T11:00:00Z'));
+  });
+});
+
+describe('zonedInstant: a wall time of Home Assistant, read in the formatters’ zone', () => {
+  const at = (text: string, timeZone: string) => zonedInstant(text, make('en-CA', {timeZone}));
+
+  test('is the instant the zone reads so, whatever the process’s own zone', () => {
+    expect(at('2026-11-16 09:00:00', 'America/Toronto')).toBe(Date.parse('2026-11-16T14:00:00Z'));
+    expect(at('2026-07-16 09:00:30', 'America/Toronto')).toBe(Date.parse('2026-07-16T13:00:30Z'));
+    expect(at('2026-11-16 09:00:00', 'Asia/Tokyo')).toBe(Date.parse('2026-11-16T00:00:00Z'));
+    expect(at('2026-11-16 09:00:00', 'America/St_Johns')).toBe(Date.parse('2026-11-16T12:30:00Z'));
+    expect(at('2026-11-16 00:00:00', 'Pacific/Auckland')).toBe(Date.parse('2026-11-15T11:00:00Z'));
+  });
+
+  test('settles on one side of a change of clock: the repeated hour and the skipped hour read as the zone reads them', () => {
+    const toronto = make('en-CA');
+    const repeated = at('2026-11-01 01:30:00', 'America/Toronto')!;
+    expect([toronto.isoDay(repeated), toronto.time24(repeated)]).toEqual(['2026-11-01', '01:30']);
+    const skipped = at('2026-03-08 02:30:00', 'America/Toronto')!;
+    expect(toronto.isoDay(skipped)).toBe('2026-03-08');
+    expect(Math.abs(skipped - Date.parse('2026-03-08T07:30:00Z'))).toBeLessThanOrEqual(3_600_000);
+  });
+
+  test('a time that names its own offset is that instant, in any zone', () => {
+    expect(at('2026-11-16T14:00:00.000Z', 'Asia/Tokyo')).toBe(Date.parse('2026-11-16T14:00:00Z'));
+    expect(at('2026-11-16 09:00:00-05:00', 'Asia/Tokyo')).toBe(Date.parse('2026-11-16T14:00:00Z'));
+    expect(at('2026-11-16T09:00:00+0100', 'Asia/Tokyo')).toBe(Date.parse('2026-11-16T08:00:00Z'));
+  });
+
+  test('text that is not a time is null', () => {
+    expect(at('', 'America/Toronto')).toBeNull();
+    expect(at('soon', 'America/Toronto')).toBeNull();
+    expect(at('soonTnow-05:00', 'America/Toronto')).toBeNull();
   });
 });
 

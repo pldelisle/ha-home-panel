@@ -272,8 +272,8 @@ describe('the sheet', () => {
   const allDay = (summary: string, startDay: string, endDay: string, more: Partial<AgendaEvent> = {}): AgendaEvent =>
     ({uid: summary, summary, location: null, allDay: true, startDay, endDay, ...more}) as AgendaEvent;
   const ready = (...events: AgendaEvent[]): Answer => ({state: 'ready', events});
-  const sheet = (calendars: CalendarInputs[], answers: Record<string, Answer>, language: typeof en) =>
-    calendarSheet(calendars, new Map(Object.entries(answers)), NOW, language.fmt, language.t);
+  const sheet = (calendars: CalendarInputs[], answers: Record<string, Answer>, language: typeof en, now = NOW) =>
+    calendarSheet(calendars, new Map(Object.entries(answers)), now, language.fmt, language.t);
   /** What a calendar shows, as `day: [title | when]`. */
   const shown = (view: ReturnType<typeof sheet>, id: string) =>
     Object.fromEntries(
@@ -361,7 +361,7 @@ describe('the sheet', () => {
       'Wed, Nov 11': ['Trip | All day · Day 3 of 3'],
     });
     expect(shown(sheet([FAMILY], answers, fr), 'calendar.family')['mar. 10 nov.']).toEqual([
-      'Trip | Toute la journée · Jour 2 de 3',
+      'Trip | Toute la journée · Jour 2 sur 3',
     ]);
   });
 
@@ -403,12 +403,14 @@ describe('the sheet', () => {
     expect(shown(sheet([FAMILY], answers, fr), 'calendar.family').Demain).toEqual(['Camp | À partir de 20 h']);
   });
 
-  test('the change to standard time (Sunday, 2:00 am) does not move an event: 9:00 am is 9:00 am the day before and the day after', () => {
+  test('the change to standard time (Sunday, Nov 1, 2:00 am) does not move an event: 9:00 am is 9:00 am the day before and the day after', () => {
+    // Saturday Oct 31, 2:00 pm in Toronto (UTC-4); the next morning is UTC-5
+    const saturday = at('2026-10-31T14:00:00-04:00');
     const eventsAtNine = ready(
-      timed('Before', '2026-11-07T09:00:00-05:00', '2026-11-07T10:00:00-05:00'),
-      timed('After', '2026-11-08T09:00:00-05:00', '2026-11-08T10:00:00-05:00'),
+      timed('Before', '2026-10-31T09:00:00-04:00', '2026-10-31T10:00:00-04:00'),
+      timed('After', '2026-11-01T09:00:00-05:00', '2026-11-01T10:00:00-05:00'),
     );
-    expect(shown(sheet([FAMILY], {'calendar.family': eventsAtNine}, en), 'calendar.family')).toEqual({
+    expect(shown(sheet([FAMILY], {'calendar.family': eventsAtNine}, en, saturday), 'calendar.family')).toEqual({
       Today: ['Before | 9:00 am – 10:00 am'],
       Tomorrow: ['After | 9:00 am – 10:00 am'],
     });

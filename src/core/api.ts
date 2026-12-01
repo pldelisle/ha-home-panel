@@ -66,6 +66,14 @@ export interface GenerateOptions extends ReadOptions {
   taskName?: string;
 }
 
+/** How long a calendar has to send its first message. */
+export const CALENDAR_TIMEOUT_MS = 15_000;
+
+export interface CalendarOptions extends ReadOptions {
+  /** Aborting it rejects the call with a Cancelled and lets go of the subscription. A calendar that does not answer in time rejects too. */
+  signal?: AbortSignal;
+}
+
 export interface HistoryOptions {
   /** Home Assistant's minimal response: states without attributes, except the first of each entity. */
   minimal: boolean;
@@ -100,9 +108,10 @@ export interface PanelApi {
   /**
    * The events of one calendar that end after `start` and begin before `end`, by start: asked once, the way a calendar card asks, by opening the
    * calendar's event subscription, taking its first message and closing it again, so no subscription outlives the answer. A calendar that cannot be
-   * read rejects; a reply of a config that was replaced meanwhile is dropped as a StaleReply.
+   * read rejects, as does one that does not answer in 15 seconds or whose reply has no list of events; an abort rejects with a Cancelled; a reply of a
+   * config that was replaced meanwhile is dropped as a StaleReply.
    */
-  calendarEvents(entityId: string, start: Date, end: Date, options?: ReadOptions): Promise<AgendaEvent[]>;
+  calendarEvents(entityId: string, start: Date, end: Date, options?: CalendarOptions): Promise<AgendaEvent[]>;
   /**
    * Asks the AI Task entity for data of the given structure and returns the reply's data as it came, unparsed: reading it is
    * the feature's. No retry, no cache, no timeout: the caller's is its signal.
@@ -302,28 +311,48 @@ export function createApi(store: PanelStore): PanelApi {
       });
     },
 
-    async calendarEvents(entityId, start, end, {stale = true} = {}) {
+    async calendarEvents(entityId, start, end, {signal, stale = true} = {}) {
       const {connection} = connected();
       if (!connection) throw new Error('Home Assistant has no live connection yet');
       const generation = store.generation;
+      if (signal?.aborted) throw new Cancelled();
       // the first message is the answer, and the subscription is let go of whatever comes of it: a later message (a calendar that changed) is not heard
-      let heard!: (message: Wire<{events?: WireCalendarEvent[]}>) => void;
-      const first = new Promise<Wire<{events?: WireCalendarEvent[]}>>(resolve => {
+      let heard!: (message: Wire<{events?: WireCalendarEvent[] | null}>) => void;
+      const first = new Promise<Wire<{events?: WireCalendarEvent[] | null}>>(resolve => {
         heard = resolve;
       });
-      const unsubscribe = await connection.subscribeMessage<Wire<{events?: WireCalendarEvent[]}>>(heard, {
+      // an abort or a calendar that does not answer in time ends the wait, and the subscription is still let go of
+      let onAbort!: () => void;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const stopped = new Promise<never>((_, reject) => {
+        onAbort = () => reject(new Cancelled());
+        signal?.addEventListener('abort', onAbort, {once: true});
+        timer = setTimeout(
+          () => reject(new Error('Home Assistant did not answer the calendar in time')),
+          CALENDAR_TIMEOUT_MS,
+        );
+      });
+      stopped.catch(() => undefined);
+      const subscribing = connection.subscribeMessage<Wire<{events?: WireCalendarEvent[] | null}>>(heard, {
         type: 'calendar/event/subscribe',
         entity_id: entityId,
         start: start.toISOString(),
         end: end.toISOString(),
       });
       try {
-        const message = await first;
+        await Promise.race([subscribing, stopped]);
+        const message = await Promise.race([first, stopped]);
+        // an abort that came as the reply did wins over a stale one
+        if (signal?.aborted) throw new Cancelled();
         dropIfStale(generation, stale);
-        return (message?.events ?? []).map(readCalendarEvent);
+        // a reply with no list of events is a failure to read, not a calendar with nothing on
+        if (!Array.isArray(message?.events)) throw new Error('Home Assistant sent no events for the calendar');
+        return message.events.map(readCalendarEvent);
       } finally {
-        // a connection that is gone has nothing to let go of
-        void Promise.resolve(unsubscribe()).catch(() => undefined);
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', onAbort);
+        // a connection that is gone has nothing to let go of; a subscription not yet known is let go of when it is
+        void subscribing.then(unsubscribe => unsubscribe()).catch(() => undefined);
       }
     },
 
