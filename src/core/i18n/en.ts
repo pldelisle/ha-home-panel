@@ -31,6 +31,12 @@ export const en = {
   'arrange.editMode': 'Edit mode',
   'arrange.moved': '{name}, position {position} of {total}',
   'arrange.notSaved': "Couldn't save the layout: {reason}",
+  // the dock in edit mode (spec 40, "The dock and custom pages"): what a screen reader hears of its buttons and of the sections that were hidden
+  'arrange.dock.hint': 'Arrow keys move this section, Delete or Backspace hides it from the dock',
+  'arrange.dock.hidden': 'Hidden sections',
+  'arrange.dock.show': 'Show {name} again',
+  'arrange.dock.hiddenSaid': '{name} hidden from the dock',
+  'arrange.dock.shownSaid': '{name} shown again',
   'arrange.undo': 'Undo',
   'arrange.undone': 'Change undone',
   'arrange.remove': 'Remove {name}',
