@@ -19,6 +19,8 @@ export const entityIdOf = (detail: unknown): string | undefined => {
 export const FAN_SHEET = 'devices.fan';
 /** A vacuum's sheet (its buttons and its fan speed), drawn by the Devices pane over the screen: its request says which vacuum (`{id}`). */
 export const VACUUM_SHEET = 'devices.vacuum';
+/** A to-do list's sheet (its items, their due dates and the field that adds one), drawn by the Devices pane over the screen: its request says which list (`{id}`). */
+export const TODO_SHEET = 'devices.todo';
 /** A humidifier's sheet (its switch, its target and its modes), drawn by the Devices pane over the screen: its request says which humidifier (`{id}`). */
 export const HUMIDIFIER_SHEET = 'devices.humidifier';
 /** A water heater's sheet (its target, its mode and Away), drawn by the Devices pane over the screen: its request says which water heater (`{id}`). */

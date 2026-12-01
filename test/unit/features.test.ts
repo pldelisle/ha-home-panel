@@ -408,6 +408,7 @@ describe('the Devices part of a room view', () => {
       'devices.waterHeater',
       'devices.valve',
       'devices.timer',
+      'devices.todo',
     ]);
   });
 
