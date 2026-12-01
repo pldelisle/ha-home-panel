@@ -1,13 +1,16 @@
 // What the Devices subject places: the counted devices no other subject places, by area. Today the covers that are not a garage door or a gate
-// (Security places those), the switches and helpers, the fans and the vacuums; each kind of spec 31 joins as its ticket lands. A purifier's fan and the
+// (Security places those), the switches and helpers, the fans, the vacuums, the humidifiers, the water heaters and the valves; each kind of spec 31 joins as its ticket lands. A purifier's fan and the
 // charger's switch are their subjects' already (entity-kinds' `claimed`), so the readers never give them.
 // Pattern: a pure selection over the device layer's readers (ADR 0025's shared reads), so the descriptor's `areas` and the room's element agree.
 // Must not: word anything, read the clock, or touch the DOM.
 import type {PanelStore} from '../../core/store.ts';
 import {coversInArea, familyOf, readCovers, type CoverInputs} from '../../devices/covers.ts';
 import {fansInArea, readFans, type FanInputs} from '../../devices/fans.ts';
+import {humidifiersInArea, readHumidifiers, type HumidifierInputs} from '../../devices/humidifiers.ts';
 import {readSwitches, switchesInArea, type SwitchInputs} from '../../devices/switches.ts';
 import {readVacuums, vacuumsInArea, type VacuumInputs} from '../../devices/vacuums.ts';
+import {readValves, valvesInArea, type ValveInputs} from '../../devices/valves.ts';
+import {readWaterHeaters, waterHeatersInArea, type WaterHeaterInputs} from '../../devices/water-heaters.ts';
 
 type Reads = Pick<PanelStore, 'hass' | 'config' | 'names'>;
 
@@ -28,6 +31,18 @@ export const devicesFans = ({hass, config, names}: Reads): FanInputs[] => (hass 
 export const devicesVacuums = ({hass, config, names}: Reads): VacuumInputs[] =>
   hass ? readVacuums(hass, config, names) : [];
 
+/** The humidifiers and dehumidifiers the subject places: every one entity-kinds counts. */
+export const devicesHumidifiers = ({hass, config, names}: Reads): HumidifierInputs[] =>
+  hass ? readHumidifiers(hass, config, names) : [];
+
+/** The water heaters the subject places: every `water_heater` entity entity-kinds counts (Energy's water-heater power sensor is not one). */
+export const devicesWaterHeaters = ({hass, config, names}: Reads): WaterHeaterInputs[] =>
+  hass ? readWaterHeaters(hass, config, names) : [];
+
+/** The valves the subject places: every one entity-kinds counts. */
+export const devicesValves = ({hass, config, names}: Reads): ValveInputs[] =>
+  hass ? readValves(hass, config, names) : [];
+
 /** Those of one area. */
 export const roomCovers = (store: Reads, areaId: string): CoverInputs[] => coversInArea(devicesCovers(store), areaId);
 export const roomSwitches = (store: Reads, areaId: string): SwitchInputs[] =>
@@ -36,11 +51,23 @@ export const roomFans = (store: Reads, areaId: string): FanInputs[] => fansInAre
 export const roomVacuums = (store: Reads, areaId: string): VacuumInputs[] =>
   vacuumsInArea(devicesVacuums(store), areaId);
 
-/** The areas the subject has a tile in, once each, in the order the devices come: covers, then switches, fans and vacuums. */
+export const roomHumidifiers = (store: Reads, areaId: string): HumidifierInputs[] =>
+  humidifiersInArea(devicesHumidifiers(store), areaId);
+export const roomWaterHeaters = (store: Reads, areaId: string): WaterHeaterInputs[] =>
+  waterHeatersInArea(devicesWaterHeaters(store), areaId);
+export const roomValves = (store: Reads, areaId: string): ValveInputs[] => valvesInArea(devicesValves(store), areaId);
+
+/** The areas the subject has a tile in, once each, in the order the devices come: covers, then switches, fans, vacuums, humidifiers, water heaters and valves. */
 export const devicesAreas = (store: Reads): string[] => [
   ...new Set(
-    [...devicesCovers(store), ...devicesSwitches(store), ...devicesFans(store), ...devicesVacuums(store)].flatMap(
-      device => (device.areaId ? [device.areaId] : []),
-    ),
+    [
+      ...devicesCovers(store),
+      ...devicesSwitches(store),
+      ...devicesFans(store),
+      ...devicesVacuums(store),
+      ...devicesHumidifiers(store),
+      ...devicesWaterHeaters(store),
+      ...devicesValves(store),
+    ].flatMap(device => (device.areaId ? [device.areaId] : [])),
   ),
 ];

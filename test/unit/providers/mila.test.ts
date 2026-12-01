@@ -4,7 +4,7 @@
 import {describe, expect, test} from 'vitest';
 import {fakeHass} from '../fake-hass.ts';
 import {fullHouse, houseOf, readingOf, recorded, type Player} from '../features/media/support.ts';
-import {AIR_SUFFIXES, milaAir, milaIds, milaOutside, milaRooms} from '../../../src/providers/mila.ts';
+import {AIR_SUFFIXES, humidityIn, milaAir, milaIds, milaOutside, milaRooms} from '../../../src/providers/mila.ts';
 
 type House = ReturnType<typeof houseOf>;
 const roomsOf = (house: House) => {
@@ -196,6 +196,35 @@ describe('the rooms', () => {
     const house = houseOf(purifier('a', {id: 'da', name: 'A'}));
     const {registries, names} = readingOf(house);
     expect(milaRooms({}, registries, names)[0].fan).toEqual({on: false, available: false, percentage: 0, preset: null});
+  });
+});
+
+describe('the humidity of an area', () => {
+  const area = {area_id: 'den'};
+  const house = houseOf(
+    [
+      ...purifier('left', {id: 'a', area_id: 'den'}, {humidity: '40'}),
+      ...purifier('right', {id: 'b', area_id: 'den'}, {humidity: '45.5'}),
+      ...purifier('far', {id: 'c', area_id: 'attic'}, {humidity: '70'}),
+      ...purifier('mute', {id: 'd', area_id: 'cellar'}, {humidity: 'unavailable'}),
+      ...purifier('bare', {id: 'e', area_id: 'loft'}),
+    ],
+    [],
+    {den: 'Den', attic: 'Attic', cellar: 'Cellar', loft: 'Loft'},
+  );
+
+  test('is the mean of the area’s purifiers’ readings, unrounded, with the sensors that gave them', () => {
+    expect(humidityIn(roomsOf(house), area.area_id)).toEqual({
+      value: 42.75,
+      ids: ['sensor.left_humidity', 'sensor.right_humidity'],
+    });
+  });
+
+  test('is null when no purifier of the area reads one: none there, one that is unavailable, one with no sensor', () => {
+    const rooms = roomsOf(house);
+    expect(humidityIn(rooms, 'nowhere')).toEqual({value: null, ids: []});
+    expect(humidityIn(rooms, 'cellar')).toEqual({value: null, ids: ['sensor.mute_humidity']});
+    expect(humidityIn(rooms, 'loft')).toEqual({value: null, ids: []});
   });
 });
 
