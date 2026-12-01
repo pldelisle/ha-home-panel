@@ -38,15 +38,61 @@
   box-shadow: var(--seg-thumb-edge);
   font-weight: 600;
 }
-.app.gl .tabs {
+.app.gl .tabs:not(.sink) {
   background: var(--g-tile);
   box-shadow: var(--g-edge-s);
 }
 .app.gl .tab[aria-selected='true'] {
   background: var(--seg-thumb);
 }
+/* The thumb (spec 43, Controls 3): under Liquid Glass the chosen option is one raised glass element per group, not a background on the button. `<hp-range-tabs>` draws it (`.slides`)
+   and `SlidingThumb` sets its `translate`, `width` and `height` from the chosen option's box, so it is placed on the first paint and slides after (200 ms, standard). The raised
+   recipe is the rim and a small lift, in the pill's own corner (a segment's `--shape-segment` is `<hp-seg>`'s); `--hp-tone` with `--hp-wash` (55%, set by `tone`) tints it with the glass wash and the words keep the text colour over it. Under Reduce
+   Transparency the thumb and the track are opaque (`--seg-thumb`, `--control-well`). Material draws no thumb. */
+.tabs {
+  position: relative;
+  isolation: isolate;
+}
+.tabs > .thumb {
+  display: none;
+}
+.app:not([data-design='material']) .tabs.slides > .thumb {
+  display: block;
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: var(--shape-pill);
+  --hp-wash-layer: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--hp-tone, transparent) var(--hp-wash, 0%), transparent),
+    color-mix(in srgb, var(--hp-tone, transparent) calc(var(--hp-wash, 0%) / 3), transparent)
+  );
+  background: var(--hp-wash-layer), var(--seg-thumb);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-top, transparent),
+    var(--seg-thumb-edge);
+}
+.app:not([data-design='material']) .tabs.slides .tab {
+  position: relative;
+  z-index: 1;
+}
+.app:not([data-design='material']) .tabs.slides .tab[aria-selected='true'] {
+  background: transparent;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not([data-design='material']) .tabs.slides > .thumb {
+    transition:
+      translate var(--motion-expand-ms) var(--motion-standard),
+      width var(--motion-expand-ms) var(--motion-standard),
+      height var(--motion-expand-ms) var(--motion-standard);
+  }
+}
 @media (prefers-reduced-transparency: reduce) {
-  .app.gl .tabs {
+  .app.gl .tabs:not(.sink) {
     background: var(--card2);
   }
 }
@@ -61,7 +107,7 @@
   }
 }
 .tab:active {
-  transform: scale(var(--press-scale));
+  transform: scale(var(--press-scale-cell));
 }
 /* Material's connected button group (ADR 0037, #465), after the design system's ButtonGroup at its 40px size: no pill behind the tabs, the tabs joined by 2px, the
    outer ends as round as the box allows, the inner corners small, and the chosen one `primary` and a full pill, springing on the spatial-fast curve. The group

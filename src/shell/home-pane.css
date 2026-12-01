@@ -291,6 +291,14 @@ hp-home-pane {
     outline-offset: -2px;
   }
 }
+/* an item on its way out fades (not under Reduce Motion, where it goes at once) */
+@media (prefers-reduced-motion: no-preference) {
+  #hhome[data-arranging] > [data-key][data-leaving][data-leaving] {
+    opacity: 0;
+    transition: opacity 0.18s ease-out;
+    animation: none;
+  }
+}
 /* the edit bar floats above the dock (the dock's own tokens say where), or above Material's bar on a phone and at the foot of its screen on a tablet; the page leaves room under its last row */
 .editbar {
   position: fixed;
@@ -298,7 +306,11 @@ hp-home-pane {
   left: 50%;
   bottom: calc(var(--dock-bottom) + var(--dock-h) + 12px + env(safe-area-inset-bottom, 0px));
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
+  /* Undo, Reset this page and Done: on a phone they fit one row in English and wrap in French rather than leave the screen */
+  max-width: calc(100% - 24px);
   padding: 6px;
   border-radius: var(--shape-pill);
   background: var(--card);
@@ -328,19 +340,173 @@ hp-home-pane {
   font-size: calc(16px * var(--tx));
   cursor: pointer;
 }
+/* Undo and Reset this page: plain beside Done, the same 44 px target; Undo is dimmed and takes no tap while there is nothing to take back */
+.editbtn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--shape-pill);
+  background: var(--card2);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  font-size: calc(16px * var(--tx));
+  cursor: pointer;
+}
+.editbtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.editbtn:focus-visible,
 .editdone:focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
 }
 /* a toast (a refused save) rises above the bar instead of over Done: the toast adds this to its own bottom (toast.element.css) */
 .app.editing {
-  --toast-lift: 72px;
+  --toast-lift: calc(72px + var(--edithidden-h, 0px));
 }
 .app.editing .pane-home {
-  padding-bottom: calc(var(--dock-clear) + 60px);
+  padding-bottom: calc(var(--dock-clear) + 60px + var(--edithidden-h, 0px));
 }
 .app:not(.dk).editing .pane-home {
-  padding-bottom: 96px;
+  padding-bottom: calc(96px + var(--edithidden-h, 0px));
+}
+/* ---- The dock in edit mode (spec 40, ticket C13). ----
+   In edit mode the dock's buttons that can move (every section but Home, the bar's own on a phone: `[data-unit]`) wobble, each draws a remove badge at its top left (`.dockrm`, the remove badge of `<hp-item-controls>` in the dock's size, a pointer's way: it is hidden from
+   assistive technology, which hides a section with the Delete key) and a finger on one drags it, so the browser does not take the gesture for a scroll. Under Reduce Motion nothing moves: the buttons take a dashed outline.
+   Home does not wobble: it is first and fixed. The lifted button lets the pointer through, so the one under the finger is the one that gives way (the kit's drag asks what is under it). */
+.rtab[data-unit] {
+  position: relative;
+  touch-action: none;
+  cursor: grab;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.rtab[data-unit][data-lifted] {
+  z-index: 5;
+  pointer-events: none;
+  cursor: grabbing;
+  box-shadow: var(--elevation-lifted);
+}
+.rtab .dockrm {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--crit-fill);
+  color: #fff;
+  box-shadow:
+    0 0 0 2px var(--card),
+    var(--elevation-2);
+  cursor: pointer;
+}
+@keyframes hp-wobble-dock-a {
+  from {
+    rotate: -2.5deg;
+  }
+  to {
+    rotate: 2.5deg;
+  }
+}
+@keyframes hp-wobble-dock-b {
+  from {
+    rotate: 2.5deg;
+  }
+  to {
+    rotate: -2.5deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rtab[data-unit]:not([data-lifted]) {
+    animation: hp-wobble-dock-a 0.28s ease-in-out infinite alternate;
+  }
+  .rtab[data-unit]:not([data-lifted]):nth-child(even) {
+    animation-name: hp-wobble-dock-b;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rtab[data-unit]:not([data-lifted]) {
+    outline: 2px dashed var(--fg2);
+    outline-offset: -2px;
+  }
+}
+.rtab[data-unit]:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+/* what floats above the edit bar's buttons, out of the bar's flow so the bar keeps its shape: the keys' hint while a dock button has focus, and the sections the dock hides, a button for each that shows its section again.
+   Its height is measured (`--edithidden-h`): the page pads its end by it and a toast rises by it. */
+.editaux {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  transform: translateX(-50%);
+}
+.edithint {
+  padding: 6px 12px;
+  border-radius: var(--shape-pill);
+  background: var(--card);
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx));
+  font-weight: 600;
+  text-align: center;
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+}
+.edithidden {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 8px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border-radius: var(--shape-card);
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+}
+/* until the house's dock has been read (at most half a second) the dock is laid out but not seen, so the default order does not flash before the saved one */
+.rtabs[data-unsettled] {
+  visibility: hidden;
+}
+.edithidden-h {
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx));
+  font-weight: 600;
+}
+.edithidden-show {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--shape-pill);
+  background: var(--g-inset);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  font-size: calc(14px * var(--tx));
+  cursor: pointer;
+}
+.edithidden-show:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
 }
 /* Sizes and the menu (spec 40, ticket C7): the item controls are one overlay over the whole grid, in the grid's own box, which the grid's `::slotted` rules would otherwise size as an item; it takes no
    pointer itself (the items under it stay draggable), and stands above the wobbling items, which each make a stacking context, and below the one in the hand (it steps aside while an item is lifted) */

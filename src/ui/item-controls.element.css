@@ -71,6 +71,18 @@
   top: 0;
   right: 0;
 }
+/* the remove badge (#696): at the item's top left, the same 44px target, its disc a red one with a white minus (the card colour's ring keeps it clear on a photograph) */
+.badge {
+  top: 0;
+  left: 0;
+  color: #fff;
+}
+.badge::before {
+  background: var(--crit-fill);
+  box-shadow:
+    0 0 0 2px var(--card),
+    var(--elevation-2);
+}
 .handle {
   right: 0;
   bottom: 0;

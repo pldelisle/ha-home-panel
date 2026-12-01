@@ -1,10 +1,10 @@
 // <hp-item-controls>: the controls an arranged page draws over each of its items in edit mode (spec 40, C7): a menu button at the item's top right, whose menu holds Move earlier, Move later, one entry per size
-// and Remove, and a size handle at its bottom right. One element for the whole page, so that a control the page gains later (the remove badge, #805) is one more part of the same overlay.
+// and Remove, and a size handle at its bottom right. One element for the whole page: the remove badge (#696) at the top left is one more part of the same overlay.
 // Pattern: controlled component over a humble object (Meszaros, xUnit Test Patterns): the owner hands `items` down (what each is called, its size, the sizes it may take, whether it can be removed) and hears
 // `item-control` up; it decides nothing and saves nothing. The overlay stands over its parent, the page's grid, and finds each item among the parent's children by `data-key`; it measures their boxes
 // (`offsetLeft` and friends, which a wobble or a lift does not move) and follows them with a `ResizeObserver`, and says whether an item can move earlier or later from the order of the items it finds
 // drawn (a card with nothing to say is not one). The menu is a native popover (top layer, so no card clips it), `role="menu"`, its place, keys and focus the kit's `PopoverMenuController`
-// (`popover-menu.ts`, shared with `<hp-seg>`'s overflow menu). Tab order: the menu button only; the handle is out of it (`tabindex="-1"`), since the menu has every size and an item's Enter opens the menu.
+// (`popover-menu.ts`, shared with `<hp-seg>`'s overflow menu). Tab order: the menu button, then the remove badge; the handle is out of it (`tabindex="-1"`), since the menu has every size and an item's Enter opens the menu.
 // Must not: save or reorder anything, word anything (the owner hands every word down), know what an item is, take the pointer outside its controls (the items under it stay draggable), or stay on screen
 // while an item is lifted (the owner sets `hidden`) or slides (the owner sets `sliding`).
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
@@ -29,8 +29,12 @@ export interface ItemControl {
   size: Size;
   /** The sizes the item may take, in the order the handle goes through them; the handle and the menu's sizes are drawn only for more than one. */
   sizes: readonly Size[];
-  /** Remove is offered, and enabled; until the page can remove an item, the entry is drawn disabled. */
+  /** Remove is offered: the menu's entry is enabled, and a remove badge is drawn at the item's top left. Until the page can remove an item, the entry is disabled and there is no badge. */
   canRemove: boolean;
+  /** The badge's name ("Remove Weather"). */
+  removeLabel: string;
+  /** The item is on its way out (fading): its controls are not drawn. */
+  leaving?: boolean;
 }
 
 /** The words every menu has: its two moves, Remove, and each size by name. */
@@ -254,7 +258,7 @@ export class HpItemControls extends LitElement {
     const style = box ? `left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px` : '';
     const open = this.openKey === item.key;
     const sized = item.sizes.length > 1;
-    return html`<div class="box" data-key=${item.key} style=${style} ?hidden=${!box}>
+    return html`<div class="box" data-key=${item.key} style=${style} ?hidden=${!box || item.leaving}>
       <button
         type="button"
         class="btn menu-btn"
@@ -266,6 +270,18 @@ export class HpItemControls extends LitElement {
       >
         ${ico('dots', 18)}
       </button>
+      ${
+        item.canRemove
+          ? html`<button
+              type="button"
+              class="btn badge"
+              aria-label=${item.removeLabel}
+              @click=${() => this.act(item.key, 'remove', () => null)}
+            >
+              ${ico('minus', 14)}
+            </button>`
+          : nothing
+      }
       ${
         sized
           ? html`<button
