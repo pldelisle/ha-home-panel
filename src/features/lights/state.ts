@@ -5,6 +5,7 @@
 import {kelvinRGB} from '../../core/color.ts';
 import type {HassEntities} from '../../core/hass.ts';
 import {isAvailable} from '../../core/states.ts';
+import {hasColourMode, type Hs} from './colour.ts';
 
 /** A tile's colour-temperature range in 50 K steps, and where its lights are on it. */
 export interface KelvinRange {
@@ -32,6 +33,20 @@ export interface AreaState {
   tint: string;
   /** Its lights that take a colour temperature (`supported_color_modes` has `color_temp`): the ones a colour command is sent to. */
   tunable: string[];
+  /** Its lights that show any colour (`supported_color_modes` holds a colour mode): the ones the colour row's colours are sent to. */
+  colourable: string[];
+  /** The colour the first lit colourful light shows in a colour mode (its `hs_color`), null when none does: a white is not a colour someone picked. */
+  hs: Hs | null;
+  /** Each tunable light's own colour-temperature range in kelvin (its `min_` and `max_color_temp_kelvin`, else the defaults): what a white sent to it is clamped to. */
+  limits: Record<string, KelvinLimits>;
+  /** The colour temperature the first lit light shows in the `color_temp` mode, null when none does: the white the colour row's warm white swatch is checked by. */
+  white: number | null;
+}
+
+/** A light's own colour-temperature range in kelvin. */
+export interface KelvinLimits {
+  min: number;
+  max: number;
 }
 
 const STEP_K = 50;
@@ -42,6 +57,22 @@ const WHITE_MODES = ['color_temp', 'white', 'brightness', 'onoff'];
 
 const mean = (values: number[]): number => values.reduce((s, v) => s + v, 0) / values.length;
 const numbers = (values: unknown[]): number[] => values.map(Number).filter(v => Number.isFinite(v) && v !== 0);
+
+/** A light's `hs_color` as a hue and saturation, null when it has none or is showing a white. */
+function hsOf(id: string, states: HassEntities): Hs | null {
+  const {hs_color: hs, color_mode: mode} = states[id].attributes;
+  const [hue, saturation] = Array.isArray(hs) ? hs.map(Number) : [];
+  return Number.isFinite(hue) && Number.isFinite(saturation) && !WHITE_MODES.includes(String(mode))
+    ? [hue, saturation]
+    : null;
+}
+
+/** The colour temperature a lit light shows while it is in the `color_temp` mode, null when it is in another mode or reports none. */
+function whiteOf(id: string, states: HassEntities): number | null {
+  const {color_temp_kelvin: kelvin, color_mode: mode} = states[id].attributes;
+  const k = Number(kelvin);
+  return mode === 'color_temp' && Number.isFinite(k) && k > 0 ? k : null;
+}
 
 /** The colour the lights show: the first lit light's `rgb_color` when it is in a colour mode, else its colour temperature as a white; `''` if neither. */
 export function tintOf(on: string[], states: HassEntities): string {
@@ -64,6 +95,7 @@ export function areaState(area: {ids: string[]}, states: HassEntities): AreaStat
     return Array.isArray(modes) && modes.includes('color_temp');
   };
   const tws = area.ids.filter(tunable);
+  const colourable = area.ids.filter(id => hasColourMode(attr(id, 'supported_color_modes')));
   let ct: KelvinRange | null = null;
   if (tws.length) {
     const mins = numbers(tws.map(id => attr(id, 'min_color_temp_kelvin')));
@@ -87,5 +119,21 @@ export function areaState(area: {ids: string[]}, states: HassEntities): AreaStat
     k: ct?.known ? ct.k : null,
     tint: any ? tintOf(on, states) : '',
     tunable: tws,
+    colourable,
+    hs:
+      on
+        .filter(id => colourable.includes(id))
+        .map(id => hsOf(id, states))
+        .find(hs => hs !== null) ?? null,
+    limits: Object.fromEntries(
+      tws.map(id => [
+        id,
+        {
+          min: Number(attr(id, 'min_color_temp_kelvin')) || DEFAULT_MIN_K,
+          max: Number(attr(id, 'max_color_temp_kelvin')) || DEFAULT_MAX_K,
+        },
+      ]),
+    ),
+    white: on.map(id => whiteOf(id, states)).find(k => k !== null) ?? null,
   };
 }

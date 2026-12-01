@@ -166,6 +166,15 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'lights.room', '#sh-light');
     });
 
+    // the colour row: the office's Adaptive Lighting colour switch is on, so the row above is the line that says why; with it off, the swatches and the wheel
+    test('the light sheet with the colour row has no serious or critical finding', async ({house}) => {
+      await house.setState('switch.adaptive_lighting_office_adapt_color', {state: 'off'});
+      await house.setState('light.office_1', {attributes: {color_mode: 'hs', hs_color: [240, 100]}});
+      await openOfficeSheet(house);
+      await expect(house.root().locator('#lsheet hp-colour-row [role="radio"]')).toHaveCount(8);
+      await scanDialog(house, 'lights.room', '#sh-light', 'colour row');
+    });
+
     test('a weather tile history has no serious or critical finding', async ({house}) => {
       await openTab(house, 'weather');
       await house.root().locator('#pane-weather button[data-wx="wind"]').click();
