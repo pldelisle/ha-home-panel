@@ -89,7 +89,25 @@ describe.each([
   ['security', 'security.', ['src/features/security/'], [], ['security.live']],
   ['air', 'air.', ['src/features/air/', 'src/providers/'], []],
   ['energy', 'energy.', ['src/features/energy/', 'src/providers/'], ['common.noReading']],
-  ['climate', 'climate.', ['src/features/climate/'], [], ['climate.chart.heating', 'climate.chart.heatingTime']],
+  [
+    'climate',
+    'climate.',
+    ['src/features/climate/'],
+    [],
+    [
+      'climate.chart.heating',
+      'climate.chart.heatingTime',
+      // the heater pictures' Picture row came after the move (#802)
+      'climate.picture',
+      'climate.pictureLabel',
+      'climate.picture.baseboard',
+      'climate.picture.convector',
+      'climate.picture.radiator',
+      'climate.picture.thermostat',
+      'climate.pictureSaved',
+      'climate.pictureNotSaved',
+    ],
+  ],
   ['car', 'car.', ['src/features/car/', 'src/providers/'], []],
   [
     'live',

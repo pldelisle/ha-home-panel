@@ -15,20 +15,17 @@
 .step {
   width: 44px;
   height: 44px;
-  border-radius: var(--shape-control-sm);
-  border: 0;
-  background: var(--card);
-  color: var(--fg);
   font: 600 calc(22px * var(--tx)) var(--f-body);
-  cursor: pointer;
-  box-shadow: var(--shadow);
-}
-.step:disabled {
-  opacity: 0.4;
-  cursor: default;
+  flex: none;
 }
 .sv {
   min-width: 92px;
+  min-height: 44px;
+  box-sizing: border-box;
+  justify-content: center;
+  padding: 2px 14px;
+  line-height: 1.1;
+  border-radius: var(--shape-pill);
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -40,35 +37,11 @@
   font-size: calc(11px * var(--tx));
   color: var(--fg2);
 }
-.step:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: var(--focus-offset);
-}
-/* glass: the same tokens as src/shell/frame/glass.css gives `.app.gl .stepper` */
+/* Liquid Glass (spec 43, Controls 5): no pill behind the parts; the − and the + are the kit's `.btn-clear.round` (button.css) and the value sits in a `sink` well (glass.css) between them */
 :host([glass]) {
-  background: var(--g-tile);
-  box-shadow: var(--g-edge-s);
-}
-:host([glass]) .step {
-  background: var(--g-sel);
-}
-@media (prefers-reduced-transparency: reduce) {
-  :host([glass]) {
-    background: var(--card2);
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .step {
-    transition:
-      transform var(--motion-press-ms) var(--motion-standard),
-      border-radius var(--motion-press-ms) var(--motion-standard),
-      background-color var(--motion-fade-ms) var(--motion-fade),
-      box-shadow var(--motion-fade-ms) var(--motion-fade),
-      color var(--motion-fade-ms) var(--motion-fade);
-  }
-}
-.step:active {
-  transform: scale(var(--press-scale));
+  background: transparent;
+  padding: 0;
+  gap: 8px;
 }
 /* Material's type roles: see tokens.css. */
 :host([design='material']) .sv b {
@@ -95,8 +68,14 @@
   border-radius: var(--shape-pill);
   background: var(--control);
   color: var(--on-control);
-  font-weight: 500;
+  font: 500 calc(22px * var(--tx)) var(--f-body);
+  letter-spacing: normal;
+  padding: 0;
+  min-height: 48px;
   box-shadow: none;
+}
+:host([design='material']) .step::after {
+  content: none;
 }
 :host([design='material']) .step:disabled {
   background: color-mix(in srgb, var(--fg) 12%, transparent);
@@ -105,4 +84,10 @@
 }
 :host([design='material']) .sv {
   min-width: 88px;
+  min-height: 0;
+  padding: 0;
+  line-height: normal;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
 }

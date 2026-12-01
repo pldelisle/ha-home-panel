@@ -5,7 +5,7 @@
 // Must not: read the store, ask for a sheet (the element that holds the grid listens for `tile-tap`), word a string, or style the tile (it passes a model).
 import {html} from 'lit';
 import type {ClimateItem} from './items.ts';
-import {climateTileModel} from './tile-model.ts';
+import {climateTileModel, type HeaterPictures} from './tile-model.ts';
 import '../../ui/device-tile.ts'; // defines <hp-device-tile>
 
 /** The class that sets a thermostat or the heat pump that is on (`act`) apart from one that is off (`rest`); the house is neither. */
@@ -14,9 +14,9 @@ export const activeClass = (active: boolean | null): string => (active === null 
 /** What a tile was made for: the item's id, which `tile-tap`'s target carries (`data-key`), the room a tap opens. */
 export const tileKey = (e: Event): string => (e.target instanceof HTMLElement ? (e.target.dataset['key'] ?? '') : '');
 
-/** `wide` is the house's tile across the top of the phone's grid; a room view has none. */
-export function climateTile(item: ClimateItem, wide = false) {
-  const {kind, name, state, tone, active, attention, object, icon, acts} = climateTileModel(item);
+/** `wide` is the house's tile across the top of the phone's grid; a room view has none. `pictures` are the heaters the house chose for its rooms. */
+export function climateTile(item: ClimateItem, wide = false, pictures?: HeaterPictures) {
+  const {kind, name, state, tone, active, attention, object, icon, acts} = climateTileModel(item, pictures);
   return html`<hp-device-tile
     class=${wide ? 'wide' : ''}
     data-key=${item.id}

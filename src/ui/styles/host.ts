@@ -9,6 +9,7 @@ const STATE: Readonly<Record<string, string>> = {
   cp: '[compact]',
   gl: '[glass]',
   narrow: '[narrow]',
+  wide: '[wide]',
   txl: '[large-text]',
 };
 

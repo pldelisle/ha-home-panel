@@ -4,9 +4,11 @@
 // dial-geometry.ts and gauge-geometry.ts. Each rule is the legacy panel's own (`climateSummary`, `climInfo`, `renderClimateHead`, `renderClimateControls`), which #244 to #248 deleted.
 // Must not: import the DOM, Lit or the shell, read the clock, hold text the household reads (a catalog key says it), or decide the frost guard's commands (commands.ts does).
 import {capitalWords, DASH} from '../../core/figures.ts';
+import type {HeaterPicture} from '../../core/ha.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import {degrees, fixedOr, powerParts, temperature, temperatureFigure, whole} from '../../core/i18n/format.ts';
 import {roomName} from '../../core/i18n/room-name.ts';
+import {HEATER_PICTURES} from '../../core/system-data.ts';
 import {FUJITSU_BRAND, NO_TARGET_MODES, type HeatPumpInputs} from '../../providers/heat-pump.ts';
 import {DEFAULT_MAX_TEMP, FROST_GUARD, OFF_AT_OR_BELOW, type RoomPower} from '../../providers/power.ts';
 import {emptyChartText} from '../../ui/chart-notice.ts';
@@ -28,6 +30,7 @@ import {
 import {lateHeatPumpStart, RANGE_WORDS, selectedKwh, selectedSeries, type ClimateHistoryData} from './history.ts';
 import type {HeatPumpTarget, RoomTarget} from './commands.ts';
 import {K} from './keys.ts';
+import {roomPicture, type HeaterPictures} from './tile-model.ts';
 
 /** What the detail shows: `house`, `hp` or a room's key. A key that names nothing the house has shows the house. */
 export type ClimateSelection = string;
@@ -137,6 +140,10 @@ export interface ClimateModelDeps extends ClimateItemsDeps {
   compact: boolean;
   /** The detail's range, which names the Range and Heating tiles; the legacy sheet's own default when it has none. */
   range?: Range;
+  /** The person is an admin (`hass.user.is_admin`): a room's detail offers the Picture row. */
+  admin?: boolean;
+  /** The pictures the house chose for its rooms' heaters (`PanelSystemData.pictures`, parsed). */
+  pictures?: HeaterPictures;
   /** The loader's last read of the range failed, and there is nothing to draw: the charts say so instead of "Loading history…". */
   historyFailed?: boolean;
 }
@@ -153,6 +160,13 @@ export interface ControlOption {
   value: string;
   label: string;
   checked: boolean;
+}
+
+/** The Picture row of a room's detail: the room's item key, which the choice is saved under, the row's name and the four pictures. */
+export interface PictureView {
+  key: string;
+  label: string;
+  options: ControlOption[];
 }
 
 /** A question asked before a change that is hard to take back: what it is, what follows, and the two buttons (HIG, Alerts). */
@@ -202,6 +216,8 @@ export type ControlsView =
       setpoint: Bounded & {off: boolean};
       /** The quick setpoints; `off` is a tap for the frost guard. */
       quick: {value: number | 'off'; label: string; pressed: boolean}[];
+      /** Which picture the room's heater is drawn as; null for a person who is not an admin and for a room that drives a central system, whose picture is the thermostat. */
+      picture: PictureView | null;
     };
 
 /** One tile of the detail: "Range, 24 h", `18.5–23.0` and `°`. */
@@ -446,6 +462,24 @@ function roomControls(room: RoomPower, deps: ClimateModelDeps): ControlsView {
       label: q === 'off' ? t('climate.off') : degrees(fmt, q),
       pressed: value === (q === 'off' ? FROST_GUARD : q),
     })),
+    picture: deps.admin === true && !room.central ? pictureView(room.key, deps) : null,
+  };
+}
+
+const PICTURE_WORDS: Readonly<Record<HeaterPicture, MessageKey>> = {
+  baseboard: 'climate.picture.baseboard',
+  convector: 'climate.picture.convector',
+  radiator: 'climate.picture.radiator',
+  thermostat: 'climate.picture.thermostat',
+};
+
+/** The Picture row for a room's item key: the four pictures in the order the core lists them, the house's choice pressed, a baseboard while it has none. */
+function pictureView(key: string, {t, pictures}: ClimateModelDeps): PictureView {
+  const chosen = roomPicture(pictures, key);
+  return {
+    key,
+    label: t('climate.picture'),
+    options: HEATER_PICTURES.map(value => ({value, label: t(PICTURE_WORDS[value]), checked: value === chosen})),
   };
 }
 
