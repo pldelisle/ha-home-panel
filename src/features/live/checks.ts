@@ -1,5 +1,5 @@
-// The header's seventeen Status checks: one named pure rule each over `LiveInputs`: an alarm going off first (spec 31, the panel's strongest
-// attention), the legacy `attention()`'s fourteen in its order, then the house's own monitoring (its alerts and its security digest), and the fold.
+// The header's eighteen Status checks: one named pure rule each over `LiveInputs`: an alarm going off first (spec 31, the panel's strongest
+// attention), a leak sensor that is wet, the legacy `attention()`'s fourteen in its order, then the house's own monitoring (its alerts and its security digest), and the fold.
 // Pattern: Chain of Responsibility in its collecting form (Gamma et al.): `CHECKS` is the chain and `runChecks` asks every link,
 // keeping each item and each "all is well" phrase in chain order; a link that returns null does not apply to this house.
 // Must not: import a feature, read the clock or the states (everything comes through `readLive`), or change a threshold: the
@@ -7,6 +7,7 @@
 import {HOUR_MS, MINUTE_MS} from '../../core/figures.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
 import {roomName, type RoomNameDeps} from '../../core/i18n/room-name.ts';
+import {wetLeaks} from '../../devices/leaks.ts';
 import type {LiveInputs} from './inputs.ts';
 
 export interface CheckItem {
@@ -56,6 +57,22 @@ export const alarmTriggered: Check = {
           title: t('live.alarmTriggered', {name: alarm.name}),
           line: t('live.alarmTriggeredLine'),
         })),
+    };
+  },
+};
+
+/** A leak sensor that is wet: a red item per sensor, second in the pill and the popup, until it is dry (spec 31). A house with no leak sensor has no such check. */
+export const leakWet: Check = {
+  key: 'leakWet',
+  run: ({leaks}, {t}) => {
+    if (!leaks.length) return null;
+    return {
+      items: wetLeaks(leaks).map(leak => ({
+        level: 'crit',
+        key: `leakWet:${leak.id}`,
+        title: t('live.leakWet', {name: leak.name}),
+        line: t('live.leakWetLine'),
+      })),
     };
   },
 };
@@ -313,6 +330,7 @@ export const securityDigest: Check = {
 /** The chain, in the legacy `attention()`'s order then the monitoring's, which is the popup's list order. */
 export const CHECKS: readonly Check[] = [
   alarmTriggered,
+  leakWet,
   hydroQuebecStale,
   heatPumpOffline,
   hiloGatewayOffline,

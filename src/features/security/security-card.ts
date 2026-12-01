@@ -1,5 +1,6 @@
 // <hp-security-card>: the Home tab's compact security card: the shield header that opens the Security tab, up to four camera
-// thumbnails, and a row per door and motion sensor (or the hint); its box glows for 2.8 seconds when a door opens or motion starts.
+// thumbnails, and a row per door and motion sensor (or the hint); its box glows for 2.8 seconds when a door opens or motion starts, and keeps a red glow
+// with the wet sensors' names in place of its line for as long as a leak sensor is wet (spec 31).
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `home` view; the glow is element state: it keeps the last
 // reading and asks `newlyActive`, a pure rule, what turned on since. The Home pane composes it (#268).
 // Must not: read an entity itself (`readSecurity` does), glow on its first draw, keep a timer past its disconnection, or open a sheet (it asks).
@@ -16,6 +17,7 @@ import {sensorTile} from './sensor-tile.ts';
 import {CAMERA_SHEET, HISTORY_SHEET} from './sheets.ts';
 import cardOwn from './security-card.element.css?inline';
 import {registriesOf} from '../../core/registry.ts';
+import {readLeaks, wetLeaks} from '../../devices/leaks.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {TickController} from '../../ui/controllers/tick.ts';
@@ -40,6 +42,8 @@ export class SecurityCard extends LitElement {
 
   private readonly storeController = new StoreController(this, {ids: store => securityIds(store)});
   private view: SecurityViewModel['home'] | undefined;
+  /** The names of the leak sensors that are wet now; empty while all are dry. */
+  private wet: string[] = [];
   /** The sensors' last reading, which the next one is compared with; undefined until the first draw, which never glows. */
   private previous: ActiveSnapshot | undefined;
   private glowing = false;
@@ -69,6 +73,7 @@ export class SecurityCard extends LitElement {
       fmt: store.fmt,
     });
     this.view = home;
+    this.wet = wetLeaks(readLeaks(hass, store.config, store.names)).map(leak => leak.name);
     const before = this.previous;
     this.previous = home.active;
     if (before && newlyActive(before, home.active).length) this.glow();
@@ -89,10 +94,12 @@ export class SecurityCard extends LitElement {
     if (!view) return nothing;
     const {t} = this.storeController.store;
     // the box is an inner element: the glass's lens is looked up from the root the rule's element is in, and a host is in the shell's
-    return html`<div class=${classMap({seccard: true, glow: this.glowing})}>
+    return html`<div class=${classMap({seccard: true, glow: this.glowing, wet: this.wet.length > 0})}>
         <button type="button" class="hh" @click=${this.openTab}>
           <span class="hsecico">${SHIELD}</span><span class="lbl">${t('security.title')}</span
-          ><span class="right">${view.line}</span><span class="chev" aria-hidden="true">›</span>
+          ><span class="right"
+            >${this.wet.length ? t('devices.leak.homeLine', {names: this.wet.join(', ')}) : view.line}</span
+          ><span class="chev" aria-hidden="true">›</span>
         </button>
         ${
           view.cameras.length

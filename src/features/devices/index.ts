@@ -4,7 +4,7 @@
 // bar button and no More row; `room.shown` keeps its rooms anyway (the room part's own answer, src/ui/feature.ts).
 // Must not: draw or hold state, import another feature, or read an entity other than through the device layer.
 import {html} from 'lit';
-import {COVER_SHEET, FAN_SHEET, VACUUM_SHEET} from './sheets.ts';
+import {BATTERY_SHEET, COVER_SHEET, FAN_SHEET, VACUUM_SHEET} from './sheets.ts';
 import {devicesAreas} from './inputs.ts';
 import './devices-pane.ts'; // defines <hp-devices-pane>
 import './devices-room.ts'; // defines <hp-devices-room>
@@ -19,12 +19,13 @@ export const devicesFeature: FeatureDescriptor = {
   phoneBar: false,
   // no tab until B16: the pane is in the page only to draw its sheets over another tab or a room
   available: () => false,
-  overSheets: [COVER_SHEET, FAN_SHEET, VACUUM_SHEET],
+  overSheets: [COVER_SHEET, FAN_SHEET, VACUUM_SHEET, BATTERY_SHEET],
   pane: env =>
     html`<hp-devices-pane
       .coverId=${env.sheetOpen(COVER_SHEET) ? entityIdOf(env.sheetDetail(COVER_SHEET)) : undefined}
       .fanId=${env.sheetOpen(FAN_SHEET) ? entityIdOf(env.sheetDetail(FAN_SHEET)) : undefined}
       .vacuumId=${env.sheetOpen(VACUUM_SHEET) ? entityIdOf(env.sheetDetail(VACUUM_SHEET)) : undefined}
+      .batteries=${env.sheetOpen(BATTERY_SHEET)}
     ></hp-devices-pane>`,
   room: {
     shown: () => true,

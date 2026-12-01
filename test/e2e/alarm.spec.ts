@@ -115,6 +115,7 @@ test('a wrong code: the panel says it failed, the alarm stays armed, and the cod
 });
 
 test('triggered: the tile, the dock’s Security entry and the live pill take the attention', async ({house}) => {
+  await house.setState('binary_sensor.kitchen_sink_leak', {state: 'off'}); // the test house's wet sensor has its own spec (leaks.spec.ts)
   await house.setState(ALARM, {state: 'triggered'});
   const entry = house.root().locator('#rail #tab-cams');
   await expect(entry).toHaveAttribute('data-alert', '');

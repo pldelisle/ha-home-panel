@@ -17,6 +17,7 @@ import {peopleIds} from '../../../src/features/people/ids.ts';
 import {securityIds} from '../../../src/features/security/ids.ts';
 import {coverIds, gatedCovers, readCovers} from '../../../src/devices/covers.ts';
 import {alarmIds, readAlarms} from '../../../src/devices/alarms.ts';
+import {leakIds, readLeaks} from '../../../src/devices/leaks.ts';
 import {lockIds, readLocks} from '../../../src/devices/locks.ts';
 import {stackIds} from '../../../src/features/stack/ids.ts';
 import {weatherIds} from '../../../src/features/weather/ids.ts';
@@ -125,6 +126,7 @@ describe('the full test house', () => {
       hass
         ? [
             ...alarmIds(readAlarms(hass, config, names)),
+            ...leakIds(readLeaks(hass, config, names)),
             ...lockIds(readLocks(hass, config, names)),
             ...coverIds(gatedCovers(readCovers(hass, config, names))),
           ]

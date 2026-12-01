@@ -108,6 +108,8 @@ describe.each([
       'live.securityClear',
       'live.alarmTriggered',
       'live.alarmTriggeredLine',
+      'live.leakWet',
+      'live.leakWetLine',
     ],
   ],
   ['automations', 'automations.', ['src/features/automations/'], []],

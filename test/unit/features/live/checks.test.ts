@@ -14,6 +14,7 @@ import {
   doorOpenTenMinutes,
   doorsClosed,
   heatPumpOffline,
+  leakWet,
   hiloGatewayOffline,
   HYDRO_QUEBEC_STALE_MS,
   hydroQuebecStale,
@@ -43,7 +44,9 @@ const french = storeOf({...fullHouse, locale: {...fullHouse.locale, language: 'f
 const frDeps: CheckDeps = {t: french.t, fmt: french.fmt, names: french.names, language: french.language};
 
 /** The test house at its clock: a car, a Wallbox, four thermostats, a front door and a hall motion sensor; no Hilo, Hydro-Québec, heat pump or warnings sensor. */
-const house: LiveInputs = readLive(fullHouse.states, registriesOf(fullHouse), store.config, store.names, NOW);
+const live: LiveInputs = readLive(fullHouse.states, registriesOf(fullHouse), store.config, store.names, NOW);
+// its kitchen sink's leak sensor is wet in the house and dry here, so the house has nothing to check: the leak has its own tests below
+const house: LiveInputs = {...live, leaks: live.leaks.map(leak => ({...leak, wet: false}))};
 const car = house.car!;
 
 const run = (check: Check, over: Partial<LiveInputs>, d = deps) => check.run({...house, ...over}, d);
@@ -142,6 +145,50 @@ describe('the Hilo gateway', () => {
     });
     expect(run(hiloGatewayOffline, gateway(true, true))?.item?.title).toBe('Hilo gateway offline');
     expect(run(hiloGatewayOffline, gateway(true, false))).toEqual({clear: 'Hilo gateway online'});
+  });
+});
+
+describe('a leak sensor that is wet', () => {
+  test('the test house’s sink sensor is wet and its utility room’s dry: one red item, for the wet one', () => {
+    expect(live.leaks.map(leak => [leak.id, leak.wet])).toEqual([
+      ['binary_sensor.kitchen_sink_leak', true],
+      ['binary_sensor.utility_leak', false],
+    ]);
+    const inputs: LiveInputs = {...house, leaks: live.leaks};
+    const items = [
+      {
+        level: 'crit',
+        key: 'leakWet:binary_sensor.kitchen_sink_leak',
+        title: 'Water leak: Kitchen sink leak sensor',
+        line: 'Check the sensor and shut off the water if you can.',
+      },
+    ];
+    expect(leakWet.run(inputs, deps)).toEqual({items});
+    expect(leakWet.run(inputs, frDeps)).toEqual({
+      items: [
+        {
+          ...items[0],
+          title: 'Fuite d’eau : Kitchen sink leak sensor',
+          line: 'Vérifiez le détecteur et fermez l’eau si vous le pouvez.',
+        },
+      ],
+    });
+    // after the alarm, before the rest; the pill follows the sensor until it is dry
+    const withAlarm: LiveInputs = {...inputs, alarms: [{...house.alarms[0], state: 'triggered'}], weatherWarnings: 2};
+    expect(
+      runChecks(withAlarm, deps)
+        .items.map(item => item.key)
+        .slice(0, 3),
+    ).toEqual([
+      'alarmTriggered:alarm_control_panel.house_alarm',
+      'leakWet:binary_sensor.kitchen_sink_leak',
+      'weatherWarnings',
+    ]);
+  });
+
+  test('dry says nothing; a house with no leak sensor has no such check', () => {
+    expect(leakWet.run(house, deps)).toEqual({items: []});
+    expect(leakWet.run({...house, leaks: []}, deps)).toBeNull();
   });
 });
 
@@ -368,9 +415,10 @@ describe('the security digest', () => {
 });
 
 describe('the chain', () => {
-  test('is the alarm first, then the fourteen rules in the legacy order, then the monitoring’s two', () => {
+  test('is the alarm first, then a wet leak sensor, then the fourteen rules in the legacy order, then the monitoring’s two', () => {
     expect(CHECKS.map(check => check.key)).toEqual([
       'alarmTriggered',
+      'leakWet',
       'hydroQuebecStale',
       'heatPumpOffline',
       'hiloGatewayOffline',

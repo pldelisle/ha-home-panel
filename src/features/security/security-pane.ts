@@ -1,4 +1,4 @@
-// <hp-security-pane>: the Security tab: the header with the summary, the alarm, the locks, the garage doors, the cameras' card and the doors-and-motion card, and over them
+// <hp-security-pane>: the Security tab: the header with the summary, the alarm, the leak sensors, the locks, the garage doors, the cameras' card and the doors-and-motion card, and over them
 // the sheet of the camera, the sensor, the lock or the alarm that is open.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over a view model: `securityModel` runs in `willUpdate` and the template
 // only places what it returns; a store controller on `securityIds` (ADR 0012), paused while the pane is off screen, and the kit's
@@ -11,12 +11,14 @@ import {securityIds} from './ids.ts';
 import {readSecurity} from './inputs.ts';
 import {readAlarms, type AlarmInputs} from '../../devices/alarms.ts';
 import {gatedCovers, readCovers, type CoverInputs} from '../../devices/covers.ts';
+import {readLeaks, type LeakInputs} from '../../devices/leaks.ts';
 import {readLocks, type LockInputs} from '../../devices/locks.ts';
 import {SNAPSHOT_MS, securityModel, type SecurityViewModel} from './model.ts';
 import './camera-card.ts'; // defines <hp-camera-card>
 import './camera-sheet.ts'; // defines <hp-camera-sheet>
 import '../../devices/alarm-sheet.ts'; // defines <hp-alarm-sheet>
 import '../../devices/alarm-tiles.ts'; // defines <hp-alarm-tiles>
+import '../../devices/leak-tiles.ts'; // defines <hp-leak-tiles>
 import '../../devices/lock-sheet.ts'; // defines <hp-lock-sheet>
 import '../../devices/lock-tiles.ts'; // defines <hp-lock-tiles>
 import '../../devices/cover-tiles.ts'; // defines <hp-cover-tiles>
@@ -58,6 +60,7 @@ export class SecurityPane extends LitElement {
   private readonly storeController = new StoreController(this, {ids: store => securityIds(store)});
   private view: SecurityViewModel | undefined;
   private alarms: AlarmInputs[] = [];
+  private leaks: LeakInputs[] = [];
   private locks: LockInputs[] = [];
   private garages: CoverInputs[] = [];
   private historyCache: StatisticsCache | undefined;
@@ -96,6 +99,7 @@ export class SecurityPane extends LitElement {
     const {hass} = store;
     if (!hass) return;
     this.alarms = readAlarms(hass, store.config, store.names);
+    this.leaks = readLeaks(hass, store.config, store.names);
     this.locks = readLocks(hass, store.config, store.names);
     this.garages = gatedCovers(readCovers(hass, store.config, store.names));
     this.view = securityModel(readSecurity(hass.states, registriesOf(hass), store.names), {
@@ -135,6 +139,7 @@ export class SecurityPane extends LitElement {
         <div slot="sub">${view.summary}</div>
       </hp-pane-header>
       <hp-alarm-tiles .alarms=${this.alarms}></hp-alarm-tiles>
+      <hp-leak-tiles .leaks=${this.leaks}></hp-leak-tiles>
       <hp-lock-tiles .locks=${this.locks}></hp-lock-tiles>
       <hp-cover-tiles .covers=${this.garages} .heading=${t('devices.cover.garageHeading')}></hp-cover-tiles>
       <hp-camera-card .view=${view.cameras}></hp-camera-card>

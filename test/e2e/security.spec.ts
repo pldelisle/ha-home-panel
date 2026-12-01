@@ -337,6 +337,11 @@ test.describe('the Home card', () => {
   const box = (house: House) => card(house).locator('.seccard');
   const MOTION = 'binary_sensor.hall_motion';
 
+  // the test house's kitchen sink sensor is wet, which the card says and keeps its red ring for (leaks.spec.ts): these tests are about the sensors
+  test.beforeEach(async ({house}) => {
+    await house.setState('binary_sensor.kitchen_sink_leak', {state: 'off'});
+  });
+
   test('says what the pane says, and its header opens the Security tab', async ({house}) => {
     await house.tab('home');
     await expect(card(house).locator('.hh .right')).toHaveText('all doors closed · motion now');

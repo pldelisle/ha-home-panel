@@ -42,6 +42,8 @@ describe('the test house', () => {
       'binary_sensor.front_door',
       'binary_sensor.hall_motion',
       'alarm_control_panel.house_alarm',
+      'binary_sensor.kitchen_sink_leak',
+      'binary_sensor.utility_leak',
       'lock.charger_lock',
       'lock.front_door',
       'sensor.front_door_lock_battery',

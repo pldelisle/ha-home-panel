@@ -1765,6 +1765,22 @@ export const en = {
   'devices.keypad': 'Keypad',
   'devices.keypad.clear': 'Clear',
   'devices.keypad.back': 'Delete the last digit',
+  'devices.leak.heading': 'Leak sensors',
+  'devices.leak.kind': 'Leak sensor',
+  'devices.leak.dry': 'Dry',
+  'devices.leak.wet': 'Leak',
+  'devices.leak.navAlert': 'Water leak',
+  'devices.leak.homeLine': 'Leak: {names}',
+  'live.leakWet': 'Water leak: {name}',
+  'live.leakWetLine': 'Check the sensor and shut off the water if you can.',
+  'devices.battery.title': 'Low batteries',
+  'devices.battery.kind': '{n, plural, one {# battery low} other {# batteries low}}',
+  'devices.battery.hint': 'Opens the list',
+  'devices.battery.sheetSub': '{n, plural, one {# battery} other {# batteries}}, lowest first',
+  'devices.battery.low': 'Low',
+  'devices.battery.ok': 'Normal',
+  'devices.battery.percent': '{n} %',
+  'devices.battery.unavailable': 'Unavailable',
 } as const;
 
 /** Every message key; a key exists when it is written in `en`. */
