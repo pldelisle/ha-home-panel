@@ -21,3 +21,5 @@ export const FAN_SHEET = 'devices.fan';
 export const VACUUM_SHEET = 'devices.vacuum';
 /** The house's agenda sheet (today and the next six days, by calendar), drawn by the Devices pane over the screen: it names no device, so its request has no detail. */
 export const CALENDAR_SHEET = 'devices.calendar';
+/** An alarm's sheet (its modes, Disarm and its keypad), drawn by the Security pane over the screen: its request says which alarm (`{id}`). */
+export const ALARM_SHEET = 'security.alarm';

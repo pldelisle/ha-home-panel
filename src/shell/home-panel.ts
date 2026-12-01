@@ -106,6 +106,15 @@ function storeOptions() {
   return {defaultTimeZone: timeZone, browserLocale, browserHour12, resolve: resolveConfig};
 }
 
+/** What each section's `alert` says needs a look now, for the sections that say something (an alarm going off). */
+const alertsOf = (env: FeatureEnv): Partial<Record<FeatureKey, string>> =>
+  Object.fromEntries(
+    FEATURES.flatMap(f => {
+      const alert = f.alert?.(env) ?? null;
+      return alert === null ? [] : [[f.key, alert]];
+    }),
+  );
+
 export class HomePanel extends LitElement {
   // `static properties` with `declare`d fields, and no decorators: a few properties do not need the compiler's help, and
   // a plain class field would shadow the accessor Lit defines for each (useDefineForClassFields).
@@ -229,6 +238,8 @@ export class HomePanel extends LitElement {
   // which tabs this house shows, asked of the descriptors when the answer may have changed (the store told us)
   private stale = true;
   private shown: Readonly<Partial<Record<FeatureKey, boolean>>> = {};
+  // what each section says needs a look now (`alert`, an alarm going off), or nothing: its entry glows and says it
+  private alerts: Readonly<Partial<Record<FeatureKey, string>>> = {};
   private visible: FeatureKey = 'home';
   // the room view shown: its area, or null while a section is. Then `visible` is Home, which the header and the clock line read.
   private room: string | null = null;
@@ -573,6 +584,7 @@ export class HomePanel extends LitElement {
       this.stale = false;
       const {env} = this;
       this.shown = Object.fromEntries(FEATURES.map(f => [f.key, f.available?.(env) ?? true]));
+      this.alerts = alertsOf(env);
       this.rooms = roomList(FEATURES, env, this.store.names, this.localeTag);
     }
     const before = this.viewId;
@@ -795,6 +807,8 @@ export class HomePanel extends LitElement {
               aria-controls="pane-${row.key}"
               tabindex=${stopKey === row.key ? 0 : -1}
               title=${ifDefined(dock ? t(row.title) : undefined)}
+              ?data-alert=${this.alerts[row.key] !== undefined}
+              aria-label=${ifDefined(this.alerts[row.key] && `${t(row.title)}, ${this.alerts[row.key]}`)}
               @click=${() => this.setTab(row.key)}
             >
               ${ico(row.icon, 24)}<span>${t(row.title)}</span>
@@ -825,6 +839,7 @@ export class HomePanel extends LitElement {
           tabindex=${stopKey === 'more' ? 0 : -1}
           aria-haspopup="dialog"
           title=${ifDefined(dock ? t('nav.more') : undefined)}
+          ?data-alert=${UNDER_MORE.some(f => this.alerts[f.key] !== undefined)}
           @click=${() => this.sheets.open(MORE_SHEET)}
         >
           ${ico('more', 24)}<span>${t('nav.more')}</span>
@@ -894,6 +909,8 @@ export class HomePanel extends LitElement {
   private readonly onAvailability = (): void => {
     const {env} = this;
     if (FEATURES.some(f => f.available && f.available(env) !== (this.shown[f.key] ?? true))) return this.requestFrame();
+    const alerts = alertsOf(env);
+    if (FEATURES.some(f => alerts[f.key] !== this.alerts[f.key])) return this.requestFrame();
     const rooms = roomList(FEATURES, env, this.store.names, this.localeTag);
     if (
       rooms.length !== this.rooms.length ||
