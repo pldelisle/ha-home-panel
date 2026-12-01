@@ -7,8 +7,8 @@
 export const CAMERA_SHEET = 'security.camera';
 /** A sensor's history, over the screen on every tab: its request says which sensor (`{id}`). */
 export const HISTORY_SHEET = 'security.history';
-/** A lock's sheet, drawn by this pane: the device layer names it, since its tiles ask for it wherever they are placed. */
-export {LOCK_SHEET} from '../../devices/sheets.ts';
+/** A lock's and an alarm's sheet, drawn by this pane: the device layer names it, since its tiles ask for it wherever they are placed. */
+export {ALARM_SHEET, LOCK_SHEET} from '../../devices/sheets.ts';
 
 /** The id of the camera, sensor or lock a sheet is asked to show, or undefined for any other detail: the descriptor binds it to the pane. */
 export const entityIdOf = (detail: unknown): string | undefined => {

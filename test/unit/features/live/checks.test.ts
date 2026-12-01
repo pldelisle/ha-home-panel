@@ -4,6 +4,7 @@
 import {describe, expect, test} from 'vitest';
 import {registriesOf} from '../../../../src/core/registry.ts';
 import {
+  alarmTriggered,
   BATTERY_LOW_PERCENT,
   carNotReporting,
   carUnlocked,
@@ -367,8 +368,9 @@ describe('the security digest', () => {
 });
 
 describe('the chain', () => {
-  test('is the fourteen rules in the legacy order, then the monitoring’s two', () => {
+  test('is the alarm first, then the fourteen rules in the legacy order, then the monitoring’s two', () => {
     expect(CHECKS.map(check => check.key)).toEqual([
+      'alarmTriggered',
       'hydroQuebecStale',
       'heatPumpOffline',
       'hiloGatewayOffline',
@@ -399,5 +401,30 @@ describe('the chain', () => {
     const {items, clear} = runChecks(inputs, deps);
     expect(items.map(item => item.key)).toEqual(['criticalPeak', 'carNotReporting', 'wallboxOffline']);
     expect(clear).toEqual(['Hydro-Québec updating', 'No weather alerts', 'Car locked', 'Doors closed']);
+  });
+});
+
+describe('an alarm going off', () => {
+  const alarm = house.alarms[0];
+
+  test('the test house’s disarmed alarm says nothing; a house with no alarm has no such check', () => {
+    expect(alarm.id).toBe('alarm_control_panel.house_alarm');
+    expect(alarmTriggered.run(house, deps)).toEqual({items: []});
+    expect(alarmTriggered.run({...house, alarms: []}, deps)).toBeNull();
+  });
+
+  test('a triggered alarm is a red item naming it, first in the pill', () => {
+    const inputs: LiveInputs = {...house, alarms: [{...alarm, state: 'triggered'}], weatherWarnings: 2};
+    expect(alarmTriggered.run(inputs, deps)).toEqual({
+      items: [
+        {
+          level: 'crit',
+          key: 'alarmTriggered:alarm_control_panel.house_alarm',
+          title: 'Alarm triggered: House alarm',
+          line: 'Check the house, then disarm it from Security.',
+        },
+      ],
+    });
+    expect(runChecks(inputs, deps).items[0].key).toBe('alarmTriggered:alarm_control_panel.house_alarm');
   });
 });

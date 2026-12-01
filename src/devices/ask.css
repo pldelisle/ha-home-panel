@@ -1,5 +1,6 @@
 /*
- * The code field a device's question holds when the device asks for one (ask.ts), shared by every device's tiles and sheet, which all ask.
+ * The code field a device's question holds when the device asks for one, and the keypad under it when the code is a number (ask.ts),
+ * shared by every device's tiles and sheet, which all ask.
  */
 .code {
   display: grid;
@@ -19,4 +20,31 @@
   border: 1px solid var(--line);
   background: transparent;
   color: var(--fg);
+}
+/* the keypad: three keys across, each a 56 px target (above the 44 px minimum), so a code is typed on a wall tablet with no keyboard */
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.keypad .key {
+  min-height: 56px;
+  font: inherit;
+  font-size: calc(20px * var(--tx));
+  font-weight: 600;
+  border-radius: var(--shape-control-sm);
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+.keypad .key.fn {
+  font-size: calc(14px * var(--tx));
+  font-weight: 500;
+  color: var(--fg2);
+}
+.keypad .key:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
 }
