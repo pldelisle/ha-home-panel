@@ -223,6 +223,11 @@ export const en = {
   'settings.blur.off': 'Off',
   'settings.blur.hint':
     'Live blurs what is behind each surface. Light paints a frosted copy of the wallpaper instead, which an older tablet draws more smoothly. Off is solid.',
+  // the Navigation choice under Appearance, on a tablet under Liquid Glass (ADR 0048): where the dock sits, and whether it shows the names
+  'settings.dock.title': 'Navigation',
+  'settings.dock.bottom': 'At the bottom',
+  'settings.dock.side': 'On the side',
+  'settings.dock.sideLabels': 'On the side, with names',
   'settings.version': 'Home panel v{version}',
   'settings.versionStatistics': 'Home panel v{version} · statistics refreshed every 15 minutes',
   // the configuration card: a title, a lead line, one message per kind of problem (src/core/config.ts), a footer;

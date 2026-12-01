@@ -204,6 +204,10 @@ export const fr: Record<MessageKey, string> = {
   'settings.blur.off': 'Aucun',
   'settings.blur.hint':
     "Direct floute ce qui est derrière chaque surface. Léger peint plutôt une copie givrée du fond d'écran, que les tablettes plus anciennes affichent plus fluidement. Aucun est opaque.",
+  'settings.dock.title': 'Navigation',
+  'settings.dock.bottom': 'En bas',
+  'settings.dock.side': 'Sur le côté',
+  'settings.dock.sideLabels': 'Sur le côté, avec les noms',
   'settings.version': 'Home panel v{version}',
   'settings.versionStatistics': 'Home panel v{version} · statistiques actualisées aux 15 minutes',
   'config.title': 'Vérifiez la configuration du panneau',

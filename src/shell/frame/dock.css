@@ -5,6 +5,7 @@
    fill, the one blue on its icon and a soft glow. The tablet's dock shows every section the house has, as wide as the screen allows, and scrolls sideways only on a
    screen too narrow for all of them; the phone's shows the four sections of the bar and More. A band of the wallpaper under it (`.wrap::after`) fades out what
    scrolls behind it, so no text runs into the pill (the scroll edge). Material keeps its rail and its bar (tabs.css, phone.css). The sizes are the dock tokens of tokens.css.
+   A tablet may put the dock on the side instead (`.dks`, `.dkn`, ADR 0048): the rules for that are the last block of this file.
    The pill is the recipe's surface (src/ui/styles/glass.css): a fill over one live blur, the rim and the lift; Light and Off take the fill the content layer does
    (`--hp-frost-card`, `--glass-fill`, `--glass-blur`), so nothing here blurs under them, and the buttons inside blur nothing. With glass off it is the solid card. */
 .app.tabsv.dk .wrap {
@@ -167,6 +168,106 @@
 /* a press tightens a button: the icon alone (motion.css), not the pill */
 .app.tabsv.dk .rail .rtabs .rtab:active:not([aria-selected='true']) {
   background: var(--g-inset);
+}
+/* ---- On the side (ADR 0048): `.dks` icons only, `.dkn` icons and names, on `.app` beside `.dk`; the same nav and tablist, drawn as a column. ----
+   A vertical glass pill at the left edge, centred on the screen's height and clear of the safe area; its buttons are the dock's round ones, and the named column makes each an
+   icon and the section's name in a row as high as a button. The page keeps clear of it on the left (`--dock-clear-l`), not at the bottom, and the scroll edge is not drawn. A screen
+   too short for every section scrolls the column, Home first. Only a tablet under Liquid Glass has it: the phone and Material draw the bottom bar or the rail whatever is stored. */
+/* the tokens of the side layouts (the defaults are tokens.css's): `--dock-end` is where the column ends, `--dock-clear-l` what every pane leaves on its left, `--dock-clear` is then only the page's own air under it,
+   and `--dock-rise` is how far a toast and the edit bar rise from the bottom edge: clear of it, there being no dock under them */
+.app.dks {
+  --dock-end: calc(max(var(--dock-side-edge), env(safe-area-inset-left, 0px)) + var(--dock-side-w));
+  --dock-clear-l: calc(var(--dock-end) + var(--dock-side-air));
+  --dock-clear: calc(40px + env(safe-area-inset-bottom, 0px));
+  --dock-rise: calc(var(--dock-bottom) + env(safe-area-inset-bottom, 0px));
+}
+.app.dkn {
+  --dock-end: calc(
+    max(var(--dock-side-edge), env(safe-area-inset-left, 0px)) +
+      clamp(var(--dock-side-w-labels-min), var(--dock-w, var(--dock-side-w-labels-min)), var(--dock-side-w-labels-max))
+  );
+  --dock-clear-l: calc(var(--dock-end) + var(--dock-side-air));
+  --dock-clear: calc(40px + env(safe-area-inset-bottom, 0px));
+  --dock-rise: calc(var(--dock-bottom) + env(safe-area-inset-bottom, 0px));
+}
+.app.tabsv.dks .wrap,
+.app.tabsv.dkn .wrap {
+  padding-left: var(--dock-clear-l);
+}
+.app.tabsv.dks .rail,
+.app.tabsv.dkn .rail {
+  top: calc(var(--dock-bottom) + env(safe-area-inset-top, 0px));
+  bottom: calc(var(--dock-bottom) + env(safe-area-inset-bottom, 0px));
+  left: max(var(--dock-side-edge), env(safe-area-inset-left, 0px));
+  right: auto;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  width: var(--dock-side-w);
+  max-width: none;
+  height: fit-content;
+  max-height: calc(100% - 2 * var(--dock-bottom) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  margin: auto 0;
+  border-radius: var(--dock-side-w);
+}
+.app.tabsv.dkn .rail {
+  width: max-content;
+  min-width: var(--dock-side-w-labels-min);
+  max-width: var(--dock-side-w-labels-max);
+  border-radius: calc(var(--dock-btn) / 2 + var(--dock-pad));
+}
+.app.tabsv.dks .wrap::after,
+.app.tabsv.dkn .wrap::after {
+  content: none;
+}
+.app.tabsv.dks .rail .rtabs,
+.app.tabsv.dkn .rail .rtabs {
+  flex-direction: column;
+  align-items: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-x: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-inline: 0;
+  scroll-padding-block: var(--dock-pad);
+}
+.app.tabsv.dkn .rail .rtabs {
+  align-items: stretch;
+}
+/* a row of the named column: the icon where the icon column has it, then the name, which ends in an ellipsis when it is too long (the tooltip says it whole) */
+.app.tabsv.dkn .rail .rtabs .rtab {
+  flex-direction: row;
+  align-items: center;
+  width: auto;
+  min-width: var(--dock-btn);
+  justify-content: flex-start;
+  gap: var(--dock-label-gap);
+  padding: 0 calc(var(--dock-btn) / 2) 0 calc((var(--dock-btn) - var(--dock-icon)) / 2);
+  border-radius: var(--shape-pill);
+  font: 600 calc(15px * var(--tx)) var(--f-body);
+  text-align: start;
+}
+.app.tabsv.dkn .rail .rtabs .rtab span {
+  position: static;
+  flex: 1 1 auto;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  clip-path: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app.tabsv.dkn .rail .rtabs .rtab[aria-selected='true'] {
+  font-weight: 700;
+}
+/* in edit mode the remove badge sits at the row's far end, where the icon is not (home-pane.css puts it at the top left of a round button) */
+.app.tabsv.dkn .rail .rtabs .rtab .dockrm {
+  top: 50%;
+  right: 10px;
+  left: auto;
+  margin-top: -14px;
 }
 /* up to the phone's width the page is one column, as it was */
 @media (max-width: 720px) {

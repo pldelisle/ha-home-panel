@@ -1,7 +1,17 @@
-// What a tap on a Control Center module asks of the settings: the next appearance, the text size a step names, and what an Auto switch writes.
+// What a tap on a Control Center module asks of the settings: the next appearance, the text size a step names, what an Auto switch writes, and the places the dock may sit.
 // Pattern: functional core (Bernhardt, Boundaries): the popup reads the settings and the theme in force, these decide; macOS's Control Center rule is
 // the model: a module's round icon toggles it in one tap, its Auto switch hands the choice back to the device (HIG, Toggles).
-// Must not: read a setting, the DOM or a media query, or return a value the settings do not already keep (`light`, `dark`, `auto`, a text size).
+// Must not: read a setting, the DOM or a media query, or return a value the settings do not already keep (`light`, `dark`, `auto`, a text size, a dock place).
+
+/** Where the dock sits, in the order the Navigation choice lists them: at the bottom (the default), on the side with icons only, on the side with the names. */
+export const DOCKS = ['bottom', 'side', 'side-labels'] as const;
+
+export type Dock = (typeof DOCKS)[number];
+
+/** Parse at the edge: a stored value that names one of the three places, else the bottom (ADR 0048). */
+export function parseDock(stored: string | null | undefined): Dock {
+  return DOCKS.find(dock => dock === stored) ?? 'bottom';
+}
 
 /** The text sizes a slider can stand on, with the scale (`--tx`) each gives; `auto` is not a step but the switch beside it, and follows the device. */
 export const TEXT_SCALES: ReadonlyMap<string, number> = new Map([

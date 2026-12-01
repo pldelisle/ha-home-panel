@@ -784,6 +784,19 @@
   --dock-clear: calc(var(--dock-h) + var(--dock-bottom) + 24px + env(safe-area-inset-bottom, 0px));
   --dock-edge: calc(var(--dock-h) + 2 * var(--dock-bottom) + 24px + env(safe-area-inset-bottom, 0px));
   --dock-glow: 0 0 18px rgba(80, 140, 230, 0.45);
+  /* The dock on the side (ADR 0048, `.dks` and `.dkn` on `.app`): a column at the left edge. `--dock-side-w` is the icon column (as wide as the pill is high), the named column is as wide as its
+     longest name between `--dock-side-w-labels-min` and `-max` (the shell measures it into `--dock-w`), `--dock-side-edge` is the gap at the screen's edge and `--dock-side-air` the air beside the column,
+     `--dock-label-gap` the space between an icon and its name. `--dock-clear-l` is what every pane leaves on its left (nothing at the bottom, where `--dock-clear` is what it leaves under it); `.dks` and `.dkn` give them their values
+     for the side layouts (src/shell/frame/dock.css, which is the frame's and not the kit's). src/shell/appearance-rules.ts (`dockInset`) holds the same sizes, and a test holds them to these. */
+  --dock-side-w: var(--dock-h);
+  --dock-side-w-labels-min: calc(188px * var(--dock-scale));
+  --dock-side-w-labels-max: calc(264px * var(--dock-scale));
+  --dock-side-edge: 20px;
+  --dock-side-air: 24px;
+  --dock-label-gap: calc(12px * var(--dock-scale));
+  --dock-clear-l: 0px;
+  /* how far above the bottom edge a toast and the edit bar rise: over the bottom dock, or clear of the edge when the dock is on the side */
+  --dock-rise: calc(var(--dock-bottom) + var(--dock-h) + 12px + env(safe-area-inset-bottom, 0px));
 }
 .app.cp {
   --dock-h: calc(62px * var(--dock-scale));

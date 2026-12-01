@@ -169,7 +169,14 @@ describe.each([
   ],
   ['chart', 'chart.', ['src/ui/'], []],
   ['ranges', 'range.', ['src/ui/'], []],
-  ['settings', 'settings.', ['src/shell/'], []],
+  // the Navigation choice (spec 40, C18) is new words, not moved ones: the catalogs' own test covers their French
+  [
+    'settings',
+    'settings.',
+    ['src/shell/'],
+    [],
+    ['settings.dock.title', 'settings.dock.bottom', 'settings.dock.side', 'settings.dock.sideLabels'],
+  ],
   ['rooms', 'room.', ['src/core/i18n/'], [], ['room.back']],
 ])('the %s move', (move, prefix, folders, extra, except = []) => {
   const moved = read(move);

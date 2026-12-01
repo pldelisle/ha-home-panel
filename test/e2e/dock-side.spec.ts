@@ -1,0 +1,558 @@
+// The dock on the side (spec 40, ticket C18, ADR 0048): a per-screen setting (`home-panel-dock`: `bottom`, `side` or `side-labels`) puts the dock where it is today, at the bottom, or in a column at the
+// left edge, with icons alone or with the section's name. Driven as a person drives it (the Settings popup, the buttons, the keys, the pointer) and read back as boxes, roles, attributes and the setting kept.
+// What is checked: each layout in its place, the page clear of it, its keys and its names, edit mode in the side layouts, the sheet over it, the phone that keeps its bottom bar whatever is stored, Material that keeps
+// its rail, the wide layout that measures the pane, and the Navigation choice in the popup. The baselines of both side layouts (tablet, light and dark, English and French) are recorded once, at 3.0.0.
+import {test, expect, tabletOnly, phoneOnly, fontsLoaded, type House} from './fixtures';
+import {AFTERNOON, FULL_CFG, TABLET_TABS, VIEWPORTS} from './houses';
+import {openSubmenu} from './settings-controls';
+
+test.beforeEach(({house}) => fontsLoaded(house));
+
+const rail = (house: House) => house.root().locator('#rail');
+const app = (house: House) => house.root().locator('#app');
+const tabs = (house: House) => rail(house).locator('.rtab[data-tab]:visible');
+const tab = (house: House, key: string) => house.root().locator(`#tab-${key}`);
+const stored = (house: House, key: string) => house.page.evaluate(k => localStorage.getItem(k), key);
+const box = (house: House, selector: string) =>
+  house
+    .root()
+    .locator(selector)
+    .first()
+    .evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height};
+    });
+/** the dock's buttons that are on screen, as the keys of the sections they open, in order */
+const keys = (house: House) => tabs(house).evaluateAll(els => els.map(el => el.getAttribute('data-tab')!));
+const topAt = (house: House, x: number, y: number) =>
+  house.root().evaluate(
+    (host, [x, y]) => {
+      let top: Element | null = host.shadowRoot!.elementFromPoint(x, y);
+      for (;;) {
+        const inner: Element | null | undefined = top?.shadowRoot?.elementFromPoint(x, y);
+        if (!inner || inner === top) break;
+        top = inner;
+      }
+      return {inDock: !!top?.closest('#rail')};
+    },
+    [x, y] as const,
+  );
+const edit = async (house: House) => {
+  await house.root().locator('#gear').click();
+  await house.root().locator('[data-edit]').click();
+  await expect(house.root().getByRole('toolbar', {name: 'Edit this page'})).toBeVisible();
+};
+const centre = async (house: House, key: string) => {
+  const b = (await tab(house, key).boundingBox())!;
+  return {x: b.x + b.width / 2, y: b.y + b.height / 2};
+};
+const drag = async (house: House, from: string, to: string) => {
+  const a = await centre(house, from);
+  const b = await centre(house, to);
+  await house.page.mouse.move(a.x, a.y);
+  await house.page.mouse.down();
+  await house.page.mouse.move(b.x, b.y, {steps: 4});
+  await house.page.mouse.up();
+  await house.clock.runFor(100);
+};
+
+test.describe('the dock on the side, icons only', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true, dock: 'side'}});
+
+  test('is a vertical glass pill at the left edge, centred on the height, of the dock’s own round buttons', async ({
+    house,
+  }) => {
+    tabletOnly();
+    await expect(app(house)).toHaveClass(/\bdks\b/);
+    await expect(rail(house)).toHaveJSProperty('localName', 'nav');
+    const p = await box(house, '#rail');
+    const height = house.page.viewportSize()!.height;
+    expect(p.left).toBe(20);
+    expect(p.width).toBe(64);
+    expect(Math.abs((p.top + p.bottom) / 2 - height / 2)).toBeLessThanOrEqual(1);
+    expect(await rail(house).evaluate(el => getComputedStyle(el).position)).toBe('fixed');
+    expect(await rail(house).evaluate(el => getComputedStyle(el).backdropFilter)).not.toBe('none');
+    const buttons = await tabs(house).evaluateAll(els =>
+      els.map(el => {
+        const r = el.getBoundingClientRect();
+        const label = el.querySelector('span')!.getBoundingClientRect();
+        return {
+          w: r.width,
+          h: r.height,
+          radius: getComputedStyle(el).borderTopLeftRadius,
+          label: Math.max(label.width, label.height),
+        };
+      }),
+    );
+    expect(buttons.length).toBeGreaterThanOrEqual(9);
+    for (const b of buttons) expect(b).toEqual({w: 50, h: 50, radius: '50%', label: 1});
+    // one column: every button above the next
+    const tops = await tabs(house).evaluateAll(els => els.map(el => el.getBoundingClientRect().top));
+    expect([...tops].sort((a, b) => a - b)).toEqual(tops);
+    expect(new Set(await tabs(house).evaluateAll(els => els.map(el => el.getBoundingClientRect().left))).size).toBe(1);
+  });
+
+  test('keeps the names and the tooltips of the bottom dock, and the open one its fill', async ({house}) => {
+    tabletOnly();
+    for (const [name, key] of [
+      ['Home', 'home'],
+      ['Lights', 'lights'],
+      ['Automations', 'auto'],
+    ] as const) {
+      const button = house.root().getByRole('tab', {name, exact: true});
+      await expect(button).toHaveAttribute('data-tab', key);
+      await expect(button).toHaveAttribute('title', name);
+    }
+    await expect(tab(house, 'home')).toHaveAttribute('aria-selected', 'true');
+    expect(await tab(house, 'home').evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+  });
+
+  test('the page is clear of it on the left, not at the bottom, and the scroll edge is not drawn', async ({house}) => {
+    tabletOnly();
+    const p = await box(house, '#rail');
+    const pane = await box(house, '#pane-home');
+    expect(pane.left).toBeGreaterThanOrEqual(p.right + 24);
+    const edge = await house
+      .root()
+      .locator('.wrap')
+      .evaluate(el => {
+        const style = getComputedStyle(el, '::after');
+        return {content: style.content, bottom: parseFloat(getComputedStyle(el).paddingBottom)};
+      });
+    expect(edge.content).toBe('none');
+    // what ends the page at the bottom is the page's own air, not the bottom dock's height
+    expect(edge.bottom).toBeLessThan(64);
+    const header = await box(house, '.head');
+    expect(header.left).toBeGreaterThanOrEqual(p.right);
+    // and nothing is under the pill
+    const row = await house
+      .root()
+      .locator('#hhome > *:visible')
+      .evaluateAll(els => Math.min(...els.map(el => el.getBoundingClientRect().left)));
+    expect(row).toBeGreaterThanOrEqual(p.right);
+  });
+
+  test('is one tab stop with a vertical orientation; Up, Down, Left, Right, Home and End move focus, and Enter opens', async ({
+    house,
+  }) => {
+    tabletOnly();
+    const list = rail(house).getByRole('tablist');
+    await expect(list).toHaveAttribute('aria-orientation', 'vertical');
+    expect(await tabs(house).evaluateAll(els => els.filter(el => el.getAttribute('tabindex') === '0').length)).toBe(1);
+    const order = await keys(house);
+    await tab(house, 'home').focus();
+    await house.page.keyboard.press('ArrowDown');
+    await expect(tab(house, order[1])).toBeFocused();
+    await house.page.keyboard.press('ArrowDown');
+    await expect(tab(house, order[2])).toBeFocused();
+    await house.page.keyboard.press('ArrowUp');
+    await expect(tab(house, order[1])).toBeFocused();
+    await house.page.keyboard.press('ArrowRight');
+    await expect(tab(house, order[2])).toBeFocused();
+    await house.page.keyboard.press('ArrowLeft');
+    await expect(tab(house, order[1])).toBeFocused();
+    // the Rooms entry ends the column
+    await house.page.keyboard.press('End');
+    await expect(rail(house).locator('#roomstab')).toBeFocused();
+    await house.page.keyboard.press('Home');
+    await expect(tab(house, 'home')).toBeFocused();
+    await house.page.keyboard.press('ArrowUp');
+    await expect(rail(house).locator('#roomstab')).toBeFocused();
+    await house.page.keyboard.press('Home');
+    await house.page.keyboard.press('ArrowDown');
+    await house.page.keyboard.press('Enter');
+    await expect(tab(house, order[1])).toHaveAttribute('aria-selected', 'true');
+    await expect(house.root().locator(`#pane-${order[1]}`)).toBeVisible();
+  });
+
+  test('a click opens a section, and the bottom dock’s own keys (Up and Down are no longer the page’s) are not left behind', async ({
+    house,
+  }) => {
+    tabletOnly();
+    await tab(house, 'climate').click();
+    await expect(house.root().locator('#pane-climate')).toBeVisible();
+    await expect(tab(house, 'climate')).toHaveAttribute('aria-selected', 'true');
+    expect(await keys(house)).toEqual(TABLET_TABS);
+  });
+
+  test('scrolls vertically, Home first, when the screen is too short for every section', async ({house}) => {
+    tabletOnly();
+    await house.page.setViewportSize({width: 1180, height: 400});
+    const list = rail(house).locator('.rtabs');
+    const p = await box(house, '#rail');
+    expect(p.top).toBeGreaterThanOrEqual(0);
+    expect(p.bottom).toBeLessThanOrEqual(400);
+    expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+    expect(await list.evaluate(el => getComputedStyle(el).overflowY)).toBe('auto');
+    expect((await keys(house))[0]).toBe('home');
+    expect((await box(house, '#tab-home')).top).toBeGreaterThanOrEqual(p.top);
+    // the last section is reached by the keyboard and scrolled to
+    await tab(house, 'home').focus();
+    await house.page.keyboard.press('End');
+    await expect(rail(house).locator('#roomstab')).toBeFocused();
+    const b = await box(house, '#roomstab');
+    expect(b.bottom).toBeLessThanOrEqual(p.bottom);
+    expect(b.top).toBeGreaterThanOrEqual(p.top);
+  });
+
+  test('is under a sheet: the sheet covers it, as it covers the bottom dock', async ({house}) => {
+    tabletOnly();
+    const p = await box(house, '#rail');
+    // a point of the pill near its top, which is a button
+    const top = [(p.left + p.right) / 2, p.top + 30] as const;
+    expect((await topAt(house, ...top)).inDock).toBe(true);
+    await house.root().locator('#rail #roomstab').click();
+    await expect(house.root().locator('hp-rooms-sheet .sheet')).toBeVisible();
+    expect((await topAt(house, ...top)).inDock).toBe(false);
+  });
+
+  test('a toast rises from the bottom edge, there being no dock under it', async ({house}) => {
+    tabletOnly();
+    const rise = await app(house).evaluate(el => {
+      const probe = document.createElement('i');
+      probe.style.cssText = 'position:absolute;visibility:hidden;height:var(--dock-rise)';
+      el.append(probe);
+      const px = probe.getBoundingClientRect().height;
+      probe.remove();
+      return px;
+    });
+    // the dock is not under it: the clear of the edge, where the bottom dock's is 96 and more
+    expect(rise).toBe(20);
+    const toast = await house
+      .root()
+      .locator('hp-toast')
+      .evaluate(el => getComputedStyle(el.shadowRoot!.querySelector('.toast')!).bottom);
+    expect(parseFloat(toast)).toBe(20);
+  });
+
+  test.describe('in edit mode', () => {
+    test('the buttons are arranged along the vertical axis: a drag down puts a section after the next', async ({
+      house,
+    }) => {
+      tabletOnly();
+      await edit(house);
+      const before = await keys(house);
+      await drag(house, before[1], before[3]);
+      expect(await keys(house)).toEqual([before[0], before[2], before[3], before[1], ...before.slice(4)]);
+      const save = house.ws.filter(m => m.type === 'frontend/set_system_data').at(-1) as {
+        value: {dock: {order: string[]}};
+      };
+      expect(save.value.dock.order.slice(0, 4)).toEqual([before[0], before[2], before[3], before[1]]);
+    });
+
+    test('Up and Down move a focused button, focus stays on it, and Home cannot be passed', async ({house}) => {
+      tabletOnly();
+      await edit(house);
+      const before = await keys(house);
+      await tab(house, before[1]).focus();
+      await house.page.keyboard.press('ArrowDown');
+      expect(await keys(house)).toEqual([before[0], before[2], before[1], ...before.slice(3)]);
+      await expect(tab(house, before[1])).toBeFocused();
+      await house.page.keyboard.press('ArrowUp');
+      expect(await keys(house)).toEqual(before);
+      await house.page.keyboard.press('ArrowUp');
+      expect(await keys(house)).toEqual(before);
+    });
+
+    test('the edit bar stays at the bottom of the screen, centred in the room the dock leaves', async ({house}) => {
+      tabletOnly();
+      await edit(house);
+      const bar = await box(house, '.editbar');
+      const p = await box(house, '#rail');
+      const size = house.page.viewportSize()!;
+      expect(size.height - bar.bottom).toBeLessThanOrEqual(24);
+      expect(size.height - bar.bottom).toBeGreaterThanOrEqual(16);
+      expect(bar.left).toBeGreaterThan(p.right);
+      const free = [p.right + 24, size.width];
+      expect(Math.abs((bar.left + bar.right) / 2 - (free[0] + free[1]) / 2)).toBeLessThanOrEqual(2);
+    });
+  });
+});
+
+test.describe('the dock on the side, with names', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true, dock: 'side-labels'}});
+
+  test('is the same column with each row an icon and the section’s name, as high as a button', async ({house}) => {
+    tabletOnly();
+    await expect(app(house)).toHaveClass(/\bdkn\b/);
+    const p = await box(house, '#rail');
+    expect(p.left).toBe(20);
+    expect(p.width).toBeGreaterThan(64);
+    const rows = await tabs(house).evaluateAll(els =>
+      els.map(el => {
+        const r = el.getBoundingClientRect();
+        const label = el.querySelector('span')!;
+        const l = label.getBoundingClientRect();
+        const icon = el.querySelector('svg')!.getBoundingClientRect();
+        return {
+          h: r.height,
+          shown: l.width > 20 && l.height > 8,
+          labelAfterIcon: l.left >= icon.right,
+          clipped: label.scrollWidth > label.clientWidth,
+          text: label.textContent,
+          name: el.getAttribute('title'),
+        };
+      }),
+    );
+    for (const row of rows) {
+      expect(row.h).toBe(50);
+      expect(row.shown).toBe(true);
+      expect(row.labelAfterIcon).toBe(true);
+      expect(row.clipped).toBe(false);
+      expect(row.name).toBe(row.text);
+    }
+    expect(rows.map(r => r.text)).toContain('Automations');
+    await expect(rail(house).getByRole('tablist')).toHaveAttribute('aria-orientation', 'vertical');
+  });
+
+  test('the open section has the dock’s selection fill and its one blue', async ({house}) => {
+    tabletOnly();
+    const style = (key: string) =>
+      tab(house, key).evaluate(el => ({bg: getComputedStyle(el).backgroundColor, fg: getComputedStyle(el).color}));
+    const open = await style('home');
+    const other = await style('lights');
+    expect(open.bg).not.toBe('rgba(0, 0, 0, 0)');
+    expect(other.bg).toBe('rgba(0, 0, 0, 0)');
+    expect(open.fg).not.toBe(other.fg);
+    // the same fill and blue as the icon-only dock draws
+    await house.page.evaluate(() => localStorage.setItem('home-panel-dock', 'side'));
+    await house.page.reload();
+    await expect(rail(house)).toBeVisible();
+    expect(await style('home')).toEqual(open);
+  });
+
+  test('the page is clear of the wider column', async ({house}) => {
+    tabletOnly();
+    const p = await box(house, '#rail');
+    const pane = await box(house, '#pane-home');
+    expect(pane.left).toBeGreaterThanOrEqual(p.right + 24);
+    await expect(app(house)).toHaveCSS('--dock-w', `${Math.ceil(p.width)}px`);
+  });
+
+  test('a name that is too long ends with an ellipsis and keeps its tooltip', async ({house}) => {
+    tabletOnly();
+    await app(house).evaluate(el => {
+      el.style.setProperty('--dock-side-w-labels-min', '120px');
+      el.style.setProperty('--dock-side-w-labels-max', '120px');
+    });
+    const p = await box(house, '#rail');
+    expect(p.width).toBeLessThanOrEqual(120);
+    const label = tab(house, 'auto').locator('span');
+    expect(await label.evaluate(el => getComputedStyle(el).textOverflow)).toBe('ellipsis');
+    expect(await label.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+    await expect(tab(house, 'auto')).toHaveAttribute('title', 'Automations');
+  });
+
+  test('navigates by click and by Up and Down', async ({house}) => {
+    tabletOnly();
+    await tab(house, 'energy').click();
+    await expect(house.root().locator('#pane-energy')).toBeVisible();
+    await tab(house, 'energy').focus();
+    await house.page.keyboard.press('ArrowUp');
+    await expect(tab(house, 'car')).toBeFocused();
+    await house.page.keyboard.press('Enter');
+    await expect(house.root().locator('#pane-car')).toBeVisible();
+    await expect(tab(house, 'car')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('in edit mode a row is dragged and moved by the keys, and the badge is at the row’s far end', async ({
+    house,
+  }) => {
+    tabletOnly();
+    await edit(house);
+    const before = await keys(house);
+    await drag(house, before[1], before[2]);
+    expect(await keys(house)).toEqual([before[0], before[2], before[1], ...before.slice(3)]);
+    await tab(house, before[1]).focus();
+    await house.page.keyboard.press('ArrowDown');
+    expect(await keys(house)).toEqual([before[0], before[2], before[3], before[1], ...before.slice(4)]);
+    const row = await box(house, '#tab-lights');
+    const badge = await box(house, '#tab-lights .dockrm');
+    expect(badge.left).toBeGreaterThan(row.left + row.width / 2);
+  });
+
+  test('the edit bar is centred in the room beside the column', async ({house}) => {
+    tabletOnly();
+    await edit(house);
+    const bar = await box(house, '.editbar');
+    const p = await box(house, '#rail');
+    const size = house.page.viewportSize()!;
+    expect(bar.left).toBeGreaterThan(p.right);
+    expect(Math.abs((bar.left + bar.right) / 2 - (p.right + 24 + size.width) / 2)).toBeLessThanOrEqual(2);
+  });
+});
+
+test.describe('the names in French', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true, dock: 'side-labels', lang: 'fr'}});
+
+  test('are not clipped, in the longest of them', async ({house}) => {
+    tabletOnly();
+    const rows = await tabs(house).evaluateAll(els =>
+      els.map(el => {
+        const label = el.querySelector('span')!;
+        return {text: label.textContent, clipped: label.scrollWidth > label.clientWidth};
+      }),
+    );
+    expect(rows.map(r => r.text)).toContain('Automatisations');
+    for (const row of rows) expect(row.clipped, row.text ?? '').toBe(false);
+  });
+});
+
+test.describe('the phone', () => {
+  for (const dock of ['side', 'side-labels']) {
+    test.describe(dock, () => {
+      test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true, dock}});
+
+      test(`keeps its bottom bar with \`${dock}\` stored, and the stored choice stays for a tablet`, async ({
+        house,
+      }) => {
+        phoneOnly();
+        await expect(app(house)).not.toHaveClass(/\bdks\b|\bdkn\b/);
+        const p = await box(house, '#rail');
+        const size = house.page.viewportSize()!;
+        expect(p.width).toBeGreaterThan(size.width - 40);
+        expect(Math.round(size.height - p.bottom)).toBe(12);
+        await expect(rail(house).getByRole('tablist')).toHaveAttribute('aria-orientation', 'horizontal');
+        expect(await stored(house, 'home-panel-dock')).toBe(dock);
+        // the swipe between sections is unchanged
+        const pane = (await house.root().locator('#pane-home').boundingBox())!;
+        await house.page.mouse.move(pane.x + pane.width - 2, 420);
+        await house.page.mouse.down();
+        await house.page.mouse.move(pane.x + pane.width - 122, 420, {steps: 10});
+        await house.page.mouse.up();
+        await expect(tab(house, 'lights')).toHaveAttribute('aria-selected', 'true');
+      });
+    });
+  }
+
+  test.describe('and the page keeps the phone’s clear', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true, dock: 'side'}});
+
+    test('no inset on the left', async ({house}) => {
+      phoneOnly();
+      const pane = await box(house, '#pane-home');
+      expect(pane.left).toBeLessThanOrEqual(20);
+    });
+  });
+});
+
+test.describe('Material keeps its rail', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, design: 'material', dock: 'side-labels'}});
+
+  test('whatever is stored for the dock', async ({house}) => {
+    tabletOnly();
+    await expect(app(house)).not.toHaveClass(/\bdk\b|\bdks\b|\bdkn\b/);
+    await expect(rail(house).getByRole('tablist')).toHaveAttribute('aria-orientation', 'vertical');
+  });
+});
+
+test.describe('the wide layout measures the pane', () => {
+  const wide = (house: House) => app(house).evaluate(el => el.classList.contains('wide'));
+  const panelWidth = (house: House, px: number) =>
+    house.page.evaluate(width => {
+      (document.querySelector('home-panel') as HTMLElement).style.width = `${width}px`;
+    }, px);
+
+  test.describe('with the dock at the bottom', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
+
+    test('a panel of 1600 px is wide', async ({house}) => {
+      tabletOnly();
+      await house.page.setViewportSize(VIEWPORTS.wide);
+      expect(await wide(house)).toBe(true);
+    });
+  });
+
+  test.describe('with the dock on the side', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true, dock: 'side'}});
+
+    test('the column’s width is taken before the 1500 px, and the hysteresis still holds', async ({house}) => {
+      tabletOnly();
+      await house.page.setViewportSize(VIEWPORTS.wide);
+      // 1600 less the column, the edge and the air (108) is 1492 of pane: not wide
+      expect(await wide(house)).toBe(false);
+      await panelWidth(house, 1608);
+      await expect.poll(() => wide(house)).toBe(true);
+      // the pane leaves the wide layout under 1480 px, so the panel does under 1588
+      await panelWidth(house, 1590);
+      expect(await wide(house)).toBe(true);
+      await panelWidth(house, 1580);
+      await expect.poll(() => wide(house)).toBe(false);
+      await panelWidth(house, 1600);
+      expect(await wide(house)).toBe(false);
+    });
+  });
+});
+
+test.describe('the Navigation choice in the settings', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
+  const popup = (house: House) => house.root().locator('hp-settings-popup');
+  const option = (house: House, value: string) => popup(house).locator(`[data-dock-set="${value}"]`);
+
+  test('is under Appearance with its three options, At the bottom chosen', async ({house}) => {
+    tabletOnly();
+    await openSubmenu(house, 'appearance');
+    const group = popup(house).getByRole('group', {name: 'Navigation'});
+    await expect(group).toBeVisible();
+    await expect(group.getByRole('button')).toHaveText(['At the bottom', 'On the side', 'On the side, with names']);
+    await expect(option(house, 'bottom')).toHaveAttribute('aria-pressed', 'true');
+    await expect(option(house, 'side')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('a choice moves the dock at once and is kept for this screen', async ({house}) => {
+    tabletOnly();
+    await openSubmenu(house, 'appearance');
+    await option(house, 'side').dispatchEvent('click');
+    await expect(app(house)).toHaveClass(/\bdks\b/);
+    expect(await stored(house, 'home-panel-dock')).toBe('side');
+    await expect(option(house, 'side')).toHaveAttribute('aria-pressed', 'true');
+    await option(house, 'side-labels').dispatchEvent('click');
+    await expect(app(house)).toHaveClass(/\bdkn\b/);
+    expect(await stored(house, 'home-panel-dock')).toBe('side-labels');
+    const p = await box(house, '#rail');
+    expect(p.left).toBe(20);
+    await option(house, 'bottom').dispatchEvent('click');
+    await expect(app(house)).not.toHaveClass(/\bdks\b|\bdkn\b/);
+    expect((await box(house, '#rail')).bottom).toBeGreaterThan(700);
+    await house.page.reload();
+    await expect(rail(house)).toBeVisible();
+    expect(await stored(house, 'home-panel-dock')).toBe('bottom');
+  });
+
+  test('a stored choice comes back after a reload', async ({house}) => {
+    tabletOnly();
+    await house.page.evaluate(() => localStorage.setItem('home-panel-dock', 'side'));
+    await house.page.reload();
+    await expect(rail(house)).toBeVisible();
+    await expect(app(house)).toHaveClass(/\bdks\b/);
+    await openSubmenu(house, 'appearance');
+    await expect(option(house, 'side')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('is not drawn on a phone, which keeps its bar', async ({house}) => {
+    phoneOnly();
+    await openSubmenu(house, 'appearance');
+    await expect(popup(house).locator('[data-dock-set]')).toHaveCount(0);
+  });
+
+  test.describe('under Material', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, design: 'material'}});
+
+    test('is not drawn: Material keeps its rail', async ({house}) => {
+      tabletOnly();
+      await openSubmenu(house, 'appearance');
+      await expect(popup(house).locator('[data-dock-set]')).toHaveCount(0);
+    });
+  });
+
+  test.describe('in French', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true, lang: 'fr'}});
+
+    test('the choice is named in Québec French', async ({house}) => {
+      tabletOnly();
+      await openSubmenu(house, 'appearance');
+      const group = popup(house).getByRole('group', {name: 'Navigation'});
+      await expect(group.getByRole('button')).toHaveText(['En bas', 'Sur le côté', 'Sur le côté, avec les noms']);
+    });
+  });
+});

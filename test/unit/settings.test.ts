@@ -30,6 +30,7 @@ const DEFAULTS = {
   design: 'apple',
   seed: 'house',
   blur: 'live',
+  dock: 'bottom',
 };
 
 describe('reading', () => {
@@ -55,6 +56,7 @@ describe('reading', () => {
       'home-panel-design': 'material',
       'home-panel-seed': 'meadow',
       'home-panel-blur': 'light',
+      'home-panel-dock': 'side-labels',
     });
     expect(createSettings(storage).get()).toEqual({
       theme: 'dark',
@@ -66,6 +68,7 @@ describe('reading', () => {
       design: 'material',
       seed: 'meadow',
       blur: 'light',
+      dock: 'side-labels',
     });
   });
 
@@ -116,6 +119,24 @@ describe('reading', () => {
     expect(createSettings(mapStorage({'home-panel-blur': 'off'}).storage).get().blur).toBe('off');
     for (const junk of ['', 'Light', 'heavy', 'true'])
       expect(createSettings(mapStorage({'home-panel-blur': junk}).storage).get().blur).toBe('live');
+  });
+
+  test('the dock is at the bottom unless the stored value names one of the two sides', () => {
+    expect(createSettings(mapStorage().storage).get().dock).toBe('bottom');
+    for (const dock of ['bottom', 'side', 'side-labels'])
+      expect(createSettings(mapStorage({'home-panel-dock': dock}).storage).get().dock).toBe(dock);
+    for (const junk of ['', 'Side', 'left', 'right', 'top', 'side labels', 'true'])
+      expect(createSettings(mapStorage({'home-panel-dock': junk}).storage).get().dock).toBe('bottom');
+    expect(createSettings(throwing).get().dock).toBe('bottom');
+  });
+
+  test('the dock is written under its own key, and the retired sidebar key does not stand in for it', () => {
+    const {map, storage} = mapStorage({'home-panel-sidebar': 'open'});
+    const settings = createSettings(storage);
+    expect(settings.get().dock).toBe('bottom');
+    settings.set('dock', 'side');
+    expect(map.get('home-panel-dock')).toBe('side');
+    expect(map.get('home-panel-sidebar')).toBe('open');
   });
 
   test('the blur is written under its own key', () => {
@@ -175,6 +196,7 @@ describe('writing', () => {
       design: 'apple',
       seed: 'house',
       blur: 'live',
+      dock: 'bottom',
     });
   });
 

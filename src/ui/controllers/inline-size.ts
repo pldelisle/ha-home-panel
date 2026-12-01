@@ -1,5 +1,6 @@
 // A reactive controller for the inline size of its host: `atLeast` is whether the host is wide, from `enterPx` and until it is narrower than `leavePx`, and the host updates when the answer changes.
-// The two are apart so that a width that hovers at the line does not flip the answer back and forth.
+// The two are apart so that a width that hovers at the line does not flip the answer back and forth. The shell may name a room the page gives up on the left (the side dock's, `isAtLeast(inset)`):
+// the answer is then about the pane, which is what is left of the host's width, and the hysteresis holds for it.
 // Pattern: Lit reactive controller (Lit docs, Reactive Controllers) over a ResizeObserver (MDN), in the form of `MediaQueryController` beside it, but measuring the element, not the window:
 // Home Assistant's sidebar takes room from the panel without the window moving, and a media query would not hear of it.
 // Must not: observe anything but its host, tell the host of a width that changes without the answer changing, or touch the host's DOM.
@@ -8,6 +9,8 @@ import type {ReactiveController, ReactiveControllerHost} from 'lit';
 export class InlineSizeController implements ReactiveController {
   private observer: ResizeObserver | undefined;
   private matched = false;
+  private width = 0;
+  private inset = 0;
 
   constructor(
     private readonly host: ReactiveControllerHost & HTMLElement,
@@ -22,13 +25,26 @@ export class InlineSizeController implements ReactiveController {
     return this.matched;
   }
 
+  /** Whether the pane is wide when `inset` pixels of the host's width are taken by something beside it, at the width last measured; the room is kept for the next resize. Tells nobody: the caller is drawing. */
+  isAtLeast(inset: number): boolean {
+    this.inset = inset;
+    this.matched = this.decide();
+    return this.matched;
+  }
+
+  private decide(): boolean {
+    const room = this.width - this.inset;
+    return this.matched ? room >= this.leavePx : room >= this.enterPx;
+  }
+
   private readonly onResize = (entries: ResizeObserverEntry[]): void => {
     const entry = entries[entries.length - 1];
     if (entry) this.update(entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width);
   };
 
   private update(width: number): void {
-    const next = this.matched ? width >= this.leavePx : width >= this.enterPx;
+    this.width = width;
+    const next = this.decide();
     if (next === this.matched) return;
     this.matched = next;
     this.host.requestUpdate();
@@ -36,7 +52,8 @@ export class InlineSizeController implements ReactiveController {
 
   hostConnected(): void {
     // measured at once, so the first draw is right; the observer then tells of every later change
-    this.matched = this.host.getBoundingClientRect().width >= this.enterPx;
+    this.width = this.host.getBoundingClientRect().width;
+    this.matched = this.width - this.inset >= this.enterPx;
     if (typeof ResizeObserver === 'undefined') return;
     this.observer = new ResizeObserver(this.onResize);
     this.observer.observe(this.host);
