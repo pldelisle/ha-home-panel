@@ -131,6 +131,8 @@ The maintainer:
 
 - The dock's order and hidden list are `dock` in the system data; `dockRows(features, pages, dock) → rows` (pure, shell) replaces the registry's order for the dock, the phone's four and its More sheet. Home is always first and cannot be hidden. On the phone the first four shown are the bar and the rest go under More, so the order also chooses the bar.
 - In edit mode the dock's buttons are draggable with the same controller, each with a remove badge, and a **+** button at its end adds a page. A hidden section's tab is not reachable; if the `tab` setting names one, the shell shows Home (the `visibleTab` rule).
+- Changes of the dock (a move, a hiding, a return) join the same Undo stack as the layouts' changes; Undo saves the dock as it was before the change, whole.
+- On a phone the More sheet's tiles also carry the remove badge in edit mode (and Delete), so a section under More is hidden without first being brought into the bar. Dragging tiles within More is not part of this spec: the order is chosen by dragging the bar's buttons, or on a tablet.
 - A **custom page** is `{id, name, icon}` in `pages` and a layout under `page:<id>`. The id is a short random string made once, never the name. Its dock button shows its icon, and its name is the accessible name and the pane header's title. Name: 1 to 24 characters, trimmed. Icon: one of the kit's icons, chosen from a grid. The same dialog renames it; Delete asks first and removes the page and its layouts in one save.
 - A custom page's default layout is empty; an empty page shows one line and an Add button to admins, and the line alone to others.
 - The `tab` setting holds `page:<id>` for a custom page, as it holds `room:<area_id>` for a room.
