@@ -1,4 +1,4 @@
-// The registry of the panel's subjects, in rail order: the rail, the dock, the phone's bar and the panes are drawn from it (Devices has no tab yet: its `available` says no).
+// The registry of the panel's subjects, in rail order: the rail, the dock, the phone's bar and the panes are drawn from it (Devices has a tab only while some device has no other home: its `available` says when).
 // Pattern: registry (Fowler, Patterns of Enterprise Application Architecture, Registry) of plug-ins (Plugin): adding a
 // subject is one folder and one line here; every subject is a feature's own descriptor since the Automations move (#273).
 // The dock (ADR 0043) is a third drawing of the same rows, in the same order: Home first.

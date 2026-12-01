@@ -15,15 +15,16 @@ import {energyFeature} from '../../src/features/energy/index.ts';
 import {mediaFeature} from '../../src/features/media/index.ts';
 import {securityFeature} from '../../src/features/security/index.ts';
 import {weatherFeature} from '../../src/features/weather/index.ts';
+import * as bare from '../houses/bare.mjs';
 import * as full from '../houses/full.mjs';
 import {FULL_CFG} from '../e2e/houses.ts';
-import {fakeHass} from './fake-hass.ts';
+import {entity, fakeHass} from './fake-hass.ts';
 import {FEATURES, UNDER_MORE, isFeatureKey, visibleTab} from '../../src/shell/features.ts';
 import {roomList} from '../../src/shell/rooms.ts';
 import {FR_MAP} from '../../src/i18n/fr.js';
 
 describe('the registry', () => {
-  test('lists the eleven subjects in rail order: the ten tabs, and Devices after Media, which has no tab yet', () => {
+  test('lists the eleven subjects in rail order: the ten tabs, and Devices after Media, which has a tab only for a device with no room', () => {
     expect(FEATURES.map(f => f.key)).toEqual([
       'home',
       'lights',
@@ -37,7 +38,6 @@ describe('the registry', () => {
       'cams',
       'auto',
     ]);
-    expect(devicesFeature.available?.({} as never)).toBe(false);
   });
 
   test('puts Home, Lights, Climate and Car on the phone bar and the rest under More', () => {
@@ -400,7 +400,10 @@ describe('the Security part of a room view', () => {
 describe('the Devices part of a room view', () => {
   const env = (house?: ReturnType<typeof fakeHass.fromHouse>) => {
     const store = createStore({defaultTimeZone: 'America/Toronto', resolve: resolveConfig});
-    if (house) store.setHass(house);
+    if (house) {
+      store.setPanelConfig(FULL_CFG);
+      store.setHass(house);
+    }
     return {store, sheetOpen: () => false, sheetDetail: () => undefined, room: null, rooms: [], roomCards: false};
   };
 
@@ -426,6 +429,30 @@ describe('the Devices part of a room view', () => {
       'devices.calendar',
       'devices.battery',
     ]);
+  });
+
+  test('its tab shows only while a device has no other home: none in the test house, the bare house or before the house answers', () => {
+    expect(devicesFeature.available?.(env())).toBe(false);
+    expect(devicesFeature.available?.(env(fakeHass.fromHouse(full)))).toBe(false);
+    expect(devicesFeature.available?.(env(fakeHass.fromHouse(bare)))).toBe(false);
+  });
+
+  test('a plug, a blind or a vacuum with no area brings the tab; a lock, a calendar, a battery or a helper with no area does not', () => {
+    const house = fakeHass.fromHouse(full);
+    const withState = (id: string, state: string, attributes: Record<string, unknown> = {}) =>
+      fakeHass({
+        ...house,
+        states: {...house.states, [id]: entity(id, state, attributes)},
+        entities: {...house.entities, [id]: {entity_id: id, platform: 'test'}},
+      });
+    expect(devicesFeature.available?.(env(withState('switch.shed_plug', 'on')))).toBe(true);
+    expect(devicesFeature.available?.(env(withState('cover.shed_blind', 'open', {device_class: 'blind'})))).toBe(true);
+    expect(devicesFeature.available?.(env(withState('vacuum.shed', 'docked')))).toBe(true);
+    // a garage door is Security's, a lock is Security's, a calendar, a list and a battery are Home's, and a helper with no area does not count at all
+    expect(devicesFeature.available?.(env(withState('cover.shed_door', 'open', {device_class: 'garage'})))).toBe(false);
+    expect(devicesFeature.available?.(env(withState('lock.shed', 'locked')))).toBe(false);
+    expect(devicesFeature.available?.(env(withState('calendar.shed', 'off')))).toBe(false);
+    expect(devicesFeature.available?.(env(withState('input_boolean.shed', 'on')))).toBe(false);
   });
 
   test('its rooms are in the house’s list though it has no tab', () => {

@@ -109,6 +109,34 @@ Two rooms can be linked so that one switch, brightness slider or colour slider m
         - [office, hallway]
 ```
 
+### Which devices the panel shows
+
+The panel shows the devices of your house with no setting: locks, covers (garage doors, gates, blinds, shades, curtains), plugs and switches, fans, robot vacuums, alarm panels, humidifiers, water heaters, valves, timers, leak sensors, batteries, calendars and to-do lists. Each one shows in its room, under a heading of its kind, and the **Devices** tab (a gear in the dock and in More) lists all of them, room by room and then kind by kind, with a last group, "No room" (« Sans pièce » in French), for the devices that have no area. The tab appears only when at least one device has no other place to show, that is a plug, switch, cover, fan, vacuum, humidifier, water heater, valve or timer with no area; a house whose devices all have an area never sees it.
+
+An entity is left out when it is hidden or disabled in Home Assistant, when it is a configuration or diagnostic entity, when it is a switch on a device that also has a light or a thermostat (the relay behind it), when it is an `input_boolean` with no area, or when another part of the panel already shows it (the charger's switch, the car's lock, a purifier's fan, the Adaptive Lighting switches). Two options under `devices` change this, and both take entity ids (`hide` also takes globs, where `*` stands for any run of characters):
+
+| Option | What it does                                                                                                                                                        |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hide` | Leaves these entities out of every room, of Home, of Security and of the Devices tab. `fan.*` hides every fan; `switch.*_led` every switch whose id ends in `_led`. |
+| `show` | Brings in entities the rules above leave out, and wins over `hide`. It never brings in an entity another part of the panel already shows.                           |
+
+```yaml
+      devices:
+        hide: [switch.*_led, fan.attic, binary_sensor.garage_leak]
+        show: [input_boolean.guest_mode]
+        battery_low: 20
+```
+
+Here the LED switches, the attic fan and the garage's leak sensor are gone from every view, and the `guest_mode` helper, which has no area and would not count, gets a tile and a place in the Devices tab. `battery_low` (1 to 99) is the percent at or under which a battery is low.
+
+En français : sous `devices`, `hide` retire des appareils de toutes les vues (un identifiant d'entité, ou un motif où `*` remplace n'importe quelle suite de caractères), et `show` en ajoute que les règles de la tuile laissent de côté, sans jamais reprendre une entité qu'une autre partie du panneau affiche déjà. Les mêmes noms servent dans les deux langues : seuls les titres changent (« Appareils », « Sans pièce »).
+
+```yaml
+      devices:
+        hide: [switch.*_del, fan.grenier]      # les interrupteurs de DEL et le ventilateur du grenier
+        show: [input_boolean.mode_invites]     # un assistant sans pièce, qu'on veut voir
+```
+
 While something runs, a live-activity pill shows in the header (with nothing running and nothing to check, that spot stays empty): the car charging (battery and time to full), the water heater heating (temperature and about how long is left, from its other cycles in the last 24 hours) and a Hilo challenge (phase and countdown, from pre-heat until recovery ends). Tap it for a card per activity above the usual status checks. When FordPass gives no time to full, the panel works it out from the charger's power and `car: {battery_kwh: …}`, the battery's usable size.
 
 The status checks can also carry the house's own monitoring, with no phone notification. When `sensor.infra_alerts` exists (a `rest` sensor whose state is the number of alerts Prometheus fires and whose `alerts` attribute is Prometheus's `/api/v1/alerts` list), each firing alert is one item, red when its `severity` label is `critical` and amber otherwise, titled by its `summary` annotation; the sensor reading no number is one amber "Monitoring not answering". When `sensor.security_digest` exists (state `ok`, `watch` or `act`, with a `summary` attribute), `watch` is an amber item and `act` a red one, with the summary as its line. Other ids go under `entities:` as `infra_alerts` and `security_digest`. The panel never calls Prometheus itself.
