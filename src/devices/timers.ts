@@ -86,15 +86,21 @@ export function secondsLeft(timer: TimerInputs, shown: string, now: number): num
   return timer.remaining ?? timer.duration;
 }
 
+/** The count is drawn again this often, in milliseconds: it moves by the second. */
+export const COUNT_MS = 1_000;
+
+/** How long past `finishes_at` a timer still counts, so a drifted tick still draws 0:00. */
+const COUNT_GRACE_MS = 2_000;
+
 /**
  * Whether the time left is still moving at `now`: a timer shown running and reported running, from the moment it starts until the draw after its end that says 0:00
- * (a second past `finishes_at`). The elements tick while one is on screen and stop when none is; a timer left at 0:00 waits for the entity to say it is idle.
+ * (up to two seconds past `finishes_at`, so a late tick still reaches it). The elements tick while one is on screen and stop when none is; a timer left at 0:00 waits for the entity to say it is idle.
  */
 export const isCounting = (timer: TimerInputs, overlay: Overlay, now: number): boolean =>
   shownState(timer, overlay) === 'active' &&
   timer.state === 'active' &&
   timer.finishesAt !== null &&
-  timer.finishesAt + 1000 > now;
+  timer.finishesAt + COUNT_GRACE_MS > now;
 
 /** Seconds as a clock face: `6:05`, or `1:02:03` from an hour on. The same in every language. */
 export function clockFace(seconds: number): string {
@@ -174,7 +180,7 @@ export function timerSheet(timer: TimerInputs, overlay: Overlay, t: Translate, n
     start: ok && state !== 'active',
     pause: ok && state === 'active',
     cancel: ok && state !== 'idle',
-    finish: ok && state !== 'idle',
+    finish: ok && state === 'active',
   };
   const left = secondsLeft(timer, state, now);
   return {

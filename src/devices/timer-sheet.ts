@@ -8,7 +8,7 @@ import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import {DeviceAsker} from './ask.ts';
 import {TIMER_SHEET} from './sheets.ts';
-import {isCounting, readTimers, timerIds, timerSheet, type TimerAction, type TimerInputs} from './timers.ts';
+import {COUNT_MS, isCounting, readTimers, timerIds, timerSheet, type TimerAction, type TimerInputs} from './timers.ts';
 import sheetCss from './sheet.css?inline';
 import own from './timer-sheet.element.css?inline';
 import type {PanelStore} from '../core/store.ts';
@@ -42,7 +42,7 @@ export class TimerSheet extends LitElement {
     // no redraw while the timer does not run, or while the browser tab is hidden
     new TickController(
       this,
-      1_000,
+      COUNT_MS,
       () => !document.hidden && this.timer !== undefined && isCounting(this.timer, this.runner.overlay, Date.now()),
     );
   }

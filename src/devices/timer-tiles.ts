@@ -9,7 +9,7 @@ import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import {DeviceAsker} from './ask.ts';
 import {TIMER_SHEET} from './sheets.ts';
-import {isCounting, timerTile, type TimerInputs} from './timers.ts';
+import {COUNT_MS, isCounting, timerTile, type TimerInputs} from './timers.ts';
 import tilesCss from './tiles.css?inline';
 import own from './timer-tiles.element.css?inline';
 import {timerCommands} from '../providers/device-commands.ts';
@@ -21,9 +21,6 @@ import {ico} from '../ui/icons.ts';
 import {common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 import '../ui/device-tile.ts'; // defines <hp-device-tile>
-
-/** The count is drawn again this often, in milliseconds: it moves by the second. */
-const COUNT_MS = 1_000;
 
 export class TimerTiles extends LitElement {
   static override properties = {timers: {attribute: false}};

@@ -149,8 +149,8 @@ describe('the time left', () => {
     const timer = running(5 * SECOND);
     expect(isCounting(timer, none, NOW)).toBe(true);
     expect(isCounting(timer, none, NOW + 5 * SECOND)).toBe(true);
-    expect(isCounting(timer, none, NOW + 6 * SECOND - 1)).toBe(true);
-    expect(isCounting(timer, none, NOW + 6 * SECOND)).toBe(false);
+    expect(isCounting(timer, none, NOW + 7 * SECOND - 1)).toBe(true);
+    expect(isCounting(timer, none, NOW + 7 * SECOND)).toBe(false);
     // not while idle, paused, held paused, running with no end, or held running before the entity says so
     expect(isCounting(timerOf('idle'), none, NOW)).toBe(false);
     expect(isCounting(timerOf('paused', {remaining: 60}), none, NOW)).toBe(false);
@@ -267,7 +267,7 @@ describe('the sheet', () => {
       ['start', true],
       ['pause', false],
       ['cancel', true],
-      ['finish', true],
+      ['finish', false],
     ]);
   });
 

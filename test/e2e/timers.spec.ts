@@ -89,6 +89,8 @@ test('the sheet has Start, Pause, Cancel and Finish, each enabled only when it w
   await expectCall(house, /^timer\.pause \{"entity_id":"timer\.kitchen_timer"\}$/);
   await expect(action(house, 'start')).toBeEnabled();
   await expect(action(house, 'pause')).toBeDisabled();
+  // a paused timer has nothing to finish
+  await expect(action(house, 'finish')).toBeDisabled();
   await action(house, 'start').click();
   await expectCall(house, /^timer\.start \{"entity_id":"timer\.kitchen_timer"\}$/);
   await action(house, 'finish').click();
