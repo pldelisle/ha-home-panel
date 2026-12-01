@@ -116,22 +116,23 @@ None new: the controls keep their labels. A slider's `valueText` is its owner's 
 
 ### The moves
 
-The epic is #767; the issues are #768 to #779, in the order of the table. Controls 1 blocks the rest; 2, 3, 4, 5 and 8 can then run in parallel; the pane tickets follow the controls they use.
+The epic is #767; the issues are #768 to #779 and #782, in the order of the table. Controls 1 blocks the rest; 2, 3, 4, 5 and 8 can then run in parallel; the pane tickets follow the controls they use.
 
-| Ticket      | What it delivers                                                                                                             | Blocked by             | Visible |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------- |
-| Controls 1  | Tokens, the `sink` well, the ease-out motion vocabulary, the press at 0.97, `haptics.ts` with `detent`; design.md "Controls" | None                   | Motion  |
-| Controls 2  | `<hp-switch>` as a well and a fill with the knob; haptic                                                                     | 1                      | Yes     |
-| Controls 3  | `<hp-seg>` and the range tabs: the well, the sliding thumb, `tone`; haptic                                                   | 1                      | Yes     |
-| Controls 4  | `<hp-slider>` in the kit, with the tracer: a speaker's volume (`<hp-volume-control>`)                                        | 1                      | Yes     |
-| Controls 5  | Glass buttons (`.btn-clear`, `.btn-tint`, `.btn-destructive`) and `<hp-stepper>`                                             | 1                      | Yes     |
-| Controls 6  | The device sheets and the settings popup take `<hp-slider>` and the buttons                                                  | 4, 5                   | Yes     |
-| Controls 7  | Lights: the tall pills, the colour row                                                                                       | 2, 4                   | Yes     |
-| Controls 8  | Sheets grow out of the tile on a tablet; the phone's slide and drag; the dialog's rise                                       | 1                      | Motion  |
-| Controls 9  | Climate: the dial's knob and arc, the toned modes, Set every room                                                            | 3, 5                   | Yes     |
-| Controls 10 | Car and Media: amps, lock, actions, TV keys, the speaker pod                                                                 | 2, 3, 5                | Yes     |
-| Controls 11 | Tiles: the slide's haptics and ease, the 0.97 press on tiles, room cards and stat tiles                                      | 1, spec 40's C6 (#694) | Yes     |
-| Controls 12 | The before and after set, the README's credit line, a last pass with a keyboard, a screen reader and Reduce Motion           | 2 to 11                | No      |
+| Ticket      | What it delivers                                                                                                                                           | Blocked by             | Visible |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------- |
+| Controls 1  | Tokens, the `sink` well, the ease-out motion vocabulary, the press at 0.97, `haptics.ts` with `detent`; design.md "Controls"                               | None                   | Motion  |
+| Controls 2  | `<hp-switch>` as a well and a fill with the knob; haptic                                                                                                   | 1                      | Yes     |
+| Controls 3  | `<hp-seg>` and the range tabs: the well, the sliding thumb, `tone`; haptic                                                                                 | 1                      | Yes     |
+| Controls 4  | `<hp-slider>` in the kit, with the tracer: a speaker's volume (`<hp-volume-control>`)                                                                      | 1                      | Yes     |
+| Controls 5  | Glass buttons (`.btn-clear`, `.btn-tint`, `.btn-destructive`) and `<hp-stepper>`                                                                           | 1                      | Yes     |
+| Controls 6  | The device sheets and the settings popup take `<hp-slider>` and the buttons                                                                                | 4, 5                   | Yes     |
+| Controls 7  | Lights: the tall pills, the colour row                                                                                                                     | 2, 4                   | Yes     |
+| Controls 8  | Sheets grow out of the tile on a tablet; the phone's slide and drag; the dialog's rise                                                                     | 1                      | Motion  |
+| Controls 9  | Climate: the dial's knob and arc, the toned modes, Set every room                                                                                          | 3, 5                   | Yes     |
+| Controls 10 | Car and Media: amps, lock, actions, TV keys, the speaker pod                                                                                               | 2, 3, 5                | Yes     |
+| Controls 11 | Tiles: the slide's haptics and ease, the 0.97 press on tiles, room cards and stat tiles                                                                    | 1, spec 40's C6 (#694) | Yes     |
+| Controls 13 | Thermostats like GlassHome's: the target on the tile, slide and step it, the glow while heating, the setpoint slider in the sheet (#782, added 2026-12-01) | 1, 4, 9, 11            | Yes     |
+| Controls 12 | The before and after set, the README's credit line, a last pass with a keyboard, a screen reader and Reduce Motion                                         | 2 to 11                | No      |
 
 ## Testing Decisions
 
