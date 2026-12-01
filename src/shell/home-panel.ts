@@ -1,6 +1,6 @@
 // <home-panel>, the one element Home Assistant mounts: it owns the store, the API client, the settings and the optimistic values, provides them through context and draws the frame from the registry in its one shadow root.
 // Pattern: composition root (Seemann, Dependency Injection Principles, Practices, and Patterns); humble object (Meszaros, xUnit Test Patterns): it forwards `hass`, `panel` and `narrow` and decides nothing the registry and the store decide.
-// It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state, which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
+// A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state, which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
 // Must not: decide what the store and the models decide. The legacy panel it hosted as its guest is gone (#277, ADR 0035).
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
@@ -35,6 +35,8 @@ import {
 } from '../ui/contexts.ts';
 import {OverlayStore} from '../ui/overlay-store.ts';
 import {ico} from '../ui/icons.ts';
+import {SectionSwipe} from '../ui/controllers/section-swipe.ts';
+import {swipeTarget, type SwipeDirection} from '../ui/swipe.ts';
 import type {SheetDismissEvent, SheetRequestEvent, TabSelectEvent, ToastEvent} from '../ui/events.ts';
 import {AppearanceController} from './appearance.ts';
 import {WallpaperController} from './wallpaper.ts';
@@ -192,6 +194,15 @@ export class HomePanel extends LitElement {
   // the Ask button is drawn once Home Assistant has the AI Task entity, which an integration loading late may add after the panel: the shell redraws when the entity appears or goes, and not for its state, which every question changes
   private readonly askWatch = new AskWatch(this, this.store);
   private readonly phone = new MediaQueryController(this, PHONE);
+  // Edit mode (spec 40, #694) does not exist yet: this is the seam it will set, and a swipe between sections never starts while it is true.
+  private editing = false;
+  // a swipe on a phone shows the next or the previous dock row; the panes slide in from the side while `swiping` names it (motion.css)
+  private swiping: SwipeDirection | null = null;
+  private readonly sectionSwipe = new SectionSwipe(this, {
+    enabled: () => this.phone.matches,
+    editing: () => this.editing,
+    swipe: direction => this.onSwipe(direction),
+  });
   // Five minutes without a touch and a tablet shows the clock; a phone never does by itself. The listeners are the
   // controller's, on this root and the window, from connection to disconnection.
   private readonly idle = new IdleTimer(this, {
@@ -356,13 +367,28 @@ export class HomePanel extends LitElement {
   }
 
   /** Shows a tab, a section's key or a room's `room:<area_id>`: remembers it and draws the frame with its pane open. */
-  private setTab(tab: string): void {
+  private setTab(tab: string, swiping: SwipeDirection | null = null): void {
     const next = isFeatureKey(tab) || parseView(tab).kind === 'room' ? tab : 'home';
+    if (next !== this.selected) this.swiping = swiping;
     this.closeSheetsOver(this.room, this.room !== null && next === roomTab(this.room));
     this.selected = next;
     this.settings.set('tab', this.selected);
     this.idle.arm();
     this.flush();
+  }
+
+  /** The phone's dock rows in the order the bar and then More show them, those this house shows: what a swipe walks. */
+  private get swipeRows(): FeatureKey[] {
+    return [...FEATURES.filter(f => f.phoneBar), ...UNDER_MORE]
+      .filter(f => this.shown[f.key] !== false)
+      .map(f => f.key);
+  }
+
+  // A swipe on the panes: the neighbouring row shows, and nothing else moves (no focus, no sheet: the swipe started on the ground, and a room's view is no row).
+  private onSwipe(direction: SwipeDirection): void {
+    if (!this.answered) return;
+    const to = swipeTarget(this.swipeRows, this.viewId, direction);
+    if (to !== null) this.setTab(to, direction);
   }
 
   /**
@@ -717,7 +743,13 @@ export class HomePanel extends LitElement {
       ></hp-header>
       <div class="tabview" id="tabview">
         ${this.renderRail()}
-        <div class="panes">
+        <div
+          class="panes"
+          data-swipe=${ifDefined(this.swiping ?? undefined)}
+          @pointerdown=${this.sectionSwipe.onPointerDown}
+          @pointerup=${this.sectionSwipe.onPointerUp}
+          @pointercancel=${this.sectionSwipe.onPointerCancel}
+        >
           ${repeat(
             FEATURES,
             f => f.key,
