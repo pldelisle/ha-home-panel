@@ -52,6 +52,7 @@
 }
 .app:not([data-design='material']) .seg button b {
   color: var(--fg2);
+  font-weight: 500;
 }
 .app:not([data-design='material']) .seg button[aria-checked='true'] b {
   color: var(--fg);
@@ -61,7 +62,8 @@
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
 }
-.app.gl .seg {
+/* a group with no well of its own (the settings popup's) keeps the tile glass; `<hp-seg>`'s is a `sink` */
+.app.gl .seg:not(.sink) {
   background: var(--g-tile);
   box-shadow: var(--g-edge-s);
 }
@@ -75,7 +77,7 @@
   color: var(--fg);
 }
 @media (prefers-reduced-transparency: reduce) {
-  .app.gl .seg {
+  .app.gl .seg:not(.sink) {
     background: var(--card2);
   }
 }
@@ -90,7 +92,66 @@
   }
 }
 .seg button:active {
-  transform: scale(var(--press-scale));
+  transform: scale(var(--press-scale-cell));
+}
+/* The thumb (spec 43, Controls 3): under Liquid Glass the chosen option is one raised glass element per group, not a background on the button. `<hp-seg>` draws it (`.slides`)
+   and `SlidingThumb` sets its `translate`, `width` and `height` from the chosen option's box, so it is placed on the first paint and slides after (200 ms, standard). The raised
+   recipe is the rim and a small lift; `--hp-tone` with `--hp-wash` (55%, set by `tone`) tints it with the glass wash and the words keep the text colour over it. Under Reduce
+   Transparency the thumb and the track are opaque (`--seg-thumb`, `--control-well`). Material draws no thumb. */
+.seg {
+  position: relative;
+  isolation: isolate;
+}
+.seg > .thumb {
+  display: none;
+}
+.app:not([data-design='material']) .seg.slides > .thumb {
+  display: block;
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: var(--shape-segment);
+  --hp-wash-layer: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--hp-tone, transparent) var(--hp-wash, 0%), transparent),
+    color-mix(in srgb, var(--hp-tone, transparent) calc(var(--hp-wash, 0%) / 3), transparent)
+  );
+  background: var(--hp-wash-layer), var(--seg-thumb);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-top, transparent),
+    var(--seg-thumb-edge);
+}
+.app:not([data-design='material']) .seg.slides button {
+  position: relative;
+  z-index: 1;
+}
+.app:not([data-design='material']) .seg.slides button[aria-checked='true'] {
+  background: transparent;
+  box-shadow: none;
+}
+/* the chosen words over a toned thumb (`.toned`): the wash at 55% darkens a light thumb and lightens a dark one, so the theme's text colour no longer holds 4.5:1 for
+   every tone. In light the words take the dark ink of a lit badge (`--tile-ink`); in dark they are white (`--on-tint`) and the wash lies over the card's darker colour
+   instead of the thumb's, since over `--seg-thumb` white reads under 4.5:1 for the dark theme's cool blue. Both hold 4.5:1 for the panel's tones (`--c-ev`, `--c-heat`,
+   heat and cool) in both themes (seg-thumb.spec.ts). */
+.app[data-theme='dark']:not([data-design='material']) .seg.slides.toned > .thumb {
+  background: var(--hp-wash-layer), var(--card);
+}
+.app:not([data-design='material']) .seg.slides.toned button[aria-checked='true'] b {
+  color: var(--tile-ink);
+}
+.app[data-theme='dark']:not([data-design='material']) .seg.slides.toned button[aria-checked='true'] b {
+  color: var(--on-tint);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not([data-design='material']) .seg.slides > .thumb {
+    transition:
+      translate var(--motion-expand-ms) var(--motion-standard),
+      width var(--motion-expand-ms) var(--motion-standard),
+      height var(--motion-expand-ms) var(--motion-standard);
+  }
 }
 /* Material's connected button group (ADR 0037, #465), after the design system's ButtonGroup: no container, 48px buttons joined by 2px, the outer ends
    as round as the box allows and the inner corners small; the chosen one is `primary` and a full pill, its corners springing on the spatial-fast curve
