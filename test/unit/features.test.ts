@@ -414,7 +414,13 @@ describe('the Devices part of a room view', () => {
       'office',
     ]);
     expect(devicesFeature.room?.shown?.(env())).toBe(true);
-    expect(devicesFeature.overSheets).toEqual(['devices.cover', 'devices.fan', 'devices.vacuum', 'devices.battery']);
+    expect(devicesFeature.overSheets).toEqual([
+      'devices.cover',
+      'devices.fan',
+      'devices.vacuum',
+      'devices.timer',
+      'devices.battery',
+    ]);
   });
 
   test('its rooms are in the house’s list though it has no tab', () => {

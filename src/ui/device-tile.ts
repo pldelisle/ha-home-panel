@@ -67,6 +67,7 @@ export class HpDeviceTile extends LitElement {
     summary: {type: Boolean},
     line: {},
     chevron: {type: Boolean},
+    counting: {type: Boolean},
   };
   /** The small line over the name ("Door", "Lights · 4 bulbs"), already in the panel's language; the object's own word when left out. */
   declare kind: string | undefined;
@@ -103,6 +104,8 @@ export class HpDeviceTile extends LitElement {
   declare line: string | undefined;
   /** A plain `›` at the top right, for a tile that leads to a tab. */
   declare chevron: boolean;
+  /** The state is a count that changes by itself each second (a timer's): a new one replaces the old with no fade, so the digits do not flicker. */
+  declare counting: boolean;
 
   // The host is a size container, a square when its layout gives it no height (device-tile.element.css); the shell's appearance reaches it as host attributes.
   static override styles = [common, glass, unsafeCSS(forShadow(tileOwn))];
@@ -141,6 +144,7 @@ export class HpDeviceTile extends LitElement {
     this.slide = false;
     this.chevron = false;
     this.summary = false;
+    this.counting = false;
   }
 
   private get words(): Translate {
@@ -189,7 +193,7 @@ export class HpDeviceTile extends LitElement {
       );
     // the old state fades out beside the new one, unless the household asked for less motion
     const before = changed.get('state');
-    if (this.hasUpdated && before && !this.reduceMotion()) this.was = before;
+    if (this.hasUpdated && before && !this.counting && !this.reduceMotion()) this.was = before;
   }
 
   // The level a slide showed is let go: the owner's has come, or it never will.
