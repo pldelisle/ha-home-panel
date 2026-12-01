@@ -1,5 +1,5 @@
 // What the Devices subject places: the counted devices no other subject places, by area. Today the covers that are not a garage door or a gate
-// (Security places those), the switches and helpers, the fans, the vacuums, the humidifiers, the water heaters, the valves and the timers; each kind of spec 31 joins as its ticket lands. The calendars are
+// (Security places those), the switches and helpers, the fans, the vacuums, the humidifiers, the water heaters, the valves and the timers, and the rooms of the sensors pinned in the config; each kind of spec 31 joins as its ticket lands. The calendars are
 // Home's, not a room's (spec 31, "Where a tile shows"): `homeCalendars` is what the Home part reads (it words the tile itself). A purifier's fan and the
 // charger's switch are their subjects' already (entity-kinds' `claimed`), so the readers never give them.
 // Pattern: a pure selection over the device layer's readers (ADR 0025's shared reads), so the descriptor's `areas` and the room's element agree.
@@ -12,6 +12,7 @@ import {fansInArea, readFans, type FanInputs} from '../../devices/fans.ts';
 import {humidifierIds, humidifiersInArea, readHumidifiers, type HumidifierInputs} from '../../devices/humidifiers.ts';
 import {lockIds, readLocks} from '../../devices/locks.ts';
 import {readSwitches, switchIds, switchesInArea, type SwitchInputs} from '../../devices/switches.ts';
+import {pinAreas, readPins, type PinInputs} from '../../devices/pins.ts';
 import {readTimers, timersInArea, type TimerInputs} from '../../devices/timers.ts';
 import {readVacuums, vacuumIds, vacuumsInArea, type VacuumInputs} from '../../devices/vacuums.ts';
 import {readValves, valvesInArea, type ValveInputs} from '../../devices/valves.ts';
@@ -37,6 +38,8 @@ export const devicesFans = ({hass, config, names}: Reads): FanInputs[] => (hass 
 export const devicesVacuums = ({hass, config, names}: Reads): VacuumInputs[] =>
   hass ? readVacuums(hass, config, names) : [];
 
+/** Every pinned sensor, with the room it shows in: a pin claims nothing, so a sensor a subject also shows is shown twice, by choice (spec 31). */
+export const devicesPins = ({hass, config, names}: Reads): PinInputs[] => (hass ? readPins(hass, config, names) : []);
 /** The humidifiers and dehumidifiers the subject places: every one entity-kinds counts. */
 export const devicesHumidifiers = ({hass, config, names}: Reads): HumidifierInputs[] =>
   hass ? readHumidifiers(hass, config, names) : [];
@@ -67,10 +70,10 @@ export const roomWaterHeaters = (store: Reads, areaId: string): WaterHeaterInput
   waterHeatersInArea(devicesWaterHeaters(store), areaId);
 export const roomValves = (store: Reads, areaId: string): ValveInputs[] => valvesInArea(devicesValves(store), areaId);
 
-/** The areas the subject has a tile in, once each, in the order the devices come: covers, then switches, fans, vacuums, humidifiers, water heaters, valves and timers. */
+/** The areas the subject has a tile in, once each, in the order the devices come: covers, then switches, fans, vacuums, humidifiers, water heaters, valves, timers and the pinned sensors. */
 export const devicesAreas = (store: Reads): string[] => [
-  ...new Set(
-    [
+  ...new Set([
+    ...[
       ...devicesCovers(store),
       ...devicesSwitches(store),
       ...devicesFans(store),
@@ -80,7 +83,8 @@ export const devicesAreas = (store: Reads): string[] => [
       ...devicesValves(store),
       ...devicesTimers(store),
     ].flatMap(device => (device.areaId ? [device.areaId] : [])),
-  ),
+    ...pinAreas(devicesPins(store)),
+  ]),
 ];
 
 /** The calendars Home's tile and the agenda sheet read: every one entity-kinds counts (the smart stack reads the same calendars' today, through the same provider). */

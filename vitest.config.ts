@@ -24,7 +24,7 @@ export default defineConfig({
         'src/features/car/loader.ts', // a controller over the statistics cache, tested with a fake cache, store and host; the pane that mounts it is proven by the harness
         'src/features/climate/sender.ts', // a controller over the overlay and the runner, tested with fakes and a fake clock; its two elements are proven by the harness
         'src/devices/calendar-agenda.ts', // a controller over the API client, tested with a fake client, store and host; the sheet that mounts it is proven by the harness
-        'src/devices/{locks,covers,switches,fans,vacuums,todos,calendars,leaks,batteries,alarms,timers,humidifiers,water-heaters,valves,overview}.ts', // the device layer's pure models (spec 31); its elements are proven by the harness
+        'src/devices/{locks,covers,switches,fans,vacuums,todos,calendars,leaks,batteries,pins,pin-history,alarms,timers,humidifiers,water-heaters,valves,overview}.ts', // the device layer's pure models (spec 31); its elements are proven by the harness
         'src/ui/{ranges,seg-keys,steps,thin-axis,toast-schedule,tile-slide,device-tile-view,object-keys}.ts', // the kit's pure files; its elements are proven by the harness
         'src/ui/commands.ts', // the command layer: the runner, the store and its controller are tested with fakes (ADR 0023)
         'src/ui/overlay-store.ts',
@@ -75,7 +75,7 @@ export default defineConfig({
         'src/features/car/loader.ts': {statements: 100},
         'src/features/climate/sender.ts': {statements: 100},
         'src/devices/calendar-agenda.ts': {statements: 100},
-        'src/devices/{locks,covers,switches,fans,vacuums,humidifiers,water-heaters,valves,alarms,timers,todos,calendars,leaks,batteries,overview}.ts':
+        'src/devices/{locks,covers,switches,fans,vacuums,humidifiers,water-heaters,valves,alarms,timers,todos,calendars,leaks,batteries,pins,pin-history,overview}.ts':
           {
             statements: 100,
           },

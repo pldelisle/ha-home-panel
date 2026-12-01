@@ -117,6 +117,14 @@ const reminder = block({
   lead: optional(number()),
 });
 
+// a pinned sensor (spec 31): any sensor, shown as a figure tile on Home or, with `room` (an area id), in that room; `name` and `icon` are the tile's own
+const pin = block({
+  entity: pattern(string(), /^sensor\.\S+$/),
+  room: optional(string()),
+  name: optional(string()),
+  icon: optional(string()),
+});
+
 // what `wallpaper:` may say: the house picture (the default), or none of it
 const WALLPAPERS = ['house', 'none'] as const;
 
@@ -162,6 +170,8 @@ export const panelConfig = block({
       battery_low: optional(number()),
     }),
   ),
+  // sensors pinned as figure tiles on Home or in a room (spec 31): a list of `{entity, room?, name?, icon?}`
+  pins: optional(oneOrList(pin)),
   // a name per language, for the name Home Assistant gives (the exact name), an entity id, an area id or a device id
   names: optional(dictionary(dictionary(string()))),
   // Home Assistant adds this to every custom panel's config; it is not ours to check
@@ -202,6 +212,17 @@ export interface Reminder {
   text: string;
   lead: number;
 }
+/** A pinned sensor as the resolver keeps it: the entity, and the room, the name and the icon the config gave it, each null when it did not. */
+export interface PinSpec {
+  /** A sensor's id (`sensor.office_co2`). */
+  entity: string;
+  /** The area id of the room the pin shows in, or null: it shows on Home. */
+  room: string | null;
+  /** The tile's name; null takes the name the resolver gives the entity. */
+  name: string | null;
+  /** The name of one of the kit's icons; null takes the one the sensor's class suggests. A name the kit does not draw falls back the same way. */
+  icon: string | null;
+}
 export interface ResolvedConfig {
   entities: EntityMap;
   rooms: RoomSpec[];
@@ -228,6 +249,8 @@ export interface ResolvedConfig {
   climateStation: string | false | null;
   /** The device tiles' `hide` (entity ids or globs) and `show` (entity ids), both empty without the block, and the percent a battery is low at, 20 without one (spec 31). */
   devices: {hide: string[]; show: string[]; batteryLow: number};
+  /** The pinned sensors in the order the config lists them; empty without the block (spec 31). */
+  pins: PinSpec[];
 }
 /** What resolveConfig reads of hass.states: each entity's attributes (the friendly name). */
 export type ConfigStates = Record<string, {attributes: Record<string, unknown>}>;
@@ -328,6 +351,8 @@ function problemOf(failure: Failure): ProblemAt {
     return problemAt(at.slice(0, -1), 'config.missingKey', {missing: String(at[at.length - 1])});
   if (failure.refinement === 'pattern' && pathOf(at) === 'ask.entity')
     return problemAt(at, 'config.askNotAiTask', {got: String(value)});
+  if (failure.refinement === 'pattern' && /^pins(\[\d+\])?\.entity$/.test(pathOf(at)))
+    return problemAt(at, 'config.pinNotSensor', {got: String(value)});
   if (failure.refinement === 'pattern' && pathOf(at) === 'ask.cheat_sheet')
     return problemAt(at, 'config.askCheatSheetNotHttps', {got: String(value)});
   if (failure.refinement === 'pattern') return problemAt(at, 'config.notATime', {got: String(value)});
@@ -539,6 +564,12 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
       show: asList(cfg.devices?.show),
       batteryLow: batteryLowOf(cfg.devices?.battery_low),
     },
+    pins: asList(cfg.pins).map(p => ({
+      entity: p.entity,
+      room: p.room?.trim() || null,
+      name: p.name?.trim() || null,
+      icon: p.icon?.trim() || null,
+    })),
     ask: cfg.ask
       ? {entity: cfg.ask.entity, exclude: asList(cfg.ask.exclude), cheatSheet: cfg.ask.cheat_sheet ?? null}
       : null,

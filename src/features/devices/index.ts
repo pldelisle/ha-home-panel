@@ -1,5 +1,5 @@
 // devicesFeature: the descriptor of the Devices subject (spec 31): today a room part (a room's blinds and the other covers no subject places,
-// its plugs and helpers, its fans, its vacuums, its humidifiers, its water heaters, its valves, its timers), the device sheets it draws over the screen (the agenda's is asked for by Home's calendar tile) and the Home part (`<hp-devices-home>`: the calendar tile and the to-do lists' tiles); its tab and its pane (every counted entity by room, then by kind, with a group for the devices with no room), which `devices.hide` and `devices.show` shape through the one rule of what counts (spec 31, B16).
+// its plugs and helpers, its fans, its vacuums, its humidifiers, its water heaters, its valves, its timers, the sensors pinned to it), the device sheets it draws over the screen (the agenda's is asked for by Home's calendar tile) and the Home part (`<hp-devices-home>`: the calendar tile, the to-do lists' tiles and the pinned sensors); its tab and its pane (every counted entity by room, then by kind, with a group for the devices with no room), which `devices.hide` and `devices.show` shape through the one rule of what counts (spec 31, B16).
 // Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data. `available` is true only while some device has no other home (no area, so no
 // room view shows it): otherwise the shell draws no tab, no dock button and no More row, and the bare house never has one; `room.shown` keeps its rooms anyway (src/ui/feature.ts).
 // Must not: draw or hold state, import another feature, or read an entity other than through the device layer.
@@ -21,6 +21,7 @@ import './devices-pane.ts'; // defines <hp-devices-pane>
 import './devices-home.ts'; // defines <hp-devices-home>, which Home's pane places
 import './devices-room.ts'; // defines <hp-devices-room>
 import '../../devices/todo-tiles.ts'; // defines <hp-todo-tiles>, the to-do lists' tiles Home places (spec 31, B13)
+import '../../devices/pin-tiles.ts'; // defines <hp-pin-tiles>, the pinned sensors, which <hp-devices-home> and a room's Devices part draw
 import {entityIdOf} from '../../devices/sheets.ts';
 import type {FeatureDescriptor} from '../../ui/feature.ts';
 

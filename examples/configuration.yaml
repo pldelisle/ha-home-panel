@@ -72,6 +72,15 @@ panel_custom:
       # the Environment and Climate Change Canada climate station whose past fills the Weather tab's year and season before the
       # recorder's first row: its climate identifier, or false for none. Left out, the nearest active hourly station within 40 km.
       climate_station: '7000100'
+      # sensors pinned as figure tiles: the name, the value and its unit, with a sparkline of the last 24 hours when the sensor is a number
+      # that Home Assistant keeps statistics for. Each is {entity, room, name, icon}: only `entity` (a sensor) is required. With a `room` (an area id,
+      # like the lights' areas above) the tile shows in that room; without one, on the Home tab. `name` replaces the sensor's own name, and `icon` is
+      # one of the panel's icons (therm, hum, drop, bolt, sun, aq, wind, clock, flow...); left out, the sensor's class picks one.
+      # A pin takes nothing from the tab that shows the sensor already: the sensor is then shown twice, by choice.
+      pins:
+        - {entity: sensor.office_co2, room: office, name: Office air}
+        - {entity: sensor.garage_freezer_temperature, icon: therm}
+        - {entity: sensor.house_power}
       # a name per language, for a Home Assistant name, an entity id, an area id or a device id; beats the built-in room words
       # (a room Home Assistant calls Salon already reads Living room in English, and the other way round)
       names:
