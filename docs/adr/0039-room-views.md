@@ -1,6 +1,6 @@
 # 0039: Room views: a descriptor's room part, a route string and a Rooms group in the sidebar
 
-Status: accepted (2026-11-18)
+Status: accepted (2026-11-18); its room pane's layout (one section per subject) is superseded by [0047](0047-every-pane-but-home-is-a-dashboard.md); the route, the `room` part and the Rooms entries stand
 
 ## Context
 
