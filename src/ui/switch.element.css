@@ -1,44 +1,57 @@
 /*
- * <hp-switch>'s look: the panel's own track and knob (56 by 30, a 24 px knob 3 px in, so it is no copy of a platform's switch), the panel's one copy since #263 deleted the legacy `.sw` rules (base.css, motion.css)
- * that it duplicated while the guest still drew `.sw` buttons.
+ * <hp-switch>'s look: the panel's own track and knob, the panel's one copy since #263 deleted the legacy `.sw` rules (base.css, motion.css).
+ * Apple look (spec 43, Controls 2, docs/design.md "Controls"): a 56 by `--control-h` (28) track and a 24 px knob 2 px in. Off, the track is the sink (glass.css: the recessed well) and the
+ * knob is `--control-knob-off`; on, the track is the same sink with the tone washed in at full strength (`--switch-tone` if the owner sets one, else `--control-on`) and the knob is `--control-knob`.
+ * The track's radius is `--shape-switch`, retuned to 14 px (the knob's 12 plus the 2 px inset: concentric with the knob, a pill at this height); the knob's is `--shape-knob` scaled by 24/28 (about 10 px: the same rounded
+ * square as the sliders' 28 px knob, a little smaller, which reads better than a circle beside them). The knob travels with `transform` on `--motion-spring` over `--motion-switch-ms`, the one
+ * overshoot; the track fades on `--motion-state-ms`; held, the knob widens to 28 px, as iOS does. Material's switch is the last block and keeps its own.
  */
 :host {
   display: contents;
 }
 .switch {
+  --hp-tone: var(--switch-tone, var(--control-on));
+  --hp-wash: 0%;
   width: 56px;
-  height: 30px;
+  height: var(--control-h);
   border-radius: var(--shape-switch);
   border: 0;
   padding: 0;
-  background: color-mix(in srgb, var(--fg3) 45%, transparent);
   position: relative;
   cursor: pointer;
   flex: none;
 }
-/* the hit area is 44 tall around the 30-pixel track (HIG, Buttons: 44x44 pt), invisible */
+/* the hit area is 44 tall around the 28-pixel track (HIG, Buttons: 44x44 pt), invisible */
 .switch::before {
   content: '';
   position: absolute;
-  inset: -7px -2px;
+  inset: -8px -2px;
 }
 .switch::after {
   content: '';
   position: absolute;
-  top: 3px;
-  left: 3px;
+  top: 2px;
+  left: 2px;
   width: 24px;
   height: 24px;
-  border-radius: 50%;
-  background: var(--card);
-  box-shadow: var(--elevation-1);
-  transition: transform var(--motion-fade-ms) var(--motion-fade);
+  border-radius: calc(var(--shape-knob) * 24 / 28);
+  background: var(--control-knob-off);
+  box-shadow: var(--control-knob-edge);
 }
 .switch[aria-checked='true'] {
-  background: var(--c-ev);
+  --hp-wash: 100%;
+  --hp-rim: 0;
 }
 .switch[aria-checked='true']::after {
-  transform: translateX(26px);
+  background: var(--control-knob);
+  transform: translateX(28px);
+}
+/* held, the knob widens to 28 px; on, it keeps its right edge, so it slides 4 px back */
+.switch:not(:disabled):active::after {
+  width: 28px;
+}
+.switch[aria-checked='true']:not(:disabled):active::after {
+  transform: translateX(24px);
 }
 .switch:disabled {
   opacity: 0.45;
@@ -52,15 +65,18 @@
 .chk {
   display: none;
 }
-/* the knob springs only with motion on, and does not slide at all when the person asks for less */
+/* the knob springs and the track fades only with motion on, and nothing slides at all when the person asks for less */
 @media (prefers-reduced-motion: no-preference) {
-  .switch::after {
-    transition: transform var(--motion-switch-ms) var(--motion-spring);
+  .switch {
+    transition:
+      --hp-wash var(--motion-state-ms) var(--motion-standard),
+      --hp-rim var(--motion-state-ms) var(--motion-standard);
   }
-}
-@media (prefers-reduced-motion: reduce) {
   .switch::after {
-    transition: none;
+    transition:
+      transform var(--motion-switch-ms) var(--motion-spring),
+      width var(--motion-expand-ms) var(--motion-standard),
+      background-color var(--motion-state-ms) var(--motion-standard);
   }
 }
 /* The Material switch (ADR 0037, #464): a 52 by 32 track, a handle that grows from 16 to 24 px and carries a check when on. Off is the highest surface
@@ -77,6 +93,7 @@
   inset: -8px 0;
 }
 :host([design='material']) .switch::after {
+  border-radius: 50%;
   top: 4px;
   left: 4px;
   width: 24px;
