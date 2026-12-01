@@ -13,7 +13,7 @@ import own from './automation-list.element.css?inline';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {ico} from '../../ui/icons.ts';
 import {lens} from '../../ui/lens.ts';
-import {common} from '../../ui/styles/index.ts';
+import {common, glass} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
 export class AutomationList extends LitElement {
@@ -22,7 +22,7 @@ export class AutomationList extends LitElement {
   declare heading: string;
   declare caption: string;
 
-  static override styles = [common, unsafeCSS(forShadow(shared)), unsafeCSS(forShadow(own))];
+  static override styles = [common, glass, unsafeCSS(forShadow(shared)), unsafeCSS(forShadow(own))];
 
   constructor() {
     super();
@@ -33,7 +33,7 @@ export class AutomationList extends LitElement {
   }
 
   protected override render() {
-    return html`<section class="aubox">
+    return html`<section class="aubox hp-glass">
         <div class="auhead">
           <div>
             <h3>${this.heading}</h3>

@@ -58,7 +58,11 @@
   --g-sel: var(--card);
   --g-edge-s: 0 0 #0000;
 }
-/* the scrim behind a sheet blurs the page live; Light and Off do not */
+/* the scrim behind a sheet blurs the page live; Light and Off do not. The token reaches the kit's sheets, which draw their scrim in a root of their own (sheet.css) */
+.app.gl[data-blur='light'],
+.app.gl[data-blur='off'] {
+  --scrim-bd: none;
+}
 .app.gl[data-blur='light'] .sheet,
 .app.gl[data-blur='off'] .sheet {
   -webkit-backdrop-filter: none;

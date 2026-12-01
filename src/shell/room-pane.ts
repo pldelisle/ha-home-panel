@@ -1,11 +1,16 @@
 // <hp-room-pane>: a room view: the room's name and icon, a row of readings, then one section per subject that has tiles in the room (ADR 0039).
 // Pattern: composite over the registry (Gamma et al., Composite, and Fowler's Plugin): the shell hands it the descriptors, and each one's `room`
 // part draws its own tiles; humble object (Meszaros): the pane lists which subjects take part, in registry order, and decides nothing the parts decide.
-// It reads the store only to draw again when the house changes (a part's tiles may come and go), and for the catalog's words.
+// It reads the store only to draw again when the house changes (a part's tiles may come and go), for the catalog's words and for the room's picture
+// (`roomPicture`, the room card's rule: the config's, else the area's in Home Assistant): a room that has one opens with it behind its name and readings,
+// on the card's veil (spec 30, A13); a room with none, or whose picture does not load, opens with the kit's pane header.
 // On a phone a Back button over the header (chevron and "Home") returns to Home; a tablet leaves a room by the dock (#511).
 // Must not: know a subject, read an entity, offer Arrange or any control of its own, or import a feature (ADR 0017).
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
+import {ifDefined} from 'lit/directives/if-defined.js';
 import {repeat} from 'lit/directives/repeat.js';
+import {roomPicture} from '../core/room-picture.ts';
+import {registriesOf} from '../core/registry.ts';
 import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {TabSelectEvent} from '../ui/events.ts';
@@ -24,6 +29,7 @@ export class RoomPane extends LitElement {
     name: {},
     features: {attribute: false},
     env: {attribute: false},
+    failed: {state: true},
   };
   /** The area of the room shown. */
   declare areaId: string;
@@ -33,6 +39,8 @@ export class RoomPane extends LitElement {
   declare features: readonly FeatureDescriptor[];
   /** What a descriptor may read, with `room` set to this room's area. */
   declare env: FeatureEnv | undefined;
+  /** The picture that could not be loaded, if one: the room is then drawn as if it had none, until it has another. */
+  declare private failed: string | null;
 
   // The element's own rules, its `:host` and what only its tree has, are in room-pane.element.css.
   static override styles = [common, unsafeCSS(forShadow(roomPaneOwn))];
@@ -56,43 +64,61 @@ export class RoomPane extends LitElement {
     this.name = '';
     this.features = [];
     this.env = undefined;
+    this.failed = null;
   }
 
   protected override render() {
     const {env, areaId} = this;
     if (!env) return nothing;
-    const {t} = this.store.store;
+    const {t, hass, config} = this.store.store;
     const taking = subjectsOf(this.features, env, areaId);
     const chips = taking.map(f => f.room?.chip?.(env, areaId)).filter((chip): chip is string => !!chip);
+    const picture = hass ? roomPicture(areaId, config.rooms, registriesOf(hass)) : null;
+    const readings = chips.length
+      ? html`<ul class="readings" slot=${ifDefined(picture ? undefined : 'sub')}>
+          ${repeat(
+            chips,
+            chip => chip,
+            chip => html`<li>${chip}</li>`,
+          )}
+        </ul>`
+      : nothing;
     return html`${
-        this.appearance.value?.compact
-          ? html`<button type="button" class="back" @click=${this.back}>
-              ${ico('chevl', 20)}<span>${t('room.back')}</span>
-            </button>`
-          : nothing
-      }<hp-pane-header .icon=${roomIcon(this.name)} .color=${roomColor(this.features)}>
-        <h2 slot="title" tabindex="-1">${this.name}</h2>
-        ${
-          chips.length
-            ? html`<ul class="readings" slot="sub">
-                ${repeat(
-                  chips,
-                  chip => chip,
-                  chip => html`<li>${chip}</li>`,
-                )}
-              </ul>`
-            : nothing
-        }
-      </hp-pane-header>
-      ${repeat(
-        taking,
-        f => f.key,
-        f =>
-          html`<section class="subject" data-subject=${f.key} aria-labelledby="h-${f.key}">
-            <h3 id="h-${f.key}">${t(f.title)}</h3>
-            ${f.room!.part(env, areaId)}
-          </section>`,
-      )}`;
+      this.appearance.value?.compact
+        ? html`<button type="button" class="back" @click=${this.back}>
+            ${ico('chevl', 20)}<span>${t('room.back')}</span>
+          </button>`
+        : nothing
+    }${
+      picture && picture !== this.failed
+        ? // The picture is decoration (`alt=""`): the name and the readings are text and say the room. White text on a photograph has the card's veil.
+          html`<div class="hero">
+            <img
+              class="photo"
+              src=${picture}
+              alt=""
+              decoding="async"
+              draggable="false"
+              @error=${() => (this.failed = picture)}
+            />
+            <span class="veil" aria-hidden="true"></span>
+            <h2 tabindex="-1">${this.name}</h2>
+            ${readings}
+          </div>`
+        : html`<hp-pane-header .icon=${roomIcon(this.name)} .color=${roomColor(this.features)}>
+            <h2 slot="title" tabindex="-1">${this.name}</h2>
+            ${readings}
+          </hp-pane-header>`
+    }
+    ${repeat(
+      taking,
+      f => f.key,
+      f =>
+        html`<section class="subject" data-subject=${f.key} aria-labelledby="h-${f.key}">
+          <h3 id="h-${f.key}">${t(f.title)}</h3>
+          ${f.room!.part(env, areaId)}
+        </section>`,
+    )}`;
   }
 }
 

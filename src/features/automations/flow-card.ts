@@ -14,7 +14,7 @@ import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {TickController} from '../../ui/controllers/tick.ts';
 import {lens} from '../../ui/lens.ts';
-import {common, status} from '../../ui/styles/index.ts';
+import {common, glass, status} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
 export class FlowCard extends LitElement {
@@ -23,7 +23,7 @@ export class FlowCard extends LitElement {
   /** Inside a sheet, which says the name and closes: no title, no close, and no card of its own. */
   declare framed: boolean;
 
-  static override styles = [common, status, unsafeCSS(forShadow(shared)), unsafeCSS(forShadow(own))];
+  static override styles = [common, glass, status, unsafeCSS(forShadow(shared)), unsafeCSS(forShadow(own))];
 
   // the store for its words only: the card listens to no entity
   private readonly storeController = new StoreController(this, {ids: () => []});
@@ -51,7 +51,7 @@ export class FlowCard extends LitElement {
     if (!v) return nothing;
     const {t} = this.storeController.store;
     if (!v.flow)
-      return html`<section class="aubox auc">
+      return html`<section class="aubox auc hp-glass">
           <div class="auhead">
             <div>
               <h3>${v.title}</h3>
@@ -64,7 +64,7 @@ export class FlowCard extends LitElement {
     const selected = v.kind === 'selected';
     const statusText =
       flow.status.since === undefined ? flow.status.text : runningText(flow.status.since, Date.now(), t);
-    return html`<section class="aubox auc${selected ? ' ausel' : ''}">
+    return html`<section class=${`aubox auc${this.framed ? '' : ' hp-glass'}${selected ? ' ausel' : ''}`}>
         <div class="auhead">
           <div>
             ${this.framed ? nothing : html`<h3>${v.title}</h3>`}

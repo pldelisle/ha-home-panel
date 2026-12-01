@@ -192,11 +192,12 @@ button.icon:focus-visible {
   backdrop-filter: var(--g-bd);
   box-shadow: var(--g-edge);
 }
-/* phone sheets: a lighter scrim, the sheet frame is glass, the cards inside stay opaque so numbers stay readable */
+/* phone sheets: a lighter scrim, the sheet frame is glass, the cards inside stay opaque so numbers stay readable. The scrim's blur is the Blur setting's like every other:
+   Light and Off give `--scrim-bd: none` (frame/wallpaper.css), which reaches a sheet in its own shadow root by inheritance, where the frame's `.sheet` rule does not */
 .app.gl .sheet {
   background: rgba(20, 16, 12, 0.18);
-  -webkit-backdrop-filter: blur(6px) saturate(1.3);
-  backdrop-filter: blur(6px) saturate(1.3);
+  -webkit-backdrop-filter: var(--scrim-bd, blur(6px) saturate(1.3));
+  backdrop-filter: var(--scrim-bd, blur(6px) saturate(1.3));
 }
 .app.gl.cp .sheet {
   background: rgba(20, 16, 12, 0.2);
