@@ -331,11 +331,11 @@ test.describe('the Security part of a room', () => {
     await expect(section(house).locator(':scope > h3')).toHaveText('Security');
     await expect(section(house).locator('hp-camera-card .camlbl b')).toHaveText(['Porch']);
     await expect(section(house).locator('hp-sensor-card hp-device-tile .name')).toHaveText(['Front door']);
-    // the room's locks come first (its front door's), then its garage doors (none), then the cameras' card, then the sensors'
+    // the room's alarm comes first (the house's), then its locks (its front door's), then its garage doors (none), then the cameras' card, then the sensors'
     const order = await section(house)
       .locator('hp-security-room > *')
       .evaluateAll(cards => cards.map(c => c.localName));
-    expect(order).toEqual(['hp-lock-tiles', 'hp-cover-tiles', 'hp-camera-card', 'hp-sensor-card']);
+    expect(order).toEqual(['hp-alarm-tiles', 'hp-lock-tiles', 'hp-cover-tiles', 'hp-camera-card', 'hp-sensor-card']);
     // a door that opens is a later state change: the camera keeps its registry row, so it stays in the room
     await house.setState('binary_sensor.front_door', {state: 'on'});
     await expect(section(house).locator('hp-sensor-card hp-device-tile[tone="warn"] .state .now')).toHaveText('Open');

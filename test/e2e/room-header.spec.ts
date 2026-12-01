@@ -36,7 +36,7 @@ test.describe('a room with a picture', () => {
       .evaluate(v => getComputedStyle(v).backgroundImage);
     expect(veil.match(/linear-gradient/g)).toHaveLength(1); // one, from the bottom up, under the text
     // the sections come under it, as they do under the plain header
-    await expect(pane(house).locator('.subject > h3')).toHaveText(['Lights', 'Climate', 'Air', 'Security']);
+    await expect(pane(house).locator('.subject > h3')).toHaveText(['Lights', 'Climate', 'Air', 'Devices', 'Security']);
   });
 
   test('says the readings the room’s subjects give, under the name', async ({house}) => {
