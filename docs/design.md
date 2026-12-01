@@ -208,6 +208,16 @@ Material (ADR 0037) keeps its own controls and takes the haptics.
   `navigator.vibrate` itself, with 8 ms for `selection` and `light` and 20 ms for the rest; inside the panel that would cancel the frontend's pattern and buzz for a person who turned Vibrate off. It never throws, and Reduce Motion does not silence it: a haptic is not motion. A control asks for one at these moments only (a switch flips, a segment changes, a
   slider crosses an end or a step, a tile's slide arms, a sheet's drag passes the point where it would close, and a confirmation's action fires), and never once per pointer event:
   `detent(from, to, {min, max, step})` (`src/ui/detent.ts`) says whether a move crossed a step boundary or reached an end, and the control asks only then (`hapticOnDetent` does both for a slider).
+- **The segmented control and the range tabs** (spec 43, Controls 3, #770): under Liquid Glass the track of `<hp-seg>` and `<hp-range-tabs>` is the well (`class="sink"`, 4 px padding) and the chosen option is
+  one raised glass **thumb**, an element of its own per group (`.thumb`), not a background on the button. Its `translate`, `width` and `height` come from the chosen option's `offsetLeft`, `offsetTop`,
+  `offsetWidth` and `offsetHeight` (`src/ui/controllers/sliding-thumb.ts`, with a `ResizeObserver` on the group and its options, so a resize, a wrapped row or a font that loads keeps it right), and it
+  transitions on `--motion-expand-ms` (200 ms) `--motion-standard`. It is placed, not slid, on the first paint and on a resize; only a new choice slides. It has the rim and a small lift (`--seg-thumb`,
+  `--seg-thumb-edge`) and the radius `--shape-segment` (the range tabs' pill keeps its own full corner). `<hp-seg>`'s optional `tone` (a CSS colour) tints it with the glass wash (`--hp-tone`, `--hp-wash` 55%);
+  the chosen words stay in the text colour, which holds 4.5:1 over the strongest end of the wash for the panel's tones (`test/e2e/seg-thumb.spec.ts` reads it for `--c-ev`), and without a `tone` the thumb is
+  the neutral raised glass. Options press to `--press-scale-cell`; the chosen option's words are semibold and the others medium. A change the person makes (a tap, an arrow, Home or End; not a tap on the
+  option already chosen) asks for `haptic('selection')` once. Reduce Motion: the thumb jumps (no transition declared). Reduce Transparency: the track is `--card2` and the thumb is opaque. The keys, the roving
+  tabindex, the ARIA radio group and Material's connected group and overflow menu are unchanged: Material draws no thumb and no well (it takes only the haptic). The settings popup's own `.seg` groups, which
+  have no thumb element, keep the chosen button's background.
 - The control tokens are declared once on `.app` in `tokens.css` (the dark theme's `--control-well` and `--control-destructive` beside the glass values); a Material render of an element that
   reads none of them is unchanged. `test/unit/glass-tokens.test.mjs` covers the sink and `test/unit/shape-motion-tokens.test.mjs` the motion, the press and the Reduce Motion block.
 
