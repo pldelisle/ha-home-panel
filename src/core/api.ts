@@ -106,6 +106,7 @@ export interface PanelApi {
   /**
    * What is stored under the key, or null when nothing is. System data does not depend on the panel's config, so a
    * caller that reads it for that reason passes `{stale: false}` and gets the reply whatever the config did meanwhile.
+   * It is the RAW value, so a save can write back what a newer panel put there; read it through `parseSystemData`.
    */
   getSystemData(key: string, options?: ReadOptions): Promise<PanelSystemData | null>;
   setSystemData(key: string, value: PanelSystemData): Promise<void>;

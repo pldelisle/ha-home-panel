@@ -1,0 +1,106 @@
+// The panel's value in Home Assistant's system data, read at the edge: a tolerant parser, the Lights layout that `light_order` migrates to, and the write of a layout.
+// Pattern: parse, don't validate (King, 2019) and tolerant reader (Fowler), with superstruct as `src/core/config.ts` does (ADR 0015); spec 40, "The layout model" and "Saving".
+// A bad leaf is dropped and the rest kept; a key this panel does not know stays as it is, for an older or newer panel on another screen that wrote it.
+// Must not: throw, mutate its argument, touch the DOM or a global, remove `light_order` (an older panel still reads it), or import outside `src/core/`.
+import {is, size, string, type, type Infer} from 'superstruct';
+import type {PanelSystemData} from './ha.ts';
+import {pickSaved, type Item, type LayoutClass, type PageId, type SavedLayout} from './layout.ts';
+
+const CLASSES: readonly LayoutClass[] = ['phone', 'tablet', 'wide'];
+
+/** How many custom pages the house can have, and how long a page's name can be. */
+export const MAX_PAGES = 8;
+export const MAX_PAGE_NAME = 24;
+
+// `type` lets a field of a later version through; the size is any text, and `resolveLayout` gives a size the kind does not allow its default
+const ItemStruct = type({key: size(string(), 1, Infinity), size: size(string(), 1, Infinity)});
+const PageStruct = type({id: size(string(), 1, Infinity), name: string(), icon: size(string(), 1, Infinity)});
+
+type PageEntry = Infer<typeof PageStruct>;
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((k): k is string => typeof k === 'string') : []);
+
+/** A saved layout, or null when it has no list of items; the items of a bad shape are dropped, so are the keys of `hidden` that are not text. */
+function parseLayout(raw: unknown): SavedLayout | null {
+  if (!isRecord(raw) || !Array.isArray(raw.items)) return null;
+  const items = raw.items.filter((i): i is Item => is(i, ItemStruct)).map(({key, size}) => ({key, size}));
+  return {items, hidden: strings(raw.hidden)};
+}
+
+function parseLayouts(raw: unknown): NonNullable<PanelSystemData['layouts']> | null {
+  if (!isRecord(raw)) return null;
+  const layouts: NonNullable<PanelSystemData['layouts']> = {};
+  for (const [page, byClass] of Object.entries(raw)) {
+    if (!isRecord(byClass)) continue;
+    const kept: Partial<Record<LayoutClass, SavedLayout>> = {};
+    for (const cls of CLASSES) {
+      const parsed = parseLayout(byClass[cls]);
+      if (parsed) kept[cls] = parsed;
+    }
+    if (Object.keys(kept).length) layouts[page] = kept;
+  }
+  return layouts;
+}
+
+function parseDock(raw: unknown): NonNullable<PanelSystemData['dock']> | null {
+  return isRecord(raw) ? {order: strings(raw.order), hidden: strings(raw.hidden)} : null;
+}
+
+/** The pages that are whole, once each by id, the name trimmed and cut, the first eight. */
+function parsePages(raw: unknown): PageEntry[] | null {
+  if (!Array.isArray(raw)) return null;
+  const seen = new Set<string>();
+  const pages: PageEntry[] = [];
+  for (const entry of raw) {
+    if (!is(entry, PageStruct) || seen.has(entry.id)) continue;
+    const name = Array.from(entry.name.trim()).slice(0, MAX_PAGE_NAME).join('').trimEnd();
+    if (!name) continue;
+    seen.add(entry.id);
+    pages.push({id: entry.id, name, icon: entry.icon});
+  }
+  return pages.slice(0, MAX_PAGES);
+}
+
+/** What Home Assistant answered for the panel's key, as the panel reads it. A value that is not a record is an empty one; it never throws. */
+export function parseSystemData(raw: unknown): PanelSystemData {
+  if (!isRecord(raw)) return {};
+  const {layouts, dock, pages, ...rest} = raw;
+  const data: PanelSystemData = {...rest};
+  const parsedLayouts = parseLayouts(layouts);
+  if (parsedLayouts) data.layouts = parsedLayouts;
+  const parsedDock = parseDock(dock);
+  if (parsedDock) data.dock = parsedDock;
+  const parsedPages = parsePages(pages);
+  if (parsedPages) data.pages = parsedPages;
+  return data;
+}
+
+/**
+ * The saved layout of the Lights page for a class (its own, else for `wide` the tablet one). With none, the old `light_order` is read as one:
+ * `light:<key>` items at size `s`, nothing hidden; a `light_order` that is not a list (reset, or never saved) is no layout.
+ */
+export function lightsLayout(data: PanelSystemData | null | undefined, cls: LayoutClass): SavedLayout | null {
+  const saved = pickSaved(data?.layouts?.lights, cls);
+  if (saved) return saved;
+  const order = data?.light_order;
+  if (!Array.isArray(order)) return null;
+  const keys = [...new Set(strings(order))];
+  return {items: keys.map(key => ({key: `light:${key}`, size: 's' as const})), hidden: []};
+}
+
+/**
+ * The patch that saves `layout` for a page and class, to give to `SystemDataController.set` (it merges one level deep, so the whole `layouts` is here).
+ * Give it the RAW value (`SystemDataController.value`), not the parsed one: the other pages and classes a newer panel wrote are copied as they are.
+ * It names nothing else, so `light_order` and the keys of another version stay as they are.
+ */
+export function withLayout(
+  data: PanelSystemData | null | undefined,
+  page: PageId,
+  cls: LayoutClass,
+  layout: SavedLayout,
+): Pick<PanelSystemData, 'layouts'> {
+  const layouts = {...data?.layouts};
+  layouts[page] = {...layouts[page], [cls]: layout};
+  return {layouts};
+}

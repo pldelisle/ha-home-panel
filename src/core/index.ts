@@ -12,4 +12,5 @@ export * from './i18n/names.ts';
 export * from './layout.ts';
 export * from './settings.ts';
 export * from './store.ts';
+export * from './system-data.ts';
 export * from './timing.ts';
