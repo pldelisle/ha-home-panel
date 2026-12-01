@@ -752,6 +752,12 @@
 .app.cp[data-design='material'] {
   --nav-bar-h: 64px;
 }
+/* The widths of the page (spec 40, "The wide layout and the swipe"): a tablet's page is at most 1440 px, a wide screen's (the panel 1500 px or more) at most 2000 px; the panes
+   that are not arranged keep the tablet's width and are centred in the wide one. */
+.app {
+  --tablet-max: 1440px;
+  --wide-max: 2000px;
+}
 /* The navigation rail's width (#466): the page's first column on the tablet under Apple, and the room the page leaves beside the fixed rail under Material. */
 .app {
   --nav-rail-w: 96px;
@@ -817,6 +823,7 @@
   --tile-wash-bad: rgba(210, 70, 70, 0.4);
   --tile-glow-light: #f5aa3c;
   --tile-glow-heat: #e0643a;
+  --tile-glow-cool: #3c82dc;
   --tile-glow-ok: #3ca064;
   --tile-glow-warn: #e6783c;
   --tile-glow-car: #1e9678;
@@ -836,6 +843,9 @@
   --o-off: #c9c1b4;
 }
 .app[data-theme='dark'] {
+  /* cooling's blue, a step lighter on a dark surface so the air lines and the digits keep their contrast; the other tones read the same in both */
+  --tile-wash-cool: rgba(90, 155, 240, 0.34);
+  --tile-glow-cool: #5c9ee8;
   --o-hi: #dfe3ef;
   --o-1: #b7bdd0;
   --o-2: #8f95ab;

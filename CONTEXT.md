@@ -40,7 +40,7 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Tile** — A compact block for one thing, a Dashboard's smallest Item (size `s`, or `w` for a wide one). Either a well that shows a value and does nothing (a weather figure, a total with no chart), or a control that acts: a room on the Lights tab (a device tile: a tap opens its sheet, a slide dims it, the bulb in its corner switches the room), a scene, or a value tile with a chevron that leads to its data. Avoid: row (the sideways dimmer row that tiles replaced).
 
-**Device tile** — The one tile that draws a device (`<hp-device-tile>`, ADR 0044, spec 30): a badge, the kind over the name, the state in large type, a drawn object (one of nineteen) and a wash that shows the state or the level. It is a button when a tap acts and also a slider when a sideways slide sets a level. A subject passes it a model and never styles it. Avoid: card (a card holds things; a device tile shows one device).
+**Device tile** — The one tile that draws a device (`<hp-device-tile>`, ADR 0044, spec 30): a badge, the kind over the name, the state in large type, a drawn object (one of twenty-one) and a wash that shows the state or the level. It is a button when a tap acts and also a slider when a sideways slide sets a level. A subject passes it a model and never styles it. Avoid: card (a card holds things; a device tile shows one device).
 
 **Well** — The surface that shows a value or a state and does nothing when tapped: flat, no rim, shadow or pointer (`.tile` as a `<div>`). A control is its opposite, raised above the wells (`docs/design.md`, "Three surfaces").
 
@@ -110,6 +110,8 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Recovery** — The last phase of a Hilo challenge, after the reduction; the pill's countdown ends when recovery ends, then shows a check for 10 minutes.
 
+**Heater picture** — The drawing a room's heating tile wears, chosen house-wide by an admin in the Picture row of the room's detail (Baseboard, Convector, Radiator or Thermostat) and saved as `pictures` in the panel's system data; with no choice an electric room is a baseboard, and a room on central heating (its thermostat offers `cool` or `heat_cool`), the whole house and the heat pump are drawn as a thermostat or the heat pump's indoor unit whatever was chosen. Avoid: icon (the badge's glyph), theme.
+
 **Heat pump** — The climate entity named by `entities.heat_pump`, left out of the Climate tab's rooms by default and hidden in a house that has none.
 
 **Departure schedule** — The car's departure times, which the Car pane lists with its controls (see the move order in the programme spec); its times go through the formatters.
@@ -164,7 +166,7 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Theme** — Light or dark. Set to Dark or Light it holds; on Auto ("Theme Auto") it is exactly the device's own light or dark setting, as it changes. The sun has no part in it, though it still picks the Sky wallpaper. Not the Auto of a room's lights, which is Adaptive Lighting's. Avoid: mode, skin.
 
-**Appearance** — How the panel looks right now, as one frozen value the shell's `AppearanceController` replaces whenever anything in it changes and provides by context: dark or light, the glass wallpaper and its density, the text scale and whether it is large text, compact, narrow, reduced transparency and `live` (a touch in the last minute). A consumer compares it by reference.
+**Appearance** — How the panel looks right now, as one frozen value the shell's `AppearanceController` replaces whenever anything in it changes and provides by context: dark or light, the glass wallpaper and its density, the text scale and whether it is large text, compact, wide (the panel is 1500 px or more, by its own width and not the window's), narrow, reduced transparency and `live` (a touch in the last minute). A consumer compares it by reference.
 
 **Strangler fig** — The migration shape: rewrite in place, one feature per release, the live panel never going dark, until the legacy class is deleted. After Fowler's Strangler Fig Application.
 

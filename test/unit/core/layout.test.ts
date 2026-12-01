@@ -2,6 +2,7 @@
 import {describe, expect, test} from 'vitest';
 import {
   add,
+  layoutClass,
   materialise,
   move,
   pickSaved,
@@ -75,6 +76,18 @@ describe('resolveLayout', () => {
   });
 });
 
+describe('layoutClass', () => {
+  test.each([
+    [{compact: true, wide: false}, 'phone'],
+    [{compact: false, wide: false}, 'tablet'],
+    [{compact: false, wide: true}, 'wide'],
+    // a panel under 600 px is never wide, but if both were said the phone's shape wins
+    [{compact: true, wide: true}, 'phone'],
+  ] as const)('%j is %s', (shape, expected) => {
+    expect(layoutClass(shape)).toBe(expected);
+  });
+});
+
 describe('pickSaved', () => {
   const phone: SavedLayout = {items: [item('p')], hidden: []};
   const tablet: SavedLayout = {items: [item('t')], hidden: []};
@@ -88,6 +101,36 @@ describe('pickSaved', () => {
     ['nothing saved', undefined, 'tablet', null],
   ] as const)('%s', (_name, byClass, cls, expected) => {
     expect(pickSaved(byClass, cls)).toEqual(expected);
+  });
+});
+
+describe('pickSaved on a wide screen with only a tablet layout', () => {
+  const tabletSaved: SavedLayout = {
+    items: [item('card:b', 'l'), item('d:custom', 'w'), item('card:a', 'l'), item('d:1', 'w')],
+    hidden: ['d:2'],
+  };
+  const wideDefaults = [item('card:a', 'w'), item('card:b', 'row'), item('d:1', 's'), item('d:2', 's')];
+
+  test('keeps the tablet’s order and hidden keys, with the wide defaults’ sizes for the defaults', () => {
+    expect(pickSaved({tablet: tabletSaved}, 'wide', wideDefaults)).toEqual({
+      items: [item('card:b', 'row'), item('d:custom', 'w'), item('card:a', 'w'), item('d:1', 's')],
+      hidden: ['d:2'],
+    });
+  });
+  test('is the tablet’s layout as it was without the defaults', () => {
+    expect(pickSaved({tablet: tabletSaved}, 'wide')).toEqual(tabletSaved);
+  });
+  test('leaves a layout of its own, the tablet’s own, and a phone’s nothing alone', () => {
+    const wide: SavedLayout = {items: [item('card:a', 'l')], hidden: []};
+    expect(pickSaved({tablet: tabletSaved, wide}, 'wide', wideDefaults)).toBe(wide);
+    expect(pickSaved({tablet: tabletSaved}, 'tablet', wideDefaults)).toBe(tabletSaved);
+    expect(pickSaved({tablet: tabletSaved}, 'phone', wideDefaults)).toBeNull();
+    expect(pickSaved({}, 'wide', wideDefaults)).toBeNull();
+  });
+  test('does not change what was saved', () => {
+    const before = structuredClone(tabletSaved);
+    pickSaved({tablet: tabletSaved}, 'wide', wideDefaults);
+    expect(tabletSaved).toEqual(before);
   });
 });
 
