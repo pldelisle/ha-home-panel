@@ -52,6 +52,7 @@ import {STATUS_SHEET, type LiveActivitiesEvent} from '../features/live/index.ts'
 import './more-sheet.ts'; // defines <hp-more-sheet>
 import './rooms-sheet.ts'; // defines <hp-rooms-sheet>
 import '../ui/device-tile.ts'; // defines <hp-device-tile>: no pane draws it until Home does (spec 30, A6); the harness's kit page does
+import '../ui/page-grid.ts'; // defines <hp-page-grid>: no pane draws it until #693 imports it from the Home pane; delete this line then. The harness's kit page needs it until then
 import '../ui/pane-header.ts'; // defines <hp-pane-header>
 import './room-pane.ts'; // defines <hp-room-pane>
 import {parseView, roomColor, roomList, roomTab, visibleView, type Room} from './rooms.ts';

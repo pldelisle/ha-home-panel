@@ -282,3 +282,110 @@ export async function mountKit(panel) {
   await Promise.all([...kit.querySelectorAll('hp-device-tile')].map(t => t.updateComplete));
   return kit;
 }
+
+// The page grid's kit page (spec 40 ticket C4): <hp-page-grid> at 2, 4 and 6 columns with the same twelve boxes of mixed sizes, each a plain box that
+// says its key and size, and one `plain` grid whose owner brings its own roles. `harness.html?kit=grid` mounts it; the grid has no words of its own.
+const GRID_BOXES = [
+  ['s1', 's'],
+  ['s2', 's'],
+  ['w1', 'w'],
+  ['l1', 'l'],
+  ['s3', 's'],
+  ['s4', 's'],
+  ['row1', 'row'],
+  ['w2', 'w'],
+  ['s5', 's'],
+  ['s6', 's'],
+  ['w3', 'w'],
+  ['s7', 's'],
+];
+
+const GRID_STYLE = `
+#kit .pg > div { display: flex; align-items: center; justify-content: center; border-radius: 12px; background: var(--card); color: var(--fg); font-size: 12px; overflow: hidden; }
+#kit .pg > [data-size="row"] { padding: 14px 0; }
+`;
+
+function gridBox([key, size]) {
+  const box = document.createElement('div');
+  box.dataset.key = key;
+  box.dataset.size = size;
+  box.textContent = `${key} · ${size}`;
+  return box;
+}
+
+/** Draws the page grid's kit page over `panel`'s frame and returns its element. */
+export async function mountGridKit(panel) {
+  await panel.updateComplete;
+  await customElements.whenDefined('hp-page-grid');
+  const app = panel.shadowRoot.querySelector('.app');
+  const kit = document.createElement('div');
+  kit.id = 'kit';
+  const style = document.createElement('style');
+  style.textContent = STYLE + GRID_STYLE;
+  kit.append(style);
+  for (const columns of [2, 4, 6]) {
+    const h = document.createElement('h2');
+    h.textContent = `${columns} columns`;
+    const grid = document.createElement('hp-page-grid');
+    grid.className = 'pg';
+    grid.columns = columns;
+    // one width for the three, so a baseline's size is the same whatever the viewport
+    grid.style.width = '720px';
+    grid.append(...GRID_BOXES.map(gridBox));
+    kit.append(h, grid);
+  }
+  // children that are not plain boxes: one with an aspect ratio of its own (as the device tile has), at `w` and `row`, and cards of the height of their content
+  const odd = document.createElement('hp-page-grid');
+  odd.className = 'pg';
+  odd.dataset.extra = 'odd';
+  odd.columns = 4;
+  odd.style.width = '720px';
+  for (const [key, size, extra] of [
+    ['ar-s', 's', 'aspect-ratio: 1'],
+    ['ar-w', 'w', 'aspect-ratio: 1'],
+    ['ar-row', 'row', 'aspect-ratio: 1; min-height: 40px'],
+    ['fit-l', 'l', ''],
+    ['fit-w', 'w', ''],
+    ['after', 's', ''],
+  ]) {
+    const box = gridBox([key, size]);
+    // the aspect ratio is the child's own, from its own shadow root's `:host`, as <hp-device-tile>'s is
+    if (extra) {
+      const root = box.attachShadow({mode: 'open'});
+      const rule = document.createElement('style');
+      rule.textContent = `:host { display: block; ${extra} }`;
+      root.append(rule, document.createElement('slot'));
+    }
+    if (key.startsWith('fit')) {
+      box.dataset.fit = '';
+      box.style.cssText = `display: block; padding: ${key === 'fit-l' ? 60 : 20}px 8px; height: auto`;
+    }
+    odd.append(box);
+  }
+  // children with a role of their own: the grid is not a list
+  const buttons = document.createElement('hp-page-grid');
+  buttons.dataset.extra = 'buttons';
+  buttons.columns = 2;
+  buttons.style.width = '240px';
+  for (const key of ['b1', 'b2']) {
+    const box = gridBox([key, 's']);
+    box.setAttribute('role', 'button');
+    buttons.append(box);
+  }
+  const oddHeading = document.createElement('h2');
+  oddHeading.textContent = 'Odd children';
+  kit.append(oddHeading, odd, buttons);
+  const h = document.createElement('h2');
+  h.textContent = 'Plain';
+  const plain = document.createElement('hp-page-grid');
+  plain.dataset.extra = 'plain';
+  plain.className = 'pg';
+  plain.setAttribute('plain', '');
+  plain.columns = 2;
+  plain.style.width = '240px';
+  plain.append(...GRID_BOXES.slice(0, 2).map(gridBox));
+  kit.append(h, plain);
+  app.append(kit);
+  await Promise.all([...kit.querySelectorAll('hp-page-grid')].map(g => g.updateComplete));
+  return kit;
+}
