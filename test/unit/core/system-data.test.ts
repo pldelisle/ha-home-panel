@@ -251,6 +251,13 @@ describe('lightsLayout', () => {
     expect(lightsLayout(data, 'phone')).toEqual(layout('light:a'));
   });
 
+  test('with the wide defaults, the tablet layout lent to a wide screen takes the sizes they give', () => {
+    const tablet: SavedLayout = {items: [{key: 'light:a', size: 'w'}], hidden: []};
+    const defaults = [{key: 'light:a', size: 's' as const}];
+    expect(lightsLayout(saved('tablet', tablet), 'wide', defaults)?.items).toEqual([{key: 'light:a', size: 's'}]);
+    expect(lightsLayout(saved('tablet', tablet), 'tablet', defaults)).toEqual(tablet);
+  });
+
   test('a saved layout for another class does not hide the old order from this one', () => {
     expect(lightsLayout({...saved('tablet', layout('light:z')), light_order: ['a']}, 'phone')).toEqual(
       layout('light:a'),

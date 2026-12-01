@@ -1,6 +1,6 @@
 // <home-panel>, the one element Home Assistant mounts: it owns the store, the API client, the settings and the optimistic values, provides them through context and draws the frame from the registry in its one shadow root.
 // Pattern: composition root (Seemann, Dependency Injection Principles, Practices, and Patterns); humble object (Meszaros, xUnit Test Patterns): it forwards `hass`, `panel` and `narrow` and decides nothing the registry and the store decide.
-// A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). Edit mode (spec 40, #694) is its to own: the state and its three minutes (`EditMode`), the hold that enters it (`PressHold`), the edit bar and the one live region. It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state, which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
+// A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). Edit mode (spec 40, #694) is its to own, for Home and the Lights tab: the state and its three minutes (`EditMode`), the hold that enters it (`PressHold`), the edit bar and the one live region. It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state, which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
 // Must not: decide what the store and the models decide. The legacy panel it hosted as its guest is gone (#277, ADR 0035).
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
@@ -48,7 +48,7 @@ import {FEATURES, UNDER_MORE, isFeatureKey} from './features.ts';
 import {FRAME_CSS} from './frame-styles.ts';
 import './idle-screen.ts'; // defines <hp-idle-screen>
 import {EditMode, type EditState} from './edit-mode.ts';
-import type {EditAnnounceEvent, EditDragEvent} from './edit-events.ts';
+import type {EditAnnounceEvent, EditDragEvent} from '../ui/edit-events.ts';
 import {IdleTimer, type IdleState} from './idle-timer.ts';
 import {headerStyles, type AskToggleEvent, type SettingsToggleEvent} from './header.ts'; // defines <hp-header>
 import {homePaneStyles} from './home-pane.ts';
@@ -82,6 +82,8 @@ const WIDE_PX = 1500;
 // ... and it stays wide until the panel is narrower than this, so a width at the line does not flip the layout back and forth.
 const WIDE_LEAVE_PX = 1480;
 // The device's own appearance: dark, and less transparency. The theme follows the first on auto; the glass lens yields to the second.
+/** The sections whose page an admin may arrange (spec 40): Home, and from C11 the Lights tab. */
+const ARRANGEABLE: readonly FeatureKey[] = ['home', 'lights'];
 const DARK = '(prefers-color-scheme: dark)';
 const REDUCED_TRANSPARENCY = '(prefers-reduced-transparency: reduce)';
 const MORE_CONTRAST = '(prefers-contrast: more)';
@@ -205,7 +207,7 @@ export class HomePanel extends LitElement {
   // the Ask button is drawn once Home Assistant has the AI Task entity, which an integration loading late may add after the panel: the shell redraws when the entity appears or goes, and not for its state, which every question changes
   private readonly askWatch = new AskWatch(this, this.store);
   private readonly phone = new MediaQueryController(this, PHONE);
-  // Edit mode (spec 40, #694): `viewing`, `editing` or `dragging`, and the three minutes without a touch that end it; a swipe between sections never starts while it is on. An admin's hold on Home (800 ms, a right click or the
+  // Edit mode (spec 40, #694): `viewing`, `editing` or `dragging`, and the three minutes without a touch that end it; a swipe between sections never starts while it is on. An admin's hold on Home or Lights (800 ms, a right click or the
   // menu key) enters it, the Settings popup's "Edit this page" is the way in with no hold, and Done, Escape, a change of section, the panel going idle and the three minutes leave it.
   private readonly edit = new EditMode(this, {
     delayMs: 3 * 60_000,
@@ -263,6 +265,8 @@ export class HomePanel extends LitElement {
   private drawnFor: string | undefined;
   private settingsOff: (() => void) | undefined;
   private editOff: (() => void) | undefined;
+  // the section whose page edit mode was entered on: leaving it, for another section or a room, ends edit mode
+  private editedSection: FeatureKey | null = null;
   private statusOff: (() => void) | undefined;
   private availabilityOff: (() => void) | undefined;
   // which tabs this house shows, asked of the descriptors when the answer may have changed (the store told us)
@@ -310,12 +314,12 @@ export class HomePanel extends LitElement {
     return this.edit.editing;
   }
 
-  /** The page is Home, which is arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
+  /** The page is Home or Lights, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
   private get arrangeable(): boolean {
-    return this.answered && this.store.isAdmin && this.section === 'home';
+    return this.answered && this.store.isAdmin && this.section !== null && ARRANGEABLE.includes(this.section);
   }
 
-  /** A hold may enter edit mode now: Home is on screen with no sheet over it and the clock is not showing. */
+  /** A hold may enter edit mode now: an arrangeable page is on screen with no sheet over it and the clock is not showing. */
   private get canEdit(): boolean {
     return this.arrangeable && this.sheets.shown === null && this.idleState === 'active';
   }
@@ -522,7 +526,7 @@ export class HomePanel extends LitElement {
     this.idle.sleepNow();
   };
 
-  // the Settings popup's "Edit this page" (an admin's, on Home): the popup closes itself and the page is edited, with no hold
+  // the Settings popup's "Edit this page" (an admin's, on Home or Lights): the popup closes itself and the page is edited, with no hold
   private readonly onEditPage = (e: Event): void => {
     e.stopPropagation();
     this.settingsOpen = false;
@@ -553,6 +557,7 @@ export class HomePanel extends LitElement {
   private onEditChange(state: EditState, before: EditState): void {
     const {t} = this.store;
     if (before === 'viewing') {
+      this.editedSection = this.section;
       this.settingsOpen = false;
       this.statusOpen = false;
       this.announcement = t('arrange.editMode');
@@ -713,8 +718,8 @@ export class HomePanel extends LitElement {
     this.visible = view.kind === 'room' ? 'home' : view.key;
     const was = this.room;
     this.room = view.kind === 'room' ? view.areaId : null;
-    // another section, or a room, ends edit mode: only Home is arranged (nothing is discarded)
-    if (this.edit.editing && this.section !== 'home') this.edit.send('leave');
+    // another section, or a room, ends edit mode: only the page that was entered is arranged (nothing is discarded)
+    if (this.edit.editing && this.section !== this.editedSection) this.edit.send('leave');
     // a room that went away with a sheet open over it (its area was deleted) takes the sheet with it, as leaving the room by a tab does
     this.closeSheetsOver(was, this.room === was);
     // Another tab shows by another road than a tile of More (a card of Home, a house that stopped showing it): More closes,
@@ -872,7 +877,7 @@ export class HomePanel extends LitElement {
                 ?hidden=${this.section !== f.key && !this.sheetBehind(f)}
                 ${ref(el => this.scopeStatistics(f.key, el))}
               >
-                ${f.pane(this.env)}
+                ${f.pane({...this.env, editing: this.editing && this.section === f.key})}
               </section>`,
           )}${this.renderRoom()}
         </div>

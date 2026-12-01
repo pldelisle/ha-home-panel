@@ -2,7 +2,7 @@
 // Pattern: pure functions over plain data (Bernhardt, functional core) on `move` of `src/core/layout.ts`; `DragReorderController` reports the whole new order of what is drawn, and the layout
 // speaks of one item placed before another (spec 40, "The layout model"), so this is the seam between them.
 // Must not: touch the DOM or a global, know what an item is, mutate its arguments, or save anything (the page does).
-import {move, type SavedLayout} from '../core/layout.ts';
+import {move, type SavedLayout} from './layout.ts';
 
 /**
  * The item that was moved between two orders of the same keys, and the key that now follows it (null at the end); null when the orders are not one move apart. Two neighbours that swapped are
@@ -27,13 +27,15 @@ export function movedItem(
 /**
  * The layout a drop saves: `layout` (what the page shows, from `materialise`) with the item the drag moved placed where the drag left it. `shown` and `dropped` are the keys drawn, before and
  * after the drag, and `grabbed` the key the hand was on; an item on the page that is not drawn (a card with nothing to say) keeps its place among the rest. Null when nothing moved.
+ * A key of `shown` that stands for a unit of several items (a linked pair of Lights, drawn as one block under its first key) moves them all: `units` is passed on to `move`.
  */
 export function reorderedLayout(
   layout: SavedLayout,
   shown: readonly string[],
   dropped: readonly string[],
   grabbed?: string,
+  units: string[][] = [],
 ): SavedLayout | null {
   const moved = movedItem(shown, dropped, grabbed);
-  return moved && move(layout, moved.key, moved.beforeKey);
+  return moved && move(layout, moved.key, moved.beforeKey, units);
 }

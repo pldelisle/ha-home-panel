@@ -14,8 +14,8 @@ import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import './config-card.ts'; // defines <hp-config-card>
-import {movedItem, reorderedLayout} from './arrange.ts';
-import {EditAnnounceEvent, EditDragEvent} from './edit-events.ts';
+import {movedItem, reorderedLayout} from '../core/arrange.ts';
+import {EditAnnounceEvent, EditDragEvent} from '../ui/edit-events.ts';
 import {HomeHistory} from './home-history.ts';
 import {homeColumns, homeDefaults} from './home-defaults.ts';
 import {itemKind, itemKnown, itemName, type HomeItemContext} from './items.ts';

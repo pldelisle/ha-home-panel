@@ -1,6 +1,6 @@
 /*
- * <hp-lights-pane>'s own rules: its place in the pane section and the header's (tabs.css, phone.css), Arrange's buttons in the header,
- * the tablet's card, its rows and the phone's grid, a linked pair (lights.css), and Arrange's jiggle and lifted unit (tabs.css), moved in #260.
+ * <hp-lights-pane>'s own rules: its place in the pane section and the header's (tabs.css, phone.css), the tablet's card, the page grid its blocks sit in (a tile's height from the column, a linked pair
+ * one wide block), and the blocks of a page being edited: their wobble, the one in the hand and the overlay of controls (spec 40, C11).
  * Known copies: `.more` with its glass and its press (base.css, glass.css, motion.css) as `.lbtn`, and `.hint` (base.css), which other
  * legacy panes still draw; selectors differ because the styles-split test lets one file write a selector.
  */
@@ -53,7 +53,7 @@ hp-pane-header {
   color: var(--fg2);
   font-weight: 500;
 }
-/* the pill buttons: All off, Arrange and Reset order */
+/* the pill button: All off */
 .lbtn {
   margin-top: 10px;
   border: 0;
@@ -99,7 +99,7 @@ hp-pane-header {
 .right .lbtn {
   margin: 0;
 }
-/* Material's buttons (#468): Arrange and Reset order are tonal, 40px inside a 48px touch target, and Arrange while it is on is the filled one (primary) */
+/* Material's buttons (#468): All off is tonal, 40px inside a 48px touch target */
 :host([design='material']) .lbtn {
   position: relative;
   min-height: 40px;
@@ -111,10 +111,6 @@ hp-pane-header {
   content: '';
   position: absolute;
   inset: -4px 0;
-}
-:host([design='material']) .ledbar #ledit[aria-pressed='true'] {
-  background: var(--md-primary);
-  color: var(--md-on-primary);
 }
 /* Material's one big floating action, All off: 56px, primary-container, a large rounded square that rests on elevation 3 and tightens to a medium corner when pressed */
 :host([design='material']) .lbtn[data-l='alloff'] {
@@ -133,30 +129,9 @@ hp-pane-header {
 :host([design='material']) .lbtn[data-l='alloff']:active {
   border-radius: var(--shape-fab-pressed);
 }
-.ledbar {
-  margin-left: auto;
-  display: flex;
-  gap: 8px;
-}
-.ledbar[hidden] {
-  display: none;
-}
-/* as the legacy bar drew them: the pill's top margin kept, the header's font size rather than the pill's */
-.ledbar .lbtn {
-  padding: 8px 16px;
-  font: inherit;
-  font-weight: 600;
-}
-.ledbar #ledit[aria-pressed='true'] {
-  color: #fff;
-  background: var(--c-home);
-}
-/* the rows and a linked pair's block are unit-rows.css; the phone's grid is two across */
+/* the phone's hint, where the tiles would be, when the house has no light */
 .ltiles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  align-items: stretch;
 }
 .ltiles .hint {
   grid-column: 1 / -1;
@@ -164,25 +139,83 @@ hp-pane-header {
   color: var(--fg2);
   margin: 6px 0 0;
 }
-/* Arrange: the units jiggle and follow a drag; the lifted one floats over the others and lets the pointer through */
-:host([editing]) .lrows > *,
-:host([editing]) .ltiles > * {
+/*
+ * The page grid (<hp-page-grid>, the kit's): 2, 4 or 6 columns by the screen's layout class, 12px apart (10px on a phone, as the tiles were). A block is a tile or a linked pair; its height is a column's width over the
+ * tile's own proportion (1.3, and 1.1 on a phone), as the rows drew them, whether it is one column wide (s) or two (w, which a pair always is). The grid hands --unit, one column's width, to its children.
+ */
+.lgrid {
+  --page-gap: 12px;
+  position: relative;
+}
+:host([compact]) .lgrid {
+  --page-gap: 10px;
+}
+.lunit {
+  --tile-ratio: 1.3;
+  height: calc(var(--unit) / var(--tile-ratio));
+  border-radius: var(--shape-tile);
+  /* iOS's callout and text selection are off on the blocks, always: a hold of 800 ms would otherwise open the callout first */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+:host([compact]) .lunit {
+  --tile-ratio: 1.1;
+  border-radius: var(--shape-tile-compact);
+}
+/* the block's content fills it: a tile, or a pair of two tiles side by side */
+.lunit > hp-light-tile,
+.lunit > .llink {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.lunit > .llink {
+  gap: var(--page-gap);
+}
+.lunit > .llink hp-light-tile {
+  height: 100%;
+  aspect-ratio: auto;
+}
+/*
+ * Edit mode: the blocks wobble (two alternating phases, the rotate property, so the drag's own transform is left alone) and a finger on one drags it, so the browser does not take the gesture for a scroll. Under Reduce Motion nothing
+ * moves: the blocks take a dashed outline. The one in the hand is above the others and lifted, and lets the pointer through, so the block under the finger is the one that gives way (the kit's drag asks what is under it).
+ */
+.lgrid[data-arranging] > .lunit {
   touch-action: none;
   cursor: grab;
-  animation: ljig 0.3s ease-in-out infinite alternate;
 }
-:host([editing]) .lrows > *:nth-child(2n),
-:host([editing]) .ltiles > *:nth-child(2n) {
-  animation-delay: -0.15s;
+.lgrid[data-arranging] > .lunit:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
 }
-.lifted {
+.lgrid[data-arranging] > .lunit[data-lifted] {
   position: relative;
   z-index: 5;
   pointer-events: none;
-  cursor: grabbing !important;
-  animation: none !important;
+  cursor: grabbing;
   box-shadow: var(--elevation-lifted);
   opacity: 0.96;
+}
+/* on a phone the blocks run the width of the screen and a finger on one drags it, so there would be nowhere to scroll from: the grid is pulled 12px in from each side, and that gutter is a place to scroll from */
+:host([compact]) .lgrid[data-arranging] {
+  margin-inline: 12px;
+}
+/* the overlay of controls (<hp-item-controls>) stands over the whole grid, above the wobbling blocks (each a stacking context) and below the one in the hand, and takes no pointer itself */
+.lgrid > hp-item-controls {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  z-index: 6;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lgrid[data-arranging] > .lunit:not([data-lifted]) {
+    animation: ljig 0.3s ease-in-out infinite alternate;
+  }
+  .lgrid[data-arranging] > .lunit:not([data-lifted]):nth-child(even) {
+    animation-delay: -0.15s;
+  }
 }
 @keyframes ljig {
   from {
@@ -192,12 +225,21 @@ hp-pane-header {
     rotate: 0.35deg;
   }
 }
+/* the dashed outline is the border of a layer over the block's content (a tile covers its box), which takes no pointer */
 @media (prefers-reduced-motion: reduce) {
-  :host([editing]) .lrows > *,
-  :host([editing]) .ltiles > * {
-    animation: none;
-    outline: 1.5px dashed var(--ring);
-    outline-offset: 3px;
+  .lgrid[data-arranging] > .lunit {
+    position: relative;
+  }
+  .lgrid[data-arranging] > .lunit:not([data-lifted])::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 2px dashed var(--fg2);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .lgrid[data-arranging] > .lunit:not([data-lifted]):focus-visible {
+    outline: var(--focus-width) solid var(--focus-color);
   }
 }
 /* Material's type roles: see tokens.css. */

@@ -8,10 +8,10 @@ import {alMode} from '../../../../src/providers/adaptive-lighting.ts';
 import {FULL_CFG, LINK_CFG} from '../../../e2e/houses.ts';
 import {fullHouse, houseOf, readingOf, storeOf} from '../media/support.ts';
 
-const read = (config: unknown, systemData: unknown = null) => {
+const read = (config: unknown, systemData: unknown = null, cls: 'phone' | 'tablet' | 'wide' = 'tablet') => {
   const store = storeOf(fullHouse, config);
   const {states, registries, names} = readingOf(fullHouse);
-  return readLights(states, registries, names, store.config, systemData);
+  return readLights(states, registries, names, store.config, systemData, cls);
 };
 
 describe('readLights', () => {
@@ -30,8 +30,34 @@ describe('readLights', () => {
   });
 
   test('the system data’s links and saved order win, a pair moving as one', () => {
-    const {tiles} = read(FULL_CFG, {light_links: [['office', 'kitchen']], light_order: ['living_room', 'office']});
+    const {tiles, page} = read(FULL_CFG, {
+      light_links: [['office', 'kitchen']],
+      light_order: ['living_room', 'office'],
+    });
     expect(tiles.map(t => t.key)).toEqual(['living_room', 'office', 'kitchen']);
+    expect(page.items.map(i => i.key)).toEqual(['light:living_room', 'light:office', 'light:kitchen']);
+    expect(page.units).toEqual([['light:office', 'light:kitchen']]);
+  });
+
+  test('the layout of the class wins over the old order; a tile it hides is not on the page but is still a tile, last', () => {
+    const layouts = {
+      lights: {
+        phone: {items: [{key: 'light:office', size: 'w'}], hidden: ['light:kitchen']},
+        tablet: {items: [{key: 'light:kitchen', size: 's'}], hidden: []},
+      },
+    };
+    const data = {layouts, light_order: ['living_room']};
+    const phone = read(FULL_CFG, data, 'phone');
+    expect(phone.page.items).toEqual([
+      {key: 'light:office', size: 'w'},
+      {key: 'light:living_room', size: 's'},
+    ]);
+    expect(phone.tiles.map(t => t.key)).toEqual(['office', 'living_room', 'kitchen']);
+    expect(read(FULL_CFG, data, 'tablet').page.items.map(i => i.key)).toEqual([
+      'light:kitchen',
+      'light:living_room',
+      'light:office',
+    ]);
   });
 });
 

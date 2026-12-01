@@ -1,6 +1,6 @@
-// What a drop on Home asks of the layout (src/shell/arrange.ts): which item moved and before which, and the layout the drop saves. Orders are literals.
+// What a drop on Home asks of the layout (src/core/arrange.ts): which item moved and before which, and the layout the drop saves. Orders are literals.
 import {describe, expect, test} from 'vitest';
-import {movedItem, reorderedLayout} from '../../../src/shell/arrange.ts';
+import {movedItem, reorderedLayout} from '../../../src/core/arrange.ts';
 import {keepingSaved, materialise} from '../../../src/core/layout.ts';
 import type {SavedLayout} from '../../../src/core/layout.ts';
 
@@ -73,6 +73,20 @@ describe('reorderedLayout', () => {
 
   test('a drop that moved nothing saves nothing', () => {
     expect(reorderedLayout(layout, ['card:weather'], ['card:weather'])).toBeNull();
+  });
+
+  test('a unit that is two items moves as one, and a place inside a unit is the place before it', () => {
+    const pairs: SavedLayout = {
+      items: ['a', 'b', 'c', 'd', 'e'].map(key => ({key, size: 's' as const})),
+      hidden: [],
+    };
+    const units = [['b', 'c']];
+    // the drag speaks of what is drawn: b stands for the pair (b, c), and it is dropped after d
+    const later = reorderedLayout(pairs, ['a', 'b', 'd', 'e'], ['a', 'd', 'b', 'e'], 'b', units);
+    expect(later?.items.map(i => i.key)).toEqual(['a', 'd', 'b', 'c', 'e']);
+    // e dropped onto the pair goes before the pair, never between its two
+    const onto = reorderedLayout(pairs, ['a', 'b', 'd', 'e'], ['a', 'e', 'b', 'd'], 'e', units);
+    expect(onto?.items.map(i => i.key)).toEqual(['a', 'e', 'b', 'c', 'd']);
   });
 });
 

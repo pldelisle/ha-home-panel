@@ -27,7 +27,7 @@ const withStates = (...changes: [string, string, Record<string, unknown>?][]): H
 const inputsOf = (house: House = fullHouse, config: unknown = FULL_CFG, systemData: unknown = null) => {
   const store = storeOf(house, config);
   const {states, registries, names} = readingOf(house);
-  return readLights(states, registries, names, store.config, systemData);
+  return readLights(states, registries, names, store.config, systemData, 'tablet');
 };
 const deps = (language: Language = 'en', extra: Partial<LightsDeps> = {}): LightsDeps => {
   const {t, fmt} = depsOf(fullHouse, language);
@@ -63,13 +63,12 @@ describe('lightsModel', () => {
       pair: null,
       pairTint: '',
     });
-    expect(view.arrange).toEqual({
-      show: true,
-      editing: false,
-      canReset: false,
-      label: 'Arrange',
-      resetLabel: 'Reset order',
-    });
+    // the page is the tiles in the default order, each its own small block
+    expect(view.units.map(u => [u.key, u.size, u.tiles.length])).toEqual([
+      ['kitchen', 's', 1],
+      ['living_room', 's', 1],
+      ['office', 's', 1],
+    ]);
   });
 
   test('in French: the catalog’s words, the layer’s spaces, and the Adaptive Lighting line in French', () => {
@@ -151,7 +150,6 @@ describe('lightsModel', () => {
       ['Other lights', 'Lights · 1 bulb', 'Off'],
     ]);
     expect(view.tiles.map(t => t.available)).toEqual([false, true]);
-    expect(view.arrange.show).toBe(false);
     const fr = lightsModel(inputsOf(house, {}), deps('fr', {isAdmin: false}));
     expect([fr.summary, fr.card.right, ...subs(fr).flat()]).toEqual([
       'Toutes les lumières éteintes',
@@ -170,10 +168,11 @@ describe('lightsModel', () => {
     expect(view.card).toEqual({title: 'Lights', right: 'No lights found', empty: true});
     expect(view.emptyHint).toBe('No lights found.');
     expect(view.tiles).toEqual([]);
+    expect(view.units).toEqual([]);
     expect(lightsModel(inputsOf(houseOf([]), {}), deps('fr')).emptyHint).toBe('Aucune lumière trouvée.');
   });
 
-  test('linked rooms: each tile names its partner, the pair block’s place and colour; Arrange counts a pair as one', () => {
+  test('linked rooms: each tile names its partner, the pair block’s place and colour; a pair is one wide block', () => {
     const view = lightsModel(inputsOf(fullHouse, LINK_CFG), deps());
     expect(view.tiles.map(t => [t.name, t.linkedWith, t.pair, !!t.pairTint])).toEqual([
       ['Island', 'Sink', 'first', true],
@@ -190,28 +189,30 @@ describe('lightsModel', () => {
       'Lights · Linked with Living room',
       'Lights · Linked with Office',
     ]);
-    expect(view.arrange.show).toBe(true);
-    const one = lightsModel(
-      inputsOf(fullHouse, {
-        ...FULL_CFG,
-        light_links: [
-          ['kitchen', 'office'],
-          ['living_room', 'kitchen'],
-        ],
-      }),
-      deps(),
-    );
-    expect(one.arrange.show).toBe(true); // the pair and the living room: two units
+    expect(view.units.map(u => [u.key, u.size, u.tiles.map(t => t.key)])).toEqual([
+      ['light.kitchen_island', 'w', ['light.kitchen_island', 'light.kitchen_sink']],
+      ['office', 'w', ['office', 'living_room']],
+    ]);
   });
 
-  test('arranging: the line says how to drag, the button says Done, and Reset shows while an order is saved', () => {
-    const editing = deps('en', {editing: true});
-    expect(lightsModel(inputsOf(), editing)).toMatchObject({
-      summary: 'Drag the lights into the order you want',
-      arrange: {editing: true, canReset: false, label: 'Done'},
-    });
-    expect(lightsModel(inputsOf(fullHouse, FULL_CFG, {light_order: ['office']}), editing).arrange.canReset).toBe(true);
-    expect(lightsModel(inputsOf(fullHouse, FULL_CFG, {light_order: ['office']}), deps()).arrange.canReset).toBe(false);
+  test('the page shows what the layout keeps, in its order and sizes; a tile it hides leaves its partner alone, and the tiles stay', () => {
+    const layouts = {
+      lights: {
+        tablet: {
+          items: [
+            {key: 'light:light.kitchen_sink', size: 'w'},
+            {key: 'light:office', size: 'w'},
+          ],
+          hidden: ['light:light.kitchen_island'],
+        },
+      },
+    };
+    const view = lightsModel(inputsOf(fullHouse, LINK_CFG, {layouts}), deps());
+    expect(view.units.map(u => [u.key, u.size, u.tiles.map(t => t.pair)])).toEqual([
+      ['light.kitchen_sink', 'w', [null]],
+      ['office', 'w', ['first', 'second']],
+    ]);
+    expect(view.tiles).toHaveLength(4);
   });
 });
 

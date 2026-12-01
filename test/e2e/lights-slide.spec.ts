@@ -4,7 +4,7 @@
 import {test, expect, type House} from './fixtures';
 import {FULL_CFG, LINK_CFG} from './houses';
 import {openRoom} from './rooms-nav';
-import {callData, callsMessage, OFFICE_TILE} from './lights';
+import {callData, callsMessage, editLights, OFFICE_TILE} from './lights';
 
 const lightCalls = (house: House) => house.calls.filter(c => /^light\.turn_(on|off) /.test(c));
 const officeTile = (house: House) => house.root().locator(`${OFFICE_TILE}:visible`);
@@ -71,10 +71,13 @@ test.describe('the full house', () => {
     await slide(house, -0.3);
     await expect.poll(() => lightCalls(house).length).toBeGreaterThan(0);
     const pct = Number(callData(lightCalls(house)[0]).brightness_pct);
-    await expect(officeTile(house).locator('.wash.fill')).toHaveAttribute(
-      'style',
-      new RegExp(`--fill:\\s*${pct / 100}`),
-    );
+    // the fill is the level the slide ended on, which the call rounds to a whole percent: within half of one, whichever way a subpixel of the tile's width rounds it
+    await expect
+      .poll(async () => {
+        const style = (await officeTile(house).locator('.wash.fill').getAttribute('style')) ?? '';
+        return Math.abs(Number(/--fill:\s*([\d.]+)/.exec(style)?.[1]) - pct / 100) <= 0.005;
+      })
+      .toBe(true);
   });
 
   test('the arrow keys on the tile’s slider step the brightness by five percent', async ({house}) => {
@@ -130,11 +133,9 @@ test.describe('the full house', () => {
     await expect(house.root().locator('#sh-light')).toBeVisible();
   });
 
-  test('while arranging, the tile is no slider and a sideways drag dims nothing', async ({house}) => {
-    test.skip(test.info().project.name === 'phone', 'Arrange is the tablet’s bar here; the phone shares the tile');
-    await house.tab('lights');
-    await house.root().locator('#ledit').click();
-    await expect(house.root().locator('hp-lights-pane')).toHaveAttribute('editing');
+  test('in edit mode, the tile is no slider and a sideways drag dims nothing', async ({house}) => {
+    test.skip(test.info().project.name === 'phone', 'the tablet’s tile; the phone shares it');
+    await editLights(house);
     const tile = officeTile(house);
     await expect(tile.getByRole('slider')).toHaveCount(0);
     await slide(house, 0.2);

@@ -44,19 +44,7 @@
       "translated": "Éclairage adaptatif éteint partout"
     },
     {
-      "key": "lights.dragHint",
-      "was": "Glissez les lumières dans l’ordre voulu"
-    },
-    {
-      "key": "lights.arrange",
-      "was": "Réorganiser"
-    },
-    {
       "key": "lights.done"
-    },
-    {
-      "key": "lights.resetOrder",
-      "was": "Ordre par défaut"
     },
     {
       "key": "lights.otherLights"
@@ -170,6 +158,14 @@
         "name": "Office"
       },
       "written": "Lié à Office"
+    },
+    {
+      "key": "lights.pairName",
+      "values": {
+        "first": "Office",
+        "second": "Kitchen"
+      },
+      "translated": "Office et Kitchen"
     },
     {
       "key": "lights.areaLights",
@@ -309,22 +305,6 @@
     {
       "key": "lights.roomUnlinked",
       "was": "Pièce déliée"
-    },
-    {
-      "key": "lights.orderSaved",
-      "was": "Ordre des lumières enregistré"
-    },
-    {
-      "key": "lights.orderReset",
-      "was": "Ordre des lumières par défaut"
-    },
-    {
-      "key": "lights.orderNotSaved",
-      "values": {
-        "reason": "42"
-      },
-      "was": "Impossible d’enregistrer l’ordre des lumières : 42",
-      "after": "Couldn't save the light order : 42"
     },
     {
       "key": "lights.linkNotSaved",

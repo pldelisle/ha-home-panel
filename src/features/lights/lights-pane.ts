@@ -1,9 +1,11 @@
-// <hp-lights-pane>: the Lights tab: the header with its line and, for an admin, Arrange and Reset order; the Adaptive Lighting card;
-// then the rooms as tiles, a linked pair side by side, in rows on a tablet (with All off) and two to a row on a phone; a room's sheet.
-// Pattern: humble object (Meszaros, xUnit Test Patterns) over view models: `lightsModel` and `sheetModel` run in `willUpdate`, keyed by
-// room (Lit docs, repeat); a store controller on `lightIds` paused off screen (ADR 0012) and held under a slider's finger; Arrange by the
-// kit's `DragReorderController`; the order and links through `SystemDataController`; the commands run by the kit's `CommandRunner` (ADR 0023).
-// Must not: call the API but through its controllers, read an entity itself (`readLights` does), or hold a string the household reads.
+// <hp-lights-pane>: the Lights tab: the header with its line; the Adaptive Lighting card; then the rooms as tiles on the page grid, a linked pair side by side as one wide block, in rows on a tablet (with All off)
+// and two to a row on a phone; a room's sheet.
+// Pattern: humble object (Meszaros, xUnit Test Patterns) over view models: `lightsModel` and `sheetModel` run in `willUpdate`, keyed by room (Lit docs, repeat); a store controller on `lightIds` paused off screen
+// (ADR 0012) and held under a slider's finger; the commands run by the kit's `CommandRunner` (ADR 0023). The page is arrangeable (spec 40, C11) as Home is, by the shell's edit mode: the shell says `editing`
+// (a property, as the appearance is handed down, ADR 0018: a feature never imports the shell), the tiles are the grid's children, the kit's `DragReorderController` lifts one, `<hp-item-controls>` draws the size
+// handle and the menu, and each change is `layouts.lights.<class>` of the system data through `SystemDataController` (`light_order` is read as a layout until one is saved, and never written). A linked pair is one block
+// and moves as one (`move`'s units). The links are the system data's `light_links`.
+// Must not: call the API but through its controllers, read an entity itself (`readLights` does), import the shell, hold a string the household reads, or keep edit mode's state (the shell does).
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
@@ -23,9 +25,10 @@ import {
   type LightServices,
 } from './commands.ts';
 import {lightIds} from './ids.ts';
-import {SYSTEM_DATA_KEY} from '../../core/system-data.ts';
+import {SYSTEM_DATA_KEY, withLayout} from '../../core/system-data.ts';
 import {readLights, type LightsInputs, type LightTile as Room} from './inputs.ts';
-import {lightsModel, sheetModel, unitsOf, type LightsViewModel, type SheetView} from './model.ts';
+import {LIGHT_RULES, lightKey, lightsColumns, lightUnits, pairsBeside} from './layout.ts';
+import {lightsModel, sheetModel, type LightsViewModel, type PlacedUnit, type SheetView} from './model.ts';
 import {LightsCommands, lightServices} from './lights-commands.ts';
 import type {AreaLevelEvent, AreaToggleEvent} from './light-tile.ts';
 import type {ColourPickEvent, ColourStopEvent} from './colour-row.ts';
@@ -39,17 +42,33 @@ import {renderUnit} from './unit-rows.ts';
 import paneOwn from './lights-pane.element.css?inline';
 import unitRows from './unit-rows.css?inline';
 import {rejectionReason, type PanelApi} from '../../core/api.ts';
+import {movedItem, reorderedLayout} from '../../core/arrange.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
+import {
+  keepingSaved,
+  layoutClass,
+  materialise,
+  nextSize,
+  resize,
+  type LayoutClass,
+  type SavedLayout,
+  type Size,
+} from '../../core/layout.ts';
 import {registriesOf} from '../../core/registry.ts';
 import {sunToday} from '../../providers/sun.ts';
-import {DragReorderController} from '../../ui/controllers/drag-reorder.ts';
+import {DragReorderController, moveBy} from '../../ui/controllers/drag-reorder.ts';
 import {apiContext} from '../../ui/contexts.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {SystemDataController} from '../../ui/controllers/system-data.ts';
 import {TickController} from '../../ui/controllers/tick.ts';
-import {SheetDismissEvent, ToastEvent} from '../../ui/events.ts';
+import {EditAnnounceEvent, EditDragEvent} from '../../ui/edit-events.ts';
+import {SheetDismissEvent, ToastEvent, type ItemControlEvent} from '../../ui/events.ts';
+import '../../ui/item-controls.ts'; // defines <hp-item-controls>
+import type {ItemControl, ItemControlLabels} from '../../ui/item-controls.ts';
+import {ItemSlide} from '../../ui/item-slide.ts';
 import {lens} from '../../ui/lens.ts';
+import '../../ui/page-grid.ts'; // defines <hp-page-grid>
 import '../../ui/pane-header.ts'; // defines <hp-pane-header>
 import {common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
@@ -67,7 +86,7 @@ export class LightsPane extends LitElement {
   };
   /** Set by the shell: this pane is the tab on screen. A hidden pane listens to no entity and keeps what it drew. */
   declare active: boolean;
-  /** Arrange is on: the tiles jiggle, a drag or an arrow key moves one, and taps neither switch nor open. */
+  /** Set by the shell: edit mode is on. The tiles wobble and take no taps, a drag or an arrow key moves one, and each wears its controls. */
   declare editing: boolean;
   /** The room whose sheet is open, bound by the descriptor from the sheet host's detail; undefined while none is. */
   declare roomKey: string | undefined;
@@ -100,13 +119,22 @@ export class LightsPane extends LitElement {
   private inputs: LightsInputs | undefined;
   private view: LightsViewModel | undefined;
   private sheet: SheetView | null = null;
-  // Arrange: a unit follows the pointer, the one under it gives way, an arrow key moves the focused one, and the order is saved
+  // Edit mode: a block follows the pointer, the one under it gives way, an arrow key moves the focused one, and the layout is saved
   private readonly reorder = new DragReorderController(this, {
     enabled: () => this.editing,
-    keys: () => unitsOf(this.view?.tiles ?? []).map(u => u.key),
-    keyOf: unit => unit.dataset.unit,
-    onReorder: keys => void this.save({light_order: keys}, 'lights.orderSaved', 'lights.orderNotSaved'),
+    keys: () => this.shownKeys(),
+    keyOf: unit => unit.dataset.key,
+    onReorder: keys => this.onReorder(keys),
   });
+  // the blocks slide to their places when an action reflows the grid
+  private readonly slide = new ItemSlide({
+    items: () => [...this.renderRoot.querySelectorAll<HTMLElement>('.lgrid > .lunit:not([hidden])')],
+    controls: () => this.renderRoot.querySelector('hp-item-controls'),
+  });
+  // the block the hand is on: the one lifted by a finger, or the one an arrow key was pressed on
+  private grabbed: string | undefined;
+  // the layout class the page had when editing began, kept until it ends, so a resize never changes what is being arranged
+  private editedClass: LayoutClass | undefined;
   /** A finger is on a slider of the sheet, or it was released less than `SETTLE_MS` ago. */
   private sliding = false;
   private settle: ReturnType<typeof setTimeout> | undefined;
@@ -141,7 +169,8 @@ export class LightsPane extends LitElement {
       if (this.active || this.roomKey) this.storeController.resume();
       else this.storeController.pause();
     }
-    if (changed.has('active') && !this.active) this.editing = false; // another tab ends Arrange, as the legacy panel did
+    // the class is taken as editing begins and let go as it ends, when it is read again
+    if (changed.has('editing')) this.editedClass = this.editing ? this.layoutClass : undefined;
     // a sheet closed under the finger (Escape, the scrim, a room gone) says no `drag-end`: the hold ends with it
     if (changed.has('roomKey') && !this.roomKey && this.sliding) {
       clearTimeout(this.settle);
@@ -171,7 +200,6 @@ export class LightsPane extends LitElement {
       now,
       sun,
       compact: this.appearance.value?.compact === true,
-      editing: this.editing,
       isAdmin: store.isAdmin,
     });
   }
@@ -185,13 +213,29 @@ export class LightsPane extends LitElement {
   // a room Home Assistant no longer lists has no sheet to show: the host is asked to close it
   protected override updated(): void {
     if (this.roomKey && this.inputs && !this.sheet) this.dispatchEvent(new SheetDismissEvent(ROOM_SHEET));
+    this.slide.play();
+  }
+
+  /** The layout class of this screen: a phone's, a tablet's or a wide one's; fixed for as long as the page is edited. */
+  private get layoutClass(): LayoutClass {
+    return (
+      this.editedClass ??
+      layoutClass({compact: this.appearance.value?.compact === true, wide: this.appearance.value?.wide === true})
+    );
   }
 
   private read(): LightsInputs | undefined {
     const {store} = this.storeController;
     const {hass} = store;
     if (!hass) return undefined;
-    return readLights(hass.states, registriesOf(hass), store.names, store.config, this.systemData.value);
+    return readLights(
+      hass.states,
+      registriesOf(hass),
+      store.names,
+      store.config,
+      this.systemData.value,
+      this.layoutClass,
+    );
   }
 
   protected override render() {
@@ -200,23 +244,9 @@ export class LightsPane extends LitElement {
     const view = this.view;
     if (!view) return nothing;
     const {t} = this.storeController.store;
-    const {arrange} = view;
     const compact = this.appearance.value?.compact === true;
     return html`<hp-pane-header .icon=${'bulb'} .color=${'var(--warn)'} .heading=${t('lights.title')}>
         <div slot="sub">${view.summary}</div>
-        <div class="ledbar" id="ledbar" slot="actions" ?hidden=${!arrange.show}>
-          <button type="button" class="lbtn" id="lreset" ?hidden=${!arrange.canReset} @click=${this.onReset}>
-            ${arrange.resetLabel}</button
-          ><button
-            type="button"
-            class="lbtn"
-            id="ledit"
-            aria-pressed=${arrange.editing ? 'true' : 'false'}
-            @click=${this.onArrange}
-          >
-            ${arrange.label}
-          </button>
-        </div>
       </hp-pane-header>
       ${view.strip ? html`<hp-al-strip .strip=${view.strip}></hp-al-strip>` : nothing}
       ${compact ? this.renderTiles(view) : this.renderRows(view)}${this.renderSheet()}${lens}`;
@@ -270,29 +300,204 @@ export class LightsPane extends LitElement {
       : this.renderUnits(view, 'ltiles');
   }
 
+  // The page grid and its blocks, in the drag's order while one is under way. The grid is `plain`: the pane's blocks are groups of a page being edited and a button's tile otherwise, not list items.
   private renderUnits(view: LightsViewModel, kind: 'lrows' | 'ltiles') {
-    // mid-drag the units follow the drag's order
-    const units = this.reorder.arrange(unitsOf(view.tiles), unit => unit.key);
+    const units = this.reorder.arrange(view.units, unit => lightKey(unit.key));
     const {reorder} = this;
-    return html`<div
-      class=${kind}
+    return html`<hp-page-grid
+      class="lgrid"
       id=${ifDefined(kind === 'ltiles' ? 'ltiles' : undefined)}
+      plain
+      .columns=${lightsColumns(this.layoutClass)}
+      ?data-arranging=${this.editing}
       @area-toggle=${this.onToggle}
       @area-level=${this.onLevel}
-      @pointerdown=${reorder.onPointerDown}
+      @pointerdown=${this.onPointerDown}
       @pointermove=${reorder.onPointerMove}
-      @pointerup=${reorder.onPointerUp}
-      @pointercancel=${reorder.onPointerUp}
-      @keydown=${reorder.onKeyDown}
+      @pointerup=${this.onPointerUp}
+      @pointercancel=${this.onPointerUp}
+      @keydown=${this.onKeyDown}
+      @keyup=${this.onKeyUp}
       @click=${reorder.onClickCapture}
-    >
-      ${repeat(
+      >${repeat(
         units,
         unit => unit.key,
-        unit => renderUnit(unit, {lifted: this.reorder.lifted === unit.key, editing: this.editing}),
-      )}
+        unit => this.renderBlock(unit),
+      )}${this.renderControls(view)}</hp-page-grid
+    >`;
+  }
+
+  // One block of the grid: a tile, or a linked pair, in a box that is the item (its key and size), the one stop of the keyboard and the one thing a finger lifts while the page is edited.
+  private renderBlock(unit: PlacedUnit) {
+    const key = lightKey(unit.key);
+    const {editing} = this;
+    return html`<div
+      class="lunit"
+      data-key=${key}
+      data-size=${unit.size}
+      data-lifted=${ifDefined(editing && this.reorder.lifted === key ? '' : undefined)}
+      tabindex=${ifDefined(editing ? 0 : undefined)}
+      role=${ifDefined(editing ? 'group' : undefined)}
+      aria-label=${ifDefined(editing ? this.unitName(unit) : undefined)}
+    >
+      ${renderUnit(unit, {editing, inert: editing})}
     </div>`;
   }
+
+  // ---- edit mode ----
+
+  // What a screen reader calls a block: the room, or the two rooms of a pair.
+  private unitName(unit: PlacedUnit): string {
+    const {t} = this.storeController.store;
+    const [first, second] = unit.tiles;
+    return second ? t('lights.pairName', {first: first.name, second: second.name}) : first.name;
+  }
+
+  // The keys of the blocks drawn, in the page's order: what a drag or an arrow key reorders.
+  private shownKeys(): string[] {
+    return (this.view?.units ?? []).map(unit => lightKey(unit.key));
+  }
+
+  // The controls of every block, one overlay over the grid, while the page is edited; it steps aside while a finger holds a block.
+  private renderControls(view: LightsViewModel) {
+    if (!this.editing) return nothing;
+    const {t} = this.storeController.store;
+    const items: ItemControl[] = view.units.map(unit => {
+      const name = this.unitName(unit);
+      return {
+        key: lightKey(unit.key),
+        menuLabel: t('arrange.itemMenu', {name}),
+        resizeLabel: t('arrange.resize', {name, size: t(`arrange.size.${unit.size}`)}),
+        size: unit.size,
+        // a pair is one wide block of two small tiles, and has no other size; Remove comes with its ticket
+        sizes: unit.tiles.length > 1 ? [unit.size] : LIGHT_RULES.sizes,
+        canRemove: false,
+      };
+    });
+    const labels: ItemControlLabels = {
+      earlier: t('arrange.moveEarlier'),
+      later: t('arrange.moveLater'),
+      remove: t('arrange.menu.remove'),
+      sizes: {s: t('arrange.size.s'), w: t('arrange.size.w'), l: t('arrange.size.l'), row: t('arrange.size.row')},
+    };
+    return html`<hp-item-controls
+      .items=${items}
+      .labels=${labels}
+      ?hidden=${this.reorder.lifted !== null}
+      @item-control=${this.onItemControl}
+    ></hp-item-controls>`;
+  }
+
+  // The layout an edit starts from: what the page shows (the saved layout, or the old order read as one, over today's order), a pair side by side, and what the house hid kept hidden.
+  private startLayout(inputs: LightsInputs): SavedLayout {
+    const {page} = inputs;
+    const layout = materialise(page.defaults, page.saved, keepingSaved(page.known, page.saved));
+    return {...layout, items: pairsBeside(layout.items, lightUnits(inputs.tiles))};
+  }
+
+  // A drop or an arrow key: the layout the page shows, with the block placed where the drag left it, is saved for every screen, and the move is said.
+  private onReorder(order: string[]): void {
+    const inputs = this.inputs;
+    // a drop that lands after edit mode ended (a Done, an idle or a section change while a finger was down) is not saved and not said: the page is no longer being arranged
+    if (!inputs || !this.editing) return;
+    const shown = this.shownKeys();
+    const layout = reorderedLayout(this.startLayout(inputs), shown, order, this.grabbed, inputs.page.units);
+    const moved = movedItem(shown, order, this.grabbed);
+    if (!layout || !moved) return;
+    void this.saveLayout(layout);
+    const unit = this.view?.units.find(u => lightKey(u.key) === moved.key);
+    const {t} = this.storeController.store;
+    if (unit)
+      this.dispatchEvent(
+        new EditAnnounceEvent(
+          t('arrange.moved', {name: this.unitName(unit), position: order.indexOf(moved.key) + 1, total: order.length}),
+        ),
+      );
+  }
+
+  // A press on a block's controls: a move of one place (the menu's), or a size (the handle's, the next one; the menu's, the one chosen).
+  private readonly onItemControl = (e: ItemControlEvent): void => {
+    e.stopPropagation();
+    const {key, action, size} = e.detail;
+    if (action === 'resize') this.onResize(key, size);
+    else if (action === 'earlier' || action === 'later') {
+      const order = moveBy(this.shownKeys(), key, action === 'earlier' ? -1 : 1);
+      if (!order) return;
+      this.grabbed = key;
+      this.slide.remember();
+      this.onReorder(order);
+    }
+  };
+
+  // A tile at another size: saved for every screen like a drop, and said ("Kitchen, wide"). A pair has only its one size.
+  private onResize(key: string, to?: Size): void {
+    const inputs = this.inputs;
+    const unit = this.view?.units.find(u => lightKey(u.key) === key);
+    if (!inputs || !this.editing || !unit || unit.tiles.length > 1) return;
+    const size = to && LIGHT_RULES.sizes.includes(to) ? to : nextSize(LIGHT_RULES.sizes, unit.size);
+    if (size === unit.size) return;
+    this.slide.remember();
+    void this.saveLayout(resize(this.startLayout(inputs), key, size));
+    const {t} = this.storeController.store;
+    this.dispatchEvent(
+      new EditAnnounceEvent(
+        t('arrange.resized', {name: this.unitName(unit), size: t(`arrange.size.${size}`).toLowerCase()}),
+      ),
+    );
+  }
+
+  // Writes the layout of this class (the raw value is what a save merges into, so another page's keys, a newer panel's and `light_order` stay); a refusal puts the old one back and says why, until dismissed. Never rejects.
+  private async saveLayout(layout: SavedLayout): Promise<void> {
+    const cls = this.layoutClass;
+    try {
+      await this.systemData.set(fresh => withLayout(fresh, 'lights', cls, layout));
+    } catch (error) {
+      const {t} = this.storeController.store;
+      this.dispatchEvent(new ToastEvent(t('arrange.notSaved', {reason: rejectionReason(error)}), true));
+    }
+  }
+
+  // the drag's start and its end are told to the shell, whose edit state has a `dragging` between them
+  private readonly onPointerDown = (e: PointerEvent): void => {
+    this.reorder.onPointerDown(e);
+    this.grabbed = this.reorder.lifted ?? undefined;
+    if (this.reorder.lifted !== null) this.dispatchEvent(new EditDragEvent('start'));
+  };
+
+  private readonly onPointerUp = (e: PointerEvent): void => {
+    const lifted = this.reorder.lifted !== null;
+    this.reorder.onPointerUp(e);
+    if (lifted) this.dispatchEvent(new EditDragEvent('drop'));
+  };
+
+  // the block a key is pressed on, which a swap of two neighbours is named for
+  private blockOf(e: KeyboardEvent): HTMLElement | undefined {
+    return e
+      .composedPath()
+      .find((n): n is HTMLElement => n instanceof HTMLElement && n.parentElement === e.currentTarget);
+  }
+
+  private readonly onKeyDown = (e: KeyboardEvent): void => {
+    const unit = this.blockOf(e);
+    this.grabbed = unit?.dataset.key;
+    // Enter or Space on a block opens its menu, so that the menu is a key from the block and not a Tab through every block first. Space opens it when the key is let go (`onKeyUp`): opened on the press, the
+    // release would press the entry that took the focus.
+    if ((e.key === 'Enter' || e.key === ' ') && this.editing && unit && this.grabbed && e.composedPath()[0] === unit) {
+      e.preventDefault();
+      if (e.key === 'Enter') this.renderRoot.querySelector('hp-item-controls')?.openMenu(this.grabbed, unit);
+      return;
+    }
+    this.reorder.onKeyDown(e);
+  };
+
+  private readonly onKeyUp = (e: KeyboardEvent): void => {
+    const block = e.composedPath()[0];
+    const key = block instanceof HTMLElement && block.parentElement === e.currentTarget ? block.dataset.key : undefined;
+    if (e.key === ' ' && this.editing && key !== undefined) {
+      e.preventDefault();
+      this.renderRoot.querySelector('hp-item-controls')?.openMenu(key, block as HTMLElement);
+    }
+  };
 
   // ---- what a tap asks ----
 
@@ -385,20 +590,8 @@ export class LightsPane extends LitElement {
     void this.commands.runAll(allOff(this.inputs?.tiles ?? []));
   };
 
-  private readonly onArrange = (): void => {
-    this.editing = !this.editing;
-  };
-
-  private readonly onReset = (): void => {
-    void this.save({light_order: null}, 'lights.orderReset', 'lights.orderNotSaved');
-  };
-
   /** Writes the system data, then says `done`; a refusal puts the old value back and says why, until dismissed. Never rejects. */
-  private save(
-    patch: {light_order?: string[] | null; light_links?: string[][]},
-    done: MessageKey,
-    failed: MessageKey,
-  ): Promise<void> {
+  private save(patch: {light_links: string[][]}, done: MessageKey, failed: MessageKey): Promise<void> {
     const {t} = this.storeController.store;
     return this.systemData.set(patch).then(
       () => void this.dispatchEvent(new ToastEvent(t(done))),

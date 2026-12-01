@@ -44,7 +44,7 @@ export class LightTile extends LitElement {
     editing: {type: Boolean, reflect: true},
   };
   declare tile: TileView | undefined;
-  /** Arrange is on: the grip shows in place of the bulb, the slide is off, and a tap neither switches nor opens. */
+  /** Edit mode is on: the bulb is not drawn (the page's controls stand there), the slide is off, and a tap neither switches nor opens. */
   declare editing: boolean;
 
   // The element's own rules, its `:host` and what only its tree has, are in light-tile.element.css.
@@ -113,7 +113,7 @@ export class LightTile extends LitElement {
       >
         ${
           this.editing
-            ? html`<span slot="aside" class="lgrip" aria-hidden="true">${ico('grip', 20)}</span>`
+            ? nothing
             : html`<button
                 type="button"
                 slot="aside"

@@ -336,10 +336,12 @@ hp-home-pane {
 .app.editing {
   --toast-lift: 72px;
 }
-.app.editing .pane-home {
+.app.editing .pane-home,
+.app.editing .pane-lights {
   padding-bottom: calc(var(--dock-clear) + 60px);
 }
-.app:not(.dk).editing .pane-home {
+.app:not(.dk).editing .pane-home,
+.app:not(.dk).editing .pane-lights {
   padding-bottom: 96px;
 }
 /* Sizes and the menu (spec 40, ticket C7): the item controls are one overlay over the whole grid, in the grid's own box, which the grid's `::slotted` rules would otherwise size as an item; it takes no
