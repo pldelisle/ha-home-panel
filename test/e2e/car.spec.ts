@@ -422,6 +422,37 @@ test.describe('the controls', () => {
     await house.setState(DEPARTURE, {state: 'off'});
   };
 
+  test('a tap on a switch row’s switch asks for one haptic; its track is the 56 by 28 well with a 44 px hit area', async ({
+    house,
+  }) => {
+    await openTab(house);
+    const lock = charger(house).getByRole('switch', {name: 'Lock charger'});
+    await expect(lock).toHaveAttribute('aria-checked', 'false');
+    await house.page.evaluate(() => {
+      const w = window as unknown as {__haptics: string[]};
+      w.__haptics = [];
+      window.addEventListener('haptic', e => w.__haptics.push((e as CustomEvent<string>).detail));
+    });
+    await lock.click();
+    await expect(lock).toHaveAttribute('aria-checked', 'true');
+    // the panel sets `checked` back from the house: that is a change from outside and asks for nothing
+    expect(await house.page.evaluate(() => (window as unknown as {__haptics: string[]}).__haptics)).toEqual([
+      'selection',
+    ]);
+    const box = await lock.boundingBox();
+    expect(box?.width).toBe(56);
+    expect(box?.height).toBe(28);
+    expect(await lock.evaluate(el => getComputedStyle(el, '::before').height)).toBe('44px');
+  });
+
+  test('Material keeps its own switch: a 52 by 32 track', async ({house}) => {
+    await setDesign(house, 'material');
+    await openTab(house);
+    const box = await charger(house).getByRole('switch', {name: 'Lock charger'}).boundingBox();
+    expect(box?.width).toBe(52);
+    expect(box?.height).toBe(32);
+  });
+
   test('the charger has the current limit and its lock; the charge limit is the bar’s and the pause the actions row’s', async ({
     house,
   }) => {

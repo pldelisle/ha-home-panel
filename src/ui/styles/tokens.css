@@ -132,7 +132,7 @@
   /* inside a card: a well shows a value, a control is tapped (the same size today, two roles for a language that tells them apart) */
   --shape-well: 16px;
   --shape-control: 16px;
-  --shape-switch: 15px;
+  --shape-switch: 14px;
   --shape-list-item: 16px;
   --shape-list-group: 16px;
   --shape-control-sm: 14px;
@@ -249,7 +249,8 @@
   /* The parts of a control under Liquid Glass (spec 43, docs/design.md "Controls"), read from Controls 2 on: the well is the empty part (a switch that is off, a rail, a
      track) and `.sink` draws it (glass.css); the knob is the one draggable object, white in both themes, dimmed on a switch that is off, with a lit top edge, a shaded
      bottom edge and a small drop shadow; the fill is the tone wash, in `--control-on` (the accent, today's switch green until spec 41 lands) or the colour of what it sets;
-     `--control-h` is the well's height, `--control-destructive` the red of a destructive button (text and tone, readable on glass in both themes). */
+     `--control-h` is the well's height, `--control-destructive` the red of destructive text (readable on glass in both themes) and `--control-destructive-wash` the tone of a destructive button's wash
+     (one mid red for both themes: the theme's text, dark or light, holds 4.5:1 over it at 55 % and 65 %, over the lightest and the darkest wallpaper, measured). */
   --control-h: 28px;
   --control-knob: #fff;
   --control-knob-off: color-mix(in srgb, var(--control-knob) 72%, transparent);
@@ -257,6 +258,7 @@
     0 2px 5px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 -2px 3px rgb(0 0 0 / 0.2);
   --control-on: var(--accent, var(--c-ev));
   --control-destructive: #b42318;
+  --control-destructive-wash: #e5483b;
   --control-well: rgb(0 0 0 / 0.06);
 }
 .app[data-theme='dark'] {
@@ -815,6 +817,7 @@
   --tile-wash-bad: rgba(210, 70, 70, 0.4);
   --tile-glow-light: #f5aa3c;
   --tile-glow-heat: #e0643a;
+  --tile-glow-cool: #3c82dc;
   --tile-glow-ok: #3ca064;
   --tile-glow-warn: #e6783c;
   --tile-glow-car: #1e9678;
@@ -834,6 +837,9 @@
   --o-off: #c9c1b4;
 }
 .app[data-theme='dark'] {
+  /* cooling's blue, a step lighter on a dark surface so the air lines and the digits keep their contrast; the other tones read the same in both */
+  --tile-wash-cool: rgba(90, 155, 240, 0.34);
+  --tile-glow-cool: #5c9ee8;
   --o-hi: #dfe3ef;
   --o-1: #b7bdd0;
   --o-2: #8f95ab;

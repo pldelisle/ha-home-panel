@@ -1,12 +1,19 @@
-// The panel's value in Home Assistant's system data, read at the edge: a tolerant parser, the Lights layout that `light_order` migrates to, and the write of a layout.
+// The panel's value in the frontend's system data, read at the edge: a tolerant parser, the Lights layout that `light_order` migrates to, and the writes of a layout and of a heater picture.
 // Pattern: parse, don't validate (King, 2019) and tolerant reader (Fowler), with superstruct as `src/core/config.ts` does (ADR 0015); spec 40, "The layout model" and "Saving".
 // A bad leaf is dropped and the rest kept; a key this panel does not know stays as it is, for an older or newer panel on another screen that wrote it.
 // Must not: throw, mutate its argument, touch the DOM or a global, remove `light_order` (an older panel still reads it), or import outside `src/core/`.
 import {is, size, string, type, type Infer} from 'superstruct';
-import type {PanelSystemData} from './ha.ts';
+import type {HeaterPicture, PanelSystemData} from './ha.ts';
 import {pickSaved, type Item, type LayoutClass, type PageId, type SavedLayout} from './layout.ts';
 
-/** The frontend system data's key that holds the panel's value, for every screen of the house (ADR 0046): the order and links of Lights, the layouts, the dock and the pages. */
+/** The pictures an admin can give a room's heater, in the order the Picture row offers them. The core cannot import the kit, so a test holds them to its drawn objects. */
+export const HEATER_PICTURES: readonly HeaterPicture[] = ['baseboard', 'convector', 'radiator', 'thermostat'];
+
+/** The value is one of the four heater pictures. */
+export const isHeaterPicture = (value: unknown): value is HeaterPicture =>
+  HEATER_PICTURES.some(known => known === value);
+
+/** The frontend system data's key that holds the panel's value, for every screen of the house (ADR 0046): the order and links of Lights, the layouts, the dock, the pages and the heater pictures. */
 export const SYSTEM_DATA_KEY = 'home_panel';
 
 const CLASSES: readonly LayoutClass[] = ['phone', 'tablet', 'wide'];
@@ -50,6 +57,14 @@ function parseDock(raw: unknown): NonNullable<PanelSystemData['dock']> | null {
   return isRecord(raw) ? {order: strings(raw.order), hidden: strings(raw.hidden)} : null;
 }
 
+/** The entries of `pictures` whose value is one of the four heater pictures; null when it is not a record. */
+function parsePictures(raw: unknown): Record<string, HeaterPicture> | null {
+  if (!isRecord(raw)) return null;
+  const pictures: Record<string, HeaterPicture> = {};
+  for (const [key, value] of Object.entries(raw)) if (isHeaterPicture(value)) pictures[key] = value;
+  return pictures;
+}
+
 /** The pages that are whole, once each by id, the name trimmed and cut, the first eight. */
 function parsePages(raw: unknown): PageEntry[] | null {
   if (!Array.isArray(raw)) return null;
@@ -68,7 +83,7 @@ function parsePages(raw: unknown): PageEntry[] | null {
 /** What Home Assistant answered for the panel's key, as the panel reads it. A value that is not a record is an empty one; it never throws. */
 export function parseSystemData(raw: unknown): PanelSystemData {
   if (!isRecord(raw)) return {};
-  const {layouts, dock, pages, ...rest} = raw;
+  const {layouts, dock, pages, pictures, ...rest} = raw;
   const data: PanelSystemData = {...rest};
   const parsedLayouts = parseLayouts(layouts);
   if (parsedLayouts) data.layouts = parsedLayouts;
@@ -76,6 +91,8 @@ export function parseSystemData(raw: unknown): PanelSystemData {
   if (parsedDock) data.dock = parsedDock;
   const parsedPages = parsePages(pages);
   if (parsedPages) data.pages = parsedPages;
+  const parsedPictures = parsePictures(pictures);
+  if (parsedPictures) data.pictures = parsedPictures;
   return data;
 }
 
@@ -106,4 +123,20 @@ export function withLayout(
   const layouts = {...data?.layouts};
   layouts[page] = {...layouts[page], [cls]: layout};
   return {layouts};
+}
+
+/**
+ * The patch that saves the picture of one room's heater, to give to `SystemDataController.set` (it merges one level deep, so the whole `pictures` is here).
+ * Give it the RAW value, the fresh one `SystemDataController.set((fresh) => …)` reads before it writes: the entries of the other rooms, a newer panel's
+ * and another screen's included, are copied as they are.
+ * It names nothing else, so the layouts, the dock and the keys of another version stay as they are.
+ */
+export function withPicture(
+  data: PanelSystemData | null | undefined,
+  key: string,
+  picture: HeaterPicture,
+): Pick<PanelSystemData, 'pictures'> {
+  const kept: Record<string, unknown> = isRecord(data?.pictures) ? data.pictures : {};
+  // the raw entries are copied whatever they are, so a newer panel's survive; the type is only what this panel reads
+  return {pictures: {...(kept as Record<string, HeaterPicture>), [key]: picture}};
 }

@@ -40,7 +40,7 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Tile** — A compact block for one thing, a Dashboard's smallest Item (size `s`, or `w` for a wide one). Either a well that shows a value and does nothing (a weather figure, a total with no chart), or a control that acts: a room on the Lights tab (a device tile: a tap opens its sheet, a slide dims it, the bulb in its corner switches the room), a scene, or a value tile with a chevron that leads to its data. Avoid: row (the sideways dimmer row that tiles replaced).
 
-**Device tile** — The one tile that draws a device (`<hp-device-tile>`, ADR 0044, spec 30): a badge, the kind over the name, the state in large type, a drawn object (one of nineteen) and a wash that shows the state or the level. It is a button when a tap acts and also a slider when a sideways slide sets a level. A subject passes it a model and never styles it. Avoid: card (a card holds things; a device tile shows one device).
+**Device tile** — The one tile that draws a device (`<hp-device-tile>`, ADR 0044, spec 30): a badge, the kind over the name, the state in large type, a drawn object (one of twenty-one) and a wash that shows the state or the level. It is a button when a tap acts and also a slider when a sideways slide sets a level. A subject passes it a model and never styles it. Avoid: card (a card holds things; a device tile shows one device).
 
 **Well** — The surface that shows a value or a state and does nothing when tapped: flat, no rim, shadow or pointer (`.tile` as a `<div>`). A control is its opposite, raised above the wells (`docs/design.md`, "Three surfaces").
 
@@ -109,6 +109,8 @@ The words the panel and its code use. One word per concept: use it in issues, te
 **Pre-heat** — The first phase of a Hilo challenge, before the reduction; the countdown in the pill starts here.
 
 **Recovery** — The last phase of a Hilo challenge, after the reduction; the pill's countdown ends when recovery ends, then shows a check for 10 minutes.
+
+**Heater picture** — The drawing a room's heating tile wears, chosen house-wide by an admin in the Picture row of the room's detail (Baseboard, Convector, Radiator or Thermostat) and saved as `pictures` in the panel's system data; with no choice an electric room is a baseboard, and a room on central heating (its thermostat offers `cool` or `heat_cool`), the whole house and the heat pump are drawn as a thermostat or the heat pump's indoor unit whatever was chosen. Avoid: icon (the badge's glyph), theme.
 
 **Heat pump** — The climate entity named by `entities.heat_pump`, left out of the Climate tab's rooms by default and hidden in a house that has none.
 
