@@ -5,8 +5,9 @@
 import {LitElement, html, unsafeCSS} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
+import {haptic} from './haptics.ts';
 import {ico} from './icons.ts';
-import {common} from './styles/index.ts';
+import {common, glass} from './styles/index.ts';
 import {forShadow} from './styles/host.ts';
 import switchOwn from './switch.element.css?inline';
 
@@ -30,7 +31,7 @@ export class HpSwitch extends LitElement {
   // `display: contents`: the host has no box of its own, so the button is a child of whatever lays the row out
   // The handle's check is the panel's own icon, drawn for both designs and shown by Material only.
   // The element's own rules, its `:host` and what only its tree has, are in switch.element.css.
-  static override styles = [common, unsafeCSS(forShadow(switchOwn))];
+  static override styles = [common, glass, unsafeCSS(forShadow(switchOwn))];
 
   constructor() {
     super();
@@ -43,7 +44,7 @@ export class HpSwitch extends LitElement {
   protected override render() {
     return html`<button
       type="button"
-      class="switch"
+      class="switch sink"
       role="switch"
       aria-checked=${this.checked ? 'true' : 'false'}
       aria-label=${ifDefined(this.label)}
@@ -57,6 +58,7 @@ export class HpSwitch extends LitElement {
   // The button turns Space and Enter into a click, so this one listener covers a tap and the keyboard. The event leaves the
   // shadow root (`composed`) and says the state asked for, where the platform's own `change` has no detail.
   private readonly toggle = (): void => {
+    haptic('selection'); // one tick for a change the switch asks for; `checked` set from outside never comes here
     this.dispatchEvent(
       new CustomEvent<SwitchChangeDetail>('change', {bubbles: true, composed: true, detail: {checked: !this.checked}}),
     );
