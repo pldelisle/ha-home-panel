@@ -1,0 +1,26 @@
+/*
+ * <hp-devices-pane>'s own rules: its host, a block of the pane section, and the rooms in it, one under another: a heading over its kinds, which sit side by side while the pane is wide
+ * enough for two and stack on a phone. The rows' own rules are tiles.css's.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+hp-pane-header {
+  margin-bottom: 8px;
+}
+.room {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  align-items: start;
+  gap: 12px 24px;
+  margin-top: 20px;
+  min-width: 0;
+}
+.roomhead {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: calc(19px * var(--tx));
+  font-weight: 700;
+  color: var(--fg);
+}

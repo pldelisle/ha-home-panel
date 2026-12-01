@@ -8,7 +8,7 @@ import type {MessageKey} from '../core/i18n/en.ts';
 import type {PanelStore} from '../core/store.ts';
 import type {IconName} from './icons.ts';
 
-/** The subjects of the panel, in rail order: the ten tabs, and Devices, which has a room part and no tab yet (spec 31, B16 adds it). */
+/** The subjects of the panel, in rail order: the ten tabs, and Devices, which has a room part and a tab only while some device has no room (spec 31). */
 export type FeatureKey =
   'home' | 'lights' | 'climate' | 'weather' | 'car' | 'energy' | 'air' | 'media' | 'devices' | 'cams' | 'auto';
 

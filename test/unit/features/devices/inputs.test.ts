@@ -2,7 +2,10 @@
 import {describe, expect, test} from 'vitest';
 import {
   devicesAreas,
+  devicesCounted,
   devicesCovers,
+  devicesHomeless,
+  devicesPaneIds,
   devicesFans,
   devicesPins,
   devicesHumidifiers,
@@ -72,7 +75,32 @@ describe('the Devices subject’s covers', () => {
       devicesTimers(unheard),
       devicesPins(unheard),
       devicesAreas(unheard),
-    ]).toEqual([[], [], [], [], [], [], [], [], [], []]);
+      devicesCounted(unheard),
+      devicesPaneIds(unheard),
+    ]).toEqual([[], [], [], [], [], [], [], [], [], [], [], []]);
+    expect(devicesHomeless(unheard)).toBe(false);
+  });
+});
+
+describe('the Devices pane’s list', () => {
+  const store = storeOf(fullHouse, FULL_CFG);
+
+  test('every counted entity, whichever subject also shows it, with its area', () => {
+    const counted = devicesCounted(store);
+    expect(counted).toContainEqual(expect.objectContaining({id: 'cover.garage_door', kind: 'cover', areaId: 'garage'}));
+    expect(counted).toContainEqual(expect.objectContaining({id: 'switch.reading_lamp_plug', kind: 'switch'}));
+    expect(counted.map(({id}) => id)).not.toContain('switch.reading_lamp_plug_child_lock');
+  });
+
+  test('listens to the counted entities and to the sensors their tiles read beside them, once each', () => {
+    const ids = devicesPaneIds(store);
+    expect(ids).toEqual(expect.arrayContaining(['switch.reading_lamp_plug', 'sensor.reading_lamp_plug_power']));
+    expect(ids).toEqual(expect.arrayContaining(devicesCounted(store).map(({id}) => id)));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  test('has no device without another home in the test house', () => {
+    expect(devicesHomeless(store)).toBe(false);
   });
 });
 

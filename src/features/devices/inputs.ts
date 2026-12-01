@@ -4,17 +4,20 @@
 // charger's switch are their subjects' already (entity-kinds' `claimed`), so the readers never give them.
 // Pattern: a pure selection over the device layer's readers (ADR 0025's shared reads), so the descriptor's `areas` and the room's element agree.
 // Must not: word anything, read the clock, or touch the DOM.
+import {registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {readCalendars, type CalendarInputs} from '../../devices/calendars.ts';
 import {coversInArea, familyOf, readCovers, type CoverInputs} from '../../devices/covers.ts';
 import {fansInArea, readFans, type FanInputs} from '../../devices/fans.ts';
-import {humidifiersInArea, readHumidifiers, type HumidifierInputs} from '../../devices/humidifiers.ts';
-import {readSwitches, switchesInArea, type SwitchInputs} from '../../devices/switches.ts';
+import {humidifierIds, humidifiersInArea, readHumidifiers, type HumidifierInputs} from '../../devices/humidifiers.ts';
+import {lockIds, readLocks} from '../../devices/locks.ts';
+import {readSwitches, switchIds, switchesInArea, type SwitchInputs} from '../../devices/switches.ts';
 import {pinAreas, readPins, type PinInputs} from '../../devices/pins.ts';
 import {readTimers, timersInArea, type TimerInputs} from '../../devices/timers.ts';
-import {readVacuums, vacuumsInArea, type VacuumInputs} from '../../devices/vacuums.ts';
+import {readVacuums, vacuumIds, vacuumsInArea, type VacuumInputs} from '../../devices/vacuums.ts';
 import {readValves, valvesInArea, type ValveInputs} from '../../devices/valves.ts';
 import {readWaterHeaters, waterHeatersInArea, type WaterHeaterInputs} from '../../devices/water-heaters.ts';
+import {entityKinds, type CountedEntity} from '../../providers/entity-kinds.ts';
 
 type Reads = Pick<PanelStore, 'hass' | 'config' | 'names'>;
 
@@ -87,3 +90,41 @@ export const devicesAreas = (store: Reads): string[] => [
 /** The calendars Home's tile and the agenda sheet read: every one entity-kinds counts (the smart stack reads the same calendars' today, through the same provider). */
 export const homeCalendars = ({hass, config, names}: Reads): CalendarInputs[] =>
   hass ? readCalendars(hass, config, names) : [];
+
+/** Every entity that counts, of every kind, with its area: what the Devices pane lists by room and kind (spec 31). */
+export const devicesCounted = ({hass, config}: Reads): CountedEntity[] =>
+  hass ? Object.values(entityKinds(hass.states, registriesOf(hass), config)).flat() : [];
+
+/**
+ * The ids the Devices pane listens to: every counted entity, and the ones its tiles read beside it (a plug's power sensor, a lock's and a vacuum's battery,
+ * a humidifier's room humidity), so a figure on a tile follows the house as it does in a room view.
+ */
+export const devicesPaneIds = (store: Reads): string[] => {
+  const {hass, config, names} = store;
+  if (!hass) return [];
+  return [
+    ...new Set([
+      ...devicesCounted(store).map(({id}) => id),
+      ...lockIds(readLocks(hass, config, names)),
+      ...switchIds(readSwitches(hass, config, names)),
+      ...vacuumIds(readVacuums(hass, config, names)),
+      ...humidifierIds(readHumidifiers(hass, config, names)),
+    ]),
+  ];
+};
+
+/**
+ * Whether some device has no other home: one the subject places in a room, with no area to place it in. The tab shows only then (spec 31): a locked door, an alarm, a leak sensor,
+ * a calendar, a to-do list or a battery is in Security or on Home, and a device with an area is in its room, so a house whose every device has one never sees it; the bare house has none.
+ */
+export const devicesHomeless = (store: Reads): boolean =>
+  [
+    ...devicesCovers(store),
+    ...devicesSwitches(store),
+    ...devicesFans(store),
+    ...devicesVacuums(store),
+    ...devicesHumidifiers(store),
+    ...devicesWaterHeaters(store),
+    ...devicesValves(store),
+    ...devicesTimers(store),
+  ].some(device => device.areaId === null);
