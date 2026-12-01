@@ -7,6 +7,8 @@ const OBJECTS = [
   'ceilingLight',
   'thermostat',
   'radiator',
+  'baseboard',
+  'convector',
   'heatPump',
   'blind',
   'garage',

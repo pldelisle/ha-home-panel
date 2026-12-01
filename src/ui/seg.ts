@@ -9,12 +9,12 @@
 // tinted by the optional `tone`; a change the person makes asks for a `selection` haptic once. Must not: keep the choice itself (its owner holds `value`), know what an option stands for, or send a command.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
-import {stopEscape} from './dialogs.ts';
 import {classMap} from 'lit/directives/class-map.js';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
 import {SlidingThumb} from './controllers/sliding-thumb.ts';
 import {haptic} from './haptics.ts';
 import {ico} from './icons.ts';
+import {PopoverMenuController} from './popover-menu.ts';
 import {moveTo, tabStop} from './seg-keys.ts';
 import {splitGroup} from './seg-overflow.ts';
 import segOwn from './seg.element.css?inline';
@@ -37,7 +37,6 @@ export interface SegChangeDetail<V extends string = string> {
 // the menu's item is 48px tall and its box has 8px above and below (seg.element.css): enough to say before it shows whether it fits under the button
 const MENU_ITEM = 48;
 const MENU_PAD = 16;
-const MENU_GAP = 4;
 
 export class HpSeg extends LitElement {
   static override properties = {
@@ -79,6 +78,16 @@ export class HpSeg extends LitElement {
     if (!group || !thumb) return null;
     return {group, thumb, chosen: group.querySelector<HTMLElement>(':scope > button[aria-checked="true"]')};
   });
+  // the overflow menu's place, its focus and its keys, the kit's (`popover-menu.ts`); the chosen item (else the first) takes the focus when it opens
+  private readonly menus = new PopoverMenuController(this, {
+    anchorOf: () => this.moreButton,
+    rowPx: MENU_ITEM,
+    padPx: MENU_PAD,
+    initialFocus: entries => entries.find(entry => entry.getAttribute('aria-checked') === 'true' && !entry.disabled),
+    onOpenChange: (_menu, open) => {
+      this.open = open;
+    },
+  });
 
   constructor() {
     super();
@@ -90,11 +99,6 @@ export class HpSeg extends LitElement {
     this.tone = undefined;
     this.disabled = false;
     this.open = false;
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.stopWatching();
   }
 
   // the menu is placed once, when it opens: a disabled group must not keep one open
@@ -175,9 +179,9 @@ export class HpSeg extends LitElement {
       role="menu"
       popover="auto"
       aria-label=${this.moreLabel ?? nothing}
-      @beforetoggle=${this.onBeforeToggle}
-      @toggle=${this.onToggle}
-      @keydown=${this.onMenuKey}
+      @beforetoggle=${this.menus.onBeforeToggle}
+      @toggle=${this.menus.onToggle}
+      @keydown=${this.menus.onKeyDown}
     >
       ${repeat(
         more,
@@ -251,70 +255,6 @@ export class HpSeg extends LitElement {
     this.menu?.hidePopover?.();
     this.moreButton?.focus();
   }
-
-  // the menu hangs under More, right edges together, or above it when the room below is short; it is `position: fixed` in the top layer, so these are viewport pixels
-  private readonly onBeforeToggle = (e: Event): void => {
-    const {menu, moreButton: more} = this;
-    if (!menu || !more || (e as ToggleEvent).newState !== 'open') return;
-    const anchor = more.getBoundingClientRect();
-    const {clientWidth, clientHeight} = document.documentElement;
-    const height = this.split.more.length * MENU_ITEM + MENU_PAD;
-    const fits = clientHeight - anchor.bottom - MENU_GAP >= height;
-    menu.style.right = `${Math.max(MENU_GAP, clientWidth - anchor.right)}px`;
-    menu.style.top = `${fits ? anchor.bottom + MENU_GAP : Math.max(MENU_GAP, anchor.top - MENU_GAP - height)}px`;
-  };
-
-  // opened: the chosen item (else the first) takes the focus; either way the state follows the popover, and a scroll closes it, as it would hang in the air
-  private readonly onToggle = (e: Event): void => {
-    const open = (e as ToggleEvent).newState === 'open';
-    this.open = open;
-    if (!open) {
-      this.stopWatching();
-      return;
-    }
-    window.addEventListener('scroll', this.closeMenu, {capture: true, passive: true});
-    window.addEventListener('resize', this.closeMenu);
-    const items = this.menuItems();
-    const chosen = items.find(item => item.getAttribute('aria-checked') === 'true' && !item.disabled);
-    (chosen ?? items.find(item => !item.disabled))?.focus();
-  };
-
-  // a scroll or a resize leaves the menu where it was placed: it closes
-  private readonly closeMenu = (): void => {
-    this.menu?.hidePopover?.();
-  };
-
-  private stopWatching(): void {
-    window.removeEventListener('scroll', this.closeMenu, true);
-    window.removeEventListener('resize', this.closeMenu);
-  }
-
-  private menuItems(): HTMLButtonElement[] {
-    return [...this.renderRoot.querySelectorAll<HTMLButtonElement>('.menu [role="menuitemradio"]')];
-  }
-
-  // the menu's keys: the arrows, Home and End move among the items as in the group (no choice is made until Enter or Space presses one); Tab leaves it; Escape closes it
-  // and the focus goes back to More (the popover's own restore is not reliable when the focus was moved into it)
-  private readonly onMenuKey = (e: KeyboardEvent): void => {
-    // one Escape, one thing: the sheet the group sits in must not close with the menu
-    stopEscape(e);
-    if (e.key === 'Tab') {
-      this.menu?.hidePopover?.();
-      return;
-    }
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      this.menu?.hidePopover?.();
-      this.moreButton?.focus();
-      return;
-    }
-    const items = this.menuItems();
-    const from = items.findIndex(item => item === this.shadowRoot?.activeElement);
-    const to = moveTo(this.split.more, Math.max(from, 0), e.key);
-    if (to === null) return;
-    e.preventDefault();
-    items[to]?.focus();
-  };
 }
 
 declare global {

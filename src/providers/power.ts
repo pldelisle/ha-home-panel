@@ -9,7 +9,15 @@ import type {ResolvedConfig, RoomSpec} from '../core/config.ts';
 import type {HassEntities} from '../core/hass.ts';
 import type {RoomNameInputs} from '../core/i18n/room-name.ts';
 import type {RoomIcon} from '../core/room-icons.ts';
-import {isAvailable, kilowattsOf, numberAttributeOf, numberOf, textAttributeOf} from '../core/states.ts';
+import {
+  attributeOf,
+  isAvailable,
+  kilowattsOf,
+  numberAttributeOf,
+  numberOf,
+  textAttributeOf,
+  textOf,
+} from '../core/states.ts';
 
 /**
  * Hilo's frost guard, the lowest setpoint a thermostat takes and the default `minTemp` of one that does not say its own range;
@@ -37,6 +45,12 @@ export interface RoomPower extends RoomNameInputs {
   minTemp: number;
   /** The thermostat's `max_temp`, else 30. */
   maxTemp: number;
+  /** The thermostat offers `cool` or `heat_cool`: it drives a central system, not a heater of the room alone (what a tile draws it as). */
+  central: boolean;
+  /** The thermostat is on the cooling side (`onCoolingSide`): its `hvac_action` says `cooling`, or its mode is `cool`, idle or not. */
+  cool: boolean;
+  /** The thermostat is cooling now: its `hvac_action` says `cooling` (as `heating` says it heats). */
+  cooling: boolean;
   /** The thermostat says `heating`, or the room's power is over 50 W. */
   heating: boolean;
   /** False when the thermostat is missing, `unavailable` or `unknown`. */
@@ -59,11 +73,22 @@ export interface PowerNow {
   heatPump: {available: boolean; on: boolean} | null;
 }
 
+/** The thermostat lists `cool` or `heat_cool` among its `hvac_modes`: a central system's, which a heater of one room does not offer. */
+const offersCooling = (states: HassEntities, id: string): boolean => {
+  const modes = attributeOf(states, id, 'hvac_modes');
+  return Array.isArray(modes) && modes.some(mode => mode === 'cool' || mode === 'heat_cool');
+};
+
+/** A unit is on the cooling side when its action says `cooling`, whatever its mode, or its mode is `cool`, even while it idles; it cools now only while the action says `cooling`. */
+export const onCoolingSide = (action: string | null, mode: string | null): boolean =>
+  action === 'cooling' || mode === 'cool';
+
 /** One room's reading; its name is left to `roomName`, which needs the language. */
 export function roomPower(states: HassEntities, room: RoomSpec): RoomPower {
   const available = isAvailable(states[room.climate]);
   const power = kilowattsOf(states, room.power);
   const reading = available ? numberAttributeOf(states, room.climate, 'current_temperature') : null;
+  const action = available ? textAttributeOf(states, room.climate, 'hvac_action') : null;
   return {
     key: room.k,
     configuredName: room.n,
@@ -75,8 +100,10 @@ export function roomPower(states: HassEntities, room: RoomSpec): RoomPower {
     setpoint: available ? numberAttributeOf(states, room.climate, 'temperature') : null,
     minTemp: (available ? numberAttributeOf(states, room.climate, 'min_temp') : null) ?? FROST_GUARD,
     maxTemp: (available ? numberAttributeOf(states, room.climate, 'max_temp') : null) ?? DEFAULT_MAX_TEMP,
-    heating:
-      (available && textAttributeOf(states, room.climate, 'hvac_action') === 'heating') || (power ?? 0) > HEATING_KW,
+    central: available && offersCooling(states, room.climate),
+    cool: available && onCoolingSide(action, textOf(states, room.climate)),
+    cooling: action === 'cooling',
+    heating: action === 'heating' || (power ?? 0) > HEATING_KW,
     available,
     present: states[room.climate] !== undefined,
   };

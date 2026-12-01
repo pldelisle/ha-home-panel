@@ -213,7 +213,7 @@ export class AskSheet extends LitElement {
           .value=${this.draft}
           @input=${this.onInput}
         />
-        <button class="abtn send" id="ask-send" type="submit">${t('ask.send')}</button>
+        <button class="abtn primary send" id="ask-send" type="submit">${t('ask.send')}</button>
       </form>
       ${notes.map(note => html`<p class="admin-note">${note}</p>`)}
       <div class="result" id="ask-result" aria-live="polite">

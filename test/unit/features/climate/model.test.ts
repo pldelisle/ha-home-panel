@@ -436,6 +436,50 @@ describe('a held value', () => {
   });
 });
 
+describe('a room’s Picture row', () => {
+  const den = (attributes: Record<string, unknown> = {}) => [
+    thermostat('den', 'heat', {temperature: 20, ...attributes}),
+  ];
+  const picture = (extra: Parameters<typeof modelOf>[2]) => room(roomOf(den(), extra).detail.controls).picture;
+
+  test('an admin sees the four pictures, the house’s choice pressed, a baseboard while it has none', () => {
+    const asked = picture({admin: true});
+    expect(asked?.key).toBe('den');
+    expect(asked?.label).toBe('Picture');
+    expect(asked?.options).toEqual([
+      {value: 'baseboard', label: 'Baseboard', checked: true},
+      {value: 'convector', label: 'Convector', checked: false},
+      {value: 'radiator', label: 'Radiator', checked: false},
+      {value: 'thermostat', label: 'Thermostat', checked: false},
+    ]);
+    expect(
+      picture({admin: true, pictures: {den: 'radiator'}})
+        ?.options.filter(o => o.checked)
+        .map(o => o.value),
+    ).toEqual(['radiator']);
+    expect(picture({admin: true, pictures: {other: 'convector'}})?.options.find(o => o.checked)?.value).toBe(
+      'baseboard',
+    );
+  });
+
+  test('a person who is not an admin has no row, nor has a room that drives a central system, nor one that cannot be reached', () => {
+    expect(picture({})).toBeNull();
+    expect(picture({admin: false, pictures: {den: 'convector'}})).toBeNull();
+    expect(room(roomOf(den({hvac_modes: ['off', 'heat', 'cool']}), {admin: true}).detail.controls).picture).toBeNull();
+    expect(roomOf([thermostat('den', 'unavailable')], {admin: true}).detail.controls).toEqual({
+      kind: 'room',
+      offline: true,
+    });
+  });
+
+  test('in French: the words are the catalog’s', () => {
+    expect(picture({admin: true, language: 'fr'})).toMatchObject({
+      label: 'Image',
+      options: [{label: 'Plinthe'}, {label: 'Convecteur'}, {label: 'Radiateur'}, {label: 'Thermostat'}],
+    });
+  });
+});
+
 describe('a room', () => {
   test('off at the frost guard or with no setpoint, and a heating one with no setpoint shows a dash', () => {
     expect(roomOf([thermostat('den', 'heat', {temperature: 5})]).detail.pill).toEqual({text: 'Off', tone: ''});
