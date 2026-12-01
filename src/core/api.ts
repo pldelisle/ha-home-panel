@@ -54,6 +54,17 @@ export class Cancelled extends Error {
 /** The forecast kinds `weather/subscribe_forecast` serves. */
 export type ForecastType = 'daily' | 'hourly' | 'twice_daily';
 
+/** One item of a to-do list, as `todo/item/subscribe` sends it and the panel reads it. */
+export interface TodoItem {
+  /** What `todo.update_item` names the item by. */
+  uid: string;
+  summary: string;
+  /** Its status is `completed`; any other status (`needs_action`) is an item left to do. */
+  done: boolean;
+  /** Its due date (`2026-12-02`) or moment (`2026-12-02T15:00:00-05:00`), as Home Assistant writes it; null when it has none. */
+  due: string | null;
+}
+
 export interface ReadOptions {
   /** False takes the reply whatever the config did meanwhile; true (the default) rejects with a StaleReply. */
   stale?: boolean;
@@ -105,6 +116,8 @@ export interface PanelApi {
   lovelaceResources(): Promise<LovelaceResource[]>;
   /** The returned function unsubscribes. */
   subscribeForecast(entityId: string, type: ForecastType, cb: (forecast: ForecastEntry[]) => void): Promise<() => void>;
+  /** The items of a to-do list: the list now, then again each time it changes. The returned function unsubscribes. */
+  subscribeTodoItems(entityId: string, cb: (items: TodoItem[]) => void): Promise<() => void>;
   /**
    * The events of one calendar that end after `start` and begin before `end`, by start: asked once, the way a calendar card asks, by opening the
    * calendar's event subscription, taking its first message and closing it again, so no subscription outlives the answer. A calendar that cannot be
@@ -128,6 +141,12 @@ export interface PanelApi {
 
 // What Home Assistant sends, before it is read. Only this file knows these shapes.
 type Wire<T> = T | null | undefined;
+interface WireTodoItem {
+  uid?: string;
+  summary?: string;
+  status?: string;
+  due?: string | null;
+}
 type WireStatistics = Record<
   string,
   {
@@ -354,6 +373,30 @@ export function createApi(store: PanelStore): PanelApi {
         // a connection that is gone has nothing to let go of; a subscription not yet known is let go of when it is
         void subscribing.then(unsubscribe => unsubscribe()).catch(() => undefined);
       }
+    },
+
+    // an item with no uid cannot be named by `todo.update_item`, so it is not read
+    async subscribeTodoItems(entityId, cb) {
+      const connection = connected().connection;
+      if (!connection) throw new Error('Home Assistant has no live connection yet');
+      return connection.subscribeMessage<Wire<{items?: Wire<WireTodoItem[]>}>>(
+        m =>
+          cb(
+            (Array.isArray(m?.items) ? m.items : []).flatMap(item =>
+              item?.uid && typeof item.summary === 'string'
+                ? [
+                    {
+                      uid: item.uid,
+                      summary: item.summary,
+                      done: item.status === 'completed',
+                      due: item.due || null,
+                    },
+                  ]
+                : [],
+            ),
+          ),
+        {type: 'todo/item/subscribe', entity_id: entityId},
+      );
     },
 
     async generateData(entityId, instructions, structure, {signal, taskName = DEFAULT_TASK_NAME, stale = true} = {}) {

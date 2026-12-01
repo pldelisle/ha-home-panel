@@ -181,6 +181,19 @@ function outsideOf(devices: Devices, states: HassEntities): OutsideAirInputs | n
   };
 }
 
+/**
+ * The humidity of one area: the mean of its purifiers' readings, unrounded, and the sensors that gave them (a reader's subscription). Null with
+ * no purifier in the area that reads one. The room header's chip (Air) and a humidifier's tile (Devices) both say it, so it is read here once.
+ */
+export function humidityIn(rooms: readonly AirRoomInputs[], areaId: string): {value: number | null; ids: string[]} {
+  const inArea = rooms.filter(room => room.areaId === areaId);
+  const read = inArea.map(room => room.readings.humidity).filter((n): n is number => n !== null);
+  return {
+    value: read.length ? read.reduce((a, b) => a + b, 0) / read.length : null,
+    ids: inArea.flatMap(room => (room.sensors.humidity ? [room.sensors.humidity] : [])),
+  };
+}
+
 /** One room per Mila device with a fan, by name; a device without a fan is the station, not a room. */
 export const milaRooms = (states: HassEntities, registries: Registries, names: Names): AirRoomInputs[] =>
   roomsOf(milaDevices(registries), states, registries, names);

@@ -66,7 +66,12 @@ export class DeviceAsker implements ReactiveController {
 
   /** Runs a command now, holding its end state (or its value) in the overlay until the entity agrees. */
   send(cmd: DeviceCommand): void {
-    void this.runner.runHolding(cmd, cmd.target);
+    void this.run(cmd);
+  }
+
+  /** `send`, for the caller that needs to know: true when the call was accepted; after a failure the hold is released and the toast has said why. */
+  run(cmd: DeviceCommand): Promise<boolean> {
+    return this.runner.runHolding(cmd, cmd.target);
   }
 
   /** Forgets the question when the device it is about has gone or can no longer be reached. */

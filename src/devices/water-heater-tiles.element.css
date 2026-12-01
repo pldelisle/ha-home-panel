@@ -1,0 +1,7 @@
+/*
+ * <hp-water-heater-tiles>'s own rules: its host, a block in its owner's column. The rules it shares with the other devices' are in tiles.css.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}

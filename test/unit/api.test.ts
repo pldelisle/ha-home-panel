@@ -519,6 +519,54 @@ describe('calendarEvents', () => {
   });
 });
 
+describe('subscribeTodoItems', () => {
+  test('sends the message and reads each item: done is its status, an item with no uid or no text is dropped', async () => {
+    const unsubscribe = vi.fn(() => Promise.resolve());
+    const subscribeMessage = vi.fn((cb: (m: unknown) => void) => {
+      cb({
+        items: [
+          {uid: 'a', summary: 'Milk', status: 'needs_action'},
+          {uid: 'b', summary: 'Bread', status: 'completed', due: '2026-12-02'},
+          {uid: 'c', summary: 'Eggs', status: 'needs_action', due: null},
+          {summary: 'No uid', status: 'needs_action'},
+          {uid: 'd', status: 'needs_action'},
+          null,
+        ],
+      });
+      cb({});
+      cb({items: 'none'});
+      cb(null);
+      return Promise.resolve(unsubscribe);
+    });
+    const {api} = setup({connection: {subscribeMessage}});
+    const cb = vi.fn();
+    const off = await api.subscribeTodoItems('todo.shopping_list', cb);
+    expect(subscribeMessage).toHaveBeenCalledWith(expect.any(Function), {
+      type: 'todo/item/subscribe',
+      entity_id: 'todo.shopping_list',
+    });
+    expect(cb.mock.calls).toEqual([
+      [
+        [
+          {uid: 'a', summary: 'Milk', done: false, due: null},
+          {uid: 'b', summary: 'Bread', done: true, due: '2026-12-02'},
+          {uid: 'c', summary: 'Eggs', done: false, due: null},
+        ],
+      ],
+      [[]],
+      [[]],
+      [[]],
+    ]);
+    off();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  test('rejects when the hass has no connection', async () => {
+    const {api} = setup();
+    await expect(api.subscribeTodoItems('todo.x', vi.fn())).rejects.toThrow(/no live connection/);
+  });
+});
+
 describe('runService', () => {
   test('forwards the domain, the service and the data', async () => {
     const {hass, api} = setup();
@@ -796,6 +844,7 @@ describe('before Home Assistant has handed over a hass', () => {
     await expect(api.runService('light', 'turn_on')).rejects.toThrow('not connected');
     await expect(api.subscribeForecast('weather.home', 'daily', vi.fn())).rejects.toThrow('not connected');
     await expect(api.calendarEvents('calendar.family', START, END)).rejects.toThrow('not connected');
+    await expect(api.subscribeTodoItems('todo.x', vi.fn())).rejects.toThrow('not connected');
   });
 });
 
