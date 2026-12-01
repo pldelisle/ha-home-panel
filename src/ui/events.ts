@@ -3,6 +3,7 @@
 // from itself, and the shell, listening on its root, calls the sheet host or draws the toast; whoever composed the element hears `hp-empty` (the idle screen, since #276).
 // Must not: carry state the shell has to hand back, or be dispatched with `composed: false`: they cross shadow roots.
 import type {FeatureKey} from './feature.ts';
+import type {ToastActionOffer} from './toast-schedule.ts';
 
 export interface SheetRequestDetail {
   /** `<owner>.<name>` for an element's sheet (`lights.room`), the element's id for a legacy one (none is left since #262) */
@@ -42,12 +43,14 @@ export interface ToastDetail {
   message: string;
   /** stays until it is tapped, where a plain one goes after a few seconds */
   sticky: boolean;
+  /** a button on the toast (Undo): its label, already in the panel's language, and what a tap runs */
+  action?: ToastActionOffer;
 }
 
-/** An element has a short message for the household. */
+/** An element has a short message for the household, with a button on it when it offers `action`. */
 export class ToastEvent extends CustomEvent<ToastDetail> {
-  constructor(message: string, sticky = false) {
-    super('toast', {bubbles: true, composed: true, detail: {message, sticky}});
+  constructor(message: string, sticky = false, action?: ToastActionOffer) {
+    super('toast', {bubbles: true, composed: true, detail: {message, sticky, ...(action && {action})}});
   }
 }
 

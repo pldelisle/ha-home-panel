@@ -39,6 +39,7 @@ import {PressHold} from '../ui/controllers/press-hold.ts';
 import {SectionSwipe} from '../ui/controllers/section-swipe.ts';
 import {swipeTarget, type SwipeDirection} from '../ui/swipe.ts';
 import type {SheetDismissEvent, SheetRequestEvent, TabSelectEvent, ToastEvent} from '../ui/events.ts';
+import '../ui/dialog.ts'; // defines <hp-dialog>
 import {AppearanceController} from './appearance.ts';
 import {WallpaperController} from './wallpaper.ts';
 import {AskWatch} from './ask-watch.ts';
@@ -47,10 +48,10 @@ import {FEATURES, UNDER_MORE, isFeatureKey} from './features.ts';
 import {FRAME_CSS} from './frame-styles.ts';
 import './idle-screen.ts'; // defines <hp-idle-screen>
 import {EditMode, type EditState} from './edit-mode.ts';
-import type {EditAnnounceEvent, EditDragEvent} from './edit-events.ts';
+import type {EditAnnounceEvent, EditDragEvent, EditSavedEvent} from './edit-events.ts';
 import {IdleTimer, type IdleState} from './idle-timer.ts';
 import {headerStyles, type AskToggleEvent, type SettingsToggleEvent} from './header.ts'; // defines <hp-header>
-import {homePaneStyles} from './home-pane.ts';
+import {homePaneStyles, type HomePane} from './home-pane.ts';
 import type {ForecastEvent} from '../features/weather/forecast-controller.ts';
 import {ASK_SHEET} from '../features/ask/sheets.ts'; // the id alone: the feature's elements are imported on the first tap of the Ask button
 import {STATUS_SHEET, type LiveActivitiesEvent} from '../features/live/index.ts'; // defines <hp-live-pill> and <hp-status-popup>
@@ -134,6 +135,7 @@ export class HomePanel extends LitElement {
     statusOpen: {state: true},
     askLoaded: {state: true},
     toastNow: {state: true},
+    resetOpen: {state: true},
     liveKey: {state: true},
     attention: {state: true},
     announcement: {state: true},
@@ -159,8 +161,12 @@ export class HomePanel extends LitElement {
   declare private liveKey: number;
   /** How many Status checks need attention, which the header's greeting line says. */
   declare private attention: number;
-  /** What the polite live region says: edit mode's entry, each move, and Done. */
+  /** What the polite live region says: edit mode's entry, each move, a removal, an Undo, a Reset and Done. */
   declare private announcement: string;
+  /** The question "Reset Home to the panel's layout?" is on screen. */
+  declare private resetOpen: boolean;
+  // an Undo is being saved: a second tap waits for it, so that two writes never race
+  private undoing = false;
   private liveRunning = false;
 
   // The frame's rules (the rail, the panes, the overlays, the glass), then the Home pane's and the header's, which draw in this
@@ -342,6 +348,7 @@ export class HomePanel extends LitElement {
     this.liveKey = 0;
     this.attention = 0;
     this.announcement = '';
+    this.resetOpen = false;
     // each provider adds itself to this element as a controller and answers the context requests of every element below
     new ContextProvider(this, {context: storeContext, initialValue: this.store});
     new ContextProvider(this, {context: apiContext, initialValue: this.api});
@@ -531,6 +538,78 @@ export class HomePanel extends LitElement {
     void this.focusShownView();
   };
 
+  // The Home pane, which saves what edit mode changes and takes back what Undo gives (the pane draws in this root's light DOM).
+  private get homePane(): HomePane | null {
+    return this.renderRoot.querySelector<HomePane>('hp-home-pane');
+  }
+
+  // A change was saved: the edit controller keeps what was saved before it for Undo. A removal is also said (the live region) and offered back on a toast.
+  private readonly onEditSaved = (e: EditSavedEvent): void => {
+    e.stopPropagation();
+    const {before, removed} = e.detail;
+    this.edit.record(before);
+    if (!removed) return;
+    const {t} = this.store;
+    this.say(t('arrange.removedLive'));
+    this.toastAct({
+      type: 'show',
+      message: t('arrange.removed'),
+      sticky: false,
+      // the toast's Undo takes back this removal only: once something else was undone or changed, it does nothing
+      action: {label: t('arrange.undo'), run: () => this.edit.peekUndo() === before && void this.undo()},
+    });
+  };
+
+  // The live region says it even when it is the same words as the last time (two removals in a row)
+  private say(message: string): void {
+    this.announcement = '';
+    void this.updateComplete.then(() => {
+      this.announcement = message;
+    });
+  }
+
+  // Undo: the layout saved before the last change is saved again; a refusal (the pane toasts it) leaves the stack as it was
+  private async undo(): Promise<void> {
+    const pane = this.homePane;
+    if (this.undoing || !pane || !this.editing) return;
+    const entry = this.edit.takeUndo();
+    if (!entry) return;
+    this.undoing = true;
+    try {
+      if (await pane.restore(entry)) {
+        this.say(this.store.t('arrange.undone'));
+        this.toastAct({type: 'dismiss'});
+      } else this.edit.putBack(entry);
+    } finally {
+      this.undoing = false;
+    }
+    // Undo is disabled when nothing is left, and a disabled button drops the focus: it goes to the next control of the bar
+    if (!this.edit.canUndo) {
+      await this.updateComplete;
+      this.renderRoot.querySelector<HTMLElement>('.editreset')?.focus();
+    }
+  }
+
+  private readonly onEditUndo = (): void => void this.undo();
+
+  private readonly onResetAsk = (): void => {
+    this.resetOpen = true;
+  };
+
+  // the dialog closes itself; focus is put back on Reset, as a browser that does not focus a button on a tap would lose it
+  private readonly onResetCancel = (): void => {
+    this.resetOpen = false;
+    this.renderRoot.querySelector<HTMLElement>('.editreset')?.focus();
+  };
+
+  private readonly onResetConfirm = (): void => {
+    this.resetOpen = false;
+    this.renderRoot.querySelector<HTMLElement>('.editreset')?.focus();
+    void this.homePane?.resetPage().then(done => {
+      if (done) this.say(this.store.t('arrange.resetDone'));
+    });
+  };
+
   // an item was lifted or put down: the edit state has a `dragging` between
   private readonly onEditDrag = (e: EditDragEvent): void => {
     e.stopPropagation();
@@ -550,7 +629,10 @@ export class HomePanel extends LitElement {
       this.settingsOpen = false;
       this.statusOpen = false;
       this.announcement = t('arrange.editMode');
-    } else if (state === 'viewing') this.announcement = t('arrange.done');
+    } else if (state === 'viewing') {
+      this.announcement = t('arrange.done');
+      this.resetOpen = false;
+    }
   }
 
   // the panes' pointer: a swipe between sections on a phone, and the hold that enters edit mode; each hears every press and says for itself whether it is one
@@ -641,7 +723,15 @@ export class HomePanel extends LitElement {
   // Each panel draws its own toast from the events of its own root, so two panels on one page never show each other's.
   private readonly onToast = (e: ToastEvent): void => {
     e.stopPropagation();
-    this.toastAct({type: 'show', message: e.detail.message, sticky: e.detail.sticky});
+    this.toastAct({type: 'show', message: e.detail.message, sticky: e.detail.sticky, action: e.detail.action});
+  };
+
+  // a tap on the toast's action (Undo): what it offered runs, and the toast is done
+  private readonly onToastAction = (e: Event): void => {
+    e.stopPropagation();
+    const action = this.toastNow?.action;
+    this.toastAct({type: 'dismiss'});
+    action?.run();
   };
 
   private readonly onToastDismiss = (e: Event): void => {
@@ -766,6 +856,7 @@ export class HomePanel extends LitElement {
       @edit-page=${this.onEditPage}
       @edit-drag=${this.onEditDrag}
       @edit-announce=${this.onEditAnnounce}
+      @edit-saved=${this.onEditSaved}
       @click=${this.onTapOutside}
     >
       ${keyed(this.epoch, this.renderWrap())} ${lens}
@@ -775,7 +866,9 @@ export class HomePanel extends LitElement {
         .message=${this.toastNow?.message ?? ''}
         .sticky=${this.toastNow?.sticky === true}
         .dismissLabel=${this.store.t('common.dismiss')}
+        .actionLabel=${this.toastNow?.action?.label ?? ''}
         @toast-dismiss=${this.onToastDismiss}
+        @toast-action=${this.onToastAction}
       ></hp-toast>
       <hp-rooms-sheet
         .rooms=${this.rooms}
@@ -874,12 +967,25 @@ export class HomePanel extends LitElement {
     </div>`;
   }
 
-  // The edit bar floats above the dock while the page is edited: Done only for now (Add, Undo and Reset come with their tickets). A toolbar with a name, as the controls of a page being arranged are.
+  // The edit bar floats above the dock while the page is edited: Undo, Reset this page and Done (Add comes with its ticket). A toolbar with a name, as the controls of a page being arranged are. Reset asks first, in the kit's dialog.
   private renderEditBar(): TemplateResult {
     const {t} = this.store;
     return html`<div class="editbar" role="toolbar" aria-label=${t('arrange.bar')} ?hidden=${!this.editing}>
-      <button type="button" class="editdone" @click=${this.onEditDone}>${t('arrange.done')}</button>
-    </div>`;
+        <button type="button" class="editbtn editundo" ?disabled=${!this.edit.canUndo} @click=${this.onEditUndo}>
+          ${t('arrange.undo')}
+        </button>
+        <button type="button" class="editbtn editreset" @click=${this.onResetAsk}>${t('arrange.reset')}</button>
+        <button type="button" class="editdone" @click=${this.onEditDone}>${t('arrange.done')}</button>
+      </div>
+      <hp-dialog
+        .open=${this.resetOpen}
+        .heading=${t('arrange.reset.title', {page: t('home.title')})}
+        .line=${t('arrange.reset.line')}
+        .confirmLabel=${t('arrange.reset.confirm')}
+        .cancelLabel=${t('arrange.reset.cancel')}
+        @dialog-confirm=${this.onResetConfirm}
+        @dialog-cancel=${this.onResetCancel}
+      ></hp-dialog>`;
   }
 
   // The room view (ADR 0039): one pane for every room, drawn only while a room shows, so a hidden room listens to nothing. It is named by the room.

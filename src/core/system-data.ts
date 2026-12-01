@@ -107,3 +107,20 @@ export function withLayout(
   layouts[page] = {...layouts[page], [cls]: layout};
   return {layouts};
 }
+
+/**
+ * The patch that takes the saved layout of a page and class away (the key removed, not an empty list), so the page shows what the panel composes. A page left with no class goes too.
+ * Give it the RAW value, as `withLayout`: the other pages and classes a newer panel wrote are copied as they are.
+ */
+export function withoutLayout(
+  data: PanelSystemData | null | undefined,
+  page: PageId,
+  cls: LayoutClass,
+): Pick<PanelSystemData, 'layouts'> {
+  const layouts = {...data?.layouts};
+  const rest = {...layouts[page]};
+  delete rest[cls];
+  if (Object.keys(rest).length) layouts[page] = rest;
+  else delete layouts[page];
+  return {layouts};
+}

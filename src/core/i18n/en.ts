@@ -31,6 +31,18 @@ export const en = {
   'arrange.editMode': 'Edit mode',
   'arrange.moved': '{name}, position {position} of {total}',
   'arrange.notSaved': "Couldn't save the layout: {reason}",
+  'arrange.undo': 'Undo',
+  'arrange.undone': 'Change undone',
+  'arrange.remove': 'Remove {name}',
+  'arrange.removed': 'Removed',
+  'arrange.removedLive': 'Removed, undo available',
+  'arrange.reset': 'Reset this page',
+  'arrange.reset.title': "Reset {page} to the panel's layout?",
+  'arrange.reset.line':
+    'What you moved and removed on this page goes back to how the panel composes it. You can undo this.',
+  'arrange.reset.confirm': 'Reset',
+  'arrange.reset.cancel': 'Cancel',
+  'arrange.resetDone': 'Page reset',
   // the phone's "Coming up" list on the Home pane (src/shell/upcoming.ts, #267)
   'home.upcoming.sunset': 'Sunset · theme turns dark',
   'home.upcoming.sunrise': 'Sunrise · every light off, night modes off',

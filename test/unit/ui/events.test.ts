@@ -40,6 +40,16 @@ test('a toast bubbles and is composed, and is not sticky unless it says so', () 
   expect(new ToastEvent('No', true).detail.sticky).toBe(true);
 });
 
+test('a toast can offer an action, which a toast without one does not carry', () => {
+  const run = () => undefined;
+  expect(new ToastEvent('Removed', false, {label: 'Undo', run}).detail).toEqual({
+    message: 'Removed',
+    sticky: false,
+    action: {label: 'Undo', run},
+  });
+  expect(new ToastEvent('Saved').detail).not.toHaveProperty('action');
+});
+
 test("the Home-card bridge's hp-empty bubbles and is composed, and says whether the element has anything to show", () => {
   const e = new EmptyEvent(true);
   expect(e.type).toBe('hp-empty');

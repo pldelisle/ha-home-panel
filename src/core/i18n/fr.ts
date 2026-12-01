@@ -30,6 +30,18 @@ export const fr: Record<MessageKey, string> = {
   'arrange.editMode': 'Mode modification',
   'arrange.moved': '{name}, position {position} sur {total}',
   'arrange.notSaved': 'Impossible d’enregistrer la disposition\u00a0: {reason}',
+  'arrange.undo': 'Défaire',
+  'arrange.undone': 'Modification annulée',
+  'arrange.remove': 'Retirer {name}',
+  'arrange.removed': 'Retiré',
+  'arrange.removedLive': 'Retiré, vous pouvez défaire',
+  'arrange.reset': 'Réinitialiser cette page',
+  'arrange.reset.title': 'Rétablir {page} à la disposition du panneau\u00a0?',
+  'arrange.reset.line':
+    'Ce que vous avez déplacé et retiré sur cette page revient à la composition du panneau. Vous pouvez défaire.',
+  'arrange.reset.confirm': 'Rétablir',
+  'arrange.reset.cancel': 'Annuler',
+  'arrange.resetDone': 'Page réinitialisée',
   'home.upcoming.sunset': 'Coucher du soleil · le thème passe en sombre',
   'home.upcoming.sunrise': 'Lever du soleil · toutes les lumières éteintes, modes nuit désactivés',
   'home.upcoming.challenge':

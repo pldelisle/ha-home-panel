@@ -1,7 +1,7 @@
 // What a drop on Home asks of the layout (src/shell/arrange.ts): which item moved and before which, and the layout the drop saves. Orders are literals.
 import {describe, expect, test} from 'vitest';
-import {movedItem, reorderedLayout} from '../../../src/shell/arrange.ts';
-import {keepingSaved, materialise} from '../../../src/core/layout.ts';
+import {movedItem, removedLayout, reorderedLayout} from '../../../src/shell/arrange.ts';
+import {keepingSaved, materialise, resolveLayout} from '../../../src/core/layout.ts';
 import type {SavedLayout} from '../../../src/core/layout.ts';
 
 describe('movedItem', () => {
@@ -123,5 +123,44 @@ describe('a layout shared by two designs', () => {
 
   test('without it a key the screen does not know is dropped by the save', () => {
     expect(materialise([], saved, materialKnown).items.map(i => i.key)).toEqual(['card:weather', 'card:people']);
+  });
+});
+
+describe('removedLayout', () => {
+  const defaults = [
+    {key: 'card:weather', size: 'l'},
+    {key: 'card:people', size: 'w'},
+    {key: 'card:scenes', size: 'row'},
+  ] as const;
+  const known = () => ({sizes: ['s', 'w', 'l', 'row'] as const, default: 'w' as const});
+  const shown = (layout: SavedLayout) => ({items: [...layout.items], hidden: [...layout.hidden]});
+
+  test('a default item leaves the items and is hidden, so it stays removed', () => {
+    const layout = materialise([...defaults], null, known);
+    expect(shown(removedLayout(layout, 'card:people', [...defaults]))).toEqual({
+      items: [
+        {key: 'card:weather', size: 'l'},
+        {key: 'card:scenes', size: 'row'},
+      ],
+      hidden: ['card:people'],
+    });
+  });
+
+  test('an item that is not a default is only taken out of the items', () => {
+    const layout: SavedLayout = {
+      items: [{key: 'device:light.hall', size: 's'}, ...defaults.map(d => ({...d}))],
+      hidden: [],
+    };
+    expect(removedLayout(layout, 'device:light.hall', [...defaults]).hidden).toEqual([]);
+  });
+
+  test('it stays removed when the house gets a new item: the new one shows, the removed one does not', () => {
+    const removed = removedLayout(materialise([...defaults], null, known), 'card:people', [...defaults]);
+    const later = [...defaults, {key: 'card:glance.new', size: 's'} as const];
+    expect(resolveLayout(later, removed, known).map(i => i.key)).toEqual([
+      'card:weather',
+      'card:scenes',
+      'card:glance.new',
+    ]);
   });
 });

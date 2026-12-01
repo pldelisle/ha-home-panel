@@ -291,6 +291,62 @@ hp-home-pane {
     outline-offset: -2px;
   }
 }
+/* Remove badges (spec 40, ticket C8): one for each item, at its top left, a child of the grid that is no item and out of the flow (home-pane.ts puts it, and hides it with an item that is not drawn). The button is
+   the 44 px target; the disc drawn in it is 24 px, 6 px in from the item's corner. The kit's grid sizes its slotted children, so the badge says its own size here (this sheet outranks the grid's `::slotted`). Above
+   a lifted item (z-index 5), and gone while one is in the hand. */
+#hhome {
+  position: relative;
+}
+.hbadge {
+  position: absolute;
+  z-index: 6;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  min-width: 0;
+  aspect-ratio: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.hbadge[hidden],
+#hhome[data-dragging] > .hbadge {
+  display: none;
+}
+.hbadge::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--shape-pill);
+  background: var(--crit-fill);
+  box-shadow:
+    0 0 0 2px var(--card),
+    var(--shadow);
+}
+.hbadge svg {
+  grid-area: 1 / 1;
+}
+.hbadge:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: -6px;
+  border-radius: var(--shape-pill);
+}
+/* an item on its way out fades (not under Reduce Motion, where it goes at once) */
+@media (prefers-reduced-motion: no-preference) {
+  #hhome[data-arranging] > [data-key][data-leaving][data-leaving] {
+    opacity: 0;
+    transition: opacity 0.18s ease-out;
+    animation: none;
+  }
+}
 /* the edit bar floats above the dock (the dock's own tokens say where), or above Material's bar on a phone and at the foot of its screen on a tablet; the page leaves room under its last row */
 .editbar {
   position: fixed;
@@ -298,7 +354,11 @@ hp-home-pane {
   left: 50%;
   bottom: calc(var(--dock-bottom) + var(--dock-h) + 12px + env(safe-area-inset-bottom, 0px));
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
+  /* Undo, Reset this page and Done: on a phone they fit one row in English and wrap in French rather than leave the screen */
+  max-width: calc(100% - 24px);
   padding: 6px;
   border-radius: var(--shape-pill);
   background: var(--card);
@@ -328,6 +388,24 @@ hp-home-pane {
   font-size: calc(16px * var(--tx));
   cursor: pointer;
 }
+/* Undo and Reset this page: plain beside Done, the same 44 px target; Undo is dimmed and takes no tap while there is nothing to take back */
+.editbtn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--shape-pill);
+  background: var(--card2);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  font-size: calc(16px * var(--tx));
+  cursor: pointer;
+}
+.editbtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.editbtn:focus-visible,
 .editdone:focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);

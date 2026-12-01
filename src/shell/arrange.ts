@@ -1,8 +1,14 @@
-// What a drop on an arrangeable page asks of the layout: which item the drag moved, and the saved layout the move makes.
+// What a change on an arrangeable page asks of the layout: which item a drag moved and the saved layout it makes, the layout a removal makes, and what Undo gives back.
 // Pattern: pure functions over plain data (Bernhardt, functional core) on `move` of `src/core/layout.ts`; `DragReorderController` reports the whole new order of what is drawn, and the layout
 // speaks of one item placed before another (spec 40, "The layout model"), so this is the seam between them.
 // Must not: touch the DOM or a global, know what an item is, mutate its arguments, or save anything (the page does).
-import {move, type SavedLayout} from '../core/layout.ts';
+import {move, remove, type Item, type LayoutClass, type SavedLayout} from '../core/layout.ts';
+
+/** What Undo gives back: the layout saved for a class before a change (null: none was, the page showed what the panel composes). */
+export interface LayoutSnapshot {
+  cls: LayoutClass;
+  layout: SavedLayout | null;
+}
 
 /**
  * The item that was moved between two orders of the same keys, and the key that now follows it (null at the end); null when the orders are not one move apart. Two neighbours that swapped are
@@ -36,4 +42,13 @@ export function reorderedLayout(
 ): SavedLayout | null {
   const moved = movedItem(shown, dropped, grabbed);
   return moved && move(layout, moved.key, moved.beforeKey);
+}
+
+/** The layout a removal saves: `key` out of `layout`, and, when it is one of the page's `defaults`, hidden so that it stays removed after a reload and when the house gains a device. */
+export function removedLayout(layout: SavedLayout, key: string, defaults: readonly Item[]): SavedLayout {
+  return remove(
+    layout,
+    key,
+    defaults.some(d => d.key === key),
+  );
 }
