@@ -131,6 +131,23 @@ export function withLayout(
 }
 
 /**
+ * The patch that takes the saved layout of a page and class away (the key removed, not an empty list), so the page shows what the panel composes. A page left with no class goes too.
+ * Give it the RAW value, as `withLayout`: the other pages and classes a newer panel wrote are copied as they are.
+ */
+export function withoutLayout(
+  data: PanelSystemData | null | undefined,
+  page: PageId,
+  cls: LayoutClass,
+): Pick<PanelSystemData, 'layouts'> {
+  const layouts = {...data?.layouts};
+  const rest = {...layouts[page]};
+  delete rest[cls];
+  if (Object.keys(rest).length) layouts[page] = rest;
+  else delete layouts[page];
+  return {layouts};
+}
+
+/**
  * The patch that saves the picture of one room's heater, to give to `SystemDataController.set` (it merges one level deep, so the whole `pictures` is here).
  * Give it the RAW value, the fresh one `SystemDataController.set((fresh) => …)` reads before it writes: the entries of the other rooms, a newer panel's
  * and another screen's included, are copied as they are.

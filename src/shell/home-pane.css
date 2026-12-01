@@ -291,6 +291,14 @@ hp-home-pane {
     outline-offset: -2px;
   }
 }
+/* an item on its way out fades (not under Reduce Motion, where it goes at once) */
+@media (prefers-reduced-motion: no-preference) {
+  #hhome[data-arranging] > [data-key][data-leaving][data-leaving] {
+    opacity: 0;
+    transition: opacity 0.18s ease-out;
+    animation: none;
+  }
+}
 /* the edit bar floats above the dock (the dock's own tokens say where), or above Material's bar on a phone and at the foot of its screen on a tablet; the page leaves room under its last row */
 .editbar {
   position: fixed;
@@ -298,7 +306,11 @@ hp-home-pane {
   left: 50%;
   bottom: calc(var(--dock-bottom) + var(--dock-h) + 12px + env(safe-area-inset-bottom, 0px));
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
+  /* Undo, Reset this page and Done: on a phone they fit one row in English and wrap in French rather than leave the screen */
+  max-width: calc(100% - 24px);
   padding: 6px;
   border-radius: var(--shape-pill);
   background: var(--card);
@@ -328,6 +340,24 @@ hp-home-pane {
   font-size: calc(16px * var(--tx));
   cursor: pointer;
 }
+/* Undo and Reset this page: plain beside Done, the same 44 px target; Undo is dimmed and takes no tap while there is nothing to take back */
+.editbtn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--shape-pill);
+  background: var(--card2);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  font-size: calc(16px * var(--tx));
+  cursor: pointer;
+}
+.editbtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.editbtn:focus-visible,
 .editdone:focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);

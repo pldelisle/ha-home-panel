@@ -25,9 +25,9 @@ import {
   type LightServices,
 } from './commands.ts';
 import {lightIds} from './ids.ts';
-import {SYSTEM_DATA_KEY, withLayout} from '../../core/system-data.ts';
+import {SYSTEM_DATA_KEY, withLayout, withoutLayout} from '../../core/system-data.ts';
 import {readLights, type LightsInputs, type LightTile as Room} from './inputs.ts';
-import {LIGHT_RULES, lightKey, lightsColumns, lightUnits, pairsBeside} from './layout.ts';
+import {LIGHT_RULES, lightKey, lightsColumns, lightsResetPlan, lightUnits, pairsBeside} from './layout.ts';
 import {lightsModel, sheetModel, type LightsViewModel, type PlacedUnit, type SheetView} from './model.ts';
 import {LightsCommands, lightServices} from './lights-commands.ts';
 import type {AreaLevelEvent, AreaToggleEvent} from './light-tile.ts';
@@ -42,7 +42,7 @@ import {renderUnit} from './unit-rows.ts';
 import paneOwn from './lights-pane.element.css?inline';
 import unitRows from './unit-rows.css?inline';
 import {rejectionReason, type PanelApi} from '../../core/api.ts';
-import {movedItem, reorderedLayout} from '../../core/arrange.ts';
+import {movedItem, removedLayout, reorderedLayout, type LayoutSnapshot} from '../../core/arrange.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import {
   keepingSaved,
@@ -62,7 +62,7 @@ import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {SystemDataController} from '../../ui/controllers/system-data.ts';
 import {TickController} from '../../ui/controllers/tick.ts';
-import {EditAnnounceEvent, EditDragEvent} from '../../ui/edit-events.ts';
+import {EditAnnounceEvent, EditBusyEvent, EditDragEvent, EditSavedEvent} from '../../ui/edit-events.ts';
 import {SheetDismissEvent, ToastEvent, type ItemControlEvent} from '../../ui/events.ts';
 import '../../ui/item-controls.ts'; // defines <hp-item-controls>
 import type {ItemControl, ItemControlLabels} from '../../ui/item-controls.ts';
@@ -77,12 +77,15 @@ import {forShadow} from '../../ui/styles/host.ts';
 const TICK_MS = 60_000;
 /** After a slider's release the pills settle this long before the house's state draws them again, as the legacy sheet let them. */
 const SETTLE_MS = 60;
+/** A block takes this long to fade out before it is saved as removed (none under Reduce Motion). */
+const FADE_MS = 180;
 
 export class LightsPane extends LitElement {
   static override properties = {
     active: {type: Boolean, reflect: true},
     editing: {type: Boolean, reflect: true},
     roomKey: {},
+    leaving: {state: true},
   };
   /** Set by the shell: this pane is the tab on screen. A hidden pane listens to no entity and keeps what it drew. */
   declare active: boolean;
@@ -90,6 +93,8 @@ export class LightsPane extends LitElement {
   declare editing: boolean;
   /** The room whose sheet is open, bound by the descriptor from the sheet host's detail; undefined while none is. */
   declare roomKey: string | undefined;
+  /** The blocks fading out on their way to being removed: their controls are gone, and a second press on one does nothing. */
+  declare private leaving: ReadonlySet<string>;
 
   // The element's own rules, its `:host` and what only its tree has, are in lights-pane.element.css.
   static override styles = [common, unsafeCSS(forShadow(unitRows)), unsafeCSS(forShadow(paneOwn))];
@@ -144,6 +149,7 @@ export class LightsPane extends LitElement {
     this.active = false;
     this.editing = false;
     this.roomKey = undefined;
+    this.leaving = new Set();
     new TickController(this, TICK_MS, () => this.active);
   }
 
@@ -369,9 +375,11 @@ export class LightsPane extends LitElement {
         menuLabel: t('arrange.itemMenu', {name}),
         resizeLabel: t('arrange.resize', {name, size: t(`arrange.size.${unit.size}`)}),
         size: unit.size,
-        // a pair is one wide block of two small tiles, and has no other size; Remove comes with its ticket
+        // a pair is one wide block of two small tiles, and has no other size; it is removed whole
         sizes: unit.tiles.length > 1 ? [unit.size] : LIGHT_RULES.sizes,
-        canRemove: false,
+        canRemove: true,
+        removeLabel: t('arrange.remove', {name}),
+        leaving: this.leaving.has(lightKey(unit.key)),
       };
     });
     const labels: ItemControlLabels = {
@@ -420,6 +428,7 @@ export class LightsPane extends LitElement {
     e.stopPropagation();
     const {key, action, size} = e.detail;
     if (action === 'resize') this.onResize(key, size);
+    else if (action === 'remove') void this.removeItem(key);
     else if (action === 'earlier' || action === 'later') {
       const order = moveBy(this.shownKeys(), key, action === 'earlier' ? -1 : 1);
       if (!order) return;
@@ -446,15 +455,93 @@ export class LightsPane extends LitElement {
     );
   }
 
-  // Writes the layout of this class (the raw value is what a save merges into, so another page's keys, a newer panel's and `light_order` stay); a refusal puts the old one back and says why, until dismissed. Never rejects.
-  private async saveLayout(layout: SavedLayout): Promise<void> {
-    const cls = this.layoutClass;
+  // Writes the layout, or, for null, takes the page's saved layout away (the key removed); the raw value is what a save merges into, so another page's keys, a newer panel's and `light_order` stay. A refusal puts the
+  // old one back and says why, until dismissed. The controller sends the saves one at a time; the shell hears when one is waiting (Undo is off meanwhile). Never rejects: whether it was saved is the answer.
+  private async saveSnapshot(snapshot: LayoutSnapshot): Promise<boolean> {
+    const {page, cls, layout} = snapshot;
+    this.dispatchEvent(new EditBusyEvent(true));
     try {
-      await this.systemData.set(fresh => withLayout(fresh, 'lights', cls, layout));
+      await this.systemData.set(fresh =>
+        layout ? withLayout(fresh, page, cls, layout) : withoutLayout(fresh, page, cls),
+      );
+      return true;
     } catch (error) {
       const {t} = this.storeController.store;
       this.dispatchEvent(new ToastEvent(t('arrange.notSaved', {reason: rejectionReason(error)}), true));
+      return false;
+    } finally {
+      this.dispatchEvent(new EditBusyEvent(this.systemData.busy));
     }
+  }
+
+  // What is saved for a class now, as the pane reads it (not what the page shows: the old `light_order` is no layout of the class): what Undo gives back.
+  private savedFor(cls: LayoutClass): LayoutSnapshot {
+    return {page: 'lights', cls, layout: this.systemData.parsed.layouts?.lights?.[cls] ?? null};
+  }
+
+  // A change the household made: saved, and, once Home Assistant has it, told to the shell with what was saved before, which is what Undo gives back.
+  private async change(layout: SavedLayout | null, cls: LayoutClass, removed = false): Promise<boolean> {
+    const before = this.savedFor(cls);
+    const saved = await this.saveSnapshot({page: 'lights', cls, layout});
+    if (saved) this.dispatchEvent(new EditSavedEvent(before, removed));
+    return saved;
+  }
+
+  private saveLayout(layout: SavedLayout): Promise<boolean> {
+    return this.change(layout, this.layoutClass);
+  }
+
+  /** Undo: puts a saved layout back (null: none was saved). Not a change of its own, so the shell's stack does not grow. Whether Home Assistant accepted it. */
+  restore(snapshot: LayoutSnapshot): Promise<boolean> {
+    return this.saveSnapshot(snapshot);
+  }
+
+  /**
+   * Reset this page: the page shows today's order by area, every tile small and none hidden (`lightsResetPlan`: `none` when it shows that already, and nothing is written; an empty layout of the class's
+   * own where the old `light_order` or the tablet's layout would show through). The links are left as they are. Resolves `none`, `done` or `failed`.
+   */
+  async resetPage(): Promise<'none' | 'done' | 'failed'> {
+    const cls = this.layoutClass;
+    const plan = lightsResetPlan(this.systemData.parsed, cls);
+    if (plan === 'none') return 'none';
+    return (await this.change(plan === 'remove' ? null : {items: [], hidden: []}, cls)) ? 'done' : 'failed';
+  }
+
+  /**
+   * Takes a block off the Lights page: out of the layout and hidden, so that it stays removed when the house gains a light. A linked pair is one block and goes whole, both rooms (their link is kept: the room
+   * views still show them, and Undo brings the block back). It fades out first (not under Reduce Motion), its controls gone.
+   */
+  async removeItem(key: string): Promise<void> {
+    if (!this.inputs || !this.editing || this.leaving.has(key)) return;
+    const unit = this.blockOfKey(key);
+    const fade = unit && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.leaving = new Set([...this.leaving, key]);
+    try {
+      if (fade) {
+        unit.setAttribute('data-leaving', '');
+        await new Promise(done => setTimeout(done, FADE_MS));
+      }
+      // edit mode ended during the fade (Done, a section, the idle clock): the block stays
+      const inputs = this.inputs;
+      if (!this.editing || !inputs) return;
+      const order = this.shownKeys();
+      const layout = removedLayout(this.startLayout(inputs), key, inputs.page.defaults, inputs.page.units);
+      // focus was on the block or its controls, which are gone: it goes to the block that takes the place
+      const at = order.indexOf(key);
+      const next = order[at + 1] ?? order[at - 1];
+      if (await this.change(layout, this.layoutClass, true)) {
+        await this.updateComplete;
+        if (next !== undefined) this.blockOfKey(next)?.focus();
+      }
+    } finally {
+      unit?.removeAttribute('data-leaving');
+      this.leaving = new Set([...this.leaving].filter(k => k !== key));
+    }
+  }
+
+  // the grid's block of a key
+  private blockOfKey(key: string): HTMLElement | undefined {
+    return [...this.renderRoot.querySelectorAll<HTMLElement>('.lgrid > .lunit')].find(b => b.dataset.key === key);
   }
 
   // the drag's start and its end are told to the shell, whose edit state has a `dragging` between them

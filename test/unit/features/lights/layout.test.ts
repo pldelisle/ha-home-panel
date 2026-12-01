@@ -9,6 +9,7 @@ import {
   lightsDefaults,
   lightsKnown,
   lightsPage,
+  lightsResetPlan,
   lightUnits,
   pairsBeside,
 } from '../../../../src/features/lights/layout.ts';
@@ -219,5 +220,27 @@ describe('inLayoutOrder, a pair whose partner is not among the tiles', () => {
         {key: 'light:a', size: 's'},
       ]).map(t => t.key),
     ).toEqual(['x', 'a']);
+  });
+});
+
+describe('lightsResetPlan', () => {
+  const own: PanelSystemData = {layouts: {lights: {tablet: {items: [{key: 'light:den', size: 'w'}], hidden: []}}}};
+  const legacy = {light_order: ['hall', 'attic']};
+  test.each([
+    ['nothing saved: nothing to reset', {}, 'tablet', 'none'],
+    ['a layout of the class: its key goes', own, 'tablet', 'remove'],
+    ['a layout of another class: nothing to reset', own, 'phone', 'none'],
+    ['a wide screen lent the tablet’s layout: its own empty layout shadows it', own, 'wide', 'shadow'],
+    ['only the old order: an empty layout of its own puts the page by area', legacy, 'tablet', 'shadow'],
+    [
+      'a layout over the old order: an empty layout, or the old order would come back',
+      {...own, ...legacy},
+      'tablet',
+      'shadow',
+    ],
+    ['an old order with nothing in it is no order', {light_order: []}, 'tablet', 'none'],
+    ['an old order that is not a list is no order', {light_order: 'x' as unknown as string[]}, 'tablet', 'none'],
+  ] as [string, PanelSystemData, 'phone' | 'tablet' | 'wide', string][])('%s', (_name, data, cls, plan) => {
+    expect(lightsResetPlan(data, cls)).toBe(plan);
   });
 });

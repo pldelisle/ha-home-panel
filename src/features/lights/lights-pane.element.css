@@ -217,6 +217,14 @@ hp-pane-header {
     animation-delay: -0.15s;
   }
 }
+/* a block on its way out fades (not under Reduce Motion, where it goes at once) */
+@media (prefers-reduced-motion: no-preference) {
+  .lgrid[data-arranging] > .lunit[data-leaving][data-leaving] {
+    opacity: 0;
+    transition: opacity 0.18s ease-out;
+    animation: none;
+  }
+}
 @keyframes ljig {
   from {
     rotate: -0.35deg;

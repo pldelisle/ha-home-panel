@@ -3,6 +3,7 @@
 // `pairsBeside` is `applyLinks`' rule (`order.ts`) for a list of items, since the layout may have put a pair's second tile anywhere. Spec 40, "The layout model", "What is saved, and the migration".
 // Must not: touch the DOM or a global, read an entity, word anything, mutate its arguments, or know which tiles are on screen (the page filters what it draws).
 import type {PanelSystemData} from '../../core/ha.ts';
+import {resetPlan} from '../../core/arrange.ts';
 import {columnsFor, resolveLayout, type Item, type KindRules, type LayoutClass} from '../../core/layout.ts';
 import {lightsLayout} from '../../core/system-data.ts';
 
@@ -93,4 +94,18 @@ export function inLayoutOrder<T extends PlacedTile>(tiles: readonly T[], items: 
     ordered.splice(ordered.indexOf(tile) + 1, 0, other);
   }
   return ordered;
+}
+
+/**
+ * What Reset this page writes on the Lights page (`resetPlan` over `layouts.lights`): the old `light_order` is the page's order wherever no layout is saved, so a reset that took the layout away would bring it
+ * back. Where one is saved, a layout of the class's own with nothing in it (`shadow`, which resolves to today's order by area) is written instead, and `light_order` stays as it was.
+ */
+export function lightsResetPlan(
+  data: PanelSystemData | null | undefined,
+  cls: LayoutClass,
+): 'none' | 'remove' | 'shadow' {
+  const plan = resetPlan(data?.layouts?.lights, cls);
+  const order = data?.light_order;
+  const old = Array.isArray(order) && order.some(key => typeof key === 'string');
+  return old && plan !== 'shadow' ? 'shadow' : plan;
 }

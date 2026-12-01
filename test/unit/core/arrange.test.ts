@@ -1,7 +1,7 @@
 // What a drop on Home asks of the layout (src/core/arrange.ts): which item moved and before which, and the layout the drop saves. Orders are literals.
 import {describe, expect, test} from 'vitest';
-import {movedItem, reorderedLayout} from '../../../src/core/arrange.ts';
-import {keepingSaved, materialise} from '../../../src/core/layout.ts';
+import {movedItem, removedLayout, reorderedLayout, resetPlan} from '../../../src/core/arrange.ts';
+import {keepingSaved, materialise, resolveLayout} from '../../../src/core/layout.ts';
 import type {SavedLayout} from '../../../src/core/layout.ts';
 
 describe('movedItem', () => {
@@ -137,5 +137,91 @@ describe('a layout shared by two designs', () => {
 
   test('without it a key the screen does not know is dropped by the save', () => {
     expect(materialise([], saved, materialKnown).items.map(i => i.key)).toEqual(['card:weather', 'card:people']);
+  });
+});
+
+describe('removedLayout', () => {
+  const defaults = [
+    {key: 'card:weather', size: 'l'},
+    {key: 'card:people', size: 'w'},
+    {key: 'card:scenes', size: 'row'},
+  ] as const;
+  const known = () => ({sizes: ['s', 'w', 'l', 'row'] as const, default: 'w' as const});
+  const shown = (layout: SavedLayout) => ({items: [...layout.items], hidden: [...layout.hidden]});
+
+  test('a default item leaves the items and is hidden, so it stays removed', () => {
+    const layout = materialise([...defaults], null, known);
+    expect(shown(removedLayout(layout, 'card:people', [...defaults]))).toEqual({
+      items: [
+        {key: 'card:weather', size: 'l'},
+        {key: 'card:scenes', size: 'row'},
+      ],
+      hidden: ['card:people'],
+    });
+  });
+
+  test('an item that is not a default is only taken out of the items', () => {
+    const layout: SavedLayout = {
+      items: [{key: 'device:light.hall', size: 's'}, ...defaults.map(d => ({...d}))],
+      hidden: [],
+    };
+    expect(removedLayout(layout, 'device:light.hall', [...defaults]).hidden).toEqual([]);
+  });
+
+  test('a unit of several items goes whole, each hidden: a linked pair of Lights is one block', () => {
+    const lights = [
+      {key: 'light:a', size: 's'},
+      {key: 'light:b', size: 's'},
+      {key: 'light:c', size: 's'},
+    ] as const;
+    const layout = materialise([...lights], null, () => ({sizes: ['s', 'w'], default: 's'}));
+    // asked by either key of the unit
+    for (const key of ['light:a', 'light:b']) {
+      expect(shown(removedLayout(layout, key, [...lights], [['light:a', 'light:b']]))).toEqual({
+        items: [{key: 'light:c', size: 's'}],
+        hidden: ['light:a', 'light:b'],
+      });
+    }
+    // an item in no unit goes alone
+    expect(removedLayout(layout, 'light:c', [...lights], [['light:a', 'light:b']]).items.map(i => i.key)).toEqual([
+      'light:a',
+      'light:b',
+    ]);
+  });
+
+  test('it stays removed when the house gets a new item: the new one shows, the removed one does not', () => {
+    const removed = removedLayout(materialise([...defaults], null, known), 'card:people', [...defaults]);
+    const later = [...defaults, {key: 'card:glance.new', size: 's'} as const];
+    expect(resolveLayout(later, removed, known).map(i => i.key)).toEqual([
+      'card:weather',
+      'card:scenes',
+      'card:glance.new',
+    ]);
+  });
+});
+
+describe('resetPlan', () => {
+  const some: SavedLayout = {items: [{key: 'card:weather', size: 'l'}], hidden: []};
+
+  test('nothing saved, nothing to reset, whatever the class', () => {
+    for (const cls of ['phone', 'tablet', 'wide'] as const) {
+      expect(resetPlan(undefined, cls)).toBe('none');
+      expect(resetPlan({}, cls)).toBe('none');
+    }
+  });
+
+  test('a class with its own layout loses the key', () => {
+    expect(resetPlan({phone: some}, 'phone')).toBe('remove');
+    expect(resetPlan({tablet: some, wide: some}, 'wide')).toBe('remove');
+  });
+
+  test('another class saved does not count: a phone has nothing to reset beside a tablet layout', () => {
+    expect(resetPlan({tablet: some}, 'phone')).toBe('none');
+    expect(resetPlan({phone: some}, 'tablet')).toBe('none');
+    expect(resetPlan({phone: some}, 'wide')).toBe('none');
+  });
+
+  test('a wide screen showing the tablet’s layout shadows it with one of its own, and leaves the tablet’s', () => {
+    expect(resetPlan({tablet: some}, 'wide')).toBe('shadow');
   });
 });
