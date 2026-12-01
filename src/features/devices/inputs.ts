@@ -9,10 +9,11 @@ import type {PanelStore} from '../../core/store.ts';
 import {readCalendars, type CalendarInputs} from '../../devices/calendars.ts';
 import {coversInArea, familyOf, readCovers, type CoverInputs} from '../../devices/covers.ts';
 import {fansInArea, readFans, type FanInputs} from '../../devices/fans.ts';
-import {humidifiersInArea, readHumidifiers, type HumidifierInputs} from '../../devices/humidifiers.ts';
-import {readSwitches, switchesInArea, type SwitchInputs} from '../../devices/switches.ts';
+import {humidifierIds, humidifiersInArea, readHumidifiers, type HumidifierInputs} from '../../devices/humidifiers.ts';
+import {lockIds, readLocks} from '../../devices/locks.ts';
+import {readSwitches, switchIds, switchesInArea, type SwitchInputs} from '../../devices/switches.ts';
 import {readTimers, timersInArea, type TimerInputs} from '../../devices/timers.ts';
-import {readVacuums, vacuumsInArea, type VacuumInputs} from '../../devices/vacuums.ts';
+import {readVacuums, vacuumIds, vacuumsInArea, type VacuumInputs} from '../../devices/vacuums.ts';
 import {readValves, valvesInArea, type ValveInputs} from '../../devices/valves.ts';
 import {readWaterHeaters, waterHeatersInArea, type WaterHeaterInputs} from '../../devices/water-heaters.ts';
 import {entityKinds, type CountedEntity} from '../../providers/entity-kinds.ts';
@@ -89,6 +90,24 @@ export const homeCalendars = ({hass, config, names}: Reads): CalendarInputs[] =>
 /** Every entity that counts, of every kind, with its area: what the Devices pane lists by room and kind (spec 31). */
 export const devicesCounted = ({hass, config}: Reads): CountedEntity[] =>
   hass ? Object.values(entityKinds(hass.states, registriesOf(hass), config)).flat() : [];
+
+/**
+ * The ids the Devices pane listens to: every counted entity, and the ones its tiles read beside it (a plug's power sensor, a lock's and a vacuum's battery,
+ * a humidifier's room humidity), so a figure on a tile follows the house as it does in a room view.
+ */
+export const devicesPaneIds = (store: Reads): string[] => {
+  const {hass, config, names} = store;
+  if (!hass) return [];
+  return [
+    ...new Set([
+      ...devicesCounted(store).map(({id}) => id),
+      ...lockIds(readLocks(hass, config, names)),
+      ...switchIds(readSwitches(hass, config, names)),
+      ...vacuumIds(readVacuums(hass, config, names)),
+      ...humidifierIds(readHumidifiers(hass, config, names)),
+    ]),
+  ];
+};
 
 /**
  * Whether some device has no other home: one the subject places in a room, with no area to place it in. The tab shows only then (spec 31): a locked door, an alarm, a leak sensor,

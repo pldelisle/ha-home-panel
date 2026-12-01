@@ -52,7 +52,7 @@ test.describe('the entry in the navigation', () => {
     });
   });
 
-  test('a plug with no area brings the tab, and taking it away takes the tab away', async ({house}) => {
+  test('a plug with no area brings the tab, and keeps it while it is unreachable', async ({house}) => {
     await house.setState('switch.shed_plug', {state: 'on', attributes: {friendly_name: 'Shed plug'}});
     expect(await offersDevices(house)).toBe(true);
     await house.setState('switch.shed_plug', {state: 'unavailable'});
@@ -131,6 +131,17 @@ test.describe('the pane', () => {
     await expect(
       group(house, 'Garage').locator('hp-switch-tiles hp-device-tile[data-entity="switch.shed_plug"]'),
     ).toBeVisible();
+  });
+
+  test('follows the sensors its tiles read beside the device: the plug’s power figure moves with its power sensor', async ({
+    house,
+  }) => {
+    await addShed(house);
+    await openDevices(house);
+    const plug = group(house, 'Living room').locator('hp-device-tile[data-entity="switch.reading_lamp_plug"]');
+    await expect(plug.locator('.state .now')).toHaveText('On · 42 W');
+    await house.setState('sensor.reading_lamp_plug_power', {state: '57'});
+    await expect(plug.locator('.state .now')).toHaveText('On · 57 W');
   });
 
   test('has no serious or critical accessibility finding', async ({house}) => {

@@ -1,10 +1,10 @@
 // <hp-devices-pane>: the Devices tab (spec 31, B16): every counted entity grouped by room, then by kind, with a last group for the devices with no area; it is drawn only while it is the tab on screen.
 // It also holds the device sheets drawn over the screen: the cover's, asked for by a tile in a room or in Security, the fan's, the vacuum's, the agenda's (asked for by Home's calendar tile), the humidifier's, the water heater's, the valve's, the timer's, the to-do list's (a tile on Home) and the batteries' list (asked for by Home's battery tile); the pane stays hidden behind them, so the tab does not change.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `overview`, the pure grouping, and the device layer's readers (ADR 0025's shared reads); the descriptor binds the open sheet's device to it (ADR 0021), and it mounts that sheet.
-// Paused with `active`, as Security's pane is: a hidden pane listens to no entity and keeps what it drew.
+// Paused with `active`, as Security's pane is: a hidden pane listens to no entity and draws nothing but an open sheet.
 // Must not: read an entity but through the device layer, word a tile (the kinds' models do), or open or close a sheet itself.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
-import {devicesCounted} from './inputs.ts';
+import {devicesCounted, devicesPaneIds} from './inputs.ts';
 import {readAlarms, type AlarmInputs} from '../../devices/alarms.ts';
 import {readBatteries, type BatteryInputs} from '../../devices/batteries.ts';
 import {readCalendars, type CalendarInputs} from '../../devices/calendars.ts';
@@ -81,7 +81,7 @@ export class DevicesPane extends LitElement {
     batteries: {type: Boolean},
     calendarOpen: {type: Boolean},
   };
-  /** Set by the shell: this pane is the tab on screen. A hidden pane listens to no entity and keeps what it drew. */
+  /** Set by the shell: this pane is the tab on screen. A hidden pane listens to no entity and draws nothing but an open sheet. */
   declare active: boolean;
   /** Bound by the registry's template to the cover whose sheet the sheet host has open, or undefined. */
   declare coverId: string | undefined;
@@ -107,7 +107,7 @@ export class DevicesPane extends LitElement {
   // The element's own rules, its `:host` and the rooms' spacing, are in devices-pane.element.css.
   static override styles = [common, unsafeCSS(forShadow(paneOwn))];
 
-  private readonly storeController = new StoreController(this, {ids: store => devicesCounted(store).map(({id}) => id)});
+  private readonly storeController = new StoreController(this, {ids: store => devicesPaneIds(store)});
   private groups: OverviewGroup[] = [];
   private total = 0;
   private read: Read | undefined;
