@@ -1,5 +1,5 @@
 // DeviceAsker: what every device's tiles and sheet share: run a command at once, or ask first in `<hp-dialog>` (with a field for a code when
-// the device wants one), then run it; and the panel's overlay, so a model shows the held state at once.
+// the device wants one, and a keypad when that code is a number), then run it; and the panel's overlay, so a model shows the held state at once.
 // Pattern: a reactive controller (Lit docs, Reactive controllers) holding the open question, over the kit's `CommandRunner` and
 // `OptimisticController` (ADR 0023) and the kit's confirmation (ADR 0036): the browser gives the dialog the top layer, Escape and the focus's
 // return to the tile or the button that asked. A kind's own asker (the lock's, the cover's) says what asks and words the question.
@@ -20,7 +20,11 @@ export interface Question {
   cancel: string;
   /** The code field's label, when the device asks for a code. */
   codeLabel?: string | null;
+  /** The keypad's words, when the code is a number (an alarm's `code_format`): a wall tablet has no keyboard to type it on. */
+  keypad?: {label: string; clear: string; back: string} | null;
 }
+
+const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
 
 interface Asking {
   /** The device asked about: the question is dropped when it goes or can no longer be reached. */
@@ -91,8 +95,29 @@ export class DeviceAsker implements ReactiveController {
               ><input type="password" inputmode="numeric" autocomplete="off" name="code" autofocus
             /></label>`
           : nothing
-      }</hp-dialog
+      }${q.codeLabel && q.keypad ? this.keypad(q.keypad) : nothing}</hp-dialog
     >`;
+  }
+
+  /** The keypad: the digits, Clear and a key that takes the last digit back, each writing into the code's field and nowhere else. */
+  private keypad(words: NonNullable<Question['keypad']>) {
+    const key = (digit: string) =>
+      html`<button type="button" class="key" data-key=${digit} @click=${() => this.type(digit)}>${digit}</button>`;
+    return html`<div class="keypad" role="group" aria-label=${words.label}>
+      ${DIGITS.map(key)}
+      <button type="button" class="key fn" data-key="clear" @click=${() => this.type(null)}>${words.clear}</button>
+      ${key('0')}
+      <button type="button" class="key fn" data-key="back" aria-label=${words.back} @click=${() => this.type('back')}>
+        ⌫
+      </button>
+    </div>`;
+  }
+
+  /** A key pressed: a digit is added to the field, `back` takes the last one away, null empties it. */
+  private type(key: string | null): void {
+    const field = this.field();
+    if (!field) return;
+    field.value = key === null ? '' : key === 'back' ? field.value.slice(0, -1) : field.value + key;
   }
 
   private field(): HTMLInputElement | null {

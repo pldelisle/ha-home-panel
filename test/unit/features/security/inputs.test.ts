@@ -37,10 +37,11 @@ describe('the test house', () => {
     expect(inputs.sensors.map(s => s.id)).toEqual(['binary_sensor.front_door', 'binary_sensor.hall_motion']);
   });
 
-  test('its ids are the two sensors, then the locks with their batteries and the garage door (the charger’s lock is counted while no charger is configured)', () => {
+  test('its ids are the two sensors, then the alarm, the locks with their batteries and the garage door (the charger’s lock is counted while no charger is configured)', () => {
     expect(securityIds(storeOf(fullHouse))).toEqual([
       'binary_sensor.front_door',
       'binary_sensor.hall_motion',
+      'alarm_control_panel.house_alarm',
       'lock.charger_lock',
       'lock.front_door',
       'sensor.front_door_lock_battery',
