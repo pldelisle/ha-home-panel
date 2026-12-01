@@ -2,6 +2,7 @@
 // left edge, with icons alone or with the section's name. Driven as a person drives it (the Settings popup, the buttons, the keys, the pointer) and read back as boxes, roles, attributes and the setting kept.
 // What is checked: each layout in its place, the page clear of it, its keys and its names, edit mode in the side layouts, the sheet over it, the phone that keeps its bottom bar whatever is stored, Material that keeps
 // its rail, the wide layout that measures the pane, and the Navigation choice in the popup. The baselines of both side layouts (tablet, light and dark, English and French) are recorded once, at 3.0.0.
+import AxeBuilder from '@axe-core/playwright';
 import {test, expect, tabletOnly, phoneOnly, fontsLoaded, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG, TABLET_TABS, VIEWPORTS} from './houses';
 import {openSubmenu} from './settings-controls';
@@ -397,6 +398,26 @@ test.describe('the names in French', () => {
     for (const row of rows) expect(row.clipped, row.text ?? '').toBe(false);
   });
 });
+
+for (const dock of ['side', 'side-labels']) {
+  for (const theme of ['light', 'dark'] as const) {
+    for (const lang of ['en', 'fr'] as const) {
+      test.describe(`axe, ${dock}, ${theme}, ${lang}`, () => {
+        test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true, dock, theme, lang}});
+
+        test('finds nothing serious in the panel with the dock on the side', async ({house}) => {
+          tabletOnly();
+          const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+          expect(
+            violations
+              .filter(v => v.impact === 'serious' || v.impact === 'critical')
+              .map(v => `${v.id}: ${v.nodes.map(n => n.target).join(' ')}`),
+          ).toEqual([]);
+        });
+      });
+    }
+  }
+}
 
 test.describe('the phone', () => {
   for (const dock of ['side', 'side-labels']) {
