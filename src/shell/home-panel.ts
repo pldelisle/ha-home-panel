@@ -66,6 +66,12 @@ import {ensureFonts} from '../ui/fonts.ts';
 import {registerGlassProperties} from '../ui/styles/glass-properties.ts';
 import {lens} from '../ui/lens.ts';
 import '../ui/toast.ts'; // defines <hp-toast>
+// the dashboard kit (spec 44, Dashboards 2): no pane draws these yet; the kit page of the test harness does, and Dashboards 3 onward draw them in the panes
+import '../ui/chart-card.ts'; // defines <hp-chart-card>
+import '../ui/group-tile.ts'; // defines <hp-group-tile>
+import '../ui/header-bar.ts'; // defines <hp-header-bar>
+import '../ui/hero-card.ts'; // defines <hp-hero-card>
+import '../ui/row-card.ts'; // defines <hp-row-card>
 import {focusTo, stopAt} from '../ui/tabs-keys.ts';
 import {expiry, nextToast, type ToastAction, type ToastState} from '../ui/toast-schedule.ts';
 

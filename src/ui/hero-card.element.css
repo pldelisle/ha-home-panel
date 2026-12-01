@@ -1,0 +1,270 @@
+/*
+ * <hp-hero-card>'s look (spec 44, ADR 0047, docs/design.md "Dashboards"): a large card. The badge and name at the top left, the big figure and its unit under them, the sub-line, the chips
+ * at the bottom, and a picture at the bottom right: an object of the device tile's set, or a photograph that is the backdrop.
+ *
+ * It is a size container: every size is a number of `cqmin` with a pixel floor, and it gives up what does not fit, in this order as it shrinks: the chips under 230 px of height, the picture
+ * under 180 px of width, the sub-line under 130 px of height, the name under 150 px of height. A `row` card has no height from the grid, so it takes one from the grid's width.
+ * A photograph is under a scrim (the page's background colour, strongest where the text is) and the text keeps to the left 62 % of the card: it is never directly on the photograph.
+ * The surface is the glass recipe's (`class="hp-glass"` on `.hr-card`) with the tone's 135 degree wash; Material draws a tonal container, no wash, no rim, no blur.
+ */
+:host {
+  display: block;
+  position: relative;
+  aspect-ratio: 1;
+  min-width: 0;
+  container-type: size;
+  border-radius: var(--shape-card);
+}
+:host([data-size='row']) {
+  /* a `row` has no height from the grid and a size container has no content height, so it is given one from the grid's width. `!important` because the grid's own rule
+     (`height: auto` on a `row`) comes from outside this root and would win, and the units in a size container read its height. */
+  height: max(200px, 24cqw) !important;
+}
+.hr-card {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  row-gap: calc(var(--tile-pad) * 0.6cqmin);
+  padding: max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin));
+  border-radius: inherit;
+  color: var(--fg);
+  font-family: var(--f-body);
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.hr-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--tile-pad) * 0.8cqmin);
+  min-width: 0;
+}
+.badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: max(var(--tile-badge-min), calc(var(--tile-badge) * 0.6cqmin));
+  aspect-ratio: 1;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--tone) 22%, transparent);
+  color: var(--fg);
+}
+.badge svg {
+  width: 52%;
+  height: 52%;
+}
+.name {
+  font-weight: 800;
+  font-size: min(
+    max(calc(var(--tile-name-min) * var(--tx)), calc(var(--tile-name) * 1cqmin * var(--tx))),
+    calc(20px * var(--tx))
+  );
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.main {
+  position: relative;
+  z-index: 1;
+  align-self: center;
+  min-width: 0;
+  max-width: 62%;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--tile-pad) * 0.4cqmin);
+}
+.fig {
+  font-family: var(--f-num);
+  font-weight: 800;
+  font-size: max(calc(var(--tile-state-min) * 1.4 * var(--tx)), calc(var(--tile-state) * 2.2cqmin * var(--tx)));
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.fig small {
+  margin-left: 0.12em;
+  color: var(--fg2);
+  font-size: 0.42em;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.sub {
+  color: var(--fg2);
+  font-weight: 600;
+  font-size: min(max(calc(12px * var(--tx)), calc(var(--tile-kind) * 1.15cqmin * var(--tx))), calc(16px * var(--tx)));
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.chiprow {
+  position: relative;
+  z-index: 1;
+  max-width: 62%;
+}
+/* ---- the picture: an object at the bottom right, lit by the tone ---- */
+.obj {
+  position: absolute;
+  z-index: 0;
+  right: max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin));
+  bottom: max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin));
+  width: calc(var(--tile-object) * 1.5cqmin);
+  max-width: 45%;
+  aspect-ratio: 1;
+  pointer-events: none;
+  --o-glow: var(--o-off);
+}
+.toned .obj {
+  --o-glow: var(--tone);
+}
+.obj .h {
+  fill: var(--o-hi);
+}
+.obj .b {
+  fill: var(--o-1);
+}
+.obj .s {
+  fill: var(--o-2);
+}
+.obj .d {
+  fill: var(--o-3);
+}
+.obj .k {
+  fill: var(--o-4);
+}
+.obj .gl {
+  fill: var(--o-glass);
+}
+.obj .g {
+  fill: var(--o-glow);
+}
+.obj .sh {
+  fill: var(--o-shadow);
+}
+.obj .ln,
+.obj .lk,
+.obj .lg {
+  fill: none;
+  stroke-linecap: round;
+}
+.obj .ln {
+  stroke: var(--o-3);
+  stroke-width: 1.6;
+}
+.obj .lk {
+  stroke: var(--o-4);
+  stroke-width: 1.4;
+}
+.obj .lg {
+  stroke: var(--o-glow);
+  stroke-width: 3.2;
+}
+.obj .on {
+  opacity: 0;
+}
+.toned .obj .on {
+  opacity: 1;
+}
+/* ---- a photograph: the backdrop, under a scrim; the text keeps to the left of it ---- */
+.photo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--bg) 94%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 88%, transparent) 55%,
+    color-mix(in srgb, var(--bg) 30%, transparent) 100%
+  );
+}
+/* with an object at the right the text keeps clear of it: the picture takes up to 45 % of the width, a photograph is a backdrop and the text may run to 62 % */
+.hr-card:not(.has-photo) .main,
+.hr-card:not(.has-photo) .chiprow {
+  max-width: 52%;
+}
+/* ---- what the card is to a hand ---- */
+.tap {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.tap:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+/* ---- container queries: the card gives up what does not fit, the chips first, then the picture, the sub-line, the name ---- */
+@container (height < 230px) {
+  .chiprow {
+    display: none;
+  }
+}
+@container (width < 180px) {
+  .obj {
+    display: none;
+  }
+  .main,
+  .chiprow {
+    max-width: 100%;
+  }
+}
+@container (height < 150px) {
+  .name {
+    display: none;
+  }
+}
+@container (height < 130px) {
+  .sub {
+    display: none;
+  }
+}
+
+/* ---- Material: a tonal container, no wash, no rim, no blur ---- */
+:host([design='material']) .hr-card {
+  background: var(--card);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:host([design='material']) .badge {
+  background: var(--control);
+  color: var(--on-control);
+}
+:host([design='material']) .fig,
+:host([design='material']) .name {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* ---- press and motion: a press dips the card (spec 43), unless the household asked for less motion ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .hr-card {
+    transition: transform var(--motion-press-ms) var(--motion-standard);
+  }
+  .hr-card:has(.tap:active) {
+    transform: scale(var(--press-scale-tile));
+  }
+}

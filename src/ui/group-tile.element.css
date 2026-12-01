@@ -1,0 +1,55 @@
+/*
+ * <hp-group-tile>'s look (spec 44, ADR 0047): the device tile (ADR 0044) filling its host, with one button laid over the tile's badge.
+ * The host is a size container like the tile's, so `cqmin` here is the same length as the tile's own: the badge button takes the tile's padding and the tile's badge size
+ * (`--tile-pad`, `--tile-badge` and their floors, tokens.css), and covers exactly the badge. It is above the tile's tap (z 2) so a press on the badge is the badge's and
+ * never starts the tile's tap or slide. The count line, the object, the fill and the glass are the tile's; the group gives up its parts as the tile does (controls under 230 px of
+ * height, the object under 180 px of width, the kind line under 130 px of height), and the badge button goes with the tile when it is unavailable.
+ */
+:host {
+  display: block;
+  position: relative;
+  aspect-ratio: 1;
+  min-width: 0;
+  container-type: size;
+  border-radius: var(--shape-tile);
+}
+:host([compact]) {
+  border-radius: var(--shape-tile-compact);
+}
+hp-device-tile {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+}
+.badge-tap {
+  position: absolute;
+  z-index: 5;
+  top: max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin));
+  left: max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin));
+  width: max(var(--tile-badge-min), calc(var(--tile-badge) * 1cqmin));
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--shape-tile-badge);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.badge-tap:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .badge-tap {
+    transition: transform var(--motion-press-ms) var(--motion-standard);
+  }
+  .badge-tap:active {
+    transform: scale(var(--press-scale-icon));
+  }
+}
+/* a `row` tile has no height from the grid (it is the content's), so it takes one from the grid's width: a wide strip. `!important` because the grid's own rule comes from outside
+   this root and would win, and the units in a size container read its height. */
+:host([data-size='row']) {
+  height: max(120px, 14cqw) !important;
+}
