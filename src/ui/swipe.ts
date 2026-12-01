@@ -8,6 +8,12 @@ export const SWIPE_MIN_X = 60;
 /** How far it may go up or down, in pixels, and still be one (less than this): past it, the page is scrolling. */
 export const SWIPE_MAX_Y = 30;
 
+/** A press this close to the screen's left edge, in pixels, is Safari's back gesture and never starts a swipe. */
+export const EDGE_GUARD = 20;
+
+/** Whether a press at `x` may start a swipe: not on the left edge, where the browser's own back swipe begins. */
+export const swipeMayStartAt = (x: number): boolean => x >= EDGE_GUARD;
+
 export type SwipeDirection = 'next' | 'previous';
 
 export interface Point {

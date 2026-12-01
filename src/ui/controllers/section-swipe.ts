@@ -1,12 +1,12 @@
 // A controller that turns a sideways swipe on the panes into "the next section" or "the previous section", on a phone.
 // Pattern: Lit reactive controller (Lit docs, Reactive Controllers) that keeps the pointer's path outside the render, as `swipe-to-close.ts` does for the
 // sheet's drag; the host binds its three handlers on the panes' container, and the pure rule (`swipe.ts`) says whether the path is a swipe.
-// A swipe never starts on an element that takes a sideways gesture of its own (spec 40, "The wide layout and the swipe"): an element opts out with
+// A swipe never starts within 20 px of the left edge (Safari's back gesture), nor on an element that takes a sideways gesture of its own (spec 40, "The wide layout and the swipe"): an element opts out with
 // `data-no-swipe`, and the rule below names the kit's own (a sliding tile, a chart, a range or a text field, a sheet or a dialog), any element that keeps
 // the gesture with `touch-action: none` (the dials, the colour row) and any sideways scroller that has something to scroll.
 // Must not: render, move focus, decide whether the screen is a phone or whether the page is being arranged (the host says), or pick the section (it asks).
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
-import {swipeBetween, type Point, type SwipeDirection} from '../swipe.ts';
+import {swipeBetween, swipeMayStartAt, type Point, type SwipeDirection} from '../swipe.ts';
 
 export interface SectionSwipeOptions {
   /** Whether a swipe may start now: the phone's shape only. */
@@ -73,7 +73,7 @@ export class SectionSwipe implements ReactiveController {
       return;
     }
     this.press = null;
-    if (!this.options.enabled() || this.options.editing() || e.button) return;
+    if (!this.options.enabled() || this.options.editing() || e.button || !swipeMayStartAt(e.clientX)) return;
     const container = e.currentTarget as Element;
     const path = e.composedPath();
     const inside = path.slice(0, path.indexOf(container) + 1).filter((n): n is Element => n instanceof Element);

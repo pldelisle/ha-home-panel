@@ -141,7 +141,7 @@ value, so a second design language can redefine the set in one place. No rule wr
 
 - The swipe between sections on a phone (spec 40) brings the new pane in from the side: it starts `--swipe-shift` (56 px) over and faded, and takes `--motion-swipe-ms` on `--motion-standard`,
   from the right for the next section and from the left for the previous; under Reduce Motion the pane just swaps. A swipe never starts on a sliding tile, a chart, a range or text field, a
-  sideways scroller or inside a sheet or dialog (an element opts out with `data-no-swipe`).
+  sideways scroller or inside a sheet or dialog (an element opts out with `data-no-swipe`), nor within 20 px of the left screen edge (Safari's back gesture). The panes keep `touch-action: pan-y pinch-zoom` on the phone so a finger's sideways move reaches the swipe.
 - Durations that had no easing of their own are tokens too: `--motion-fade` and `--motion-fade-ms` (ease, 200 ms) are the cross-fade of a colour, a shadow and a
   state. A press is `--press-scale` (0.96, a key or cell 0.97, a tile 0.98, an icon 0.86), what floats is `--elevation-1` (the switch's knob), `-2` (a menu) and
   `-3` (the toast), and the keyboard focus ring is `--focus-color`, `--focus-width`, `--focus-offset`.

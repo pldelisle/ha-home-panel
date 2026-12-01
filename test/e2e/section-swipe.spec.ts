@@ -4,7 +4,7 @@
 import {test, expect, phoneOnly, type House} from './fixtures';
 import {FULL_CFG} from './houses';
 
-test.use({houseOpts: {cfg: FULL_CFG}});
+test.use({houseOpts: {cfg: FULL_CFG}, hasTouch: true});
 test.beforeEach(() => phoneOnly());
 
 const tabButton = (house: House, key: string) => house.root().locator(`#tab-${key}`);
@@ -18,6 +18,20 @@ const drag = async (house: House, x: number, y: number, dx: number, dy = 0) => {
   await house.page.mouse.up();
 };
 
+/** a finger down at (x, y), moved by (dx, dy) in steps and lifted: real touch events, which the browser may take as a pan (CDP, as a device sends them) */
+const touchDrag = async (house: House, x: number, y: number, dx: number, dy = 0) => {
+  const cdp = await house.page.context().newCDPSession(house.page);
+  const send = (type: string, px?: number, py?: number) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: px === undefined ? [] : [{x: px, y: py!}],
+    });
+  await send('touchStart', x, y);
+  for (let i = 1; i <= 10; i++) await send('touchMove', x + (dx * i) / 10, y + (dy * i) / 10);
+  await send('touchEnd');
+  await cdp.detach();
+};
+
 /** a swipe starting on the pane's ground: its header's empty end, or on Home, which has none, the pane's edge */
 const swipe = async (house: House, key: string, dx: number, dy = 0) => {
   const header = house.root().locator(`#pane-${key} hp-pane-header`).first();
@@ -28,7 +42,7 @@ const swipe = async (house: House, key: string, dx: number, dy = 0) => {
     return;
   }
   const box = (await house.root().locator(`#pane-${key}`).boundingBox())!;
-  await drag(house, dx < 0 ? box.x + box.width - 2 : box.x + 2, 420, dx, dy);
+  await drag(house, dx < 0 ? box.x + box.width - 2 : box.x + 8, 420, dx, dy);
 };
 
 test('a swipe to the left shows the next section and a swipe to the right the one before, and the dock follows', async ({
@@ -44,14 +58,6 @@ test('a swipe to the left shows the next section and a swipe to the right the on
   await expect(house.root().locator('#pane-home')).toBeVisible();
   await expect(tabButton(house, 'home')).toHaveAttribute('aria-selected', 'true');
   expect(await stored(house)).toBe('home');
-});
-
-test('a swipe does not move focus', async ({house}) => {
-  await swipe(house, 'home', -120);
-  await expect(tabButton(house, 'lights')).toHaveAttribute('aria-selected', 'true');
-  // a tap on a tab moves focus to the pane it shows (WCAG 2.4.3); a swipe does not
-  await expect(house.root().locator('#pane-lights')).not.toBeFocused();
-  await expect(tabButton(house, 'lights')).not.toBeFocused();
 });
 
 test('the swipe walks the bar and then what sits under More, and stops at the last row', async ({house}) => {
@@ -125,4 +131,45 @@ test('an element that opts out with data-no-swipe keeps its sideways gesture', a
   const box = (await house.root().locator('#optout').boundingBox())!;
   await drag(house, box.x + box.width * 0.8, box.y + 40, -150);
   await expect(tabButton(house, 'home')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a finger’s swipe works: the browser leaves the sideways move to the panes', async ({house}) => {
+  const box = (await house.root().locator('#pane-home').boundingBox())!;
+  await touchDrag(house, box.x + box.width - 2, 420, -120);
+  await expect(tabButton(house, 'lights')).toHaveAttribute('aria-selected', 'true');
+  expect(await stored(house)).toBe('lights');
+  const lights = (await house.root().locator('#pane-lights hp-pane-header').first().boundingBox())!;
+  await touchDrag(house, lights.x + lights.width / 2 - 40, lights.y + lights.height / 2, 120);
+  await expect(tabButton(house, 'home')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a finger’s slide in a sideways scroller scrolls it and does not change the section', async ({house}) => {
+  const scroller = house.root().locator('#pane-home .hscenes');
+  await scroller.scrollIntoViewIfNeeded();
+  const box = (await scroller.boundingBox())!;
+  await touchDrag(house, box.x + box.width - 30, box.y + box.height / 2, -150);
+  await expect.poll(() => scroller.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+  await expect(tabButton(house, 'home')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a swipe starting within 20 px of the left edge is the browser’s back gesture and does nothing', async ({
+  house,
+}) => {
+  await touchDrag(house, 10, 420, 150);
+  await touchDrag(house, 10, 420, -150);
+  await expect(tabButton(house, 'home')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('focus inside the pane that goes follows to the new pane; focus elsewhere stays', async ({house}) => {
+  const box = (await house.root().locator('#pane-home').boundingBox())!;
+  await house.root().locator('#pane-home button').first().focus();
+  await touchDrag(house, box.x + box.width - 2, 420, -120);
+  await expect(tabButton(house, 'lights')).toHaveAttribute('aria-selected', 'true');
+  await expect(house.root().locator('#pane-lights')).toBeFocused();
+  // focus on the dock stays where it is
+  await tabButton(house, 'lights').focus();
+  const lights = (await house.root().locator('#pane-lights hp-pane-header').first().boundingBox())!;
+  await touchDrag(house, lights.x + lights.width / 2 + 40, lights.y + lights.height / 2, -120);
+  await expect(tabButton(house, 'climate')).toHaveAttribute('aria-selected', 'true');
+  await expect(tabButton(house, 'lights')).toBeFocused();
 });

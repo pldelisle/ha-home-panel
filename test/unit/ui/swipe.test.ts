@@ -1,6 +1,13 @@
 // The swipe between sections: what a pointer's path means, and which section it reaches.
 import {describe, expect, test} from 'vitest';
-import {SWIPE_MAX_Y, SWIPE_MIN_X, swipeBetween, swipeTarget} from '../../../src/ui/swipe.ts';
+import {
+  EDGE_GUARD,
+  SWIPE_MAX_Y,
+  SWIPE_MIN_X,
+  swipeBetween,
+  swipeMayStartAt,
+  swipeTarget,
+} from '../../../src/ui/swipe.ts';
 
 const from = {x: 200, y: 300};
 
@@ -44,5 +51,15 @@ describe('the next and the previous section walk the rows and stop at the ends',
   test('a view that is not a row (a room) goes nowhere', () => {
     expect(swipeTarget(rows, 'room:kitchen', 'next')).toBeNull();
     expect(swipeTarget([], 'home', 'next')).toBeNull();
+  });
+});
+
+describe('a press on the left edge is the browser’s back gesture', () => {
+  test('within 20 px of the edge no swipe starts, from 20 px on one may', () => {
+    expect(EDGE_GUARD).toBe(20);
+    expect(swipeMayStartAt(0)).toBe(false);
+    expect(swipeMayStartAt(19)).toBe(false);
+    expect(swipeMayStartAt(20)).toBe(true);
+    expect(swipeMayStartAt(300)).toBe(true);
   });
 });

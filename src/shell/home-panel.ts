@@ -384,11 +384,16 @@ export class HomePanel extends LitElement {
       .map(f => f.key);
   }
 
-  // A swipe on the panes: the neighbouring row shows, and nothing else moves (no focus, no sheet: the swipe started on the ground, and a room's view is no row).
+  // A swipe on the panes: the neighbouring row shows, and nothing else moves (no sheet: the swipe started on the ground, and a room's view is no row; focus moves only out of the pane that goes).
   private onSwipe(direction: SwipeDirection): void {
     if (!this.answered) return;
     const to = swipeTarget(this.swipeRows, this.viewId, direction);
-    if (to !== null) this.setTab(to, direction);
+    if (to === null) return;
+    // focus inside the pane that goes away would be lost with it: it follows to the new pane, as after a tap on a tab; focus anywhere else stays
+    const focused = (this.renderRoot as ShadowRoot).activeElement;
+    const leaving = focused !== null && this.renderRoot.querySelector(`#pane-${this.visible}`)?.contains(focused);
+    this.setTab(to, direction);
+    if (leaving) void this.focusShownView();
   }
 
   /**
