@@ -5,7 +5,7 @@
 import {guessIcon, type RoomIcon} from '../core/room-icons.ts';
 import type {FeatureDescriptor, FeatureEnv} from '../ui/feature.ts';
 
-/** One room of the sidebar: an area of Home Assistant with its display name. */
+/** One room of the house: an area of Home Assistant with its display name. */
 export interface Room {
   areaId: string;
   name: string;

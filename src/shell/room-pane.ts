@@ -2,7 +2,7 @@
 // Pattern: composite over the registry (Gamma et al., Composite, and Fowler's Plugin): the shell hands it the descriptors, and each one's `room`
 // part draws its own tiles; humble object (Meszaros): the pane lists which subjects take part, in registry order, and decides nothing the parts decide.
 // It reads the store only to draw again when the house changes (a part's tiles may come and go), and for the catalog's words.
-// On a phone a Back button over the header (chevron and "Home") returns to Home, which has no sidebar to leave a room from (#511).
+// On a phone a Back button over the header (chevron and "Home") returns to Home; a tablet leaves a room by the dock (#511).
 // Must not: know a subject, read an entity, offer Arrange or any control of its own, or import a feature (ADR 0017).
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';

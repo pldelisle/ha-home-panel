@@ -21,6 +21,14 @@ describe('focusTo', () => {
     expect(focusTo(tabs, 0, 'ArrowDown', 'horizontal')).toBe(2);
   });
 
+  test("the dock's sideways list moves on Left, Right, Home and End, and leaves Up and Down to the page", () => {
+    expect(focusTo(tabs, 0, 'ArrowRight', 'sideways')).toBe(2);
+    expect(focusTo(tabs, 0, 'ArrowLeft', 'sideways')).toBe(3);
+    expect(focusTo(tabs, 2, 'Home', 'sideways')).toBe(0);
+    expect(focusTo(tabs, 0, 'ArrowDown', 'sideways')).toBeNull();
+    expect(focusTo(tabs, 0, 'ArrowUp', 'sideways')).toBeNull();
+  });
+
   test('Home and End go to the first and last tab on screen, and other keys are left alone', () => {
     const edges = [{disabled: true}, {}, {}, {disabled: true}];
     expect(focusTo(edges, 2, 'Home', 'vertical')).toBe(1);

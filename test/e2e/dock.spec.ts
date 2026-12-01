@@ -1,0 +1,474 @@
+// The dock (spec 30 ticket A8, ADR 0043): under Liquid Glass the navigation is a floating pill of round, icon-only buttons, centred at the bottom of a tablet and across a
+// phone's screen. It is the rail's `<nav>` and tablist, so the tabs' roles and keys are a11y.spec.ts's; this spec drives what the dock adds, as a person does (the buttons, the
+// keyboard, the scroll) and reads back boxes, roles and colours: its sizes, its names and tooltips, the open one's fill, blue and glow, the eight buttons it shows before it scrolls,
+// the room above it and the sheet over it, the Rooms entry, the retired sidebar setting, the one blur, and what is not the dock (Material's rail and bar).
+import {test, expect, tabletOnly, phoneOnly, fontsLoaded, type House} from './fixtures';
+import {AFTERNOON, FULL_CFG, TABLET_TABS} from './houses';
+import {openRoom, openRoomFromDock} from './rooms-nav';
+
+test.beforeEach(({house}) => fontsLoaded(house));
+
+const rail = (house: House) => house.root().locator('#rail');
+const buttons = (house: House) => rail(house).locator('.rtab:visible');
+/** the dock's pill and its tablist, as the screen has them */
+const pill = (house: House) =>
+  rail(house).evaluate(el => {
+    const r = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return {
+      left: r.left,
+      right: r.right,
+      top: r.top,
+      bottom: r.bottom,
+      width: r.width,
+      height: r.height,
+      position: style.position,
+      radius: style.borderTopLeftRadius,
+      backdrop: style.backdropFilter,
+      overflow: style.overflow,
+    };
+  });
+/** a custom property of the frame resolved as a colour or a shadow, by letting the browser compute it on a probe */
+const resolved = (house: House, property: 'color' | 'background-color' | 'box-shadow', value: string) =>
+  house
+    .root()
+    .locator('#app')
+    .evaluate(
+      (app, [property, value]) => {
+        const probe = document.createElement('i');
+        probe.style.setProperty(property, value);
+        app.append(probe);
+        const out = getComputedStyle(probe).getPropertyValue(property);
+        probe.remove();
+        return out;
+      },
+      [property, value] as const,
+    );
+const styleOf = (house: House, selector: string, property: string) =>
+  house
+    .root()
+    .locator(selector)
+    .first()
+    .evaluate((el, property) => getComputedStyle(el).getPropertyValue(property), property);
+/** the topmost element at a point of the screen, through the shadow roots: what a finger would land on */
+const topAt = (house: House, x: number, y: number) =>
+  house.root().evaluate(
+    (host, [x, y]) => {
+      let top: Element | null = host.shadowRoot!.elementFromPoint(x, y);
+      for (;;) {
+        const inner: Element | null | undefined = top?.shadowRoot?.elementFromPoint(x, y);
+        if (!inner || inner === top) break;
+        top = inner;
+      }
+      return {inDock: !!top?.closest('#rail'), name: top?.localName ?? null};
+    },
+    [x, y] as const,
+  );
+
+test.describe('the dock on the tablet', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
+
+  test('is a floating glass pill at the bottom, centred, 64 px high, drawn from the rail’s own nav', async ({
+    house,
+  }) => {
+    tabletOnly();
+    await expect(rail(house)).toHaveJSProperty('localName', 'nav');
+    await expect(rail(house).getByRole('tablist')).toHaveAttribute('aria-orientation', 'horizontal');
+    const p = await pill(house);
+    expect(p.position).toBe('fixed');
+    expect(p.height).toBe(64);
+    // 20 px above the bottom edge, centred on the screen, the corners as round as the pill is high
+    expect(Math.round(820 - p.bottom)).toBe(20);
+    expect(Math.abs((p.left + p.right) / 2 - 590)).toBeLessThanOrEqual(1);
+    expect(parseFloat(p.radius)).toBeGreaterThanOrEqual(32);
+    // glass: one live blur, and the fill is the recipe's translucent one
+    expect(p.backdrop).not.toBe('none');
+    expect(await styleOf(house, '#rail', 'background-color')).not.toBe('rgb(255, 255, 255)');
+  });
+
+  test('holds round 50 px buttons with a 24 px icon and no drawn label, each with its name and its tooltip', async ({
+    house,
+  }) => {
+    tabletOnly();
+    const boxes = await buttons(house).evaluateAll(els =>
+      els.map(e => {
+        const b = e.getBoundingClientRect();
+        const icon = e.querySelector('svg')!.getBoundingClientRect();
+        const label = e.querySelector('span')!.getBoundingClientRect();
+        return {
+          w: b.width,
+          h: b.height,
+          icon: icon.width,
+          label: Math.max(label.width, label.height),
+          r: getComputedStyle(e).borderTopLeftRadius,
+        };
+      }),
+    );
+    expect(boxes.length).toBeGreaterThanOrEqual(9);
+    for (const b of boxes) {
+      expect(b).toEqual({w: 50, h: 50, icon: 24, label: 1, r: '50%'});
+    }
+    // the name is the text a screen reader reads, and the tooltip says it too
+    for (const [name, key] of [
+      ['Home', 'home'],
+      ['Lights', 'lights'],
+      ['Automations', 'auto'],
+    ] as const) {
+      const tab = house.root().getByRole('tab', {name, exact: true});
+      await expect(tab).toHaveAttribute('data-tab', key);
+      await expect(tab).toHaveAttribute('title', name);
+    }
+  });
+
+  test('draws the open one with the selection fill, the one blue on its icon and a glow, whichever section it is', async ({
+    house,
+  }) => {
+    tabletOnly();
+    const fill = await resolved(house, 'background-color', 'var(--nav-sel-bg)');
+    const blue = await resolved(house, 'color', 'var(--nav-sel-fg)');
+    const glow = await resolved(house, 'box-shadow', 'var(--dock-glow)');
+    expect(glow).toContain('rgba(80, 140, 230, 0.45)');
+    for (const key of ['home', 'lights', 'climate'] as const) {
+      await house.tab(key);
+      const open = `#rail [data-tab="${key}"]`;
+      await expect(house.root().locator(open)).toHaveAttribute('aria-selected', 'true');
+      expect(await styleOf(house, open, 'background-color'), `${key}: the fill`).toBe(fill);
+      expect(await styleOf(house, `${open} svg`, 'color'), `${key}: the icon`).toBe(blue);
+      expect(await styleOf(house, open, 'box-shadow'), `${key}: the glow`).toBe(glow);
+    }
+    // the others are grey and unlit, the same for every section: no section colours the dock
+    const others = house.root().locator('#rail .rtab[aria-selected="false"]:visible');
+    const colours = new Set(await others.evaluateAll(els => els.map(e => getComputedStyle(e).color)));
+    expect([...colours]).toHaveLength(1);
+    expect(await others.evaluateAll(els => els.map(e => getComputedStyle(e).boxShadow))).toEqual(
+      Array(await others.count()).fill('none'),
+    );
+  });
+
+  test('shows every section the house has in the registry’s order, Home first, and scrolls sideways past eight buttons', async ({
+    house,
+  }) => {
+    tabletOnly();
+    expect(await buttons(house).evaluateAll(els => els.map(e => (e as HTMLElement).dataset.tab ?? e.id))).toEqual([
+      ...TABLET_TABS,
+      'roomstab',
+    ]);
+    const strip = rail(house).locator('.rtabs');
+    expect(await strip.evaluate(e => getComputedStyle(e).overflowX)).toBe('auto');
+    const [scroll, client] = await strip.evaluate(e => [e.scrollWidth, e.clientWidth]);
+    expect(scroll).toBeGreaterThan(client);
+    // eight buttons and half of the ninth show, so that the half says there is more
+    const rect = await rail(house).boundingBox();
+    const inside = await buttons(house).evaluateAll(
+      (els, right) => els.filter(e => e.getBoundingClientRect().right <= right).length,
+      rect!.x + rect!.width,
+    );
+    expect(inside).toBe(8);
+    // a tab past them is reached by scrolling, and the last one is the Rooms entry
+    const last = house.root().locator('#rail #roomstab');
+    await last.scrollIntoViewIfNeeded();
+    const box = await last.boundingBox();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(rect!.x + rect!.width);
+  });
+
+  test('brings the open section into view when the panel starts on one past the eighth button', async ({house}) => {
+    tabletOnly();
+    await house.page.evaluate(() => localStorage.setItem('home-panel-tab', 'auto'));
+    await house.page.reload();
+    await expect(house.root().locator('#pane-auto')).toBeVisible();
+    const open = house.root().locator('#rail [data-tab="auto"]');
+    await expect(open).toHaveAttribute('aria-selected', 'true');
+    await expect
+      .poll(async () => {
+        const [b, r] = [await open.boundingBox(), await rail(house).boundingBox()];
+        return b!.x >= r!.x && b!.x + b!.width <= r!.x + r!.width;
+      })
+      .toBe(true);
+  });
+
+  test('keeps the panes clear of the dock and the safe area, and a message above it', async ({house}) => {
+    tabletOnly();
+    const p = await pill(house);
+    await house.page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    // the page ends above the dock: the last pane's last pixel is over the pill's top edge
+    const end = await house
+      .root()
+      .locator('#pane-home')
+      .evaluate(e => e.getBoundingClientRect().bottom);
+    expect(end).toBeLessThanOrEqual(p.top);
+    // and the room is the token: the dock, the space under it, a little air
+    expect(await styleOf(house, '.wrap', 'padding-bottom')).toBe('108px');
+  });
+
+  test('is under a sheet: the sheet covers it, whatever the dock draws', async ({house}) => {
+    tabletOnly();
+    const p = await pill(house);
+    const centre = [(p.left + p.right) / 2, (p.top + p.bottom) / 2] as const;
+    expect((await topAt(house, ...centre)).inDock).toBe(true);
+    await house.root().locator('#rail #roomstab').click();
+    await expect(house.root().locator('hp-rooms-sheet .sheet')).toBeVisible();
+    expect((await topAt(house, ...centre)).inDock).toBe(false);
+  });
+
+  test('blurs once: the pill carries the blur, and nothing inside it draws another', async ({house}) => {
+    tabletOnly();
+    expect((await pill(house)).backdrop).not.toBe('none');
+    const nested = await rail(house)
+      .locator('*')
+      .evaluateAll(els =>
+        els.filter(e => getComputedStyle(e).backdropFilter !== 'none').map(e => `${e.localName}.${e.className}`),
+      );
+    expect(nested).toEqual([]);
+  });
+
+  // Light and Off take the blur away from the pill (the content layer's tokens): Light draws the pre-blurred copy of the wallpaper under the fill, Off the solid card
+  for (const blur of ['light', 'off'] as const)
+    test.describe(`under the ${blur} blur`, () => {
+      test.use({
+        houseOpts: {
+          cfg: {...FULL_CFG, house_image: {day: '/wallpapers/house-day.svg', night: '/wallpapers/house-night.svg'}},
+          time: AFTERNOON,
+          frozen: true,
+        },
+      });
+
+      test('blurs once: the pill filters nothing, and nothing inside it does either', async ({house}) => {
+        tabletOnly();
+        await house.page.evaluate(b => localStorage.setItem('home-panel-blur', b), blur);
+        await house.page.reload();
+        await expect(house.root().locator('#app')).toHaveAttribute('data-blur', blur);
+        if (blur === 'light') await expect(house.root().locator('#app')).toHaveCSS('--hp-frost-img', /^url\("blob:/);
+        expect((await pill(house)).backdrop).toBe('none');
+        const image = await styleOf(house, '#rail', 'background-image');
+        if (blur === 'light') expect(image).toContain('blob:');
+        else expect(image).toBe('none');
+        const nested = await rail(house)
+          .locator('*')
+          .evaluateAll(els => els.filter(e => getComputedStyle(e).backdropFilter !== 'none').length);
+        expect(nested).toBe(0);
+      });
+    });
+
+  test('walks sideways with the arrow keys', async ({house}) => {
+    tabletOnly();
+    await house.root().locator('#rail .rtab[tabindex="0"]').focus();
+    await expect(house.root().locator('#rail [data-tab="home"]')).toBeFocused();
+    await house.page.keyboard.press('ArrowRight');
+    await expect(house.root().locator('#rail [data-tab="lights"]')).toBeFocused();
+    await house.page.keyboard.press('ArrowLeft');
+    await expect(house.root().locator('#rail [data-tab="home"]')).toBeFocused();
+    // the focus ring is drawn on the button, inside the pill
+    expect(await styleOf(house, '#rail [data-tab="home"]', 'outline-style')).toBe('solid');
+    // Enter selects, and the dock keeps the focus on the button
+    await house.page.keyboard.press('ArrowRight');
+    await house.page.keyboard.press('Enter');
+    await expect(house.root().locator('#pane-lights')).toBeVisible();
+    await expect(house.root().locator('#rail [data-tab="lights"]')).toBeFocused();
+  });
+});
+
+test.describe('the dock’s Rooms entry', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
+
+  test('opens the Rooms sheet, a row for each room sorted by name, and a row opens the room', async ({house}) => {
+    tabletOnly();
+    const entry = house.root().locator('#rail #roomstab');
+    await expect(entry).toHaveAccessibleName('Rooms');
+    await expect(entry).toHaveAttribute('role', 'tab');
+    await expect(entry).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(entry).toHaveAttribute('aria-selected', 'false');
+    await entry.click();
+    const sheet = house.root().locator('hp-rooms-sheet');
+    await expect(sheet.getByRole('dialog', {name: 'Rooms'})).toBeVisible();
+    await expect(sheet.locator('.arow b')).toHaveText(['Bedroom', 'Garage', 'Kitchen', 'Living room', 'Office']);
+    await sheet.locator('.arow[data-room="office"]').click();
+    await expect(house.root().locator('#pane-room')).toBeVisible();
+    await expect(house.root().locator('#pane-room')).toHaveAccessibleName('Office');
+    await expect(house.root().locator('#pane-room hp-pane-header h2')).toHaveText('Office');
+    await expect(sheet.locator('.sheet')).toBeHidden();
+    // the Rooms entry is the selected one while a room shows, and no section is
+    await expect(entry).toHaveAttribute('aria-selected', 'true');
+    await expect(house.root().locator('#rail .rtab[aria-selected="true"]')).toHaveCount(1);
+    expect(await house.page.evaluate(() => localStorage.getItem('home-panel-tab'))).toBe('room:office');
+  });
+
+  test('closes with Escape and gives the focus back to the entry; the open room’s row says so', async ({house}) => {
+    tabletOnly();
+    await openRoomFromDock(house, 'kitchen');
+    const entry = house.root().locator('#rail #roomstab');
+    await entry.focus();
+    await house.page.keyboard.press('Enter');
+    const row = house.root().locator('hp-rooms-sheet .arow[data-room="kitchen"]');
+    await expect(row).toHaveAttribute('aria-current', 'true');
+    await expect(house.root().locator('hp-rooms-sheet .arow[data-room="office"]')).toHaveAttribute(
+      'aria-current',
+      'false',
+    );
+    await house.page.keyboard.press('Escape');
+    await expect(house.root().locator('hp-rooms-sheet .sheet')).toBeHidden();
+    await expect(entry).toBeFocused();
+  });
+
+  test('is one tab stop of the dock: the keyboard walks to it after the sections', async ({house}) => {
+    tabletOnly();
+    await house.root().locator('#rail [data-tab="auto"]').focus();
+    await house.page.keyboard.press('ArrowRight');
+    await expect(house.root().locator('#rail #roomstab')).toBeFocused();
+    await house.page.keyboard.press('ArrowRight');
+    await expect(house.root().locator('#rail [data-tab="home"]')).toBeFocused();
+  });
+
+  test('a room is also reached from Home’s room cards, two taps from any other section', async ({house}) => {
+    tabletOnly();
+    await house.tab('climate');
+    await openRoom(house, 'living_room');
+    await expect(house.root().locator('#pane-room hp-pane-header h2')).toHaveText('Living room');
+  });
+
+  test('is not on the phone, whose More sheet lists the rooms', async ({house}) => {
+    phoneOnly();
+    await expect(house.root().locator('#rail #roomstab')).toBeHidden();
+    await house.root().locator('#moretab').click();
+    await expect(house.root().locator('hp-more-sheet .arow[data-room="office"]')).toBeVisible();
+  });
+});
+
+test.describe('a house with few sections', () => {
+  test.use({houseOpts: {house: 'bare'}});
+
+  test('does not scroll a dock of eight buttons or fewer', async ({house}) => {
+    tabletOnly();
+    const count = await buttons(house).count();
+    const [scroll, client] = await rail(house)
+      .locator('.rtabs')
+      .evaluate(e => [e.scrollWidth, e.clientWidth]);
+    if (count <= 8) expect(scroll).toBe(client);
+    else expect(scroll).toBeGreaterThan(client);
+    expect(count).toBeGreaterThanOrEqual(3);
+  });
+});
+
+test.describe('the dock on the phone', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
+
+  test('runs across the screen, 62 px high, with the four sections of the bar and More, each named', async ({
+    house,
+  }) => {
+    phoneOnly();
+    const p = await pill(house);
+    expect(p.position).toBe('fixed');
+    expect(p.height).toBe(62);
+    expect(p.left).toBe(14);
+    expect(393 - p.right).toBe(14);
+    expect(await buttons(house).evaluateAll(els => els.map(e => (e as HTMLElement).dataset.tab ?? e.id))).toEqual([
+      'home',
+      'lights',
+      'climate',
+      'car',
+      'moretab',
+    ]);
+    for (const name of ['Home', 'Lights', 'Climate', 'Car', 'More']) {
+      await expect(house.root().getByRole('tab', {name, exact: true})).toHaveAttribute('title', name);
+    }
+    const sizes = await buttons(house).evaluateAll(els =>
+      els.map(e => [e.getBoundingClientRect().width, e.getBoundingClientRect().height]),
+    );
+    expect(sizes).toEqual(Array(5).fill([50, 50]));
+    // the open one is lit, and its section is the one that shows
+    await expect(house.root().locator('#rail [data-tab="home"]')).toHaveAttribute('aria-selected', 'true');
+    expect(await styleOf(house, '#rail [data-tab="home"]', 'box-shadow')).toContain('rgba(80, 140, 230, 0.45)');
+  });
+
+  test('keeps the page clear of it and a sheet over it', async ({house}) => {
+    phoneOnly();
+    const p = await pill(house);
+    await house.page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const end = await house
+      .root()
+      .locator('#pane-home')
+      .evaluate(e => e.getBoundingClientRect().bottom);
+    expect(end).toBeLessThanOrEqual(p.top);
+    await house.root().locator('#moretab').click();
+    await expect(house.root().locator('hp-more-sheet .sheet')).toBeVisible();
+    expect((await topAt(house, (p.left + p.right) / 2, (p.top + p.bottom) / 2)).inDock).toBe(false);
+  });
+});
+
+test.describe('the dock in French', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, lang: 'fr', time: AFTERNOON, frozen: true}});
+
+  test('names and tooltips every button in French, with Pièces for the Rooms entry on a tablet', async ({house}) => {
+    for (const name of ['Maison', 'Lumières', 'Climat']) {
+      await expect(house.root().getByRole('tab', {name, exact: true})).toHaveAttribute('title', name);
+    }
+    if (test.info().project.name === 'phone') {
+      await expect(house.root().getByRole('tab', {name: 'Plus', exact: true})).toHaveAttribute('title', 'Plus');
+      return;
+    }
+    await expect(house.root().getByRole('tab', {name: 'Pièces', exact: true})).toHaveAttribute('title', 'Pièces');
+    await house.root().locator('#rail #roomstab').click();
+    await expect(house.root().locator('hp-rooms-sheet').getByRole('dialog', {name: 'Pièces'})).toBeVisible();
+    await expect(
+      house.root().locator('hp-rooms-sheet').getByText('Toutes les pièces de la maison').first(),
+    ).toBeVisible();
+  });
+});
+
+test.describe('the retired sidebar setting', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
+
+  test('is ignored and left as it was: no toggle, the dock as ever, the key untouched', async ({house}) => {
+    await house.page.evaluate(() => localStorage.setItem('home-panel-sidebar', 'open'));
+    await house.page.reload();
+    await expect(rail(house).locator('.rside, .rhead')).toHaveCount(0);
+    await expect(house.root().locator('#app')).not.toHaveClass(/\bsbo\b/);
+    if (test.info().project.name !== 'phone') expect((await pill(house)).height).toBe(64);
+    await house.tab('lights');
+    expect(await house.page.evaluate(() => localStorage.getItem('home-panel-sidebar'))).toBe('open');
+  });
+});
+
+test.describe('the dock with the glass look off', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
+
+  test('is the solid card: no blur, the card colour', async ({house}) => {
+    await house.page.evaluate(() => localStorage.setItem('home-panel-glass', 'none'));
+    await house.page.reload();
+    await expect(house.root().locator('#app')).not.toHaveClass(/\bgl\b/);
+    await expect(house.root().locator('#app')).toHaveClass(/\bdk\b/);
+    const p = await pill(house);
+    expect(p.backdrop).toBe('none');
+    expect(await styleOf(house, '#rail', 'background-color')).toBe('rgb(255, 255, 255)');
+    expect(p.position).toBe('fixed');
+  });
+});
+
+test.describe('the dock with large text', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
+
+  test('grows with the text size, up to one and a half times', async ({house}) => {
+    await house.page.evaluate(() => localStorage.setItem('home-panel-text', 'larger'));
+    await house.page.reload();
+    await expect.poll(async () => (await pill(house)).height).toBeGreaterThan(70);
+    const [button] = await buttons(house).evaluateAll(els => els.map(e => e.getBoundingClientRect().width));
+    expect(button).toBeGreaterThan(55);
+    expect(button).toBeLessThanOrEqual(75);
+  });
+});
+
+test.describe('what is not the dock', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, design: 'material', time: AFTERNOON, frozen: true}});
+
+  test('Material keeps its rail and its bar: labels showing, no Rooms entry, no dock', async ({house}) => {
+    await expect(house.root().locator('#app')).not.toHaveClass(/\bdk\b/);
+    await expect(house.root().locator('#rail #roomstab')).toHaveCount(0);
+    const label = house.root().locator('#rail [data-tab="lights"] span');
+    expect((await label.boundingBox())!.width).toBeGreaterThan(10);
+    if (test.info().project.name === 'phone') {
+      expect((await rail(house).boundingBox())!.width).toBe(393);
+    } else {
+      expect((await rail(house).boundingBox())!.width).toBe(96);
+      await expect(house.root().locator('#rail .rtabs')).toHaveCSS('display', 'contents');
+    }
+  });
+});

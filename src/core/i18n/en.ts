@@ -125,14 +125,14 @@ export const en = {
   'security.title': 'Security',
   'auto.title': 'Automations',
   'nav.more': 'More',
-  // the Liquid Glass tablet's sidebar (src/shell/home-panel.ts): the heading over the sections that are not Home and Automations, and its toggle, which names what a press does
+  // the dock and the rail (src/shell/home-panel.ts): the section tabs' name as a list, and the dock's Rooms entry, which is also the Rooms sheet's heading and Home's Rooms section's
   'nav.sections': 'Sections',
-  'nav.categories': 'Categories',
   'nav.rooms': 'Rooms',
   // a room view on the phone: the button that returns to Home (src/shell/room-pane.ts)
   'room.back': 'Home',
-  'nav.sidebarShow': 'Show sidebar',
-  'nav.sidebarHide': 'Hide sidebar',
+  // the tablet's Rooms sheet (src/shell/rooms-sheet.ts), opened by the dock's Rooms entry: the line under its title and its Close button
+  'rooms.sub': 'Every room of the house',
+  'rooms.close': 'Close',
   // the phone's More sheet (src/shell/more-sheet.ts): its title, the line under it and its Close button
   'more.title': 'More',
   'more.sub': 'All sections',

@@ -4,6 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, expectCall, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
+import {openRoom} from './rooms-nav';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 test.beforeEach(() => tabletOnly());
@@ -73,7 +74,7 @@ test('the latch is only in the sheet, and always asks', async ({house}) => {
 });
 
 test('a room view shows its own locks first', async ({house}) => {
-  await house.root().locator('#rail [data-room="kitchen"]').click();
+  await openRoom(house, 'kitchen');
   const room = house.root().locator('#pane-room hp-security-room hp-lock-tiles');
   await expect(room.locator('hp-device-tile')).toHaveCount(1);
   await expect(room.locator('hp-device-tile')).toHaveAttribute('data-entity', 'lock.back_door');

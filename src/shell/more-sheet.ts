@@ -1,7 +1,7 @@
 // <hp-more-sheet>: the phone's More sheet, the sections the bar does not hold, one summary tile each, in its own shadow root.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) drawn from the registry, composing the kit's <hp-sheet> for its chrome;
 // properties down, events up (Lit docs, Events): a tile's `tile-open` becomes the kit's `TabSelectEvent`; the sheet's `sheet-close` passes through.
-// Below the sections it lists the rooms, a Rooms heading and a row for each, since the phone has no sidebar (ADR 0039, #511): the kit's list rows (`.arow`).
+// Below the sections it lists the rooms, a Rooms heading and a row for each, since the phone has no room cards (ADR 0039, #511): the kit's list rows (`.arow`).
 // Must not: draw a sheet's chrome, choose the tab, listen for Escape or know which sheet is open (the shell and its host do), or import a feature.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';

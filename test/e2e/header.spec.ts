@@ -41,6 +41,12 @@ test.describe('in the afternoon', () => {
     await house.page.evaluate(() => window.house.failStatistics('all')); // Home asks again each minute once the 15 minutes are up, and is not answered
     await house.clock.runFor(20 * 60_000);
     await expect(note).toHaveText('Updated 2:00 pm');
+    // twenty minutes without a touch: the idle clock covers the page, and a tap on it wakes the panel (the old rail's scroll into view had done it by chance)
+    await house
+      .root()
+      .locator('#idle')
+      .click({position: {x: 10, y: 10}});
+    await expect(house.root().locator('#idle')).toBeHidden();
     await house.tab('lights'); // no history on this pane: nothing to say about it
     await expect(note).toHaveCount(0);
     // each failed read is logged by the reader that asked, and the fixture would fail on it

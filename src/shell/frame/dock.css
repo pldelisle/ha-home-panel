@@ -1,0 +1,147 @@
+/* ---- The dock (spec 30 ticket A8, ADR 0043, docs/design.md "The dock"). ----
+   Every design but Material (`.dk` on `.app`) draws its navigation as a floating pill of round, icon-only buttons at the bottom of the screen, centred on a
+   tablet and across the screen on a phone. It is the rail's own `<nav>` and tablist, drawn differently: `role="tab"`, one tab stop, the arrow keys and `aria-controls`
+   are the shell's. A button's name is its text, which is clipped to nothing here and read by a screen reader, and its tooltip (`title`); the open one has the selection
+   fill, the one blue on its icon and a soft glow. The tablet's dock shows every section the house has, and scrolls sideways past eight buttons; the phone's shows the
+   four sections of the bar and More. Material keeps its rail and its bar (tabs.css, phone.css). The sizes are the dock tokens of tokens.css.
+   The pill is the recipe's surface (src/ui/styles/glass.css): a fill over one live blur, the rim and the lift; Light and Off take the fill the content layer does
+   (`--hp-frost-card`, `--glass-fill`, `--glass-blur`), so nothing here blurs under them, and the buttons inside blur nothing. With glass off it is the solid card. */
+.app.tabsv.dk .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 0;
+  /* the page ends clear of the dock and of the safe area below it */
+  padding-bottom: var(--dock-clear);
+}
+.app.tabsv.dk .head,
+.app.tabsv.dk .note,
+.app.tabsv.dk .panes {
+  grid-column: 1;
+}
+.app.tabsv.dk .rail {
+  position: fixed;
+  top: auto;
+  bottom: calc(var(--dock-bottom) + env(safe-area-inset-bottom, 0px));
+  left: max(var(--dock-side), env(safe-area-inset-left, 0px));
+  right: max(var(--dock-side), env(safe-area-inset-right, 0px));
+  z-index: 12;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0;
+  width: max-content;
+  max-width: min(var(--dock-max), calc(100% - 2 * var(--dock-side)));
+  height: var(--dock-h);
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--shape-pill);
+  background: var(--card);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--shadow);
+}
+/* the tablist is the strip the buttons sit in, and the part that scrolls past eight; the pill clips what a button's glow spreads past it */
+.app.tabsv.dk .rail .rtabs {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--dock-gap);
+  min-width: 0;
+  padding: var(--dock-pad);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  scroll-padding-inline: var(--dock-pad);
+}
+.app.tabsv.dk .rail .rtabs::-webkit-scrollbar {
+  display: none;
+}
+/* a phone's dock runs across the screen, its buttons spread over it */
+.app.tabsv.dk.cp .rail {
+  width: auto;
+  max-width: none;
+  justify-content: stretch;
+}
+.app.tabsv.dk.cp .rail .rtabs {
+  flex: 1 1 auto;
+  justify-content: space-around;
+}
+.app.tabsv.dk .rail .rtabs .rtab {
+  flex: none;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  width: var(--dock-btn);
+  min-width: var(--dock-btn);
+  height: var(--dock-btn);
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg2);
+  box-shadow: none;
+}
+.app.tabsv.dk .rail .rtabs .rtab svg {
+  width: var(--dock-icon);
+  height: var(--dock-icon);
+}
+/* the name is for assistive technology and the tooltip alone: clipped to nothing, as a visually hidden label is */
+.app.tabsv.dk .rail .rtabs .rtab span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* the open one: the selection fill, the one blue and a glow, whichever section it is (a section never colours the navigation, docs/design.md) */
+.app.tabsv.dk .rail .rtabs .rtab[aria-selected='true'] {
+  background: var(--nav-sel-bg);
+  color: var(--nav-sel-fg);
+  box-shadow: var(--dock-glow);
+}
+.app.tabsv.dk .rail .rtabs .rtab:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+@media (hover: hover) {
+  .app.tabsv.dk .rail .rtabs .rtab:not([aria-selected='true']):hover {
+    background: var(--g-inset);
+    color: var(--fg);
+  }
+}
+/* glass on: the recipe's fill over its one live blur, the rim and the lift (Light paints the pre-blurred copy under the fill, Off and Reduce Transparency the card colour) */
+.app.gl.tabsv.dk .rail {
+  background: var(--hp-frost-card, var(--glass-fill));
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    var(--glass-rim-top-geometry) var(--glass-rim-top),
+    var(--glass-rim-ring-geometry) var(--glass-rim-ring),
+    var(--glass-lift-geometry) var(--glass-lift-color);
+}
+/* a press tightens a button: the icon alone (motion.css), not the pill */
+.app.tabsv.dk .rail .rtabs .rtab:active:not([aria-selected='true']) {
+  background: var(--g-inset);
+}
+/* up to the phone's width the page is one column, as it was */
+@media (max-width: 720px) {
+  .app.tabsv.dk .wrap {
+    display: block;
+  }
+}
+/* More Contrast and Reduce Transparency: the recipe's own tokens turn the fill into the card colour, the blur off and the rim into a visible ring (the kit's glass.css), and the pill follows. */
+/* Reduce Motion: the dock's own motion is the press feedback and the colour fade of motion.css, which already stop; scrolling to the open button snaps */
+@media (prefers-reduced-motion: reduce) {
+  .app.tabsv.dk .rail .rtabs {
+    scroll-behavior: auto;
+  }
+}

@@ -161,7 +161,7 @@ A wash is a fill from the left sized to `level` when the tile has one, and a 135
 
 - The descriptor registry (`src/shell/features.ts`) is unchanged; the dock is a third drawing of the same rows.
 - On a tablet it shows every section the house has; past eight it scrolls sideways. On a phone it shows the four `phoneBar` sections and More. It shows icons only; a button's name is its accessible name and its tooltip.
-- The `home-panel-sidebar` setting is read once to migrate (`open` or `collapsed` are both the dock) and then ignored.
+- The `home-panel-sidebar` setting is retired: `open` and `collapsed` both mean the dock, so the panel neither reads nor writes it, and a value left in the browser's storage is left as it was.
 
 ### Material
 

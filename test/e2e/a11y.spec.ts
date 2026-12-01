@@ -23,6 +23,7 @@ import {
   withAsk,
 } from './ask';
 import {AFTERNOON, FULL_CFG, KEEP_ENGLISH_NAMES, PHONE_TABS} from './houses';
+import {openRoom} from './rooms-nav';
 import {openOfficeSheet} from './lights';
 import {backToModules, openSettings, openSubmenu} from './settings-controls';
 import {stopCharging, openFrontDoor, openPopup, pill} from './live';
@@ -122,6 +123,12 @@ const settingsPopup = async (house: House) => {
     await backToModules(house);
   }
   await scanDialog(house, 'shell.settings', '#setpop');
+};
+
+const roomsSheet = async (house: House) => {
+  tabletOnly();
+  await house.root().locator('#roomstab').click();
+  await scanDialog(house, 'shell.rooms', 'hp-rooms-sheet .sheet');
 };
 
 const moreSheet = async (house: House) => {
@@ -291,11 +298,7 @@ for (const lang of ['en', 'fr'] as const) {
     });
 
     test('a fan’s sheet has no serious or critical finding', async ({house}) => {
-      // the rail lists the rooms on a tablet, Home's Rooms row on a phone
-      await house
-        .root()
-        .locator(isPhone(house) ? '#hrooms .hroom[data-room="bedroom"]' : '#rail [data-room="bedroom"]')
-        .click();
+      await openRoom(house, 'bedroom');
       await house
         .root()
         .locator('#pane-room hp-fan-tiles hp-device-tile[data-entity="fan.bedroom_ceiling_fan"] button.details')
@@ -325,6 +328,10 @@ for (const lang of ['en', 'fr'] as const) {
 
     test('the More sheet has no serious or critical finding', async ({house}) => {
       await moreSheet(house);
+    });
+
+    test('the Rooms sheet has no serious or critical finding', async ({house}) => {
+      await roomsSheet(house);
     });
   });
 }
@@ -421,13 +428,10 @@ test.describe('bare house', () => {
 });
 
 // The section tabs are a WAI-ARIA tabs widget (#493): one tab stop (the selected tab's), the arrow keys, Home and End move focus and wrap, Enter selects, and each
-// tab names its pane (aria-controls) while the pane names its tab (role tabpanel, aria-labelledby). The sidebar (open and collapsed), Material's rail and the
-// phone's bar share the markup, so one walk serves all four.
-const walkTabs = async (house: House, next: string, previous: string) => {
-  await expect(house.root().locator('#rail [role="tablist"]')).toHaveAttribute(
-    'aria-orientation',
-    isPhone(house) ? 'horizontal' : 'vertical',
-  );
+// tab names its pane (aria-controls) while the pane names its tab (role tabpanel, aria-labelledby). The dock (the tablet's and the phone's), Material's rail and
+// Material's bar share the markup, so one walk serves all four.
+const walkTabs = async (house: House, next: string, previous: string, orientation: 'horizontal' | 'vertical') => {
+  await expect(house.root().locator('#rail [role="tablist"]')).toHaveAttribute('aria-orientation', orientation);
   const tabs = house.root().locator('#rail .rtab:visible');
   const names = await tabs.evaluateAll(l => l.map(e => e.id));
   expect(names.length).toBeGreaterThan(2);
@@ -470,7 +474,9 @@ const wiredToPanes = async (house: House) => {
   expect(pairs.length).toBeGreaterThan(3);
   for (const [tab, pane] of pairs) {
     await expect(house.root().locator(`#${pane}`)).toHaveAttribute('role', 'tabpanel');
-    await expect(house.root().locator(`#${pane}`)).toHaveAttribute('aria-labelledby', tab!);
+    // the room view is one pane for every room and is named by the room (its aria-label), so the Rooms entry names the pane and the pane keeps its own name
+    if (pane === 'pane-room') await expect(house.root().locator(`#${pane}`)).toHaveAttribute('aria-label', /\S/);
+    else await expect(house.root().locator(`#${pane}`)).toHaveAttribute('aria-labelledby', tab!);
   }
 };
 
@@ -484,31 +490,62 @@ const enterSelects = async (house: House, key: string) => {
 };
 
 test.describe('the section tabs keyboard pattern', () => {
-  test.describe('Liquid Glass sidebar', () => {
+  test.describe('Liquid Glass dock', () => {
     test.use({houseOpts: {cfg: FULL_CFG}});
 
-    test('collapsed: one tab stop, Up and Down, Home and End, Enter selects, panes are wired', async ({house}) => {
+    test('the tablet’s dock: one tab stop, Left and Right, Home and End, Enter selects, panes are wired', async ({
+      house,
+    }) => {
       tabletOnly();
-      await expect(house.root().locator('#rail .rside')).toHaveAttribute('aria-expanded', 'false');
-      await walkTabs(house, 'ArrowDown', 'ArrowUp');
+      await walkTabs(house, 'ArrowRight', 'ArrowLeft', 'horizontal');
       await wiredToPanes(house);
       await enterSelects(house, 'lights');
+      // the dock scrolls past eight buttons: a walk to the ninth, and to the Rooms entry, brings each into the pill
+      await house.root().locator('#rail [data-tab="auto"]').focus();
+      const [button, pill] = [
+        await house.root().locator('#rail [data-tab="auto"]').boundingBox(),
+        await house.root().locator('#rail').boundingBox(),
+      ];
+      expect(button!.x + button!.width).toBeLessThanOrEqual(pill!.x + pill!.width);
     });
 
-    test('open: the same keys', async ({house}) => {
+    test('the Rooms entry is a tab that opens a dialog, and is the walk’s last stop', async ({house}) => {
       tabletOnly();
-      await house.root().locator('#rail .rside').click();
-      await expect(house.root().locator('#rail .rside')).toHaveAttribute('aria-expanded', 'true');
-      await walkTabs(house, 'ArrowDown', 'ArrowUp');
+      const entry = house.root().locator('#rail #roomstab');
+      await expect(entry).toHaveAttribute('aria-haspopup', 'dialog');
+      await house.root().locator('#rail .rtab[tabindex="0"]').focus();
+      await house.page.keyboard.press('End');
+      await expect(entry).toBeFocused();
+      await house.page.keyboard.press('Enter');
+      await expect(house.root().locator('hp-rooms-sheet .sheet')).toBeVisible();
+      await expect(entry).toHaveAttribute('aria-selected', 'false');
+    });
+
+    test('the Rooms entry names the room pane while a room shows, and no pane when none does', async ({house}) => {
+      tabletOnly();
+      const entry = house.root().locator('#rail #roomstab');
+      await expect(entry).not.toHaveAttribute('aria-controls', /./);
+      await openRoom(house, 'office');
+      await expect(entry).toHaveAttribute('aria-selected', 'true');
+      await expect(entry).toHaveAttribute('aria-controls', 'pane-room');
       await wiredToPanes(house);
-      await enterSelects(house, 'weather');
+    });
+
+    test('Up and Down are no keys of the dock: they move nothing', async ({house}) => {
+      tabletOnly();
+      const stop = house.root().locator('#rail .rtab[tabindex="0"]');
+      await stop.focus();
+      for (const key of ['ArrowDown', 'ArrowUp']) {
+        await house.page.keyboard.press(key);
+        await expect(stop).toBeFocused();
+      }
     });
 
     test('a key with Alt, Ctrl or Cmd is left to the browser', async ({house}) => {
       tabletOnly();
       const stop = house.root().locator('#rail .rtab[tabindex="0"]');
       await stop.focus();
-      for (const mod of ['Alt', 'Control', 'Meta']) await house.page.keyboard.press(`${mod}+ArrowDown`);
+      for (const mod of ['Alt', 'Control', 'Meta']) await house.page.keyboard.press(`${mod}+ArrowRight`);
       await expect(stop).toBeFocused();
     });
 
@@ -522,16 +559,9 @@ test.describe('the section tabs keyboard pattern', () => {
       await expect(house.root().locator('#pane-air')).not.toHaveAttribute('aria-labelledby', /./);
     });
 
-    test('Left and Right are no keys of the vertical list', async ({house}) => {
-      tabletOnly();
-      await house.root().locator('#rail .rtab[tabindex="0"]').focus();
-      await house.page.keyboard.press('ArrowRight');
-      await expect(house.root().locator('#rail .rtab[tabindex="0"]')).toBeFocused();
-    });
-
     test('the bar on the phone: More holds the tab stop while a tab under it is open', async ({house}) => {
       phoneOnly();
-      await walkTabs(house, 'ArrowRight', 'ArrowLeft');
+      await walkTabs(house, 'ArrowRight', 'ArrowLeft', 'horizontal');
       await openTab(house, 'weather'); // under More
       await expect(house.root().locator('#rail #moretab')).toHaveAttribute('aria-selected', 'true');
       await expect(house.root().locator('#rail .rtab[tabindex="0"]')).toHaveAttribute('id', 'moretab');
@@ -546,14 +576,24 @@ test.describe('the section tabs keyboard pattern', () => {
 
     test('the rail on the tablet', async ({house}) => {
       tabletOnly();
-      await walkTabs(house, 'ArrowDown', 'ArrowUp');
+      await walkTabs(house, 'ArrowDown', 'ArrowUp', 'vertical');
       await wiredToPanes(house);
       await enterSelects(house, 'lights');
     });
 
+    test('Left and Right are no keys of the rail: they move nothing', async ({house}) => {
+      tabletOnly();
+      const stop = house.root().locator('#rail .rtab[tabindex="0"]');
+      await stop.focus();
+      for (const key of ['ArrowRight', 'ArrowLeft']) {
+        await house.page.keyboard.press(key);
+        await expect(stop).toBeFocused();
+      }
+    });
+
     test('the bar on the phone: Left and Right, with More in the set', async ({house}) => {
       phoneOnly();
-      await walkTabs(house, 'ArrowRight', 'ArrowLeft');
+      await walkTabs(house, 'ArrowRight', 'ArrowLeft', 'horizontal');
       await house.page.keyboard.press('End');
       await expect(house.root().locator('#rail #moretab')).toBeFocused();
       await wiredToPanes(house);
@@ -565,7 +605,7 @@ test.describe('the section tabs keyboard pattern', () => {
     test.use({houseOpts: {house: 'bare'}});
 
     test('a tab the house does not show is passed over', async ({house}) => {
-      await walkTabs(house, isPhone(house) ? 'ArrowRight' : 'ArrowDown', isPhone(house) ? 'ArrowLeft' : 'ArrowUp');
+      await walkTabs(house, 'ArrowRight', 'ArrowLeft', 'horizontal');
     });
   });
 });

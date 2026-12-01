@@ -94,7 +94,7 @@ test.describe('tablet', () => {
   test.beforeEach(tabletOnly);
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 
-  test('the Lights tile keeps its colour temperature; the Home tile values are one size, about 28 px', async ({
+  test('the Lights tile keeps its colour temperature; the Home tile values are one size, about 33 px (the dock leaves the tiles the whole width the sidebar took)', async ({
     house,
   }) => {
     await house.tab('lights');
@@ -105,7 +105,7 @@ test.describe('tablet', () => {
       .locator('#htiles hp-device-tile .state .now')
       .evaluateAll(es => es.map(e => Math.round(parseFloat(getComputedStyle(e).fontSize))));
     expect(sizes).toHaveLength(6);
-    expect(new Set(sizes)).toEqual(new Set([28]));
+    expect(new Set(sizes)).toEqual(new Set([33]));
   });
 });
 

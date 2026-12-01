@@ -21,10 +21,10 @@ export interface FeatureEnv {
   sheetDetail(id: string): unknown;
   /** The area of the room view shown (ADR 0039), or null while a section is: a feature draws its tiles for that room only. */
   readonly room: string | null;
-  /** The rooms of the house, by area and name, sorted as the sidebar lists them (ADR 0039): Home's Rooms row draws them where the sidebar does not. */
+  /** The rooms of the house, by area and name, sorted by name (ADR 0039): Home's room cards or its Rooms row draw them, the dock's Rooms entry and the phone's More sheet list them. */
   readonly rooms: readonly {readonly areaId: string; readonly name: string}[];
-  /** Whether the Liquid Glass sidebar is drawn and lists the rooms, so Home draws no Rooms row (the one rule `renderRail` draws the sidebar's group by). */
-  readonly sidebarRooms: boolean;
+  /** Whether Home shows its rooms as room cards under the scenes row, and no chips row: the Liquid Glass design on a screen that is not a phone (ADR 0043). The phone and Material keep the chips row. */
+  readonly roomCards: boolean;
   /** The subjects of the panel, in registry order: Home's room cards ask each for its chip and its capsule for a room (spec 30, A6). */
   readonly features: readonly FeatureDescriptor[];
 }

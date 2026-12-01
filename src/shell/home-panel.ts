@@ -1,6 +1,6 @@
 // <home-panel>, the one element Home Assistant mounts: it owns the store, the API client, the settings and the optimistic values, provides them through context and draws the frame from the registry in its one shadow root.
 // Pattern: composition root (Seemann, Dependency Injection Principles, Practices, and Patterns); humble object (Meszaros, xUnit Test Patterns): it forwards `hass`, `panel` and `narrow` and decides nothing the registry and the store decide.
-// It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `sidebar`, `compact`, the idle state, which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
+// It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state, which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
 // Must not: decide what the store and the models decide. The legacy panel it hosted as its guest is gone (#277, ADR 0035).
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
@@ -40,7 +40,7 @@ import {AppearanceController} from './appearance.ts';
 import {WallpaperController} from './wallpaper.ts';
 import {AskWatch} from './ask-watch.ts';
 import type {FeatureDescriptor, FeatureEnv, FeatureKey} from '../ui/feature.ts';
-import {CATEGORIES, FEATURES, UNDER_MORE, isFeatureKey, sidebarRows} from './features.ts';
+import {FEATURES, UNDER_MORE, isFeatureKey} from './features.ts';
 import {FRAME_CSS} from './frame-styles.ts';
 import './idle-screen.ts'; // defines <hp-idle-screen>
 import {IdleTimer, type IdleState} from './idle-timer.ts';
@@ -50,12 +50,13 @@ import type {ForecastEvent} from '../features/weather/forecast-controller.ts';
 import {ASK_SHEET} from '../features/ask/sheets.ts'; // the id alone: the feature's elements are imported on the first tap of the Ask button
 import {STATUS_SHEET, type LiveActivitiesEvent} from '../features/live/index.ts'; // defines <hp-live-pill> and <hp-status-popup>
 import './more-sheet.ts'; // defines <hp-more-sheet>
+import './rooms-sheet.ts'; // defines <hp-rooms-sheet>
 import '../ui/device-tile.ts'; // defines <hp-device-tile>: no pane draws it until Home does (spec 30, A6); the harness's kit page does
 import '../ui/pane-header.ts'; // defines <hp-pane-header>
 import './room-pane.ts'; // defines <hp-room-pane>
-import {parseView, roomColor, roomIcon, roomList, roomTab, visibleView, type Room} from './rooms.ts';
+import {parseView, roomColor, roomList, roomTab, visibleView, type Room} from './rooms.ts';
 import {SheetMediator} from './sheet-host.ts';
-import {MORE_SHEET} from './sheets.ts';
+import {MORE_SHEET, ROOMS_SHEET} from './sheets.ts';
 import {ensureFonts} from '../ui/fonts.ts';
 import {registerGlassProperties} from '../ui/styles/glass-properties.ts';
 import {lens} from '../ui/lens.ts';
@@ -70,8 +71,6 @@ interface PanelInfo {
 
 // The phone's shape: the bar at the bottom, one column. The stylesheet's `.cp` rules are written for the same width.
 const PHONE = '(max-width:599px)';
-// where the Liquid Glass sidebar's CSS starts (tabs.css, the min-width of its block): between the phone and this, the rail is the old one
-const SIDEBAR_WIDE = '(min-width: 721px)';
 // The device's own appearance: dark, and less transparency. The theme follows the first on auto; the glass lens yields to the second.
 const DARK = '(prefers-color-scheme: dark)';
 const REDUCED_TRANSPARENCY = '(prefers-reduced-transparency: reduce)';
@@ -118,7 +117,6 @@ export class HomePanel extends LitElement {
     epoch: {state: true},
     idleState: {state: true},
     settingsOpen: {state: true},
-    sidebar: {state: true},
     statusOpen: {state: true},
     askLoaded: {state: true},
     toastNow: {state: true},
@@ -134,8 +132,6 @@ export class HomePanel extends LitElement {
   declare private epoch: number;
   /** The idle timer's state, drawn as `.app.idle`, the overlay's `hidden` and its `wake` class, and handed to <hp-idle-screen>. */
   declare private idleState: IdleState;
-  /** The Liquid Glass tablet's sidebar, `collapsed` (an icon strip) or `open`: the per-browser setting, drawn as `.app.sbo` and the toggle's `aria-expanded`. */
-  declare private sidebar: string;
   /** The settings popup behind the gear is open. */
   declare private settingsOpen: boolean;
   /** The Status checks under the live pill are open: a popup, as the settings are, so a sheet opens over it and Escape closes the sheet first. */
@@ -187,7 +183,6 @@ export class HomePanel extends LitElement {
   // the Ask button is drawn once Home Assistant has the AI Task entity, which an integration loading late may add after the panel: the shell redraws when the entity appears or goes, and not for its state, which every question changes
   private readonly askWatch = new AskWatch(this, this.store);
   private readonly phone = new MediaQueryController(this, PHONE);
-  private readonly sidebarWide = new MediaQueryController(this, SIDEBAR_WIDE);
   // Five minutes without a touch and a tablet shows the clock; a phone never does by itself. The listeners are the
   // controller's, on this root and the window, from connection to disconnection.
   private readonly idle = new IdleTimer(this, {
@@ -242,6 +237,8 @@ export class HomePanel extends LitElement {
   // what was last told the shown view: its section's key, or its room's `tab` string
   private toldTab: string | undefined;
   private activeEpoch = -1;
+  // the view and the frame the dock was last scrolled to show: its selected button is brought into view once for each
+  private revealedFor = '';
   private toldCompact = false;
   // the appearance as the last render drew it
   private drawn: Appearance | undefined;
@@ -261,7 +258,7 @@ export class HomePanel extends LitElement {
       sheetDetail: id => this.sheets.detail(id),
       room: this.room,
       rooms: this.rooms,
-      sidebarRooms: this.sidebarRooms,
+      roomCards: this.roomCards,
       features: FEATURES,
     };
   }
@@ -287,7 +284,6 @@ export class HomePanel extends LitElement {
     this.selected = this.settings.get().tab;
     this.epoch = 0;
     this.idleState = 'active';
-    this.sidebar = this.settings.get().sidebar;
     this.settingsOpen = false;
     this.statusOpen = false;
     this.askLoaded = false;
@@ -312,9 +308,19 @@ export class HomePanel extends LitElement {
     return this.visible;
   }
 
-  /** Whether the Liquid Glass sidebar is drawn, and lists the rooms: not Material's rail, and a tablet wide enough. Elsewhere Home's Rooms row and More list them. */
-  private get sidebarRooms(): boolean {
-    return this.appearance.value.design !== 'material' && this.sidebarWide.matches;
+  /** Whether the dock is drawn (ADR 0043): every design but Material, which keeps its rail and its bar. */
+  private get docked(): boolean {
+    return this.appearance.value.design !== 'material';
+  }
+
+  /** Whether Home shows the rooms as cards: the dock on a screen that is not a phone. The phone and Material keep Home's Rooms row of chips; the phone's More sheet lists the rooms too. */
+  private get roomCards(): boolean {
+    return this.docked && !this.phone.matches;
+  }
+
+  /** Whether the dock has a Rooms entry: the tablet's dock, once the house has a room (the phone's More sheet lists them there). */
+  private get roomsEntry(): boolean {
+    return this.roomCards && this.rooms.length > 0;
   }
 
   /** The section shown, or null while a room view is. */
@@ -356,12 +362,6 @@ export class HomePanel extends LitElement {
     if (room !== null && !stays) this.sheets.close();
   }
 
-  /** Opens or collapses the Liquid Glass tablet's sidebar and remembers the choice on this device. */
-  private readonly toggleSidebar = (): void => {
-    this.sidebar = this.sidebar === 'open' ? 'collapsed' : 'open';
-    this.settings.set('sidebar', this.sidebar);
-  };
-
   private requestFrame(): void {
     this.stale = true;
     this.requestUpdate();
@@ -371,6 +371,7 @@ export class HomePanel extends LitElement {
   // and the popups closed. The update runs now, so the frame is new before anything else reads it.
   private resetFrame(): void {
     this.sheets.forget(MORE_SHEET);
+    this.sheets.forget(ROOMS_SHEET);
     this.sheets.forget(ASK_SHEET);
     this.statusOpen = false;
     this.settingsOpen = false;
@@ -382,6 +383,9 @@ export class HomePanel extends LitElement {
 
   // the sheet's Close button, its backdrop and its swipe: the host closes it, if it is still the sheet that is open
   private readonly onMoreClose = (): void => this.sheets.close(MORE_SHEET);
+
+  // the Rooms sheet's Close button, its backdrop and its swipe
+  private readonly onRoomsClose = (): void => this.sheets.close(ROOMS_SHEET);
 
   // The header's Ask button opens and closes the Ask sheet. The feature's code is a chunk of its own: the first tap fetches it, and the sheet is drawn once it is there
   // (a house that never taps pays nothing). The popups never stay open beside a sheet, so they close; a chunk that cannot be fetched closes the sheet and says so.
@@ -439,9 +443,10 @@ export class HomePanel extends LitElement {
     this.idle.sleepNow();
   };
 
-  // a tile of the More sheet or the Home card's header asks for a tab: the More sheet closes (a no-op when it is not open), then the tab shows
+  // a tile of the More sheet, a row of the Rooms sheet, a room card or the Home card's header asks for a tab: the sheets close (a no-op when they are not open), then the tab shows
   private readonly onTabSelect = (e: TabSelectEvent): void => {
     this.sheets.close(MORE_SHEET);
+    this.sheets.close(ROOMS_SHEET);
     this.setTab('room' in e.detail ? roomTab(e.detail.room) : e.detail.key);
     // the button that asked was in the pane that is now hidden, or in the sheet that closed: focus goes to the view that shows (WCAG 2.4.3)
     void this.focusShownView();
@@ -557,6 +562,8 @@ export class HomePanel extends LitElement {
     this.phoneNow = this.phone.matches;
     // More is a phone sheet: the shape left the phone, so it closes, as compactChanged hid every open sheet
     if (!this.phoneNow) this.sheets.close(MORE_SHEET);
+    // the Rooms sheet is the dock's, on a tablet: it closes when the shape or the design moved to one with no Rooms entry (the phone's More lists the rooms there)
+    if (!this.roomsEntry) this.sheets.close(ROOMS_SHEET);
     // told here and not in `updated`: the timer's change lands in this very update
     if (this.phoneNow !== this.idleCompact) {
       this.idleCompact = this.phoneNow;
@@ -577,7 +584,10 @@ export class HomePanel extends LitElement {
     this.closeSheetsOver(was, this.room === was);
     // Another tab shows by another road than a tile of More (a card of Home, a house that stopped showing it): More closes,
     // as the legacy panel's tabChanged hid it. No screen reaches this road today, so no test does.
-    if (this.viewId !== before) this.sheets.close(MORE_SHEET);
+    if (this.viewId !== before) {
+      this.sheets.close(MORE_SHEET);
+      this.sheets.close(ROOMS_SHEET);
+    }
     // More opens with the words under its sections as they are now
     const more = this.sheets.isOpen(MORE_SHEET);
     if (more && !this.moreWasOpen) {
@@ -598,7 +608,7 @@ export class HomePanel extends LitElement {
         cp: this.compact,
         tabsv: true,
         idle: this.idleState === 'idle',
-        sbo: this.sidebar === 'open',
+        dk: this.docked,
         gl: a.glass.on,
         gc: a.glass.cards,
         txl: a.largeText,
@@ -632,6 +642,13 @@ export class HomePanel extends LitElement {
         .dismissLabel=${this.store.t('common.dismiss')}
         @toast-dismiss=${this.onToastDismiss}
       ></hp-toast>
+      <hp-rooms-sheet
+        .rooms=${this.rooms}
+        .roomColor=${roomColor(FEATURES)}
+        .current=${this.room}
+        .open=${this.sheets.isOpen(ROOMS_SHEET)}
+        @sheet-close=${this.onRoomsClose}
+      ></hp-rooms-sheet>
       <hp-more-sheet
         .features=${UNDER_MORE}
         .shown=${this.shown}
@@ -710,15 +727,15 @@ export class HomePanel extends LitElement {
     </div>`;
   }
 
-  // The room view (ADR 0039): one pane for every room, drawn only while a room shows, so a hidden room listens to nothing. It is labelled by
-  // the room's row in the sidebar.
+  // The room view (ADR 0039): one pane for every room, drawn only while a room shows, so a hidden room listens to nothing. It is named by the room.
   private renderRoom(): TemplateResult {
     const room = this.rooms.find(r => r.areaId === this.room);
     return html`<section
       class="pane pane-room"
       id="pane-room"
+      tabindex="-1"
       role="tabpanel"
-      aria-labelledby=${ifDefined(room ? `room-${room.areaId}` : undefined)}
+      aria-label=${ifDefined(room?.name)}
       ?hidden=${!room}
       ${ref(el => this.scopeStatistics('home', el))}
     >
@@ -735,92 +752,71 @@ export class HomePanel extends LitElement {
     </section>`;
   }
 
-  // The rail on a tablet, the bar on a phone. Before the first answer about the house, every button is hidden: a tab
-  // that shows for a moment is a tab a frame can catch. Under Liquid Glass the rail is the sidebar (ADR 0038): Home and Automations
-  // first, then the Categories heading and the rest, and the toggle on top; CSS draws it on the tablet only, and the phone's bar and
-  // Material's rail keep their own order and look. The tabs sit in their own tablist, since a button is not a tab.
+  // The rail on a tablet, the bar on a phone: under Material what they were, and otherwise the dock (ADR 0043), the same nav and tablist drawn as a floating pill of icons.
+  // Before the first answer about the house, every button is hidden: a tab that shows for a moment is a tab a frame can catch. The dock's buttons carry
+  // their name in their text (CSS clips it, so a screen reader reads it and nothing is drawn) and as a tooltip. The dock's Rooms entry, which a tablet's has once the
+  // house has a room, opens the Rooms sheet as the phone's More opens its own; it is selected while a room view shows. The tabs sit in their own tablist,
+  // since a button is not a tab; `.rtabs` takes no box of its own under Material.
   private renderRail(): TemplateResult {
     const {t} = this.store;
     const tab = this.section;
-    const glass = this.sidebarRooms;
-    const open = this.sidebar === 'open';
-    // a collapsed strip has no labels to read, so each icon names itself on hover
-    const strip = glass && !open;
+    const dock = this.docked;
     // the fifth button is the way to the other tabs, so it says More whichever tab shows; it is selected while one of them does
     const underMore = FEATURES.some(f => f.key === tab && !f.phoneBar);
-    // after the categories, one row per room (ADR 0039): the sidebar's, so none on the phone's bar or Material's rail
-    const rooms = glass ? this.rooms : [];
-    const homeColor = roomColor(FEATURES);
-    const rows = glass ? sidebarRows(FEATURES) : FEATURES;
     // roving tabindex: the list is one tab stop, the selected tab's; the arrow keys move focus inside it (`onTabsKey`)
-    const stops = rows.filter((row): row is FeatureDescriptor => row !== CATEGORIES);
-    const ids = [...stops.map(row => row.key as string), ...rooms.map(r => roomTab(r.areaId)), 'more'];
+    const ids = [...FEATURES.map(f => f.key as string), 'rooms', 'more'];
     const stop = stopAt([
-      ...stops.map(row => ({disabled: !this.tabOn(row.key), checked: tab === row.key})),
-      ...rooms.map(r => ({disabled: !this.answered, checked: this.room === r.areaId})),
+      ...FEATURES.map(f => ({disabled: !this.tabOn(f.key), checked: tab === f.key})),
+      {disabled: !this.tabOn('rooms'), checked: this.room !== null},
       {disabled: !this.tabOn('more'), checked: underMore},
     ]);
     const stopKey = stop === null ? null : ids[stop];
     return html`<nav class="rail" id="rail">
-      <button
-        type="button"
-        class="rside"
-        aria-expanded=${open}
-        aria-label=${t(open ? 'nav.sidebarHide' : 'nav.sidebarShow')}
-        @click=${this.toggleSidebar}
-      >
-        ${ico('sidebar', 24)}
-      </button>
       <div
         class="rtabs"
         role="tablist"
         aria-label=${t('nav.sections')}
-        aria-orientation=${this.compact ? 'horizontal' : 'vertical'}
+        aria-orientation=${this.compact || dock ? 'horizontal' : 'vertical'}
         @keydown=${this.onTabsKey}
       >
         ${repeat(
-          rows,
-          row => (row === CATEGORIES ? 'categories' : row.key),
+          FEATURES,
+          row => row.key,
           row =>
-            row === CATEGORIES
-              ? html`<div class="rhead" aria-hidden="true">${t('nav.categories')}</div>`
-              : html`<button
-                  type="button"
-                  class="rtab"
-                  role="tab"
-                  id="tab-${row.key}"
-                  data-tab=${row.key}
-                  ?data-ph=${row.phoneBar}
-                  ?hidden=${!this.answered || this.shown[row.key] === false}
-                  aria-selected=${tab === row.key}
-                  aria-controls="pane-${row.key}"
-                  tabindex=${stopKey === row.key ? 0 : -1}
-                  title=${ifDefined(strip ? t(row.title) : undefined)}
-                  style=${`--tab-c:${row.color}`}
-                  @click=${() => this.setTab(row.key)}
-                >
-                  ${ico(row.icon, 24)}<span>${t(row.title)}</span>
-                </button>`,
-        )}${rooms.length ? html`<div class="rhead" aria-hidden="true">${t('nav.rooms')}</div>` : nothing}${repeat(
-          rooms,
-          room => room.areaId,
-          room =>
             html`<button
               type="button"
-              class="rtab rroom"
+              class="rtab"
               role="tab"
-              id="room-${room.areaId}"
-              data-room=${room.areaId}
-              aria-selected=${this.room === room.areaId}
-              aria-controls=${ifDefined(this.room === room.areaId ? 'pane-room' : undefined)}
-              tabindex=${stopKey === roomTab(room.areaId) ? 0 : -1}
-              title=${room.name}
-              style=${`--tab-c:${homeColor}`}
-              @click=${() => this.setTab(roomTab(room.areaId))}
+              id="tab-${row.key}"
+              data-tab=${row.key}
+              ?data-ph=${row.phoneBar}
+              ?hidden=${!this.answered || this.shown[row.key] === false}
+              aria-selected=${tab === row.key}
+              aria-controls="pane-${row.key}"
+              tabindex=${stopKey === row.key ? 0 : -1}
+              title=${ifDefined(dock ? t(row.title) : undefined)}
+              @click=${() => this.setTab(row.key)}
             >
-              ${ico(roomIcon(room.name), 24)}<span>${room.name}</span>
+              ${ico(row.icon, 24)}<span>${t(row.title)}</span>
             </button>`,
-        )}<button
+        )}${
+          this.roomsEntry
+            ? html`<button
+                type="button"
+                class="rtab rrooms"
+                role="tab"
+                id="roomstab"
+                aria-selected=${this.room !== null}
+                aria-controls=${ifDefined(this.room !== null ? 'pane-room' : undefined)}
+                tabindex=${stopKey === 'rooms' ? 0 : -1}
+                aria-haspopup="dialog"
+                title=${t('nav.rooms')}
+                @click=${() => this.sheets.open(ROOMS_SHEET)}
+              >
+                ${ico('door', 24)}<span>${t('nav.rooms')}</span>
+              </button>`
+            : nothing
+        }<button
           type="button"
           class="rtab rmore"
           role="tab"
@@ -828,6 +824,7 @@ export class HomePanel extends LitElement {
           aria-selected=${underMore}
           tabindex=${stopKey === 'more' ? 0 : -1}
           aria-haspopup="dialog"
+          title=${ifDefined(dock ? t('nav.more') : undefined)}
           @click=${() => this.sheets.open(MORE_SHEET)}
         >
           ${ico('more', 24)}<span>${t('nav.more')}</span>
@@ -836,10 +833,11 @@ export class HomePanel extends LitElement {
     </nav>`;
   }
 
-  // Whether a tab is on screen: the house shows it (and has answered), and on the phone the bar holds it; More is the phone's alone. The roving
-  // tabindex and the arrow keys pass over a tab that is not, as CSS does (`.cp .rtab`).
-  private tabOn(key: FeatureKey | 'more'): boolean {
+  // Whether a tab is on screen: the house shows it (and has answered), and on the phone the bar holds it; More is the phone's alone, and Rooms the tablet dock's.
+  // The roving tabindex and the arrow keys pass over a tab that is not, as CSS does (`.cp .rtab`).
+  private tabOn(key: FeatureKey | 'more' | 'rooms'): boolean {
     if (key === 'more') return this.compact;
+    if (key === 'rooms') return this.roomsEntry && this.answered;
     const f = FEATURES.find(feature => feature.key === key);
     return this.answered && this.shown[key] !== false && (!this.compact || f?.phoneBar === true);
   }
@@ -848,16 +846,16 @@ export class HomePanel extends LitElement {
   private readonly onTabsKey = (e: KeyboardEvent): void => {
     if (e.altKey || e.ctrlKey || e.metaKey) return; // Alt+Left (back), Cmd+Up and the like are the browser's and the system's
     const buttons = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('.rtab')];
-    // a room's row is on screen once the house has answered; a section's is the registry's question, and More's the phone's
+    // a section's tab is on screen when the registry says so, Rooms' when the tablet's dock has the entry, and More's when the phone is
     const on = (b: HTMLElement) =>
-      b.dataset.room !== undefined ? this.answered : this.tabOn((b.dataset.tab as FeatureKey | undefined) ?? 'more');
+      this.tabOn((b.dataset.tab as FeatureKey | undefined) ?? (b.id === 'roomstab' ? 'rooms' : 'more'));
     const from = buttons.findIndex(b => b === this.shadowRoot?.activeElement);
     if (from < 0) return;
     const to = focusTo(
       buttons.map(b => ({disabled: !on(b)})),
       from,
       e.key,
-      this.compact ? 'horizontal' : 'vertical',
+      this.docked ? 'sideways' : this.compact ? 'horizontal' : 'vertical',
     );
     if (to === null) return;
     e.preventDefault();
@@ -930,6 +928,18 @@ export class HomePanel extends LitElement {
     // a tab the house does not show gives way to Home, and comes back when the house shows it again
     if (this.viewId !== this.toldTab) this.tellTab();
     else if (this.epoch !== this.activeEpoch) this.syncActive();
+    this.revealSelectedTab();
+  }
+
+  // The tablet's dock holds eight buttons and scrolls sideways past them (ADR 0043): the view shown, chosen from Home's cards or a remembered one, must not sit out of sight.
+  // Once for each view and frame, and only once its button is drawn (they are hidden until the house has answered).
+  private revealSelectedTab(): void {
+    const key = `${this.epoch}|${this.viewId}`;
+    if (key === this.revealedFor || !this.docked || this.compact) return;
+    const selected = this.renderRoot.querySelector<HTMLElement>('#rail .rtab[aria-selected="true"]');
+    if (!selected || selected.hidden) return;
+    this.revealedFor = key;
+    selected.scrollIntoView({block: 'nearest', inline: 'nearest'});
   }
 
   // A draw counts as a touch, as it did: the five minutes start over, and an idle panel wakes. Nothing draws before the first hass.

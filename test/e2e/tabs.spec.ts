@@ -101,8 +101,10 @@ const tallEnough = (withFlows: boolean) => async (tab: string, pane: Locator) =>
 const homeButtonUncovered = async (house: House) => {
   const covered = await house.root().evaluate(el => {
     const root = el.shadowRoot!,
-      b = root.querySelector('[data-tab="home"]')!,
-      x = b.getBoundingClientRect();
+      b = root.querySelector('[data-tab="home"]')!;
+    // the tablet's dock scrolls sideways past eight buttons, and the walk of the tabs leaves it at the last: bring Home back before asking what lies over it
+    b.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    const x = b.getBoundingClientRect();
     const top = root.elementFromPoint(x.x + x.width / 2, x.y + x.height / 2);
     return !top || !(top === b || b.contains(top));
   });

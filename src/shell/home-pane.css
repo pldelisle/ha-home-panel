@@ -228,7 +228,7 @@ hp-room-cards {
 .app.gl .hwx-open:focus-visible {
   outline-offset: calc(-1 * var(--focus-width));
 }
-/* The Rooms row (ADR 0039, #511), where the sidebar does not list the rooms: a row of chips that scrolls sideways, right under the six tiles (in the
+/* The Rooms row (ADR 0039, #511), where the rooms are not cards (the phone, Material): a row of chips that scrolls sideways, right under the six tiles (in the
    right column on a tablet, across the pane on the phone, where the column is `display: contents`). The chip is the kit's assist chip (list.css, with
    the Material design's) as a button; under Material its hit area is 48px, as the 32px chip is only what is drawn. */
 .hright.hrooms-on {

@@ -4,13 +4,13 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 ## The house, as the panel shows it
 
-**Tab** — A button on the tablet's rail or the phone's bottom bar that picks a subject (Home, Lights, Climate and so on). Avoid: page (and the document's background is "the document" in code, `claimDocument`, never "the page").
+**Tab** — A button on the tablet's dock or Material's rail, or on the phone's dock or bottom bar, that picks a subject (Home, Lights, Climate and so on). Avoid: page (and the document's background is "the document" in code, `claimDocument`, never "the page").
 
-**Sidebar** — The tablet's navigation under Liquid Glass: a glass panel with a toggle and one row per section in two groups (Home and Automations, then Categories), collapsed to a strip of icons by default; `home-panel-sidebar` (`collapsed` or `open`) in the settings, `.sbo` on the frame (ADR 0038). It is the rail's markup, drawn differently; Material keeps its rail and the phone its bottom bar. Avoid: menu, drawer.
+**Dock** — The navigation under Liquid Glass, on the tablet and the phone: a glass pill of round, icon-only buttons floating at the bottom of the screen, one per section, the open one with the selection fill, the one blue on its icon and a glow (ADR 0043). It is the rail's `<nav>` and tablist drawn differently (`role="tab"`, one tab stop, arrow keys, `aria-controls`); a button's name is its accessible name and its tooltip, never drawn. The tablet's shows every section the house has, and a Rooms entry that opens the Rooms sheet, and scrolls sideways past eight buttons; the phone's shows the four sections of the bar and More. Material keeps its rail and its bar. It replaced the sidebar of ADR 0038; the `home-panel-sidebar` setting is retired and neither read nor changed. Avoid: sidebar, menu, drawer, toolbar.
 
-**Pane** — What a tab shows: the content of one of the ten subjects on the tablet rail. Avoid: page.
+**Pane** — What a tab shows: the content of one of the ten subjects on the tablet's dock. Avoid: page.
 
-**Room view** — What a room shows: every tile the panel has for one Home Assistant area, grouped by subject (Lights first), under the room's name and icon. Under Liquid Glass on the tablet the sidebar lists each room that has a tile after its Rooms heading, and a row shows the view; the `tab` setting is then `room:<area_id>` (ADR 0039). A subject takes part through its descriptor's `room` part. Avoid: room page, area tab (a room's own light sheet is a Sheet, and the Lights tab's tile is a Tile).
+**Room view** — What a room shows: every tile the panel has for one Home Assistant area, grouped by subject (Lights first), under the room's name and icon. Home's room cards show it, and so does a row of the dock's Rooms sheet on the tablet, of the More sheet on the phone and of Home's chips under Material; the `tab` setting is then `room:<area_id>` (ADR 0039, ADR 0043). A subject takes part through its descriptor's `room` part. Avoid: room page, area tab (a room's own light sheet is a Sheet, and the Lights tab's tile is a Tile).
 
 **Pane header** — The block a pane opens with: a badge in the subject's colour, the title, a line under it and, on Lights, the Arrange buttons; the kit's `<hp-pane-header>`, with the line and the buttons as slotted nodes its pane fills. The summary panes' header (Climate, Weather, Car, Energy, Air) shows on the phone only, since a tablet's pane opens on a detail with its own; Home's shows on a tablet only.
 
@@ -102,7 +102,7 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 ## The code, as the programme names it
 
-**Shell** — The layer in `src/shell/` and `src/main.js` that is the composition root: it receives `hass` from Home Assistant, feeds the store, and owns the rail, tab bar, sheet host, theme, idle-clock arming, settings popup and header. Also called the imperative shell.
+**Shell** — The layer in `src/shell/` and `src/main.js` that is the composition root: it receives `hass` from Home Assistant, feeds the store, and owns the dock, rail, tab bar, sheet host, theme, idle-clock arming, settings popup and header. Also called the imperative shell.
 
 **Feature** — One folder in `src/features/<name>/` for one subject (Weather, Lights, Car and so on), holding a pure model, its Lit elements and its styles; it never imports another feature.
 
@@ -136,7 +136,7 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Sheet host** — The shell's one mediator (`SheetHost`, `src/shell/sheet-host.ts`) for which sheet is open, Escape, focus return and where the five detail panels sit. The guest's sheets once registered with it as legacy sheets; now every sheet is opened by its owner's template. Elements ask for a sheet with a `SheetRequestEvent` rather than importing the shell.
 
-**Descriptor** — The data for one of the ten subjects in the shell's registry (`src/shell/features.ts`): key, title, icon, colour, whether it sits on the phone's bar, whether this house shows it, and its pane. The rail, the phone's bar and the panes are drawn from the list.
+**Descriptor** — The data for one of the ten subjects in the shell's registry (`src/shell/features.ts`): key, title, icon, colour, whether it sits on the phone's bar, whether this house shows it, and its pane. The rail, the dock, the phone's bar and the panes are drawn from the list.
 
 **Controller** — A Lit reactive controller: an object an element owns that hooks into its lifecycle, such as `StoreController` (subscribes the element to the entity ids it reads), `MediaQueryController`, `IdleTimer` (a state machine: active, idle, waking), the shell's `AppearanceController` and its counterpart in an element, `AppearanceConsumer`, which reflects the appearance on the element as attributes (`compact`, `glass`) its styles can test. Avoid: mixin.
 

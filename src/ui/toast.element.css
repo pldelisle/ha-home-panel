@@ -1,7 +1,7 @@
 /*
  * <hp-toast>'s look, moved from the legacy sheet (base.css, glass.css) with the toast (#275): the dark pill of a confirmation,
- * the red bar of a failure with its Dismiss button, the glass pill, and its place above the phone's floating bar.
- * Written in the frame's terms (`.app.gl`, `.app.gl.cp`); forShadow reads them as the host's `glass` and `compact`.
+ * the red bar of a failure with its Dismiss button, the glass pill, and its place above the dock.
+ * Written in the frame's terms (`.app.gl`, `.app:not([data-design='material'])`); forShadow reads them as the host's `glass` and `design`.
  */
 :host {
   display: contents;
@@ -62,9 +62,9 @@
   padding: 12px 18px;
   font-weight: 600;
 }
-/* phone: toasts sit above the floating capsule */
-.app.gl.cp .toast {
-  bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+/* the dock floats at the bottom (ADR 0043, dock.css): a toast sits above it, whatever the screen and whether glass is on */
+.app:not([data-design='material']) .toast {
+  bottom: calc(var(--dock-bottom) + var(--dock-h) + 12px + env(safe-area-inset-bottom, 0px));
 }
 /* Reduce Transparency: the glass turns back into a near-solid card */
 @media (prefers-reduced-transparency: reduce) {
