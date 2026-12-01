@@ -319,6 +319,15 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'devices.vacuum', 'hp-vacuum-sheet hp-sheet .sheet');
     });
 
+    test('a timer’s sheet has no serious or critical finding', async ({house}) => {
+      await openRoom(house, 'kitchen');
+      await house
+        .root()
+        .locator('#pane-room hp-timer-tiles hp-device-tile[data-entity="timer.kitchen_timer"] button.details')
+        .click();
+      await scanDialog(house, 'devices.timer', 'hp-timer-sheet hp-sheet .sheet');
+    });
+
     test.describe('with charging sessions', () => {
       test.use({
         houseOpts: {

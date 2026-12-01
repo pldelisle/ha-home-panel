@@ -59,6 +59,8 @@ export interface TileModel {
   line?: string;
   /** A plain `›` at the top right: the tile leads somewhere (a summary's tab). */
   chevron?: boolean;
+  /** The state is a count that changes by itself each second (a timer's): the tile swaps it with no fade. */
+  counting?: boolean;
 }
 
 /** The model a subject passes; spec 31 names it so. */

@@ -1734,6 +1734,19 @@ export const en = {
   'devices.vacuum.action.returnHome': 'Return to the dock',
   'devices.vacuum.action.locate': 'Locate',
   'devices.vacuum.fanSpeed': 'Suction',
+  'devices.timer.heading': 'Timers',
+  'devices.timer.kind': 'Timer',
+  'devices.timer.kindPaused': 'Timer · Paused',
+  'devices.timer.state.idle': 'Idle',
+  'devices.timer.state.active': 'Running',
+  'devices.timer.state.paused': 'Paused',
+  'devices.timer.hint.start': 'Starts the timer',
+  'devices.timer.hint.pause': 'Pauses the timer',
+  'devices.timer.action.start': 'Start',
+  'devices.timer.action.pause': 'Pause',
+  'devices.timer.action.cancel': 'Cancel',
+  'devices.timer.action.finish': 'Finish',
+  'devices.timer.left': 'Time left',
 } as const;
 
 /** Every message key; a key exists when it is written in `en`. */

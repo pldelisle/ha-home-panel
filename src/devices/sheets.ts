@@ -19,3 +19,5 @@ export const entityIdOf = (detail: unknown): string | undefined => {
 export const FAN_SHEET = 'devices.fan';
 /** A vacuum's sheet (its buttons and its fan speed), drawn by the Devices pane over the screen: its request says which vacuum (`{id}`). */
 export const VACUUM_SHEET = 'devices.vacuum';
+/** A timer's sheet (Start, Pause, Cancel and Finish, with the time left), drawn by the Devices pane over the screen: its request says which timer (`{id}`). */
+export const TIMER_SHEET = 'devices.timer';
