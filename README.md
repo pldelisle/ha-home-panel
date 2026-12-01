@@ -113,6 +113,16 @@ While something runs, a live-activity pill shows in the header (with nothing run
 
 The status checks can also carry the house's own monitoring, with no phone notification. When `sensor.infra_alerts` exists (a `rest` sensor whose state is the number of alerts Prometheus fires and whose `alerts` attribute is Prometheus's `/api/v1/alerts` list), each firing alert is one item, red when its `severity` label is `critical` and amber otherwise, titled by its `summary` annotation; the sensor reading no number is one amber "Monitoring not answering". When `sensor.security_digest` exists (state `ok`, `watch` or `act`, with a `summary` attribute), `watch` is an amber item and `act` a red one, with the summary as its line. Other ids go under `entities:` as `infra_alerts` and `security_digest`. The panel never calls Prometheus itself.
 
+### Pinned sensors
+
+Any sensor can be pinned as a figure tile under `pins:`: its name, its value and its unit. A pin with a `room` (an area id, as `split_light_areas` takes) shows in that room's view, and a pin with none shows on the Home tab. A sensor that reads a number and that Home Assistant keeps statistics for also draws a sparkline of the last 24 hours; any other sensor, a text one or a number with no statistics, draws none. `name` and `icon` are optional, and `entity` is the only required key. A pin takes nothing from the tab that shows the sensor already: it is shown twice, by choice. A room Home Assistant does not have sends its pins to Home.
+
+```yaml
+      pins:
+        - {entity: sensor.office_co2, room: office, name: Office air}
+        - {entity: sensor.garage_freezer_temperature, icon: therm}
+```
+
 ### Names in the panel's language
 
 Every room, light, scene, sensor, camera and player name the panel shows follows the language of the signed-in user's Home Assistant profile. Common room words are translated without any setting: a room Home Assistant calls `Salon` reads `Living room` in English, and one called `Living room` reads `Salon` in French (the whole name only, so `Lampe du salon` is left as it is). To name something yourself in each language, list it under `names`, by its Home Assistant name, an entity id, an area id or a device id, with one name per language; this beats the built-in words.
