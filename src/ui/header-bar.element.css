@@ -1,0 +1,122 @@
+/*
+ * <hp-header-bar>'s look (spec 44, ADR 0047, docs/design.md "Dashboards"): a full-row bar on the glass recipe (`class="hp-glass"` on `.bar`, ADR 0042) with `--shape-card`.
+ * From the left: the badge (an icon in a rounded square tinted with the page's colour), the name and its sub-line, the chips, and the end slot. The grid areas are
+ * `badge who chips end`; the chips take the room the name leaves and wrap inside it.
+ *
+ * It is an inline-size container and gives way by the width it is given: under 560 px (a phone, or a narrow column) the chips wrap under the name on a row of their own,
+ * under 420 px the sub-line goes. Its height is its content's, so its sizes are the panel's type scale (`--tx`) and not `cqmin`.
+ * Material draws a tonal container (the card colour, no blur, no rim, no wash) with the same anatomy.
+ */
+:host {
+  display: block;
+  container-type: inline-size;
+  border-radius: var(--shape-card);
+}
+.bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'badge who chips end';
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 10px;
+  padding: 12px 16px;
+  border-radius: inherit;
+  color: var(--fg);
+  font-family: var(--f-body);
+}
+.badge {
+  grid-area: badge;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--acc, var(--fg3)) 22%, transparent);
+  color: var(--fg);
+}
+.who {
+  grid-area: who;
+  min-width: 0;
+}
+h1 {
+  margin: 0;
+  font-family: var(--f-num);
+  font-weight: 800;
+  font-size: calc(24px * var(--tx, 1));
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sub {
+  margin: 2px 0 0;
+  color: var(--fg2);
+  font-weight: 500;
+  font-size: calc(13px * var(--tx, 1));
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chiprow {
+  grid-area: chips;
+  justify-content: flex-end;
+}
+.end {
+  grid-area: end;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+/* nothing slotted: the end takes no column and no gap */
+.end[hidden] {
+  display: none;
+}
+
+/* ---- container queries: the chips wrap under the name, then the sub-line goes ---- */
+@container (width < 560px) {
+  .bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'badge who end'
+      'chips chips chips';
+  }
+  .chiprow {
+    justify-content: flex-start;
+  }
+  .badge {
+    width: 44px;
+    height: 44px;
+  }
+  h1 {
+    font-size: calc(21px * var(--tx, 1));
+  }
+}
+@container (width < 420px) {
+  .sub {
+    display: none;
+  }
+  .bar {
+    padding: 10px 12px;
+    column-gap: 10px;
+  }
+}
+
+/* ---- Material: a tonal container, no blur, no rim, no wash, the same anatomy ---- */
+:host([design='material']) .bar {
+  background: var(--card);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:host([design='material']) .badge {
+  background: var(--control);
+  color: var(--on-control);
+}
+:host([design='material']) h1 {
+  font-weight: 500;
+  letter-spacing: 0;
+}

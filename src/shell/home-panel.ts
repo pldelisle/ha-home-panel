@@ -1,6 +1,6 @@
 // <home-panel>, the one element Home Assistant mounts: it owns the store, the API client, the settings and the optimistic values, provides them through context and draws the frame from the registry in its one shadow root.
 // Pattern: composition root (Seemann, Dependency Injection Principles, Practices, and Patterns); humble object (Meszaros, xUnit Test Patterns): it forwards `hass`, `panel` and `narrow` and decides nothing the registry and the store decide.
-// A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). Edit mode (spec 40, #694) is its to own: the state and its three minutes (`EditMode`), the hold that enters it (`PressHold`), the edit bar and the one live region. It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state, which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
+// A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). Edit mode (spec 40, #694) is its to own: the state and its three minutes (`EditMode`), the hold that enters it (`PressHold`), the edit bar and the one live region. The dock is drawn from `dockRows` (`dock.ts`): the saved `dock` of the house's system data over the registry, which the phone's bar, the More sheet and the swipe follow, and in edit mode its buttons are dragged, hidden and shown again here (#701). It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state, which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
 // Must not: decide what the store and the models decide. The legacy panel it hosted as its guest is gone (#277, ADR 0035).
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
@@ -9,7 +9,7 @@ import {keyed} from 'lit/directives/keyed.js';
 import {ref} from 'lit/directives/ref.js';
 import {repeat} from 'lit/directives/repeat.js';
 import {ContextProvider} from '@lit/context';
-import {createApi} from '../core/api.ts';
+import {createApi, rejectionReason} from '../core/api.ts';
 import {isWebKit} from '../core/blur.ts';
 import {resolveConfig} from '../core/config.ts';
 import type {PanelHass} from '../core/hass.ts';
@@ -20,10 +20,13 @@ import {deviceDesign, type DeviceHint} from '../core/device-design.ts';
 import {createStatisticsCache, STATISTICS_TTL_MS} from '../core/statistics-cache.ts';
 import type {ForecastEntry} from '../core/ha.ts';
 import {createStore} from '../core/store.ts';
+import {SYSTEM_DATA_KEY, parseSystemData} from '../core/system-data.ts';
 import {archiveHouse, createClimateArchive, jsonFetcher} from '../providers/climate-archive.ts';
 import {InlineSizeController} from '../ui/controllers/inline-size.ts';
 import {MediaQueryController} from '../ui/controllers/media-query.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
+import {DragReorderController} from '../ui/controllers/drag-reorder.ts';
+import {SystemDataController} from '../ui/controllers/system-data.ts';
 import {
   apiContext,
   climateArchiveContext,
@@ -37,26 +40,42 @@ import {
 } from '../ui/contexts.ts';
 import {OverlayStore} from '../ui/overlay-store.ts';
 import {ico} from '../ui/icons.ts';
-import {PressHold} from '../ui/controllers/press-hold.ts';
+import {HOLD_SLOP, PressHold} from '../ui/controllers/press-hold.ts';
 import {SectionSwipe} from '../ui/controllers/section-swipe.ts';
 import {swipeTarget, type SwipeDirection} from '../ui/swipe.ts';
 import type {SheetDismissEvent, SheetRequestEvent, TabSelectEvent, ToastEvent} from '../ui/events.ts';
+import '../ui/dialog.ts'; // defines <hp-dialog>
 import {AppearanceController} from './appearance.ts';
 import {WallpaperController} from './wallpaper.ts';
 import {AskWatch} from './ask-watch.ts';
 import type {FeatureDescriptor, FeatureEnv, FeatureKey} from '../ui/feature.ts';
-import {FEATURES, UNDER_MORE, isFeatureKey} from './features.ts';
+import {FEATURES, PHONE_ORDER, isFeatureKey} from './features.ts';
+import {movedItem} from './arrange.ts';
+import {
+  BAR_SIZE,
+  barSize,
+  dockRows,
+  hiddenRows,
+  hideFromDock,
+  reachable,
+  reorderedDock,
+  showInDock,
+  type DockRow,
+  type DockSnapshot,
+  type SavedDock,
+} from './dock.ts';
 import {FRAME_CSS} from './frame-styles.ts';
 import './idle-screen.ts'; // defines <hp-idle-screen>
 import {EditMode, type EditState} from './edit-mode.ts';
-import type {EditAnnounceEvent, EditDragEvent} from './edit-events.ts';
+import type {EditAnnounceEvent, EditBusyEvent, EditDragEvent, EditSavedEvent} from './edit-events.ts';
 import {IdleTimer, type IdleState} from './idle-timer.ts';
 import {headerStyles, type AskToggleEvent, type SettingsToggleEvent} from './header.ts'; // defines <hp-header>
-import {homePaneStyles} from './home-pane.ts';
+import {homePaneStyles, type HomePane} from './home-pane.ts';
 import type {ForecastEvent} from '../features/weather/forecast-controller.ts';
 import {ASK_SHEET} from '../features/ask/sheets.ts'; // the id alone: the feature's elements are imported on the first tap of the Ask button
 import {STATUS_SHEET, type LiveActivitiesEvent} from '../features/live/index.ts'; // defines <hp-live-pill> and <hp-status-popup>
 import './more-sheet.ts'; // defines <hp-more-sheet>
+import type {HideSectionEvent} from './more-sheet.ts';
 import './rooms-sheet.ts'; // defines <hp-rooms-sheet>
 import '../ui/device-tile.ts'; // defines <hp-device-tile>: no pane draws it until Home does (spec 30, A6); the harness's kit page does
 import '../ui/pane-header.ts'; // defines <hp-pane-header>
@@ -68,6 +87,13 @@ import {ensureFonts} from '../ui/fonts.ts';
 import {registerGlassProperties} from '../ui/styles/glass-properties.ts';
 import {lens} from '../ui/lens.ts';
 import '../ui/toast.ts'; // defines <hp-toast>
+// the dashboard kit (spec 44, Dashboards 2): no pane draws these yet; the kit page of the test harness does (it loads only the built panel, so the shell defines them),
+// and from Dashboards 3 every pane but Home draws them, so they stay in the shared file rather than a lazy chunk (ADR 0041): about 5.5 kB gzipped
+import '../ui/chart-card.ts'; // defines <hp-chart-card>
+import '../ui/group-tile.ts'; // defines <hp-group-tile>
+import '../ui/header-bar.ts'; // defines <hp-header-bar>
+import '../ui/hero-card.ts'; // defines <hp-hero-card>
+import '../ui/row-card.ts'; // defines <hp-row-card>
 import {focusTo, stopAt} from '../ui/tabs-keys.ts';
 import {expiry, nextToast, type ToastAction, type ToastState} from '../ui/toast-schedule.ts';
 
@@ -140,6 +166,10 @@ export class HomePanel extends LitElement {
     statusOpen: {state: true},
     askLoaded: {state: true},
     toastNow: {state: true},
+    resetOpen: {state: true},
+    undoing: {state: true},
+    dockSaving: {state: true},
+    saving: {state: true},
     liveKey: {state: true},
     attention: {state: true},
     announcement: {state: true},
@@ -165,8 +195,16 @@ export class HomePanel extends LitElement {
   declare private liveKey: number;
   /** How many Status checks need attention, which the header's greeting line says. */
   declare private attention: number;
-  /** What the polite live region says: edit mode's entry, each move, and Done. */
+  /** What the polite live region says: edit mode's entry, each move, a removal, an Undo, a Reset and Done. */
   declare private announcement: string;
+  /** The question "Reset Home to the panel's layout?" is on screen. */
+  declare private resetOpen: boolean;
+  /** An Undo is being saved: Undo is off until Home Assistant has answered. */
+  declare private undoing: boolean;
+  /** A save of the dock is waiting on Home Assistant (Undo is off meanwhile, as it is while the page saves). */
+  declare private dockSaving: boolean;
+  /** A save of the page is waiting on Home Assistant (the pane says so): Undo is off meanwhile, as the saves go one at a time. */
+  declare private saving: boolean;
   private liveRunning = false;
 
   // The frame's rules (the rail, the panes, the overlays, the glass), then the Home pane's and the header's, which draw in this
@@ -222,6 +260,36 @@ export class HomePanel extends LitElement {
     editing: () => this.editing,
     swipe: direction => this.onSwipe(direction),
   });
+  // The dock's order and what it hides: `dock` of the house's system data (ADR 0046), one value for every screen, read when the panel connects and written through by an admin's edit. The Home pane reads the same key for
+  // its own layout: each save reads first and merges, so neither wipes the other's keys.
+  private readonly dockData = new SystemDataController(
+    this,
+    () => (this.answered && this.store.hass ? {api: this.api, store: this.store} : null),
+    SYSTEM_DATA_KEY,
+  );
+  // In edit mode the dock's buttons are lifted by the kit's drag: the sections after Home (the bar's on a phone), and a drop or an arrow key saves the order.
+  private readonly dockReorder = new DragReorderController(this, {
+    enabled: () => this.editing,
+    keys: () => this.dragKeys(),
+    keyOf: unit => {
+      const key = unit.dataset.tab;
+      return key !== undefined && this.dragKeys().includes(key) ? key : undefined;
+    },
+    onReorder: keys => this.onDockReorder(keys),
+  });
+  // a button of the dock has focus: the edit bar says which keys move and hide it
+  private dockFocused = false;
+  // the floating row above the edit bar, watched for its height (`--edithidden-h`), so the page and a toast clear it
+  private auxObserver: ResizeObserver | undefined;
+  private auxWatched: Element | null = null;
+  // the dock is held unseen until the house's dock has been read, at most this long, so the default order does not flash before the saved one
+  private dockWaited = false;
+  private dockTimer: ReturnType<typeof setTimeout> | undefined;
+  // the section the hand is on: the button under a finger, or the one an arrow key was pressed on
+  private dockGrabbed: string | undefined;
+  // where a finger went down on a button of the dock, and whether the press that just ended moved far enough to be a drag
+  private dockDownAt: {x: number; y: number} | undefined;
+  private dockMoved = false;
   // Five minutes without a touch and a tablet shows the clock; a phone never does by itself. The listeners are the
   // controller's, on this root and the window, from connection to disconnection.
   private readonly idle = new IdleTimer(this, {
@@ -273,6 +341,13 @@ export class HomePanel extends LitElement {
   // which tabs this house shows, asked of the descriptors when the answer may have changed (the store told us)
   private stale = true;
   private shown: Readonly<Partial<Record<FeatureKey, boolean>>> = {};
+  // the dock's rows for this screen's shape (`dockRows`): the dock, the phone's bar (the first four) and the More sheet (the rest) are drawn from them; and what the admin hid, for the edit bar's list
+  private rows: readonly DockRow[] = [];
+  // how many of the rows the phone's bar holds (`barSize`)
+  private bar = BAR_SIZE;
+  private hiddenInDock: readonly DockRow[] = [];
+  // which sections a `tab` setting may name: those the house shows and the dock does not hide
+  private reach: Readonly<Partial<Record<FeatureKey, boolean>>> = {};
   // what each section says needs a look now (`alert`, an alarm going off), or nothing: its entry glows and says it
   private alerts: Readonly<Partial<Record<FeatureKey, string>>> = {};
   private visible: FeatureKey = 'home';
@@ -353,6 +428,10 @@ export class HomePanel extends LitElement {
     this.liveKey = 0;
     this.attention = 0;
     this.announcement = '';
+    this.resetOpen = false;
+    this.undoing = false;
+    this.dockSaving = false;
+    this.saving = false;
     // each provider adds itself to this element as a controller and answers the context requests of every element below
     new ContextProvider(this, {context: storeContext, initialValue: this.store});
     new ContextProvider(this, {context: apiContext, initialValue: this.api});
@@ -419,11 +498,25 @@ export class HomePanel extends LitElement {
     this.flush();
   }
 
-  /** The phone's dock rows in the order the bar and then More show them, those this house shows: what a swipe walks. */
+  /** The dock's rows in the order the bar and then More show them, without the sections the dock hides: what a swipe walks. */
   private get swipeRows(): FeatureKey[] {
-    return [...FEATURES.filter(f => f.phoneBar), ...UNDER_MORE]
-      .filter(f => this.shown[f.key] !== false)
-      .map(f => f.key);
+    return this.rows.flatMap(row => (row.kind === 'feature' ? [row.key] : []));
+  }
+
+  /** Whether the dock has begun to be read: the data controller reads the key once the panel has answered. */
+  get active(): boolean {
+    return this.answered;
+  }
+
+  /** The sections of the dock the bar does not hold, which the More sheet lists. */
+  private get moreFeatures(): FeatureDescriptor[] {
+    return this.rows.slice(this.bar).flatMap(row => (row.kind === 'feature' ? [row.feature] : []));
+  }
+
+  /** The keys the dock's drag moves, in order: the sections after Home, and on a phone only the bar's (the rest sit under More, which the dock does not draw). Home is fixed. */
+  private dragKeys(): string[] {
+    const rows = this.compact ? this.rows.slice(0, this.bar) : this.rows;
+    return rows.slice(1).map(row => row.key);
   }
 
   // A swipe on the panes: the neighbouring row shows, and nothing else moves (no sheet: the swipe started on the ground, and a room's view is no row; focus moves only out of the pane that goes).
@@ -543,6 +636,87 @@ export class HomePanel extends LitElement {
     void this.focusShownView();
   };
 
+  // The Home pane, which saves what edit mode changes and takes back what Undo gives (the pane draws in this root's light DOM).
+  private get homePane(): HomePane | null {
+    return this.renderRoot.querySelector<HomePane>('hp-home-pane');
+  }
+
+  // A change was saved: the edit controller keeps what was saved before it for Undo. A removal is also said (the live region) and offered back on a toast.
+  private readonly onEditSaved = (e: EditSavedEvent): void => {
+    e.stopPropagation();
+    const {before, removed} = e.detail;
+    this.edit.record(before);
+    if (!removed) return;
+    const {t} = this.store;
+    this.say(t('arrange.removedLive'));
+    this.toastAct({
+      type: 'show',
+      message: t('arrange.removed'),
+      sticky: false,
+      // the toast's Undo takes back this removal only: once something else was undone or changed, it does nothing
+      action: {label: t('arrange.undo'), run: () => this.edit.peekUndo() === before && void this.undo()},
+    });
+  };
+
+  // The live region says it even when it is the same words as the last time (two removals in a row)
+  private say(message: string): void {
+    this.announcement = '';
+    void this.updateComplete.then(() => {
+      this.announcement = message;
+    });
+  }
+
+  // a save of the page is waiting on Home Assistant, or none is
+  private readonly onEditBusy = (e: EditBusyEvent): void => {
+    e.stopPropagation();
+    this.saving = e.detail.busy;
+  };
+
+  // Undo: the layout saved before the last change is saved again; a refusal (the pane toasts it) leaves the stack as it was
+  private async undo(): Promise<void> {
+    const pane = this.homePane;
+    if (this.undoing || this.saving || this.dockSaving || !this.editing) return;
+    const entry = this.edit.peekUndo();
+    // a layout is the Home pane's to save, the dock the shell's own
+    if (!entry || (!('dock' in entry) && !pane)) return;
+    this.edit.takeUndo();
+    this.undoing = true;
+    try {
+      if (await ('dock' in entry ? this.restoreDock(entry) : pane!.restore(entry))) {
+        this.say(this.store.t('arrange.undone'));
+        this.toastAct({type: 'dismiss'});
+      } else this.edit.putBack(entry);
+    } finally {
+      this.undoing = false;
+    }
+    // Undo is disabled while it saves and when nothing is left, and a disabled button drops the focus: it goes back to Undo, or to the next control of the bar when nothing is left to take back
+    await this.updateComplete;
+    const now = (this.renderRoot as ShadowRoot).activeElement as HTMLButtonElement | null;
+    if (!now || now.disabled)
+      this.renderRoot.querySelector<HTMLElement>(this.edit.canUndo ? '.editundo' : '.editreset')?.focus();
+  }
+
+  private readonly onEditUndo = (): void => void this.undo();
+
+  private readonly onResetAsk = (): void => {
+    this.resetOpen = true;
+  };
+
+  // the dialog closes itself; focus is put back on Reset, as a browser that does not focus a button on a tap would lose it
+  private readonly onResetCancel = (): void => {
+    this.resetOpen = false;
+    this.renderRoot.querySelector<HTMLElement>('.editreset')?.focus();
+  };
+
+  private readonly onResetConfirm = (): void => {
+    this.resetOpen = false;
+    this.renderRoot.querySelector<HTMLElement>('.editreset')?.focus();
+    // said only when something was written: a page that already shows the panel's layout has nothing to reset
+    void this.homePane?.resetPage().then(result => {
+      if (result === 'done') this.say(this.store.t('arrange.resetDone'));
+    });
+  };
+
   // an item was lifted or put down: the edit state has a `dragging` between
   private readonly onEditDrag = (e: EditDragEvent): void => {
     e.stopPropagation();
@@ -555,6 +729,195 @@ export class HomePanel extends LitElement {
     this.announcement = e.detail.message;
   };
 
+  // ---- the dock in edit mode (spec 40, "The dock and custom pages") ----
+
+  /** A section's name in the panel's language: what a screen reader hears of it. */
+  private nameOf(key: string): string {
+    const feature = FEATURES.find(f => f.key === key);
+    return feature ? this.store.t(feature.title) : key;
+  }
+
+  // Writes the dock (the raw value is what a save merges into, so Home's layouts and a newer panel's keys stay); a refusal puts the old one back and says why, until dismissed. Never rejects.
+  private async saveDock(next: (saved: SavedDock | undefined) => SavedDock): Promise<void> {
+    const before: SavedDock = this.dockData.parsed.dock ?? {order: [], hidden: []};
+    this.dockSaving = true;
+    try {
+      await this.dockData.set(fresh => ({dock: next(parseSystemData(fresh).dock)}));
+      // saved: what was saved before it is what Undo gives back, on the stack the layouts' changes are on
+      this.edit.record({dock: before});
+    } catch (error) {
+      this.dockNotSaved(error);
+    } finally {
+      this.dockSaving = false;
+    }
+  }
+
+  private dockNotSaved(error: unknown): void {
+    this.toastAct({
+      type: 'show',
+      message: this.store.t('arrange.notSaved', {reason: rejectionReason(error)}),
+      sticky: true,
+    });
+  }
+
+  // Undo of a change of the dock: the dock saved before it is saved again, whole; whether Home Assistant accepted it
+  private async restoreDock(entry: DockSnapshot): Promise<boolean> {
+    try {
+      await this.dockData.set({dock: entry.dock});
+      return true;
+    } catch (error) {
+      this.dockNotSaved(error);
+      return false;
+    }
+  }
+
+  /** The registry order this shape starts from, which a saved order is laid over. */
+  private get dockOrder(): readonly FeatureDescriptor[] {
+    return this.compact ? PHONE_ORDER : FEATURES;
+  }
+
+  // A drop or an arrow key: the order of the sections after Home that were moved is saved, and the move is said with the section's place among the rows.
+  private onDockReorder(order: string[]): void {
+    // a drop that lands after edit mode ended is not saved and not said
+    if (!this.editing) return;
+    const {dock} = this.dockData.parsed;
+    const moved = movedItem(this.dragKeys(), order, this.dockGrabbed);
+    const next = (saved: SavedDock | undefined) => reorderedDock(saved, this.dockOrder, [], this.shown, order);
+    if (moved) {
+      const rows = dockRows(this.dockOrder, [], next(dock), this.shown);
+      const position = rows.findIndex(row => row.key === moved.key) + 1;
+      this.announcement = this.store.t('arrange.moved', {
+        name: this.nameOf(moved.key),
+        position,
+        total: rows.length,
+      });
+    }
+    void this.saveDock(next);
+  }
+
+  // The remove badge or the Delete key: the section leaves the dock, and what had focus there moves to its neighbour.
+  private hideSection(key: string): void {
+    const {dock} = this.dockData.parsed;
+    const order = this.dockOrder;
+    if (!this.editing || hideFromDock(dock, order, [], this.shown, key) === null) return;
+    const index = this.rows.findIndex(row => row.key === key);
+    const focused = (this.renderRoot as ShadowRoot).activeElement;
+    const neighbour = (this.rows[index + 1] ?? this.rows[index - 1])?.key;
+    this.announcement = this.store.t('arrange.dock.hiddenSaid', {name: this.nameOf(key)});
+    void this.saveDock(saved => hideFromDock(saved, order, [], this.shown, key) ?? saved ?? {order: [], hidden: []});
+    if (focused?.id === `tab-${key}` && neighbour !== undefined) void this.focusTab(neighbour);
+  }
+
+  // The More sheet's badge or Delete: the section leaves the dock from there, without being brought into the bar first.
+  private readonly onMoreHide = (e: HideSectionEvent): void => {
+    e.stopPropagation();
+    this.hideSection(e.detail.key);
+  };
+
+  // A tap on a hidden section in the edit bar: it comes back at the end of the dock.
+  private readonly onShowSection = (key: string): void => {
+    const {dock} = this.dockData.parsed;
+    const order = this.dockOrder;
+    if (!this.editing || showInDock(dock, order, [], this.shown, key) === null) return;
+    this.announcement = this.store.t('arrange.dock.shownSaid', {name: this.nameOf(key)});
+    void this.saveDock(saved => showInDock(saved, order, [], this.shown, key) ?? saved ?? {order: [], hidden: []});
+  };
+
+  private async focusTab(key: string): Promise<void> {
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>(`#tab-${key}`)?.focus();
+  }
+
+  private readonly onDockFocus = (e: FocusEvent): void => {
+    const on = e.target instanceof HTMLElement && e.target.matches('.rtab[data-unit]');
+    if (on !== this.dockFocused) {
+      this.dockFocused = on;
+      this.requestUpdate();
+    }
+  };
+
+  private readonly onDockBlur = (): void => {
+    if (this.dockFocused) {
+      this.dockFocused = false;
+      this.requestUpdate();
+    }
+  };
+
+  // The floating row's height goes to a custom property of the frame, plus the gap above the bar: the page pads its end and a toast rises by it.
+  private watchAux(): void {
+    const aux = this.renderRoot.querySelector('.editaux');
+    if (aux === this.auxWatched) return;
+    if (typeof ResizeObserver === 'undefined') return;
+    this.auxObserver ??= new ResizeObserver(() => this.setAuxHeight());
+    if (this.auxWatched) this.auxObserver.unobserve(this.auxWatched);
+    this.auxWatched = aux;
+    if (aux) this.auxObserver.observe(aux);
+    this.setAuxHeight();
+  }
+
+  private setAuxHeight(): void {
+    const height = this.auxWatched?.getBoundingClientRect().height ?? 0;
+    this.renderRoot
+      .querySelector<HTMLElement>('#app')
+      ?.style.setProperty('--edithidden-h', height > 0 ? `${Math.ceil(height) + 8}px` : '0px');
+  }
+
+  // The dock's pointer: a finger on a button lifts it (not on its remove badge, whose tap is a click), and the edit state has a `dragging` while it is up.
+  private readonly onDockDown = (e: PointerEvent): void => {
+    this.dockMoved = false;
+    if (e.composedPath().some(n => n instanceof Element && n.classList.contains('dockrm'))) return;
+    this.dockDownAt = {x: e.clientX, y: e.clientY};
+    this.dockReorder.onPointerDown(e);
+    this.dockGrabbed = this.dockReorder.lifted ?? undefined;
+    if (this.dockReorder.lifted !== null) this.edit.send('dragStart');
+  };
+
+  private readonly onDockUp = (e: PointerEvent): void => {
+    const lifted = this.dockReorder.lifted !== null;
+    this.dockReorder.onPointerUp(e);
+    if (lifted) this.edit.send('drop');
+    // a press that moved was a drag, whose click (the browser sends one to the button it began on) is not a tap
+    const at = this.dockDownAt;
+    this.dockMoved = at !== undefined && Math.hypot(e.clientX - at.x, e.clientY - at.y) > HOLD_SLOP;
+    this.dockDownAt = undefined;
+  };
+
+  // In edit mode a tap on a section's badge hides it, and the click that ends a drag is no tap; both are stopped on their way down, before the button's own click. A tap on the button itself shows its section, as it does
+  // out of edit mode, and the change of section ends edit mode.
+  private readonly onDockClick = {
+    handleEvent: (e: Event): void => {
+      const dragged = this.dockMoved;
+      this.dockMoved = false;
+      if (!this.editing) return;
+      const path = e.composedPath();
+      const tab = path.find((n): n is HTMLElement => n instanceof HTMLElement && n.matches('.rtab[data-tab]'));
+      if (!tab) return;
+      const badge = path.some(n => n instanceof Element && n.classList.contains('dockrm'));
+      if (!badge && !dragged) return;
+      e.stopPropagation();
+      if (badge) this.hideSection(tab.dataset.tab!);
+    },
+    capture: true,
+  };
+
+  // The dock's keys: in edit mode an arrow key moves the focused button and Delete hides it, as the kit's drag lets Lights' tiles move; otherwise the tabs' keys (`onTabsKey`).
+  private readonly onDockKey = (e: KeyboardEvent): void => {
+    if (this.editing) {
+      const tab = e
+        .composedPath()
+        .find((n): n is HTMLElement => n instanceof HTMLElement && n.matches('.rtab[data-tab]'));
+      this.dockGrabbed = tab?.dataset.tab;
+      this.dockMoved = false;
+      if ((e.key === 'Delete' || e.key === 'Backspace') && tab && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        return this.hideSection(tab.dataset.tab!);
+      }
+      this.dockReorder.onKeyDown(e);
+      if (e.defaultPrevented) return;
+    }
+    this.onTabsKey(e);
+  };
+
   // edit mode began or ended: it is said, and the popups give way to it. A drag and its drop change nothing the household hears.
   private onEditChange(state: EditState, before: EditState): void {
     const {t} = this.store;
@@ -562,7 +925,10 @@ export class HomePanel extends LitElement {
       this.settingsOpen = false;
       this.statusOpen = false;
       this.announcement = t('arrange.editMode');
-    } else if (state === 'viewing') this.announcement = t('arrange.done');
+    } else if (state === 'viewing') {
+      this.announcement = t('arrange.done');
+      this.resetOpen = false;
+    }
   }
 
   // the panes' pointer: a swipe between sections on a phone, and the hold that enters edit mode; each hears every press and says for itself whether it is one
@@ -653,7 +1019,15 @@ export class HomePanel extends LitElement {
   // Each panel draws its own toast from the events of its own root, so two panels on one page never show each other's.
   private readonly onToast = (e: ToastEvent): void => {
     e.stopPropagation();
-    this.toastAct({type: 'show', message: e.detail.message, sticky: e.detail.sticky});
+    this.toastAct({type: 'show', message: e.detail.message, sticky: e.detail.sticky, action: e.detail.action});
+  };
+
+  // a tap on the toast's action (Undo): what it offered runs, and the toast is done
+  private readonly onToastAction = (e: Event): void => {
+    e.stopPropagation();
+    const action = this.toastNow?.action;
+    this.toastAct({type: 'dismiss'});
+    action?.run();
   };
 
   private readonly onToastDismiss = (e: Event): void => {
@@ -714,8 +1088,14 @@ export class HomePanel extends LitElement {
       this.alerts = alertsOf(env);
       this.rooms = roomList(FEATURES, env, this.store.names, this.localeTag);
     }
+    // the dock: the saved order over this shape's registry order, without what the house does not show and what the admin hid
+    const dock = this.dockData.parsed.dock;
+    this.rows = dockRows(this.phoneNow ? PHONE_ORDER : FEATURES, [], dock, this.shown);
+    this.bar = barSize(this.rows, dock);
+    this.hiddenInDock = hiddenRows(FEATURES, [], dock, this.shown);
+    this.reach = reachable(this.shown, dock);
     const before = this.viewId;
-    const view = visibleView(this.selected, this.shown, this.rooms);
+    const view = visibleView(this.selected, this.reach, this.rooms);
     this.visible = view.kind === 'room' ? 'home' : view.key;
     const was = this.room;
     this.room = view.kind === 'room' ? view.areaId : null;
@@ -733,7 +1113,7 @@ export class HomePanel extends LitElement {
     const more = this.sheets.isOpen(MORE_SHEET);
     if (more && !this.moreWasOpen) {
       const {env} = this;
-      this.moreSummaries = Object.fromEntries(UNDER_MORE.map(f => [f.key, f.summary?.(env) ?? null]));
+      this.moreSummaries = Object.fromEntries(this.moreFeatures.map(f => [f.key, f.summary?.(env) ?? null]));
     }
     this.moreWasOpen = more;
   }
@@ -779,6 +1159,8 @@ export class HomePanel extends LitElement {
       @edit-page=${this.onEditPage}
       @edit-drag=${this.onEditDrag}
       @edit-announce=${this.onEditAnnounce}
+      @edit-saved=${this.onEditSaved}
+      @edit-busy=${this.onEditBusy}
       @click=${this.onTapOutside}
     >
       ${keyed(this.epoch, this.renderWrap())} ${lens}
@@ -788,7 +1170,9 @@ export class HomePanel extends LitElement {
         .message=${this.toastNow?.message ?? ''}
         .sticky=${this.toastNow?.sticky === true}
         .dismissLabel=${this.store.t('common.dismiss')}
+        .actionLabel=${this.toastNow?.action?.label ?? ''}
         @toast-dismiss=${this.onToastDismiss}
+        @toast-action=${this.onToastAction}
       ></hp-toast>
       <hp-rooms-sheet
         .rooms=${this.rooms}
@@ -798,7 +1182,9 @@ export class HomePanel extends LitElement {
         @sheet-close=${this.onRoomsClose}
       ></hp-rooms-sheet>
       <hp-more-sheet
-        .features=${UNDER_MORE}
+        .features=${this.moreFeatures}
+        .editing=${this.editing}
+        @hide-section=${this.onMoreHide}
         .shown=${this.shown}
         .rooms=${this.rooms}
         .roomColor=${roomColor(FEATURES)}
@@ -887,11 +1273,65 @@ export class HomePanel extends LitElement {
     </div>`;
   }
 
-  // The edit bar floats above the dock while the page is edited: Done only for now (Add, Undo and Reset come with their tickets). A toolbar with a name, as the controls of a page being arranged are.
+  // The edit bar floats above the dock while the page is edited: Undo, Reset this page and Done (Add comes with its ticket). A toolbar with a name, as the controls of a page being arranged are. Reset asks first, in the kit's dialog.
   private renderEditBar(): TemplateResult {
     const {t} = this.store;
     return html`<div class="editbar" role="toolbar" aria-label=${t('arrange.bar')} ?hidden=${!this.editing}>
-      <button type="button" class="editdone" @click=${this.onEditDone}>${t('arrange.done')}</button>
+        ${this.renderEditAux()}
+        <button
+          type="button"
+          class="editbtn editundo"
+          ?disabled=${!this.edit.canUndo || this.undoing || this.saving || this.dockSaving}
+          @click=${this.onEditUndo}
+        >
+          ${t('arrange.undo')}
+        </button>
+        <button type="button" class="editbtn editreset" @click=${this.onResetAsk}>${t('arrange.reset')}</button>
+        <button type="button" class="editdone" @click=${this.onEditDone}>${t('arrange.done')}</button>
+      </div>
+      <hp-dialog
+        .open=${this.resetOpen}
+        .heading=${t('arrange.reset.title', {page: t('home.title')})}
+        .line=${t('arrange.reset.line')}
+        .confirmLabel=${t('arrange.reset.confirm')}
+        .cancelLabel=${t('arrange.reset.cancel')}
+        @dialog-confirm=${this.onResetConfirm}
+        @dialog-cancel=${this.onResetCancel}
+      ></hp-dialog>`;
+  }
+
+  // What floats above the edit bar's buttons, out of the bar's flow: the keys' hint while a dock button has focus, and the "Hidden sections" row while the dock hides some. Its height is measured (`watchAux`) so the page and a toast clear it.
+  private renderEditAux(): TemplateResult | typeof nothing {
+    if (!this.editing || (this.hiddenInDock.length === 0 && !this.dockFocused)) return nothing;
+    const {t} = this.store;
+    return html`<div class="editaux">
+      ${this.dockFocused ? html`<span class="edithint" aria-hidden="true">${t('arrange.dock.hint')}</span>` : nothing}
+      ${this.renderHiddenSections()}
+    </div>`;
+  }
+
+  // The "Hidden sections" row: a button for each, whose tap shows the section again in the dock. It is the only way back to a hidden section.
+  private renderHiddenSections(): TemplateResult | typeof nothing {
+    if (this.hiddenInDock.length === 0) return nothing;
+    const {t} = this.store;
+    return html`<div class="edithidden" role="group" aria-labelledby="edithidden-h">
+      <span class="edithidden-h" id="edithidden-h">${t('arrange.dock.hidden')}</span>
+      ${repeat(
+        this.hiddenInDock,
+        row => row.key,
+        row =>
+          row.kind === 'feature'
+            ? html`<button
+                type="button"
+                class="edithidden-show"
+                data-show=${row.key}
+                aria-label=${t('arrange.dock.show', {name: t(row.feature.title)})}
+                @click=${() => this.onShowSection(row.key)}
+              >
+                ${ico(row.feature.icon, 18)}<span>${t(row.feature.title)}</span>
+              </button>`
+            : nothing,
+      )}
     </div>`;
   }
 
@@ -929,12 +1369,24 @@ export class HomePanel extends LitElement {
     const {t} = this.store;
     const tab = this.section;
     const dock = this.docked;
+    const editing = this.editing;
+    // The buttons in the dock's order: the rows (Home, then the rest as a drag has it), then the sections the house does not show or the dock hides, which stay in the page, hidden.
+    const [home, ...rest] = this.rows;
+    const arranged = [...(home ? [home] : []), ...this.dockReorder.arrange(rest, row => row.key)];
+    const rowKeys = new Set(this.rows.map(row => row.key));
+    const buttons = [
+      ...arranged.flatMap(row => (row.kind === 'feature' ? [row.feature] : [])),
+      ...FEATURES.filter(f => !rowKeys.has(f.key)),
+    ];
+    const bar = new Set(arranged.slice(0, this.bar).map(row => row.key));
+    const units = new Set(this.dragKeys());
     // the fifth button is the way to the other tabs, so it says More whichever tab shows; it is selected while one of them does
-    const underMore = FEATURES.some(f => f.key === tab && !f.phoneBar);
-    // roving tabindex: the list is one tab stop, the selected tab's; the arrow keys move focus inside it (`onTabsKey`)
-    const ids = [...FEATURES.map(f => f.key as string), 'rooms', 'more'];
+    const more = this.moreFeatures;
+    const underMore = more.some(f => f.key === tab);
+    // roving tabindex: the list is one tab stop, the selected tab's; the arrow keys move focus inside it (`onTabsKey`). In edit mode every button that can be moved is a stop, as an arrow key moves it
+    const ids = [...buttons.map(f => f.key as string), 'rooms', 'more'];
     const stop = stopAt([
-      ...FEATURES.map(f => ({disabled: !this.tabOn(f.key), checked: tab === f.key})),
+      ...buttons.map(f => ({disabled: !this.tabOn(f.key), checked: tab === f.key})),
       {disabled: !this.tabOn('rooms'), checked: this.room !== null},
       {disabled: !this.tabOn('more'), checked: underMore},
     ]);
@@ -945,30 +1397,46 @@ export class HomePanel extends LitElement {
         role="tablist"
         aria-label=${t('nav.sections')}
         aria-orientation=${this.compact || dock ? 'horizontal' : 'vertical'}
-        @keydown=${this.onTabsKey}
+        ?data-arranging=${editing}
+        ?data-unsettled=${!this.dockData.settled && !this.dockWaited}
+        @focusin=${this.onDockFocus}
+        @focusout=${this.onDockBlur}
+        @keydown=${this.onDockKey}
+        @pointerdown=${this.onDockDown}
+        @pointermove=${this.dockReorder.onPointerMove}
+        @pointerup=${this.onDockUp}
+        @pointercancel=${this.onDockUp}
+        @click=${this.onDockClick}
       >
         ${repeat(
-          FEATURES,
+          buttons,
           row => row.key,
-          row =>
-            html`<button
+          row => {
+            const unit = editing && units.has(row.key);
+            return html`<button
               type="button"
               class="rtab"
               role="tab"
               id="tab-${row.key}"
               data-tab=${row.key}
-              ?data-ph=${row.phoneBar}
-              ?hidden=${!this.answered || this.shown[row.key] === false}
+              ?data-ph=${bar.has(row.key)}
+              ?data-unit=${unit}
+              ?data-lifted=${this.dockReorder.lifted === row.key}
+              ?hidden=${!this.answered || !rowKeys.has(row.key)}
               aria-selected=${tab === row.key}
               aria-controls="pane-${row.key}"
-              tabindex=${stopKey === row.key ? 0 : -1}
+              aria-describedby=${ifDefined(unit ? 'dockhint' : undefined)}
+              tabindex=${unit || stopKey === row.key ? 0 : -1}
               title=${ifDefined(dock ? t(row.title) : undefined)}
               ?data-alert=${this.alerts[row.key] !== undefined}
               aria-label=${ifDefined(this.alerts[row.key] && `${t(row.title)}, ${this.alerts[row.key]}`)}
               @click=${() => this.setTab(row.key)}
             >
-              ${ico(row.icon, 24)}<span>${t(row.title)}</span>
-            </button>`,
+              ${ico(row.icon, 24)}<span>${t(row.title)}</span>${
+                unit ? html`<i class="dockrm" aria-hidden="true">${ico('minus', 14)}</i>` : nothing
+              }
+            </button>`;
+          },
         )}${
           this.roomsEntry
             ? html`<button
@@ -995,22 +1463,23 @@ export class HomePanel extends LitElement {
           tabindex=${stopKey === 'more' ? 0 : -1}
           aria-haspopup="dialog"
           title=${ifDefined(dock ? t('nav.more') : undefined)}
-          ?data-alert=${UNDER_MORE.some(f => this.alerts[f.key] !== undefined)}
+          ?data-alert=${more.some(f => this.alerts[f.key] !== undefined)}
           @click=${() => this.sheets.open(MORE_SHEET)}
         >
           ${ico('more', 24)}<span>${t('nav.more')}</span>
         </button>
       </div>
+      <span id="dockhint" hidden>${t('arrange.dock.hint')}</span>
     </nav>`;
   }
 
-  // Whether a tab is on screen: the house shows it (and has answered), and on the phone the bar holds it; More is the phone's alone, and Rooms the tablet dock's.
+  // Whether a tab is on screen: the house shows it (and has answered) and the dock does not hide it, and on the phone the bar holds it; More is the phone's alone, and Rooms the tablet dock's.
   // The roving tabindex and the arrow keys pass over a tab that is not, as CSS does (`.cp .rtab`).
   private tabOn(key: FeatureKey | 'more' | 'rooms'): boolean {
     if (key === 'more') return this.compact;
     if (key === 'rooms') return this.roomsEntry && this.answered;
-    const f = FEATURES.find(feature => feature.key === key);
-    return this.answered && this.shown[key] !== false && (!this.compact || f?.phoneBar === true);
+    const at = this.rows.findIndex(row => row.key === key);
+    return this.answered && at >= 0 && (!this.compact || at < this.bar);
   }
 
   // The WAI-ARIA tabs keys (tabs-keys.ts decides where): an arrow, Home or End moves focus, and Enter or Space, the button's own click, selects.
@@ -1054,6 +1523,12 @@ export class HomePanel extends LitElement {
     this.editOff?.();
     this.editOff = this.sheets.registerPopup({isOpen: () => this.editing, close: () => this.edit.send('escape')});
     this.answered = true;
+    this.dockWaited = false;
+    clearTimeout(this.dockTimer);
+    this.dockTimer = setTimeout(() => {
+      this.dockWaited = true;
+      this.requestUpdate();
+    }, 500);
     this.phoneNow = this.phone.matches;
     this.toldCompact = this.phoneNow;
     this.toldTab = this.viewId;
@@ -1084,6 +1559,7 @@ export class HomePanel extends LitElement {
   // once without it and again with it, as the legacy panel did (ADR 0016). The frame exists only after `firstUpdated`, so the
   // store is fed here: feeding it before would turn the harness's two draws into one.
   protected override updated(changed: PropertyValues<this>): void {
+    this.watchAux();
     if (!this.answered) return;
     for (const key of changed.keys()) {
       if (key === 'hass' && this.hass) {
@@ -1145,6 +1621,9 @@ export class HomePanel extends LitElement {
     this.settingsOff = undefined;
     this.editOff?.();
     this.editOff = undefined;
+    clearTimeout(this.dockTimer);
+    this.auxObserver?.disconnect();
+    this.auxWatched = null;
     // the toast goes with the panel: no timer runs for a panel off the page
     clearTimeout(this.toastTimer);
     this.toastTimer = undefined;

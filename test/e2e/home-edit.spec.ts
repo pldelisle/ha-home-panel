@@ -519,7 +519,7 @@ test.describe('sizes and the menu', () => {
     await expect(house.root().locator('hp-item-controls')).toHaveCount(0);
   });
 
-  test('the menu button opens a menu with the moves, each size with the one now checked, and Remove disabled', async ({
+  test('the menu button opens a menu with the moves, each size with the one now checked, and Remove enabled', async ({
     house,
   }) => {
     await house.tab('home');
@@ -536,7 +536,7 @@ test.describe('sizes and the menu', () => {
       'aria-checked',
       String(now === 'row'),
     );
-    await expect(list.getByRole('menuitem', {name: 'Remove'})).toBeDisabled();
+    await expect(list.getByRole('menuitem', {name: 'Remove'})).toBeEnabled();
     // the first item cannot go earlier and the last cannot go later
     await house.page.keyboard.press('Escape');
     const all = await keys(house);
@@ -630,7 +630,7 @@ test.describe('sizes and the menu', () => {
     await expect(list).toBeVisible();
     await expect(list.locator(':focus')).toHaveCount(1);
     await house.page.keyboard.press('End');
-    await expect(list.getByRole('menuitemradio', {name: 'Full row'})).toBeFocused();
+    await expect(list.getByRole('menuitem', {name: 'Remove'})).toBeFocused();
     await house.page.keyboard.press('Home');
     // Move earlier can go no further now that the item leads, so the first entry to choose is Move later
     await expect(

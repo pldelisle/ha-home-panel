@@ -98,14 +98,13 @@ p {
   padding: 11px 12px;
   font: 500 calc(14px * var(--tx)) var(--f-body);
 }
-/* the radio groups: equal columns, the words in the body face, and on a narrow window three to a row */
+/* the radio groups: equal columns, the words in the body face, and on a narrow window three to a row; the weight is the kit's (the chosen option semibold, the others medium) */
 hp-seg::part(group) {
   grid-auto-columns: minmax(0, 1fr);
 }
 hp-seg::part(label) {
   font-size: calc(13px * var(--tx));
   font-family: var(--f-body);
-  font-weight: 600;
 }
 /* Material: the button group's label is its type role, not the Apple look's 13px body weight */
 :host([design='material']) hp-seg::part(label) {
