@@ -45,14 +45,19 @@ export interface Swatch {
   key: SwatchKey;
   hs: Hs;
   paint: string;
+  /** The colour temperature the swatch sends to a light that takes one, in kelvin: the warm white only; the colours are hue and saturation alone. */
+  kelvin?: number;
 }
+
+/** How far, in kelvin, a light's colour temperature may be from the warm white's and still show it: a light clamps it to its own range and rounds it. */
+export const WARM_WHITE_SPREAD_K = 100;
 
 const warm = kelvinRGB(WARM_WHITE_K);
 const around = (key: SwatchKey, hue: number): Swatch => ({key, hs: [hue, 100], paint: rgbOfHs([hue, 100])});
 
 /** The eight swatches, the warm white first. */
 export const SWATCHES: readonly Swatch[] = [
-  {key: 'warmWhite', hs: hsOfRgb(warm), paint: warm},
+  {key: 'warmWhite', hs: hsOfRgb(warm), paint: warm, kelvin: WARM_WHITE_K},
   around('red', 0),
   around('yellow', 50),
   around('green', 120),

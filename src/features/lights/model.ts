@@ -11,7 +11,7 @@ import type {Translate} from '../../core/i18n/messages.ts';
 import {alCurve, curveKelvin, type AlCurve} from '../../providers/adaptive-lighting.ts';
 import type {ObjectKey} from '../../ui/object-keys.ts';
 import {alStripLayout} from './al-strip-layout.ts';
-import {sameColour, SWATCHES, type Hs, type SwatchKey} from './colour.ts';
+import {sameColour, SWATCHES, WARM_WHITE_SPREAD_K, type Hs, type SwatchKey} from './colour.ts';
 import type {AdaptiveReading, LightsInputs, LightTile, SwitchReading} from './inputs.ts';
 
 export interface LightsDeps {
@@ -278,6 +278,8 @@ export interface SwatchView {
   label: string;
   paint: string;
   hs: Hs;
+  /** The colour temperature it sends to the lights that take one (the warm white's), else undefined. */
+  kelvin?: number;
   checked: boolean;
 }
 
@@ -343,6 +345,9 @@ function colourRowView(tile: LightTile, t: Translate): ColourRowView | null {
       stop: {...tile.colour, on: true, label: t('lights.autoColour')},
     };
   const {hs} = state;
+  // whole numbers: Home Assistant stores fractions, a range input and its spoken value take whole steps (a hue of 359.6 is 0°, not 360°)
+  const hue = hs ? Math.round(hs[0]) % 360 : 0;
+  const saturation = hs ? Math.round(hs[1]) : 0;
   return {
     kind: 'pick',
     title,
@@ -353,22 +358,28 @@ function colourRowView(tile: LightTile, t: Translate): ColourRowView | null {
       label: t('lights.swatch', {colour: swatch.key}),
       paint: swatch.paint,
       hs: swatch.hs,
-      checked: !!hs && sameColour(hs, swatch.hs),
+      kelvin: swatch.kelvin,
+      // the warm white is shown by lights in the colour temperature mode at about its kelvin, or by a colour mode at its hue and saturation
+      checked:
+        (swatch.kelvin !== undefined &&
+          state.white !== null &&
+          Math.abs(state.white - swatch.kelvin) <= WARM_WHITE_SPREAD_K) ||
+        (!!hs && sameColour(hs, swatch.hs)),
     })),
     wheel: {
       label: t('lights.colourWheel'),
       hs,
       hue: {
         label: t('lights.hue'),
-        value: hs?.[0] ?? 0,
+        value: hue,
         max: 359,
-        text: t('lights.hueValue', {n: String(hs?.[0] ?? 0)}),
+        text: t('lights.hueValue', {n: String(hue)}),
       },
       saturation: {
         label: t('lights.saturation'),
-        value: hs?.[1] ?? 0,
+        value: saturation,
         max: 100,
-        text: t('lights.percent', {n: String(hs?.[1] ?? 0)}),
+        text: t('lights.percent', {n: String(saturation)}),
       },
     },
   };

@@ -36,6 +36,8 @@ interface Spec {
   tunable?: string[];
   colourable?: string[];
   link?: CommandTile['link'];
+  /** Lights whose colour-temperature range is not 2000 to 6500 K. */
+  ranges?: Record<string, {min: number; max: number}>;
 }
 
 /** A tile from a few facts: its lights `<key>_1` and `<key>_2`, which are on, its mode and its colour. */
@@ -52,6 +54,7 @@ function tile({
   tunable,
   colourable = [],
   link = null,
+  ranges = {},
 }: Spec = {}): CommandTile {
   const lights = ids ?? [`light.${key}_1`, `light.${key}_2`];
   const al = mode === 'none' ? null : `switch.adaptive_lighting_${key}`;
@@ -85,6 +88,8 @@ function tile({
       tunable: tunable ?? lights,
       colourable,
       hs: null,
+      limits: Object.fromEntries((tunable ?? lights).map(id => [id, ranges[id] ?? {min: 2000, max: 6500}])),
+      white: null,
     },
   };
 }
@@ -314,6 +319,59 @@ describe('setColour', () => {
     expect(calls(setColour([a, tile({key: 'c', colourable: ['light.c_1']})], hs, WITH))).toEqual([
       ['light.turn_on', {entity_id: ['light.a_1', 'light.c_1'], hs_color: [240, 100]}],
     ]);
+  });
+
+  test('with only non-colour lights lit, the unlit colour lights are the ones that get the colour, and turn on', () => {
+    const lamp = tile({on: ['light.den_1'], colourable: ['light.den_2'], tunable: []});
+    expect(calls(setColour([lamp], hs, WITH))).toEqual([
+      ['light.turn_on', {entity_id: ['light.den_2'], hs_color: [240, 100]}],
+    ]);
+  });
+
+  describe('the warm white', () => {
+    const warm = [29, 66] as const;
+
+    test('goes as color_temp_kelvin to every lit light that takes one, a colour light too, and as hs only to the colour lights that do not', () => {
+      const x = tile({
+        ids: ['light.den_1', 'light.den_2', 'light.den_3'],
+        on: ['light.den_1', 'light.den_2', 'light.den_3'],
+        tunable: ['light.den_1', 'light.den_2'],
+        colourable: ['light.den_2', 'light.den_3'],
+      });
+      expect(calls(setColour([x], warm, WITH, 2700))).toEqual([
+        ['light.turn_on', {entity_id: ['light.den_1', 'light.den_2'], color_temp_kelvin: 2700}],
+        ['light.turn_on', {entity_id: ['light.den_3'], hs_color: [29, 66]}],
+      ]);
+    });
+
+    test('a room of colour temperature lights alone takes it, clamped to each light’s own range, one call per value', () => {
+      const x = tile({
+        mode: 'auto',
+        on: den,
+        tunable: den,
+        ranges: {'light.den_1': {min: 2200, max: 6500}, 'light.den_2': {min: 2000, max: 6500}},
+      });
+      expect(calls(setColour([x], warm, WITH, 2700))).toEqual([
+        leaveWith,
+        ['light.turn_on', {entity_id: ['light.den_1', 'light.den_2'], color_temp_kelvin: 2700}, 'lights.setByHand'],
+      ]);
+      const tight = tile({
+        on: den,
+        tunable: den,
+        ranges: {'light.den_1': {min: 3000, max: 6500}, 'light.den_2': {min: 2000, max: 2500}},
+      });
+      expect(calls(setColour([tight], warm, WITH, 2700))).toEqual([
+        ['light.turn_on', {entity_id: ['light.den_1'], color_temp_kelvin: 3000}],
+        ['light.turn_on', {entity_id: ['light.den_2'], color_temp_kelvin: 2500}],
+      ]);
+    });
+
+    test('a colour is never sent as a kelvin, and a light that only takes a colour temperature is left out of it', () => {
+      const x = tile({on: den, tunable: ['light.den_1'], colourable: ['light.den_2']});
+      expect(calls(setColour([x], hs, WITH))).toEqual([
+        ['light.turn_on', {entity_id: ['light.den_2'], hs_color: [240, 100]}],
+      ]);
+    });
   });
 
   test('with no colourful light there is no light call, only the leave-Auto ones', () => {

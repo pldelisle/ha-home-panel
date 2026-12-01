@@ -33,6 +33,7 @@ describe('hasColourMode', () => {
 describe('the swatches', () => {
   test('eight, the warm white first, each with the colour it sends and the colour it is painted in', () => {
     expect(WARM_WHITE_K).toBe(2700);
+    expect(SWATCHES.filter(s => s.kelvin !== undefined).map(s => [s.key, s.kelvin])).toEqual([['warmWhite', 2700]]);
     expect(SWATCHES.map(s => [s.key, s.hs, s.paint])).toEqual([
       ['warmWhite', [29, 66], 'rgb(255,167,87)'],
       ['red', [0, 100], 'rgb(255,0,0)'],

@@ -17,10 +17,10 @@ import {forShadow} from '../../ui/styles/host.ts';
 import type {SwitchChangeDetail} from '../../ui/switch.ts';
 import '../../ui/switch.ts'; // defines <hp-switch>
 
-/** A colour was picked: by a swatch, by the wheel's release, or by a slider. */
-export class ColourPickEvent extends CustomEvent<{hs: Hs}> {
-  constructor(hs: Hs) {
-    super('colour-pick', {bubbles: true, composed: true, detail: {hs}});
+/** A colour was picked: by a swatch, by the wheel's release, or by a slider. The warm white's swatch adds the `kelvin` it sends to the lights that take one. */
+export class ColourPickEvent extends CustomEvent<{hs: Hs; kelvin?: number}> {
+  constructor(hs: Hs, kelvin?: number) {
+    super('colour-pick', {bubbles: true, composed: true, detail: {hs, kelvin}});
   }
 }
 
@@ -34,6 +34,13 @@ export class ColourStopEvent extends Event {
 /** How long the wheel keeps the colour a finger chose when the house does not answer (a refused call): then the view's colour is drawn again. */
 const HOLD_MS = 2500;
 
+/** The sliders' steps: a key sends one command, so a step is a visible change (the pills' steps are 10 % and 100 K). */
+const HUE_STEP = 15;
+const SATURATION_STEP = 10;
+
+/** The saturation a hue key starts from when the lights show a white, and the hue a saturation key does: a hue is only seen at full colour. */
+const WHITE_START: Hs = [0, 100];
+
 export class ColourRow extends LitElement {
   static override properties = {
     view: {attribute: false},
@@ -43,6 +50,8 @@ export class ColourRow extends LitElement {
   /** The colour the finger chose on the wheel, until the house answers; null shows the view's. */
   declare private live: Hs | null;
   private pressed = false;
+  /** The pointer that holds the wheel, null while none does. */
+  private pointer: number | null = null;
   private hold: ReturnType<typeof setTimeout> | undefined;
 
   // the feature's grouped rows (an inset list), then the element's own rules (colour-row.element.css)
@@ -63,7 +72,12 @@ export class ColourRow extends LitElement {
 
   // a new view is the house's answer: the finger's colour gives way to it, unless the finger is still down
   protected override willUpdate(changed: PropertyValues): void {
-    if (changed.has('view') && !this.pressed) this.live = null;
+    if (
+      changed.has('view') &&
+      !this.pressed &&
+      !sameHs(wheelOf(changed.get('view') as ColourRowView | undefined), wheelOf(this.view))
+    )
+      this.live = null;
   }
 
   protected override render() {
@@ -112,7 +126,7 @@ export class ColourRow extends LitElement {
               data-swatch=${s.key}
               ?disabled=${v.disabled}
               style=${styleMap({'--sw': s.paint})}
-              @click=${() => this.pick(s.hs)}
+              @click=${() => this.pick(s.hs, s.kelvin)}
             >
               <span class="ck" aria-hidden="true">${ico('check', 18)}</span>
             </button>`,
@@ -158,7 +172,7 @@ export class ColourRow extends LitElement {
         type="range"
         min="0"
         max=${s.max}
-        step="1"
+        step=${axis === 0 ? HUE_STEP : SATURATION_STEP}
         aria-valuetext=${this.live ? nothing : s.text}
         .value=${String(value)}
         ?disabled=${disabled}
@@ -167,15 +181,16 @@ export class ColourRow extends LitElement {
     /></label>`;
   }
 
-  private pick(hs: Hs): void {
-    this.dispatchEvent(new ColourPickEvent(hs));
+  private pick(hs: Hs, kelvin?: number): void {
+    this.dispatchEvent(new ColourPickEvent(hs, kelvin));
   }
 
-  // a slider's release or arrow key: that axis changes, the other stays where the lights are (white when they show no colour)
+  // a slider's release or arrow key: that axis changes, the other stays where the lights are; a room showing a white starts from full saturation
+  // for a hue key (a hue of no saturation is the white again) and from hue 0 for a saturation key
   private onSlider(e: Event, axis: 0 | 1): void {
     const value = Number((e.target as HTMLInputElement).value);
     const view = this.view;
-    const [hue, saturation] = (view?.kind === 'pick' && view.wheel.hs) || [0, 0];
+    const [hue, saturation] = (view?.kind === 'pick' && view.wheel.hs) || WHITE_START;
     this.pick(axis === 0 ? [value, saturation] : [hue, value]);
   }
 
@@ -193,7 +208,7 @@ export class ColourRow extends LitElement {
     if (to === null) return;
     e.preventDefault();
     buttons[to].focus();
-    this.pick(v.swatches[to].hs);
+    this.pick(v.swatches[to].hs, v.swatches[to].kelvin);
   };
 
   private readonly onStop = (e: CustomEvent<SwitchChangeDetail>): void => {
@@ -208,19 +223,25 @@ export class ColourRow extends LitElement {
   }
 
   private readonly onDown = (e: PointerEvent): void => {
-    if (this.view?.kind !== 'pick' || this.view.disabled) return;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    if (this.view?.kind !== 'pick' || this.view.disabled || e.button > 0 || this.pointer !== null) return;
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      // a pointer that is already gone: its up or cancel follows
+    }
     clearTimeout(this.hold);
+    this.pointer = e.pointerId;
     this.pressed = true;
     this.live = this.colourUnder(e);
   };
 
   private readonly onMove = (e: PointerEvent): void => {
-    if (this.pressed) this.live = this.colourUnder(e);
+    if (e.pointerId === this.pointer) this.live = this.colourUnder(e);
   };
 
   private readonly onUp = (e: PointerEvent): void => {
-    if (!this.pressed) return;
+    if (e.pointerId !== this.pointer) return;
+    this.pointer = null;
     this.pressed = false;
     const hs = this.colourUnder(e);
     this.live = hs;
@@ -228,11 +249,19 @@ export class ColourRow extends LitElement {
     this.pick(hs);
   };
 
-  private readonly onCancel = (): void => {
+  private readonly onCancel = (e: PointerEvent): void => {
+    if (e.pointerId !== this.pointer) return;
+    this.pointer = null;
     this.pressed = false;
     this.live = null;
   };
 }
+
+/** The colour the wheel of a view shows, null when it shows none (a white, the adapted line or no view). */
+const wheelOf = (view: ColourRowView | undefined): Hs | null => (view?.kind === 'pick' ? view.wheel.hs : null);
+
+/** Whether two wheel colours are the same dot. */
+const sameHs = (a: Hs | null, b: Hs | null): boolean => (a && b ? a[0] === b[0] && a[1] === b[1] : a === b);
 
 declare global {
   interface HTMLElementTagNameMap {

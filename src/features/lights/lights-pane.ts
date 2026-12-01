@@ -350,7 +350,7 @@ export class LightsPane extends LitElement {
   private readonly onColour = (e: ColourPickEvent): void => {
     e.stopPropagation();
     const pair = this.sheetPair();
-    if (pair.length) void this.commands.runAll(setColour(pair, e.detail.hs, this.services()));
+    if (pair.length) void this.commands.runAll(setColour(pair, e.detail.hs, this.services(), e.detail.kelvin));
   };
 
   // the switch of the line that says Adaptive Lighting sets the colour: it stops adapting the colour, which brings the swatches

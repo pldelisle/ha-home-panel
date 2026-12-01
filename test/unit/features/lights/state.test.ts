@@ -33,6 +33,12 @@ describe('areaState', () => {
       tunable: ['light.kitchen_island_1', 'light.kitchen_island_2', 'light.kitchen_sink_1'],
       colourable: [],
       hs: null,
+      limits: {
+        'light.kitchen_island_1': {min: 2200, max: 6500},
+        'light.kitchen_island_2': {min: 2200, max: 6500},
+        'light.kitchen_sink_1': {min: 2200, max: 6500},
+      },
+      white: 3000,
     });
   });
 

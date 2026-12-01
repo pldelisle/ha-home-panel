@@ -7,6 +7,7 @@ import type {Command} from '../../core/commands.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import type {Hs} from './colour.ts';
 import type {LightTile} from './inputs.ts';
+import type {KelvinLimits} from './state.ts';
 
 /** What a command reads of a tile: its lights, its switch, its mode and its state. */
 export type CommandTile = Pick<LightTile, 'key' | 'ids' | 'al' | 'mode' | 'state' | 'link'>;
@@ -157,16 +158,40 @@ export function setColorTemp(pair: CommandTile[], kelvin: number, services: Ligh
 }
 
 /**
- * A colour picked on the colour row (a swatch, the wheel or its sliders): leave Auto, then `hs_color` to the lit lights that show any colour, else to
- * all of them; no light call when none does. The hue and saturation are whole numbers: a swatch's, or what the wheel's dot or a slider rounds to.
+ * A colour picked on the colour row (a swatch, the wheel or its sliders): leave Auto, then the colour to the lit lights that show any colour or take
+ * a colour temperature, else to all of them (so with only non-colour lights lit, such as a lamp that takes brightness alone, the unlit colour lights
+ * are turned on); no light call when the room has none. The hue and saturation are whole numbers: a swatch's, or what the wheel's dot or a slider
+ * rounds to. With a `kelvin` (the warm white) the lights that take a colour temperature get `color_temp_kelvin`, clamped to each light's own
+ * range, so a white lamp and a colour lamp show the same white; only the colour lights without one get `hs_color`.
  */
-export function setColour(pair: CommandTile[], [hue, saturation]: Hs, services: LightServices): Command[] {
+export function setColour(
+  pair: CommandTile[],
+  [hue, saturation]: Hs,
+  services: LightServices,
+  kelvin?: number,
+): Command[] {
   const leave = leaveAuto(pair, services);
+  const tunable = new Set(pair.flatMap(x => x.state.tunable));
+  const limits = Object.assign({}, ...pair.map(x => x.state.limits)) as Record<string, KelvinLimits>;
   const colourable = new Set(pair.flatMap(x => x.state.colourable));
-  const lit = litOf(pair).filter(id => colourable.has(id));
-  const ids = lit.length ? lit : [...colourable];
-  if (!ids.length) return leave;
-  return byHand(leave, call('light', 'turn_on', {entity_id: ids, hs_color: [hue, saturation]}));
+  const takes = (id: string) => colourable.has(id) || (kelvin !== undefined && tunable.has(id));
+  const lit = litOf(pair).filter(takes);
+  const ids = lit.length ? lit : pair.flatMap(x => x.ids).filter(takes);
+  const white = kelvin === undefined ? [] : ids.filter(id => tunable.has(id));
+  const lights: Command[] = [];
+  // one call per clamped value: lights of one range share a call
+  const byValue = new Map<number, string[]>();
+  for (const id of white) {
+    const {min, max} = limits[id];
+    const value = Math.max(min, Math.min(max, kelvin!));
+    byValue.set(value, [...(byValue.get(value) ?? []), id]);
+  }
+  for (const [value, entity_id] of byValue)
+    lights.push(call('light', 'turn_on', {entity_id, color_temp_kelvin: value}));
+  const colours = ids.filter(id => !white.includes(id));
+  if (colours.length) lights.push(call('light', 'turn_on', {entity_id: colours, hs_color: [hue, saturation]}));
+  if (!lights.length) return leave;
+  return leave.length ? saying([...leave, ...lights], 'lights.setByHand') : lights;
 }
 
 /** What picking a partner does: the pairs to save for every screen, the toast once they are saved, and the calls that copy the light. */

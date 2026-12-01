@@ -43,9 +43,21 @@ test('a swatch sends its colour to the office light and takes the room off Auto'
   await expectCall(house, /^light\.turn_on \{"entity_id":\["light\.office_1"\],"hs_color":\[120,100\]\}$/);
   await expectCall(house, /^adaptive_lighting\.set_manual_control .*"manual_control":true/);
   await swatch(house, 'warmWhite').click();
-  await expect
-    .poll(() => lastColour(house), callsMessage(house, 'the warm white is sent as its hue and saturation'))
-    .toEqual([29, 66]);
+  // the office light takes a colour temperature, so the warm white goes to it as its kelvin, not as a hue and saturation
+  await expectCall(house, /^light\.turn_on \{"entity_id":\["light\.office_1"\],"color_temp_kelvin":2700\}$/);
+  expect(lastColour(house), 'no hs_color for the warm white').toEqual([120, 100]);
+});
+
+test('the warm white is the chosen swatch while the light is in colour temperature mode at about 2700 K', async ({
+  house,
+}) => {
+  await free(house);
+  await house.setState('light.office_1', {
+    attributes: {color_mode: 'color_temp', color_temp_kelvin: 2700, hs_color: [29, 66], rgb_color: [255, 167, 87]},
+  });
+  await openOfficeSheet(house);
+  await expect(swatch(house, 'warmWhite')).toHaveAttribute('aria-checked', 'true');
+  await expect(swatch(house, 'blue')).toHaveAttribute('aria-checked', 'false');
 });
 
 test('the swatches are one radio group with one tab stop, and an arrow key moves the choice', async ({house}) => {
@@ -65,7 +77,8 @@ test('the swatches are one radio group with one tab stop, and an arrow key moves
     .toEqual([280, 100]);
   await expect(swatch(house, 'purple'), 'the focus went with the choice').toBeFocused();
   await house.page.keyboard.press('Home');
-  await expect.poll(() => lastColour(house)).toEqual([29, 66]);
+  await expectCall(house, /^light\.turn_on .*"color_temp_kelvin":2700\}$/);
+  await expect(swatch(house, 'warmWhite'), 'Home goes to the warm white').toBeFocused();
   await house.page.keyboard.press('ArrowLeft');
   await expect.poll(() => lastColour(house), 'the group wraps').toEqual([330, 100]);
 });
@@ -82,10 +95,25 @@ test('the hue and saturation sliders are the wheel’s keyboard: labelled, and a
   await expect(saturation).toHaveValue('100');
   await hue.focus();
   await house.page.keyboard.press('ArrowRight');
-  await expect.poll(() => lastColour(house), callsMessage(house, 'a hue key keeps the saturation')).toEqual([241, 100]);
+  await expect.poll(() => lastColour(house), callsMessage(house, 'a hue key keeps the saturation')).toEqual([255, 100]);
   await saturation.focus();
   await house.page.keyboard.press('ArrowLeft');
-  await expect.poll(() => lastColour(house), callsMessage(house, 'a saturation key keeps the hue')).toEqual([240, 99]);
+  await expect.poll(() => lastColour(house), callsMessage(house, 'a saturation key keeps the hue')).toEqual([240, 90]);
+});
+
+test('a hue key in a room that shows a white starts from full saturation, not from white again', async ({house}) => {
+  await free(house);
+  await house.setState('light.office_1', {
+    attributes: {color_mode: 'color_temp', color_temp_kelvin: 4000, hs_color: [30, 20], rgb_color: [255, 200, 150]},
+  });
+  await openOfficeSheet(house);
+  const hue = row(house).getByRole('slider', {name: 'Hue'});
+  await expect(hue).toHaveValue('0');
+  await hue.focus();
+  await house.page.keyboard.press('ArrowRight');
+  await expect
+    .poll(() => lastColour(house), callsMessage(house, 'the hue key sends a colour, not a white'))
+    .toEqual([15, 100]);
 });
 
 test('the wheel sends the hue and saturation under the pointer when it lifts', async ({house}) => {

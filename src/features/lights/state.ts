@@ -37,6 +37,16 @@ export interface AreaState {
   colourable: string[];
   /** The colour the first lit colourful light shows in a colour mode (its `hs_color`), null when none does: a white is not a colour someone picked. */
   hs: Hs | null;
+  /** Each tunable light's own colour-temperature range in kelvin (its `min_` and `max_color_temp_kelvin`, else the defaults): what a white sent to it is clamped to. */
+  limits: Record<string, KelvinLimits>;
+  /** The colour temperature the first lit light shows in the `color_temp` mode, null when none does: the white the colour row's warm white swatch is checked by. */
+  white: number | null;
+}
+
+/** A light's own colour-temperature range in kelvin. */
+export interface KelvinLimits {
+  min: number;
+  max: number;
 }
 
 const STEP_K = 50;
@@ -55,6 +65,13 @@ function hsOf(id: string, states: HassEntities): Hs | null {
   return Number.isFinite(hue) && Number.isFinite(saturation) && !WHITE_MODES.includes(String(mode))
     ? [hue, saturation]
     : null;
+}
+
+/** The colour temperature a lit light shows while it is in the `color_temp` mode, null when it is in another mode or reports none. */
+function whiteOf(id: string, states: HassEntities): number | null {
+  const {color_temp_kelvin: kelvin, color_mode: mode} = states[id].attributes;
+  const k = Number(kelvin);
+  return mode === 'color_temp' && Number.isFinite(k) && k > 0 ? k : null;
 }
 
 /** The colour the lights show: the first lit light's `rgb_color` when it is in a colour mode, else its colour temperature as a white; `''` if neither. */
@@ -108,5 +125,15 @@ export function areaState(area: {ids: string[]}, states: HassEntities): AreaStat
         .filter(id => colourable.includes(id))
         .map(id => hsOf(id, states))
         .find(hs => hs !== null) ?? null,
+    limits: Object.fromEntries(
+      tws.map(id => [
+        id,
+        {
+          min: Number(attr(id, 'min_color_temp_kelvin')) || DEFAULT_MIN_K,
+          max: Number(attr(id, 'max_color_temp_kelvin')) || DEFAULT_MAX_K,
+        },
+      ]),
+    ),
+    white: on.map(id => whiteOf(id, states)).find(k => k !== null) ?? null,
   };
 }

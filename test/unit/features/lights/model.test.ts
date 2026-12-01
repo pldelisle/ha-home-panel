@@ -390,7 +390,7 @@ describe('sheetModel, the colour row', () => {
     });
     expect(row(fullHouse, 'fr')).toMatchObject({
       title: 'Couleur',
-      line: 'L’éclairage adaptatif règle la couleur. Désactivez la couleur auto pour choisir la vôtre.',
+      line: 'L’éclairage adaptatif règle la couleur. Désactivez Couleur auto pour choisir la vôtre.',
       stop: {label: 'Couleur auto'},
     });
   });
@@ -439,6 +439,35 @@ describe('sheetModel, the colour row', () => {
         saturation: {label: 'Saturation', text: '100 %'},
       },
     });
+  });
+
+  test('the wheel’s sliders and their spoken values are whole numbers, a hue of 359.6 being 0°', () => {
+    const view = row(free(['light.office_1', 'on', {color_mode: 'hs', hs_color: [359.6, 99.5]}]));
+    expect(view).toMatchObject({
+      wheel: {
+        hue: {value: 0, text: '0°'},
+        saturation: {value: 100, text: '100%'},
+      },
+    });
+    expect(row(free(['light.office_1', 'on', {color_mode: 'hs', hs_color: [240.4, 49.5]}]))).toMatchObject({
+      wheel: {hue: {value: 240, text: '240°'}, saturation: {value: 50, text: '50%'}},
+    });
+  });
+
+  test('the warm white swatch is chosen by lights in the colour temperature mode at about 2700 K, and only then', () => {
+    const checked = (house: House) =>
+      (row(house) as {swatches: {key: string; kelvin?: number; checked: boolean}[]}).swatches
+        .filter(s => s.checked)
+        .map(s => s.key);
+    const white = (k: number) =>
+      free(['light.office_1', 'on', {color_mode: 'color_temp', color_temp_kelvin: k, hs_color: [29, 66]}]);
+    expect(checked(white(2700))).toEqual(['warmWhite']);
+    expect(checked(white(2750))).toEqual(['warmWhite']);
+    expect(checked(white(4000))).toEqual([]);
+    expect((row(free()) as {swatches: {kelvin?: number}[]}).swatches.map(s => s.kelvin)).toEqual([
+      2700,
+      ...Array<undefined>(7).fill(undefined),
+    ]);
   });
 
   test('the swatches are named in French', () => {
