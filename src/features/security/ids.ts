@@ -1,10 +1,11 @@
 // securityIds: the entity ids the Security pane and the Home security card read, so the store tells them only when one changes.
 // Pattern: the union of what the rules read (the cameras, their motion sensors, the door and motion sensors, their battery and
-// light siblings, the locks and their batteries, the garage doors and gates), with no id twice, after the store's per-element subscription (ADR 0012); it takes the store's public members.
+// light siblings, the alarms, the locks and their batteries, the garage doors and gates), with no id twice, after the store's per-element subscription (ADR 0012); it takes the store's public members.
 // Must not: read a state's value or the clock, import a feature or the shell, or name an entity id (the house does).
 import {registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {readSecurity} from './inputs.ts';
+import {alarmIds, readAlarms} from '../../devices/alarms.ts';
 import {coverIds, gatedCovers, readCovers} from '../../devices/covers.ts';
 import {lockIds, readLocks} from '../../devices/locks.ts';
 
@@ -15,6 +16,7 @@ export function securityIds({hass, names, config}: Pick<PanelStore, 'hass' | 'na
   const ids = [
     ...cameras.flatMap(camera => [camera.id, camera.motionId]),
     ...sensors.flatMap(sensor => [sensor.id, sensor.batteryId, sensor.illuminanceId]),
+    ...alarmIds(readAlarms(hass, config, names)),
     ...lockIds(readLocks(hass, config, names)),
     ...coverIds(gatedCovers(readCovers(hass, config, names))),
   ];

@@ -1,11 +1,12 @@
 // readLive: what the header's Status checks and live activities read of the house, composed from the providers.
 // Pattern: a composition of readers at one place (ADR 0025): powerNow, hiloRates, hiloChallenge, hiloGateway, hydroQuebec, heatPump,
-// warningCount, findCar and readCar, wallbox, doorMotionSensors, waterHeaterNow, infraAlerts and securityDigest;
+// warningCount, findCar and readCar, wallbox, doorMotionSensors, waterHeaterNow, infraAlerts and securityDigest, and the device layer's readAlarms;
 // this is the one file that knows which providers the header reads.
 // Must not: import a feature, word anything a person reads, read the clock (`now` is passed in), or touch the DOM or `hass`.
 import type {ResolvedConfig} from '../../core/config.ts';
 import type {HassEntities, Registries} from '../../core/hass.ts';
 import type {Names} from '../../core/i18n/names.ts';
+import {readAlarms, type AlarmInputs} from '../../devices/alarms.ts';
 import {doorMotionSensors, type SensorInputs} from '../../providers/door-motion.ts';
 import {warningCount} from '../../providers/environment-canada.ts';
 import {findCar, readCar, type CarInputs} from '../../providers/fordpass.ts';
@@ -53,7 +54,15 @@ export interface LiveInputs {
   infraAlerts: InfraAlertsInputs | null;
   /** The nightly security digest; null where the house has none. */
   securityDigest: SecurityDigestInputs | null;
+  /** The alarm panels (spec 31): one going off is the pill's first item. */
+  alarms: AlarmInputs[];
 }
+
+/** The alarm panels' states, found by their ids' domain without reading any other state. */
+const alarmStates = (states: HassEntities): HassEntities =>
+  Object.fromEntries(
+    Object.keys(states).flatMap(id => (id.startsWith('alarm_control_panel.') ? [[id, states[id]]] : [])),
+  );
 
 /** The inputs of the house at these states, at `now`. */
 export function readLive(
@@ -82,5 +91,7 @@ export function readLive(
     carBatteryKwh: config.car.battery_kwh || null,
     infraAlerts: infraAlerts(states, config),
     securityDigest: securityDigest(states, config),
+    // the alarm panels' states alone: the kinds' walk would read every entity, and the pill follows only what it reads (`liveIds`)
+    alarms: readAlarms({states: alarmStates(states), ...registries}, config, names),
   };
 }

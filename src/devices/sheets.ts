@@ -19,3 +19,5 @@ export const entityIdOf = (detail: unknown): string | undefined => {
 export const FAN_SHEET = 'devices.fan';
 /** A vacuum's sheet (its buttons and its fan speed), drawn by the Devices pane over the screen: its request says which vacuum (`{id}`). */
 export const VACUUM_SHEET = 'devices.vacuum';
+/** An alarm's sheet (its modes, Disarm and its keypad), drawn by the Security pane over the screen: its request says which alarm (`{id}`). */
+export const ALARM_SHEET = 'security.alarm';
