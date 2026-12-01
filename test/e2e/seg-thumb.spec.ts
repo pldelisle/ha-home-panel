@@ -295,7 +295,8 @@ for (const theme of ['light', 'dark'] as const) {
           };
           const style = getComputedStyle(host);
           const tone = rgb(style.getPropertyValue(t));
-          const base = rgb(style.getPropertyValue('--seg-thumb'));
+          // the colour under the wash: the thumb's background colour (its last layer)
+          const base = rgb(getComputedStyle(thumb).backgroundColor);
           const fg = rgb(getComputedStyle(root.querySelector('button[aria-checked="true"] b')!).color);
           const mix = base.map((c, i) => c * 0.45 + tone[i] * 0.55);
           const lum = (c: number[]) => {

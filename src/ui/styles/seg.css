@@ -133,7 +133,12 @@
   box-shadow: none;
 }
 /* the chosen words over a toned thumb (`.toned`): the wash at 55% darkens a light thumb and lightens a dark one, so the theme's text colour no longer holds 4.5:1 for
-   every tone; the dark ink of a lit badge (`--tile-ink`) in light and white (`--on-tint`) in dark do, for the panel's tones (`--c-ev`, `--c-heat`, heat and cool) in both themes (seg-thumb.spec.ts) */
+   every tone. In light the words take the dark ink of a lit badge (`--tile-ink`); in dark they are white (`--on-tint`) and the wash lies over the card's darker colour
+   instead of the thumb's, since over `--seg-thumb` white reads under 4.5:1 for the dark theme's cool blue. Both hold 4.5:1 for the panel's tones (`--c-ev`, `--c-heat`,
+   heat and cool) in both themes (seg-thumb.spec.ts). */
+.app[data-theme='dark']:not([data-design='material']) .seg.slides.toned > .thumb {
+  background: var(--hp-wash-layer), var(--card);
+}
 .app:not([data-design='material']) .seg.slides.toned button[aria-checked='true'] b {
   color: var(--tile-ink);
 }
