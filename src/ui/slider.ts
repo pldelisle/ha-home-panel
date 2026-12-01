@@ -73,8 +73,8 @@ export class HpSlider extends LitElement {
   declare tone: string | undefined;
   /** Values on the scale that get a small tick. */
   declare markers: number[] | undefined;
-  /** What a screen reader calls the slider (each knob's `aria-label`): the owner words it, since the slider knows no subject. */
-  declare label: string | undefined;
+  /** What a screen reader calls each knob (its `aria-label`): one name, or one per knob so the two of a range are told apart; the owner words it, since the slider knows no subject. */
+  declare label: string | string[] | undefined;
   /** What a screen reader reads for the value (`aria-valuetext`): one text, or one per knob. */
   declare valueText: string | string[] | undefined;
   declare detents: SliderDetents;
@@ -124,24 +124,24 @@ export class HpSlider extends LitElement {
     const span = fillSpan(knobs, range);
     const tones = tonesOf(this.tone);
     const two = knobs.length === 2;
-    const vars: Record<string, string> = {
-      '--s': String(span.start / 100),
-      '--e': String(span.end / 100),
-      '--hp-tone': tones[0] ?? 'var(--control-on)',
-    };
+    // the fill's ends sit on the well, so the fill and Material's rest beside it (slider.element.css) both read them
+    const ends = {'--s': String(span.start / 100), '--e': String(span.end / 100)};
+    const vars: Record<string, string> = {'--hp-tone': tones[0] ?? 'var(--control-on)'};
     if (tones.length > 1) {
       vars['--tone-a'] = tones[0];
       vars['--tone-b'] = tones[1];
     }
     const texts = typeof this.valueText === 'string' ? [this.valueText] : this.valueText;
+    const labels = typeof this.label === 'string' ? knobs.map(() => this.label as string) : this.label;
     return html`<div
       class="sl-rail ${this.sliding ? 'sliding' : ''}"
       @pointerdown=${this.onDown}
       @pointermove=${this.onMove}
       @pointerup=${this.onUp}
       @pointercancel=${this.onCancel}
+      @lostpointercapture=${this.onLost}
     >
-      <div class="well sink">
+      <div class="well sink" style=${styleMap(ends)}>
         <div
           class="sl-fill sink ${two ? 'range' : ''} ${tones.length > 1 ? 'two-tone' : ''}"
           style=${styleMap({...vars, '--hp-wash': '90%', '--hp-rim': '0'})}
@@ -157,7 +157,7 @@ export class HpSlider extends LitElement {
             role="slider"
             tabindex=${this.disabled ? -1 : 0}
             data-index=${index}
-            aria-label=${ifDefined(this.label)}
+            aria-label=${ifDefined(labels?.[index])}
             aria-orientation="horizontal"
             aria-valuemin=${two && index === 1 ? knobs[0] : this.min}
             aria-valuemax=${two && index === 0 ? knobs[1] : this.max}
@@ -238,15 +238,19 @@ export class HpSlider extends LitElement {
       from: [...this.knobs],
     };
     if (mouse) this.begin(e);
-    // a press on a knob focuses it as a click would; one on the rail puts the focus where the knob goes
-    this.renderRoot.querySelector<HTMLElement>(`.knob[data-index="${index}"]`)?.focus({preventScroll: true});
   };
+
+  /** A press on a knob focuses it as a click would; one on the rail puts the focus where the knob goes. A finger's press waits until it slides or taps, so a scroll moves no focus. */
+  private focusKnob(index: number): void {
+    this.renderRoot.querySelector<HTMLElement>(`.knob[data-index="${index}"]`)?.focus({preventScroll: true});
+  }
 
   /** A slide starts: the rail takes the pointer, the knob follows it (a press on the rail jumps there; one on a knob stays put). */
   private begin(e: PointerEvent): void {
     const grab = this.grab!;
     this.rail().setPointerCapture(e.pointerId);
     this.sliding = true;
+    this.focusKnob(grab.index);
     this.setKnob(grab.index, this.valueUnder(e.clientX, grab.offset));
   }
 
@@ -272,7 +276,10 @@ export class HpSlider extends LitElement {
     const grab = this.grab;
     if (!grab || e.pointerId !== grab.pointerId) return;
     // a finger that lifted before it moved is a tap: the knob goes there, as a mouse's press does
-    if (grab.phase === 'pressed') this.setKnob(grab.index, this.valueUnder(e.clientX, grab.offset));
+    if (grab.phase === 'pressed') {
+      this.focusKnob(grab.index);
+      this.setKnob(grab.index, this.valueUnder(e.clientX, grab.offset));
+    }
     this.finish(grab);
   };
 
@@ -285,6 +292,12 @@ export class HpSlider extends LitElement {
       return;
     }
     this.finish(grab);
+  };
+
+  // the capture went without a release or a cancel (the rail left the document, another element took it): the slide settles where the knob is
+  private readonly onLost = (e: PointerEvent): void => {
+    const grab = this.grab;
+    if (grab?.phase === 'sliding' && e.pointerId === grab.pointerId) this.finish(grab);
   };
 
   private finish(grab: Grab): void {

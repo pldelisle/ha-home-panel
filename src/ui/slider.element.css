@@ -1,7 +1,7 @@
 /*
  * <hp-slider>'s look (spec 43, docs/design.md "Controls"): a rail that is a `sink` well `--control-h` tall, a fill that is the glass recipe in the slider's tone (`--hp-tone`, `--hp-wash: 90%`,
  * no lift), markers, and one or two knobs of the shared shape. The rail keeps half a knob free at each end (`--kw` / 2, 14 px) so a knob at an end stays inside it; the fill bleeds under that
- * margin to the rounded ends. A knob is placed by `left`, so its `scale` (not `transform`) is free to grow it. Material draws its own slider: a thin track and a 4 by 44 handle.
+ * margin to the rounded ends. A knob is placed by `left`, so its `scale` (not `transform`) is free to grow it. Material draws its own slider: a 16 px track with a gap on each side of a 4 by 44 handle. Reduce Transparency makes the fill the opaque tone.
  */
 :host {
   display: block;
@@ -120,29 +120,58 @@
     transition: none;
   }
 }
-/* The Material slider (ADR 0037): a thin track in the outline-variant colour, the fill in the primary colour, and a 4 by 44 handle in the primary colour. The rail is 44 tall, the track 4 in its middle; the handle is
-   round-cornered and does not grow. */
+/* Under Reduce Transparency the fill is the tone itself, opaque, in place of the recipe's wash that fades to a third of it over the well. */
+@media (prefers-reduced-transparency: reduce) {
+  :host(:not([design='material'])) .sl-fill {
+    background: var(--hp-tone);
+  }
+  :host(:not([design='material'])) .sl-fill.two-tone {
+    background: linear-gradient(90deg, var(--tone-a), var(--tone-b));
+  }
+}
+/* The Material slider (ADR 0037, spec 43; the same look as the Settings slider's in settings.css): a 16 px track, the active part in `--md-primary` and the rest
+   in `--md-secondary-container`, a 4 by 44 pill handle in the primary colour with a 6 px gap on each side of it, and the markers as 4 px dots. The rail is
+   44 tall; the handle does not grow. The rest is the well's `::before` (after the handle) and `::after` (before the low handle of a range). */
 :host([design='material']) {
   --kw: 4px;
   --kh: 44px;
+  --gap: 6px;
 }
 :host([design='material']) .sl-rail .well {
-  inset: calc((var(--kh) - 4px) / 2) 0;
+  inset: calc((var(--kh) - 16px) / 2) 0;
   border-radius: var(--shape-pill);
-  background: var(--md-outline-variant, var(--md-surface-container-highest));
+  background: transparent;
   box-shadow: none;
+}
+:host([design='material']) .well::before,
+:host([design='material']) .well:has(.range)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--shape-pill);
+  background: var(--md-secondary-container);
+}
+:host([design='material']) .well::before {
+  left: calc(var(--e) * (100% - var(--kw)) + var(--kw) + var(--gap));
+  right: 0;
+}
+:host([design='material']) .well:has(.range)::after {
+  left: 0;
+  right: calc(100% - var(--s) * (100% - var(--kw)) + var(--gap));
 }
 :host([design='material']) .sl-rail .sl-fill {
+  border-radius: var(--shape-pill);
   background: var(--md-primary);
   box-shadow: none;
-  /* the track's ends are the rail's, and the handle is a thin bar: the fill runs to its centre */
-  right: calc((1 - var(--e)) * (100% - var(--kw)) + var(--kw) / 2);
+  /* the active part stops a gap short of the handle */
+  right: calc(100% - var(--e) * (100% - var(--kw)) + var(--gap));
 }
 :host([design='material']) .sl-rail .sl-fill.range {
-  left: calc(var(--s) * (100% - var(--kw)) + var(--kw) / 2);
+  left: calc(var(--s) * (100% - var(--kw)) + var(--kw) + var(--gap));
 }
 :host([design='material']) .knob {
-  border-radius: var(--shape-knob);
+  border-radius: var(--shape-pill);
   background: var(--md-primary);
   box-shadow: none;
 }
@@ -152,5 +181,22 @@
   scale: 1;
 }
 :host([design='material']) .mark {
-  background: var(--md-on-surface-variant, var(--fg2));
+  top: calc((var(--kh) - 4px) / 2);
+  left: calc(var(--f) * (100% - var(--kw)) + var(--kw) / 2 - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: var(--shape-pill);
+  background: var(--md-on-secondary-container, var(--fg2));
+}
+@media (prefers-reduced-motion: no-preference) {
+  :host([design='material']) .well::before,
+  :host([design='material']) .well::after {
+    transition:
+      left var(--motion-morph-ms) var(--motion-standard),
+      right var(--motion-morph-ms) var(--motion-standard);
+  }
+  :host([design='material']) .sl-rail.sliding .well::before,
+  :host([design='material']) .sl-rail.sliding .well::after {
+    transition: none;
+  }
 }

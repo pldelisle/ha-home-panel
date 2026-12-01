@@ -151,6 +151,40 @@ test.describe('the tablet', () => {
     expect(ours).toEqual([]);
   });
 
+  test('a range of two knobs names each one, and the keys keep the low knob a step below the high one', async ({
+    house,
+  }) => {
+    // the element the pod draws, on its own as a range, beside the panel
+    await house.tab('media');
+    await house.page.evaluate(() => {
+      const range = document.createElement('hp-slider') as HTMLElement & Record<string, unknown>;
+      range.value = [20, 60];
+      range.label = ['Lowest', 'Highest'];
+      range.valueText = ['20 degrees', '60 degrees'];
+      document.body.append(range);
+    });
+    const low = house.page.getByRole('slider', {name: 'Lowest', exact: true});
+    const high = house.page.getByRole('slider', {name: 'Highest', exact: true});
+    await expect(low).toHaveAttribute('aria-valuetext', '20 degrees');
+    await expect(high).toHaveAttribute('aria-valuenow', '60');
+    await low.press('End');
+    await expect(low).toHaveAttribute('aria-valuenow', '59');
+    await high.press('Home');
+    await expect(high).toHaveAttribute('aria-valuenow', '60');
+  });
+
+  test('under Reduce Transparency the fill is the opaque tone, not a wash that fades over the well', async ({
+    house,
+  }) => {
+    const cdp = await house.page.context().newCDPSession(house.page);
+    await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
+    await house.tab('media');
+    const fill = pod(house).locator('hp-slider .sl-fill');
+    await expect(fill).toHaveCSS('background-image', 'none');
+    await expect(fill).toHaveCSS('background-color', /^rgb\(\d+, \d+, \d+\)$/);
+    await cdp.detach();
+  });
+
   test('the slider has the − and + buttons at its ends, and the TV card has no grey placeholder', async ({house}) => {
     await house.tab('media');
     const box = house.root().locator('#pane-media hp-tv-box');
@@ -426,6 +460,67 @@ test.describe('the phone', () => {
   test('draws a tile per player, and leaves the box and the pods to the sheets', async ({house}) => {
     await expect(pane(house).locator('hp-media-tile')).toHaveCount(2);
     await expect(pane(house).locator('hp-tv-box, hp-speaker-pod')).toHaveCount(0);
+  });
+
+  // the speakers' sheet holds <hp-slider>; a finger on it sends real touch events (CDP, as a device sends them), which the browser may take as a pan
+  test.describe('with a finger on the sheet’s volume slider', () => {
+    test.use({hasTouch: true});
+
+    const sheetSlider = (house: House) => sheet(house).getByRole('slider', {name: 'Living room volume'});
+    const touchDrag = async (house: House, x: number, y: number, dx: number, dy: number) => {
+      const cdp = await house.page.context().newCDPSession(house.page);
+      const send = (type: string, px?: number, py?: number) =>
+        cdp.send('Input.dispatchTouchEvent', {type, touchPoints: px === undefined ? [] : [{x: px, y: py!}]});
+      await send('touchStart', x, y);
+      for (let i = 1; i <= 12; i++) await send('touchMove', x + (dx * i) / 12, y + (dy * i) / 12);
+      await send('touchEnd');
+      await cdp.detach();
+    };
+
+    test.beforeEach(async ({house}) => {
+      await tile(house, 'Living room')
+        .getByRole('button', {name: /Living room/})
+        .press('Enter');
+      await expect(sheetSlider(house)).toHaveAttribute('aria-valuenow', '35');
+      // a sheet taller than the screen, so a vertical move has somewhere to scroll
+      await sheet(house).evaluate(el => {
+        const tall = document.createElement('div');
+        tall.style.height = '1200px';
+        el.append(tall);
+      });
+    });
+
+    test('a vertical move that starts on the rail scrolls the sheet, and the volume stays where it was', async ({
+      house,
+    }) => {
+      const scroller = sheet(house).locator('.panel');
+      expect(await scroller.evaluate(el => el.scrollTop)).toBe(0);
+      const rail = (await sheet(house).locator('hp-slider .sl-rail').boundingBox())!;
+      // a finger that goes up 200 px, with a few pixels of drift to the side
+      await touchDrag(house, rail.x + rail.width * 0.8, rail.y + rail.height / 2, 6, -200);
+      await expect.poll(() => scroller.evaluate(el => el.scrollTop)).toBeGreaterThan(50);
+      await expect(sheetSlider(house)).toHaveAttribute('aria-valuenow', '35');
+      await house.page.waitForTimeout(600);
+      expect(calls(house, 'media_player.volume_set'), 'a scroll sets nothing').toHaveLength(0);
+    });
+
+    test('a sideways move on the rail slides the knob and sends one volume_set', async ({house}) => {
+      const rail = (await sheet(house).locator('hp-slider .sl-rail').boundingBox())!;
+      const y = rail.y + rail.height / 2;
+      await touchDrag(house, rail.x + 14 + 0.35 * (rail.width - 28), y, 0.4 * (rail.width - 28), 0);
+      await expect(sheetSlider(house)).toHaveAttribute('aria-valuenow', '75');
+      expect(
+        await sheet(house)
+          .locator('.panel')
+          .evaluate(el => el.scrollTop),
+        'no scroll',
+      ).toBe(0);
+      await expectCall(
+        house,
+        /^media_player\.volume_set \{"entity_id":"media_player\.living_room_speaker","volume_level":0\.75\}$/,
+      );
+      expect(calls(house, 'media_player.volume_set'), 'one call for the slide').toHaveLength(1);
+    });
   });
 });
 
