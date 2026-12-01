@@ -1,29 +1,10 @@
 /*
- * The rules every device sheet shares: the row of actions, the sliders and the footnote line (a battery).
+ * The rules every device sheet shares: the row of actions (glass buttons, `.btn-clear` from the kit's button.css), the rows that hold a slider or a segmented control, and the footnote line (a battery).
  */
 .dacts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 10px;
-}
-.dact {
-  min-height: 48px;
-  padding: 10px 14px;
-  border: 0;
-  border-radius: var(--shape-card-compact);
-  background: var(--tile-off);
-  color: var(--fg);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.dact:disabled {
-  color: var(--fg3);
-  cursor: default;
-}
-.dact:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: 2px;
 }
 .dnote {
   margin: 14px 2px 0;
@@ -41,12 +22,4 @@
 .dslide span {
   display: flex;
   justify-content: space-between;
-}
-.dslide input {
-  width: 100%;
-  accent-color: var(--m-blue);
-}
-.dslide input:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: 2px;
 }

@@ -53,8 +53,12 @@ test('the fan’s sheet: the switch, the speed, a preset, the oscillation and th
 }) => {
   await openRoom(house, 'bedroom');
   await tile(house, FAN).locator('button.details').click();
-  await expect(sheet(house).locator('[data-slider="speed"] input')).toHaveValue('60');
-  await sheet(house).locator('[data-slider="speed"] input').fill('40');
+  const speed = sheet(house).getByRole('slider', {name: 'Speed'});
+  await expect(speed).toHaveAttribute('aria-valuenow', '60');
+  await expect(speed).toHaveAttribute('aria-valuetext', '60 %');
+  await speed.focus();
+  await house.page.keyboard.press('ArrowLeft'); // a step of the fan's own, 20
+  await expect(speed).toHaveAttribute('aria-valuenow', '40');
   await expectCall(house, /^fan\.set_percentage \{"entity_id":"fan\.bedroom_ceiling_fan","percentage":40\}$/);
   await sheet(house).locator('[data-control="preset"]').getByRole('radio', {name: 'Sleep'}).click();
   await expectCall(house, /^fan\.set_preset_mode \{"entity_id":"fan\.bedroom_ceiling_fan","preset_mode":"sleep"\}$/);

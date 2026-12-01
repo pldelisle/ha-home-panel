@@ -1,6 +1,6 @@
 // <hp-fan-sheet>: one fan's sheet: its switch, the speed slider, the presets, oscillation and direction, each only when the fan has it.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `fanSheet`, the pure view; the device layer's `DeviceAsker` runs the commands and holds
-// the asked-for values (ADR 0023). The kit's `<hp-switch-row>` and `<hp-seg>` are the controls.
+// the asked-for values (ADR 0023). The kit's `<hp-switch-row>`, `<hp-slider>` (which sends on `slider-change`, ticking at the fan's own steps) and `<hp-seg>` are the controls.
 // It listens to its fan itself, since it is open over any tab while the pane behind it is paused, and exists only while it is open.
 // Must not: read an entity but through `readFans`, or open or close a sheet itself.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
@@ -18,6 +18,8 @@ import type {SwitchChangeDetail} from '../ui/switch.ts';
 import '../ui/seg.ts'; // defines <hp-seg>
 import '../ui/sheet.ts'; // defines <hp-sheet>
 import '../ui/switch-row.ts'; // defines <hp-switch-row>
+import type {SliderDetail} from '../ui/slider.ts';
+import '../ui/slider.ts'; // defines <hp-slider>
 import {common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 
@@ -76,20 +78,19 @@ export class FanSheet extends LitElement {
       ></hp-switch-row>
       ${
         view.speed
-          ? html`<label class="dslide" data-slider="speed"
-              ><span>${view.speed.label}<b>${view.speed.value} %</b></span
-              ><input
-                type="range"
-                min="0"
-                max="100"
-                step=${view.speed.step}
-                .value=${String(view.speed.value)}
+          ? html`<div class="dslide" data-slider="speed">
+              <span>${view.speed.label}<b>${view.speed.value} %</b></span>
+              <hp-slider
+                .value=${view.speed.value}
+                .step=${view.speed.step}
+                .detents=${view.speed.detents}
+                .label=${view.speed.label}
+                .valueText=${`${view.speed.value} %`}
                 ?disabled=${!view.enabled}
-                @change=${(e: Event) =>
-                  this.runner.send(
-                    fanCommands.setPercentage(fan.id, snapSpeed(fan, Number((e.target as HTMLInputElement).value))),
-                  )}
-            /></label>`
+                @slider-change=${(e: CustomEvent<SliderDetail>) =>
+                  this.runner.send(fanCommands.setPercentage(fan.id, snapSpeed(fan, Number(e.detail.value))))}
+              ></hp-slider>
+            </div>`
           : nothing
       }
       ${

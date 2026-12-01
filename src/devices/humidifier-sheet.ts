@@ -1,6 +1,6 @@
 // <hp-humidifier-sheet>: one humidifier's sheet: its switch, the target humidity within its limits and its modes, each only when it has them.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `humidifierSheet`, the pure view; the device layer's `DeviceAsker` runs the commands and
-// holds the asked-for values (ADR 0023). The kit's `<hp-switch-row>` and `<hp-seg>` are the controls.
+// holds the asked-for values (ADR 0023). The kit's `<hp-switch-row>`, `<hp-slider>` (which sends on `slider-change`, the room's humidity as its marker) and `<hp-seg>` are the controls.
 // It listens to its humidifier itself, since it is open over any tab while the pane behind it is paused, and exists only while it is open.
 // Must not: read an entity but through `readHumidifiers`, or open or close a sheet itself.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
@@ -18,8 +18,13 @@ import type {SwitchChangeDetail} from '../ui/switch.ts';
 import '../ui/seg.ts'; // defines <hp-seg>
 import '../ui/sheet.ts'; // defines <hp-sheet>
 import '../ui/switch-row.ts'; // defines <hp-switch-row>
+import type {SliderDetail} from '../ui/slider.ts';
+import '../ui/slider.ts'; // defines <hp-slider>
 import {common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
+
+/** The slider ticks under a finger every ten percent of humidity, and at each end. */
+const HUMIDITY_DETENT = 10;
 
 export class HumidifierSheet extends LitElement {
   static override properties = {humidifierId: {}};
@@ -77,23 +82,23 @@ export class HumidifierSheet extends LitElement {
       ></hp-switch-row>
       ${
         view.target
-          ? html`<label class="dslide" data-slider="target"
-              ><span>${view.target.label}<b>${view.target.text}</b></span
-              ><input
-                type="range"
-                min=${view.target.min}
-                max=${view.target.max}
-                step="1"
-                .value=${String(view.target.value)}
+          ? html`<div class="dslide" data-slider="target">
+              <span>${view.target.label}<b>${view.target.text}</b></span>
+              <hp-slider
+                .value=${view.target.value}
+                .min=${view.target.min}
+                .max=${view.target.max}
+                .detents=${HUMIDITY_DETENT}
+                .markers=${view.target.marker === null ? [] : [view.target.marker]}
+                .label=${view.target.label}
+                .valueText=${view.target.text}
                 ?disabled=${!view.enabled}
-                @change=${(e: Event) =>
+                @slider-change=${(e: CustomEvent<SliderDetail>) =>
                   this.runner.send(
-                    humidifierCommands.setHumidity(
-                      humidifier.id,
-                      snapTarget(humidifier, Number((e.target as HTMLInputElement).value)),
-                    ),
+                    humidifierCommands.setHumidity(humidifier.id, snapTarget(humidifier, Number(e.detail.value))),
                   )}
-            /></label>`
+              ></hp-slider>
+            </div>`
           : nothing
       }
       ${

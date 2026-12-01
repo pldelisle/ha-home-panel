@@ -18,7 +18,7 @@ import {SheetDismissEvent} from '../ui/events.ts';
 import type {SegChangeDetail} from '../ui/seg.ts';
 import '../ui/seg.ts'; // defines <hp-seg>
 import '../ui/sheet.ts'; // defines <hp-sheet>
-import {common} from '../ui/styles/index.ts';
+import {button, common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 
 const COMMAND: Record<VacuumAction, (id: string) => ReturnType<typeof vacuumCommands.start>> = {
@@ -33,7 +33,7 @@ export class VacuumSheet extends LitElement {
   /** Which vacuum: the id the tile asked for, bound by the pane from the sheet host's detail. */
   declare vacuumId: string | undefined;
 
-  static override styles = [common, unsafeCSS(forShadow(sheetCss)), unsafeCSS(forShadow(own))];
+  static override styles = [common, button, unsafeCSS(forShadow(sheetCss)), unsafeCSS(forShadow(own))];
 
   private readonly storeController = new StoreController(this, {
     ids: store => {
@@ -79,7 +79,7 @@ export class VacuumSheet extends LitElement {
           a =>
             html`<button
               type="button"
-              class="dact"
+              class="btn-clear"
               data-action=${a.action}
               ?disabled=${!a.enabled}
               @click=${() => this.runner.send(COMMAND[a.action](vacuum.id))}

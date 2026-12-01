@@ -14,7 +14,7 @@ import type {PanelStore} from '../core/store.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {SheetDismissEvent} from '../ui/events.ts';
 import '../ui/sheet.ts'; // defines <hp-sheet>
-import {common} from '../ui/styles/index.ts';
+import {button, common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 
 export class LockSheet extends LitElement {
@@ -24,6 +24,7 @@ export class LockSheet extends LitElement {
 
   static override styles = [
     common,
+    button,
     unsafeCSS(forShadow(askCss)),
     unsafeCSS(forShadow(sheetCss)),
     unsafeCSS(forShadow(own)),
@@ -74,7 +75,7 @@ export class LockSheet extends LitElement {
             a =>
               html`<button
                 type="button"
-                class="dact"
+                class="btn-clear"
                 data-action=${a.action}
                 ?disabled=${!a.enabled}
                 @click=${() => this.asker.act(lock, a.action)}
