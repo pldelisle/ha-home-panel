@@ -5,16 +5,20 @@
 // Under Material a group of more than five options is Material's overflow (ADR 0037, #481): the first four are the connected group and a fifth, "More", opens a native popover menu of
 // `menuitemradio`s with the rest; `seg-overflow.ts` decides the split. The radio group keeps its one tab stop and its arrows across every option (one that lands in the overflow chooses it
 // and the More button shows it), and the menu opens from More on Enter, Space or ArrowDown. Liquid Glass keeps the one row.
-// Must not: keep the choice itself (its owner holds `value`), know what an option stands for, or send a command.
+// Under Liquid Glass the track is a well (`sink`) and the chosen option is one raised thumb, an element of its own that `SlidingThumb` places over the option and slides to the next one,
+// tinted by the optional `tone`; a change the person makes asks for a `selection` haptic once. Must not: keep the choice itself (its owner holds `value`), know what an option stands for, or send a command.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
+import {classMap} from 'lit/directives/class-map.js';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
+import {SlidingThumb} from './controllers/sliding-thumb.ts';
+import {haptic} from './haptics.ts';
 import {ico} from './icons.ts';
 import {PopoverMenuController} from './popover-menu.ts';
 import {moveTo, tabStop} from './seg-keys.ts';
 import {splitGroup} from './seg-overflow.ts';
 import segOwn from './seg.element.css?inline';
-import {common, seg} from './styles/index.ts';
+import {common, glass, seg} from './styles/index.ts';
 import {forShadow} from './styles/host.ts';
 
 /** One option: the value it chooses, its word, a smaller word under it, and whether it can be chosen. */
@@ -41,6 +45,7 @@ export class HpSeg extends LitElement {
     label: {},
     moreLabel: {},
     selectedText: {attribute: false},
+    tone: {},
     disabled: {type: Boolean, reflect: true},
     open: {state: true},
   };
@@ -54,16 +59,25 @@ export class HpSeg extends LitElement {
   declare moreLabel: string | undefined;
   /** What a screen reader hears for the chosen option when it is behind More (`Selected: Auto`), where there is no checked radio to say it: the owner words it from the option's label. */
   declare selectedText: ((option: string) => string) | undefined;
+  /** A CSS colour that tints the chosen option's thumb with the glass wash; none, the thumb is the neutral raised glass. */
+  declare tone: string | undefined;
   /** The whole group is read-only: no option can be chosen, and the unchosen ones are muted. */
   declare disabled: boolean;
   /** The overflow menu is showing (the popover's own state, mirrored for `aria-expanded`). */
   declare open: boolean;
 
   // The kit's `.seg` rules, adopted whole; the element's own, its `:host` and the read-only look, are in seg.element.css.
-  static override styles = [common, seg, unsafeCSS(forShadow(segOwn))];
+  static override styles = [common, glass, seg, unsafeCSS(forShadow(segOwn))];
 
   // `glass` comes from the shell as a host attribute the kit's rules test; the design it holds says whether a long group overflows
   private readonly appearance = new AppearanceConsumer(this);
+  // keeps the thumb over the chosen option (Liquid Glass; Material draws no thumb and its connected group is unchanged)
+  private readonly thumb = new SlidingThumb(this, () => {
+    const group = this.renderRoot.querySelector<HTMLElement>('.seg');
+    const thumb = group?.querySelector<HTMLElement>(':scope > .thumb');
+    if (!group || !thumb) return null;
+    return {group, thumb, chosen: group.querySelector<HTMLElement>(':scope > button[aria-checked="true"]')};
+  });
   // the overflow menu's place, its focus and its keys, the kit's (`popover-menu.ts`); the chosen item (else the first) takes the focus when it opens
   private readonly menus = new PopoverMenuController(this, {
     anchorOf: () => this.moreButton,
@@ -82,6 +96,7 @@ export class HpSeg extends LitElement {
     this.label = undefined;
     this.moreLabel = undefined;
     this.selectedText = undefined;
+    this.tone = undefined;
     this.disabled = false;
     this.open = false;
   }
@@ -96,14 +111,17 @@ export class HpSeg extends LitElement {
     const checked = this.checkedIndex;
     const stop = tabStop(this.options.map((option, index) => ({...option, checked: index === checked})));
     const {shown, more} = this.split;
+    const material = this.appearance.value?.design === 'material';
+    const tone = this.tone?.trim();
     return html`<div
-        class="seg"
+        class=${classMap({seg: true, sink: !material, slides: !material, toned: !material && !!tone})}
         part="group"
         role="radiogroup"
         aria-label=${this.label ?? nothing}
         aria-disabled=${disabled ? 'true' : 'false'}
         @keydown=${this.onKey}
       >
+        <span class="thumb" aria-hidden="true" style=${tone ? `--hp-tone: ${tone}; --hp-wash: 55%` : nothing}></span>
         ${repeat(
           shown,
           ({value}) => value,
@@ -204,6 +222,7 @@ export class HpSeg extends LitElement {
   // a tap says its option, even the one already chosen: the owner may send the value again, as the legacy buttons did
   private choose(value: string): void {
     if (this.disabled) return;
+    if (value !== this.value) haptic('selection');
     this.dispatchEvent(new CustomEvent<SegChangeDetail>('change', {detail: {value}}));
   }
 

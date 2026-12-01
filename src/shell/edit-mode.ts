@@ -5,7 +5,11 @@
 // Must not: touch the DOM beyond its listeners, know what the shell draws, save a layout (it only keeps what the page says it saved), or decide whether a hold may enter (the owner sends `hold` only for an admin on an arrangeable page).
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
 import type {LayoutSnapshot} from '../core/arrange.ts';
+import type {DockSnapshot} from './dock.ts';
 import {UndoStack} from './undo-stack.ts';
+
+/** What Undo can give back: a saved layout of a page, or the saved dock. */
+export type UndoEntry = LayoutSnapshot | DockSnapshot;
 
 export type EditState = 'viewing' | 'editing' | 'dragging';
 
@@ -93,7 +97,7 @@ export type EditModeHost = ReactiveControllerHost & {readonly renderRoot: EventT
 export class EditMode implements ReactiveController {
   private current: EditState = 'viewing';
   private timer: unknown;
-  private readonly undoStack = new UndoStack<LayoutSnapshot>();
+  private readonly undoStack = new UndoStack<UndoEntry>();
   private readonly timers: Timers;
 
   constructor(
@@ -119,26 +123,26 @@ export class EditMode implements ReactiveController {
   }
 
   /** The newest change that can be taken back, left in place. */
-  peekUndo(): LayoutSnapshot | undefined {
+  peekUndo(): UndoEntry | undefined {
     return this.undoStack.peek();
   }
 
   /** A change was saved: `before` is what was saved before it. Nothing is kept while the page is not being edited. */
-  record(before: LayoutSnapshot): void {
+  record(before: UndoEntry): void {
     if (!this.editing) return;
     this.undoStack.push(before);
     this.host.requestUpdate();
   }
 
   /** The newest change to take back, off the stack; undefined when none. The owner saves it, and `putBack` returns it if the save was refused. */
-  takeUndo(): LayoutSnapshot | undefined {
+  takeUndo(): UndoEntry | undefined {
     const entry = this.undoStack.pop();
     this.host.requestUpdate();
     return entry;
   }
 
   /** An entry `takeUndo` gave that could not be saved goes back on top; once edit mode has ended nothing is kept. */
-  putBack(entry: LayoutSnapshot): void {
+  putBack(entry: UndoEntry): void {
     if (!this.editing) return;
     this.undoStack.push(entry);
     this.host.requestUpdate();

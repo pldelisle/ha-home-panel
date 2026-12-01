@@ -1,7 +1,7 @@
 // The registry of the panel's subjects, in rail order: the rail, the dock, the phone's bar and the panes are drawn from it (Devices has a tab only while some device has no other home: its `available` says when).
 // Pattern: registry (Fowler, Patterns of Enterprise Application Architecture, Registry) of plug-ins (Plugin): adding a
 // subject is one folder and one line here; every subject is a feature's own descriptor since the Automations move (#273).
-// The dock (ADR 0043) is a third drawing of the same rows, in the same order: Home first.
+// The dock (ADR 0043) is a third drawing of the same rows, in the same order: Home first. A house that arranges its dock saves an order and hides sections over this one (`dockRows`, dock.ts).
 // Must not: hold state, or list a subject twice.
 import type {FeatureDescriptor, FeatureKey} from '../ui/feature.ts';
 import {airFeature} from '../features/air/index.ts';
@@ -30,8 +30,14 @@ export const FEATURES: readonly FeatureDescriptor[] = [
   automationsFeature,
 ];
 
-/** The sections the phone's bar does not hold, which its More sheet lists, in rail order. */
+/** The sections the phone's bar holds by default and does not: what a house that has not arranged its dock sees under More, in rail order. */
 export const UNDER_MORE: readonly FeatureDescriptor[] = FEATURES.filter(f => !f.phoneBar);
+
+/**
+ * The registry in the order a phone starts from when the house has not arranged its dock: the bar's four sections, then what sits under More, each group in rail order. The tablet's dock starts from `FEATURES`.
+ * A saved order replaces either (`dockRows`).
+ */
+export const PHONE_ORDER: readonly FeatureDescriptor[] = [...FEATURES.filter(f => f.phoneBar), ...UNDER_MORE];
 
 export const isFeatureKey = (value: string): value is FeatureKey => FEATURES.some(f => f.key === value);
 
