@@ -21,6 +21,7 @@ import {createStatisticsCache, STATISTICS_TTL_MS} from '../core/statistics-cache
 import type {ForecastEntry} from '../core/ha.ts';
 import {createStore} from '../core/store.ts';
 import {archiveHouse, createClimateArchive, jsonFetcher} from '../providers/climate-archive.ts';
+import {InlineSizeController} from '../ui/controllers/inline-size.ts';
 import {MediaQueryController} from '../ui/controllers/media-query.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {
@@ -76,6 +77,10 @@ interface PanelInfo {
 
 // The phone's shape: the bar at the bottom, one column. The stylesheet's `.cp` rules are written for the same width.
 const PHONE = '(max-width:599px)';
+// The wide layout (spec 40, "The wide layout and the swipe"): the panel itself is this wide, whatever the window, as Home Assistant's sidebar may be open.
+const WIDE_PX = 1500;
+// ... and it stays wide until the panel is narrower than this, so a width at the line does not flip the layout back and forth.
+const WIDE_LEAVE_PX = 1480;
 // The device's own appearance: dark, and less transparency. The theme follows the first on auto; the glass lens yields to the second.
 const DARK = '(prefers-color-scheme: dark)';
 const REDUCED_TRANSPARENCY = '(prefers-reduced-transparency: reduce)';
@@ -231,6 +236,7 @@ export class HomePanel extends LitElement {
     store: this.store,
     settings: this.settings,
     compact: this.phone,
+    wide: new InlineSizeController(this, WIDE_PX, WIDE_LEAVE_PX),
     dark: new MediaQueryController(this, DARK),
     reducedTransparency: new MediaQueryController(this, REDUCED_TRANSPARENCY),
     moreContrast: new MediaQueryController(this, MORE_CONTRAST),
@@ -735,6 +741,7 @@ export class HomePanel extends LitElement {
       class="app ${classMap({
         narrow: this.narrow,
         cp: this.compact,
+        wide: a.wide,
         tabsv: true,
         idle: this.idleState === 'idle',
         editing: this.editing,

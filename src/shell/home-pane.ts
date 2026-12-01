@@ -24,6 +24,7 @@ import paneCss from './home-pane.css?inline';
 import {rejectionReason, type PanelApi} from '../core/api.ts';
 import {
   keepingSaved,
+  layoutClass,
   materialise,
   nextSize,
   pickSaved,
@@ -130,6 +131,8 @@ export class HomePane extends LitElement {
   private grabbed: string | undefined;
   // where each item stood before an action that reflows the grid (a resize, a move from the menu), and until when the slide may still start: the grid reflows on the next draw
   private flipFrom: {boxes: Map<string, Box>; until: number} | null = null;
+  // the layout class the page had when editing began, kept until it ends
+  private editedClass: LayoutClass | undefined;
 
   constructor() {
     super();
@@ -166,6 +169,9 @@ export class HomePane extends LitElement {
   }
 
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
+    // the class is taken as editing begins and let go as it ends, when it is read again
+    if (changed.has('editing')) this.editedClass = undefined;
+    if (changed.has('editing') && this.editing) this.editedClass = this.layoutClass;
     if (changed.has('active')) {
       if (this.active) this.roomsController.resume();
       else this.roomsController.pause();
@@ -197,9 +203,9 @@ export class HomePane extends LitElement {
     return new Map(views.map(view => [view.areaId, view]));
   }
 
-  /** The layout class of this screen: a phone's, else a tablet's (the wide one comes with the wide layout). */
+  /** The layout class of this screen: a phone's, a tablet's or, from 1500 px of the panel, a wide screen's; fixed for as long as the page is edited, so a resize never changes what is being arranged. */
   private get layoutClass(): LayoutClass {
-    return this.compact ? 'phone' : 'tablet';
+    return this.editedClass ?? layoutClass({compact: this.compact, wide: this.appearance.value?.wide ?? false});
   }
 
   // What the page shows: today's status view, with the house's saved layout on top of it.
@@ -207,7 +213,7 @@ export class HomePane extends LitElement {
     const absent = new Set(['card:stack'].filter(key => this.context.empty(key)));
     const defaults = homeDefaults(env, cls, absent);
     const known = itemKnown(env, cls);
-    const saved = pickSaved(this.systemData.parsed.layouts?.home, cls);
+    const saved = pickSaved(this.systemData.parsed.layouts?.home, cls, defaults);
     return {defaults, known, saved, items: resolveLayout(defaults, saved, known)};
   }
 
