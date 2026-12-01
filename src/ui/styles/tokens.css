@@ -702,8 +702,9 @@
 }
 /* The dock (spec 30 ticket A8, ADR 0043, src/shell/frame/dock.css): every design but Material draws its navigation as a floating pill of round icon buttons, 64 px high
    on a tablet and 62 px on a phone, its buttons 50 px, the open one with the selection fill, the one blue on its icon and a glow. The sizes follow the text size
-   (`--tx`, up to one and a half times: the dock is a row of touch targets, not a line of text). The tablet's dock is as wide as eight buttons and half of a ninth at most and scrolls sideways past them, the half showing that there is more
-   (`--dock-max`); the phone's runs across the screen. `--dock-clear` is what every pane leaves under its content: the dock, the space under it, a little air and the safe area. */
+   (`--tx`, up to one and a half times: the dock is a row of touch targets, not a line of text). The tablet's dock is as wide as its buttons, up to the screen less
+   `--dock-side` on each side, and scrolls sideways only past that; the phone's runs across the screen. `--dock-edge` is the scroll edge under it: the band in which
+   what scrolls behind the dock fades out (the pill, the space under it, as much again above it and the safe area). `--dock-clear` is what every pane leaves under its content: the dock, the space under it, a little air and the safe area. */
 .app {
   --dock-scale: min(var(--tx, 1), 1.5);
   --dock-h: calc(64px * var(--dock-scale));
@@ -713,8 +714,8 @@
   --dock-pad: calc((var(--dock-h) - var(--dock-btn)) / 2);
   --dock-bottom: 20px;
   --dock-side: 20px;
-  --dock-max: calc(var(--dock-pad) + 8 * (var(--dock-btn) + var(--dock-gap)) + var(--dock-btn) / 2);
   --dock-clear: calc(var(--dock-h) + var(--dock-bottom) + 24px + env(safe-area-inset-bottom, 0px));
+  --dock-edge: calc(var(--dock-h) + 2 * var(--dock-bottom) + 24px + env(safe-area-inset-bottom, 0px));
   --dock-glow: 0 0 18px rgba(80, 140, 230, 0.45);
 }
 .app.cp {
