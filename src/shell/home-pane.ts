@@ -7,7 +7,9 @@
 // an entity but through `weatherCardLabelIds` and the room cards' views, word anything (the cards and the readers do), or hold logic beyond placing them and that load.
 // Home is arrangeable (spec 40, #694): with a layout saved for the house (`layouts.home.<class>` of the system data, ADR 0046) the items are `resolveLayout`'s, and while the shell says `editing` an item
 // is lifted by the kit's `DragReorderController` and a drop is saved through `SystemDataController` (a refusal puts the old order back and toasts). The items' own taps are stopped and their content is `inert`; the shell owns the
-// edit state and the words a screen reader hears. `heading:rooms` is not an item: it is drawn ahead of the first room card, so it follows that card wherever the drag puts it, and it is not a drag unit itself.
+// edit state and the words a screen reader hears.
+// Each item also wears, in edit mode, one overlay of controls (`<hp-item-controls>`, a child of the grid that is no item): the size handle (a tap goes to the next size the kind allows, `nextSize`) and the menu (Move earlier,
+// Move later, a size, and Remove, which the page does not offer yet). Both save as a drop does and say what they did; the grid reflows with a short slide of each item from where it was (none under Reduce Motion). `heading:rooms` is not an item: it is drawn ahead of the first room card, so it follows that card wherever the drag puts it, and it is not a drag unit itself.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
@@ -24,11 +26,14 @@ import {
   keepingSaved,
   layoutClass,
   materialise,
+  nextSize,
   pickSaved,
+  resize,
   resolveLayout,
   type Item,
   type LayoutClass,
   type SavedLayout,
+  type Size,
 } from '../core/layout.ts';
 import {SYSTEM_DATA_KEY, withLayout} from '../core/system-data.ts';
 import type {StatisticsCache} from '../core/statistics-cache.ts';
@@ -37,12 +42,14 @@ import {climateIds} from '../features/climate/index.ts';
 import {lightIds} from '../features/lights/index.ts';
 import {blindIds} from '../providers/blinds.ts';
 import {weatherCardLabelIds} from '../features/weather/index.ts';
-import {DragReorderController} from '../ui/controllers/drag-reorder.ts';
+import {DragReorderController, moveBy} from '../ui/controllers/drag-reorder.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {SystemDataController} from '../ui/controllers/system-data.ts';
 import {TickController} from '../ui/controllers/tick.ts';
 import {apiContext, appearanceContext, statisticsCacheContext} from '../ui/contexts.ts';
-import {ToastEvent} from '../ui/events.ts';
+import {ToastEvent, type ItemControlEvent} from '../ui/events.ts';
+import '../ui/item-controls.ts'; // defines <hp-item-controls>
+import type {ItemControl, ItemControlLabels} from '../ui/item-controls.ts';
 import '../ui/page-grid.ts'; // defines <hp-page-grid>
 import type {FeatureEnv} from '../ui/feature.ts';
 
@@ -53,6 +60,18 @@ export const homePaneStyles = unsafeCSS(paneCss);
 /** How long Home waits for the saved layout before it draws the default one. */
 const SETTLE_MS = 500;
 const HEADING_KEY = 'heading:rooms';
+/** A reflow slides each item from where it was for this long; the slide waits at most as long again for the layout to change. */
+const FLIP_MS = 240;
+const FLIP_WAIT_MS = 1_000;
+
+/** An item's box in the grid, in pixels, as the layout has it (a wobble or a slide does not move it). */
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const boxOf = (el: HTMLElement): Box => ({x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight});
 
 export class HomePane extends LitElement {
   static override properties = {
@@ -110,6 +129,8 @@ export class HomePane extends LitElement {
   private readonly inerted = new WeakSet<Element>();
   // the item the hand is on: the one lifted by a finger, or the one an arrow key was pressed on
   private grabbed: string | undefined;
+  // where each item stood before an action that reflows the grid (a resize, a move from the menu), and until when the slide may still start: the grid reflows on the next draw
+  private flipFrom: {boxes: Map<string, Box>; until: number} | null = null;
   // the layout class the page had when editing began, kept until it ends
   private editedClass: LayoutClass | undefined;
 
@@ -227,6 +248,17 @@ export class HomePane extends LitElement {
 
   // ---- edit mode ----
 
+  // The controls of every item, one overlay over the grid, while the page is edited; it steps aside while a finger holds an item.
+  private renderControls(env: FeatureEnv) {
+    if (!this.editing) return nothing;
+    return html`<hp-item-controls
+      .items=${this.controlsOf(env)}
+      .labels=${this.controlLabels}
+      ?hidden=${this.reorder.lifted !== null}
+      @item-control=${this.onItemControl}
+    ></hp-item-controls>`;
+  }
+
   // The key of a child of the grid that is an item a drag may lift: not the Rooms title, not a card that is hidden for having nothing to say.
   private unitKey(unit: HTMLElement): string | undefined {
     const key = unit.dataset.key;
@@ -274,6 +306,116 @@ export class HomePane extends LitElement {
     );
   }
 
+  // ---- sizes and the menu ----
+
+  // The overlay's items: each one of the layout, with its names, its size and the sizes its kind allows. Which of them are drawn, and so whether one can go earlier or later, the overlay sees for itself.
+  private controlsOf(env: FeatureEnv): ItemControl[] {
+    const {t} = this.storeController.store;
+    return this.layoutOf(env, this.layoutClass).items.map(item => {
+      const name = itemName(item.key, env);
+      return {
+        key: item.key,
+        menuLabel: t('arrange.itemMenu', {name}),
+        resizeLabel: t('arrange.resize', {name, size: t(`arrange.size.${item.size}`)}),
+        size: item.size,
+        sizes: itemKind(item.key, env)?.sizes ?? [item.size],
+        canRemove: false,
+      };
+    });
+  }
+
+  private get controlLabels(): ItemControlLabels {
+    const {t} = this.storeController.store;
+    return {
+      earlier: t('arrange.moveEarlier'),
+      later: t('arrange.moveLater'),
+      remove: t('arrange.menu.remove'),
+      sizes: {s: t('arrange.size.s'), w: t('arrange.size.w'), l: t('arrange.size.l'), row: t('arrange.size.row')},
+    };
+  }
+
+  // A press on an item's controls: a move of one place (the menu's), or a size (the handle's, the next one; the menu's, the one chosen).
+  private readonly onItemControl = (e: ItemControlEvent): void => {
+    e.stopPropagation();
+    const {key, action, size} = e.detail;
+    if (action === 'resize') this.onResize(key, size);
+    else if (action === 'earlier' || action === 'later') {
+      const order = moveBy(this.shownKeys(), key, action === 'earlier' ? -1 : 1);
+      if (!order) return;
+      this.grabbed = key;
+      this.rememberPlaces();
+      this.onReorder(order);
+    }
+  };
+
+  // An item at another size: saved for every screen like a drop, and said ("Thermostat, wide").
+  private onResize(key: string, to?: Size): void {
+    const {env} = this;
+    if (!env || !this.editing) return;
+    const cls = this.layoutClass;
+    const {defaults, known, saved, items} = this.layoutOf(env, cls);
+    const kind = itemKind(key, env);
+    const current = items.find(item => item.key === key);
+    if (!kind || !current) return;
+    const size = to && kind.sizes.includes(to) ? to : nextSize(kind.sizes, current.size);
+    if (size === current.size) return;
+    this.rememberPlaces();
+    void this.save(resize(materialise(defaults, saved, keepingSaved(known, saved)), key, size), cls);
+    const {t} = this.storeController.store;
+    this.dispatchEvent(
+      new EditAnnounceEvent(
+        t('arrange.resized', {name: itemName(key, env), size: t(`arrange.size.${size}`).toLowerCase()}),
+      ),
+    );
+  }
+
+  // The items' places before the grid reflows, for the slide that follows the draw.
+  private rememberPlaces(): void {
+    const boxes = new Map<string, Box>();
+    for (const el of this.querySelectorAll<HTMLElement>('#hhome > [data-key]:not([hidden])'))
+      boxes.set(el.dataset.key!, boxOf(el));
+    this.flipFrom = {boxes, until: Date.now() + FLIP_WAIT_MS};
+  }
+
+  // The grid has reflowed: each item that stands elsewhere or at another size slides (and grows or shrinks) from where it was, measured in the grid's own pixels as the layout has it. The layout may change
+  // on a later draw than the action's, so the places are kept until something moved or a second has passed. The controls are gone while the items slide. Reduce Motion: the grid just reflows.
+  private slide(): void {
+    const from = this.flipFrom;
+    if (!from) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || Date.now() > from.until) {
+      this.flipFrom = null;
+      return;
+    }
+    const slides: Animation[] = [];
+    for (const el of this.querySelectorAll<HTMLElement>('#hhome > [data-key]:not([hidden])')) {
+      const before = from.boxes.get(el.dataset.key!);
+      if (!before) continue;
+      const now = boxOf(el);
+      const dx = before.x - now.x;
+      const dy = before.y - now.y;
+      const sx = before.w / now.w;
+      const sy = before.h / now.h;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) continue;
+      slides.push(
+        el.animate(
+          [
+            {transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`},
+            {transformOrigin: '0 0', transform: 'none'},
+          ],
+          {duration: FLIP_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'},
+        ),
+      );
+    }
+    if (slides.length === 0) return;
+    this.flipFrom = null;
+    const controls = this.querySelector('hp-item-controls');
+    if (!controls) return;
+    controls.sliding = true;
+    void Promise.allSettled(slides.map(slide => slide.finished)).then(() => {
+      controls.sliding = false;
+    });
+  }
+
   // Writes the layout (the raw value is what a save merges into, so another page's or a newer panel's keys stay); a refusal puts the old one back and says why, until dismissed. Never rejects.
   private async save(layout: SavedLayout, cls: LayoutClass): Promise<void> {
     try {
@@ -297,7 +439,23 @@ export class HomePane extends LitElement {
       .composedPath()
       .find((n): n is HTMLElement => n instanceof HTMLElement && n.parentElement === e.currentTarget);
     this.grabbed = unit && this.unitKey(unit);
+    // Enter or Space on an item opens its menu, so that the menu is a key from the item and not a Tab through every item first. Space opens it when the key is let go (`onKeyUp`): opened on the press, the
+    // release would press the entry that took the focus.
+    if ((e.key === 'Enter' || e.key === ' ') && this.editing && unit && this.grabbed && e.composedPath()[0] === unit) {
+      e.preventDefault();
+      if (e.key === 'Enter') this.querySelector('hp-item-controls')?.openMenu(this.grabbed, unit);
+      return;
+    }
     this.reorder.onKeyDown(e);
+  };
+
+  private readonly onKeyUp = (e: KeyboardEvent): void => {
+    const item = e.composedPath()[0];
+    const key = item instanceof HTMLElement && item.parentElement === e.currentTarget ? this.unitKey(item) : undefined;
+    if (e.key === ' ' && this.editing && key !== undefined) {
+      e.preventDefault();
+      this.querySelector('hp-item-controls')?.openMenu(key, item as HTMLElement);
+    }
   };
 
   private readonly onPointerUp = (e: PointerEvent): void => {
@@ -354,6 +512,7 @@ export class HomePane extends LitElement {
 
   protected override updated(): void {
     this.markUnits();
+    this.slide();
   }
 
   protected override render() {
@@ -373,8 +532,9 @@ export class HomePane extends LitElement {
               @pointerup=${this.onPointerUp}
               @pointercancel=${this.onPointerUp}
               @keydown=${this.onKeyDown}
+              @keyup=${this.onKeyUp}
               @click=${this.reorder.onClickCapture}
-              >${this.renderItems(env, this.compact)}</hp-page-grid
+              >${this.renderItems(env, this.compact)}${this.renderControls(env)}</hp-page-grid
             >`
           : nothing
       }`;

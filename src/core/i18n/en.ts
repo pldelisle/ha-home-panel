@@ -31,6 +31,17 @@ export const en = {
   'arrange.editMode': 'Edit mode',
   'arrange.moved': '{name}, position {position} of {total}',
   'arrange.notSaved': "Couldn't save the layout: {reason}",
+  // sizes and moves without a drag (spec 40, C7): the size handle, the item's menu, and what a screen reader hears of a resize
+  'arrange.size.s': 'Small',
+  'arrange.size.w': 'Wide',
+  'arrange.size.l': 'Large',
+  'arrange.size.row': 'Full row',
+  'arrange.resized': '{name}, {size}',
+  'arrange.itemMenu': 'Options for {name}',
+  'arrange.resize': 'Change the size of {name}, now {size}',
+  'arrange.moveEarlier': 'Move earlier',
+  'arrange.moveLater': 'Move later',
+  'arrange.menu.remove': 'Remove',
   // the phone's "Coming up" list on the Home pane (src/shell/upcoming.ts, #267)
   'home.upcoming.sunset': 'Sunset · theme turns dark',
   'home.upcoming.sunrise': 'Sunrise · every light off, night modes off',
