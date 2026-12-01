@@ -108,9 +108,8 @@ button.icon:focus-visible {
   max-height: calc(100% - max(40px, env(safe-area-inset-top, 0px)));
   border-radius: var(--shape-dialog) var(--shape-dialog) 0 0;
   padding: 8px 16px calc(24px + env(safe-area-inset-bottom, 0px));
-  animation: shup var(--motion-sheet-ms) var(--motion-standard);
   overscroll-behavior: contain;
-  transition: transform 0.2s ease-out;
+  transition: transform var(--motion-morph-ms) var(--motion-morph);
 }
 /* the grabber: drag it, or the title, down to close the sheet; a short drag springs back */
 .grab {
@@ -232,20 +231,19 @@ button.icon:focus-visible {
 .sheet button.icon.close:active {
   transform: scale(var(--press-scale));
 }
-/* sheets: the scrim fades, the phone sheet eases up, the tablet's sheet pops in */
-.sheet {
-  animation: fadein 0.22s ease-out both;
-}
+/* sheets (Liquid Glass): the phone's slides up on the morph curve, whole, from below its edge; its scrim, and a tablet's panel growing out of its tile or rising, are played by sheet-motion.ts
+   (the Web Animations API: the keyframes are measurements, and the durations are these tokens'). A sheet that is going leaves its scrim alone to a tap. After a drag the panel has gone off under the finger. */
 .app.cp .sheet > .panel {
-  animation: shup var(--motion-sheet-spring-ms) var(--motion-sheet-spring);
+  animation: sheet-slide var(--motion-sheet-slide-ms) var(--motion-morph);
 }
-.app:not(.cp) .sheet > .panel {
-  animation: popin var(--motion-pop-ms) var(--motion-pop) both;
+.sheet.leaving {
+  pointer-events: none;
+}
+.app.cp .sheet.leaving.dragged > .panel {
+  opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .sheet,
-  .app.cp .sheet > .panel,
-  .app:not(.cp) .sheet > .panel {
+  .app.cp .sheet > .panel {
     animation: none;
   }
   .app.cp .sheet > .panel {
