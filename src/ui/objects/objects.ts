@@ -4,7 +4,7 @@
 // and a ground shadow. A part has a class, never a colour: `.h .b .s .d .k` step from the lightest face to the darkest detail, `.gl` is glass and
 // `.g` the part that lights (a lamp's bulb, a screen) with the tile's tone; the tile's own stylesheet gives each class its two tints, for a light and a dark surface.
 // Must not: import anything (a chunk of the panel's own code that imports the panel file is counted by test/unit/dist.test.mjs, and this one needs nothing),
-// carry a colour or a brand's shape, or be read from outside the tile. The drawings are the panel's own ; no third-party pictures are used (ADR 0044).
+// carry a colour or a brand's shape, or be read from outside the tile. The drawings are the panel's own; no third-party pictures are used (ADR 0044).
 import type {ObjectKey} from '../object-keys.ts';
 
 // the ground shadow every object stands on
