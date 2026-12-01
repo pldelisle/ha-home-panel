@@ -11,13 +11,14 @@
    HOW AN ELEMENT TAKES THE RECIPE
    1. Adopt the sheet in the element's own root:  `import {glass} from '../ui/styles/index.ts'` and `static styles = [common, glass, ...]`
       (the frame's own sheet, src/shell/frame-styles.ts, already holds it).
-   2. Put the class on the surface:  `class="hp-glass"` for a card or a tile, `class="hp-glass-well"` for a well (a value, no blur).
+   2. Put the class on the surface:  `class="hp-glass"` for a card or a tile, `class="hp-glass-well"` for a well (a value, no blur), `class="sink"` for the recessed
+      well of a control (spec 43: a switch that is off, a slider's rail, a segmented control's track; the rim inverted, no lift; with a tone and a wash it is the control's fill).
    3. Tune it with the knobs, on that element and no other (they do not inherit):
         --hp-tone   a colour (transparent at rest)           --hp-wash  a percentage, 0% to 100% (100% is the tone's own strength)
         --hp-rim    0 to 1, the light edge                    --hp-lift  0 to 1, the shadow
       e.g. `.tile.on { --hp-tone: var(--wash-light); --hp-wash: 100%; }`. A child reads the tone as `var(--hp-surface-tone)`.
    4. Draw the radius with `--shape-card` and the text with `--fg` and `--fg2`; the recipe sets neither shape nor type.
-   The knobs are registered by `registerGlassProperties()` (glass-properties.ts): @property is ignored inside a shadow root, so the rules here register only in a document. */
+   The sink is the same recipe as the rim with the rim inverted. The knobs are registered by `registerGlassProperties()` (glass-properties.ts): @property is ignored inside a shadow root, so the rules here register only in a document. */
 @property --hp-tone {
   syntax: '<color>';
   inherits: false;
@@ -41,7 +42,8 @@
 /* The wash is the recipe's under every look but Material's: a diagonal tint from the tone, absent at rest. Glass off keeps it over the solid card or
    well (the state word is always there; the tint only says it again); with glass on it sits over the fill (below). Material draws tonal surfaces. */
 .hp-glass,
-.hp-glass-well {
+.hp-glass-well,
+.sink {
   --hp-surface-tone: var(--hp-tone, transparent);
   --hp-wash-layer: linear-gradient(
     135deg,
@@ -56,10 +58,14 @@
 .hp-glass-well {
   background: var(--hp-wash-layer), var(--card2);
 }
+.sink {
+  background: var(--hp-wash-layer), var(--card2);
+}
 .app[data-design='material'] .hp-glass {
   background: var(--card);
 }
-.app[data-design='material'] .hp-glass-well {
+.app[data-design='material'] .hp-glass-well,
+.app[data-design='material'] .sink {
   background: var(--card2);
 }
 .app.gl {
@@ -89,12 +95,17 @@
     --glass-blur: none;
     --glass-rim-top: transparent;
     --glass-rim-ring: color-mix(in srgb, var(--fg) 40%, transparent);
+    --control-well: var(--card2);
+    --glass-sink-rim-top: color-mix(in srgb, var(--fg) 40%, transparent);
+    --glass-sink-rim-bottom: transparent;
   }
   @media (prefers-reduced-transparency: reduce) {
     --glass-fill: var(--card);
     --glass-fill-strong: var(--card);
     --glass-well-fill: var(--card2);
     --glass-blur: none;
+    /* an opaque well: the control's recess is the solid second card colour, not a veil over the wallpaper */
+    --control-well: var(--card2);
   }
 }
 .app.gl.cp {
@@ -132,6 +143,21 @@
 .app.gl .hp-glass-well {
   --hp-fill: var(--glass-well-fill);
   box-shadow: none;
+}
+/* The sink (spec 43): the recessed well of a control, dug into the card it sits on. The fill is `--control-well`, a faint veil (opaque under Reduce Transparency);
+   the rim is inverted, a dark hairline inside the top edge and a light one inside the bottom, each scaled by `--hp-rim`; there is no lift and no blur (a well is
+   inside a surface that blurs already), and no tone wash unless the control sets `--hp-tone` and `--hp-wash`: a control's fill is this same rule with a tone, at
+   90 % and no rim of its own to dim (a halo out of the groove would read as a leak). */
+.app.gl .sink {
+  --hp-in-glass: 1;
+  background: var(--hp-wash-layer), var(--control-well);
+  box-shadow:
+    var(--glass-sink-rim-top-geometry)
+      color-mix(in srgb, var(--glass-sink-rim-top) calc(var(--hp-rim, 1) * 100%), transparent),
+    var(--glass-sink-rim-bottom-geometry)
+      color-mix(in srgb, var(--glass-sink-rim-bottom) calc(var(--hp-rim, 1) * 100%), transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 /* One blur per stack: a surface inside a surface tints and does not blur again. Inside one root the descendant selectors say it; across roots (a tile
    element inside a card element) the surface's own `--hp-in-glass` reaches its descendants by inheritance and a style query reads it. Style queries on custom

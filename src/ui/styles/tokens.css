@@ -138,6 +138,8 @@
   --shape-control-sm: 14px;
   --shape-segment: 12px;
   --shape-focus: 8px;
+  /* the one draggable object of a control (spec 43): the knob of a switch, a slider and the dial, a 28 px rounded square */
+  --shape-knob: 12px;
   /* the square an icon sits on, from the stat tile's wide one down to a row's */
   --shape-icon-xl: 13px;
   --shape-icon-lg: 12px;
@@ -171,19 +173,30 @@
   --shape-segment-selected: 12px;
   /* a connected button group (Material's segmented control and range tabs): the corner where two buttons meet; its outer ends are --shape-pill */
   --shape-group-inner: 12px;
-  /* easings: the one every press and entrance uses, and the springs that overshoot a little (the switch knob, a sheet rising, a popup, the dial's knob) */
-  --motion-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --motion-spring: cubic-bezier(0.3, 1.3, 0.4, 1);
-  --motion-sheet-spring: cubic-bezier(0.3, 1.22, 0.4, 1);
-  --motion-pop: cubic-bezier(0.2, 0.9, 0.3, 1.06);
-  --motion-overshoot: cubic-bezier(0.2, 0.9, 0.3, 1.3);
-  /* the durations that go with them, in ms */
-  --motion-press-ms: 180ms;
+  /* easings, the ease-out vocabulary (spec 43, docs/design.md "Controls"): nothing bounces but the switch's knob. `--motion-standard` is something arriving
+     or growing (a press, an entrance, a fill); `--motion-exit` something leaving or shrinking; `--motion-morph` a sheet growing out of a tile or sliding up;
+     `--motion-spring` the switch's knob, the one overshoot; the other three springs of before are the standard curve now, kept as roles for the rules that read them */
+  --motion-standard: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-exit: cubic-bezier(0.4, 0, 1, 1);
+  --motion-morph: cubic-bezier(0.32, 0.72, 0, 1);
+  --motion-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --motion-sheet-spring: var(--motion-standard);
+  --motion-pop: var(--motion-standard);
+  --motion-overshoot: var(--motion-standard);
+  /* the durations that go with them, in ms: the short scale first (a hover or a border, a tone or a chip swapping, a segment's thumb or a knob growing,
+     a shape becoming another, the fill of a hold, a phone's sheet sliding up), then the panel's own; Reduce Motion zeroes the short scale (below) */
+  --motion-micro-ms: 120ms;
+  --motion-state-ms: 160ms;
+  --motion-expand-ms: 200ms;
+  --motion-morph-ms: 300ms;
+  --motion-hold-ms: 250ms;
+  --motion-sheet-slide-ms: 500ms;
+  --motion-press-ms: 120ms;
   --motion-pane-ms: 280ms;
-  --motion-sheet-ms: 320ms;
+  --motion-sheet-ms: 300ms;
   --motion-sheet-spring-ms: 460ms;
   --motion-pop-ms: 300ms;
-  --motion-switch-ms: 220ms;
+  --motion-switch-ms: 300ms;
   /* the swipe between sections: the pane that comes in slides from this far to the side, in this long, on `--motion-standard` */
   --motion-swipe-ms: 200ms;
   --swipe-shift: 56px;
@@ -195,11 +208,11 @@
   /* the cross-fade of a colour, a shadow and a state: the one duration and curve every `background-color`, `box-shadow` and `color` transition used bare */
   --motion-fade: ease;
   --motion-fade-ms: 200ms;
-  /* what a press does to a control: it shrinks a touch under the finger (a button, a key or cell, a tile or row, an icon); Material scales nothing and
+  /* what a press does to a control: it shrinks a touch under the finger, every one the same 3 % (a button, a key or cell, a tile or row) and an icon more (spec 43); Material scales nothing and
      changes the shape instead */
-  --press-scale: 0.96;
+  --press-scale: 0.97;
   --press-scale-cell: 0.97;
-  --press-scale-tile: 0.98;
+  --press-scale-tile: 0.97;
   --press-scale-icon: 0.86;
   /* what floats above the content, lowest first: the switch's knob, a menu, a confirmation (the toast) and what sits over everything */
   --elevation-1: 0 1px 3px rgba(0, 0, 0, 0.25);
@@ -237,6 +250,18 @@
   --cam-dot: #f26d5b;
   /* the ink on a control that is filled with its subject's colour (a play button while the speaker plays): white in both themes, as the fill is */
   --on-tint: #fff;
+  /* The parts of a control under Liquid Glass (spec 43, docs/design.md "Controls"), read from Controls 2 on: the well is the empty part (a switch that is off, a rail, a
+     track) and `.sink` draws it (glass.css); the knob is the one draggable object, white in both themes, dimmed on a switch that is off, with a lit top edge, a shaded
+     bottom edge and a small drop shadow; the fill is the tone wash, in `--control-on` (the accent, today's switch green until spec 41 lands) or the colour of what it sets;
+     `--control-h` is the well's height, `--control-destructive` the red of a destructive button (text and tone, readable on glass in both themes). */
+  --control-h: 28px;
+  --control-knob: #fff;
+  --control-knob-off: color-mix(in srgb, var(--control-knob) 72%, transparent);
+  --control-knob-edge:
+    0 2px 5px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 -2px 3px rgb(0 0 0 / 0.2);
+  --control-on: var(--accent, var(--c-ev));
+  --control-destructive: #b42318;
+  --control-well: rgb(0 0 0 / 0.06);
 }
 .app[data-theme='dark'] {
   --wp-dawn-base: #17151b;
@@ -443,6 +468,8 @@
   --shape-fab-pressed: var(--shape-medium);
   --shape-segment-selected: var(--shape-full);
   --shape-group-inner: var(--shape-small);
+  /* the knob of a control (spec 43): Material's handle is round */
+  --shape-knob: var(--shape-full);
   /* the springs: spatial (a position, a size, a shape) with a visible overshoot, effects (a colour, an opacity) critically damped; the duration is the settle time */
   --motion-spatial-fast: linear(
     0,
@@ -511,6 +538,15 @@
   --motion-sheet-spring: var(--motion-spatial-default);
   --motion-pop: var(--motion-spatial-default);
   --motion-overshoot: var(--motion-spatial-fast);
+  /* spec 43's roles, on the same scale: leaving is an effects fade, a shape becoming another is spatial, the short durations are the effects'; nothing reads them under Material yet */
+  --motion-exit: var(--motion-effects);
+  --motion-morph: var(--motion-spatial-default);
+  --motion-micro-ms: var(--motion-effects-fast-ms);
+  --motion-state-ms: var(--motion-effects-default-ms);
+  --motion-expand-ms: var(--motion-spatial-fast-ms);
+  --motion-morph-ms: var(--motion-spatial-default-ms);
+  --motion-hold-ms: var(--motion-effects-default-ms);
+  --motion-sheet-slide-ms: var(--motion-spatial-slow-ms);
   --motion-press-ms: var(--motion-spatial-fast-ms);
   --motion-pane-ms: var(--motion-spatial-default-ms);
   --motion-sheet-ms: var(--motion-spatial-default-ms);
@@ -552,6 +588,19 @@
   /* the keyboard focus ring: 3px in the focus colour, 2px off */
   --focus-color: var(--focus, var(--c-home));
   --focus-width: 3px;
+}
+/* Reduce Motion (spec 43): the short scale is zeroed in this one place, in both designs, so a rule that reads one of these durations changes at once; the
+   springs and the panel's own durations are handled where they are drawn (sheet.css, common.css) */
+@media (prefers-reduced-motion: reduce) {
+  .app,
+  .app[data-design='material'] {
+    --motion-micro-ms: 0ms;
+    --motion-state-ms: 0ms;
+    --motion-expand-ms: 0ms;
+    --motion-morph-ms: 0ms;
+    --motion-hold-ms: 0ms;
+    --motion-sheet-slide-ms: 0ms;
+  }
 }
 .app {
   --house-door: #a98b73;
@@ -627,6 +676,11 @@
   /* the lift: the shadow's shape and its colour apart, so a surface can scale the colour (`--hp-lift`) and not the shape */
   --glass-lift-geometry: 0 20px 44px -24px;
   --glass-lift-color: rgba(60, 50, 40, 0.35);
+  /* the sink, a well dug into a card (`.sink`, spec 43): the rim inverted, a dark hairline inside the top edge and a light one inside the bottom; it has no lift */
+  --glass-sink-rim-top-geometry: inset 0 1px 0;
+  --glass-sink-rim-bottom-geometry: inset 0 -1px 0;
+  --glass-sink-rim-top: rgba(0, 0, 0, 0.16);
+  --glass-sink-rim-bottom: rgba(255, 255, 255, 0.6);
   /* the radii: a card (a phone's is smaller) and the header bar */
   --glass-radius: 26px;
   --glass-radius-phone: 24px;
@@ -641,6 +695,11 @@
   --glass-rim-top: rgba(255, 255, 255, 0.24);
   --glass-rim-ring: rgba(255, 255, 255, 0.12);
   --glass-lift-color: rgba(0, 0, 0, 0.6);
+  --glass-sink-rim-top: rgba(0, 0, 0, 0.45);
+  --glass-sink-rim-bottom: rgba(255, 255, 255, 0.12);
+  /* the control tokens whose value differs by theme (the others are with `--on-tint`): the well is a light veil on a dark card, a red readable on glass */
+  --control-destructive: #ff8f85;
+  --control-well: rgb(255 255 255 / 0.06);
 }
 /* The weather hero's sky (spec 30 ticket A6, the sketch's weather card): a top-to-bottom gradient behind the temperature and the house, and the ink on it. The sky is
    opaque, so the ink is chosen for the sky and not the wallpaper: dark on the light sky (6:1 or more at its bluest), light on the night sky. The curve of the hours and the
@@ -746,7 +805,8 @@
   --tile-ink: #22201e;
   --tile-wash-light: rgba(245, 170, 60, 0.45);
   --tile-wash-heat: rgba(220, 100, 50, 0.38);
-  --tile-wash-cool: rgba(60, 130, 220, 0.36);
+  /* the cool of a thermostat or heat pump (spec 43): a blue at the strength of heat's orange, the same in both themes as heat's is */
+  --tile-wash-cool: rgba(50, 120, 230, 0.38);
   --tile-wash-ok: rgba(60, 160, 100, 0.32);
   --tile-wash-warn: rgba(230, 120, 60, 0.35);
   --tile-wash-car: rgba(30, 150, 120, 0.34);
