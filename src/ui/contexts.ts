@@ -47,6 +47,8 @@ export interface Appearance {
   readonly design: 'apple' | 'material';
   /** Under 600 px wide: the phone's shape. */
   readonly compact: boolean;
+  /** The panel is 1500 px wide or more (its own inline size, not the window's: Home Assistant's sidebar may be open): a monitor or a television, which gets six columns and a layout of its own. */
+  readonly wide: boolean;
   /** Home Assistant's sidebar is collapsed. */
   readonly narrow: boolean;
   readonly glass: {

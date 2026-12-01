@@ -1,18 +1,18 @@
-# GlassHome 1.5: feature list
+# The reference dashboard: feature list
 
-Date: 2026-11-30. An inventory of what GlassHome does, read from its public site, as the input to
-[glasshome-parity-plan-2026-11-30.md](glasshome-parity-plan-2026-11-30.md). Each feature has an id (G-…) so that the plan, the
+Date: 2026-11-30. An inventory of what the reference dashboard does, read from its public site, as the input to
+[v3-parity-plan-2026-11-30.md](v3-parity-plan-2026-11-30.md). Each feature has an id (G-…) so that the plan, the
 sketches and the website plan can point at it.
 
 ## What was read, and what was not
 
 Two passes, both on 2026-11-30.
 
-**First pass (text only):** the home page, pricing, the roadmap, the Dash changelog, eight docs pages, the Themes, Materials and
+**First pass (text only):** the home page, pricing, the roadmap, the changelog, eight docs pages, the Themes, Materials and
 Dashboards galleries, `llms-full.txt`, and the release announcement on Reddit as the owner pasted it.
 
 **Second pass:** the other 27 pages of the manual and widget docs, the three comparison blog posts, and, in a real browser, the
-live demo (`demo.glasshome.app`: the Home, Living room, Kitchen, Outside and Energy dashboards, Settings and the widget
+live demo (the Home, Living room, Kitchen, Outside and Energy dashboards, Settings and the widget
 browser with all 299 entries loaded) and three of the manual's screenshots (a phone, edit mode, the creator studio). The second
 pass corrected G-20 and G-21, added the features marked _(2nd pass)_ and the section "What it looks like".
 
@@ -23,9 +23,9 @@ Hallway were not opened.
 Confidence: facts marked _(summary)_ came through a model summary of a long page in the first pass. The second pass read the
 manual's own pages and found none of them wrong, but the marks are kept where a row was not checked word for word.
 
-## GlassHome in one paragraph
+## The reference dashboard in one paragraph
 
-GlassHome ("Dash") is a separate web app that runs beside Home Assistant on its own port (3123), installed as a Home Assistant
+The reference dashboard is a separate web app that runs beside Home Assistant on its own port (3123), installed as a Home Assistant
 app (add-on), a Docker image or an Umbrel app. It connects to Home Assistant over WebSocket and keeps its own users, dashboards
 and settings in a local SQLite database. Everything on screen is a widget placed on a grid by hand, with no YAML. The dashboard
 app is closed source and free; the widget SDK, CLI, UI kit and official widgets are open. A one-time PRO licence (US$39.99) adds
@@ -83,19 +83,19 @@ Tier: F = free, P = needs PRO, blank = not stated.
 
 ### Widget platform (store, SDK, sandbox)
 
-| Id   | Feature           | Detail                                                                                                                                              | Tier |
-| ---- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| G-40 | Widget store      | A registry ("Hub") of 299 widgets with scopes (`@publisher/name`), Official and Community badges, download counts                                   | P    |
-| G-41 | Permission prompt | At install, the widget's wants are listed in plain words ("Climate wants to: Control your thermostat"). An update that wants more asks again        | F    |
-| G-42 | Per-widget access | A widget allowed one device can only act on that device                                                                                             | F    |
-| G-43 | Sealed sandbox    | Since 1.5 every widget runs in QuickJS compiled to WebAssembly: no DOM, no network, no storage, capped CPU and memory, one context per widget.      | F    |
-|      |                   | The Home Assistant token never reaches the browser. Stated limits: live video can leave home, and nobody reviews every widget's code yet            |      |
-| G-44 | Widget SDK        | `@glasshome/widget-sdk` on npm, SolidJS: `defineWidget` with a manifest, a config schema, a migration and a component; hooks for entities, history, | F    |
-|      |                   | statistics, forecast, camera, services, gestures and reduced motion; tile and sheet building blocks                                                 |      |
-| G-45 | Widget CLI        | `@glasshome/widget-cli`: scaffold, build, validate, publish                                                                                         | F    |
-| G-46 | Open ecosystem    | Open repositories for the widgets, SDK, UI kit, sync layer, CLI, Home Assistant types and widget contract. The dashboard app itself is closed       |      |
-| G-47 | Built with an LLM | Docs offer "Open in ChatGPT" and "Open in Claude", `llms.txt` and `llms-full.txt`; a user reports building two widgets with ChatGPT in a day        |      |
-| G-48 | Developer Mode    | Admin only. Adds Edit, Controls and Debug tabs to sheets _(summary)_                                                                                | F    |
+| Id   | Feature           | Detail                                                                                                                                         | Tier |
+| ---- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| G-40 | Widget store      | A registry ("Hub") of 299 widgets with scopes (`@publisher/name`), Official and Community badges, download counts                              | P    |
+| G-41 | Permission prompt | At install, the widget's wants are listed in plain words ("Climate wants to: Control your thermostat"). An update that wants more asks again   | F    |
+| G-42 | Per-widget access | A widget allowed one device can only act on that device                                                                                        | F    |
+| G-43 | Sealed sandbox    | Since 1.5 every widget runs in QuickJS compiled to WebAssembly: no DOM, no network, no storage, capped CPU and memory, one context per widget. | F    |
+|      |                   | The Home Assistant token never reaches the browser. Stated limits: live video can leave home, and nobody reviews every widget's code yet       |      |
+| G-44 | Widget SDK        | A widget SDK on npm, SolidJS: `defineWidget` with a manifest, a config schema, a migration and a component; hooks for entities, history,       | F    |
+|      |                   | statistics, forecast, camera, services, gestures and reduced motion; tile and sheet building blocks                                            |      |
+| G-45 | Widget CLI        | A widget CLI: scaffold, build, validate, publish                                                                                               | F    |
+| G-46 | Open ecosystem    | Open repositories for the widgets, SDK, UI kit, sync layer, CLI, Home Assistant types and widget contract. The dashboard app itself is closed  |      |
+| G-47 | Built with an LLM | Docs offer "Open in ChatGPT" and "Open in Claude", `llms.txt` and `llms-full.txt`; a user reports building two widgets with ChatGPT in a day   |      |
+| G-48 | Developer Mode    | Admin only. Adds Edit, Controls and Debug tabs to sheets _(summary)_                                                                           | F    |
 
 ### Look: themes, materials, backgrounds
 
@@ -125,7 +125,7 @@ Tier: F = free, P = needs PRO, blank = not stated.
 | G-65 | Wall tablet preset   | Screen stays on, sleeps after two minutes untouched, rests from 23:00 to 06:30                                                                        | F    |
 | G-66 | Sleep and wake       | Sleep after 1 to 30 minutes or never; while asleep show black, a clock (which shifts each minute against burn-in) or a dimmed dashboard; a night      | F    |
 |      |                      | window where only a touch wakes; wake when a Home Assistant presence sensor sees someone; full screen                                                 |      |
-| G-67 | Audit line           | GlassHome keeps its own record of who did what, since Home Assistant's logbook only sees one login                                                    | F    |
+| G-67 | Audit line           | It keeps its own record of who did what, since Home Assistant's logbook only sees one login                                                           | F    |
 
 ### Apps, install and access from outside
 
@@ -195,10 +195,10 @@ are measured against.
 - **Outside dashboard.** A large live camera tile with a "Live" mark, then locks, the gate, the garage and the garden lights.
 - **Phone.** Two columns of the same tiles, the weather and media tiles full width, the dock at the bottom with page dots.
 - **Settings.** A page of glass cards in two columns (Home, People & Devices, Widgets, Dock, Dashboards, Grid, General, How
-  GlassHome works, Theme, Media) with a "This home / Just me" switch at the top right.
+  it works, Theme, Media) with a "This home / Just me" switch at the top right.
 - **Type.** One geometric sans-serif, heavy for values and names, with a strong jump in size between the label and the value.
 
-## How GlassHome describes itself against others
+## How the reference dashboard describes itself against others
 
 From its three blog posts (2026-06, updated to 2026-11), in its own words:
 
@@ -212,10 +212,5 @@ From its three blog posts (2026-06, updated to 2026-11), in its own words:
 
 ## Sources
 
-- `https://glasshome.app/` and `/pricing`, `/roadmap`, `/themes`, `/materials`, `/dashboards`
-- `https://glasshome.app/docs/dash`, `/docs/dash/changelog`, `/docs/dash/guides/install-on-home-assistant`,
-  `/docs/dash/guides/kitchen-tablet`, `/docs/dash/people-and-access`, `/docs/dash/remote-access`, `/docs/dash/widget-security`
-- `https://glasshome.app/docs/widgets/widget-sdk/`, `/docs/widgets/widget-sheets`
-- `https://glasshome.app/llms-full.txt` (generated 2026-11-30)
-- The 1.5 announcement on r/homeassistant, as pasted by the owner
-- Second pass: the rest of `/docs/dash` and `/docs/widgets`, `/blog` (three posts), and `https://demo.glasshome.app` in a browser
+The product's public site (home page, pricing, roadmap, galleries, manual and widget docs, changelog, blog), its live demo in a
+browser, and its release announcement as the owner pasted it, all read on 2026-11-30.

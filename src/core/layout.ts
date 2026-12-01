@@ -9,6 +9,17 @@ export type PageId = 'home' | 'lights' | 'devices' | `room:${string}` | `page:${
 /** The three layouts a page can be saved for. */
 export type LayoutClass = 'phone' | 'tablet' | 'wide';
 
+/** The shape of the screen a page is drawn on: a phone's (compact) or not, and a wide one's (a monitor or a television) or not. */
+export interface ScreenShape {
+  compact: boolean;
+  wide: boolean;
+}
+
+/** The layout class of a screen: `phone` when compact (whatever `wide` says, a panel that narrow is never wide), else `wide`, else `tablet`. */
+export function layoutClass({compact, wide}: ScreenShape): LayoutClass {
+  return compact ? 'phone' : wide ? 'wide' : 'tablet';
+}
+
 /** 1 x 1, 2 x 1, 2 x 2 and every column at the height of its content. */
 export type Size = 's' | 'w' | 'l' | 'row';
 
@@ -83,9 +94,26 @@ export function keepingSaved(
   };
 }
 
-/** The saved layout for a class: its own, else for `wide` the `tablet` one, else none. `phone` never falls back. */
-export function pickSaved(byClass: SavedByClass | null | undefined, cls: LayoutClass): SavedLayout | null {
-  return byClass?.[cls] ?? (cls === 'wide' ? (byClass?.tablet ?? null) : null);
+/**
+ * The saved layout for a class: its own, else for `wide` the `tablet` one, else none. `phone` never falls back.
+ * With the wide `defaults`, the tablet layout lent to a wide screen keeps its order and what it hid, but an item that is one of the defaults takes the size the wide defaults give it (the
+ * tablet's sizes fill four columns, not six); an item that is not a default keeps the size it was saved with.
+ */
+export function pickSaved(
+  byClass: SavedByClass | null | undefined,
+  cls: LayoutClass,
+  defaults?: Item[],
+): SavedLayout | null {
+  const own = byClass?.[cls];
+  if (own) return own;
+  const tablet = cls === 'wide' ? (byClass?.tablet ?? null) : null;
+  if (!tablet || !defaults) return tablet;
+  const sizes = new Map(defaults.map(d => [d.key, d.size]));
+  const items = entries(tablet.items).map(raw => {
+    const key = (raw as {key?: unknown} | null)?.key;
+    return typeof key === 'string' && sizes.has(key) ? {...(raw as Item), size: sizes.get(key)!} : (raw as Item);
+  });
+  return {...tablet, items};
 }
 
 /**

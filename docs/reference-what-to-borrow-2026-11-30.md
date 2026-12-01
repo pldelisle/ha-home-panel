@@ -1,13 +1,13 @@
-# What to borrow from GlassHome's open code
+# What to borrow from the reference dashboard's open code
 
-Date: 2026-11-30. Follows [glasshome-parity-plan-2026-11-30.md](glasshome-parity-plan-2026-11-30.md). GlassHome's dashboard app is
+Date: 2026-11-30. Follows [v3-parity-plan-2026-11-30.md](v3-parity-plan-2026-11-30.md). The reference dashboard's app is
 closed, but its UI library, widget SDK, official widgets and CLI are public. This note says what in them is worth taking into
 the panel, what is not, and under what terms. Nothing has been copied into `src/` yet: each item below lands with the phase that
 needs it, through that phase's sketches and baselines.
 
 ## Terms
 
-The `ui`, `widget-sdk` and `widgets` repositories carry the standard MIT licence text, "Copyright (c) 2026 GlassHome Labs", with
+The `ui`, `widget-sdk` and `widgets` repositories carry the standard MIT licence text and its authors' copyright line, with
 no added restriction (the three LICENSE files were read and are identical). `widget-cli` and `sync-layer` are labelled MIT on
 GitHub; their files were not read. The add-on repository shows no licence and is not used here.
 
@@ -120,5 +120,4 @@ sketches and the specs. They are not committed here: nothing in `src/` uses them
 ## Order
 
 Items 1, 2 and 4 belong with the design refresh the sketches will settle (plan phase 4). Item 3 belongs with tile sizes (phase
-3). Item 5 belongs with the device tiles (phase 1). A credit to GlassHome goes into the README's Credits with the first of
-them.
+3). Item 5 belongs with the device tiles (phase 1). Whatever is copied or adapted carries the MIT notice in the file's header; ideas rewritten in the panel's own code need none.

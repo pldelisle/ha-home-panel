@@ -744,6 +744,12 @@
 .app.cp[data-design='material'] {
   --nav-bar-h: 64px;
 }
+/* The widths of the page (spec 40, "The wide layout and the swipe"): a tablet's page is at most 1440 px, a wide screen's (the panel 1500 px or more) at most 2000 px; the panes
+   that are not arranged keep the tablet's width and are centred in the wide one. */
+.app {
+  --tablet-max: 1440px;
+  --wide-max: 2000px;
+}
 /* The navigation rail's width (#466): the page's first column on the tablet under Apple, and the room the page leaves beside the fixed rail under Material. */
 .app {
   --nav-rail-w: 96px;

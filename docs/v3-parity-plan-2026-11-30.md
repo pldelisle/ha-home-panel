@@ -1,15 +1,15 @@
-# Parity with GlassHome: where the panel stands and a plan
+# Parity with the reference dashboard: where the panel stands and a plan
 
-Date: 2026-11-30. Compares the panel at 2.24.0 with GlassHome 1.5 and proposes the work, in release-sized phases, to match it
+Date: 2026-11-30. Compares the panel at 2.24.0 with the reference dashboard and proposes the work, in release-sized phases, to match it
 where matching makes sense. The feature ids (G-…) are those of
-[glasshome-feature-list-2026-11-30.md](glasshome-feature-list-2026-11-30.md), which also says what could not be read (the live
+[reference-feature-list-2026-11-30.md](reference-feature-list-2026-11-30.md), which also says what could not be read (the live
 demo and the widget catalog). Nothing here is scheduled: each phase needs the owner's go, then its own spec in `docs/specs/`.
 
 ## The short version
 
-GlassHome and the panel look alike and are built on opposite ideas.
+The reference dashboard and the panel look alike and are built on opposite ideas.
 
-- **GlassHome is a blank canvas.** It ships no opinion about a house: the user places generic widgets on a grid, one entity at
+- **The reference dashboard is a blank canvas.** It ships no opinion about a house: the user places generic widgets on a grid, one entity at
   a time, and a store supplies more. Its strengths are everything around that canvas: the editor, the store, per-person access,
   wall-tablet settings, a two-minute install with no YAML, a demo and a polished site.
 - **The panel is a finished house.** It reads the house and composes itself: ten subjects, room views, history on every figure,
@@ -28,7 +28,7 @@ One row per area. **Have**: the panel does it. **Ahead**: the panel does more. *
 **Not needed**: Home Assistant already does it for a panel that lives inside it. The tables under "Feature by feature" give
 the detail and the phase that closes each gap.
 
-| Area                                           | GlassHome                                           | The panel                                                                              | Status     |
+| Area                                           | Reference                                           | The panel                                                                              | Status     |
 | ---------------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------- |
 | Weather                                        | Forecast, animated widget                           | Forecast, radar, warnings                                                              | Have       |
 | Lights                                         | On/off, brightness, colour disc                     | Room tiles, brightness, warmth, Adaptive Lighting, linked rooms; no free colour picker | Partly     |
@@ -102,7 +102,7 @@ share sheet, as theirs does.
 
 Worth keeping in view, and worth showing on the website:
 
-| The panel has                                                                       | GlassHome                                                    |
+| The panel has                                                                       | Reference                                                    |
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | History behind every figure: Day, Week, Month, Year ranges, heatmaps, statistics    | A sensor widget with a line or bar chart                     |
 | Energy as a live power flow and a Sankey, with utility peaks and demand challenges  | Energy flow, grid and balance widgets                        |
@@ -126,7 +126,7 @@ The Phase column points at the plan below; a dash means no work is proposed.
 
 ### Dashboards, layout and editing
 
-| Id   | GlassHome                  | Panel today                                                                                | Status | Phase |
+| Id   | Reference                  | Panel today                                                                                | Status | Phase |
 | ---- | -------------------------- | ------------------------------------------------------------------------------------------ | ------ | ----- |
 | G-01 | Everything is a widget     | Fixed subjects that compose themselves; configured in YAML                                 | Miss   | 3, 2  |
 | G-02 | Edit mode by long press    | Arrange on the Lights tab only (a button, admins)                                          | Part   | 3     |
@@ -144,7 +144,7 @@ The Phase column points at the plan below; a dash means no work is proposed.
 
 ### Devices
 
-| Id   | GlassHome                 | Panel today                                                                                                   | Status | Phase |
+| Id   | Reference                 | Panel today                                                                                                   | Status | Phase |
 | ---- | ------------------------- | ------------------------------------------------------------------------------------------------------------- | ------ | ----- |
 | G-22 | Light control             | Room tiles, brightness and colour temperature, per-bulb chips, Adaptive Lighting. No free colour (RGB) picker | Part   | 1     |
 | G-23 | Climate control           | Dial, modes, heat pump, heatmaps. No humidifier, valve or water-heater control                                | Part   | 1     |
@@ -162,7 +162,7 @@ The Phase column points at the plan below; a dash means no work is proposed.
 
 ### Widget platform
 
-| Id        | GlassHome                    | Panel today                                                                        | Status | Phase     |
+| Id        | Reference                    | Panel today                                                                        | Status | Phase     |
 | --------- | ---------------------------- | ---------------------------------------------------------------------------------- | ------ | --------- |
 | G-40      | Widget store                 | None                                                                               | N/A    | —         |
 | G-41–G-43 | Permissions and sandbox      | Not needed: the panel runs no third-party code, and Home Assistant holds the token | N/A    | —         |
@@ -173,7 +173,7 @@ The Phase column points at the plan below; a dash means no work is proposed.
 
 ### Look
 
-| Id   | GlassHome          | Panel today                                                                                               | Status | Phase |
+| Id   | Reference          | Panel today                                                                                               | Status | Phase |
 | ---- | ------------------ | --------------------------------------------------------------------------------------------------------- | ------ | ----- |
 | G-50 | Nine themes        | Liquid Glass with a set of wallpapers and an automatic Sky; Material with seven colour seeds              | Have   | —     |
 | G-51 | Five materials     | Glass with a transparency level, solid cards, Material's flat surfaces                                    | Part   | 4     |
@@ -187,7 +187,7 @@ The Phase column points at the plan below; a dash means no work is proposed.
 
 ### People, access and wall tablets
 
-| Id        | GlassHome                  | Panel today                                                                                        | Status | Phase |
+| Id        | Reference                  | Panel today                                                                                        | Status | Phase |
 | --------- | -------------------------- | -------------------------------------------------------------------------------------------------- | ------ | ----- |
 | G-60      | Roles                      | Home Assistant's admin and user; Arrange and the config card are admin only                        | Part   | 5     |
 | G-61      | Access per person          | None of its own. Home Assistant has no per-entity permissions for users                            | Miss   | 5     |
@@ -198,7 +198,7 @@ The Phase column points at the plan below; a dash means no work is proposed.
 
 ### Apps, install, first run
 
-| Id        | GlassHome                               | Panel today                                                                                           | Status | Phase      |
+| Id        | Reference                               | Panel today                                                                                           | Status | Phase      |
 | --------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------ | ---------- |
 | G-70      | Two-minute install                      | Zip into `www/`, a `panel_custom:` block, restart; `?v=` bumped at each update (ADR 0007 defers HACS) | Miss   | 2          |
 | G-71      | Android app                             | Home Assistant's own apps on iOS and Android                                                          | Have   | —          |
@@ -221,7 +221,7 @@ Specs written since: phase 1 is [31](specs/31-device-tiles.md), phase 3 is [40](
 
 ### Phase 0: a public demo (S)
 
-GlassHome's best sales tool is "Try the live demo". The panel already has the means: the Playwright harness draws the real
+The reference dashboard's best sales tool is "Try the live demo". The panel already has the means: the Playwright harness draws the real
 bundle against the full test house with a fake `hass`.
 
 - Build the harness and the made-up house as a static site (GitHub Pages), with a house that changes by itself: the sun moves,
@@ -272,7 +272,7 @@ Builds on the estimate of 2026-11-20 for long-press arranging.
   Lights' Arrange button becomes this.
 - **Order and size, not free placement**: each tile takes a size (small, wide, large) and tiles flow in order, one layout for
   phones and one for tablets. This keeps the composed look, needs no per-breakpoint bookkeeping by the user, and reuses the
-  existing drag controller. A free grid like GlassHome's is deliberately not proposed.
+  existing drag controller. A free grid like the reference dashboard's is deliberately not proposed.
 - **Hide and show**: any tile, card or whole tab can be hidden per house, and the tab order changed (the sidebar, the rail, the
   phone's bar and what sits under More).
 - **Home is yours**: the Home pane's tiles and cards are chosen from everything the panel can draw (any room, any device tile,
@@ -311,7 +311,7 @@ Layouts are saved in Home Assistant for the house, with a per-user override in p
 
 ### Phase 6: other people's tiles (decide later)
 
-A store with a sandbox is the centre of GlassHome and would be the wrong centre here. If other houses adopt the panel and ask,
+A store with a sandbox is the centre of the reference dashboard and would be the wrong centre here. If other houses adopt the panel and ask,
 the cheap answer is to **host a Lovelace card in a tile**: Home Assistant already has thousands of custom cards and a way to load
 them, and the panel already embeds one (the weather radar). A page from phase 3 could then hold any card. Decide after phase 3,
 on evidence.
@@ -323,7 +323,7 @@ on evidence.
 - Its own server, users, invites, pairing codes and audit log (G-60 to G-64, G-67): Home Assistant's are used.
 - Its own Android or iOS app and its own remote access (G-71, G-72): Home Assistant's are used.
 - True per-person access control (G-61): it cannot be enforced from a frontend panel. It would need a server-side component and
-  would still leave Home Assistant's own app as a side door, as GlassHome itself admits.
+  would still leave Home Assistant's own app as a side door, as the reference dashboard itself admits.
 - A movable header (G-09), Neon and Chalk materials, sharing themes with other homes.
 - A floor plan: it needs a drawing of each house and a way to place devices on it, which is a product of its own.
 - Support for old tablets (iPadOS 16 and 17): ADR 0008 sets the browser floor; changing it is its own decision.
@@ -349,7 +349,7 @@ section should say plainly that the panel is configured in YAML today.
 1. **Who is the panel for?** If only this house, phases 0, 3 and 5 are the ones with a daily effect and phases 1 and 2 are mostly
    for others. If it is to be presented to other houses (the website suggests so), phase 1 and phase 2 are what they will ask
    for first.
-2. **Arranging: order and size, or a free grid?** The plan proposes order and size. A free grid is closer to GlassHome and
+2. **Arranging: order and size, or a free grid?** The plan proposes order and size. A free grid is closer to the reference dashboard and
    roughly doubles phase 3.
 3. **HACS integration**: reopen ADR 0007?
 4. **Other people's tiles**: agree to leave a store out, and revisit Lovelace cards after phase 3?
