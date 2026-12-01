@@ -17,6 +17,7 @@ import {
   setAdapt,
   setBrightness,
   setColorTemp,
+  setColour,
   setNight,
   toggleOne,
   type LightServices,
@@ -27,6 +28,7 @@ import {readLights, type LightsInputs, type LightTile as Room} from './inputs.ts
 import {lightsModel, sheetModel, unitsOf, type LightsViewModel, type SheetView} from './model.ts';
 import {LightsCommands, lightServices} from './lights-commands.ts';
 import type {AreaLevelEvent, AreaToggleEvent} from './light-tile.ts';
+import type {ColourPickEvent, ColourStopEvent} from './colour-row.ts';
 import type {SheetIntentEvent, SliderWords} from './light-sheet.ts';
 import type {SliderChangeEvent} from './light-slider.ts';
 import type {LinkPickEvent} from './link-picker.ts';
@@ -235,6 +237,8 @@ export class LightsPane extends LitElement {
       @area-toggle=${this.onToggle}
       @slider-change=${this.onSlider}
       @sheet-intent=${this.onIntent}
+      @colour-pick=${this.onColour}
+      @colour-stop=${this.onColourStop}
       @link-pick=${this.onLinkPick}
       @drag-start=${this.onSlideStart}
       @drag-end=${this.onSlideEnd}
@@ -340,6 +344,20 @@ export class LightsPane extends LitElement {
         ? setNight(pair, !isNight(pair[0]), this.services())
         : setAdapt(pair, intent.kind, !isAdapting(pair, intent.kind), this.services());
     void this.commands.runAll(commands);
+  };
+
+  // a swatch, the wheel or one of its sliders: the colour by hand, which takes the room off Auto
+  private readonly onColour = (e: ColourPickEvent): void => {
+    e.stopPropagation();
+    const pair = this.sheetPair();
+    if (pair.length) void this.commands.runAll(setColour(pair, e.detail.hs, this.services()));
+  };
+
+  // the switch of the line that says Adaptive Lighting sets the colour: it stops adapting the colour, which brings the swatches
+  private readonly onColourStop = (e: ColourStopEvent): void => {
+    e.stopPropagation();
+    const pair = this.sheetPair();
+    if (pair.length) void this.commands.runAll(setAdapt(pair, 'colour', false, this.services()));
   };
 
   private readonly onLinkPick = (e: LinkPickEvent): void => {

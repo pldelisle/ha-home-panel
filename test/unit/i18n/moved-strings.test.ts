@@ -109,7 +109,23 @@ describe.each([
     ],
   ],
   ['automations', 'automations.', ['src/features/automations/'], []],
-  ['lights', 'lights.', ['src/features/lights/'], []],
+  // the colour row of the room's sheet (spec 31, B15) is new words, not moved ones: the catalogs' own test covers their French
+  [
+    'lights',
+    'lights.',
+    ['src/features/lights/'],
+    [],
+    [
+      'lights.colourRow',
+      'lights.colourPick',
+      'lights.colourAdapted',
+      'lights.colourWheel',
+      'lights.hue',
+      'lights.hueValue',
+      'lights.saturation',
+      'lights.swatch',
+    ],
+  ],
   ['people', 'people.', ['src/features/people/'], []],
   ['stack', 'stack.', ['src/features/stack/'], []],
   // the room card's capsules (spec 30, A6) are new words of the redesign, not moved ones: the catalogs' own test covers their French

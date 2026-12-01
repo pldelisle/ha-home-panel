@@ -1412,6 +1412,16 @@ export const en = {
   'lights.linkWith': 'Link with',
   'lights.linkFoot':
     "Linked rooms switch, dim and change colour together. Picking a room copies this room's light onto it. A room links with one other room at a time.",
+  // the colour row of the room's sheet (spec 31, B15)
+  'lights.colourRow': 'Colour',
+  'lights.colourPick': 'Pick a colour',
+  'lights.colourAdapted': 'Adaptive Lighting sets the colour. Turn off Auto colour to pick your own.',
+  'lights.colourWheel': 'Colour wheel',
+  'lights.hue': 'Hue',
+  'lights.hueValue': '{n}°',
+  'lights.saturation': 'Saturation',
+  'lights.swatch':
+    '{colour, select, warmWhite {Warm white} red {Red} yellow {Yellow} green {Green} cyan {Cyan} blue {Blue} purple {Purple} other {Pink}}',
   // the live activities (src/features/live/activities.ts): the pill's texts, its aria labels and the three cards
   'live.hiloName': '{phase, select, pre_heat {Hilo pre-heat} reduction {Hilo challenge} other {Hilo recovery}}',
   'live.hiloShort': '{phase, select, pre_heat {Pre-heat} reduction {Challenge} other {Recovery}}',

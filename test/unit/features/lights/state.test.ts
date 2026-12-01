@@ -31,6 +31,8 @@ describe('areaState', () => {
       k: 3000,
       tint: 'rgb(255,177,110)',
       tunable: ['light.kitchen_island_1', 'light.kitchen_island_2', 'light.kitchen_sink_1'],
+      colourable: [],
+      hs: null,
     });
   });
 
@@ -62,6 +64,43 @@ describe('areaState', () => {
   test('unavailable when none of its lights has a state that means something', () => {
     const states = statesOf(['light.a', 'unavailable'], ['light.b', 'unknown']);
     expect(areaState({ids: ['light.a', 'light.b', 'light.gone']}, states)).toMatchObject({avail: false, any: false});
+  });
+});
+
+describe('areaState, the colour', () => {
+  const colourful = (hs: unknown, extra: object = {}) => ({
+    supported_color_modes: ['color_temp', 'hs'],
+    color_mode: 'hs',
+    hs_color: hs,
+    ...extra,
+  });
+
+  test('the lights that hold a colour mode are colourable: the office’s ceiling light is, a colour temperature or a brightness alone is not', () => {
+    const office = areaState({ids: ['light.office_1']}, fullHouse.states);
+    expect(office).toMatchObject({colourable: ['light.office_1'], hs: null});
+    const states = statesOf(
+      ['light.rgb', 'off', {supported_color_modes: ['rgbww']}],
+      ['light.ct', 'off', tunable(3000)],
+      ['light.plain', 'off', {supported_color_modes: ['brightness']}],
+      ['light.none', 'off'],
+    );
+    expect(areaState({ids: ['light.rgb', 'light.ct', 'light.plain', 'light.none']}, states).colourable).toEqual([
+      'light.rgb',
+    ]);
+  });
+
+  test('the colour shown is the first lit colourful light’s hs_color in a colour mode', () => {
+    const states = statesOf(
+      ['light.off', 'off', colourful([10, 20])],
+      ['light.white', 'on', colourful([30, 40], {color_mode: 'color_temp'})],
+      ['light.broken', 'on', colourful(['x', 1])],
+      ['light.none', 'on', colourful(undefined)],
+      ['light.red', 'on', colourful([359.6, 99.5])],
+      ['light.blue', 'on', colourful([240, 100])],
+    );
+    const ids = ['light.off', 'light.white', 'light.broken', 'light.none', 'light.red', 'light.blue'];
+    expect(areaState({ids}, states).hs).toEqual([359.6, 99.5]);
+    expect(areaState({ids: ids.slice(0, 4)}, states).hs).toBeNull();
   });
 });
 

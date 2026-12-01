@@ -20,9 +20,10 @@ src/features/lights/
   model.ts                 lightsModel(inputs, deps): the pane's line, the card, the tiles, the strip, the Arrange bar;
                            sheetModel(key, inputs, deps): a room's sheet and its "Link with" picker
   order.ts                 linkPairs(systemData, configLinks, states); applyLinks(tiles, pairs); applyOrder(tiles, order)
-  state.ts                 areaState(area, states): AreaState; tintOf(on, states)
+  state.ts                 areaState(area, states): AreaState (with its colourful lights and the colour they show); tintOf(on, states)
+  colour.ts                the colour row's table and arithmetic: hasColourMode, the eight SWATCHES (the warm white first), sameColour, the wheel's hsAt and pointAt
   al-strip-layout.ts       alStripLayout(curve, now, fmt): the gradient's stops, now, the sun's marks, the hours
-  commands.ts              pairOf, allOff, toggleOne, toggleArea, isAdapting, setAdapt, isNight, setNight, setBrightness, setColorTemp, link:
+  commands.ts              pairOf, allOff, toggleOne, toggleArea, isAdapting, setAdapt, isNight, setNight, setBrightness, setColorTemp, setColour, link:
                            each intent as the service calls to run, in order (CommandRunner.runAll runs them)
   glance.ts                glance(store): the Home pane's Lights tile (how many are on, each lit room's brightness), #267
   index.ts                 lightsFeature: the registry's descriptor (on the phone's bar, so no More word)
@@ -33,6 +34,7 @@ src/features/lights/
   sheets.ts                ROOM_SHEET ('lights.room'), the room sheet's id, and roomKeyOf(detail): the room it is asked to show
   light-sheet.ts           <hp-light-sheet>: a room's sheet: power and Done, the two pills, Auto brightness, Auto colour and Night, the bulbs, Linked with
   light-slider.ts          <hp-light-slider>: one tall pill; the finger's height is the value, sent once on release
+  colour-row.ts            <hp-colour-row>: the sheet's colour row: eight swatches and a wheel with hue and saturation sliders, or the line that says Adaptive Lighting sets the colour
   link-picker.ts           <hp-link-picker>: the "Link with" list, None and every other room as radios, with Back
   sheet-rows.css           the sheet's grouped rows (an iOS inset list), which the sheet and the picker both adopt
   al-strip.ts              <hp-al-strip>: the Adaptive Lighting card and its strip
@@ -81,6 +83,8 @@ The order and the links are one key, `home_panel`, of Home Assistant's frontend 
 The sheet is over the screen (`overSheets`): the descriptor binds the room the sheet host was asked for to the pane's `roomKey`, and the pane, the system data's one owner, words it with `sheetModel` and draws `<hp-light-sheet>` while it is set; Escape, the scrim, Done and the phone's swipe close it through the host (`SheetDismissEvent`), and Done takes focus as it opens. The sheet draws the kit's chrome (`sheet.css`: the scrim, the panel, the grabber, the header) itself rather than `<hp-sheet>`, because that element's badge and ✕ cannot be the power button and the Done of the sheet as it looks; a room the house no longer lists closes it. What it asks comes back to the pane as events: the power button's `area-toggle`, a pill's `slider-change`, the Auto brightness, Auto colour and Night rows' and the chips' `sheet-intent` (the pane turns each row the other way from what the pair is in, as the legacy panel did), and the picker's `link-pick`, which saves the pairs and then sends the copy calls without waiting for the save's answer.
 
 A pill (`<hp-light-slider>`) captures the pointer: the finger's height is the value (the top is the most; brightness in whole percent, colour in 50 K steps between the room's range), painted by the pill itself while the finger moves, and sent once on release; a cancel sends nothing, and an arrow key steps ten percent or 100 K and sends at once. Meanwhile the pane's store controller is **held**: a change of the house waits, and 60 ms after the release (the legacy settle) one update draws what came, so nothing moves the pill under the finger. "Linked with" pushes `<hp-link-picker>` in the body's place: Back takes focus, and Back gives it to the Linked with row again; a pick leaves the list up with its check mark moved, as the legacy sheet did.
+
+The colour row (spec 31, B15) sits under the pills, for a room with a light whose `supported_color_modes` holds `hs`, `xy`, `rgb`, `rgbw` or `rgbww`. `colourRowView` in the model decides which of its two forms: while Adaptive Lighting adapts the colour (the Auto colour row's own test: the switch on, no light held by hand, the colour twin on) it is `adapted`, a line that says why and the twin's switch, which `setAdapt(pair, 'colour', false)` turns off; otherwise it is `pick`, eight swatches (a radio group, with the arrow keys, Home and End of `<hp-seg>`) and a wheel whose hue and saturation sliders are its keyboard. A swatch, the wheel's release and a slider each say `colour-pick`, which the pane runs as `setColour`: the room leaves Auto, then `light.turn_on` with `hs_color` goes to the lit colourful lights (else all of them).
 
 ## The commands
 

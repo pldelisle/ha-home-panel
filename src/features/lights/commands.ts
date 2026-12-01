@@ -5,6 +5,7 @@
 // Must not: send a call, read the clock, `hass` or the DOM (a tile carries its state and mode), write the system data (the pane's controller does).
 import type {Command} from '../../core/commands.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
+import type {Hs} from './colour.ts';
 import type {LightTile} from './inputs.ts';
 
 /** What a command reads of a tile: its lights, its switch, its mode and its state. */
@@ -153,6 +154,19 @@ export function setColorTemp(pair: CommandTile[], kelvin: number, services: Ligh
   const ids = targets(pair).filter(id => tunable.has(id));
   if (!ids.length) return leave;
   return byHand(leave, call('light', 'turn_on', {entity_id: ids, color_temp_kelvin: kelvin}));
+}
+
+/**
+ * A colour picked on the colour row (a swatch, the wheel or its sliders): leave Auto, then `hs_color` to the lit lights that show any colour, else to
+ * all of them; no light call when none does. The hue and saturation are whole numbers: a swatch's, or what the wheel's dot or a slider rounds to.
+ */
+export function setColour(pair: CommandTile[], [hue, saturation]: Hs, services: LightServices): Command[] {
+  const leave = leaveAuto(pair, services);
+  const colourable = new Set(pair.flatMap(x => x.state.colourable));
+  const lit = litOf(pair).filter(id => colourable.has(id));
+  const ids = lit.length ? lit : [...colourable];
+  if (!ids.length) return leave;
+  return byHand(leave, call('light', 'turn_on', {entity_id: ids, hs_color: [hue, saturation]}));
 }
 
 /** What picking a partner does: the pairs to save for every screen, the toast once they are saved, and the calls that copy the light. */

@@ -10,6 +10,7 @@ import {
   setAdapt,
   setBrightness,
   setColorTemp,
+  setColour,
   setNight,
   toggleArea,
   toggleOne,
@@ -33,6 +34,7 @@ interface Spec {
   br?: number;
   k?: number | null;
   tunable?: string[];
+  colourable?: string[];
   link?: CommandTile['link'];
 }
 
@@ -48,6 +50,7 @@ function tile({
   br = 50,
   k = null,
   tunable,
+  colourable = [],
   link = null,
 }: Spec = {}): CommandTile {
   const lights = ids ?? [`light.${key}_1`, `light.${key}_2`];
@@ -71,7 +74,18 @@ function tile({
       auto: alOn && mode !== 'manual',
       mode: '',
     },
-    state: {on, any: on.length > 0, avail: true, br, ct: null, k, tint: '', tunable: tunable ?? lights},
+    state: {
+      on,
+      any: on.length > 0,
+      avail: true,
+      br,
+      ct: null,
+      k,
+      tint: '',
+      tunable: tunable ?? lights,
+      colourable,
+      hs: null,
+    },
   };
 }
 
@@ -262,6 +276,49 @@ describe('by hand', () => {
       ['light.turn_on', {entity_id: ['light.den_1'], color_temp_kelvin: 2700}],
     ]);
     expect(calls(setColorTemp([tile({mode: 'auto', tunable: []})], 2700, WITH))).toEqual([leaveWith]);
+  });
+});
+
+describe('setColour', () => {
+  const hs = [240, 100] as const;
+  const den = ['light.den_1', 'light.den_2'];
+  const leaveWith = [
+    'adaptive_lighting.set_manual_control',
+    {entity_id: 'switch.adaptive_lighting_den', lights: den, manual_control: true},
+  ];
+
+  test('the lit lights that show any colour get hs_color; a room under Auto leaves it first, and says so', () => {
+    const x = tile({mode: 'auto', on: den, colourable: den});
+    expect(calls(setColour([x], hs, WITH))).toEqual([
+      leaveWith,
+      ['light.turn_on', {entity_id: den, hs_color: [240, 100]}, 'lights.setByHand'],
+    ]);
+  });
+
+  test('by hand or without Adaptive Lighting only the light call goes; a light that shows no colour is left out', () => {
+    const lit = tile({on: ['light.den_1', 'light.den_2'], colourable: ['light.den_2']});
+    expect(calls(setColour([lit], [29, 66], WITH))).toEqual([
+      ['light.turn_on', {entity_id: ['light.den_2'], hs_color: [29, 66]}],
+    ]);
+  });
+
+  test('a dark room sends the colour to all of its colourful lights, and a pair to both rooms', () => {
+    const a = tile({key: 'a', colourable: ['light.a_1']});
+    const b = tile({key: 'b', on: ['light.b_1'], colourable: ['light.b_1', 'light.b_2']});
+    expect(calls(setColour([a], hs, WITH))).toEqual([
+      ['light.turn_on', {entity_id: ['light.a_1'], hs_color: [240, 100]}],
+    ]);
+    expect(calls(setColour([a, b], hs, WITH))).toEqual([
+      ['light.turn_on', {entity_id: ['light.b_1'], hs_color: [240, 100]}],
+    ]);
+    expect(calls(setColour([a, tile({key: 'c', colourable: ['light.c_1']})], hs, WITH))).toEqual([
+      ['light.turn_on', {entity_id: ['light.a_1', 'light.c_1'], hs_color: [240, 100]}],
+    ]);
+  });
+
+  test('with no colourful light there is no light call, only the leave-Auto ones', () => {
+    expect(calls(setColour([tile({mode: 'auto'})], hs, WITH))).toEqual([leaveWith]);
+    expect(calls(setColour([tile()], hs, WITH))).toEqual([]);
   });
 });
 

@@ -1376,6 +1376,16 @@ export const fr: Record<MessageKey, string> = {
   'lights.linkWith': 'Lier avec',
   'lights.linkFoot':
     "Les pièces liées s''allument, se tamisent et changent de couleur ensemble. Choisir une pièce y copie l''éclairage de celle-ci. Une pièce se lie à une seule autre à la fois.",
+  // la rangée de couleur de la feuille d'une pièce (spec 31, B15)
+  'lights.colourRow': 'Couleur',
+  'lights.colourPick': 'Choisir une couleur',
+  'lights.colourAdapted': 'L’éclairage adaptatif règle la couleur. Désactivez la couleur auto pour choisir la vôtre.',
+  'lights.colourWheel': 'Roue des couleurs',
+  'lights.hue': 'Teinte',
+  'lights.hueValue': '{n}°',
+  'lights.saturation': 'Saturation',
+  'lights.swatch':
+    '{colour, select, warmWhite {Blanc chaud} red {Rouge} yellow {Jaune} green {Vert} cyan {Cyan} blue {Bleu} purple {Violet} other {Rose}}',
   // the live activities (src/features/live/activities.ts)
   'live.hiloName': '{phase, select, pre_heat {Préchauffage Hilo} reduction {Défi Hilo} other {Récupération Hilo}}',
   'live.hiloShort': '{phase, select, pre_heat {Préchauffage} reduction {Défi} other {Récupération}}',
