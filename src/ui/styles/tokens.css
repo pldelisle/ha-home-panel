@@ -559,11 +559,13 @@
 /* the glass material (the rules that use it are in glass.css) */
 .app {
   --g-fill: rgba(255, 255, 255, calc(0.08 * var(--g-m, 1)));
-  --g-dense: rgba(255, 255, 255, calc(0.3 * var(--g-m, 1)));
+  --g-dense: rgba(255, 255, 255, calc(0.78 * var(--g-m, 1)));
   --g-ring: rgba(255, 255, 255, 0.3);
   --g-hi: rgba(255, 255, 255, 0.7);
   --g-glow: rgba(255, 255, 255, 0.3);
   --g-sel: rgba(255, 255, 255, calc(0.3 * var(--g-m, 1)));
+  /* what a sheet's panel is filled with, as the frame has it settle (Off and Reduce Transparency make it solid): a sheet that washes its panel paints the wash over this */
+  --g-sheet-fill: var(--g-dense);
   /* a tint of the ink over a glass surface, for what sits inside one (a sheet's rows, chips and Done): it tints the glass and does not blur it again */
   --g-inset: color-mix(in srgb, var(--fg) 8%, transparent);
   --g-shadow: 0 0 21px -8px rgba(255, 255, 255, 0.3);
@@ -584,7 +586,7 @@
 }
 .app[data-theme='dark'] {
   --g-fill: rgba(255, 255, 255, calc(0.05 * var(--g-m, 1)));
-  --g-dense: rgba(20, 20, 24, calc(0.4 * var(--g-m, 1)));
+  --g-dense: rgba(20, 20, 24, calc(0.78 * var(--g-m, 1)));
   --g-ring: rgba(255, 255, 255, 0.12);
   --g-hi: rgba(255, 255, 255, 0.35);
   --g-glow: rgba(255, 255, 255, 0.08);
@@ -625,6 +627,8 @@
   --glass-radius: 26px;
   --glass-radius-phone: 24px;
   --glass-radius-bar: 22px;
+  /* how strongly a sheet's panel is washed in the colour of what it is about (the light sheet, in the colour of the room's lights): a share of that colour, as a percentage */
+  --glass-sheet-wash: 40%;
 }
 .app[data-theme='dark'] {
   --glass-text: #f5f2ec;
@@ -635,6 +639,7 @@
   --glass-rim-top: rgba(255, 255, 255, 0.24);
   --glass-rim-ring: rgba(255, 255, 255, 0.12);
   --glass-lift-color: rgba(0, 0, 0, 0.6);
+  --glass-sheet-wash: 12%;
 }
 /* The weather hero's sky (spec 30 ticket A6, the sketch's weather card): a top-to-bottom gradient behind the temperature and the house, and the ink on it. The sky is
    opaque, so the ink is chosen for the sky and not the wallpaper: dark on the light sky (6:1 or more at its bluest), light on the night sky. The curve of the hours and the

@@ -881,7 +881,11 @@ test.describe('the charging wash', () => {
     await house.setState('sensor.fordpass_test_elvehcharging', {state: 'NOT_CHARGING'});
     await expect(summary(house).locator('.facts li').first()).toHaveText('Plugged in');
     await expect(card(house)).not.toHaveClass(/\bcharging\b/);
-    expect(await gradient(house)).toBe('none');
+    // at rest the recipe's layer is there and says nothing: both ends are fully transparent, and the wash strength is the recipe's 0%
+    expect(await gradient(house)).toMatch(
+      /^linear-gradient\(135deg, color\(srgb [\d. ]+ \/ 0\), color\(srgb [\d. ]+ \/ 0\)\), none$/,
+    );
+    await expect(card(house)).toHaveCSS('--hp-wash', '0%');
   });
 
   test('Material draws no wash', async ({house}) => {
@@ -890,6 +894,16 @@ test.describe('the charging wash', () => {
     await expect(summary(house).locator('.facts li').first()).toHaveText('Charging');
     await expect(card(house)).toHaveClass(/\bcharging\b/);
     expect(await gradient(house)).toBe('none');
+  });
+
+  // the recipe paints the wash (one paint, not the card's own as well): the card carries the class, and the only gradient on it is the recipe's
+  test('the glass recipe paints it, once', async ({house}) => {
+    await house.tab('car');
+    await expect(card(house)).toHaveClass(/\bhp-glass\b/);
+    const layers = await gradient(house);
+    expect(layers.match(/linear-gradient/g)).toHaveLength(1);
+    // the strongest end is the tone at the car wash's own alpha (tokens.css: `--tile-wash-car`, .34)
+    expect(layers).toMatch(/color\(srgb [\d. ]+ \/ 0\.34\d*\)/);
   });
 
   test('Reduce Transparency keeps the wash and puts it on the solid card colour; the glass fill is translucent without it', async ({

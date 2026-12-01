@@ -1,16 +1,22 @@
 // Contrast over the wallpaper (spec 30, "Testing Decisions"; ADR 0042): a surface that shows the wallpaper through it has the contrast of what is
 // behind it, which axe cannot read, so this measures the pixels. Every pane is drawn over a plain white and a plain black picture (the lightest
-// and the darkest wallpaper there can be, test/e2e/wallpapers/), in light and in dark, under Live and under Light. The text is taken out of the
+// and the darkest wallpaper there can be, test/e2e/wallpapers/), in light and in dark, under Live, Light and Off, on the tablet and on the phone. "Every pane" is
+// the tabs of the dock or bar, on a phone the ones More lists too, and a room's own view; the sheets and popups over them (the rooms or More sheet, the settings
+// popup and its Glass submenu, a light's sheet) and the idle clock are measured as well. The text is taken out of the
 // page (made transparent), the page is photographed, and each text's own box is read for the colour that was behind it; the text's colour, over
 // that, must hold 4.5:1, or 3:1 for a large figure (24 px, or 18.66 px in bold). A text's contrast is its tenth-percentile pixel, so a corner of a
 // rounded chip or a hairline under it does not decide it, and a text that is half over a bad ground does.
 // Not measured: text drawn inside a chart's SVG (the chart's own colours are tested with the chart), a disabled control and decoration hidden from
 // screen readers (WCAG exempts both) and text that is not on screen.
-import {test, expect, eachShownTab, type House} from './fixtures';
-import {AFTERNOON, FULL_CFG} from './houses';
+import {test, expect, eachShownTab, isPhone, type House} from './fixtures';
+import {AFTERNOON, FULL_CFG, PHONE_TABS} from './houses';
+import {openOfficeSheet} from './lights';
+import {goIdle} from './idle';
+import {openRoom} from './rooms-nav';
+import {openSettings, openSubmenu} from './settings-controls';
 
 const PICTURES = {lightest: '/wallpapers/lightest.svg', darkest: '/wallpapers/darkest.svg'};
-const BLURS = ['live', 'light'] as const;
+const BLURS = ['live', 'light', 'off'] as const;
 const THEMES = ['light', 'dark'] as const;
 
 /** one text that is on screen: where, in which colour, how large, and its words */
@@ -20,13 +26,13 @@ type Seen = {
   color: [number, number, number, number];
   large: boolean;
   where: string;
-  /** whether the text is inside the pane of the tab that is open (the header, the sheets and the navigation are not) */
+  /** whether the text is inside the scope asked for: the pane of the tab that is open (the header, the sheets and the navigation are not), or the sheet or popup being measured */
   inPane: boolean;
 };
 
 /** the texts of the panel that are on screen, in every shadow root, with the colour each is drawn in (the opacity above it included) */
-const collect = (house: House, tab: string) =>
-  house.page.evaluate((tab): Seen[] => {
+const collect = (house: House, scope: string) =>
+  house.page.evaluate((scope): Seen[] => {
     const out: Seen[] = [];
     const probe = document.createElement('canvas').getContext('2d', {willReadFrequently: true})!;
     const rgba = (css: string): [number, number, number, number] => {
@@ -45,9 +51,11 @@ const collect = (house: House, tab: string) =>
     };
     // decoration a screen reader is told to skip (the `›` that ends a row) and a component that is inactive (a stepper at its bound, which
     // the panel draws at 40%) are exempt, as WCAG's own text for them is; the walk goes up through the shadow roots, where a host says it
+    // the idle clock's overlay is hidden from screen readers as a whole, but it is what the wall shows, so its texts are measured: the walk stops at it
     const exempt = (el: Element | null): boolean => {
       for (; el; el = parentOf(el))
-        if (
+        if (el.id === 'idle') return false;
+        else if (
           el.getAttribute('aria-hidden') === 'true' ||
           el.hasAttribute('disabled') ||
           el.getAttribute('aria-disabled') === 'true'
@@ -67,9 +75,9 @@ const collect = (house: House, tab: string) =>
     // a text the phone's tab bar lies over (the page scrolls under it) is not shown: the bar's own labels are what is read there
     const underBar = (el: Element, x: number, y: number): boolean =>
       !el.closest('.rail') && !!topAt(x, y)?.closest('.rail');
-    // the pane of the open tab, through the shadow roots: the walk up from a text meets `#pane-<tab>`
+    // the scope (the pane of the open tab, or a sheet), through the shadow roots: the walk up from a text meets an element that matches it
     const inPane = (el: Element | null): boolean => {
-      for (; el; el = parentOf(el)) if (el.id === `pane-${tab}`) return true;
+      for (; el; el = parentOf(el)) if (el.matches(scope)) return true;
       return false;
     };
     const view = {w: window.innerWidth, h: window.innerHeight};
@@ -111,7 +119,7 @@ const collect = (house: House, tab: string) =>
     };
     walk(document);
     return out;
-  }, tab);
+  }, scope);
 
 /**
  * The dock's icons that are on screen, as a non-text mark (WCAG 1.4.11): the icon is what names a button to the eye, in the colour the button gives it (the open one's blue,
@@ -213,6 +221,46 @@ const shortfalls = (house: House, texts: Seen[], png: Buffer) =>
     [texts, png.toString('base64')] as const,
   );
 
+/** the frame has drawn: two animation frames have passed */
+const settled = (house: House) =>
+  house.page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+/** photographs a pane as it is and returns the texts and the dock's icons that fall short of their contrast: every text on screen, the pane's own among them */
+const measurePane = async (house: House, tab: string) => {
+  await settled(house);
+  const texts = await collect(house, `#pane-${tab}`);
+  expect(texts.filter(t => t.inPane).length, `the ${tab} pane shows some text`).toBeGreaterThanOrEqual(1);
+  // the dock's icons are marks, not texts: 3:1 over what is behind them (WCAG 1.4.11), the pill's glass and the page it floats over
+  const icons = await collectDockIcons(house);
+  expect(icons.length, `the dock shows its icons over the ${tab} pane`).toBeGreaterThanOrEqual(3);
+  return shortfalls(house, [...texts, ...icons], await withoutText(house));
+};
+
+/** the same for what lies over a pane (a sheet, a popup, the idle clock): the texts of `scope` alone, since what is behind a sheet's scrim is not read */
+const measureOver = async (house: House, scope: string) => {
+  await settled(house);
+  const texts = (await collect(house, scope)).filter(t => t.inPane);
+  expect(texts.length, `${scope} shows some text`).toBeGreaterThanOrEqual(1);
+  return shortfalls(house, texts, await withoutText(house));
+};
+
+/** a phone's pane that the bar does not hold, which More lists: opened through the sheet, as a person does */
+const openFromMore = async (house: House, tab: string) => {
+  await house.root().locator('#moretab').click();
+  await house.root().locator(`#morelist hp-stat-tile[key="${tab}"] button`).click();
+  await expect(house.root().locator(`#pane-${tab}`)).toBeVisible();
+};
+
+/** the blur setting, kept as the Glass submenu keeps it; the page is loaded again so that the whole frame starts from it */
+const setBlur = async (house: House, blur: (typeof BLURS)[number]) => {
+  await house.page.evaluate(b => localStorage.setItem('home-panel-blur', b), blur);
+  await house.page.reload();
+  const app = house.root().locator('.app');
+  await expect(app).toHaveAttribute('data-blur', blur);
+  await expect(app).toHaveAttribute('data-house', '');
+  if (blur === 'light') await expect(app).toHaveCSS('--hp-frost-img', /^url\("blob:/);
+};
+
 for (const [wallpaper, picture] of Object.entries(PICTURES))
   for (const theme of THEMES)
     for (const blur of BLURS)
@@ -220,27 +268,76 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
         test.use({houseOpts: {cfg: {...FULL_CFG, house_image: picture}, time: AFTERNOON, theme, frozen: true}});
 
         test('every pane holds 4.5:1 for text and 3:1 for a large figure', async ({house}) => {
-          await house.page.evaluate(b => localStorage.setItem('home-panel-blur', b), blur);
-          await house.page.reload();
-          const app = house.root().locator('.app');
-          await expect(app).toHaveAttribute('data-blur', blur);
-          await expect(app).toHaveAttribute('data-house', '');
-          if (blur === 'light') await expect(app).toHaveCSS('--hp-frost-img', /^url\("blob:/);
+          await setBlur(house, blur);
           const failing: Record<string, unknown> = {};
-          await eachShownTab(house, async tab => {
-            // the pane has drawn: its first text is there, and the shell has had a frame to settle
-            await house.page.evaluate(
-              () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))),
-            );
-            const texts = await collect(house, tab);
-            // the pane's own texts: the header's chip, the sheets and the navigation do not count for it (the dock's buttons are icons, their names clipped to nothing)
-            expect(texts.filter(t => t.inPane).length, `the ${tab} pane shows some text`).toBeGreaterThanOrEqual(1);
-            // the dock's icons are marks, not texts: 3:1 over what is behind them (WCAG 1.4.11), the pill's glass and the page it floats over
-            const icons = await collectDockIcons(house);
-            expect(icons.length, `the dock shows its icons over the ${tab} pane`).toBeGreaterThanOrEqual(3);
-            const bad = await shortfalls(house, [...texts, ...icons], await withoutText(house));
+          const check = async (tab: string) => {
+            const bad = await measurePane(house, tab);
             if (bad.length) failing[tab] = bad;
-          });
+          };
+          const opened = await eachShownTab(house, check);
+          // a phone's bar holds four tabs: the others are More's
+          if (isPhone(house)) {
+            await house.root().locator('#moretab').click();
+            const held = await house
+              .root()
+              .locator('#morelist hp-stat-tile')
+              .evaluateAll(l => l.map(e => e.getAttribute('key')!));
+            await house.page.keyboard.press('Escape');
+            expect(held.length, 'More lists the other panes').toBe(6);
+            for (const tab of held) {
+              await openFromMore(house, tab);
+              // the flows of the Automations pane are drawn after the pane is
+              if (tab === 'auto')
+                await expect(house.root().locator('#pane-auto .augraph:not([data-drawn])')).toHaveCount(0, {
+                  timeout: 10_000,
+                });
+              await check(tab);
+              opened.push(tab);
+            }
+          }
+          expect(opened.length, 'every pane of the screen was visited').toBe(
+            isPhone(house) ? PHONE_TABS.length + 6 : 10,
+          );
+          // a room's own view: its picture and readings under the veil, then its tiles
+          await openRoom(house, 'living_room');
+          await check('room');
           expect(failing, 'texts under their contrast, by pane').toEqual({});
+        });
+
+        test('the sheets, the popup and the idle clock hold 4.5:1 too', async ({house}) => {
+          await setBlur(house, blur);
+          const failing: Record<string, unknown> = {};
+          const check = async (what: string, scope: string) => {
+            const bad = await measureOver(house, scope);
+            if (bad.length) failing[what] = bad;
+          };
+          // the sheet that lists the sections the bar does not hold (a phone's More) or the rooms (a tablet's dock)
+          if (isPhone(house)) {
+            await house.root().locator('#moretab').click();
+            await expect(house.root().locator('hp-more-sheet .sheet')).toBeVisible();
+            await check('the More sheet', 'hp-more-sheet');
+          } else {
+            await house.root().locator('#roomstab').click();
+            await expect(house.root().locator('hp-rooms-sheet .sheet')).toBeVisible();
+            await check('the Rooms sheet', 'hp-rooms-sheet');
+          }
+          await house.page.keyboard.press('Escape');
+          // the settings popup: the modules, then the Glass submenu that holds the Blur setting
+          await openSettings(house);
+          await check('the settings popup', 'hp-settings-popup');
+          await openSubmenu(house, 'glass');
+          await check('the Glass submenu', 'hp-settings-popup');
+          await house.page.keyboard.press('Escape');
+          await house.page.keyboard.press('Escape');
+          await expect(house.root().locator('#setpop')).toBeHidden();
+          // a room's sheet, tinted with the colour of its lights
+          await openOfficeSheet(house);
+          await check('the light sheet', '#sh-light');
+          await house.page.keyboard.press('Escape');
+          await expect(house.root().locator('#sh-light')).toBeHidden();
+          // the idle clock and the card beside it
+          await goIdle(house);
+          await check('the idle clock', '#idle');
+          expect(failing, 'texts under their contrast, by sheet').toEqual({});
         });
       });

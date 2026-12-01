@@ -1,0 +1,13 @@
+---
+'ha-home-panel': major
+---
+
+Version 3 is a new look for the whole panel: frosted glass over a wallpaper made from your own house picture, with a tile for every device, a card for every room, and a dock to move around. What the panel reads and says has not changed, in English or in French; how it looks and how you get from one screen to the next has.
+
+The look. The picture of your house, blurred and softened, is the wallpaper behind every screen (day picture in light, night picture in dark; `wallpaper: none` keeps it on the weather card only). Cards and tiles are frosted glass over it, with a light edge and a soft shadow, and take a soft colour when they are doing something: amber for a light that is on, warm for heating, green for a door that is closed or a lock that is locked, orange for one that is open, teal for a car that is charging. The words are still there, so colour never says it alone. Settings, under Glass, has a new Blur choice: Live blurs what is behind each card, Light paints a frosted copy of the wallpaper instead (smoother on an older tablet; Safari uses it on the Automations screen), and Off makes every card solid. A device that asks for less transparency or more contrast gets solid cards, and the words stay readable over the lightest and the darkest picture, in light and in dark.
+
+The screens. Every device is now the same kind of tile: a round-cornered icon, the kind and the name, the state in large letters and a small drawing of the thing itself, with a slide of the finger to dim a light, open a blind or set a speaker's volume. Rooms are cards with their picture behind their name and readings. Home on a tablet and on a phone shows the weather as a hero on a sky, the six summary tiles, who is home, the scenes and a card for each room. Lights, Climate, Air, Energy, Car, Weather, Security, Media and Automations, a room's own page and the idle clock all take the same glass, so they look like one panel.
+
+Getting around. A floating dock of icons at the bottom of the screen replaces the sidebar on a tablet and the bar on a phone; the open section is lit in blue and each icon has its name for screen readers and as a tooltip. The rooms are no longer listed in the navigation: open one from its card on Home, or from the Rooms button at the end of the tablet's dock. The sidebar's button and its remembered setting are gone.
+
+Material keeps its own look. Under the Material design, tiles and room cards are plain tonal containers (grey at rest, the main colour when on, the error colour when something needs a look), with no wallpaper, glow, edge or blur, and the rail and the bar stay where they were.

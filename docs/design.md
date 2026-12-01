@@ -99,8 +99,13 @@ The wallpaper is Liquid Glass's: Material draws none.
   blurred live. The copy is opaque and a few kilobytes. A glass wallpaper has no picture to copy: Light paints its base colour. A surface opts in by
   reading `background: var(--hp-frost-fill, var(--g-fill))` (`--hp-frost-dense` for the dense fill), which is the whole of its hook; the recipe's cards and tiles (`.card`, `.hp-glass`) read `--hp-fill: var(--hp-frost-card, var(--glass-fill))`. Under Light `--glass-blur` is `none`, and under Off the recipe's fills are the card colours, as Reduce Transparency makes them. The copy bakes in the recipe's `--glass-blur-radius` and `--glass-saturation` (`--frost-blur`, `--frost-sat` read them). The wallpaper itself is drawn from the copy under Light and Off, with no filter on the full-screen layer; a copy that cannot be made (a picture from another origin) gets the thickest veil. On iOS
   `background-attachment: fixed` is drawn as scroll, so the copy is then laid on the surface and not on the screen: a few shades off, which a blur this wide hides.
-- **Contrast** is measured on the pixels: `test/e2e/wallpaper-contrast.spec.ts` draws each pane over a plain white and a plain black picture, with
-  the text taken out, and holds every text to 4.5:1 and every large figure to 3:1.
+- **Contrast** is measured on the pixels: `test/e2e/wallpaper-contrast.spec.ts` draws every pane over a plain white and a plain black picture, in light and
+  in dark, under Live, Light and Off, on the tablet and on the phone, with the text taken out, and holds every text to 4.5:1 and every large figure to 3:1 (and the
+  dock's icons to 3:1, WCAG 1.4.11). "Every pane" is the tabs of the dock or the bar, the panes that a phone's More lists, and a room's own view; the sheets and popups
+  over them (the Rooms sheet on a tablet, the More sheet on a phone, the settings popup and its Glass submenu, a light's sheet) and the idle clock are measured as well, by
+  their own texts alone. A sheet's panel is the navigation layer's `--g-dense` (78 % of the card colour in both themes: a house picture or a hero's sky shows through a thinner
+  panel and takes the contrast of what is behind it), and a sheet that washes its panel in the colour of its subject (the light sheet) takes its strength from `--glass-sheet-wash`
+  (40 % in light, 12 % in dark, where the text is the lighter one and has less ground to spare); both are in `tokens.css`.
 
 ## A room card and its picture
 
@@ -193,7 +198,7 @@ Why: one anatomy is learned once (HIG, Consistency); the state in words and a na
 
 A card that is not a device tile can still show that its subject is on or needs a look, with the tile's **wash** (spec 30, ticket A11; ADR 0042). The Car's summary card is the first: while the car charges it takes `--tile-wash-car` as a 135 degree gradient over its own fill.
 
-- **The model decides, the stylesheet paints.** `SummaryBlock.charging` (`src/features/car/model.ts`) is true only while the charging sensor says so: plugged in and waiting is not charging. The element adds a class and sets the recipe's knobs on the card (`--hp-tone`, `--hp-wash`) and their inheriting mirror (`--hp-surface-tone`); until the glass recipe (`src/ui/styles/glass.css`) paints from the knobs, the card's own rule draws the gradient from them over the card colour, the glass fill or, under Reduce Transparency, the card colour again.
+- **The model decides, the stylesheet paints.** `SummaryBlock.charging` (`src/features/car/model.ts`) is true only while the charging sensor says so: plugged in and waiting is not charging. The element puts the recipe's class on the card (`hp-glass`) and sets the recipe's knobs on it while it charges (`--hp-tone`, `--hp-wash`); the recipe (`src/ui/styles/glass.css`) paints the gradient from them over the card colour, the glass fill or, under Reduce Transparency, the card colour again, and mirrors the tone to the card's children (`--hp-surface-tone`). The card draws no wash of its own: a card that charges has one gradient layer, the recipe's, and at rest that layer is there and fully transparent.
 - **The state is a word first.** "Charging" is the summary's first fact; the wash adds to it and never replaces it. Inside the card the secondary text steps a quarter of the way toward the first text colour, and a warning word halfway from its own warning colour toward it (`--charging-ink2` and `--charging-warn`), so both hold 4.5:1 on the strongest end of the wash, where the plain colours reach 3.4:1 and 3.7:1 (in the dark theme the step is toward lighter).
 - **Material draws none** (a tonal container, no wash).
 - The rest of Energy, Car and Weather take only the surface: their charts, the energy flow, the Car's controls and dialogs and the radar are drawn as before, and a surface they own (a weather alert, the battery bar's track) is glass like the cards beside it, solid under Reduce Transparency.
