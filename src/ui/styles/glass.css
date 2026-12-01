@@ -1,8 +1,7 @@
 /* The glass recipe of the content layer: what a card and a well are under Liquid Glass (ADR 0042, spec 30, docs/design.md "Two layers" and "Three surfaces").
    One stylesheet, one recipe of four parts: a translucent FILL over a live blur, a RIM (a light hairline inside the top edge and a faint ring), a TONE WASH
    (a diagonal tint in the colour of what the thing is, absent at rest) and a LIFT (a soft shadow). No feature writes its own glass.
-   Credit: the rim, the wash and the knobs that do not inherit follow ideas in GlassHome's open `ui` package (MIT, Copyright (c) 2026 GlassHome Labs;
-   `src/styles/globals.css` of that package); the rules are written for this panel's tokens and are not copied.
+   The rules are written for this panel's tokens; no third-party code is copied.
    Pattern: custom properties registered with @property and `inherits: false` (MDN, CSS Properties and Values API), so a surface inside a surface never takes
    its parent's tint; a child that needs the tone reads `--hp-surface-tone`, an ordinary inheriting mirror the surface sets.
    Must not: hold a value (every colour, size and strength is a `--glass-*` token in tokens.css), draw the fill, blur, rim or lift for Material or with glass off (those rules sit under `.app.gl`;

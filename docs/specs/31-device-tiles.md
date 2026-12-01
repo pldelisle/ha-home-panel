@@ -1,6 +1,6 @@
 # Spec 31: Every kind of device. Locks, covers, switches, fans, vacuums, the alarm, timers, batteries, the calendar and the to-do list, each as a device tile in its room
 
-Parent: [glasshome-parity-plan-2026-11-30.md](../glasshome-parity-plan-2026-11-30.md), phase 1. Issue: #641.
+Parent: [v3-parity-plan-2026-11-30.md](../v3-parity-plan-2026-11-30.md), phase 1. Issue: #641.
 Recipe: [27 Network](27-network.md) for a provider and a model per kind, "Anatomy of a feature" in [architecture.md](../architecture.md), and [ADR 0039](../adr/0039-room-views.md) for a subject's room part.
 Depends on: the device tile of [30 Design refresh](30-design-refresh.md) (its ticket A4) for the tickets that draw. The pure tickets (kinds, commands, the test house) depend on nothing.
 Blocks: arranging and custom pages (plan phase 3), which arrange these tiles.
@@ -10,7 +10,7 @@ The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be read as in RF
 
 ## Problem Statement
 
-The panel shows what its author's house has: lights, thermostats, a heat pump, purifiers, cameras, door and motion sensors, speakers, a television, a car and a charger. A house with a smart lock, a garage door, blinds, a robot vacuum, an alarm panel or a plug on a lamp gets nothing for them: the device is in Home Assistant, its room view exists, and the tile is missing. The feature list counts this as the widest gap with GlassHome (rows G-30 to G-52: twenty-one official widgets, of which the panel covers nine).
+The panel shows what its author's house has: lights, thermostats, a heat pump, purifiers, cameras, door and motion sensors, speakers, a television, a car and a charger. A house with a smart lock, a garage door, blinds, a robot vacuum, an alarm panel or a plug on a lamp gets nothing for them: the device is in Home Assistant, its room view exists, and the tile is missing. The feature list counts this as the widest gap with the reference dashboard (rows G-30 to G-52: twenty-one official widgets, of which the panel covers nine).
 
 The gap is also the cheapest to close. Each kind is a few entities with a small state machine and two or three services, the panel already has the pattern (a provider below the features, a model, a room part), and spec 30 gives every kind the same tile. What is missing is the list of kinds, the rule for which entities count, and the wording of each state.
 
@@ -41,7 +41,7 @@ A household that adds a device to Home Assistant and gives it an area sees it in
 - **Where a tile shows.** In its room's view, under a heading of its subject. The lock, the alarm, the leak sensors and the garage door also show in Security, which is where the household looks before leaving. The calendar and the to-do list show on Home. Everything with no area, and every kind at once, shows in a new **Devices** section, grouped by room and then by kind; a house whose every device has another home never sees it.
 - **A sensitive action asks.** Unlocking, opening a garage door or a gate, opening a valve and disarming draw the kit's confirmation (ADR 0036) with the device's name and the action as the button. Locking, closing and arming do not ask. The config MAY turn the question off per entity.
 - **A pinned sensor.** Any sensor MAY be pinned from the config as a figure tile on Home or in a room (`pins: [{entity: sensor.x, room: office}]`): its name, its value and its unit, with a 24-hour sparkline when it is numeric.
-- **Lights get colour.** The light sheet gains a colour row for lights that support it: eight swatches and a wheel. This is the one change to an existing subject, and it is here because it is the last control GlassHome's light widget has that the panel's does not.
+- **Lights get colour.** The light sheet gains a colour row for lights that support it: eight swatches and a wheel. This is the one change to an existing subject, and it is here because it is the last control the reference dashboard's light widget has that the panel's does not.
 - **The author's house gains** its calendars and to-do lists on Home, the charger's and the car's locks where they already are, and nothing else: it has none of the other kinds today. The test house gains one of each, so every tile has a baseline.
 
 ## User Stories
@@ -100,7 +100,7 @@ A household that adds a device to Home Assistant and gives it an area sees it in
 
 ### A pinned sensor
 
-- `pins` in the config is a list of `{entity, room?, name?, icon?}`. With no `room`, the pin shows on Home after the device tiles. A numeric sensor draws a 24-hour sparkline from the statistics cache when it has statistics and none when it does not; the spline is the monotone one named in [what to borrow](../glasshome-what-to-borrow-2026-11-30.md).
+- `pins` in the config is a list of `{entity, room?, name?, icon?}`. With no `room`, the pin shows on Home after the device tiles. A numeric sensor draws a 24-hour sparkline from the statistics cache when it has statistics and none when it does not; the spline is the monotone one named in [what to borrow](../reference-what-to-borrow-2026-11-30.md).
 - A pin never claims its entity: a pinned sensor that a subject also shows is shown twice, by choice.
 
 ### Light colour
