@@ -1,0 +1,301 @@
+/*
+ * <hp-chart-card>'s look (spec 44, ADR 0047, docs/design.md "Dashboards"): a title row (badge, the name over its sub-line, the figure and its unit at the right), optional range chips,
+ * and the curve under them: an area in the card's tone fading to nothing, a line, dotted hour marks and up to five labelled points.
+ *
+ * It is a size container: every size is a number of `cqmin` from tokens.css (the tile's, a little smaller for a card) with a pixel floor, and it gives up what does not fit,
+ * in this order as it shrinks: the range chips under 200 px of height or 230 px of width, the labelled points and the hour marks under 150 px of height or 250 px of width, the sub-line under
+ * 200 px of width, the badge under 140 px of width. So an `s` (a square of about 170 px) is a title row over a bare curve, a `w` adds the points and marks, and an `l` the range chips. A `row` card has no height from the grid, so it takes one of its own from the grid's width.
+ * The surface is the glass recipe's (`class="hp-glass"` on `.ch-card`); the curve's colour is `--tone`, set from the `tone` property. Material draws a tonal container, no blur, no rim.
+ */
+:host {
+  display: block;
+  position: relative;
+  aspect-ratio: 2;
+  min-width: 0;
+  container-type: size;
+  border-radius: var(--shape-card);
+}
+:host([data-size='row']) {
+  /* a `row` is as tall as its content in the grid (`height: auto`, page-grid.element.css) and a size container has no content height, so it names one: an intrinsic
+     height from the grid's width (`cqw` reads the grid, the nearest container above the host) that `height: auto` takes. Not `height`: the grid's `::slotted` rule
+     would win over this root's own (CSS Scoping, the outer tree's normal rules first). */
+  contain-intrinsic-block-size: max(150px, 18cqw);
+}
+.ch-card {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  row-gap: calc(var(--tile-pad, 6.5) * 0.5cqmin);
+  padding: max(var(--tile-pad-min, 10px), calc(var(--tile-pad, 6.5) * 1cqmin));
+  border-radius: inherit;
+  color: var(--fg);
+  font-family: var(--f-body);
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ch-head {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--tile-pad, 6.5) * 0.8cqmin);
+  min-width: 0;
+}
+.badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: max(var(--tile-badge-min, 36px), calc(var(--tile-badge, 21) * 0.6cqmin));
+  aspect-ratio: 1;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--tone) 22%, transparent);
+  color: var(--fg);
+}
+.badge svg {
+  width: 52%;
+  height: 52%;
+}
+.who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-self: center;
+}
+.name {
+  font-weight: 800;
+  font-size: min(
+    max(calc(var(--tile-name-min, 13px) * var(--tx, 1)), calc(var(--tile-name, 7.5) * 1cqmin * var(--tx, 1))),
+    calc(19px * var(--tx, 1))
+  );
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sub {
+  color: var(--fg2);
+  font-weight: 600;
+  font-size: min(
+    max(calc(var(--tile-kind-min, 11px) * var(--tx, 1)), calc(var(--tile-kind, 5.75) * 1cqmin * var(--tx, 1))),
+    calc(14px * var(--tx, 1))
+  );
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fig {
+  flex: none;
+  align-self: center;
+  font-family: var(--f-num);
+  font-weight: 800;
+  font-size: min(
+    max(calc(var(--tile-state-min, 22px) * var(--tx, 1)), calc(var(--tile-state, 15) * 1cqmin * var(--tx, 1))),
+    calc(40px * var(--tx, 1))
+  );
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.fig small {
+  margin-left: 0.15em;
+  color: var(--fg2);
+  font-size: 0.5em;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+/* ---- the range chips: buttons above the card's tap ---- */
+.ranges {
+  grid-row: 2;
+  position: relative;
+  z-index: 3;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* a chip is a 44 px target drawn 28 px high: the row takes the 8 px above and below it from the rows around it */
+  margin-block: -8px;
+}
+.ch-rng {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--shape-chip);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 700;
+  font-size: calc(12px * var(--tx, 1));
+  cursor: pointer;
+}
+/* the capsule a hand sees, 28 px high in the middle of the target */
+.ch-rng::before {
+  content: '';
+  position: absolute;
+  inset: 8px 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.ch-rng[aria-pressed='true']::before {
+  background: color-mix(in srgb, var(--tone) 30%, transparent);
+}
+.ch-rng:focus-visible {
+  outline: none;
+}
+.ch-rng:focus-visible::before,
+.tap:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+/* ---- the curve ---- */
+.plot {
+  grid-row: 3;
+  position: relative;
+  z-index: 1;
+  min-height: 0;
+  pointer-events: none;
+}
+.plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.plot path,
+.plot line {
+  vector-effect: non-scaling-stroke;
+}
+.area {
+  fill: url(#area);
+  stroke: none;
+}
+.line,
+.second {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 2.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.second {
+  stroke: var(--fg2);
+  stroke-width: 1.75px;
+  stroke-dasharray: 5 4;
+}
+.marks line {
+  stroke: color-mix(in srgb, var(--fg) 22%, transparent);
+  stroke-width: 1px;
+  stroke-dasharray: 1 4;
+  stroke-linecap: round;
+}
+/* a labelled point: a dot on the line and its value above it */
+.pt {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.pt i {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--shape-chip);
+  background: var(--tone);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--card) 80%, transparent);
+}
+.pt b {
+  position: absolute;
+  bottom: 8px;
+  transform: translateX(-50%);
+  font-family: var(--f-num);
+  font-weight: 800;
+  font-size: max(calc(11px * var(--tx, 1)), calc(5.5cqmin * var(--tx, 1)));
+  line-height: 1;
+  white-space: nowrap;
+}
+.pt.start b {
+  left: -4px;
+  transform: none;
+}
+.pt.end b {
+  right: -4px;
+  transform: none;
+}
+/* ---- what the card is to a hand ---- */
+.tap {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* ---- container queries: the card gives up what does not fit ---- */
+@container (height < 150px) or (width < 250px) {
+  .pt,
+  .marks {
+    display: none;
+  }
+}
+@container (height < 200px) or (width < 230px) {
+  .ranges {
+    display: none;
+  }
+}
+@container (width < 200px) {
+  .sub {
+    display: none;
+  }
+}
+@container (width < 140px) {
+  .badge {
+    display: none;
+  }
+}
+
+/* ---- Material: a tonal container, no blur, no rim, no wash ---- */
+:host([design='material']) .ch-card {
+  background: var(--card);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:host([design='material']) .badge {
+  background: var(--control);
+  color: var(--on-control);
+}
+:host([design='material']) .name,
+:host([design='material']) .fig {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+:host([design='material']) .ch-rng[aria-pressed='true'] {
+  color: var(--md-on-secondary-container);
+}
+:host([design='material']) .ch-rng[aria-pressed='true']::before {
+  background: var(--md-secondary-container);
+}
+
+/* ---- press and motion: a press dips the card (spec 43), unless the household asked for less motion ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .ch-card {
+    transition: transform var(--motion-press-ms) var(--motion-standard);
+  }
+  .ch-card:has(.tap:active) {
+    transform: scale(var(--press-scale-tile));
+  }
+}

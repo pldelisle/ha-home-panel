@@ -22,6 +22,7 @@
       //                French-speaking household gives them in Home Assistant; the panel reads them in the language of the profile (#134)
       //   &kit=1       the device tile's kit page over the panel (kit.mjs), for a look by hand and for device-tile.spec.ts
       //   &kit=grid    the page grid's kit page (kit.mjs, mountGridKit): twelve boxes of mixed sizes at 2, 4 and 6 columns, for page-grid.spec.ts
+      //   &kit=dash    the dashboard kit's page (kit.mjs, mountDashKit): the header bar and the chart, hero, group and row cards at s, w, l and row, for dashboard-kit.spec.ts
       //   &two=1       a second panel, window.panel2, in the same page and fed the same hass, with the full house limited to two
       //                rooms and one person (spec 10: each panel shows its own house)
       // window.PANEL_CFG (set before the page loads) becomes the panel's config, as panel_custom's `config:` would.
@@ -243,6 +244,7 @@
       // ?kit=1 draws the kit page (kit.mjs) over the panel: every size, tone, state and object of <hp-device-tile>
       if (params.get('kit') === '1') await (await import('/kit.mjs')).mountKit(el);
       if (params.get('kit') === 'grid') await (await import('/kit.mjs')).mountGridKit(el);
+      if (params.get('kit') === 'dash') await (await import('/kit.mjs')).mountDashKit(el);
     </script>
   </body>
 </html>

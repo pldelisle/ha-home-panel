@@ -2,7 +2,7 @@
 // and a wash that shows the state or the level, with the slots `controls` and `aside`. It is a button when a tap acts and a slider when a slide sets a level.
 // Pattern: humble object (Meszaros, xUnit Test Patterns; Feathers, The Humble Dialog Box) over the pure `tileView` and `tile-slide`: it draws what they
 // return, forwards pointer positions and keys to them, and tells its owner by `tile-tap`, `level-input` and `level-change` (Lit docs, Events); the owner holds
-// the model and the level (a controlled component). The object set is one lazy chunk (ADR 0041), asked for the first time a tile has an object to draw.
+// the model and the level (a controlled component). The object set is one lazy chunk (ADR 0041, object-set.ts), asked for the first time a tile has an object to draw.
 // Must not: send a command, hold the level past a slide, know what a device is (a subject's provider and model do), or be styled by a feature (it passes a model).
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
@@ -17,6 +17,7 @@ import {storeContext} from './contexts.ts';
 import {tileView, type Tone} from './device-tile-view.ts';
 import {ico, type IconName} from './icons.ts';
 import type {ObjectKey} from './object-keys.ts';
+import {loadDrawings, loadedDrawings} from './object-set.ts';
 import {common, glass} from './styles/index.ts';
 import {forShadow} from './styles/host.ts';
 import {levelByKey, move, press, release, type Gesture} from './tile-slide.ts';
@@ -28,21 +29,6 @@ export interface LevelDetail {
 }
 
 const IDLE: Gesture = {phase: 'idle'};
-
-// the object set is fetched once, the first time any tile has an object; every later tile draws it at once
-type Drawings = Readonly<Record<ObjectKey, string>>;
-let drawings: Drawings | undefined;
-let loading: Promise<void> | undefined;
-const loadDrawings = (): Promise<void> =>
-  (loading ??= import('./objects/objects.ts').then(
-    set => {
-      drawings = set.DRAWINGS;
-    },
-    (error: unknown) => {
-      loading = undefined;
-      throw error;
-    },
-  ));
 
 // the words a tile says before the store's catalog reaches it: the English catalog's own, which has no placeholder
 const english: Translate = key => en[key];
@@ -186,7 +172,7 @@ export class HpDeviceTile extends LitElement {
     // a level the owner has set is the truth again; until then the one a slide ended on stays, so the fill does not snap back
     if (changed.has('level') && this.gesture.phase !== 'sliding') this.settle();
     // a tile whose drawing cannot be fetched stays without its object (the rest of it is complete) and asks again on its next update
-    if (this.object && !drawings)
+    if (this.object && !loadedDrawings())
       loadDrawings().then(
         () => this.requestUpdate(),
         () => undefined,
@@ -215,6 +201,7 @@ export class HpDeviceTile extends LitElement {
     const v = this.view();
     const group = !this.acts && !v.slidable;
     const percent = v.percent;
+    const drawings = loadedDrawings();
     return html`<div
       class="dt hp-glass ${v.lit ? 'lit' : ''} ${v.washed && !v.lit ? 'washed' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${v.summary ? 'sum' : ''} ${
         this.gesture.phase === 'sliding' ? 'sliding' : ''
@@ -233,7 +220,7 @@ export class HpDeviceTile extends LitElement {
           : nothing
       }
       <div class="dt-head">
-        <span class="badge" aria-hidden="true">${ico(v.icon, 22)}</span>
+        <span class="badge" part="badge" aria-hidden="true">${ico(v.icon, 22)}</span>
         ${v.summary ? html`<span class="who" aria-hidden="true"><span class="name">${v.name}</span></span>` : nothing}
         <span class="aside"
           ><slot name="aside"></slot>${v.chevron ? html`<span class="chev" aria-hidden="true">›</span>` : nothing}</span

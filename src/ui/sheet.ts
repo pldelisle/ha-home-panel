@@ -1,14 +1,18 @@
 // <hp-sheet>: the kit's sheet: a backdrop, a panel with a grabber, a header (badge, heading, sub-line, tabs, actions, Close) and a body.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) composing <hp-pane-header>, with slots for what varies (Lit docs, Shadow DOM:
-// Slots); properties down (`open`, `inline`), events up (`sheet-close`), the drag to close a controller (Lit docs, Reactive Controllers); the host reflects `has-actions`
+// Slots); properties down (`open`, `inline`, `origin`), events up (`sheet-close`), the drag to close a controller (Lit docs, Reactive Controllers), how it comes and goes under Liquid Glass sheet-motion.ts's (FLIP from `origin`); the host reflects `has-actions`
 // while its owner slots an action, for the phone's heading padding.
 // Must not: know which sheet is open or listen for Escape (the sheet host does, ADR 0021), fetch anything, or choose `inline` itself.
+import {ContextConsumer} from '@lit/context';
 import {LitElement, html, type PropertyValues, unsafeCSS} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
+import {sheetOriginContext} from './contexts.ts';
 import {Exit} from './controllers/exit.ts';
 import {SwipeToClose} from './controllers/swipe-to-close.ts';
 import {ico, type IconName} from './icons.ts';
+import {enterSheet, leaveSheet, settled} from './sheet-motion.ts';
+import type {SheetOrigin} from './sheet-flip.ts';
 import {type PaneHeader} from './pane-header.ts'; // defines <hp-pane-header>
 import {common, motion, sheet} from './styles/index.ts';
 import sheetOwn from './sheet.element.css?inline';
@@ -27,6 +31,7 @@ export class HpSheet extends LitElement {
     hasActions: {type: Boolean, attribute: 'has-actions', reflect: true},
     leaving: {state: true},
     dragged: {state: true},
+    origin: {attribute: false},
   };
   /** On screen. Its owner binds it to the sheet host's `isOpen`; the field marked `autofocus` in its body, else the Close button, takes focus when it turns true. */
   declare open: boolean;
@@ -49,6 +54,10 @@ export class HpSheet extends LitElement {
   declare private leaving: boolean;
   /** The leave is one a drag began: the panel has slid off under the finger, so only the scrim fades (sheet.css, `.dragged`). */
   declare private dragged: boolean;
+  /** The box and corner of the element that opened it, when the sheet host measured one (the shell's context gives it; an owner may set it): on a tablet the sheet grows out of it and goes back into it. */
+  declare origin: SheetOrigin | undefined;
+  /** The origin it opened from, kept for the leave: the host's context moves on to the next sheet while this one is still going. */
+  private openedFrom: SheetOrigin | undefined;
 
   // `display: contents`: the sheet is `position: fixed`, so the host takes no room where its owner puts it. The rules for the
   // header the legacy sheet's `.ph` carried are here, in sheet.element.css, and not in sheet.css, because the header is the pane header's now: the
@@ -63,21 +72,43 @@ export class HpSheet extends LitElement {
     close: () => {
       this.dragged = true; // it has slid off under the finger: no second slide on the way out
       this.close();
-      if (!this.exit.leaving) this.dragged = false; // (Liquid Glass closes at once)
+      if (!this.exit.leaving) this.dragged = false; // (a leave that was not drawn has already ended)
     },
     handle: '.grab, hp-pane-header',
   });
-  // Material's sheet says it is closed after its fade and slide (the owner may take it out of its template on the event), and stays drawn while it fades
+  // the sheet host's answer to where this one came from, read when it opens
+  private readonly hostOrigin = new ContextConsumer(this, {context: sheetOriginContext, subscribe: true});
+  // The sheet says it is closed after its leave (the owner may take it out of its template on the event), and stays drawn while it goes: Material's by its stylesheet's keyframes,
+  // Liquid Glass's by sheet-motion.ts, which starts once the sheet is drawn leaving, so that its animations exist for `Exit` to wait for.
   private settled = false; // its own leave has ended: the owner's `open=false` that follows needs none
   private readonly exit = new Exit({
-    animated: () => this.getAttribute('design') === 'material' && !this.inline,
+    animated: () => !this.inline,
     target: () => this.renderRoot.querySelector<HTMLElement>('.sheet'),
     mark: on => {
       this.leaving = on;
       if (!on) this.dragged = false;
     },
-    drawn: () => this.updateComplete,
+    drawn: async () => {
+      await this.updateComplete;
+      const parts = this.parts();
+      if (parts && !this.isMaterial())
+        leaveSheet(parts, {origin: this.openedFrom, compact: this.isCompact(), dragged: this.dragged});
+    },
   });
+
+  private isMaterial(): boolean {
+    return this.getAttribute('design') === 'material';
+  }
+
+  private isCompact(): boolean {
+    return this.appearance.value?.compact === true;
+  }
+
+  private parts(): {sheet: HTMLElement; panel: HTMLElement} | null {
+    const sheet = this.renderRoot.querySelector<HTMLElement>('.sheet');
+    const panel = this.renderRoot.querySelector<HTMLElement>('.panel');
+    return sheet && panel ? {sheet, panel} : null;
+  }
 
   constructor() {
     super();
@@ -139,10 +170,10 @@ export class HpSheet extends LitElement {
     this.hasActions = (e.target as HTMLSlotElement).assignedNodes({flatten: true}).length > 0;
   };
 
-  // Under Material the event follows the fade, so an owner that takes the sheet out of its template on it does not cut the fade; a second ask while it leaves does nothing
+  // The event follows the leave, so an owner that takes the sheet out of its template on it does not cut it; a second ask while it leaves does nothing
   private readonly close = (): void => {
     void this.exit.run(() => {
-      this.settled = this.getAttribute('design') === 'material' && !this.inline;
+      this.settled = !this.inline;
       this.dispatchEvent(new CustomEvent('sheet-close', {bubbles: true, composed: true}));
     });
   };
@@ -153,17 +184,32 @@ export class HpSheet extends LitElement {
   };
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    // closed by its owner, with no ask of its own (Escape, through the sheet host): Material's sheet still fades out, and stays drawn until it has,
+    // closed by its owner, with no ask of its own (Escape, through the sheet host): the sheet still leaves, and stays drawn until it has,
     // unless its own leave just ended, or it is inline
     if (changed.has('open') && changed.get('open') === true && !this.open) {
       if (!this.settled) void this.exit.run(() => {});
       this.settled = false;
-    } else if (changed.has('open') && this.open) this.settled = false;
+    } else if (changed.has('open') && this.open) {
+      this.settled = false;
+      this.openedFrom = this.origin ?? this.hostOrigin.value; // the host measured it as this sheet opened
+    }
   }
 
   protected override updated(changed: PropertyValues<this>): void {
+    if (changed.has('open') && this.open) void this.enter();
+  }
+
+  // It comes in as Liquid Glass's does (Material's is its stylesheet's): the scrim fades, a tablet's panel grows out of its origin or rises. The panel's box is where the sheet ends, so
+  // the header is drawn first (its height is part of it); an inline sheet has no motion.
+  private async enter(): Promise<void> {
+    await this.renderRoot.querySelector<PaneHeader>('hp-pane-header')?.updateComplete;
+    await settled();
+    if (!this.open) return;
+    const parts = this.parts();
+    if (parts && !this.inline && !this.isMaterial())
+      enterSheet(parts, {origin: this.openedFrom, compact: this.isCompact()});
     // a field marked `autofocus` in the body, else the Close button (as the legacy sheet's did), takes focus, so a keyboard or a switch is inside the sheet at once
-    if (changed.has('open') && this.open) void this.focusFirst();
+    void this.focusFirst();
   }
 
   // The button is slotted into the pane header, whose own tree is drawn after this one's: a sheet made open (a feature draws it only while

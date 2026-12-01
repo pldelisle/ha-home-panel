@@ -46,3 +46,9 @@
     rotate: -0.5deg;
   }
 }
+/* A phone's sheet slides up from below its own edge (Liquid Glass, spec 43): the whole of it, so a tall sheet is not seen to start half way. */
+@keyframes sheet-slide {
+  from {
+    transform: translateY(100%);
+  }
+}
