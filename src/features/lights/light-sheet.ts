@@ -3,6 +3,7 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `SheetView`, events up (Lit docs, Events). It draws the kit's
 // sheet chrome (sheet.css) itself rather than <hp-sheet>, whose badge and ✕ cannot be the legacy power button and Done (README, the sheet).
 // Must not: send a call or save a link (the pane does), read the store, hold a string the household reads, or close itself (it asks).
+import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
 import {styleMap} from 'lit/directives/style-map.js';
@@ -16,9 +17,11 @@ import sheetOwn from './light-sheet.element.css?inline';
 import rowsCss from './sheet-rows.css?inline';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {SwipeToClose} from '../../ui/controllers/swipe-to-close.ts';
+import {sheetOriginContext} from '../../ui/contexts.ts';
 import {SheetDismissEvent} from '../../ui/events.ts';
 import {ico} from '../../ui/icons.ts';
 import {lens} from '../../ui/lens.ts';
+import {enterSheet, settled} from '../../ui/sheet-motion.ts';
 import {common, glass, motion, sheet} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import '../../ui/switch.ts'; // defines <hp-switch>
@@ -83,9 +86,23 @@ export class LightSheet extends LitElement {
     this.picking = false;
   }
 
+  // where the room's tile was when the sheet host opened this: a tablet's sheet grows out of it (the pane draws this element only while the sheet is open, so the leave is the pane's)
+  private readonly origin = new ContextConsumer(this, {context: sheetOriginContext, subscribe: false});
+
   // Done takes focus as the sheet opens, as the legacy sheet's Close did, so a keyboard is inside the sheet at once
   protected override firstUpdated(): void {
     this.renderRoot.querySelector<HTMLElement>('.ldone')?.focus();
+    void this.grow();
+  }
+
+  // once the sliders and rows inside have drawn, so that the box it grows from is the one it ends in
+  private async grow(): Promise<void> {
+    const origin = this.origin.value;
+    await settled();
+    const sheet = this.renderRoot.querySelector<HTMLElement>('.sheet');
+    const panel = this.renderRoot.querySelector<HTMLElement>('.panel');
+    if (sheet && panel && this.getAttribute('design') !== 'material')
+      enterSheet({sheet, panel}, {origin, compact: this.appearance.value?.compact === true});
   }
 
   protected override render() {

@@ -6,6 +6,7 @@ import {LitElement, html, nothing, type PropertyValues} from 'lit';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
 import {Exit} from './controllers/exit.ts';
 import {dialogLook, stopEscape, tappedBackdrop} from './dialogs.ts';
+import {enterDialog, leaveDialog} from './sheet-motion.ts';
 import {common} from './styles/index.ts';
 
 export class HpDialog extends LitElement {
@@ -63,8 +64,11 @@ export class HpDialog extends LitElement {
     if (!changed.has('open')) return;
     const dialog = this.renderRoot.querySelector<HTMLDialogElement>('dialog');
     if (!dialog) return;
-    if (this.open && !dialog.open) dialog.showModal();
-    // its owner closed it (no event to send): it leaves, if it is Material's, and closes unless it was asked for again meanwhile
+    if (this.open && !dialog.open) {
+      dialog.showModal();
+      if (!this.isMaterial()) enterDialog(dialog); // Material's is its stylesheet's
+    }
+    // its owner closed it (no event to send): it leaves, and closes unless it was asked for again meanwhile
     else if (!this.open && dialog.open)
       void this.exit.run(() => {
         if (!this.open) dialog.close();
@@ -86,7 +90,7 @@ export class HpDialog extends LitElement {
     if (this.open) this.finish('dialog-cancel');
   };
 
-  // Under Liquid Glass the dialog closes and says so at once. Under Material it says so after its fade, so that an owner who takes the dialog out of its template
+  // The dialog says it is closed after it has left (a shrink and a fade under Liquid Glass, Material's fade), so that an owner who takes the dialog out of its template
   // on the event does not cut the fade; a button tapped twice, or Escape on top of a tap, finds it leaving and does nothing.
   private finish(event: 'dialog-confirm' | 'dialog-cancel'): void {
     const dialog = this.renderRoot.querySelector<HTMLDialogElement>('dialog');
@@ -97,12 +101,21 @@ export class HpDialog extends LitElement {
     });
   }
 
-  // the dialog's own `.leaving` look (dialog.element.css), and the animations it starts
+  // the dialog's own `.leaving` look (dialog.element.css, Material's), and the animations it starts: Liquid Glass's are sheet-motion.ts's, played once the dialog is marked
   private readonly exit = new Exit({
-    animated: () => this.getAttribute('design') === 'material',
+    animated: () => true,
     target: () => this.renderRoot.querySelector<HTMLDialogElement>('dialog'),
     mark: on => this.renderRoot.querySelector('dialog')?.classList.toggle('leaving', on),
+    drawn: () => {
+      const dialog = this.renderRoot.querySelector<HTMLDialogElement>('dialog');
+      if (dialog && !this.isMaterial()) leaveDialog(dialog);
+      return Promise.resolve();
+    },
   });
+
+  private isMaterial(): boolean {
+    return this.getAttribute('design') === 'material';
+  }
 }
 
 declare global {

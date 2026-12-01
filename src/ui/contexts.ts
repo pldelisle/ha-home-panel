@@ -1,5 +1,5 @@
-// The eight contexts the shell provides: the store, the API client, the statistics cache, the climate archive, the settings, the optimistic
-// values, the daily forecast and the appearance, one typed key each.
+// The nine contexts the shell provides: the store, the API client, the statistics cache, the climate archive, the settings, the optimistic
+// values, the daily forecast, the appearance and the element the open sheet grew out of, one typed key each.
 // Pattern: context protocol (W3C Community Group, Context Protocol; Lit's @lit/context): a provider at the root, a
 // consumer anywhere below finds it by a DOM event, so no level of the tree threads a service through its properties.
 // They live in the kit, not the shell: the kit's controllers consume them, and the kit may not import the shell, so
@@ -15,6 +15,7 @@ import type {PanelSettings} from '../core/settings.ts';
 import type {StatisticsCache} from '../core/statistics-cache.ts';
 import type {PanelStore} from '../core/store.ts';
 import type {OverlayStore} from './overlay-store.ts';
+import type {SheetOrigin} from './sheet-flip.ts';
 
 // A Symbol key is unique to this module, so another library's context named 'store' cannot answer these requests.
 export const storeContext = createContext<PanelStore>(Symbol('home-panel.store'));
@@ -77,3 +78,9 @@ export interface Appearance {
 }
 
 export const appearanceContext = createContext<Appearance>(Symbol('home-panel.appearance'));
+
+/**
+ * The element the sheet over the page was opened from, as the sheet host measured it when the sheet opened (spec 43): the box and corner a tablet's sheet grows out of and goes back into.
+ * Undefined when the sheet was opened from nowhere (a deep link, a key): it rises as a modal does. The host replaces it each time a sheet opens.
+ */
+export const sheetOriginContext = createContext<SheetOrigin | undefined>(Symbol('home-panel.sheet-origin'));
