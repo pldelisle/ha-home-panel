@@ -307,11 +307,7 @@ for (const lang of ['en', 'fr'] as const) {
     });
 
     test('a vacuum’s sheet has no serious or critical finding', async ({house}) => {
-      // the rail lists the rooms on a tablet, Home's Rooms row on a phone
-      await house
-        .root()
-        .locator(isPhone(house) ? '#hrooms .hroom[data-room="office"]' : '#rail [data-room="office"]')
-        .click();
+      await openRoom(house, 'office');
       await house
         .root()
         .locator('#pane-room hp-vacuum-tiles hp-device-tile[data-entity="vacuum.office_vacuum"] button.tap')
@@ -323,6 +319,24 @@ for (const lang of ['en', 'fr'] as const) {
       await openTab(house, 'home');
       await house.root().locator('hp-todo-tiles hp-device-tile[data-entity="todo.shopping_list"] button.tap').click();
       await scanDialog(house, 'devices.todo', 'hp-todo-sheet hp-sheet .sheet');
+    });
+
+    test('an alarm’s sheet and its keypad have no serious or critical finding', async ({house}) => {
+      await openTab(house, 'cams');
+      await house
+        .root()
+        .locator('#pane-cams hp-alarm-tiles hp-device-tile[data-entity="alarm_control_panel.house_alarm"] button.tap')
+        .click();
+      await scanDialog(house, 'security.alarm', 'hp-alarm-sheet hp-sheet .sheet');
+      // the question with its keypad, over the sheet: arming this alarm wants the code
+      await house
+        .root()
+        .locator('hp-alarm-tiles hp-device-tile[data-entity="alarm_control_panel.house_alarm"] button.tap')
+        .click();
+      await house.root().locator('hp-alarm-sheet [data-action="home"]').click();
+      await expect(house.root().locator('hp-alarm-sheet hp-dialog[data-ask="alarm"] .keypad')).toBeVisible();
+      await scan(house, 'security.alarm (keypad)');
+      await house.page.keyboard.press('Escape');
     });
 
     test.describe('with charging sessions', () => {

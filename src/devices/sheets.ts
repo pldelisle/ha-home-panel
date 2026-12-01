@@ -21,3 +21,5 @@ export const FAN_SHEET = 'devices.fan';
 export const VACUUM_SHEET = 'devices.vacuum';
 /** A to-do list's sheet (its items, their due dates and the field that adds one), drawn by the Devices pane over the screen: its request says which list (`{id}`). */
 export const TODO_SHEET = 'devices.todo';
+/** An alarm's sheet (its modes, Disarm and its keypad), drawn by the Security pane over the screen: its request says which alarm (`{id}`). */
+export const ALARM_SHEET = 'security.alarm';
