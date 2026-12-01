@@ -46,6 +46,7 @@
 :host([design='material']) .lpwr {
   padding: 0;
   border-radius: 50%;
+  color: var(--fg2);
   background: var(--card2);
   box-shadow: none;
 }
@@ -53,6 +54,13 @@
   color: #3a2410;
   background: var(--lc, var(--warn));
   box-shadow: 0 0 16px color-mix(in srgb, var(--lc, var(--warn)) 65%, transparent);
+}
+/* the kit's Material disabled look would replace it: unavailable, it is the same quiet round, faded, as it was */
+:host([design='material']) .lpwr:disabled {
+  color: var(--fg2);
+  background: var(--card2);
+  box-shadow: none;
+  opacity: 0.5;
 }
 :host([design='material']) #sh-light .ldone {
   min-height: 0;

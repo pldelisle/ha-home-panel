@@ -6,7 +6,7 @@
  * (`--pill-tone`, from the light model's colour, else the warm light wash) at 90 % and no rim; the colour-temperature pill keeps its gradient inside the well, and its bar
  * knob is the shared knob (`--control-knob`, `--control-knob-edge`). A held pill grows to 1.02 (`scale`, `--motion-expand-ms`); its fill follows the finger with no
  * transition and eases over `--motion-morph-ms` when the value changes from outside. Reduce Motion: no growth, no ease. Material keeps the pill it had (its own block, last).
- * Tokens carry a fallback: a bare element on a test page, outside the panel's `.app`, declares none of them.
+ * The control, focus and motion tokens it reads carry a fallback, for a bare element outside the panel's `.app`; the pill's corner (`--shape-slider`) does not, since the pill only lives in the sheet.
  */
 :host {
   display: contents;
