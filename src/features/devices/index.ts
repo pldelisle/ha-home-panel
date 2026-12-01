@@ -1,5 +1,5 @@
 // devicesFeature: the descriptor of the Devices subject (spec 31): today a room part (a room's blinds and the other covers no subject places,
-// its plugs and helpers, its fans, its vacuums) and the device sheets it draws over the screen; its tab, its pane and the hide and show options are ticket B16.
+// its plugs and helpers, its fans, its vacuums, the sensors pinned to it) and the pinned sensors' element, which Home draws too, and the device sheets it draws over the screen; its tab, its pane and the hide and show options are ticket B16.
 // Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data. `available` is false, so the shell draws no tab, no
 // bar button and no More row; `room.shown` keeps its rooms anyway (the room part's own answer, src/ui/feature.ts).
 // Must not: draw or hold state, import another feature, or read an entity other than through the device layer.
@@ -8,6 +8,7 @@ import {COVER_SHEET, FAN_SHEET, VACUUM_SHEET} from './sheets.ts';
 import {devicesAreas} from './inputs.ts';
 import './devices-pane.ts'; // defines <hp-devices-pane>
 import './devices-room.ts'; // defines <hp-devices-room>
+import '../../devices/pin-tiles.ts'; // defines <hp-pin-tiles>, the pinned sensors Home draws too
 import {entityIdOf} from '../../devices/sheets.ts';
 import type {FeatureDescriptor} from '../../ui/feature.ts';
 

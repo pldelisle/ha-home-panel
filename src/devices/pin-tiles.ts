@@ -22,9 +22,11 @@ import {forShadow} from '../ui/styles/host.ts';
 import '../ui/device-tile.ts'; // defines <hp-device-tile>
 
 export class PinTiles extends LitElement {
-  static override properties = {areaId: {attribute: false}};
+  static override properties = {areaId: {attribute: false}, active: {type: Boolean}};
   /** The room whose pins to draw, by area id; null draws Home's. */
   declare areaId: string | null;
+  /** The pane or room that holds the pins is the one shown: a hidden Home neither ticks nor asks the recorder. Rooms draw only while shown, so it is true by default. */
+  declare active: boolean;
 
   static override styles = [common, unsafeCSS(forShadow(tilesCss)), unsafeCSS(forShadow(own))];
 
@@ -40,6 +42,7 @@ export class PinTiles extends LitElement {
   constructor() {
     super();
     this.areaId = null;
+    this.active = true;
     new AppearanceConsumer(this);
     // the panel's one cache (ADR 0028)
     new ContextConsumer(this, {
@@ -51,7 +54,7 @@ export class PinTiles extends LitElement {
       },
     });
     // each minute the window of the line moves on, and once the cache would let the rows go they are asked for again
-    new TickController(this, 60_000, () => this.pins.some(pin => pin.value !== null));
+    new TickController(this, 60_000, () => this.active && this.pins.some(pin => pin.value !== null));
   }
 
   override disconnectedCallback(): void {
@@ -63,7 +66,7 @@ export class PinTiles extends LitElement {
     const {store} = this.storeController;
     const all = store.hass ? readPins(store.hass, store.config, store.names) : [];
     this.pins = this.areaId === null ? pinsOnHome(all) : pinsInArea(all, this.areaId);
-    this.history.ask(numericPins(this.pins).map(pin => pin.id));
+    if (this.active) this.history.ask(numericPins(this.pins).map(pin => pin.id));
   }
 
   protected override updated(): void {

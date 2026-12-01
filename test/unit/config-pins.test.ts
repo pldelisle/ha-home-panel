@@ -114,7 +114,7 @@ describe('what is wrong with a pin', () => {
       'pins[0].entity: light.kitchen is not a sensor. The id of a pinned sensor starts with sensor.',
     );
     expect(say('fr', problem.key, problem.values)).toBe(
-      "pins[0].entity : light.kitchen n'est pas un capteur. L'identifiant d'une entité épinglée commence par sensor.",
+      "pins[0].entity : light.kitchen n'est pas un capteur. L'identifiant d'un capteur épinglé commence par sensor.",
     );
   });
 });

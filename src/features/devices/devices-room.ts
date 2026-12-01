@@ -60,6 +60,7 @@ export class DevicesRoom extends LitElement {
       <hp-switch-tiles .switches=${this.switches}></hp-switch-tiles>
       <hp-fan-tiles .fans=${this.fans}></hp-fan-tiles>
       <hp-vacuum-tiles .vacuums=${this.vacuums}></hp-vacuum-tiles>
+      <!-- no .pins: the pinned sensors are the config's, read by the element itself, which Home shares, and not by a reader of this room -->
       <hp-pin-tiles .areaId=${this.areaId}></hp-pin-tiles>`;
   }
 }

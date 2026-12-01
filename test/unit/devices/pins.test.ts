@@ -34,6 +34,7 @@ const pinOf = (more: Partial<PinInputs> = {}): PinInputs => ({
   available: true,
   value: 21.4,
   unit: '°C',
+  deviceClass: '',
   ...more,
 });
 
@@ -112,8 +113,8 @@ describe('what the config gives and what the house lacks', () => {
     expect(pins.map(p => p.icon)).toEqual(['moon', 'bolt', 'therm', 'clock', 'hum', 'aq', 'flow']);
   });
 
-  test('only a state that is wholly a number is one: a date, an empty state and a sensor that is out are not', () => {
-    expect(pins.map(p => p.value)).toEqual([12, 12, null, null, null, 1500, null]);
+  test('only a state that is wholly a number is one: a date, an exponent, an empty state and a sensor that is out are not', () => {
+    expect(pins.map(p => p.value)).toEqual([12, 12, null, null, null, null, null]);
     expect(pins.map(p => p.available)).toEqual([true, true, false, true, true, true, false]);
   });
 
@@ -130,12 +131,12 @@ describe('what the config gives and what the house lacks', () => {
 
 describe('the figure with its unit', () => {
   test.each([
-    ['en', 3240, 'W', '3,240 W'],
+    ['en', 3240, 'W', '3,240\u00a0W'],
     ['en', 21.4, '°C', '21.4°C'],
     ['en', 21.456, '°F', '21.46°F'],
     ['en', 45, '%', '45%'],
     ['en', 7, '', '7'],
-    ['en', 0.5, 'kWh', '0.5 kWh'],
+    ['en', 0.5, 'kWh', '0.5\u00a0kWh'],
     ['fr', 3240, 'W', '3 240 W'],
     ['fr', 21.4, '°C', '21,4 °C'],
     ['fr', 45, '%', '45 %'],
@@ -169,6 +170,28 @@ describe('the tile', () => {
   test('a word is said as it is, and carries no unit', () => {
     const {model} = pinTile(pinOf({state: 'Charging', value: null, unit: ''}), en.fmt, en.t);
     expect(model.state).toBe('Charging');
+  });
+
+  test.each([
+    ['en', 'timestamp', '2026-11-07T16:07:00+00:00', 'Nov 7, 11:07 am'],
+    ['fr', 'timestamp', '2026-11-07T16:07:00+00:00', '7 nov., 11 h 07'],
+    ['en', 'date', '2026-11-07', 'Nov 7'],
+    ['fr', 'date', '2026-11-07', '7 nov.'],
+    ['en', 'timestamp', 'not a date', 'not a date'],
+    ['en', 'enum', '2026-11-07', '2026-11-07'],
+  ] as const)('%s: a %s sensor saying %s reads %s', (language, deviceClass, state, expected) => {
+    const {t, fmt} = language === 'en' ? en : fr;
+    const {model} = pinTile(pinOf({state, value: null, unit: '', deviceClass}), fmt, t);
+    expect(model.state.replace(/[\u00a0\u202f]/g, ' ')).toBe(expected);
+  });
+
+  test('a timestamp sensor that is out says what Home Assistant says', () => {
+    const {model} = pinTile(
+      pinOf({state: 'unavailable', value: null, available: false, deviceClass: 'timestamp'}),
+      en.fmt,
+      en.t,
+    );
+    expect(model.state).toBe('unavailable');
   });
 
   test('a sensor that is out is unavailable, for the tile to say so', () => {

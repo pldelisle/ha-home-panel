@@ -187,8 +187,7 @@ export const fr: Record<MessageKey, string> = {
   'config.missingKey': '{path} : {missing} est obligatoire.',
   'config.askCheatSheetNotHttps': "{path} : {got} n'est pas une adresse https. Elle commence par https://.",
   'config.askNotAiTask': "{path} : {got} n'est pas une entité AI Task. Son identifiant commence par ai_task.",
-  'config.pinNotSensor':
-    "{path} : {got} n'est pas un capteur. L'identifiant d'une entité épinglée commence par sensor.",
+  'config.pinNotSensor': "{path} : {got} n'est pas un capteur. L'identifiant d'un capteur épinglé commence par sensor.",
   'config.askMissingEntity':
     "{path} : {entity} n'existe pas dans cette maison, la fenêtre Demander reste donc éteinte.",
   'config.askUnknownExclude': "{path} : {entity} n'existe pas dans cette maison, l'exclure ne change rien.",
@@ -1694,8 +1693,10 @@ export const fr: Record<MessageKey, string> = {
   'devices.vacuum.fanSpeed': 'Aspiration',
   'devices.pin.heading': 'Capteurs épinglés',
   'devices.pin.kind': 'Capteur',
-  'devices.pin.value': '{value} {unit}',
-  'devices.pin.valueTight': '{value} {unit}',
+  'devices.pin.value': '{value}\u202f{unit}',
+  // the same as `value` on purpose: French sets a degree or a percent sign off by the same thin no-break space
+  'devices.pin.valueTight': '{value}\u202f{unit}',
+  'devices.pin.timestamp': '{date}, {time}',
   'devices.pin.spark': 'Dernières 24 heures',
   'devices.alarm.heading': 'Alarme',
   'devices.alarm.state.disarmed': 'Désarmée',

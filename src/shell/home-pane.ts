@@ -9,13 +9,13 @@ import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import './config-card.ts'; // defines <hp-config-card>
 import './glance-tile.ts'; // defines <hp-glance-tile>
-import '../devices/pin-tiles.ts'; // defines <hp-pin-tiles>, the pinned sensors (spec 31, B14)
 import {HomeHistory} from './home-history.ts';
 import './room-cards.ts'; // defines <hp-room-cards>, the Rooms section's cards (spec 30, A6)
 import {roomIcon, type Room} from './room.ts';
 import paneCss from './home-pane.css?inline';
 import {GLANCE_SOURCES, type GlanceDeps} from './home-tiles.ts';
 import type {StatisticsCache} from '../core/statistics-cache.ts';
+import '../features/devices/index.ts'; // defines <hp-pin-tiles>, the pinned sensors (spec 31, B14)
 import '../features/media/index.ts'; // defines <hp-scene-tiles>
 import '../features/people/index.ts'; // defines <hp-who-card>
 import '../features/security/index.ts'; // defines <hp-security-card>
@@ -189,7 +189,7 @@ export class HomePane extends LitElement {
         ?hidden=${this.pinsEmpty}
         @hp-empty=${(e: EmptyEvent) => (this.pinsEmpty = e.detail.empty)}
       >
-        <hp-pin-tiles .areaId=${null}></hp-pin-tiles>
+        <hp-pin-tiles .areaId=${null} .active=${this.active}></hp-pin-tiles>
       </section>
       ${this.renderRoomCards()}`;
   }

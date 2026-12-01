@@ -33,6 +33,8 @@ export interface PinInputs {
   /** The state as a number, or null when it is not one (text, a date, a sensor that is out): only then is there a sparkline. */
   value: number | null;
   unit: string;
+  /** The sensor's `device_class`, or empty: a `timestamp` or a `date` is written as the panel writes them, not as the ISO text Home Assistant gives. */
+  deviceClass: string;
 }
 
 /** The window the sparkline draws, and so how far back the history is asked. */
@@ -73,7 +75,7 @@ const iconOf = (named: string | null, deviceClass: unknown): IconName => {
 
 /** The state as a number when the whole of it is one (`21.4`, ` 3240 `); a date or a version that merely starts with digits is text. */
 const numberOfState = (state: string): number | null => {
-  if (state.trim() === '') return null;
+  if (!/^\s*-?\d+(\.\d+)?\s*$/.test(state)) return null;
   const n = Number(state);
   return Number.isFinite(n) ? n : null;
 };
@@ -89,16 +91,18 @@ export function readPins(
     const entity = states[pin.entity];
     const available = isAvailable(entity);
     const unit = attributeOf(states, pin.entity, 'unit_of_measurement');
+    const deviceClass = attributeOf(states, pin.entity, 'device_class');
     return {
       key: `${index}:${pin.entity}`,
       id: pin.entity,
       name: pin.name ?? names.name(pin.entity),
       areaId: pin.room !== null && areas && Object.hasOwn(areas, pin.room) ? pin.room : null,
-      icon: iconOf(pin.icon, attributeOf(states, pin.entity, 'device_class')),
+      icon: iconOf(pin.icon, deviceClass),
       state: entity?.state ?? '',
       available,
       value: available ? numberOfState(entity.state) : null,
       unit: typeof unit === 'string' ? unit : '',
+      deviceClass: typeof deviceClass === 'string' ? deviceClass : '',
     };
   });
 }
@@ -130,19 +134,36 @@ export function figureText(value: number, unit: string, fmt: Pick<Formatters, 'n
   return t(message, {value: figure, unit});
 }
 
+/** A date sensor's `2026-11-07` as a day at noon UTC, so no zone moves it; a timestamp's ISO text as its instant; null when it is neither. */
+const instantOf = (state: string, deviceClass: string): number | null => {
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(state.trim());
+  const at = deviceClass === 'date' && day ? Date.UTC(+day[1], +day[2] - 1, +day[3], 12) : Date.parse(state);
+  return Number.isNaN(at) ? null : at;
+};
+
+/** What a pin says when it is no number: a timestamp as its date and time and a date as its day, in the panel's formats; any other text as it is. */
+function textOf(pin: PinInputs, fmt: Pick<Formatters, 'date' | 'time'>, t: Translate): string {
+  if (!pin.available || (pin.deviceClass !== 'timestamp' && pin.deviceClass !== 'date')) return pin.state;
+  const at = instantOf(pin.state, pin.deviceClass);
+  if (at === null) return pin.state;
+  return pin.deviceClass === 'date'
+    ? fmt.date(at)
+    : t('devices.pin.timestamp', {date: fmt.date(at), time: fmt.time(at)});
+}
+
 export interface PinTile {
   key: string;
   model: TileModel;
 }
 
 /** A pin's tile: the sensor's reading as the state, large; the name; "Sensor" on the kind line. It is no button: it has nothing to open. */
-export function pinTile(pin: PinInputs, fmt: Pick<Formatters, 'number'>, t: Translate): PinTile {
+export function pinTile(pin: PinInputs, fmt: Pick<Formatters, 'number' | 'date' | 'time'>, t: Translate): PinTile {
   return {
     key: pin.key,
     model: {
       kind: t('devices.pin.kind'),
       name: pin.name,
-      state: pin.value === null ? pin.state : figureText(pin.value, pin.unit, fmt, t),
+      state: pin.value === null ? textOf(pin, fmt, t) : figureText(pin.value, pin.unit, fmt, t),
       tone: 'neutral',
       icon: pin.icon,
       unavailable: !pin.available,
