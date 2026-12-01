@@ -40,4 +40,14 @@ describe('nextToast and expiry', () => {
     expect(nextToast(none, {type: 'expire'}, T)).toBeNull();
     expect(nextToast(none, {type: 'dismiss'}, T)).toBeNull();
   });
+
+  test('a toast with an action carries it, and stays 6 seconds so that the tap has time', () => {
+    const run = () => undefined;
+    const s = nextToast(null, {type: 'show', message: 'Removed', sticky: false, action: {label: 'Undo', run}}, T);
+    expect(s).toEqual({message: 'Removed', sticky: false, until: T + 6000, action: {label: 'Undo', run}});
+    expect(nextToast(s, {type: 'expire'}, T + 5999)).toBe(s);
+    expect(nextToast(s, {type: 'expire'}, T + 6000)).toBeNull();
+    // the next toast without one carries none
+    expect(nextToast(s, show('Saved'), T + 1)).toEqual({message: 'Saved', sticky: false, until: T + 1 + 3500});
+  });
 });

@@ -1,9 +1,11 @@
 // Edit mode's state: whether the page is being viewed, edited or has an item under a finger, and the three minutes without a touch that end it. A transition table (`nextEdit`, pure) inside a
-// Lit reactive controller that owns the one timer and the touch listeners; spec 40, "Edit mode" (the `library` state comes with Arrange 9).
+// Lit reactive controller that owns the one timer and the touch listeners; spec 40, "Edit mode" (the `library` state comes with Arrange 9). It also keeps Undo's stack, the saved layouts before each change (the last twenty), and empties it when the page is left.
 // Pattern: State, in its table form (Gamma et al., Design Patterns), as `idle-timer.ts` holds its own; reactive controller (Lit docs, Reactive Controllers). The three minutes are this controller's own
 // timer: the idle timer's five minutes count a pointer as a touch for the clock, and this one counts it for the editor, so neither knows the other.
-// Must not: touch the DOM beyond its listeners, know what the shell draws or saves, or decide whether a hold may enter (the owner sends `hold` only for an admin on an arrangeable page).
+// Must not: touch the DOM beyond its listeners, know what the shell draws, save a layout (it only keeps what the page says it saved), or decide whether a hold may enter (the owner sends `hold` only for an admin on an arrangeable page).
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
+import type {LayoutSnapshot} from './arrange.ts';
+import {UndoStack} from './undo-stack.ts';
 
 export type EditState = 'viewing' | 'editing' | 'dragging';
 
@@ -91,6 +93,7 @@ export type EditModeHost = ReactiveControllerHost & {readonly renderRoot: EventT
 export class EditMode implements ReactiveController {
   private current: EditState = 'viewing';
   private timer: unknown;
+  private readonly undoStack = new UndoStack<LayoutSnapshot>();
   private readonly timers: Timers;
 
   constructor(
@@ -110,13 +113,46 @@ export class EditMode implements ReactiveController {
     return this.current !== 'viewing';
   }
 
+  /** Something can be taken back: Undo is enabled. */
+  get canUndo(): boolean {
+    return this.undoStack.size > 0;
+  }
+
+  /** The newest change that can be taken back, left in place. */
+  peekUndo(): LayoutSnapshot | undefined {
+    return this.undoStack.peek();
+  }
+
+  /** A change was saved: `before` is what was saved before it. Nothing is kept while the page is not being edited. */
+  record(before: LayoutSnapshot): void {
+    if (!this.editing) return;
+    this.undoStack.push(before);
+    this.host.requestUpdate();
+  }
+
+  /** The newest change to take back, off the stack; undefined when none. The owner saves it, and `putBack` returns it if the save was refused. */
+  takeUndo(): LayoutSnapshot | undefined {
+    const entry = this.undoStack.pop();
+    this.host.requestUpdate();
+    return entry;
+  }
+
+  /** An entry `takeUndo` gave that could not be saved goes back on top; once edit mode has ended nothing is kept. */
+  putBack(entry: LayoutSnapshot): void {
+    if (!this.editing) return;
+    this.undoStack.push(entry);
+    this.host.requestUpdate();
+  }
+
   send(event: EditEvent): void {
     const before = this.current;
     const next = nextEdit(before, event);
     this.current = next;
     // the three minutes run while the page is edited; a touch, a drop or an entry starts them over
-    if (next === 'viewing') this.stop();
-    else if (before !== next || event === 'drop') this.start();
+    if (next === 'viewing') {
+      this.stop();
+      this.undoStack.clear();
+    } else if (before !== next || event === 'drop') this.start();
     if (next !== before) {
       this.host.requestUpdate();
       this.options.onChange(next, before);
@@ -135,6 +171,7 @@ export class EditMode implements ReactiveController {
     for (const type of TOUCHES) renderRoot.removeEventListener(type, this.touched);
     window.removeEventListener('scroll', this.touched, {capture: true});
     this.stop();
+    this.undoStack.clear();
     this.current = 'viewing';
   }
 

@@ -163,4 +163,73 @@ describe('EditMode', () => {
     expect(edit.state).toBe('viewing');
     expect(changes).toEqual([['viewing', 'editing']]);
   });
+
+  describe('the undo stack', () => {
+    const before = (n: number) => ({
+      cls: 'tablet' as const,
+      layout: {items: [{key: `k${n}`, size: 's' as const}], hidden: []},
+    });
+
+    test('records only while the page is edited, and says so to the host so Undo can enable', () => {
+      const {edit, host} = setup();
+      edit.record(before(1));
+      expect(edit.canUndo).toBe(false);
+      edit.send('hold');
+      host.requestUpdate.mockClear();
+      edit.record(before(1));
+      expect(edit.canUndo).toBe(true);
+      expect(host.requestUpdate).toHaveBeenCalled();
+    });
+
+    test('undo hands back the newest first and is disabled once empty', () => {
+      const {edit} = setup();
+      edit.send('hold');
+      edit.record(before(1));
+      edit.record(before(2));
+      expect(edit.takeUndo()).toEqual(before(2));
+      expect(edit.takeUndo()).toEqual(before(1));
+      expect(edit.canUndo).toBe(false);
+      expect(edit.takeUndo()).toBeUndefined();
+    });
+
+    test('a failed undo puts the entry back where it was', () => {
+      const {edit} = setup();
+      edit.send('hold');
+      edit.record(before(1));
+      edit.record(before(2));
+      const entry = edit.takeUndo()!;
+      edit.putBack(entry);
+      expect(edit.peekUndo()).toBe(entry);
+    });
+
+    test.each(['done', 'escape', 'leave', 'idle', 'timeout'] as const)('%s clears it', event => {
+      const {edit} = setup();
+      edit.send('hold');
+      edit.record(before(1));
+      edit.send(event);
+      expect(edit.canUndo).toBe(false);
+      edit.send('hold');
+      expect(edit.canUndo).toBe(false);
+    });
+
+    test('a drag in progress keeps it, and the page leaving the document clears it', () => {
+      const {edit} = setup();
+      edit.send('hold');
+      edit.record(before(1));
+      edit.send('dragStart');
+      edit.send('drop');
+      expect(edit.canUndo).toBe(true);
+      edit.hostDisconnected();
+      expect(edit.canUndo).toBe(false);
+    });
+
+    test('keeps the last twenty', () => {
+      const {edit} = setup();
+      edit.send('hold');
+      for (let i = 1; i <= 25; i++) edit.record(before(i));
+      let n = 0;
+      while (edit.takeUndo()) n++;
+      expect(n).toBe(20);
+    });
+  });
 });
