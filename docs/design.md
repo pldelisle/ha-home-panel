@@ -197,7 +197,17 @@ Material (ADR 0037) keeps its own controls and takes the haptics.
 - **The knob** is the one draggable object, for the switch, every slider and the dial: a square of `--control-h` (28 px) with the corner `--shape-knob` (12 px; Material's is full, a
   circle), in `--control-knob` (white in both themes; `--control-knob-off`, the same at 72%, on a switch that is off), with `--control-knob-edge` (a lit top edge, a shaded bottom edge and a small
   drop shadow). It grows to 1.1 while held and to 1.25 under a mouse, on `--motion-expand-ms`.
-- **Other tokens:** `--control-destructive` is the red of a destructive button, readable on glass in both themes (`#b42318`, and `#ff8f85` in the dark theme).
+- **Other tokens:** `--control-destructive` is the red of destructive text, readable on glass in both themes (`#b42318`, and `#ff8f85` in the dark theme); `--control-destructive-wash` (`#e5483b`, both
+  themes) is the tone of a destructive button's wash, a mid red that the theme's glass text holds 4.5:1 over at 55 % and 65 % (neither text red does: the light one under light text, the dark one under dark text).
+- **Buttons** (spec 43, Controls 5; `src/ui/styles/button.css`) are three materials, all at least 44 px tall, `--shape-pill`, `--fg` text, a press of `scale(var(--press-scale))` over
+  `--motion-press-ms` on `--motion-standard`, disabled at 0.5 opacity, and the focus ring tokens. `.btn-clear` is control glass: the card colour at 60 % with the rim at `--hp-rim` 0.8 (1 on hover), and
+  no blur of its own, since it sits inside a surface that blurs already. `.btn-tint` is the tone wash at 55 % (65 % on hover), the tone being `--btn-tone` (default `--control-on`); the text stays `--fg`,
+  the glass text, which holds 4.5:1 over the wash in both themes (measured over the lightest and the darkest wallpaper, Live and Light, at rest and on hover; with glass off the wash is 35 % over the card,
+  for the solid card's lighter `--fg`). `.btn-destructive` is `.btn-tint` with `--btn-tone: var(--control-destructive-wash)`. `.key` (with one of them) squares the corners to `--shape-control`
+  and `.round` makes a 44 px circle. `.abtn`, the pill button of a control panel, is `.btn-clear`, and `.abtn.primary` is `.btn-tint`. Under Reduce Transparency and More Contrast the fills are opaque (the wash over `--card`), with glass off they are
+  the solid card, and under Material they are its tonal button (unchanged). Owners of `.abtn`: Ask's suggestions, Retry, Cancel and Send (`primary`), the Air room's "details" button, Climate's "Set all" and "All off", and the to-do sheet's Add.
+- **The stepper** (`<hp-stepper>`): the − and the + are `.btn-clear.round` (44 px) and the value and its small word sit in a `sink` well between them, with no pill behind the three under Liquid Glass; a tap
+  asks for one `haptic('selection')`. Its `part=button` and `part=value` are unchanged for owners.
 - **The motion** is the "Shape and motion" table above: `--motion-standard` for anything arriving or growing and for every press (`--press-scale`, 0.97, for a button, a key, a tile and a
   row; an icon 0.86), `--motion-exit` for anything leaving or shrinking, `--motion-morph` for a sheet growing out of the tile that opened it (300 ms on a tablet) or sliding up (500 ms on a
   phone, `--motion-sheet-slide-ms`), and the switch's knob on `--motion-spring` over `--motion-switch-ms` (300 ms), the one overshoot. A fill that follows a finger has no transition; one
