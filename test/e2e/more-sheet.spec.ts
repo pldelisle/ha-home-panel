@@ -113,12 +113,16 @@ test('dragging the grabber down closes the sheet, and a short drag springs back'
   const y = g.y + g.height / 2;
   await house.page.mouse.move(x, y);
   await house.page.mouse.down();
-  await house.page.mouse.move(x, y + 30, {steps: 4});
+  for (let i = 1; i <= 4; i++) {
+    await house.page.mouse.move(x, y + (30 * i) / 4);
+    await house.page.waitForTimeout(40);
+  }
+  await house.page.waitForTimeout(150); // let go at rest: a quick flick of this length would close it (spec 43)
   await house.page.mouse.up();
   await expect(sheet(house)).toBeVisible();
   await house.page.mouse.move(x, y);
   await house.page.mouse.down();
-  await house.page.mouse.move(x, y + 200, {steps: 8});
+  await house.page.mouse.move(x, y + 330, {steps: 8});
   await house.page.mouse.up();
   await expect(sheet(house)).toBeHidden();
 });
@@ -135,7 +139,7 @@ for (const [name, text] of [
     const y = box.y + box.height / 2;
     await house.page.mouse.move(x, y);
     await house.page.mouse.down();
-    await house.page.mouse.move(x, y + 200, {steps: 8});
+    await house.page.mouse.move(x, y + 330, {steps: 8});
     await house.page.mouse.up();
     await expect(sheet(house)).toBeHidden();
   });

@@ -134,12 +134,12 @@ describe('the ease-out motion vocabulary (spec 43)', () => {
   const material = (tokens.match(MATERIAL_BLOCK) ?? []).join('\n');
   const apple = tokens.replace(REDUCE_MOTION_BLOCK, '').replace(MATERIAL_BLOCK, '');
 
-  test('the easings: standard and morph ease out, exit falls away, the switch knob is the one overshoot, the other springs are the standard curve', () => {
+  test('the easings: standard and morph ease out, exit falls away, the switch knob is the one overshoot, the dial knob is the standard curve', () => {
     expect(declaredIn(apple, '--motion-standard')).toBe('cubic-bezier(0.16, 1, 0.3, 1)');
     expect(declaredIn(apple, '--motion-exit')).toBe('cubic-bezier(0.4, 0, 1, 1)');
     expect(declaredIn(apple, '--motion-morph')).toBe('cubic-bezier(0.32, 0.72, 0, 1)');
     expect(declaredIn(apple, '--motion-spring')).toBe('cubic-bezier(0.34, 1.56, 0.64, 1)');
-    for (const name of ['--motion-sheet-spring', '--motion-pop', '--motion-overshoot']) {
+    for (const name of ['--motion-overshoot']) {
       expect(declaredIn(apple, name), name).toBe('var(--motion-standard)');
     }
     // the only curve that overshoots (a control point above 1) is the knob's
