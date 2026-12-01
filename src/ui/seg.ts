@@ -110,7 +110,7 @@ export class HpSeg extends LitElement {
     const material = this.appearance.value?.design === 'material';
     const tone = this.tone?.trim();
     return html`<div
-        class=${classMap({seg: true, sink: !material, slides: !material})}
+        class=${classMap({seg: true, sink: !material, slides: !material, toned: !material && !!tone})}
         part="group"
         role="radiogroup"
         aria-label=${this.label ?? nothing}

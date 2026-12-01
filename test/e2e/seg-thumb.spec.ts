@@ -118,6 +118,61 @@ test.describe('under Liquid Glass', () => {
     expect(timing.duration.split(',')[0].trim()).toBe('0.2s');
   });
 
+  test('a new choice slides the thumb all the way, in the group and in the range tabs, even when the group reflows', async ({
+    house,
+  }) => {
+    // the thumb's style before each write after the tap: a placement turns the transition off around its write, a slide never does
+    const watch = (group: Locator) =>
+      group.evaluate(host => {
+        const thumb = host.shadowRoot!.querySelector<HTMLElement>('.thumb')!;
+        const w = window as unknown as {__writes: string[]};
+        w.__writes = [];
+        new MutationObserver(records => w.__writes.push(...records.map(r => r.oldValue ?? ''))).observe(thumb, {
+          attributeFilter: ['style'],
+          attributeOldValue: true,
+        });
+      });
+    const writes = () => house.page.evaluate(() => (window as unknown as {__writes: string[]}).__writes);
+    // Air's Manual brings the speed beside the modes, so the group narrows while the thumb slides
+    const group = modes(house);
+    await watch(group);
+    await group.getByRole('radio', {name: 'Manual'}).click();
+    await sits(group, 'button[aria-checked="true"]');
+    expect((await writes()).length).toBeGreaterThan(0);
+    expect((await writes()).filter(style => style.includes('transition: none'))).toEqual([]);
+    const range = tabs(house);
+    await watch(range);
+    await range.locator('[role="tab"]', {hasText: 'Month'}).click();
+    await sits(range, 'button[aria-selected="true"]');
+    expect((await writes()).length).toBeGreaterThan(0);
+    expect((await writes()).filter(style => style.includes('transition: none'))).toEqual([]);
+  });
+
+  test('a group taken out of the page and put back keeps its thumb over the chosen option, with no error', async ({
+    house,
+  }) => {
+    const group = modes(house);
+    await sits(group, 'button[aria-checked="true"]');
+    // out of the tree, the owner's value changes (the host still renders): nothing is measured or observed, and nothing throws
+    const before = await group.evaluate(async host => {
+      const thumb = host.shadowRoot!.querySelector<HTMLElement>('.thumb')!;
+      const place = thumb.style.translate;
+      const parent = host.parentNode!;
+      const next = host.nextSibling;
+      host.remove();
+      const seg = host as HTMLElement & {value: string; options: {value: string}[]};
+      seg.value = seg.options.find(o => o.value !== seg.value)!.value;
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const untouched = thumb.style.translate === place;
+      parent.insertBefore(host, next);
+      return untouched;
+    });
+    expect(before).toBe(true);
+    await expect(group.getByRole('radio', {name: 'Manual'})).toHaveAttribute('aria-checked', 'true');
+    await sits(group, 'button[aria-checked="true"]');
+    expect(house.errors).toEqual([]);
+  });
+
   test('the arrow keys move the choice and the thumb with it', async ({house}) => {
     await haptics(house);
     const group = modes(house);
@@ -142,48 +197,6 @@ test.describe('under Liquid Glass', () => {
     expect(await felt(house)).toEqual(['selection']);
     const well = await group.evaluate(h => getComputedStyle(h.shadowRoot!.querySelector('.tabs')!).paddingTop);
     expect(well).toBe('4px');
-  });
-
-  test('a tone tints the thumb with the wash and the chosen words keep 4.5:1 over it', async ({house}) => {
-    const group = modes(house);
-    await group.evaluate(host => {
-      (host as HTMLElement & {tone: string}).tone = 'var(--c-ev)';
-    });
-    const result = await group.evaluate(host => {
-      const root = host.shadowRoot!;
-      const thumb = root.querySelector<HTMLElement>('.thumb')!;
-      const probe = document.createElement('canvas').getContext('2d', {willReadFrequently: true})!;
-      const rgb = (css: string) => {
-        probe.clearRect(0, 0, 1, 1);
-        probe.fillStyle = '#000';
-        probe.fillStyle = css;
-        probe.fillRect(0, 0, 1, 1);
-        const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
-        return [r, g, b];
-      };
-      const style = getComputedStyle(host);
-      const tone = rgb(style.getPropertyValue('--c-ev'));
-      const base = rgb(style.getPropertyValue('--seg-thumb'));
-      const fg = rgb(getComputedStyle(root.querySelector('button[aria-checked="true"] b')!).color);
-      // the wash's strongest end: the tone at 55% over the thumb
-      const mix = base.map((c, i) => c * 0.45 + tone[i] * 0.55);
-      const lum = (c: number[]) => {
-        const [r, g, b] = c.map(v => {
-          const s = v / 255;
-          return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      };
-      const [hi, lo] = [lum(mix), lum(fg)].sort((a, b) => b - a);
-      return {
-        tone: thumb.style.getPropertyValue('--hp-tone'),
-        wash: thumb.style.getPropertyValue('--hp-wash'),
-        ratio: (hi + 0.05) / (lo + 0.05),
-      };
-    });
-    expect(result.tone).toBe('var(--c-ev)');
-    expect(result.wash).toBe('55%');
-    expect(result.ratio).toBeGreaterThanOrEqual(4.5);
   });
 
   test('Reduce Transparency makes the thumb and the track opaque', async ({house}) => {
@@ -254,3 +267,58 @@ test('the phone keeps the thumb over the chosen tab when the pill takes the head
   await openTab(house);
   await sits(tabs(house), 'button[aria-selected="true"]');
 });
+
+// The chosen words over a toned thumb keep 4.5:1 against the wash's strongest end (the tone at 55% over the thumb), in both themes and for the panel's tones: the car's
+// `--c-ev`, `--c-heat`, and the heat pump's heat and cool hues (the tile washes' colours read opaque, a harder case than the washes themselves)
+const TONES = ['--c-ev', '--c-heat', '--tile-wash-heat', '--tile-wash-cool'];
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`a toned thumb in the ${theme} theme`, () => {
+    test.use({houseOpts: {cfg: FULL_CFG, theme}});
+
+    for (const token of TONES) {
+      test(`${token} tints the thumb with the wash and the chosen words keep 4.5:1 over it`, async ({house}) => {
+        await openTab(house);
+        const group = modes(house);
+        await group.evaluate((host, t) => {
+          (host as HTMLElement & {tone: string}).tone = `var(${t})`;
+        }, token);
+        const result = await group.evaluate((host, t) => {
+          const root = host.shadowRoot!;
+          const thumb = root.querySelector<HTMLElement>('.thumb')!;
+          const probe = document.createElement('canvas').getContext('2d', {willReadFrequently: true})!;
+          const rgb = (css: string) => {
+            probe.clearRect(0, 0, 1, 1);
+            probe.fillStyle = '#000';
+            probe.fillStyle = css;
+            probe.fillRect(0, 0, 1, 1);
+            const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
+            return [r, g, b];
+          };
+          const style = getComputedStyle(host);
+          const tone = rgb(style.getPropertyValue(t));
+          const base = rgb(style.getPropertyValue('--seg-thumb'));
+          const fg = rgb(getComputedStyle(root.querySelector('button[aria-checked="true"] b')!).color);
+          const mix = base.map((c, i) => c * 0.45 + tone[i] * 0.55);
+          const lum = (c: number[]) => {
+            const [r, g, b] = c.map(v => {
+              const x = v / 255;
+              return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          };
+          const [hi, lo] = [lum(mix), lum(fg)].sort((a, b) => b - a);
+          return {
+            theme: host.getAttribute('data-theme'),
+            tone: thumb.style.getPropertyValue('--hp-tone'),
+            wash: thumb.style.getPropertyValue('--hp-wash'),
+            ratio: (hi + 0.05) / (lo + 0.05),
+          };
+        }, token);
+        expect(result.theme).toBe(theme);
+        expect(result.tone).toBe(`var(${token})`);
+        expect(result.wash).toBe('55%');
+        expect(result.ratio).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  });
+}

@@ -2,7 +2,7 @@
 // Pattern: Lit reactive controller (Lit docs, Reactive Controllers) over one ResizeObserver; the thumb is one absolutely positioned element per group whose `translate`, `width` and
 // `height` come from the chosen option's `offsetLeft`, `offsetTop`, `offsetWidth` and `offsetHeight`, so it follows a group that wraps, resizes or waits for a font (spec 43, Controls 3).
 // Must not: choose an option (its owner holds the value), draw the thumb (the stylesheet does, and the transition with it), slide on the first paint or on a resize (the thumb is placed there,
-// not slid in), or keep observing after the host disconnects.
+// not slid in; a resize during a slide retargets it), or observe, measure or schedule a frame while the host is out of the tree.
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
 
 /** What the controller reads from the host's tree: the group the options sit in, the thumb, and the option that is chosen now (none when the value names no option). */
@@ -25,6 +25,15 @@ export class SlidingThumb implements ReactiveController {
     host.addController(this);
   }
 
+  // back in a tree (a group that moved): observe again and place the thumb where the option is now; the observer reports its first sizes on its own
+  hostConnected(): void {
+    const parts = this.find();
+    if (!parts) return;
+    this.watch(parts);
+    this.last = parts.chosen;
+    this.place(parts, false);
+  }
+
   hostDisconnected(): void {
     this.observer?.disconnect();
     this.observer = undefined;
@@ -35,6 +44,8 @@ export class SlidingThumb implements ReactiveController {
 
   // after each render: a new chosen option (one that was there before) is slid to; anything else is a placement
   hostUpdated(): void {
+    // a property set on a host that is out of the tree still renders: nothing is laid out to read, and nothing is observed or scheduled until it is back
+    if (!this.host.isConnected) return;
     const parts = this.find();
     if (!parts) return;
     this.watch(parts);
@@ -45,6 +56,7 @@ export class SlidingThumb implements ReactiveController {
     // read the boxes once more when the frame comes (a slide goes on to the corrected place, a placement is redone)
     cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
       const again = this.find();
       if (again) this.place(again, slide);
     });
@@ -54,9 +66,11 @@ export class SlidingThumb implements ReactiveController {
   private watch({group}: ThumbParts): void {
     const targets = [group, ...group.querySelectorAll('button')];
     if (targets.length === this.watched.length && targets.every((t, i) => t === this.watched[i])) return;
+    // a resize is placed, not slid, unless a slide is still running: a choice that also reflows the group (Air's Manual brings its speed beside the modes) goes on sliding
+    // to the corrected place, where a placement would cut the slide off and jump
     this.observer ??= new ResizeObserver(() => {
       const parts = this.find();
-      if (parts) this.place(parts, false);
+      if (parts) this.place(parts, parts.thumb.getAnimations().length > 0);
     });
     this.observer.disconnect();
     for (const target of targets) this.observer.observe(target);
