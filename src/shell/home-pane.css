@@ -20,10 +20,11 @@ hp-home-pane {
   flex-direction: column;
   gap: 10px;
 }
-/* The status view's left column is up to 400 px (the sketch's boards 16 and 17; it was 340, `.pane-home` in tabs.css), and under Liquid Glass on a tablet the weather
-   card is a hero: the sky behind the sun line, the 92 px figure and the house at the foot of the card (spec 30 ticket A6). The sky is opaque, so the card
-   keeps the recipe's rim and lift and draws no blur, and its texts take the sky's ink (tokens.css, --hero-*). */
-.app.gl:not(.cp) .hwx {
+/* The status view's left column is up to 400 px (the sketch's boards 16 and 17; it was 340, `.pane-home` in tabs.css), and under Liquid Glass the weather
+   card is a hero, on a tablet and on a phone: the sky behind the sun line, the figure (92 px on a tablet, a phone's own size in weather-card.element.css) and the
+   house at the foot of the card (spec 30 tickets A6 and A7). The sky is opaque, so the card keeps the recipe's rim and lift and draws no blur, and its texts take
+   the sky's ink (tokens.css, --hero-*). */
+.app.gl .hwx {
   --hp-fill: var(--hero-sky);
   --fg: var(--hero-ink);
   --fg2: var(--hero-ink-2);
@@ -193,6 +194,8 @@ hp-room-cards {
   padding: 0 16px 2px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
+  /* the row's padding is the pane's gutter: without it the first tile snaps to the screen's edge */
+  scroll-padding-inline: 16px;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
@@ -220,6 +223,10 @@ hp-room-cards {
 .hwx-open:focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
+}
+/* the card clips (the hero's rounded corners), so the phone's button over it draws its focus ring inside the card, where it can be seen (WCAG 2.4.7) */
+.app.gl .hwx-open:focus-visible {
+  outline-offset: calc(-1 * var(--focus-width));
 }
 /* The Rooms row (ADR 0039, #511), where the rooms are not cards (the phone, Material): a row of chips that scrolls sideways, right under the six tiles (in the
    right column on a tablet, across the pane on the phone, where the column is `display: contents`). The chip is the kit's assist chip (list.css, with
@@ -284,6 +291,7 @@ hp-room-cards {
 .app.tabsv.cp .hrooms {
   margin: 0 -16px;
   padding: 0 16px 2px;
+  scroll-padding-inline: 16px;
 }
 .app.tabsv.cp[data-design='material'] .hrooms {
   margin: -8px -16px;

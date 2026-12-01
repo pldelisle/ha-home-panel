@@ -1,6 +1,6 @@
 // Home's status view on the new surfaces (spec 30 ticket A6, #646): the header is a glass bar with the house's name over the people and two capsules,
 // the weather card is a hero on a sky, the six tiles are summary tiles, and a room card for each room sits under the scenes. Driven as a person drives it:
-// what is on screen, what a tap shows, and axe; the phone keeps the layout it had.
+// what is on screen, what a tap shows, and axe; the phone’s Home is test/e2e/home-phone.spec.ts.
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, tabletOnly, phoneOnly, fontsLoaded} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
