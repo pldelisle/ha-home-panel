@@ -1,6 +1,13 @@
 // The events an element sends up (src/ui/events.ts): they must cross shadow roots, and carry what the shell or the guest reads.
 import {expect, test} from 'vitest';
-import {EmptyEvent, SheetDismissEvent, SheetRequestEvent, TabSelectEvent, ToastEvent} from '../../../src/ui/events.ts';
+import {
+  EmptyEvent,
+  ItemControlEvent,
+  SheetDismissEvent,
+  SheetRequestEvent,
+  TabSelectEvent,
+  ToastEvent,
+} from '../../../src/ui/events.ts';
 
 test('a sheet request bubbles and is composed, and carries the id and the detail', () => {
   const e = new SheetRequestEvent('weather.history', {key: 'wind'});
@@ -56,4 +63,12 @@ test("the Home-card bridge's hp-empty bubbles and is composed, and says whether 
   expect([e.bubbles, e.composed]).toEqual([true, true]);
   expect(e.detail).toEqual({empty: true});
   expect(new EmptyEvent(false).detail.empty).toBe(false);
+});
+
+test("an item's control event bubbles and is composed, and carries the key, the action and the size chosen, if any", () => {
+  const e = new ItemControlEvent('card:weather', 'resize', 'row');
+  expect(e.type).toBe('item-control');
+  expect([e.bubbles, e.composed]).toEqual([true, true]);
+  expect(e.detail).toEqual({key: 'card:weather', action: 'resize', size: 'row'});
+  expect(new ItemControlEvent('card:weather', 'earlier').detail.size).toBeUndefined();
 });

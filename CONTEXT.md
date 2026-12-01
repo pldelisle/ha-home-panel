@@ -8,7 +8,7 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Dock** — The navigation under Liquid Glass, on the tablet and the phone: a glass pill of round, icon-only buttons floating at the bottom of the screen, one per section, the open one with the selection fill, the one blue on its icon and a glow (ADR 0043). It is the rail's `<nav>` and tablist drawn differently (`role="tab"`, one tab stop, arrow keys, `aria-controls`); a button's name is its accessible name and its tooltip, never drawn. The tablet's shows every section the house has, and a Rooms entry that opens the Rooms sheet, and scrolls sideways past eight buttons; the phone's shows the four sections of the bar and More. Material keeps its rail and its bar. It replaced the sidebar of ADR 0038; the `home-panel-sidebar` setting is retired and neither read nor changed. Avoid: sidebar, menu, drawer, toolbar.
 
-**Pane** — What a tab shows: the content of one of the ten subjects on the tablet's dock. A pane that can be arranged is also a Page; Climate, Energy, Car and the other composed panes are panes and not pages. Avoid: page, for a pane that cannot be arranged (Page, below).
+**Pane** — What a tab shows: the content of one of the ten subjects on the tablet's dock. A pane that can be arranged is also a Page, and every pane but Home is to be a Dashboard (below), one ticket at a time (ADR 0047); until a pane's ticket lands, Climate, Energy, Car and the other composed panes are panes and not pages. Avoid: page, for a pane that cannot be arranged (Page, below).
 
 **Page** — What a dock section shows when it can be arranged: Home, Lights, Devices, a room view or a custom page; an ordered list of Items, each with a Size, flowed into columns by the panel (ADR 0045). "Page" was once the word to avoid for a Pane; the two now differ: a pane is the subject's content, a page is a pane (or room view) seen as a list the household can arrange. The document's background is still "the document" in code, never "the page". Avoid: screen, board.
 
@@ -30,19 +30,23 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Pane header** — The block a pane opens with: a badge in the subject's colour, the title, a line under it and, on Lights, the Arrange buttons; the kit's `<hp-pane-header>`, with the line and the buttons as slotted nodes its pane fills. The summary panes' header (Climate, Weather, Car, Energy, Air) shows on the phone only, since a tablet's pane opens on a detail with its own; Home's shows on a tablet only.
 
+**Dashboard** — A pane or room view drawn as a page: a Header bar across the top, then a page of Items (tiles and cards) flowed by the page grid, with the details in Sheets (ADR 0047, spec 44). Every pane but Home is one, as its ticket lands; a room view is one under the key `room:<area_id>`, a subject's under the feature's own key (`climate`, `car`), and a custom page under `page:<id>`. Its default layout is declared by its descriptor's `dashboard`, and an admin arranges it in edit mode like any Page. Home is not one: it stays the status view. Both designs have it (Liquid Glass on glass, Material on its own surfaces). Avoid: board, canvas, screen; widget for an Item.
+
+**Header bar** — The full-row glass bar a Dashboard opens with (`<hp-header-bar>`, in the kit): the page's badge and name, an optional short sub-line, and on the right a row of Chips and, where the pane has one, its range choice. It is the page's `h1`, it is drawn above the grid and is not an Item, so an admin cannot move or remove it. On a Dashboard it takes in the shell's header row: the clock and Settings stay, the weather and the car's capsule become Chips on the panes that do not show them already. It replaces the Pane header on a Dashboard. Not the shell's header row (the live pill, the gear and the clock), which Home keeps. Avoid: title bar, banner, toolbar.
+
 **Sheet** — A detail view opened from a pane by tapping a tile or card, such as a room's light sheet; it slides up on a phone and is a narrow panel on a tablet. Avoid: modal, dialog (a dialog is the next term).
 
 **Dialog** — A modal interruption an element owns and opens over everything (ADR 0036): a confirmation before an intentional action, such as Unlock or Start, or an editor holding a draft with Cancel and Save, such as the departure editor. A confirmation is the kit's `<hp-dialog>`. Not a detail view: that is a Sheet. Avoid: alert, popup, modal.
 
-**Tile** — A compact block for one thing. Either a well that shows a value and does nothing (a weather figure, a total with no chart), or a control that acts: a room on the Lights tab (a device tile: a tap opens its sheet, a slide dims it, the bulb in its corner switches the room), a scene, or a value tile with a chevron that leads to its data. Avoid: row (the sideways dimmer row that tiles replaced).
+**Tile** — A compact block for one thing, a Dashboard's smallest Item (size `s`, or `w` for a wide one). Either a well that shows a value and does nothing (a weather figure, a total with no chart), or a control that acts: a room on the Lights tab (a device tile: a tap opens its sheet, a slide dims it, the bulb in its corner switches the room), a scene, or a value tile with a chevron that leads to its data. Avoid: row (the sideways dimmer row that tiles replaced).
 
-**Device tile** — The one tile that draws a device (`<hp-device-tile>`, ADR 0044, spec 30): a badge, the kind over the name, the state in large type, a drawn object (one of nineteen) and a wash that shows the state or the level. It is a button when a tap acts and also a slider when a sideways slide sets a level. A subject passes it a model and never styles it. Avoid: card (a card holds things; a device tile shows one device).
+**Device tile** — The one tile that draws a device (`<hp-device-tile>`, ADR 0044, spec 30): a badge, the kind over the name, the state in large type, a drawn object (one of twenty-one) and a wash that shows the state or the level. It is a button when a tap acts and also a slider when a sideways slide sets a level. A subject passes it a model and never styles it. Avoid: card (a card holds things; a device tile shows one device).
 
 **Well** — The surface that shows a value or a state and does nothing when tapped: flat, no rim, shadow or pointer (`.tile` as a `<div>`). A control is its opposite, raised above the wells (`docs/design.md`, "Three surfaces").
 
 **Control** — Anything a tap acts on inside a card, drawn raised on `--ctl-bg`; a tile that opens something is one (`.tile.tilebtn`, with a chevron). A filled capsule is always a control.
 
-**Card** — A glass surface that groups one subject's content, such as the Home card, a smart-stack card or a live-activity card.
+**Card** — A glass surface that groups one subject's content, such as the Home card, a smart-stack card or a live-activity card. On a Dashboard a card is an Item larger than a Tile, with a title row and a body (a curve, a picture, a list): a chart card, a hero card or a row card. A tap on a card opens its Sheet. A Tile shows one thing and a Card holds several, or a drawing. Avoid: tile, for a block that holds a chart or a list; card, for one device (Device tile).
 
 **Room card** — A card for a room with its picture behind it, its name, its readings over the name and capsules along the bottom; a tap opens the room view; `<hp-room-card>` (spec 30, A5). The picture is the config's `rooms[].image`, else the area's picture in Home Assistant, else none, and then the card is glass with the room's icon. Avoid: room tile (a room on the Lights tab is a Tile).
 
@@ -50,7 +54,7 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Range** — How far back a history reaches: Day, Week, Month or Year (`RANGES`, `src/ui/ranges.ts`), or a feature's own such as Energy's Now and Today, chosen with the pane's `<hp-range-tabs>`. A pane has one, at the top, and every card follows it or names its own fixed period; a tile that sets it sets that one. Avoid: period (the recorder's statistics period, one of `5minute`, `hour` and `day`, which a range asks for), span, timeframe.
 
-**Chip** — A small rounded label, in the header (weather, the critical peak, the people) or in a sheet (a single bulb, with a check mark when on).
+**Chip** — A small rounded label, in the header (weather, the critical peak, the people), in a Header bar (an icon and a figure: "19.0 °C", "2 heating") or in a sheet (a single bulb, with a check mark when on). A chip is a reading or a choice and never a Tile. Avoid: badge (the rounded square that holds a tile's icon), tag. Not the Pill (the live-activity pill, below).
 
 **Pill** — The glass capsule in the header that stands for something happening or needing a look; under Reduce Transparency it is solid.
 
@@ -106,6 +110,8 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Recovery** — The last phase of a Hilo challenge, after the reduction; the pill's countdown ends when recovery ends, then shows a check for 10 minutes.
 
+**Heater picture** — The drawing a room's heating tile wears, chosen house-wide by an admin in the Picture row of the room's detail (Baseboard, Convector, Radiator or Thermostat) and saved as `pictures` in the panel's system data; with no choice an electric room is a baseboard, and a room on central heating (its thermostat offers `cool` or `heat_cool`), the whole house and the heat pump are drawn as a thermostat or the heat pump's indoor unit whatever was chosen. Avoid: icon (the badge's glyph), theme.
+
 **Heat pump** — The climate entity named by `entities.heat_pump`, left out of the Climate tab's rooms by default and hidden in a house that has none.
 
 **Departure schedule** — The car's departure times, which the Car pane lists with its controls (see the move order in the programme spec); its times go through the formatters.
@@ -160,7 +166,7 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Theme** — Light or dark. Set to Dark or Light it holds; on Auto ("Theme Auto") it is exactly the device's own light or dark setting, as it changes. The sun has no part in it, though it still picks the Sky wallpaper. Not the Auto of a room's lights, which is Adaptive Lighting's. Avoid: mode, skin.
 
-**Appearance** — How the panel looks right now, as one frozen value the shell's `AppearanceController` replaces whenever anything in it changes and provides by context: dark or light, the glass wallpaper and its density, the text scale and whether it is large text, compact, narrow, reduced transparency and `live` (a touch in the last minute). A consumer compares it by reference.
+**Appearance** — How the panel looks right now, as one frozen value the shell's `AppearanceController` replaces whenever anything in it changes and provides by context: dark or light, the glass wallpaper and its density, the text scale and whether it is large text, compact, wide (the panel is 1500 px or more, by its own width and not the window's), narrow, reduced transparency and `live` (a touch in the last minute). A consumer compares it by reference.
 
 **Strangler fig** — The migration shape: rewrite in place, one feature per release, the live panel never going dark, until the legacy class is deleted. After Fowler's Strangler Fig Application.
 

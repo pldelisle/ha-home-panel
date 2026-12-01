@@ -1,7 +1,7 @@
 // The events edit mode's page sends up to the shell, which owns the edit state and its one live region.
 // Pattern: events up, properties down (Lit docs, Events), as `src/ui/events.ts` does for the kit: the Home pane dispatches one from itself and the panel, listening on its frame, sends the edit state its
 // event or puts the words in the live region. Spec 40, "Edit mode: Announcements".
-// Must not: carry state the shell has to hand back (but for the layout to take back, which Undo gives the page again), or be dispatched with `composed: false`: they cross shadow roots.
+// Must not: carry state the shell has to hand back (but `EditSavedEvent`'s layout, which Undo gives the page again), or be dispatched with `composed: false`: they cross shadow roots.
 import type {LayoutSnapshot} from './arrange.ts';
 
 /** An item is lifted by a finger (`start`), or put down (`drop`): the edit state is `dragging` between. */
@@ -28,10 +28,18 @@ export class EditSavedEvent extends CustomEvent<{before: LayoutSnapshot; removed
   }
 }
 
+/** A save is waiting on Home Assistant (`busy`), or none is: Undo is off while one is. */
+export class EditBusyEvent extends CustomEvent<{busy: boolean}> {
+  constructor(busy: boolean) {
+    super('edit-busy', {bubbles: true, composed: true, detail: {busy}});
+  }
+}
+
 declare global {
   interface HTMLElementEventMap {
     'edit-drag': EditDragEvent;
     'edit-announce': EditAnnounceEvent;
     'edit-saved': EditSavedEvent;
+    'edit-busy': EditBusyEvent;
   }
 }

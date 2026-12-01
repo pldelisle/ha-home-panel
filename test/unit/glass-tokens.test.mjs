@@ -91,3 +91,71 @@ describe('the A6 rows of the approved sketches', () => {
     expect(header).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
   });
 });
+
+// Spec 43, Controls 1 (#768): the sink, the recessed well of a control. glass.css draws it from tokens (it writes no colour or size, the test above), and tokens.css holds the values.
+describe('the sink: a well dug into a card', () => {
+  const recipe = files['src/ui/styles/glass.css'];
+  const tokens = files[TOKENS];
+  /** the body of the first rule whose selector is exactly `selector` */
+  const rule = (css, selector) => {
+    const at = css.indexOf(`${selector} {`);
+    return at < 0 ? undefined : css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
+  };
+  const mediaBody = (css, query) => {
+    const at = css.indexOf(query);
+    return css.slice(at, css.indexOf('\n  }', at));
+  };
+
+  test('under .app.gl it is the control well with the rim inverted: a dark hairline inside the top edge, a light one inside the bottom, each scaled by --hp-rim', () => {
+    const sink = rule(recipe, '.app.gl .sink');
+    expect(sink, 'a `.app.gl .sink` rule').toBeDefined();
+    expect(sink).toContain('var(--control-well)');
+    expect(sink).toContain('var(--hp-wash-layer)');
+    expect(sink).toMatch(
+      /var\(--glass-sink-rim-top-geometry\)\s+color-mix\(in srgb, var\(--glass-sink-rim-top\) calc\(var\(--hp-rim, 1\) \* 100%\), transparent\)/,
+    );
+    expect(sink).toMatch(
+      /var\(--glass-sink-rim-bottom-geometry\)\s+color-mix\(in srgb, var\(--glass-sink-rim-bottom\) calc\(var\(--hp-rim, 1\) \* 100%\), transparent\)/,
+    );
+  });
+
+  test('it has no lift and no blur, and no tone wash unless the control sets one', () => {
+    const sink = rule(recipe, '.app.gl .sink');
+    expect(sink).not.toMatch(/--glass-lift|--hp-lift|--hp-frost-card|--glass-blur(?!-)/);
+    expect(sink).toMatch(/backdrop-filter:\s*none/);
+    // the wash layer is the recipe's, and at rest (--hp-wash 0%, --hp-tone transparent) it paints nothing
+    expect(recipe).toMatch(
+      /\.hp-glass,\s*\.hp-glass-well,\s*\.sink\s*\{[^}]*--hp-wash-layer:[^}]*var\(--hp-wash, 0%\)/,
+    );
+  });
+
+  test('glass off and Material draw it as the solid second card colour', () => {
+    expect(recipe).toMatch(/\n\.sink\s*\{\s*background:\s*var\(--hp-wash-layer\), var\(--card2\);/);
+    expect(recipe).toMatch(/\.app\[data-design='material'\] \.sink\s*\{\s*background:\s*var\(--card2\);/);
+  });
+
+  test('the rim is dark above and light below, in the light and the dark theme, and the values are tokens', () => {
+    for (const literal of [
+      '--glass-sink-rim-top-geometry: inset 0 1px 0;',
+      '--glass-sink-rim-bottom-geometry: inset 0 -1px 0;',
+      '--glass-sink-rim-top: rgba(0, 0, 0, 0.16);',
+      '--glass-sink-rim-bottom: rgba(255, 255, 255, 0.6);',
+      '--glass-sink-rim-top: rgba(0, 0, 0, 0.45);',
+      '--glass-sink-rim-bottom: rgba(255, 255, 255, 0.12);',
+    ]) {
+      expect(tokens, literal).toContain(literal);
+    }
+  });
+
+  test('the well is a faint veil, rgb(0 0 0 / 0.06) in light and rgb(255 255 255 / 0.06) in dark', () => {
+    expect(tokens).toContain('--control-well: rgb(0 0 0 / 0.06);');
+    expect(tokens).toContain('--control-well: rgb(255 255 255 / 0.06);');
+  });
+
+  test('under Reduce Transparency, and More Contrast, the well is opaque: the solid second card colour', () => {
+    expect(mediaBody(recipe, '@media (prefers-reduced-transparency: reduce)')).toContain(
+      '--control-well: var(--card2);',
+    );
+    expect(mediaBody(recipe, '@media (prefers-contrast: more)')).toContain('--control-well: var(--card2);');
+  });
+});

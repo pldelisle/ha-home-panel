@@ -15,7 +15,9 @@ const bar = (house: House) => house.root().getByRole('toolbar', {name: 'Edit thi
 const undo = (house: House) => bar(house).getByRole('button', {name: 'Undo'});
 const reset = (house: House) => bar(house).getByRole('button', {name: 'Reset this page'});
 const toast = (house: House) => house.root().locator('hp-toast #toast');
-const badge = (house: House, key: string) => house.root().locator(`#hhome > [data-badge="${key}"]`);
+/** an item's controls are the overlay's: its remove badge is one of them */
+const controls = (house: House, key: string) => house.root().locator(`hp-item-controls .box[data-key="${key}"]`);
+const badge = (house: House, key: string) => controls(house, key).locator('.badge');
 
 const items = (house: House) =>
   house
@@ -56,21 +58,50 @@ test.describe('the remove badge', () => {
     house,
   }) => {
     await house.tab('home');
-    await expect(house.root().locator('#hhome > [data-badge]')).toHaveCount(0);
+    await expect(house.root().locator('hp-item-controls')).toHaveCount(0);
     await enter(house);
     const shown = await keys(house);
-    await expect(house.root().locator('#hhome > [data-badge]:not([hidden])')).toHaveCount(shown.length);
+    await expect(house.root().locator('hp-item-controls .box:not([hidden]) .badge')).toHaveCount(shown.length);
     const target = badge(house, 'card:people');
     await expect(target).toHaveAccessibleName("Remove Who's home");
     const item = (await house.root().locator('#hhome > [data-key="card:people"]').boundingBox())!;
     const box = (await target.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
-    // the disc is 6 px in from the item's corner, inside the 44 px target
-    expect(Math.abs(box.x + 10 - (item.x + 6))).toBeLessThanOrEqual(3);
-    expect(Math.abs(box.y + 10 - (item.y + 6))).toBeLessThanOrEqual(3);
+    // the target is at the item's top left corner, the menu button's at its top right
+    expect(Math.abs(box.x - item.x)).toBeLessThanOrEqual(3);
+    expect(Math.abs(box.y - item.y)).toBeLessThanOrEqual(3);
     await house.root().getByRole('button', {name: 'Done'}).click();
-    await expect(house.root().locator('#hhome > [data-badge]')).toHaveCount(0);
+    await expect(house.root().locator('hp-item-controls')).toHaveCount(0);
+  });
+
+  test('the menu button comes first in the keyboard’s order, then the badge; the menu’s Remove removes too', async ({
+    house,
+  }) => {
+    await enter(house);
+    const before = await keys(house);
+    const box = controls(house, 'card:people');
+    const order = await box.evaluate(el =>
+      [...el.querySelectorAll('button:not([tabindex="-1"])')].map(b => b.className),
+    );
+    expect(order.slice(0, 2)).toEqual(['btn menu-btn', 'btn badge']);
+    await box.locator('.menu-btn').click();
+    await box.getByRole('menuitem', {name: 'Remove'}).click();
+    await expect.poll(() => keys(house)).toEqual(before.filter(k => k !== 'card:people'));
+    await expect.poll(() => saved(house).layout?.hidden).toEqual(['card:people']);
+    await expect(undo(house)).toBeEnabled();
+  });
+
+  test('a resize is a change Undo takes back', async ({house}) => {
+    await enter(house);
+    const before = await items(house);
+    const target = before.find(i => i.key === 'card:people')!;
+    await controls(house, 'card:people').locator('.handle').click();
+    await expect.poll(async () => (await items(house)).find(i => i.key === 'card:people')?.size).not.toBe(target.size);
+    await expect(undo(house)).toBeEnabled();
+    await undo(house).click();
+    await expect.poll(() => items(house)).toEqual(before);
+    await expect(undo(house)).toBeDisabled();
   });
 
   test('a tap removes the item and saves it removed: out of the items, in hidden, for every screen of the class', async ({
@@ -90,7 +121,7 @@ test.describe('the remove badge', () => {
     await expect(toast(house).getByRole('button', {name: 'Undo'})).toBeVisible();
     await expect(undo(house)).toBeEnabled();
     // the badge went with the item
-    await expect(badge(house, 'card:people')).toHaveCount(0);
+    await expect(controls(house, 'card:people')).toHaveCount(0);
   });
 
   test('focus goes to the item that takes the removed one’s place', async ({house}) => {
@@ -145,6 +176,8 @@ test.describe('the remove badge', () => {
       }).observe(el, {attributes: true, attributeFilter: ['data-leaving']});
     });
     await badge(house, 'card:people').click();
+    // while it fades its controls are gone
+    await expect(controls(house, 'card:people')).toBeHidden();
     await expect(item).toHaveCount(0);
     expect(await house.page.evaluate(() => (window as unknown as {seen: string[]}).seen[0])).toBe('true 0.18s none');
     await expect.poll(() => saved(house).writes).toBe(1);
@@ -319,7 +352,9 @@ test.describe('Reset this page', () => {
     await enter(house);
     await reset(house).click();
     await house.root().locator('hp-dialog dialog').getByRole('button', {name: 'Reset'}).click();
-    await expect(live(house)).toHaveText('Page reset');
+    // nothing was written, so nothing is said: the live region still has what it said last
+    await house.clock.runFor(200);
+    await expect(live(house)).toHaveText('Edit mode');
     expect(saved(house).writes).toBe(0);
     await expect(undo(house)).toBeDisabled();
   });
@@ -366,14 +401,14 @@ test.describe('in French', () => {
     await enter(house);
     const frBar = house.root().getByRole('toolbar', {name: 'Modification de la page'});
     await expect(frBar.getByRole('button', {name: 'Défaire'})).toBeDisabled();
-    await house.root().locator('#hhome > [data-badge]').first().click();
-    await expect(live(house)).toHaveText('Retiré, vous pouvez défaire');
+    await house.root().locator('hp-item-controls .box:not([hidden]) .badge').first().click();
+    await expect(live(house)).toHaveText('Retiré, annulation possible');
     await expect(toast(house)).toContainText('Retiré');
     await expect(toast(house).getByRole('button', {name: 'Défaire'})).toBeVisible();
     await frBar.getByRole('button', {name: 'Réinitialiser cette page'}).click();
     const dialog = house.root().locator('hp-dialog dialog');
-    await expect(dialog.getByRole('heading')).toHaveText('Rétablir Maison à la disposition du panneau ?');
-    await dialog.getByRole('button', {name: 'Rétablir'}).click();
+    await expect(dialog.getByRole('heading')).toHaveText('Réinitialiser Maison à la disposition du panneau ?');
+    await dialog.getByRole('button', {name: 'Réinitialiser'}).click();
     await expect(live(house)).toHaveText('Page réinitialisée');
   });
 });

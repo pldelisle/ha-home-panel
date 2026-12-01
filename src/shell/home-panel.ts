@@ -21,6 +21,7 @@ import {createStatisticsCache, STATISTICS_TTL_MS} from '../core/statistics-cache
 import type {ForecastEntry} from '../core/ha.ts';
 import {createStore} from '../core/store.ts';
 import {archiveHouse, createClimateArchive, jsonFetcher} from '../providers/climate-archive.ts';
+import {InlineSizeController} from '../ui/controllers/inline-size.ts';
 import {MediaQueryController} from '../ui/controllers/media-query.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {
@@ -48,7 +49,7 @@ import {FEATURES, UNDER_MORE, isFeatureKey} from './features.ts';
 import {FRAME_CSS} from './frame-styles.ts';
 import './idle-screen.ts'; // defines <hp-idle-screen>
 import {EditMode, type EditState} from './edit-mode.ts';
-import type {EditAnnounceEvent, EditDragEvent, EditSavedEvent} from './edit-events.ts';
+import type {EditAnnounceEvent, EditBusyEvent, EditDragEvent, EditSavedEvent} from './edit-events.ts';
 import {IdleTimer, type IdleState} from './idle-timer.ts';
 import {headerStyles, type AskToggleEvent, type SettingsToggleEvent} from './header.ts'; // defines <hp-header>
 import {homePaneStyles, type HomePane} from './home-pane.ts';
@@ -77,6 +78,10 @@ interface PanelInfo {
 
 // The phone's shape: the bar at the bottom, one column. The stylesheet's `.cp` rules are written for the same width.
 const PHONE = '(max-width:599px)';
+// The wide layout (spec 40, "The wide layout and the swipe"): the panel itself is this wide, whatever the window, as Home Assistant's sidebar may be open.
+const WIDE_PX = 1500;
+// ... and it stays wide until the panel is narrower than this, so a width at the line does not flip the layout back and forth.
+const WIDE_LEAVE_PX = 1480;
 // The device's own appearance: dark, and less transparency. The theme follows the first on auto; the glass lens yields to the second.
 const DARK = '(prefers-color-scheme: dark)';
 const REDUCED_TRANSPARENCY = '(prefers-reduced-transparency: reduce)';
@@ -136,6 +141,8 @@ export class HomePanel extends LitElement {
     askLoaded: {state: true},
     toastNow: {state: true},
     resetOpen: {state: true},
+    undoing: {state: true},
+    saving: {state: true},
     liveKey: {state: true},
     attention: {state: true},
     announcement: {state: true},
@@ -165,8 +172,10 @@ export class HomePanel extends LitElement {
   declare private announcement: string;
   /** The question "Reset Home to the panel's layout?" is on screen. */
   declare private resetOpen: boolean;
-  // an Undo is being saved: a second tap waits for it, so that two writes never race
-  private undoing = false;
+  /** An Undo is being saved: Undo is off until Home Assistant has answered. */
+  declare private undoing: boolean;
+  /** A save of the page is waiting on Home Assistant (the pane says so): Undo is off meanwhile, as the saves go one at a time. */
+  declare private saving: boolean;
   private liveRunning = false;
 
   // The frame's rules (the rail, the panes, the overlays, the glass), then the Home pane's and the header's, which draw in this
@@ -237,6 +246,7 @@ export class HomePanel extends LitElement {
     store: this.store,
     settings: this.settings,
     compact: this.phone,
+    wide: new InlineSizeController(this, WIDE_PX, WIDE_LEAVE_PX),
     dark: new MediaQueryController(this, DARK),
     reducedTransparency: new MediaQueryController(this, REDUCED_TRANSPARENCY),
     moreContrast: new MediaQueryController(this, MORE_CONTRAST),
@@ -349,6 +359,8 @@ export class HomePanel extends LitElement {
     this.attention = 0;
     this.announcement = '';
     this.resetOpen = false;
+    this.undoing = false;
+    this.saving = false;
     // each provider adds itself to this element as a controller and answers the context requests of every element below
     new ContextProvider(this, {context: storeContext, initialValue: this.store});
     new ContextProvider(this, {context: apiContext, initialValue: this.api});
@@ -568,10 +580,16 @@ export class HomePanel extends LitElement {
     });
   }
 
+  // a save of the page is waiting on Home Assistant, or none is
+  private readonly onEditBusy = (e: EditBusyEvent): void => {
+    e.stopPropagation();
+    this.saving = e.detail.busy;
+  };
+
   // Undo: the layout saved before the last change is saved again; a refusal (the pane toasts it) leaves the stack as it was
   private async undo(): Promise<void> {
     const pane = this.homePane;
-    if (this.undoing || !pane || !this.editing) return;
+    if (this.undoing || this.saving || !pane || !this.editing) return;
     const entry = this.edit.takeUndo();
     if (!entry) return;
     this.undoing = true;
@@ -583,11 +601,11 @@ export class HomePanel extends LitElement {
     } finally {
       this.undoing = false;
     }
-    // Undo is disabled when nothing is left, and a disabled button drops the focus: it goes to the next control of the bar
-    if (!this.edit.canUndo) {
-      await this.updateComplete;
-      this.renderRoot.querySelector<HTMLElement>('.editreset')?.focus();
-    }
+    // Undo is disabled while it saves and when nothing is left, and a disabled button drops the focus: it goes back to Undo, or to the next control of the bar when nothing is left to take back
+    await this.updateComplete;
+    const now = (this.renderRoot as ShadowRoot).activeElement as HTMLButtonElement | null;
+    if (!now || now.disabled)
+      this.renderRoot.querySelector<HTMLElement>(this.edit.canUndo ? '.editundo' : '.editreset')?.focus();
   }
 
   private readonly onEditUndo = (): void => void this.undo();
@@ -605,8 +623,9 @@ export class HomePanel extends LitElement {
   private readonly onResetConfirm = (): void => {
     this.resetOpen = false;
     this.renderRoot.querySelector<HTMLElement>('.editreset')?.focus();
-    void this.homePane?.resetPage().then(done => {
-      if (done) this.say(this.store.t('arrange.resetDone'));
+    // said only when something was written: a page that already shows the panel's layout has nothing to reset
+    void this.homePane?.resetPage().then(result => {
+      if (result === 'done') this.say(this.store.t('arrange.resetDone'));
     });
   };
 
@@ -825,6 +844,7 @@ export class HomePanel extends LitElement {
       class="app ${classMap({
         narrow: this.narrow,
         cp: this.compact,
+        wide: a.wide,
         tabsv: true,
         idle: this.idleState === 'idle',
         editing: this.editing,
@@ -857,6 +877,7 @@ export class HomePanel extends LitElement {
       @edit-drag=${this.onEditDrag}
       @edit-announce=${this.onEditAnnounce}
       @edit-saved=${this.onEditSaved}
+      @edit-busy=${this.onEditBusy}
       @click=${this.onTapOutside}
     >
       ${keyed(this.epoch, this.renderWrap())} ${lens}
@@ -971,7 +992,12 @@ export class HomePanel extends LitElement {
   private renderEditBar(): TemplateResult {
     const {t} = this.store;
     return html`<div class="editbar" role="toolbar" aria-label=${t('arrange.bar')} ?hidden=${!this.editing}>
-        <button type="button" class="editbtn editundo" ?disabled=${!this.edit.canUndo} @click=${this.onEditUndo}>
+        <button
+          type="button"
+          class="editbtn editundo"
+          ?disabled=${!this.edit.canUndo || this.undoing || this.saving}
+          @click=${this.onEditUndo}
+        >
           ${t('arrange.undo')}
         </button>
         <button type="button" class="editbtn editreset" @click=${this.onResetAsk}>${t('arrange.reset')}</button>

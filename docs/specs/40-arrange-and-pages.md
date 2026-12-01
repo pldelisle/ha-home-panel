@@ -1,6 +1,6 @@
 # Spec 40: Arrange and custom pages. Hold to edit, drag to order, a size per tile, hide and add, a page of your own in the dock, a wide layout and a swipe between sections
 
-Parent: [glasshome-parity-plan-2026-11-30.md](../glasshome-parity-plan-2026-11-30.md), phase 3. Issue: #688.
+Parent: [v3-parity-plan-2026-11-30.md](../v3-parity-plan-2026-11-30.md), phase 3. Issue: #688.
 Recipe: [23 Lights](23-lights.md) for Arrange as it is today (the drag controller, the order in Home Assistant's system data), [ADR 0039](../adr/0039-room-views.md) for room views, [ADR 0044](../adr/0044-one-device-tile.md) for the tile that is arranged.
 Depends on: Home in the new look and the dock of [30 Design refresh](30-design-refresh.md) (its tickets A6, A7 and A8) for the tickets that draw; the device kinds of [31 Every kind of device](31-device-tiles.md) (its B4 and B16) for the library's full choice. The pure tickets depend on nothing.
 Blocks: [41 Make it yours and the wall tablet](41-yours-and-wall-tablet.md) (a person's own layout, a tablet's start page) and [42 Install and settings on screen](42-install-and-settings.md) (nothing in this spec is a YAML option, so that spec has nothing of it to edit).
@@ -12,7 +12,7 @@ The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be read as in RF
 
 **The household.** The panel decides where everything goes. Home shows the same blocks in the same order in every house; a room view lists its tiles by subject; the dock lists the sections in the registry's order. A household that never opens Air cannot take it out of the dock, one that wants the front door's lock on Home cannot put it there, and a wall tablet in the kitchen shows the same Home as the one in the hall. Only the Lights tab can be reordered, by an admin, through a button.
 
-**The owner.** GlassHome's answer is a blank canvas and an editor. The owner approved a sketch of an edit mode (tiles that wobble, a library to add from) and asked that Home keep today's status view. So the panel must stay composed by default and become arrangeable on top of that, not instead of it.
+**The owner.** The reference dashboard's answer is a blank canvas and an editor. The owner approved a sketch of an edit mode (tiles that wobble, a library to add from) and asked that Home keep today's status view. So the panel must stay composed by default and become arrangeable on top of that, not instead of it.
 
 **The maintainer.** The order of the Lights tab is one key of Home Assistant's system data and one controller. There is no model for "what is on a page": Home's blocks are placed by its pane's stylesheet, a room view by the registry's order. Arranging anything else today means a second and a third copy of what Lights does.
 
@@ -89,7 +89,7 @@ The maintainer:
   2. append, in default order, every default item that is neither in `saved.items` nor in `saved.hidden`;
   3. with no saved layout, the result is `defaults`.
      It never throws and never returns a key twice.
-- `wide` falls back to the saved `tablet` layout when it has none of its own; `phone` never falls back to another class.
+- `wide` falls back to the saved `tablet` layout when it has none of its own, with its order and its hidden keys but, for an item that is one of the wide defaults, the size the wide defaults give it (the tablet's sizes fill four columns, not six); an item that is not a default keeps its saved size, and the first edit on a wide screen saves those wide sizes. `phone` never falls back to another class.
 - The edits are pure functions too, each returning a new saved layout: `move(layout, key, beforeKey)`, `resize(layout, key, size)`, `remove(layout, key, isDefault)`, `add(layout, key, size)` and `materialise(defaults, saved, known)`, the saved layout an edit starts from. Reset is not a pure edit: it removes the page's class key from `layouts` (C8). Undo is a stack of saved layouts kept by the edit controller, not a set of inverse operations.
 - Linked rooms (spec 23) stay one unit: `move` moves a linked pair together, as `order.ts` does today. The link list stays where it is.
 
@@ -114,7 +114,7 @@ The maintainer:
 - **Entering.** A hold of 800 ms without moving more than the tile's tap slop (10 px), by an admin, on an arrangeable page: on a tile, a card or the page's ground. The hold is the kit's press-and-hold controller (the one spec 36 adds for Ask about; this spec builds it if it is not there yet, with the same interface: press and hold, right click and the menu key). Where a tile already has a hold menu, the menu gains a last item, **Edit this page**. The Settings popup gains **Edit this page** for admins as the route that needs no hold. A non-admin's hold does nothing here.
 - **The hold and the slide.** A device tile's sideways slide starts at 10 px of movement, which cancels the hold; a hold that completes cancels the tap and the slide. iOS's callout and text selection are turned off on tiles (`-webkit-touch-callout: none`, `user-select: none`) and the context menu is prevented on a completed hold.
 - **In edit mode** the page's items take no taps of their own (a tile's action is inert, `inert` on its content), wobble by a small rotation (none under Reduce Motion: a dashed outline), and each draws three controls over itself: a remove badge at the top left, a size handle at the bottom right (a tap cycles the allowed sizes; hidden when there is one), and a menu button holding Move earlier, Move later, the sizes by name and Remove.
-- **The edit bar** floats above the dock: Add (opens the library), Undo (disabled when the stack is empty), Reset this page (asks with `<hp-dialog>`) and Done. On Home in edit mode the dock itself is arrangeable (below).
+- **The edit bar** floats above the dock: Add (opens the library), Undo (disabled when the stack is empty), Reset this page (asks with `<hp-dialog>`) and Done. Reset decides what to write from what the page shows now (`pickSaved`), not from the class's own key: a page that already shows the panel's layout writes nothing and says nothing; a class with a layout of its own loses the key (never an empty list); a `wide` screen that shows the tablet's layout (it has none of its own) saves an empty layout of its own, which resolves to the panel's page, so the tablet's is left alone. Undo's entries name a page and a class, so that edits of another page (the dock, C11) can join the same stack, and the saves of the page go to Home Assistant one at a time, in order. On Home in edit mode the dock itself is arrangeable (below).
 - **Dragging** is the kit's `DragReorderController`, which already lifts a unit, lets the others give way, scrolls near the edges and moves by arrow keys. It gains nothing but a second user; the page hands it the keys and takes `onReorder`. A drop saves.
 - **Leaving.** Done, Escape, a change of section, the panel going idle, or three minutes without a touch. Leaving never discards: everything was saved as it was made.
 - **Announcements** go through one polite live region owned by the edit controller: entering, each move with the item's name and position, each resize, each removal with "Undo available", leaving.
@@ -137,7 +137,7 @@ The maintainer:
 
 ### The wide layout and the swipe
 
-- `wide` is a third value of the shell's shape beside compact and not: from 1500 px of inline size, by the `MediaQueryController`, and exposed on the appearance. Panes that are not arrangeable get no new layout here; their content is centred at the tablet's maximum width.
+- `wide` is a third value of the shell's shape beside compact and not: from 1500 px of the panel's own inline size (not the window's: Home Assistant's sidebar takes room from it), measured by a `ResizeObserver` on the panel and not by a media query, and exposed on the appearance. It is left only below 1480 px, so a width at the line does not flip the layout. The layout class is fixed while a page is edited and read again when editing ends. Panes that are not arrangeable get no new layout here; their content is centred at the tablet's maximum width.
 - The swipe: on a phone, a pointer that moves more than 60 px sideways and less than 30 px vertically, starting on the page's ground or on an item that takes no sideways gesture, shows the next or previous dock row with a slide (none under Reduce Motion). It does not start on a device tile that slides, a chart, a slider, a sideways scroller or inside a sheet, and not in edit mode. The rule is a pure function beside `tile-slide.ts`.
 
 ### Strings

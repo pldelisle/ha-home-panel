@@ -2,7 +2,15 @@
 import {describe, expect, test} from 'vitest';
 import type {PanelSystemData} from '../../../src/core/ha.ts';
 import type {SavedLayout} from '../../../src/core/layout.ts';
-import {lightsLayout, parseSystemData, withLayout, withoutLayout} from '../../../src/core/system-data.ts';
+import {
+  HEATER_PICTURES,
+  lightsLayout,
+  parseSystemData,
+  withLayout,
+  withoutLayout,
+  withPicture,
+} from '../../../src/core/system-data.ts';
+import {OBJECT_KEYS} from '../../../src/ui/object-keys.ts';
 
 const layout = (...keys: string[]): SavedLayout => ({items: keys.map(key => ({key, size: 's'})), hidden: []});
 
@@ -156,6 +164,36 @@ describe('parseSystemData', () => {
     });
   });
 
+  describe('pictures', () => {
+    test('the four heater pictures a room can have are kept, by item key', () => {
+      const pictures = {den: 'baseboard', office: 'convector', hall: 'radiator', loft: 'thermostat'};
+      expect(parseSystemData({pictures: {...pictures}}).pictures).toEqual(pictures);
+    });
+
+    test('a value that is not one of the four, or not an object at all, is dropped; the good ones stay', () => {
+      const raw = {
+        pictures: {den: 'baseboard', a: 'heatPump', b: 'lamp', c: 'nonsense', d: 4, e: null, f: ['convector']},
+      };
+      expect(parseSystemData(raw).pictures).toEqual({den: 'baseboard'});
+    });
+
+    test.each([null, 'baseboard', 4, ['baseboard']])('%j is no pictures at all', pictures => {
+      expect(parseSystemData({pictures}).pictures).toBeUndefined();
+      expect(parseSystemData({pictures, light_order: ['a']})).toEqual({light_order: ['a']});
+    });
+
+    test('every picture it keeps is a drawn object', () => {
+      for (const picture of HEATER_PICTURES) expect(OBJECT_KEYS).toContain(picture);
+    });
+
+    test('another key beside it is left as it is', () => {
+      expect(parseSystemData({pictures: {den: 'convector'}, future: 1})).toEqual({
+        pictures: {den: 'convector'},
+        future: 1,
+      });
+    });
+  });
+
   test('it does not change what it was given', () => {
     const raw = {
       pages: [{id: 'a', name: '  x ', icon: 'i'}],
@@ -299,5 +337,29 @@ describe('withoutLayout', () => {
     const data: PanelSystemData = {layouts: {home: {phone: layout('a')}}};
     expect(withoutLayout(data, 'home', 'tablet').layouts).toEqual({home: {phone: layout('a')}});
     expect(withoutLayout(data, 'lights', 'tablet').layouts).toEqual({home: {phone: layout('a')}});
+  });
+});
+
+describe('withPicture', () => {
+  test('saves the choice for a room, with the choices already there beside it', () => {
+    expect(withPicture({pictures: {den: 'baseboard'}}, 'office', 'convector')).toEqual({
+      pictures: {den: 'baseboard', office: 'convector'},
+    });
+    expect(withPicture({pictures: {den: 'baseboard'}}, 'den', 'radiator')).toEqual({pictures: {den: 'radiator'}});
+  });
+
+  test('keeps an entry of a newer panel it does not read, names nothing else, and does not change its argument', () => {
+    const data = {pictures: {den: 'baseboard', loft: 'heatPump'}, light_order: ['a']} as unknown as PanelSystemData;
+    const copy = structuredClone(data);
+    expect(withPicture(data, 'den', 'thermostat')).toEqual({pictures: {den: 'thermostat', loft: 'heatPump'}});
+    expect(data).toEqual(copy);
+  });
+
+  test('works from no data at all, or from pictures that are not a record', () => {
+    expect(withPicture(null, 'den', 'convector')).toEqual({pictures: {den: 'convector'}});
+    expect(withPicture(undefined, 'den', 'convector')).toEqual({pictures: {den: 'convector'}});
+    expect(withPicture({pictures: 'x'} as unknown as PanelSystemData, 'den', 'convector')).toEqual({
+      pictures: {den: 'convector'},
+    });
   });
 });

@@ -2,12 +2,14 @@
 // Pattern: controlled component over a humble object (Meszaros, xUnit Test Patterns): it draws `value` and tells its owner the next one
 // by `step-change` (Lit docs, Events; named beside `<hp-range-tabs>`' `range-change`, since `step` is the tap size); the owner holds the value, debounces and sends. Promoted from Media's speaker pod once Air's fan
 // speed (steps of ten, minimum ten) was its second user with other bounds; the climate setpoint (spec 20) is the third.
+// Under Liquid Glass (spec 43, Controls 5) the buttons are `.btn-clear.round` and the value sits in a `sink` well between them; a step asks for one `selection` haptic.
 // Must not: keep the value itself, debounce or send a command, or know what it stands for (a volume, a fan, a setpoint).
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
 import {stepBy} from './steps.ts';
-import {common} from './styles/index.ts';
+import {haptic} from './haptics.ts';
+import {button, common, glass} from './styles/index.ts';
 import {forShadow} from './styles/host.ts';
 import stepperOwn from './stepper.element.css?inline';
 
@@ -52,7 +54,7 @@ export class HpStepper extends LitElement {
   // The host is the pill: a flex box of the two buttons and the value, so the owner lays it out as it would any item (`flex`, `order`).
   // It sets `role="group"`; its owner names the group with `aria-label` on the tag.
   // The element's own rules, its `:host` and what only its tree has, are in stepper.element.css.
-  static override styles = [common, unsafeCSS(forShadow(stepperOwn))];
+  static override styles = [common, glass, button, unsafeCSS(forShadow(stepperOwn))];
 
   constructor() {
     super();
@@ -73,7 +75,7 @@ export class HpStepper extends LitElement {
   protected override render() {
     return html`<button
         type="button"
-        class="step"
+        class="step btn-clear round"
         part="button"
         aria-label=${ifDefined(this.decrementLabel)}
         ?disabled=${this.disabled || this.value <= this.min}
@@ -81,12 +83,12 @@ export class HpStepper extends LitElement {
       >
         ${MINUS}
       </button>
-      <div class="sv" part="value">
+      <div class="sv sink" part="value">
         <b class="num">${this.valueText ?? this.value}</b>${this.label ? html`<small>${this.label}</small>` : nothing}
       </div>
       <button
         type="button"
-        class="step"
+        class="step btn-clear round"
         part="button"
         aria-label=${ifDefined(this.incrementLabel)}
         ?disabled=${this.disabled || this.value >= this.max}
@@ -102,6 +104,7 @@ export class HpStepper extends LitElement {
   // the event does not bubble: the owner listens on the tag, as it does for `<hp-range-tabs>`
   private ask(delta: number): void {
     const value = stepBy(this.value, delta, this.min, this.max);
+    haptic('selection');
     this.dispatchEvent(new CustomEvent<StepDetail>('step-change', {detail: {value}}));
   }
 }

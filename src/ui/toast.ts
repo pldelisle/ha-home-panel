@@ -1,7 +1,7 @@
 // <hp-toast>: the short message at the bottom of the screen: a done toast in the frame's colours, a failure in red with Dismiss, and, when it offers one, an action (Undo).
 // Pattern: humble object (Meszaros, xUnit Test Patterns): it draws `message` and `sticky` and says a tap by `toast-dismiss`
 // (Lit docs, Events), and a tap on the action by `toast-action`; when it goes is the shell's, through the pure schedule in toast-schedule.ts.
-// The Material design draws it as a snackbar (toast.element.css): a failure leads with the warn icon, which the Apple look hides.
+// A toast with an action is no live region (its owner says the same, once, in its own); the Material design draws it as a snackbar (toast.element.css): a failure leads with the warn icon, which the Apple look hides.
 // Must not: run a timer, hide itself, word a message, or listen for `ToastEvent` (the shell does).
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
@@ -49,8 +49,8 @@ export class HpToast extends LitElement {
     return html`<div
       class="toast ${this.sticky ? 'err' : ''}"
       id="toast"
-      role=${this.sticky ? 'alert' : 'status'}
-      aria-live="polite"
+      role=${this.sticky ? 'alert' : this.actionLabel ? 'group' : 'status'}
+      aria-live=${this.actionLabel && !this.sticky ? 'off' : 'polite'}
       ?hidden=${!this.open}
       @click=${this.dismiss}
     >

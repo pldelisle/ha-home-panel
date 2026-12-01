@@ -28,7 +28,7 @@ const START_PX = 6;
 const CLOSE_PX = 80;
 const FLICK_PX = 24;
 const FLICK_SPEED = 0.5;
-// How long the slide off lasts before the sheet is asked to close: the design's press duration (`--motion-press-ms`, 180 ms; the spatial-fast spring under Material), this when it has none.
+// How long the slide off lasts before the sheet is asked to close: the design's press duration (`--motion-press-ms`, 120 ms; the spatial-fast spring under Material), this when it has none.
 const SLIDE_MS = 180;
 
 /** A custom property's time (`347ms`, `0.2s`) in milliseconds; `fallback` when it is empty or not a time. */

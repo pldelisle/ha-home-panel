@@ -427,6 +427,291 @@ test.describe('in edit mode', () => {
   });
 });
 
+/** an item's controls: the overlay's box for the key, whose buttons a person presses */
+const controls = (house: House, key: string) => house.root().locator(`hp-item-controls .box[data-key="${key}"]`);
+const handle = (house: House, key: string) => controls(house, key).locator('.handle');
+const menuButton = (house: House, key: string) => controls(house, key).locator('.menu-btn');
+const menu = (house: House, key: string) => controls(house, key).getByRole('menu');
+const sizeOf = async (house: House, key: string) => (await items(house)).find(i => i.key === key)?.size;
+/** the saved layout's size of a key, as the last write holds it */
+const savedSize = (house: House, key: string) =>
+  (
+    lastSave(house) as {value: {layouts: {home: Record<string, {items: {key: string; size: string}[]}>}}} | undefined
+  )?.value.layouts.home[cls()].items.find(i => i.key === key)?.size;
+
+/** the two sizes Who's home takes (a wide and a full row), and Weather (a large and a full row): which one an item starts at depends on the screen, the other is what a tap gives */
+const PEOPLE = {w: 'row', row: 'w'} as const;
+const WEATHER = {l: 'row', row: 'l'} as const;
+/** the words of the sizes, as the menu and the live region say them (the live region in lower case) */
+const WORD = {s: 'Small', w: 'Wide', l: 'Large', row: 'Full row'} as const;
+
+test.describe('sizes and the menu', () => {
+  test('the handle goes to the next size the kind allows, wraps, saves with the size and says it', async ({house}) => {
+    await house.tab('home');
+    await enter(house);
+    // Who's home takes a wide and a full row: a tap goes to the other, and the next tap back
+    const start = (await sizeOf(house, 'card:people')) as keyof typeof PEOPLE;
+    const other = PEOPLE[start];
+    await handle(house, 'card:people').click();
+    await expect.poll(() => sizeOf(house, 'card:people')).toBe(other);
+    await expect(live(house)).toHaveText(`Who's home, ${WORD[other].toLowerCase()}`);
+    await expect.poll(() => savedSize(house, 'card:people')).toBe(other);
+    await handle(house, 'card:people').click();
+    await expect.poll(() => sizeOf(house, 'card:people')).toBe(start);
+    await expect(live(house)).toHaveText(`Who's home, ${WORD[start].toLowerCase()}`);
+    await expect.poll(() => savedSize(house, 'card:people')).toBe(start);
+    // a glance tile goes small, wide and back to small
+    const tile = (await keys(house)).find(k => k.startsWith('card:glance.'))!;
+    expect(await sizeOf(house, tile)).toBe('s');
+    await handle(house, tile).click();
+    await expect.poll(() => sizeOf(house, tile)).toBe('w');
+    await handle(house, tile).click();
+    await expect.poll(() => sizeOf(house, tile)).toBe('s');
+    await expect.poll(() => saves(house).length).toBe(4);
+  });
+
+  test('an item with one size has no handle, and the handle is a button with a name, by keyboard too', async ({
+    house,
+  }) => {
+    await house.tab('home');
+    await enter(house);
+    await expect(handle(house, 'card:scenes')).toHaveCount(0);
+    await expect(menuButton(house, 'card:scenes')).toHaveCount(1);
+    const button = handle(house, 'card:weather');
+    const start = (await sizeOf(house, 'card:weather')) as keyof typeof WEATHER;
+    const other = WEATHER[start];
+    await expect(button).toHaveAccessibleName(`Change the size of Weather, now ${WORD[start]}`);
+    await button.focus();
+    await house.page.keyboard.press('Enter');
+    await expect.poll(() => sizeOf(house, 'card:weather')).toBe(other);
+    await expect(live(house)).toHaveText(`Weather, ${WORD[other].toLowerCase()}`);
+    await expect(button).toHaveAccessibleName(`Change the size of Weather, now ${WORD[other]}`);
+    await expect(button).toBeFocused();
+    await house.page.keyboard.press('Space');
+    await expect.poll(() => sizeOf(house, 'card:weather')).toBe(start);
+  });
+
+  test('the controls stand over their item: the handle at its bottom right, the menu button at its top right', async ({
+    house,
+  }) => {
+    await house.tab('home');
+    await enter(house);
+    const atCorners = async (key: string) => {
+      const item = (await house.root().locator(`#hhome > [data-key="${key}"]`).boundingBox())!;
+      const h = (await handle(house, key).boundingBox())!;
+      const m = (await menuButton(house, key).boundingBox())!;
+      return {
+        handle:
+          Math.abs(h.x + h.width - (item.x + item.width)) < 4 && Math.abs(h.y + h.height - (item.y + item.height)) < 4,
+        menu: Math.abs(m.x + m.width - (item.x + item.width)) < 4 && Math.abs(m.y - item.y) < 4,
+        target: h.width >= 44 && m.width >= 44,
+      };
+    };
+    for (const key of ['card:weather', 'card:people'])
+      expect(await atCorners(key)).toEqual({handle: true, menu: true, target: true});
+    // a resize takes them along
+    const other = PEOPLE[(await sizeOf(house, 'card:people')) as keyof typeof PEOPLE];
+    await handle(house, 'card:people').click();
+    await expect.poll(() => sizeOf(house, 'card:people')).toBe(other);
+    await expect.poll(() => atCorners('card:people')).toEqual({handle: true, menu: true, target: true});
+    // and they are gone with edit mode
+    await house.root().getByRole('button', {name: 'Done'}).click();
+    await expect(house.root().locator('hp-item-controls')).toHaveCount(0);
+  });
+
+  test('the menu button opens a menu with the moves, each size with the one now checked, and Remove enabled', async ({
+    house,
+  }) => {
+    await house.tab('home');
+    await enter(house);
+    await menuButton(house, 'card:people').click();
+    const list = menu(house, 'card:people');
+    await expect(list).toBeVisible();
+    await expect(list).toHaveAccessibleName("Options for Who's home");
+    await expect(list.getByRole('menuitem')).toHaveText(['Move earlier', 'Move later', 'Remove']);
+    await expect(list.getByRole('menuitemradio')).toHaveText(['Wide', 'Full row']);
+    const now = await sizeOf(house, 'card:people');
+    await expect(list.getByRole('menuitemradio', {name: 'Wide'})).toHaveAttribute('aria-checked', String(now === 'w'));
+    await expect(list.getByRole('menuitemradio', {name: 'Full row'})).toHaveAttribute(
+      'aria-checked',
+      String(now === 'row'),
+    );
+    await expect(list.getByRole('menuitem', {name: 'Remove'})).toBeEnabled();
+    // the first item cannot go earlier and the last cannot go later
+    await house.page.keyboard.press('Escape');
+    const all = await keys(house);
+    await menuButton(house, all[0]).click();
+    await expect(menu(house, all[0]).getByRole('menuitem', {name: 'Move earlier'})).toBeDisabled();
+    await expect(menu(house, all[0]).getByRole('menuitem', {name: 'Move later'})).toBeEnabled();
+    await house.page.keyboard.press('Escape');
+    await menuButton(house, all.at(-1)!).click();
+    await expect(menu(house, all.at(-1)!).getByRole('menuitem', {name: 'Move later'})).toBeDisabled();
+    await expect(menu(house, all.at(-1)!).getByRole('menuitem', {name: 'Move earlier'})).toBeEnabled();
+  });
+
+  test('Move earlier and Move later move the item one place, save it, say its position and give the focus back', async ({
+    house,
+  }) => {
+    await house.tab('home');
+    const before = await keys(house);
+    await enter(house);
+    const at = before.indexOf('card:people');
+    await menuButton(house, 'card:people').click();
+    await menu(house, 'card:people').getByRole('menuitem', {name: 'Move earlier'}).click();
+    const earlier = [...before];
+    earlier.splice(at - 1, 0, ...earlier.splice(at, 1));
+    await expect.poll(() => keys(house)).toEqual(earlier);
+    await expect(live(house)).toHaveText(`Who's home, position ${at} of ${before.length}`);
+    await expect(menu(house, 'card:people')).toBeHidden();
+    await expect(menuButton(house, 'card:people')).toBeFocused();
+    await expect.poll(() => lastSave(house)).toBeTruthy();
+    // and back: later
+    await menuButton(house, 'card:people').click();
+    await menu(house, 'card:people').getByRole('menuitem', {name: 'Move later'}).click();
+    await expect.poll(() => keys(house)).toEqual(before);
+    await expect(live(house)).toHaveText(`Who's home, position ${at + 1} of ${before.length}`);
+    await expect(menuButton(house, 'card:people')).toBeFocused();
+  });
+
+  test('a size picked in the menu is saved, said and checked the next time', async ({house}) => {
+    await house.tab('home');
+    await enter(house);
+    const other = WEATHER[(await sizeOf(house, 'card:weather')) as keyof typeof WEATHER];
+    await menuButton(house, 'card:weather').click();
+    await menu(house, 'card:weather').getByRole('menuitemradio', {name: WORD[other]}).click();
+    await expect.poll(() => sizeOf(house, 'card:weather')).toBe(other);
+    await expect(live(house)).toHaveText(`Weather, ${WORD[other].toLowerCase()}`);
+    await expect.poll(() => savedSize(house, 'card:weather')).toBe(other);
+    await expect(menuButton(house, 'card:weather')).toBeFocused();
+    await menuButton(house, 'card:weather').click();
+    await expect(menu(house, 'card:weather').getByRole('menuitemradio', {name: WORD[other]})).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+
+  test('all by keyboard: Enter or Space on an item opens its menu, the arrows go through the entries, Enter moves it, Escape closes only the menu, and the focus returns to the item', async ({
+    house,
+  }) => {
+    await house.tab('home');
+    const before = await keys(house);
+    await enter(house);
+    const people = house.root().locator('#hhome > [data-key="card:people"]');
+    await people.focus();
+    await house.page.keyboard.press('Enter');
+    const list = menu(house, 'card:people');
+    await expect(list).toBeVisible();
+    await expect(list.getByRole('menuitem', {name: 'Move earlier'})).toBeFocused();
+    await house.page.keyboard.press('ArrowDown');
+    await expect(list.getByRole('menuitem', {name: 'Move later'})).toBeFocused();
+    // the entries are not the item's arrows: nothing moved
+    expect(await keys(house)).toEqual(before);
+    await house.page.keyboard.press('ArrowUp');
+    await house.page.keyboard.press('Enter');
+    const at = before.indexOf('card:people');
+    const moved = [...before];
+    moved.splice(at - 1, 0, ...moved.splice(at, 1));
+    await expect.poll(() => keys(house)).toEqual(moved);
+    // asked from the item, a choice gives the focus back to the item
+    await expect(people).toBeFocused();
+    // Space opens it too, and Escape closes only the menu: the focus is the item's again and edit mode goes on
+    await house.page.keyboard.press('Space');
+    await expect(list).toBeVisible();
+    // the menu has taken the focus, and the entry is not pressed by the key coming up
+    await expect(list.locator(':focus')).toHaveCount(1);
+    expect(await keys(house)).toEqual(moved);
+    await house.page.keyboard.press('Escape');
+    await expect(list).toBeHidden();
+    await expect(people).toBeFocused();
+    await expect(pane(house)).toHaveAttribute('editing');
+    // from its button the menu opens with the arrow, Home and End go to the ends, and Escape gives the focus back to the button
+    await menuButton(house, 'card:people').focus();
+    await house.page.keyboard.press('ArrowDown');
+    await expect(list).toBeVisible();
+    await expect(list.locator(':focus')).toHaveCount(1);
+    await house.page.keyboard.press('End');
+    await expect(list.getByRole('menuitem', {name: 'Remove'})).toBeFocused();
+    await house.page.keyboard.press('Home');
+    // Move earlier can go no further now that the item leads, so the first entry to choose is Move later
+    await expect(
+      list.getByRole('menuitem', {name: moved.indexOf('card:people') === 0 ? 'Move later' : 'Move earlier'}),
+    ).toBeFocused();
+    await house.page.keyboard.press('Escape');
+    await expect(list).toBeHidden();
+    await expect(menuButton(house, 'card:people')).toBeFocused();
+    await expect(pane(house)).toHaveAttribute('editing');
+    // and Escape with no menu open leaves, as before
+    await house.page.keyboard.press('Escape');
+    await expect(pane(house)).not.toHaveAttribute('editing');
+  });
+
+  test('the menu button is the controls\u2019 one tab stop: the size handle is out of the tab order, the menu has every size', async ({
+    house,
+  }) => {
+    await house.tab('home');
+    await enter(house);
+    await expect(handle(house, 'card:people')).toHaveAttribute('tabindex', '-1');
+    await expect(menuButton(house, 'card:people')).not.toHaveAttribute('tabindex');
+    // the menu button comes first in its item's controls
+    const order = await controls(house, 'card:people').evaluate(box =>
+      [...box.querySelectorAll('button.btn')].map(b => b.className),
+    );
+    expect(order[0]).toContain('menu-btn');
+  });
+
+  test('the controls step aside while an item is lifted, and a drop puts them back', async ({house}) => {
+    await house.tab('home');
+    await enter(house);
+    const a = await centre(house, 'card:people');
+    await house.page.mouse.move(a.x, a.y);
+    await house.page.mouse.down();
+    await house.page.mouse.move(a.x + 40, a.y + 4);
+    await expect(house.root().locator('hp-item-controls')).toBeHidden();
+    await house.page.mouse.up();
+    await house.clock.runFor(100);
+    await expect(house.root().locator('hp-item-controls')).toBeVisible();
+    await expect(handle(house, 'card:people')).toBeVisible();
+  });
+
+  test('the items slide to their new places unless Reduce Motion is on', async ({house}) => {
+    await house.tab('home');
+    await enter(house);
+    // the slides are Element.animate calls, counted as they are made (they end in a quarter of a second)
+    await house.page.evaluate(() => {
+      const w = window as unknown as {slides: number};
+      w.slides = 0;
+      const original = Reflect.get<Element, 'animate'>(Element.prototype, 'animate');
+      Element.prototype.animate = function (this: Element, ...args: Parameters<Element['animate']>) {
+        w.slides++;
+        return original.apply(this, args);
+      };
+    });
+    const slides = () => house.page.evaluate(() => (window as unknown as {slides: number}).slides);
+    // a glance tile takes one column or two on every screen, so a tap changes its box
+    const tile = (await keys(house)).find(k => k.startsWith('card:glance.'))!;
+    await handle(house, tile).click();
+    await expect.poll(() => sizeOf(house, tile)).toBe('w');
+    expect(await slides(), 'Reduce Motion: no slide').toBe(0);
+    await house.page.emulateMedia({reducedMotion: 'no-preference'});
+    await handle(house, tile).click();
+    await expect.poll(() => sizeOf(house, tile)).toBe('s');
+    expect(await slides()).toBeGreaterThan(0);
+  });
+
+  test('axe finds nothing serious with a menu open', async ({house}) => {
+    await house.tab('home');
+    await enter(house);
+    await menuButton(house, 'card:people').click();
+    await expect(menu(house, 'card:people')).toBeVisible();
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(
+      violations
+        .filter(v => v.impact === 'serious' || v.impact === 'critical')
+        .map(v => `${v.id}: ${v.nodes.map(n => n.target).join(' ')}`),
+    ).toEqual([]);
+  });
+});
+
 test.describe('a save made on a house that keeps other things in its system data', () => {
   test.use({
     houseOpts: {
@@ -519,5 +804,28 @@ test.describe('in French', () => {
     await expect(house.root().getByRole('toolbar', {name: 'Modification de la page'})).toBeVisible();
     await house.root().getByRole('button', {name: 'Terminé'}).click();
     await expect(live(house)).toHaveText('Terminé');
+  });
+
+  test('the controls, the sizes and what a screen reader hears of a resize and a move are in French', async ({
+    house,
+  }) => {
+    await house.tab('home');
+    await house.root().locator('#gear').click();
+    await house.root().locator('[data-edit]').click();
+    await expect(pane(house)).toHaveAttribute('editing');
+    const FR = {w: 'Large', row: 'Pleine largeur'} as const;
+    const start = (await sizeOf(house, 'card:people')) as keyof typeof PEOPLE;
+    await expect(handle(house, 'card:people')).toHaveAccessibleName(
+      new RegExp(`^Changer la taille de .+, actuellement ${FR[start]}$`),
+    );
+    await handle(house, 'card:people').click();
+    await expect(live(house)).toHaveText(new RegExp(`, ${FR[PEOPLE[start]].toLowerCase()}$`));
+    await menuButton(house, 'card:people').click();
+    const list = menu(house, 'card:people');
+    await expect(list).toHaveAccessibleName(/^Options de /);
+    await expect(list.getByRole('menuitem')).toHaveText(['Déplacer plus tôt', 'Déplacer plus tard', 'Retirer']);
+    await expect(list.getByRole('menuitemradio')).toHaveText(['Large', 'Pleine largeur']);
+    await list.getByRole('menuitem', {name: 'Déplacer plus tôt'}).click();
+    await expect(live(house)).toContainText(', position ');
   });
 });

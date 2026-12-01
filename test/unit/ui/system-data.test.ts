@@ -180,6 +180,8 @@ describe('SystemDataController', () => {
     const second = controller.set({light_order: ['b']});
     await Promise.resolve();
     reads[0].resolve(null);
+    await first.catch(() => {});
+    await Promise.resolve();
     reads[1].resolve(null);
     await second;
     await first.catch(() => {});
@@ -254,9 +256,49 @@ describe('SystemDataController', () => {
     const second = controller.set({light_order: ['b']});
     await Promise.resolve();
     reads[0].reject(new Error('no connection'));
+    await expect(first).rejects.toThrow('no connection');
+    await Promise.resolve();
     reads[1].resolve(null);
     await second;
-    await expect(first).rejects.toThrow('no connection');
     expect(controller.value).toEqual({light_order: ['b']});
+  });
+
+  test('saves go to Home Assistant one at a time, in order: the second reads after the first has written, so it keeps the first’s keys', async () => {
+    const {controller, api, writes, reads} = setup(null);
+    expect(controller.busy).toBe(false);
+    const first = controller.set(fresh => ({light_order: [...((fresh?.light_order as string[]) ?? []), 'a']}));
+    const second = controller.set(fresh => ({light_links: [...((fresh?.light_links as string[][]) ?? []), ['x']]}));
+    expect(controller.busy).toBe(true);
+    // both show at once, but only the first has asked Home Assistant for its fresh value
+    expect(controller.value).toEqual({light_order: ['a'], light_links: [['x']]});
+    await Promise.resolve();
+    expect(api.getSystemData).toHaveBeenCalledTimes(1);
+    reads[0].resolve(null);
+    await first;
+    expect(writes).toEqual([['home_panel', {light_order: ['a']}]]);
+    expect(controller.busy).toBe(true);
+    await Promise.resolve();
+    // the second reads what the first wrote
+    reads[1].resolve({light_order: ['a']});
+    await second;
+    expect(writes.at(-1)).toEqual(['home_panel', {light_order: ['a'], light_links: [['x']]}]);
+    expect(controller.busy).toBe(false);
+  });
+
+  test('a refused save does not hold the next one back', async () => {
+    const {controller, state, reads, writes} = setup(null);
+    state.refuse = new Error('Unauthorized');
+    const first = controller.set({light_order: ['a']});
+    first.catch(() => {});
+    const second = controller.set({light_links: [['x']]});
+    await Promise.resolve();
+    reads[0].resolve(null);
+    await first.catch(() => {});
+    state.refuse = null;
+    await Promise.resolve();
+    reads[1].resolve(null);
+    await second;
+    expect(writes.at(-1)).toEqual(['home_panel', {light_links: [['x']]}]);
+    expect(controller.busy).toBe(false);
   });
 });

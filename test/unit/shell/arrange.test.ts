@@ -1,6 +1,6 @@
 // What a drop on Home asks of the layout (src/shell/arrange.ts): which item moved and before which, and the layout the drop saves. Orders are literals.
 import {describe, expect, test} from 'vitest';
-import {movedItem, removedLayout, reorderedLayout} from '../../../src/shell/arrange.ts';
+import {movedItem, removedLayout, reorderedLayout, resetPlan} from '../../../src/shell/arrange.ts';
 import {keepingSaved, materialise, resolveLayout} from '../../../src/core/layout.ts';
 import type {SavedLayout} from '../../../src/core/layout.ts';
 
@@ -162,5 +162,31 @@ describe('removedLayout', () => {
       'card:scenes',
       'card:glance.new',
     ]);
+  });
+});
+
+describe('resetPlan', () => {
+  const some: SavedLayout = {items: [{key: 'card:weather', size: 'l'}], hidden: []};
+
+  test('nothing saved, nothing to reset, whatever the class', () => {
+    for (const cls of ['phone', 'tablet', 'wide'] as const) {
+      expect(resetPlan(undefined, cls)).toBe('none');
+      expect(resetPlan({}, cls)).toBe('none');
+    }
+  });
+
+  test('a class with its own layout loses the key', () => {
+    expect(resetPlan({phone: some}, 'phone')).toBe('remove');
+    expect(resetPlan({tablet: some, wide: some}, 'wide')).toBe('remove');
+  });
+
+  test('another class saved does not count: a phone has nothing to reset beside a tablet layout', () => {
+    expect(resetPlan({tablet: some}, 'phone')).toBe('none');
+    expect(resetPlan({phone: some}, 'tablet')).toBe('none');
+    expect(resetPlan({phone: some}, 'wide')).toBe('none');
+  });
+
+  test('a wide screen showing the tablet’s layout shadows it with one of its own, and leaves the tablet’s', () => {
+    expect(resetPlan({tablet: some}, 'wide')).toBe('shadow');
   });
 });

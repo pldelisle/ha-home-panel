@@ -448,3 +448,22 @@
 .app.cp .panes {
   touch-action: pan-y pinch-zoom;
 }
+/* The wide layout (spec 40): the page grows to the wide width, Home's grid takes it (six columns); every other pane keeps the tablet's width, centred. The page is the wrap less its
+   padding (16 px a side), and under Material less the rail and the gap that follow it. */
+.app.wide .wrap {
+  max-width: var(--wide-max);
+}
+.app.wide .pane:not(.pane-home) {
+  max-width: calc(var(--tablet-max) - 32px);
+  margin-inline: auto;
+}
+/* the header over another pane is as wide as the pane, so their edges line up */
+.app.wide .head.slim {
+  width: 100%;
+  max-width: calc(var(--tablet-max) - 32px);
+  margin-inline: auto;
+}
+.app.wide:not(.dk) .pane:not(.pane-home),
+.app.wide:not(.dk) .head.slim {
+  max-width: calc(var(--tablet-max) - var(--nav-rail-w) - 40px);
+}

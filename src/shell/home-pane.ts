@@ -7,14 +7,15 @@
 // an entity but through `weatherCardLabelIds` and the room cards' views, word anything (the cards and the readers do), or hold logic beyond placing them and that load.
 // Home is arrangeable (spec 40, #694): with a layout saved for the house (`layouts.home.<class>` of the system data, ADR 0046) the items are `resolveLayout`'s, and while the shell says `editing` an item
 // is lifted by the kit's `DragReorderController` and a drop is saved through `SystemDataController` (a refusal puts the old order back and toasts). The items' own taps are stopped and their content is `inert`; the shell owns the
-// edit state and the words a screen reader hears. A remove badge on each item (a tap fades it out and saves it removed, `removeItem`, which the item menu's Remove calls too), Undo (`restore`) and Reset this page
-// (`resetPage`, which saves the class with no layout) are the shell's buttons, calling the pane; each change that was saved is told to the shell with the layout that was saved before it (`EditSavedEvent`). `heading:rooms` is not an item: it is drawn ahead of the first room card, so it follows that card wherever the drag puts it, and it is not a drag unit itself.
+// edit state and the words a screen reader hears.
+// Each item also wears, in edit mode, one overlay of controls (`<hp-item-controls>`, a child of the grid that is no item): the size handle (a tap goes to the next size the kind allows, `nextSize`) and the menu (Move earlier,
+// Move later, a size, and Remove, which the page does not offer yet). Both save as a drop does and say what they did; the grid reflows with a short slide of each item from where it was (none under Reduce Motion). `heading:rooms` is not an item: it is drawn ahead of the first room card, so it follows that card wherever the drag puts it, and it is not a drag unit itself.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import './config-card.ts'; // defines <hp-config-card>
-import {movedItem, removedLayout, reorderedLayout, type LayoutSnapshot} from './arrange.ts';
-import {EditAnnounceEvent, EditDragEvent, EditSavedEvent} from './edit-events.ts';
+import {movedItem, removedLayout, reorderedLayout, resetPlan, type LayoutSnapshot} from './arrange.ts';
+import {EditAnnounceEvent, EditBusyEvent, EditDragEvent, EditSavedEvent} from './edit-events.ts';
 import {HomeHistory} from './home-history.ts';
 import {homeColumns, homeDefaults} from './home-defaults.ts';
 import {itemKind, itemKnown, itemName, type HomeItemContext} from './items.ts';
@@ -23,12 +24,16 @@ import paneCss from './home-pane.css?inline';
 import {rejectionReason, type PanelApi} from '../core/api.ts';
 import {
   keepingSaved,
+  layoutClass,
   materialise,
+  nextSize,
   pickSaved,
+  resize,
   resolveLayout,
   type Item,
   type LayoutClass,
   type SavedLayout,
+  type Size,
 } from '../core/layout.ts';
 import {SYSTEM_DATA_KEY, withLayout, withoutLayout} from '../core/system-data.ts';
 import type {StatisticsCache} from '../core/statistics-cache.ts';
@@ -37,13 +42,14 @@ import {climateIds} from '../features/climate/index.ts';
 import {lightIds} from '../features/lights/index.ts';
 import {blindIds} from '../providers/blinds.ts';
 import {weatherCardLabelIds} from '../features/weather/index.ts';
-import {DragReorderController} from '../ui/controllers/drag-reorder.ts';
+import {DragReorderController, moveBy} from '../ui/controllers/drag-reorder.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {SystemDataController} from '../ui/controllers/system-data.ts';
 import {TickController} from '../ui/controllers/tick.ts';
 import {apiContext, appearanceContext, statisticsCacheContext} from '../ui/contexts.ts';
-import {ToastEvent} from '../ui/events.ts';
-import {ico} from '../ui/icons.ts';
+import {ToastEvent, type ItemControlEvent} from '../ui/events.ts';
+import '../ui/item-controls.ts'; // defines <hp-item-controls>
+import type {ItemControl, ItemControlLabels} from '../ui/item-controls.ts';
 import '../ui/page-grid.ts'; // defines <hp-page-grid>
 import type {FeatureEnv} from '../ui/feature.ts';
 
@@ -54,8 +60,20 @@ export const homePaneStyles = unsafeCSS(paneCss);
 /** How long Home waits for the saved layout before it draws the default one. */
 const SETTLE_MS = 500;
 const HEADING_KEY = 'heading:rooms';
+/** A reflow slides each item from where it was for this long; the slide waits at most as long again for the layout to change. */
+const FLIP_MS = 240;
+const FLIP_WAIT_MS = 1_000;
 /** An item takes this long to fade out before it is saved as removed (none under Reduce Motion). */
 const FADE_MS = 180;
+
+/** An item's box in the grid, in pixels, as the layout has it (a wobble or a slide does not move it). */
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const boxOf = (el: HTMLElement): Box => ({x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight});
 
 export class HomePane extends LitElement {
   static override properties = {
@@ -63,6 +81,7 @@ export class HomePane extends LitElement {
     editing: {type: Boolean, reflect: true},
     env: {attribute: false},
     filled: {state: true},
+    leaving: {state: true},
   };
   /** Set by the shell: this pane is the tab on screen. */
   declare active: boolean;
@@ -72,6 +91,8 @@ export class HomePane extends LitElement {
   declare env: FeatureEnv | undefined;
   /** The keys of the cards (the stack, the scenes row) that said they have something: a card that has not is hidden, as the legacy panel hid it. */
   declare private filled: ReadonlySet<string>;
+  /** The items fading out on their way to being removed: their controls are gone, and a second press on one does nothing. */
+  declare private leaving: ReadonlySet<string>;
 
   // the phone's weather card's name, which the weather entities move
   private readonly storeController = new StoreController(this, {ids: store => weatherCardLabelIds(store)});
@@ -113,10 +134,10 @@ export class HomePane extends LitElement {
   private readonly inerted = new WeakSet<Element>();
   // the item the hand is on: the one lifted by a finger, or the one an arrow key was pressed on
   private grabbed: string | undefined;
-  // the items fading out on their way to being removed: a second tap on one's badge does nothing
-  private readonly leaving = new Set<string>();
-  // the remove badges follow their items as the grid reflows (a resize, a card that loads and grows)
-  private readonly watch = new ResizeObserver(() => this.placeBadges());
+  // where each item stood before an action that reflows the grid (a resize, a move from the menu), and until when the slide may still start: the grid reflows on the next draw
+  private flipFrom: {boxes: Map<string, Box>; until: number} | null = null;
+  // the layout class the page had when editing began, kept until it ends
+  private editedClass: LayoutClass | undefined;
 
   constructor() {
     super();
@@ -124,6 +145,7 @@ export class HomePane extends LitElement {
     this.editing = false;
     this.env = undefined;
     this.filled = new Set();
+    this.leaving = new Set();
     // the panel's one cache (ADR 0028), asked for before the history's controller so its first update finds it
     new ContextConsumer(this, {
       context: statisticsCacheContext,
@@ -153,6 +175,9 @@ export class HomePane extends LitElement {
   }
 
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
+    // the class is taken as editing begins and let go as it ends, when it is read again
+    if (changed.has('editing')) this.editedClass = undefined;
+    if (changed.has('editing') && this.editing) this.editedClass = this.layoutClass;
     if (changed.has('active')) {
       if (this.active) this.roomsController.resume();
       else this.roomsController.pause();
@@ -184,9 +209,9 @@ export class HomePane extends LitElement {
     return new Map(views.map(view => [view.areaId, view]));
   }
 
-  /** The layout class of this screen: a phone's, else a tablet's (the wide one comes with the wide layout). */
+  /** The layout class of this screen: a phone's, a tablet's or, from 1500 px of the panel, a wide screen's; fixed for as long as the page is edited, so a resize never changes what is being arranged. */
   private get layoutClass(): LayoutClass {
-    return this.compact ? 'phone' : 'tablet';
+    return this.editedClass ?? layoutClass({compact: this.compact, wide: this.appearance.value?.wide ?? false});
   }
 
   // What the page shows: today's status view, with the house's saved layout on top of it.
@@ -194,7 +219,7 @@ export class HomePane extends LitElement {
     const absent = new Set(['card:stack'].filter(key => this.context.empty(key)));
     const defaults = homeDefaults(env, cls, absent);
     const known = itemKnown(env, cls);
-    const saved = pickSaved(this.systemData.parsed.layouts?.home, cls);
+    const saved = pickSaved(this.systemData.parsed.layouts?.home, cls, defaults);
     return {defaults, known, saved, items: resolveLayout(defaults, saved, known)};
   }
 
@@ -228,6 +253,17 @@ export class HomePane extends LitElement {
   }
 
   // ---- edit mode ----
+
+  // The controls of every item, one overlay over the grid, while the page is edited; it steps aside while a finger holds an item.
+  private renderControls(env: FeatureEnv) {
+    if (!this.editing) return nothing;
+    return html`<hp-item-controls
+      .items=${this.controlsOf(env)}
+      .labels=${this.controlLabels}
+      ?hidden=${this.reorder.lifted !== null}
+      @item-control=${this.onItemControl}
+    ></hp-item-controls>`;
+  }
 
   // The key of a child of the grid that is an item a drag may lift: not the Rooms title, not a card that is hidden for having nothing to say.
   private unitKey(unit: HTMLElement): string | undefined {
@@ -276,74 +312,195 @@ export class HomePane extends LitElement {
     );
   }
 
-  // Writes the layout, or, for null, takes the page's saved layout away (the key removed); the raw value is what a save merges into, so another page's or a newer panel's keys stay. A refusal puts the old one back
-  // and says why, until dismissed. Never rejects: whether it was saved is the answer.
-  private async save(layout: SavedLayout | null, cls: LayoutClass): Promise<boolean> {
+  // ---- sizes and the menu ----
+
+  // The overlay's items: each one of the layout, with its names, its size and the sizes its kind allows. Which of them are drawn, and so whether one can go earlier or later, the overlay sees for itself.
+  private controlsOf(env: FeatureEnv): ItemControl[] {
+    const {t} = this.storeController.store;
+    return this.layoutOf(env, this.layoutClass).items.map(item => {
+      const name = itemName(item.key, env);
+      return {
+        key: item.key,
+        menuLabel: t('arrange.itemMenu', {name}),
+        resizeLabel: t('arrange.resize', {name, size: t(`arrange.size.${item.size}`)}),
+        size: item.size,
+        sizes: itemKind(item.key, env)?.sizes ?? [item.size],
+        canRemove: true,
+        removeLabel: t('arrange.remove', {name}),
+        leaving: this.leaving.has(item.key),
+      };
+    });
+  }
+
+  private get controlLabels(): ItemControlLabels {
+    const {t} = this.storeController.store;
+    return {
+      earlier: t('arrange.moveEarlier'),
+      later: t('arrange.moveLater'),
+      remove: t('arrange.menu.remove'),
+      sizes: {s: t('arrange.size.s'), w: t('arrange.size.w'), l: t('arrange.size.l'), row: t('arrange.size.row')},
+    };
+  }
+
+  // A press on an item's controls: a move of one place (the menu's), or a size (the handle's, the next one; the menu's, the one chosen).
+  private readonly onItemControl = (e: ItemControlEvent): void => {
+    e.stopPropagation();
+    const {key, action, size} = e.detail;
+    if (action === 'resize') this.onResize(key, size);
+    else if (action === 'remove') void this.removeItem(key);
+    else if (action === 'earlier' || action === 'later') {
+      const order = moveBy(this.shownKeys(), key, action === 'earlier' ? -1 : 1);
+      if (!order) return;
+      this.grabbed = key;
+      this.rememberPlaces();
+      this.onReorder(order);
+    }
+  };
+
+  // An item at another size: saved for every screen like a drop, and said ("Thermostat, wide").
+  private onResize(key: string, to?: Size): void {
+    const {env} = this;
+    if (!env || !this.editing) return;
+    const cls = this.layoutClass;
+    const {defaults, known, saved, items} = this.layoutOf(env, cls);
+    const kind = itemKind(key, env);
+    const current = items.find(item => item.key === key);
+    if (!kind || !current) return;
+    const size = to && kind.sizes.includes(to) ? to : nextSize(kind.sizes, current.size);
+    if (size === current.size) return;
+    this.rememberPlaces();
+    void this.change(resize(materialise(defaults, saved, keepingSaved(known, saved)), key, size), cls);
+    const {t} = this.storeController.store;
+    this.dispatchEvent(
+      new EditAnnounceEvent(
+        t('arrange.resized', {name: itemName(key, env), size: t(`arrange.size.${size}`).toLowerCase()}),
+      ),
+    );
+  }
+
+  // The items' places before the grid reflows, for the slide that follows the draw.
+  private rememberPlaces(): void {
+    const boxes = new Map<string, Box>();
+    for (const el of this.querySelectorAll<HTMLElement>('#hhome > [data-key]:not([hidden])'))
+      boxes.set(el.dataset.key!, boxOf(el));
+    this.flipFrom = {boxes, until: Date.now() + FLIP_WAIT_MS};
+  }
+
+  // The grid has reflowed: each item that stands elsewhere or at another size slides (and grows or shrinks) from where it was, measured in the grid's own pixels as the layout has it. The layout may change
+  // on a later draw than the action's, so the places are kept until something moved or a second has passed. The controls are gone while the items slide. Reduce Motion: the grid just reflows.
+  private slide(): void {
+    const from = this.flipFrom;
+    if (!from) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || Date.now() > from.until) {
+      this.flipFrom = null;
+      return;
+    }
+    const slides: Animation[] = [];
+    for (const el of this.querySelectorAll<HTMLElement>('#hhome > [data-key]:not([hidden])')) {
+      const before = from.boxes.get(el.dataset.key!);
+      if (!before) continue;
+      const now = boxOf(el);
+      const dx = before.x - now.x;
+      const dy = before.y - now.y;
+      const sx = before.w / now.w;
+      const sy = before.h / now.h;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) continue;
+      slides.push(
+        el.animate(
+          [
+            {transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`},
+            {transformOrigin: '0 0', transform: 'none'},
+          ],
+          {duration: FLIP_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'},
+        ),
+      );
+    }
+    if (slides.length === 0) return;
+    this.flipFrom = null;
+    const controls = this.querySelector('hp-item-controls');
+    if (!controls) return;
+    controls.sliding = true;
+    void Promise.allSettled(slides.map(slide => slide.finished)).then(() => {
+      controls.sliding = false;
+    });
+  }
+
+  // Writes the layout, or, for null, takes the page's saved layout away (the key removed); the raw value is what a save merges into, so another page's or a newer panel's keys stay. A refusal puts the old one
+  // back and says why, until dismissed. The controller sends the saves one at a time; the shell hears when one is waiting (Undo is off meanwhile). Never rejects: whether it was saved is the answer.
+  private async save(snapshot: LayoutSnapshot): Promise<boolean> {
+    const {page, cls, layout} = snapshot;
+    this.dispatchEvent(new EditBusyEvent(true));
     try {
       await this.systemData.set(fresh =>
-        layout ? withLayout(fresh, 'home', cls, layout) : withoutLayout(fresh, 'home', cls),
+        layout ? withLayout(fresh, page, cls, layout) : withoutLayout(fresh, page, cls),
       );
       return true;
     } catch (error) {
       const {t} = this.storeController.store;
       this.dispatchEvent(new ToastEvent(t('arrange.notSaved', {reason: rejectionReason(error)}), true));
       return false;
+    } finally {
+      this.dispatchEvent(new EditBusyEvent(this.systemData.busy));
     }
   }
 
   // What is saved for a class now, as the pane reads it (not what the page shows): what Undo gives back.
   private savedFor(cls: LayoutClass): LayoutSnapshot {
-    return {cls, layout: this.systemData.parsed.layouts?.home?.[cls] ?? null};
+    return {page: 'home', cls, layout: this.systemData.parsed.layouts?.home?.[cls] ?? null};
   }
 
   // A change the household made: saved, and, once Home Assistant has it, told to the shell with what was saved before, which is what Undo gives back.
   private async change(layout: SavedLayout | null, cls: LayoutClass, removed = false): Promise<boolean> {
     const before = this.savedFor(cls);
-    const saved = await this.save(layout, cls);
+    const saved = await this.save({page: 'home', cls, layout});
     if (saved) this.dispatchEvent(new EditSavedEvent(before, removed));
     return saved;
   }
 
   /** Undo: puts a saved layout back (null: none was saved). Not a change of its own, so the shell's stack does not grow. Whether Home Assistant accepted it. */
   restore(snapshot: LayoutSnapshot): Promise<boolean> {
-    return this.save(snapshot.layout, snapshot.cls);
+    return this.save(snapshot);
   }
 
-  /** Reset this page: the saved layout of this screen's class is taken away, and the page shows what the panel composes. True when it is done (also when nothing was saved). */
-  resetPage(): Promise<boolean> {
+  /**
+   * Reset this page: the page shows what the panel composes. What is written depends on what the page shows now, not on this class's own key (`resetPlan`): `none` when it shows that already, and
+   * nothing is written. Resolves `none`, `done` or `failed`.
+   */
+  async resetPage(): Promise<'none' | 'done' | 'failed'> {
     const cls = this.layoutClass;
-    return this.savedFor(cls).layout === null ? Promise.resolve(true) : this.change(null, cls);
+    const plan = resetPlan(this.systemData.parsed.layouts?.home, cls);
+    if (plan === 'none') return 'none';
+    return (await this.change(plan === 'remove' ? null : {items: [], hidden: []}, cls)) ? 'done' : 'failed';
   }
 
-  /** Takes an item off the page: out of the layout, and, being one the panel composes, hidden so that it stays removed. It fades out first (not under Reduce Motion). */
+  /** Takes an item off the page: out of the layout, and, being one the panel composes, hidden so that it stays removed. It fades out first (not under Reduce Motion), its controls gone. */
   async removeItem(key: string): Promise<void> {
     const {env} = this;
     if (!env || !this.editing || this.leaving.has(key)) return;
-    this.leaving.add(key);
+    const unit = this.unitOfKey(key);
+    const fade = unit && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.leaving = new Set([...this.leaving, key]);
     try {
-      const unit = this.unitOfKey(key);
-      if (unit && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (fade) {
         unit.setAttribute('data-leaving', '');
         await new Promise(done => setTimeout(done, FADE_MS));
       }
       // edit mode ended during the fade (Done, a section, the idle clock): the item stays
-      if (!this.editing) {
-        unit?.removeAttribute('data-leaving');
-        return;
-      }
+      if (!this.editing) return;
       const cls = this.layoutClass;
       const {defaults, known, saved} = this.layoutOf(env, cls);
       const order = this.shownKeys();
       const layout = removedLayout(materialise(defaults, saved, keepingSaved(known, saved)), key, defaults);
-      // focus was on the item or its badge, which are gone: it goes to the item that takes the place
+      // focus was on the item or its controls, which are gone: it goes to the item that takes the place
       const at = order.indexOf(key);
       const next = order[at + 1] ?? order[at - 1];
       if (await this.change(layout, cls, true)) {
         await this.updateComplete;
         if (next !== undefined) this.unitOfKey(next)?.focus();
-      } else unit?.removeAttribute('data-leaving');
+      }
     } finally {
-      this.leaving.delete(key);
+      unit?.removeAttribute('data-leaving');
+      this.leaving = new Set([...this.leaving].filter(k => k !== key));
     }
   }
 
@@ -367,7 +524,23 @@ export class HomePane extends LitElement {
       .composedPath()
       .find((n): n is HTMLElement => n instanceof HTMLElement && n.parentElement === e.currentTarget);
     this.grabbed = unit && this.unitKey(unit);
+    // Enter or Space on an item opens its menu, so that the menu is a key from the item and not a Tab through every item first. Space opens it when the key is let go (`onKeyUp`): opened on the press, the
+    // release would press the entry that took the focus.
+    if ((e.key === 'Enter' || e.key === ' ') && this.editing && unit && this.grabbed && e.composedPath()[0] === unit) {
+      e.preventDefault();
+      if (e.key === 'Enter') this.querySelector('hp-item-controls')?.openMenu(this.grabbed, unit);
+      return;
+    }
     this.reorder.onKeyDown(e);
+  };
+
+  private readonly onKeyUp = (e: KeyboardEvent): void => {
+    const item = e.composedPath()[0];
+    const key = item instanceof HTMLElement && item.parentElement === e.currentTarget ? this.unitKey(item) : undefined;
+    if (e.key === ' ' && this.editing && key !== undefined) {
+      e.preventDefault();
+      this.querySelector('hp-item-controls')?.openMenu(key, item as HTMLElement);
+    }
   };
 
   private readonly onPointerUp = (e: PointerEvent): void => {
@@ -408,52 +581,6 @@ export class HomePane extends LitElement {
     }
   }
 
-  // One remove badge for each item while the page is edited, at its top left. They are children of the grid and no items (no `data-key`, and out of the flow: `position: absolute`), so the items' own elements,
-  // a feature's among them, are not touched; each is put where its item is by `placeBadges`.
-  private renderBadges(env: FeatureEnv) {
-    const {t} = this.storeController.store;
-    const keys = this.reorder.arrange(this.layoutOf(env, this.layoutClass).items, item => item.key).map(i => i.key);
-    return repeat(
-      keys,
-      key => key,
-      key =>
-        html`<button
-          type="button"
-          class="hbadge"
-          data-badge=${key}
-          aria-label=${t('arrange.remove', {name: itemName(key, env)})}
-          @click=${() => void this.removeItem(key)}
-        >
-          ${ico('minus', 14)}
-        </button>`,
-    );
-  }
-
-  // Each badge is put at its item's top left (a 44 px target around a 24 px disc, 6 px in from the corner) and hidden with an item that is not drawn.
-  private placeBadges(): void {
-    const grid = this.querySelector<HTMLElement>('#hhome');
-    if (!grid) return;
-    const origin = grid.getBoundingClientRect();
-    for (const badge of grid.querySelectorAll<HTMLElement>(':scope > [data-badge]')) {
-      const unit = this.unitOfKey(badge.dataset.badge!);
-      badge.hidden = !unit || unit.hidden;
-      if (!unit || unit.hidden) continue;
-      const box = unit.getBoundingClientRect();
-      badge.style.left = `${box.left - origin.left - 4}px`;
-      badge.style.top = `${box.top - origin.top - 4}px`;
-    }
-  }
-
-  // The badges follow the items when the grid reflows: a resize, or a card that has loaded and grown.
-  private watchBadges(): void {
-    this.watch.disconnect();
-    const grid = this.querySelector<HTMLElement>('#hhome');
-    if (!grid || !this.editing) return;
-    this.watch.observe(grid);
-    for (const child of grid.children) if (child instanceof HTMLElement && child.dataset.key) this.watch.observe(child);
-    this.placeBadges();
-  }
-
   override connectedCallback(): void {
     super.connectedCallback();
     this.waited = false;
@@ -466,12 +593,11 @@ export class HomePane extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     clearTimeout(this.waitTimer);
-    this.watch.disconnect();
   }
 
   protected override updated(): void {
     this.markUnits();
-    this.watchBadges();
+    this.slide();
   }
 
   protected override render() {
@@ -485,15 +611,15 @@ export class HomePane extends LitElement {
               plain
               .columns=${columns}
               ?data-arranging=${this.editing}
-              ?data-dragging=${this.reorder.lifted !== null}
               ?data-unsettled=${!this.systemData.settled && !this.waited}
               @pointerdown=${this.onPointerDown}
               @pointermove=${this.reorder.onPointerMove}
               @pointerup=${this.onPointerUp}
               @pointercancel=${this.onPointerUp}
               @keydown=${this.onKeyDown}
+              @keyup=${this.onKeyUp}
               @click=${this.reorder.onClickCapture}
-              >${this.renderItems(env, this.compact)}${this.editing ? this.renderBadges(env) : nothing}</hp-page-grid
+              >${this.renderItems(env, this.compact)}${this.renderControls(env)}</hp-page-grid
             >`
           : nothing
       }`;
