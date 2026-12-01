@@ -28,7 +28,7 @@ const sensor = (over: Partial<SensorInputs> = {}): SensorInputs => ({
 
 const rowOf = (over: Partial<SensorInputs>, language: Language = 'en'): SensorRow => {
   const {t, fmt} = depsOf(fullHouse, language);
-  return securityModel({cameras: [], sensors: [sensor(over)]}, {now: NOW, t, fmt}).sensors.rows[0];
+  return securityModel({cameras: [], sensors: [sensor(over)]}, {now: NOW, t, fmt, batteryLow: 20}).sensors.rows[0];
 };
 
 const tileOf = (over: Partial<SensorInputs>, language: Language = 'en') => sensorTile(rowOf(over, language));

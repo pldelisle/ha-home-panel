@@ -1,5 +1,5 @@
-// The header's seventeen Status checks: one named pure rule each over `LiveInputs`: an alarm going off first (spec 31, the panel's strongest
-// attention), the legacy `attention()`'s fourteen in its order, then the house's own monitoring (its alerts and its security digest), and the fold.
+// The header's eighteen Status checks: one named pure rule each over `LiveInputs`: an alarm going off first (spec 31, the panel's strongest
+// attention), a leak sensor that is wet, the legacy `attention()`'s fourteen in its order, then the house's own monitoring (its alerts and its security digest), and the fold.
 // Pattern: Chain of Responsibility in its collecting form (Gamma et al.): `CHECKS` is the chain and `runChecks` asks every link,
 // keeping each item and each "all is well" phrase in chain order; a link that returns null does not apply to this house.
 // Must not: import a feature, read the clock or the states (everything comes through `readLive`), or change a threshold: the
@@ -7,6 +7,7 @@
 import {HOUR_MS, MINUTE_MS} from '../../core/figures.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
 import {roomName, type RoomNameDeps} from '../../core/i18n/room-name.ts';
+import {wetLeaks} from '../../devices/leaks.ts';
 import type {LiveInputs} from './inputs.ts';
 
 export interface CheckItem {
@@ -39,8 +40,6 @@ export interface Check {
 export const HYDRO_QUEBEC_STALE_MS = 36 * HOUR_MS;
 /** A door open for longer than this is a warning. */
 export const DOOR_OPEN_MS = 10 * MINUTE_MS;
-/** A sensor's battery under this percent is a warning. */
-export const BATTERY_LOW_PERCENT = 15;
 
 /** An alarm panel going off: a red item per alarm, first in the pill and the popup (spec 31). A house with no alarm has no such check. */
 export const alarmTriggered: Check = {
@@ -56,6 +55,22 @@ export const alarmTriggered: Check = {
           title: t('live.alarmTriggered', {name: alarm.name}),
           line: t('live.alarmTriggeredLine'),
         })),
+    };
+  },
+};
+
+/** A leak sensor that is wet: a red item per sensor, second in the pill and the popup, until it is dry (spec 31). A house with no leak sensor has no such check. */
+export const leakWet: Check = {
+  key: 'leakWet',
+  run: ({leaks}, {t}) => {
+    if (!leaks.length) return null;
+    return {
+      items: wetLeaks(leaks).map(leak => ({
+        level: 'crit',
+        key: `leakWet:${leak.id}`,
+        title: t('live.leakWet', {name: leak.name}),
+        line: t('live.leakWetLine'),
+      })),
     };
   },
 };
@@ -231,11 +246,11 @@ export const sensorOffline: Check = {
 
 export const sensorBatteryLow: Check = {
   key: 'sensorBatteryLow',
-  run: ({sensors}, {t}) => {
+  run: ({sensors, batteryLow}, {t}) => {
     if (!sensors.length) return null;
     return {
       items: sensors.flatMap(sensor =>
-        sensor.battery !== null && sensor.battery < BATTERY_LOW_PERCENT
+        sensor.battery !== null && sensor.battery <= batteryLow
           ? [
               {
                 level: 'warn' as const,
@@ -313,6 +328,7 @@ export const securityDigest: Check = {
 /** The chain, in the legacy `attention()`'s order then the monitoring's, which is the popup's list order. */
 export const CHECKS: readonly Check[] = [
   alarmTriggered,
+  leakWet,
   hydroQuebecStale,
   heatPumpOffline,
   hiloGatewayOffline,

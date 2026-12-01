@@ -155,7 +155,13 @@ export const panelConfig = block({
   // the AI Task entity behind the Ask sheet; without the block there is no Ask button and no code of the feature loads
   ask: optional(ask),
   // the device tiles (spec 31): entity ids or globs (`switch.*_led`) left out, and entity ids shown that the default rule leaves out
-  devices: optional(block({hide: optional(oneOrList(string())), show: optional(oneOrList(string()))})),
+  devices: optional(
+    block({
+      hide: optional(oneOrList(string())),
+      show: optional(oneOrList(string())),
+      battery_low: optional(number()),
+    }),
+  ),
   // a name per language, for the name Home Assistant gives (the exact name), an entity id, an area id or a device id
   names: optional(dictionary(dictionary(string()))),
   // Home Assistant adds this to every custom panel's config; it is not ours to check
@@ -220,8 +226,8 @@ export interface ResolvedConfig {
   ask: {entity: string; exclude: string[]; cheatSheet: string | null} | null;
   /** The `climate_station` as written: an ECCC climate identifier, false for none, null to look for the nearest. */
   climateStation: string | false | null;
-  /** The device tiles' `hide` (entity ids or globs) and `show` (entity ids); both empty without the block (spec 31). */
-  devices: {hide: string[]; show: string[]};
+  /** The device tiles' `hide` (entity ids or globs) and `show` (entity ids), both empty without the block, and the percent a battery is low at, 20 without one (spec 31). */
+  devices: {hide: string[]; show: string[]; batteryLow: number};
 }
 /** What resolveConfig reads of hass.states: each entity's attributes (the friendly name). */
 export type ConfigStates = Record<string, {attributes: Record<string, unknown>}>;
@@ -440,6 +446,11 @@ function roomSpec(r: Infer<typeof room>, states: ConfigStates): RoomSpec {
   };
 }
 
+/** The percent a battery is low at: the config's `devices.battery_low` when it is a percent from 1 to 99, else the default 20 (spec 31). */
+const DEFAULT_BATTERY_LOW = 20;
+const batteryLowOf = (percent: number | undefined): number =>
+  percent !== undefined && percent >= 1 && percent <= 99 ? percent : DEFAULT_BATTERY_LOW;
+
 /** The station as the resolver keeps it: the identifier as text (a number is one YAML wrote unquoted), false for none, else null. */
 const climateStationOf = (station: string | number | false | undefined): string | false | null => {
   if (typeof station === 'number') return Number.isFinite(station) ? String(station) : null;
@@ -523,7 +534,11 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
     // a name (or an id) to one name per language; the name resolver in the core reads it
     names: cfg.names ?? {},
     climateStation: climateStationOf(cfg.climate_station),
-    devices: {hide: asList(cfg.devices?.hide), show: asList(cfg.devices?.show)},
+    devices: {
+      hide: asList(cfg.devices?.hide),
+      show: asList(cfg.devices?.show),
+      batteryLow: batteryLowOf(cfg.devices?.battery_low),
+    },
     ask: cfg.ask
       ? {entity: cfg.ask.entity, exclude: asList(cfg.ask.exclude), cheatSheet: cfg.ask.cheat_sheet ?? null}
       : null,

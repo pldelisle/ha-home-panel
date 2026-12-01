@@ -33,3 +33,5 @@ export const VALVE_SHEET = 'devices.valve';
 export const TIMER_SHEET = 'devices.timer';
 /** An alarm's sheet (its modes, Disarm and its keypad), drawn by the Security pane over the screen: its request says which alarm (`{id}`). */
 export const ALARM_SHEET = 'security.alarm';
+/** The list of every battery, lowest first, drawn by the Devices pane over the screen: the house's one battery tile asks for it, and its request has no device (`{}`). */
+export const BATTERY_SHEET = 'devices.battery';

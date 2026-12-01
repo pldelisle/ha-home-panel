@@ -1,12 +1,13 @@
 // <hp-devices-home>: the Devices part of the Home pane (spec 31, "Where a tile shows"): the house's calendar tile, today's next event and the count after it,
-// as the device layer's tile; a tap asks for the agenda sheet, which the Devices pane draws over the screen; then `<hp-todo-tiles>`, the to-do lists' tiles.
+// as the device layer's tile; a tap asks for the agenda sheet, which the Devices pane draws over the screen; then `<hp-todo-tiles>`, the to-do lists' tiles, and `<hp-battery-tiles>`, the house's battery tile while a battery is low.
 // It is Home's one container for device tiles: the shell places it and nothing else of the devices.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `calendarTile`, with a store controller on the calendars' ids (ADR 0012), paused while Home is
-// not the tab shown, as the pane's glance tiles are (the to-do tiles are paused with the same `active`); a minute's tick moves "now", so an event that ended leaves the tile.
+// not the tab shown, as the pane's glance tiles are (the to-do and battery tiles are paused with the same `active`); a minute's tick moves "now", so an event that ended leaves the tile.
 // Must not: read an entity but through the device layer's readers, ask Home Assistant for events (the sheet does), draw a sheet, or draw anything for a house with no calendar.
 import {LitElement, html, unsafeCSS, type PropertyValues} from 'lit';
 import {calendarIds, calendarTile, readToday, type CalendarTile} from '../../devices/calendars.ts';
 import '../../devices/calendar-tile.ts'; // defines <hp-calendar-tile>
+import '../../devices/battery-tiles.ts'; // defines <hp-battery-tiles>
 import '../../devices/todo-tiles.ts'; // defines <hp-todo-tiles>
 import {homeCalendars} from './inputs.ts';
 import own from './devices-home.element.css?inline';
@@ -49,7 +50,8 @@ export class DevicesHome extends LitElement {
 
   protected override render() {
     return html`<hp-calendar-tile .tile=${this.tile}></hp-calendar-tile
-      ><hp-todo-tiles .active=${this.active}></hp-todo-tiles>`;
+      ><hp-todo-tiles .active=${this.active}></hp-todo-tiles
+      ><hp-battery-tiles .active=${this.active}></hp-battery-tiles>`;
   }
 }
 

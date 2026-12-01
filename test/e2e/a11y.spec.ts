@@ -396,6 +396,12 @@ for (const lang of ['en', 'fr'] as const) {
       await house.page.keyboard.press('Escape');
     });
 
+    test('the batteries’ list has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'home');
+      await house.root().locator('hp-devices-home hp-battery-tiles hp-device-tile button.tap').click();
+      await scanDialog(house, 'devices.battery', 'hp-battery-sheet hp-sheet .sheet');
+    });
+
     test.describe('with charging sessions', () => {
       test.use({
         houseOpts: {

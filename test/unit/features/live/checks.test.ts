@@ -5,7 +5,6 @@ import {describe, expect, test} from 'vitest';
 import {registriesOf} from '../../../../src/core/registry.ts';
 import {
   alarmTriggered,
-  BATTERY_LOW_PERCENT,
   carNotReporting,
   carUnlocked,
   CHECKS,
@@ -14,6 +13,7 @@ import {
   doorOpenTenMinutes,
   doorsClosed,
   heatPumpOffline,
+  leakWet,
   hiloGatewayOffline,
   HYDRO_QUEBEC_STALE_MS,
   hydroQuebecStale,
@@ -145,6 +145,55 @@ describe('the Hilo gateway', () => {
   });
 });
 
+describe('a leak sensor that is wet', () => {
+  test('with the sink sensor made wet and the utility room’s dry: one red item, for the wet one', () => {
+    const states = {
+      ...fullHouse.states,
+      'binary_sensor.kitchen_sink_leak': {...fullHouse.states['binary_sensor.kitchen_sink_leak'], state: 'on'},
+    };
+    const live = readLive(states, registriesOf(fullHouse), store.config, store.names, NOW);
+    expect(live.leaks.map(leak => [leak.id, leak.wet])).toEqual([
+      ['binary_sensor.kitchen_sink_leak', true],
+      ['binary_sensor.utility_leak', false],
+    ]);
+    const inputs: LiveInputs = {...house, leaks: live.leaks};
+    const items = [
+      {
+        level: 'crit',
+        key: 'leakWet:binary_sensor.kitchen_sink_leak',
+        title: 'Water leak: Kitchen sink leak sensor',
+        line: 'Check the sensor and shut off the water if you can.',
+      },
+    ];
+    expect(leakWet.run(inputs, deps)).toEqual({items});
+    expect(leakWet.run(inputs, frDeps)).toEqual({
+      items: [
+        {
+          ...items[0],
+          title: 'Fuite d’eau : Kitchen sink leak sensor',
+          line: 'Vérifiez le détecteur et fermez l’entrée d’eau si vous le pouvez.',
+        },
+      ],
+    });
+    // after the alarm, before the rest; the pill follows the sensor until it is dry
+    const withAlarm: LiveInputs = {...inputs, alarms: [{...house.alarms[0], state: 'triggered'}], weatherWarnings: 2};
+    expect(
+      runChecks(withAlarm, deps)
+        .items.map(item => item.key)
+        .slice(0, 3),
+    ).toEqual([
+      'alarmTriggered:alarm_control_panel.house_alarm',
+      'leakWet:binary_sensor.kitchen_sink_leak',
+      'weatherWarnings',
+    ]);
+  });
+
+  test('dry says nothing; a house with no leak sensor has no such check', () => {
+    expect(leakWet.run(house, deps)).toEqual({items: []});
+    expect(leakWet.run({...house, leaks: []}, deps)).toBeNull();
+  });
+});
+
 describe('thermostats not reporting', () => {
   const rooms = house.power.rooms;
 
@@ -266,15 +315,20 @@ describe('the door and motion sensors', () => {
     expect(run(sensorOffline, {sensors: []})).toBeNull();
   });
 
-  test('a battery under 15 percent is low, rounded; 15 is not', () => {
-    const at = (battery: number | null) => run(sensorBatteryLow, {sensors: [sensor({battery})]});
-    expect(at(BATTERY_LOW_PERCENT)).toEqual({items: []});
+  test('a battery at or under the house’s threshold (20 by default) is low, the raw percent compared and the rounded one shown', () => {
+    const at = (battery: number | null, batteryLow = house.batteryLow) =>
+      run(sensorBatteryLow, {sensors: [sensor({battery})], batteryLow});
+    expect(house.batteryLow).toBe(20);
+    expect(at(20.4)).toEqual({items: []});
     expect(at(null)).toEqual({items: []});
-    expect(at(14.6)).toEqual({
-      items: [
-        {level: 'warn', key: 'battery:binary_sensor.back_door', title: 'Back door battery low', line: '15% left.'},
-      ],
+    const low = (line: string) => ({
+      items: [{level: 'warn', key: 'battery:binary_sensor.back_door', title: 'Back door battery low', line}],
     });
+    expect(at(20)).toEqual(low('20% left.'));
+    expect(at(14.6)).toEqual(low('15% left.'));
+    // `devices.battery_low` moves it
+    expect(at(25, 30)).toEqual(low('25% left.'));
+    expect(at(25, 24)).toEqual({items: []});
     expect(run(sensorBatteryLow, {sensors: []})).toBeNull();
   });
 });
@@ -368,9 +422,10 @@ describe('the security digest', () => {
 });
 
 describe('the chain', () => {
-  test('is the alarm first, then the fourteen rules in the legacy order, then the monitoring’s two', () => {
+  test('is the alarm first, then a wet leak sensor, then the fourteen rules in the legacy order, then the monitoring’s two', () => {
     expect(CHECKS.map(check => check.key)).toEqual([
       'alarmTriggered',
+      'leakWet',
       'hydroQuebecStale',
       'heatPumpOffline',
       'hiloGatewayOffline',
