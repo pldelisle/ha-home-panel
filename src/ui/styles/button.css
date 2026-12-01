@@ -1,27 +1,114 @@
-/* The pill button of a control panel: "Set all", "All off", the car's Lock. The Climate and Car controls adopt it in their own roots; no legacy markup draws it since #253,
-   but the legacy sheet still joins every kit file (ADR 0019), where the button's rules were, until phase 4. */
-.abtn {
+/* The buttons of a control panel (spec 43, Controls 5, docs/design.md "Controls"): three materials, written once.
+   `.btn-clear` is control glass (the card at about 60 % over the surface, the rim, a little brighter under a finger or a pointer), `.btn-tint` the tone wash (55 %, 65 % on hover; the
+   tone is `--btn-tone`, default `--control-on`), `.btn-destructive` the tint in `--control-destructive`. `.key` (with one of them) squares the corners (`--shape-control`) and `.round` makes a circle.
+   `.abtn`, the pill button of a control panel ("Set all", "All off", Ask's Send), is `.btn-clear`, and `.abtn.primary` is `.btn-tint`, so its owners take the look with no new markup.
+   Under Liquid Glass the surface is translucent (opaque under Reduce Transparency); with glass off it is the solid card, and Material keeps its tonal button (ADR 0037, #468). */
+.abtn,
+.btn-clear,
+.btn-tint,
+.btn-destructive {
+  --btn-ink: var(--fg);
   border: 0;
   border-radius: var(--shape-pill);
   padding: 10px 16px;
   min-height: 44px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   font: inherit;
   font-weight: 600;
   font-size: calc(13px * var(--tx));
   cursor: pointer;
   background: var(--card);
-  color: var(--fg);
+  color: var(--btn-ink);
   box-shadow: var(--shadow);
 }
-.abtn:focus-visible {
+.btn-tint,
+.abtn.primary {
+  background: color-mix(in srgb, var(--btn-tone, var(--control-on)) 55%, var(--card));
+}
+.btn-destructive {
+  --btn-tone: var(--control-destructive);
+}
+.abtn.key,
+.btn-clear.key,
+.btn-tint.key,
+.btn-destructive.key {
+  border-radius: var(--shape-control);
+}
+.abtn.round,
+.btn-clear.round,
+.btn-tint.round,
+.btn-destructive.round {
+  border-radius: 50%;
+  padding: 0;
+  min-width: 44px;
+  aspect-ratio: 1;
+}
+.abtn:disabled,
+.btn-clear:disabled,
+.btn-tint:disabled,
+.btn-destructive:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.abtn:focus-visible,
+.btn-clear:focus-visible,
+.btn-tint:focus-visible,
+.btn-destructive:focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
 }
-.app.gl .abtn {
-  background: var(--g-sel);
+/* Liquid Glass: the clear button is the card colour at 60 % with the rim (no blur of its own: it sits inside a surface that blurs already); the tint is the tone at 55 %,
+   65 % on hover, over nothing (the surface behind shows through). The text stays `--fg`, the glass text, which holds 4.5:1 over both washes in both themes. */
+.app.gl .abtn,
+.app.gl .btn-clear {
+  --hp-rim: 0.8;
+  background: color-mix(in srgb, var(--card) 60%, transparent);
+  box-shadow:
+    var(--glass-rim-top-geometry) color-mix(in srgb, var(--glass-rim-top) calc(var(--hp-rim) * 100%), transparent),
+    var(--glass-rim-ring-geometry) color-mix(in srgb, var(--glass-rim-ring) calc(var(--hp-rim) * 100%), transparent);
+}
+.app.gl .btn-tint,
+.app.gl .btn-destructive,
+.app.gl .abtn.primary {
+  --hp-rim: 0.8;
+  background: color-mix(in srgb, var(--btn-tone, var(--control-on)) 55%, transparent);
+  box-shadow:
+    var(--glass-rim-top-geometry) color-mix(in srgb, var(--glass-rim-top) calc(var(--hp-rim) * 100%), transparent),
+    var(--glass-rim-ring-geometry) color-mix(in srgb, var(--glass-rim-ring) calc(var(--hp-rim) * 100%), transparent);
+}
+@media (hover: hover) {
+  .app.gl .abtn:hover:not(:disabled),
+  .app.gl .btn-clear:hover:not(:disabled) {
+    --hp-rim: 1;
+  }
+  .app.gl .btn-tint:hover:not(:disabled),
+  .app.gl .btn-destructive:hover:not(:disabled),
+  .app.gl .abtn.primary:hover:not(:disabled) {
+    --hp-rim: 1;
+    background: color-mix(in srgb, var(--btn-tone, var(--control-on)) 65%, transparent);
+  }
+}
+/* Reduce Transparency: opaque fills (the same washes over the solid card) */
+@media (prefers-reduced-transparency: reduce) {
+  .app.gl .abtn,
+  .app.gl .btn-clear {
+    background: var(--card);
+  }
+  .app.gl .btn-tint,
+  .app.gl .btn-destructive,
+  .app.gl .abtn.primary {
+    background: color-mix(in srgb, var(--btn-tone, var(--control-on)) 55%, var(--card));
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .abtn {
+  .abtn,
+  .btn-clear,
+  .btn-tint,
+  .btn-destructive {
     transition:
       transform var(--motion-press-ms) var(--motion-standard),
       border-radius var(--motion-press-ms) var(--motion-standard),
@@ -30,18 +117,27 @@
       color var(--motion-fade-ms) var(--motion-fade);
   }
 }
-.abtn:active {
+.abtn:active:not(:disabled),
+.btn-clear:active:not(:disabled),
+.btn-tint:active:not(:disabled),
+.btn-destructive:active:not(:disabled) {
   transform: scale(var(--press-scale));
 }
 /* Material's type roles: see tokens.css. */
-.app[data-design='material'] .abtn {
+.app[data-design='material'] .abtn,
+.app[data-design='material'] .btn-clear,
+.app[data-design='material'] .btn-tint,
+.app[data-design='material'] .btn-destructive {
   font: var(--type-label-large);
   letter-spacing: var(--track-label-large);
 }
 /* The Material design's common button (ADR 0037, #468), tonal by default: 40px tall inside a 48px touch target, a pill at rest that tightens its corners
    under a finger (common.css), the control's tone and the state layer; disabled is the content at 38% over a 12% fill. A dialog's actions are text buttons in
-   primary (`.dbtn`, dialog.element.css, #469) and the one big action of a pane the large one (`.lbtn[data-l='alloff']`). */
-.app[data-design='material'] .abtn {
+   primary (`.dbtn`, dialog.element.css, #469) and the one big action of a pane the large one (`.lbtn[data-l='alloff']`). The three glass classes are tonal here too. */
+.app[data-design='material'] .abtn,
+.app[data-design='material'] .btn-clear,
+.app[data-design='material'] .btn-tint,
+.app[data-design='material'] .btn-destructive {
   position: relative;
   min-height: 40px;
   padding: 0 16px;
@@ -49,13 +145,20 @@
   color: var(--on-control);
   box-shadow: none;
 }
-.app[data-design='material'] .abtn::after {
+.app[data-design='material'] .abtn::after,
+.app[data-design='material'] .btn-clear::after,
+.app[data-design='material'] .btn-tint::after,
+.app[data-design='material'] .btn-destructive::after {
   content: '';
   position: absolute;
   inset: -4px 0;
 }
-.app[data-design='material'] .abtn:disabled {
+.app[data-design='material'] .abtn:disabled,
+.app[data-design='material'] .btn-clear:disabled,
+.app[data-design='material'] .btn-tint:disabled,
+.app[data-design='material'] .btn-destructive:disabled {
   background: color-mix(in srgb, var(--fg) 12%, transparent);
   color: color-mix(in srgb, var(--fg) 38%, transparent);
+  opacity: 1;
   cursor: default;
 }
