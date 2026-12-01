@@ -7,6 +7,7 @@ import {
   lightsLayout,
   parseSystemData,
   withLayout,
+  withoutLayout,
   withPicture,
 } from '../../../src/core/system-data.ts';
 import {OBJECT_KEYS} from '../../../src/ui/object-keys.ts';
@@ -309,6 +310,33 @@ describe('withLayout', () => {
 
   test('works from no data at all', () => {
     expect(withLayout(null, 'page:k1', 'phone', layout('a'))).toEqual({layouts: {'page:k1': {phone: layout('a')}}});
+  });
+});
+
+describe('withoutLayout', () => {
+  test('takes the class out of the page, whole: the key is removed, not an empty layout, and the rest stays', () => {
+    const data: PanelSystemData = {
+      light_order: ['a'],
+      layouts: {home: {phone: layout('a'), tablet: layout('b')}, lights: {phone: layout('light:p')}},
+    };
+    const copy = structuredClone(data);
+    const patch = withoutLayout(data, 'home', 'tablet');
+    expect(patch.layouts).toEqual({home: {phone: layout('a')}, lights: {phone: layout('light:p')}});
+    expect(Object.keys(patch.layouts?.home ?? {})).toEqual(['phone']);
+    expect(patch).not.toHaveProperty('light_order');
+    expect(data).toEqual(copy);
+  });
+
+  test('the last class of a page takes the page with it', () => {
+    const data: PanelSystemData = {layouts: {home: {tablet: layout('b')}, lights: {phone: layout('light:p')}}};
+    expect(withoutLayout(data, 'home', 'tablet').layouts).toEqual({lights: {phone: layout('light:p')}});
+  });
+
+  test('a page or a class with nothing saved changes nothing, from no data at all too', () => {
+    expect(withoutLayout(null, 'home', 'phone')).toEqual({layouts: {}});
+    const data: PanelSystemData = {layouts: {home: {phone: layout('a')}}};
+    expect(withoutLayout(data, 'home', 'tablet').layouts).toEqual({home: {phone: layout('a')}});
+    expect(withoutLayout(data, 'lights', 'tablet').layouts).toEqual({home: {phone: layout('a')}});
   });
 });
 

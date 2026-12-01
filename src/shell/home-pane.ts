@@ -14,8 +14,8 @@ import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import './config-card.ts'; // defines <hp-config-card>
-import {movedItem, reorderedLayout} from './arrange.ts';
-import {EditAnnounceEvent, EditDragEvent} from './edit-events.ts';
+import {movedItem, removedLayout, reorderedLayout, resetPlan, type LayoutSnapshot} from './arrange.ts';
+import {EditAnnounceEvent, EditBusyEvent, EditDragEvent, EditSavedEvent} from './edit-events.ts';
 import {HomeHistory} from './home-history.ts';
 import {homeColumns, homeDefaults} from './home-defaults.ts';
 import {itemKind, itemKnown, itemName, type HomeItemContext} from './items.ts';
@@ -35,7 +35,7 @@ import {
   type SavedLayout,
   type Size,
 } from '../core/layout.ts';
-import {SYSTEM_DATA_KEY, withLayout} from '../core/system-data.ts';
+import {SYSTEM_DATA_KEY, withLayout, withoutLayout} from '../core/system-data.ts';
 import type {StatisticsCache} from '../core/statistics-cache.ts';
 import {registriesOf} from '../core/registry.ts';
 import {climateIds} from '../features/climate/index.ts';
@@ -63,6 +63,8 @@ const HEADING_KEY = 'heading:rooms';
 /** A reflow slides each item from where it was for this long; the slide waits at most as long again for the layout to change. */
 const FLIP_MS = 240;
 const FLIP_WAIT_MS = 1_000;
+/** An item takes this long to fade out before it is saved as removed (none under Reduce Motion). */
+const FADE_MS = 180;
 
 /** An item's box in the grid, in pixels, as the layout has it (a wobble or a slide does not move it). */
 interface Box {
@@ -79,6 +81,7 @@ export class HomePane extends LitElement {
     editing: {type: Boolean, reflect: true},
     env: {attribute: false},
     filled: {state: true},
+    leaving: {state: true},
   };
   /** Set by the shell: this pane is the tab on screen. */
   declare active: boolean;
@@ -88,6 +91,8 @@ export class HomePane extends LitElement {
   declare env: FeatureEnv | undefined;
   /** The keys of the cards (the stack, the scenes row) that said they have something: a card that has not is hidden, as the legacy panel hid it. */
   declare private filled: ReadonlySet<string>;
+  /** The items fading out on their way to being removed: their controls are gone, and a second press on one does nothing. */
+  declare private leaving: ReadonlySet<string>;
 
   // the phone's weather card's name, which the weather entities move
   private readonly storeController = new StoreController(this, {ids: store => weatherCardLabelIds(store)});
@@ -140,6 +145,7 @@ export class HomePane extends LitElement {
     this.editing = false;
     this.env = undefined;
     this.filled = new Set();
+    this.leaving = new Set();
     // the panel's one cache (ADR 0028), asked for before the history's controller so its first update finds it
     new ContextConsumer(this, {
       context: statisticsCacheContext,
@@ -298,7 +304,7 @@ export class HomePane extends LitElement {
     );
     const moved = movedItem(shown, order, this.grabbed);
     if (!layout || !moved) return;
-    void this.save(layout, cls);
+    void this.change(layout, cls);
     const {t} = this.storeController.store;
     const position = order.indexOf(moved.key) + 1;
     this.dispatchEvent(
@@ -319,7 +325,9 @@ export class HomePane extends LitElement {
         resizeLabel: t('arrange.resize', {name, size: t(`arrange.size.${item.size}`)}),
         size: item.size,
         sizes: itemKind(item.key, env)?.sizes ?? [item.size],
-        canRemove: false,
+        canRemove: true,
+        removeLabel: t('arrange.remove', {name}),
+        leaving: this.leaving.has(item.key),
       };
     });
   }
@@ -339,6 +347,7 @@ export class HomePane extends LitElement {
     e.stopPropagation();
     const {key, action, size} = e.detail;
     if (action === 'resize') this.onResize(key, size);
+    else if (action === 'remove') void this.removeItem(key);
     else if (action === 'earlier' || action === 'later') {
       const order = moveBy(this.shownKeys(), key, action === 'earlier' ? -1 : 1);
       if (!order) return;
@@ -360,7 +369,7 @@ export class HomePane extends LitElement {
     const size = to && kind.sizes.includes(to) ? to : nextSize(kind.sizes, current.size);
     if (size === current.size) return;
     this.rememberPlaces();
-    void this.save(resize(materialise(defaults, saved, keepingSaved(known, saved)), key, size), cls);
+    void this.change(resize(materialise(defaults, saved, keepingSaved(known, saved)), key, size), cls);
     const {t} = this.storeController.store;
     this.dispatchEvent(
       new EditAnnounceEvent(
@@ -416,14 +425,90 @@ export class HomePane extends LitElement {
     });
   }
 
-  // Writes the layout (the raw value is what a save merges into, so another page's or a newer panel's keys stay); a refusal puts the old one back and says why, until dismissed. Never rejects.
-  private async save(layout: SavedLayout, cls: LayoutClass): Promise<void> {
+  // Writes the layout, or, for null, takes the page's saved layout away (the key removed); the raw value is what a save merges into, so another page's or a newer panel's keys stay. A refusal puts the old one
+  // back and says why, until dismissed. The controller sends the saves one at a time; the shell hears when one is waiting (Undo is off meanwhile). Never rejects: whether it was saved is the answer.
+  private async save(snapshot: LayoutSnapshot): Promise<boolean> {
+    const {page, cls, layout} = snapshot;
+    this.dispatchEvent(new EditBusyEvent(true));
     try {
-      await this.systemData.set(fresh => withLayout(fresh, 'home', cls, layout));
+      await this.systemData.set(fresh =>
+        layout ? withLayout(fresh, page, cls, layout) : withoutLayout(fresh, page, cls),
+      );
+      return true;
     } catch (error) {
       const {t} = this.storeController.store;
       this.dispatchEvent(new ToastEvent(t('arrange.notSaved', {reason: rejectionReason(error)}), true));
+      return false;
+    } finally {
+      this.dispatchEvent(new EditBusyEvent(this.systemData.busy));
     }
+  }
+
+  // What is saved for a class now, as the pane reads it (not what the page shows): what Undo gives back.
+  private savedFor(cls: LayoutClass): LayoutSnapshot {
+    return {page: 'home', cls, layout: this.systemData.parsed.layouts?.home?.[cls] ?? null};
+  }
+
+  // A change the household made: saved, and, once Home Assistant has it, told to the shell with what was saved before, which is what Undo gives back.
+  private async change(layout: SavedLayout | null, cls: LayoutClass, removed = false): Promise<boolean> {
+    const before = this.savedFor(cls);
+    const saved = await this.save({page: 'home', cls, layout});
+    if (saved) this.dispatchEvent(new EditSavedEvent(before, removed));
+    return saved;
+  }
+
+  /** Undo: puts a saved layout back (null: none was saved). Not a change of its own, so the shell's stack does not grow. Whether Home Assistant accepted it. */
+  restore(snapshot: LayoutSnapshot): Promise<boolean> {
+    return this.save(snapshot);
+  }
+
+  /**
+   * Reset this page: the page shows what the panel composes. What is written depends on what the page shows now, not on this class's own key (`resetPlan`): `none` when it shows that already, and
+   * nothing is written. Resolves `none`, `done` or `failed`.
+   */
+  async resetPage(): Promise<'none' | 'done' | 'failed'> {
+    const cls = this.layoutClass;
+    const plan = resetPlan(this.systemData.parsed.layouts?.home, cls);
+    if (plan === 'none') return 'none';
+    return (await this.change(plan === 'remove' ? null : {items: [], hidden: []}, cls)) ? 'done' : 'failed';
+  }
+
+  /** Takes an item off the page: out of the layout, and, being one the panel composes, hidden so that it stays removed. It fades out first (not under Reduce Motion), its controls gone. */
+  async removeItem(key: string): Promise<void> {
+    const {env} = this;
+    if (!env || !this.editing || this.leaving.has(key)) return;
+    const unit = this.unitOfKey(key);
+    const fade = unit && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.leaving = new Set([...this.leaving, key]);
+    try {
+      if (fade) {
+        unit.setAttribute('data-leaving', '');
+        await new Promise(done => setTimeout(done, FADE_MS));
+      }
+      // edit mode ended during the fade (Done, a section, the idle clock): the item stays
+      if (!this.editing) return;
+      const cls = this.layoutClass;
+      const {defaults, known, saved} = this.layoutOf(env, cls);
+      const order = this.shownKeys();
+      const layout = removedLayout(materialise(defaults, saved, keepingSaved(known, saved)), key, defaults);
+      // focus was on the item or its controls, which are gone: it goes to the item that takes the place
+      const at = order.indexOf(key);
+      const next = order[at + 1] ?? order[at - 1];
+      if (await this.change(layout, cls, true)) {
+        await this.updateComplete;
+        if (next !== undefined) this.unitOfKey(next)?.focus();
+      }
+    } finally {
+      unit?.removeAttribute('data-leaving');
+      this.leaving = new Set([...this.leaving].filter(k => k !== key));
+    }
+  }
+
+  // the grid's child that is the item of a key
+  private unitOfKey(key: string): HTMLElement | undefined {
+    return [...(this.querySelector('#hhome')?.children ?? [])].find(
+      (c): c is HTMLElement => c instanceof HTMLElement && c.dataset.key === key,
+    );
   }
 
   // the drag's start and its end are told to the shell, whose edit state has a `dragging` between them
