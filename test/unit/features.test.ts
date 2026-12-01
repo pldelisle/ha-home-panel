@@ -397,12 +397,16 @@ describe('the Devices part of a room view', () => {
       'bedroom',
       'kitchen',
       'office',
+      'garage',
     ]);
     expect(devicesFeature.room?.shown?.(env())).toBe(true);
     expect(devicesFeature.overSheets).toEqual([
       'devices.cover',
       'devices.fan',
       'devices.vacuum',
+      'devices.humidifier',
+      'devices.waterHeater',
+      'devices.valve',
       'devices.timer',
       'devices.todo',
     ]);
@@ -411,6 +415,6 @@ describe('the Devices part of a room view', () => {
   test('its rooms are in the house’s list though it has no tab', () => {
     const e = env(fakeHass.fromHouse(full));
     const rooms = roomList([devicesFeature], e, e.store.names, 'en').map(r => r.areaId);
-    expect(rooms).toEqual(['bedroom', 'kitchen', 'living_room', 'office']);
+    expect(rooms).toEqual(['bedroom', 'garage', 'kitchen', 'living_room', 'office']);
   });
 });

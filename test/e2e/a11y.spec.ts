@@ -330,6 +330,35 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'devices.todo', 'hp-todo-sheet hp-sheet .sheet');
     });
 
+    test('a humidifier’s sheet has no serious or critical finding', async ({house}) => {
+      await openRoom(house, 'bedroom');
+      await house
+        .root()
+        .locator(
+          '#pane-room hp-humidifier-tiles hp-device-tile[data-entity="humidifier.bedroom_humidifier"] button.details',
+        )
+        .click();
+      await scanDialog(house, 'devices.humidifier', 'hp-humidifier-sheet hp-sheet .sheet');
+    });
+
+    test('a water heater’s sheet has no serious or critical finding', async ({house}) => {
+      await openRoom(house, 'garage');
+      await house
+        .root()
+        .locator('#pane-room hp-water-heater-tiles hp-device-tile[data-entity="water_heater.tank"] button.tap')
+        .click();
+      await scanDialog(house, 'devices.waterHeater', 'hp-water-heater-sheet hp-sheet .sheet');
+    });
+
+    test('a valve’s sheet has no serious or critical finding', async ({house}) => {
+      await openRoom(house, 'garage');
+      await house
+        .root()
+        .locator('#pane-room hp-valve-tiles hp-device-tile[data-entity="valve.garden_valve"] button.details')
+        .click();
+      await scanDialog(house, 'devices.valve', 'hp-valve-sheet hp-sheet .sheet');
+    });
+
     test('a timer’s sheet has no serious or critical finding', async ({house}) => {
       await openRoom(house, 'kitchen');
       await house
