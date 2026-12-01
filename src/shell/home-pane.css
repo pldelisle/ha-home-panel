@@ -20,15 +20,6 @@ hp-home-pane {
 .hgi > hp-glance-tile {
   flex: 1;
 }
-/* a room's card fills its item, as tall as the item or as its picture needs */
-hp-room-item {
-  display: block;
-  height: auto;
-  min-height: var(--unit);
-}
-hp-room-item > hp-room-card {
-  height: 100%;
-}
 .hwx {
   display: flex;
   flex-direction: column;

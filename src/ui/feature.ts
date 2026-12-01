@@ -5,6 +5,7 @@
 // Must not: hold state, import a feature or the shell's elements, or draw: `pane` only returns a template.
 import type {TemplateResult} from 'lit';
 import type {MessageKey} from '../core/i18n/en.ts';
+import type {KindRules, LayoutClass, Size} from '../core/layout.ts';
 import type {PanelStore} from '../core/store.ts';
 import type {IconName} from './icons.ts';
 
@@ -27,6 +28,40 @@ export interface FeatureEnv {
   readonly roomCards: boolean;
   /** The subjects of the panel, in registry order: Home's room cards ask each for its chip and its capsule for a room (spec 30, A6). */
   readonly features: readonly FeatureDescriptor[];
+}
+
+/** What every item's template is given by the page that draws it: its shape, whether it is on screen and what a card says upward (a card with nothing to show hides its item). */
+export interface ItemContext {
+  /** The phone's shape. */
+  compact: boolean;
+  /** The page is on screen. */
+  active: boolean;
+  /** Whether the card at this key said it has nothing: its item is hidden, as the legacy panel hid it. */
+  empty(key: string): boolean;
+  setEmpty(key: string, empty: boolean): void;
+}
+
+/** Where the library lists a kind of item (spec 40, "The library"). */
+export type ItemGroup = 'cards' | 'rooms' | 'scenes' | 'cameras' | 'devices' | 'sensors';
+
+/**
+ * A kind of item an arrangeable page can hold (spec 40, "The item registry and the page grid"): the sizes it allows, the one it takes by default, whether the house has it, its
+ * name and its template. The shell's own kinds (`card:*`) are in the shell; a feature contributes its kinds through its descriptor's `items` (the shell asks, ADR 0017).
+ * `Ctx` is what a page adds to the base context for its own kinds.
+ */
+export interface ItemKind<Ctx extends ItemContext = ItemContext> extends KindRules {
+  /** The key of the kind: the whole key (`card:weather`), or a prefix ending in `:` or `.` (`room:`, `card:glance.`) that a longer key follows. */
+  prefix: string;
+  /** The library's group for it. */
+  group: ItemGroup;
+  /** Every key of this kind the house has, for the library. */
+  keys(env: FeatureEnv, cls: LayoutClass): string[];
+  /** Whether the house has the item, for a layout class (a phone has no smart stack, a house with no car no Car tile). */
+  known(key: string, env: FeatureEnv, cls: LayoutClass): boolean;
+  /** The item's name, for the library and a screen reader. */
+  name(key: string, env: FeatureEnv): string;
+  /** The item as the page grid's child: one element carrying `data-key` and `data-size`. */
+  template(key: string, size: Size, env: FeatureEnv, ctx: Ctx): TemplateResult;
 }
 
 /** What a room card's capsule says and which kind of thing it is about (the shell draws the icon): "2 lights on", "Blinds closed", "Heating to 21°". */
@@ -82,6 +117,8 @@ export interface FeatureDescriptor {
   overSheets?: readonly string[];
   /** This subject's part of a room view (ADR 0039); absent means it has none. */
   room?: RoomPart;
+  /** The kinds of item this subject contributes to the pages that can be arranged; absent means none. */
+  items?: readonly ItemKind[];
   /** The pane's content: a feature's element. */
   pane: (env: FeatureEnv) => TemplateResult;
 }

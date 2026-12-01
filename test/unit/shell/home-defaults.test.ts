@@ -1,76 +1,230 @@
 // homeDefaults (src/shell/home-defaults.ts) and the item registry (src/shell/items.ts): today's Home as a list of items, for a tablet and for a phone,
-// with only the items the house has; and the kinds the registry knows (spec 40, "The item registry and the page grid").
+// with only the items the house has and no hole in the grid; and the kinds the registry knows (spec 40, "The item registry and the page grid").
 import {describe, expect, test} from 'vitest';
-import {resolveLayout} from '../../../src/core/layout.ts';
-import {homeDefaults} from '../../../src/shell/home-defaults.ts';
-import {itemKnown, itemName} from '../../../src/shell/items.ts';
-import type {FeatureEnv} from '../../../src/ui/feature.ts';
+import {resolveLayout, type Item, type Size} from '../../../src/core/layout.ts';
+import {homeColumns, homeDefaults, roomSizes, tileSizes} from '../../../src/shell/home-defaults.ts';
+import {itemKeys, itemKind, itemKnown, itemName} from '../../../src/shell/items.ts';
+import type {FeatureEnv, ItemKind} from '../../../src/ui/feature.ts';
 import * as bare from '../../houses/bare.mjs';
 import {FULL_CFG} from '../../e2e/houses.ts';
 import {fakeHass} from '../fake-hass.ts';
 import {fullHouse, storeOf} from '../features/media/support.ts';
 
-const rooms = [
-  {areaId: 'kitchen', name: 'Kitchen'},
-  {areaId: 'office', name: 'Office'},
-];
-const envOf = (store: ReturnType<typeof storeOf>, roomCards: boolean): FeatureEnv =>
-  ({store, rooms, roomCards, room: null, features: []}) as unknown as FeatureEnv;
-const full = (roomCards = true) => envOf(storeOf(fullHouse.next({}), FULL_CFG), roomCards);
-const empty = (roomCards = true) => envOf(storeOf(fakeHass.fromHouse(bare), {}), roomCards);
+const roomsOf = (n: number) => Array.from({length: n}, (_, i) => ({areaId: `room_${i}`, name: `Room ${i}`}));
+const envOf = (store: ReturnType<typeof storeOf>, roomCards: boolean, rooms = roomsOf(2), features: unknown[] = []) =>
+  ({store, rooms, roomCards, room: null, features}) as unknown as FeatureEnv;
+const full = (roomCards = true, rooms = roomsOf(2)) => envOf(storeOf(fullHouse.next({}), FULL_CFG), roomCards, rooms);
+const empty = (roomCards = true, rooms = roomsOf(2)) => envOf(storeOf(fakeHass.fromHouse(bare), {}), roomCards, rooms);
 const keys = (items: {key: string}[]) => items.map(i => i.key);
+
+const SPAN: Record<Size, [number, number]> = {s: [1, 1], w: [2, 1], l: [2, 2], row: [4, 1]};
+
+/** The cells a list leaves empty when the grid flows by row and never packs, as `<hp-page-grid>` does: a cursor that only moves forward. */
+function holesOf(items: Item[], columns: number, taken = 0): number {
+  const used = new Set<string>();
+  for (let c = 0; c < taken; c++) used.add(`0,${c}`);
+  const free = (r: number, c: number, w: number, h: number) => {
+    if (c + w > columns) return false;
+    for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) if (used.has(`${r + i},${c + j}`)) return false;
+    return true;
+  };
+  let [row, col, last] = [0, 0, 0];
+  for (const item of items) {
+    const [rawW, h] = SPAN[item.size];
+    const w = Math.min(rawW, columns);
+    while (!free(row, col, w, h)) {
+      col++;
+      if (col >= columns) [row, col] = [row + 1, 0];
+    }
+    for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) used.add(`${row + i},${col + j}`);
+    last = Math.max(last, row + h);
+    col += w;
+  }
+  return last * columns - used.size;
+}
 
 describe('the full house on a tablet', () => {
   const items = homeDefaults(full(), 'tablet');
 
-  test('is today’s status view, in its order', () => {
+  test('is today’s status view, in its order, and fills its rows', () => {
     expect(items).toEqual([
       {key: 'card:weather', size: 'l'},
       {key: 'card:people', size: 'w'},
       {key: 'card:stack', size: 'w'},
-      ...['lights', 'climate', 'car', 'energy', 'air', 'water'].map(s => ({key: `card:glance.${s}`, size: 's'})),
-      {key: 'card:security', size: 'l'},
+      ...['lights', 'climate', 'car', 'energy'].map(s => ({key: `card:glance.${s}`, size: 's'})),
+      {key: 'card:glance.air', size: 'w'},
+      {key: 'card:glance.water', size: 'w'},
+      {key: 'card:security', size: 'row'},
+      {key: 'card:devices', size: 'row'},
       {key: 'card:scenes', size: 'row'},
-      {key: 'room:kitchen', size: 'w'},
-      {key: 'room:office', size: 'w'},
+      {key: 'room:room_0', size: 'w'},
+      {key: 'room:room_1', size: 'w'},
     ]);
+    expect(holesOf(items, 4)).toBe(0);
   });
 
-  test('has no room cards where the rooms are chips', () => {
-    expect(keys(homeDefaults(full(false), 'tablet')).filter(k => k.startsWith('room:'))).toEqual([]);
+  test('has the Rooms row, and no room cards, where the rooms are chips', () => {
+    const chips = homeDefaults(full(false), 'tablet');
+    expect(keys(chips)).toContain('card:rooms');
+    expect(keys(chips).filter(k => k.startsWith('room:'))).toEqual([]);
+    expect(holesOf(chips, 4)).toBe(0);
+  });
+
+  test('fills the room left by a smart stack with nothing to show', () => {
+    const items = homeDefaults(full(), 'tablet', new Set(['card:stack']));
+    // the stack is in the list, but hidden: it takes no cell
+    expect(
+      holesOf(
+        items.filter(i => i.key !== 'card:stack'),
+        4,
+      ),
+    ).toBe(0);
+    expect(keys(items)).toContain('card:stack');
   });
 });
 
 describe('the full house on a phone', () => {
+  const items = homeDefaults(full(false), 'phone');
+
   test('puts the scenes first, has no smart stack and no room cards, and takes the full row for the cards', () => {
-    expect(homeDefaults(full(false), 'phone')).toEqual([
+    expect(items).toEqual([
       {key: 'card:scenes', size: 'row'},
       {key: 'card:weather', size: 'row'},
       {key: 'card:people', size: 'row'},
       ...['lights', 'climate', 'car', 'energy', 'air', 'water'].map(s => ({key: `card:glance.${s}`, size: 's'})),
+      {key: 'card:rooms', size: 'row'},
       {key: 'card:security', size: 'row'},
+      {key: 'card:devices', size: 'row'},
     ]);
+    expect(holesOf(items, 2)).toBe(0);
   });
 });
 
 describe('the bare house', () => {
+  const glance = (cls: 'tablet' | 'phone') =>
+    keys(homeDefaults(empty(false), cls)).filter(k => k.startsWith('card:glance.'));
+
   test('has the tiles it has: no car, no air, and the water heater only on a tablet', () => {
-    const glance = (cls: 'tablet' | 'phone') =>
-      keys(homeDefaults(empty(false), cls)).filter(k => k.startsWith('card:glance.'));
     expect(glance('tablet')).toEqual(['card:glance.lights', 'card:glance.energy', 'card:glance.water']);
     expect(glance('phone')).toEqual(['card:glance.lights', 'card:glance.energy']);
+  });
+
+  test('leaves no hole, on a tablet or a phone, with the stack or without it', () => {
+    for (const roomCards of [true, false]) {
+      expect(holesOf(homeDefaults(empty(roomCards), 'tablet'), 4)).toBe(0);
+      expect(
+        holesOf(
+          homeDefaults(empty(roomCards), 'tablet', new Set(['card:stack'])).filter(i => i.key !== 'card:stack'),
+          4,
+        ),
+      ).toBe(0);
+      expect(holesOf(homeDefaults(empty(roomCards), 'phone'), 2)).toBe(0);
+    }
+  });
+});
+
+describe('the sizes that fill the rows', () => {
+  test('tiles: the fewest wide ones, the last, and none when the rows are full', () => {
+    expect(tileSizes(4, 4).join('')).toBe('ssss');
+    expect(tileSizes(6, 4).join('')).toBe('ssssww');
+    expect(tileSizes(3, 4).join('')).toBe('ssw');
+    expect(tileSizes(5, 4).join('')).toBe('sswww');
+    expect(tileSizes(5, 2).join('')).toBe('ssssw');
+    expect(tileSizes(2, 4, 2).join('')).toBe('ss');
+  });
+
+  test('every count of tiles fills a grid of four, or of two, with nothing beside a large card or in the row of one', () => {
+    for (const columns of [2, 4]) {
+      for (let n = 2; n <= 9; n++) {
+        const sizes = tileSizes(n, columns);
+        expect(
+          holesOf(
+            sizes.map((size): Item => ({key: 'k', size})),
+            columns,
+          ),
+          `${n} in ${columns}`,
+        ).toBe(0);
+      }
+    }
+  });
+
+  test('rooms pair up, and an odd count starts with a large card', () => {
+    expect(roomSizes(4).join('')).toBe('wwww');
+    expect(roomSizes(5).join('')).toBe('lwwww');
+    expect(roomSizes(3).join('')).toBe('lww');
+    expect(roomSizes(1)).toEqual(['row']);
+    for (let n = 1; n <= 12; n++) {
+      expect(
+        holesOf(
+          roomSizes(n).map((size): Item => ({key: 'k', size})),
+          4,
+        ),
+        `${n} rooms`,
+      ).toBe(0);
+    }
+  });
+
+  test('a grid has four columns on a tablet and two on a phone', () => {
+    expect([homeColumns('tablet'), homeColumns('phone')]).toEqual([4, 2]);
   });
 });
 
 describe('the registry', () => {
   test('knows the defaults, and not a car the house does not have', () => {
-    const known = itemKnown(empty(), 'tablet');
+    const env = empty(true, roomsOf(3));
+    const known = itemKnown(env, 'tablet');
     expect(known('card:glance.lights')).toEqual({sizes: ['s', 'w'], default: 's'});
     expect(known('card:glance.car')).toBeNull();
     expect(known('card:security')?.sizes).toEqual(['l', 'row']);
-    expect(known('room:office')?.sizes).toEqual(['w', 'l']);
+    expect(known('room:room_1')?.sizes).toEqual(['w', 'l', 'row']);
     expect(known('room:garage')).toBeNull();
     expect(known('device:light.hall')).toBeNull();
+  });
+
+  test('matches a key to its kind exactly, and a prefix only with something after it', () => {
+    const env = full();
+    expect(itemKind('card:weather', env)?.prefix).toBe('card:weather');
+    expect(itemKind('card:weatherX', env)).toBeUndefined();
+    expect(itemKind('card:weather.', env)).toBeUndefined();
+    expect(itemKind('card:glance.', env)).toBeUndefined();
+    expect(itemKind('card:glance.lights', env)?.prefix).toBe('card:glance.');
+    expect(itemKind('room:', env)).toBeUndefined();
+    expect(itemKind('room:room_0', env)?.group).toBe('rooms');
+    expect(itemKind('card:glance', env)).toBeUndefined();
+  });
+
+  test('lists every key the house has, with a group for the library', () => {
+    const env = full(true, roomsOf(2));
+    expect(itemKeys(env, 'tablet')).toEqual([
+      'card:weather',
+      'card:people',
+      'card:stack',
+      'card:security',
+      'card:scenes',
+      'card:devices',
+      'card:rooms',
+      ...['lights', 'climate', 'car', 'energy', 'air', 'water'].map(s => `card:glance.${s}`),
+      'room:room_0',
+      'room:room_1',
+    ]);
+    expect(itemKind('card:weather', env)?.group).toBe('cards');
+  });
+
+  test('takes the kinds a subject contributes through its descriptor', () => {
+    const kind: ItemKind = {
+      prefix: 'device:',
+      group: 'devices',
+      sizes: ['s'],
+      default: 's',
+      keys: () => ['device:light.hall'],
+      known: () => true,
+      name: key => key,
+      template: () => ({}) as never,
+    };
+    const env = envOf(storeOf(fullHouse.next({}), FULL_CFG), true, [], [{key: 'lights', items: [kind]}]);
+    expect(itemKind('device:light.hall', env)).toBe(kind);
+    expect(itemKeys(env, 'tablet')).toContain('device:light.hall');
+    expect(itemKind('device:', env)).toBeUndefined();
   });
 
   test('lays the defaults out as they are when nothing is saved', () => {
@@ -83,6 +237,7 @@ describe('the registry', () => {
     const env = full();
     expect(itemName('card:weather', env)).toBe('Weather');
     expect(itemName('card:glance.lights', env)).toBe('Lights');
-    expect(itemName('room:office', env)).toBe('Office');
+    expect(itemName('room:room_1', env)).toBe('Room 1');
+    expect(itemName('card:rooms', env)).toBe('Rooms');
   });
 });

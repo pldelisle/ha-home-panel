@@ -1,5 +1,5 @@
 /*
- * <hp-glance-tile>'s own rules: the host is the box the summary tile fills, an item of the Home pane's `.htiles` grid, and the tile in it is the kit's
+ * <hp-glance-tile>'s own rules: the host is the box the summary tile fills, the content of the Home pane's `.hgi` item of the page grid, and the tile in it is the kit's
  * `<hp-device-tile>` (spec 30 ticket A6), which draws the surface, the badge, the figure, the line, the chevron, the wash and the press. Only the box is here:
  * the tile is a size container with no height of its own, so the host gives it one and the tile fills it (an absolute box has a definite height, which
  * the tile's container units need). The legacy `.htile` rules (cards, glass, press, the Car's pulse) went with the button they drew; the car's badge
