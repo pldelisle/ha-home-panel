@@ -6,6 +6,6 @@
 }
 /* the state of an alarm going off, in the alarm's red: the words say it too, so the colour never carries it alone */
 .dalert {
-  color: var(--tile-glow-bad);
+  color: var(--crit);
   font-weight: 600;
 }

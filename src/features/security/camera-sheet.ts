@@ -67,7 +67,9 @@ export class CameraSheet extends LitElement {
   protected override willUpdate(): void {
     const {store} = this.storeController;
     const camera = this.find(store);
-    this.camera = camera && cameraTile(camera, {now: Date.now(), t: store.t, fmt: store.fmt});
+    this.camera =
+      camera &&
+      cameraTile(camera, {now: Date.now(), t: store.t, fmt: store.fmt, batteryLow: store.config.devices.batteryLow});
   }
 
   protected override render() {

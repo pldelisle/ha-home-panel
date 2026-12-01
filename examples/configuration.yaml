@@ -86,6 +86,12 @@ panel_custom:
       names:
         Lampe du salon: {en: Living room lamp}
         light.kitchen_island: {en: Island, fr: Îlot}
+      # the device tiles: `hide` leaves entities out (ids or globs with *), `show` brings in ones the default rule leaves out.
+      # battery_low (1 to 99, default 20): a battery at or under this percent shows Home's battery tile; the door tiles and the Status check use it too.
+      # devices:
+      #   hide: [switch.*_led, fan.attic]
+      #   show: [input_boolean.guest_mode]
+      #   battery_low: 20
       # the Ask sheet (a button in the header: type a question about the house's history): the AI Task entity that plans the
       # question, and the entities kept out of what the model is told. Without this block there is no button.
       # ask:

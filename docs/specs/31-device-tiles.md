@@ -93,7 +93,7 @@ A household that adds a device to Home Assistant and gives it an area sees it in
 - **Vacuum.** `error` is an attention state and the tile says the error text when the entity gives one. Rooms and maps are out of scope.
 - **Alarm.** `triggered` is the strongest attention state in the panel: the tile, the Security entry in the dock and the live pill take it. `code_arm_required` and `code_format` decide whether the keypad shows, and for which actions. The code goes to the service call and is never kept, logged or echoed in a toast.
 - **Timer.** The tile counts down in the browser from `finishes_at` with the panel's clock; nothing is asked of the server each second. Reduce Motion keeps the count.
-- **Battery.** Low is 20 % or less, or a `binary_sensor` of class `battery` that is on. The house tile says how many are low and names the lowest. The threshold is `devices.battery_low` in the config.
+- **Battery.** Every battery counts, phones' battery sensors (`mobile_app`) and the door and motion sensors' included. Low is 20 % or less (compared before rounding), or a `binary_sensor` of class `battery` that is on. The house tile says how many are low and names the lowest. The threshold is `devices.battery_low` in the config, and the door tiles and the Status check use the same one.
 - **Leak.** A wet sensor is an attention state on Home, Security and the live pill, and stays until the sensor is dry.
 - **Calendar.** The existing provider (`src/providers/calendar.ts`) keeps today's reading for the smart stack. The agenda sheet asks `calendar/event` lists over the WebSocket API for the next seven days, once on open and when a calendar entity changes. Events are read only; creating one is out of scope.
 - **To-do.** Items come from the `todo/item/list` subscription. Checking is `todo.update_item`; adding is one text field and `todo.add_item`. Due dates are shown, not edited. Reordering and deleting are out of scope.
@@ -114,7 +114,7 @@ A household that adds a device to Home Assistant and gives it an area sees it in
 
 ### The test house
 
-- `test/houses/full.mjs` gains one of each kind with made-up names: a front-door lock with a latch, a jammed back-door lock, a garage door, two blinds (one with tilt), a plug with a power sensor, a ceiling fan, a vacuum (cleaning) and a second (error), an alarm that needs a code, a humidifier, a water heater, a valve, a running timer, four batteries (one low), a wet and a dry leak sensor, two calendars with a week of events, and two to-do lists.
+- `test/houses/full.mjs` gains one of each kind with made-up names: a front-door lock with a latch, a jammed back-door lock, a garage door, two blinds (one with tilt), a plug with a power sensor, a ceiling fan, a vacuum (cleaning) and a second (error), an alarm that needs a code, a humidifier, a water heater, a valve, a running timer, four batteries (one low), two leak sensors, both dry (the leak's spec and tests make one wet), two calendars with a week of events, and two to-do lists.
 - `test/houses/bare.mjs` keeps none, so the empty case stays tested: no Devices entry, no empty headings.
 
 ### The moves

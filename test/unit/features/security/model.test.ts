@@ -14,7 +14,7 @@ const HOUR = 36e5;
 
 const modelOf = (inputs: SecurityInputs, language: Language = 'en', now = NOW) => {
   const {t, fmt} = depsOf(fullHouse, language);
-  return securityModel(inputs, {now, t, fmt});
+  return securityModel(inputs, {now, t, fmt, batteryLow: 20});
 };
 
 const inputsOf = (house: typeof fullHouse) => {
@@ -199,8 +199,17 @@ describe('the sensor rows', () => {
     expect(row({on: true, since: NOW - 3 * 24 * HOUR}).sub).toBe('for Nov 4');
   });
 
+  test('a door’s battery is low at the config’s threshold, not a fixed one', () => {
+    const {t, fmt} = depsOf(fullHouse, 'en');
+    const rowAt = (batteryLow: number) =>
+      securityModel({cameras: [], sensors: [sensor({battery: 25})]}, {now: NOW, t, fmt, batteryLow}).sensors.rows[0];
+    expect(rowAt(30).sub).toBe('12 min ago · battery 25%');
+    expect(rowAt(24).sub).toBe('12 min ago');
+  });
+
   test('a closed door says since when, and a battery that is not low says nothing', () => {
-    expect(row({battery: 20})).toMatchObject({tone: '', main: 'Closed', sub: '12 min ago'});
+    expect(row({battery: 20.4})).toMatchObject({tone: '', main: 'Closed', sub: '12 min ago'});
+    expect(row({battery: 20}).sub).toBe('12 min ago · battery 20%');
     expect(row({battery: 19.4}).sub).toBe('12 min ago · battery 19%');
     expect(row({since: NOW - 3 * 24 * HOUR}).sub).toBe('Nov 4');
   });

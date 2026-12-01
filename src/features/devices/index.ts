@@ -5,6 +5,7 @@
 // Must not: draw or hold state, import another feature, or read an entity other than through the device layer.
 import {html} from 'lit';
 import {
+  BATTERY_SHEET,
   CALENDAR_SHEET,
   COVER_SHEET,
   FAN_SHEET,
@@ -42,6 +43,7 @@ export const devicesFeature: FeatureDescriptor = {
     TIMER_SHEET,
     TODO_SHEET,
     CALENDAR_SHEET,
+    BATTERY_SHEET,
   ],
   pane: env =>
     html`<hp-devices-pane
@@ -54,6 +56,7 @@ export const devicesFeature: FeatureDescriptor = {
       .valveId=${env.sheetOpen(VALVE_SHEET) ? entityIdOf(env.sheetDetail(VALVE_SHEET)) : undefined}
       .timerId=${env.sheetOpen(TIMER_SHEET) ? entityIdOf(env.sheetDetail(TIMER_SHEET)) : undefined}
       .todoId=${env.sheetOpen(TODO_SHEET) ? entityIdOf(env.sheetDetail(TODO_SHEET)) : undefined}
+      .batteries=${env.sheetOpen(BATTERY_SHEET)}
     ></hp-devices-pane>`,
   room: {
     shown: () => true,

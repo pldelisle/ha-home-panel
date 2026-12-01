@@ -15,8 +15,6 @@ import type {SecurityInputs} from './inputs.ts';
 
 /** How often a camera's snapshot is asked for again: the URL's stamp changes this often, in milliseconds. */
 export const SNAPSHOT_MS = 10_000;
-/** A battery under this percentage is worth a word. */
-const BATTERY_LOW = 20;
 /** The Home card shows this many cameras. */
 const HOME_CAMERAS = 4;
 /** Home Assistant's camera states the catalog words, each with its key; any other state is shown capitalised. */
@@ -34,6 +32,8 @@ export interface SecurityModelDeps {
   now: number;
   t: Translate;
   fmt: Formatters;
+  /** The percent a battery is low at, or under (`devices.battery_low`, one threshold for the house). */
+  batteryLow: number;
 }
 
 export interface CameraTile {
@@ -171,7 +171,7 @@ function sensorRow(sensor: SensorInputs, deps: SecurityModelDeps): SensorRow {
   };
   if (!sensor.available) return {...base, tone: 'off', status: false, main: t('security.offline'), sub: ''};
   const low =
-    sensor.battery !== null && sensor.battery < BATTERY_LOW
+    sensor.battery !== null && sensor.battery <= deps.batteryLow
       ? t('security.batteryLow', {n: String(Math.round(sensor.battery))})
       : '';
   const ago = t('security.ago', fmt.ago(sensor.since, now));
