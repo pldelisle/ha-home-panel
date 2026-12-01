@@ -210,4 +210,53 @@ describe('SystemDataController', () => {
     await Promise.resolve();
     expect(controller.settled).toBe(true);
   });
+
+  test('a reply equal to what is held changes nothing but settles; a later equal reply does not tell the host again', async () => {
+    const {controller, reads, host} = setup();
+    controller.hostConnected();
+    reads[0].resolve(null);
+    await Promise.resolve();
+    expect(controller.settled).toBe(true);
+    expect(controller.value).toBeNull();
+    expect(host.requestUpdate).toHaveBeenCalledTimes(1);
+    host.active = true; // shown now: read again
+    controller.hostUpdate();
+    reads[1].resolve(null);
+    await Promise.resolve();
+    expect(host.requestUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  test('a failed read after the first reply, and a failure that the host leaving overtook, change nothing', async () => {
+    const {controller, reads, host} = setup();
+    controller.hostConnected();
+    reads[0].resolve({light_order: ['a']});
+    await Promise.resolve();
+    host.active = true;
+    controller.hostUpdate();
+    reads[1].reject(new Error('no connection'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(controller.value).toEqual({light_order: ['a']});
+    const other = setup();
+    other.controller.hostConnected();
+    other.controller.hostDisconnected(); // its read is now older than the host's life
+    other.reads[0].reject(new Error('late'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(other.controller.settled).toBe(false);
+  });
+
+  test('a failed fresh read after a newer save leaves the newer value', async () => {
+    const {controller, reads} = setup(null);
+    const first = controller.set({light_order: ['a']});
+    first.catch(() => {});
+    await Promise.resolve();
+    const second = controller.set({light_order: ['b']});
+    await Promise.resolve();
+    reads[0].reject(new Error('no connection'));
+    reads[1].resolve(null);
+    await second;
+    await expect(first).rejects.toThrow('no connection');
+    expect(controller.value).toEqual({light_order: ['b']});
+  });
 });
