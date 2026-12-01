@@ -1,0 +1,15 @@
+/*
+ * <hp-timer-sheet>'s own rules: its host, which takes no room (the sheet is fixed to the screen), and the time left, set large above the buttons.
+ * The rules it shares with the other devices' are in sheet.css.
+ */
+:host {
+  display: contents;
+}
+.dleft {
+  margin: 4px 2px 18px;
+  color: var(--fg);
+  font-size: calc(44px * var(--tx));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
