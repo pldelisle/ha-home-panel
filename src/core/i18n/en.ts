@@ -1734,6 +1734,22 @@ export const en = {
   'devices.vacuum.action.returnHome': 'Return to the dock',
   'devices.vacuum.action.locate': 'Locate',
   'devices.vacuum.fanSpeed': 'Suction',
+  'devices.calendar.kind': 'Calendar',
+  'devices.calendar.today': 'Today',
+  'devices.calendar.tomorrow': 'Tomorrow',
+  'devices.calendar.none': 'No events',
+  'devices.calendar.more': '{n, plural, one {# more} other {# more}}',
+  'devices.calendar.hint': 'Opens the agenda',
+  'devices.calendar.allDay': 'All day',
+  'devices.calendar.from': 'From {time}',
+  'devices.calendar.until': 'Until {time}',
+  'devices.calendar.range': '{start} – {end}',
+  'devices.calendar.dayOf': 'Day {i} of {n}',
+  'devices.calendar.untitled': 'No title',
+  'devices.calendar.week': '{from} – {to}',
+  'devices.calendar.loading': 'Loading…',
+  'devices.calendar.failed': 'This calendar could not be read',
+  'devices.calendar.empty': 'Nothing planned this week',
 } as const;
 
 /** Every message key; a key exists when it is written in `en`. */

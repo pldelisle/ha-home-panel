@@ -319,6 +319,13 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'devices.vacuum', 'hp-vacuum-sheet hp-sheet .sheet');
     });
 
+    test('the calendar’s agenda has no serious or critical finding', async ({house}) => {
+      await house.tab('home');
+      await house.root().locator('hp-calendar-tile hp-device-tile button.tap').click();
+      await expect(house.root().locator('hp-calendar-sheet .cevent').first()).toBeVisible();
+      await scanDialog(house, 'devices.calendar', 'hp-calendar-sheet hp-sheet .sheet');
+    });
+
     test.describe('with charging sessions', () => {
       test.use({
         houseOpts: {

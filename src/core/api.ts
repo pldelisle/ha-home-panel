@@ -4,6 +4,7 @@
 // Time fields become milliseconds and shapes are typed at the edge; field names stay the wire's (item_id, light_order).
 // Must not: let a caller parse a wire shape, cache, retry or batch, touch the DOM, or be bypassed (ESLint forbids callWS).
 import type {
+  AgendaEvent,
   AiTaskStructure,
   AutomationConfig,
   ForecastEntry,
@@ -97,6 +98,12 @@ export interface PanelApi {
   /** The returned function unsubscribes. */
   subscribeForecast(entityId: string, type: ForecastType, cb: (forecast: ForecastEntry[]) => void): Promise<() => void>;
   /**
+   * The events of one calendar that end after `start` and begin before `end`, by start: asked once, the way a calendar card asks, by opening the
+   * calendar's event subscription, taking its first message and closing it again, so no subscription outlives the answer. A calendar that cannot be
+   * read rejects; a reply of a config that was replaced meanwhile is dropped as a StaleReply.
+   */
+  calendarEvents(entityId: string, start: Date, end: Date, options?: ReadOptions): Promise<AgendaEvent[]>;
+  /**
    * Asks the AI Task entity for data of the given structure and returns the reply's data as it came, unparsed: reading it is
    * the feature's. No retry, no cache, no timeout: the caller's is its signal.
    */
@@ -139,8 +146,25 @@ interface WireFullPoint {
   last_changed: number | string;
 }
 type WireHistory = Record<string, (WireMinimalPoint | WireFullPoint)[]>;
+/** An event as `calendar/event/subscribe` sends it: an all-day event's dates are `2026-12-02`, a timed one's are ISO instants. */
+interface WireCalendarEvent {
+  summary?: string | null;
+  start: string;
+  end: string;
+  location?: string | null;
+  uid?: string | null;
+}
 
 const toMs = (v: number | string): number => (typeof v === 'number' ? v : Date.parse(v));
+
+const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+function readCalendarEvent(row: WireCalendarEvent): AgendaEvent {
+  const base = {uid: row.uid || null, summary: row.summary || '', location: row.location || null};
+  return DAY_KEY.test(row.start)
+    ? {...base, allDay: true, startDay: row.start, endDay: DAY_KEY.test(row.end) ? row.end : row.start}
+    : {...base, allDay: false, start: Date.parse(row.start), end: Date.parse(row.end || row.start)};
+}
 
 function readHistoryPoint(row: WireMinimalPoint | WireFullPoint): HistoryPoint {
   if ('s' in row) {
@@ -276,6 +300,31 @@ export function createApi(store: PanelStore): PanelApi {
         forecast_type: type,
         entity_id: entityId,
       });
+    },
+
+    async calendarEvents(entityId, start, end, {stale = true} = {}) {
+      const {connection} = connected();
+      if (!connection) throw new Error('Home Assistant has no live connection yet');
+      const generation = store.generation;
+      // the first message is the answer, and the subscription is let go of whatever comes of it: a later message (a calendar that changed) is not heard
+      let heard!: (message: Wire<{events?: WireCalendarEvent[]}>) => void;
+      const first = new Promise<Wire<{events?: WireCalendarEvent[]}>>(resolve => {
+        heard = resolve;
+      });
+      const unsubscribe = await connection.subscribeMessage<Wire<{events?: WireCalendarEvent[]}>>(heard, {
+        type: 'calendar/event/subscribe',
+        entity_id: entityId,
+        start: start.toISOString(),
+        end: end.toISOString(),
+      });
+      try {
+        const message = await first;
+        dropIfStale(generation, stale);
+        return (message?.events ?? []).map(readCalendarEvent);
+      } finally {
+        // a connection that is gone has nothing to let go of
+        void Promise.resolve(unsubscribe()).catch(() => undefined);
+      }
     },
 
     async generateData(entityId, instructions, structure, {signal, taskName = DEFAULT_TASK_NAME, stale = true} = {}) {
