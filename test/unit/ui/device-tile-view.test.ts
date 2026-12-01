@@ -125,6 +125,7 @@ describe('the tone and the wash', () => {
       'neutral',
       'light',
       'heat',
+      'cool',
       'energy',
       'security',
       'car',
@@ -177,9 +178,9 @@ describe('the badge and the object', () => {
 });
 
 describe('the object set', () => {
-  test('is the nineteen kinds of spec 30, each named in both languages', () => {
-    expect(OBJECT_KEYS).toHaveLength(19);
-    expect(new Set(OBJECT_KEYS).size).toBe(19);
+  test('is the twenty-one kinds of spec 30 and its heating tiles, each named in both languages', () => {
+    expect(OBJECT_KEYS).toHaveLength(21);
+    expect(new Set(OBJECT_KEYS).size).toBe(21);
     for (const key of OBJECT_KEYS) {
       expect(en, key).toHaveProperty([kindMessage(key)]);
       expect(fr[kindMessage(key)], key).toBeTruthy();

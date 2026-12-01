@@ -823,6 +823,7 @@
   --tile-wash-bad: rgba(210, 70, 70, 0.4);
   --tile-glow-light: #f5aa3c;
   --tile-glow-heat: #e0643a;
+  --tile-glow-cool: #3c82dc;
   --tile-glow-ok: #3ca064;
   --tile-glow-warn: #e6783c;
   --tile-glow-car: #1e9678;
@@ -842,6 +843,9 @@
   --o-off: #c9c1b4;
 }
 .app[data-theme='dark'] {
+  /* cooling's blue, a step lighter on a dark surface so the air lines and the digits keep their contrast; the other tones read the same in both */
+  --tile-wash-cool: rgba(90, 155, 240, 0.34);
+  --tile-glow-cool: #5c9ee8;
   --o-hi: #dfe3ef;
   --o-1: #b7bdd0;
   --o-2: #8f95ab;

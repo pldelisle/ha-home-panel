@@ -82,6 +82,30 @@ describe('the recorded house', () => {
 describe('a room', () => {
   const sub = (states: ReturnType<typeof entity>[]) => itemsOf(houseOf([], states), 'en', ROOMS)[1];
 
+  test('a room says whether its thermostat drives a central system, which the house and the heat pump do not', () => {
+    expect(sub([thermostat('den', 'heat', {hvac_modes: ['off', 'heat', 'cool']})]).central).toBe(true);
+    expect(sub([thermostat('den', 'heat', {hvac_modes: ['off', 'heat']})]).central).toBe(false);
+    const all = itemsOf(houseOf([], [thermostat('den', 'heat', {hvac_modes: ['heat', 'cool']})]), 'en', PUMP);
+    expect(all.map(({id, central}) => [id, central])).toEqual([
+      ['house', undefined],
+      ['den', true],
+      ['hp', undefined],
+    ]);
+  });
+
+  test('a room that drives a central system says when it is set to cool and when it cools; a heater of the room never does', () => {
+    const both = (attributes: Record<string, unknown>, state = 'cool') => {
+      const {cool, cooling} = sub([thermostat('den', state, attributes)]);
+      return [cool, cooling];
+    };
+    const central = {hvac_modes: ['off', 'heat', 'cool']};
+    expect(both({...central, hvac_action: 'cooling'})).toEqual([true, true]);
+    expect(both({...central, hvac_action: 'idle'})).toEqual([true, undefined]);
+    expect(both(central)).toEqual([true, undefined]);
+    expect(both({...central, hvac_action: 'heating'}, 'heat')).toEqual([undefined, undefined]);
+    expect(both({hvac_action: 'cooling'})).toEqual([undefined, undefined]);
+  });
+
   test('holding the setpoint, off at the frost guard or with none, unavailable, and heating by the thermostat or by its power', () => {
     expect(sub([thermostat('den', 'heat', {temperature: 20.5})])).toMatchObject({
       sub: 'Holding 20.5°',
@@ -156,6 +180,18 @@ describe('the heat pump', () => {
       active: false,
     });
     expect(item()).toMatchObject({sub: 'Not found', value: 'No reading', tone: 'bad', active: false});
+  });
+
+  test('it is on the cooling side in cool mode, idle or not, or whenever its action says cooling, and cools now only when the action says so', () => {
+    const both = (unit: Parameters<typeof item>[0]) => [item(unit)?.cool, item(unit)?.cooling];
+    expect(both(pump('cool', {hvac_action: 'cooling'}))).toEqual([true, true]);
+    expect(both(pump('dry', {hvac_action: 'cooling'}))).toEqual([true, true]);
+    expect(both(pump('cool', {hvac_action: 'idle'}))).toEqual([true, undefined]);
+    expect(both(pump('cool', {}))).toEqual([true, undefined]);
+    expect(both(pump('heat', {hvac_action: 'heating'}))).toEqual([undefined, undefined]);
+    expect(both(pump('heat', {hvac_action: 'idle'}))).toEqual([undefined, undefined]);
+    expect(both(pump('off', {}))).toEqual([undefined, undefined]);
+    expect(both(pump('unavailable', {hvac_action: 'cooling'}))).toEqual([undefined, undefined]);
   });
 
   test('a unit with no maker is "Heat pump" in the sub, Fujitsu through FGLair, and its heating lights the house', () => {
