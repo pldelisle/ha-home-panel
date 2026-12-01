@@ -1,8 +1,10 @@
 // A controller that lets a phone's sheet be dragged down by its grabber or its header to close, as iOS sheets are.
 // Pattern: Lit reactive controller (Lit docs, Reactive Controllers) that keeps the drag outside the render, so a drag
-// redraws nothing and moves the panel with a transform; the element binds its four handlers in its template.
-// Must not: render, decide whether the screen is a phone (the host says), or close the sheet itself: it asks.
+// redraws nothing and moves the panel with a transform; the element binds its four handlers in its template. What a release does is
+// three pure functions of the distance, the height and the speed (`onRelease`), tested without a DOM; the panel's own transition (sheet.css) is the settle and the slide off.
+// Must not: render, decide whether the screen is a phone (the host says), close the sheet itself (it asks), or hold a duration or an easing (the stylesheet's transition does).
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
+import {haptic} from '../haptics.ts';
 
 export interface SwipeToCloseOptions {
   /** Whether a drag may start now: only on the phone's shape. */
@@ -13,22 +15,33 @@ export interface SwipeToCloseOptions {
   handle: string;
 }
 
+/** Where the finger was and when, one sample for each pointer move. */
+export interface Sample {
+  y: number;
+  t: number;
+}
+
 interface Drag {
   panel: HTMLElement;
   y: number;
-  at: number;
   id: number;
-  /** Past the first few pixels: the panel follows the finger. */
+  /** Past the dead zone: the panel follows the finger. */
   moving: boolean;
+  /** The pointer's last moves, for the speed it lets go at. */
+  samples: Sample[];
+  /** The panel is past the point where letting go would close it: a light tick when that changes. */
+  past: boolean;
 }
 
 // A drag under this many pixels is a tap; past it the panel follows the finger.
-const START_PX = 6;
-// Far enough to close, or a quick flick that has gone a little way (pixels per millisecond).
-const CLOSE_PX = 80;
-const FLICK_PX = 24;
-const FLICK_SPEED = 0.5;
-// How long the slide off lasts before the sheet is asked to close: the design's press duration (`--motion-press-ms`, 120 ms; the spatial-fast spring under Material), this when it has none.
+export const DEAD_ZONE_PX = 6;
+// It closes when dragged past this share of its height, or when the speed it is let go at carries it there (pixels per millisecond, projected this long).
+export const CLOSE_SHARE = 0.4;
+export const CLOSE_SPEED = 0.5;
+export const PROJECT_MS = 200;
+// The speed is read from the samples of this long before the release.
+export const SPEED_WINDOW_MS = 100;
+// How long the slide off lasts before the sheet is asked to close, when the panel names no transition of its own.
 const SLIDE_MS = 180;
 
 /** A custom property's time (`347ms`, `0.2s`) in milliseconds; `fallback` when it is empty or not a time. */
@@ -36,6 +49,41 @@ export function cssMs(value: string, fallback: number): number {
   const time = /^\s*(-?\d*\.?\d+)(ms|s)\s*$/.exec(value);
   return time ? Number(time[1]) * (time[2] === 's' ? 1000 : 1) : fallback;
 }
+
+/**
+ * How fast the finger was going down when it let go, in pixels per millisecond: the speed of each stretch between the samples of the last `SPEED_WINDOW_MS`,
+ * the later ones counting for more (weighted by how recent they are). Zero when the finger had been still for that long, or there are too few samples.
+ */
+export function releaseSpeed(samples: readonly Sample[], now: number): number {
+  const last = samples.at(-1);
+  if (!last || now - last.t >= SPEED_WINDOW_MS) return 0;
+  const from = last.t - SPEED_WINDOW_MS;
+  const recent = samples.filter(s => s.t >= from);
+  let sum = 0;
+  let weights = 0;
+  for (let i = 1; i < recent.length; i++) {
+    const a = recent[i - 1];
+    const b = recent[i];
+    if (b.t <= a.t) continue;
+    const weight = b.t - from;
+    sum += ((b.y - a.y) / (b.t - a.t)) * weight;
+    weights += weight;
+  }
+  return weights > 0 ? sum / weights : 0;
+}
+
+/** Whether the panel, dragged down `dy` pixels, is past the point where letting go would close it (its position alone). */
+export function pastClosePoint(dy: number, height: number): boolean {
+  return height > 0 && dy > height * CLOSE_SHARE;
+}
+
+/** What a release does: closes when the speed is above `CLOSE_SPEED`, or the position the speed carries it to in `PROJECT_MS` is past the close point; else settles back. */
+export function onRelease(dy: number, height: number, speed: number): 'close' | 'settle' {
+  if (dy <= 0 || height <= 0) return 'settle';
+  if (speed > CLOSE_SPEED) return 'close';
+  return pastClosePoint(dy + Math.max(0, speed) * PROJECT_MS, height) ? 'close' : 'settle';
+}
+
 // A press on a control is the control's: capturing the pointer for a drag would send its click to the panel.
 const CONTROL = 'button, a[href], input, select, textarea, [role="tab"]';
 
@@ -58,7 +106,14 @@ export class SwipeToClose implements ReactiveController {
   readonly onPointerDown = (e: PointerEvent): void => {
     const panel = e.currentTarget as HTMLElement;
     if (!this.options.enabled() || e.button || !this.startsOnHandle(e, panel)) return;
-    this.drag = {panel, y: e.clientY, at: Date.now(), id: e.pointerId, moving: false};
+    this.drag = {
+      panel,
+      y: e.clientY,
+      id: e.pointerId,
+      moving: false,
+      samples: [{y: e.clientY, t: performance.now()}],
+      past: false,
+    };
     try {
       panel.setPointerCapture(e.pointerId);
     } catch {
@@ -78,27 +133,33 @@ export class SwipeToClose implements ReactiveController {
     const d = this.drag;
     if (!d || e.pointerId !== d.id) return;
     const dy = e.clientY - d.y;
+    d.samples.push({y: e.clientY, t: performance.now()});
     if (!d.moving) {
-      if (dy <= START_PX) return;
+      if (dy <= DEAD_ZONE_PX) return;
       d.moving = true;
       d.panel.classList.add('dragging');
     }
     d.panel.style.transform = `translateY(${Math.max(0, dy)}px)`;
+    const past = pastClosePoint(dy, d.panel.offsetHeight);
+    if (past !== d.past) {
+      d.past = past;
+      haptic('light');
+    }
   };
 
   readonly onPointerEnd = (e: PointerEvent): void => {
     const d = this.drag;
     if (!d || e.pointerId !== d.id) return;
     const dy = e.clientY - d.y;
-    const fast = dy / Math.max(1, Date.now() - d.at) > FLICK_SPEED;
     this.drag = null;
     d.panel.classList.remove('dragging');
-    if (!(d.moving && (dy > CLOSE_PX || (fast && dy > FLICK_PX)))) {
-      d.panel.style.transform = '';
+    const height = d.panel.offsetHeight;
+    if (!d.moving || onRelease(dy, height, releaseSpeed(d.samples, performance.now())) === 'settle') {
+      d.panel.style.transform = ''; // the panel's own transition takes it back
       return;
     }
-    d.panel.style.transform = `translateY(${d.panel.offsetHeight}px)`;
-    const slide = cssMs(getComputedStyle(d.panel).getPropertyValue('--motion-press-ms'), SLIDE_MS);
+    d.panel.style.transform = `translateY(${height}px)`;
+    const slide = cssMs(getComputedStyle(d.panel).transitionDuration.split(',')[0] ?? '', SLIDE_MS);
     this.slide = setTimeout(() => {
       d.panel.style.transform = '';
       this.options.close();
