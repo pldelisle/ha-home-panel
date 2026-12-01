@@ -559,7 +559,9 @@
 /* the glass material (the rules that use it are in glass.css) */
 .app {
   --g-fill: rgba(255, 255, 255, calc(0.08 * var(--g-m, 1)));
-  --g-dense: rgba(255, 255, 255, calc(0.78 * var(--g-m, 1)));
+  /* a sheet's, popup's, dialog's and toast's panel: this thick at the least (the transparency setting makes it denser, never thinner: a panel that carries text has the contrast of what is behind it) */
+  --g-dense-a: 0.78;
+  --g-dense: rgba(255, 255, 255, max(var(--g-dense-a), calc(var(--g-dense-a) * var(--g-m, 1))));
   --g-ring: rgba(255, 255, 255, 0.3);
   --g-hi: rgba(255, 255, 255, 0.7);
   --g-glow: rgba(255, 255, 255, 0.3);
@@ -586,7 +588,8 @@
 }
 .app[data-theme='dark'] {
   --g-fill: rgba(255, 255, 255, calc(0.05 * var(--g-m, 1)));
-  --g-dense: rgba(20, 20, 24, calc(0.78 * var(--g-m, 1)));
+  --g-dense-a: 0.68;
+  --g-dense: rgba(20, 20, 24, max(var(--g-dense-a), calc(var(--g-dense-a) * var(--g-m, 1))));
   --g-ring: rgba(255, 255, 255, 0.12);
   --g-hi: rgba(255, 255, 255, 0.35);
   --g-glow: rgba(255, 255, 255, 0.08);

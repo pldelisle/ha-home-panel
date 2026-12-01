@@ -19,9 +19,13 @@
   --hp-wash: 100%;
 }
 /* the sheet's secondary text (a row's small line, the value at its end) steps toward the first text colour while the panel is washed: over the darkest picture the panel is a mid grey
-   with the room's colour on it, and the plain secondary colour reaches 3.2:1 there. Same step as the Car's charging card. */
+   with the room's colour on it, and the plain secondary colour reaches 3.2:1 there. Same step as the Car's charging card. The step is computed on the sheet (one level up) and read by
+   the panel: a custom property that names itself computes to nothing. */
+.app.gl #sh-light {
+  --lsheet-ink2: color-mix(in srgb, var(--fg) 80%, var(--fg2));
+}
 .app.gl #sh-light > .panel.on {
-  --fg2: color-mix(in srgb, var(--fg) 80%, var(--fg2));
+  --fg2: var(--lsheet-ink2);
 }
 /* the sheet: narrow on a tablet; power on the left of the title, Done on the right (changes apply as you go) */
 .app:not(.cp) #sh-light > .panel {

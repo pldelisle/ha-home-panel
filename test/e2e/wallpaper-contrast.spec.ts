@@ -18,6 +18,18 @@ import {openSettings, openSubmenu} from './settings-controls';
 
 const PICTURES = {lightest: '/wallpapers/lightest.svg', darkest: '/wallpapers/darkest.svg'};
 const BLURS = ['live', 'light', 'off'] as const;
+/**
+ * The settings every picture and theme is read under: each Blur, and the transparency slider at both ends under Live and Light (0 makes the glass 1.8 times denser, 100 five times thinner than
+ * the middle, `--g-m`): the panels that carry text (sheets, popups) keep their thickness at the thin end. The panes themselves are read under the Blur choices alone: the slider is the sheets'.
+ */
+const SETTINGS: {blur: (typeof BLURS)[number]; glassT?: 0 | 100}[] = [
+  {blur: 'live'},
+  {blur: 'light'},
+  {blur: 'off'},
+  {blur: 'live', glassT: 0},
+  {blur: 'live', glassT: 100},
+  {blur: 'light', glassT: 100},
+];
 const THEMES = ['light', 'dark'] as const;
 
 /** one text that is on screen: where, in which colour, how large, and its words */
@@ -259,60 +271,68 @@ const openFromMore = async (house: House, tab: string) => {
 };
 
 /** the blur setting, kept as the Glass submenu keeps it; the page is loaded again so that the whole frame starts from it */
-const setBlur = async (house: House, blur: (typeof BLURS)[number]) => {
-  await house.page.evaluate(b => localStorage.setItem('home-panel-blur', b), blur);
+const setBlur = async (house: House, blur: (typeof BLURS)[number], glassT?: number) => {
+  await house.page.evaluate(
+    ([b, t]) => {
+      localStorage.setItem('home-panel-blur', b);
+      if (t !== undefined) localStorage.setItem('home-panel-glass-t', String(t));
+    },
+    [blur, glassT] as const,
+  );
   await house.page.reload();
   const app = house.root().locator('.app');
   await expect(app).toHaveAttribute('data-blur', blur);
+  if (glassT !== undefined) await expect(app).toHaveCSS('--g-m', glassT === 0 ? '1.800' : '0.200');
   await expect(app).toHaveAttribute('data-house', '');
   if (blur === 'light') await expect(app).toHaveCSS('--hp-frost-img', /^url\("blob:/);
 };
 
 for (const [wallpaper, picture] of Object.entries(PICTURES))
   for (const theme of THEMES)
-    for (const blur of BLURS)
-      test.describe(`over the ${wallpaper} wallpaper, in ${theme}, with ${blur} blur`, () => {
+    for (const {blur, glassT} of SETTINGS)
+      test.describe(`over the ${wallpaper} wallpaper, in ${theme}, with ${blur} blur${glassT === undefined ? '' : ` and the transparency at ${glassT}`}`, () => {
         test.use({houseOpts: {cfg: {...FULL_CFG, house_image: picture}, time: AFTERNOON, theme, frozen: true}});
 
-        test('every pane holds 4.5:1 for text and 3:1 for a large figure', async ({house}) => {
-          await setBlur(house, blur);
-          const failing: Record<string, unknown> = {};
-          const check = async (tab: string) => {
-            const bad = await measurePane(house, tab);
-            if (bad.length) failing[tab] = bad;
-          };
-          const opened = await eachShownTab(house, check);
-          // a phone's bar holds four tabs: the others are More's
-          if (isPhone(house)) {
-            await house.root().locator('#moretab').click();
-            const held = await house
-              .root()
-              .locator('#morelist hp-stat-tile')
-              .evaluateAll(l => l.map(e => e.getAttribute('key')!));
-            await house.page.keyboard.press('Escape');
-            expect(held.length, 'More lists the other panes').toBe(6);
-            for (const tab of held) {
-              await openFromMore(house, tab);
-              // the flows of the Automations pane are drawn after the pane is
-              if (tab === 'auto')
-                await expect(house.root().locator('#pane-auto .augraph:not([data-drawn])')).toHaveCount(0, {
-                  timeout: 10_000,
-                });
-              await check(tab);
-              opened.push(tab);
+        if (glassT === undefined)
+          test('every pane holds 4.5:1 for text and 3:1 for a large figure', async ({house}) => {
+            await setBlur(house, blur, glassT);
+            const failing: Record<string, unknown> = {};
+            const check = async (tab: string) => {
+              const bad = await measurePane(house, tab);
+              if (bad.length) failing[tab] = bad;
+            };
+            const opened = await eachShownTab(house, check);
+            // a phone's bar holds four tabs: the others are More's
+            if (isPhone(house)) {
+              await house.root().locator('#moretab').click();
+              const held = await house
+                .root()
+                .locator('#morelist hp-stat-tile')
+                .evaluateAll(l => l.map(e => e.getAttribute('key')!));
+              await house.page.keyboard.press('Escape');
+              expect(held.length, 'More lists the other panes').toBe(6);
+              for (const tab of held) {
+                await openFromMore(house, tab);
+                // the flows of the Automations pane are drawn after the pane is
+                if (tab === 'auto')
+                  await expect(house.root().locator('#pane-auto .augraph:not([data-drawn])')).toHaveCount(0, {
+                    timeout: 10_000,
+                  });
+                await check(tab);
+                opened.push(tab);
+              }
             }
-          }
-          expect(opened.length, 'every pane of the screen was visited').toBe(
-            isPhone(house) ? PHONE_TABS.length + 6 : 10,
-          );
-          // a room's own view: its picture and readings under the veil, then its tiles
-          await openRoom(house, 'living_room');
-          await check('room');
-          expect(failing, 'texts under their contrast, by pane').toEqual({});
-        });
+            expect(opened.length, 'every pane of the screen was visited').toBe(
+              isPhone(house) ? PHONE_TABS.length + 6 : 10,
+            );
+            // a room's own view: its picture and readings under the veil, then its tiles
+            await openRoom(house, 'living_room');
+            await check('room');
+            expect(failing, 'texts under their contrast, by pane').toEqual({});
+          });
 
         test('the sheets, the popup and the idle clock hold 4.5:1 too', async ({house}) => {
-          await setBlur(house, blur);
+          await setBlur(house, blur, glassT);
           const failing: Record<string, unknown> = {};
           const check = async (what: string, scope: string) => {
             const bad = await measureOver(house, scope);
@@ -348,9 +368,9 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
           expect(failing, 'texts under their contrast, by sheet').toEqual({});
         });
 
-        // the sheets the device tiles open (spec 31) and the Status popup: each is a panel of the navigation layer, its texts alone are measured
+        // the sheets the device tiles open (spec 31), the lock, camera and history sheets and the Status popup: each is a panel of the navigation layer, its texts alone are measured
         test('the device sheets and the Status popup hold 4.5:1 too', async ({house}) => {
-          await setBlur(house, blur);
+          await setBlur(house, blur, glassT);
           const failing: Record<string, unknown> = {};
           const root = house.root();
           // measures what is open, closes it with Escape and waits until it is gone (`gone` is what to wait for: the sheet's panel, unless the scope is itself the popup)
@@ -365,7 +385,65 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
             await openRoom(house, area);
             await root.locator(`#pane-room ${tag} hp-device-tile[data-entity="${entity}"] button.${button}`).click();
           };
+          // a section's tab, as the screen offers it (a phone's bar, or More)
+          const toTab = async (tab: string) => {
+            if (isPhone(house) && !PHONE_TABS.includes(tab)) await openFromMore(house, tab);
+            else await house.tab(tab);
+          };
+          // the test house has no camera: Home Assistant adds one the way it adds any entity
+          await house.setState('camera.porch', {
+            state: 'idle',
+            attributes: {friendly_name: 'Porch', attribution: 'UniFi Protect', access_token: 'x'},
+          });
           const sheets: [string, string, () => Promise<void>][] = [
+            [
+              'a lock',
+              'hp-lock-sheet',
+              async () => {
+                await toTab('cams');
+                await root
+                  .locator('#pane-cams hp-lock-tiles hp-device-tile[data-entity="lock.front_door"] button.details')
+                  .click();
+              },
+            ],
+            [
+              'a camera',
+              'hp-camera-sheet',
+              async () => {
+                await toTab('cams');
+                await root.locator('hp-camera-card button.cam').first().click();
+              },
+            ],
+            [
+              'a door history',
+              'hp-sensor-history',
+              async () => {
+                await toTab('cams');
+                await root
+                  .locator('#pane-cams hp-sensor-card')
+                  .getByRole('button', {name: /^Front door/})
+                  .click();
+                await expect(root.locator('hp-sensor-history .sevents li').first()).toBeVisible();
+              },
+            ],
+            [
+              'a weather history',
+              'hp-weather-history',
+              async () => {
+                await toTab('weather');
+                await root.locator('#pane-weather button[data-wx="wind"]').click();
+                await expect(root.locator('hp-weather-history hp-chart .apexcharts-canvas')).toBeVisible();
+              },
+            ],
+            [
+              'an air history',
+              'hp-air-history',
+              async () => {
+                await toTab('air');
+                await root.locator('#pane-air hp-air-room').getByRole('button', {name: /^CO₂/}).first().click();
+                await expect(root.locator('hp-air-history hp-chart .apexcharts-canvas')).toBeVisible();
+              },
+            ],
             ['a cover', 'hp-cover-sheet', () => fromRoom('garage', 'hp-cover-tiles', 'cover.garage_door', 'details')],
             ['a fan', 'hp-fan-sheet', () => fromRoom('bedroom', 'hp-fan-tiles', 'fan.bedroom_ceiling_fan', 'details')],
             ['a vacuum', 'hp-vacuum-sheet', () => fromRoom('office', 'hp-vacuum-tiles', 'vacuum.office_vacuum', 'tap')],
