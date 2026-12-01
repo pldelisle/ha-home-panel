@@ -1,7 +1,7 @@
 // devicesFeature: the descriptor of the Devices subject (spec 31): today a room part (a room's blinds and the other covers no subject places,
-// its plugs and helpers, its fans, its vacuums, its humidifiers, its water heaters, its valves, its timers, the sensors pinned to it), the device sheets it draws over the screen (the agenda's is asked for by Home's calendar tile) and the Home part (`<hp-devices-home>`: the calendar tile, the to-do lists' tiles and the pinned sensors); its tab, its pane and the hide and show options are ticket B16.
-// Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data. `available` is false, so the shell draws no tab, no
-// bar button and no More row; `room.shown` keeps its rooms anyway (the room part's own answer, src/ui/feature.ts).
+// its plugs and helpers, its fans, its vacuums, its humidifiers, its water heaters, its valves, its timers, the sensors pinned to it), the device sheets it draws over the screen (the agenda's is asked for by Home's calendar tile) and the Home part (`<hp-devices-home>`: the calendar tile, the to-do lists' tiles and the pinned sensors); its tab and its pane (every counted entity by room, then by kind, with a group for the devices with no room), which `devices.hide` and `devices.show` shape through the one rule of what counts (spec 31, B16).
+// Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data. `available` is true only while some device has no other home (no area, so no
+// room view shows it): otherwise the shell draws no tab, no dock button and no More row, and the bare house never has one; `room.shown` keeps its rooms anyway (src/ui/feature.ts).
 // Must not: draw or hold state, import another feature, or read an entity other than through the device layer.
 import {html} from 'lit';
 import {
@@ -16,7 +16,7 @@ import {
   VALVE_SHEET,
   WATER_HEATER_SHEET,
 } from './sheets.ts';
-import {devicesAreas} from './inputs.ts';
+import {devicesAreas, devicesHomeless} from './inputs.ts';
 import './devices-pane.ts'; // defines <hp-devices-pane>
 import './devices-home.ts'; // defines <hp-devices-home>, which Home's pane places
 import './devices-room.ts'; // defines <hp-devices-room>
@@ -31,8 +31,8 @@ export const devicesFeature: FeatureDescriptor = {
   icon: 'gear',
   color: 'var(--m-blue)',
   phoneBar: false,
-  // no tab until B16: the pane is in the page only to draw its sheets over another tab or a room
-  available: () => false,
+  // a tab only for a house with a device no room shows; the pane is in the page anyway, to draw its sheets over another tab or a room
+  available: ({store}) => devicesHomeless(store),
   overSheets: [
     COVER_SHEET,
     FAN_SHEET,

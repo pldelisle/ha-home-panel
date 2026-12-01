@@ -86,7 +86,10 @@ panel_custom:
       names:
         Lampe du salon: {en: Living room lamp}
         light.kitchen_island: {en: Island, fr: Îlot}
-      # the device tiles: `hide` leaves entities out (ids or globs with *), `show` brings in ones the default rule leaves out.
+      # the device tiles: `hide` leaves entities out of every room, Home, Security and the Devices tab (ids or globs with *, `fan.*` for every fan);
+      # `show` brings in ones the default rule leaves out (a helper with no area, a configuration entity) and wins over `hide`, never over an entity
+      # another part of the panel shows (the charger's switch, the car's lock). The Devices tab lists every device by room, then by kind, and
+      # shows only while a device has no area; en français, `hide` retire un appareil de toutes les vues et `show` en ajoute un que les règles laissent de côté.
       # battery_low (1 to 99, default 20): a battery at or under this percent shows Home's battery tile; the door tiles and the Status check use it too.
       # devices:
       #   hide: [switch.*_led, fan.attic]

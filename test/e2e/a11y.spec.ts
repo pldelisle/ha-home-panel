@@ -235,6 +235,17 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'security.camera', 'hp-camera-sheet hp-sheet .sheet');
     });
 
+    // the Devices tab shows only for a device with no other home: the test house has none, so a plug and a lock with no area arrive as Home Assistant adds them
+    test('the Devices tab, with its group for the devices with no room, has no serious or critical finding', async ({
+      house,
+    }) => {
+      await house.setState('switch.shed_plug', {state: 'on', attributes: {friendly_name: 'Shed plug'}});
+      await house.setState('lock.shed_lock', {state: 'locked', attributes: {friendly_name: 'Shed lock'}});
+      await openTab(house, 'devices');
+      await expect(house.root().locator('#pane-devices hp-devices-pane section.room')).not.toHaveCount(0);
+      await scanTab(house, 'devices');
+    });
+
     test('the Climate detail sheet has no serious or critical finding', async ({house}) => {
       phoneOnly(); // on a tablet the detail is the Climate tab, which every shown tab covers
       await house.tab('home');
