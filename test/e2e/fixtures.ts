@@ -33,7 +33,8 @@ declare global {
       /**
        * the next `callService` whose `domain.service` contains the pattern (`'media_player.turn_on'`, `'light.'`) rejects once with
        * `{code: 'unknown_error', message: 'the service call failed on purpose'}`, as Home Assistant's socket does; the rejected call is
-       * not recorded in `House.calls`, and the call after it works again (null: cancels a pattern that has not matched yet)
+       * not recorded in `House.calls`, and the call after it works again (null: cancels a pattern that has not matched yet); `'set_system_data'`
+       * refuses the next write of the system data instead (it is listed in `House.ws`, and nothing is stored)
        */
       failNext(pattern: string | null): void;
       /** the messages of this `type` the panel has sent with `callWS` */

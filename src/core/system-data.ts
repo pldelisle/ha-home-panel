@@ -6,6 +6,9 @@ import {is, size, string, type, type Infer} from 'superstruct';
 import type {PanelSystemData} from './ha.ts';
 import {pickSaved, type Item, type LayoutClass, type PageId, type SavedLayout} from './layout.ts';
 
+/** The frontend system data's key that holds the panel's value, for every screen of the house (ADR 0046): the order and links of Lights, the layouts, the dock and the pages. */
+export const SYSTEM_DATA_KEY = 'home_panel';
+
 const CLASSES: readonly LayoutClass[] = ['phone', 'tablet', 'wide'];
 
 /** How many custom pages the house can have, and how long a page's name can be. */

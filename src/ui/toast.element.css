@@ -9,7 +9,7 @@
 .toast {
   position: fixed;
   left: 50%;
-  bottom: max(20px, env(safe-area-inset-bottom, 0px));
+  bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + var(--toast-lift, 0px));
   transform: translateX(-50%);
   z-index: 40;
   background: var(--fg);
@@ -64,7 +64,7 @@
 }
 /* the dock floats at the bottom (ADR 0043, dock.css): a toast sits above it, whatever the screen and whether glass is on */
 .app:not([data-design='material']) .toast {
-  bottom: calc(var(--dock-bottom) + var(--dock-h) + 12px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--dock-bottom) + var(--dock-h) + 12px + env(safe-area-inset-bottom, 0px) + var(--toast-lift, 0px));
 }
 /* Reduce Transparency: the glass turns back into a near-solid card */
 @media (prefers-reduced-transparency: reduce) {
@@ -87,7 +87,7 @@
   box-sizing: border-box;
   max-width: min(420px, calc(100% - 32px));
   /* clear of the phone's navigation bar when there is one (--nav-bar-h, tokens.css; 0 elsewhere) */
-  bottom: calc(var(--nav-bar-h, 0px) + env(safe-area-inset-bottom, 0px) + 16px);
+  bottom: calc(var(--nav-bar-h, 0px) + env(safe-area-inset-bottom, 0px) + 16px + var(--toast-lift, 0px));
 }
 :host([design='material']) .toast.err {
   gap: 8px;

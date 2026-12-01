@@ -5,39 +5,65 @@
 // On a phone the weather card carries a button over it, named by `weatherCardLabel`, that shows the Weather tab, rather than being a button around its words. It loads the Energy and Water heater tiles' history (`HomeHistory`) and hands it down. Where the rooms are not cards (the phone, Material), the Rooms row of chips shows a room
 // (the descriptor's env says which, `roomCards`); where they are (the Liquid Glass tablet, which has no room list in its dock), a card for each room under the scenes row, read once for all of them (spec 30 A6), and the Rooms title ahead of the first. It has no heading: the header's greeting is Home's one title (#426). Must not: read
 // an entity but through `weatherCardLabelIds` and the room cards' views, word anything (the cards and the readers do), or hold logic beyond placing them and that load.
+// Home is arrangeable (spec 40, #694): with a layout saved for the house (`layouts.home.<class>` of the system data, ADR 0046) the items are `resolveLayout`'s, and while the shell says `editing` an item
+// is lifted by the kit's `DragReorderController` and a drop is saved through `SystemDataController` (a refusal puts the old order back and toasts). The items' own taps are stopped and their content is `inert`; the shell owns the
+// edit state and the words a screen reader hears. `heading:rooms` is not an item: it is drawn ahead of the first room card, so it follows that card wherever the drag puts it, and it is not a drag unit itself.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import './config-card.ts'; // defines <hp-config-card>
+import {movedItem, reorderedLayout} from './arrange.ts';
+import {EditAnnounceEvent, EditDragEvent} from './edit-events.ts';
 import {HomeHistory} from './home-history.ts';
 import {homeColumns, homeDefaults} from './home-defaults.ts';
-import {itemKind, itemKnown, type HomeItemContext} from './items.ts';
+import {itemKind, itemKnown, itemName, type HomeItemContext} from './items.ts';
 import {roomCardViews, type RoomCardView} from './room-card-view.ts';
 import paneCss from './home-pane.css?inline';
-import {resolveLayout} from '../core/layout.ts';
+import {rejectionReason, type PanelApi} from '../core/api.ts';
+import {
+  keepingSaved,
+  materialise,
+  pickSaved,
+  resolveLayout,
+  type Item,
+  type LayoutClass,
+  type SavedLayout,
+} from '../core/layout.ts';
+import {SYSTEM_DATA_KEY, withLayout} from '../core/system-data.ts';
 import type {StatisticsCache} from '../core/statistics-cache.ts';
 import {registriesOf} from '../core/registry.ts';
 import {climateIds} from '../features/climate/index.ts';
 import {lightIds} from '../features/lights/index.ts';
 import {blindIds} from '../providers/blinds.ts';
 import {weatherCardLabelIds} from '../features/weather/index.ts';
+import {DragReorderController} from '../ui/controllers/drag-reorder.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
+import {SystemDataController} from '../ui/controllers/system-data.ts';
 import {TickController} from '../ui/controllers/tick.ts';
-import {appearanceContext, statisticsCacheContext} from '../ui/contexts.ts';
+import {apiContext, appearanceContext, statisticsCacheContext} from '../ui/contexts.ts';
+import {ToastEvent} from '../ui/events.ts';
 import '../ui/page-grid.ts'; // defines <hp-page-grid>
 import type {FeatureEnv} from '../ui/feature.ts';
 
 /** The pane's rules, joined after the legacy sheet in the shell's root, where the pane draws (ADR 0032). */
 export const homePaneStyles = unsafeCSS(paneCss);
 
+/** The Rooms title is a child of the grid that is no item: it is drawn ahead of the first room card, and never dragged. */
+/** How long Home waits for the saved layout before it draws the default one. */
+const SETTLE_MS = 500;
+const HEADING_KEY = 'heading:rooms';
+
 export class HomePane extends LitElement {
   static override properties = {
     active: {type: Boolean, reflect: true},
+    editing: {type: Boolean, reflect: true},
     env: {attribute: false},
     filled: {state: true},
   };
   /** Set by the shell: this pane is the tab on screen. */
   declare active: boolean;
+  /** Set by the shell: edit mode is on. The items take no taps of their own, wobble, and a drag or an arrow key moves one. */
+  declare editing: boolean;
   /** What a descriptor may read, from the shell: the rooms, and the subjects the room cards ask for their chips and capsules. */
   declare env: FeatureEnv | undefined;
   /** The keys of the cards (the stack, the scenes row) that said they have something: a card that has not is hidden, as the legacy panel hid it. */
@@ -53,10 +79,41 @@ export class HomePane extends LitElement {
   private readonly appearance = new ContextConsumer(this, {context: appearanceContext, subscribe: true});
   private cache: StatisticsCache | undefined;
   private readonly history: HomeHistory;
+  private api: PanelApi | undefined;
+  // the api arrives with the connection; the layout is read once the pane has both it and `hass`
+  private readonly apiConsumer = new ContextConsumer(this, {
+    context: apiContext,
+    subscribe: false,
+    callback: api => {
+      this.api = api;
+    },
+  });
+  // the house's layouts: one value for every screen, read when Home is shown and written through by an admin's drop
+  private readonly systemData = new SystemDataController(
+    this,
+    () => (this.api && this.storeController.store.hass ? {api: this.api, store: this.storeController.store} : null),
+    SYSTEM_DATA_KEY,
+  );
+  private readonly reorder = new DragReorderController(this, {
+    enabled: () => this.editing,
+    keys: () => this.shownKeys(),
+    keyOf: unit => this.unitKey(unit),
+    onReorder: keys => this.onReorder(keys),
+  });
+  // the items this pane has given a focus stop, a name and an `inert` content in edit mode, so that leaving it takes back only those
+  private readonly marked = new WeakSet<HTMLElement>();
+  // the house's layout is awaited for at most this long before Home is drawn with what it has: it would otherwise flash the default order first
+  private waited = false;
+  private waitTimer: ReturnType<typeof setTimeout> | undefined;
+  // the parts of an item's content this pane made `inert`, so that leaving takes back no `inert` that was there before
+  private readonly inerted = new WeakSet<Element>();
+  // the item the hand is on: the one lifted by a finger, or the one an arrow key was pressed on
+  private grabbed: string | undefined;
 
   constructor() {
     super();
     this.active = false;
+    this.editing = false;
     this.env = undefined;
     this.filled = new Set();
     // the panel's one cache (ADR 0028), asked for before the history's controller so its first update finds it
@@ -119,11 +176,23 @@ export class HomePane extends LitElement {
     return new Map(views.map(view => [view.areaId, view]));
   }
 
-  // The items, in the grid's order, with the title of the room cards once, ahead of the first.
-  private renderItems(env: FeatureEnv, compact: boolean) {
-    const cls = compact ? 'phone' : 'tablet';
+  /** The layout class of this screen: a phone's, else a tablet's (the wide one comes with the wide layout). */
+  private get layoutClass(): LayoutClass {
+    return this.compact ? 'phone' : 'tablet';
+  }
+
+  // What the page shows: today's status view, with the house's saved layout on top of it.
+  private layoutOf(env: FeatureEnv, cls: LayoutClass) {
     const absent = new Set(['card:stack'].filter(key => this.context.empty(key)));
-    const items = resolveLayout(homeDefaults(env, cls, absent), null, itemKnown(env, cls));
+    const defaults = homeDefaults(env, cls, absent);
+    const known = itemKnown(env, cls);
+    const saved = pickSaved(this.systemData.parsed.layouts?.home, cls);
+    return {defaults, known, saved, items: resolveLayout(defaults, saved, known)};
+  }
+
+  // The items, in the grid's order (a drag's while one is under way), with the title of the room cards once, ahead of the first.
+  private renderItems(env: FeatureEnv, compact: boolean) {
+    const items: Item[] = this.reorder.arrange(this.layoutOf(env, this.layoutClass).items, item => item.key);
     const views = this.roomViews(env);
     const ctx = Object.assign(this.context, {
       compact,
@@ -134,10 +203,10 @@ export class HomePane extends LitElement {
     const {t} = this.storeController.store;
     const parts: {id: string; tpl: unknown}[] = [];
     for (const item of items) {
-      if (item.key.startsWith('room:') && !parts.some(part => part.id === 'heading:rooms'))
+      if (item.key.startsWith('room:') && !parts.some(part => part.id === HEADING_KEY))
         parts.push({
-          id: 'heading:rooms',
-          tpl: html`<h2 id="hroomcards-h" class="hrc-title" data-key="heading:rooms" data-size="row" data-fit>
+          id: HEADING_KEY,
+          tpl: html`<h2 id="hroomcards-h" class="hrc-title" data-key=${HEADING_KEY} data-size="row" data-fit>
             ${t('nav.rooms')}
           </h2>`,
         });
@@ -150,13 +219,155 @@ export class HomePane extends LitElement {
     );
   }
 
+  // ---- edit mode ----
+
+  // The key of a child of the grid that is an item a drag may lift: not the Rooms title, not a card that is hidden for having nothing to say.
+  private unitKey(unit: HTMLElement): string | undefined {
+    const key = unit.dataset.key;
+    return key === undefined || key === HEADING_KEY || unit.hidden ? undefined : key;
+  }
+
+  // The keys of the items drawn, in the layout's order: what a drag or an arrow key reorders. A card with nothing to say (its item is `hidden`) is not one of them, so a key never steps over what is not there.
+  private shownKeys(): string[] {
+    const {env} = this;
+    if (!env) return [];
+    const hidden = new Set(
+      [...this.querySelectorAll('#hhome > [data-key][hidden]')].map(el => el.getAttribute('data-key')),
+    );
+    return this.layoutOf(env, this.layoutClass)
+      .items.map(item => item.key)
+      .filter(key => !hidden.has(key));
+  }
+
+  // The kit's drag asks its host's render root for the element under the pointer; this pane draws in the light DOM, so its root is the shell's shadow root it sits in.
+  elementFromPoint(x: number, y: number): Element | null {
+    return (this.getRootNode() as ShadowRoot | Document).elementFromPoint(x, y);
+  }
+
+  // A drop or an arrow key: the layout the page shows, with the item placed where the drag left it, is saved for every screen, and the move is said.
+  private onReorder(order: string[]): void {
+    const {env} = this;
+    // a drop that lands after edit mode ended (a Done, an idle or a section change while a finger was down) is not saved and not said: the page is no longer being arranged
+    if (!env || !this.editing) return;
+    const cls = this.layoutClass;
+    const {defaults, known, saved} = this.layoutOf(env, cls);
+    const shown = this.shownKeys();
+    const layout = reorderedLayout(
+      materialise(defaults, saved, keepingSaved(known, saved)),
+      shown,
+      order,
+      this.grabbed,
+    );
+    const moved = movedItem(shown, order, this.grabbed);
+    if (!layout || !moved) return;
+    void this.save(layout, cls);
+    const {t} = this.storeController.store;
+    const position = order.indexOf(moved.key) + 1;
+    this.dispatchEvent(
+      new EditAnnounceEvent(t('arrange.moved', {name: itemName(moved.key, env), position, total: order.length})),
+    );
+  }
+
+  // Writes the layout (the raw value is what a save merges into, so another page's or a newer panel's keys stay); a refusal puts the old one back and says why, until dismissed. Never rejects.
+  private async save(layout: SavedLayout, cls: LayoutClass): Promise<void> {
+    try {
+      await this.systemData.set(fresh => withLayout(fresh, 'home', cls, layout));
+    } catch (error) {
+      const {t} = this.storeController.store;
+      this.dispatchEvent(new ToastEvent(t('arrange.notSaved', {reason: rejectionReason(error)}), true));
+    }
+  }
+
+  // the drag's start and its end are told to the shell, whose edit state has a `dragging` between them
+  private readonly onPointerDown = (e: PointerEvent): void => {
+    this.reorder.onPointerDown(e);
+    this.grabbed = this.reorder.lifted ?? undefined;
+    if (this.reorder.lifted !== null) this.dispatchEvent(new EditDragEvent('start'));
+  };
+
+  // the key the hand is on, which a swap of two neighbours is named for: the item under a finger, or the one an arrow key is pressed on
+  private readonly onKeyDown = (e: KeyboardEvent): void => {
+    const unit = e
+      .composedPath()
+      .find((n): n is HTMLElement => n instanceof HTMLElement && n.parentElement === e.currentTarget);
+    this.grabbed = unit && this.unitKey(unit);
+    this.reorder.onKeyDown(e);
+  };
+
+  private readonly onPointerUp = (e: PointerEvent): void => {
+    const lifted = this.reorder.lifted !== null;
+    this.reorder.onPointerUp(e);
+    if (lifted) this.dispatchEvent(new EditDragEvent('drop'));
+  };
+
+  // Each item is, in edit mode, one stop of the keyboard with its own name, and its content is `inert`: nothing in it takes a tap, a key or a slide. Leaving takes back what was given.
+  private markUnits(): void {
+    const grid = this.querySelector('#hhome');
+    const {env} = this;
+    if (!grid || !env) return;
+    for (const unit of grid.children) {
+      if (!(unit instanceof HTMLElement)) continue;
+      const key = this.unitKey(unit);
+      const on = this.editing && key !== undefined;
+      if (on) {
+        unit.tabIndex = 0;
+        unit.setAttribute('role', 'group');
+        unit.setAttribute('aria-label', itemName(key, env));
+        unit.toggleAttribute('data-lifted', this.reorder.lifted === key);
+        this.marked.add(unit);
+      } else if (this.marked.delete(unit)) {
+        unit.removeAttribute('tabindex');
+        unit.removeAttribute('role');
+        unit.removeAttribute('aria-label');
+        unit.removeAttribute('data-lifted');
+      }
+      for (const part of [...unit.children, ...(unit.shadowRoot?.children ?? [])]) {
+        if (on) {
+          if (!part.hasAttribute('inert')) {
+            part.setAttribute('inert', '');
+            this.inerted.add(part);
+          }
+        } else if (this.inerted.delete(part)) part.removeAttribute('inert');
+      }
+    }
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.waited = false;
+    this.waitTimer = setTimeout(() => {
+      this.waited = true;
+      this.requestUpdate();
+    }, SETTLE_MS);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearTimeout(this.waitTimer);
+  }
+
+  protected override updated(): void {
+    this.markUnits();
+  }
+
   protected override render() {
     const {env} = this;
     // the grid is the pane's: 4 columns on a tablet and 2 on a phone, 16 px apart as the status view was; it brings no roles, as its parts are cards and a landmark of their own
-    const columns = homeColumns(this.compact ? 'phone' : 'tablet');
+    const columns = homeColumns(this.layoutClass);
     return html`<hp-config-card></hp-config-card>${
         env
-          ? html`<hp-page-grid id="hhome" plain .columns=${columns}
+          ? html`<hp-page-grid
+              id="hhome"
+              plain
+              .columns=${columns}
+              ?data-arranging=${this.editing}
+              ?data-unsettled=${!this.systemData.settled && !this.waited}
+              @pointerdown=${this.onPointerDown}
+              @pointermove=${this.reorder.onPointerMove}
+              @pointerup=${this.onPointerUp}
+              @pointercancel=${this.onPointerUp}
+              @keydown=${this.onKeyDown}
+              @click=${this.reorder.onClickCapture}
               >${this.renderItems(env, this.compact)}</hp-page-grid
             >`
           : nothing

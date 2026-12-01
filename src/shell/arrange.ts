@@ -1,0 +1,39 @@
+// What a drop on an arrangeable page asks of the layout: which item the drag moved, and the saved layout the move makes.
+// Pattern: pure functions over plain data (Bernhardt, functional core) on `move` of `src/core/layout.ts`; `DragReorderController` reports the whole new order of what is drawn, and the layout
+// speaks of one item placed before another (spec 40, "The layout model"), so this is the seam between them.
+// Must not: touch the DOM or a global, know what an item is, mutate its arguments, or save anything (the page does).
+import {move, type SavedLayout} from '../core/layout.ts';
+
+/**
+ * The item that was moved between two orders of the same keys, and the key that now follows it (null at the end); null when the orders are not one move apart. Two neighbours that swapped are
+ * one move either way (the order is the same), so `grabbed`, the key the hand was on, is the one named when it can be.
+ */
+export function movedItem(
+  before: readonly string[],
+  after: readonly string[],
+  grabbed?: string,
+): {key: string; beforeKey: string | null} | null {
+  if (before.length !== after.length || before.every((k, i) => k === after[i])) return null;
+  const candidates = grabbed === undefined ? before : [grabbed, ...before.filter(k => k !== grabbed)];
+  for (const key of candidates) {
+    const rest = before.filter(k => k !== key);
+    const kept = after.filter(k => k !== key);
+    if (after.includes(key) && rest.length === kept.length && rest.every((k, i) => k === kept[i]))
+      return {key, beforeKey: after[after.indexOf(key) + 1] ?? null};
+  }
+  return null;
+}
+
+/**
+ * The layout a drop saves: `layout` (what the page shows, from `materialise`) with the item the drag moved placed where the drag left it. `shown` and `dropped` are the keys drawn, before and
+ * after the drag, and `grabbed` the key the hand was on; an item on the page that is not drawn (a card with nothing to say) keeps its place among the rest. Null when nothing moved.
+ */
+export function reorderedLayout(
+  layout: SavedLayout,
+  shown: readonly string[],
+  dropped: readonly string[],
+  grabbed?: string,
+): SavedLayout | null {
+  const moved = movedItem(shown, dropped, grabbed);
+  return moved && move(layout, moved.key, moved.beforeKey);
+}

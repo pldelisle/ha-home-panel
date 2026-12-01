@@ -65,6 +65,24 @@ export function resolveLayout(
   return dedupe([...kept, ...defaults.filter(d => !skip.has(d.key))]);
 }
 
+/**
+ * `known`, widened by what was saved: a key this screen does not know (another design's room card, a tile whose entity is briefly unknown) keeps the size it was saved with, so an edit made here
+ * writes it back in its place instead of dropping it. For `materialise` at a save; the page draws with the plain `known`, so such an item is saved, not shown.
+ */
+export function keepingSaved(
+  known: (key: string) => KindRules | null,
+  saved: SavedLayout | null,
+): (key: string) => KindRules | null {
+  return key => {
+    const rules = known(key);
+    if (rules) return rules;
+    const size = entries(saved?.items)
+      .map(raw => raw as {key?: unknown; size?: unknown} | null)
+      .find(item => item?.key === key)?.size;
+    return typeof size === 'string' ? {sizes: [size as Size], default: size as Size} : null;
+  };
+}
+
 /** The saved layout for a class: its own, else for `wide` the `tablet` one, else none. `phone` never falls back. */
 export function pickSaved(byClass: SavedByClass | null | undefined, cls: LayoutClass): SavedLayout | null {
   return byClass?.[cls] ?? (cls === 'wide' ? (byClass?.tablet ?? null) : null);
