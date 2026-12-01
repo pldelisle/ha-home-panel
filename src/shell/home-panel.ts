@@ -33,6 +33,7 @@ import {
   forecastContext,
   optimisticContext,
   settingsContext,
+  sheetOriginContext,
   statisticsCacheContext,
   storeContext,
   type Appearance,
@@ -230,6 +231,8 @@ export class HomePanel extends LitElement {
   private readonly optimistic = new OverlayStore();
   /** The daily forecast the Weather pane's subscription last heard, for the elements that read tomorrow (ADR 0030). */
   private readonly forecast: ContextProvider<typeof forecastContext>;
+  /** The element the sheet over the page grew out of, which the sheet host measures as it opens (spec 43). */
+  private readonly sheetOrigin: ContextProvider<typeof sheetOriginContext>;
   // The shell draws again when a registry, the language or the user changes: it reads no entity itself; the descriptors' `available`
   // is asked at every change (`onAvailability`). It passes the store itself because
   // a context provider never answers its own element.
@@ -327,6 +330,8 @@ export class HomePanel extends LitElement {
     // a detail sheet opens over the screen on a phone, and over a room view (which has no pane of the subject to open it in)
     overScreen: () => this.compact || this.room !== null,
     setTab: key => this.setTab(key),
+    onOrigin: origin => this.sheetOrigin.setValue(origin),
+    editing: () => this.editing,
   });
   // the rail's buttons wait for the first answer about the house (`connectFrame`), so no tab shows for a frame and goes
   private answered = false;
@@ -438,6 +443,7 @@ export class HomePanel extends LitElement {
     new ContextProvider(this, {context: settingsContext, initialValue: this.settings});
     new ContextProvider(this, {context: optimisticContext, initialValue: this.optimistic});
     this.forecast = new ContextProvider(this, {context: forecastContext, initialValue: []});
+    this.sheetOrigin = new ContextProvider(this, {context: sheetOriginContext, initialValue: undefined});
     // The store starts from the empty config, so a panel that arrives with none is no change; the store counts its
     // first config as one even then, which would make the frame draw a second time for nothing.
     this.store.setPanelConfig({});

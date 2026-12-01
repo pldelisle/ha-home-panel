@@ -175,13 +175,11 @@
   --shape-group-inner: 12px;
   /* easings, the ease-out vocabulary (spec 43, docs/design.md "Controls"): nothing bounces but the switch's knob. `--motion-standard` is something arriving
      or growing (a press, an entrance, a fill); `--motion-exit` something leaving or shrinking; `--motion-morph` a sheet growing out of a tile or sliding up;
-     `--motion-spring` the switch's knob, the one overshoot; the other three springs of before are the standard curve now, kept as roles for the rules that read them */
+     `--motion-spring` the switch's knob, the one overshoot; the sheet's spring and the pop are gone (a sheet is `--motion-morph` or `--motion-standard`), and `--motion-overshoot` is the standard curve, kept for the dial's knob */
   --motion-standard: cubic-bezier(0.16, 1, 0.3, 1);
   --motion-exit: cubic-bezier(0.4, 0, 1, 1);
   --motion-morph: cubic-bezier(0.32, 0.72, 0, 1);
   --motion-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --motion-sheet-spring: var(--motion-standard);
-  --motion-pop: var(--motion-standard);
   --motion-overshoot: var(--motion-standard);
   /* the durations that go with them, in ms: the short scale first (a hover or a border, a tone or a chip swapping, a segment's thumb or a knob growing,
      a shape becoming another, the fill of a hold, a phone's sheet sliding up), then the panel's own; Reduce Motion zeroes the short scale (below) */
@@ -194,8 +192,6 @@
   --motion-press-ms: 120ms;
   --motion-pane-ms: 280ms;
   --motion-sheet-ms: 300ms;
-  --motion-sheet-spring-ms: 460ms;
-  --motion-pop-ms: 300ms;
   --motion-switch-ms: 300ms;
   /* the swipe between sections: the pane that comes in slides from this far to the side, in this long, on `--motion-standard` */
   --motion-swipe-ms: 200ms;
@@ -537,8 +533,6 @@
   /* the roles: a press and an entrance move things (spatial), the knob springs fast, a sheet rises on the default spring and settles slower, a colour fades (effects) */
   --motion-standard: var(--motion-spatial-default);
   --motion-spring: var(--motion-spatial-fast);
-  --motion-sheet-spring: var(--motion-spatial-default);
-  --motion-pop: var(--motion-spatial-default);
   --motion-overshoot: var(--motion-spatial-fast);
   /* spec 43's roles, on the same scale: leaving is an effects fade, a shape becoming another is spatial, the short durations are the effects'; nothing reads them under Material yet */
   --motion-exit: var(--motion-effects);
@@ -552,8 +546,6 @@
   --motion-press-ms: var(--motion-spatial-fast-ms);
   --motion-pane-ms: var(--motion-spatial-default-ms);
   --motion-sheet-ms: var(--motion-spatial-default-ms);
-  --motion-sheet-spring-ms: var(--motion-spatial-slow-ms);
-  --motion-pop-ms: var(--motion-spatial-default-ms);
   --motion-switch-ms: var(--motion-spatial-fast-ms);
   --motion-swipe-ms: var(--motion-effects-default-ms);
   --motion-knob-ms: var(--motion-spatial-fast-ms);

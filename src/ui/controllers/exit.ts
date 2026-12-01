@@ -1,20 +1,20 @@
 // A helper that lets a sheet or a dialog finish leaving (its fade, its slide) before it says that it is closed.
 // Pattern: a small state holder an element composes (the other controllers here, minus the host: it asks for no update itself) holding the one fact the template cannot, "it is leaving now", and the Web Animations API's
-// `getAnimations()` to know when the CSS has run its course (MDN, Animation.finished), so the length of the exit stays in the stylesheet's tokens and not in a timer here.
-// Must not: decide that the element closes (its owner does, by the event `done` sends), know what it is leaving, or wait when the design does not animate: then `done` runs at once, as it always did.
+// `getAnimations()` to know when the CSS has run its course (MDN, Animation.finished), so the length of the exit stays in the tokens (the stylesheet's keyframes, or the script that reads them) and not in a timer here.
+// Must not: decide that the element closes (its owner does, by the event `done` sends), know what it is leaving, or wait when the element does not animate: then `done` runs at once, as it always did.
 /** The part of an animation this waits for. */
 export interface Exiting {
   getAnimations(options?: {subtree?: boolean}): ReadonlyArray<{finished: Promise<unknown>}>;
 }
 
 export interface ExitOptions {
-  /** Whether the leave is drawn now (the Material design); when it is not, `done` runs synchronously. */
+  /** Whether the leave is drawn now (a sheet over the page, a dialog); when it is not (an inline sheet), `done` runs synchronously. */
   animated: () => boolean;
   /** The element whose animations, and its pseudo-elements' and its children's, are the leave. */
   target: () => Exiting | null;
   /** Called with true when the leave starts and false when it has ended: the element's way to show its `.leaving` look. */
   mark: (leaving: boolean) => void;
-  /** Resolves when the element has drawn what `mark(true)` asked for, so that its animations exist (a Lit element's `updateComplete`). */
+  /** Resolves when the element has drawn what `mark(true)` asked for and started the animations of its leave, so that they exist (a Lit element's `updateComplete`, then the script's own: sheet-motion.ts). */
   drawn?: () => Promise<unknown>;
 }
 
