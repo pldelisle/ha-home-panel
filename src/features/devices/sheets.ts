@@ -3,6 +3,7 @@
 // Pattern: a re-export of the device layer's constants (ADR 0021's `<owner>.<name>` ids), so the owner's own `sheets.ts` lists them.
 // Must not: hold anything but the ids, or be imported by the shell.
 export {
+  CALENDAR_SHEET,
   COVER_SHEET,
   FAN_SHEET,
   HUMIDIFIER_SHEET,

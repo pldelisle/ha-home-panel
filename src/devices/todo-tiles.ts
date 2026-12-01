@@ -2,8 +2,9 @@
 // left and the first one, and a tap opens the list's sheet. It draws nothing, and hides itself, in a house with no list.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `todoTile`, the pure view; the items come from the device layer's `TodoItemsController`, and
 // the panel's overlay shows a checked item as done at once, so the tile's count and first item follow a tap in the sheet (ADR 0023).
+// Paused with `active` (Home is the tab shown): a hidden Home reads no entity and follows no list, and its lists are subscribed again when it returns.
 // Must not: send a command, draw the sheet (the Devices pane does, over the screen), or read an entity but through `readTodos`.
-import {LitElement, html, nothing, unsafeCSS} from 'lit';
+import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import {TODO_SHEET} from './sheets.ts';
 import {TodoItemsController} from './todo-items.ts';
@@ -26,16 +27,25 @@ export class TodoTiles extends LitElement {
   static override styles = [common, unsafeCSS(forShadow(tilesCss)), unsafeCSS(forShadow(own))];
 
   private readonly storeController = new StoreController(this, {ids: store => todoIds(listsOf(store))});
-  private readonly items = new TodoItemsController(this, store => todoIds(listsOf(store)));
+  private readonly items = new TodoItemsController(this, store => (this.active ? todoIds(listsOf(store)) : []));
   private readonly optimistic = new OptimisticController(this);
   private todos: TodoInputs[] = [];
 
+  static override properties = {active: {type: Boolean}};
+  /** Set by the Home part: Home is the tab on screen. A hidden part listens to no entity and follows no list. */
+  declare active: boolean;
+
   constructor() {
     super();
+    this.active = false;
     new AppearanceConsumer(this);
   }
 
-  protected override willUpdate(): void {
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has('active')) {
+      if (this.active) this.storeController.resume();
+      else this.storeController.pause();
+    }
     this.todos = listsOf(this.storeController.store);
     this.hidden = this.todos.length === 0;
   }

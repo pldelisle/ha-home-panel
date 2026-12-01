@@ -1,7 +1,7 @@
 // The API client at the hass seam (ADR 0005, ADR 0014): hand it the fake hass, assert the exact message that left and the
 // typed value that came back from a literal wire reply. No socket is mocked; callWS is a function on an object.
-import {describe, expect, test, vi} from 'vitest';
-import {Cancelled, createApi, StaleReply} from '../../src/core/api.ts';
+import {afterEach, describe, expect, test, vi} from 'vitest';
+import {CALENDAR_TIMEOUT_MS, Cancelled, createApi, StaleReply} from '../../src/core/api.ts';
 import type {ForecastEntry} from '../../src/core/ha.ts';
 import {resolveConfig} from '../../src/core/config.ts';
 import {createStore} from '../../src/core/store.ts';
@@ -297,6 +297,225 @@ describe('subscribeForecast', () => {
   test('rejects when the hass has no connection', async () => {
     const {api} = setup();
     await expect(api.subscribeForecast('weather.home', 'daily', vi.fn())).rejects.toThrow(/no live connection/);
+  });
+});
+
+describe('calendarEvents', () => {
+  const START = new Date('2026-11-07T05:00:00.000Z');
+  const END = new Date('2026-11-14T05:00:00.000Z');
+  const wire = {
+    events: [
+      {
+        summary: 'Dentist',
+        start: '2026-11-09T15:30:00-05:00',
+        end: '2026-11-09T16:30:00-05:00',
+        location: 'Clinic',
+        uid: 'a',
+      },
+      {summary: 'Recycling pickup', start: '2026-11-09', end: '2026-11-10', description: null, location: null},
+      {start: '2026-11-10T09:00:00Z', end: '', summary: null},
+      {summary: 'Open end', start: '2026-11-12', end: ''},
+    ],
+  };
+
+  /** A connection whose first message is sent when `send` is called (or at once with `first`). */
+  const connect = (first?: unknown) => {
+    const unsubscribe = vi.fn(() => Promise.resolve());
+    let send: (m: unknown) => void = () => {};
+    const subscribeMessage = vi.fn((cb: (m: unknown) => void) => {
+      send = cb;
+      if (first !== undefined) cb(first);
+      return Promise.resolve(unsubscribe);
+    });
+    return {unsubscribe, subscribeMessage, send: (m: unknown) => send(m)};
+  };
+
+  test('opens the calendar’s subscription between the two instants, reads the first message, and lets go of it', async () => {
+    const connection = connect();
+    const {api} = setup({connection: {subscribeMessage: connection.subscribeMessage}});
+    const events = api.calendarEvents('calendar.family', START, END);
+    await Promise.resolve();
+    expect(connection.subscribeMessage).toHaveBeenCalledWith(expect.any(Function), {
+      type: 'calendar/event/subscribe',
+      entity_id: 'calendar.family',
+      start: '2026-11-07T05:00:00.000Z',
+      end: '2026-11-14T05:00:00.000Z',
+    });
+    connection.send(wire);
+    expect(await events).toEqual([
+      {
+        uid: 'a',
+        summary: 'Dentist',
+        location: 'Clinic',
+        allDay: false,
+        start: Date.parse('2026-11-09T20:30:00Z'),
+        end: Date.parse('2026-11-09T21:30:00Z'),
+      },
+      {
+        uid: null,
+        summary: 'Recycling pickup',
+        location: null,
+        allDay: true,
+        startDay: '2026-11-09',
+        endDay: '2026-11-10',
+      },
+      {
+        uid: null,
+        summary: '',
+        location: null,
+        allDay: false,
+        start: Date.parse('2026-11-10T09:00:00Z'),
+        end: Date.parse('2026-11-10T09:00:00Z'),
+      },
+      {uid: null, summary: 'Open end', location: null, allDay: true, startDay: '2026-11-12', endDay: '2026-11-12'},
+    ]);
+    expect(connection.unsubscribe).toHaveBeenCalledTimes(1);
+    // a later message of the same subscription (Home Assistant sends one when the calendar changes) is not heard, and nothing is let go of twice
+    connection.send({events: []});
+    await Promise.resolve();
+    expect(connection.unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  test('a first message that comes before the subscription is known still lets go of it', async () => {
+    const connection = connect({events: []});
+    const {api} = setup({connection: {subscribeMessage: connection.subscribeMessage}});
+    expect(await api.calendarEvents('calendar.family', START, END)).toEqual([]);
+    await Promise.resolve();
+    expect(connection.unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  test('a message with an empty list is an empty list; one with no list at all (null, absent, or no message) is a failure, not a calendar with nothing on', async () => {
+    const empty = connect({events: []});
+    expect(
+      await setup({connection: {subscribeMessage: empty.subscribeMessage}}).api.calendarEvents(
+        'calendar.family',
+        START,
+        END,
+      ),
+    ).toEqual([]);
+    for (const message of [{events: null}, {}, null]) {
+      const connection = connect(message);
+      const {api} = setup({connection: {subscribeMessage: connection.subscribeMessage}});
+      await expect(api.calendarEvents('calendar.family', START, END)).rejects.toThrow(/no events/);
+      await Promise.resolve();
+      expect(connection.unsubscribe).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  describe('a calendar that does not answer', () => {
+    afterEach(() => vi.useRealTimers());
+
+    test('rejects after 15 seconds and lets go of the subscription', async () => {
+      vi.useFakeTimers();
+      const connection = connect();
+      const {api} = setup({connection: {subscribeMessage: connection.subscribeMessage}});
+      const events = api.calendarEvents('calendar.family', START, END);
+      const failed = expect(events).rejects.toThrow(/did not answer/);
+      await vi.advanceTimersByTimeAsync(CALENDAR_TIMEOUT_MS - 1);
+      expect(connection.unsubscribe).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await failed;
+      expect(connection.unsubscribe).toHaveBeenCalledTimes(1);
+    });
+
+    test('an answer in time stops the timer', async () => {
+      vi.useFakeTimers();
+      const connection = connect({events: []});
+      const {api} = setup({connection: {subscribeMessage: connection.subscribeMessage}});
+      await expect(api.calendarEvents('calendar.family', START, END)).resolves.toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    test('a subscription that is not known when it times out is let go of when it is', async () => {
+      vi.useFakeTimers();
+      const unsubscribe = vi.fn();
+      let known!: (u: () => void) => void;
+      const subscribeMessage = vi.fn(() => new Promise<() => void>(resolve => (known = resolve)));
+      const {api} = setup({connection: {subscribeMessage}});
+      const failed = expect(api.calendarEvents('calendar.family', START, END)).rejects.toThrow(/did not answer/);
+      await vi.advanceTimersByTimeAsync(CALENDAR_TIMEOUT_MS);
+      await failed;
+      known(unsubscribe);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(unsubscribe).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('a signal', () => {
+    test('aborted before the call rejects with a Cancelled and subscribes to nothing', async () => {
+      const connection = connect();
+      const {api} = setup({connection: {subscribeMessage: connection.subscribeMessage}});
+      const controller = new AbortController();
+      controller.abort();
+      await expect(
+        api.calendarEvents('calendar.family', START, END, {signal: controller.signal}),
+      ).rejects.toBeInstanceOf(Cancelled);
+      expect(connection.subscribeMessage).not.toHaveBeenCalled();
+    });
+
+    test('aborted while waiting rejects with a Cancelled and lets go of the subscription', async () => {
+      const connection = connect();
+      const {api} = setup({connection: {subscribeMessage: connection.subscribeMessage}});
+      const controller = new AbortController();
+      const events = api.calendarEvents('calendar.family', START, END, {signal: controller.signal});
+      await Promise.resolve();
+      controller.abort();
+      await expect(events).rejects.toBeInstanceOf(Cancelled);
+      expect(connection.unsubscribe).toHaveBeenCalledTimes(1);
+    });
+
+    test('aborted as the answer comes wins over the answer; a signal never aborted answers as usual', async () => {
+      const controller = new AbortController();
+      const connection = connect();
+      const {api} = setup({connection: {subscribeMessage: connection.subscribeMessage}});
+      const events = api.calendarEvents('calendar.family', START, END, {signal: controller.signal});
+      await Promise.resolve();
+      connection.send({events: []});
+      controller.abort();
+      await expect(events).rejects.toBeInstanceOf(Cancelled);
+      const calm = connect({events: []});
+      const other = setup({connection: {subscribeMessage: calm.subscribeMessage}}).api;
+      await expect(
+        other.calendarEvents('calendar.family', START, END, {signal: new AbortController().signal}),
+      ).resolves.toEqual([]);
+    });
+  });
+
+  test('a subscription that cannot be let go of, its connection being gone, does not spoil the answer', async () => {
+    const connection = connect({events: []});
+    connection.unsubscribe.mockImplementation(() => Promise.reject(new Error('the connection is closed')));
+    const {api} = setup({connection: {subscribeMessage: connection.subscribeMessage}});
+    expect(await api.calendarEvents('calendar.family', START, END)).toEqual([]);
+    await Promise.resolve();
+    expect(connection.unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  test('a calendar that cannot be subscribed to rejects with Home Assistant’s reason', async () => {
+    const subscribeMessage = vi.fn(() =>
+      Promise.reject(Object.assign(new Error('Entity not found'), {code: 'not_found'})),
+    );
+    const {api} = setup({connection: {subscribeMessage: subscribeMessage}});
+    await expect(api.calendarEvents('calendar.gone', START, END)).rejects.toMatchObject({message: 'Entity not found'});
+  });
+
+  test('rejects when the hass has no connection', async () => {
+    const {api} = setup();
+    await expect(api.calendarEvents('calendar.family', START, END)).rejects.toThrow(/no live connection/);
+  });
+
+  test.each([
+    ['is dropped', undefined],
+    ['is kept when the caller takes any reply', {stale: false}],
+  ])('a reply of a config that was replaced meanwhile %s', async (_name, options) => {
+    const connection = connect();
+    const {api, store} = setup({connection: {subscribeMessage: connection.subscribeMessage}});
+    const events = api.calendarEvents('calendar.family', START, END, options);
+    await Promise.resolve();
+    store.setPanelConfig({people: ['x']});
+    connection.send(wire);
+    if (options) expect(await events).toHaveLength(4);
+    else await expect(events).rejects.toBeInstanceOf(StaleReply);
+    expect(connection.unsubscribe).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -624,6 +843,7 @@ describe('before Home Assistant has handed over a hass', () => {
     await expect(api.setSystemData('home_panel', {})).rejects.toThrow('not connected');
     await expect(api.runService('light', 'turn_on')).rejects.toThrow('not connected');
     await expect(api.subscribeForecast('weather.home', 'daily', vi.fn())).rejects.toThrow('not connected');
+    await expect(api.calendarEvents('calendar.family', START, END)).rejects.toThrow('not connected');
     await expect(api.subscribeTodoItems('todo.x', vi.fn())).rejects.toThrow('not connected');
   });
 });

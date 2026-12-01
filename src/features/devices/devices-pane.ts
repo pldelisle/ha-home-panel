@@ -1,8 +1,9 @@
 // <hp-devices-pane>: the Devices subject's pane. Until its tab comes (spec 31, B16) it holds only the device sheets it draws over the screen:
-// the cover's, asked for by a tile in a room or in Security, the fan's, the vacuum's, the humidifier's, the water heater's, the valve's, the timer's and the to-do list's (a tile on Home); the pane stays hidden behind it, so the tab does not change.
+// the cover's, asked for by a tile in a room or in Security, the fan's, the vacuum's, the agenda's (asked for by Home's calendar tile), the humidifier's, the water heater's, the valve's, the timer's and the to-do list's (a tile on Home); the pane stays hidden behind it, so the tab does not change.
 // Pattern: humble object (Meszaros, xUnit Test Patterns): the descriptor binds the open sheet's device to it (ADR 0021), and it mounts that sheet.
 // Must not: read an entity (the sheet does), or open or close a sheet itself.
 import {LitElement, html, nothing} from 'lit';
+import '../../devices/calendar-sheet.ts'; // defines <hp-calendar-sheet>
 import '../../devices/cover-sheet.ts'; // defines <hp-cover-sheet>
 import '../../devices/fan-sheet.ts'; // defines <hp-fan-sheet>
 import '../../devices/humidifier-sheet.ts'; // defines <hp-humidifier-sheet>
@@ -22,6 +23,7 @@ export class DevicesPane extends LitElement {
     valveId: {},
     timerId: {},
     todoId: {},
+    calendarOpen: {type: Boolean},
   };
   /** Bound by the registry's template to the cover whose sheet the sheet host has open, or undefined. */
   declare coverId: string | undefined;
@@ -29,6 +31,8 @@ export class DevicesPane extends LitElement {
   declare fanId: string | undefined;
   /** The vacuum whose sheet is open, or undefined. */
   declare vacuumId: string | undefined;
+  /** Whether the sheet host has the agenda open: it names no device, so there is no id to bind. */
+  declare calendarOpen: boolean;
   /** The humidifier whose sheet is open, or undefined. */
   declare humidifierId: string | undefined;
   /** The water heater whose sheet is open, or undefined. */
@@ -45,6 +49,7 @@ export class DevicesPane extends LitElement {
     this.coverId = undefined;
     this.fanId = undefined;
     this.vacuumId = undefined;
+    this.calendarOpen = false;
     this.humidifierId = undefined;
     this.heaterId = undefined;
     this.valveId = undefined;
@@ -57,6 +62,7 @@ export class DevicesPane extends LitElement {
     if (this.coverId) return html`<hp-cover-sheet .coverId=${this.coverId}></hp-cover-sheet>`;
     if (this.fanId) return html`<hp-fan-sheet .fanId=${this.fanId}></hp-fan-sheet>`;
     if (this.vacuumId) return html`<hp-vacuum-sheet .vacuumId=${this.vacuumId}></hp-vacuum-sheet>`;
+    if (this.calendarOpen) return html`<hp-calendar-sheet></hp-calendar-sheet>`;
     if (this.humidifierId) return html`<hp-humidifier-sheet .humidifierId=${this.humidifierId}></hp-humidifier-sheet>`;
     if (this.heaterId) return html`<hp-water-heater-sheet .heaterId=${this.heaterId}></hp-water-heater-sheet>`;
     if (this.valveId) return html`<hp-valve-sheet .valveId=${this.valveId}></hp-valve-sheet>`;

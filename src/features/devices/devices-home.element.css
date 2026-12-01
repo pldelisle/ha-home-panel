@@ -1,0 +1,7 @@
+/*
+ * <hp-devices-home>'s own rules: its host, which takes no box of its own, so the device tiles it holds are items of the Home pane's right column
+ * and a house with no calendar adds no row and no gap.
+ */
+:host {
+  display: contents;
+}
