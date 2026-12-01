@@ -253,7 +253,8 @@
   /* The parts of a control under Liquid Glass (spec 43, docs/design.md "Controls"), read from Controls 2 on: the well is the empty part (a switch that is off, a rail, a
      track) and `.sink` draws it (glass.css); the knob is the one draggable object, white in both themes, dimmed on a switch that is off, with a lit top edge, a shaded
      bottom edge and a small drop shadow; the fill is the tone wash, in `--control-on` (the accent, today's switch green until spec 41 lands) or the colour of what it sets;
-     `--control-h` is the well's height, `--control-destructive` the red of a destructive button (text and tone, readable on glass in both themes). */
+     `--control-h` is the well's height, `--control-destructive` the red of destructive text (readable on glass in both themes) and `--control-destructive-wash` the tone of a destructive button's wash
+     (one mid red for both themes: the theme's text, dark or light, holds 4.5:1 over it at 55 % and 65 %, over the lightest and the darkest wallpaper, measured). */
   --control-h: 28px;
   --control-knob: #fff;
   --control-knob-off: color-mix(in srgb, var(--control-knob) 72%, transparent);
@@ -261,6 +262,7 @@
     0 2px 5px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 -2px 3px rgb(0 0 0 / 0.2);
   --control-on: var(--accent, var(--c-ev));
   --control-destructive: #b42318;
+  --control-destructive-wash: #e5483b;
   --control-well: rgb(0 0 0 / 0.06);
 }
 .app[data-theme='dark'] {
