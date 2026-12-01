@@ -18,6 +18,7 @@ import type {
 } from './ha.ts';
 import type {PanelHass} from './hass.ts';
 import type {PanelStore} from './store.ts';
+import {parseSystemData} from './system-data.ts';
 
 /** The unit every energy statistic is asked in, which `statistics` below sets in its `units` (the test of record-fixture pins the two together): a meter that counts in Wh in the house still arrives in kWh. */
 export const METER_UNIT = 'kWh';
@@ -287,7 +288,7 @@ export function createApi(store: PanelStore): PanelApi {
     getSystemData(key, options) {
       return read<Wire<{value?: PanelSystemData | null}>, PanelSystemData | null>(
         {type: 'frontend/get_system_data', key},
-        wire => wire?.value ?? null,
+        wire => (wire?.value == null ? null : parseSystemData(wire.value)),
         options,
       );
     },

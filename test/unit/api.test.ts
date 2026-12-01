@@ -164,6 +164,18 @@ describe('system data', () => {
     expect(hass.calls.ws).toEqual([{type: 'frontend/get_system_data', key: 'home_panel'}]);
   });
 
+  test('parses the value at the edge: a bad page is dropped, an unknown key is kept', async () => {
+    const {hass, api} = setup();
+    hass.replies.set('frontend/get_system_data', () => ({
+      value: {light_order: ['a'], pages: [{id: 'k', name: '  Wall  ', icon: 'i'}, {id: 3}], future: 1},
+    }));
+    expect(await api.getSystemData('home_panel')).toEqual({
+      light_order: ['a'],
+      pages: [{id: 'k', name: 'Wall', icon: 'i'}],
+      future: 1,
+    });
+  });
+
   test('is null when nothing is set, or when there is no reply', async () => {
     const {hass, api} = setup();
     expect(await api.getSystemData('home_panel')).toBeNull();
