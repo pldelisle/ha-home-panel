@@ -72,7 +72,7 @@ export class HpSheet extends LitElement {
     close: () => {
       this.dragged = true; // it has slid off under the finger: no second slide on the way out
       this.close();
-      if (!this.exit.leaving) this.dragged = false; // (Liquid Glass closes at once)
+      if (!this.exit.leaving) this.dragged = false; // (a leave that was not drawn has already ended)
     },
     handle: '.grab, hp-pane-header',
   });

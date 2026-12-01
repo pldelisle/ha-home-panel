@@ -260,6 +260,7 @@ export class HomePanel extends LitElement {
     overScreen: () => this.compact || this.room !== null,
     setTab: key => this.setTab(key),
     onOrigin: origin => this.sheetOrigin.setValue(origin),
+    editing: () => this.editing,
   });
   // the rail's buttons wait for the first answer about the house (`connectFrame`), so no tab shows for a frame and goes
   private answered = false;

@@ -1,5 +1,5 @@
 // How a sheet and a dialog come and go under Liquid Glass (spec 43, Controls 8): a tablet's sheet grows out of the tile that opened it and goes back into it, or rises when it has none;
-// a phone's slides up and follows a drag down (closes past 40% of its height, settles back under it); a dialog rises; Reduce Motion only fades.
+// a phone's slides up and follows a drag down (closes past 40% of its height, settles back under it); a dialog rises; under Reduce Motion nothing is played.
 // The Web Animations API is read through a recorder on `Element.prototype.animate`, which keeps each animation's keyframes and timing when it starts (an animation that has ended is not in `getAnimations()`).
 import {test, expect, tabletOnly, phoneOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
@@ -19,10 +19,12 @@ interface Recorded {
 /** starts recording every animation a script starts, and returns what was recorded since */
 const record = (house: House) =>
   house.page.evaluate(() => {
-    const w = window as unknown as {__anims: unknown[]};
+    const w = window as unknown as {__anims: unknown[]; __animate?: typeof Element.prototype.animate};
     w.__anims = [];
+    // the browser's own, kept once, so a second recording does not wrap the first and `restore` can put it back
+    w.__animate ??= Element.prototype.animate; // eslint-disable-line @typescript-eslint/unbound-method
     const original: (this: Element, keyframes: Keyframe[], options?: KeyframeAnimationOptions) => Animation =
-      Element.prototype.animate; // eslint-disable-line @typescript-eslint/unbound-method
+      w.__animate;
     Element.prototype.animate = function (this: Element, keyframes, options) {
       const a = original.call(this, keyframes as Keyframe[], options as KeyframeAnimationOptions);
       const o = typeof options === 'number' ? {duration: options} : (options ?? {});
@@ -38,6 +40,15 @@ const record = (house: House) =>
       return a;
     };
   });
+// each test has its own page, so the recorder dies with it; it is still taken off, so nothing after the test runs through it
+test.afterEach(async ({page}) => {
+  if (page.isClosed()) return;
+  await page.evaluate(() => {
+    const w = window as unknown as {__animate?: typeof Element.prototype.animate};
+    if (w.__animate) Element.prototype.animate = w.__animate;
+  });
+});
+
 const recorded = (house: House) => house.page.evaluate(() => (window as unknown as {__anims: Recorded[]}).__anims);
 
 /** the numbers of `translate(Xpx, Ypx) scale(sx, sy)` */
@@ -61,6 +72,28 @@ const near = (got: {x: number; y: number; width: number; height: number}, want: 
 
 const panelOf = (house: House, sheet: string) => house.root().locator(`${sheet} .panel`);
 
+/** the office tile's box once the page has stopped moving (a tab that has just come in may still be sliding or settling), the box the host measures at the tap */
+const stillTile = async (house: House) => {
+  const tile = house.root().locator(`${OFFICE_TILE}:visible hp-device-tile`);
+  await tile.evaluate(
+    el =>
+      new Promise<void>(done => {
+        let last = '';
+        let same = 0;
+        const look = () => {
+          const r = el.getBoundingClientRect();
+          const now = `${r.x},${r.y},${r.width},${r.height}`;
+          same = now === last ? same + 1 : 0;
+          last = now;
+          if (same >= 5) done();
+          else requestAnimationFrame(look);
+        };
+        look();
+      }),
+  );
+  return (await tile.boundingBox())!;
+};
+
 test.describe('on a tablet', () => {
   test.beforeEach(() => tabletOnly());
   test.use({reducedMotion: 'no-preference', houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
@@ -70,7 +103,7 @@ test.describe('on a tablet', () => {
   }) => {
     await house.tab('lights');
     await record(house);
-    const tile = (await house.root().locator(`${OFFICE_TILE}:visible hp-device-tile`).boundingBox())!;
+    const tile = await stillTile(house);
     await openOfficeSheet(house);
     const grow = (await recorded(house)).find(
       a => a.cls.includes('panel') && a.keyframes[0]?.transform?.includes('scale'),
@@ -84,6 +117,22 @@ test.describe('on a tablet', () => {
     await panel.evaluate(p => Promise.all(p.getAnimations().map(a => a.finished)));
     near(mapped((await panel.boundingBox())!, grow.keyframes[0].transform!), tile);
     expect(Number.parseFloat(grow.keyframes[0].borderRadius!), "the tile's corner").toBeGreaterThan(0);
+  });
+
+  test("a room tile's sheet goes back into the tile at Done, and is taken away once it has", async ({house}) => {
+    await house.tab('lights');
+    const tile = await stillTile(house);
+    await openOfficeSheet(house);
+    const panel = panelOf(house, '#sh-light');
+    await panel.evaluate(p => Promise.all(p.getAnimations().map(a => a.finished)));
+    const box = (await panel.boundingBox())!;
+    await record(house);
+    await house.root().locator('#sh-light .ldone').click();
+    await expect(house.root().locator('hp-light-sheet')).toHaveCount(0);
+    const back = (await recorded(house)).filter(a => a.cls.includes('panel')).at(-1)!;
+    expect(back.duration, 'half of the grow').toBe(150);
+    expect(back.keyframes[0].transform).toBe('none');
+    near(mapped(box, back.keyframes[1].transform!), tile);
   });
 
   test('the scrim fades in over the expand token', async ({house}) => {
@@ -272,13 +321,11 @@ test.describe('on a phone', () => {
 test.describe('with Reduce Motion', () => {
   test.use({reducedMotion: 'reduce', houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
-  test('a sheet only fades: no animation moves it', async ({house}) => {
+  test('a sheet is there at once and gone at once: nothing is played, coming or going (spec 02)', async ({house}) => {
     await house.tab('lights');
     await record(house);
     await openOfficeSheet(house);
-    const all = await recorded(house);
-    expect(all.length, 'it fades').toBeGreaterThan(0);
-    expect(all.filter(a => a.keyframes.some(k => k.transform !== undefined))).toEqual([]);
+    expect(await recorded(house), 'nothing played as it opens').toEqual([]);
     const moving = await house
       .root()
       .locator('#sh-light')
@@ -295,5 +342,8 @@ test.describe('with Reduce Motion', () => {
           .map(a => (a as CSSAnimation).animationName ?? 'script'),
       );
     expect(moving).toEqual([]);
+    await house.root().locator('#sh-light .ldone').click();
+    await expect(house.root().locator('hp-light-sheet')).toHaveCount(0);
+    expect(await recorded(house), 'nothing played as it closes').toEqual([]);
   });
 });

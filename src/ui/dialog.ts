@@ -68,10 +68,11 @@ export class HpDialog extends LitElement {
       dialog.showModal();
       if (!this.isMaterial()) enterDialog(dialog); // Material's is its stylesheet's
     }
-    // its owner closed it (no event to send): it leaves, and closes unless it was asked for again meanwhile
+    // its owner closed it (no event to send): it leaves, and closes unless it was asked for again meanwhile, when it rises again (its leave holds it shrunk and clear)
     else if (!this.open && dialog.open)
       void this.exit.run(() => {
         if (!this.open) dialog.close();
+        else if (!this.isMaterial()) enterDialog(dialog);
       });
   }
 

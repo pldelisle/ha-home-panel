@@ -41,6 +41,8 @@ export interface SheetMediatorOptions {
   setTab: (key: FeatureKey) => void;
   /** Where the sheet that is opening grew out of, as it is measured now: the shell hands it to the sheets below it (a context). Undefined: opened from nowhere. */
   onOrigin: (origin: SheetOrigin | undefined) => void;
+  /** Whether the page is being arranged (edit mode, #694): a tap then lifts a tile, so no sheet grows out of the tile last tapped. */
+  editing?: () => boolean;
 }
 
 /** How long after a tap it still counts as what opened a sheet. */
@@ -161,7 +163,8 @@ export class SheetMediator implements SheetHost, ReactiveController {
     this.lastFocus = deepActiveElement(this.options.root());
     const focus = this.lastFocus ? {el: tileOf(this.lastFocus), at: this.focusedAt} : null;
     // the document's clock, the one an event's `timeStamp` is on (a test that fakes `performance.now` leaves it be)
-    const from = originElement(focus, this.tap, Number(document.timeline.currentTime ?? performance.now()));
+    const tap = this.options.editing?.() ? null : this.tap;
+    const from = originElement(focus, tap, Number(document.timeline.currentTime ?? performance.now()));
     this.options.onOrigin(from ? measure(from) : undefined);
     this.current = id;
     this.currentDetail = detail;

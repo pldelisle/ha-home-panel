@@ -100,6 +100,8 @@ export class LightsPane extends LitElement {
   private inputs: LightsInputs | undefined;
   private view: LightsViewModel | undefined;
   private sheet: SheetView | null = null;
+  /** The room's sheet that has closed and is still going back into its tile: drawn, `leaving`, until it says `sheet-left`. */
+  private leavingSheet: SheetView | null = null;
   // Arrange: a unit follows the pointer, the one under it gives way, an arrow key moves the focused one, and the order is saved
   private readonly reorder = new DragReorderController(this, {
     enabled: () => this.editing,
@@ -148,12 +150,18 @@ export class LightsPane extends LitElement {
       this.sliding = false;
       this.storeController.release();
     }
+    // the sheet that closes stays drawn while it leaves (its element says when it has); one that opens takes its place
+    if (changed.has('roomKey') && !this.roomKey && this.sheet) {
+      this.leavingSheet = this.sheet;
+      this.sheet = null;
+    }
     if (!this.active && !this.roomKey) return;
     const inputs = this.read();
     if (!inputs) return;
     const {store} = this.storeController;
     this.inputs = inputs;
     this.sheet = this.roomKey ? sheetModel(this.roomKey, inputs, {t: store.t, isAdmin: store.isAdmin}) : null;
+    if (this.sheet) this.leavingSheet = null;
     // behind another view's sheet the pane is not on screen: only the sheet is drawn, so the rest of the model is left
     if (!this.active) return;
     const {hass, fmt} = store;
@@ -196,7 +204,7 @@ export class LightsPane extends LitElement {
 
   protected override render() {
     // behind a room view's sheet (not the tab, its room's sheet open): the sheet alone
-    if (!this.active && this.roomKey) return this.renderSheet();
+    if (!this.active && (this.roomKey || this.leavingSheet)) return this.renderSheet();
     const view = this.view;
     if (!view) return nothing;
     const {t} = this.storeController.store;
@@ -222,16 +230,19 @@ export class LightsPane extends LitElement {
       ${compact ? this.renderTiles(view) : this.renderRows(view)}${this.renderSheet()}${lens}`;
   }
 
-  // the room's sheet, over the page while it is open; what it asks comes back here
+  // the room's sheet, over the page while it is open and while it leaves; what it asks comes back here
   private renderSheet() {
-    if (!this.sheet) return nothing;
+    const view = this.sheet ?? this.leavingSheet;
+    if (!view) return nothing;
     const {t} = this.storeController.store;
     const words: SliderWords = {
       br: v => (v ? t('lights.percent', {n: String(v)}) : t('lights.off')),
       ct: k => t('lights.kelvin', {k: String(k)}),
     };
     return html`<hp-light-sheet
-      .view=${this.sheet}
+      .view=${view}
+      .leaving=${!this.sheet}
+      @sheet-left=${this.onSheetLeft}
       .words=${words}
       .doneLabel=${t('lights.done')}
       @area-toggle=${this.onToggle}
@@ -363,6 +374,12 @@ export class LightsPane extends LitElement {
   private readonly onLinkPick = (e: LinkPickEvent): void => {
     e.stopPropagation();
     if (this.roomKey) this.link(this.roomKey, e.detail.key);
+  };
+
+  // the closed sheet has gone back into its tile: it is taken away (unless it was opened again meanwhile, when it is the open one)
+  private readonly onSheetLeft = (): void => {
+    this.leavingSheet = null;
+    this.requestUpdate();
   };
 
   private readonly onSlideStart = (): void => {
