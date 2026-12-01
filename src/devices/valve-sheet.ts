@@ -87,7 +87,7 @@ export class ValveSheet extends LitElement {
         ${
           view.position
             ? html`<label class="dslide" data-slider="position"
-                ><span>${view.position.label}<b>${view.position.value} %</b></span
+                ><span>${view.position.label}<b>${view.position.text}</b></span
                 ><input
                   type="range"
                   min="0"
@@ -95,7 +95,7 @@ export class ValveSheet extends LitElement {
                   step="1"
                   .value=${String(view.position.value)}
                   ?disabled=${!view.position.enabled}
-                  @change=${(e: Event) => this.asker.position(valve, Number((e.target as HTMLInputElement).value))}
+                  @change=${(e: Event) => this.slide(e, valve, view.position?.value ?? 0)}
               /></label>`
             : nothing
         }
@@ -106,6 +106,12 @@ export class ValveSheet extends LitElement {
   protected override updated(): void {
     // a valve Home Assistant no longer lists has no sheet to show: the host is asked to close it
     if (!this.valve && this.valveId && this.storeController.store.hass) this.dismiss();
+  }
+
+  /** A slide to a position; when it asks first, the slider goes back to where the valve is, and moves only if the question is answered Open. */
+  private slide(event: Event, valve: ValveInputs, shown: number): void {
+    const input = event.target as HTMLInputElement;
+    if (this.asker.position(valve, Number(input.value))) input.value = String(shown);
   }
 
   private readonly dismiss = (event?: Event): void => {

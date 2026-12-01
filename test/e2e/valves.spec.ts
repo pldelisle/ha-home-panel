@@ -81,3 +81,35 @@ test('a valve that sets a position has its slider in the sheet', async ({house})
   await sheet(house).locator('[data-slider="position"] input').fill('30');
   await expectCall(house, /^valve\.set_valve_position \{"entity_id":"valve\.garden_valve","position":30\}$/);
 });
+
+test('a closed valve’s slider asks before it opens, the slider goes back, and Open sends the position', async ({
+  house,
+}) => {
+  await house.setState(VALVE, {
+    state: 'closed',
+    attributes: {reports_position: true, current_position: 0, supported_features: 7},
+  });
+  await openRoom(house, 'garage');
+  await tile(house).locator('button.details').click();
+  const slider = sheet(house).locator('[data-slider="position"] input');
+  const ask = sheet(house).locator('hp-dialog[data-ask="valve"] dialog');
+  await slider.fill('40');
+  await expect(ask).toBeVisible();
+  await expect(slider).toHaveValue('0');
+  expect(sent(house), 'the question sends nothing').toEqual([]);
+  await ask.getByRole('button', {name: 'Cancel'}).click();
+  await expect(ask).toBeHidden();
+  expect(sent(house)).toEqual([]);
+  await slider.fill('40');
+  await ask.getByRole('button', {name: 'Open'}).click();
+  await expectCall(house, /^valve\.set_valve_position \{"entity_id":"valve\.garden_valve","position":40\}$/);
+});
+
+test('the sheet’s Close closes an open valve at once, with no question', async ({house}) => {
+  await house.setState(VALVE, {state: 'open'});
+  await openRoom(house, 'garage');
+  await tile(house).locator('button.details').click();
+  await sheet(house).locator('[data-action="close"]').click();
+  await expectCall(house, /^valve\.close_valve \{"entity_id":"valve\.garden_valve"\}$/);
+  await expect(sheet(house).locator('hp-dialog[data-ask="valve"] dialog')).toBeHidden();
+});

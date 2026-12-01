@@ -5,6 +5,7 @@ import {
   humidifierIds,
   humidifierSheet,
   humidifierTile,
+  modeWord,
   humidifiersInArea,
   readHumidifiers,
   shownHumidifier,
@@ -140,7 +141,7 @@ describe('a tile', () => {
 
   test('a tap turns it on or off; a slide when it has a target; a state it does not know does nothing', () => {
     expect(humidifierTile(humidifierOf('on'), none, en)).toMatchObject({tap: false, model: {acts: true, slide: true}});
-    expect(humidifierTile(humidifierOf('off'), none, en)).toMatchObject({tap: true, model: {acts: true, slide: true}});
+    expect(humidifierTile(humidifierOf('off'), none, en)).toMatchObject({tap: true, model: {acts: true, slide: false}});
     expect(humidifierTile(humidifierOf('on', {target: null}), none, en)).toMatchObject({model: {slide: false}});
     expect(humidifierTile(humidifierOf('standby'), none, en)).toMatchObject({tap: null, model: {acts: false}});
     const gone = humidifierTile(humidifierOf('unavailable'), none, en);
@@ -173,6 +174,30 @@ describe('a tile', () => {
   });
 });
 
+describe('a mode in words', () => {
+  // HA's standard mode, English, French
+  const MODES: [string, string, string][] = [
+    ['normal', 'Normal', 'Normal'],
+    ['eco', 'Eco', 'Éco'],
+    ['away', 'Away', 'Absence'],
+    ['boost', 'Boost', 'Turbo'],
+    ['comfort', 'Comfort', 'Confort'],
+    ['home', 'Home', 'Maison'],
+    ['sleep', 'Sleep', 'Sommeil'],
+    ['auto', 'Auto', 'Auto'],
+    ['baby', 'Baby', 'Bébé'],
+  ];
+  test.each(MODES)('%s: %s / %s', (mode, english, french) => {
+    expect(modeWord(mode, en)).toBe(english);
+    expect(modeWord(mode, fr)).toBe(french);
+  });
+
+  test('a mode the integration names itself is sentence-cased, in both languages', () => {
+    expect(modeWord('auto_eco', en)).toBe('Auto eco');
+    expect(modeWord('auto_eco', fr)).toBe('Auto eco');
+  });
+});
+
 describe('the sheet', () => {
   test('the switch, the target within its limits, the modes in sentence case, the room’s humidity', () => {
     const humidifier = humidifierOf('on', {modes: ['normal', 'auto_eco'], room: 38});
@@ -184,7 +209,7 @@ describe('the sheet', () => {
       true,
       'Humidity in the room: 38%',
     ]);
-    expect(sheet.target).toEqual({label: 'Target', value: 45, min: 30, max: 70});
+    expect(sheet.target).toEqual({label: 'Target', value: 45, text: '45%', min: 30, max: 70});
     expect(sheet.modes).toEqual({
       label: 'Mode',
       value: 'auto_eco',
@@ -196,7 +221,7 @@ describe('the sheet', () => {
     const french = humidifierSheet(humidifierOf('off', {room: 38}), none, fr);
     expect([french.state, french.target?.label, french.modes?.label, french.room]).toEqual([
       'Arrêt',
-      'Cible',
+      'Consigne',
       'Mode',
       'Humidité de la pièce : 38 %',
     ]);

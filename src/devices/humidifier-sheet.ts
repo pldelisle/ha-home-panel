@@ -78,7 +78,7 @@ export class HumidifierSheet extends LitElement {
       ${
         view.target
           ? html`<label class="dslide" data-slider="target"
-              ><span>${view.target.label}<b>${view.target.value} %</b></span
+              ><span>${view.target.label}<b>${view.target.text}</b></span
               ><input
                 type="range"
                 min=${view.target.min}

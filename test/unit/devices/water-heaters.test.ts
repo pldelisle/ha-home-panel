@@ -151,7 +151,12 @@ describe('the sheet', () => {
       french.modes?.options[1].label,
       french.away?.label,
       french.away?.on,
-    ]).toEqual(['Cible', 'Mode', 'Électrique', 'Absence', true]);
+    ]).toEqual(['Consigne', 'Mode', 'Électrique', 'Mode absence', true]);
+  });
+
+  test('the slider takes the target to its whole-degree step; the text keeps it as it is', () => {
+    const sheet = waterHeaterSheet(heaterOf('eco', {target: 52.5}), none, en);
+    expect([sheet.target?.value, sheet.target?.text]).toEqual([53, '52.5°']);
   });
 
   test('held values: the target, the mode and Away show at once', () => {

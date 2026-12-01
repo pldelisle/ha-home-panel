@@ -1741,6 +1741,15 @@ export const en = {
   'devices.humidifier.target': '{n}%',
   'devices.humidifier.targetLabel': 'Target',
   'devices.humidifier.mode': 'Mode',
+  'devices.humidifier.mode.normal': 'Normal',
+  'devices.humidifier.mode.eco': 'Eco',
+  'devices.humidifier.mode.away': 'Away',
+  'devices.humidifier.mode.boost': 'Boost',
+  'devices.humidifier.mode.comfort': 'Comfort',
+  'devices.humidifier.mode.home': 'Home',
+  'devices.humidifier.mode.sleep': 'Sleep',
+  'devices.humidifier.mode.auto': 'Auto',
+  'devices.humidifier.mode.baby': 'Baby',
   'devices.humidifier.room': 'Humidity in the room: {n}%',
   'devices.waterHeater.heading': 'Water heaters',
   'devices.waterHeater.state': '{n, number, ::.#}° · {mode}',
@@ -1768,6 +1777,7 @@ export const en = {
   'devices.valve.ask.open': 'Open {name}?',
   'devices.valve.ask.openLine': 'It stays open until you close it.',
   'devices.valve.position': 'Position',
+  'devices.valve.positionValue': '{n}%',
 } as const;
 
 /** Every message key; a key exists when it is written in `en`. */

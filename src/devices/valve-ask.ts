@@ -3,7 +3,7 @@
 // Must not: word a string (`valveQuestion` does), or read an entity.
 import type {ReactiveControllerHost} from 'lit';
 import {DeviceAsker} from './ask.ts';
-import {asks, valveQuestion, type ValveAction, type ValveInputs} from './valves.ts';
+import {asks, asksPosition, valveQuestion, type ValveAction, type ValveInputs} from './valves.ts';
 import type {Translate} from '../core/i18n/messages.ts';
 import {valveCommands} from '../providers/device-commands.ts';
 
@@ -20,9 +20,16 @@ export class ValveAsker extends DeviceAsker {
     else this.send(COMMAND[action](valve.id));
   }
 
-  /** Sets the position, 0 (closed) to 100 (open). Never asks: it is the sheet's slider. */
-  position(valve: ValveInputs, position: number): void {
-    this.send(valveCommands.setPosition(valve.id, Math.round(position)));
+  /** Sets the position, 0 (closed) to 100 (open), or asks first when it opens a closed valve. Returns whether it asked, so the slider goes back. */
+  position(valve: ValveInputs, position: number): boolean {
+    const rounded = Math.round(position);
+    const command = () => valveCommands.setPosition(valve.id, rounded);
+    if (!asksPosition(valve, this.overlay, rounded)) {
+      this.send(command());
+      return false;
+    }
+    this.ask(valve.id, valveQuestion(valve, this.t()), command);
+    return true;
   }
 
   /** Forgets the question when its valve has gone or can no longer be reached. */

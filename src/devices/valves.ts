@@ -126,6 +126,10 @@ export function valveTile(valve: ValveInputs, overlay: Overlay, t: Translate): V
 /** Whether an action asks first: opening a valve (spec 31, "A sensitive action asks"); closing never does. */
 export const asks = (action: ValveAction): boolean => action === 'open';
 
+/** Whether a slide to `position` asks first: it opens a valve that shows closed (or at 0), the same as Open (spec 31); a slide on an open valve never does. */
+export const asksPosition = (valve: ValveInputs, overlay: Overlay, position: number): boolean =>
+  position > 0 && (shownState(valve, overlay) === 'closed' || shownPosition(valve, overlay) === 0);
+
 export interface ValveQuestion {
   heading: string;
   line: string;
@@ -147,13 +151,14 @@ export interface ValveSheet {
   /** Open and Close, each only when the valve has it, in that order; each disabled while it would do nothing. */
   actions: {action: ValveAction; label: string; enabled: boolean}[];
   /** The position slider, when the valve sets a position. */
-  position: {label: string; value: number; enabled: boolean} | null;
+  position: {label: string; value: number; text: string; enabled: boolean} | null;
 }
 
 /** The sheet of a valve: its state, its buttons and its position. */
 export function valveSheet(valve: ValveInputs, overlay: Overlay, t: Translate): ValveSheet {
   const state = shownState(valve, overlay);
   const position = shownPosition(valve, overlay);
+  const value = Math.round(position ?? (state === 'open' ? 100 : 0));
   const ok = valve.available;
   const moving = state === 'opening' || state === 'closing';
   const actions: ValveSheet['actions'] = [];
@@ -170,7 +175,7 @@ export function valveSheet(valve: ValveInputs, overlay: Overlay, t: Translate): 
     state: ok ? stateWord(state, t) : t('ui.tile.unavailable'),
     actions,
     position: valve.can.position
-      ? {label: t('devices.valve.position'), value: Math.round(position ?? (state === 'open' ? 100 : 0)), enabled: ok}
+      ? {label: t('devices.valve.position'), value, text: t('devices.valve.positionValue', {n: value}), enabled: ok}
       : null,
   };
 }

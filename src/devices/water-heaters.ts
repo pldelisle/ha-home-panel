@@ -134,7 +134,8 @@ export interface WaterHeaterSheet {
   heading: string;
   state: string;
   enabled: boolean;
-  /** The target slider, within the entity's own limits (30 to 70 when it gives none). */
+  /** The target slider, within the entity's own limits (30 to 70 °C when it gives none). */
+  /** The slider's value is the target rounded to its whole-degree step; the text says the target as it is. */
   target: {label: string; value: number; text: string; min: number; max: number} | null;
   /** The modes, when the water heater sets one and lists them. */
   modes: {label: string; value: string; options: {value: string; label: string}[]} | null;
@@ -142,7 +143,7 @@ export interface WaterHeaterSheet {
   away: {label: string; line: string; on: boolean} | null;
 }
 
-/** The lowest and highest target a water heater with no limits of its own offers: Home Assistant's own defaults, in Celsius. */
+/** The lowest and highest target a water heater with no limits of its own offers: the panel's own, a sensible tank range in Celsius (Home Assistant's are 110 to 140 °F, about 43 to 60 °C, which a tank set lower or higher would not reach). */
 const DEFAULT_RANGE = {min: 30, max: 70} as const;
 
 /** The sheet of a water heater: its state, its target, its mode and Away. */
@@ -156,7 +157,7 @@ export function waterHeaterSheet(heater: WaterHeaterInputs, overlay: Overlay, t:
       heater.can.target && now.target !== null
         ? {
             label: t('devices.waterHeater.target'),
-            value: now.target,
+            value: Math.round(now.target),
             text: t('devices.waterHeater.degrees', {n: now.target}),
             min: heater.min ?? DEFAULT_RANGE.min,
             max: heater.max ?? DEFAULT_RANGE.max,

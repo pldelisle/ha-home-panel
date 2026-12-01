@@ -3,6 +3,7 @@
 import {describe, expect, test} from 'vitest';
 import {
   asks,
+  asksPosition,
   readValves,
   shownPosition,
   shownState,
@@ -112,6 +113,15 @@ describe('a tile', () => {
 });
 
 describe('what asks', () => {
+  test('a slide that opens a closed valve asks; one on an open valve, or to 0, does not', () => {
+    const closed = valveOf('closed', {position: 0});
+    expect(asksPosition(closed, none, 40)).toBe(true);
+    expect(asksPosition(closed, none, 0)).toBe(false);
+    expect(asksPosition(valveOf('open', {position: 60}), none, 30)).toBe(false);
+    expect(asksPosition(valveOf('open', {position: 0}), none, 30)).toBe(true);
+    expect(asksPosition(valveOf('open', {position: 0}), holding(deviceKeys.position('valve.x'), 30), 50)).toBe(false);
+  });
+
   test('opening asks and closing does not (spec 31, “A sensitive action asks”)', () => {
     expect([asks('open'), asks('close')]).toEqual([true, false]);
   });
@@ -157,6 +167,7 @@ describe('the sheet', () => {
     expect(valveSheet(valveOf('open', {can, position: 60}), none, en).position).toEqual({
       label: 'Position',
       value: 60,
+      text: '60%',
       enabled: true,
     });
     expect(valveSheet(valveOf('open', {can}), none, en).position?.value).toBe(100);
@@ -165,6 +176,7 @@ describe('the sheet', () => {
       valveSheet(valveOf('open', {can, position: 60}), holding(deviceKeys.position('valve.x'), 25.4), en).position
         ?.value,
     ).toBe(25);
+    expect(valveSheet(valveOf('open', {can, position: 60}), none, fr).position?.text).toBe('60 %');
     expect(valveSheet(valveOf('open'), none, en).position).toBeNull();
   });
 

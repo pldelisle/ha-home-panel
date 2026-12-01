@@ -6,6 +6,7 @@
 // Must not: send a command, read the clock or the DOM, or offer a control the humidifier's `supported_features` does not name.
 import type {ResolvedConfig} from '../core/config.ts';
 import type {PanelHass} from '../core/hass.ts';
+import type {MessageKey} from '../core/i18n/en.ts';
 import type {Translate} from '../core/i18n/messages.ts';
 import type {Names} from '../core/i18n/names.ts';
 import {registriesOf} from '../core/registry.ts';
@@ -97,13 +98,22 @@ export function shownHumidifier(humidifier: HumidifierInputs, overlay: Overlay) 
   };
 }
 
-/** A mode's word: Home Assistant's own name, sentence-cased ("sleep" reads "Sleep"; the integration names its modes). */
-const modeWord = (mode: string): string => mode.charAt(0).toUpperCase() + mode.slice(1).replaceAll('_', ' ');
+/** A raw Home Assistant value sentence-cased ("sleep" reads "Sleep"). */
+const sentenceCase = (raw: string): string => raw.charAt(0).toUpperCase() + raw.slice(1).replaceAll('_', ' ');
+
+const MODES = ['normal', 'eco', 'away', 'boost', 'comfort', 'home', 'sleep', 'auto', 'baby'] as const;
+
+/** A mode in words: the ones Home Assistant names (Normal, Eco, Away, Boost, Comfort, Home, Sleep, Auto, Baby), another sentence-cased. */
+export function modeWord(mode: string, t: Translate): string {
+  return (MODES as readonly string[]).includes(mode)
+    ? t(`devices.humidifier.mode.${mode}` as MessageKey)
+    : sentenceCase(mode);
+}
 
 /** The state in words: Off, the target ("45%"), On with none, or another state sentence-cased. */
 function stateWord(state: string, target: number | null, t: Translate): string {
   if (state === 'off') return t('devices.off');
-  if (state !== 'on') return modeWord(state);
+  if (state !== 'on') return sentenceCase(state);
   return target === null ? t('devices.on') : t('devices.humidifier.target', {n: Math.round(target)});
 }
 
@@ -133,7 +143,7 @@ export function humidifierTile(humidifier: HumidifierInputs, overlay: Overlay, t
       icon: 'hum',
       unavailable: !humidifier.available,
       acts: humidifier.available && known,
-      slide: humidifier.available && now.target !== null,
+      slide: humidifier.available && on && now.target !== null,
     },
   };
 }
@@ -145,7 +155,7 @@ export interface HumidifierSheet {
   on: boolean;
   enabled: boolean;
   /** The target slider, within the humidifier's limits. */
-  target: {label: string; value: number; min: number; max: number} | null;
+  target: {label: string; value: number; text: string; min: number; max: number} | null;
   /** The modes, when the humidifier has some. */
   modes: {label: string; value: string | null; options: {value: string; label: string}[]} | null;
   /** The room's humidity line, or null. */
@@ -167,6 +177,7 @@ export function humidifierSheet(humidifier: HumidifierInputs, overlay: Overlay, 
         : {
             label: t('devices.humidifier.targetLabel'),
             value: Math.round(now.target),
+            text: t('devices.humidifier.target', {n: Math.round(now.target)}),
             min: humidifier.min,
             max: humidifier.max,
           },
@@ -175,7 +186,7 @@ export function humidifierSheet(humidifier: HumidifierInputs, overlay: Overlay, 
         ? {
             label: t('devices.humidifier.mode'),
             value: now.mode,
-            options: humidifier.modes.map(mode => ({value: mode, label: modeWord(mode)})),
+            options: humidifier.modes.map(mode => ({value: mode, label: modeWord(mode, t)})),
           }
         : null,
     room: humidifier.room === null ? null : t('devices.humidifier.room', {n: Math.round(humidifier.room)}),
