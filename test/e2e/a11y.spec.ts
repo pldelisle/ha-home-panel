@@ -166,6 +166,15 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'lights.room', '#sh-light');
     });
 
+    // the colour row: the office's Adaptive Lighting colour switch is on, so the row above is the line that says why; with it off, the swatches and the wheel
+    test('the light sheet with the colour row has no serious or critical finding', async ({house}) => {
+      await house.setState('switch.adaptive_lighting_office_adapt_color', {state: 'off'});
+      await house.setState('light.office_1', {attributes: {color_mode: 'hs', hs_color: [240, 100]}});
+      await openOfficeSheet(house);
+      await expect(house.root().locator('#lsheet hp-colour-row [role="radio"]')).toHaveCount(8);
+      await scanDialog(house, 'lights.room', '#sh-light', 'colour row');
+    });
+
     test('a weather tile history has no serious or critical finding', async ({house}) => {
       await openTab(house, 'weather');
       await house.root().locator('#pane-weather button[data-wx="wind"]').click();
@@ -315,6 +324,51 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'devices.vacuum', 'hp-vacuum-sheet hp-sheet .sheet');
     });
 
+    test('the calendar’s agenda has no serious or critical finding', async ({house}) => {
+      await house.tab('home');
+      await house.root().locator('hp-calendar-tile hp-device-tile button.tap').click();
+      await expect(house.root().locator('hp-calendar-sheet .cevent').first()).toBeVisible();
+      await scanDialog(house, 'devices.calendar', 'hp-calendar-sheet hp-sheet .sheet');
+    });
+
+    test('a to-do list’s sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'home');
+      await house
+        .root()
+        .locator('hp-devices-home hp-todo-tiles hp-device-tile[data-entity="todo.shopping_list"] button.tap')
+        .click();
+      await scanDialog(house, 'devices.todo', 'hp-todo-sheet hp-sheet .sheet');
+    });
+
+    test('a humidifier’s sheet has no serious or critical finding', async ({house}) => {
+      await openRoom(house, 'bedroom');
+      await house
+        .root()
+        .locator(
+          '#pane-room hp-humidifier-tiles hp-device-tile[data-entity="humidifier.bedroom_humidifier"] button.details',
+        )
+        .click();
+      await scanDialog(house, 'devices.humidifier', 'hp-humidifier-sheet hp-sheet .sheet');
+    });
+
+    test('a water heater’s sheet has no serious or critical finding', async ({house}) => {
+      await openRoom(house, 'garage');
+      await house
+        .root()
+        .locator('#pane-room hp-water-heater-tiles hp-device-tile[data-entity="water_heater.tank"] button.tap')
+        .click();
+      await scanDialog(house, 'devices.waterHeater', 'hp-water-heater-sheet hp-sheet .sheet');
+    });
+
+    test('a valve’s sheet has no serious or critical finding', async ({house}) => {
+      await openRoom(house, 'garage');
+      await house
+        .root()
+        .locator('#pane-room hp-valve-tiles hp-device-tile[data-entity="valve.garden_valve"] button.details')
+        .click();
+      await scanDialog(house, 'devices.valve', 'hp-valve-sheet hp-sheet .sheet');
+    });
+
     test('a timer’s sheet has no serious or critical finding', async ({house}) => {
       await openRoom(house, 'kitchen');
       await house
@@ -344,7 +398,7 @@ for (const lang of ['en', 'fr'] as const) {
 
     test('the batteries’ list has no serious or critical finding', async ({house}) => {
       await openTab(house, 'home');
-      await house.root().locator('#pane-home hp-battery-tiles hp-device-tile button.tap').click();
+      await house.root().locator('hp-devices-home hp-battery-tiles hp-device-tile button.tap').click();
       await scanDialog(house, 'devices.battery', 'hp-battery-sheet hp-sheet .sheet');
     });
 

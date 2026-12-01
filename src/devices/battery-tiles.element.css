@@ -1,6 +1,6 @@
 /*
  * <hp-battery-tiles>'s own rules: its host takes no box, so the row holding the house's tile (drawn only while a battery is low) is an item of its
- * owner's grid and a house with no low battery leaves no gap; the row keeps the tile one tile wide, not the column's. The rules it shares with the other devices' are in tiles.css.
+ * owner's grid (the Devices part of Home, itself a box-less host) and a house with no low battery leaves no gap; the row keeps the tile one tile wide, not the column's. The rules it shares with the other devices' are in tiles.css.
  */
 :host {
   display: contents;

@@ -1,0 +1,65 @@
+/*
+ * <hp-calendar-sheet>'s own rules: its host, which takes no room (the sheet is fixed to the screen), and the agenda: a calendar's name, then the days it has events on,
+ * each day a heading over its list. The rules it shares with the other devices' sheets are in sheet.css.
+ */
+:host {
+  display: contents;
+}
+.cal + .cal {
+  margin-top: 22px;
+}
+.cname {
+  margin: 0 2px 6px;
+  font-size: calc(17px * var(--tx));
+  font-weight: 700;
+  color: var(--fg);
+}
+.cline {
+  margin-top: 0;
+}
+.cday {
+  margin-top: 12px;
+}
+.cdayh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0 2px 6px;
+  font-size: calc(13px * var(--tx));
+  font-weight: 600;
+  color: var(--fg2);
+}
+.cdate {
+  font-weight: 500;
+}
+.cevents {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cevent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 10px 14px;
+  border-radius: var(--shape-card-compact);
+  background: var(--tile-off);
+}
+.ctitle {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.cwhen {
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx));
+  text-align: end;
+}
+.cplace {
+  grid-column: 1 / -1;
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx));
+}

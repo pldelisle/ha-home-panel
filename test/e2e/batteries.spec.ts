@@ -5,7 +5,7 @@ import {AFTERNOON, FULL_CFG} from './houses';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 
-const tile = (house: House) => house.root().locator('#pane-home hp-battery-tiles hp-device-tile');
+const tile = (house: House) => house.root().locator('hp-devices-home hp-battery-tiles hp-device-tile');
 const sheet = (house: House) => house.root().locator('hp-battery-sheet');
 const LOW = 'sensor.kitchen_sink_leak_battery';
 

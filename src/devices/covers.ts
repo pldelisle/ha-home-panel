@@ -175,6 +175,12 @@ export function coverTile(cover: CoverInputs, overlay: Overlay, t: Translate): C
 export const asks = (cover: CoverInputs, action: CoverAction): boolean =>
   action === 'open' && familyOf(cover.deviceClass) === 'gated';
 
+/** Whether a slide to `position` asks first: it opens a garage door or a gate that shows closed (or at 0); a blind's slide never does. */
+export const asksPosition = (cover: CoverInputs, overlay: Overlay, position: number): boolean =>
+  familyOf(cover.deviceClass) === 'gated' &&
+  position > 0 &&
+  (shownState(cover, overlay) === 'closed' || shownPosition(cover, overlay) === 0);
+
 export interface CoverQuestion {
   heading: string;
   line: string;

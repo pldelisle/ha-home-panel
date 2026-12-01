@@ -2,6 +2,7 @@
 import {describe, expect, test} from 'vitest';
 import {
   asks,
+  asksPosition,
   coverIds,
   coverQuestion,
   coverSheet,
@@ -135,6 +136,14 @@ describe('what asks', () => {
     expect(asks(coverOf('garage', 'open'), 'close')).toBe(false);
     expect(asks(coverOf('garage', 'opening'), 'stop')).toBe(false);
     expect(asks(coverOf('blind', 'closed'), 'open')).toBe(false);
+  });
+
+  test('a slide that opens a closed garage door or gate asks; a blind’s never does', () => {
+    expect(asksPosition(coverOf('garage', 'closed'), none, 50)).toBe(true);
+    expect(asksPosition(coverOf('gate', 'open', {position: 0}), none, 50)).toBe(true);
+    expect(asksPosition(coverOf('garage', 'closed'), none, 0)).toBe(false);
+    expect(asksPosition(coverOf('garage', 'open', {position: 80}), none, 30)).toBe(false);
+    expect(asksPosition(coverOf('blind', 'closed'), none, 50)).toBe(false);
   });
 
   test('the question names the device, and the action is the button', () => {

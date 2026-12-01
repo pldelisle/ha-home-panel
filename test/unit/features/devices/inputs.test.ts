@@ -4,17 +4,26 @@ import {
   devicesAreas,
   devicesCovers,
   devicesFans,
+  devicesHumidifiers,
   devicesSwitches,
+  devicesValves,
   devicesTimers,
   devicesVacuums,
+  devicesWaterHeaters,
+  homeCalendars,
   roomCovers,
   roomFans,
+  roomHumidifiers,
   roomSwitches,
   roomTimers,
   roomVacuums,
+  roomValves,
+  roomWaterHeaters,
 } from '../../../../src/features/devices/inputs.ts';
+import {calendarTile, readToday} from '../../../../src/devices/calendars.ts';
 import {FULL_CFG} from '../../../e2e/houses.ts';
-import {fullHouse, storeOf} from '../media/support.ts';
+import {entity} from '../../fake-hass.ts';
+import {fullHouse, houseOf, NOW, storeOf} from '../media/support.ts';
 
 describe('the Devices subject’s covers', () => {
   const store = storeOf(fullHouse, FULL_CFG);
@@ -26,7 +35,7 @@ describe('the Devices subject’s covers', () => {
   test('a room’s, and the areas they are in', () => {
     expect(roomCovers(store, 'bedroom').map(c => c.id)).toEqual(['cover.bedroom_blind']);
     expect(roomCovers(store, 'garage')).toEqual([]);
-    expect(devicesAreas(store)).toEqual(['living_room', 'bedroom', 'kitchen', 'office']);
+    expect(devicesAreas(store)).toEqual(['living_room', 'bedroom', 'kitchen', 'office', 'garage']);
   });
 
   test('the plug and the helper in the living room, the fan in the bedroom', () => {
@@ -41,6 +50,14 @@ describe('the Devices subject’s covers', () => {
     expect(roomTimers(store, 'office')).toEqual([]);
   });
 
+  test('the humidifier in the bedroom, the water heater and the valve in the garage', () => {
+    expect(roomHumidifiers(store, 'bedroom').map(h => h.id)).toEqual(['humidifier.bedroom_humidifier']);
+    expect(roomHumidifiers(store, 'garage')).toEqual([]);
+    expect(roomWaterHeaters(store, 'garage').map(w => w.id)).toEqual(['water_heater.tank']);
+    expect(roomValves(store, 'garage').map(v => v.id)).toEqual(['valve.garden_valve']);
+    expect(roomValves(store, 'bedroom')).toEqual([]);
+  });
+
   test('nothing before the house has been heard', () => {
     const unheard = {hass: null, config: store.config, names: store.names};
     expect([
@@ -48,8 +65,48 @@ describe('the Devices subject’s covers', () => {
       devicesSwitches(unheard),
       devicesFans(unheard),
       devicesVacuums(unheard),
+      devicesHumidifiers(unheard),
+      devicesWaterHeaters(unheard),
+      devicesValves(unheard),
       devicesTimers(unheard),
       devicesAreas(unheard),
-    ]).toEqual([[], [], [], [], [], []]);
+    ]).toEqual([[], [], [], [], [], [], [], [], []]);
+  });
+});
+
+describe('Home’s calendars', () => {
+  /** What the Home part makes of them (`hp-devices-home` words the tile itself). */
+  const homeCalendarTile = (store: ReturnType<typeof storeOf>, now: number) => {
+    const {hass, fmt, t} = store;
+    const calendars = homeCalendars(store);
+    return hass ? calendarTile(calendars, readToday(hass, calendars, now, fmt), now, fmt, t) : null;
+  };
+
+  test('the test house has two calendars and nothing today', () => {
+    const store = storeOf(fullHouse, FULL_CFG);
+    expect(homeCalendars(store).map(c => c.id)).toEqual(['calendar.family', 'calendar.recycling']);
+    expect(homeCalendarTile(store, NOW)?.model).toMatchObject({kind: 'Calendar', name: 'Today', state: 'No events'});
+  });
+
+  test('an event today is the tile’s', () => {
+    const hass = houseOf(
+      [],
+      [
+        entity('calendar.family', 'on', {
+          message: 'Dentist',
+          start_time: '2026-11-07 12:00:00',
+          end_time: '2026-11-07 23:59:00',
+          friendly_name: 'Family',
+        }),
+      ],
+    );
+    expect(homeCalendarTile(storeOf(hass), NOW)?.model).toMatchObject({kind: 'Calendar', name: 'Dentist'});
+  });
+
+  test('no calendar, or no house heard yet, is no tile', () => {
+    const store = storeOf(houseOf([], []));
+    expect(homeCalendarTile(store, NOW)).toBeNull();
+    const unheard = {hass: null, config: store.config, names: store.names};
+    expect(homeCalendars(unheard)).toEqual([]);
   });
 });

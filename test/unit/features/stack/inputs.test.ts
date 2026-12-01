@@ -71,10 +71,9 @@ describe('readStack', () => {
 
   test('events are titled by their message or their calendar; Away reads its switch; tonight is the night entry of today', () => {
     const at = (h: number) => new Date(NOW + h * 36e5);
-    // Home Assistant's calendar times have no zone and are read in the browser's: written here in the process's own zone
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const local = (d: Date) =>
-      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+    // Home Assistant's calendar times have no zone and are read in the house's (the formatters'): written here in it, not the process's own
+    const {fmt} = storeOf(fullHouse);
+    const local = (d: Date) => `${fmt.isoDay(d)} ${fmt.time24(d)}:00`;
     const hass = houseOf(
       [],
       [

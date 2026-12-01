@@ -1,14 +1,19 @@
 // What the Devices subject places: the counted devices no other subject places, by area. Today the covers that are not a garage door or a gate
-// (Security places those), the switches and helpers, the fans, the vacuums and the timers; each kind of spec 31 joins as its ticket lands. A purifier's fan and the
+// (Security places those), the switches and helpers, the fans, the vacuums, the humidifiers, the water heaters, the valves and the timers; each kind of spec 31 joins as its ticket lands. The calendars are
+// Home's, not a room's (spec 31, "Where a tile shows"): `homeCalendars` is what the Home part reads (it words the tile itself). A purifier's fan and the
 // charger's switch are their subjects' already (entity-kinds' `claimed`), so the readers never give them.
 // Pattern: a pure selection over the device layer's readers (ADR 0025's shared reads), so the descriptor's `areas` and the room's element agree.
 // Must not: word anything, read the clock, or touch the DOM.
 import type {PanelStore} from '../../core/store.ts';
+import {readCalendars, type CalendarInputs} from '../../devices/calendars.ts';
 import {coversInArea, familyOf, readCovers, type CoverInputs} from '../../devices/covers.ts';
 import {fansInArea, readFans, type FanInputs} from '../../devices/fans.ts';
+import {humidifiersInArea, readHumidifiers, type HumidifierInputs} from '../../devices/humidifiers.ts';
 import {readSwitches, switchesInArea, type SwitchInputs} from '../../devices/switches.ts';
 import {readTimers, timersInArea, type TimerInputs} from '../../devices/timers.ts';
 import {readVacuums, vacuumsInArea, type VacuumInputs} from '../../devices/vacuums.ts';
+import {readValves, valvesInArea, type ValveInputs} from '../../devices/valves.ts';
+import {readWaterHeaters, waterHeatersInArea, type WaterHeaterInputs} from '../../devices/water-heaters.ts';
 
 type Reads = Pick<PanelStore, 'hass' | 'config' | 'names'>;
 
@@ -29,6 +34,17 @@ export const devicesFans = ({hass, config, names}: Reads): FanInputs[] => (hass 
 export const devicesVacuums = ({hass, config, names}: Reads): VacuumInputs[] =>
   hass ? readVacuums(hass, config, names) : [];
 
+/** The humidifiers and dehumidifiers the subject places: every one entity-kinds counts. */
+export const devicesHumidifiers = ({hass, config, names}: Reads): HumidifierInputs[] =>
+  hass ? readHumidifiers(hass, config, names) : [];
+
+/** The water heaters the subject places: every `water_heater` entity entity-kinds counts (Energy's water-heater power sensor is not one). */
+export const devicesWaterHeaters = ({hass, config, names}: Reads): WaterHeaterInputs[] =>
+  hass ? readWaterHeaters(hass, config, names) : [];
+
+/** The valves the subject places: every one entity-kinds counts. */
+export const devicesValves = ({hass, config, names}: Reads): ValveInputs[] =>
+  hass ? readValves(hass, config, names) : [];
 /** The timers the subject places: every one entity-kinds counts. */
 export const devicesTimers = ({hass, config, names}: Reads): TimerInputs[] =>
   hass ? readTimers(hass, config, names) : [];
@@ -42,7 +58,13 @@ export const roomVacuums = (store: Reads, areaId: string): VacuumInputs[] =>
   vacuumsInArea(devicesVacuums(store), areaId);
 export const roomTimers = (store: Reads, areaId: string): TimerInputs[] => timersInArea(devicesTimers(store), areaId);
 
-/** The areas the subject has a tile in, once each, in the order the devices come: covers, then switches, fans, vacuums and timers. */
+export const roomHumidifiers = (store: Reads, areaId: string): HumidifierInputs[] =>
+  humidifiersInArea(devicesHumidifiers(store), areaId);
+export const roomWaterHeaters = (store: Reads, areaId: string): WaterHeaterInputs[] =>
+  waterHeatersInArea(devicesWaterHeaters(store), areaId);
+export const roomValves = (store: Reads, areaId: string): ValveInputs[] => valvesInArea(devicesValves(store), areaId);
+
+/** The areas the subject has a tile in, once each, in the order the devices come: covers, then switches, fans, vacuums, humidifiers, water heaters, valves and timers. */
 export const devicesAreas = (store: Reads): string[] => [
   ...new Set(
     [
@@ -50,7 +72,14 @@ export const devicesAreas = (store: Reads): string[] => [
       ...devicesSwitches(store),
       ...devicesFans(store),
       ...devicesVacuums(store),
+      ...devicesHumidifiers(store),
+      ...devicesWaterHeaters(store),
+      ...devicesValves(store),
       ...devicesTimers(store),
     ].flatMap(device => (device.areaId ? [device.areaId] : [])),
   ),
 ];
+
+/** The calendars Home's tile and the agenda sheet read: every one entity-kinds counts (the smart stack reads the same calendars' today, through the same provider). */
+export const homeCalendars = ({hass, config, names}: Reads): CalendarInputs[] =>
+  hass ? readCalendars(hass, config, names) : [];

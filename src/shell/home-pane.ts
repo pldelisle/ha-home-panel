@@ -1,5 +1,5 @@
 // <hp-home-pane>: the Home tab: the config card, a column of one card per subject (the weather, Who's home and, on a tablet, the smart
-// stack), the six tiles with the Security card and, under it, the house's battery tile while a battery is low, and the scenes row. The shell imports features; a feature never imports the shell or another feature (ADR 0017).
+// stack), the six tiles with the Security card and, under it, the device tiles Home places (spec 31: the calendar, the to-do lists and the batteries), and the scenes row. The shell imports features; a feature never imports the shell or another feature (ADR 0017).
 // Pattern: a humble composition (Meszaros, xUnit Test Patterns), the composition root's child: each card is its feature's element on its
 // own ids (ADR 0012), drawn in light DOM (ADR 0032) so the pane's parts stay items of the `.pane-home` grid, styled by home-pane.css.
 // On a phone the weather card carries a button over it, named by `weatherCardLabel`, that shows the Weather tab, rather than being a button around its words. It loads the Energy and Water heater tiles' history (`HomeHistory`) and hands it down. Where the rooms are not cards (the phone, Material), a Rooms row of chips right under the tiles shows a room (the descriptor's env says which, `roomCards`); where they are (the Liquid Glass tablet, which has no room list in its dock), a Rooms section of room cards under the scenes row (spec 30 A6). It has no heading: the header's greeting is Home's one title (#426). Must not: read
@@ -8,7 +8,6 @@ import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import './config-card.ts'; // defines <hp-config-card>
-import '../devices/battery-tiles.ts'; // defines <hp-battery-tiles>
 import './glance-tile.ts'; // defines <hp-glance-tile>
 import {HomeHistory} from './home-history.ts';
 import './room-cards.ts'; // defines <hp-room-cards>, the Rooms section's cards (spec 30, A6)
@@ -16,6 +15,7 @@ import {roomIcon, type Room} from './room.ts';
 import paneCss from './home-pane.css?inline';
 import {GLANCE_SOURCES, type GlanceDeps} from './home-tiles.ts';
 import type {StatisticsCache} from '../core/statistics-cache.ts';
+import '../features/devices/index.ts'; // defines <hp-devices-home>, Home's device tiles (spec 31: the calendar, the to-do lists and the batteries)
 import '../features/media/index.ts'; // defines <hp-scene-tiles>
 import '../features/people/index.ts'; // defines <hp-who-card>
 import '../features/security/index.ts'; // defines <hp-security-card>
@@ -170,7 +170,7 @@ export class HomePane extends LitElement {
         </div>
         ${rooms}
         <div id="hsec"><hp-security-card></hp-security-card></div>
-        <hp-battery-tiles></hp-battery-tiles>
+        <hp-devices-home .active=${this.active}></hp-devices-home>
       </div>
       <div
         class="hscenes"

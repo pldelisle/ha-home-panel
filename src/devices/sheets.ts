@@ -19,6 +19,16 @@ export const entityIdOf = (detail: unknown): string | undefined => {
 export const FAN_SHEET = 'devices.fan';
 /** A vacuum's sheet (its buttons and its fan speed), drawn by the Devices pane over the screen: its request says which vacuum (`{id}`). */
 export const VACUUM_SHEET = 'devices.vacuum';
+/** The house's agenda sheet (today and the next six days, by calendar), drawn by the Devices pane over the screen: it names no device, so its request has no detail. */
+export const CALENDAR_SHEET = 'devices.calendar';
+/** A to-do list's sheet (its items, their due dates and the field that adds one), drawn by the Devices pane over the screen: its request says which list (`{id}`). */
+export const TODO_SHEET = 'devices.todo';
+/** A humidifier's sheet (its switch, its target and its modes), drawn by the Devices pane over the screen: its request says which humidifier (`{id}`). */
+export const HUMIDIFIER_SHEET = 'devices.humidifier';
+/** A water heater's sheet (its target, its mode and Away), drawn by the Devices pane over the screen: its request says which water heater (`{id}`). */
+export const WATER_HEATER_SHEET = 'devices.waterHeater';
+/** A valve's sheet (Open, Close and its position), drawn by the Devices pane over the screen: its request says which valve (`{id}`). */
+export const VALVE_SHEET = 'devices.valve';
 /** A timer's sheet (Start, Pause, Cancel and Finish, with the time left), drawn by the Devices pane over the screen: its request says which timer (`{id}`). */
 export const TIMER_SHEET = 'devices.timer';
 /** An alarm's sheet (its modes, Disarm and its keypad), drawn by the Security pane over the screen: its request says which alarm (`{id}`). */
