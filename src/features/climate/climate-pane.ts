@@ -22,15 +22,19 @@ import {ClimateHistory} from './loader.ts';
 import type {ClimateHistoryData} from './history.ts';
 import {climateModel, type ClimateSelection, type ClimateViewModel, type HeatmapBlock} from './model.ts';
 import {DETAIL_SHEET} from './sheets.ts';
+import {rejectionReason, type PanelApi} from '../../core/api.ts';
 import {registriesOf} from '../../core/registry.ts';
+import {SYSTEM_DATA_KEY, withPicture} from '../../core/system-data.ts';
+import type {PictureChange} from './climate-controls.ts';
 import type {RoomPower} from '../../providers/power.ts';
 import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import '../../ui/chart.ts'; // defines <hp-chart>
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {OptimisticController} from '../../ui/controllers/optimistic.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
-import {statisticsCacheContext} from '../../ui/contexts.ts';
-import {SheetDismissEvent, SheetRequestEvent} from '../../ui/events.ts';
+import {apiContext, statisticsCacheContext} from '../../ui/contexts.ts';
+import {SystemDataController} from '../../ui/controllers/system-data.ts';
+import {SheetDismissEvent, SheetRequestEvent, ToastEvent} from '../../ui/events.ts';
 import type {Overlay} from '../../ui/overlay-store.ts';
 import '../../ui/pane-header.ts'; // defines <hp-pane-header>
 import '../../ui/range-tabs.ts'; // defines <hp-range-tabs>
@@ -79,6 +83,20 @@ export class ClimatePane extends LitElement {
   private readonly optimistic = new OptimisticController(this);
   private readonly overlay: Overlay = (key, current) => this.optimistic.read(key, current);
   private readonly charts = new ClimateCharts();
+  private api: PanelApi | undefined;
+  // the api arrives with the connection; the pictures the house chose are read once the pane has both
+  private readonly apiConsumer = new ContextConsumer(this, {
+    context: apiContext,
+    subscribe: false,
+    callback: api => {
+      this.api = api;
+    },
+  });
+  private readonly systemData = new SystemDataController(
+    this,
+    () => (this.api ? {api: this.api, store: this.storeController.store} : null),
+    SYSTEM_DATA_KEY,
+  );
   private view: ClimateViewModel | undefined;
   /** The options of the charts the view's range has the history for: null before the load. */
   private drawn: ClimateOptions | null = null;
@@ -148,6 +166,8 @@ export class ClimatePane extends LitElement {
       names: store.names,
       language: store.language,
       overlay: this.overlay,
+      admin: store.isAdmin,
+      pictures: this.systemData.parsed.pictures,
       compact,
       range,
       historyFailed: this.history.failed(range, store.generation),
@@ -213,7 +233,7 @@ export class ClimatePane extends LitElement {
       ${repeat(
         tiles,
         ({id}) => id,
-        tile => climateTile(tile, tile.wide),
+        tile => climateTile(tile, tile.wide, this.systemData.parsed.pictures),
       )}
     </div>`;
   }
@@ -261,6 +281,7 @@ export class ClimatePane extends LitElement {
       .selection=${view.selection}
       .chart=${this.drawn?.chart ?? null}
       @select=${this.onSelect}
+      @picture-change=${this.onPicture}
     ></hp-climate-detail>`;
   }
 
@@ -311,6 +332,18 @@ export class ClimatePane extends LitElement {
     e.stopPropagation();
     this.range = e.detail.range;
     this.requestUpdate();
+  };
+
+  // an admin's tap on the Picture row: saved for every screen at once, shown here as soon as it is set; a refusal puts the old one back and says why
+  private readonly onPicture = (e: CustomEvent<PictureChange>): void => {
+    e.stopPropagation();
+    const {key, picture} = e.detail;
+    const {t} = this.storeController.store;
+    this.systemData.set(withPicture(this.systemData.value, key, picture)).then(
+      () => void this.dispatchEvent(new ToastEvent(t('climate.pictureSaved'))),
+      (error: unknown) =>
+        void this.dispatchEvent(new ToastEvent(t('climate.pictureNotSaved', {reason: rejectionReason(error)}), true)),
+    );
   };
 
   // a tile's tap: the sheet opens on that room, which the pane remembers as the one shown

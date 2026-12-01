@@ -23,7 +23,7 @@ import {
   type LightServices,
 } from './commands.ts';
 import {lightIds} from './ids.ts';
-import {SYSTEM_DATA_KEY} from './order.ts';
+import {SYSTEM_DATA_KEY} from '../../core/system-data.ts';
 import {readLights, type LightsInputs, type LightTile as Room} from './inputs.ts';
 import {lightsModel, sheetModel, unitsOf, type LightsViewModel, type SheetView} from './model.ts';
 import {LightsCommands, lightServices} from './lights-commands.ts';

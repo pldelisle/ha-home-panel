@@ -1,7 +1,7 @@
 // climateTileModel: what a thermostat's, the house's and the heat pump's item says to `<hp-device-tile>` (ADR 0044): the words are the item's, the tone is
 // heating, and a tile that needs a look is told so. Table tests over the test house and over literal items, no DOM.
 import {describe, expect, test} from 'vitest';
-import {climateTileModel} from '../../../../src/features/climate/tile-model.ts';
+import {climateTileModel, heaterObject} from '../../../../src/features/climate/tile-model.ts';
 import {readClimate} from '../../../../src/features/climate/inputs.ts';
 import {climateItems, type ClimateItem} from '../../../../src/features/climate/items.ts';
 import {registriesOf} from '../../../../src/core/registry.ts';
@@ -40,7 +40,7 @@ describe('a room’s thermostat', () => {
       tone: 'heat',
       active: true,
       attention: false,
-      object: 'thermostat',
+      object: 'baseboard',
       icon: item('bedroom').icon,
       acts: true,
     });
@@ -58,6 +58,72 @@ describe('a room’s thermostat', () => {
     expect(model.unavailable).toBeUndefined();
     const view = tileView(model, t);
     expect([view.tappable, view.lit, view.wash]).toEqual([true, true, {shape: 'diagonal'}]);
+  });
+});
+
+describe('the picture of a heating tile', () => {
+  const room = (over: Partial<ClimateItem> = {}) => literal({central: false, ...over});
+
+  test('the heat pump is its indoor unit, whatever the house chose', () => {
+    expect(heaterObject(literal({id: 'hp'}), {})).toBe('heatPump');
+    expect(heaterObject(literal({id: 'hp'}), {hp: 'convector'})).toBe('heatPump');
+  });
+
+  test('central heating is the thermostat: the whole house, and a room whose thermostat offers cool or heat_cool', () => {
+    expect(heaterObject(literal({id: 'house', active: null}), {})).toBe('thermostat');
+    expect(heaterObject(literal({id: 'house', active: null}), {house: 'baseboard'})).toBe('thermostat');
+    expect(heaterObject(room({central: true}), {})).toBe('thermostat');
+    expect(heaterObject(room({central: true}), {den: 'convector'})).toBe('thermostat');
+  });
+
+  test('any other room is a baseboard until the house chose another picture for it', () => {
+    expect(heaterObject(room(), {})).toBe('baseboard');
+    expect(heaterObject(literal({}), {})).toBe('baseboard');
+    expect(heaterObject(room(), undefined)).toBe('baseboard');
+    expect(heaterObject(room(), {office: 'convector'})).toBe('baseboard');
+  });
+
+  test.each(['baseboard', 'convector', 'radiator', 'thermostat'] as const)(
+    'a room the house chose %s for is drawn as it',
+    picture => {
+      expect(heaterObject(room(), {den: picture, office: 'convector'})).toBe(picture);
+      expect(climateTileModel(room(), {den: picture}).object).toBe(picture);
+    },
+  );
+
+  test('the tile model carries it, and draws a baseboard with no choice given', () => {
+    expect(climateTileModel(room()).object).toBe('baseboard');
+    expect(climateTileModel(room({central: true}), {den: 'radiator'}).object).toBe('thermostat');
+    expect(climateTileModel(literal({id: 'hp'}), {}).object).toBe('heatPump');
+  });
+});
+
+describe('a tile that cools', () => {
+  const pump = (over: Partial<ClimateItem>) =>
+    literal({id: 'hp', icon: 'fan', name: 'Heat pump', tone: 'on', active: true, ...over});
+
+  test('heating keeps the heat tone, cooling by its action takes the cool one, and both are lit', () => {
+    expect(climateTileModel(pump({}))).toMatchObject({tone: 'heat', active: true});
+    expect(climateTileModel(pump({cooling: true}))).toMatchObject({tone: 'cool', active: true});
+  });
+
+  test('cooling by mode with no action (the item is not in its `on` tone) is lit and cool as well', () => {
+    expect(climateTileModel(pump({cooling: true, tone: '', active: true}))).toMatchObject({tone: 'cool', active: true});
+  });
+
+  test('off keeps the rest: no wash, and the heat tone it always had', () => {
+    expect(climateTileModel(pump({tone: '', active: false}))).toMatchObject({tone: 'heat', active: false});
+  });
+
+  test('a central room’s thermostat cools too, and one that cannot be reached is the alarm’s tone whatever it was doing', () => {
+    expect(climateTileModel(literal({central: true, cooling: true, active: true}))).toMatchObject({
+      tone: 'cool',
+      active: true,
+    });
+    expect(climateTileModel(literal({central: true, cooling: true, tone: 'bad'}))).toMatchObject({
+      tone: 'bad',
+      attention: true,
+    });
   });
 });
 

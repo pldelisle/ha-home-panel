@@ -40,6 +40,14 @@
   --hp-tone: var(--tile-wash-heat);
   --hp-wash: 100%;
 }
+:host([data-hp-tone='cool']) {
+  --hp-surface-tone: var(--tile-wash-cool);
+  --tile-glow: var(--tile-glow-cool);
+}
+:host([data-hp-tone='cool'][data-hp-wash='diagonal']) {
+  --hp-tone: var(--tile-wash-cool);
+  --hp-wash: 100%;
+}
 :host([data-hp-tone='energy']) {
   --hp-surface-tone: var(--tile-wash-energy);
   --tile-glow: var(--tile-glow-energy);

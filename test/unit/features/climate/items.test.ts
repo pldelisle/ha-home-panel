@@ -82,6 +82,26 @@ describe('the recorded house', () => {
 describe('a room', () => {
   const sub = (states: ReturnType<typeof entity>[]) => itemsOf(houseOf([], states), 'en', ROOMS)[1];
 
+  test('a room says whether its thermostat drives a central system, which the house and the heat pump do not', () => {
+    expect(sub([thermostat('den', 'heat', {hvac_modes: ['off', 'heat', 'cool']})]).central).toBe(true);
+    expect(sub([thermostat('den', 'heat', {hvac_modes: ['off', 'heat']})]).central).toBe(false);
+    const all = itemsOf(houseOf([], [thermostat('den', 'heat', {hvac_modes: ['heat', 'cool']})]), 'en', PUMP);
+    expect(all.map(({id, central}) => [id, central])).toEqual([
+      ['house', undefined],
+      ['den', true],
+      ['hp', undefined],
+    ]);
+  });
+
+  test('a room that drives a central system says when it cools; a heater of the room never does', () => {
+    const cooling = (attributes: Record<string, unknown>, state = 'cool') =>
+      sub([thermostat('den', state, attributes)]).cooling;
+    expect(cooling({hvac_modes: ['off', 'heat', 'cool'], hvac_action: 'cooling'})).toBe(true);
+    expect(cooling({hvac_modes: ['off', 'heat', 'cool']})).toBe(true);
+    expect(cooling({hvac_modes: ['off', 'heat', 'cool'], hvac_action: 'heating'}, 'heat')).toBeUndefined();
+    expect(cooling({hvac_action: 'cooling'})).toBeUndefined();
+  });
+
   test('holding the setpoint, off at the frost guard or with none, unavailable, and heating by the thermostat or by its power', () => {
     expect(sub([thermostat('den', 'heat', {temperature: 20.5})])).toMatchObject({
       sub: 'Holding 20.5°',
@@ -156,6 +176,16 @@ describe('the heat pump', () => {
       active: false,
     });
     expect(item()).toMatchObject({sub: 'Not found', value: 'No reading', tone: 'bad', active: false});
+  });
+
+  test('it cools when its action says so, or, with no action, while its mode is cool; idle, heating and off do not', () => {
+    expect(item(pump('cool', {hvac_action: 'cooling'}))).toMatchObject({cooling: true});
+    expect(item(pump('cool', {}))).toMatchObject({cooling: true});
+    expect(item(pump('cool', {hvac_action: 'idle'}))?.cooling).toBeUndefined();
+    expect(item(pump('heat', {hvac_action: 'heating'}))?.cooling).toBeUndefined();
+    expect(item(pump('heat', {}))?.cooling).toBeUndefined();
+    expect(item(pump('off', {}))?.cooling).toBeUndefined();
+    expect(item(pump('unavailable', {hvac_action: 'cooling'}))?.cooling).toBeUndefined();
   });
 
   test('a unit with no maker is "Heat pump" in the sub, Fujitsu through FGLair, and its heating lights the house', () => {

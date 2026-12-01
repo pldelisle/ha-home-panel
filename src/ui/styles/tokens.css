@@ -746,6 +746,7 @@
   --tile-ink: #22201e;
   --tile-wash-light: rgba(245, 170, 60, 0.45);
   --tile-wash-heat: rgba(220, 100, 50, 0.38);
+  --tile-wash-cool: rgba(60, 130, 220, 0.36);
   --tile-wash-ok: rgba(60, 160, 100, 0.32);
   --tile-wash-warn: rgba(230, 120, 60, 0.35);
   --tile-wash-car: rgba(30, 150, 120, 0.34);
@@ -756,6 +757,7 @@
   --tile-wash-bad: rgba(210, 70, 70, 0.4);
   --tile-glow-light: #f5aa3c;
   --tile-glow-heat: #e0643a;
+  --tile-glow-cool: #3c82dc;
   --tile-glow-ok: #3ca064;
   --tile-glow-warn: #e6783c;
   --tile-glow-car: #1e9678;

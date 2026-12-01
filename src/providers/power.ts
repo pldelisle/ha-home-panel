@@ -9,7 +9,15 @@ import type {ResolvedConfig, RoomSpec} from '../core/config.ts';
 import type {HassEntities} from '../core/hass.ts';
 import type {RoomNameInputs} from '../core/i18n/room-name.ts';
 import type {RoomIcon} from '../core/room-icons.ts';
-import {isAvailable, kilowattsOf, numberAttributeOf, numberOf, textAttributeOf} from '../core/states.ts';
+import {
+  attributeOf,
+  isAvailable,
+  kilowattsOf,
+  numberAttributeOf,
+  numberOf,
+  textAttributeOf,
+  textOf,
+} from '../core/states.ts';
 
 /**
  * Hilo's frost guard, the lowest setpoint a thermostat takes and the default `minTemp` of one that does not say its own range;
@@ -37,6 +45,10 @@ export interface RoomPower extends RoomNameInputs {
   minTemp: number;
   /** The thermostat's `max_temp`, else 30. */
   maxTemp: number;
+  /** The thermostat offers `cool` or `heat_cool`: it drives a central system, not a heater of the room alone (what a tile draws it as). */
+  central: boolean;
+  /** The thermostat is cooling: its `hvac_action` says `cooling`, or it says none and its mode is `cool`. */
+  cooling: boolean;
   /** The thermostat says `heating`, or the room's power is over 50 W. */
   heating: boolean;
   /** False when the thermostat is missing, `unavailable` or `unknown`. */
@@ -59,6 +71,16 @@ export interface PowerNow {
   heatPump: {available: boolean; on: boolean} | null;
 }
 
+/** The thermostat lists `cool` or `heat_cool` among its `hvac_modes`: a central system's, which a heater of one room does not offer. */
+const offersCooling = (states: HassEntities, id: string): boolean => {
+  const modes = attributeOf(states, id, 'hvac_modes');
+  return Array.isArray(modes) && modes.some(mode => mode === 'cool' || mode === 'heat_cool');
+};
+
+/** A unit is cooling when its action says so, or says none and its mode is `cool` (an action of `idle` is not cooling, whatever the mode). */
+export const isCooling = (action: string | null, mode: string | null): boolean =>
+  action === 'cooling' || (!action && mode === 'cool');
+
 /** One room's reading; its name is left to `roomName`, which needs the language. */
 export function roomPower(states: HassEntities, room: RoomSpec): RoomPower {
   const available = isAvailable(states[room.climate]);
@@ -75,6 +97,8 @@ export function roomPower(states: HassEntities, room: RoomSpec): RoomPower {
     setpoint: available ? numberAttributeOf(states, room.climate, 'temperature') : null,
     minTemp: (available ? numberAttributeOf(states, room.climate, 'min_temp') : null) ?? FROST_GUARD,
     maxTemp: (available ? numberAttributeOf(states, room.climate, 'max_temp') : null) ?? DEFAULT_MAX_TEMP,
+    central: available && offersCooling(states, room.climate),
+    cooling: available && isCooling(textAttributeOf(states, room.climate, 'hvac_action'), textOf(states, room.climate)),
     heating:
       (available && textAttributeOf(states, room.climate, 'hvac_action') === 'heating') || (power ?? 0) > HEATING_KW,
     available,

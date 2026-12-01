@@ -3,6 +3,7 @@
 // (`climateTile`), worded by the same function, in the same grid. A tap asks for the tab's detail sheet on that room (`DETAIL_SHEET`), which the Climate
 // pane draws over the screen and stays in the page behind (`over`), so the room view stays.
 // Must not: draw a sheet, send a command (a room view only shows), read an entity itself (`readClimate` does), or import the shell or another feature.
+import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import roomOwn from './climate-room.element.css?inline';
@@ -13,9 +14,13 @@ import {readClimate} from './inputs.ts';
 import type {ClimateItem} from './items.ts';
 import {climateItemsIn} from './room-items.ts';
 import {DETAIL_SHEET} from './sheets.ts';
+import type {PanelApi} from '../../core/api.ts';
 import {registriesOf} from '../../core/registry.ts';
+import {SYSTEM_DATA_KEY} from '../../core/system-data.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
+import {apiContext} from '../../ui/contexts.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
+import {SystemDataController} from '../../ui/controllers/system-data.ts';
 import {SheetRequestEvent} from '../../ui/events.ts';
 import {common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
@@ -33,6 +38,22 @@ export class ClimateRoom extends LitElement {
   private readonly storeController = new StoreController(this, {ids: store => climateIds(store)});
   // `large-text` comes from the shell as a host attribute the grid's rules test
   private readonly appearance = new AppearanceConsumer(this);
+  /** The element exists only while its room is shown, so it is always the one on screen (what the system data's host asks). */
+  readonly active = true;
+  private api: PanelApi | undefined;
+  // the api arrives with the connection; the pictures the house chose are read once the element has both
+  private readonly apiConsumer = new ContextConsumer(this, {
+    context: apiContext,
+    subscribe: false,
+    callback: api => {
+      this.api = api;
+    },
+  });
+  private readonly systemData = new SystemDataController(
+    this,
+    () => (this.api ? {api: this.api, store: this.storeController.store} : null),
+    SYSTEM_DATA_KEY,
+  );
   private items: ClimateItem[] = [];
 
   constructor() {
@@ -59,7 +80,7 @@ export class ClimateRoom extends LitElement {
       ${repeat(
         this.items,
         ({id}) => id,
-        item => climateTile(item),
+        item => climateTile(item, false, this.systemData.parsed.pictures),
       )}
     </div>`;
   }

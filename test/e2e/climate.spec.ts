@@ -862,3 +862,66 @@ test.describe('a room’s and the house’s controls, on a tablet', () => {
     expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
   });
 });
+
+// the heater each room's tile draws (spec 43, Controls 14): central heating is a thermostat, any other room a baseboard until an admin chooses another picture, for every screen
+test.describe('the picture of a heating tile', () => {
+  const picture = (house: House) => controls(house).locator('hp-seg').last();
+
+  test.describe('as an admin', () => {
+    test.beforeEach(async ({house}) => {
+      phoneOnly();
+      await house.tab('climate');
+    });
+
+    test('the house is a thermostat and a room with no choice a baseboard', async ({house}) => {
+      await expect(tileHost(house, 'house')).toHaveAttribute('object', 'thermostat');
+      for (const room of ['bedroom', 'garage', 'living_room', 'office'])
+        await expect(tileHost(house, room)).toHaveAttribute('object', 'baseboard');
+    });
+
+    test('the sheet of a room has a Picture row with the choice, a tap saves it for every screen and redraws the tile', async ({
+      house,
+    }) => {
+      await tile(house, 'bedroom').click();
+      await expect(controls(house).locator('.clbl', {hasText: 'Picture'})).toBeVisible();
+      const options = picture(house).getByRole('radio');
+      await expect(options).toHaveText(['Baseboard', 'Convector', 'Radiator', 'Thermostat']);
+      await expect(options.first()).toHaveAttribute('aria-checked', 'true');
+      await options.nth(1).click();
+      await expect
+        .poll(() => house.ws.at(-1))
+        .toEqual({type: 'frontend/set_system_data', key: 'home_panel', value: {pictures: {bedroom: 'convector'}}});
+      await expect(options.nth(1)).toHaveAttribute('aria-checked', 'true');
+      await expect(tileHost(house, 'bedroom')).toHaveAttribute('object', 'convector');
+      await expect(tileHost(house, 'office')).toHaveAttribute('object', 'baseboard');
+    });
+
+    test('the house’s sheet has no Picture row', async ({house}) => {
+      await tile(house, 'house').click();
+      await expect(controls(house)).toBeVisible();
+      await expect(controls(house).locator('.clbl', {hasText: 'Picture'})).toHaveCount(0);
+    });
+  });
+
+  test.describe('with a choice saved, as someone who is not an admin', () => {
+    test.use({
+      houseOpts: {
+        cfg: FULL_CFG,
+        admin: false,
+        sysdata: {home_panel: {pictures: {bedroom: 'radiator', office: 'nonsense'}}},
+      },
+    });
+
+    test('the tile draws the saved picture, a bad one is a baseboard, and the sheet has no Picture row', async ({
+      house,
+    }) => {
+      phoneOnly();
+      await house.tab('climate');
+      await expect(tileHost(house, 'bedroom')).toHaveAttribute('object', 'radiator');
+      await expect(tileHost(house, 'office')).toHaveAttribute('object', 'baseboard');
+      await tile(house, 'bedroom').click();
+      await expect(controls(house)).toBeVisible();
+      await expect(controls(house).locator('.clbl', {hasText: 'Picture'})).toHaveCount(0);
+    });
+  });
+});
