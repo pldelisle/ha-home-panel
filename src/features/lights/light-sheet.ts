@@ -1,4 +1,4 @@
-// <hp-light-sheet>: a room's sheet: power and Done in the header, the two tall pills, the Auto brightness, Auto colour and Night rows, the bulbs' chips and
+// <hp-light-sheet>: a room's sheet: power and Done in the header, the two tall pills, the colour row (<hp-colour-row>), the Auto brightness, Auto colour and Night rows, the bulbs' chips and
 // "Linked with", whose row pushes the list of rooms (<hp-link-picker>) in the body's place.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `SheetView`, events up (Lit docs, Events). It draws the kit's
 // sheet chrome (sheet.css) itself rather than <hp-sheet>, whose badge and ✕ cannot be the legacy power button and Done (README, the sheet).
@@ -9,6 +9,7 @@ import {styleMap} from 'lit/directives/style-map.js';
 import {AreaToggleEvent} from './light-tile.ts';
 import type {SheetView} from './model.ts';
 import {ROOM_SHEET} from './sheets.ts';
+import './colour-row.ts'; // defines <hp-colour-row>
 import './light-slider.ts'; // defines <hp-light-slider>
 import './link-picker.ts'; // defines <hp-link-picker>
 import sheetOwn from './light-sheet.element.css?inline';
@@ -159,9 +160,9 @@ export class LightSheet extends LitElement {
             : nothing
         }
       </div>
-      ${v.modes ? this.renderModes(v.modes) : nothing}${v.bulbs ? this.renderBulbs(v.bulbs) : nothing}${
-        v.link.show ? this.renderLink(v.link) : nothing
-      }`;
+      ${v.colourRow ? html`<hp-colour-row .view=${v.colourRow}></hp-colour-row>` : nothing}${
+        v.modes ? this.renderModes(v.modes) : nothing
+      }${v.bulbs ? this.renderBulbs(v.bulbs) : nothing}${v.link.show ? this.renderLink(v.link) : nothing}`;
   }
 
   private renderModes(modes: NonNullable<SheetView['modes']>) {

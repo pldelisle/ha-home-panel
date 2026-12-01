@@ -2,7 +2,7 @@
 // Pattern: Lit reactive controller (Lit docs, Reactive Controllers); one interval per host, started in hostConnected and cleared
 // in hostDisconnected, so a disconnected host holds no timer. The interval keeps running while the host is not active and each
 // tick is skipped: `active` is a getter the controller polls, it cannot announce a change back, and a skipped tick costs one call
-// where a paused one would need the host to restart it. Its three users: the camera snapshots' stamp, the "ago" lines, the idle clock.
+// where a paused one would need the host to restart it. It serves any element that shows a clock or a count: a snapshot's stamp, an "ago" line, a timer's time left.
 // Must not: start a timer before the host connects, keep one after it disconnects, or redraw a host that says it is not active.
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
 

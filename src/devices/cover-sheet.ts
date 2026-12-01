@@ -95,7 +95,7 @@ export class CoverSheet extends LitElement {
                   step="1"
                   .value=${String(view.position.value)}
                   ?disabled=${!view.position.enabled}
-                  @change=${(e: Event) => this.asker.position(cover, Number((e.target as HTMLInputElement).value))}
+                  @change=${(e: Event) => this.slide(e, cover, view.position?.value ?? 0)}
               /></label>`
             : nothing
         }
@@ -121,6 +121,12 @@ export class CoverSheet extends LitElement {
   protected override updated(): void {
     // a cover Home Assistant no longer lists has no sheet to show: the host is asked to close it
     if (!this.cover && this.coverId && this.storeController.store.hass) this.dismiss();
+  }
+
+  /** A slide to a position; when it asks first, the slider goes back to where the cover is, and moves only if the question is answered Open. */
+  private slide(event: Event, cover: CoverInputs, shown: number): void {
+    const input = event.target as HTMLInputElement;
+    if (this.asker.position(cover, Number(input.value))) input.value = String(shown);
   }
 
   private readonly dismiss = (event?: Event): void => {

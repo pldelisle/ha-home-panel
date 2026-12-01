@@ -88,6 +88,14 @@ export interface ForecastEntry {
   is_daytime?: boolean;
 }
 
+/**
+ * One event of a calendar's agenda (`calendar/event/subscribe`), read at the edge: a timed event is two instants in milliseconds; an all-day one is
+ * two day keys (`2026-12-02`, the end the day after its last day, as Home Assistant writes it), since a whole day belongs to no zone until it is shown.
+ */
+export type AgendaEvent = {uid: string | null; summary: string; location: string | null} & (
+  {allDay: false; start: number; end: number} | {allDay: true; startDay: string; endDay: string}
+);
+
 /** One field of the structure an AI Task is asked to fill (`ai_task.generate_data`'s `structure`); the selector is a Home Assistant selector. */
 export interface AiTaskField {
   selector: Record<string, unknown>;

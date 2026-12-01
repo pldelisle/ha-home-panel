@@ -274,6 +274,18 @@ describe('the Security descriptor', () => {
     expect(securityFeature.summary?.(env(fakeHass.fromHouse(full, {states: house.states})))).toBe('1 open');
     expect(securityFeature.summary?.(env())).toBeNull();
   });
+
+  // spec 31: an alarm going off makes the Security entry glow and say it
+  test('says the alarm is going off, and nothing while it is not or before the house has been heard', () => {
+    const house = fakeHass.fromHouse(full);
+    expect(securityFeature.alert?.(env(house))).toBeNull();
+    house.states['alarm_control_panel.house_alarm'] = {
+      ...house.states['alarm_control_panel.house_alarm'],
+      state: 'triggered',
+    };
+    expect(securityFeature.alert?.(env(fakeHass.fromHouse(full, {states: house.states})))).toBe('Alarm triggered');
+    expect(securityFeature.alert?.(env())).toBeNull();
+  });
 });
 
 describe('the Automations descriptor', () => {
@@ -385,14 +397,25 @@ describe('the Devices part of a room view', () => {
       'bedroom',
       'kitchen',
       'office',
+      'garage',
     ]);
     expect(devicesFeature.room?.shown?.(env())).toBe(true);
-    expect(devicesFeature.overSheets).toEqual(['devices.cover', 'devices.fan', 'devices.vacuum']);
+    expect(devicesFeature.overSheets).toEqual([
+      'devices.cover',
+      'devices.fan',
+      'devices.vacuum',
+      'devices.humidifier',
+      'devices.waterHeater',
+      'devices.valve',
+      'devices.timer',
+      'devices.todo',
+      'devices.calendar',
+    ]);
   });
 
   test('its rooms are in the house’s list though it has no tab', () => {
     const e = env(fakeHass.fromHouse(full));
     const rooms = roomList([devicesFeature], e, e.store.names, 'en').map(r => r.areaId);
-    expect(rooms).toEqual(['bedroom', 'kitchen', 'living_room', 'office']);
+    expect(rooms).toEqual(['bedroom', 'garage', 'kitchen', 'living_room', 'office']);
   });
 });

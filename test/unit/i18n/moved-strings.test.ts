@@ -76,7 +76,7 @@ const ofMove = (prefix: string, except: string[]) =>
 // a move: its fixture, the prefix of the keys it introduced, the folders that say them, and the keys outside the prefix it
 // also introduced (the kit's `common.failed` came with Media's command layer; the kit says it, in src/ui/), and the keys under the prefix it
 // did not (the room view's Back button, `room.back`, #511, is the shell's: src/shell/room-pane.ts; Climate's heating bars' names, #626; the Status
-// checks of the house's own monitoring, which came after the move and were never the legacy layer's; the speaker's state words and the camera's Live mark, A12)
+// checks of the house's own monitoring and the alarm's (spec 31), which came after the move and were never the legacy layer's; the speaker's state words and the camera's Live mark, A12)
 describe.each([
   ['weather', 'weather.', ['src/features/weather/', 'src/providers/', 'src/core/i18n/'], []],
   [
@@ -106,10 +106,28 @@ describe.each([
       'live.securityAct',
       'live.securityLine',
       'live.securityClear',
+      'live.alarmTriggered',
+      'live.alarmTriggeredLine',
     ],
   ],
   ['automations', 'automations.', ['src/features/automations/'], []],
-  ['lights', 'lights.', ['src/features/lights/'], []],
+  // the colour row of the room's sheet (spec 31, B15) is new words, not moved ones: the catalogs' own test covers their French
+  [
+    'lights',
+    'lights.',
+    ['src/features/lights/'],
+    [],
+    [
+      'lights.colourRow',
+      'lights.colourPick',
+      'lights.colourAdapted',
+      'lights.colourWheel',
+      'lights.hue',
+      'lights.hueValue',
+      'lights.saturation',
+      'lights.swatch',
+    ],
+  ],
   ['people', 'people.', ['src/features/people/'], []],
   ['stack', 'stack.', ['src/features/stack/'], []],
   // the room card's capsules (spec 30, A6) are new words of the redesign, not moved ones: the catalogs' own test covers their French

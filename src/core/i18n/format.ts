@@ -208,6 +208,26 @@ export function startOfDay(day: string, fmt: Pick<Formatters, 'isoDay'>): number
   return from * MINUTE_MS;
 }
 
+/**
+ * The instant at which the formatters' zone reads `2026-11-16 09:00:00` (Home Assistant's way of writing a calendar's time: local to the house, with no
+ * zone). Two passes settle the offset, so a wall time near a daylight-saving change lands on the side the zone reads the same; a wall time the zone skips
+ * (the hour lost in spring) lands at the instant that reads closest after it. Text that names its own offset (`...Z`, `...-05:00`) is that instant;
+ * text that is not a time is null.
+ */
+export function zonedInstant(text: string, fmt: Pick<Formatters, 'isoDay' | 'time24'>): number | null {
+  const iso = text.replace(' ', 'T');
+  if (/T.*(Z|[+-]\d\d(:?\d\d)?)$/.test(iso)) return Date.parse(iso) || null;
+  const wall = Date.parse(`${iso}Z`);
+  if (Number.isNaN(wall)) return null;
+  const seconds = ((wall % 60_000) + 60_000) % 60_000;
+  const minute = wall - seconds;
+  // what the zone reads at an instant, as if it were UTC, to the minute
+  const readAs = (at: number) => Date.parse(`${fmt.isoDay(at)}T${fmt.time24(at)}:00Z`);
+  let at = minute;
+  for (let pass = 0; pass < 2; pass++) at = minute - (readAs(at) - at);
+  return at + seconds;
+}
+
 export function createFormatters(locale: PanelLocaleSpec): Formatters {
   const {language, tag, timeZone, hour12} = locale;
   // the rules are chosen once, by the tag's language; every other language is `Intl`'s own output

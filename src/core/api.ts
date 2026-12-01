@@ -4,6 +4,7 @@
 // Time fields become milliseconds and shapes are typed at the edge; field names stay the wire's (item_id, light_order).
 // Must not: let a caller parse a wire shape, cache, retry or batch, touch the DOM, or be bypassed (ESLint forbids callWS).
 import type {
+  AgendaEvent,
   AiTaskStructure,
   AutomationConfig,
   ForecastEntry,
@@ -53,6 +54,17 @@ export class Cancelled extends Error {
 /** The forecast kinds `weather/subscribe_forecast` serves. */
 export type ForecastType = 'daily' | 'hourly' | 'twice_daily';
 
+/** One item of a to-do list, as `todo/item/subscribe` sends it and the panel reads it. */
+export interface TodoItem {
+  /** What `todo.update_item` names the item by. */
+  uid: string;
+  summary: string;
+  /** Its status is `completed`; any other status (`needs_action`) is an item left to do. */
+  done: boolean;
+  /** Its due date (`2026-12-02`) or moment (`2026-12-02T15:00:00-05:00`), as Home Assistant writes it; null when it has none. */
+  due: string | null;
+}
+
 export interface ReadOptions {
   /** False takes the reply whatever the config did meanwhile; true (the default) rejects with a StaleReply. */
   stale?: boolean;
@@ -63,6 +75,14 @@ export interface GenerateOptions extends ReadOptions {
   signal?: AbortSignal;
   /** What Home Assistant lists the task as (default: Home panel); the feature that asks names its own. */
   taskName?: string;
+}
+
+/** How long a calendar has to send its first message. */
+export const CALENDAR_TIMEOUT_MS = 15_000;
+
+export interface CalendarOptions extends ReadOptions {
+  /** Aborting it rejects the call with a Cancelled and lets go of the subscription. A calendar that does not answer in time rejects too. */
+  signal?: AbortSignal;
 }
 
 export interface HistoryOptions {
@@ -96,6 +116,15 @@ export interface PanelApi {
   lovelaceResources(): Promise<LovelaceResource[]>;
   /** The returned function unsubscribes. */
   subscribeForecast(entityId: string, type: ForecastType, cb: (forecast: ForecastEntry[]) => void): Promise<() => void>;
+  /** The items of a to-do list: the list now, then again each time it changes. The returned function unsubscribes. */
+  subscribeTodoItems(entityId: string, cb: (items: TodoItem[]) => void): Promise<() => void>;
+  /**
+   * The events of one calendar that end after `start` and begin before `end`, by start: asked once, the way a calendar card asks, by opening the
+   * calendar's event subscription, taking its first message and closing it again, so no subscription outlives the answer. A calendar that cannot be
+   * read rejects, as does one that does not answer in 15 seconds or whose reply has no list of events; an abort rejects with a Cancelled; a reply of a
+   * config that was replaced meanwhile is dropped as a StaleReply.
+   */
+  calendarEvents(entityId: string, start: Date, end: Date, options?: CalendarOptions): Promise<AgendaEvent[]>;
   /**
    * Asks the AI Task entity for data of the given structure and returns the reply's data as it came, unparsed: reading it is
    * the feature's. No retry, no cache, no timeout: the caller's is its signal.
@@ -112,6 +141,12 @@ export interface PanelApi {
 
 // What Home Assistant sends, before it is read. Only this file knows these shapes.
 type Wire<T> = T | null | undefined;
+interface WireTodoItem {
+  uid?: string;
+  summary?: string;
+  status?: string;
+  due?: string | null;
+}
 type WireStatistics = Record<
   string,
   {
@@ -139,8 +174,25 @@ interface WireFullPoint {
   last_changed: number | string;
 }
 type WireHistory = Record<string, (WireMinimalPoint | WireFullPoint)[]>;
+/** An event as `calendar/event/subscribe` sends it: an all-day event's dates are `2026-12-02`, a timed one's are ISO instants. */
+interface WireCalendarEvent {
+  summary?: string | null;
+  start: string;
+  end: string;
+  location?: string | null;
+  uid?: string | null;
+}
 
 const toMs = (v: number | string): number => (typeof v === 'number' ? v : Date.parse(v));
+
+const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+function readCalendarEvent(row: WireCalendarEvent): AgendaEvent {
+  const base = {uid: row.uid || null, summary: row.summary || '', location: row.location || null};
+  return DAY_KEY.test(row.start)
+    ? {...base, allDay: true, startDay: row.start, endDay: DAY_KEY.test(row.end) ? row.end : row.start}
+    : {...base, allDay: false, start: Date.parse(row.start), end: Date.parse(row.end || row.start)};
+}
 
 function readHistoryPoint(row: WireMinimalPoint | WireFullPoint): HistoryPoint {
   if ('s' in row) {
@@ -276,6 +328,75 @@ export function createApi(store: PanelStore): PanelApi {
         forecast_type: type,
         entity_id: entityId,
       });
+    },
+
+    async calendarEvents(entityId, start, end, {signal, stale = true} = {}) {
+      const {connection} = connected();
+      if (!connection) throw new Error('Home Assistant has no live connection yet');
+      const generation = store.generation;
+      if (signal?.aborted) throw new Cancelled();
+      // the first message is the answer, and the subscription is let go of whatever comes of it: a later message (a calendar that changed) is not heard
+      let heard!: (message: Wire<{events?: WireCalendarEvent[] | null}>) => void;
+      const first = new Promise<Wire<{events?: WireCalendarEvent[] | null}>>(resolve => {
+        heard = resolve;
+      });
+      // an abort or a calendar that does not answer in time ends the wait, and the subscription is still let go of
+      let onAbort!: () => void;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const stopped = new Promise<never>((_, reject) => {
+        onAbort = () => reject(new Cancelled());
+        signal?.addEventListener('abort', onAbort, {once: true});
+        timer = setTimeout(
+          () => reject(new Error('Home Assistant did not answer the calendar in time')),
+          CALENDAR_TIMEOUT_MS,
+        );
+      });
+      stopped.catch(() => undefined);
+      const subscribing = connection.subscribeMessage<Wire<{events?: WireCalendarEvent[] | null}>>(heard, {
+        type: 'calendar/event/subscribe',
+        entity_id: entityId,
+        start: start.toISOString(),
+        end: end.toISOString(),
+      });
+      try {
+        await Promise.race([subscribing, stopped]);
+        const message = await Promise.race([first, stopped]);
+        // an abort that came as the reply did wins over a stale one
+        if (signal?.aborted) throw new Cancelled();
+        dropIfStale(generation, stale);
+        // a reply with no list of events is a failure to read, not a calendar with nothing on
+        if (!Array.isArray(message?.events)) throw new Error('Home Assistant sent no events for the calendar');
+        return message.events.map(readCalendarEvent);
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', onAbort);
+        // a connection that is gone has nothing to let go of; a subscription not yet known is let go of when it is
+        void subscribing.then(unsubscribe => unsubscribe()).catch(() => undefined);
+      }
+    },
+
+    // an item with no uid cannot be named by `todo.update_item`, so it is not read
+    async subscribeTodoItems(entityId, cb) {
+      const connection = connected().connection;
+      if (!connection) throw new Error('Home Assistant has no live connection yet');
+      return connection.subscribeMessage<Wire<{items?: Wire<WireTodoItem[]>}>>(
+        m =>
+          cb(
+            (Array.isArray(m?.items) ? m.items : []).flatMap(item =>
+              item?.uid && typeof item.summary === 'string'
+                ? [
+                    {
+                      uid: item.uid,
+                      summary: item.summary,
+                      done: item.status === 'completed',
+                      due: item.due || null,
+                    },
+                  ]
+                : [],
+            ),
+          ),
+        {type: 'todo/item/subscribe', entity_id: entityId},
+      );
     },
 
     async generateData(entityId, instructions, structure, {signal, taskName = DEFAULT_TASK_NAME, stale = true} = {}) {
