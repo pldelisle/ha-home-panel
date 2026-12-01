@@ -68,7 +68,7 @@ test('Enter on a tile opens the light sheet, Close takes focus, and Escape hands
   await focusOfficeTile(house);
   await house.page.keyboard.press('Enter');
   await expect(lightSheet(house)).toBeVisible();
-  expect(await focused(house)).toBe('button.close.ldone');
+  expect(await focused(house)).toMatch(/^button\.close\.ldone\b/); // Done, whatever glass button class it wears
   await house.page.keyboard.press('Escape');
   await expect(lightSheet(house)).toBeHidden();
   expect(await focused(house)).toMatch(/^button\.tap$/);

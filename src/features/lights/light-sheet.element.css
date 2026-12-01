@@ -25,54 +25,41 @@
 #sh-light .ph {
   align-items: center;
 }
+/* power on the left and Done on the right are the kit's glass buttons (button.css, spec 43): power is `.btn-clear.round` while the room is off and `.btn-tint.round` toned in the
+   colour of its lights (`--btn-tone`) while it is on, and Done is `.btn-tint` in that colour. This file only sizes them. */
 .lpwr {
   width: 48px;
   height: 48px;
   flex: none;
-  border-radius: 50%;
-  border: 0;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
   color: var(--fg2);
-  background: var(--card2);
 }
-.app.gl .lpwr {
-  background: var(--g-sel);
-  box-shadow: var(--g-edge-s);
-}
-.lpwr[aria-checked='true'],
-.app.gl .lpwr[aria-checked='true'] {
-  color: #3a2410;
-  background: var(--lc, var(--warn));
-  box-shadow: 0 0 16px color-mix(in srgb, var(--lc, var(--warn)) 65%, transparent);
-}
-.lpwr:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.lpwr:focus-visible,
-.ldone:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: var(--focus-offset);
+.lpwr[aria-checked='true'] {
+  color: var(--fg);
 }
 #sh-light .ldone {
   min-width: 64px;
   height: 44px;
   padding: 0 18px;
-  border-radius: var(--shape-pill);
-  border: 0;
-  font: inherit;
   font-size: calc(15px * var(--tx));
-  font-weight: 600;
-  cursor: pointer;
+}
+/* Material keeps the power button and Done it had (ADR 0037): a quiet round and pill on the second card colour, the room's light solid under the power button while on */
+:host([design='material']) .lpwr {
+  padding: 0;
+  border-radius: 50%;
+  background: var(--card2);
+  box-shadow: none;
+}
+:host([design='material']) .lpwr[aria-checked='true'] {
+  color: #3a2410;
+  background: var(--lc, var(--warn));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--lc, var(--warn)) 65%, transparent);
+}
+:host([design='material']) #sh-light .ldone {
+  min-height: 0;
+  border-radius: var(--shape-pill);
   color: var(--fg);
   background: var(--card2);
-}
-.app.gl #sh-light .ldone {
-  background: var(--g-inset);
-  box-shadow: var(--g-edge-s);
+  box-shadow: none;
 }
 .lsbody {
   display: flex;
