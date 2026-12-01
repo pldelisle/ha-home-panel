@@ -196,8 +196,8 @@ button.icon:focus-visible {
    Light and Off give `--scrim-bd: none` (frame/wallpaper.css), which reaches a sheet in its own shadow root by inheritance, where the frame's `.sheet` rule does not */
 .app.gl .sheet {
   background: rgba(20, 16, 12, 0.18);
-  -webkit-backdrop-filter: var(--scrim-bd, blur(6px) saturate(1.3));
-  backdrop-filter: var(--scrim-bd, blur(6px) saturate(1.3));
+  -webkit-backdrop-filter: var(--scrim-bd);
+  backdrop-filter: var(--scrim-bd);
 }
 .app.gl.cp .sheet {
   background: rgba(20, 16, 12, 0.2);

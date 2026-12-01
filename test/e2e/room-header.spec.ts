@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import {test, expect, tabletOnly, phoneOnly, fontsLoaded, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {openRoom} from './rooms-nav';
+import {openSettings, setTextSize} from './settings-controls';
 
 test.beforeEach(({house}) => fontsLoaded(house));
 
@@ -33,7 +34,7 @@ test.describe('a room with a picture', () => {
     const veil = await roomhead(house)
       .locator('.veil')
       .evaluate(v => getComputedStyle(v).backgroundImage);
-    expect(veil.match(/linear-gradient/g)).toHaveLength(2); // the top and the bottom
+    expect(veil.match(/linear-gradient/g)).toHaveLength(1); // one, from the bottom up, under the text
     // the sections come under it, as they do under the plain header
     await expect(pane(house).locator('.subject > h3')).toHaveText(['Lights', 'Climate', 'Air', 'Security']);
   });
@@ -73,7 +74,7 @@ test.describe('a room with a picture', () => {
     await expect(roomhead(house)).toHaveCount(0);
   });
 
-  test('on a phone it is a little lower, with the way back over it', async ({house}) => {
+  test('on a phone it is a little lower, with the way back above it', async ({house}) => {
     phoneOnly();
     await openRoom(house, 'office');
     await expect(pane(house).locator('.back')).toBeVisible();
@@ -90,6 +91,72 @@ test.describe('a room with a picture', () => {
   });
 });
 
+/** where the veil is solid, in the header's own pixels from the veil's top: the gradient's first stop, from the bottom, taken from the computed style */
+const solidFrom = (house: House) =>
+  roomhead(house)
+    .locator('.veil')
+    .evaluate(v => {
+      const {height} = v.getBoundingClientRect();
+      const image = getComputedStyle(v).backgroundImage;
+      // `linear-gradient(to top, rgba(...) calc(100% - 48px), rgba(..., 0))`: the fade is the length that is taken off the height
+      const taken = /calc\(100% - ([\d.]+)px\)/.exec(image);
+      const percent = /\) ([\d.]+)%[,)]/.exec(image);
+      const fromBottom = taken ? height - Number(taken[1]) : percent ? (height * Number(percent[1])) / 100 : NaN;
+      return {top: height - fromBottom, image};
+    });
+
+/** the veil is solid under the whole of the name and the readings: the fade ends above the name's top */
+async function expectVeilUnderText(house: House) {
+  const veil = (await roomhead(house).locator('.veil').boundingBox())!;
+  const {top, image} = await solidFrom(house);
+  expect(image, image).not.toContain('NaN');
+  const solidTop = veil.y + top;
+  const name = (await roomhead(house).locator('h2').boundingBox())!;
+  expect(name.y).toBeGreaterThanOrEqual(solidTop - 0.5);
+  const last = roomhead(house).locator('.text > :last-child');
+  const end = (await last.boundingBox())!;
+  expect(end.y + end.height).toBeLessThanOrEqual(veil.y + veil.height + 0.5);
+}
+
+test.describe('the veil under the text', () => {
+  test.use({houseOpts: {cfg: WITH_PICTURE, time: AFTERNOON, frozen: true}});
+
+  test('is solid under the name and the readings, which are never in the fade', async ({house}) => {
+    await openRoom(house, 'office');
+    await expectVeilUnderText(house);
+    // the fade is the top of the text block, a fixed length: not the whole of the header
+    expect((await solidFrom(house)).top).toBeCloseTo(48, 0);
+  });
+
+  test('holds with Larger text', async ({house}) => {
+    await openSettings(house);
+    await setTextSize(house, 'larger');
+    await house.page.keyboard.press('Escape');
+    await openRoom(house, 'office');
+    await expect(house.root().locator('#app')).toHaveCSS('--tx', '1.300');
+    await expectVeilUnderText(house);
+  });
+
+  test('holds when the name wraps onto several lines, and the header grows to hold it', async ({house}) => {
+    await openRoom(house, 'office');
+    const before = (await roomhead(house).boundingBox())!;
+    await roomhead(house)
+      .locator('h2')
+      .evaluate(
+        h =>
+          (h.textContent =
+            'The very long name of a room that a household gave to its extension upstairs, over the garage'),
+      );
+    const name = (await roomhead(house).locator('h2').boundingBox())!;
+    expect(name.height).toBeGreaterThan(60); // at least two lines
+    await expectVeilUnderText(house);
+    const after = (await roomhead(house).boundingBox())!;
+    expect(after.height).toBeGreaterThanOrEqual(before.height);
+    // the text is inside the header, whole
+    expect(name.y).toBeGreaterThanOrEqual(after.y);
+  });
+});
+
 test.describe('a picture that cannot be loaded', () => {
   test.use({
     houseOpts: {cfg: {...FULL_CFG, rooms: [{climate: 'climate.office', image: '/nowhere.png'}]}, time: AFTERNOON},
@@ -99,6 +166,28 @@ test.describe('a picture that cannot be loaded', () => {
     await openRoom(house, 'office');
     await expect(pane(house).locator('hp-pane-header h2')).toHaveText('Office');
     await expect(roomhead(house)).toHaveCount(0);
+    // the heading had the focus when the room opened, and still has it
+    await expect(pane(house).locator('hp-pane-header h2')).toBeFocused();
+  });
+});
+
+test.describe('a picture that fails after the room opened', () => {
+  test.use({houseOpts: {cfg: WITH_PICTURE, time: AFTERNOON, frozen: true}});
+
+  test('keeps the focus on the heading, which is another element then', async ({house}) => {
+    await openRoom(house, 'office');
+    await expect(roomhead(house).locator('h2')).toBeFocused();
+    await roomhead(house).locator('img.photo').dispatchEvent('error');
+    await expect(roomhead(house)).toHaveCount(0);
+    await expect(pane(house).locator('hp-pane-header h2')).toBeFocused();
+  });
+
+  test('leaves the focus alone when it was elsewhere', async ({house}) => {
+    await openRoom(house, 'office');
+    await house.root().locator('#gear').focus();
+    await roomhead(house).locator('img.photo').dispatchEvent('error');
+    await expect(roomhead(house)).toHaveCount(0);
+    await expect(house.root().locator('#gear')).toBeFocused();
   });
 });
 
@@ -113,7 +202,7 @@ test.describe('under Material', () => {
     const veil = await roomhead(house)
       .locator('.veil')
       .evaluate(v => getComputedStyle(v).backgroundImage);
-    expect(veil.match(/linear-gradient/g)).toHaveLength(2);
+    expect(veil.match(/linear-gradient/g)).toHaveLength(1);
   });
 });
 

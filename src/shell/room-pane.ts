@@ -4,7 +4,7 @@
 // It reads the store only to draw again when the house changes (a part's tiles may come and go), for the catalog's words and for the room's picture
 // (`roomPicture`, the room card's rule: the config's, else the area's in Home Assistant): a room that has one opens with it behind its name and readings,
 // on the card's veil (spec 30, A13); a room with none, or whose picture does not load, opens with the kit's pane header.
-// On a phone a Back button over the header (chevron and "Home") returns to Home; a tablet leaves a room by the dock (#511).
+// On a phone a Back button above the header (chevron and "Home") returns to Home; a tablet leaves a room by the dock (#511).
 // Must not: know a subject, read an entity, offer Arrange or any control of its own, or import a feature (ADR 0017).
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
@@ -54,6 +54,13 @@ export class RoomPane extends LitElement {
     this.renderRoot.querySelector<HTMLElement>('h2')?.focus();
   }
 
+  // The room is drawn as if it had no picture from now on; the heading is another element then, so a person who was on it is put on the new one (WCAG 2.4.3).
+  private pictureFailed(picture: string): void {
+    const hadFocus = this.renderRoot.querySelector('h2') === (this.renderRoot as ShadowRoot).activeElement;
+    this.failed = picture;
+    if (hadFocus) void this.updateComplete.then(() => this.focusHeading());
+  }
+
   private readonly back = (): void => {
     this.dispatchEvent(new TabSelectEvent('home'));
   };
@@ -99,11 +106,13 @@ export class RoomPane extends LitElement {
               alt=""
               decoding="async"
               draggable="false"
-              @error=${() => (this.failed = picture)}
+              @error=${() => this.pictureFailed(picture)}
             />
-            <span class="veil" aria-hidden="true"></span>
-            <h2 tabindex="-1">${this.name}</h2>
-            ${readings}
+            <div class="text">
+              <span class="veil" aria-hidden="true"></span>
+              <h2 tabindex="-1">${this.name}</h2>
+              ${readings}
+            </div>
           </div>`
         : html`<hp-pane-header .icon=${roomIcon(this.name)} .color=${roomColor(this.features)}>
             <h2 slot="title" tabindex="-1">${this.name}</h2>

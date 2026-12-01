@@ -9,19 +9,23 @@
 hp-pane-header {
   margin-bottom: 8px;
 }
-/* A room that has a picture opens with it, as its card does: the picture fills the header, a veil is held at its top and bottom, and the name and the readings
+/* A room that has a picture opens with it, as its card does: the picture fills the header, a veil is held under the name and the readings, and they
    are white on it (`--room-*`, tokens.css; the one place text is white in both themes, since it sits on a photograph and never on the page). The picture is an
    <img> and the veil an element of its own, so that nothing is a pseudo-element Material's state layer wants. The header blurs nothing: it is a picture. It is
-   the card's radius, its lift is the card's shadow (none under Material, which draws a tonal container), and it is lower on a phone, where the Back button is over it. */
+   the card's radius, its lift is the card's shadow (none under Material, which draws a tonal container), and it is lower on a phone, where the Back button is above it.
+   The veil belongs to the text block (`.text`), which is as high as the name and the readings are, so that a name that wraps, or larger text, is under it whole:
+   it is solid from the bottom up to the block's padding, which holds the fade, and the text never starts inside the fade. */
 .roomhead {
+  --pad-x: 18px;
+  --pad-y: 16px;
+  --veil: var(--room-veil);
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  gap: 2px;
-  min-height: calc(176px * var(--tx));
+  min-height: calc(var(--room-head-height) * var(--tx));
   margin-bottom: 8px;
-  padding: 16px 18px;
+  padding: var(--pad-y) var(--pad-x);
   box-sizing: border-box;
   border-radius: var(--shape-card);
   overflow: hidden;
@@ -31,8 +35,9 @@ hp-pane-header {
   box-shadow: var(--shadow);
 }
 :host([compact]) .roomhead {
-  min-height: calc(132px * var(--tx));
-  padding: 14px;
+  --pad-x: 14px;
+  --pad-y: 14px;
+  min-height: calc(var(--room-head-height-compact) * var(--tx));
 }
 :host([design='material']) .roomhead {
   box-shadow: none;
@@ -48,20 +53,26 @@ hp-pane-header {
   user-select: none;
   -webkit-user-drag: none;
 }
+/* the name and the readings; it reaches the header's edges at the sides and the bottom, and its top padding is the veil's fade */
+.text {
+  --fade: calc(48px * var(--tx));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 calc(-1 * var(--pad-x)) calc(-1 * var(--pad-y));
+  padding: var(--fade) var(--pad-x) var(--pad-y);
+}
 .veil {
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background:
-    linear-gradient(to bottom, var(--room-veil) var(--room-veil-hold), transparent var(--room-veil-fade)),
-    linear-gradient(to top, var(--room-veil) var(--room-veil-hold), transparent var(--room-veil-fade));
+  background: linear-gradient(to top, var(--veil) calc(100% - var(--fade)), transparent);
 }
 @media (prefers-contrast: more) {
-  .veil {
-    background:
-      linear-gradient(to bottom, var(--room-veil-strong) var(--room-veil-hold), transparent var(--room-veil-fade)),
-      linear-gradient(to top, var(--room-veil-strong) var(--room-veil-hold), transparent var(--room-veil-fade));
+  .roomhead {
+    --veil: var(--room-veil-strong);
   }
 }
 .roomhead h2 {
@@ -113,7 +124,7 @@ hp-pane-header {
   font: var(--type-title-small);
   letter-spacing: var(--track-title-small);
 }
-/* the phone's way back to Home: a text button with a chevron, over the header, in the blue text tint */
+/* the phone's way back to Home: a text button with a chevron, above the header, in the blue text tint */
 .back {
   display: inline-flex;
   align-items: center;
