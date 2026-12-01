@@ -89,7 +89,7 @@ The maintainer:
   2. append, in default order, every default item that is neither in `saved.items` nor in `saved.hidden`;
   3. with no saved layout, the result is `defaults`.
      It never throws and never returns a key twice.
-- `wide` falls back to the saved `tablet` layout when it has none of its own; `phone` never falls back to another class.
+- `wide` falls back to the saved `tablet` layout when it has none of its own, with its order and its hidden keys but, for an item that is one of the wide defaults, the size the wide defaults give it (the tablet's sizes fill four columns, not six); an item that is not a default keeps its saved size, and the first edit on a wide screen saves those wide sizes. `phone` never falls back to another class.
 - The edits are pure functions too, each returning a new saved layout: `move(layout, key, beforeKey)`, `resize(layout, key, size)`, `remove(layout, key, isDefault)`, `add(layout, key, size)` and `materialise(defaults, saved, known)`, the saved layout an edit starts from. Reset is not a pure edit: it removes the page's class key from `layouts` (C8). Undo is a stack of saved layouts kept by the edit controller, not a set of inverse operations.
 - Linked rooms (spec 23) stay one unit: `move` moves a linked pair together, as `order.ts` does today. The link list stays where it is.
 
@@ -137,7 +137,7 @@ The maintainer:
 
 ### The wide layout and the swipe
 
-- `wide` is a third value of the shell's shape beside compact and not: from 1500 px of inline size, by the `MediaQueryController`, and exposed on the appearance. Panes that are not arrangeable get no new layout here; their content is centred at the tablet's maximum width.
+- `wide` is a third value of the shell's shape beside compact and not: from 1500 px of the panel's own inline size (not the window's: Home Assistant's sidebar takes room from it), measured by a `ResizeObserver` on the panel and not by a media query, and exposed on the appearance. It is left only below 1480 px, so a width at the line does not flip the layout. The layout class is fixed while a page is edited and read again when editing ends. Panes that are not arrangeable get no new layout here; their content is centred at the tablet's maximum width.
 - The swipe: on a phone, a pointer that moves more than 60 px sideways and less than 30 px vertically, starting on the page's ground or on an item that takes no sideways gesture, shows the next or previous dock row with a slide (none under Reduce Motion). It does not start on a device tile that slides, a chart, a slider, a sideways scroller or inside a sheet, and not in edit mode. The rule is a pure function beside `tile-slide.ts`.
 
 ### Strings

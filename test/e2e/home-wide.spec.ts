@@ -21,16 +21,40 @@ const panelWidth = (house: House, px: number) =>
 test.describe('the shape', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 
-  test('1500 px of panel is wide and 1499 is a tablet, whatever the window is', async ({house}) => {
+  test('a panel is wide from 1500 px and a tablet again under 1480, whatever the window is', async ({house}) => {
     await house.page.setViewportSize(VIEWPORTS.wide);
     await house.tab('home');
     await expect(grid(house)).toHaveAttribute('columns', '6');
     await expect(app(house)).toHaveClass(/\bwide\b/);
-    await panelWidth(house, 1499);
+    await panelWidth(house, 1470);
     await expect(grid(house)).toHaveAttribute('columns', '4');
     await expect(app(house)).not.toHaveClass(/\bwide\b/);
     await panelWidth(house, 1500);
     await expect(grid(house)).toHaveAttribute('columns', '6');
+  });
+
+  test('between 1480 and 1500 px the layout class stays what it was', async ({house}) => {
+    await house.page.setViewportSize(VIEWPORTS.wide);
+    await house.tab('home');
+    await panelWidth(house, 1490);
+    await expect(grid(house)).toHaveAttribute('columns', '6');
+    await panelWidth(house, 1470);
+    await expect(grid(house)).toHaveAttribute('columns', '4');
+    await panelWidth(house, 1490);
+    await expect(grid(house)).toHaveAttribute('columns', '4');
+  });
+
+  test('the class is kept while the page is edited, and read again when editing ends', async ({house}) => {
+    await house.page.setViewportSize(VIEWPORTS.wide);
+    await house.tab('home');
+    await house.root().locator('#gear').click();
+    await house.root().locator('[data-edit]').click();
+    await expect(house.root().locator('hp-home-pane')).toHaveAttribute('editing');
+    await panelWidth(house, 1100);
+    await house.clock.runFor(100);
+    await expect(grid(house)).toHaveAttribute('columns', '6');
+    await house.root().getByRole('button', {name: 'Done'}).click();
+    await expect(grid(house)).toHaveAttribute('columns', '4');
   });
 
   test('a window of 1600 px with a panel of 1100 px (the sidebar is open) is a tablet', async ({house}) => {
@@ -72,18 +96,33 @@ test.describe('with no wide layout saved', () => {
   });
 });
 
-test.describe('the panes that are not arranged', () => {
-  test.use({viewport: VIEWPORTS.wide, houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
+for (const design of ['apple', 'material'] as const) {
+  test.describe(`the panes that are not arranged, ${design}`, () => {
+    test.use({viewport: VIEWPORTS.wide, houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true, design}});
 
-  test('keep the tablet’s width, centred, where Home is wider than that', async ({house}) => {
-    await house.tab('home');
-    const home = (await grid(house).boundingBox())!;
-    await house.tab('climate');
-    const climate = (await house.root().locator('#pane-climate').boundingBox())!;
-    expect(climate.width).toBeLessThanOrEqual(1440);
-    expect(home.width).toBeGreaterThan(climate.width);
-    const left = climate.x;
-    const right = 1600 - (climate.x + climate.width);
-    expect(Math.abs(left - right)).toBeLessThanOrEqual(2);
+    test('keep the tablet’s width, centred, with the header over them, where Home is wider than that', async ({
+      house,
+    }) => {
+      await house.tab('home');
+      const home = (await grid(house).boundingBox())!;
+      await house.tab('climate');
+      const pane = house.root().locator('#pane-climate');
+      const climate = (await pane.boundingBox())!;
+      const head = (await house.root().locator('header.head').boundingBox())!;
+      expect(home.width).toBeGreaterThan(climate.width);
+      // the pane is as wide as a tablet's at its widest: the wrap's 1440 px less its padding, and under Material less the rail and its gap too
+      expect(climate.width).toBeCloseTo(design === 'material' ? 1304 : 1408, 0);
+      // the header's edges are the pane's
+      expect(head.x).toBeCloseTo(climate.x, 0);
+      expect(head.width).toBeCloseTo(climate.width, 0);
+    });
+
+    test('are centred in the column the panes have', async ({house}) => {
+      await house.tab('climate');
+      const column = (await house.root().locator('.panes').boundingBox())!;
+      const climate = (await house.root().locator('#pane-climate').boundingBox())!;
+      expect(climate.x - column.x).toBeCloseTo(column.x + column.width - (climate.x + climate.width), 0);
+      expect(climate.width).toBeLessThan(column.width);
+    });
   });
-});
+}

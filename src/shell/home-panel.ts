@@ -79,6 +79,8 @@ interface PanelInfo {
 const PHONE = '(max-width:599px)';
 // The wide layout (spec 40, "The wide layout and the swipe"): the panel itself is this wide, whatever the window, as Home Assistant's sidebar may be open.
 const WIDE_PX = 1500;
+// ... and it stays wide until the panel is narrower than this, so a width at the line does not flip the layout back and forth.
+const WIDE_LEAVE_PX = 1480;
 // The device's own appearance: dark, and less transparency. The theme follows the first on auto; the glass lens yields to the second.
 const DARK = '(prefers-color-scheme: dark)';
 const REDUCED_TRANSPARENCY = '(prefers-reduced-transparency: reduce)';
@@ -234,7 +236,7 @@ export class HomePanel extends LitElement {
     store: this.store,
     settings: this.settings,
     compact: this.phone,
-    wide: new InlineSizeController(this, WIDE_PX),
+    wide: new InlineSizeController(this, WIDE_PX, WIDE_LEAVE_PX),
     dark: new MediaQueryController(this, DARK),
     reducedTransparency: new MediaQueryController(this, REDUCED_TRANSPARENCY),
     moreContrast: new MediaQueryController(this, MORE_CONTRAST),
