@@ -2,7 +2,7 @@
 // Pattern: Lit reactive controller (Lit docs, Reactive Controllers) over one ResizeObserver; the thumb is one absolutely positioned element per group whose `translate`, `width` and
 // `height` come from the chosen option's `offsetLeft`, `offsetTop`, `offsetWidth` and `offsetHeight`, so it follows a group that wraps, resizes or waits for a font (spec 43, Controls 3).
 // Must not: choose an option (its owner holds the value), draw the thumb (the stylesheet does, and the transition with it), slide on the first paint or on a resize (the thumb is placed there,
-// not slid in; a resize during a slide retargets it), or observe, measure or schedule a frame while the host is out of the tree.
+// not slid in; a placement while a slide runs retargets it), or observe, measure or schedule a frame while the host is out of the tree.
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
 
 /** What the controller reads from the host's tree: the group the options sit in, the thumb, and the option that is chosen now (none when the value names no option). */
@@ -66,22 +66,23 @@ export class SlidingThumb implements ReactiveController {
   private watch({group}: ThumbParts): void {
     const targets = [group, ...group.querySelectorAll('button')];
     if (targets.length === this.watched.length && targets.every((t, i) => t === this.watched[i])) return;
-    // a resize is placed, not slid, unless a slide is still running: a choice that also reflows the group (Air's Manual brings its speed beside the modes) goes on sliding
-    // to the corrected place, where a placement would cut the slide off and jump
     this.observer ??= new ResizeObserver(() => {
       const parts = this.find();
-      if (parts) this.place(parts, parts.thumb.getAnimations().length > 0);
+      if (parts) this.place(parts, false);
     });
     this.observer.disconnect();
     for (const target of targets) this.observer.observe(target);
     this.watched = targets;
   }
 
-  private place({thumb, chosen}: ThumbParts, slide: boolean): void {
+  private place({thumb, chosen}: ThumbParts, newChoice: boolean): void {
     if (!chosen || chosen.offsetWidth === 0) {
       thumb.style.opacity = '0';
       return;
     }
+    // a placement while a slide still runs retargets the slide instead: a choice that reflows the group (Air's Manual brings its speed beside the modes), a word that
+    // turns semibold, or the owner drawing again mid-slide would otherwise cut it off and the thumb would jump
+    const slide = newChoice || thumb.getAnimations().length > 0;
     // placed, not slid: the transition is off for this write and back on after it has been laid out
     if (!slide) thumb.style.transition = 'none';
     thumb.style.opacity = '';

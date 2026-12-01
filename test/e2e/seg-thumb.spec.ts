@@ -121,31 +121,30 @@ test.describe('under Liquid Glass', () => {
   test('a new choice slides the thumb all the way, in the group and in the range tabs, even when the group reflows', async ({
     house,
   }) => {
-    // the thumb's style before each write after the tap: a placement turns the transition off around its write, a slide never does
-    const watch = (group: Locator) =>
-      group.evaluate(host => {
+    // a slide that runs to its end says so (`transitionend` on `translate`); a placement in the middle of it would cancel it, and the thumb would jump
+    const watch = async (group: Locator, chosen: string) => {
+      await sits(group, chosen);
+      await group.evaluate(host => {
         const thumb = host.shadowRoot!.querySelector<HTMLElement>('.thumb')!;
-        const w = window as unknown as {__writes: string[]};
-        w.__writes = [];
-        new MutationObserver(records => w.__writes.push(...records.map(r => r.oldValue ?? ''))).observe(thumb, {
-          attributeFilter: ['style'],
-          attributeOldValue: true,
+        const w = window as unknown as {__ended: number};
+        w.__ended = 0;
+        thumb.addEventListener('transitionend', e => {
+          if (e.propertyName === 'translate') w.__ended += 1;
         });
       });
-    const writes = () => house.page.evaluate(() => (window as unknown as {__writes: string[]}).__writes);
+    };
+    const ended = () => house.page.evaluate(() => (window as unknown as {__ended: number}).__ended);
     // Air's Manual brings the speed beside the modes, so the group narrows while the thumb slides
     const group = modes(house);
-    await watch(group);
+    await watch(group, 'button[aria-checked="true"]');
     await group.getByRole('radio', {name: 'Manual'}).click();
     await sits(group, 'button[aria-checked="true"]');
-    expect((await writes()).length).toBeGreaterThan(0);
-    expect((await writes()).filter(style => style.includes('transition: none'))).toEqual([]);
+    await expect.poll(ended).toBeGreaterThan(0);
     const range = tabs(house);
-    await watch(range);
+    await watch(range, 'button[aria-selected="true"]');
     await range.locator('[role="tab"]', {hasText: 'Month'}).click();
     await sits(range, 'button[aria-selected="true"]');
-    expect((await writes()).length).toBeGreaterThan(0);
-    expect((await writes()).filter(style => style.includes('transition: none'))).toEqual([]);
+    await expect.poll(ended).toBeGreaterThan(0);
   });
 
   test('a group taken out of the page and put back keeps its thumb over the chosen option, with no error', async ({
