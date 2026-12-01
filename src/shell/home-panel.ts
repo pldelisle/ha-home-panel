@@ -985,7 +985,7 @@ export class HomePanel extends LitElement {
     this.revealSelectedTab();
   }
 
-  // The tablet's dock holds eight buttons and scrolls sideways past them (ADR 0043): the view shown, chosen from Home's cards or a remembered one, must not sit out of sight.
+  // The tablet's dock scrolls sideways on a screen too narrow for all its buttons (ADR 0043): the view shown, chosen from Home's cards or a remembered one, must not sit out of sight.
   // Once for each view and frame, and only once its button is drawn (they are hidden until the house has answered).
   private revealSelectedTab(): void {
     const key = `${this.epoch}|${this.viewId}`;

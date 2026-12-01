@@ -1,6 +1,7 @@
 // The dock (spec 30 ticket A8, ADR 0043): under Liquid Glass the navigation is a floating pill of round, icon-only buttons, centred at the bottom of a tablet and across a
 // phone's screen. It is the rail's `<nav>` and tablist, so the tabs' roles and keys are a11y.spec.ts's; this spec drives what the dock adds, as a person does (the buttons, the
-// keyboard, the scroll) and reads back boxes, roles and colours: its sizes, its names and tooltips, the open one's fill, blue and glow, the eight buttons it shows before it scrolls,
+// keyboard, the scroll) and reads back boxes, roles and colours: its sizes, its names and tooltips, the open one's fill, blue and glow, every button at once where the screen has room (it scrolls on a narrower one),
+// the scroll edge that fades the page out under it,
 // the room above it and the sheet over it, the Rooms entry, the retired sidebar setting, the one blur, and what is not the dock (Material's rail and bar).
 import {test, expect, tabletOnly, phoneOnly, fontsLoaded, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG, TABLET_TABS} from './houses';
@@ -145,7 +146,7 @@ test.describe('the dock on the tablet', () => {
     );
   });
 
-  test('shows every section the house has in the registry’s order, Home first, and scrolls sideways past eight buttons', async ({
+  test('shows every section the house has in the registry’s order, Home first, all of them at once when the screen has room', async ({
     house,
   }) => {
     tabletOnly();
@@ -153,22 +154,34 @@ test.describe('the dock on the tablet', () => {
       ...TABLET_TABS,
       'roomstab',
     ]);
+    // the strip still scrolls on a screen too narrow for every button, but a tablet's has room: nothing is cut, the last one (Rooms) is whole
     const strip = rail(house).locator('.rtabs');
     expect(await strip.evaluate(e => getComputedStyle(e).overflowX)).toBe('auto');
     const [scroll, client] = await strip.evaluate(e => [e.scrollWidth, e.clientWidth]);
-    expect(scroll).toBeGreaterThan(client);
-    // eight buttons and half of the ninth show, so that the half says there is more
-    const rect = await rail(house).boundingBox();
-    const inside = await buttons(house).evaluateAll(
-      (els, right) => els.filter(e => e.getBoundingClientRect().right <= right).length,
-      rect!.x + rect!.width,
-    );
-    expect(inside).toBe(8);
-    // a tab past them is reached by scrolling, and the last one is the Rooms entry
+    expect(scroll).toBe(client);
+    const rect = (await rail(house).boundingBox())!;
+    const box = (await house.root().locator('#rail #roomstab').boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(rect.x + rect.width);
+    // and the pill keeps its margin from the screen's edges
+    const p = await pill(house);
+    expect(p.left).toBeGreaterThanOrEqual(20);
+    expect(house.page.viewportSize()!.width - p.right).toBeGreaterThanOrEqual(20);
+  });
+
+  test('scrolls sideways on a screen too narrow for every button, and the last one is reached by scrolling', async ({
+    house,
+  }) => {
+    tabletOnly();
+    // the narrowest tablet layout at the largest text size: eleven buttons of 75 px do not fit in 740 px
+    await house.page.setViewportSize({width: 740, height: 820});
+    await house.page.evaluate(() => localStorage.setItem('home-panel-text', 'larger'));
+    await house.page.reload();
+    const strip = rail(house).locator('.rtabs');
+    await expect.poll(() => strip.evaluate(e => e.scrollWidth > e.clientWidth)).toBe(true);
     const last = house.root().locator('#rail #roomstab');
     await last.scrollIntoViewIfNeeded();
-    const box = await last.boundingBox();
-    expect(box!.x + box!.width).toBeLessThanOrEqual(rect!.x + rect!.width);
+    const [box, rect] = [(await last.boundingBox())!, (await rail(house).boundingBox())!];
+    expect(box.x + box.width).toBeLessThanOrEqual(rect.x + rect.width);
   });
 
   test('brings the open section into view when the panel starts on one past the eighth button', async ({house}) => {
@@ -198,6 +211,36 @@ test.describe('the dock on the tablet', () => {
     expect(end).toBeLessThanOrEqual(p.top);
     // and the room is the token: the dock, the space under it, a little air
     expect(await styleOf(house, '.wrap', 'padding-bottom')).toBe('108px');
+  });
+
+  test('fades out what scrolls behind it: a band of the wallpaper under the pill that catches no touch', async ({
+    house,
+  }) => {
+    tabletOnly();
+    const p = await pill(house);
+    const band = await house
+      .root()
+      .locator('.wrap')
+      .evaluate(e => {
+        const s = getComputedStyle(e, '::after');
+        return {
+          position: s.position,
+          bottom: s.bottom,
+          height: parseFloat(s.height),
+          z: s.zIndex,
+          events: s.pointerEvents,
+          mask: s.maskImage,
+        };
+      });
+    expect(band.position).toBe('fixed');
+    expect(band.bottom).toBe('0px');
+    expect(band.events).toBe('none');
+    // under the pill and over the page, and it reaches above the pill's top edge
+    expect(Number(band.z)).toBeLessThan(12);
+    expect(house.page.viewportSize()!.height - band.height).toBeLessThan(p.top);
+    expect(band.mask).toContain('linear-gradient');
+    // a finger over the pill still lands on the dock
+    expect((await topAt(house, p.left + p.width / 2, p.top + p.height / 2)).inDock).toBe(true);
   });
 
   test('is under a sheet: the sheet covers it, whatever the dock draws', async ({house}) => {
@@ -336,14 +379,13 @@ test.describe('the dock’s Rooms entry', () => {
 test.describe('a house with few sections', () => {
   test.use({houseOpts: {house: 'bare'}});
 
-  test('does not scroll a dock of eight buttons or fewer', async ({house}) => {
+  test('does not scroll a dock that fits the screen', async ({house}) => {
     tabletOnly();
     const count = await buttons(house).count();
     const [scroll, client] = await rail(house)
       .locator('.rtabs')
       .evaluate(e => [e.scrollWidth, e.clientWidth]);
-    if (count <= 8) expect(scroll).toBe(client);
-    else expect(scroll).toBeGreaterThan(client);
+    expect(scroll).toBe(client);
     expect(count).toBeGreaterThanOrEqual(3);
   });
 });

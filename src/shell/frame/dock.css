@@ -2,8 +2,9 @@
    Every design but Material (`.dk` on `.app`) draws its navigation as a floating pill of round, icon-only buttons at the bottom of the screen, centred on a
    tablet and across the screen on a phone. It is the rail's own `<nav>` and tablist, drawn differently: `role="tab"`, one tab stop, the arrow keys and `aria-controls`
    are the shell's. A button's name is its text, which is clipped to nothing here and read by a screen reader, and its tooltip (`title`); the open one has the selection
-   fill, the one blue on its icon and a soft glow. The tablet's dock shows every section the house has, and scrolls sideways past eight buttons; the phone's shows the
-   four sections of the bar and More. Material keeps its rail and its bar (tabs.css, phone.css). The sizes are the dock tokens of tokens.css.
+   fill, the one blue on its icon and a soft glow. The tablet's dock shows every section the house has, as wide as the screen allows, and scrolls sideways only on a
+   screen too narrow for all of them; the phone's shows the four sections of the bar and More. A band of the wallpaper under it (`.wrap::after`) fades out what
+   scrolls behind it, so no text runs into the pill (the scroll edge). Material keeps its rail and its bar (tabs.css, phone.css). The sizes are the dock tokens of tokens.css.
    The pill is the recipe's surface (src/ui/styles/glass.css): a fill over one live blur, the rim and the lift; Light and Off take the fill the content layer does
    (`--hp-frost-card`, `--glass-fill`, `--glass-blur`), so nothing here blurs under them, and the buttons inside blur nothing. With glass off it is the solid card. */
 .app.tabsv.dk .wrap {
@@ -32,7 +33,7 @@
   justify-content: center;
   gap: 0;
   width: max-content;
-  max-width: min(var(--dock-max), calc(100% - 2 * var(--dock-side)));
+  max-width: calc(100% - 2 * var(--dock-side));
   height: var(--dock-h);
   margin: 0 auto;
   padding: 0;
@@ -43,7 +44,35 @@
   backdrop-filter: none;
   box-shadow: var(--shadow);
 }
-/* the tablist is the strip the buttons sit in, and the part that scrolls past eight; the pill clips what a button's glow spreads past it */
+/* the scroll edge: a band from the bottom of the screen to a little over the pill, the wallpaper's base colour fading up to nothing, with the recipe's blur where
+   the glass blurs live, so what scrolls under the dock dissolves before it reaches the pill instead of running into it. It catches no touch, it is under the pill
+   (12) and over the page, and a sheet, a toast and the idle clock are over both. Light, Off and Reduce Transparency blur nothing here, as they blur nothing elsewhere. */
+.app.tabsv.dk .wrap::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 11;
+  height: var(--dock-edge);
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--wbase, var(--bg)) 90%, transparent) 0%,
+    color-mix(in srgb, var(--wbase, var(--bg)) 60%, transparent) 50%,
+    transparent 100%
+  );
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  -webkit-mask-image: linear-gradient(to top, #000 50%, transparent);
+  mask-image: linear-gradient(to top, #000 50%, transparent);
+}
+/* glass off: the solid page, no blur */
+.app.tabsv.dk:not(.gl) .wrap::after {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* the tablist is the strip the buttons sit in, and the part that scrolls on a narrow screen; the pill clips what a button's glow spreads past it */
 .app.tabsv.dk .rail .rtabs {
   display: flex;
   flex: 0 1 auto;
