@@ -1,0 +1,47 @@
+// A reactive controller for the inline size of its host: `atLeast` is whether the host is at least that many pixels wide, and the host updates when the answer changes.
+// Pattern: Lit reactive controller (Lit docs, Reactive Controllers) over a ResizeObserver (MDN), in the form of `MediaQueryController` beside it, but measuring the element, not the window:
+// Home Assistant's sidebar takes room from the panel without the window moving, and a media query would not hear of it.
+// Must not: observe anything but its host, tell the host of a width that changes without the answer changing, or touch the host's DOM.
+import type {ReactiveController, ReactiveControllerHost} from 'lit';
+
+export class InlineSizeController implements ReactiveController {
+  private observer: ResizeObserver | undefined;
+  private matched = false;
+
+  constructor(
+    private readonly host: ReactiveControllerHost & HTMLElement,
+    private readonly minPx: number,
+  ) {
+    host.addController(this);
+  }
+
+  /** Whether the host is at least `minPx` wide, as last measured; false before the host is connected. */
+  get atLeast(): boolean {
+    return this.matched;
+  }
+
+  private readonly onResize = (entries: ResizeObserverEntry[]): void => {
+    const entry = entries[entries.length - 1];
+    if (entry) this.update(entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width);
+  };
+
+  private update(width: number): void {
+    const next = width >= this.minPx;
+    if (next === this.matched) return;
+    this.matched = next;
+    this.host.requestUpdate();
+  }
+
+  hostConnected(): void {
+    // measured at once, so the first draw is right; the observer then tells of every later change
+    this.matched = this.host.getBoundingClientRect().width >= this.minPx;
+    if (typeof ResizeObserver === 'undefined') return;
+    this.observer = new ResizeObserver(this.onResize);
+    this.observer.observe(this.host);
+  }
+
+  hostDisconnected(): void {
+    this.observer?.disconnect();
+    this.observer = undefined;
+  }
+}

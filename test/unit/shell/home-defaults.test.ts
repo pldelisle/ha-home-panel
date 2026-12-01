@@ -17,7 +17,7 @@ const full = (roomCards = true, rooms = roomsOf(2)) => envOf(storeOf(fullHouse.n
 const empty = (roomCards = true, rooms = roomsOf(2)) => envOf(storeOf(fakeHass.fromHouse(bare), {}), roomCards, rooms);
 const keys = (items: {key: string}[]) => items.map(i => i.key);
 
-const SPAN: Record<Size, [number, number]> = {s: [1, 1], w: [2, 1], l: [2, 2], row: [4, 1]};
+const SPAN: Record<Size, [number, number]> = {s: [1, 1], w: [2, 1], l: [2, 2], row: [Infinity, 1]};
 
 /** The cells a list leaves empty when the grid flows by row and never packs, as `<hp-page-grid>` does: a cursor that only moves forward. */
 function holesOf(items: Item[], columns: number, taken = 0): number {
@@ -83,6 +83,25 @@ describe('the full house on a tablet', () => {
   });
 });
 
+describe('the wide layout', () => {
+  test('is the tablet’s items in the tablet’s order, and fills six columns, in the full house and the bare one', () => {
+    const wide = homeDefaults(full(), 'wide');
+    expect(keys(wide)).toEqual(keys(homeDefaults(full(), 'tablet')));
+    expect(holesOf(wide, 6)).toBe(0);
+    for (const roomCards of [true, false]) {
+      for (const n of [0, 1, 2, 3, 4, 5, 6, 7]) {
+        const rooms = roomsOf(n);
+        for (const absent of [new Set<string>(), new Set(['card:stack'])]) {
+          for (const env of [full(roomCards, rooms), empty(roomCards, rooms)]) {
+            const items = homeDefaults(env, 'wide', absent).filter(i => !absent.has(i.key));
+            expect(holesOf(items, 6), `${roomCards} ${n} ${[...absent].join()}`).toBe(0);
+          }
+        }
+      }
+    }
+  });
+});
+
 describe('the full house on a phone', () => {
   const items = homeDefaults(full(false), 'phone');
 
@@ -130,12 +149,15 @@ describe('the sizes that fill the rows', () => {
     expect(tileSizes(3, 4).join('')).toBe('ssw');
     expect(tileSizes(5, 4).join('')).toBe('sswww');
     expect(tileSizes(5, 2).join('')).toBe('ssssw');
-    expect(tileSizes(2, 4, 2).join('')).toBe('ss');
+    expect(tileSizes(2, 4, [2]).join('')).toBe('ss');
+    // beside a large card on six columns: two free cells in the first row, four in the second
+    expect(tileSizes(4, 6, [2, 4]).join('')).toBe('ssww');
   });
 
   test('every count of tiles fills a grid of four, or of two, with nothing beside a large card or in the row of one', () => {
-    for (const columns of [2, 4]) {
-      for (let n = 2; n <= 9; n++) {
+    for (const columns of [2, 4, 6]) {
+      // two tiles cannot fill six columns: their widest is four
+      for (let n = columns === 6 ? 3 : 2; n <= 9; n++) {
         const sizes = tileSizes(n, columns);
         expect(
           holesOf(
@@ -164,8 +186,24 @@ describe('the sizes that fill the rows', () => {
     }
   });
 
-  test('a grid has four columns on a tablet and two on a phone', () => {
-    expect([homeColumns('tablet'), homeColumns('phone')]).toEqual([4, 2]);
+  test('on six columns rooms come three to a row, a large card beside four, and a card alone takes the row', () => {
+    expect(roomSizes(3, 6).join('')).toBe('www');
+    expect(roomSizes(4, 6).join('')).toBe('rowwww');
+    expect(roomSizes(2, 6).join('')).toBe('rowrow');
+    expect(roomSizes(5, 6).join('')).toBe('lwwww');
+    for (let n = 1; n <= 14; n++) {
+      expect(
+        holesOf(
+          roomSizes(n, 6).map((size): Item => ({key: 'k', size})),
+          6,
+        ),
+        `${n} rooms`,
+      ).toBe(0);
+    }
+  });
+
+  test('a grid has four columns on a tablet, two on a phone and six on a wide screen', () => {
+    expect([homeColumns('tablet'), homeColumns('phone'), homeColumns('wide')]).toEqual([4, 2, 6]);
   });
 });
 

@@ -9,6 +9,17 @@ export type PageId = 'home' | 'lights' | 'devices' | `room:${string}` | `page:${
 /** The three layouts a page can be saved for. */
 export type LayoutClass = 'phone' | 'tablet' | 'wide';
 
+/** The shape of the screen a page is drawn on: a phone's (compact) or not, and a wide one's (a monitor or a television) or not. */
+export interface Shape {
+  compact: boolean;
+  wide: boolean;
+}
+
+/** The layout class of a screen: `phone` when compact (whatever `wide` says, a panel that narrow is never wide), else `wide`, else `tablet`. */
+export function layoutClass({compact, wide}: Shape): LayoutClass {
+  return compact ? 'phone' : wide ? 'wide' : 'tablet';
+}
+
 /** 1 x 1, 2 x 1, 2 x 2 and every column at the height of its content. */
 export type Size = 's' | 'w' | 'l' | 'row';
 

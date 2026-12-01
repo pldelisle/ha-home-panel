@@ -56,6 +56,8 @@ export const PHONE_TABS = ['home', 'lights', 'climate', 'car'];
 export const VIEWPORTS = {
   tablet: {width: 1180, height: 820},
   phone: {width: 393, height: 852},
+  /** a monitor or a television: the panel is 1500 px or more */
+  wide: {width: 1600, height: 900},
 } as const;
 
 // the fake clock most tests start at (a Saturday afternoon, Toronto time), so greetings, the sun, "ago" texts and the day's calendar never move

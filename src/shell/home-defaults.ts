@@ -1,4 +1,4 @@
-// homeDefaults: today's Home as a list of items (spec 40, "Home's default layout"), for a tablet and for a phone, with only the items this house has, and sizes that leave no hole in the grid.
+// homeDefaults: today's Home as a list of items (spec 40, "Home's default layout"), for a tablet, a phone and a wide screen, with only the items this house has, and sizes that leave no hole in the grid.
 // Pattern: a pure function over the item registry's `known` (Bernhardt, functional core); it is the `defaults` argument of `resolveLayout` (`src/core/layout.ts`). The grid flows by row and never packs
 // (ADR 0045), so a hole is what the default has to avoid: the tiles are small ones, and the last of them wide where a row would end short; the room cards pair up, and an odd count starts with a large one.
 // The order is the status view's: on a tablet the weather hero, Who's home, the smart stack, the tiles, the Rooms row (where the rooms are chips), the Security card, the device tiles, the scenes row and the room cards; on a
@@ -9,35 +9,46 @@ import type {FeatureEnv} from '../ui/feature.ts';
 import {GLANCE_SOURCES} from './home-tiles.ts';
 import {itemKnown} from './items.ts';
 
-/** How many columns a layout class has: the pane's grid (4 on a tablet, 2 on a phone). */
-export const homeColumns = (cls: LayoutClass): number => (cls === 'phone' ? 2 : 4);
+/** How many columns a layout class has: the pane's grid (4 on a tablet, 2 on a phone, 6 on a wide screen). */
+export const homeColumns = (cls: LayoutClass): number => (cls === 'phone' ? 2 : cls === 'wide' ? 6 : 4);
 
-const WIDTH: Record<Size, number> = {s: 1, w: 2, l: 2, row: 4};
+const WIDTH: Record<'s' | 'w', number> = {s: 1, w: 2};
 
-/** The cells a run of items leaves empty in a grid of `columns` that flows by row, with `start` cells of its first row already taken; the final row's rest counts. */
-function holes(widths: number[], columns: number, start: number): number {
-  let col = start % columns;
+/**
+ * The cells a run of tiles leaves empty in a grid of `columns` that flows by row. `lead` is the room the first rows have, as their free cells at the end of each (a large card
+ * beside them leaves the rest taken); every row after is the grid's whole width. The final row's rest counts.
+ */
+function holes(widths: number[], columns: number, lead: number[]): number {
+  const rows = [...lead];
+  let row = 0;
+  let free = rows[0] ?? columns;
   let empty = 0;
   for (const raw of widths) {
     const width = Math.min(raw, columns);
-    if (col + width > columns) {
-      empty += columns - col;
-      col = 0;
+    while (width > free) {
+      empty += free;
+      row++;
+      free = rows[row] ?? columns;
     }
-    col = (col + width) % columns;
+    free -= width;
+    if (free === 0) {
+      row++;
+      free = rows[row] ?? columns;
+    }
   }
-  return empty + (col === 0 ? 0 : columns - col);
+  // the rest of the row the tiles end in, when it is not the grid's whole row (or the lead's untouched one)
+  return empty + (free === (rows[row] ?? columns) ? 0 : free);
 }
 
-/** The sizes of `n` tiles (`s` or `w`) that fill their rows: the fewest wide ones, the earliest tiles small. `taken` is how many cells of the first row are already used. */
-export function tileSizes(n: number, columns: number, taken = 0): Size[] {
+/** The sizes of `n` tiles (`s` or `w`) that fill their rows: the fewest wide ones, the earliest tiles small. `lead` is the free cells of the first rows, where something large takes the rest of them. */
+export function tileSizes(n: number, columns: number, lead: number[] = []): Size[] {
   let best: {sizes: Size[]; empty: number; wide: number} | null = null;
   for (let mask = 0; mask < 1 << n; mask++) {
-    const sizes = Array.from({length: n}, (_, i): Size => (mask & (1 << i) ? 'w' : 's'));
+    const sizes = Array.from({length: n}, (_, i): 'w' | 's' => (mask & (1 << i) ? 'w' : 's'));
     const empty = holes(
       sizes.map(s => WIDTH[s]),
       columns,
-      taken,
+      lead,
     );
     const wide = sizes.filter(s => s === 'w').length;
     const better =
@@ -49,9 +60,15 @@ export function tileSizes(n: number, columns: number, taken = 0): Size[] {
   return best?.sizes ?? [];
 }
 
-/** The sizes of `n` room cards, which are 2 wide: they pair up, an odd count of three or more starts with a large one beside the next two, and a lone card takes the row. */
-export function roomSizes(n: number): Size[] {
-  return Array.from({length: n}, (_, i): Size => (n === 1 ? 'row' : n % 2 === 1 && i === 0 ? 'l' : 'w'));
+/**
+ * The sizes of `n` room cards, which are 2 wide. On four columns they pair up, an odd count of three or more starts with a large one beside the next two, and a lone card takes the row. On six they come three to a row:
+ * a remainder of one starts with a card across the row, two cards are both across it, and five or more leave a large one beside four.
+ */
+export function roomSizes(n: number, columns = 4): Size[] {
+  if (columns < 6)
+    return Array.from({length: n}, (_, i): Size => (n === 1 ? 'row' : n % 2 === 1 && i === 0 ? 'l' : 'w'));
+  const lead: Size[] = n % 3 === 0 ? [] : n % 3 === 1 ? ['row'] : n === 2 ? ['row', 'row'] : ['l'];
+  return [...lead, ...Array.from({length: n - lead.length}, (): Size => 'w')];
 }
 
 /**
@@ -65,12 +82,14 @@ export function homeDefaults(env: FeatureEnv, cls: LayoutClass, absent: Readonly
   const has = (key: string) => known(key) !== null;
   const card = (name: string, size: Size): Item => ({key: `card:${name}`, size});
   const glanceKeys = GLANCE_SOURCES.map(s => `card:glance.${s.key}`).filter(has);
-  // beside a large weather card there is room for Who's home and, under it, the smart stack; with no stack its cell is the first two tiles'
-  const taken = !phone && absent.has('card:stack') ? 2 : 0;
-  const tiles = tileSizes(glanceKeys.length, columns, taken);
+  // beside a large weather card there is room for Who's home and, under it (on four columns) or after it (on six), the smart stack; with no stack its cell is the first two tiles':
+  // on six columns they go after Who's home in the first row, then the second row's four cells
+  const stackAbsent = absent.has('card:stack');
+  const lead = phone ? [] : cls === 'wide' ? (stackAbsent ? [2, 4] : [4]) : stackAbsent ? [2] : [];
+  const tiles = tileSizes(glanceKeys.length, columns, lead);
   const glances = glanceKeys.map((key, i): Item => ({key, size: tiles[i]}));
   const rooms = env.roomCards && !phone ? env.rooms.map(r => `room:${r.areaId}`) : [];
-  const sizes = roomSizes(rooms.length);
+  const sizes = roomSizes(rooms.length, columns);
   const roomItems = rooms.map((key, i): Item => ({key, size: sizes[i]}));
   const list: Item[] = phone
     ? [

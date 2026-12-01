@@ -2,6 +2,7 @@
 import {describe, expect, test} from 'vitest';
 import {
   add,
+  layoutClass,
   materialise,
   move,
   pickSaved,
@@ -72,6 +73,18 @@ describe('resolveLayout', () => {
       item('card:a', 'w'),
       item('d:2'),
     ]);
+  });
+});
+
+describe('layoutClass', () => {
+  test.each([
+    [{compact: true, wide: false}, 'phone'],
+    [{compact: false, wide: false}, 'tablet'],
+    [{compact: false, wide: true}, 'wide'],
+    // a panel under 600 px is never wide, but if both were said the phone's shape wins
+    [{compact: true, wide: true}, 'phone'],
+  ] as const)('%j is %s', (shape, expected) => {
+    expect(layoutClass(shape)).toBe(expected);
   });
 });
 

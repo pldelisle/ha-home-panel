@@ -23,6 +23,7 @@ import {rejectionReason, type PanelApi} from '../core/api.ts';
 import {
   keepingSaved,
   materialise,
+  layoutClass,
   pickSaved,
   resolveLayout,
   type Item,
@@ -176,9 +177,9 @@ export class HomePane extends LitElement {
     return new Map(views.map(view => [view.areaId, view]));
   }
 
-  /** The layout class of this screen: a phone's, else a tablet's (the wide one comes with the wide layout). */
+  /** The layout class of this screen: a phone's, a tablet's or, from 1500 px of the panel, a wide screen's. */
   private get layoutClass(): LayoutClass {
-    return this.compact ? 'phone' : 'tablet';
+    return layoutClass({compact: this.compact, wide: this.appearance.value?.wide ?? false});
   }
 
   // What the page shows: today's status view, with the house's saved layout on top of it.
