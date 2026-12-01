@@ -204,9 +204,9 @@ Material (ADR 0037) keeps its own controls and takes the haptics.
   phone, `--motion-sheet-slide-ms`), and the switch's knob on `--motion-spring` over `--motion-switch-ms` (300 ms), the one overshoot. A fill that follows a finger has no transition; one
   that changes from outside eases for `--motion-morph-ms` (300 ms). A hold's fill takes `--motion-hold-ms` (250 ms).
 - **Haptics** (`src/ui/haptics.ts`): `haptic(kind)` with `selection`, `light`, `medium`, `heavy`, `success`, `warning` and `failure`. It fires Home Assistant's own `haptic` event on
-  `window` (the frontend's `forwardHaptic` contract, which the companion apps on iOS and Android play), and outside the companion app (no `window.externalApp`, no
-  `window.webkit.messageHandlers.externalBus`) calls `navigator.vibrate` with 8 ms for `selection` and `light` and 20 ms for the rest, which a plain Android browser plays and a desktop
-  ignores. It never throws, and Reduce Motion does not silence it: a haptic is not motion. A control asks for one at the moments GlassHome does (a switch flips, a segment changes, a
+  `window` (the frontend's `forwardHaptic` contract, which the companion apps on iOS and Android play, and which Home Assistant's own frontend handles by calling `navigator.vibrate` when the
+  person's profile has Vibrate on). Only on a standalone page (the kit's test page: no `window.externalApp`, no `window.webkit.messageHandlers.externalBus` and no `home-assistant` element) does it call
+  `navigator.vibrate` itself, with 8 ms for `selection` and `light` and 20 ms for the rest; inside the panel that would cancel the frontend's pattern and buzz for a person who turned Vibrate off. It never throws, and Reduce Motion does not silence it: a haptic is not motion. A control asks for one at the moments GlassHome does (a switch flips, a segment changes, a
   slider crosses an end or a step, a tile's slide arms, a sheet's drag passes the point where it would close, and a confirmation's action fires), and never once per pointer event:
   `detent(from, to, {min, max, step})` (`src/ui/detent.ts`) says whether a move crossed a step boundary or reached an end, and the control asks only then (`hapticOnDetent` does both for a slider).
 - The control tokens are declared once on `.app` in `tokens.css` (the dark theme's `--control-well` and `--control-destructive` beside the glass values); a Material render of an element that

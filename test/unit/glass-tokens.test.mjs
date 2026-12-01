@@ -124,11 +124,13 @@ describe('the sink: a well dug into a card', () => {
     expect(sink).not.toMatch(/--glass-lift|--hp-lift|--hp-frost-card|--glass-blur(?!-)/);
     expect(sink).toMatch(/backdrop-filter:\s*none/);
     // the wash layer is the recipe's, and at rest (--hp-wash 0%, --hp-tone transparent) it paints nothing
-    expect(rule(recipe, '.sink')).toContain('var(--hp-wash, 0%)');
+    expect(recipe).toMatch(
+      /\.hp-glass,\s*\.hp-glass-well,\s*\.sink\s*\{[^}]*--hp-wash-layer:[^}]*var\(--hp-wash, 0%\)/,
+    );
   });
 
   test('glass off and Material draw it as the solid second card colour', () => {
-    expect(rule(recipe, '.sink')).toContain('var(--card2)');
+    expect(recipe).toMatch(/\n\.sink\s*\{\s*background:\s*var\(--hp-wash-layer\), var\(--card2\);/);
     expect(recipe).toMatch(/\.app\[data-design='material'\] \.sink\s*\{\s*background:\s*var\(--card2\);/);
   });
 

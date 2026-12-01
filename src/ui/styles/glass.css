@@ -42,7 +42,8 @@
 /* The wash is the recipe's under every look but Material's: a diagonal tint from the tone, absent at rest. Glass off keeps it over the solid card or
    well (the state word is always there; the tint only says it again); with glass on it sits over the fill (below). Material draws tonal surfaces. */
 .hp-glass,
-.hp-glass-well {
+.hp-glass-well,
+.sink {
   --hp-surface-tone: var(--hp-tone, transparent);
   --hp-wash-layer: linear-gradient(
     135deg,
@@ -58,12 +59,6 @@
   background: var(--hp-wash-layer), var(--card2);
 }
 .sink {
-  --hp-surface-tone: var(--hp-tone, transparent);
-  --hp-wash-layer: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--hp-tone, transparent) var(--hp-wash, 0%), transparent),
-    color-mix(in srgb, var(--hp-tone, transparent) calc(var(--hp-wash, 0%) / 3), transparent)
-  );
   background: var(--hp-wash-layer), var(--card2);
 }
 .app[data-design='material'] .hp-glass {

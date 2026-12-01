@@ -38,7 +38,7 @@ describe('haptic', () => {
     ['success', 20],
     ['warning', 20],
     ['failure', 20],
-  ])('%s vibrates %i ms in a plain browser', (kind, ms) => {
+  ])('%s vibrates %i ms on a standalone page', (kind, ms) => {
     haptic(kind);
     expect(vibrate).toHaveBeenCalledTimes(1);
     expect(vibrate).toHaveBeenCalledWith(ms);
@@ -56,6 +56,21 @@ describe('haptic', () => {
     haptic('medium');
     expect(win.dispatchEvent).toHaveBeenCalledTimes(1);
     expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  test("inside Home Assistant's frontend (a home-assistant element) the event fires and nothing vibrates: the frontend vibrates by the person's own setting", () => {
+    const querySelector = vi.fn((selector: string) => (selector === 'home-assistant' ? {} : null));
+    vi.stubGlobal('document', {querySelector});
+    haptic('selection');
+    expect(querySelector).toHaveBeenCalledWith('home-assistant');
+    expect(win.dispatchEvent).toHaveBeenCalledTimes(1);
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  test('a page with no home-assistant element is standalone and vibrates', () => {
+    vi.stubGlobal('document', {querySelector: () => null});
+    haptic('selection');
+    expect(vibrate).toHaveBeenCalledWith(8);
   });
 
   test("another webkit message handler is not the companion app's", () => {
