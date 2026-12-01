@@ -1,6 +1,6 @@
 # Spec 40: Arrange and custom pages. Hold to edit, drag to order, a size per tile, hide and add, a page of your own in the dock, a wide layout and a swipe between sections
 
-Parent: [glasshome-parity-plan-2026-11-30.md](../glasshome-parity-plan-2026-11-30.md), phase 3. Issue: #688.
+Parent: [v3-parity-plan-2026-11-30.md](../v3-parity-plan-2026-11-30.md), phase 3. Issue: #688.
 Recipe: [23 Lights](23-lights.md) for Arrange as it is today (the drag controller, the order in Home Assistant's system data), [ADR 0039](../adr/0039-room-views.md) for room views, [ADR 0044](../adr/0044-one-device-tile.md) for the tile that is arranged.
 Depends on: Home in the new look and the dock of [30 Design refresh](30-design-refresh.md) (its tickets A6, A7 and A8) for the tickets that draw; the device kinds of [31 Every kind of device](31-device-tiles.md) (its B4 and B16) for the library's full choice. The pure tickets depend on nothing.
 Blocks: [41 Make it yours and the wall tablet](41-yours-and-wall-tablet.md) (a person's own layout, a tablet's start page) and [42 Install and settings on screen](42-install-and-settings.md) (nothing in this spec is a YAML option, so that spec has nothing of it to edit).
@@ -12,7 +12,7 @@ The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be read as in RF
 
 **The household.** The panel decides where everything goes. Home shows the same blocks in the same order in every house; a room view lists its tiles by subject; the dock lists the sections in the registry's order. A household that never opens Air cannot take it out of the dock, one that wants the front door's lock on Home cannot put it there, and a wall tablet in the kitchen shows the same Home as the one in the hall. Only the Lights tab can be reordered, by an admin, through a button.
 
-**The owner.** GlassHome's answer is a blank canvas and an editor. The owner approved a sketch of an edit mode (tiles that wobble, a library to add from) and asked that Home keep today's status view. So the panel must stay composed by default and become arrangeable on top of that, not instead of it.
+**The owner.** The reference dashboard's answer is a blank canvas and an editor. The owner approved a sketch of an edit mode (tiles that wobble, a library to add from) and asked that Home keep today's status view. So the panel must stay composed by default and become arrangeable on top of that, not instead of it.
 
 **The maintainer.** The order of the Lights tab is one key of Home Assistant's system data and one controller. There is no model for "what is on a page": Home's blocks are placed by its pane's stylesheet, a room view by the registry's order. Arranging anything else today means a second and a third copy of what Lights does.
 
