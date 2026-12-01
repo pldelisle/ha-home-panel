@@ -12,3 +12,37 @@
   font: var(--type-title-small);
   letter-spacing: var(--track-title-small);
 }
+/* In edit mode each section of the list is a cell with a remove badge at its top left (a button here; the dock's own badge is a pointer's affordance only, its tablist holding no buttons). The cell stretches its tile as a grid item does. */
+.morecell {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.morerm {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--crit);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+  cursor: pointer;
+}
+.morerm::before {
+  content: '';
+  width: 12px;
+  height: 2px;
+  background: currentColor;
+}
+.morerm:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}

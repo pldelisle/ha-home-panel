@@ -30,8 +30,10 @@ export const fr: Record<MessageKey, string> = {
   'arrange.editMode': 'Mode modification',
   'arrange.moved': '{name}, position {position} sur {total}',
   'arrange.notSaved': 'Impossible d’enregistrer la disposition\u00a0: {reason}',
-  'arrange.dock.hint': 'Les flèches déplacent cette section, Suppr la masque de la barre de navigation',
+  'arrange.dock.hint':
+    'Les flèches déplacent cette section, Suppr ou Retour arrière la masque de la barre de navigation',
   'arrange.dock.hidden': 'Sections masquées',
+  'arrange.dock.hide': 'Masquer {name} de la barre de navigation',
   'arrange.dock.show': 'Afficher {name} de nouveau, à la fin de la barre de navigation',
   'arrange.dock.hiddenSaid': 'Section masquée de la barre de navigation\u00a0: {name}',
   'arrange.dock.shownSaid': 'Section affichée à la fin de la barre de navigation\u00a0: {name}',

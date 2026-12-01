@@ -118,7 +118,10 @@ export function reorderedDock(
   return saved(dock, features, pages, order, dock?.hidden ?? []);
 }
 
-/** The dock with `key` taken out of the order and on the hidden list; null for Home and for what is not a row of the dock. */
+/**
+ * The dock with `key` on the hidden list; null for Home and for what is not a row of the dock. Only `hidden` changes: the saved order is left alone, so hiding on one screen does not reorder another (a
+ * phone and a tablet start from different registry orders until a drag writes the whole order).
+ */
 export function hideFromDock(
   dock: SavedDock | null | undefined,
   features: readonly FeatureDescriptor[],
@@ -126,18 +129,11 @@ export function hideFromDock(
   shown: DockShown,
   key: string,
 ): SavedDock | null {
-  const rows = keysOf(dockRows(features, pages, dock, shown));
-  if (key === HOME || !rows.includes(key)) return null;
-  return saved(
-    dock,
-    features,
-    pages,
-    rows.filter(k => k !== key),
-    [...(dock?.hidden ?? []), key],
-  );
+  if (key === HOME || !keysOf(dockRows(features, pages, dock, shown)).includes(key)) return null;
+  return {order: [...(dock?.order ?? [])], hidden: unique([...(dock?.hidden ?? []), key])};
 }
 
-/** The dock with the hidden `key` shown again at the end of it; null when `key` is not hidden. */
+/** The dock with the hidden `key` off the hidden list, back where the order (or, with none saved, the registry) puts it; null when `key` is not hidden. Only `hidden` changes. */
 export function showInDock(
   dock: SavedDock | null | undefined,
   features: readonly FeatureDescriptor[],
@@ -146,14 +142,7 @@ export function showInDock(
   key: string,
 ): SavedDock | null {
   if (!keysOf(hiddenRows(features, pages, dock, shown)).includes(key)) return null;
-  const rows = keysOf(dockRows(features, pages, dock, shown));
-  return saved(
-    dock,
-    features,
-    pages,
-    [...rows, key],
-    (dock?.hidden ?? []).filter(k => k !== key),
-  );
+  return {order: [...(dock?.order ?? [])], hidden: (dock?.hidden ?? []).filter(k => k !== key)};
 }
 
 /** `shown` with the sections the dock hides as not shown, which is what `visibleTab` asks: a `tab` setting that names a hidden section shows Home. Home cannot be hidden. */

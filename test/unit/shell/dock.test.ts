@@ -142,11 +142,11 @@ describe('reorderedDock', () => {
 });
 
 describe('hideFromDock', () => {
-  test('a section is taken out of the order and put on the hidden list', () => {
-    const next = hideFromDock({order: [], hidden: ['air']}, FEATURES, [], {}, 'weather')!;
+  test('a section goes on the hidden list and the saved order is left alone', () => {
+    const next = hideFromDock({order: ['car', 'weather'], hidden: ['air']}, FEATURES, [], {}, 'weather')!;
     expect(next.hidden).toEqual(['air', 'weather']);
-    expect(next.order).not.toContain('weather');
-    expect(next.order.slice(0, 3)).toEqual(['home', 'lights', 'climate']);
+    expect(next.order).toEqual(['car', 'weather']);
+    expect(hideFromDock(undefined, FEATURES, [], {}, 'weather')).toEqual({order: [], hidden: ['weather']});
   });
 
   test('Home, and what is not a row, cannot be hidden', () => {
@@ -154,20 +154,39 @@ describe('hideFromDock', () => {
     expect(hideFromDock(undefined, FEATURES, [], {}, 'ghost')).toBeNull();
     expect(hideFromDock({order: [], hidden: ['air']}, FEATURES, [], {}, 'air')).toBeNull();
   });
+
+  test('hiding on a tablet does not change what a phone puts on its bar: each keeps its own default order', () => {
+    const f = (key: string, phoneBar: boolean) => ({key, phoneBar}) as unknown as FeatureDescriptor;
+    const tablet = [
+      f('home', true),
+      f('lights', true),
+      f('climate', true),
+      f('weather', false),
+      f('car', true),
+      f('air', false),
+    ];
+    const phone = [tablet[0], tablet[1], tablet[2], tablet[4], tablet[3], tablet[5]];
+    const dock = hideFromDock(undefined, tablet, [], {}, 'air')!;
+    expect(keys(dockRows(tablet, [], dock, {}))).toEqual(['home', 'lights', 'climate', 'weather', 'car']);
+    expect(keys(dockRows(phone, [], dock, {})).slice(0, 4)).toEqual(['home', 'lights', 'climate', 'car']);
+  });
+
+  test('a reorder on one screen writes the whole order, which both screens then follow', () => {
+    const f = (key: string) => ({key}) as unknown as FeatureDescriptor;
+    const tablet = ['home', 'lights', 'climate', 'weather', 'car'].map(f);
+    const phone = ['home', 'lights', 'climate', 'car', 'weather'].map(f);
+    const dock = reorderedDock(undefined, tablet, [], {}, ['weather', 'lights']);
+    expect(keys(dockRows(tablet, [], dock, {}))).toEqual(['home', 'weather', 'lights', 'climate', 'car']);
+    expect(keys(dockRows(phone, [], dock, {}))).toEqual(['home', 'weather', 'lights', 'climate', 'car']);
+  });
 });
 
 describe('showInDock', () => {
-  test('a hidden section comes back at the end of the dock', () => {
+  test('a hidden section comes off the list and returns where the saved order, else the registry, puts it', () => {
     const next = showInDock({order: ['car'], hidden: ['lights', 'air']}, FEATURES, [], {}, 'lights')!;
     expect(next.hidden).toEqual(['air']);
-    expect(dockRows(FEATURES, [], next, {}).map(r => r.key)).toEqual([
-      'home',
-      'car',
-      'climate',
-      'weather',
-      'energy',
-      'lights',
-    ]);
+    expect(next.order).toEqual(['car']);
+    expect(keys(dockRows(FEATURES, [], next, {}))).toEqual(['home', 'car', 'lights', 'climate', 'weather', 'energy']);
   });
 
   test('a section that is not hidden is not shown again', () => {

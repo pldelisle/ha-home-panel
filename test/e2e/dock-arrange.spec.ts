@@ -200,13 +200,13 @@ test.describe('in edit mode', () => {
     await expect(tab(house, 'lights')).toHaveAttribute('tabindex', '0');
     await expect(tab(house, 'lights')).toHaveAttribute('aria-describedby', 'dockhint');
     await expect(house.root().locator('#dockhint')).toHaveText(
-      'Arrow keys move this section, Delete hides it from the dock',
+      'Arrow keys move this section, Delete or Backspace hides it from the dock',
     );
     await house.root().getByRole('button', {name: 'Done'}).click();
     await expect(tab(house, 'lights')).not.toHaveAttribute('aria-describedby');
   });
 
-  test('the badge hides a section, the edit bar lists it under Hidden sections, a tap shows it again at the end of the dock', async ({
+  test('the badge hides a section, the edit bar lists it under Hidden sections, a tap shows it again where the order puts it', async ({
     house,
   }) => {
     await edit(house);
@@ -220,24 +220,47 @@ test.describe('in edit mode', () => {
     );
     await expect(tab(house, hidden)).toBeHidden();
     await expect.poll(() => lastSave(house)?.value.dock?.hidden).toEqual([hidden]);
-    expect(lastSave(house)!.value.dock!.order).not.toContain(hidden);
+    // hiding changes `hidden` alone: no order is written
+    expect(lastSave(house)!.value.dock!.order).toEqual([]);
     await expect(live(house)).toContainText('hidden from the dock');
     const list = house.root().getByRole('group', {name: 'Hidden sections'});
     await expect(list).toBeVisible();
     await expect(list.getByRole('button')).toHaveCount(1);
-    // show it again: it is the last of the dock
+    // show it again: with no order saved it returns to its default place
     await list.getByRole('button').click();
     await expect(house.root().locator('.edithidden')).toHaveCount(0);
-    const after = await dock(house);
-    expect(after[0]).toBe('home');
-    if (!phone()) expect(after.filter(k => k !== hidden)).toEqual(before.filter(k => k !== hidden));
-    // on a phone it joins the sections under More, which is the end of the dock
-    if (phone()) expect(after).toEqual(['home', 'climate', 'car', 'weather']);
-    else expect(after.at(-1)).toBe(hidden);
+    expect(await dock(house)).toEqual(before);
     await expect.poll(() => lastSave(house)?.value.dock?.hidden).toEqual([]);
-    const order = lastSave(house)!.value.dock!.order;
-    expect(order.at(-1)).toBe(hidden);
+    expect(lastSave(house)!.value.dock!.order).toEqual([]);
     await expect(live(house)).toContainText('shown');
+  });
+
+  test('the keys are said in a line above the edit bar while a dock button has focus, and the floating rows are cleared by the page and a toast', async ({
+    house,
+  }) => {
+    await edit(house);
+    await expect(house.root().locator('.edithint')).toHaveCount(0);
+    await tab(house, 'lights').focus();
+    await expect(house.root().locator('.edithint')).toHaveText(
+      'Arrow keys move this section, Delete or Backspace hides it from the dock',
+    );
+    const height = () =>
+      house
+        .root()
+        .locator('#app')
+        .evaluate(el => el.style.getPropertyValue('--edithidden-h'));
+    await expect.poll(height).not.toBe('0px');
+    await tab(house, 'lights').locator('.dockrm').click();
+    await tab(house, 'home').focus();
+    await house.root().getByRole('button', {name: 'Done'}).click();
+    await expect.poll(height).toBe('0px');
+  });
+
+  test('Backspace hides too', async ({house}) => {
+    await edit(house);
+    await tab(house, 'lights').focus();
+    await house.page.keyboard.press('Backspace');
+    await expect(tab(house, 'lights')).toBeHidden();
   });
 
   test('Delete hides the focused section and focus goes to its neighbour; Home ignores Delete', async ({house}) => {
@@ -313,16 +336,45 @@ test.describe('with other keys saved by another screen', () => {
 });
 
 test.describe('on a phone', () => {
-  test('a section hidden from the bar brings the next one in, and the sections under More can be hidden from there', async ({
-    house,
-  }) => {
+  test('a section hidden from the bar brings the next one in', async ({house}) => {
     test.skip(!phone(), 'the phone has a bar');
     await edit(house);
     await tab(house, 'lights').locator('.dockrm').click();
     expect(await dock(house)).toEqual(['home', 'climate', 'car', 'weather']);
     await house.root().getByRole('button', {name: 'Done'}).click();
-    const keys = await moreKeys(house);
-    expect(keys).toEqual(['energy', 'air', 'media', 'cams', 'auto']);
+    expect(await moreKeys(house)).toEqual(['energy', 'air', 'media', 'cams', 'auto']);
+  });
+
+  test('a section under More is hidden from the More sheet in edit mode, by its badge and by Delete, without being brought into the bar', async ({
+    house,
+  }) => {
+    test.skip(!phone(), 'the phone has a More sheet');
+    await edit(house);
+    await house.root().locator('#moretab').click();
+    const sheet = house.root().locator('hp-more-sheet').getByRole('dialog');
+    await expect(sheet).toBeVisible();
+    const keys = () =>
+      house
+        .root()
+        .locator('#morelist hp-stat-tile')
+        .evaluateAll(els => els.map(el => el.getAttribute('key')));
+    expect(await keys()).toEqual(['weather', 'energy', 'air', 'media', 'cams', 'auto']);
+    await house.root().getByRole('button', {name: 'Hide Air from the dock'}).click();
+    await expect.poll(keys).toEqual(['weather', 'energy', 'media', 'cams', 'auto']);
+    await expect.poll(() => lastSave(house)?.value.dock?.hidden).toEqual(['air']);
+    // the bar is what it was: nothing moved into it
+    expect(await dock(house)).toEqual(['home', 'lights', 'climate', 'car']);
+    // Delete on a tile hides it, and focus goes to the next tile
+    await house.root().getByRole('button', {name: 'Hide Weather from the dock'}).focus();
+    await house
+      .root()
+      .locator('#morelist .morecell[data-key="weather"] hp-stat-tile')
+      .evaluate(el => {
+        (el.shadowRoot!.querySelector('button') as HTMLElement).focus();
+      });
+    await house.page.keyboard.press('Delete');
+    await expect.poll(keys).toEqual(['energy', 'media', 'cams', 'auto']);
+    await expect.poll(() => lastSave(house)?.value.dock?.hidden).toEqual(['air', 'weather']);
   });
 
   test('a drag in the bar changes the bar, and the sections under More keep their place after it', async ({house}) => {

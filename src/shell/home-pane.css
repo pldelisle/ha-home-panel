@@ -334,13 +334,13 @@ hp-home-pane {
 }
 /* a toast (a refused save) rises above the bar instead of over Done: the toast adds this to its own bottom (toast.element.css) */
 .app.editing {
-  --toast-lift: 72px;
+  --toast-lift: calc(72px + var(--edithidden-h, 0px));
 }
 .app.editing .pane-home {
-  padding-bottom: calc(var(--dock-clear) + 60px);
+  padding-bottom: calc(var(--dock-clear) + 60px + var(--edithidden-h, 0px));
 }
 .app:not(.dk).editing .pane-home {
-  padding-bottom: 96px;
+  padding-bottom: calc(96px + var(--edithidden-h, 0px));
 }
 /* ---- The dock in edit mode (spec 40, ticket C13). ----
    In edit mode the dock's buttons that can move (every section but Home, the bar's own on a phone: `[data-unit]`) wobble, each draws a remove badge at its top left (`.dockrm`, a pointer's way: it is hidden from
@@ -416,18 +416,38 @@ hp-home-pane {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
 }
-/* the sections the dock hides: a row above the edit bar's buttons, out of its flow, so the bar keeps its shape; each is a button that shows its section again */
-.edithidden {
+/* what floats above the edit bar's buttons, out of the bar's flow so the bar keeps its shape: the keys' hint while a dock button has focus, and the sections the dock hides, a button for each that shows its section again.
+   Its height is measured (`--edithidden-h`): the page pads its end by it and a toast rises by it. */
+.editaux {
   position: absolute;
   bottom: calc(100% + 8px);
   left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  transform: translateX(-50%);
+}
+.edithint {
+  padding: 6px 12px;
+  border-radius: var(--shape-pill);
+  background: var(--card);
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx));
+  font-weight: 600;
+  text-align: center;
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+}
+.edithidden {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 6px 8px;
-  width: max-content;
-  max-width: calc(100vw - 24px);
   box-sizing: border-box;
   padding: 8px 12px;
   border-radius: var(--shape-card);
@@ -435,7 +455,10 @@ hp-home-pane {
   box-shadow:
     0 0 0 1px var(--line),
     var(--shadow);
-  transform: translateX(-50%);
+}
+/* until the house's dock has been read (at most half a second) the dock is laid out but not seen, so the default order does not flash before the saved one */
+.rtabs[data-unsettled] {
+  visibility: hidden;
 }
 .edithidden-h {
   color: var(--fg2);

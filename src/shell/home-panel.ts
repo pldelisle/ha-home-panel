@@ -71,6 +71,7 @@ import type {ForecastEvent} from '../features/weather/forecast-controller.ts';
 import {ASK_SHEET} from '../features/ask/sheets.ts'; // the id alone: the feature's elements are imported on the first tap of the Ask button
 import {STATUS_SHEET, type LiveActivitiesEvent} from '../features/live/index.ts'; // defines <hp-live-pill> and <hp-status-popup>
 import './more-sheet.ts'; // defines <hp-more-sheet>
+import type {HideSectionEvent} from './more-sheet.ts';
 import './rooms-sheet.ts'; // defines <hp-rooms-sheet>
 import '../ui/device-tile.ts'; // defines <hp-device-tile>: no pane draws it until Home does (spec 30, A6); the harness's kit page does
 import '../ui/pane-header.ts'; // defines <hp-pane-header>
@@ -247,6 +248,14 @@ export class HomePanel extends LitElement {
     },
     onReorder: keys => this.onDockReorder(keys),
   });
+  // a button of the dock has focus: the edit bar says which keys move and hide it
+  private dockFocused = false;
+  // the floating row above the edit bar, watched for its height (`--edithidden-h`), so the page and a toast clear it
+  private auxObserver: ResizeObserver | undefined;
+  private auxWatched: Element | null = null;
+  // the dock is held unseen until the house's dock has been read, at most this long, so the default order does not flash before the saved one
+  private dockWaited = false;
+  private dockTimer: ReturnType<typeof setTimeout> | undefined;
   // the section the hand is on: the button under a finger, or the one an arrow key was pressed on
   private dockGrabbed: string | undefined;
   // where a finger went down on a button of the dock, and whether the press that just ended moved far enough to be a drag
@@ -660,6 +669,12 @@ export class HomePanel extends LitElement {
     if (focused?.id === `tab-${key}` && neighbour !== undefined) void this.focusTab(neighbour);
   }
 
+  // The More sheet's badge or Delete: the section leaves the dock from there, without being brought into the bar first.
+  private readonly onMoreHide = (e: HideSectionEvent): void => {
+    e.stopPropagation();
+    this.hideSection(e.detail.key);
+  };
+
   // A tap on a hidden section in the edit bar: it comes back at the end of the dock.
   private readonly onShowSection = (key: string): void => {
     const {dock} = this.dockData.parsed;
@@ -672,6 +687,40 @@ export class HomePanel extends LitElement {
   private async focusTab(key: string): Promise<void> {
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLElement>(`#tab-${key}`)?.focus();
+  }
+
+  private readonly onDockFocus = (e: FocusEvent): void => {
+    const on = e.target instanceof HTMLElement && e.target.matches('.rtab[data-unit]');
+    if (on !== this.dockFocused) {
+      this.dockFocused = on;
+      this.requestUpdate();
+    }
+  };
+
+  private readonly onDockBlur = (): void => {
+    if (this.dockFocused) {
+      this.dockFocused = false;
+      this.requestUpdate();
+    }
+  };
+
+  // The floating row's height goes to a custom property of the frame, plus the gap above the bar: the page pads its end and a toast rises by it.
+  private watchAux(): void {
+    const aux = this.renderRoot.querySelector('.editaux');
+    if (aux === this.auxWatched) return;
+    if (typeof ResizeObserver === 'undefined') return;
+    this.auxObserver ??= new ResizeObserver(() => this.setAuxHeight());
+    if (this.auxWatched) this.auxObserver.unobserve(this.auxWatched);
+    this.auxWatched = aux;
+    if (aux) this.auxObserver.observe(aux);
+    this.setAuxHeight();
+  }
+
+  private setAuxHeight(): void {
+    const height = this.auxWatched?.getBoundingClientRect().height ?? 0;
+    this.renderRoot
+      .querySelector<HTMLElement>('#app')
+      ?.style.setProperty('--edithidden-h', height > 0 ? `${Math.ceil(height) + 8}px` : '0px');
   }
 
   // The dock's pointer: a finger on a button lifts it (not on its remove badge, whose tap is a click), and the edit state has a `dragging` while it is up.
@@ -979,6 +1028,8 @@ export class HomePanel extends LitElement {
       ></hp-rooms-sheet>
       <hp-more-sheet
         .features=${this.moreFeatures}
+        .editing=${this.editing}
+        @hide-section=${this.onMoreHide}
         .shown=${this.shown}
         .rooms=${this.rooms}
         .roomColor=${roomColor(FEATURES)}
@@ -1071,14 +1122,24 @@ export class HomePanel extends LitElement {
   private renderEditBar(): TemplateResult {
     const {t} = this.store;
     return html`<div class="editbar" role="toolbar" aria-label=${t('arrange.bar')} ?hidden=${!this.editing}>
-      ${this.renderHiddenSections()}
+      ${this.renderEditAux()}
       <button type="button" class="editdone" @click=${this.onEditDone}>${t('arrange.done')}</button>
     </div>`;
   }
 
-  // The "Hidden sections" row, above the bar's buttons while the dock hides some: a button for each, whose tap shows the section again at the end of the dock. It is the only way back to a hidden section.
+  // What floats above the edit bar's buttons, out of the bar's flow: the keys' hint while a dock button has focus, and the "Hidden sections" row while the dock hides some. Its height is measured (`watchAux`) so the page and a toast clear it.
+  private renderEditAux(): TemplateResult | typeof nothing {
+    if (!this.editing || (this.hiddenInDock.length === 0 && !this.dockFocused)) return nothing;
+    const {t} = this.store;
+    return html`<div class="editaux">
+      ${this.dockFocused ? html`<span class="edithint" aria-hidden="true">${t('arrange.dock.hint')}</span>` : nothing}
+      ${this.renderHiddenSections()}
+    </div>`;
+  }
+
+  // The "Hidden sections" row: a button for each, whose tap shows the section again in the dock. It is the only way back to a hidden section.
   private renderHiddenSections(): TemplateResult | typeof nothing {
-    if (!this.editing || this.hiddenInDock.length === 0) return nothing;
+    if (this.hiddenInDock.length === 0) return nothing;
     const {t} = this.store;
     return html`<div class="edithidden" role="group" aria-labelledby="edithidden-h">
       <span class="edithidden-h" id="edithidden-h">${t('arrange.dock.hidden')}</span>
@@ -1164,6 +1225,9 @@ export class HomePanel extends LitElement {
         aria-label=${t('nav.sections')}
         aria-orientation=${this.compact || dock ? 'horizontal' : 'vertical'}
         ?data-arranging=${editing}
+        ?data-unsettled=${!this.dockData.settled && !this.dockWaited}
+        @focusin=${this.onDockFocus}
+        @focusout=${this.onDockBlur}
         @keydown=${this.onDockKey}
         @pointerdown=${this.onDockDown}
         @pointermove=${this.dockReorder.onPointerMove}
@@ -1286,6 +1350,12 @@ export class HomePanel extends LitElement {
     this.editOff?.();
     this.editOff = this.sheets.registerPopup({isOpen: () => this.editing, close: () => this.edit.send('escape')});
     this.answered = true;
+    this.dockWaited = false;
+    clearTimeout(this.dockTimer);
+    this.dockTimer = setTimeout(() => {
+      this.dockWaited = true;
+      this.requestUpdate();
+    }, 500);
     this.phoneNow = this.phone.matches;
     this.toldCompact = this.phoneNow;
     this.toldTab = this.viewId;
@@ -1316,6 +1386,7 @@ export class HomePanel extends LitElement {
   // once without it and again with it, as the legacy panel did (ADR 0016). The frame exists only after `firstUpdated`, so the
   // store is fed here: feeding it before would turn the harness's two draws into one.
   protected override updated(changed: PropertyValues<this>): void {
+    this.watchAux();
     if (!this.answered) return;
     for (const key of changed.keys()) {
       if (key === 'hass' && this.hass) {
@@ -1377,6 +1448,9 @@ export class HomePanel extends LitElement {
     this.settingsOff = undefined;
     this.editOff?.();
     this.editOff = undefined;
+    clearTimeout(this.dockTimer);
+    this.auxObserver?.disconnect();
+    this.auxWatched = null;
     // the toast goes with the panel: no timer runs for a panel off the page
     clearTimeout(this.toastTimer);
     this.toastTimer = undefined;
