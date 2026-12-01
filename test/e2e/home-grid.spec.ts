@@ -1,7 +1,7 @@
-// Home on the page grid has no hole (spec 40 ticket C5, ADR 0045): in the default layout every row of the grid is covered from its first column to its last, on a tablet in both
-// designs and on a phone, in the full house and the bare one. A hole is an empty span of columns in a row: the grid flows by row and never packs, so the defaults have to fill.
+// Home on the page grid has no hole (spec 40 tickets C5 and C15, ADR 0045): in the default layout every row of the grid is covered from its first column to its last, on a tablet in both
+// designs, on a phone and on a wide screen (1600 px, six columns), in the full house and the bare one. A hole is an empty span of columns in a row: the grid flows by row and never packs, so the defaults have to fill.
 import {test, expect, tabletOnly, phoneOnly, type House} from './fixtures';
-import {AFTERNOON, FULL_CFG} from './houses';
+import {AFTERNOON, FULL_CFG, VIEWPORTS} from './houses';
 
 /** Every row of the grid with the columns no child covers there, as words; none when the rows are full. */
 async function emptySpans(house: House): Promise<string[]> {
@@ -52,6 +52,15 @@ for (const design of ['apple', 'material'] as const) {
         tabletOnly();
         await house.tab('home');
         await expect(house.root().locator('#hhome [data-key="card:security"]')).toBeVisible();
+        expect(await emptySpans(house)).toEqual([]);
+      });
+
+      test('the wide screen’s Home leaves no row with an empty span of columns, in six columns', async ({house}) => {
+        tabletOnly();
+        await house.page.setViewportSize(VIEWPORTS.wide);
+        await house.tab('home');
+        await expect(house.root().locator('#hhome [data-key="card:security"]')).toBeVisible();
+        await expect(house.root().locator('#hhome')).toHaveAttribute('columns', '6');
         expect(await emptySpans(house)).toEqual([]);
       });
 

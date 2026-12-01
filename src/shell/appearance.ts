@@ -11,6 +11,7 @@ import type {PanelSettings} from '../core/settings.ts';
 import type {PanelStore} from '../core/store.ts';
 import {sunTimes} from '../core/sun.ts';
 import {appearanceContext, type Appearance} from '../ui/contexts.ts';
+import type {InlineSizeController} from '../ui/controllers/inline-size.ts';
 import type {MediaQueryController} from '../ui/controllers/media-query.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {SEEDS, parseSeed} from '../core/seeds.ts';
@@ -27,6 +28,8 @@ export interface AppearanceOptions {
   settings: PanelSettings;
   /** Under 600 px: the shell's own query, so the frame and the appearance cannot disagree. */
   compact: MediaQueryController;
+  /** The panel's own inline size is 1500 px or more: the wide layout. */
+  wide: InlineSizeController;
   dark: MediaQueryController;
   reducedTransparency: MediaQueryController;
   /** `prefers-contrast: more`: Material's scheme is built at its high contrast level. */
@@ -50,6 +53,7 @@ const same = (a: Appearance, b: Appearance): boolean =>
   a.theme === b.theme &&
   a.design === b.design &&
   a.compact === b.compact &&
+  a.wide === b.wide &&
   a.narrow === b.narrow &&
   a.glass.wallpaper === b.glass.wallpaper &&
   a.glass.density === b.glass.density &&
@@ -188,7 +192,7 @@ export class AppearanceController implements ReactiveController {
   }
 
   private compute(): Appearance {
-    const {settings, compact, dark, reducedTransparency, moreContrast, webkit, section} = this.options;
+    const {settings, compact, wide, dark, reducedTransparency, moreContrast, webkit, section} = this.options;
     const set = settings.get();
     if (this.staleProbe) this.readProbe();
     const design = set.design === 'material' ? 'material' : 'apple';
@@ -198,6 +202,7 @@ export class AppearanceController implements ReactiveController {
       theme: isDark(set.theme, dark.matches) ? 'dark' : 'light',
       design,
       compact: compact.matches,
+      wide: wide.atLeast,
       narrow: Boolean(this.host.narrow), // Lit sets the property after the controllers are built
       glass: Object.freeze({
         on: wallpaper !== null,

@@ -4,7 +4,7 @@ Status: accepted (2026-12-01); takes effect with the layout model ticket of [spe
 
 ## Context
 
-The panel decides where everything goes: Home's blocks are placed by its pane's stylesheet, a room view lists its tiles by subject, and only the Lights tab can be reordered, by an admin, through a button. [Spec 40](../specs/40-arrange-and-pages.md) lets a household arrange its pages. Two shapes were possible. A free grid, as GlassHome has, puts each tile at a cell the household picks. An ordered list gives each tile a place in a sequence and a size, and leaves the placing to the panel. The owner chose the second on 2026-11-30, and asked that the panel stay composed by default and become arrangeable on top of that, not instead of it. v3 is for other houses too, so nothing here may assume the author's rooms or devices.
+The panel decides where everything goes: Home's blocks are placed by its pane's stylesheet, a room view lists its tiles by subject, and only the Lights tab can be reordered, by an admin, through a button. [Spec 40](../specs/40-arrange-and-pages.md) lets a household arrange its pages. Two shapes were possible. A free grid, as the reference dashboard has, puts each tile at a cell the household picks. An ordered list gives each tile a place in a sequence and a size, and leaves the placing to the panel. The owner chose the second on 2026-11-30, and asked that the panel stay composed by default and become arrangeable on top of that, not instead of it. v3 is for other houses too, so nothing here may assume the author's rooms or devices.
 
 ## Decision
 
