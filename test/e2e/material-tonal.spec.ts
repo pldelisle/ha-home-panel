@@ -28,8 +28,6 @@ type Look = {
   blurring: string[];
 };
 
-type Roles = {card: string; primary: string; error: string};
-
 /** the tiles and room cards on screen (every shadow root), and the three colours they are measured against: the scheme's card, primary container and error container */
 const read = (house: House) =>
   house.page.evaluate(() => {
@@ -146,8 +144,8 @@ for (const theme of ['light', 'dark'] as const)
       // a room's own view (the Lights, Climate, Media and device tiles of one room)
       await openRoom(house, 'living_room');
       await visit('room');
-      // the panes that have tiles on both screens: a test that read none would pass for the wrong reason
-      for (const tab of ['home', 'lights', 'climate', 'room'])
+      // the panes that have tiles (the tablet's Climate is a list and its detail, which the phone's grid of tiles is not): a test that read none would pass for the wrong reason
+      for (const tab of isPhone(house) ? ['home', 'lights', 'climate', 'room'] : ['home', 'lights', 'room'])
         expect(tiles[tab], `the ${tab} pane shows device tiles`).toBeGreaterThanOrEqual(1);
       expect(
         Object.values(tiles).reduce((a, b) => a + b, 0),

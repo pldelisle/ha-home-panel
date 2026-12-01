@@ -12,6 +12,7 @@ import {test, expect, eachShownTab, isPhone, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG, PHONE_TABS} from './houses';
 import {openOfficeSheet} from './lights';
 import {goIdle} from './idle';
+import {openFrontDoor, openPopup, pill, stopCharging} from './live';
 import {openRoom} from './rooms-nav';
 import {openSettings, openSubmenu} from './settings-controls';
 
@@ -233,6 +234,12 @@ const measurePane = async (house: House, tab: string) => {
   // the dock's icons are marks, not texts: 3:1 over what is behind them (WCAG 1.4.11), the pill's glass and the page it floats over
   const icons = await collectDockIcons(house);
   expect(icons.length, `the dock shows its icons over the ${tab} pane`).toBeGreaterThanOrEqual(3);
+  // the open section's icon is the one in the accent's blue, the likeliest to fall short: it is among the marks measured whenever the pane is one of the dock's or the bar's
+  if (tab !== 'room' && (!isPhone(house) || PHONE_TABS.includes(tab)))
+    expect(
+      icons.filter(i => i.where.endsWith('(open)')).map(i => i.text),
+      `the open icon of the ${tab} pane is measured`,
+    ).toEqual([`icon ${await house.root().locator('#rail .rtab[aria-selected="true"]').first().getAttribute('id')}`]);
   return shortfalls(house, [...texts, ...icons], await withoutText(house));
 };
 
@@ -338,6 +345,104 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
           // the idle clock and the card beside it
           await goIdle(house);
           await check('the idle clock', '#idle');
+          expect(failing, 'texts under their contrast, by sheet').toEqual({});
+        });
+
+        // the sheets the device tiles open (spec 31) and the Status popup: each is a panel of the navigation layer, its texts alone are measured
+        test('the device sheets and the Status popup hold 4.5:1 too', async ({house}) => {
+          await setBlur(house, blur);
+          const failing: Record<string, unknown> = {};
+          const root = house.root();
+          // measures what is open, closes it with Escape and waits until it is gone (`gone` is what to wait for: the sheet's panel, unless the scope is itself the popup)
+          const check = async (what: string, scope: string, gone = `${scope} hp-sheet .sheet`) => {
+            const bad = await measureOver(house, scope);
+            if (bad.length) failing[what] = bad;
+            await house.page.keyboard.press('Escape');
+            await expect(root.locator(gone)).toBeHidden();
+          };
+          // a tile of a room's view: the room, the tile's tag and entity, and the button that opens its sheet
+          const fromRoom = async (area: string, tag: string, entity: string, button: 'tap' | 'details') => {
+            await openRoom(house, area);
+            await root.locator(`#pane-room ${tag} hp-device-tile[data-entity="${entity}"] button.${button}`).click();
+          };
+          const sheets: [string, string, () => Promise<void>][] = [
+            ['a cover', 'hp-cover-sheet', () => fromRoom('garage', 'hp-cover-tiles', 'cover.garage_door', 'details')],
+            ['a fan', 'hp-fan-sheet', () => fromRoom('bedroom', 'hp-fan-tiles', 'fan.bedroom_ceiling_fan', 'details')],
+            ['a vacuum', 'hp-vacuum-sheet', () => fromRoom('office', 'hp-vacuum-tiles', 'vacuum.office_vacuum', 'tap')],
+            [
+              'a humidifier',
+              'hp-humidifier-sheet',
+              () => fromRoom('bedroom', 'hp-humidifier-tiles', 'humidifier.bedroom_humidifier', 'details'),
+            ],
+            [
+              'a water heater',
+              'hp-water-heater-sheet',
+              () => fromRoom('garage', 'hp-water-heater-tiles', 'water_heater.tank', 'tap'),
+            ],
+            ['a valve', 'hp-valve-sheet', () => fromRoom('garage', 'hp-valve-tiles', 'valve.garden_valve', 'details')],
+            [
+              'a timer',
+              'hp-timer-sheet',
+              () => fromRoom('kitchen', 'hp-timer-tiles', 'timer.kitchen_timer', 'details'),
+            ],
+            [
+              'the calendar',
+              'hp-calendar-sheet',
+              async () => {
+                await house.tab('home');
+                await root.locator('hp-calendar-tile hp-device-tile button.tap').click();
+                await expect(root.locator('hp-calendar-sheet .cevent').first()).toBeVisible();
+              },
+            ],
+            [
+              'a to-do list',
+              'hp-todo-sheet',
+              async () => {
+                await house.tab('home');
+                await root
+                  .locator('hp-devices-home hp-todo-tiles hp-device-tile[data-entity="todo.shopping_list"] button.tap')
+                  .click();
+              },
+            ],
+          ];
+          for (const [what, scope, open] of sheets) {
+            await open();
+            await expect(root.locator(`${scope} hp-sheet .sheet`)).toBeVisible();
+            await check(what, scope);
+          }
+          // the alarm's sheet, then the keypad that arming it asks for, over the sheet
+          const alarm = 'hp-alarm-tiles hp-device-tile[data-entity="alarm_control_panel.house_alarm"] button.tap';
+          const openAlarm = async () => {
+            if (isPhone(house)) await openFromMore(house, 'cams');
+            else await house.tab('cams');
+            await root.locator(`#pane-cams ${alarm}`).click();
+            await expect(root.locator('hp-alarm-sheet hp-sheet .sheet')).toBeVisible();
+          };
+          await openAlarm();
+          await check('an alarm', 'hp-alarm-sheet');
+          await openAlarm();
+          await root.locator('hp-alarm-sheet [data-action="home"]').click();
+          await expect(root.locator('hp-alarm-sheet hp-dialog[data-ask="alarm"] .keypad')).toBeVisible();
+          const keypad = await measureOver(house, 'hp-dialog[data-ask="alarm"]');
+          if (keypad.length) failing['the alarm keypad'] = keypad;
+          await house.page.keyboard.press('Escape');
+          await expect(root.locator('hp-alarm-sheet hp-dialog[data-ask="alarm"] .keypad')).toBeHidden();
+          await house.page.keyboard.press('Escape');
+          await expect(root.locator('hp-alarm-sheet hp-sheet .sheet')).toBeHidden();
+          // the light sheet's colour row (the office's Adaptive Lighting colour switch is off, a light has a hue)
+          await house.setState('switch.adaptive_lighting_office_adapt_color', {state: 'off'});
+          await house.setState('light.office_1', {attributes: {color_mode: 'hs', hs_color: [240, 100]}});
+          await openOfficeSheet(house);
+          await expect(root.locator('#lsheet hp-colour-row [role="radio"]')).toHaveCount(8);
+          await check('the light sheet with its colour row', '#sh-light', '#sh-light');
+          // the Status popup, while the car charges and while the front door needs a look
+          await openPopup(house);
+          await check('the Status popup, charging', '#attpop', '#attpop');
+          await stopCharging(house);
+          await openFrontDoor(house);
+          await expect(pill(house).locator('.lwarn')).toHaveCount(1);
+          await openPopup(house);
+          await check('the Status popup, needing attention', '#attpop', '#attpop');
           expect(failing, 'texts under their contrast, by sheet').toEqual({});
         });
       });

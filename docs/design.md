@@ -103,9 +103,12 @@ The wallpaper is Liquid Glass's: Material draws none.
   in dark, under Live, Light and Off, on the tablet and on the phone, with the text taken out, and holds every text to 4.5:1 and every large figure to 3:1 (and the
   dock's icons to 3:1, WCAG 1.4.11). "Every pane" is the tabs of the dock or the bar, the panes that a phone's More lists, and a room's own view; the sheets and popups
   over them (the Rooms sheet on a tablet, the More sheet on a phone, the settings popup and its Glass submenu, a light's sheet) and the idle clock are measured as well, by
-  their own texts alone. A sheet's panel is the navigation layer's `--g-dense` (78 % of the card colour in both themes: a house picture or a hero's sky shows through a thinner
-  panel and takes the contrast of what is behind it), and a sheet that washes its panel in the colour of its subject (the light sheet) takes its strength from `--glass-sheet-wash`
-  (40 % in light, 12 % in dark, where the text is the lighter one and has less ground to spare); both are in `tokens.css`.
+  their own texts alone; so are the sheets the device tiles open (a cover's, a fan's, a vacuum's, a humidifier's, a water heater's, a valve's, a timer's, an alarm's with its keypad, the calendar's agenda and a to-do list's),
+  the light sheet with its colour row and the Status popup, charging and needing attention. A sheet's panel is the navigation layer's `--g-dense` (78 % of the card colour in both themes: a house picture or a hero's sky shows through a thinner
+  panel and takes the contrast of what is behind it; at 30 % and 40 % the sheets read 1.1:1 to 4.5:1 over the lightest and the darkest picture), and a sheet that washes its panel in the colour of its subject (the light sheet) takes its strength from `--glass-sheet-wash`
+  (40 % in light, 12 % in dark, where the text is the lighter one and has less ground to spare); both are in `tokens.css`. While the light sheet is washed, its secondary text steps four fifths of the way toward the first text colour
+  (the plain secondary colour reaches 3.2:1 on the darkest picture's grey with the amber on it), as the Car's charging card does; the bang of a row that needs a look (`.ic.acc.warn`, `.ic.acc.crit`) is inked 40 % in its accent and 60 % in the first text colour (the plain amber reached 1.9:1 to 2.5:1 on its tint in light and 4.3:1 in dark).
+  The open section's icon of the dock is among the marks measured on every pane that the dock or the bar holds.
 
 ## A room card and its picture
 

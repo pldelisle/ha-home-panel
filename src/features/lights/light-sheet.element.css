@@ -18,6 +18,11 @@
   --hp-tone: color-mix(in srgb, var(--lc, var(--warn)) var(--glass-sheet-wash), transparent);
   --hp-wash: 100%;
 }
+/* the sheet's secondary text (a row's small line, the value at its end) steps toward the first text colour while the panel is washed: over the darkest picture the panel is a mid grey
+   with the room's colour on it, and the plain secondary colour reaches 3.2:1 there. Same step as the Car's charging card. */
+.app.gl #sh-light > .panel.on {
+  --fg2: color-mix(in srgb, var(--fg) 80%, var(--fg2));
+}
 /* the sheet: narrow on a tablet; power on the left of the title, Done on the right (changes apply as you go) */
 .app:not(.cp) #sh-light > .panel {
   width: min(560px, 100%);
