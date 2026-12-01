@@ -5,6 +5,7 @@ import type {PanelSystemData} from '../../../../src/core/ha.ts';
 import {
   inLayoutOrder,
   lightKey,
+  lightsColumns,
   lightsDefaults,
   lightsKnown,
   lightsPage,
@@ -45,7 +46,39 @@ describe('the defaults', () => {
   });
 });
 
+describe('lightsColumns', () => {
+  test.each([
+    ['phone', 2],
+    ['tablet', 4],
+    ['wide', 6],
+  ] as const)('a %s page has %i columns', (cls, columns) => {
+    expect(lightsColumns(cls)).toBe(columns);
+  });
+});
+
 describe('pairsBeside', () => {
+  const item = (k: string) => ({key: k, size: 's' as const});
+  test.each([
+    ['the second listed before the first', ['b', 'x', 'a', 'y'], ['x', 'a', 'b', 'y']],
+    ['the second listed after the first', ['a', 'x', 'y', 'b'], ['a', 'b', 'x', 'y']],
+    ['the two already together', ['x', 'a', 'b', 'y'], ['x', 'a', 'b', 'y']],
+    ['the second listed first of all', ['b', 'a'], ['a', 'b']],
+  ])('%s', (_name, from, to) => {
+    expect(keys(pairsBeside(from.map(item), [['a', 'b']]))).toEqual(to);
+  });
+
+  test('two pairs are each pulled beside their first', () => {
+    const from = ['d', 'x', 'b', 'c', 'a'].map(item);
+    expect(
+      keys(
+        pairsBeside(from, [
+          ['a', 'b'],
+          ['c', 'd'],
+        ]),
+      ),
+    ).toEqual(['x', 'c', 'd', 'a', 'b']);
+  });
+
   test('the second of a pair is pulled beside the first, whatever the layout put between them', () => {
     const items = [
       {key: 'light:hall', size: 's' as const},
@@ -141,5 +174,50 @@ describe('inLayoutOrder', () => {
     };
     const {items} = lightsPage(tiles, data, 'tablet');
     expect(inLayoutOrder(tiles, items).map(t => t.key)).toEqual(['den', 'attic', 'hall', 'office']);
+  });
+});
+
+describe('inLayoutOrder, the pair kept side by side', () => {
+  const t = (key: string, link: {other: string; first: boolean} | null = null) => ({key, link});
+  const pair = [t('a', {other: 'b', first: true}), t('b', {other: 'a', first: false})];
+  const it = (...ks: string[]) => ks.map(k => ({key: `light:${k}`, size: 's' as const}));
+
+  test.each([
+    ['the second shown before the first', [pair[0], t('x'), pair[1]], it('b', 'x', 'a'), ['x', 'a', 'b']],
+    [
+      'the second shown, the first hidden among others',
+      [pair[0], t('c'), pair[1], t('x')],
+      it('x', 'b'),
+      ['x', 'a', 'b', 'c'],
+    ],
+    [
+      'only the second shown, the first and another hidden',
+      [t('a', {other: 'b', first: true}), t('c'), pair[1], t('x')],
+      it('x', 'b'),
+      ['x', 'a', 'b', 'c'],
+    ],
+    ['nothing shown', [pair[0], t('x'), pair[1]], [], ['a', 'b', 'x']],
+  ])('%s', (_name, tilesIn, items, order) => {
+    expect(inLayoutOrder(tilesIn, items).map(x => x.key)).toEqual(order);
+  });
+
+  test('b shown with a and c hidden: the pair is side by side, c after', () => {
+    const tilesIn = [t('a', {other: 'b', first: true}), t('c'), t('b', {other: 'a', first: false}), t('x')];
+    expect(inLayoutOrder(tilesIn, it('x', 'b')).map(x => x.key)).toEqual(['x', 'a', 'b', 'c']);
+  });
+});
+
+describe('inLayoutOrder, a pair whose partner is not among the tiles', () => {
+  test('is left where it stands', () => {
+    const tilesIn = [
+      {key: 'a', link: {other: 'gone', first: true}},
+      {key: 'x', link: null},
+    ];
+    expect(
+      inLayoutOrder(tilesIn, [
+        {key: 'light:x', size: 's'},
+        {key: 'light:a', size: 's'},
+      ]).map(t => t.key),
+    ).toEqual(['x', 'a']);
   });
 });

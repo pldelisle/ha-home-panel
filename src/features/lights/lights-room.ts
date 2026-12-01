@@ -68,17 +68,13 @@ export class LightsRoom extends LitElement {
     const {hass} = store;
     if (!hass) return;
     // the room lists its lights in the order the Lights page keeps for this screen (a tile that page hides is still the room's)
-    const {compact, wide} = {
-      compact: this.appearance.value?.compact === true,
-      wide: this.appearance.value?.wide === true,
-    };
     this.inputs = readLights(
       hass.states,
       registriesOf(hass),
       store.names,
       store.config,
       this.systemData.value,
-      layoutClass({compact, wide}),
+      layoutClass({compact: this.appearance.value?.compact === true, wide: this.appearance.value?.wide === true}),
     );
     this.units = roomUnits(this.inputs, this.areaId, {t: store.t, compact: this.appearance.value?.compact === true});
   }

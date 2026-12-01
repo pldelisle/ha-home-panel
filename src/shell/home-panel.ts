@@ -81,9 +81,9 @@ const PHONE = '(max-width:599px)';
 const WIDE_PX = 1500;
 // ... and it stays wide until the panel is narrower than this, so a width at the line does not flip the layout back and forth.
 const WIDE_LEAVE_PX = 1480;
-// The device's own appearance: dark, and less transparency. The theme follows the first on auto; the glass lens yields to the second.
 /** The sections whose page an admin may arrange (spec 40): Home, and from C11 the Lights tab. */
 const ARRANGEABLE: readonly FeatureKey[] = ['home', 'lights'];
+// The device's own appearance: dark, and less transparency. The theme follows the first on auto; the glass lens yields to the second.
 const DARK = '(prefers-color-scheme: dark)';
 const REDUCED_TRANSPARENCY = '(prefers-reduced-transparency: reduce)';
 const MORE_CONTRAST = '(prefers-contrast: more)';

@@ -3,7 +3,7 @@
 // `pairsBeside` is `applyLinks`' rule (`order.ts`) for a list of items, since the layout may have put a pair's second tile anywhere. Spec 40, "The layout model", "What is saved, and the migration".
 // Must not: touch the DOM or a global, read an entity, word anything, mutate its arguments, or know which tiles are on screen (the page filters what it draws).
 import type {PanelSystemData} from '../../core/ha.ts';
-import {resolveLayout, type Item, type KindRules, type LayoutClass} from '../../core/layout.ts';
+import {columnsFor, resolveLayout, type Item, type KindRules, type LayoutClass} from '../../core/layout.ts';
 import {lightsLayout} from '../../core/system-data.ts';
 
 /** What the layout reads of a tile: its key and its partner. */
@@ -16,7 +16,7 @@ export interface PlacedTile {
 export const LIGHT_RULES: KindRules = {sizes: ['s', 'w'], default: 's'};
 
 /** How many columns the page's grid has for a layout class: 2 on a phone, 4 on a tablet, 6 on a wide screen. */
-export const lightsColumns = (cls: LayoutClass): 2 | 4 | 6 => (cls === 'phone' ? 2 : cls === 'wide' ? 6 : 4);
+export const lightsColumns = columnsFor;
 
 /** The item key of a Lights tile. */
 export const lightKey = (tileKey: string): string => `light:${tileKey}`;
@@ -39,10 +39,11 @@ export const lightUnits = (tiles: readonly PlacedTile[]): string[][] =>
 export function pairsBeside(items: readonly Item[], units: readonly (readonly string[])[]): Item[] {
   const out = [...items];
   for (const [first, second] of units) {
-    const a = out.findIndex(item => item.key === first);
     const b = out.findIndex(item => item.key === second);
-    if (a < 0 || b < 0) continue;
-    out.splice(a + 1, 0, ...out.splice(b, 1));
+    if (b < 0 || !out.some(item => item.key === first)) continue;
+    // the partner leaves first and the place is found after, as `applyLinks` does: removing it from before the first moves the first up
+    const [partner] = out.splice(b, 1);
+    out.splice(out.findIndex(item => item.key === first) + 1, 0, partner);
   }
   return out;
 }
@@ -87,7 +88,9 @@ export function inLayoutOrder<T extends PlacedTile>(tiles: readonly T[], items: 
   const ordered = [...shown, ...tiles.filter(tile => !shown.includes(tile))];
   for (const tile of ordered.filter(t => t.link?.first)) {
     const partner = ordered.findIndex(t => t.key === tile.link!.other);
-    if (partner >= 0) ordered.splice(ordered.indexOf(tile) + 1, 0, ...ordered.splice(partner, 1));
+    if (partner < 0) continue;
+    const [other] = ordered.splice(partner, 1);
+    ordered.splice(ordered.indexOf(tile) + 1, 0, other);
   }
   return ordered;
 }

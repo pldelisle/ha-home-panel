@@ -179,7 +179,7 @@ export interface PlacedUnit extends Unit {
 
 /**
  * The blocks the page draws: `items` (what the layout keeps, a pair's second right after its first) over the tiles' views. A pair is one block of its two tiles while both are on the page
- * (`units` are the pairs whole); a tile whose partner the layout hides stands alone, still saying who it is linked with, as in a room view whose partner sits in another room.
+ * (`units` are the pairs whole); a tile whose partner the layout hides stands alone, drawn as a single (`pair: null`, no pair tint), as in a room view whose partner sits in another room.
  */
 export function placedUnits(
   views: readonly TileView[],
