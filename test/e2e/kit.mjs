@@ -334,9 +334,48 @@ export async function mountGridKit(panel) {
     grid.append(...GRID_BOXES.map(gridBox));
     kit.append(h, grid);
   }
+  // children that are not plain boxes: one with an aspect ratio of its own (as the device tile has), at `w` and `row`, and cards of the height of their content
+  const odd = document.createElement('hp-page-grid');
+  odd.className = 'pg';
+  odd.dataset.extra = 'odd';
+  odd.columns = 4;
+  odd.style.width = '720px';
+  for (const [key, size, extra] of [
+    ['ar-s', 's', 'aspect-ratio: 1'],
+    ['ar-w', 'w', 'aspect-ratio: 1'],
+    ['ar-row', 'row', 'aspect-ratio: 1; min-height: 40px'],
+    ['fit-l', 'l', ''],
+    ['fit-w', 'w', ''],
+    ['after', 's', ''],
+  ]) {
+    const box = gridBox([key, size]);
+    // the aspect ratio is the child's own, from its own shadow root's `:host`, as <hp-device-tile>'s is
+    if (extra) {
+      box.attachShadow({mode: 'open'}).innerHTML = `<style>:host { display: block; ${extra} }</style><slot></slot>`;
+    }
+    if (key.startsWith('fit')) {
+      box.dataset.fit = '';
+      box.style.cssText = `display: block; padding: ${key === 'fit-l' ? 60 : 20}px 8px; height: auto`;
+    }
+    odd.append(box);
+  }
+  // children with a role of their own: the grid is not a list
+  const buttons = document.createElement('hp-page-grid');
+  buttons.dataset.extra = 'buttons';
+  buttons.columns = 2;
+  buttons.style.width = '240px';
+  for (const key of ['b1', 'b2']) {
+    const box = gridBox([key, 's']);
+    box.setAttribute('role', 'button');
+    buttons.append(box);
+  }
+  const oddHeading = document.createElement('h2');
+  oddHeading.textContent = 'Odd children';
+  kit.append(oddHeading, odd, buttons);
   const h = document.createElement('h2');
   h.textContent = 'Plain';
   const plain = document.createElement('hp-page-grid');
+  plain.dataset.extra = 'plain';
   plain.className = 'pg';
   plain.setAttribute('plain', '');
   plain.columns = 2;

@@ -10,14 +10,18 @@ export async function openGridKit(house: House): Promise<Locator> {
   await house.page.goto(url.pathname + url.search);
   const kit = house.root().locator('#kit');
   await expect(kit).toBeVisible();
-  await expect(kit.locator('hp-page-grid:not([plain])')).toHaveCount(3);
-  await expect(kit.locator('hp-page-grid:not([plain]) > [data-size]')).toHaveCount(36);
+  await expect(kit.locator('hp-page-grid:not([data-extra])')).toHaveCount(3);
+  await expect(kit.locator('hp-page-grid:not([data-extra]) > [data-size]')).toHaveCount(36);
   return kit;
 }
 
-/** the grid of the kit page that has `columns` columns (the plain one is not it) */
+/** the grid of the kit page that has `columns` columns (the extra grids are not it) */
 export const grid = (kit: Locator, columns: 2 | 4 | 6): Locator =>
-  kit.locator(`hp-page-grid:not([plain])[columns="${columns}"]`);
+  kit.locator(`hp-page-grid:not([data-extra])[columns="${columns}"]`);
 
 /** the box of a grid by its key */
 export const box = (g: Locator, key: string): Locator => g.locator(`> [data-key="${key}"]`);
+
+/** one of the extra grids of the kit page: `odd` (an aspect ratio of its own, content-height cards), `buttons` (children with a role) or `plain` */
+export const extra = (kit: Locator, name: 'odd' | 'buttons' | 'plain'): Locator =>
+  kit.locator(`hp-page-grid[data-extra="${name}"]`);

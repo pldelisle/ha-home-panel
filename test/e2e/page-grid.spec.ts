@@ -2,7 +2,7 @@
 // square, a `w` is two columns of one row, an `l` is two of both, a `row` spans the grid, a span never passes the columns there are, the order
 // of the DOM is the order of the eye, and a screen reader gets a list unless the owner says `plain`. Baselines: visual/page-grid.spec.ts.
 import {test, expect} from './fixtures';
-import {openGridKit, grid, box} from './page-grid';
+import {openGridKit, grid, box, extra} from './page-grid';
 
 const COLUMNS = [2, 4, 6] as const;
 
@@ -75,8 +75,80 @@ test('the children stay in the light DOM of the owner, with the list roles unles
   await expect(g).toHaveAttribute('role', 'list');
   await expect(g.locator('> [data-key]').first()).toHaveAttribute('role', 'listitem');
   await expect(g.locator('> [data-key]:not([role="listitem"])')).toHaveCount(0);
-  const plain = kit.locator('hp-page-grid[plain]');
+  const plain = extra(kit, 'plain');
   await expect(plain).toHaveCount(1);
   await expect(plain).not.toHaveAttribute('role', /./);
   await expect(plain.locator('> [role]')).toHaveCount(0);
+});
+
+test('a child with an aspect ratio of its own is sized by the grid: a w is two columns and a row is the whole width', async ({
+  house,
+}) => {
+  const kit = await openGridKit(house);
+  const g = extra(kit, 'odd');
+  const frame = (await g.boundingBox())!;
+  const s = (await box(g, 'ar-s').boundingBox())!;
+  const w = (await box(g, 'ar-w').boundingBox())!;
+  const r = (await box(g, 'ar-row').boundingBox())!;
+  const gap = await g.evaluate(el => parseFloat(getComputedStyle(el.shadowRoot!.querySelector('.grid')!).columnGap));
+  expect(Math.abs(s.width - s.height), 's is square').toBeLessThan(1);
+  expect(Math.abs(w.width - (2 * s.width + gap)), 'w is two columns and the gap').toBeLessThan(1);
+  expect(Math.abs(w.height - s.height), 'w is one row tall').toBeLessThan(1);
+  expect(Math.abs(r.width - frame.width), 'row is the whole width').toBeLessThan(1);
+  expect(r.height, 'row is not as tall as it is wide').toBeLessThan(frame.width / 2);
+});
+
+test('a data-fit child keeps its span and takes the height of its content', async ({house}) => {
+  const kit = await openGridKit(house);
+  const g = extra(kit, 'odd');
+  const s = (await box(g, 'ar-s').boundingBox())!;
+  const l = (await box(g, 'fit-l').boundingBox())!;
+  const w = (await box(g, 'fit-w').boundingBox())!;
+  const gap = await g.evaluate(el => parseFloat(getComputedStyle(el.shadowRoot!.querySelector('.grid')!).columnGap));
+  expect(Math.abs(l.width - (2 * s.width + gap)), 'l keeps its two columns').toBeLessThan(1);
+  expect(l.height, 'l is not held to two units').toBeLessThan(2 * s.height);
+  expect(Math.abs(l.height - 160), 'l is its content tall (120 of padding and a line)').toBeLessThan(40);
+  expect(Math.abs(w.width - (2 * s.width + gap)), 'w keeps its two columns').toBeLessThan(1);
+  expect(w.height, 'w is its content tall, not a unit').toBeLessThan(s.height);
+  expect(await box(g, 'fit-l').evaluate(el => getComputedStyle(el).alignSelf)).toBe('start');
+});
+
+test('toggling plain at runtime takes back only the roles the grid set', async ({house}) => {
+  const kit = await openGridKit(house);
+  const g = extra(kit, 'odd');
+  await g.evaluate(el => {
+    el.children[0]!.setAttribute('role', 'group'); // the owner's own
+  });
+  await g.evaluate(el => ((el as HTMLElement & {plain: boolean}).plain = true));
+  await expect(g).not.toHaveAttribute('role', /./);
+  await expect(g.locator('> [role="listitem"]')).toHaveCount(0);
+  await expect(box(g, 'ar-s')).toHaveAttribute('role', 'group');
+  await g.evaluate(el => ((el as HTMLElement & {plain: boolean}).plain = false));
+  await expect(box(g, 'ar-w')).toHaveAttribute('role', 'listitem');
+  await expect(box(g, 'ar-s')).toHaveAttribute('role', 'group');
+});
+
+test('a grid whose children have roles of their own, or that has one itself, is not made a list', async ({house}) => {
+  const kit = await openGridKit(house);
+  const buttons = extra(kit, 'buttons');
+  await expect(buttons).not.toHaveAttribute('role', /./);
+  await expect(buttons.locator('> [role="button"]')).toHaveCount(2);
+  // an owner's own role on the grid stays, with plain or without
+  const own = await kit.evaluate(async el => {
+    const g = document.createElement('hp-page-grid') as HTMLElement & {
+      updateComplete: Promise<boolean>;
+      plain: boolean;
+    };
+    g.setAttribute('role', 'region');
+    g.append(document.createElement('div'));
+    el.append(g);
+    await g.updateComplete;
+    const before = g.getAttribute('role');
+    g.plain = true;
+    await g.updateComplete;
+    const plain = g.getAttribute('role');
+    g.remove();
+    return [before, plain];
+  });
+  expect(own).toEqual(['region', 'region']);
 });

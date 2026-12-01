@@ -2,7 +2,7 @@
 // `l` 2 × 2, `row` the whole width at the height of its content), in the order of the DOM, never packed back into a hole.
 // Pattern: slotted component over a CSS grid (Lit docs, Shadow DOM: slots; CSS Grid Layout 1, `grid-auto-flow: row`; CSS Containment 3, container query units
 // for the square): the children stay in the owner's light DOM, so the owner's styles and `repeat` keys keep working; the list roles are set on the children (WAI-ARIA 1.2, list and listitem).
-// Must not: know a layout, edit mode, the store, a subject or the house, import anything but Lit and the kit's styles, or reorder, pack (`dense`) or draw a child.
+// Must not: size a child by its own aspect ratio, know a layout, edit mode, the store, a subject or the house, import anything but Lit and the kit's styles, or reorder, pack (`dense`) or draw a child.
 import {LitElement, html, unsafeCSS} from 'lit';
 import {common} from './styles/index.ts';
 import {forShadow} from './styles/host.ts';
@@ -35,11 +35,6 @@ export class HpPageGrid extends LitElement {
     this.plain = false;
   }
 
-  protected override willUpdate(): void {
-    if (this.plain) this.removeAttribute('role');
-    else this.setAttribute('role', 'list');
-  }
-
   protected override updated(): void {
     this.roles();
   }
@@ -49,17 +44,29 @@ export class HpPageGrid extends LitElement {
     return html`<div class="grid" style="--cols:${columns}"><slot @slotchange=${this.roles}></slot></div>`;
   }
 
-  // each child is a listitem, unless the owner says `plain` or gave the child a role of its own
+  // Each child with no role of its own is a listitem, and the grid is a list, unless the owner says `plain`, gave the grid a role, or gave a child a role
+  // other than listitem (a list of buttons is not a list of listitems). The grid takes back only the roles it set itself.
   private readonly roles = (): void => {
-    for (const child of this.children) {
+    const children = [...this.children];
+    for (const child of children) {
       if (this.plain) {
-        if (given.delete(child)) child.removeAttribute('role');
+        if (given.delete(child) && child.getAttribute('role') === 'listitem') child.removeAttribute('role');
       } else if (!child.hasAttribute('role')) {
         child.setAttribute('role', 'listitem');
         given.add(child);
       }
     }
+    const list = !this.plain && children.every(c => !c.hasAttribute('role') || c.getAttribute('role') === 'listitem');
+    if (list && !this.hasAttribute('role')) {
+      this.setAttribute('role', 'list');
+      this.setsRole = true;
+    } else if (!list && this.setsRole) {
+      this.removeAttribute('role');
+      this.setsRole = false;
+    }
   };
+  // whether the host's `role` is the grid's own
+  private setsRole = false;
 }
 
 declare global {
