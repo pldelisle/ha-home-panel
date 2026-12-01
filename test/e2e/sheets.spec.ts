@@ -12,7 +12,7 @@ test.use({houseOpts: {cfg: FULL_CFG}});
 const energyTile = (house: House) =>
   house
     .root()
-    .locator('#htiles')
+    .locator('#hhome')
     .getByRole('button', {name: /^Energy/});
 const lightSheet = (house: House) => house.root().locator('#sh-light');
 // Energy's detail is an element's sheet (#240): its panel (the ARIA dialog) is in the page only while the sheet is open

@@ -20,11 +20,11 @@ test.describe('the rooms of the full house', () => {
   }) => {
     tabletOnly();
     await house.tab('home');
-    await expect(house.root().locator('#hroomcards hp-room-card')).toHaveCount(5);
+    await expect(house.root().locator('#hhome hp-room-card')).toHaveCount(5);
     expect(
       await house
         .root()
-        .locator('#hroomcards hp-room-card')
+        .locator('#hhome hp-room-card')
         .evaluateAll(cards => cards.map(c => c.getAttribute('area-id'))),
     ).toEqual(['bedroom', 'garage', 'kitchen', 'living_room', 'office']);
     // the Other tile (no area) is not a room; the rail has no row for a room, only the Rooms entry
@@ -463,7 +463,7 @@ test.describe('rooms on the phone, Liquid Glass', () => {
   test('the row sits under the six tiles and scrolls sideways when the chips outgrow it', async ({house}) => {
     phoneOnly();
     await house.tab('home');
-    const tiles = await house.root().locator('#htiles').boundingBox();
+    const tiles = await house.root().locator('#hhome hp-glance-tile').last().boundingBox();
     const row = await house.root().locator('#hrooms').boundingBox();
     expect(row!.y).toBeGreaterThanOrEqual(tiles!.y + tiles!.height);
     expect(
@@ -527,7 +527,7 @@ test.describe('rooms under Material', () => {
     tabletOnly();
     await expect(chips(house).locator('span')).toHaveText(['Bedroom', 'Garage', 'Kitchen', 'Living room', 'Office']);
     // right under the six tiles, in their column
-    const tiles = await house.root().locator('#htiles').boundingBox();
+    const tiles = await house.root().locator('#hhome hp-glance-tile').last().boundingBox();
     const row = await house.root().locator('#hrooms').boundingBox();
     expect(row!.y).toBeGreaterThanOrEqual(tiles!.y + tiles!.height);
     expect(row!.y).toBeLessThan(tiles!.y + tiles!.height + 40);

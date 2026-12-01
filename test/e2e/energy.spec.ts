@@ -177,7 +177,7 @@ test.describe('on a phone', () => {
 
   test('Home’s Water heater tile opens the same sheet over Home, and the tab stays Home', async ({house}) => {
     await house.tab('home');
-    await house.root().locator('#htiles [data-opens="energy.water"]').click();
+    await house.root().locator('#hhome [data-opens="energy.water"]').click();
     await expect(pane(house).locator('hp-sheet[open] h2')).toHaveText('Water heater');
     await expect(water(house).locator('.hero .v')).toHaveText('50.0°');
     await expect(house.root().locator('#pane-home')).toBeVisible();
@@ -558,7 +558,7 @@ test.describe('the detail on a phone', () => {
     house,
   }) => {
     await house.tab('home');
-    await house.root().locator('#htiles [data-opens="energy.detail"]').click();
+    await house.root().locator('#hhome [data-opens="energy.detail"]').click();
     const sheet = pane(house).locator('hp-sheet:has(hp-energy-detail)');
     await expect(sheet).toHaveAttribute('open', '');
     await expect(detail(house).locator('hp-power-flow svg')).toBeVisible(); // the sheet opens on Now
@@ -681,7 +681,7 @@ test.describe('Home’s tiles with no reading', () => {
     house,
   }) => {
     await house.tab('home');
-    const energy = house.root().locator('#htiles hp-glance-tile[data-key="energy"] hp-device-tile');
+    const energy = house.root().locator('#hhome hp-glance-tile[data-key="energy"] hp-device-tile');
     await expect(energy.locator('.line')).toHaveText(/^No reading/);
     await expect(energy.locator('.state .now')).toHaveText('');
     await house.setState('sensor.house_power', {state: '850', attributes: {unit_of_measurement: 'W'}});

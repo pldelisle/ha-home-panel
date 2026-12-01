@@ -286,7 +286,7 @@ test.describe('bare house', () => {
     async ({house}) => {
       await house.tab('home');
       await house.setState('light.living_room_1', {attributes: {brightness: 100}});
-      await expect(house.root().locator('#htiles [data-pane="lights"]')).toContainText('39%');
+      await expect(house.root().locator('#hhome [data-pane="lights"]')).toContainText('39%');
       if (test.info().project.name === 'phone') {
         // Energy is under More on a phone; its pane draws the detail and a tile for what the house has, and the bare house has no tile
         await house.root().locator('#moretab').click();

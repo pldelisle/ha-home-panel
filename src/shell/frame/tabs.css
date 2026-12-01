@@ -145,18 +145,12 @@
   color: var(--nav-sel-fg);
   background: var(--nav-sel-bg);
 }
-/* Home pane: weather and house left, six tiles and two cards right */
+/* Home pane: the configuration card, then the page grid of the items (home-pane.css) */
 .pane-home {
   display: grid;
-  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
-  align-items: stretch;
-}
-/* the status view's left column under Liquid Glass on a tablet is up to 400 px (the sketch's boards 16 and 17); under 1000 px the pane is one column, as it was */
-@media (min-width: 1001px) {
-  .app.gl:not(.cp) .pane-home {
-    grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
-  }
+  align-items: start;
 }
 .hbot {
   display: grid;
@@ -247,7 +241,6 @@
 @media (max-width: 1000px) {
   .pane-media,
   .pane-cams,
-  .pane-home,
   .hbot {
     grid-template-columns: 1fr;
   }

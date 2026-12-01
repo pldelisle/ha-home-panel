@@ -11,7 +11,7 @@ test('the nineteen drawings are one lazy chunk: Home’s summary tiles fetch it 
   house,
 }) => {
   // the Home page's summary tiles each draw an object, so the set is asked for once there
-  await expect(house.root().locator('#htiles hp-device-tile .obj').first()).toBeAttached();
+  await expect(house.root().locator('#hhome hp-device-tile .obj').first()).toBeAttached();
   expect(
     house.chunkRequests.filter(u => OBJECTS_CHUNK.test(u)),
     'chunks asked for on the Home page',

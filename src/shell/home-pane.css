@@ -1,27 +1,33 @@
 /*
  * The Home pane's own rules (ADR 0032): <hp-home-pane> draws in light DOM, so these join the shell's root after the legacy sheet.
- * The host lays out nothing, so the parts (the four, and the to-do lists' tiles) are items of the `.pane-home` grid (tabs.css) as the legacy hosts were;
- * then the left column (the weather card, Who's home, the smart stack), the right column of tiles and the Security card, the configuration card and the scenes row.
- * Moved from tabs.css and phone.css by the Home move (#268); the tile's and the weather card's own rules are in their `*.element.css`.
+ * The host lays out nothing: the configuration card is an item of the `.pane-home` column (tabs.css), then comes `<hp-page-grid>` (#hhome), whose children are the items
+ * of the item registry (items.ts): the weather card, Who's home, the smart stack, the six tiles, the Security card, the scenes row and the room cards, placed in equal
+ * columns by their `data-size` (spec 40). A card whose height is its content's carries `data-fit`. Moved from tabs.css and phone.css by the Home move (#268); the tile's and
+ * the weather card's own rules are in their `*.element.css`.
  */
 hp-home-pane {
   display: contents;
 }
-/* the left column: one card per subject (the weather, Who's home, the stack), each its own box; on a phone the column's box goes
-   and its cards are items of the pane, as the tiles' column is */
-.hleft {
+/* the grid's gap is the status view's 16 px (the kit's default is 12) */
+#hhome {
+  --page-gap: 16px;
+}
+/* a glance tile is as tall as its own box (glance-tile.element.css: 164 px, a phone's less), not a square of the grid: the tile's figure scales from its height, and a taller box would
+   wrap the words it holds; the tile fills the item */
+.hgi {
   display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
+}
+.hgi > hp-glance-tile {
+  flex: 1;
 }
 .hwx {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* the card is as tall as the rows it spans, so the house sits at its foot beside the smart stack */
+  align-self: stretch;
 }
-/* The status view's left column is up to 400 px (the sketch's boards 16 and 17; it was 340, `.pane-home` in tabs.css), and under Liquid Glass the weather
-   card is a hero, on a tablet and on a phone: the sky behind the sun line, the figure (92 px on a tablet, a phone's own size in weather-card.element.css) and the
+/* Under Liquid Glass the weather card is a hero, on a tablet and on a phone: the sky behind the sun line, the figure (92 px on a tablet, a phone's own size in weather-card.element.css) and the
    house at the foot of the card (spec 30 tickets A6 and A7). The sky is opaque, so the card keeps the recipe's rim and lift and draws no blur, and its texts take
    the sky's ink (tokens.css, --hero-*). */
 .app.gl .hwx {
@@ -34,36 +40,19 @@ hp-home-pane {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-/* smart stack (2.9.0), a card of its own: it takes whatever height the tiles beside it leave under the weather and Who's home, never more,
-   so the row never grows for it (size containment); on a short card the footer line goes and the big numbers shrink */
+/* smart stack (2.9.0), a card of its own: the grid gives it a height (a unit of the grid), never more, so the row never grows for it (size containment); on a short card the footer line goes and the big numbers shrink */
 .hstk {
-  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-height: 150px;
   container-type: size;
 }
 .hstk[hidden] {
   display: none;
 }
-@media (max-width: 1000px) {
-  .hstk {
-    flex: none;
-    height: 220px;
-  }
-}
-.hright {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-  grid-template-rows: auto 1fr;
-  align-content: start;
-}
 /* the configuration card (spec 13): an ordinary card with an amber edge, the colour the attention glow uses, across the pane's
    top; the host stays hidden and empty while the config is clean */
 .cfgerrh {
-  grid-column: 1/-1;
   min-width: 0;
 }
 .cfgerr {
@@ -117,7 +106,6 @@ hp-home-pane {
   font-size: calc(13px * var(--tx));
 }
 .hscenes {
-  grid-column: 1/-1;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
@@ -126,15 +114,7 @@ hp-home-pane {
 .hscenes[hidden] {
   display: none;
 }
-/* The Rooms section (spec 30 ticket A6): under the scenes row, across both columns, one room card for each room; the grid is the pane's and `<hp-room-cards>`
-   draws its cards straight into it */
-.hrc {
-  grid-column: 1/-1;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
+/* The Rooms title (spec 30 ticket A6): ahead of the room cards, across the grid */
 .hrc-title {
   margin: 4px 4px 0;
   font-family: var(--f-num);
@@ -142,52 +122,16 @@ hp-home-pane {
   font-size: calc(20px * var(--tx));
   letter-spacing: -0.01em;
 }
-.hrc-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 16px;
-}
-hp-room-cards {
-  display: contents;
-}
-.htiles {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-/* on a narrow tablet the right column is about 540 px: three tiles to a row would be 150 px each, too narrow for a name, a figure and a line, so they go two across */
-@media (max-width: 1100px) {
-  .app.gl:not(.cp) .htiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-/* the card's box is <hp-security-card>'s; its container takes no box of its own */
-#hsec {
-  display: contents;
-}
-/* the phone: the weather card shows the Weather tab, the six tiles go two across, the Security card follows, the scenes row comes first */
+/* the phone: the weather card shows the Weather tab, the six tiles go two across (the grid's), the Security card follows, the scenes row comes first (the defaults' order) */
 .app.tabsv.cp .hwx {
   cursor: pointer;
 }
-.app.tabsv.cp .hright,
-.app.tabsv.cp .hleft {
-  display: contents;
-}
-.app.tabsv.cp .htiles {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-/* at the Larger text size the two-column tiles go to one column, so nothing is cut */
-.app.tabsv.cp.txl .htiles {
-  grid-template-columns: 1fr;
+/* at the Larger text size the tiles take a row each, as they did, so nothing is cut: a style of the item, the grid's own columns are the same */
+.app.tabsv.cp.txl .hgi {
+  grid-column: 1 / -1;
 }
 /* the scenes come first, one row that scrolls sideways; the pane has no title of its own, the header's greeting is Home's (#426) */
-/* the configuration card stays the first thing on the Home tab: -2 only because the scenes row below is -1 (change both together) */
-.app.tabsv.cp .cfgerrh {
-  order: -2;
-}
 .app.tabsv.cp .hscenes {
-  order: -1; /* first of the pane's own content; the configuration card above is -2 to sit before it */
   display: flex;
   gap: 10px;
   margin: 0 -16px;
@@ -231,9 +175,6 @@ hp-room-cards {
 /* The Rooms row (ADR 0039, #511), where the rooms are not cards (the phone, Material): a row of chips that scrolls sideways, right under the six tiles (in the
    right column on a tablet, across the pane on the phone, where the column is `display: contents`). The chip is the kit's assist chip (list.css, with
    the Material design's) as a button; under Material its hit area is 48px, as the 32px chip is only what is drawn. */
-.hright.hrooms-on {
-  grid-template-rows: auto auto 1fr;
-}
 .hrooms {
   display: flex;
   gap: 8px;

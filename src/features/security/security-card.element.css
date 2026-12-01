@@ -1,5 +1,5 @@
 /*
- * <hp-security-card>'s own rules: the host lays out nothing, so the card's box is an item of the Home pane's `.hright` grid, as the legacy
+ * <hp-security-card>'s own rules: the host lays out nothing, so the card's box is the Home pane's `#hsec` item of the page grid, as the legacy
  * `#hsec` card was; then the box, its header, the camera thumbnails, the sensor rows and the glow with its keyframes. Moved from the
  * legacy `.hsec`, `.hcams`, `.hcam`, `.hsens`, `.hsen` and `.glow` rules (tabs.css, phone.css, glass.css, motion.css), which #226 deleted.
  * Known copies of rules the frame's sheet still holds: `.card` (the box), `.lbl`, `.go`, `.hint` and `.sic` (base.css, extra.css,

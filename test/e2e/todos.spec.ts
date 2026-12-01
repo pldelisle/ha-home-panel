@@ -26,7 +26,7 @@ test('Home has one tile per list, saying the number left and the first item', as
   await house.tab('home');
   await expect(house.root().locator('hp-todo-tiles h2')).toHaveText('To-do lists');
   // the tiles are Home's device part, in the right column with the calendar's tile before them
-  await expect(house.root().locator('.hright hp-devices-home hp-todo-tiles')).toBeVisible();
+  await expect(house.root().locator('hp-devices-home hp-todo-tiles')).toBeVisible();
   await expect(house.root().locator('#hscenes hp-todo-tiles')).toHaveCount(0);
   await expect(tile(house, SHOPPING).locator('.state .now')).toHaveText('3 left');
   await expect(tile(house, SHOPPING)).toContainText('Milk');

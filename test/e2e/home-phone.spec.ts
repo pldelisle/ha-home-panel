@@ -2,9 +2,16 @@
 // six summary tiles are two across, the scenes row and the room chips start at the pane's gutter, and nothing is cut or sideways-scrolled at the iPhone 16's width and at
 // 320 px, in both themes and both languages. Driven as a person sees it: what is on screen, what a tap shows, and axe.
 import AxeBuilder from '@axe-core/playwright';
-import {test, expect, phoneOnly, fontsLoaded} from './fixtures';
+import {test, expect, phoneOnly, fontsLoaded, type House} from './fixtures';
 import {setTextSize} from './settings-controls';
 import {AFTERNOON, FULL_CFG} from './houses';
+
+// how many tiles sit across a row: the distinct left edges of the six tiles (the page grid's columns are not a style of the grid's own)
+const tilesAcross = (house: House) =>
+  house
+    .root()
+    .locator('#hhome hp-glance-tile')
+    .evaluateAll(es => new Set(es.map(e => Math.round(e.getBoundingClientRect().left))).size);
 
 test.beforeEach(({house}) => fontsLoaded(house));
 test.beforeEach(() => phoneOnly());
@@ -20,7 +27,7 @@ for (const width of [393, 320]) {
 
         test('nothing is cut, and the page does not scroll sideways', async ({house}) => {
           await house.tab('home');
-          await expect(house.root().locator('#htiles hp-glance-tile hp-device-tile')).toHaveCount(6);
+          await expect(house.root().locator('#hhome hp-glance-tile hp-device-tile')).toHaveCount(6);
           const {over, cut} = await house.page.evaluate(() => {
             const found: string[] = [];
             const visit = (root: ParentNode) => {
@@ -48,18 +55,14 @@ for (const width of [393, 320]) {
           house,
         }) => {
           await house.tab('home');
-          const tiles = house.root().locator('#htiles hp-glance-tile hp-device-tile');
+          const tiles = house.root().locator('#hhome hp-glance-tile hp-device-tile');
           await expect(tiles).toHaveCount(6);
           for (const size of ['normal', 'large'] as const) {
             await setTextSize(house, size);
             await house.page.keyboard.press('Escape');
             await expect(house.root().locator('#pane-home #hwx')).toBeVisible();
             // "Large" still has the tiles two across, and its words are bigger than the box a fixed height would give them
-            const columns = await house
-              .root()
-              .locator('#htiles')
-              .evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-            expect(columns, size).toBe(2);
+            expect(await tilesAcross(house), size).toBe(2);
             for (const tile of await tiles.all()) {
               const [box, line] = await Promise.all([tile.boundingBox(), tile.locator('.line').boundingBox()]);
               expect(line!.y + line!.height, size).toBeLessThanOrEqual(box!.y + box!.height);
@@ -100,7 +103,7 @@ for (const width of [393, 320]) {
           await house.tab('home');
           const lefts = await house
             .root()
-            .locator('#htiles hp-glance-tile')
+            .locator('#hhome hp-glance-tile')
             .evaluateAll(es => new Set(es.map(e => Math.round(e.getBoundingClientRect().left))).size);
           expect(lefts).toBe(2);
           const scene = await house.root().locator('#hscenes .scenetile').first().boundingBox();
@@ -111,7 +114,7 @@ for (const width of [393, 320]) {
 
         test('has no serious or critical accessibility finding', async ({house}) => {
           await house.tab('home');
-          await expect(house.root().locator('#htiles hp-glance-tile hp-device-tile')).toHaveCount(6);
+          await expect(house.root().locator('#hhome hp-glance-tile hp-device-tile')).toHaveCount(6);
           const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
           expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
         });
@@ -178,16 +181,12 @@ test.describe('with the house picture, at Larger text, at 320 px', () => {
     expect(img!.y + img!.height).toBeLessThanOrEqual(card!.y + card!.height);
     expect(img!.x).toBeGreaterThanOrEqual(card!.x);
     expect(img!.x + img!.width).toBeLessThanOrEqual(card!.x + card!.width);
-    const columns = await house
-      .root()
-      .locator('#htiles')
-      .evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-    expect(columns).toBe(1);
+    expect(await tilesAcross(house)).toBe(1);
     const over = await house.page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(over).toBeLessThanOrEqual(0);
-    for (const tile of await house.root().locator('#htiles hp-glance-tile hp-device-tile').all()) {
+    for (const tile of await house.root().locator('#hhome hp-glance-tile hp-device-tile').all()) {
       const [box, line] = await Promise.all([tile.boundingBox(), tile.locator('.line').boundingBox()]);
       expect(line!.y + line!.height).toBeLessThanOrEqual(box!.y + box!.height);
     }
@@ -207,7 +206,7 @@ test.describe('Material on a phone', () => {
     expect(sky).toBe('none');
     const lefts = await house
       .root()
-      .locator('#htiles hp-glance-tile')
+      .locator('#hhome hp-glance-tile')
       .evaluateAll(es => new Set(es.map(e => Math.round(e.getBoundingClientRect().left))).size);
     expect(lefts).toBe(2);
   });

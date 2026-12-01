@@ -206,8 +206,8 @@ test.describe('on a tablet', () => {
   // a tablet's tile has no `data-opens` (that is the phone's): it names the pane, and the shell shows the tab, whose detail is inline
   test('a tap on Home’s car tile lands on the Car tab, with the detail inline', async ({house}) => {
     await house.tab('home');
-    await expect(house.root().locator('#htiles [data-opens="car.detail"]')).toHaveCount(0);
-    await house.root().locator('#htiles [data-pane="car"]').click();
+    await expect(house.root().locator('#hhome [data-opens="car.detail"]')).toHaveCount(0);
+    await house.root().locator('#hhome [data-pane="car"]').click();
     await expect(house.root().locator('#pane-car')).toBeVisible();
     await expect(detail(house)).toBeVisible();
     await expect(house.root().locator('hp-sheet .sheet:visible')).toHaveCount(0);
