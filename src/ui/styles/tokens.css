@@ -184,6 +184,9 @@
   --motion-sheet-spring-ms: 460ms;
   --motion-pop-ms: 300ms;
   --motion-switch-ms: 220ms;
+  /* the swipe between sections: the pane that comes in slides from this far to the side, in this long, on `--motion-standard` */
+  --motion-swipe-ms: 200ms;
+  --swipe-shift: 56px;
   /* the dial's knob settling in */
   --motion-knob-ms: 400ms;
   /* the snackbar (the toast) rising in: only the Material design animates it */
@@ -514,6 +517,7 @@
   --motion-sheet-spring-ms: var(--motion-spatial-slow-ms);
   --motion-pop-ms: var(--motion-spatial-default-ms);
   --motion-switch-ms: var(--motion-spatial-fast-ms);
+  --motion-swipe-ms: var(--motion-effects-default-ms);
   --motion-knob-ms: var(--motion-spatial-fast-ms);
   --motion-toast: var(--motion-spatial-default);
   --motion-toast-ms: var(--motion-spatial-default-ms);

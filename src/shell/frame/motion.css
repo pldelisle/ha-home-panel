@@ -38,6 +38,28 @@
     transform: translateY(10px);
   }
 }
+/* a swipe on a phone brings the section in from the side it was swiped toward (the shell sets `data-swipe` on the panes with the tab it shows) */
+.panes[data-swipe] .pane:not([hidden]) {
+  animation: var(--motion-swipe-ms) var(--motion-standard) backwards;
+}
+.panes[data-swipe='next'] .pane:not([hidden]) {
+  animation-name: swipein-next;
+}
+.panes[data-swipe='previous'] .pane:not([hidden]) {
+  animation-name: swipein-previous;
+}
+@keyframes swipein-next {
+  from {
+    opacity: 0;
+    transform: translateX(var(--swipe-shift));
+  }
+}
+@keyframes swipein-previous {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--swipe-shift) * -1));
+  }
+}
 /* the wallpaper washes drift slowly while the panel is in use (class live for 60 s after a touch or scroll); the wall iPad rests between uses */
 .app.gl::before {
   background-size:
@@ -77,6 +99,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .pane:not([hidden]),
+  .panes[data-swipe] .pane:not([hidden]),
   .app.gl::before {
     animation: none;
   }

@@ -137,8 +137,11 @@ value, so a second design language can redefine the set in one place. No rule wr
 | Status list, chip   | `--shape-list-item` (a row), `--shape-list-group` (the group's first and last row), `--shape-chip`                                                                   | 16, 16, 999 px                                    |
 | Pill, capsule       | `--shape-pill` (a button); `--shape-capsule` (a capsule drawn inside a button, which keeps its ends while the button is pressed)                                     | 999 px                                            |
 | Easing              | `--motion-standard` (every press and entrance), `--motion-spring` (the switch knob), `--motion-sheet-spring`, `--motion-pop`, `--motion-overshoot` (the dial's knob) | `cubic-bezier(0.2, 0.8, 0.2, 1)` and four springs |
-| Duration            | `--motion-press-ms`, `--motion-pane-ms`, `--motion-sheet-ms`, `--motion-sheet-spring-ms`, `--motion-pop-ms`, `--motion-switch-ms`                                    | 180, 280, 320, 460, 300, 220 ms                   |
+| Duration            | `--motion-press-ms`, `--motion-pane-ms`, `--motion-sheet-ms`, `--motion-sheet-spring-ms`, `--motion-pop-ms`, `--motion-switch-ms`, `--motion-swipe-ms`               | 180, 280, 320, 460, 300, 220, 200 ms              |
 
+- The swipe between sections on a phone (spec 40) brings the new pane in from the side: it starts `--swipe-shift` (56 px) over and faded, and takes `--motion-swipe-ms` on `--motion-standard`,
+  from the right for the next section and from the left for the previous; under Reduce Motion the pane just swaps. A swipe never starts on a sliding tile, a chart, a range or text field, a
+  sideways scroller or inside a sheet or dialog (an element opts out with `data-no-swipe`), nor within 20 px of the left screen edge (Safari's back gesture). The panes keep `touch-action: pan-y pinch-zoom` on the phone so a finger's sideways move reaches the swipe.
 - Durations that had no easing of their own are tokens too: `--motion-fade` and `--motion-fade-ms` (ease, 200 ms) are the cross-fade of a colour, a shadow and a
   state. A press is `--press-scale` (0.96, a key or cell 0.97, a tile 0.98, an icon 0.86), what floats is `--elevation-1` (the switch's knob), `-2` (a menu) and
   `-3` (the toast), and the keyboard focus ring is `--focus-color`, `--focus-width`, `--focus-offset`.

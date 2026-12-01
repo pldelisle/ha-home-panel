@@ -449,3 +449,9 @@
     0 0 0 2px var(--tile-glow-bad),
     0 0 18px var(--tile-glow-bad);
 }
+
+/* the phone's swipe between sections (spec 40): the browser keeps the vertical pan and the pinch, so a sideways move reaches the panes' pointer events
+   instead of being taken as a pan, which would cancel it. A sideways scroller inside is its own scroll container and keeps its own pan. */
+.app.cp .panes {
+  touch-action: pan-y pinch-zoom;
+}
