@@ -11,6 +11,7 @@ import {TabSelectEvent, type EmptyEvent} from '../ui/events.ts';
 import type {FeatureEnv, ItemContext, ItemKind} from '../ui/feature.ts';
 import {ico} from '../ui/icons.ts';
 import {GLANCE_SOURCES, type GlanceDeps} from './home-tiles.ts';
+import type {LibraryKind} from './library.ts';
 import './glance-tile.ts'; // defines <hp-glance-tile>
 import type {RoomCardView} from './room-card-view.ts';
 import {roomIcon} from './room.ts';
@@ -241,6 +242,10 @@ export const itemKind = (key: string, env: FeatureEnv): ItemKind<HomeItemContext
 
 /** Every key the house has, by kind, for the library. */
 export const itemKeys = (env: FeatureEnv, cls: LayoutClass): string[] => kindsOf(env).flatMap(k => k.keys(env, cls));
+
+/** What each kind offers the library: its group and every key of it the house has, for `library` (`src/shell/library.ts`). */
+export const libraryKinds = (env: FeatureEnv, cls: LayoutClass): LibraryKind[] =>
+  kindsOf(env).map(k => ({group: k.group, keys: k.keys(env, cls)}));
 
 /** The `known` argument of `resolveLayout`: the kind's rules for a key the house has, else null. */
 export const itemKnown =

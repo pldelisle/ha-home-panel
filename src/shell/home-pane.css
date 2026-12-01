@@ -309,7 +309,7 @@ hp-home-pane {
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  /* Undo, Reset this page and Done: on a phone they fit one row in English and wrap in French rather than leave the screen */
+  /* Add, Undo, Reset this page and Done: on a phone they wrap onto further rows rather than leave the screen */
   max-width: calc(100% - 24px);
   padding: 6px;
   border-radius: var(--shape-pill);
@@ -352,6 +352,16 @@ hp-home-pane {
   font-weight: 600;
   font-size: calc(16px * var(--tx));
   cursor: pointer;
+}
+/* on a phone Add, Undo, Reset this page and Done are close enough to share one row in English (French wraps) */
+.app.cp .editbar {
+  gap: 6px;
+}
+.app.cp .editbtn {
+  padding: 0 12px;
+}
+.app.cp .editdone {
+  padding: 0 20px;
 }
 .editbtn:disabled {
   opacity: 0.4;

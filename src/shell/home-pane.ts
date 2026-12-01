@@ -18,11 +18,13 @@ import {movedItem, removedLayout, reorderedLayout, resetPlan, type LayoutSnapsho
 import {EditAnnounceEvent, EditBusyEvent, EditDragEvent, EditSavedEvent} from './edit-events.ts';
 import {HomeHistory} from './home-history.ts';
 import {homeColumns, homeDefaults} from './home-defaults.ts';
-import {itemKind, itemKnown, itemName, type HomeItemContext} from './items.ts';
+import {itemKind, itemKnown, itemName, libraryKinds, type HomeItemContext} from './items.ts';
+import {library, type LibraryGroup} from './library.ts';
 import {roomCardViews, type RoomCardView} from './room-card-view.ts';
 import paneCss from './home-pane.css?inline';
 import {rejectionReason, type PanelApi} from '../core/api.ts';
 import {
+  add,
   keepingSaved,
   layoutClass,
   materialise,
@@ -471,6 +473,40 @@ export class HomePane extends LitElement {
     const plan = resetPlan(this.systemData.parsed.layouts?.home, cls);
     if (plan === 'none') return 'none';
     return (await this.change(plan === 'remove' ? null : {items: [], hidden: []}, cls)) ? 'done' : 'failed';
+  }
+
+  /** What the library offers this page: every item the house has, by group, with those the page shows marked. Asked while the library is open, so it follows each add. */
+  libraryGroups(): LibraryGroup[] {
+    const {env} = this;
+    if (!env) return [];
+    const cls = this.layoutClass;
+    const {t, language} = this.storeController.store;
+    return library(
+      libraryKinds(env, cls),
+      itemKnown(env, cls),
+      this.layoutOf(env, cls).items,
+      key => itemName(key, env),
+      t,
+      language,
+    );
+  }
+
+  /**
+   * Puts an item of the library on the page: at the end, in its kind's default size, saved for every screen like any change (so Undo takes it back) and said ("Added Kitchen") once Home Assistant has
+   * it. An item the page shows already, or one the house does not have, is left alone. Resolves whether it was added.
+   */
+  async addItem(key: string): Promise<boolean> {
+    const {env} = this;
+    if (!env || !this.editing) return false;
+    const cls = this.layoutClass;
+    const {defaults, known, saved, items} = this.layoutOf(env, cls);
+    const rules = known(key);
+    if (!rules || items.some(item => item.key === key)) return false;
+    const layout = add(materialise(defaults, saved, keepingSaved(known, saved)), key, rules.default);
+    if (!(await this.change(layout, cls))) return false;
+    const {t} = this.storeController.store;
+    this.dispatchEvent(new EditAnnounceEvent(t('arrange.added', {name: itemName(key, env)})));
+    return true;
   }
 
   /** Takes an item off the page: out of the layout, and, being one the panel composes, hidden so that it stays removed. It fades out first (not under Reduce Motion), its controls gone. */

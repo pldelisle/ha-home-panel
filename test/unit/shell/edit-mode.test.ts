@@ -3,14 +3,75 @@
 import {afterEach, describe, expect, test, vi} from 'vitest';
 import {EditMode, nextEdit, type EditEvent, type EditState} from '../../../src/shell/edit-mode.ts';
 
-const EVENTS: EditEvent[] = ['hold', 'menuEdit', 'done', 'escape', 'leave', 'idle', 'timeout', 'dragStart', 'drop'];
+const EVENTS: EditEvent[] = [
+  'hold',
+  'menuEdit',
+  'done',
+  'escape',
+  'leave',
+  'idle',
+  'timeout',
+  'dragStart',
+  'drop',
+  'openLibrary',
+  'closeLibrary',
+];
 
 // state -> the state each event leads to, in EVENTS' order
 const TABLE: Record<EditState, EditState[]> = {
-  //            hold        menuEdit    done       escape     leave      idle       timeout    dragStart   drop
-  viewing: ['editing', 'editing', 'viewing', 'viewing', 'viewing', 'viewing', 'viewing', 'viewing', 'viewing'],
-  editing: ['editing', 'editing', 'viewing', 'viewing', 'viewing', 'viewing', 'viewing', 'dragging', 'editing'],
-  dragging: ['dragging', 'dragging', 'viewing', 'viewing', 'viewing', 'viewing', 'dragging', 'dragging', 'editing'],
+  //            hold        menuEdit    done       escape     leave      idle       timeout    dragStart   drop       openLibrary  closeLibrary
+  viewing: [
+    'editing',
+    'editing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+  ],
+  editing: [
+    'editing',
+    'editing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'dragging',
+    'editing',
+    'library',
+    'editing',
+  ],
+  dragging: [
+    'dragging',
+    'dragging',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'dragging',
+    'dragging',
+    'editing',
+    'dragging',
+    'dragging',
+  ],
+  library: [
+    'library',
+    'library',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'library',
+    'library',
+    'library',
+    'editing',
+  ],
 };
 
 describe('nextEdit: every state against every event', () => {
@@ -20,8 +81,8 @@ describe('nextEdit: every state against every event', () => {
   test.each(cells)('%s + %s -> %s', (state, event, expected) => {
     expect(nextEdit(state, event)).toBe(expected);
   });
-  test('the table is whole: 3 states by 9 events', () => {
-    expect(cells).toHaveLength(27);
+  test('the table is whole: 4 states by 11 events', () => {
+    expect(cells).toHaveLength(44);
   });
 });
 
@@ -143,6 +204,28 @@ describe('EditMode', () => {
     expect(edit.editing).toBe(true);
     time.advance(2_000);
     expect(edit.editing).toBe(false);
+  });
+
+  test('the library is a state of its own: the three minutes still run in it, a touch starts them over, and closing returns to editing', () => {
+    const {edit, time, listeners, changes} = setup();
+    edit.send('hold');
+    edit.send('openLibrary');
+    expect(edit.state).toBe('library');
+    expect(edit.editing).toBe(true);
+    time.advance(179_000);
+    listeners.get('pointerdown')!();
+    time.advance(179_000);
+    expect(edit.state).toBe('library');
+    edit.send('closeLibrary');
+    expect(edit.state).toBe('editing');
+    expect(changes).toEqual([
+      ['viewing', 'editing'],
+      ['editing', 'library'],
+      ['library', 'editing'],
+    ]);
+    edit.send('openLibrary');
+    time.advance(181_000);
+    expect(edit.state).toBe('viewing');
   });
 
   test('leaving stops the timer, so a later entry has the full three minutes', () => {

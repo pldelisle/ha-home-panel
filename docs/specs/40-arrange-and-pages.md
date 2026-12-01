@@ -123,8 +123,8 @@ The maintainer:
 ### The library
 
 - An `<hp-sheet>` asked for with a `SheetRequestEvent` (ADR 0021). Groups in order: Cards, Rooms, Devices (by room), Scenes, Cameras, Sensors. A search field filters by display name. An item already on the page is shown with a check mark and is not offered again.
-- Its content is a pure function `library(known, layout, names) → groups`, from the item registry and the entity-kinds provider (spec 31). Sensors lists every `sensor` and `binary_sensor` that is not hidden, disabled, diagnostic or configuration, with its room.
-- A tap adds the item at the end of the page in its default size, announces it, and leaves the sheet open for the next.
+- Its content is a pure function `library(kinds, known, layout, names, t, locale) → groups` (the shell's `src/shell/library.ts`: `kinds` are the registry's keys by group, `known` its rules, `layout` the items the page shows, `names` the display name of a key, `t` the words, `locale` the collation), from the item registry and the entity-kinds provider (spec 31); each entry is `{key, name, detail, onPage}`, `detail` being the size the item is added at, and a group with no entry is left out. Sensors lists every `sensor` and `binary_sensor` that is not hidden, disabled, diagnostic or configuration, with its room.
+- A tap adds the item at the end of the page in its default size, announces it, and leaves the sheet open for the next; the add is a change like any other, so it is saved for the house and Undo takes it back. The edit state is `library` while the sheet is open and returns to `editing` when it closes. A `scene:<entity_id>` item is the tile of Home's scenes row for one scene, size `s` only, known while the scene is not hidden (a disabled entity has no state).
 - A `sensor:` item is the figure tile of spec 31's pins. A pin written in the config (`pins:`) is a default item of its page; one added here lives only in the layout.
 
 ### The dock and custom pages

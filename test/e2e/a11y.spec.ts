@@ -131,6 +131,15 @@ const roomsSheet = async (house: House) => {
   await scanDialog(house, 'shell.rooms', 'hp-rooms-sheet .sheet');
 };
 
+/** the library of Home, which the edit bar's Add opens: the way into edit mode that needs no hold, then Add (a class, as the button's name is in the language under test) */
+const librarySheet = async (house: House) => {
+  await house.tab('home');
+  await house.root().locator('#gear').click();
+  await house.root().locator('[data-edit]').click();
+  await house.root().locator('.editadd').click();
+  await scanDialog(house, 'shell.library', 'hp-library-sheet .sheet');
+};
+
 const moreSheet = async (house: House) => {
   phoneOnly();
   await house.root().locator('#moretab').click();
@@ -439,6 +448,10 @@ for (const lang of ['en', 'fr'] as const) {
 
     test('the Rooms sheet has no serious or critical finding', async ({house}) => {
       await roomsSheet(house);
+    });
+
+    test('the library has no serious or critical finding', async ({house}) => {
+      await librarySheet(house);
     });
   });
 }
