@@ -7,8 +7,9 @@
   display: block;
   min-width: 0;
   /* the knob's width, and so the rail's margin at each end: a knob's own width is the one number both are drawn from */
-  --kw: var(--control-h);
-  --kh: var(--control-h);
+  /* each token has a fallback: outside the panel's `.app` (a bare element on a test page) the tokens are not declared, and a size must not collapse to 0 */
+  --kw: var(--control-h, 28px);
+  --kh: var(--control-h, 28px);
 }
 :host([disabled]) {
   opacity: 0.45;
@@ -36,7 +37,7 @@
 .well {
   position: absolute;
   inset: 0;
-  border-radius: var(--shape-pill);
+  border-radius: var(--shape-pill, calc(var(--kh) / 2));
   /* the fill is clipped to the rounded ends; the knobs sit outside, so a grown knob is never cut */
   overflow: hidden;
 }
@@ -66,7 +67,7 @@
   width: 2px;
   height: 12px;
   border-radius: var(--shape-bar-xs);
-  background: color-mix(in srgb, var(--fg) 60%, transparent);
+  background: color-mix(in srgb, var(--fg, currentColor) 60%, transparent);
   pointer-events: none;
 }
 .knob {
@@ -76,16 +77,16 @@
   width: var(--kw);
   height: var(--kh);
   box-sizing: border-box;
-  border-radius: var(--shape-knob);
-  background: var(--control-knob);
+  border-radius: var(--shape-knob, 50%);
+  background: var(--control-knob, #fff);
   box-shadow: var(--control-knob-edge);
   /* `scale` grows the knob in place; `transform` is left alone */
   scale: 1;
   outline: none;
 }
 .knob:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: var(--focus-offset);
+  outline: var(--focus-width, 2px) solid var(--focus-color, Highlight);
+  outline-offset: var(--focus-offset, 2px);
 }
 /* the motion: a value that arrives from outside eases in; the one under a finger has no transition at all, and a knob grows while it is held or under a mouse */
 @media (prefers-reduced-motion: no-preference) {

@@ -166,6 +166,9 @@ test.describe('the tablet', () => {
     const low = house.page.getByRole('slider', {name: 'Lowest', exact: true});
     const high = house.page.getByRole('slider', {name: 'Highest', exact: true});
     await expect(low).toHaveAttribute('aria-valuetext', '20 degrees');
+    // outside the panel's frame the control tokens are not declared: the sizes fall back, so the knobs are still 28 px
+    const box = (await low.boundingBox())!;
+    expect([box.width, box.height]).toEqual([28, 28]);
     await expect(high).toHaveAttribute('aria-valuenow', '60');
     await low.press('End');
     await expect(low).toHaveAttribute('aria-valuenow', '59');

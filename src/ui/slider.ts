@@ -126,7 +126,7 @@ export class HpSlider extends LitElement {
     const two = knobs.length === 2;
     // the fill's ends sit on the well, so the fill and Material's rest beside it (slider.element.css) both read them
     const ends = {'--s': String(span.start / 100), '--e': String(span.end / 100)};
-    const vars: Record<string, string> = {'--hp-tone': tones[0] ?? 'var(--control-on)'};
+    const vars: Record<string, string> = {'--hp-tone': tones[0] ?? 'var(--control-on, currentColor)'};
     if (tones.length > 1) {
       vars['--tone-a'] = tones[0];
       vars['--tone-b'] = tones[1];
@@ -296,6 +296,8 @@ export class HpSlider extends LitElement {
 
   // the capture went without a release or a cancel (the rail left the document, another element took it): the slide settles where the knob is
   private readonly onLost = (e: PointerEvent): void => {
+    // a finger's implicit capture on what it touched (a knob) bubbles up here as it moves to the rail: only the rail's own loss counts
+    if (e.target !== e.currentTarget) return;
     const grab = this.grab;
     if (grab?.phase === 'sliding' && e.pointerId === grab.pointerId) this.finish(grab);
   };
