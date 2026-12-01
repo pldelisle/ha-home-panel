@@ -221,6 +221,34 @@ test.describe('the dock on the tablet', () => {
     expect(nested).toEqual([]);
   });
 
+  // Light and Off take the blur away from the pill (the content layer's tokens): Light draws the pre-blurred copy of the wallpaper under the fill, Off the solid card
+  for (const blur of ['light', 'off'] as const)
+    test.describe(`under the ${blur} blur`, () => {
+      test.use({
+        houseOpts: {
+          cfg: {...FULL_CFG, house_image: {day: '/wallpapers/house-day.svg', night: '/wallpapers/house-night.svg'}},
+          time: AFTERNOON,
+          frozen: true,
+        },
+      });
+
+      test('blurs once: the pill filters nothing, and nothing inside it does either', async ({house}) => {
+        tabletOnly();
+        await house.page.evaluate(b => localStorage.setItem('home-panel-blur', b), blur);
+        await house.page.reload();
+        await expect(house.root().locator('#app')).toHaveAttribute('data-blur', blur);
+        if (blur === 'light') await expect(house.root().locator('#app')).toHaveCSS('--hp-frost-img', /^url\("blob:/);
+        expect((await pill(house)).backdrop).toBe('none');
+        const image = await styleOf(house, '#rail', 'background-image');
+        if (blur === 'light') expect(image).toContain('blob:');
+        else expect(image).toBe('none');
+        const nested = await rail(house)
+          .locator('*')
+          .evaluateAll(els => els.filter(e => getComputedStyle(e).backdropFilter !== 'none').length);
+        expect(nested).toBe(0);
+      });
+    });
+
   test('walks sideways with the arrow keys', async ({house}) => {
     tabletOnly();
     await house.root().locator('#rail .rtab[tabindex="0"]').focus();

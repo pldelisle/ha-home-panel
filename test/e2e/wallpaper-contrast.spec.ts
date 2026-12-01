@@ -20,11 +20,13 @@ type Seen = {
   color: [number, number, number, number];
   large: boolean;
   where: string;
+  /** whether the text is inside the pane of the tab that is open (the header, the sheets and the navigation are not) */
+  inPane: boolean;
 };
 
 /** the texts of the panel that are on screen, in every shadow root, with the colour each is drawn in (the opacity above it included) */
-const collect = (house: House) =>
-  house.page.evaluate((): Seen[] => {
+const collect = (house: House, tab: string) =>
+  house.page.evaluate((tab): Seen[] => {
     const out: Seen[] = [];
     const probe = document.createElement('canvas').getContext('2d', {willReadFrequently: true})!;
     const rgba = (css: string): [number, number, number, number] => {
@@ -65,6 +67,11 @@ const collect = (house: House) =>
     // a text the phone's tab bar lies over (the page scrolls under it) is not shown: the bar's own labels are what is read there
     const underBar = (el: Element, x: number, y: number): boolean =>
       !el.closest('.rail') && !!topAt(x, y)?.closest('.rail');
+    // the pane of the open tab, through the shadow roots: the walk up from a text meets `#pane-<tab>`
+    const inPane = (el: Element | null): boolean => {
+      for (; el; el = parentOf(el)) if (el.id === `pane-${tab}`) return true;
+      return false;
+    };
     const view = {w: window.innerWidth, h: window.innerHeight};
     const walk = (root: Node): void => {
       const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -96,12 +103,49 @@ const collect = (house: House) =>
             color,
             large: size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700),
             where: `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : ''}`,
+            inPane: inPane(el),
           });
         }
       }
       for (const el of (root as ParentNode).querySelectorAll('*')) if (el.shadowRoot) walk(el.shadowRoot);
     };
     walk(document);
+    return out;
+  }, tab);
+
+/**
+ * The dock's icons that are on screen, as a non-text mark (WCAG 1.4.11): the icon is what names a button to the eye, in the colour the button gives it (the open one's blue,
+ * the others' grey). A `large` mark holds 3:1, which is the bar the measure below applies to it.
+ */
+const collectDockIcons = (house: House) =>
+  house.page.evaluate((): Seen[] => {
+    const probe = document.createElement('canvas').getContext('2d', {willReadFrequently: true})!;
+    const rgba = (css: string): [number, number, number, number] => {
+      probe.clearRect(0, 0, 1, 1);
+      probe.fillStyle = '#000';
+      probe.fillStyle = css;
+      probe.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
+    const root = document.querySelector('home-panel')!.shadowRoot!;
+    const pill = root.querySelector('#rail')!.getBoundingClientRect();
+    const out: Seen[] = [];
+    for (const button of root.querySelectorAll<HTMLElement>('#rail .rtab')) {
+      const svg = button.querySelector('svg');
+      if (!svg || !button.checkVisibility()) continue;
+      const r = svg.getBoundingClientRect();
+      // a button scrolled out of the pill is clipped, not seen
+      if (r.left < pill.left || r.right > pill.right || r.top < pill.top || r.bottom > pill.bottom) continue;
+      out.push({
+        text: `icon ${button.id}`,
+        rect: {x: r.x, y: r.y, width: r.width, height: r.height},
+        color: rgba(getComputedStyle(svg).color),
+        large: true,
+        where: `${button.id}${button.getAttribute('aria-selected') === 'true' ? ' (open)' : ''}`,
+        inPane: false,
+      });
+    }
     return out;
   });
 
@@ -188,11 +232,13 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
             await house.page.evaluate(
               () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))),
             );
-            const texts = await collect(house);
-            // the phone's Climate pane, whose room tiles are read from their buttons (aria-hidden, so exempt), measures its title and its line: the dock's
-            // buttons are icons, their names clipped to nothing, so no tab labels are counted with them as the rail's and the bar's were
-            expect(texts.length, `the ${tab} pane shows some text`).toBeGreaterThan(1);
-            const bad = await shortfalls(house, texts, await withoutText(house));
+            const texts = await collect(house, tab);
+            // the pane's own texts: the header's chip, the sheets and the navigation do not count for it (the dock's buttons are icons, their names clipped to nothing)
+            expect(texts.filter(t => t.inPane).length, `the ${tab} pane shows some text`).toBeGreaterThanOrEqual(1);
+            // the dock's icons are marks, not texts: 3:1 over what is behind them (WCAG 1.4.11), the pill's glass and the page it floats over
+            const icons = await collectDockIcons(house);
+            expect(icons.length, `the dock shows its icons over the ${tab} pane`).toBeGreaterThanOrEqual(3);
+            const bad = await shortfalls(house, [...texts, ...icons], await withoutText(house));
             if (bad.length) failing[tab] = bad;
           });
           expect(failing, 'texts under their contrast, by pane').toEqual({});

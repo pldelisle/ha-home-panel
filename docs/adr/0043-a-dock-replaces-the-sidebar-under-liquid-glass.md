@@ -13,7 +13,7 @@ ADR 0038 made the tablet's navigation a sidebar: a strip of icons that opens to 
 - **The markup and the keyboard do not change.** The dock is the same `<nav>` and tablist, drawn differently: `role="tab"`, one tab stop, arrow keys, `aria-controls`. The feature registry is not touched.
 - **Tablet and phone.** The tablet's dock shows every section the house has and scrolls sideways past eight. The phone's shows the four `phoneBar` sections and More, as its bar did.
 - **Rooms leave the navigation.** The room list of ADR 0039 moves to room cards on Home and a Rooms entry; the `room:<area_id>` route and the room pane stay as ADR 0039 decided.
-- **The `home-panel-sidebar` setting is retired.** Both of its values mean the dock; it is read once and then ignored.
+- **The `home-panel-sidebar` setting is retired.** Both of its values mean the dock; the panel neither reads nor writes it, and a value left in the browser's storage is left as it was.
 - **The page keeps clear of the dock**: panes end with the dock's height plus the safe area, and a sheet covers it.
 
 ## Consequences

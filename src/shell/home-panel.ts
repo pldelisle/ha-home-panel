@@ -807,6 +807,7 @@ export class HomePanel extends LitElement {
                 role="tab"
                 id="roomstab"
                 aria-selected=${this.room !== null}
+                aria-controls=${ifDefined(this.room !== null ? 'pane-room' : undefined)}
                 tabindex=${stopKey === 'rooms' ? 0 : -1}
                 aria-haspopup="dialog"
                 title=${t('nav.rooms')}
@@ -854,7 +855,7 @@ export class HomePanel extends LitElement {
       buttons.map(b => ({disabled: !on(b)})),
       from,
       e.key,
-      this.compact || this.docked ? 'horizontal' : 'vertical',
+      this.docked ? 'sideways' : this.compact ? 'horizontal' : 'vertical',
     );
     if (to === null) return;
     e.preventDefault();

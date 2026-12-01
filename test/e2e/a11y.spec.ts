@@ -474,7 +474,9 @@ const wiredToPanes = async (house: House) => {
   expect(pairs.length).toBeGreaterThan(3);
   for (const [tab, pane] of pairs) {
     await expect(house.root().locator(`#${pane}`)).toHaveAttribute('role', 'tabpanel');
-    await expect(house.root().locator(`#${pane}`)).toHaveAttribute('aria-labelledby', tab!);
+    // the room view is one pane for every room and is named by the room (its aria-label), so the Rooms entry names the pane and the pane keeps its own name
+    if (pane === 'pane-room') await expect(house.root().locator(`#${pane}`)).toHaveAttribute('aria-label', /\S/);
+    else await expect(house.root().locator(`#${pane}`)).toHaveAttribute('aria-labelledby', tab!);
   }
 };
 
@@ -519,6 +521,26 @@ test.describe('the section tabs keyboard pattern', () => {
       await expect(entry).toHaveAttribute('aria-selected', 'false');
     });
 
+    test('the Rooms entry names the room pane while a room shows, and no pane when none does', async ({house}) => {
+      tabletOnly();
+      const entry = house.root().locator('#rail #roomstab');
+      await expect(entry).not.toHaveAttribute('aria-controls', /./);
+      await openRoom(house, 'office');
+      await expect(entry).toHaveAttribute('aria-selected', 'true');
+      await expect(entry).toHaveAttribute('aria-controls', 'pane-room');
+      await wiredToPanes(house);
+    });
+
+    test('Up and Down are no keys of the dock: they move nothing', async ({house}) => {
+      tabletOnly();
+      const stop = house.root().locator('#rail .rtab[tabindex="0"]');
+      await stop.focus();
+      for (const key of ['ArrowDown', 'ArrowUp']) {
+        await house.page.keyboard.press(key);
+        await expect(stop).toBeFocused();
+      }
+    });
+
     test('a key with Alt, Ctrl or Cmd is left to the browser', async ({house}) => {
       tabletOnly();
       const stop = house.root().locator('#rail .rtab[tabindex="0"]');
@@ -557,6 +579,16 @@ test.describe('the section tabs keyboard pattern', () => {
       await walkTabs(house, 'ArrowDown', 'ArrowUp', 'vertical');
       await wiredToPanes(house);
       await enterSelects(house, 'lights');
+    });
+
+    test('Left and Right are no keys of the rail: they move nothing', async ({house}) => {
+      tabletOnly();
+      const stop = house.root().locator('#rail .rtab[tabindex="0"]');
+      await stop.focus();
+      for (const key of ['ArrowRight', 'ArrowLeft']) {
+        await house.page.keyboard.press(key);
+        await expect(stop).toBeFocused();
+      }
     });
 
     test('the bar on the phone: Left and Right, with More in the set', async ({house}) => {
