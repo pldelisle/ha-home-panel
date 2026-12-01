@@ -1,0 +1,12 @@
+/*
+ * <hp-todo-tiles>'s own rules: its host, a block that spans the Home pane's grid (a flex column ignores the span) and is hidden in a house with no to-do list.
+ * The rules it shares with the other devices' are in tiles.css.
+ */
+:host {
+  display: block;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+:host([hidden]) {
+  display: none;
+}

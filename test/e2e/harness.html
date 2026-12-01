@@ -161,6 +161,12 @@
           for (const {callback, msg} of subscriptions)
             if (msg.type === 'weather/subscribe_forecast' && msg.forecast_type === type) callback({forecast: entries});
         },
+        // Home Assistant pushes a to-do list's items on a `todo/item/subscribe` subscription each time they change: every live one of this list hears `items`
+        // (`{uid, summary, status, due?}`), as a service call that checked or added an item would have it do
+        todoItems(entityId, items) {
+          for (const {callback, msg} of subscriptions)
+            if (msg.type === 'todo/item/subscribe' && msg.entity_id === entityId) callback({items});
+        },
         // the `ai_task.generate_data` calls the panel made so far, as sent: what a test reads to say what the question was
         get generated() {
           return generated;

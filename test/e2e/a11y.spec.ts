@@ -319,6 +319,12 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'devices.vacuum', 'hp-vacuum-sheet hp-sheet .sheet');
     });
 
+    test('a to-do list’s sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'home');
+      await house.root().locator('hp-todo-tiles hp-device-tile[data-entity="todo.shopping_list"] button.tap').click();
+      await scanDialog(house, 'devices.todo', 'hp-todo-sheet hp-sheet .sheet');
+    });
+
     test.describe('with charging sessions', () => {
       test.use({
         houseOpts: {
