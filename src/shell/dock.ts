@@ -15,6 +15,11 @@ export type DockPage = NonNullable<PanelSystemData['pages']>[number];
 /** The saved dock, as the system data holds it. */
 export type SavedDock = NonNullable<PanelSystemData['dock']>;
 
+/** What Undo gives back after a change of the dock: the dock as it was saved before it (an empty one when none was), which saves again whole. It joins the layouts' snapshots on the edit controller's one stack. */
+export interface DockSnapshot {
+  dock: SavedDock;
+}
+
 /** One row of the dock: a section of the registry or a page of the house. */
 export type DockRow =
   {kind: 'feature'; key: FeatureKey; feature: FeatureDescriptor} | {kind: 'page'; key: string; page: DockPage};

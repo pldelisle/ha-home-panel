@@ -50,6 +50,24 @@
   cursor: pointer;
   flex: none;
 }
+/* a done toast that offers an action (Undo): the message, then the action as a text button beside it, a 44px target (the tap is the toast's whole point, and it is here for six seconds) */
+.toast .tact {
+  margin: -6px -8px -6px 12px;
+  border: 0;
+  border-radius: var(--shape-icon);
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-weight: 700;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.toast .tact:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
 /* dense glass, as the Status popup's: a confirmation fills and blurs more, and is a capsule */
 .app.gl .toast:not(.err) {
   background: var(--hp-frost-dense, var(--g-dense));
@@ -110,6 +128,13 @@
   height: 40px;
   min-height: 0;
   padding: 0 12px;
+  border-radius: var(--shape-pill);
+}
+:host([design='material']) .toast .tact {
+  color: var(--md-inverse-primary);
+  font: var(--type-label-large);
+  letter-spacing: var(--track-label-large);
+  text-decoration: none;
   border-radius: var(--shape-pill);
 }
 /* it rises on the toast's motion role (the spatial-default spring): the individual `translate` property, as `transform` already centres it */

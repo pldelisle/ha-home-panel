@@ -20,29 +20,36 @@
 }
 .morerm {
   position: absolute;
-  top: 4px;
-  left: 4px;
+  top: 0;
+  left: 0;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: var(--card);
-  color: var(--crit);
-  box-shadow:
-    0 0 0 1px var(--line),
-    var(--shadow);
+  background: none;
+  color: #fff;
   cursor: pointer;
+  touch-action: manipulation;
 }
 .morerm::before {
   content: '';
-  width: 12px;
-  height: 2px;
-  background: currentColor;
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: var(--crit-fill);
+  box-shadow:
+    0 0 0 2px var(--card),
+    var(--elevation-2);
+}
+.morerm svg {
+  position: relative;
 }
 .morerm:focus-visible {
+  outline: none;
+}
+.morerm:focus-visible::before {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
 }

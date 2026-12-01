@@ -9,6 +9,17 @@ export type PageId = 'home' | 'lights' | 'devices' | `room:${string}` | `page:${
 /** The three layouts a page can be saved for. */
 export type LayoutClass = 'phone' | 'tablet' | 'wide';
 
+/** The shape of the screen a page is drawn on: a phone's (compact) or not, and a wide one's (a monitor or a television) or not. */
+export interface ScreenShape {
+  compact: boolean;
+  wide: boolean;
+}
+
+/** The layout class of a screen: `phone` when compact (whatever `wide` says, a panel that narrow is never wide), else `wide`, else `tablet`. */
+export function layoutClass({compact, wide}: ScreenShape): LayoutClass {
+  return compact ? 'phone' : wide ? 'wide' : 'tablet';
+}
+
 /** 1 x 1, 2 x 1, 2 x 2 and every column at the height of its content. */
 export type Size = 's' | 'w' | 'l' | 'row';
 
@@ -83,9 +94,26 @@ export function keepingSaved(
   };
 }
 
-/** The saved layout for a class: its own, else for `wide` the `tablet` one, else none. `phone` never falls back. */
-export function pickSaved(byClass: SavedByClass | null | undefined, cls: LayoutClass): SavedLayout | null {
-  return byClass?.[cls] ?? (cls === 'wide' ? (byClass?.tablet ?? null) : null);
+/**
+ * The saved layout for a class: its own, else for `wide` the `tablet` one, else none. `phone` never falls back.
+ * With the wide `defaults`, the tablet layout lent to a wide screen keeps its order and what it hid, but an item that is one of the defaults takes the size the wide defaults give it (the
+ * tablet's sizes fill four columns, not six); an item that is not a default keeps the size it was saved with.
+ */
+export function pickSaved(
+  byClass: SavedByClass | null | undefined,
+  cls: LayoutClass,
+  defaults?: Item[],
+): SavedLayout | null {
+  const own = byClass?.[cls];
+  if (own) return own;
+  const tablet = cls === 'wide' ? (byClass?.tablet ?? null) : null;
+  if (!tablet || !defaults) return tablet;
+  const sizes = new Map(defaults.map(d => [d.key, d.size]));
+  const items = entries(tablet.items).map(raw => {
+    const key = (raw as {key?: unknown} | null)?.key;
+    return typeof key === 'string' && sizes.has(key) ? {...(raw as Item), size: sizes.get(key)!} : (raw as Item);
+  });
+  return {...tablet, items};
 }
 
 /**
@@ -115,6 +143,20 @@ export function move(layout: SavedLayout, key: string, beforeKey: string | null,
   const found = rest.findIndex(i => before.includes(i.key));
   const at = found < 0 ? rest.length : found;
   return {...layout, items: [...rest.slice(0, at), ...moved, ...rest.slice(at)]};
+}
+
+/** The sizes in the order a tap on the size handle goes through them. */
+const SIZE_ORDER: readonly Size[] = ['s', 'w', 'l', 'row'];
+
+/**
+ * The size a tap on the size handle gives: the next of the `allowed` sizes after `current`, in the order s, w, l, row, and the first again after the last. A `current` the kind does not allow
+ * goes to the next allowed one after it (the first, past the end); a kind with one size, or none, keeps what it has.
+ */
+export function nextSize(allowed: readonly Size[], current: Size): Size {
+  const sizes = SIZE_ORDER.filter(s => allowed.includes(s));
+  if (sizes.length === 0) return current;
+  const after = SIZE_ORDER.indexOf(current);
+  return sizes.find(s => SIZE_ORDER.indexOf(s) > after) ?? sizes[0];
 }
 
 /** The layout with `key` at another size; a key not on the page changes nothing. */

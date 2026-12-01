@@ -1,7 +1,7 @@
 # Showcase website plan
 
-2026-11-30. A plan for a static website that presents the panel, the way [glasshome.app](https://glasshome.app) presents
-GlassHome: a landing page, a live demo, and install and configuration docs. Nothing is built yet. Each phase below is its own
+2026-11-30. A plan for a static website that presents the panel, the way the reference dashboard's site presents
+itself: a landing page, a live demo, and install and configuration docs. Nothing is built yet. Each phase below is its own
 pull request.
 
 ## Summary

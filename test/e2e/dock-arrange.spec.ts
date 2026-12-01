@@ -276,6 +276,30 @@ test.describe('in edit mode', () => {
     await expect.poll(() => lastSave(house)?.value.dock?.hidden).toEqual([before[1]]);
   });
 
+  test('Undo takes back a move and a hiding of the dock, newest first, on the stack the page layouts use', async ({
+    house,
+  }) => {
+    await edit(house);
+    const undo = house.root().getByRole('button', {name: 'Undo'});
+    await expect(undo).toBeDisabled();
+    const before = await dock(house);
+    await drag(house, before[2], before[1]);
+    await expect(undo).toBeEnabled();
+    await tab(house, before[3]).locator('.dockrm').click();
+    await expect.poll(() => lastSave(house)?.value.dock?.hidden).toEqual([before[3]]);
+    await expect(undo).toBeEnabled();
+    // newest first: the hiding comes back, then the move is taken back
+    await undo.click();
+    await expect.poll(() => lastSave(house)?.value.dock?.hidden).toEqual([]);
+    expect(await dock(house)).toEqual([before[0], before[2], before[1], ...before.slice(3)]);
+    await expect(live(house)).toContainText('Change undone');
+    await expect(undo).toBeEnabled();
+    await undo.click();
+    await expect.poll(() => lastSave(house)?.value.dock?.order).toEqual([]);
+    expect(await dock(house)).toEqual(before);
+    await expect(undo).toBeDisabled();
+  });
+
   test('the dock in edit mode has no accessibility violations', async ({house}) => {
     await edit(house);
     const before = await dock(house);
@@ -359,13 +383,13 @@ test.describe('on a phone', () => {
         .locator('#morelist hp-stat-tile')
         .evaluateAll(els => els.map(el => el.getAttribute('key')));
     expect(await keys()).toEqual(['weather', 'energy', 'air', 'media', 'cams', 'auto']);
-    await house.root().getByRole('button', {name: 'Hide Air from the dock'}).click();
+    await house.root().locator('#morelist').getByRole('button', {name: 'Remove Air'}).click();
     await expect.poll(keys).toEqual(['weather', 'energy', 'media', 'cams', 'auto']);
     await expect.poll(() => lastSave(house)?.value.dock?.hidden).toEqual(['air']);
     // the bar is what it was: nothing moved into it
     expect(await dock(house)).toEqual(['home', 'lights', 'climate', 'car']);
     // Delete on a tile hides it, and focus goes to the next tile
-    await house.root().getByRole('button', {name: 'Hide Weather from the dock'}).focus();
+    await house.root().locator('#morelist').getByRole('button', {name: 'Remove Weather'}).focus();
     await house
       .root()
       .locator('#morelist .morecell[data-key="weather"] hp-stat-tile')

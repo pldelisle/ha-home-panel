@@ -2,7 +2,8 @@
 // read when its host is shown or the config changes and written through: Lights' order and links today, the scenes' order next.
 // Pattern: a Lit reactive controller over the API client (Lit, "Reactive controllers"), write-through as in Fowler's PoEAA caching notes:
 // the value changes at once and is put back if Home Assistant refuses it. The value is the same under every config, so a reply is never stale.
-// A save reads first (a stale or empty value would otherwise wipe keys this screen never saw).
+// A save reads first (a stale or empty value would otherwise wipe keys this screen never saw), and the saves go to Home Assistant one at a time, in the order they were made (one promise chain), so that
+// two quick saves never read the same fresh value and the later one never loses the earlier's keys; the value still changes at once for each.
 // Must not: toast, word or draw anything (the caller says "Couldn't save"), keep a reply that arrives after its host left, or hold a value per config.
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
 import type {PanelApi} from '../../core/api.ts';
@@ -38,6 +39,9 @@ export class SystemDataController implements ReactiveController {
   /** The generation of the config the value was read under, and whether the host was shown then: a change of either reads again. */
   private generation = -1;
   private shown = false;
+  // the saves in flight or waiting, and the chain they wait on: a save starts its fresh read when the one before it has finished, whether it was accepted or refused
+  private writing = 0;
+  private tail: Promise<void> = Promise.resolve();
   /** Each read takes a ticket; a reply whose ticket is not the latest, or that arrives after the host left, is dropped. */
   private ticket = 0;
 
@@ -63,6 +67,11 @@ export class SystemDataController implements ReactiveController {
     this.settled = false;
   }
 
+  /** A save is in flight or waiting its turn. */
+  get busy(): boolean {
+    return this.writing > 0;
+  }
+
   /**
    * Saves a patch merged into what Home Assistant has NOW: the value is shown changed at once, then a fresh read is awaited and the patch (or what `patch` makes of that fresh raw value) is merged into
    * it and written, so a value this screen never read, or read long ago, is not overwritten. A refused read or write puts the old value back and rejects with the reason, and a read that fails writes nothing.
@@ -76,7 +85,13 @@ export class SystemDataController implements ReactiveController {
     const ticket = ++this.ticket; // a read in flight is older than this write
     this.settled = true;
     this.host.requestUpdate();
+    const turn = this.tail;
+    let done!: () => void;
+    this.tail = new Promise<void>(resolve => (done = resolve));
+    this.writing++;
     try {
+      // the write before this one is finished first (a promise that is already settled is not waited for: no tick is lost to it)
+      if (this.writing > 1) await turn;
       const fresh = await deps.api.getSystemData(this.key, {stale: false});
       const next = {...fresh, ...(typeof patch === 'function' ? patch(fresh) : patch)};
       await deps.api.setSystemData(this.key, next);
@@ -90,6 +105,9 @@ export class SystemDataController implements ReactiveController {
         this.host.requestUpdate();
       }
       throw error;
+    } finally {
+      this.writing--;
+      done();
     }
   }
 

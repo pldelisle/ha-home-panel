@@ -115,9 +115,11 @@ export class MoreSheet extends LitElement {
               <button
                 type="button"
                 class="morerm"
-                aria-label=${t('arrange.dock.hide', {name: t(f.title)})}
+                aria-label=${t('arrange.remove', {name: t(f.title)})}
                 @click=${() => this.hide(f.key)}
-              ></button>
+              >
+                ${ico('minus', 14)}
+              </button>
             </div>`
           : tile;
       },
