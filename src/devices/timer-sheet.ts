@@ -1,7 +1,7 @@
 // <hp-timer-sheet>: one timer's sheet: its state, the time left counting down, and Start, Pause, Cancel and Finish, each enabled only when it would do something.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `timerSheet`, the pure view; the device layer's `DeviceAsker` runs the commands and holds the
 // asked-for state (ADR 0023). The kit's `TickController` draws it again every second while the timer runs, from the entity's `finishes_at` with the clock read
-// here and handed to the model as `now`; Reduce Motion keeps the count, which is text.
+// here and handed to the model as `now`; Reduce Motion keeps the count, which is text. The actions are glass buttons, Cancel the destructive one (spec 43).
 // It listens to its timer itself, since it is open over any tab while the pane behind it is paused, and exists only while it is open.
 // Must not: read an entity but through `readTimers`, or open or close a sheet itself.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
@@ -13,6 +13,7 @@ import sheetCss from './sheet.css?inline';
 import own from './timer-sheet.element.css?inline';
 import type {PanelStore} from '../core/store.ts';
 import {timerCommands} from '../providers/device-commands.ts';
+import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {TickController} from '../ui/controllers/tick.ts';
 import {SheetDismissEvent} from '../ui/events.ts';
@@ -38,6 +39,8 @@ export class TimerSheet extends LitElement {
 
   constructor() {
     super();
+    // the design and `glass` as host attributes, which the kit's glass buttons and the Material action block test (button.css, sheet.css)
+    new AppearanceConsumer(this);
     this.timerId = undefined;
     // no redraw while the timer does not run, or while the browser tab is hidden
     new TickController(
@@ -82,7 +85,7 @@ export class TimerSheet extends LitElement {
           a =>
             html`<button
               type="button"
-              class="btn-clear"
+              class=${a.destructive ? 'btn-destructive' : 'btn-clear'}
               data-action=${a.action}
               ?disabled=${!a.enabled}
               @click=${() => this.runner.send(COMMAND[a.action](timer.id))}

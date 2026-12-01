@@ -11,6 +11,7 @@ import askCss from './ask.css?inline';
 import sheetCss from './sheet.css?inline';
 import own from './lock-sheet.element.css?inline';
 import type {PanelStore} from '../core/store.ts';
+import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {SheetDismissEvent} from '../ui/events.ts';
 import '../ui/sheet.ts'; // defines <hp-sheet>
@@ -41,6 +42,8 @@ export class LockSheet extends LitElement {
 
   constructor() {
     super();
+    // the design and `glass` as host attributes, which the kit's glass buttons and the Material action block test (button.css, sheet.css)
+    new AppearanceConsumer(this);
     this.lockId = undefined;
   }
 
