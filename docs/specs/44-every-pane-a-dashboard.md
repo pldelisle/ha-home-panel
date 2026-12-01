@@ -65,7 +65,7 @@ Default layouts are given for the tablet (4 columns); the phone (2 columns) take
 ## Implementation Decisions
 
 - **ADR: every pane but Home is a dashboard.** Records the owner's choice (2026-12-01), that a pane's composition becomes a default layout of items, that details move to sheets, that the shell's header row folds into the bar on these panes, and what it supersedes (parts of ADR 0039, room views; the "composed panes" exclusion of spec 40).
-- **The descriptor.** A feature's descriptor gains `dashboard?: {header(env): HeaderBarView; defaultLayout(cls): LayoutItem[]}`; its `items` already list its kinds. The shell draws any feature with a `dashboard` as `<hp-header-bar>` plus `<hp-page-grid>` keyed `page:<feature>`, resolving the saved layout through `resolveLayout` as Home does; a feature without one is drawn as today until its ticket. Room views take `page:room:<area_id>`.
+- **The descriptor.** A feature's descriptor gains `dashboard?: {header(env): HeaderBarView; defaultLayout(cls): LayoutItem[]}`; its `items` already list its kinds. The shell draws any feature with a `dashboard` as `<hp-header-bar>` plus `<hp-page-grid>` keyed by the feature's own key (`climate`, `car`; `PageId` in `src/core/layout.ts` widens to them, as `lights` and `devices` already are; `page:` stays the custom pages' namespace), resolving the saved layout through `resolveLayout` as Home does; a feature without one is drawn as today until its ticket. Room views take `room:<area_id>` (spec 40's page id).
 - **Edit mode** is spec 40's: a dashboard pane is arrangeable once drawn by the grid. The bar is not an item an admin can remove or move: it is drawn above the grid.
 - **Sheets.** Every card's tap opens a sheet through the sheet host; spec 43's Controls 8 makes it grow out of the card.
 - **No new data.** Every figure and curve already exists in the providers and models; the tickets move them, they do not fetch more.
@@ -95,7 +95,7 @@ Tickets 5 to 11 are independent of one another once the tracer has landed.
 ## Testing Decisions
 
 - **Default layouts are table tests**: each pane's `defaultLayout` for the three classes, against a fixture house and an empty one (a house with no car has no Car items; with no Hilo, no Grid tile).
-- **Through the `hass` seam** in Playwright: each pane draws its bar and its items in the default order; a card's tap opens the right sheet; an admin's edit on a subject pane is saved under `page:<feature>`; Home is unchanged.
+- **Through the `hass` seam** in Playwright: each pane draws its bar and its items in the default order; a card's tap opens the right sheet; an admin's edit on a subject pane is saved under the feature's key; Home is unchanged.
 - **The existing pane specs** keep their assertions about what the household reads and the commands sent; selectors move with the markup.
 - **Accessibility**: axe on each pane; the bar is the page's `h1`; cards are regions with names.
 - **Baselines**: the owner's rule stands (visual may be red; 3.0.0 or a later release re-records).
