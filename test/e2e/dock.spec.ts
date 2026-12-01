@@ -124,7 +124,6 @@ test.describe('the dock on the tablet', () => {
     house,
   }) => {
     tabletOnly();
-    await house.setState('binary_sensor.kitchen_sink_leak', {state: 'off'}); // a wet sensor lights Security's entry (leaks.spec.ts); the others are unlit
     const fill = await resolved(house, 'background-color', 'var(--nav-sel-bg)');
     const blue = await resolved(house, 'color', 'var(--nav-sel-fg)');
     const glow = await resolved(house, 'box-shadow', 'var(--dock-glow)');

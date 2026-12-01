@@ -360,9 +360,13 @@ test.describe('French', () => {
   // it. The whole line is compared, so an English word or a colon left in it fails the test.
   test('42 the Security card on Home reads in French, with no English word and no colon', async ({house}) => {
     await house.tab('home');
-    // the test house's sink sensor is wet and its line names it (leaks.spec.ts); dry, the line is the doors' and the motion's
-    await house.setState('binary_sensor.kitchen_sink_leak', {state: 'off'});
     await expect(house.root().locator('#hsec .hh .right')).toHaveText('toutes les portes fermées · mouvement en cours');
+  });
+
+  test('42b the Security card on Home reads a wet leak sensor in French, with no colon', async ({house}) => {
+    await house.setState('binary_sensor.kitchen_sink_leak', {state: 'on'});
+    await house.tab('home');
+    await expect(house.root().locator('#hsec .hh .right')).toHaveText('Fuite d’eau · Kitchen sink leak sensor');
   });
 
   test('43 the Security pane reads in French, with no English word and no colon', async ({house}) => {

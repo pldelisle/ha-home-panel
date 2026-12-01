@@ -148,6 +148,13 @@ b.add(
   {area_id: 'office', platform: 'zha', device_id: 's2'},
   {id: 's2', area_id: 'office', name: 'Hall motion'},
 );
+b.add(
+  'sensor.hall_motion_battery',
+  80,
+  {device_class: 'battery', unit_of_measurement: '%', friendly_name: 'Hall motion battery'},
+  {area_id: 'office', platform: 'zha', device_id: 's2'},
+  {id: 's2', area_id: 'office', name: 'Hall motion'},
+);
 b.add('person.alex', 'home', {friendly_name: 'Alex Example'});
 b.add('person.sam', 'not_home', {friendly_name: 'Sam Example'});
 b.add(
@@ -412,10 +419,10 @@ b.add(
   },
   {area_id: 'kitchen', platform: 'timer'},
 );
-// two leak sensors, one wet, each with its battery (the wet one's is low: the fourth battery, with the two locks')
+// two leak sensors, both dry (the leak's spec and tests make one wet), each with its battery (the sink's is low: the fourth battery, with the two locks')
 b.add(
   'binary_sensor.kitchen_sink_leak',
-  'on',
+  'off',
   {device_class: 'moisture', friendly_name: 'Kitchen sink leak'},
   ...dev('w1', 'kitchen', 'Kitchen sink leak sensor', 'zha'),
 );

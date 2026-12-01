@@ -447,7 +447,7 @@ function roomSpec(r: Infer<typeof room>, states: ConfigStates): RoomSpec {
 }
 
 /** The percent a battery is low at: the config's `devices.battery_low` when it is a percent from 1 to 99, else the default 20 (spec 31). */
-export const DEFAULT_BATTERY_LOW = 20;
+const DEFAULT_BATTERY_LOW = 20;
 const batteryLowOf = (percent: number | undefined): number =>
   percent !== undefined && percent >= 1 && percent <= 99 ? percent : DEFAULT_BATTERY_LOW;
 

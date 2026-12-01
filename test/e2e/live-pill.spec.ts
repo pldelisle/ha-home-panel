@@ -9,11 +9,6 @@ import {pill, stopCharging, openFrontDoor, openPopup} from './live';
 
 test.use({houseOpts: {cfg: FULL_CFG}});
 
-// the test house's kitchen sink sensor is wet, which the pill says (leaks.spec.ts): here the house has nothing to check until a test makes it
-test.beforeEach(async ({house}) => {
-  await house.setState('binary_sensor.kitchen_sink_leak', {state: 'off'});
-});
-
 test('10 the status chip is a charging pill', async ({house}) => {
   await expect(pill(house)).toHaveClass(/\blap\b/);
   await expect(pill(house)).toContainText('64%');

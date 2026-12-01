@@ -18,17 +18,22 @@ const {t: en} = depsOf(fullHouse, 'en');
 const {t: fr} = depsOf(fullHouse, 'fr');
 
 describe('the test house', () => {
-  test('the kitchen sink’s sensor is wet, the utility room’s is dry', () => {
+  test('the test house’s two sensors are dry; made wet, the kitchen sink’s is the one that is', () => {
     const store = storeOf(fullHouse, FULL_CFG);
     const leaks = readLeaks(fullHouse, store.config, store.names);
     expect(leaks.map(l => [l.id, l.name, l.areaId, l.wet, l.available])).toEqual([
-      ['binary_sensor.kitchen_sink_leak', 'Kitchen sink leak sensor', 'kitchen', true, true],
+      ['binary_sensor.kitchen_sink_leak', 'Kitchen sink leak sensor', 'kitchen', false, true],
       ['binary_sensor.utility_leak', 'Utility room leak sensor', 'garage', false, true],
     ]);
     expect(leakIds(leaks)).toEqual(['binary_sensor.kitchen_sink_leak', 'binary_sensor.utility_leak']);
     expect(leaksInArea(leaks, 'garage').map(l => l.id)).toEqual(['binary_sensor.utility_leak']);
     expect(leaksInArea(leaks, 'office')).toEqual([]);
-    expect(wetLeaks(leaks).map(l => l.id)).toEqual(['binary_sensor.kitchen_sink_leak']);
+    expect(wetLeaks(leaks)).toEqual([]);
+    const wet = {...fullHouse.states['binary_sensor.kitchen_sink_leak'], state: 'on'};
+    const made = fakeHass({states: {...fullHouse.states, 'binary_sensor.kitchen_sink_leak': wet}});
+    expect(wetLeaks(readLeaks(made, store.config, store.names)).map(l => l.id)).toEqual([
+      'binary_sensor.kitchen_sink_leak',
+    ]);
   });
 
   test('a sensor that cannot be reached is neither wet nor an alert', () => {

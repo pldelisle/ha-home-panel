@@ -59,6 +59,8 @@ export interface LiveInputs {
   alarms: AlarmInputs[];
   /** The leak sensors (spec 31): one that is wet is a red item in the pill, after the alarm. */
   leaks: LeakInputs[];
+  /** The percent a battery is low at, or under (`devices.battery_low`): the sensors' batteries are a warning at it. */
+  batteryLow: number;
 }
 
 /** The alarm panels' states, found by their ids' domain without reading any other state. */
@@ -105,5 +107,6 @@ export function readLive(
     // the alarm panels' states alone: the kinds' walk would read every entity, and the pill follows only what it reads (`liveIds`)
     alarms: readAlarms({states: alarmStates(states), ...registries}, config, names),
     leaks: readLeaks({states: leakStates(states), ...registries}, config, names),
+    batteryLow: config.devices.batteryLow,
   };
 }

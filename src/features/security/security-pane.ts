@@ -106,6 +106,7 @@ export class SecurityPane extends LitElement {
       now: Date.now(),
       t: store.t,
       fmt: store.fmt,
+      batteryLow: store.config.devices.batteryLow,
     });
   }
 

@@ -40,8 +40,6 @@ export interface Check {
 export const HYDRO_QUEBEC_STALE_MS = 36 * HOUR_MS;
 /** A door open for longer than this is a warning. */
 export const DOOR_OPEN_MS = 10 * MINUTE_MS;
-/** A sensor's battery under this percent is a warning. */
-export const BATTERY_LOW_PERCENT = 15;
 
 /** An alarm panel going off: a red item per alarm, first in the pill and the popup (spec 31). A house with no alarm has no such check. */
 export const alarmTriggered: Check = {
@@ -248,11 +246,11 @@ export const sensorOffline: Check = {
 
 export const sensorBatteryLow: Check = {
   key: 'sensorBatteryLow',
-  run: ({sensors}, {t}) => {
+  run: ({sensors, batteryLow}, {t}) => {
     if (!sensors.length) return null;
     return {
       items: sensors.flatMap(sensor =>
-        sensor.battery !== null && sensor.battery < BATTERY_LOW_PERCENT
+        sensor.battery !== null && sensor.battery <= batteryLow
           ? [
               {
                 level: 'warn' as const,

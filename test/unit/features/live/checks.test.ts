@@ -5,7 +5,6 @@ import {describe, expect, test} from 'vitest';
 import {registriesOf} from '../../../../src/core/registry.ts';
 import {
   alarmTriggered,
-  BATTERY_LOW_PERCENT,
   carNotReporting,
   carUnlocked,
   CHECKS,
@@ -44,9 +43,7 @@ const french = storeOf({...fullHouse, locale: {...fullHouse.locale, language: 'f
 const frDeps: CheckDeps = {t: french.t, fmt: french.fmt, names: french.names, language: french.language};
 
 /** The test house at its clock: a car, a Wallbox, four thermostats, a front door and a hall motion sensor; no Hilo, Hydro-Québec, heat pump or warnings sensor. */
-const live: LiveInputs = readLive(fullHouse.states, registriesOf(fullHouse), store.config, store.names, NOW);
-// its kitchen sink's leak sensor is wet in the house and dry here, so the house has nothing to check: the leak has its own tests below
-const house: LiveInputs = {...live, leaks: live.leaks.map(leak => ({...leak, wet: false}))};
+const house: LiveInputs = readLive(fullHouse.states, registriesOf(fullHouse), store.config, store.names, NOW);
 const car = house.car!;
 
 const run = (check: Check, over: Partial<LiveInputs>, d = deps) => check.run({...house, ...over}, d);
@@ -149,7 +146,12 @@ describe('the Hilo gateway', () => {
 });
 
 describe('a leak sensor that is wet', () => {
-  test('the test house’s sink sensor is wet and its utility room’s dry: one red item, for the wet one', () => {
+  test('with the sink sensor made wet and the utility room’s dry: one red item, for the wet one', () => {
+    const states = {
+      ...fullHouse.states,
+      'binary_sensor.kitchen_sink_leak': {...fullHouse.states['binary_sensor.kitchen_sink_leak'], state: 'on'},
+    };
+    const live = readLive(states, registriesOf(fullHouse), store.config, store.names, NOW);
     expect(live.leaks.map(leak => [leak.id, leak.wet])).toEqual([
       ['binary_sensor.kitchen_sink_leak', true],
       ['binary_sensor.utility_leak', false],
@@ -169,7 +171,7 @@ describe('a leak sensor that is wet', () => {
         {
           ...items[0],
           title: 'Fuite d’eau : Kitchen sink leak sensor',
-          line: 'Vérifiez le détecteur et fermez l’eau si vous le pouvez.',
+          line: 'Vérifiez le détecteur et fermez l’entrée d’eau si vous le pouvez.',
         },
       ],
     });
@@ -313,15 +315,20 @@ describe('the door and motion sensors', () => {
     expect(run(sensorOffline, {sensors: []})).toBeNull();
   });
 
-  test('a battery under 15 percent is low, rounded; 15 is not', () => {
-    const at = (battery: number | null) => run(sensorBatteryLow, {sensors: [sensor({battery})]});
-    expect(at(BATTERY_LOW_PERCENT)).toEqual({items: []});
+  test('a battery at or under the house’s threshold (20 by default) is low, the raw percent compared and the rounded one shown', () => {
+    const at = (battery: number | null, batteryLow = house.batteryLow) =>
+      run(sensorBatteryLow, {sensors: [sensor({battery})], batteryLow});
+    expect(house.batteryLow).toBe(20);
+    expect(at(20.4)).toEqual({items: []});
     expect(at(null)).toEqual({items: []});
-    expect(at(14.6)).toEqual({
-      items: [
-        {level: 'warn', key: 'battery:binary_sensor.back_door', title: 'Back door battery low', line: '15% left.'},
-      ],
+    const low = (line: string) => ({
+      items: [{level: 'warn', key: 'battery:binary_sensor.back_door', title: 'Back door battery low', line}],
     });
+    expect(at(20)).toEqual(low('20% left.'));
+    expect(at(14.6)).toEqual(low('15% left.'));
+    // `devices.battery_low` moves it
+    expect(at(25, 30)).toEqual(low('25% left.'));
+    expect(at(25, 24)).toEqual({items: []});
     expect(run(sensorBatteryLow, {sensors: []})).toBeNull();
   });
 });

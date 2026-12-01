@@ -1,11 +1,16 @@
 // Leak sensors (spec 31, B11): their tiles on the Security tab and in their room (Dry, or Leak with the attention glow), and a wet one taking the
-// attention on the dock's Security entry, on Home's Security card and in the live pill, until it is dry. The test house has a wet sensor under the
-// kitchen sink and a dry one in the utility room. Read back: the screen, and that a tap on a tile sends nothing.
+// attention on the dock's Security entry, on Home's Security card and in the live pill, until it is dry. The test house has two dry sensors (under the kitchen
+// sink and in the utility room): each test here makes the sink's wet. Read back: the screen, and that a tap on a tile sends nothing.
 import {test, expect, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {openRoom} from './rooms-nav';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
+
+// the test house is dry: the sink's sensor is wet from the start
+test.beforeEach(async ({house}) => {
+  await house.setState(WET, {state: 'on'});
+});
 
 const WET = 'binary_sensor.kitchen_sink_leak';
 const DRY = 'binary_sensor.utility_leak';
@@ -38,7 +43,7 @@ test('a wet sensor lights the dock’s Security entry, the live pill and Home’
   await house.page.keyboard.press('Escape');
   const card = house.root().locator('#pane-home hp-security-card');
   await expect(card.locator('.seccard.wet')).toHaveCount(1);
-  await expect(card.locator('.hh .right')).toHaveText('Leak: Kitchen sink leak sensor');
+  await expect(card.locator('.hh .right')).toHaveText('Water leak · Kitchen sink leak sensor');
 
   await house.setState(WET, {state: 'off'});
   await expect(entry).not.toHaveAttribute('data-alert');
@@ -48,7 +53,7 @@ test('a wet sensor lights the dock’s Security entry, the live pill and Home’
 
   await house.setState(DRY, {state: 'on'});
   await expect(entry).toHaveAttribute('aria-label', 'Security, Water leak');
-  await expect(card.locator('.hh .right')).toHaveText('Leak: Utility room leak sensor');
+  await expect(card.locator('.hh .right')).toHaveText('Water leak · Utility room leak sensor');
 });
 
 test('Home says the leak on a phone too, and the room shows its sensor in its Security part', async ({house}) => {

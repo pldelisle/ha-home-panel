@@ -23,9 +23,8 @@ const en = depsOf('en');
 const fr = depsOf('fr');
 
 const store = storeOf(fullHouse, FULL_CFG);
-const live: LiveInputs = readLive(fullHouse.states, registriesOf(fullHouse), store.config, store.names, NOW);
-/** The test house: the car charging, nothing to check (its kitchen sink's leak sensor, wet in the house, is dry here: the leak has its own test). */
-const house: LiveInputs = {...live, leaks: live.leaks.map(leak => ({...leak, wet: false}))};
+/** The test house: the car charging, nothing to check. */
+const house: LiveInputs = readLive(fullHouse.states, registriesOf(fullHouse), store.config, store.names, NOW);
 const idle: LiveInputs = {...house, car: {...house.car!, charging: false}};
 const problem: LiveInputs = {...idle, wallbox: {...idle.wallbox, status: null}};
 const crit: LiveInputs = {

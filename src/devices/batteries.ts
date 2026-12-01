@@ -1,6 +1,6 @@
 // The house's batteries (spec 31, ticket B11): what the entity-kinds provider counts, which are low, and what the one house tile and its list say.
 // Pattern: inputs read by a provider (ADR 0025) and pure view functions over them (ADR 0044), table-tested in Node. A battery is a `sensor` of class
-// `battery` (a percent) or a `binary_sensor` of class `battery` (on means low). Low is `devices.battery_low` percent or less (20 by default).
+// `battery` (a percent) or a `binary_sensor` of class `battery` (on means low). Low is `devices.battery_low` percent or less (20 by default), compared before rounding; a door's or motion sensor's battery counts too.
 // There is one tile for the house, drawn only while at least one battery is low: it says how many and names the lowest; a tap opens the list of
 // every battery, lowest first. Nothing is sent: there is no command.
 // Must not: send a command, read the clock or the DOM, or give a tile when no battery is low.
@@ -10,6 +10,7 @@ import type {Translate} from '../core/i18n/messages.ts';
 import type {Names} from '../core/i18n/names.ts';
 import {registriesOf} from '../core/registry.ts';
 import {isAvailable, numberOf} from '../core/states.ts';
+import {doorMotionSensors} from '../providers/door-motion.ts';
 import {entityKinds} from '../providers/entity-kinds.ts';
 import type {TileModel} from '../ui/device-tile-view.ts';
 
@@ -25,26 +26,36 @@ export interface BatteryInputs {
   available: boolean;
 }
 
-/** The batteries that count (entity-kinds), with their names and whether each is low at the config's threshold. */
+/** The batteries that count (entity-kinds) and those of the door and motion sensors (Security reads those, so entity-kinds leaves them out), with their names and whether each is low at the config's threshold. */
 export function readBatteries(
   hass: Pick<PanelHass, 'states' | 'entities' | 'devices' | 'areas'>,
   config: ResolvedConfig,
   names: Names,
 ): BatteryInputs[] {
   const {states} = hass;
-  return entityKinds(states, registriesOf(hass), config).battery.map(({id, areaId, nameOwner}) => {
-    const available = isAvailable(states[id]);
+  const registries = registriesOf(hass);
+  const read = (id: string, areaId: string | null, name: string): BatteryInputs => {
     const percent = id.startsWith('sensor.') ? numberOf(states, id) : null;
-    const level = percent === null ? null : Math.round(percent);
     return {
       id,
-      name: names.name(nameOwner),
+      name,
       areaId,
-      level,
-      low: level === null ? states[id].state === 'on' : level <= config.devices.batteryLow,
-      available,
+      level: percent === null ? null : Math.round(percent),
+      // the raw percent is compared, the rounded one is only shown
+      low: percent === null ? states[id].state === 'on' : percent <= config.devices.batteryLow,
+      available: isAvailable(states[id]),
     };
-  });
+  };
+  const counted = entityKinds(states, registries, config).battery.map(({id, areaId, nameOwner}) =>
+    read(id, areaId, names.name(nameOwner)),
+  );
+  const seen = new Set(counted.map(battery => battery.id));
+  const ofSensors = doorMotionSensors(states, registries, names).flatMap(sensor =>
+    sensor.batteryId && states[sensor.batteryId] && !seen.has(sensor.batteryId) && seen.add(sensor.batteryId)
+      ? [read(sensor.batteryId, sensor.areaId, sensor.name)]
+      : [],
+  );
+  return [...counted, ...ofSensors];
 }
 
 /** The ids the batteries read: each battery. */

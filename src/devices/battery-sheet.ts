@@ -28,7 +28,7 @@ export class BatterySheet extends LitElement {
     return html`<hp-sheet
       .open=${true}
       .icon=${'bolt'}
-      .color=${'var(--m-blue)'}
+      .color=${'var(--t-warn)'}
       .heading=${view.heading}
       .closeLabel=${t('devices.close')}
       @sheet-close=${this.dismiss}

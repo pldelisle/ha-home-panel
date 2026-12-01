@@ -71,6 +71,7 @@ export class SecurityCard extends LitElement {
       now: Date.now(),
       t: store.t,
       fmt: store.fmt,
+      batteryLow: store.config.devices.batteryLow,
     });
     this.view = home;
     this.wet = wetLeaks(readLeaks(hass, store.config, store.names)).map(leak => leak.name);

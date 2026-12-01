@@ -278,11 +278,6 @@ describe('the Security descriptor', () => {
   // spec 31: an alarm going off, or a leak sensor that is wet, makes the Security entry glow and say it
   test('says the alarm is going off, and nothing while it is not or before the house has been heard', () => {
     const house = fakeHass.fromHouse(full);
-    // the test house's kitchen sink sensor is wet: dried, the house is quiet
-    house.states['binary_sensor.kitchen_sink_leak'] = {
-      ...house.states['binary_sensor.kitchen_sink_leak'],
-      state: 'off',
-    };
     expect(securityFeature.alert?.(env(house))).toBeNull();
     house.states['alarm_control_panel.house_alarm'] = {
       ...house.states['alarm_control_panel.house_alarm'],
@@ -294,6 +289,10 @@ describe('the Security descriptor', () => {
 
   test('says a leak while a sensor is wet, and the alarm first when both', () => {
     const house = fakeHass.fromHouse(full);
+    house.states['binary_sensor.kitchen_sink_leak'] = {
+      ...house.states['binary_sensor.kitchen_sink_leak'],
+      state: 'on',
+    };
     expect(securityFeature.alert?.(env(house))).toBe('Water leak');
     house.states['alarm_control_panel.house_alarm'] = {
       ...house.states['alarm_control_panel.house_alarm'],

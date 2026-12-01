@@ -29,7 +29,7 @@ const {t: en} = depsOf(fullHouse, 'en');
 const {t: fr} = depsOf(fullHouse, 'fr');
 
 describe('the test house', () => {
-  test('four batteries, one low: the kitchen sink’s leak sensor at 12 %', () => {
+  test('five batteries, one low: the kitchen sink’s leak sensor at 12%', () => {
     const store = storeOf(fullHouse, FULL_CFG);
     const batteries = readBatteries(fullHouse, store.config, store.names);
     expect(batteries.map(b => [b.id, b.name, b.level, b.low])).toEqual([
@@ -37,8 +37,10 @@ describe('the test house', () => {
       ['sensor.back_door_lock_battery', 'Back door lock', 64, false],
       ['sensor.kitchen_sink_leak_battery', 'Kitchen sink leak sensor', 12, true],
       ['sensor.utility_leak_battery', 'Utility room leak sensor', 97, false],
+      ['sensor.hall_motion_battery', 'Hall motion', 80, false],
     ]);
-    expect(batteryIds(batteries)).toHaveLength(4);
+    expect(batteries.at(-1)?.areaId).toBe('office');
+    expect(batteryIds(batteries)).toHaveLength(5);
     expect(lowBatteries(batteries).map(b => b.id)).toEqual(['sensor.kitchen_sink_leak_battery']);
   });
 
@@ -48,7 +50,7 @@ describe('the test house', () => {
     expect(batteryTile(batteries, en)).toMatchObject({
       kind: '1 battery low',
       name: 'Kitchen sink leak sensor',
-      state: '12 %',
+      state: '12%',
       tone: 'warn',
       attention: true,
       acts: true,
@@ -61,14 +63,15 @@ describe('the test house', () => {
       hint: 'Ouvre la liste',
     });
     const sheet = batterySheet(batteries, en);
-    expect([sheet.heading, sheet.sub]).toEqual(['Low batteries', '4 batteries, lowest first']);
+    expect([sheet.heading, sheet.sub]).toEqual(['Batteries', '5 batteries, lowest first']);
     expect(sheet.rows.map(r => [r.name, r.figure, r.low])).toEqual([
-      ['Kitchen sink leak sensor', '12 %', true],
-      ['Back door lock', '64 %', false],
-      ['Front door lock', '85 %', false],
-      ['Utility room leak sensor', '97 %', false],
+      ['Kitchen sink leak sensor', '12%', true],
+      ['Back door lock', '64%', false],
+      ['Hall motion', '80%', false],
+      ['Front door lock', '85%', false],
+      ['Utility room leak sensor', '97%', false],
     ]);
-    expect(batterySheet(batteries, fr).sub).toBe('4 piles, de la plus faible à la plus forte');
+    expect(batterySheet(batteries, fr).sub).toBe('5 piles, de la plus faible à la plus forte');
   });
 
   test('`devices.battery_low` moves the threshold, and a value out of range is the default', () => {
@@ -93,6 +96,17 @@ describe('what a battery is', () => {
     return readBatteries(hass, store.config, store.names);
   };
 
+  test('low is the raw percent at or under the threshold; the rounded one is only shown', () => {
+    const [at, over, under] = house({
+      'sensor.a': ['20', {device_class: 'battery', friendly_name: 'A'}],
+      'sensor.b': ['20.4', {device_class: 'battery', friendly_name: 'B'}],
+      'sensor.c': ['19.6', {device_class: 'battery', friendly_name: 'C'}],
+    });
+    expect([at.low, at.level]).toEqual([true, 20]);
+    expect([over.low, over.level]).toEqual([false, 20]);
+    expect([under.low, under.level]).toEqual([true, 20]);
+  });
+
   test('a binary sensor of class battery is low when on; one that cannot be read is neither low nor ranked among the others', () => {
     const batteries = house({
       'binary_sensor.a': ['on', {device_class: 'battery', friendly_name: 'A'}],
@@ -111,18 +125,18 @@ describe('what a battery is', () => {
     expect(lowBatteries(batteries).map(b => b.name)).toEqual(['A', 'D']);
     expect(batteryTile(batteries, en)).toMatchObject({kind: '2 batteries low', name: 'A', state: 'Low'});
     expect(batteryTile(batteries, fr)).toMatchObject({kind: '2 piles faibles', name: 'A', state: 'Faible'});
-    expect(batterySheet(batteries, en).rows.map(r => r.figure)).toEqual(['Low', '10 %', 'Normal', 'Unavailable']);
+    expect(batterySheet(batteries, en).rows.map(r => r.figure)).toEqual(['Low', '10%', 'Normal', 'Unavailable']);
     expect(batterySheet(batteries, fr).rows.map(r => r.figure)).toEqual(['Faible', '10 %', 'Normale', 'Indisponible']);
   });
 
   test('no battery low: no tile', () => {
     expect(batteryTile([], en)).toBeNull();
     expect(batteryTile([batteryOf('a', 21), batteryOf('b', null)], en)).toBeNull();
-    expect(batteryTile([batteryOf('a', 20)], en)).toMatchObject({name: 'a', state: '20 %'});
+    expect(batteryTile([batteryOf('a', 20)], en)).toMatchObject({name: 'a', state: '20%'});
   });
 
   test('the figure of each state, in both languages', () => {
-    expect(figure(batteryOf('a', 40), en)).toBe('40 %');
+    expect(figure(batteryOf('a', 40), en)).toBe('40%');
     expect(figure(batteryOf('a', null, {low: true}), fr)).toBe('Faible');
     expect(figure(batteryOf('a', null, {available: false}), fr)).toBe('Indisponible');
   });
