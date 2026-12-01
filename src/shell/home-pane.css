@@ -342,3 +342,15 @@ hp-home-pane {
 .app:not(.dk).editing .pane-home {
   padding-bottom: 96px;
 }
+/* Sizes and the menu (spec 40, ticket C7): the item controls are one overlay over the whole grid, in the grid's own box, which the grid's `::slotted` rules would otherwise size as an item; it takes no
+   pointer itself (the items under it stay draggable), and stands above the wobbling items, which each make a stacking context, and below the one in the hand (it steps aside while an item is lifted) */
+#hhome {
+  position: relative;
+}
+#hhome > hp-item-controls {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  z-index: 6;
+  pointer-events: none;
+}

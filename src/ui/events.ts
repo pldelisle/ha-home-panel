@@ -66,8 +66,20 @@ export class EmptyEvent extends CustomEvent<EmptyDetail> {
   }
 }
 
+/** What a press on an item's controls asks for: a tap on the size handle (`resize`, no size: the next one), a size chosen in its menu (`resize` with it), a move one place, or its removal. */
+export class ItemControlEvent extends CustomEvent<{
+  key: string;
+  action: 'resize' | 'earlier' | 'later' | 'remove';
+  size?: string;
+}> {
+  constructor(key: string, action: 'resize' | 'earlier' | 'later' | 'remove', size?: string) {
+    super('item-control', {bubbles: true, composed: true, detail: {key, action, size}});
+  }
+}
+
 declare global {
   interface HTMLElementEventMap {
+    'item-control': ItemControlEvent;
     'sheet-request': SheetRequestEvent;
     'sheet-dismiss': SheetDismissEvent;
     'tab-select': TabSelectEvent;

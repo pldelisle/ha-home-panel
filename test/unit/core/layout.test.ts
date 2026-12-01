@@ -4,6 +4,7 @@ import {
   add,
   materialise,
   move,
+  nextSize,
   pickSaved,
   remove,
   resize,
@@ -162,5 +163,41 @@ describe('a linked pair moves as one', () => {
     const l: SavedLayout = {items: [item('c', 'w'), item('a'), item('b')], hidden: []};
     expect(move(l, 'a', 'c', units).items).toEqual([item('a'), item('c', 'w'), item('b')]);
     expect(move(l, 'b', null, units).items).toEqual([item('a'), item('c', 'w'), item('b')]);
+  });
+});
+
+describe('nextSize', () => {
+  test('goes to the next allowed size in the order s, w, l, row', () => {
+    expect(nextSize(['s', 'w', 'l', 'row'], 's')).toBe('w');
+    expect(nextSize(['s', 'w', 'l', 'row'], 'w')).toBe('l');
+    expect(nextSize(['s', 'w', 'l', 'row'], 'l')).toBe('row');
+  });
+
+  test('passes over a size the kind does not allow', () => {
+    expect(nextSize(['s', 'w'], 's')).toBe('w');
+    expect(nextSize(['w', 'row'], 'w')).toBe('row');
+    expect(nextSize(['l', 'row'], 'l')).toBe('row');
+  });
+
+  test('wraps from the last allowed size to the first', () => {
+    expect(nextSize(['s', 'w'], 'w')).toBe('s');
+    expect(nextSize(['w', 'l'], 'l')).toBe('w');
+    expect(nextSize(['s', 'w', 'l', 'row'], 'row')).toBe('s');
+  });
+
+  test('reads the allowed sizes in the canonical order whatever order the kind lists them', () => {
+    expect(nextSize(['row', 'w', 's'], 's')).toBe('w');
+    expect(nextSize(['row', 'w', 's'], 'row')).toBe('s');
+  });
+
+  test('a size the kind no longer allows goes to the next one allowed after it, else the first', () => {
+    expect(nextSize(['s', 'l'], 'w')).toBe('l');
+    expect(nextSize(['s', 'w'], 'row')).toBe('s');
+  });
+
+  test('a kind with one size, or none, keeps what it has', () => {
+    expect(nextSize(['row'], 'row')).toBe('row');
+    expect(nextSize(['row'], 's')).toBe('row');
+    expect(nextSize([], 'w')).toBe('w');
   });
 });
