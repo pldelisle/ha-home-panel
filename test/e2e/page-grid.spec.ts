@@ -117,7 +117,7 @@ test('toggling plain at runtime takes back only the roles the grid set', async (
   const kit = await openGridKit(house);
   const g = extra(kit, 'odd');
   await g.evaluate(el => {
-    el.children[0]!.setAttribute('role', 'group'); // the owner's own
+    el.children[0].setAttribute('role', 'group'); // the owner's own
   });
   await g.evaluate(el => ((el as HTMLElement & {plain: boolean}).plain = true));
   await expect(g).not.toHaveAttribute('role', /./);

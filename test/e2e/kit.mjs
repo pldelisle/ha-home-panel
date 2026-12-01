@@ -351,7 +351,10 @@ export async function mountGridKit(panel) {
     const box = gridBox([key, size]);
     // the aspect ratio is the child's own, from its own shadow root's `:host`, as <hp-device-tile>'s is
     if (extra) {
-      box.attachShadow({mode: 'open'}).innerHTML = `<style>:host { display: block; ${extra} }</style><slot></slot>`;
+      const root = box.attachShadow({mode: 'open'});
+      const rule = document.createElement('style');
+      rule.textContent = `:host { display: block; ${extra} }`;
+      root.append(rule, document.createElement('slot'));
     }
     if (key.startsWith('fit')) {
       box.dataset.fit = '';
