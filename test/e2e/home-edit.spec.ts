@@ -628,6 +628,7 @@ test.describe('sizes and the menu', () => {
     await menuButton(house, 'card:people').focus();
     await house.page.keyboard.press('ArrowDown');
     await expect(list).toBeVisible();
+    await expect(list.locator(':focus')).toHaveCount(1);
     await house.page.keyboard.press('End');
     await expect(list.getByRole('menuitemradio', {name: 'Full row'})).toBeFocused();
     await house.page.keyboard.press('Home');
