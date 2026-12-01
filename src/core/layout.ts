@@ -145,6 +145,20 @@ export function move(layout: SavedLayout, key: string, beforeKey: string | null,
   return {...layout, items: [...rest.slice(0, at), ...moved, ...rest.slice(at)]};
 }
 
+/** The sizes in the order a tap on the size handle goes through them. */
+const SIZE_ORDER: readonly Size[] = ['s', 'w', 'l', 'row'];
+
+/**
+ * The size a tap on the size handle gives: the next of the `allowed` sizes after `current`, in the order s, w, l, row, and the first again after the last. A `current` the kind does not allow
+ * goes to the next allowed one after it (the first, past the end); a kind with one size, or none, keeps what it has.
+ */
+export function nextSize(allowed: readonly Size[], current: Size): Size {
+  const sizes = SIZE_ORDER.filter(s => allowed.includes(s));
+  if (sizes.length === 0) return current;
+  const after = SIZE_ORDER.indexOf(current);
+  return sizes.find(s => SIZE_ORDER.indexOf(s) > after) ?? sizes[0];
+}
+
 /** The layout with `key` at another size; a key not on the page changes nothing. */
 export function resize(layout: SavedLayout, key: string, size: Size): SavedLayout {
   return {...layout, items: layout.items.map(i => (i.key === key ? {...i, size} : i))};
