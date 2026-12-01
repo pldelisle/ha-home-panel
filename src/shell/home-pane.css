@@ -126,6 +126,14 @@ hp-home-pane {
 .hscenes[hidden] {
   display: none;
 }
+/* the sensors pinned to Home (spec 31, B14): a row of device tiles across both columns, after the scenes; a phone's column takes it in the order the markup has it */
+.hpins {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.hpins[hidden] {
+  display: none;
+}
 /* The Rooms section (spec 30 ticket A6): under the scenes row, across both columns, one room card for each room; the grid is the pane's and `<hp-room-cards>`
    draws its cards straight into it */
 .hrc {

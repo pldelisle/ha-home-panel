@@ -4,6 +4,7 @@ import {
   devicesAreas,
   devicesCovers,
   devicesFans,
+  devicesPins,
   devicesSwitches,
   devicesVacuums,
   roomCovers,
@@ -11,7 +12,7 @@ import {
   roomSwitches,
   roomVacuums,
 } from '../../../../src/features/devices/inputs.ts';
-import {FULL_CFG} from '../../../e2e/houses.ts';
+import {FULL_CFG, PINS_CFG} from '../../../e2e/houses.ts';
 import {fullHouse, storeOf} from '../media/support.ts';
 
 describe('the Devices subject’s covers', () => {
@@ -44,7 +45,32 @@ describe('the Devices subject’s covers', () => {
       devicesSwitches(unheard),
       devicesFans(unheard),
       devicesVacuums(unheard),
+      devicesPins(unheard),
       devicesAreas(unheard),
-    ]).toEqual([[], [], [], [], []]);
+    ]).toEqual([[], [], [], [], [], []]);
+  });
+});
+
+describe('the Devices subject’s pinned sensors', () => {
+  const store = storeOf(fullHouse, PINS_CFG);
+
+  test('every pin with its room, and the office, which has pins and devices, listed once', () => {
+    expect(devicesPins(store).map(p => [p.id, p.areaId])).toEqual([
+      ['sensor.house_power', null],
+      ['sensor.charger_status', null],
+      ['sensor.water_heater_temperature', 'office'],
+      ['sensor.fordpass_test_elvehplug', 'office'],
+    ]);
+    expect(devicesAreas(store)).toEqual(['living_room', 'bedroom', 'kitchen', 'office']);
+  });
+
+  test('a pin in a room nothing else has tiles in makes it a room of the subject', () => {
+    const garage = storeOf(fullHouse, {...FULL_CFG, pins: [{entity: 'sensor.house_power', room: 'garage'}]});
+    expect(devicesAreas(garage)).toEqual(['living_room', 'bedroom', 'kitchen', 'office', 'garage']);
+  });
+
+  test('a pin in a room the house does not have makes no room: it is Home’s', () => {
+    const nowhere = storeOf(fullHouse, {...FULL_CFG, pins: [{entity: 'sensor.house_power', room: 'nowhere'}]});
+    expect(devicesAreas(nowhere)).toEqual(['living_room', 'bedroom', 'kitchen', 'office']);
   });
 });

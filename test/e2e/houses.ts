@@ -36,6 +36,18 @@ export const LINK_CFG = {
   ],
 };
 
+// the full test house with four pinned sensors (spec 31, B14): a power reading with statistics and the charger's status, which is text, on Home;
+// the water heater's temperature with statistics and the car's plug, which is text, in the office
+export const PINS_CFG = {
+  ...FULL_CFG,
+  pins: [
+    {entity: 'sensor.house_power', name: 'Grid'},
+    {entity: 'sensor.charger_status'},
+    {entity: 'sensor.water_heater_temperature', room: 'office', name: 'Tank'},
+    {entity: 'sensor.fordpass_test_elvehplug', room: 'office', name: 'Plug', icon: 'bolt'},
+  ],
+};
+
 // the tabs each screen shows; a tab hidden on purpose (no car, say) is skipped by the tests
 export const TABLET_TABS = ['home', 'lights', 'climate', 'weather', 'car', 'energy', 'air', 'media', 'cams', 'auto'];
 export const PHONE_TABS = ['home', 'lights', 'climate', 'car'];

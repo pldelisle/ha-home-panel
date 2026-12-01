@@ -206,6 +206,7 @@ export const en = {
   'config.missingKey': '{path}: {missing} is required.',
   'config.askCheatSheetNotHttps': '{path}: {got} is not an https address. It starts with https://.',
   'config.askNotAiTask': '{path}: {got} is not an AI Task entity. Its id starts with ai_task.',
+  'config.pinNotSensor': '{path}: {got} is not a sensor. The id of a pinned sensor starts with sensor.',
   // what the Ask block's check says about the house (src/features/ask/checks.ts): the entity is not in the house, an excluded id is not, the catalog was cut
   'config.askMissingEntity': '{path}: {entity} is not in this house, so the Ask sheet stays off.',
   'config.askUnknownExclude': '{path}: {entity} is not in this house, so excluding it does nothing.',
@@ -1734,6 +1735,11 @@ export const en = {
   'devices.vacuum.action.returnHome': 'Return to the dock',
   'devices.vacuum.action.locate': 'Locate',
   'devices.vacuum.fanSpeed': 'Suction',
+  'devices.pin.heading': 'Pinned sensors',
+  'devices.pin.kind': 'Sensor',
+  'devices.pin.value': '{value} {unit}',
+  'devices.pin.valueTight': '{value}{unit}',
+  'devices.pin.spark': 'Last 24 hours',
 } as const;
 
 /** Every message key; a key exists when it is written in `en`. */
