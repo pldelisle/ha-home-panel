@@ -26,7 +26,7 @@
   max-width: 30%;
   font-family: var(--f-num);
   font-weight: 800;
-  font-size: calc(16px * var(--tx));
+  font-size: calc(16px * var(--tx, 1));
   line-height: 1.2;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -62,7 +62,7 @@
   color: var(--fg);
   font: inherit;
   font-weight: 700;
-  font-size: calc(14px * var(--tx));
+  font-size: calc(14px * var(--tx, 1));
   white-space: nowrap;
   cursor: pointer;
 }

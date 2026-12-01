@@ -4,7 +4,8 @@
  *
  * It is a size container: every size is a number of `cqmin` with a pixel floor, and it gives up what does not fit, in this order as it shrinks: the chips under 230 px of height, the picture
  * under 180 px of width, the sub-line under 130 px of height, the name under 150 px of height. A `row` card has no height from the grid, so it takes one from the grid's width.
- * A photograph is under a scrim (the page's background colour, strongest where the text is) and the text keeps to the left 62 % of the card: it is never directly on the photograph.
+ * A photograph is under a scrim (the page's background colour, 86 % or more of it where the text is) and the text keeps to the left 62 % of the card in the text colour: it is never
+ * directly on the photograph, and it keeps 4.5:1 over any photograph. Sizes read the tile's tokens with their values as fallbacks, so a bare card outside `.app` keeps its shape.
  * The surface is the glass recipe's (`class="hp-glass"` on `.hr-card`) with the tone's 135 degree wash; Material draws a tonal container, no wash, no rim, no blur.
  */
 :host {
@@ -16,9 +17,10 @@
   border-radius: var(--shape-card);
 }
 :host([data-size='row']) {
-  /* a `row` has no height from the grid and a size container has no content height, so it is given one from the grid's width. `!important` because the grid's own rule
-     (`height: auto` on a `row`) comes from outside this root and would win, and the units in a size container read its height. */
-  height: max(200px, 24cqw) !important;
+  /* a `row` is as tall as its content in the grid (`height: auto`, page-grid.element.css) and a size container has no content height, so it names one: an intrinsic
+     height from the grid's width (`cqw` reads the grid, the nearest container above the host) that `height: auto` takes. Not `height`: the grid's `::slotted` rule
+     would win over this root's own (CSS Scoping, the outer tree's normal rules first). */
+  contain-intrinsic-block-size: max(200px, 24cqw);
 }
 .hr-card {
   position: absolute;
@@ -26,8 +28,8 @@
   overflow: hidden;
   display: grid;
   grid-template-rows: auto 1fr auto;
-  row-gap: calc(var(--tile-pad) * 0.6cqmin);
-  padding: max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin));
+  row-gap: calc(var(--tile-pad, 6.5) * 0.6cqmin);
+  padding: max(var(--tile-pad-min, 10px), calc(var(--tile-pad, 6.5) * 1cqmin));
   border-radius: inherit;
   color: var(--fg);
   font-family: var(--f-body);
@@ -40,14 +42,14 @@
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: calc(var(--tile-pad) * 0.8cqmin);
+  gap: calc(var(--tile-pad, 6.5) * 0.8cqmin);
   min-width: 0;
 }
 .badge {
   flex: none;
   display: grid;
   place-items: center;
-  width: max(var(--tile-badge-min), calc(var(--tile-badge) * 0.6cqmin));
+  width: max(var(--tile-badge-min, 36px), calc(var(--tile-badge, 21) * 0.6cqmin));
   aspect-ratio: 1;
   border-radius: var(--shape-tile-badge);
   background: color-mix(in srgb, var(--tone) 22%, transparent);
@@ -60,8 +62,8 @@
 .name {
   font-weight: 800;
   font-size: min(
-    max(calc(var(--tile-name-min) * var(--tx)), calc(var(--tile-name) * 1cqmin * var(--tx))),
-    calc(20px * var(--tx))
+    max(calc(var(--tile-name-min, 13px) * var(--tx, 1)), calc(var(--tile-name, 7.5) * 1cqmin * var(--tx, 1))),
+    calc(20px * var(--tx, 1))
   );
   line-height: 1.2;
   overflow: hidden;
@@ -76,12 +78,15 @@
   max-width: 62%;
   display: flex;
   flex-direction: column;
-  gap: calc(var(--tile-pad) * 0.4cqmin);
+  gap: calc(var(--tile-pad, 6.5) * 0.4cqmin);
 }
 .fig {
   font-family: var(--f-num);
   font-weight: 800;
-  font-size: max(calc(var(--tile-state-min) * 1.4 * var(--tx)), calc(var(--tile-state) * 2.2cqmin * var(--tx)));
+  font-size: max(
+    calc(var(--tile-state-min, 22px) * 1.4 * var(--tx, 1)),
+    calc(var(--tile-state, 15) * 2.2cqmin * var(--tx, 1))
+  );
   line-height: 1;
   letter-spacing: -0.04em;
 }
@@ -95,7 +100,10 @@
 .sub {
   color: var(--fg2);
   font-weight: 600;
-  font-size: min(max(calc(12px * var(--tx)), calc(var(--tile-kind) * 1.15cqmin * var(--tx))), calc(16px * var(--tx)));
+  font-size: min(
+    max(calc(12px * var(--tx, 1)), calc(var(--tile-kind, 5.75) * 1.15cqmin * var(--tx, 1))),
+    calc(16px * var(--tx, 1))
+  );
   line-height: 1.3;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -112,9 +120,9 @@
 .obj {
   position: absolute;
   z-index: 0;
-  right: max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin));
-  bottom: max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin));
-  width: calc(var(--tile-object) * 1.5cqmin);
+  right: max(var(--tile-pad-min, 10px), calc(var(--tile-pad, 6.5) * 1cqmin));
+  bottom: max(var(--tile-pad-min, 10px), calc(var(--tile-pad, 6.5) * 1cqmin));
+  width: calc(var(--tile-object, 36) * 1.5cqmin);
   max-width: 45%;
   aspect-ratio: 1;
   pointer-events: none;
@@ -186,12 +194,22 @@
   inset: 0;
   z-index: 0;
   pointer-events: none;
+  /* 86 % or more of the page's colour over the text's column (to 62 %): the text colour keeps 4.5:1 over it whatever the photograph is, black under a light
+     theme (5.2:1) or white under a dark one (8.6:1); then it opens to the photograph */
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--bg) 94%, transparent) 0%,
-    color-mix(in srgb, var(--bg) 88%, transparent) 55%,
+    color-mix(in srgb, var(--bg) 96%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 86%, transparent) 62%,
     color-mix(in srgb, var(--bg) 30%, transparent) 100%
   );
+}
+/* the secondary text colour needs the page's colour opaque for 4.5:1, so over a photograph the sub-line and the unit take the text colour */
+.has-photo .sub,
+.has-photo .fig small {
+  color: var(--fg);
+}
+.has-photo .hr-head {
+  max-width: 62%;
 }
 /* with an object at the right the text keeps clear of it: the picture takes up to 45 % of the width, a photograph is a backdrop and the text may run to 62 % */
 .hr-card:not(.has-photo) .main,

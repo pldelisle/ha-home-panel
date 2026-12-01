@@ -1,4 +1,4 @@
-// The drawn objects of a hero card, fetched once: the same lazy chunk the device tile draws from (ADR 0041), asked for the first time a card has a picture to draw.
+// The drawn objects of the device tile and the hero card, fetched once: one lazy chunk (ADR 0041), asked for the first time an element has an object to draw.
 // Pattern: a memoised dynamic import (MDN, import()) behind a small function, so the shell's bundle knows the names (object-keys.ts) and not the drawings.
 // Must not: hold a drawing of its own, draw anything, or keep a failed fetch (the next update asks again).
 import type {ObjectKey} from './object-keys.ts';

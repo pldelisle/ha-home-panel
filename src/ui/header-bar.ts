@@ -1,6 +1,7 @@
 // <hp-header-bar>: the full-row glass bar a dashboard opens with (spec 44, ADR 0047): the page's badge, its name as the page's `h1`, an optional sub-line, a row of chips and, in the `end` slot, what the shell passes.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) with a slot (Lit docs, Shadow DOM: Slots) over the glass recipe (ADR 0042): `icon`, `color`, `heading`, `sub` and `chips` down, whatever sits at the end (range tabs, a pill, the clock, Settings) slotted by the page.
 // Phone: under 560 px of width the chips wrap under the name (a container query; docs/design.md "Dashboards").
+// Its name is the page's one `h1` (ADR 0047): a pane that draws a bar is a page with no other, so the shell's own hidden `h1` (header.ts) is to give way on such a pane.
 // Must not: word a string (the page passes it worded), know the page it heads or the house, decide where it sits (the page draws it above the grid), or be an item of the grid: it takes no part in edit mode.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {styleMap} from 'lit/directives/style-map.js';

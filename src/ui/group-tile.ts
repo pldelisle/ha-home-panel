@@ -2,6 +2,7 @@
 // Pattern: composition over inheritance (Gamma et al., Design Patterns, Decorator; Lit docs, Composition): it draws one `<hp-device-tile>` in its own root, passes the tile's properties through
 // and puts the count on the tile's line, so a tap, a slide and the glass are the tile's and nothing is written twice. The tile's events cross the root as they are (`tile-tap`, `level-input`,
 // `level-change`); the badge's own press is `badge-tap`, and it is a button over the tile's badge, as big as it, so a tap on the badge never reaches the tile's tap or slide.
+// The tile's badge is hidden from the tree, so a screen reader hears one button for it; the button comes first, as the badge is drawn first, and dips the tile's `badge` part.
 // Must not: know a group or its members, count them (the owner passes the line worded), word a string, or send a command.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
@@ -84,7 +85,17 @@ export class HpGroupTile extends LitElement {
   };
 
   protected override render() {
-    return html`<hp-device-tile
+    // the badge's button comes first: it is at the top left, so a keyboard meets it before the tile's tap and slider, in the order they are drawn
+    return html`${
+        this.unavailable
+          ? nothing
+          : html`<button
+              type="button"
+              class="badge-tap"
+              aria-label=${this.badgeLabel || this.name}
+              @click=${this.onBadge}
+            ></button>`
+      }<hp-device-tile
         .kind=${this.kind}
         .name=${this.name}
         .state=${this.state}
@@ -101,17 +112,8 @@ export class HpGroupTile extends LitElement {
         .slide=${this.slide}
         .slideLabel=${this.slideLabel}
         .hint=${this.hint}
-        ><slot name="controls" slot="controls"></slot><slot name="aside" slot="aside"></slot></hp-device-tile
-      >${
-        this.unavailable
-          ? nothing
-          : html`<button
-              type="button"
-              class="badge-tap"
-              aria-label=${this.badgeLabel || this.name}
-              @click=${this.onBadge}
-            ></button>`
-      }`;
+        ><slot name="controls" slot="controls"></slot><slot name="aside" slot="aside"></slot
+      ></hp-device-tile>`;
   }
 }
 

@@ -1,5 +1,5 @@
 // The dashboard kit (spec 44, Dashboards 2) on the harness's kit page (`?kit=dash`, kit.mjs): <hp-header-bar>, <hp-chart-card>, <hp-hero-card>, <hp-group-tile> and <hp-row-card>.
-// What each one is to a screen reader, what it says to its owner (`card-open`, `pill-tap`, `badge-tap`, `card-range`, and the tile's own `tile-tap` and `level-change`),
+// What each one is to a screen reader, what it says to its owner (`card-open`, `pill-tap`, `badge-tap`, the range tabs' `range-change`, and the tile's own `tile-tap` and `level-change`),
 // what it gives up as it shrinks, the glass and Material, Reduce Motion, and axe in both designs and both themes. The pure layout is test/unit/ui/curve-layout.test.ts.
 import AxeBuilder from '@axe-core/playwright';
 import type {Locator} from '@playwright/test';
@@ -105,12 +105,32 @@ test.describe('the chart card', () => {
     await expect(card.locator('.pt b').first()).toHaveText(/°$/);
   });
 
-  test('the range chips are buttons above the tap: they say card-range and not card-open', async ({house}) => {
+  test('the range chips are buttons above the tap: they say range-change and not card-open, and the chosen one says nothing', async ({
+    house,
+  }) => {
     const kit = await openDashKit(house);
     const card = kit.locator('#chart-l');
-    await expect(card.getByRole('button', {name: 'Day'})).toHaveAttribute('aria-pressed', 'true');
+    const day = card.getByRole('button', {name: 'Day'});
+    await expect(day).toHaveAttribute('aria-pressed', 'true');
+    await day.click();
     await card.getByRole('button', {name: 'Week'}).click();
-    expect(await heard(house)).toEqual([{type: 'card-range', id: 'chart-l', range: 'week'}]);
+    expect(await heard(house)).toEqual([{type: 'range-change', id: 'chart-l', range: 'week'}]);
+    // a chip is drawn 28 px high and is a 44 px target
+    expect((await day.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  });
+
+  test('the curve has a text alternative: the owner’s summary, or the labelled values', async ({house}) => {
+    const kit = await openDashKit(house);
+    await expect(kit.locator('#chart-l .plot')).toHaveAttribute('aria-hidden', 'true');
+    await expect(kit.locator('#chart-l .tap')).toHaveAttribute(
+      'aria-label',
+      'Temperature, 19.0 °C, Last 24 hours, Low 16° overnight, high 22° in the afternoon',
+    );
+    // without a summary, the values of the labelled points, as the card writes them
+    await expect(kit.locator('#chart-w .tap')).toHaveAttribute(
+      'aria-label',
+      /^Temperature, 19\.0 °C, Last 24 hours(, -?\d+°){3,5}$/,
+    );
   });
 
   test('it gives up its labelled points, its range chips and its sub-line as it shrinks', async ({house}) => {
@@ -132,7 +152,9 @@ test.describe('the chart card', () => {
     const kit = await openDashKit(house);
     const {width, height} = await box(kit.locator('#chart-row'));
     expect(width).toBe(720);
-    expect(height).toBeGreaterThanOrEqual(150);
+    // max(150 px, 18 % of the grid's 720 px): the floor
+    expect(height).toBe(150);
+    expect((await box(kit.locator('#hero-row'))).height).toBe(200);
   });
 });
 
@@ -160,24 +182,61 @@ test.describe('the hero card', () => {
     await expect(kit.locator('#hero-s .obj')).toBeHidden();
     await expect(kit.locator('#hero-s .fig')).toBeVisible();
   });
-
-  test('a photograph is a backdrop under a scrim, and the text keeps to the left of it', async ({house}) => {
-    const kit = await openDashKit(house);
-    const card = kit.locator('#photo-w');
-    await expect(card.locator('img.photo')).toHaveAttribute('alt', '');
-    await expect(card.locator('.scrim')).toBeVisible();
-    // a picture is not drawn beside a photograph
-    await expect(card.locator('.obj')).toHaveCount(0);
-    const main = await card.locator('.main').boundingBox();
-    const whole = await card.boundingBox();
-    expect(main!.x + main!.width).toBeLessThanOrEqual(whole!.x + whole!.width * 0.62 + 2);
-    // the scrim is dense at the text: the page's background at 88 % or more
-    const alpha = await card
-      .locator('.scrim')
-      .evaluate(el => /color-mix\(in srgb, [^)]*\) (\d+)%/.exec(getComputedStyle(el).backgroundImage)?.[1] ?? '94');
-    expect(Number(alpha)).toBeGreaterThanOrEqual(88);
-  });
 });
+
+for (const theme of ['light', 'dark'] as const)
+  test.describe(`the hero card's photograph, ${theme}`, () => {
+    test.use({houseOpts: {theme}});
+    test('it is a backdrop under a scrim, and the text keeps to the left of it at 4.5:1', async ({house}) => {
+      const kit = await openDashKit(house);
+      const card = kit.locator('#photo-w');
+      await expect(card.locator('img.photo')).toHaveAttribute('alt', '');
+      await expect(card.locator('.scrim')).toBeVisible();
+      // a picture is not drawn beside a photograph
+      await expect(card.locator('.obj')).toHaveCount(0);
+      const main = await card.locator('.main').boundingBox();
+      const whole = await card.boundingBox();
+      expect(main!.x + main!.width).toBeLessThanOrEqual(whole!.x + whole!.width * 0.62 + 2);
+      // every text keeps 4.5:1 over the thinnest part of the scrim in its column, whatever the photograph is there (black or white)
+      const ratios = await card.evaluate(host => {
+        const root = host.shadowRoot!;
+        const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently: true})!;
+        const px = (css: string): number[] => {
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = css;
+          ctx.fillRect(0, 0, 1, 1);
+          const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+          return [r, g, b, a / 255];
+        };
+        const lum = (c: number[]) => {
+          const [r, g, b] = c.slice(0, 3).map(v => {
+            const s = v / 255;
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const contrast = (a: number[], b: number[]) => {
+          const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+          return (hi + 0.05) / (lo + 0.05);
+        };
+        const over = (top: number[], below: number[]) =>
+          top.slice(0, 3).map((v, i) => v * top[3] + below[i] * (1 - top[3]));
+        const stops = [
+          ...getComputedStyle(root.querySelector('.scrim')!).backgroundImage.matchAll(
+            /((?:rgba?|color)\([^)]*\))\s+([\d.]+)%/g,
+          ),
+        ]
+          .filter(m => Number(m[2]) <= 62)
+          .map(m => px(m[1]));
+        const behind = stops.flatMap(s => [over(s, [0, 0, 0]), over(s, [255, 255, 255])]);
+        return ['.name', '.fig', '.fig small', '.sub'].map(sel => {
+          const color = px(getComputedStyle(root.querySelector(sel)!).color);
+          return {sel, ratio: Math.min(...behind.map(b => contrast(color, b)))};
+        });
+      });
+      for (const {sel, ratio} of ratios) expect(ratio, sel).toBeGreaterThanOrEqual(4.5);
+    });
+  });
 
 test.describe('the group tile', () => {
   test('it is the device tile with its count line, and taps and slides as the tile does', async ({house}) => {
@@ -214,6 +273,27 @@ test.describe('the group tile', () => {
     expect(await heard(house)).toEqual([{type: 'badge-tap', id: 'group-w'}]);
   });
 
+  test('the badge is one button, met first by the keyboard, and a 44 px target on a small tile', async ({house}) => {
+    const kit = await openDashKit(house);
+    const group = kit.locator('#group-s');
+    // one button for the badge: the tile's own badge is hidden from the tree
+    await expect(group.locator('hp-device-tile .badge')).toHaveAttribute('aria-hidden', 'true');
+    await expect(group.getByRole('button', {name: 'Living room lights, members'})).toHaveCount(1);
+    // the badge's button comes before the tile's tap and slider, as it is drawn first
+    const order = await group.evaluate(host => {
+      const root = host.shadowRoot!;
+      const tile = root.querySelector('hp-device-tile')!;
+      return [root.querySelector('.badge-tap')!, tile].map(e => [...root.children].indexOf(e));
+    });
+    expect(order[0]).toBeLessThan(order[1]);
+    // the badge is 36 px; a press 3 px outside it, inside 44 px, is still the badge's
+    await group.scrollIntoViewIfNeeded();
+    const b = (await group.locator('.badge-tap').boundingBox())!;
+    expect(b.width).toBeLessThan(44);
+    await house.page.mouse.click(b.x + b.width + 3, b.y + b.height / 2);
+    expect(await heard(house)).toEqual([{type: 'badge-tap', id: 'group-s'}]);
+  });
+
   test('it keeps the tile’s size container: its controls, object and kind line drop out as the tile’s do', async ({
     house,
   }) => {
@@ -223,7 +303,7 @@ test.describe('the group tile', () => {
     // l is 354 px square: tall enough for the kind line, wide enough for the object
     expect(await box(kit.locator('#group-l'))).toMatchObject({width: 354, height: 354});
     // a row has the height of its own
-    expect((await box(kit.locator('#group-row'))).height).toBeGreaterThanOrEqual(100);
+    expect((await box(kit.locator('#group-row'))).height).toBe(120);
   });
 });
 
@@ -289,12 +369,51 @@ test.describe('the surfaces', () => {
     expect(dip).not.toContain('transform');
   });
 
-  test('the cards and the bar draw nothing a household who asked for less transparency would read through', async ({
-    house,
-  }) => {
-    await house.page.emulateMedia({reducedMotion: 'no-preference'});
+  test('under Reduce Transparency the bar and the cards are solid: no blur', async ({house}) => {
     const kit = await openDashKit(house);
-    await expect(kit.locator('#chart-w')).toBeVisible();
+    // Playwright's emulateMedia has no reducedTransparency (it is silently ignored), so this asks Chromium directly, as car.spec.ts does
+    const cdp = await house.page.context().newCDPSession(house.page);
+    await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
+    for (const sel of ['#bar-tablet', '#chart-w', '#hero-w', '#row-few'])
+      expect(
+        await kit
+          .locator(sel)
+          .evaluate(el => getComputedStyle(el.shadowRoot!.querySelector('.hp-glass')!).backdropFilter),
+        sel,
+      ).toBe('none');
+  });
+});
+
+test.describe('outside the panel', () => {
+  test('a bare element on the page body keeps its shape where the panel’s size tokens are missing', async ({house}) => {
+    await openDashKit(house);
+    const sizes = await house.page.evaluate(async () => {
+      const make = (tag: string, props: Record<string, unknown>) => {
+        const el = Object.assign(document.createElement(tag), props) as HTMLElement & {
+          updateComplete: Promise<unknown>;
+        };
+        el.style.cssText = 'display:block;width:240px;height:240px;';
+        document.body.append(el);
+        return el;
+      };
+      const group = make('hp-group-tile', {name: 'Hall', state: 'On', acts: true});
+      const chart = make('hp-chart-card', {name: 'Temperature', figure: '19', ranges: [{range: 'day', label: 'Day'}]});
+      await Promise.all([group.updateComplete, chart.updateComplete]);
+      const r = (el: Element | null | undefined) => el!.getBoundingClientRect();
+      const out = {
+        badge: r(group.shadowRoot!.querySelector('.badge-tap')).width,
+        pad: parseFloat(getComputedStyle(chart.shadowRoot!.querySelector('.ch-card')!).paddingLeft),
+        chartBadge: r(chart.shadowRoot!.querySelector('.badge')).width,
+        chip: parseFloat(getComputedStyle(chart.shadowRoot!.querySelector('.ch-rng')!).fontSize),
+      };
+      group.remove();
+      chart.remove();
+      return out;
+    });
+    expect(sizes.badge).toBeGreaterThanOrEqual(36);
+    expect(sizes.pad).toBeGreaterThanOrEqual(10);
+    expect(sizes.chartBadge).toBeGreaterThanOrEqual(36);
+    expect(sizes.chip).toBe(12);
   });
 });
 

@@ -16,9 +16,10 @@
   border-radius: var(--shape-card);
 }
 :host([data-size='row']) {
-  /* a `row` has no height from the grid and a size container has no content height, so it is given one from the grid's width. `!important` because the grid's own rule
-     (`height: auto` on a `row`) comes from outside this root and would win, and the units in a size container read its height. */
-  height: max(150px, 18cqw) !important;
+  /* a `row` is as tall as its content in the grid (`height: auto`, page-grid.element.css) and a size container has no content height, so it names one: an intrinsic
+     height from the grid's width (`cqw` reads the grid, the nearest container above the host) that `height: auto` takes. Not `height`: the grid's `::slotted` rule
+     would win over this root's own (CSS Scoping, the outer tree's normal rules first). */
+  contain-intrinsic-block-size: max(150px, 18cqw);
 }
 .ch-card {
   position: absolute;
@@ -26,8 +27,8 @@
   overflow: hidden;
   display: grid;
   grid-template-rows: auto auto 1fr;
-  row-gap: calc(var(--tile-pad) * 0.5cqmin);
-  padding: max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin));
+  row-gap: calc(var(--tile-pad, 6.5) * 0.5cqmin);
+  padding: max(var(--tile-pad-min, 10px), calc(var(--tile-pad, 6.5) * 1cqmin));
   border-radius: inherit;
   color: var(--fg);
   font-family: var(--f-body);
@@ -38,14 +39,14 @@
 .ch-head {
   display: flex;
   align-items: flex-start;
-  gap: calc(var(--tile-pad) * 0.8cqmin);
+  gap: calc(var(--tile-pad, 6.5) * 0.8cqmin);
   min-width: 0;
 }
 .badge {
   flex: none;
   display: grid;
   place-items: center;
-  width: max(var(--tile-badge-min), calc(var(--tile-badge) * 0.6cqmin));
+  width: max(var(--tile-badge-min, 36px), calc(var(--tile-badge, 21) * 0.6cqmin));
   aspect-ratio: 1;
   border-radius: var(--shape-tile-badge);
   background: color-mix(in srgb, var(--tone) 22%, transparent);
@@ -66,8 +67,8 @@
 .name {
   font-weight: 800;
   font-size: min(
-    max(calc(var(--tile-name-min) * var(--tx)), calc(var(--tile-name) * 1cqmin * var(--tx))),
-    calc(19px * var(--tx))
+    max(calc(var(--tile-name-min, 13px) * var(--tx, 1)), calc(var(--tile-name, 7.5) * 1cqmin * var(--tx, 1))),
+    calc(19px * var(--tx, 1))
   );
   line-height: 1.2;
   overflow: hidden;
@@ -78,8 +79,8 @@
   color: var(--fg2);
   font-weight: 600;
   font-size: min(
-    max(calc(var(--tile-kind-min) * var(--tx)), calc(var(--tile-kind) * 1cqmin * var(--tx))),
-    calc(14px * var(--tx))
+    max(calc(var(--tile-kind-min, 11px) * var(--tx, 1)), calc(var(--tile-kind, 5.75) * 1cqmin * var(--tx, 1))),
+    calc(14px * var(--tx, 1))
   );
   line-height: 1.25;
   overflow: hidden;
@@ -92,8 +93,8 @@
   font-family: var(--f-num);
   font-weight: 800;
   font-size: min(
-    max(calc(var(--tile-state-min) * var(--tx)), calc(var(--tile-state) * 1cqmin * var(--tx))),
-    calc(40px * var(--tx))
+    max(calc(var(--tile-state-min, 22px) * var(--tx, 1)), calc(var(--tile-state, 15) * 1cqmin * var(--tx, 1))),
+    calc(40px * var(--tx, 1))
   );
   line-height: 1;
   letter-spacing: -0.03em;
@@ -115,24 +116,40 @@
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  /* a chip is a 44 px target drawn 28 px high: the row takes the 8 px above and below it from the rows around it */
+  margin-block: -8px;
 }
 .ch-rng {
+  position: relative;
+  isolation: isolate;
   flex: none;
-  min-height: 28px;
+  min-height: 44px;
   padding: 0 12px;
   border: 0;
   border-radius: var(--shape-chip);
-  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  background: none;
   color: var(--fg);
   font: inherit;
   font-weight: 700;
-  font-size: calc(12px * var(--tx));
+  font-size: calc(12px * var(--tx, 1));
   cursor: pointer;
 }
-.ch-rng[aria-pressed='true'] {
+/* the capsule a hand sees, 28 px high in the middle of the target */
+.ch-rng::before {
+  content: '';
+  position: absolute;
+  inset: 8px 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.ch-rng[aria-pressed='true']::before {
   background: color-mix(in srgb, var(--tone) 30%, transparent);
 }
-.ch-rng:focus-visible,
+.ch-rng:focus-visible {
+  outline: none;
+}
+.ch-rng:focus-visible::before,
 .tap:focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: calc(-1 * var(--focus-width));
@@ -201,7 +218,7 @@
   transform: translateX(-50%);
   font-family: var(--f-num);
   font-weight: 800;
-  font-size: max(calc(11px * var(--tx)), calc(5.5cqmin * var(--tx)));
+  font-size: max(calc(11px * var(--tx, 1)), calc(5.5cqmin * var(--tx, 1)));
   line-height: 1;
   white-space: nowrap;
 }
@@ -267,8 +284,10 @@
   letter-spacing: 0;
 }
 :host([design='material']) .ch-rng[aria-pressed='true'] {
-  background: var(--md-secondary-container);
   color: var(--md-on-secondary-container);
+}
+:host([design='material']) .ch-rng[aria-pressed='true']::before {
+  background: var(--md-secondary-container);
 }
 
 /* ---- press and motion: a press dips the card (spec 43), unless the household asked for less motion ---- */

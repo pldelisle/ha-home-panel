@@ -394,7 +394,7 @@ export async function mountGridKit(panel) {
 
 // The dashboard kit's page (spec 44, Dashboards 2): <hp-header-bar>, <hp-chart-card>, <hp-hero-card>, <hp-group-tile> and <hp-row-card>, each at `s`, `w`, `l` and `row` in a four-column
 // <hp-page-grid> 720 px wide (so a box is the same size whatever the viewport), and the bar at a tablet's, a narrow column's and a phone's width. `harness.html?kit=dash` mounts it.
-// `window.kit.events` records what they say, in order: `card-open`, `card-range`, `pill-tap`, `badge-tap`, `tile-tap`, `level-change`. The words are the page's own English.
+// `window.kit.events` records what they say, in order: `card-open`, `range-change`, `pill-tap`, `badge-tap`, `tile-tap`, `level-change`. The words are the page's own English.
 const HOUR = 3_600_000;
 // a made-up day of readings, one every 30 minutes up to the half hour before the page's now, so a run draws the same whatever the time of day
 const DAY_END = Math.floor(Date.now() / (HOUR / 2)) * (HOUR / 2);
@@ -446,7 +446,7 @@ export async function mountDashKit(panel) {
   style.textContent = STYLE + DASH_STYLE;
   kit.append(style);
   window.kit = {events: []};
-  for (const type of ['card-open', 'card-range', 'pill-tap', 'badge-tap', 'tile-tap', 'level-change'])
+  for (const type of ['card-open', 'range-change', 'pill-tap', 'badge-tap', 'tile-tap', 'level-change'])
     kit.addEventListener(type, e =>
       window.kit.events.push({
         type,
@@ -519,6 +519,8 @@ export async function mountDashKit(panel) {
       ],
       range: 'day',
       formatValue: v => `${Math.round(v)}°`,
+      // the large one says its curve in the owner's words; the others fall back to their labelled values
+      summary: size === 'l' ? 'Low 16° overnight, high 22° in the afternoon' : undefined,
     });
     charts.append(dashBox(card, 'chart', size));
   }
