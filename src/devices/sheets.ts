@@ -25,3 +25,5 @@ export const HUMIDIFIER_SHEET = 'devices.humidifier';
 export const WATER_HEATER_SHEET = 'devices.waterHeater';
 /** A valve's sheet (Open, Close and its position), drawn by the Devices pane over the screen: its request says which valve (`{id}`). */
 export const VALVE_SHEET = 'devices.valve';
+/** An alarm's sheet (its modes, Disarm and its keypad), drawn by the Security pane over the screen: its request says which alarm (`{id}`). */
+export const ALARM_SHEET = 'security.alarm';

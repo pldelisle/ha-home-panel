@@ -1,5 +1,5 @@
-// The header's sixteen Status checks: one named pure rule each over `LiveInputs`, the legacy `attention()`'s fourteen in its order then the
-// house's own monitoring (its alerts and its security digest), and the fold.
+// The header's seventeen Status checks: one named pure rule each over `LiveInputs`: an alarm going off first (spec 31, the panel's strongest
+// attention), the legacy `attention()`'s fourteen in its order, then the house's own monitoring (its alerts and its security digest), and the fold.
 // Pattern: Chain of Responsibility in its collecting form (Gamma et al.): `CHECKS` is the chain and `runChecks` asks every link,
 // keeping each item and each "all is well" phrase in chain order; a link that returns null does not apply to this house.
 // Must not: import a feature, read the clock or the states (everything comes through `readLive`), or change a threshold: the
@@ -41,6 +41,24 @@ export const HYDRO_QUEBEC_STALE_MS = 36 * HOUR_MS;
 export const DOOR_OPEN_MS = 10 * MINUTE_MS;
 /** A sensor's battery under this percent is a warning. */
 export const BATTERY_LOW_PERCENT = 15;
+
+/** An alarm panel going off: a red item per alarm, first in the pill and the popup (spec 31). A house with no alarm has no such check. */
+export const alarmTriggered: Check = {
+  key: 'alarmTriggered',
+  run: ({alarms}, {t}) => {
+    if (!alarms.length) return null;
+    return {
+      items: alarms
+        .filter(alarm => alarm.state === 'triggered')
+        .map(alarm => ({
+          level: 'crit',
+          key: `alarmTriggered:${alarm.id}`,
+          title: t('live.alarmTriggered', {name: alarm.name}),
+          line: t('live.alarmTriggeredLine'),
+        })),
+    };
+  },
+};
 
 export const hydroQuebecStale: Check = {
   key: 'hydroQuebecStale',
@@ -294,6 +312,7 @@ export const securityDigest: Check = {
 
 /** The chain, in the legacy `attention()`'s order then the monitoring's, which is the popup's list order. */
 export const CHECKS: readonly Check[] = [
+  alarmTriggered,
   hydroQuebecStale,
   heatPumpOffline,
   hiloGatewayOffline,

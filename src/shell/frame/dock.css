@@ -108,6 +108,13 @@
   color: var(--nav-sel-fg);
   box-shadow: var(--dock-glow);
 }
+/* an entry that needs a look keeps its red ring and glow over the selection's (tabs.css says why) */
+.app.tabsv.dk .rail .rtabs .rtab[data-alert] {
+  color: var(--tile-glow-bad);
+  box-shadow:
+    0 0 0 2px var(--tile-glow-bad),
+    0 0 18px var(--tile-glow-bad);
+}
 .app.tabsv.dk .rail .rtabs .rtab:focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
