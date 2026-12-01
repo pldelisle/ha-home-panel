@@ -1,6 +1,6 @@
 /*
  * <hp-room-pane>'s own rules: the pane's column, the readings under the room's name, one block per subject with its small heading. The header's block is the kit's (pane-header.css),
- * and the room's own, with its picture (`.hero`, spec 30 A13), is below.
+ * and the room's own, with its picture (`.roomhead`, spec 30 A13), is below.
  */
 :host {
   display: block;
@@ -13,7 +13,7 @@ hp-pane-header {
    are white on it (`--room-*`, tokens.css; the one place text is white in both themes, since it sits on a photograph and never on the page). The picture is an
    <img> and the veil an element of its own, so that nothing is a pseudo-element Material's state layer wants. The header blurs nothing: it is a picture. It is
    the card's radius, its lift is the card's shadow (none under Material, which draws a tonal container), and it is lower on a phone, where the Back button is over it. */
-.hero {
+.roomhead {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -30,11 +30,11 @@ hp-pane-header {
   background: var(--room-placeholder); /* what shows until the picture has loaded, dark enough for the white text */
   box-shadow: var(--shadow);
 }
-:host([compact]) .hero {
+:host([compact]) .roomhead {
   min-height: calc(132px * var(--tx));
   padding: 14px;
 }
-:host([design='material']) .hero {
+:host([design='material']) .roomhead {
   box-shadow: none;
 }
 .photo {
@@ -64,7 +64,7 @@ hp-pane-header {
       linear-gradient(to top, var(--room-veil-strong) var(--room-veil-hold), transparent var(--room-veil-fade));
   }
 }
-.hero h2 {
+.roomhead h2 {
   margin: 0;
   font-family: var(--f-num);
   font-weight: var(--num-w);
@@ -73,18 +73,18 @@ hp-pane-header {
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
-:host([compact]) .hero h2 {
+:host([compact]) .roomhead h2 {
   font-size: calc(26px * var(--tx));
 }
-:host([design='material']) .hero h2 {
+:host([design='material']) .roomhead h2 {
   font: var(--type-headline-medium);
   letter-spacing: var(--track-headline-medium);
 }
-:host([design='material'][compact]) .hero h2 {
+:host([design='material'][compact]) .roomhead h2 {
   font: var(--type-headline-small);
   letter-spacing: var(--track-headline-small);
 }
-.hero .readings {
+.roomhead .readings {
   margin: 0;
   color: inherit;
   font-weight: 700;

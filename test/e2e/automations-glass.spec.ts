@@ -51,7 +51,7 @@ const cards = (house: House) =>
       els.map(el => {
         const style = getComputedStyle(el);
         return {
-          cls: el.className,
+          cls: String(el.className),
           backdrop: style.backdropFilter,
           image: style.backgroundImage,
           shadow: style.boxShadow,

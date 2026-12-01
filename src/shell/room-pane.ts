@@ -92,7 +92,7 @@ export class RoomPane extends LitElement {
     }${
       picture && picture !== this.failed
         ? // The picture is decoration (`alt=""`): the name and the readings are text and say the room. White text on a photograph has the card's veil.
-          html`<div class="hero">
+          html`<div class="roomhead">
             <img
               class="photo"
               src=${picture}
