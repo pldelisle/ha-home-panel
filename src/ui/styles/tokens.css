@@ -224,6 +224,9 @@
   --room-capsule-solid: rgba(20, 20, 24, 0.78);
   --room-capsule-blur: 12px;
   --room-height: 168px;
+  /* a room view's header over its picture, in a card's proportion (spec 30, A13): a little taller than the card, and lower on a phone, where the Back button is above it; both scale with the text */
+  --room-head-height: calc(var(--room-height) + 8px);
+  --room-head-height-compact: 132px;
   /* the Live mark and the motion dot on a camera's picture (spec 30, A12): a status, so text with a dot and no capsule, in `--room-ink` on the room card's veil
      (`--room-veil`), the same in light and dark since it sits on a picture; the dot is the one red a camera uses for "something is happening here" */
   --cam-dot: #f26d5b;
@@ -568,6 +571,8 @@
   --g-edge: inset 0 0 12px -4px var(--g-hi), inset 0 0 0 1px var(--g-ring), var(--g-shadow);
   --g-edge-s: inset 0 0 8px -3px var(--g-hi), inset 0 0 0 1px var(--g-ring);
   --g-bd: blur(var(--g-blur)) saturate(1.5);
+  /* the scrim behind a sheet blurs the page live, once; Light and Off give none (frame/wallpaper.css) */
+  --scrim-bd: blur(6px) saturate(1.3);
   /* the navigation layer: the chosen section's darker neutral fill and its blue (4.5:1 on that fill, on a card or on glass), and the
      rim of the round buttons over a sheet (the content layer's tokens change under .app.gl, glass.css) */
   --nav-sel-bg: rgba(79, 76, 73, 0.13);

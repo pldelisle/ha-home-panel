@@ -29,7 +29,7 @@ import {SheetDismissEvent, SheetRequestEvent} from '../../ui/events.ts';
 import '../../ui/pane-header.ts'; // defines <hp-pane-header>
 import '../../ui/sheet.ts'; // defines <hp-sheet>
 import {lens} from '../../ui/lens.ts';
-import {common, inner} from '../../ui/styles/index.ts';
+import {common, glass, inner} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
 const TOKENS = ['ok', 'crit', 'warn', 'card', 'ring', 'fg', 'fg3', 'line'] as const;
@@ -41,7 +41,7 @@ export class AutomationsPane extends LitElement {
   /** Bound by the registry's template to the sheet host's `isOpen('automations.flow')`: a phone's flow sheet is on screen. */
   declare flowOpen: boolean;
 
-  static override styles = [common, inner, unsafeCSS(forShadow(shared)), unsafeCSS(forShadow(own))];
+  static override styles = [common, glass, inner, unsafeCSS(forShadow(shared)), unsafeCSS(forShadow(own))];
 
   private readonly storeController = new StoreController(this, {
     ids: store => automationIds(store),
@@ -136,7 +136,7 @@ export class AutomationsPane extends LitElement {
     const {phone} = this;
     if (view.loading) return html`<p class="loading">${t('automations.loading')}</p>`;
     if (view.refused)
-      return html`<section class="aubox">
+      return html`<section class="aubox hp-glass">
         <div class="top"><span class="aulbl">${t('auto.title')}</span></div>
         <p class="hint">${view.refused}</p>
       </section>`;
@@ -148,7 +148,7 @@ export class AutomationsPane extends LitElement {
         card => card.key,
         card => html`<hp-flow-card .view=${card}></hp-flow-card>`,
       )}
-      ${view.empty ? html`<section class="aubox"><p class="hint">${view.empty}</p></section>` : nothing}
+      ${view.empty ? html`<section class="aubox hp-glass"><p class="hint">${view.empty}</p></section>` : nothing}
       <hp-automation-list
         .rows=${view.rows}
         .heading=${t('automations.chips.title')}

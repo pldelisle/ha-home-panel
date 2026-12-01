@@ -1,6 +1,7 @@
 // The registry of the ten subjects (src/shell/features.ts): the order of the rail, the phone's bar, the catalog labels and
 // the tab that gives way to Home. Pure data and one pure function, tested with literal inputs.
 import {describe, expect, test} from 'vitest';
+import {resolveBlur} from '../../src/core/blur.ts';
 import {en} from '../../src/core/i18n/en.ts';
 import {fr} from '../../src/core/i18n/fr.ts';
 import {resolveConfig} from '../../src/core/config.ts';
@@ -287,6 +288,15 @@ describe('the Automations descriptor', () => {
     expect(FEATURES.find(f => f.key === 'auto')).toBe(automationsFeature);
     expect(automationsFeature.pane(env(null)).values).toEqual([false]);
     expect(automationsFeature.pane(env('automations.flow')).values).toEqual([true]);
+  });
+
+  // the Blur setting gives way to Light in this pane, on WebKit, where a live blur ghosts the flow charts (spec 30, ADR 0042): the rule names the pane by the
+  // registry's key, so a key that moved would turn the protection off without a test of the rule alone noticing
+  test('is the one section whose key makes WebKit draw Light in place of Live', () => {
+    const context = {reducedTransparency: false, webkit: true};
+    const drawn = FEATURES.filter(f => resolveBlur('live', {...context, section: f.key}) === 'light').map(f => f.key);
+    expect(drawn).toEqual([automationsFeature.key]);
+    expect(resolveBlur('live', {...context, webkit: false, section: automationsFeature.key})).toBe('live');
   });
 });
 

@@ -42,5 +42,6 @@ export function resolveBlur(setting: Blur, context: BlurContext): Blur {
 export function isWebKit(userAgent: string): boolean {
   if (!/AppleWebKit\//.test(userAgent)) return false;
   if (/\b(CriOS|FxiOS|EdgiOS|OPiOS)\//.test(userAgent)) return true;
-  return !/\b(Chrome|Chromium|Edg|OPR|Android)\b/.test(userAgent);
+  // `HeadlessChrome` is one word, so Chrome is found by its slash, not by a word boundary
+  return !/Chrome\/|\b(Chromium|Edg|OPR|Android)\b/.test(userAgent);
 }

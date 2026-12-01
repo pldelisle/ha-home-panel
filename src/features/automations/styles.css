@@ -7,37 +7,16 @@
  * `src/shell/frame/` with the guest's deletion (#277); the phase 3 gate (#188) checks each one.
  */
 .aubox {
-  background: var(--card);
   border: 0;
   border-radius: var(--shape-card);
   padding: 20px;
-  box-shadow: var(--shadow);
   min-width: 0;
   position: relative;
 }
-.app.gl .aubox {
-  background: var(--g-card);
-  -webkit-backdrop-filter: var(--m-bd);
-  backdrop-filter: var(--m-bd);
-  box-shadow: var(--m-edge);
-}
-/* WebKit leaves ghosts of the previous flow drawing behind a blurred card (stale compositing under backdrop-filter), so on iOS the two
-   Automations cards keep a denser plain translucent fill with no blur, and every flow drawing gets its own layer (v1.18.3) */
-@supports (-webkit-touch-callout: none) {
-  .app.gl .auc,
-  .app.gl .autoday {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: color-mix(in srgb, var(--g-card) 70%, var(--card));
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .app.gl .aubox {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: var(--card);
-  }
-}
+/* A card is a surface of the kit's glass recipe (`class="hp-glass"` in the template, src/ui/styles/glass.css, ADR 0042): its fill, blur, rim and lift are the
+   recipe's, solid under Reduce Transparency, More Contrast, glass off and Material, with no rule of its own here. WebKit ghosts the previous flow drawing behind a
+   live blur (stale compositing under backdrop-filter, v1.18.3), so the frame draws Light there while this pane shows (`resolveBlur`, src/core/blur.ts, from the
+   descriptor's key): Light has no backdrop filter at all, and the card paints the pre-blurred copy of the wallpaper instead. The drawing keeps a layer of its own (`.augraph`). */
 .aubox .top {
   display: flex;
   align-items: center;
