@@ -129,7 +129,7 @@ test('a tap on the scrim and the Close button close a phone sheet', async ({hous
 });
 
 test('Escape with the Status checks and a sheet both open closes the sheet first', async ({house}) => {
-  await house.tab('lights');
+  await house.tab('home'); // the shell's header (`#hello`, where the events are sent from) is not drawn on a dashboard
   const popup = await openPopup(house);
   // asked for the way the tile asks, not by a key or a tap on it: either is a click, and a click elsewhere closes the popup by itself
   await dispatch(house, 'sheet-request', {id: 'lights.room', detail: {key: 'office'}});
@@ -143,7 +143,7 @@ test('Escape with the Status checks and a sheet both open closes the sheet first
 });
 
 test('Escape with the settings popup and a sheet both open closes the sheet first', async ({house}) => {
-  await house.tab('lights');
+  await house.tab('home');
   await house.root().locator('#gear').click();
   const popup = house.root().locator('#setpop');
   await expect(popup).toBeVisible();

@@ -1,72 +1,119 @@
-// <hp-media-pane>: the Media tab: the header with the summary, then on a tablet the television's card and the speakers' card, on a phone
-// a tile per player and the sheet a tile opens, with the card it names.
-// Pattern: humble object (Meszaros, xUnit Test Patterns) over a view model: `mediaModel` runs in `willUpdate` with the panel's held
-// values and the template places what it returns, keyed by id (Lit docs, repeat); a store controller on `mediaIds` (ADR 0012), paused
-// while the pane is off screen, and an optimistic controller (ADR 0023), so a tap in a box, a pod or a tile draws the pane again at once.
-// Must not: call the API (its children do), read an entity itself (`readMedia` does), hold a string the household reads, or open a sheet (it asks).
+// <hp-media-pane>: the sheets of the Media dashboard (spec 44), the only thing of the old pane that stays: the sheet a speaker's or the television's tile or card opens, which leads with when it played (or was on) over the range its tabs
+// chose and then holds its controls, the speaker's pod or the television's box. The page itself is the shell's: a header bar and the page grid of `<hp-media-item>`s; an item asks for its sheet (`CONTROLS_SHEET`) and this element, which the
+// descriptor's `dashboard.sheets` draws after the grid, answers (ADR 0021). It stays in the page behind a room view's tile too, as the sheet's one owner (`overSheets`).
+// Pattern: humble object (Meszaros, xUnit Test Patterns) over a view model: `mediaModel` runs in `willUpdate` with the panel's held values, `activityOf` and `activityOptions` (history.ts) make what the chart draws from the states `MediaHistory`
+// loaded through the panel's cache (ADR 0028); a store controller on `mediaIds` (ADR 0012), paused while no sheet is open, and an optimistic controller (ADR 0023) so a tap in the box or the pod draws the sheet again at once.
+// The range is the dashboard's (`dashboardRangeContext`), which the sheet's own tabs choose, a day when the page has none. Day, Week and Month: a year of states is not a chart of when the music played.
+// Must not: draw the page or a tile (the shell and `<hp-media-item>` do), call the API but through its controllers, read an entity itself (`mediaOf` does), hold a string the household reads, send a command (the box and the pod do), or open a sheet.
+import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
-import {repeat} from 'lit/directives/repeat.js';
-import {mediaIds} from './ids.ts';
-import {readMedia} from './inputs.ts';
-import {mediaModel, type MediaTileView, type MediaViewModel, type TvView} from './model.ts';
-import type {Overlay} from '../../ui/overlay-store.ts';
-import {CONTROLS_SHEET} from './sheets.ts';
-import './media-tile.ts'; // defines <hp-media-tile>
-import './speaker-pod.ts'; // defines <hp-speaker-pod>
-import './tv-box.ts'; // defines <hp-tv-box>
-import paneOwn from './media-pane.element.css?inline';
-import {registriesOf} from '../../core/registry.ts';
+import type {StatisticsCache} from '../../core/statistics-cache.ts';
+import '../../ui/chart.ts'; // defines <hp-chart>
+import type {ChartOptions} from '../../ui/chart-options.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {OptimisticController} from '../../ui/controllers/optimistic.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
+import {dashboardRangeContext, statisticsCacheContext} from '../../ui/contexts.ts';
 import {SheetDismissEvent} from '../../ui/events.ts';
 import {lens} from '../../ui/lens.ts';
-import '../../ui/pane-header.ts'; // defines <hp-pane-header>
+import type {Overlay} from '../../ui/overlay-store.ts';
+import '../../ui/range-tabs.ts'; // defines <hp-range-tabs>
+import type {RangeChangeDetail, RangeTab} from '../../ui/range-tabs.ts';
+import {RANGES, type Range} from '../../ui/ranges.ts';
 import '../../ui/sheet.ts'; // defines <hp-sheet>
-import {common} from '../../ui/styles/index.ts';
+import {chart, common, inner} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
+import {ACTIVITY_RANGES, activityOf, activityOptions, speakerActive, tvActive, type Activity} from './history.ts';
+import {mediaIds} from './ids.ts';
+import {mediaOf} from './inputs.ts';
+import {MediaHistory, type MediaHistoryData} from './loader.ts';
+import paneOwn from './media-pane.element.css?inline';
+import {mediaModel, type MediaTileView, type MediaViewModel} from './model.ts';
+import {CONTROLS_SHEET} from './sheets.ts';
+import './speaker-pod.ts'; // defines <hp-speaker-pod>
+import './tv-box.ts'; // defines <hp-tv-box>
+
+/** The range a sheet shows when its page has no range choice to give it. */
+const DEFAULT_RANGE: Range = 'day';
+
+/** What the chart was last made for: the states it was derived from, by identity, and the rest as text. */
+interface Drawn {
+  data: MediaHistoryData;
+  key: string;
+  activity: Activity;
+  options: ChartOptions;
+}
 
 export class MediaPane extends LitElement {
   static override properties = {
-    active: {type: Boolean, reflect: true},
     controlsKey: {},
+    localRange: {state: true},
   };
-  /** Set by the shell: this pane is the tab on screen. A hidden pane listens to no entity and keeps what it drew. */
-  declare active: boolean;
-  /** Bound by the registry's template to the tile whose controls the sheet host has open (`tv`, or a speaker's id), or undefined. */
+  /** Bound by the registry's template to the tile whose sheet the host has open (`tv`, or a speaker's id), or undefined. */
   declare controlsKey: string | undefined;
+  /** The range the sheet's tabs chose when no page provides one (a room view's tile opens the sheet over a room). */
+  declare private localRange: Range;
 
-  // The element's own rules, its `:host` and what only its tree has, are in media-pane.element.css.
-  static override styles = [common, unsafeCSS(forShadow(paneOwn))];
+  // The element's own rules, its `:host` and the sheet's body, are in media-pane.element.css.
+  static override styles = [common, inner, chart, unsafeCSS(forShadow(paneOwn))];
 
+  private cache: StatisticsCache | undefined;
   private readonly storeController = new StoreController(this, {ids: store => mediaIds(store)});
   private readonly appearance = new AppearanceConsumer(this);
   private readonly optimistic = new OptimisticController(this);
   private readonly overlay: Overlay = (key, current) => this.optimistic.read(key, current);
+  // the dashboard's range: the sheet's tabs choose it for the page
+  private readonly rangeContext = new ContextConsumer(this, {context: dashboardRangeContext, subscribe: true});
+  private readonly history: MediaHistory;
   private view: MediaViewModel | undefined;
+  private drawn: Drawn | undefined;
 
   constructor() {
     super();
-    this.active = false;
     this.controlsKey = undefined;
+    this.localRange = DEFAULT_RANGE;
+    // the panel's one cache is the shell's (ADR 0028); the consumer is made before the controller, so the cache is there when the controller's first update asks
+    new ContextConsumer(this, {
+      context: statisticsCacheContext,
+      subscribe: false,
+      callback: cache => {
+        this.cache = cache;
+      },
+    });
+    this.history = new MediaHistory(this, () =>
+      this.controlsKey
+        ? {
+            cache: this.cache,
+            store: this.storeController.store,
+            id: this.controlsKey === 'tv' ? this.tvId : this.controlsKey,
+            range: this.range,
+          }
+        : null,
+    );
   }
 
-  // The pause and the resume sit in willUpdate: a resume asks for an update, and one asked for here is this one. A tile's sheet
-  // opens from the tab and over it, or over a room view, whose tile asks for it (ADR 0039): the pane then listens for the sheet's sake.
+  /** The range the page chose, when it has the context; the sheet's own choice otherwise. A range the sheet does not offer (the page's year) is the day. */
+  private get range(): Range {
+    const chosen = this.rangeContext.value?.value ?? this.localRange;
+    return ACTIVITY_RANGES.includes(chosen) ? chosen : DEFAULT_RANGE;
+  }
+
+  /** The television's entity id, which its tile is keyed `tv` by. */
+  private get tvId(): string {
+    return mediaOf(this.storeController.store)?.tv?.id ?? '';
+  }
+
+  // The pause and the resume sit in willUpdate: a resume asks for an update, and one asked for here is this one.
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has('active') || changed.has('controlsKey')) {
-      if (this.active || this.controlsKey) this.storeController.resume();
+    if (changed.has('controlsKey')) {
+      if (this.controlsKey) this.storeController.resume();
       else this.storeController.pause();
     }
-    if (!this.active && !this.controlsKey) return;
+    if (!this.controlsKey) return;
     const {store} = this.storeController;
-    const {hass} = store;
-    if (!hass) return;
-    this.view = mediaModel(readMedia(hass.states, registriesOf(hass), store.names), {
-      t: store.t,
-      names: store.names,
-      overlay: this.overlay,
-    });
+    const inputs = mediaOf(store);
+    if (!inputs) return;
+    this.view = mediaModel(inputs, {t: store.t, names: store.names, overlay: this.overlay});
   }
 
   // a player Home Assistant no longer lists has no controls to show: the host is asked to close the sheet
@@ -79,84 +126,123 @@ export class MediaPane extends LitElement {
   protected override render() {
     const view = this.view;
     if (!view) return nothing;
-    // behind a room view's sheet (not the tab, a tile's controls open): the sheet alone
-    if (!this.active && this.controlsKey) return this.renderSheet(view);
     const {t} = this.storeController.store;
-    const compact = this.appearance.value?.compact === true;
-    return html`<hp-pane-header .icon=${'tv'} .color=${'var(--c-home)'} .heading=${t('media.title')}>
-        <div slot="sub">${view.summary}</div>
-      </hp-pane-header>
-      ${compact ? html`${this.renderTiles(view)}${this.renderSheet(view)}` : this.renderCards(view)}${lens}`;
-  }
-
-  // the cards are the tablet's: the television's when the house has one, and the speakers'
-  private renderCards(view: MediaViewModel) {
-    return html`${view.tv ? this.renderTvCard(view.tv) : nothing}${this.renderSpeakersCard(view)}`;
-  }
-
-  private renderTvCard(tv: TvView) {
-    return html`<div class="mcard"><hp-tv-box .tv=${tv}></hp-tv-box></div>`;
-  }
-
-  // the speakers' line, and the pods or the hint when the house has none
-  private renderSpeakersCard({speakers, speakersLine, labels}: MediaViewModel) {
-    return html`<div class="mcard">
-      <div class="top"><span class="lbl">${labels.speakers}</span><span class="right">${speakersLine}</span></div>
-      ${
-        speakers.length
-          ? html`<div class="pods">
-              ${repeat(
-                speakers,
-                speaker => speaker.id,
-                speaker => html`<hp-speaker-pod .speaker=${speaker}></hp-speaker-pod>`,
-              )}
-            </div>`
-          : html`<p class="hint">${labels.noSpeakers}</p>`
-      }
-    </div>`;
-  }
-
-  // the phone's list: a tile per player, or the hint when the house has none
-  private renderTiles({tiles, labels}: MediaViewModel) {
-    return html`<div class="mtiles">
-      ${
-        tiles.length
-          ? repeat(
-              tiles,
-              tile => tile.key,
-              tile => html`<hp-media-tile .tile=${tile}></hp-media-tile>`,
-            )
-          : html`<p class="hint">${labels.noDevices}</p>`
-      }
-    </div>`;
-  }
-
-  // The sheet a tile asked for, which the host opens: the television's card, or the speakers' card a speaker's tile opens. It holds
-  // a card only while open, so a closed sheet holds no box and no pod.
-  private renderSheet(view: MediaViewModel) {
-    const {t} = this.storeController.store;
-    const tile: MediaTileView | undefined = view.tiles.find(tile => tile.key === this.controlsKey);
+    const tile: MediaTileView | undefined = this.controlsKey
+      ? view.tiles.find(candidate => candidate.key === this.controlsKey)
+      : undefined;
+    // a sheet exists only while it is open, so a closed one holds no chart, no box and no pod
     return html`<hp-sheet
-      .open=${tile !== undefined}
-      .icon=${tile?.icon ?? 'tv'}
-      .color=${'var(--c-home)'}
-      .heading=${tile?.sheetTitle ?? ''}
-      .closeLabel=${t('media.close')}
-      @sheet-close=${this.dismissControls}
-    >
-      ${tile ? this.sheetCard(tile, view) : nothing}
-    </hp-sheet>`;
+        .open=${tile !== undefined}
+        .icon=${tile?.icon ?? 'tv'}
+        .color=${'var(--c-home)'}
+        .heading=${tile?.title ?? ''}
+        .closeLabel=${t('media.close')}
+        @sheet-close=${this.dismiss}
+      >
+        ${tile ? this.sheetBody(tile, view) : nothing} </hp-sheet
+      >${lens}`;
   }
 
-  // what a tile's sheet holds: the television's card for its tile, the speakers' card for a speaker's
-  private sheetCard(tile: MediaTileView, view: MediaViewModel) {
-    return tile.kind === 'tv' && view.tv ? this.renderTvCard(view.tv) : this.renderSpeakersCard(view);
+  /** The range tabs, for the sheet's header: Day, Week and Month, the page's range, which a tap here chooses for the page. */
+  private tabs(): RangeTab[] {
+    const {t} = this.storeController.store;
+    return ACTIVITY_RANGES.map(range => ({range, label: t(RANGES[range].tabKey)}));
   }
+
+  // what a sheet holds: the history first (when the player was active over the range), then the television's box or the speaker's pod
+  private sheetBody(tile: MediaTileView, view: MediaViewModel) {
+    const {t, fmt} = this.storeController.store;
+    const {range} = this;
+    const tv = tile.kind === 'tv';
+    const speaker = view.speakers.find(candidate => candidate.id === tile.key);
+    const chart = this.chartFor(tile, tv, range);
+    const on = t(tv ? 'media.on' : 'media.state.playing');
+    return html`<div slot="sub">${t(RANGES[range].labelKey)}</div>
+      <hp-range-tabs slot="tabs" .ranges=${this.tabs()} .value=${range} @range-change=${this.onRange}></hp-range-tabs>
+      <div class="inner hist" aria-live="polite">
+        <h3>${tile.title}</h3>
+        <div class="legend">
+          <span><b style="background: var(--c-home)"></b>${on}</span>
+          ${
+            chart.activity && chart.activity.activeMs > 0
+              ? html`<span class="muted"
+                  >${t(tv ? 'media.history.onFor' : 'media.history.playedFor', {
+                    duration: fmt.durationShort(chart.activity.activeMs),
+                  })}</span
+                >`
+              : nothing
+          }
+        </div>
+        ${chart.place}
+      </div>
+      <div class="inner controls">
+        ${
+          tv && view.tv
+            ? html`<hp-tv-box .tv=${view.tv}></hp-tv-box>`
+            : speaker
+              ? html`<hp-speaker-pod .speaker=${speaker}></hp-speaker-pod>`
+              : nothing
+        }
+      </div>`;
+  }
+
+  // the chart's place: the notice while the range loads or when it failed, else the chart of the states, its options made again only when the states, the range, the theme or the language changed
+  private chartFor(tile: MediaTileView, tv: boolean, range: Range) {
+    const {store} = this.storeController;
+    const {t, fmt, generation} = store;
+    const id = tv ? this.tvId : tile.key;
+    const data = this.history.data(id, range, generation);
+    if (!data) {
+      return {
+        activity: undefined,
+        place: html`<p class="loading">
+          ${t(this.history.failed(id, range, generation) ? 'media.history.failed' : 'media.history.loading')}
+        </p>`,
+      };
+    }
+    const dark = this.appearance.value?.theme === 'dark';
+    const key = `${id}/${range}/${dark}/${store.language}`;
+    if (this.drawn?.data !== data || this.drawn.key !== key) {
+      const activity = activityOf(data.points, tv ? tvActive : speakerActive, data.start, data.at);
+      const style = getComputedStyle(this);
+      this.drawn = {
+        data,
+        key,
+        activity,
+        options: activityOptions(activity, range, {
+          fmt,
+          name: t(tv ? 'media.on' : 'media.state.playing'),
+          off: t(tv ? 'media.off' : 'media.history.notPlaying'),
+          color: style.getPropertyValue('--c-home').trim(),
+          now: data.at,
+        }),
+      };
+    }
+    const {activity, options} = this.drawn;
+    return {
+      activity,
+      place: html`<hp-chart
+        .height=${200}
+        .label=${`${tile.title}, ${t(RANGES[range].labelKey)}`}
+        .options=${options}
+      ></hp-chart>`,
+    };
+  }
+
+  // arrow fields, so the template hands the same functions at every render
 
   // the sheet's Close button, its backdrop and its swipe: the host closes it, the pane only says so
-  private readonly dismissControls = (e: Event): void => {
+  private readonly dismiss = (e: Event): void => {
     e.stopPropagation();
     this.dispatchEvent(new SheetDismissEvent(CONTROLS_SHEET));
+  };
+
+  // the sheet's own tabs choose the page's range: its items follow, and the history is loaded for it
+  private readonly onRange = (e: CustomEvent<RangeChangeDetail>): void => {
+    e.stopPropagation();
+    this.localRange = e.detail.range;
+    this.rangeContext.value?.set(e.detail.range);
+    this.requestUpdate();
   };
 }
 

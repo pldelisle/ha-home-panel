@@ -4,6 +4,7 @@
 // page from this feature's own rules (`order.ts`, `layout.ts`), so the feature names no integration. The system data is what the pane read; null before it has.
 // Must not: word anything a person reads, read the clock, or touch the DOM or `hass`.
 import type {ResolvedConfig} from '../../core/config.ts';
+import type {PanelSystemData} from '../../core/ha.ts';
 import type {HassEntities, PanelHass, Registries} from '../../core/hass.ts';
 import {lastOf} from '../../core/memo.ts';
 import type {PanelStore} from '../../core/store.ts';
@@ -103,38 +104,43 @@ export function readLights(
       pairTint: partner ? tintOf(lit([...tile.ids, ...partner.ids]), states) : '',
     };
   });
+  return {tiles, page, pairs, adaptive: adaptiveReading(tiles, states)};
+}
+
+/** The house's Adaptive Lighting from its tiles' switches (each once): how many are on, the first lit one's kelvin and every one's configuration; null when no tile has a switch. */
+export function adaptiveReading(tiles: readonly Pick<LightTile, 'al'>[], states: HassEntities): AdaptiveReading | null {
   const switches = [...new Set(tiles.map(t => t.al).filter((id): id is string => !!id))];
+  if (!switches.length) return null;
   const switchesOn = switches.filter(id => states[id].state === 'on');
   const live = switchesOn.map(id => attributeOf(states, id, 'color_temp_kelvin')).find(v => v != null);
   return {
-    tiles,
-    page,
-    pairs,
-    adaptive: switches.length
-      ? {
-          switches: switches.length,
-          on: switchesOn.length,
-          liveK: live == null ? null : Number(live),
-          configurations: switches.map(id => attributeOf(states, id, 'configuration')),
-        }
-      : null,
+    switches: switches.length,
+    on: switchesOn.length,
+    liveK: live == null ? null : Number(live),
+    configurations: switches.map(id => attributeOf(states, id, 'configuration')),
   };
 }
 
+// two answers held, one for each way of asking: a dashboard's items read with the page's system data and the registry's `keys` and `known` without it, in the same draw, and one memo of the last
+// arguments alone would read the house again at each turn
 const tilesOf = lastOf(
   (hass: PanelHass, names: Names, config: ResolvedConfig): readonly LightTile[] =>
     readLights(hass.states, registriesOf(hass), names, config, null, 'tablet').tiles,
 );
+const tilesWith = lastOf(
+  (hass: PanelHass, names: Names, config: ResolvedConfig, data: PanelSystemData): readonly LightTile[] =>
+    readLights(hass.states, registriesOf(hass), names, config, data, 'tablet').tiles,
+);
 
 /**
- * The tiles of the house as the library and a `light:` item read them: in the default order, a linked pair as the config links it (the links saved in the system data are the pane's to read, so a pair picked in a sheet
- * is not told here), the same list for the same house, empty before the house has been heard.
+ * The tiles of the house as the library and a `light:` item read them: in the default order, a linked pair as the config links it, the same list for the same house, empty before the house has been heard.
+ * Given the house's system data as the page that draws the item has read it (a dashboard does, `ItemContext.systemData`), the links saved in it are the ones in force, as the Lights page keeps them; Home and a room view read none, so a
+ * pair picked in a sheet is told there only by the config.
  */
-export const houseLightTiles = ({
-  hass,
-  names,
-  config,
-}: Pick<PanelStore, 'hass' | 'names' | 'config'>): readonly LightTile[] => (hass ? tilesOf(hass, names, config) : []);
+export const houseLightTiles = (
+  {hass, names, config}: Pick<PanelStore, 'hass' | 'names' | 'config'>,
+  data?: PanelSystemData | null,
+): readonly LightTile[] => (!hass ? [] : data ? tilesWith(hass, names, config, data) : tilesOf(hass, names, config));
 
 /**
  * The tiles of the house as the Lights page keeps them for a screen: in the page's layout order, a linked pair as the system data or the config links it. A room view lists its tiles in this order, as its sections do,
@@ -176,20 +182,25 @@ export const lightRoomUnits = (
   );
 };
 
-/** One tile by its key, or undefined; the Other tile (no area, an empty key) is no item. */
+/** One tile by its key, or undefined; the Other tile (the lights with no area) has an empty key, which the `light:` kind has no item for and the Lights dashboard's own `lights:other` has. */
 export const lightTileOf = (
   store: Pick<PanelStore, 'hass' | 'names' | 'config'>,
   key: string,
-): LightTile | undefined => (key === '' ? undefined : houseLightTiles(store).find(tile => tile.key === key));
+  data?: PanelSystemData | null,
+): LightTile | undefined => houseLightTiles(store, data).find(tile => tile.key === key);
 
 /**
  * The ids the item of one tile listens to, so that it is told of nothing else: the tile's own lights and groups, the Adaptive Lighting switches it reads, the partner's of a linked pair (the bulb switches both),
  * and the switches of the config's links, which decide whether the pair is one. None for a tile the house does not have.
  */
-export function lightItemIds(store: Pick<PanelStore, 'hass' | 'names' | 'config'>, key: string): string[] {
-  const tile = lightTileOf(store, key);
+export function lightItemIds(
+  store: Pick<PanelStore, 'hass' | 'names' | 'config'>,
+  key: string,
+  data?: PanelSystemData | null,
+): string[] {
+  const tile = lightTileOf(store, key, data);
   if (!tile) return [];
-  const partner = tile.link ? houseLightTiles(store).find(other => other.key === tile.link!.other) : undefined;
+  const partner = tile.link ? houseLightTiles(store, data).find(other => other.key === tile.link!.other) : undefined;
   const ofTile = (t: LightTile): (string | null)[] => [
     ...t.ids,
     ...t.units,

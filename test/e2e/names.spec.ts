@@ -3,7 +3,7 @@
 // names a French-speaking household gives them, and the English panel reads them as `Living room`.
 import {test, expect, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
-import {tileNames} from './lights';
+import {roomNames as tileNames} from './lights';
 
 const NAMES_CFG = {...FULL_CFG, names: {'Living room': {fr: 'Salon'}}};
 const OVERRIDES_CFG = {...FULL_CFG, names: {'Living room': {fr: 'Salon'}, Office: {fr: 'Atelier'}}};
@@ -117,6 +117,6 @@ test.describe('an area with no name of its own', () => {
     test.skip(isPhone(), 'the speakers are on the tablet');
     await house.setAreaName('living_room', '');
     await house.tab('media');
-    await expect(house.root().locator('#pane-media hp-speaker-pod h3')).toHaveText(['Living room speaker']);
+    await expect(house.root().locator('#pane-media hp-media-card .room')).toHaveText(['Living room speaker']);
   });
 });

@@ -1,121 +1,18 @@
 /*
- * <hp-media-pane>'s own rules: its place in the pane section, the header's, the two cards with the speakers' line and list, the
- * phone's list of tiles and a card in the sheet a tile opens. Known copies of legacy rules: `.card` and `.card .top` (base.css,
- * glass.css), `.lbl` and `.hint` (base.css), which every other legacy pane's cards still draw; the card sheet's `#cardhost > .card`
- * (phone.css), which #239 deleted with the water and Hilo tiles, its last users; `.pane-media` and its header (tabs.css), the
- * section's own rules, which no Media gate lists. Selectors differ (`.mcard`)
- * because the styles-split test lets one file write a selector, and a shadow root cannot reach the legacy rule anyway.
+ * <hp-media-pane>'s own rules: the element holds only the dashboard's sheet, which is fixed to the screen, so it takes no box of its own; the history's chart and the controls under it are the kit's inner cards.
+ * Moved from the old tablet pane's two cards and the phone's tiles, which the dashboard replaced (spec 44); `.hint` and the cards' own rules went with them.
  */
-/* the tablet's two columns, the television's card and the speakers' card under the header, one column under 1000 pixels */
 :host {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
+  display: contents;
 }
-@media (max-width: 1000px) {
-  :host {
-    grid-template-columns: 1fr;
-  }
+/* the history's chart, then the controls under it, sixteen pixels apart as the sheet's inner cards are */
+hp-sheet .inner + .inner {
+  margin-top: 16px;
 }
-/* the phone's pane is a column: the header, then the tiles, full width and sixteen pixels apart as the section laid them out */
-:host([compact]) {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 16px;
-}
-hp-pane-header {
-  grid-column: 1/-1;
-  margin-bottom: 2px;
-}
-:host([compact]) hp-pane-header {
-  margin-bottom: 0;
-}
-.mcard {
-  background: var(--card);
-  border: 0;
-  border-radius: var(--shape-card);
-  padding: 20px;
-  box-shadow: var(--shadow);
-  min-width: 0;
-  position: relative;
-}
-.mcard .top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-.mcard .top .right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: calc(13px * var(--tx));
+.hist .muted {
   color: var(--fg2);
-  font-weight: 500;
 }
-/* the card's label as the legacy sheet's second `.lbl` rule leaves it */
-.mcard .lbl {
-  font-size: calc(15px * var(--tx));
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: none;
-  color: var(--fg);
-}
-.mcard .hint,
-.mtiles .hint {
-  font-size: calc(12px * var(--tx));
-  color: var(--fg2);
-  margin: 6px 0 0;
-}
-.mcard .pods {
-  display: grid;
-  gap: 12px;
-}
-/* the phone's list: device tiles, two a row (spec 30: the same tiles in two columns on a phone) */
-.mtiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.mtiles .hint {
-  grid-column: 1 / -1;
-}
-/* a card in the sheet a tile opens, as the legacy card sheet drew one (`#cardhost > .card`, phone.css, deleted in #239) */
-hp-sheet > .mcard {
+/* the controls are the pod's or the box's own card: the inner card is only their place */
+.controls {
   padding: 14px;
-  border-radius: var(--shape-card-compact);
-}
-hp-sheet > .mcard > .top {
-  margin-bottom: 12px;
-}
-.app.gl .mcard {
-  background: var(--g-card);
-  -webkit-backdrop-filter: var(--m-bd);
-  backdrop-filter: var(--m-bd);
-  box-shadow: var(--m-edge);
-}
-@media (prefers-reduced-transparency: reduce) {
-  .app.gl .mcard {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: var(--card);
-  }
-}
-/* Material's type roles: see tokens.css. */
-:host([design='material']) .mcard .lbl {
-  font: var(--type-title-small);
-  letter-spacing: var(--track-title-small);
-}
-:host([design='material']) .mcard .top .right {
-  font: var(--type-label-medium);
-  letter-spacing: var(--track-label-medium);
-}
-:host([design='material']) .mcard .hint,
-:host([design='material']) .mtiles .hint {
-  font: var(--type-body-small);
-  letter-spacing: var(--track-body-small);
 }

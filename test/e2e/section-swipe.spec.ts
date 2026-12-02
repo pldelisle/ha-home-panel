@@ -145,7 +145,7 @@ test('a finger’s swipe works: the browser leaves the sideways move to the pane
   await touchDrag(house, box.x + box.width - 2, 420, -120);
   await expect(tabButton(house, 'lights')).toHaveAttribute('aria-selected', 'true');
   expect(await stored(house)).toBe('lights');
-  const lights = (await house.root().locator('#pane-lights hp-pane-header').first().boundingBox())!;
+  const lights = (await house.root().locator('#pane-lights hp-header-bar').first().boundingBox())!;
   await touchDrag(house, lights.x + lights.width / 2 - 40, lights.y + lights.height / 2, 120);
   await expect(tabButton(house, 'home')).toHaveAttribute('aria-selected', 'true');
 });
@@ -175,7 +175,7 @@ test('focus inside the pane that goes follows to the new pane; focus elsewhere s
   await expect(house.root().locator('#pane-lights')).toBeFocused();
   // focus on the dock stays where it is
   await tabButton(house, 'lights').focus();
-  const lights = (await house.root().locator('#pane-lights hp-pane-header').first().boundingBox())!;
+  const lights = (await house.root().locator('#pane-lights hp-header-bar').first().boundingBox())!;
   await touchDrag(house, lights.x + lights.width / 2 + 40, lights.y + lights.height / 2, -120);
   await expect(tabButton(house, 'climate')).toHaveAttribute('aria-selected', 'true');
   await expect(tabButton(house, 'lights')).toBeFocused();

@@ -41,9 +41,12 @@ const AGREES = 0.015;
 export class LightTile extends LitElement {
   static override properties = {
     tile: {attribute: false},
+    sheet: {attribute: false},
     editing: {type: Boolean, reflect: true},
   };
   declare tile: TileView | undefined;
+  /** The sheet a tap asks for, with what it is asked to show: the room's sheet for the tile's key when left out; a lamp opens its own (the history sheet). */
+  declare sheet: {id: string; detail: unknown} | undefined;
   /** Edit mode is on: the bulb is not drawn (the page's controls stand there), the slide is off, and a tap neither switches nor opens. */
   declare editing: boolean;
 
@@ -62,6 +65,7 @@ export class LightTile extends LitElement {
     // `compact` and `glass` come from the shell as host attributes the tile's rules test
     new AppearanceConsumer(this);
     this.tile = undefined;
+    this.sheet = undefined;
     this.editing = false;
   }
 
@@ -142,7 +146,11 @@ export class LightTile extends LitElement {
   private readonly onTap = (e: Event): void => {
     e.stopPropagation();
     if (this.editing || !this.tile) return;
-    this.dispatchEvent(new SheetRequestEvent(ROOM_SHEET, {key: this.tile.key}));
+    this.dispatchEvent(
+      this.sheet
+        ? new SheetRequestEvent(this.sheet.id, this.sheet.detail)
+        : new SheetRequestEvent(ROOM_SHEET, {key: this.tile.key}),
+    );
   };
 
   // the tile draws a slide's level itself while the finger is down: only a slide that starts from off needs the tile lit to show its fill

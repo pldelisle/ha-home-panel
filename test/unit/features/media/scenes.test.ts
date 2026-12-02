@@ -1,7 +1,7 @@
 // sceneTiles: the Home scenes row, from the test house and from literal scenes; the expected lines are literals, in both languages.
 import {describe, expect, test} from 'vitest';
 import {K, SCENE_RAN_MS} from '../../../../src/features/media/commands.ts';
-import {sceneIcon, sceneTiles} from '../../../../src/features/media/scenes.ts';
+import {hasScenes, sceneIcon, sceneTiles} from '../../../../src/features/media/scenes.ts';
 import {OverlayStore} from '../../../../src/ui/overlay-store.ts';
 import {entity, type FakeHass} from '../../fake-hass.ts';
 import {NOW, depsOf, fullHouse, houseOf, readingOf, type Language} from './support.ts';
@@ -202,5 +202,25 @@ describe('sceneIcon', () => {
     ['scene.relax', 'house'],
   ])('%s is %s', (id, icon) => {
     expect(sceneIcon(id)).toBe(icon);
+  });
+});
+
+// what the Media page places its Scenes row by: a visible scene, or a mode of the config that the house has
+describe('hasScenes', () => {
+  const has = (house: FakeHass, modes: string[] = []) => {
+    const {states, registries} = readingOf(house);
+    return hasScenes(states, registries, {modes});
+  };
+
+  test('is true for a house with a scene, and for one with only a mode it has', () => {
+    expect(has(fullHouse)).toBe(true);
+    expect(
+      has(houseOf([], [entity('input_boolean.away', 'off', {friendly_name: 'Away'})]), ['input_boolean.away']),
+    ).toBe(true);
+  });
+
+  test('is false for a house with neither, and for a mode the house does not have', () => {
+    expect(has(houseOf([]))).toBe(false);
+    expect(has(houseOf([]), ['input_boolean.gone'])).toBe(false);
   });
 });
