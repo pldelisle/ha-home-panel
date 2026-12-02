@@ -164,6 +164,13 @@ describe('system data', () => {
     expect(hass.calls.ws).toEqual([{type: 'frontend/get_system_data', key: 'home_panel'}]);
   });
 
+  test('a house seeded with the saved config answers for its key and for no other', async () => {
+    const saved = {version: 1, config: {people: ['Alex']}};
+    const {api} = setup({systemData: {home_panel_config: saved}});
+    expect(await api.getSystemData('home_panel_config')).toEqual(saved);
+    expect(await api.getSystemData('home_panel')).toBeNull();
+  });
+
   test('is null when nothing is set, or when there is no reply', async () => {
     const {hass, api} = setup();
     expect(await api.getSystemData('home_panel')).toBeNull();

@@ -115,6 +115,8 @@ export type HouseOpts = {
   frozen?: boolean;
   /** the frontend's system data to start from, e.g. {home_panel: {light_order: [...]}} */
   sysdata?: object;
+  /** milliseconds every read of the system data waits before it is answered, from the first one: a slow connection (the saved config's read is the first thing the panel asks) */
+  sysdataDelay?: number;
   /** the full house's automations ({entity_id, config} each), in place of the `automations` of test/houses/full.mjs */
   automations?: object[];
   /** a daily forecast for today and the next five days, which the weather subscription delivers (spec 11, day names) */
@@ -210,9 +212,10 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
       chunks: Chunk[] = [],
       fonts: House['fonts'] = [];
     await page.addInitScript(
-      ([cfg, sysdata, automations, theme, charges, design, seed, aiTask, dock]) => {
+      ([cfg, sysdata, automations, theme, charges, design, seed, aiTask, dock, sysdataDelay]) => {
         window.PANEL_CFG = cfg;
         window.SYSDATA = sysdata;
+        if (sysdataDelay) window.SYSDATA_DELAY = sysdataDelay;
         window.AUTOMATIONS = automations;
         window.CHARGES = charges;
         window.AI_TASK = aiTask;
@@ -235,6 +238,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         o.seed ?? null,
         o.aiTask ?? null,
         o.dock ?? null,
+        o.sysdataDelay ?? 0,
       ] as const,
     );
     // a Google Fonts request fails the test; it is also aborted, so that a run never depends on the internet

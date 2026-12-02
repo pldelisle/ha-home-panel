@@ -32,6 +32,7 @@ export default defineConfig({
         'src/ui/styles/host.ts',
         'src/ui/styles/glass-properties.ts',
         'src/shell/features.ts',
+        'src/shell/saved-config.ts', // the saved config's read and the first draw's wait, a state holder tested with a fake read and fake timers
         'src/shell/ask-watch.ts', // the Ask button's watch of the AI Task entity, a controller tested with a fake store and host
         'src/shell/room-parts.ts', // a room view's items, its subjects' blocks and its library's first group, pure functions over the descriptors
         'src/shell/library.ts', // what the library lists and how its search narrows it, a pure function over the registry's keys
@@ -103,6 +104,7 @@ export default defineConfig({
         'src/shell/drift.ts': {statements: 100},
         'src/shell/features.ts': {statements: 100},
         'src/shell/ask-watch.ts': {statements: 100},
+        'src/shell/saved-config.ts': {statements: 100, branches: 100},
         'src/shell/library.ts': {statements: 100, branches: 100},
         'src/shell/room-parts.ts': {statements: 100, branches: 100},
         'src/shell/edit-mode.ts': {statements: 100},

@@ -75,10 +75,14 @@ function build(
   };
 }
 
-export function fakeHass(init: Partial<PanelHass> & {aiTask?: AiTaskOptions} = {}): FakeHass {
-  const {aiTask = {replies: {}}, ...rest} = init;
+export function fakeHass(
+  init: Partial<PanelHass> & {aiTask?: AiTaskOptions; systemData?: Record<string, unknown>} = {},
+): FakeHass {
+  const {aiTask = {replies: {}}, systemData, ...rest} = init;
   const calls: FakeHass['calls'] = {service: [], ws: []};
   const replies = defaultReplies();
+  // the frontend's system data to start from, by key (`home_panel`, `home_panel_config`); a key that is not there reads as nothing saved
+  if (systemData) replies.set('frontend/get_system_data', msg => ({value: systemData[String(msg.key)] ?? null}));
   return build(
     {
       states: {},
