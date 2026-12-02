@@ -259,6 +259,8 @@ describe('the descriptors', () => {
     expect(find('ask.cheat_sheet').kind).toBe('url');
     expect(find('idle_stack.enabled').kind).toBe('yesno');
     expect(find('names')).toMatchObject({kind: 'custom', element: 'hp-names-editor'});
+    // an identifier, false for none, or nothing for the nearest: no one kind holds the three
+    expect(find('climate_station')).toMatchObject({kind: 'custom', element: 'hp-climate-station-field'});
   });
 });
 
@@ -429,8 +431,9 @@ describe('formModel', () => {
     expect(byPath(sections, 'rooms[1].name').value).toBeUndefined();
     expect(byPath(sections, 'rooms[0].icon').value).toBe('sofa');
     expect(byPath(sections, 'rooms[0].climate').label).toBe('Thermostat');
-    // a room written as its thermostat alone has no block to read: its keys are empty here
-    expect(byPath(sections, 'rooms[2].climate').value).toBeUndefined();
+    // a room written as its thermostat alone is read as the block it stands for
+    expect(byPath(sections, 'rooms[2].climate').value).toBe('climate.bedroom');
+    expect(byPath(sections, 'rooms[2].name').value).toBeUndefined();
     // a list of values has one field for each
     const people = byPath(sections, 'people');
     expect(people.value).toStrictEqual(['Alex', 'Sam']);
@@ -444,6 +447,12 @@ describe('formModel', () => {
       'light.kitchen_sink',
     ]);
     expect(byPath(sections, 'light_links[0].switch').value).toBe('input_boolean.kitchen_lights_linked');
+    // a link written as its pair alone is read as the block it stands for
+    expect(byPath(sections, 'light_links[1].lights').items?.map(i => i.fields[0].value)).toStrictEqual([
+      'office',
+      'hallway',
+    ]);
+    expect(byPath(sections, 'light_links[1].switch').value).toBeUndefined();
     expect(byPath(sections, 'idle_stack.reminders[0].lead').value).toBe(30);
     // a list of entities is one field holding the list
     expect(byPath(sections, 'scenes')).toMatchObject({value: ['scene.dinner', 'scene.movie_night']});
@@ -601,9 +610,29 @@ describe('setAt', () => {
     });
   });
 
+  test('a shorthand edited by a key becomes the block it stands for', () => {
+    expect(setAt({rooms: ['climate.a']}, 'rooms[0].icon', 'sofa')).toStrictEqual({
+      rooms: [{climate: 'climate.a', icon: 'sofa'}],
+    });
+    expect(setAt({rooms: 'climate.a'}, 'rooms[0].name', 'Den')).toStrictEqual({
+      rooms: [{climate: 'climate.a', name: 'Den'}],
+    });
+    expect(setAt({light_links: [['office', 'hallway']]}, 'light_links[0].switch', 'input_boolean.x')).toStrictEqual({
+      light_links: [{lights: ['office', 'hallway'], switch: 'input_boolean.x'}],
+    });
+    expect(setAt({house_image: '/local/a.webp'}, 'house_image.night', '/local/b.webp')).toStrictEqual({
+      house_image: {day: '/local/a.webp', night: '/local/b.webp'},
+    });
+    expect(getAt({house_image: '/local/a.webp'}, 'house_image.night')).toBe('/local/a.webp');
+    const edited = setAt(FULL, 'rooms[2].icon', 'bed');
+    expect(getAt(edited, 'rooms[2]')).toStrictEqual({climate: 'climate.bedroom', icon: 'bed'});
+    expect(checkConfig(edited)).toStrictEqual([]);
+    expect(FULL.rooms).toContain('climate.bedroom');
+  });
+
   test('a path that would go into a text or a list by a key, or a name no key should be, is not written', () => {
-    const draft: Draft = {rooms: ['climate.a'], people: ['Alex'], scenes: 'scene.a'};
-    expect(setAt(draft, 'rooms[0].icon', 'sofa')).toBe(draft);
+    const draft: Draft = {rooms: ['climate.a'], people: ['Alex'], scenes: 'scene.a', car: {name: 'Wagon'}};
+    expect(setAt(draft, 'car.name.first', 'x')).toBe(draft);
     expect(setAt(draft, 'people.first', 'x')).toBe(draft);
     expect(setAt(draft, 'scenes.first', 'x')).toBe(draft);
     expect(setAt(draft, '__proto__.polluted', 'x')).toBe(draft);

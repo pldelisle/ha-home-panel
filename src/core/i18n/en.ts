@@ -2052,7 +2052,7 @@ export const en = {
   'houseSettings.car.name.help': 'What the car is called. Left out, the vehicle name from FordPass is used.',
   'houseSettings.car.color.label': 'Car colour',
   'houseSettings.car.color.help':
-    'The body colour of the drawing shown when FordPass has no photo. Left out, a default grey is used.',
+    'The body colour of the drawing shown when FordPass has no photo. Left out, the drawing is blue.',
   'houseSettings.car.battery_kwh.label': 'Battery size',
   'houseSettings.car.battery_kwh.help':
     'The usable battery size, for the time to full on the charging pill when FordPass gives none. Left out, no time is guessed.',
@@ -2060,7 +2060,7 @@ export const en = {
   'houseSettings.rooms.help':
     'The rooms on the Climate tab, in this order. Left out, every thermostat except the heat pump is a room.',
   'houseSettings.rooms.item.climate.label': 'Thermostat',
-  'houseSettings.rooms.item.climate.help': 'The thermostat that makes this a room.',
+  'houseSettings.rooms.item.climate.help': 'The thermostat that makes this a room; every room needs one.',
   'houseSettings.rooms.item.name.label': 'Name',
   'houseSettings.rooms.item.name.help': "What the room is called. Left out, the thermostat's own name is used.",
   'houseSettings.rooms.item.icon.label': 'Icon',
@@ -2083,19 +2083,22 @@ export const en = {
   'houseSettings.scenes.label': 'Scenes',
   'houseSettings.scenes.help': 'The scene tiles in this order; the others follow alphabetically.',
   'houseSettings.modes.label': 'Modes',
-  'houseSettings.modes.help': 'Input booleans shown as on and off routine tiles beside the scenes.',
+  'houseSettings.modes.help':
+    'Input booleans shown as on and off routine tiles beside the scenes. Left out, there is none.',
   'houseSettings.adaptive_lighting_areas.label': 'Adaptive Lighting',
   'houseSettings.adaptive_lighting_areas.help':
-    'For an area whose lights the panel cannot match by name, the Adaptive Lighting switch that goes with it.',
+    'For an area whose lights the panel cannot match by name, the Adaptive Lighting switch that goes with it. Left out, every area is matched by name.',
   'houseSettings.split_light_areas.label': 'Split areas',
   'houseSettings.split_light_areas.help':
-    'Areas whose light groups, and lights outside a group, each get their own card instead of one card for the area.',
+    'Areas whose light groups, and lights outside a group, each get their own card instead of one card for the area. Left out, each area has one card.',
   'houseSettings.split_light_areas.item.label': 'Area',
   'houseSettings.split_light_areas.item.help': 'The id of a Home Assistant area.',
   'houseSettings.light_links.label': 'Linked lights',
-  'houseSettings.light_links.help': 'Pairs of light cards that move together: one switch or slider reaches both.',
+  'houseSettings.light_links.help':
+    'Pairs of light cards that move together: one switch or slider reaches both. Left out, each card moves alone.',
   'houseSettings.light_links.item.lights.label': 'Cards',
-  'houseSettings.light_links.item.lights.help': 'The two cards of the pair, each an area id or a light entity.',
+  'houseSettings.light_links.item.lights.help':
+    'The two cards of the pair, each an area id or a light entity; a link needs both.',
   'houseSettings.light_links.item.lights.item.label': 'Card',
   'houseSettings.light_links.item.lights.item.help': 'An area id or a light entity.',
   'houseSettings.light_links.item.switch.label': 'Link switch',
@@ -2103,24 +2106,24 @@ export const en = {
     'An input boolean that links and unlinks the pair from the panel. Left out, the pair stays linked.',
   'houseSettings.devices.hide.label': 'Hide',
   'houseSettings.devices.hide.help':
-    'Entity ids or globs, such as fan.*, left out of every room, Home, Security and the Devices tab.',
+    'Entity ids or globs, such as fan.*, left out of every room, Home, Security and the Devices tab. Left out, nothing is hidden.',
   'houseSettings.devices.hide.item.label': 'Entity or glob',
   'houseSettings.devices.hide.item.help': 'An entity id, or a glob with * that stands for several.',
   'houseSettings.devices.show.label': 'Show',
   'houseSettings.devices.show.help':
-    'Entities the default rule leaves out, such as a helper with no area; they win over Hide.',
+    'Entities the default rule leaves out, such as a helper with no area; they win over Hide. Left out, none is added.',
   'houseSettings.devices.battery_low.label': 'Low battery',
   'houseSettings.devices.battery_low.help': 'A battery at or under this percent counts as low. The default is 20.',
   'houseSettings.names.label': 'Names',
   'houseSettings.names.help':
-    'A name per language for a Home Assistant name, an entity id, an area id or a device id; it beats the built-in room words.',
+    'A name per language for a Home Assistant name, an entity id, an area id or a device id; it beats the built-in room words. Left out, the names Home Assistant gives are used.',
   'houseSettings.climate_station.label': 'Climate station',
   'houseSettings.climate_station.help':
-    'The Environment Canada climate station whose past fills the Weather charts, by its climate identifier. Left out, the nearest active hourly station within 40 km is used.',
+    "The Environment Canada climate station whose past fills the Weather charts before the recorder's first row: its climate identifier, or none to turn that off. Left out, the nearest active hourly station within 40 km is used.",
   'houseSettings.pins.label': 'Pinned sensors',
-  'houseSettings.pins.help': 'Sensors pinned as figure tiles on Home or in a room.',
+  'houseSettings.pins.help': 'Sensors pinned as figure tiles on Home or in a room. Left out, none is pinned.',
   'houseSettings.pins.item.entity.label': 'Sensor',
-  'houseSettings.pins.item.entity.help': 'The sensor to pin.',
+  'houseSettings.pins.item.entity.help': 'The sensor to pin; every pin needs one.',
   'houseSettings.pins.item.room.label': 'Room',
   'houseSettings.pins.item.room.help': 'The area id of the room the tile shows in. Left out, it shows on Home.',
   'houseSettings.pins.item.name.label': 'Name',
@@ -2142,9 +2145,10 @@ export const en = {
   'houseSettings.idle_stack.sunrise_lights_off.help':
     'Turn on if this house turns every light off at sunrise, so the sunrise card says so. The default is off.',
   'houseSettings.idle_stack.reminders.label': 'Reminders',
-  'houseSettings.idle_stack.reminders.help': 'A card beside the clock for a number of minutes before each time.',
+  'houseSettings.idle_stack.reminders.help':
+    'A card beside the clock for a number of minutes before each time. Left out, there is none.',
   'houseSettings.idle_stack.reminders.item.at.label': 'Time',
-  'houseSettings.idle_stack.reminders.item.at.help': 'When the reminder is due, like 20:00.',
+  'houseSettings.idle_stack.reminders.item.at.help': 'When the reminder is due, like 20:00; every reminder needs one.',
   'houseSettings.idle_stack.reminders.item.title.label': 'Title',
   'houseSettings.idle_stack.reminders.item.title.help': 'The title of the card. The default is Reminder.',
   'houseSettings.idle_stack.reminders.item.text.label': 'Text',

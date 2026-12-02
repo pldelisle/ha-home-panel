@@ -256,7 +256,9 @@ export const FIELDS: readonly Field[] = [
   entity('ask.entity', 'ask', ['ai_task']),
   entities('ask.exclude', 'ask', []),
   url('ask.cheat_sheet', 'ask'),
-  text('climate_station', 'climate_station'),
+  // an identifier (a text, or a number YAML read unquoted), false for none, or nothing for the nearest station: three states no one kind holds,
+  // so the shell maps this to an element of its own (Nearest, None, This station and its identifier)
+  descriptor('climate_station', 'climate_station', {kind: 'custom', element: 'hp-climate-station-field'}),
   listOf('pins', 'pins', [
     entity('pins[].entity', 'pins', ['sensor']),
     text('pins[].room', 'pins'),
@@ -281,11 +283,31 @@ const segmentsOf = (path: string): Segment[] =>
 /** A list as the config reads it: a lone value stands for a list of one, and nothing for an empty list. */
 const asList = (v: unknown): unknown[] => (v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]);
 
-const valueAt = (node: unknown, segments: readonly Segment[]): unknown =>
-  segments.reduce<unknown>((at, segment) => {
-    if (typeof segment === 'number') return asList(at)[segment];
-    return isRecord(at) && Object.hasOwn(at, segment) ? at[segment] : undefined;
-  }, node);
+/** The place of a descriptor one step further down: `rooms` and an index give `rooms[]`, `car` and `name` give `car.name`. */
+const below = (at: string, segment: Segment): string =>
+  typeof segment === 'number' ? `${at}[]` : at ? `${at}.${segment}` : segment;
+
+/**
+ * The shorthands of the schema: a lone value that stands for a block, by the descriptor's place of that block. A room written as its thermostat
+ * alone, a light link written as its pair alone, and one house picture for day and night are read, and edited, as the block they stand for.
+ */
+const SHORTHANDS: Readonly<Record<string, (v: unknown) => Record<string, unknown> | undefined>> = {
+  'rooms[]': v => (typeof v === 'string' ? {climate: v} : undefined),
+  'light_links[]': v => (Array.isArray(v) ? {lights: v} : undefined),
+  house_image: v => (typeof v === 'string' ? {day: v, night: v} : undefined),
+};
+
+/** The block a value is at the descriptor's place `at`: itself, the block its shorthand stands for, or undefined. */
+const asBlock = (node: unknown, at: string): Record<string, unknown> | undefined =>
+  isRecord(node) ? node : SHORTHANDS[at]?.(node);
+
+function valueAt(node: unknown, segments: readonly Segment[], at = ''): unknown {
+  if (segments.length === 0) return node;
+  const [head, ...rest] = segments;
+  if (typeof head === 'number') return valueAt(asList(node)[head], rest, below(at, head));
+  const block = asBlock(node, at);
+  return valueAt(block && Object.hasOwn(block, head) ? block[head] : undefined, rest, below(at, head));
+}
 
 /** What the draft holds at `path`, or undefined. */
 export const getAt = (draft: Draft, path: string): unknown => valueAt(draft, segmentsOf(path));
@@ -297,29 +319,31 @@ const isEmpty = (v: unknown): boolean =>
 const UNSAFE = new Set(['__proto__', 'constructor', 'prototype']);
 
 /** Whether a key of the path would have to go into something that is not a block (a text, a list), or is no name to write. */
-function blocked(node: unknown, segments: readonly Segment[]): boolean {
+function blocked(node: unknown, segments: readonly Segment[], at = ''): boolean {
   if (segments.length === 0) return false;
   const [head, ...rest] = segments;
-  if (typeof head === 'number') return blocked(asList(node)[head], rest);
-  if (UNSAFE.has(head) || (node !== undefined && node !== null && !isRecord(node))) return true;
-  return blocked(isRecord(node) ? node[head] : undefined, rest);
+  if (typeof head === 'number') return blocked(asList(node)[head], rest, below(at, head));
+  const block = asBlock(node, at);
+  if (UNSAFE.has(head) || (node !== undefined && node !== null && !block)) return true;
+  return blocked(block?.[head], rest, below(at, head));
 }
 
 /** `node` with `value` at `segments`, copying what is on the way; undefined when what remains is empty. */
-function put(node: unknown, segments: readonly Segment[], value: unknown): unknown {
+function put(node: unknown, segments: readonly Segment[], value: unknown, at = ''): unknown {
   if (segments.length === 0) return isEmpty(value) ? undefined : value;
   const [head, ...rest] = segments;
   if (typeof head === 'number') {
     const list = [...asList(node)];
-    const at = Math.min(head, list.length);
-    const next = put(list[at], rest, value);
+    const index = Math.min(head, list.length);
+    const next = put(list[index], rest, value, below(at, head));
     // an element emptied is taken out; a block that lost its last key stays, empty, so the others keep their places
-    if (next === undefined && rest.length === 0) list.splice(at, 1);
-    else list[at] = next ?? {};
+    if (next === undefined && rest.length === 0) list.splice(index, 1);
+    else list[index] = next ?? {};
     return list.length ? list : undefined;
   }
-  const block = isRecord(node) ? {...node} : {};
-  const next = put(block[head], rest, value);
+  // a shorthand edited by a key becomes the block it stands for
+  const block = {...asBlock(node, at)};
+  const next = put(block[head], rest, value, below(at, head));
   if (next === undefined) delete block[head];
   else block[head] = next;
   return Object.keys(block).length ? block : undefined;
@@ -327,8 +351,9 @@ function put(node: unknown, segments: readonly Segment[], value: unknown): unkno
 
 /**
  * The draft with `value` at `path`. An empty value (nothing, an empty text, an empty list or block) takes the key away, so the default applies,
- * and a block left empty goes with it; `null` is kept, it clears an entity's default. A lone value where the path says a list becomes a list of one.
- * A path that would go into a text or a list by a key is not written: the draft comes back as it was. The draft is never mutated.
+ * and a block left empty goes with it; `null` is kept, it clears an entity's default. A lone value where the path says a list becomes a list of one,
+ * and a shorthand edited by a key (`rooms[2].icon` of a room written as its thermostat) becomes its block. A path that would go into a text or a list
+ * by a key is not written: the draft comes back as it was. The draft is never mutated.
  */
 export function setAt(draft: Draft, path: string, value: unknown): Draft {
   const segments = segmentsOf(path);
