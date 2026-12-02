@@ -171,11 +171,19 @@ export class MoreSheet extends LitElement {
 
   protected override updated(): void {
     if (this.refocus === undefined) return;
-    const cell = [...this.renderRoot.querySelectorAll<HTMLElement>('.morecell')].find(
-      c => c.dataset.key === this.refocus,
-    );
-    cell?.querySelector('hp-stat-tile')?.shadowRoot?.querySelector<HTMLElement>('button')?.focus();
-    if (cell) this.refocus = undefined;
+    if (this.focusCell(this.refocus, false)) this.refocus = undefined;
+  }
+
+  /**
+   * Focuses the tile of the cell for `key` (or, with `orFirst`, the first cell's when that one is not drawn), once the sheet is drawn: the page a delete took away had its cell here, and the sheet holds the focus while
+   * it is open (ui/controllers/focus-containment.ts), so the focus goes to a cell beside it rather than to the dock behind. Says whether a tile took it.
+   */
+  focusCell(key: string | undefined, orFirst = true): boolean {
+    const cells = [...this.renderRoot.querySelectorAll<HTMLElement>('.morecell')];
+    const cell = cells.find(c => c.dataset.key === key) ?? (orFirst ? cells[0] : undefined);
+    const tile = cell?.querySelector('hp-stat-tile')?.shadowRoot?.querySelector<HTMLElement>('button');
+    tile?.focus();
+    return tile !== undefined && tile !== null;
   }
 
   // One row for each room, under a Rooms heading; a tap asks for the room as a tile asks for its section.

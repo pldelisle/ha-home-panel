@@ -28,6 +28,7 @@ import {MediaQueryController} from '../ui/controllers/media-query.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {DragReorderController} from '../ui/controllers/drag-reorder.ts';
 import {SystemDataController} from '../ui/controllers/system-data.ts';
+import {sheetsDrawn} from '../ui/controllers/focus-containment.ts';
 import {
   apiContext,
   climateArchiveContext,
@@ -1054,12 +1055,14 @@ export class HomePanel extends LitElement {
     if (this.pageEditing !== null || this.pageDeleting !== null) this.pageDialogsMounted = true;
     if (!this.pageDialogsMounted) return nothing;
     return html`<hp-page-editor
+        data-modal-keep
         .open=${this.pageEditing !== null}
         .page=${this.editorPage}
         @page-save=${this.onPageSave}
         @page-cancel=${this.onPageCancel}
       ></hp-page-editor>
       <hp-dialog
+        data-modal-keep
         .open=${this.pageDeleting !== null}
         .heading=${this.nameInHeading(this.store.t('pages.delete.title', {name: NAME_MARK}), this.deletingName)}
         .line=${this.store.t('pages.delete.line')}
@@ -1211,11 +1214,18 @@ export class HomePanel extends LitElement {
 
   private async focusDockAfterDelete(neighbour: string | undefined): Promise<void> {
     await this.updateComplete;
+    await sheetsDrawn();
     const root = this.renderRoot as ShadowRoot;
     const drawn = (key: string | undefined) => {
       const button = key === undefined ? null : root.querySelector<HTMLElement>(`.rtab[data-tab="${CSS.escape(key)}"]`);
       return button && button.checkVisibility() ? button : null;
     };
+    // More stays open over the page when the page was deleted from it, and holds the focus: it goes to the neighbour's cell there, or the first one
+    if (this.sheets.isOpen(MORE_SHEET)) {
+      const more = root.querySelector('hp-more-sheet');
+      await more?.updateComplete;
+      if (more?.focusCell(neighbour)) return;
+    }
     // the phone's bar holds a few rows: the neighbour may be one that sits under More, so the focus goes to the first button the bar draws
     const target = drawn(neighbour) ?? root.querySelector<HTMLElement>('.rtab:not([hidden])[data-ph]:not(.rrooms)');
     target?.focus();
@@ -1464,8 +1474,10 @@ export class HomePanel extends LitElement {
 
   // Focus goes to the room's heading, or to the pane of the section shown (a tabpanel with tabindex -1), once the frame and the room pane have drawn. Entering and leaving edit mode pass `scroll: false`: the person is
   // where they were, and a page that jumps by the header's height moves what they were looking at.
+  // A sheet that closed with it lets the page go once it has drawn (focus-containment.ts): until then the view is inert and would not take the focus.
   private async focusShownView(scroll = true): Promise<void> {
     await this.updateComplete;
+    await sheetsDrawn();
     const options = {preventScroll: !scroll};
     if (this.customPage !== null) return this.renderRoot.querySelector('hp-custom-page')?.focusHeading();
     if (this.room === null) return this.renderRoot.querySelector<HTMLElement>(`#pane-${this.visible}`)?.focus(options);
@@ -1678,6 +1690,8 @@ export class HomePanel extends LitElement {
 
   // `.app#app` sits outside `keyed`: it is the one frame element a fresh draw keeps; the wrap inside is new at each draw. `mc`
   // turns the Mercury drop on (glass.css), whose filter is `lens`, drawn once and kept through every draw (#198).
+  // It is the scope of a modal sheet (`data-modal-scope`, ui/controllers/focus-containment.ts): what is behind an open sheet is inert up to here and never above, in Home Assistant's page; the live region, the toast,
+  // the idle overlay and the page's menu and dialogs (which the More sheet opens over itself) say `data-modal-keep` and stay live.
   protected override render() {
     const a = (this.drawn = this.appearance.value);
     const lang = this.localeTag;
@@ -1700,6 +1714,7 @@ export class HomePanel extends LitElement {
         mc: a.glass.on && LENS_OK && a.blur === 'live',
       })}"
       id="app"
+      data-modal-scope
       lang=${lang}
       data-theme=${a.theme}
       data-design=${a.design}
@@ -1726,8 +1741,9 @@ export class HomePanel extends LitElement {
       @click=${this.onTapOutside}
     >
       ${keyed(this.epoch, this.renderWrap())} ${lens}
-      <div class="sr" role="status" aria-live="polite" aria-atomic="true">${this.announcement}</div>
+      <div class="sr" role="status" aria-live="polite" aria-atomic="true" data-modal-keep>${this.announcement}</div>
       <hp-toast
+        data-modal-keep
         .open=${this.toastNow !== null}
         .message=${this.toastNow?.message ?? ''}
         .sticky=${this.toastNow?.sticky === true}
@@ -1751,7 +1767,7 @@ export class HomePanel extends LitElement {
         @sheet-close=${this.onLibraryClose}
       ></hp-library-sheet>
       ${this.pageDialogs()}
-      <hp-page-menu .side=${this.sideDock}></hp-page-menu>
+      <hp-page-menu data-modal-keep .side=${this.sideDock}></hp-page-menu>
       <hp-more-sheet
         .rows=${this.moreRows}
         .editing=${this.editing}
@@ -1785,6 +1801,7 @@ export class HomePanel extends LitElement {
     return html`<div
       class="idle ${classMap({wake: this.idleState === 'waking'})}"
       id="idle"
+      data-modal-keep
       ?hidden=${this.idleState === 'active'}
       aria-hidden="true"
     >

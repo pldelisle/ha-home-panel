@@ -1,6 +1,6 @@
 # 0007: The HACS integration is deferred
 
-Status: accepted (2026-11-07)
+Status: superseded by [0053](0053-the-panel-ships-as-a-hacs-integration.md) (2026-12-02)
 
 ## Context
 
