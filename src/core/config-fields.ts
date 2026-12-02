@@ -261,6 +261,12 @@ export const FIELDS: readonly Field[] = [
   // so the shell maps this to an element of its own (Nearest, None, This station and its identifier)
   descriptor('climate_station', 'climate_station', {kind: 'custom', element: 'hp-climate-station-field'}),
   yesno('review.open_meteo', 'review'),
+  descriptor('review.max_hour_kwh', 'review', {kind: 'number', unit: 'kWh', min: 1, step: 1}),
+  descriptor('review.tariff.price', 'review', {kind: 'number', min: 0, step: 0.001}),
+  descriptor('review.tariff.first_kwh_per_day', 'review', {kind: 'number', unit: 'kWh', min: 0, step: 1}),
+  descriptor('review.tariff.first_price', 'review', {kind: 'number', min: 0, step: 0.001}),
+  descriptor('review.tariff.fixed_per_day', 'review', {kind: 'number', min: 0, step: 0.01}),
+  descriptor('review.tariff.fixed_per_month', 'review', {kind: 'number', min: 0, step: 0.01}),
   listOf('pins', 'pins', [
     entity('pins[].entity', 'pins', ['sensor']),
     text('pins[].room', 'pins'),

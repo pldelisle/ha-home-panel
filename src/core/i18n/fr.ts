@@ -2078,6 +2078,23 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.review.open_meteo.label': 'Météo hors du Canada',
   'houseSettings.review.open_meteo.help':
     "Là où aucune station d'Environnement Canada ne répond, le bilan lit la météo du mois et sa normale chez Open-Meteo, qui ne reçoit que l'emplacement de la maison arrondi à environ 10 km. Désactivé : le capteur extérieur, sans normale. Activé par défaut.",
+  'houseSettings.review.max_hour_kwh.label': "Heure maximale d'un compteur",
+  'houseSettings.review.max_hour_kwh.help':
+    'Un compteur qui compte plus que ceci en une heure est lu comme une erreur et ignoré. 25 kWh par défaut.',
+  'houseSettings.review.tariff.price.label': 'Prix du kWh',
+  'houseSettings.review.tariff.price.help':
+    "Pour une maison dont le tableau de bord Énergie n'a pas de coûts : le prix d'un kWh, dans la devise de la maison. Sans valeur, le bilan ne montre pas de coûts.",
+  'houseSettings.review.tariff.first_kwh_per_day.label': 'Première tranche par jour',
+  'houseSettings.review.tariff.first_kwh_per_day.help':
+    'Les kWh de chaque jour facturés au premier prix, pour un tarif à deux paliers. Sans valeur, chaque kWh est au prix.',
+  'houseSettings.review.tariff.first_price.label': 'Prix de la première tranche',
+  'houseSettings.review.tariff.first_price.help': "Le prix d'un kWh dans la première tranche. Sans valeur, le prix.",
+  'houseSettings.review.tariff.fixed_per_day.label': 'Fixe par jour',
+  'houseSettings.review.tariff.fixed_per_day.help':
+    'Un montant facturé chaque jour, quelle que soit la consommation. Sans valeur, aucun.',
+  'houseSettings.review.tariff.fixed_per_month.label': 'Fixe par mois',
+  'houseSettings.review.tariff.fixed_per_month.help':
+    'Un montant facturé une fois par mois; un mois en cours en compte sa part. Sans valeur, aucun.',
   'houseSettings.pins.label': 'Capteurs épinglés',
   'houseSettings.pins.help':
     "Des capteurs épinglés comme tuiles de chiffres sur Accueil ou dans une pièce. Sans valeur, aucun n'est épinglé.",

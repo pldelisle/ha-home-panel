@@ -2126,6 +2126,22 @@ export const en = {
   'houseSettings.review.open_meteo.label': 'Weather outside Canada',
   'houseSettings.review.open_meteo.help':
     "Where no Environment Canada station answers, the Review reads the month's weather and its normal from Open-Meteo, sent only the house's location rounded to about 10 km. Off: the outdoor sensor, with no normal. The default is on.",
+  'houseSettings.review.max_hour_kwh.label': 'Largest hour of a meter',
+  'houseSettings.review.max_hour_kwh.help':
+    'A meter that counts more than this in one hour is read as a glitch and skipped. The default is 25 kWh.',
+  'houseSettings.review.tariff.price.label': 'Price per kWh',
+  'houseSettings.review.tariff.price.help':
+    "For a house whose energy dashboard has no costs: the price of a kWh, in the house's currency. Left out, the Review shows no costs.",
+  'houseSettings.review.tariff.first_kwh_per_day.label': 'First block per day',
+  'houseSettings.review.tariff.first_kwh_per_day.help':
+    'The kWh of each day billed at the first price, for a two-tier rate. Left out, every kWh is at the price.',
+  'houseSettings.review.tariff.first_price.label': 'First block price',
+  'houseSettings.review.tariff.first_price.help': 'The price of a kWh in the first block. Left out, the price.',
+  'houseSettings.review.tariff.fixed_per_day.label': 'Fixed per day',
+  'houseSettings.review.tariff.fixed_per_day.help': 'An amount billed every day whatever the use. Left out, none.',
+  'houseSettings.review.tariff.fixed_per_month.label': 'Fixed per month',
+  'houseSettings.review.tariff.fixed_per_month.help':
+    'An amount billed once a month; a month so far counts its share. Left out, none.',
   'houseSettings.pins.label': 'Pinned sensors',
   'houseSettings.pins.help': 'Sensors pinned as figure tiles on Home or in a room. Left out, none is pinned.',
   'houseSettings.pins.item.entity.label': 'Sensor',
