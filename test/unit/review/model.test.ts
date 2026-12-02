@@ -270,12 +270,13 @@ describe('the bar and the page', () => {
     expect(reviewBar({period: OCTOBER}, {...FR, now: NOW}).heading).toBe('Bilan');
   });
 
-  test('the default page: the cover across the row, the electricity card, the costs and where it went', () => {
+  test('the default page: the cover across the row, the electricity card, the costs, where it went and the rhythm', () => {
     expect(reviewLayout()).toEqual([
       {key: 'review:cover', size: 'row'},
       {key: 'review:power', size: 'l'},
       {key: 'review:costs', size: 'w'},
       {key: 'review:devices', size: 'l'},
+      {key: 'review:rhythm', size: 'w'},
     ]);
   });
 });

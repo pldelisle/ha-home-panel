@@ -10,3 +10,6 @@ export const COSTS_SHEET = 'review.costs';
 
 /** The Where it went sheet: the uses as bars, then every use ranked with its share, its cost and its change from last year. */
 export const DEVICES_SHEET = 'review.devices';
+
+/** The Rhythm sheet: the month's hours beside the month before's, then the busiest hour and the highest hours of import and export. */
+export const RHYTHM_SHEET = 'review.rhythm';

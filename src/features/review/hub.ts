@@ -81,10 +81,9 @@ export class ReviewHub {
     return reviewSources(prefs, config, hass?.states ?? {});
   }
 
-  /** What the month on screen is now; asks for it when a card is on screen and it was not asked under this config. */
-  state(now: number): MonthState {
+  /** What the month on screen is now, or another month (the month before it, which the Rhythm sheet draws beside it). */
+  state(now: number, period: MonthPeriod = this.period(now)): MonthState {
     this.sync();
-    const period = this.period(now);
     return this.months.get(monthKey(period.year, period.month)) ?? {status: 'loading'};
   }
 
@@ -100,10 +99,9 @@ export class ReviewHub {
     this.subscribers.delete(subscriber);
   }
 
-  /** Reads the month on screen if it is not read or being read under this config. */
-  load(now: number): void {
+  /** Reads the month on screen, or another month, if it is not read or being read under this config. */
+  load(now: number, period: MonthPeriod = this.period(now)): void {
     this.sync();
-    const period = this.period(now);
     const key = monthKey(period.year, period.month);
     const had = this.months.get(key);
     if (!this.readers || (had && (had.status !== 'failed' || now - had.at < HISTORY_RETRY_MS))) return;
