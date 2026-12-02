@@ -212,6 +212,13 @@ h1 {
   overflow: hidden;
   --fg: var(--room-ink);
   --fg2: var(--room-ink);
+  --fg3: var(--room-ink);
+  /* what the shell slots into the bar (the gear and the sidebar button, the live pill and its bubbles) draws on the card's and the glass's fills, which are near white in the light theme: on the scrim they are the room
+     card's dark capsule, so the white ink they now take holds its contrast (the popups hang outside `.bar` and keep their own fills) */
+  --card: var(--room-capsule-bg);
+  --g-card: var(--room-capsule-bg);
+  --g-fill: var(--room-capsule-bg);
+  --hp-frost-fill: var(--room-capsule-bg);
   color: var(--room-ink);
   background: var(--room-placeholder); /* what shows until the picture has loaded, dark enough for the white text */
   box-shadow: var(--shadow);

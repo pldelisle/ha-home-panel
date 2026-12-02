@@ -36,6 +36,10 @@ test.describe('a room with a picture', () => {
     await expect(veil(house)).toHaveCSS('background-color', 'rgba(8, 9, 12, 0.55)');
     const [scrim, whole] = await Promise.all([veil(house).boundingBox(), bar(house).locator('.bar').boundingBox()]);
     expect(scrim).toEqual(whole);
+    // what the shell folds into the bar takes the white ink on the room card's dark capsule, not its near-white fill
+    const gear = pane(house).locator('#gear');
+    await expect(gear).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(gear).toHaveCSS('background-color', 'rgba(20, 20, 24, 0.45)');
     // the tiles come under it
     await expect(pane(house).locator('#hroom > [data-key]').first()).toBeVisible();
   });
@@ -155,6 +159,8 @@ test.describe('under Material', () => {
     await expect(bar(house).locator('.bar')).toHaveCSS('backdrop-filter', 'none');
     await expect(bar(house).locator('.bar')).toHaveCSS('box-shadow', 'none');
     await expect(veil(house)).toHaveCSS('background-color', 'rgba(8, 9, 12, 0.55)');
+    // Settings keeps its contrast on the scrim: white on the dark capsule, not on Material's card
+    await expect(pane(house).locator('#gear')).toHaveCSS('background-color', 'rgba(20, 20, 24, 0.45)');
   });
 });
 
