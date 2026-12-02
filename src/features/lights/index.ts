@@ -1,7 +1,7 @@
 // lightsFeature: the descriptor of the Lights subject, which the registry lists and the shell draws the rail, the phone's bar and the pane from.
 // Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data and one `pane` template, and its element is
 // linked by importing this module. Lights sits on the phone's bar, so the More sheet never lists it and it has no summary. The pane
-// binds the room whose sheet is open to the sheet host's answer (ADR 0021). Its `room` part is the Lights tiles of a room view (ADR 0039) and the lights capsule of the room's card (spec 30, A6).
+// binds the room whose sheet is open to the sheet host's answer (ADR 0021) and takes edit mode from the shell's env (spec 40: the page is arranged, a feature never imports the shell). Its `room` part is the Lights tiles of a room view (ADR 0039) and the lights capsule of the room's card (spec 30, A6).
 // It re-exports `glance`, the Home pane's tile reader (glance.ts, #267), and the ids that tile subscribes to (#268).
 // Must not: draw or hold state, import another feature, or read an entity itself.
 import {html} from 'lit';
@@ -25,6 +25,7 @@ export const lightsFeature: FeatureDescriptor = {
   pane: env =>
     html`<hp-lights-pane
       .roomKey=${env.sheetOpen(ROOM_SHEET) ? roomKeyOf(env.sheetDetail(ROOM_SHEET)) : undefined}
+      .editing=${env.editing === true}
     ></hp-lights-pane>`,
   room: {
     // the areas the lights sit in; the Other tile (no area) is never a room

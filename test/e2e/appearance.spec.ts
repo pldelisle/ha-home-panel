@@ -307,9 +307,11 @@ test('More contrast builds the Material scheme at contrast level 1', async ({hou
 
 test('the transparency slider sets how dense the glass is', async ({house}) => {
   await choose(house, '[data-gl="lake"]');
-  await popup(house).locator('.gtrange').fill('0');
+  const range = popup(house).getByRole('slider', {name: 'Transparency'});
+  await range.focus();
+  await house.page.keyboard.press('Home');
   await expect(app(house)).toHaveCSS('--g-m', '1.800');
-  await popup(house).locator('.gtrange').fill('100');
+  await house.page.keyboard.press('End');
   await expect(app(house)).toHaveCSS('--g-m', '0.200');
   expect(await house.page.evaluate(() => localStorage.getItem('home-panel-glass-t'))).toBe('100');
 });

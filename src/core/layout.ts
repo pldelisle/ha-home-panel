@@ -20,6 +20,9 @@ export function layoutClass({compact, wide}: ScreenShape): LayoutClass {
   return compact ? 'phone' : wide ? 'wide' : 'tablet';
 }
 
+/** How many columns a page's grid has for a layout class: 2 on a phone, 4 on a tablet, 6 on a wide screen (Home and Lights share the rule). */
+export const columnsFor = (cls: LayoutClass): 2 | 4 | 6 => (cls === 'phone' ? 2 : cls === 'wide' ? 6 : 4);
+
 /** 1 x 1, 2 x 1, 2 x 2 and every column at the height of its content. */
 export type Size = 's' | 'w' | 'l' | 'row';
 

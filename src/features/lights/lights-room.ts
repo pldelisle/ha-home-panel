@@ -2,7 +2,7 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `roomUnits`, the Lights pane's own model cut to one area (ADR 0039): the same
 // `<hp-light-tile>`s, read by `readLights`, switched through the same `LightsCommands` the pane uses (lifted out of it). A tap on a tile asks
 // for the room's sheet (`ROOM_SHEET`), which the Lights pane draws and stays in the page behind (`overSheets`), so the room view stays.
-// Must not: draw a sheet, offer Arrange or Link with (a room view only shows and switches), call the API but through its commands, or read an entity itself.
+// Must not: draw a sheet, offer edit mode or Link with (a room view only shows and switches), call the API but through its commands, or read an entity itself.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
@@ -11,6 +11,7 @@ import {readLights, type LightsInputs} from './inputs.ts';
 import {LightsCommands, lightServices} from './lights-commands.ts';
 import {roomUnits, type Unit} from './model.ts';
 import type {AreaLevelEvent, AreaToggleEvent} from './light-tile.ts';
+import {layoutClass} from '../../core/layout.ts';
 import {SYSTEM_DATA_KEY} from '../../core/system-data.ts';
 import {renderUnit} from './unit-rows.ts';
 import roomOwn from './lights-room.element.css?inline';
@@ -66,7 +67,15 @@ export class LightsRoom extends LitElement {
     const {store} = this.storeController;
     const {hass} = store;
     if (!hass) return;
-    this.inputs = readLights(hass.states, registriesOf(hass), store.names, store.config, this.systemData.value);
+    // the room lists its lights in the order the Lights page keeps for this screen (a tile that page hides is still the room's)
+    this.inputs = readLights(
+      hass.states,
+      registriesOf(hass),
+      store.names,
+      store.config,
+      this.systemData.value,
+      layoutClass({compact: this.appearance.value?.compact === true, wide: this.appearance.value?.wide === true}),
+    );
     this.units = roomUnits(this.inputs, this.areaId, {t: store.t, compact: this.appearance.value?.compact === true});
   }
 

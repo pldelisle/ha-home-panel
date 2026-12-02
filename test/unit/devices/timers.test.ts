@@ -238,6 +238,14 @@ describe('the sheet', () => {
   const enabled = (timer: TimerInputs, overlay: Overlay = none) =>
     timerSheet(timer, overlay, en, NOW).actions.map(a => [a.action, a.enabled] as [string, boolean]);
 
+  test('Cancel is the one destructive action, since it throws the time left away', () => {
+    expect(
+      timerSheet(timerOf('active'), none, en, NOW)
+        .actions.filter(a => a.destructive)
+        .map(a => a.action),
+    ).toEqual(['cancel']);
+  });
+
   test('Start, Pause, Cancel and Finish, each enabled only when it would do something', () => {
     expect(timerSheet(timerOf('idle'), none, fr, NOW).actions.map(a => a.label)).toEqual([
       'Démarrer',

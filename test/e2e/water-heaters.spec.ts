@@ -23,7 +23,11 @@ test('the garage’s water heater says its temperature and mode; a tap opens its
   await expect(room(house).locator('hp-water-heater-tiles hp-device-tile')).toHaveCount(1);
   await expect(tile(house).locator('.state .now')).toHaveText('49° · Eco');
   await tile(house).locator('button.tap').click();
-  await expect(sheet(house).locator('[data-slider="target"] input')).toHaveValue('50');
+  const target = sheet(house).getByRole('slider', {name: 'Target'});
+  await expect(target).toHaveAttribute('aria-valuenow', '50');
+  await expect(target).toHaveAttribute('aria-valuetext', '50°');
+  // the tank reads 49°, which falls on the scale from 40 to 60: one marker
+  await expect(sheet(house).locator('[data-slider="target"] hp-slider .mark')).toHaveCount(1);
   expect(sent(house)).toEqual([]);
   const results = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
   expect(results.violations.map(v => v.id)).toEqual([]);
@@ -32,7 +36,10 @@ test('the garage’s water heater says its temperature and mode; a tap opens its
 test('the sheet sets the target, the mode and Away; the tile follows at once', async ({house}) => {
   await openRoom(house, 'garage');
   await tile(house).locator('button.tap').click();
-  await sheet(house).locator('[data-slider="target"] input').fill('55');
+  const target = sheet(house).getByRole('slider', {name: 'Target'});
+  await target.focus();
+  for (let i = 0; i < 5; i++) await house.page.keyboard.press('ArrowRight');
+  await expect(target).toHaveAttribute('aria-valuenow', '55');
   await expectCall(house, /^water_heater\.set_temperature \{"entity_id":"water_heater\.tank","temperature":55\}$/);
   const modes = sheet(house).locator('[data-control="mode"]');
   await expect(modes.getByRole('radio', {name: 'Eco'})).toHaveAttribute('aria-checked', 'true');

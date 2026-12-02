@@ -7,6 +7,7 @@
 // A glass is a colour, so it is a swatch with its name and a check (HIG, Color). The decisions (the next appearance, the text steps) are core/settings-choices.ts's.
 // Its words are catalog messages: the French rewrite layer cannot see inside this root (ADR 0019, ADR 0013).
 // An admin on a page that can be arranged also gets "Edit this page" (`arrangeable`), which only asks (`edit-page`): the shell closes the popup and starts edit mode (spec 40).
+// Its two sliders are the kit's <hp-slider>, which says `slider-input` as it moves, so a setting follows the finger as the native range's `input` did.
 // Must not: apply a setting, open or close itself (its container is the shell's, Done only asks), or know the idle timer.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, type PropertyValues} from 'lit';
@@ -30,10 +31,16 @@ import {ico} from '../ui/icons.ts';
 import {SEEDS, SEED_IDS, type SeedId} from '../core/seeds.ts';
 import {seedSwatch} from './material-scheme.ts';
 import {moveTo, tabStop} from '../ui/seg-keys.ts';
+import type {SliderDetail} from '../ui/slider.ts';
+import '../ui/slider.ts'; // defines <hp-slider>
 import type {SwitchChangeDetail} from '../ui/switch.ts';
 import '../ui/switch.ts'; // defines <hp-switch>
 import {common, settings} from '../ui/styles/index.ts';
 import {dockChoosable} from './appearance-rules.ts';
+
+// the text-size slider ticks at each step, and the transparency slider under a finger every ten percent and at each end
+const TEXT_STEP_MARKERS = TEXT_STEPS.map((_, index) => index);
+const TRANSPARENCY_DETENT = 10;
 
 // the two designs, in the order the Design submenu lists them: the value the settings keep and the message that names it
 const DESIGNS: readonly (readonly [string, MessageKey])[] = [
@@ -290,23 +297,17 @@ export class SettingsPopup extends LitElement {
     const last = TEXT_STEPS.length - 1;
     const name = t(TEXT_STEP_NAMES[TEXT_STEPS[step]]);
     return html`<div class="ccm wide steps" data-off=${auto}>
-        <div class="stepbox" style=${`--p:${(step / last) * 100}%`}>
-          <span class="ticks" aria-hidden="true"
-            >${TEXT_STEPS.map((_, index) => html`<i class=${index <= step ? 'on' : ''}></i>`)}</span
-          >
-          <input
-            type="range"
-            class="gtrange"
-            min="0"
-            max=${last}
-            step="1"
-            .value=${String(step)}
-            ?disabled=${auto}
-            aria-label=${t('settings.text.title')}
-            aria-valuetext=${name}
-            @input=${this.onTextStep}
-          />
-        </div>
+        <hp-slider
+          class="stepslider"
+          .value=${step}
+          .max=${last}
+          .detents=${'step'}
+          .markers=${TEXT_STEP_MARKERS}
+          .label=${t('settings.text.title')}
+          .valueText=${name}
+          ?disabled=${auto}
+          @slider-input=${this.onTextStep}
+        ></hp-slider>
         <div class="stepends"><span>${t('settings.text.smaller')}</span><span>${t('settings.text.maximum')}</span></div>
       </div>
       ${this.autoRow(auto, this.onAutoText)}`;
@@ -368,17 +369,13 @@ export class SettingsPopup extends LitElement {
     const {glassLevel} = this.settingsNow();
     return html`<div class="gtrow">
       <span>${t('settings.transparency.solid')}</span
-      ><input
-        type="range"
-        class="gtrange"
-        min="0"
-        max="100"
-        step="1"
-        .value=${String(glassLevel)}
-        style=${`--p:${glassLevel}%`}
-        aria-label=${t('settings.transparency')}
-        @input=${this.onRange}
-      /><span>${t('settings.transparency.clear')}</span>
+      ><hp-slider
+        .value=${glassLevel}
+        .detents=${TRANSPARENCY_DETENT}
+        .label=${t('settings.transparency')}
+        @slider-input=${this.onRange}
+      ></hp-slider
+      ><span>${t('settings.transparency.clear')}</span>
     </div>`;
   }
 
@@ -467,8 +464,8 @@ export class SettingsPopup extends LitElement {
   };
 
   // the slider's position is a step; the setting is the text size the step names, so the stored values are the ones they always were
-  private readonly onTextStep = (e: Event): void => {
-    this.source?.set('text', textAtStep(Number((e.target as HTMLInputElement).value)));
+  private readonly onTextStep = (e: CustomEvent<SliderDetail>): void => {
+    this.source?.set('text', textAtStep(Number(e.detail.value)));
   };
 
   // One listener for the modules, the submenus and the swatches, as the class had: the button says what it asks in a data attribute.
@@ -557,8 +554,8 @@ export class SettingsPopup extends LitElement {
     this.source?.set('cards', e.detail.checked ? 'glass' : 'solid');
   };
 
-  private readonly onRange = (e: Event): void => {
-    this.source?.set('glassLevel', Number((e.target as HTMLInputElement).value));
+  private readonly onRange = (e: CustomEvent<SliderDetail>): void => {
+    this.source?.set('glassLevel', Number(e.detail.value));
   };
 
   override disconnectedCallback(): void {

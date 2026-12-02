@@ -1,6 +1,6 @@
 // <home-panel>, the one element Home Assistant mounts: it owns the store, the API client, the settings and the optimistic values, provides them through context and draws the frame from the registry in its one shadow root.
 // Pattern: composition root (Seemann, Dependency Injection Principles, Practices, and Patterns); humble object (Meszaros, xUnit Test Patterns): it forwards `hass`, `panel` and `narrow` and decides nothing the registry and the store decide.
-// A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). Edit mode (spec 40, #694) is its to own: the state and its three minutes (`EditMode`), the hold that enters it (`PressHold`), the edit bar and the one live region. The dock is drawn from `dockRows` (`dock.ts`): the saved `dock` of the house's system data over the registry, which the phone's bar, the More sheet and the swipe follow, and in edit mode its buttons are dragged, hidden and shown again here (#701). On a tablet it may sit on the side (`appearance.dock`, ADR 0048): the shell then tells the tablist it is vertical and measures the named column's width for the page. It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state, which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
+// A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). Edit mode (spec 40, #694) is its to own, for Home and the Lights tab: the state and its three minutes (`EditMode`), the hold that enters it (`PressHold`), the edit bar and the one live region. On a tablet the dock may sit on the side (`appearance.dock`, ADR 0048): the shell then tells the tablist it is vertical and measures the panel's left edge and the named column's width for the page. It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state, which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
 // Must not: decide what the store and the models decide. The legacy panel it hosted as its guest is gone (#277, ADR 0035).
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
@@ -50,7 +50,7 @@ import {WallpaperController} from './wallpaper.ts';
 import {AskWatch} from './ask-watch.ts';
 import type {FeatureDescriptor, FeatureEnv, FeatureKey} from '../ui/feature.ts';
 import {FEATURES, PHONE_ORDER, isFeatureKey} from './features.ts';
-import {movedItem} from './arrange.ts';
+import {movedItem} from '../core/arrange.ts';
 import {
   BAR_SIZE,
   barSize,
@@ -67,10 +67,10 @@ import {
 import {FRAME_CSS} from './frame-styles.ts';
 import './idle-screen.ts'; // defines <hp-idle-screen>
 import {EditMode, type EditState} from './edit-mode.ts';
-import type {EditAnnounceEvent, EditBusyEvent, EditDragEvent, EditSavedEvent} from './edit-events.ts';
+import type {ArrangedPage, EditAnnounceEvent, EditBusyEvent, EditDragEvent, EditSavedEvent} from '../ui/edit-events.ts';
 import {IdleTimer, type IdleState} from './idle-timer.ts';
 import {headerStyles, type AskToggleEvent, type SettingsToggleEvent} from './header.ts'; // defines <hp-header>
-import {homePaneStyles, type HomePane} from './home-pane.ts';
+import {homePaneStyles} from './home-pane.ts';
 import type {ForecastEvent} from '../features/weather/forecast-controller.ts';
 import {ASK_SHEET} from '../features/ask/sheets.ts'; // the id alone: the feature's elements are imported on the first tap of the Ask button
 import {STATUS_SHEET, type LiveActivitiesEvent} from '../features/live/index.ts'; // defines <hp-live-pill> and <hp-status-popup>
@@ -108,6 +108,8 @@ const PHONE = '(max-width:599px)';
 const WIDE_PX = 1500;
 // ... and it stays wide until the panel is narrower than this, so a width at the line does not flip the layout back and forth.
 const WIDE_LEAVE_PX = 1480;
+/** The sections whose page an admin may arrange (spec 40): Home, and from C11 the Lights tab. */
+const ARRANGEABLE: readonly FeatureKey[] = ['home', 'lights'];
 // The device's own appearance: dark, and less transparency. The theme follows the first on auto; the glass lens yields to the second.
 const DARK = '(prefers-color-scheme: dark)';
 const REDUCED_TRANSPARENCY = '(prefers-reduced-transparency: reduce)';
@@ -246,7 +248,7 @@ export class HomePanel extends LitElement {
   // the Ask button is drawn once Home Assistant has the AI Task entity, which an integration loading late may add after the panel: the shell redraws when the entity appears or goes, and not for its state, which every question changes
   private readonly askWatch = new AskWatch(this, this.store);
   private readonly phone = new MediaQueryController(this, PHONE);
-  // Edit mode (spec 40, #694): `viewing`, `editing` or `dragging`, and the three minutes without a touch that end it; a swipe between sections never starts while it is on. An admin's hold on Home (800 ms, a right click or the
+  // Edit mode (spec 40, #694): `viewing`, `editing` or `dragging`, and the three minutes without a touch that end it; a swipe between sections never starts while it is on. An admin's hold on Home or Lights (800 ms, a right click or the
   // menu key) enters it, the Settings popup's "Edit this page" is the way in with no hold, and Done, Escape, a change of section, the panel going idle and the three minutes leave it.
   private readonly edit = new EditMode(this, {
     delayMs: 3 * 60_000,
@@ -339,6 +341,8 @@ export class HomePanel extends LitElement {
   private drawnFor: string | undefined;
   private settingsOff: (() => void) | undefined;
   private editOff: (() => void) | undefined;
+  // the section whose page edit mode was entered on: leaving it, for another section or a room, ends edit mode
+  private editedSection: FeatureKey | null = null;
   private statusOff: (() => void) | undefined;
   private availabilityOff: (() => void) | undefined;
   // which tabs this house shows, asked of the descriptors when the answer may have changed (the store told us)
@@ -393,12 +397,12 @@ export class HomePanel extends LitElement {
     return this.edit.editing;
   }
 
-  /** The page is Home, which is arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
+  /** The page is Home or Lights, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
   private get arrangeable(): boolean {
-    return this.answered && this.store.isAdmin && this.section === 'home';
+    return this.answered && this.store.isAdmin && this.section !== null && ARRANGEABLE.includes(this.section);
   }
 
-  /** A hold may enter edit mode now: Home is on screen with no sheet over it and the clock is not showing. */
+  /** A hold may enter edit mode now: an arrangeable page is on screen with no sheet over it and the clock is not showing. */
   private get canEdit(): boolean {
     return this.arrangeable && this.sheets.shown === null && this.idleState === 'active';
   }
@@ -629,7 +633,7 @@ export class HomePanel extends LitElement {
     this.idle.sleepNow();
   };
 
-  // the Settings popup's "Edit this page" (an admin's, on Home): the popup closes itself and the page is edited, with no hold
+  // the Settings popup's "Edit this page" (an admin's, on Home or Lights): the popup closes itself and the page is edited, with no hold
   private readonly onEditPage = (e: Event): void => {
     e.stopPropagation();
     this.settingsOpen = false;
@@ -644,9 +648,14 @@ export class HomePanel extends LitElement {
     void this.focusShownView();
   };
 
-  // The Home pane, which saves what edit mode changes and takes back what Undo gives (the pane draws in this root's light DOM).
-  private get homePane(): HomePane | null {
-    return this.renderRoot.querySelector<HomePane>('hp-home-pane');
+  // The pane of the page being edited (Home's, or the Lights tab's), which saves what edit mode changes and takes back what Undo gives; it draws in this root's light DOM.
+  private get editedPane(): ArrangedPage | null {
+    const key = this.editedSection;
+    if (!key || !ARRANGEABLE.includes(key)) return null;
+    const pane = this.renderRoot.querySelector<HTMLElement & Partial<ArrangedPage>>(`hp-${key}-pane`);
+    return pane && typeof pane.restore === 'function' && typeof pane.resetPage === 'function'
+      ? (pane as ArrangedPage)
+      : null;
   }
 
   // A change was saved: the edit controller keeps what was saved before it for Undo. A removal is also said (the live region) and offered back on a toast.
@@ -682,10 +691,10 @@ export class HomePanel extends LitElement {
 
   // Undo: the layout saved before the last change is saved again; a refusal (the pane toasts it) leaves the stack as it was
   private async undo(): Promise<void> {
-    const pane = this.homePane;
+    const pane = this.editedPane;
     if (this.undoing || this.saving || this.dockSaving || !this.editing) return;
     const entry = this.edit.peekUndo();
-    // a layout is the Home pane's to save, the dock the shell's own
+    // a layout is the edited page's pane to save, the dock the shell's own
     if (!entry || (!('dock' in entry) && !pane)) return;
     this.edit.takeUndo();
     this.undoing = true;
@@ -720,7 +729,7 @@ export class HomePanel extends LitElement {
     this.resetOpen = false;
     this.renderRoot.querySelector<HTMLElement>('.editreset')?.focus();
     // said only when something was written: a page that already shows the panel's layout has nothing to reset
-    void this.homePane?.resetPage().then(result => {
+    void this.editedPane?.resetPage().then(result => {
       if (result === 'done') this.say(this.store.t('arrange.resetDone'));
     });
   };
@@ -949,6 +958,7 @@ export class HomePanel extends LitElement {
   private onEditChange(state: EditState, before: EditState): void {
     const {t} = this.store;
     if (before === 'viewing') {
+      this.editedSection = this.section;
       this.settingsOpen = false;
       this.statusOpen = false;
       this.announcement = t('arrange.editMode');
@@ -1126,8 +1136,8 @@ export class HomePanel extends LitElement {
     this.visible = view.kind === 'room' ? 'home' : view.key;
     const was = this.room;
     this.room = view.kind === 'room' ? view.areaId : null;
-    // another section, or a room, ends edit mode: only Home is arranged (nothing is discarded)
-    if (this.edit.editing && this.section !== 'home') this.edit.send('leave');
+    // another section, or a room, ends edit mode: only the page that was entered is arranged (nothing is discarded)
+    if (this.edit.editing && this.section !== this.editedSection) this.edit.send('leave');
     // a room that went away with a sheet open over it (its area was deleted) takes the sheet with it, as leaving the room by a tab does
     this.closeSheetsOver(was, this.room === was);
     // Another tab shows by another road than a tile of More (a card of Home, a house that stopped showing it): More closes,
@@ -1293,7 +1303,7 @@ export class HomePanel extends LitElement {
                 ?hidden=${this.section !== f.key && !this.sheetBehind(f)}
                 ${ref(el => this.scopeStatistics(f.key, el))}
               >
-                ${f.pane(this.env)}
+                ${f.pane({...this.env, editing: this.editing && this.section === f.key})}
               </section>`,
           )}${this.renderRoom()}
         </div>
@@ -1320,7 +1330,7 @@ export class HomePanel extends LitElement {
       </div>
       <hp-dialog
         .open=${this.resetOpen}
-        .heading=${t('arrange.reset.title', {page: t('home.title')})}
+        .heading=${t('arrange.reset.title', {page: t(this.editedSection === 'lights' ? 'lights.title' : 'home.title')})}
         .line=${t('arrange.reset.line')}
         .confirmLabel=${t('arrange.reset.confirm')}
         .cancelLabel=${t('arrange.reset.cancel')}

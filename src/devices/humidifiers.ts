@@ -154,8 +154,8 @@ export interface HumidifierSheet {
   /** The on-off switch. */
   on: boolean;
   enabled: boolean;
-  /** The target slider, within the humidifier's limits. */
-  target: {label: string; value: number; text: string; min: number; max: number} | null;
+  /** The target slider, within the humidifier's limits; `marker` is the room's humidity when it falls on the scale, for the slider to tick. */
+  target: {label: string; value: number; text: string; min: number; max: number; marker: number | null} | null;
   /** The modes, when the humidifier has some. */
   modes: {label: string; value: string | null; options: {value: string; label: string}[]} | null;
   /** The room's humidity line, or null. */
@@ -180,6 +180,10 @@ export function humidifierSheet(humidifier: HumidifierInputs, overlay: Overlay, 
             text: t('devices.humidifier.target', {n: Math.round(now.target)}),
             min: humidifier.min,
             max: humidifier.max,
+            marker:
+              humidifier.room !== null && humidifier.room >= humidifier.min && humidifier.room <= humidifier.max
+                ? humidifier.room
+                : null,
           },
     modes:
       humidifier.can.modes && humidifier.modes.length

@@ -5,6 +5,7 @@ import AxeBuilder from '@axe-core/playwright';
 import {test, expect, expectCall, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {openRoom} from './rooms-nav';
+import {pressRailAt} from './slider-drive';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 test.beforeEach(() => tabletOnly());
@@ -77,8 +78,11 @@ test('a valve that sets a position has its slider in the sheet', async ({house})
   });
   await openRoom(house, 'garage');
   await tile(house).locator('button.details').click();
-  await expect(sheet(house).locator('[data-slider="position"] input')).toHaveValue('60');
-  await sheet(house).locator('[data-slider="position"] input').fill('30');
+  const knob = sheet(house).getByRole('slider', {name: 'Position'});
+  await expect(knob).toHaveAttribute('aria-valuenow', '60');
+  await expect(knob).toHaveAttribute('aria-valuetext', '60%');
+  await pressRailAt(house.page, sheet(house).locator('[data-slider="position"] hp-slider'), 30);
+  await expect(knob).toHaveAttribute('aria-valuenow', '30');
   await expectCall(house, /^valve\.set_valve_position \{"entity_id":"valve\.garden_valve","position":30\}$/);
 });
 
@@ -91,16 +95,17 @@ test('a closed valve’s slider asks before it opens, the slider goes back, and 
   });
   await openRoom(house, 'garage');
   await tile(house).locator('button.details').click();
-  const slider = sheet(house).locator('[data-slider="position"] input');
+  const slider = sheet(house).getByRole('slider', {name: 'Position'});
+  const rail = sheet(house).locator('[data-slider="position"] hp-slider');
   const ask = sheet(house).locator('hp-dialog[data-ask="valve"] dialog');
-  await slider.fill('40');
+  await pressRailAt(house.page, rail, 40);
   await expect(ask).toBeVisible();
-  await expect(slider).toHaveValue('0');
+  await expect(slider).toHaveAttribute('aria-valuenow', '0');
   expect(sent(house), 'the question sends nothing').toEqual([]);
   await ask.getByRole('button', {name: 'Cancel'}).click();
   await expect(ask).toBeHidden();
   expect(sent(house)).toEqual([]);
-  await slider.fill('40');
+  await pressRailAt(house.page, rail, 40);
   await ask.getByRole('button', {name: 'Open'}).click();
   await expectCall(house, /^valve\.set_valve_position \{"entity_id":"valve\.garden_valve","position":40\}$/);
 });
