@@ -3,6 +3,7 @@
 // Pattern: functions over plain data at the language seam (ADR 0013; Bernhardt, functional core), as words.ts; the hour of day is the formatters' `hourOfDay`, so the 12- or 24-hour clock follows the language; the chart's
 // options are data behind <hp-chart> (ADR 0027).
 // Must not: import Lit or the DOM, compute an energy the document does not hold (Review 5's `reviewEnergy` averages the hours), read the clock, or word a string but through `t`.
+import {HOUR_MS} from '../../core/figures.ts';
 import {power} from '../../core/i18n/format.ts';
 import type {ChartOptions} from '../../ui/chart-options.ts';
 import type {CurvePoint} from '../../ui/curve-layout.ts';
@@ -31,10 +32,10 @@ export function rhythmHeadline(month: ReviewMonth, {t, fmt}: WordDeps): string {
   return hour === null ? t('review.rhythm.none') : t('review.rhythm.headline', {hour: fmt.hourOfDay(hour)});
 }
 
-/** The month's mean power, the card's figure: what the house used over its hours. */
+/** The month's mean power, the card's figure: what the house used over the hours its window holds (a running month's to the top of the hour, a month with a clock change's 743 or 745). */
 export function meanPower(month: ReviewMonth): number | null {
   if (month.energy.byHourOfDay.every(value => value === null)) return null;
-  return month.energy.used / Math.max(1, month.window.days.length * 24);
+  return month.energy.used / Math.max(1, (month.window.end - month.window.start) / HOUR_MS);
 }
 
 /** The curve in words: "Lowest 0.6 kW at 4 a.m., highest 1.5 kW at 6 p.m."; empty without a reading. */
