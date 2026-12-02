@@ -13,8 +13,9 @@
 }
 .dial {
   position: relative;
-  width: min(260px, 72vw);
+  width: var(--dial-size, min(260px, 72vw));
   margin: 4px auto 6px;
+  container-type: inline-size;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -117,18 +118,18 @@ span.dknob {
   justify-content: center;
   gap: 3px;
   pointer-events: none;
-  padding: 0 54px;
+  padding: 0 max(54px, 20.8cqw);
   text-align: center;
 }
 .dialc b {
   font-family: var(--f-num);
   font-weight: var(--num-w);
-  font-size: calc(46px * var(--tx));
+  font-size: calc(max(46px, 17.7cqw) * var(--tx));
   line-height: 1;
   letter-spacing: -0.03em;
 }
 .dialc small {
-  font-size: calc(12.5px * var(--tx));
+  font-size: calc(max(12.5px, 4.8cqw) * var(--tx));
   color: var(--fg2);
 }
 /* the thermostat dial draws its arc, then the knob and the number land */

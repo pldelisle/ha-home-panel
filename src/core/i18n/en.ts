@@ -950,7 +950,7 @@ export const en = {
   'climate.fan': 'Fan',
   'climate.preset': 'Preset',
   'climate.louvers': 'Louvers',
-  // the Picture row an admin sees in a room's detail: which heater the room's tile draws (#802)
+  // the Picture menu behind the gear of a room's sheet, which an admin sees: which heater the room's tile draws (#802)
   'climate.picture': 'Picture',
   'climate.pictureLabel': 'Picture of the room’s heater',
   'climate.picture.baseboard': 'Baseboard',

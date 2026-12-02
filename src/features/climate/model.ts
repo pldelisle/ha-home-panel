@@ -122,7 +122,7 @@ export interface ClimateModelDeps extends ClimateItemsDeps {
   dial?: boolean;
   /** The detail's range, which names the Range and Heating tiles; the legacy sheet's own default when it has none. */
   range?: Range;
-  /** The person is an admin (`hass.user.is_admin`): a room's detail offers the Picture row. */
+  /** The person is an admin (`hass.user.is_admin`): a room's sheet offers the Picture choice behind its gear. */
   admin?: boolean;
   /** The pictures the house chose for its rooms' heaters (`PanelSystemData.pictures`, parsed). */
   pictures?: HeaterPictures;
@@ -144,7 +144,7 @@ export interface ControlOption {
   checked: boolean;
 }
 
-/** The Picture row of a room's detail: the room's item key, which the choice is saved under, the row's name and the four pictures. */
+/** The Picture choice behind the gear of a room's sheet: the room's item key, which the choice is saved under, the menu's name and the four pictures. */
 export interface PictureView {
   key: string;
   label: string;
@@ -482,7 +482,7 @@ const PICTURE_WORDS: Readonly<Record<HeaterPicture, MessageKey>> = {
   thermostat: 'climate.picture.thermostat',
 };
 
-/** The Picture row for a room's item key: the four pictures in the order the core lists them, the house's choice pressed, a baseboard while it has none. */
+/** The Picture choice for a room's item key: the four pictures in the order the core lists them, the house's choice pressed, a baseboard while it has none. */
 function pictureView(key: string, {t, pictures}: ClimateModelDeps): PictureView {
   const chosen = roomPicture(pictures, key);
   return {

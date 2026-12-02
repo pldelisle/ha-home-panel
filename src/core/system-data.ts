@@ -6,7 +6,7 @@ import {is, size, string, type, type Infer} from 'superstruct';
 import type {HeaterPicture, PanelSystemData} from './ha.ts';
 import {pickSaved, type Item, type LayoutClass, type PageId, type SavedLayout} from './layout.ts';
 
-/** The pictures an admin can give a room's heater, in the order the Picture row offers them. The core cannot import the kit, so a test holds them to its drawn objects. */
+/** The pictures an admin can give a room's heater, in the order the Picture menu offers them. The core cannot import the kit, so a test holds them to its drawn objects. */
 export const HEATER_PICTURES: readonly HeaterPicture[] = ['baseboard', 'convector', 'radiator', 'thermostat'];
 
 /** The value is one of the four heater pictures. */

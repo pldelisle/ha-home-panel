@@ -18,7 +18,7 @@ import {climateTone, type ClimateTone} from './tone.ts';
 /** The pictures the house chose, by the item's key (`PanelSystemData.pictures`, as `parseSystemData` reads it). */
 export type HeaterPictures = Readonly<Record<string, HeaterPicture>>;
 
-/** The picture the house chose for a room's heater, else a baseboard: what its tile draws and what its Picture row shows pressed. */
+/** The picture the house chose for a room's heater, else a baseboard: what its tile draws and what the gear's Picture menu shows checked. */
 export const roomPicture = (pictures: HeaterPictures | undefined, key: string): HeaterPicture =>
   (pictures && Object.hasOwn(pictures, key) ? pictures[key] : undefined) ?? 'baseboard';
 

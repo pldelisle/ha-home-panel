@@ -1082,13 +1082,15 @@ test.describe('a room’s and the house’s controls, on a tablet', () => {
   });
 });
 
-// the heater each room's tile draws (spec 43, Controls 14): central heating is a thermostat, any other room a baseboard until an admin chooses another picture, for every screen
+// the heater each room's tile draws (spec 43, Controls 14): central heating is a thermostat, any other room a baseboard until an admin chooses another picture, for every screen. The choice is behind the gear in the sheet's
+// header ("Settings"), not in the sheet's body
 test.describe('the picture of a heating tile', () => {
-  const picture = (house: House) => controls(house).locator('hp-seg').last();
+  const gear = (house: House) => pane(house).getByRole('button', {name: 'Settings'});
+  const menu = (house: House) => pane(house).getByRole('menu', {name: 'Picture'});
+  const options = (house: House) => menu(house).getByRole('menuitemradio');
 
   test.describe('as an admin', () => {
     test.beforeEach(async ({house}) => {
-      phoneOnly();
       await house.tab('climate');
     });
 
@@ -1097,33 +1099,96 @@ test.describe('the picture of a heating tile', () => {
         await expect(tileHost(house, room)).toHaveAttribute('object', 'baseboard');
     });
 
-    test('the sheet of a room has a Picture row with the choice, a tap saves it for every screen and redraws the tile', async ({
+    test('the sheet of a room has no Picture row in its body: the choice is behind a gear in its header', async ({
       house,
     }) => {
       await tile(house, 'bedroom').click();
-      await expect(controls(house).locator('.clbl', {hasText: 'Picture'})).toBeVisible();
-      const options = picture(house).getByRole('radio');
-      await expect(options).toHaveText(['Baseboard', 'Convector', 'Radiator', 'Thermostat']);
-      await expect(options.first()).toHaveAttribute('aria-checked', 'true');
-      await options.nth(1).click();
+      await expect(controls(house)).toBeVisible();
+      await expect(controls(house).locator('.clbl', {hasText: 'Picture'})).toHaveCount(0);
+      await expect(controls(house).locator('hp-seg')).toHaveCount(0);
+      await expect(gear(house)).toBeVisible();
+      await expect(gear(house)).toHaveAttribute('aria-haspopup', 'menu');
+      await expect(gear(house)).toHaveAttribute('aria-expanded', 'false');
+      await expect(menu(house)).toBeHidden();
+      // beside Close, in the sheet's header
+      const close = await sheet(house).getByRole('button', {name: 'Close'}).boundingBox();
+      const box = await gear(house).boundingBox();
+      expect(box!.y).toBeLessThan(close!.y + close!.height);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(close!.x + 1);
+    });
+
+    test('the gear opens the choice, a tap saves it for every screen, redraws the tile, closes the menu and gives the focus back', async ({
+      house,
+    }) => {
+      await tile(house, 'bedroom').click();
+      await gear(house).click();
+      await expect(gear(house)).toHaveAttribute('aria-expanded', 'true');
+      await expect(menu(house)).toBeVisible();
+      await expect(options(house)).toHaveText(['Baseboard', 'Convector', 'Radiator', 'Thermostat']);
+      await expect(options(house).first()).toHaveAttribute('aria-checked', 'true');
+      await expect(options(house).first()).toBeFocused();
+      await options(house).nth(1).click();
       await expect
         .poll(() => house.ws.at(-1))
         .toEqual({type: 'frontend/set_system_data', key: 'home_panel', value: {pictures: {bedroom: 'convector'}}});
-      await expect(options.nth(1)).toHaveAttribute('aria-checked', 'true');
+      await expect(menu(house)).toBeHidden();
+      await expect(gear(house)).toHaveAttribute('aria-expanded', 'false');
+      await expect(gear(house)).toBeFocused();
+      await expect(house.root().locator('#toast')).toHaveText('Picture saved');
       await expect(tileHost(house, 'bedroom')).toHaveAttribute('object', 'convector');
       await expect(tileHost(house, 'office')).toHaveAttribute('object', 'baseboard');
+      // the choice is the one pressed when the menu is opened again
+      await gear(house).click();
+      await expect(options(house).nth(1)).toHaveAttribute('aria-checked', 'true');
+      await expect(options(house).first()).toHaveAttribute('aria-checked', 'false');
+    });
+
+    test('the keys work: Enter opens the menu on the choice, the arrows move, Escape closes it, the focus returns, and the sheet stays', async ({
+      house,
+    }) => {
+      await tile(house, 'bedroom').click();
+      await gear(house).focus();
+      await house.page.keyboard.press('Enter');
+      await expect(menu(house)).toBeVisible();
+      await expect(options(house).first()).toBeFocused();
+      await house.page.keyboard.press('ArrowDown');
+      await expect(options(house).nth(1)).toBeFocused();
+      await house.page.keyboard.press('Escape');
+      await expect(menu(house)).toBeHidden();
+      await expect(gear(house)).toBeFocused();
+      await expect(gear(house)).toHaveAttribute('aria-expanded', 'false');
+      await expect(sheet(house)).toHaveAttribute('open', '');
+      // ArrowDown on the button opens it too, and Enter on an entry chooses it
+      await house.page.keyboard.press('ArrowDown');
+      await expect(menu(house)).toBeVisible();
+      await house.page.keyboard.press('ArrowDown');
+      await house.page.keyboard.press('ArrowDown');
+      await house.page.keyboard.press('Enter');
+      await expect
+        .poll(() => house.ws.at(-1))
+        .toEqual({type: 'frontend/set_system_data', key: 'home_panel', value: {pictures: {bedroom: 'radiator'}}});
+      await expect(gear(house)).toBeFocused();
+    });
+
+    test('the sheet with the menu open has no serious or critical accessibility finding', async ({house}) => {
+      await tile(house, 'bedroom').click();
+      await gear(house).click();
+      await expect(menu(house)).toBeVisible();
+      const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+      expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
     });
 
     test('a save merges into what the house has now: a picture another screen chose meanwhile stays', async ({
       house,
     }) => {
       await tile(house, 'bedroom').click();
-      await expect(picture(house).getByRole('radio').first()).toHaveAttribute('aria-checked', 'true');
+      await gear(house).click();
+      await expect(options(house).first()).toHaveAttribute('aria-checked', 'true');
       // another screen saves the office's picture after this one read the house's value
       await house.page.evaluate(() => {
         window.SYSDATA = {home_panel: {pictures: {office: 'radiator'}, future: 1}};
       });
-      await picture(house).getByRole('radio').nth(1).click();
+      await options(house).nth(1).click();
       await expect
         .poll(() => house.ws.at(-1))
         .toEqual({
@@ -1133,10 +1198,61 @@ test.describe('the picture of a heating tile', () => {
         });
     });
 
-    test('the house’s sheet has no Picture row', async ({house}) => {
+    test('the house’s sheet has no gear, and no Picture row', async ({house}) => {
       await tile(house, 'house').click();
       await expect(pane(house).locator('hp-climate-controls')).toBeVisible();
+      await expect(gear(house)).toHaveCount(0);
       await expect(pane(house).locator('hp-climate-controls .clbl', {hasText: 'Picture'})).toHaveCount(0);
+    });
+  });
+
+  test.describe('in French', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, lang: 'fr'}});
+
+    test('the gear is “Réglages” and its menu is the image’s', async ({house}) => {
+      await house.tab('climate');
+      await tile(house, 'bedroom').click();
+      await pane(house).getByRole('button', {name: 'Réglages'}).click();
+      await expect(pane(house).getByRole('menu', {name: 'Image'}).getByRole('menuitemradio')).toHaveText([
+        'Plinthe',
+        'Convecteur',
+        'Radiateur',
+        'Thermostat',
+      ]);
+    });
+  });
+
+  test.describe('under Material', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, design: 'material'}});
+
+    test('the gear is there too, and a choice saves', async ({house}) => {
+      await house.tab('climate');
+      await tile(house, 'bedroom').click();
+      await expect(controls(house).locator('hp-seg')).toHaveCount(0);
+      await gear(house).click();
+      await expect(options(house)).toHaveText(['Baseboard', 'Convector', 'Radiator', 'Thermostat']);
+      await options(house).nth(3).click();
+      await expect
+        .poll(() => house.ws.at(-1))
+        .toEqual({type: 'frontend/set_system_data', key: 'home_panel', value: {pictures: {bedroom: 'thermostat'}}});
+      await expect(gear(house)).toBeFocused();
+    });
+  });
+
+  test.describe('with a heat pump', () => {
+    test.use({
+      houseOpts: {cfg: {...FULL_CFG, entities: {...FULL_CFG.entities, heat_pump: 'climate.heat_pump'}}},
+    });
+
+    test('its sheet has no gear: it has no choice to make', async ({house}) => {
+      await house.setState('climate.heat_pump', {
+        state: 'heat',
+        attributes: {hvac_action: 'heating', current_temperature: 19.5, temperature: 22, min_temp: 16, max_temp: 30},
+      });
+      await house.tab('climate');
+      await item(house, 'hp').click();
+      await expect(detail(house).locator('h3')).toHaveText('Heat pump');
+      await expect(gear(house)).toHaveCount(0);
     });
   });
 
@@ -1149,16 +1265,101 @@ test.describe('the picture of a heating tile', () => {
       },
     });
 
-    test('the tile draws the saved picture, a bad one is a baseboard, and the sheet has no Picture row', async ({
-      house,
-    }) => {
-      phoneOnly();
+    test('the tile draws the saved picture, a bad one is a baseboard, and the sheet has no gear', async ({house}) => {
       await house.tab('climate');
       await expect(tileHost(house, 'bedroom')).toHaveAttribute('object', 'radiator');
       await expect(tileHost(house, 'office')).toHaveAttribute('object', 'baseboard');
       await tile(house, 'bedroom').click();
       await expect(controls(house)).toBeVisible();
+      await expect(gear(house)).toHaveCount(0);
       await expect(controls(house).locator('.clbl', {hasText: 'Picture'})).toHaveCount(0);
+    });
+  });
+});
+
+// the thermostat's sheet under Liquid Glass (spec 43, Controls 14): on a tablet the dial is as large as its column and the screen's height allow and fills the left side, with its quick buttons under it, and the three figures,
+// the chart and the note are the right side; the phone keeps its one column, the dial first and the history under it; Material keeps its single column
+test.describe('the climate sheet’s two columns', () => {
+  const sides = async (house: House) => {
+    const box = async (loc: ReturnType<typeof detail>) => (await loc.boundingBox())!;
+    return {
+      width: house.page.viewportSize()!.width,
+      dial: await box(detail(house).locator('hp-dial .dial')),
+      quick: await box(controls(house).locator('.quick')),
+      figures: await box(detail(house).locator('.tiles')),
+      chart: await box(detail(house).locator('hp-chart').first()),
+      head: await box(detail(house).locator('.big').first()),
+    };
+  };
+
+  test('on a tablet: the dial is on the left, at least 40% of the screen wide, with the quick buttons under it; the figures and the chart are on the right', async ({
+    house,
+  }) => {
+    tabletOnly();
+    await house.tab('climate');
+    await tile(house, 'bedroom').click();
+    await expect(charts(house)).toHaveCount(1);
+    const {width, dial, quick, figures, chart, head} = await sides(house);
+    expect(dial.x + dial.width).toBeLessThanOrEqual(width / 2 + 24);
+    expect(dial.width).toBeGreaterThanOrEqual(width * 0.4);
+    expect(Math.abs(dial.height - dial.width)).toBeLessThan(2);
+    // under the dial, in its column
+    expect(quick.y).toBeGreaterThan(dial.y + dial.height * 0.7);
+    expect(quick.x + quick.width).toBeLessThanOrEqual(width / 2 + 24);
+    // the figures side by side on the right, the chart under them
+    expect(figures.x).toBeGreaterThanOrEqual(width / 2);
+    expect(chart.x).toBeGreaterThanOrEqual(width / 2);
+    expect(chart.y).toBeGreaterThan(figures.y + figures.height);
+    await expect(tileFigures(house)).toHaveCount(3);
+    const rows = await detail(house)
+      .locator('.tile')
+      .evaluateAll(els => els.map(el => Math.round(el.getBoundingClientRect().y)));
+    expect(new Set(rows).size).toBe(1);
+    // the room's name and state stay at the top, over both columns, and the dial is still the setpoint's slider
+    expect(head.y).toBeLessThan(dial.y);
+    await expect(detail(house).locator('.big .status')).toContainText('Heating to 21');
+    await expect(detail(house).locator('hp-dial [role="slider"]')).toBeVisible();
+    // the whole sheet fits: no scrolling to reach the dial and its buttons
+    expect(quick.y + quick.height).toBeLessThanOrEqual(house.page.viewportSize()!.height);
+  });
+
+  test('on a tablet the dial stays in view while the right side scrolls', async ({house}) => {
+    tabletOnly();
+    await house.page.setViewportSize({width: 1180, height: 600});
+    await house.tab('climate');
+    await tile(house, 'bedroom').click();
+    await expect(charts(house)).toHaveCount(1);
+    const before = (await detail(house).locator('hp-dial .dial').boundingBox())!;
+    await detail(house).locator('.note').scrollIntoViewIfNeeded();
+    const after = (await detail(house).locator('hp-dial .dial').boundingBox())!;
+    expect(after.y + after.height).toBeGreaterThan(0);
+    expect(after.y).toBeLessThan(house.page.viewportSize()!.height);
+    expect(after.width).toBeCloseTo(before.width, 0);
+  });
+
+  test('on a phone: one column, the dial first and the figures and the chart under it', async ({house}) => {
+    phoneOnly();
+    await house.tab('climate');
+    await tile(house, 'bedroom').click();
+    await expect(charts(house)).toHaveCount(1);
+    const {dial, quick, figures, chart} = await sides(house);
+    expect(dial.width).toBeLessThanOrEqual(262);
+    expect(quick.y).toBeGreaterThan(dial.y);
+    expect(figures.y).toBeGreaterThan(quick.y + quick.height);
+    expect(chart.y).toBeGreaterThan(figures.y + figures.height);
+  });
+
+  test.describe('under Material', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, design: 'material'}});
+
+    test('on a tablet: one column, the gauge, the figures and the chart under the controls', async ({house}) => {
+      tabletOnly();
+      await house.tab('climate');
+      await tile(house, 'bedroom').click();
+      await expect(detail(house).locator('.cdet')).not.toHaveClass(/split/);
+      const quick = (await controls(house).locator('.quick').boundingBox())!;
+      const figures = (await detail(house).locator('.tiles').boundingBox())!;
+      expect(figures.y).toBeGreaterThan(quick.y + quick.height - 1);
     });
   });
 });
