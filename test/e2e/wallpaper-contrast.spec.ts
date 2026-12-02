@@ -483,6 +483,7 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
               };
               await edited('home', () => house.tab('home'));
               await edited('lights', () => house.tab('lights'));
+              await edited('climate', () => house.tab('climate'));
               await edited('auto', async () => {
                 await toTab(house, 'auto');
                 await expect(house.root().locator('#pane-auto .augraph:not([data-drawn])')).toHaveCount(0, {

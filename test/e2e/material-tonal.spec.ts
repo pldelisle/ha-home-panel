@@ -227,8 +227,8 @@ for (const theme of ['light', 'dark'] as const)
         'on',
         'rest',
       ]);
-      // the panes that have tiles (the tablet's Climate is a list and its detail, which the phone's grid of tiles is not): a test that read none would pass for the wrong reason
-      for (const tab of isPhone(house) ? ['home', 'lights', 'climate', 'room'] : ['home', 'lights', 'room'])
+      // the panes that have tiles (Climate is a page of tiles on both screens since it became a dashboard): a test that read none would pass for the wrong reason
+      for (const tab of ['home', 'lights', 'climate', 'room'])
         expect(tiles[tab], `the ${tab} pane shows device tiles`).toBeGreaterThanOrEqual(1);
       expect(
         Object.values(tiles).reduce((a, b) => a + b, 0),
@@ -257,6 +257,7 @@ for (const theme of ['light', 'dark'] as const)
         const pages: [string, () => Promise<void>][] = [
           ['home', () => house.tab('home')],
           ['lights', () => house.tab('lights')],
+          ['climate', () => house.tab('climate')],
           ['devices', () => toTab('devices')],
           ['room', () => openRoom(house, 'living_room')],
         ];
