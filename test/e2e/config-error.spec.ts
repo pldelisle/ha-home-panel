@@ -91,8 +91,8 @@ test.describe('a bad icon', () => {
     await expect(card(house).locator('li code')).toHaveText('rooms[0].icon');
     await expect(card(house).locator('li')).toContainText('couch is not one of');
     await house.tab('climate');
-    // the tablet lists the rooms as `citem` rows, the phone as device tiles (their icon is the badge)
-    const office = house.root().locator('#pane-climate :is(.citem, hp-device-tile):visible', {hasText: 'Office'});
+    // the room's tile on the page (its icon is the badge)
+    const office = house.root().locator('#pane-climate hp-climate-item[data-key="thermostat:office"] hp-device-tile');
     await expect(office).toBeVisible();
     // the glyph the guess draws for an "Office" is the desk (guessIcon in src/core/room-icons.ts; the path is the legacy
     // class's ICON.desk), not the text "undefined"

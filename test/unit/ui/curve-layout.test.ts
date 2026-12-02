@@ -161,3 +161,52 @@ describe('the labelled points', () => {
     expect(['start', 'middle']).toContain(left.align);
   });
 });
+
+describe('a series on a scale of its own, under the curves', () => {
+  const power: CurvePoint[] = day.map((p, i) => ({t: p.t, v: i % 6 < 3 ? 1.5 : 0}));
+
+  test('it is drawn from the floor up, its highest reading a share of the height', () => {
+    const l = curveLayout(day, undefined, BOX, {under: power});
+    expect(l.under.line).not.toBe('');
+    expect(l.under.area.startsWith(l.under.line)).toBe(true);
+    expect(l.under.area.endsWith(`L${BOX.width},${BOX.height}L0,${BOX.height}Z`)).toBe(true);
+    // the highest reading is 38 % of the way up, whatever its unit: 80 - 0.38 * 80, to the tenth
+    expect(l.under.line).toContain(',49.6');
+    // and a reading of nothing is on the floor
+    expect(l.under.line).toContain(`,${BOX.height}`);
+  });
+
+  test('its own scale leaves the temperature scale alone', () => {
+    expect(curveLayout(day, undefined, BOX, {under: power}).line).toBe(curveLayout(day, undefined, BOX).line);
+  });
+
+  test('a series of nothing, or of one reading, or none, draws nothing', () => {
+    expect(curveLayout(day, undefined, BOX, {under: power.map(p => ({...p, v: 0}))}).under).toEqual({
+      line: '',
+      area: '',
+    });
+    expect(curveLayout(day, undefined, BOX, {under: [power[0]]}).under).toEqual({line: '', area: ''});
+    expect(curveLayout(day, undefined, BOX).under).toEqual({line: '', area: ''});
+  });
+
+  test('a reading outside the curves’ span is not drawn', () => {
+    const wide = [{t: -5 * HOUR, v: 9}, ...power, {t: 40 * HOUR, v: 9}];
+    expect(curveLayout(day, undefined, BOX, {under: wide}).under).toEqual(
+      curveLayout(day, undefined, BOX, {under: power}).under,
+    );
+  });
+});
+
+describe('readings that land on one x', () => {
+  test('two readings a few seconds apart are one point of the line, whichever series they are in', () => {
+    const near = [...day, {t: 24 * HOUR + 3_000, v: 12}];
+    for (const l of [
+      curveLayout(near, near, BOX, {under: near.map(p => ({t: p.t, v: 1}))}),
+      curveLayout(near, undefined, BOX),
+    ]) {
+      expect(l.line).not.toContain('NaN');
+      expect(l.second).not.toContain('NaN');
+      expect(l.under.line).not.toContain('NaN');
+    }
+  });
+});

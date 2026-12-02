@@ -1,0 +1,90 @@
+/*
+ * <hp-climate-item>'s own rules (spec 44): its host, a block that is a cell of the page grid (the grid gives it its height and its columns), the kit's tile or card filling the cell, and the card that sets every
+ * room. The tile and the cards size their own type and spacing from the room they are given (they are size containers); a `row` card names a height of its own from the grid's width, which it keeps by being no taller than its
+ * content asks (`height: auto`, not the cell's). The anatomy and the glass of the tile and the cards are the kit's; this file sets only their place.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+hp-climate-tile,
+hp-device-tile,
+hp-chart-card {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+/* a `row` card has no height from the grid, so it names its own, the kit's (`max(150px, 18cqw)`, from the grid's width): as a plain height, and not only as the kit's `contain-intrinsic-block-size`, because the card's
+   container queries (the labelled points, the hour marks) read the height the card has, and a size container with only an intrinsic height reads none */
+:host([data-size='row']) hp-chart-card {
+  height: max(150px, 18cqw);
+}
+/* ---- the card that sets every room: a glass card whose height is its content's (the cell is `data-fit`) ---- */
+.all {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 16px;
+  border-radius: var(--shape-card);
+  color: var(--fg);
+  font-family: var(--f-body);
+}
+:host([glass]) .all {
+  border-radius: var(--glass-radius-card, var(--shape-card));
+}
+.all-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* the title is a 44 px target across the card's width */
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  aspect-ratio: 1;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--c-heat) 22%, transparent);
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 800;
+  font-size: calc(17px * var(--tx, 1));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chev {
+  flex: none;
+  color: var(--fg3);
+}
+.all-head:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: 2px;
+  border-radius: var(--shape-chip);
+}
+:host([design='material']) .all {
+  background: var(--card);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:host([design='material']) .badge {
+  background: var(--control);
+  color: var(--on-control);
+}
+:host([design='material']) .name {
+  font-weight: 500;
+}

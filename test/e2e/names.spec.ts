@@ -8,9 +8,9 @@ import {tileNames} from './lights';
 const NAMES_CFG = {...FULL_CFG, names: {'Living room': {fr: 'Salon'}}};
 const OVERRIDES_CFG = {...FULL_CFG, names: {'Living room': {fr: 'Salon'}, Office: {fr: 'Atelier'}}};
 const isPhone = () => test.info().project.name === 'phone';
-// the rooms the Climate list names, not the whole house or the heat pump
+// the rooms the Climate page names (a tile for each), not the heat pump
 const rooms = (house: House) =>
-  house.root().locator('#pane-climate hp-climate-list .citem:not([data-id="house"]):not([data-id="hp"]) .nm');
+  house.root().locator('#pane-climate hp-climate-item[data-key^="thermostat:"] hp-device-tile .name');
 
 test.describe('an English house in French', () => {
   test.use({houseOpts: {cfg: NAMES_CFG, lang: 'fr'}});
@@ -55,7 +55,6 @@ test.describe('a French house', () => {
     });
 
     test('and on the Climate list, whose rooms are the thermostats', async ({house}) => {
-      test.skip(isPhone(), 'the Climate list is on the tablet');
       await house.tab('climate');
       await expect(rooms(house)).toHaveText(['Bedroom', 'Garage', 'Living room', 'Office']);
     });
@@ -69,7 +68,6 @@ test.describe('a French house', () => {
     });
 
     test('the Climate list reads Salon for the living-room thermostat', async ({house}) => {
-      test.skip(isPhone(), 'the Climate list is on the tablet');
       await house.tab('climate');
       await expect(rooms(house)).toContainText(['Salon']);
     });
@@ -91,7 +89,6 @@ test.describe('a house name the French layer would translate, if it were not one
   });
 
   test('so does the Climate list, where the thermostat is no area, device or light', async ({house}) => {
-    test.skip(isPhone(), 'the Climate list is on the tablet');
     await house.setState('climate.garage', {attributes: {friendly_name: 'Thermostat Den'}});
     // the French layer reads the house's names again a minute later
     await house.clock.fastForward(61_000);

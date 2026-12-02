@@ -1,7 +1,7 @@
 // pageLayout: what an arrangeable page shows, from its default items, what was saved for it under its key and the item registry: Home's and every dashboard's one rule (spec 40, "The layout model"; spec 44).
 // Pattern: a pure function over plain data (Bernhardt, functional core) that joins `pickSaved` and `resolveLayout` (`src/core/layout.ts`) with the registry's `known` (`items.ts`); the page asks for the layout of its class
 // and gets the defaults, the `known` function (which a save needs too), the saved layout it used and the items.
-// `dashboardDefaults` is the other half of a dashboard: the descriptor's `dashboard.defaultLayout(cls)`, and nothing for a feature that has none.
+// `dashboardDefaults` is the other half of a dashboard: the descriptor's `dashboard.defaultLayout(cls, env)`, and nothing for a feature that has none.
 // Must not: touch the DOM or a global, read an entity (the registry's `known` does, through the store), mutate its arguments, or save anything (the pane does).
 import {unitsBeside} from '../core/arrange.ts';
 import {

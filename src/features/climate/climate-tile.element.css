@@ -27,10 +27,7 @@ hp-device-tile {
   gap: 8px;
   max-width: 100%;
 }
-/* the stepper's figure wears the tone's ink, as the sheet's does */
-hp-stepper[data-tone='heat'] {
-  --stepper-ink: var(--tone-ink-heat);
-}
-hp-stepper[data-tone='cool'] {
-  --stepper-ink: var(--tone-ink-cool);
+/* the stepper sits over the tone's fill, where the tone's ink and the secondary text fall under 4.5:1 (wallpaper-contrast.spec.ts): its figure and its word take the tile's text ink */
+hp-stepper {
+  --fg2: var(--fg);
 }
