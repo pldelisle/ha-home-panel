@@ -261,8 +261,8 @@ test.describe('keyboard', () => {
     });
 });
 
-// Found by this pass and filed as #834: Tab goes on from the last control of an open modal sheet into the page behind it. A fixme until the sheet host contains the focus.
-test.fixme('a modal sheet keeps Tab inside it (#834)', async ({house}) => {
+// Found by this pass and filed as #834: Tab went on from the last control of an open modal sheet into the page behind it. The sheet now holds the focus (ui/controllers/focus-containment.ts; every sheet in sheet-focus.spec.ts).
+test('a modal sheet keeps Tab inside it (#834)', async ({house}) => {
   tabletOnly();
   const surface = SURFACES[1];
   await surface.open(house);

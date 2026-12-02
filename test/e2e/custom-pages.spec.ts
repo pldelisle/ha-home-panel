@@ -708,13 +708,16 @@ test.describe('deleting from More on a phone', () => {
       .getByRole('button', {name: 'Delete'})
       .click();
     await expect.poll(() => saved(house)?.pages).toEqual([]);
+    // the focused button itself, through every shadow root: More is still open over the page and holds the focus (#834), so it is a tile of More's, a host of `display: contents` away
     await expect
       .poll(() =>
         house.root().evaluate(el => {
-          const now = (el as HTMLElement).shadowRoot?.activeElement as HTMLElement | null;
-          return !!now && now.checkVisibility();
+          let now = (el as HTMLElement).shadowRoot?.activeElement as HTMLElement | null;
+          while (now?.shadowRoot?.activeElement) now = now.shadowRoot.activeElement as HTMLElement;
+          return !!now && now.localName === 'button' && now.checkVisibility();
         }),
       )
       .toBe(true);
+    await expect(house.root().locator('hp-more-sheet').getByRole('dialog')).toBeVisible();
   });
 });
