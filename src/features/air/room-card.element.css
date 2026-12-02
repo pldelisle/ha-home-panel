@@ -1,8 +1,6 @@
 /*
- * <hp-air-room>'s own rules: a purifier's card, its head (a device tile with the level), the seven tiles and the control. Moved from the legacy
- * `.aqcard`, `.aqhead`, `.aqt` and `.aqctl` rules (extra.css, glass.css), which this move deleted. The tiles, the
- * mode group and the stepper are the kit's (`.tiles`, `<hp-seg>`, `<hp-stepper>`), and the group is sized from here (`.aqctl hp-seg`). Known copy of a rule the
- * legacy panel's other cards still draw, read here under the card's own selector: `.hint` (base.css) as `.aqctl .hint`, until the Home move (#268) deletes them.
+ * <hp-air-room>'s own rules: a purifier's card, its head (a device tile with the level), the seven tiles and the place of its controls. Moved from the legacy
+ * `.aqcard`, `.aqhead` and `.aqt` rules (extra.css, glass.css), which this move deleted. The tiles are the kit's (`.tiles`); the mode group and the stepper are `<hp-air-controls>`'s own.
  */
 :host {
   display: block;
@@ -40,19 +38,7 @@
 .lv2 .aqt .hi .v {
   color: var(--crit);
 }
-.aqctl {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+/* the controls are `<hp-air-controls>`, one gap under the tiles */
+hp-air-controls {
   margin-top: 12px;
-}
-.aqctl hp-seg {
-  flex: 1 1 200px;
-}
-.aqctl .hint {
-  flex: 1 1 100%;
-  font-size: calc(12px * var(--tx));
-  color: var(--fg2);
-  margin: 0;
 }

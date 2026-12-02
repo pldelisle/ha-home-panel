@@ -36,6 +36,8 @@ export const METRICS: Record<Metric, {label: MessageKey; unit: string}> = {
 export interface HistoryRequest {
   metric: Metric;
   room: string;
+  /** The tap was on the room's card, not on a reading: the sheet puts the room's controls under the chart. */
+  controls?: boolean;
 }
 
 /** Whether what the sheet host holds is a tile's request: any of the seven readings and a room. A type guard, so the detail's own object is handed on and stays the same one. */
@@ -114,9 +116,6 @@ const AIR_RANGES: readonly Range[] = ['day', 'week', 'month'];
 /** The detail's range tabs, worded by `t`: the sheet's header and the tablet's both draw them. */
 export const rangeTabs = (t: Translate): RangeTab[] =>
   AIR_RANGES.map(range => ({range, label: t(RANGES[range].tabKey)}));
-
-/** How long the statistics stay fresh in the pane's cache: the ten minutes the legacy sheet kept them. */
-export const STATISTICS_TTL_MS = 10 * 60_000;
 
 /**
  * Where a range's statistics start: the top of the hour a range back, so a second request within the hour has the same arguments and is the

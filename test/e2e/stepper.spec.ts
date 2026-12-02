@@ -9,7 +9,7 @@ test.use({houseOpts: {cfg: FULL_CFG}});
 test.beforeEach(() => tabletOnly());
 
 const FAN = 'fan.office_purifier';
-const stepper = (house: House) => house.root().locator('#pane-air hp-air-room hp-stepper');
+const stepper = (house: House) => house.root().locator('#pane-air hp-air-item hp-air-controls hp-stepper');
 // the stepper shows with the fan in Manual
 const open = async (house: House) => {
   await house.tab('air');

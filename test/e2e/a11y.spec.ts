@@ -280,9 +280,16 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'air.detail', 'hp-air-pane hp-sheet:has(hp-air-detail) .sheet');
     });
 
+    test('the Air outside sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'air');
+      await house.root().locator('#pane-air hp-air-item[data-key="air:outside"] button.tap').click();
+      await expect(house.root().locator('hp-air-outside hp-chart .apexcharts-canvas').first()).toBeVisible();
+      await scanDialog(house, 'air.outside', 'hp-air-outside hp-sheet .sheet');
+    });
+
     test('an Air reading history has no serious or critical finding', async ({house}) => {
       await openTab(house, 'air');
-      await house.root().locator('#pane-air hp-air-room').getByRole('button', {name: /^CO₂/}).first().click();
+      await house.root().locator('#pane-air hp-air-item[data-key$=":co2"] button.tap').click();
       await expect(house.root().locator('hp-air-history hp-chart .apexcharts-canvas')).toBeVisible();
       await scanDialog(house, 'air.history', 'hp-air-history hp-sheet .sheet');
     });

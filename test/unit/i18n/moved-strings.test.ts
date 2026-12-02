@@ -87,7 +87,14 @@ describe.each([
     ['media.state.playing', 'media.state.paused', 'media.state.idle'],
   ],
   ['security', 'security.', ['src/features/security/'], [], ['security.live']],
-  ['air', 'air.', ['src/features/air/', 'src/providers/'], []],
+  [
+    'air',
+    'air.',
+    ['src/features/air/', 'src/providers/'],
+    [],
+    // the page's bar chip and its reading tiles' names (spec 44, Dashboards 9)
+    ['air.chip.outside', 'air.metricItem'],
+  ],
   ['energy', 'energy.', ['src/features/energy/', 'src/providers/'], ['common.noReading']],
   [
     'climate',

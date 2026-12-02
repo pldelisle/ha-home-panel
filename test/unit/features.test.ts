@@ -189,27 +189,30 @@ describe('the Air descriptor', () => {
     };
   };
 
-  test("is the registry's own and always shown, and binds its pane to the sheet host's answers: the detail's `open`, whether a room view shows, the reading whose history is open", () => {
+  test("is the registry's own and always shown, and binds its pane to the sheet host's answers: the detail's and the outside air's `open`, and the reading whose history is open", () => {
     expect(FEATURES.find(f => f.key === 'air')).toBe(airFeature);
     expect(airFeature.available).toBeUndefined();
-    expect(airFeature.detailSheet).toBe('air.detail');
-    expect(airFeature.overSheets).toEqual(['air.history']);
+    // a dashboard: its three sheets are over the screen on every shape, and none is the tab's detail
+    expect(airFeature.detailSheet).toBeUndefined();
+    expect(airFeature.overSheets).toEqual(['air.detail', 'air.history', 'air.outside']);
+    expect(airFeature.dashboard).toBeDefined();
+    expect(airFeature.items?.map(kind => kind.prefix)).toEqual([
+      'air:room:',
+      'air:metric:',
+      'air:outside',
+      'air:pollen:',
+    ]);
     const pane = (open: string | null, detail?: unknown) =>
       airFeature.pane({...env(), sheetOpen: id => id === open, sheetDetail: id => (id === open ? detail : undefined)});
     const request = {metric: 'co2', room: 'fan.office_purifier'};
     expect(pane(null).values).toEqual([false, false, undefined]);
     expect(pane('air.detail').values).toEqual([true, false, undefined]);
-    // a room view shown makes the pane the sheet's host behind it, on a tablet too
-    expect(airFeature.pane({...env(), room: 'office'}).values).toEqual([false, true, undefined]);
+    expect(pane('air.outside').values).toEqual([false, true, undefined]);
     // the request the tile sent is handed on as it is, the same object, so the pane is not asked to draw it again
     expect(pane('air.history', request).values[2]).toBe(request);
     // a request that names no reading of the table, or no room, opens nothing the pane could draw
-    expect(pane('air.history', {metric: 'temperature', room: 'fan.office_purifier'}).values).toEqual([
-      false,
-      false,
-      undefined,
-    ]);
-    expect(pane('air.history', {metric: 'co2'}).values).toEqual([false, false, undefined]);
+    expect(pane('air.history', {metric: 'temperature', room: 'fan.office_purifier'}).values[2]).toBeUndefined();
+    expect(pane('air.history', {metric: 'co2'}).values[2]).toBeUndefined();
   });
 
   test("has a room part: the areas of its purifiers, the room's humidity for the header, and nothing before the house has been heard", () => {

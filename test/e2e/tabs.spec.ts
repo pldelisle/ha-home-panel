@@ -77,12 +77,12 @@ const headings = (lang: keyof typeof TITLES) => async (house: House) => {
     // a tablet's Energy pane draws no header of its own: the one in the pane is the detail's, titled Home energy
     if (tab === 'energy' && !isPhone(house))
       return await expect(pane.locator('hp-energy-detail hp-pane-header h2')).toHaveCount(1);
-    // Climate is a dashboard (spec 44): no pane header, its bar's name is the page's one h1
-    if (tab === 'climate') {
+    // Climate and Air are dashboards (spec 44): no pane header, its bar's name is the page's one h1
+    if (tab === 'climate' || tab === 'air') {
       await expect(pane.locator('hp-pane-header')).toHaveCount(0);
-      return await expect(pane.getByRole('heading', {level: 1})).toHaveText(TITLES[lang].climate);
+      return await expect(pane.getByRole('heading', {level: 1})).toHaveText(TITLES[lang][tab]);
     }
-    // the pane's own header is the first; on a tablet the Weather and Air details draw one of their own after it, and the Car pane's only is its detail's
+    // the pane's own header is the first; on a tablet the Weather detail draws one of its own after it, and the Car pane's only is its detail's
     await expect(pane.locator('hp-pane-header h2').first(), tab).toHaveText(
       TITLES[lang][tab as keyof (typeof TITLES)['en']],
     );
@@ -215,11 +215,11 @@ test.describe('full house', () => {
   }) => {
     await headings('en')(house);
     await eachShownTab(house, async (tab, pane) => {
-      // a tablet's Weather and Air panes have the header of their detail too, with the summary under it; Energy's has only its detail's; the Climate
-      // dashboard has none (its bar is the heading, and its sheets are drawn only while open); a Car pane has two on both shapes, its own on a phone (the detail is inline there too) or its detail's on a
+      // a tablet's Weather pane has the header of its detail too, with the summary under it; Energy's has only its detail's; the Climate and Air
+      // dashboards have none (its bar is the heading, and its sheets are drawn only while open); a Car pane has two on both shapes, its own on a phone (the detail is inline there too) or its detail's on a
       // tablet, and its charging history's sheet's, closed
       const headers =
-        ((tab === 'weather' || tab === 'air') && !isPhone(house)) || tab === 'car' ? 2 : tab === 'climate' ? 0 : 1;
+        (tab === 'weather' && !isPhone(house)) || tab === 'car' ? 2 : tab === 'climate' || tab === 'air' ? 0 : 1;
       if (tab === 'home') return; // Home's one title is the greeting
       await expect(pane.locator('hp-pane-header > [slot="sub"]'), tab).toHaveCount(headers);
     });
