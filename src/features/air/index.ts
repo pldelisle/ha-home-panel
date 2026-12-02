@@ -1,7 +1,7 @@
 // airFeature: the descriptor of the Air subject, which the registry lists and the shell draws the rail, the pane and the More word from.
 // Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data, and its elements are linked by importing this module. Air is a dashboard (spec 44, ADR 0047): `dashboard` is the bar (`airBar`), the default layout
 // (`airLayout`) and the sheets (`<hp-air-pane>`: the detail, a reading's history and the outside air, ADR 0021), and its `items` are the kinds the page is made of (kinds.ts); the shell draws the bar and the page grid, so `pane` is only the sheets again.
-// All three sheets are over the screen on every shape (`overSheets`, no `detailSheet`: a tablet no longer shows the detail in its page, and Home's tile opens it over Home). Its `room` part is the purifier cards of a room view and the room's
+// All three sheets are over the screen on every shape (`overSheets`, no `detailSheet`: a tablet no longer shows the detail in its page; Home's tile opens it over Home on a phone and shows the Air tab on a tablet, as Climate's, Energy's and Car's do). Its `room` part is the purifier cards of a room view and the room's
 // humidity in its header (ADR 0039); the pane draws the sheets over it. The More word is `airBrief`, the legacy word and not the bar's sub-line; the tab is always shown.
 // It re-exports `glance`, the Home pane's tile reader (glance.ts, #267), and the ids that tile subscribes to (#268).
 // Must not: draw or hold state, import another feature, or read an entity itself (the brief line reads the store it is given).

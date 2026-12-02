@@ -2,7 +2,7 @@
 // Pattern: named constants for the `<owner>.<name>` ids of ADR 0021, so a sheet is asked for by a name the compiler checks.
 // Must not: hold anything but ids, or be imported by the shell.
 
-/** The detail, every room and the outside air: a sheet over the screen on every shape, which Home's tile and a room view's button open (the dashboard's page is its items). */
+/** The detail, every room and the outside air: a sheet over the screen on every shape, which Home's tile (on a phone) and a room view's button open (the dashboard's page is its items). */
 export const DETAIL_SHEET = 'air.detail';
 /** A reading's history, over the screen on every tab: its request says which reading of which room (`{metric, room}`, and `controls` for a room's card), and the pane draws it. */
 export const HISTORY_SHEET = 'air.history';
