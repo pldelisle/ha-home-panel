@@ -13,8 +13,9 @@ const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
 const DEFAULT = ['dash.hero', 'dash.lamp', 'dash.fan', 'dash.chart', 'dash.scenes', 'dash.history'];
 const GRID = '#hdash-dash';
 
-const pane = (house: House) => house.root().locator('hp-dashboard-pane');
-const bar = (house: House) => house.root().locator('hp-dashboard-pane hp-header-bar');
+// the test subject's pane: Climate is a dashboard now too, so the page has another hp-dashboard-pane
+const pane = (house: House) => house.root().locator('#pane-dash hp-dashboard-pane');
+const bar = (house: House) => house.root().locator('#pane-dash hp-dashboard-pane hp-header-bar');
 const toolbar = (house: House) => house.root().getByRole('toolbar', {name: 'Edit this page'});
 
 /** the page asks for the dashboard's tab, as a card of another page does; the dock holds it on a tablet */
@@ -303,7 +304,7 @@ test.describe('edit mode', () => {
   test('another section ends it, and a page that is not one of the grid is not edited', async ({house}) => {
     await open(house);
     await edit(house);
-    await house.tab('climate');
+    await house.tab('car');
     await expect(toolbar(house)).toBeHidden();
     await house.root().locator('#gear').click();
     await expect(house.root().locator('[data-edit]')).toHaveCount(0);

@@ -1,7 +1,7 @@
 // pageLayout: what an arrangeable page shows, from its default items, what was saved for it under its key and the item registry: Home's and every dashboard's one rule (spec 40, "The layout model"; spec 44).
 // Pattern: a pure function over plain data (Bernhardt, functional core) that joins `pickSaved` and `resolveLayout` (`src/core/layout.ts`) with the registry's `known` (`items.ts`); the page asks for the layout of its class
 // and gets the defaults, the `known` function (which a save needs too), the saved layout it used and the items.
-// `dashboardDefaults` is the other half of a dashboard: the descriptor's `dashboard.defaultLayout(cls)`, and nothing for a feature that has none.
+// `dashboardDefaults` is the other half of a dashboard: the descriptor's `dashboard.defaultLayout(cls, env)`, and nothing for a feature that has none.
 // Must not: touch the DOM or a global, read an entity (the registry's `known` does, through the store), mutate its arguments, or save anything (the pane does).
 import {unitsBeside} from '../core/arrange.ts';
 import {
@@ -65,11 +65,11 @@ function knownDefaults(list: readonly Item[], env: FeatureEnv, cls: LayoutClass)
 }
 
 /**
- * The default items of a feature's dashboard for a class, those the house has: `defaultLayout(cls)` says what the page is made of and knows no house, so an item whose kind says the house has
+ * The default items of a feature's dashboard for a class, those the house has: `defaultLayout(cls, env)` says what the page is made of (and which of the house's own, a thermostat for each room), so an item whose kind says the house has
  * none (a house with no car has no Car items) is left out, and a size its kind does not allow becomes the kind's own. None for a feature that has no dashboard.
  */
 export const dashboardDefaults = (feature: FeatureDescriptor, env: FeatureEnv, cls: LayoutClass): Item[] =>
-  knownDefaults(feature.dashboard?.defaultLayout(cls) ?? [], env, cls);
+  knownDefaults(feature.dashboard?.defaultLayout(cls, env) ?? [], env, cls);
 
 /** The default items of a subject whose pane is arranged under its own header (`arranged`, spec 40, C12), those the house has, as `dashboardDefaults` filters them. None for a subject that is not. */
 export const arrangedDefaults = (feature: FeatureDescriptor, env: FeatureEnv, cls: LayoutClass): Item[] =>

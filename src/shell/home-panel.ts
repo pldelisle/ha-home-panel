@@ -1495,6 +1495,7 @@ export class HomePanel extends LitElement {
       .feature=${f}
       .env=${this.env}
       .editing=${this.editing && this.section === f.key}
+      .behind=${this.sheetBehind(f)}
       .end=${this.section === f.key ? this.renderHeader(f) : nothing}
     ></hp-dashboard-pane>`;
   }

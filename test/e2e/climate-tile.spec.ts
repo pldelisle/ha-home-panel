@@ -10,7 +10,9 @@ import {openRoom} from './rooms-nav';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 
-const grid = (house: House) => house.root().locator('#pane-climate hp-climate-pane');
+// the Climate page is a dashboard: its tiles are `<hp-climate-item>`s in the grid, and the sheets a tile opens are `<hp-climate-pane>`'s
+const grid = (house: House) => house.root().locator('#pane-climate hp-dashboard-pane');
+const sheets = (house: House) => house.root().locator('#pane-climate hp-climate-pane');
 const roomView = (house: House) => house.root().locator('#pane-room hp-climate-room');
 // the tile of a room, the kit's device tile inside the Climate tile
 const tileOf = (scope: ReturnType<typeof grid>, key: string) => scope.locator(`hp-device-tile[data-key="${key}"]`);
@@ -134,8 +136,8 @@ test.describe('on a phone', () => {
 
   test('a tap still opens the tile’s sheet', async ({house}) => {
     await tileOf(grid(house), 'bedroom').locator('button.tap').click();
-    await expect(grid(house).locator('hp-sheet')).toHaveAttribute('open', '');
-    await expect(grid(house).locator('hp-climate-detail h3')).toHaveText('Bedroom');
+    await expect(sheets(house).locator('hp-sheet')).toHaveAttribute('open', '');
+    await expect(sheets(house).locator('hp-climate-detail h3')).toHaveText('Bedroom');
   });
 });
 
@@ -314,7 +316,7 @@ test.describe('the dial, on a phone', () => {
     await house.tab('climate');
     await house.setState('climate.bedroom', {attributes: {temperature: 20, target_temp_step: 1}});
     await tileOf(grid(house), 'bedroom').locator('button.tap').click();
-    const dial = grid(house).locator('hp-sheet hp-dial [role="slider"]');
+    const dial = sheets(house).locator('hp-sheet hp-dial [role="slider"]');
     await dial.focus();
     await house.page.keyboard.press('ArrowUp');
     await expect(dial).toHaveAttribute('aria-valuenow', '21');
@@ -329,7 +331,7 @@ test.describe('the full-screen sheet, on a phone', () => {
     phoneOnly();
     await house.tab('climate');
     await tileOf(grid(house), 'bedroom').locator('button.tap').click();
-    const sheet = grid(house).locator('hp-sheet');
+    const sheet = sheets(house).locator('hp-sheet');
     await expect(sheet).toHaveAttribute('open', '');
     await sheet.locator('.panel').evaluate(p => Promise.all(p.getAnimations().map(a => a.finished)));
     // the first screen is the big control: the dial, with the modes under it
@@ -359,6 +361,6 @@ test.describe('the full-screen sheet, on a phone', () => {
     }
     await house.page.waitForTimeout(150);
     await house.page.mouse.up();
-    await expect(sheet).not.toHaveAttribute('open', '');
+    await expect(sheet).toHaveCount(0);
   });
 });

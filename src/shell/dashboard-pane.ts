@@ -1,14 +1,22 @@
 // <hp-dashboard-pane>: a subject's pane drawn as a dashboard (spec 44, ADR 0047): its header bar (`<hp-header-bar>`) over a page grid of the items of the item registry, laid out by the feature's default layout with what the admin saved on top.
 // Pattern: a humble composition (Meszaros, xUnit Test Patterns) and a `RegistryPane` (registry-pane.ts, an `ArrangedPane`, arranged-pane.ts): the descriptor's `dashboard` says the bar (`header(env)`) and the default items (`defaultLayout(cls)`), the registry (`items.ts`)
 // says what each key is, and the page is `resolveLayout` over them, exactly as Home's is; edit mode and its saves (under the feature's own key, `layouts.<feature key>`, ADR 0046) are the base's and are Home's unchanged.
+// The pane holds the range its bar's range tabs choose (a pane whose bar has none, none) and gives it to its items and sheets as a context (`dashboardRangeContext`), so an item draws the range the bar says and a sheet's own tabs choose it too.
+// A subject's sheets (`dashboard.sheets`) are drawn after the grid, and are all that is drawn while the pane is only behind one (`behind`: a tile of another page asked for it).
 // The bar is drawn above the grid and is no item: an admin cannot move it or remove it. The shell slots its own header row's parts into the bar (the weather chip and the live pill with its chips, the clock and Settings at its end, the popups at its foot: `end`), only on the pane that is on
 // screen, so one header is in the page and one `h1` (the bar's name, ADR 0047); a pane that is not shown draws its bar with nothing at the end. Light DOM (ADR 0032), as Home's pane: the items are the grid's children, styled by home-pane.css.
 // Must not: know a subject (the descriptor does), read an entity but through the descriptor's `header` and the items' own elements, word anything, or hold the shell's header state (the shell passes the end slotted).
+import {ContextProvider} from '@lit/context';
 import {html, nothing, type TemplateResult} from 'lit';
 import {RegistryPane} from './registry-pane.ts';
 import {dashboardDefaults} from './page-layout.ts';
 import type {Item, LayoutClass, PageId} from '../core/layout.ts';
+import {dashboardRangeContext, type DashboardRange} from '../ui/contexts.ts';
 import '../ui/header-bar.ts'; // defines <hp-header-bar>
+import '../ui/range-tabs.ts'; // defines <hp-range-tabs>
+import type {SystemDataEvent} from '../ui/edit-events.ts';
+import type {RangeChangeDetail} from '../ui/range-tabs.ts';
+import type {Range} from '../ui/ranges.ts';
 import type {FeatureDescriptor, FeatureEnv, FeatureKey} from '../ui/feature.ts';
 
 // every subject's key is a page of the layouts: a subject added to `FeatureKey` and not to `PageId` stops the build here
@@ -20,17 +28,50 @@ export class DashboardPane extends RegistryPane {
   static override properties = {
     feature: {attribute: false},
     end: {attribute: false},
+    behind: {type: Boolean},
   };
   /** The subject this pane draws: its descriptor has a `dashboard`. */
   declare feature: FeatureDescriptor | undefined;
   /** What the shell puts at the bar's end (its header row's parts, slotted `end`): nothing on a pane that is not on screen. */
   declare end: TemplateResult | typeof nothing;
+  /** Another page is on screen and a sheet of this subject is open over it: the pane draws only its sheets. */
+  declare behind: boolean;
+
+  // the range the bar's tabs chose, a day until they do; kept for the panel's life, as the tabs' choice was in the panes it replaces
+  private range: Range = 'day';
+  private readonly rangeProvider = new ContextProvider(this, {
+    context: dashboardRangeContext,
+    initialValue: this.rangeValue(),
+  });
 
   constructor() {
     super();
     this.feature = undefined;
     this.end = nothing;
+    this.behind = false;
+    this.addEventListener('system-data', this.onSheetData);
   }
+
+  // a sheet of the subject saved something of the house's system data (a picture): this page reads it too, so its items draw it at once; the page's own announcement (`target` is the pane) is not a sheet's
+  private readonly onSheetData = (e: SystemDataEvent): void => {
+    if (e.target !== this) this.systemData.adopt(e.detail.value);
+  };
+
+  private rangeValue(): DashboardRange {
+    return {value: this.range, set: range => this.chooseRange(range)};
+  }
+
+  private chooseRange(range: Range): void {
+    if (range === this.range) return;
+    this.range = range;
+    this.rangeProvider.setValue(this.rangeValue());
+    this.requestUpdate();
+  }
+
+  private readonly onRange = (e: CustomEvent<RangeChangeDetail>): void => {
+    e.stopPropagation();
+    this.chooseRange(e.detail.range);
+  };
 
   protected get page(): PageId {
     // the descriptor's key is the page's key (`SubjectsArePages` says every one is a page)
@@ -52,6 +93,9 @@ export class DashboardPane extends RegistryPane {
   protected override render() {
     const {env, feature} = this;
     if (!env || !feature?.dashboard) return nothing;
+    const sheets = feature.dashboard.sheets?.(env) ?? nothing;
+    // behind another page's sheet the pane is in the page without a box of its own: only the sheet shows
+    if (this.behind) return sheets;
     const bar = feature.dashboard.header(env);
     return html`<hp-header-bar
         .icon=${bar.icon}
@@ -59,8 +103,17 @@ export class DashboardPane extends RegistryPane {
         .heading=${bar.heading}
         .sub=${bar.sub}
         .chips=${bar.chips}
-        >${this.end}</hp-header-bar
-      >${this.renderGrid(this.renderItems(env), env)}`;
+        >${
+          bar.ranges
+            ? html`<hp-range-tabs
+                slot="range"
+                .ranges=${bar.ranges}
+                .value=${this.range}
+                @range-change=${this.onRange}
+              ></hp-range-tabs>`
+            : nothing
+        }${this.end}</hp-header-bar
+      >${this.renderGrid(this.renderItems(env), env)}${sheets}`;
   }
 }
 

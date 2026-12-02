@@ -9,7 +9,7 @@ import {chartPlace, legendItems} from './chart-place.ts';
 import './climate-controls.ts'; // defines <hp-climate-controls>
 import {hpTemperature, setRoomTemperature} from './commands.ts';
 import './dial.ts'; // defines <hp-dial>
-import type {SelectDetail} from './climate-list.ts';
+import type {SelectDetail} from './select-detail.ts';
 import type {DialDetail} from './dial.ts';
 import './gauge.ts'; // defines <hp-gauge>
 import detailOwn from './climate-detail.element.css?inline';

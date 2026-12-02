@@ -69,9 +69,12 @@ test("no tab asks anything of a server other than the house's, and charts and fl
   page.on('request', r => urls.push(r.url()));
   await eachShownTab(house, async t => {
     if (t === 'climate') {
-      // ApexCharts draws its labels as SVG text in the panel's --f-body
+      // ApexCharts draws its labels as SVG text in the panel's --f-body; Climate's page has curves of its own, so a sheet's chart is the one to read
+      await house.root().locator('hp-climate-item[data-key="climate:history"] hp-chart-card button.tap').click();
       await expect(house.root().locator('#pane-climate .apexcharts-canvas text').first()).toBeAttached();
       expect(await family(house, '#pane-climate .apexcharts-canvas text')).toMatch(MANROPE_FIRST);
+      await house.root().locator('#pane-climate hp-climate-pane hp-sheet .close').click();
+      await expect(house.root().locator('#pane-climate hp-climate-pane hp-sheet')).toHaveCount(0);
     }
     if (t === 'auto') {
       // Mermaid draws the flow's labels as HTML inside the SVG, in its fontFamily setting (the same --f-body)

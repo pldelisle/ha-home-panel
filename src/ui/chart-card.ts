@@ -31,6 +31,7 @@ export class HpChartCard extends LitElement {
     sub: {},
     points: {attribute: false},
     second: {attribute: false},
+    under: {attribute: false},
     ranges: {attribute: false},
     range: {},
     hint: {},
@@ -53,6 +54,8 @@ export class HpChartCard extends LitElement {
   declare points: readonly CurvePoint[];
   /** A second series on the same scale, drawn as a dashed line with no area (outside beside inside, a setpoint). */
   declare second: readonly CurvePoint[] | undefined;
+  /** A series on a scale of its own, drawn as a muted area low in the card under the curves (the heating power under the temperatures). */
+  declare under: readonly CurvePoint[] | undefined;
   /** Range chips under the title row ("Now", "Today", "Week"): the range tabs' own shape, a key and its word. */
   declare ranges: readonly RangeTab<string>[];
   /** The chip that is chosen, by its key. */
@@ -100,6 +103,7 @@ export class HpChartCard extends LitElement {
     const first = this.points[0]?.t ?? 0;
     return curveLayout(this.points, this.second, BOX, {
       maxLabels: this.maxLabels,
+      under: this.under,
       // the zone's own whole hours, from the first reading
       utcOffsetMinutes: -new Date(first).getTimezoneOffset(),
     });
@@ -125,6 +129,11 @@ export class HpChartCard extends LitElement {
           </linearGradient>
         </defs>
         <g class="marks">${layout.marks.map(x => svg`<line x1=${x} y1="0" x2=${x} y2=${BOX.height}></line>`)}</g>
+        ${
+          layout.under.line
+            ? svg`<path class="under-area" d=${layout.under.area}></path><path class="under" d=${layout.under.line}></path>`
+            : nothing
+        }
         <path class="area" d=${layout.area}></path>
         ${layout.second ? svg`<path class="second" d=${layout.second}></path>` : nothing}
         <path class="line" d=${layout.line}></path>
