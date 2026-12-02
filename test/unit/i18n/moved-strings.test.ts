@@ -178,10 +178,11 @@ describe.each([
   // the bar's Next chip (spec 44, Dashboards 12) is a new word of the redesign, not a moved one: the catalogs' own test covers its French
   ['automations', 'automations.', ['src/features/automations/'], [], ['automations.chip.next']],
   // the colour row of the room's sheet (spec 31, B15) is new words, not moved ones: the catalogs' own test covers their French
+  // (the name of a linked pair is said by the shell's arranged page, which draws a unit of items)
   [
     'lights',
     'lights.',
-    ['src/features/lights/'],
+    ['src/features/lights/', 'src/shell/'],
     [],
     [
       'lights.colourRow',
@@ -192,6 +193,17 @@ describe.each([
       'lights.hueValue',
       'lights.saturation',
       'lights.swatch',
+      // the dashboard's bar, its Adaptive Lighting card and the history of its sheets (spec 44, Dashboards 5)
+      'lights.chip.adaptiveAll',
+      'lights.chip.adaptiveSome',
+      'lights.chip.adaptiveNone',
+      'lights.adaptiveLighting',
+      'lights.card.onEverywhere',
+      'lights.card.onIn',
+      'lights.history.hint',
+      'lights.history.title',
+      'lights.history.series',
+      'lights.history.failed',
     ],
   ],
   ['people', 'people.', ['src/features/people/'], []],

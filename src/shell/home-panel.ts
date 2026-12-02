@@ -152,10 +152,10 @@ interface LibraryPage extends ArrangedPage {
   libraryGroups(): LibraryGroup[];
   addItem(key: string): Promise<boolean>;
 }
-/** The sections whose page an admin may arrange (spec 40): Home, and from C11 the Lights tab. */
-const ARRANGEABLE: readonly FeatureKey[] = ['home', 'lights'];
+/** The sections whose own pane an admin may arrange (spec 40): Home's; the subjects drawn as dashboards are arranged as dashboards (spec 44). */
+const ARRANGEABLE: readonly FeatureKey[] = ['home'];
 
-/** A view that can be arranged, by what holds its page: a custom page, a room's page, a dashboard pane, or the pane of Home or Lights. */
+/** A view that can be arranged, by what holds its page: a custom page, a room's page, a dashboard pane, or the pane of Home. */
 type EditedView =
   {kind: 'page'; id: string} | {kind: 'room'; areaId: string} | {kind: 'dashboard' | 'own'; feature: FeatureDescriptor};
 // The device's own appearance: dark, and less transparency. The theme follows the first on auto; the glass lens yields to the second.
@@ -487,7 +487,7 @@ export class HomePanel extends LitElement {
 
   /**
    * What kind of page a view is, as far as arranging it goes (one lookup for the questions: may it be arranged, what is it called, which element holds it): a custom page, a room view, a subject drawn as a dashboard (spec 44),
-   * Home or Lights, which are their own panes; null for a page that cannot be arranged. `view` is a section's key, a room's `tab` or a page's `page:<id>`.
+   * or Home, which is its own pane; null for a page that cannot be arranged. `view` is a section's key, a room's `tab` or a page's `page:<id>`.
    */
   private kindOfView(view: string | null): EditedView | null {
     if (view === null) return null;
@@ -500,7 +500,7 @@ export class HomePanel extends LitElement {
     return feature && ARRANGEABLE.includes(feature.key) ? {kind: 'own', feature} : null;
   }
 
-  /** The page is Home, Lights, a dashboard pane, a room view or a custom page, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
+  /** The page is Home, a dashboard pane, a room view or a custom page, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
   private get arrangeable(): boolean {
     return this.answered && this.store.isAdmin && this.kindOfView(this.viewId) !== null;
   }
@@ -807,7 +807,7 @@ export class HomePanel extends LitElement {
       : null;
   }
 
-  // The edited pane, when it can take an add from the library (Home's and a dashboard's, the `ArrangedPane`s; the Lights page's own items come with their own ticket): its groups and its add
+  // The edited pane, when it can take an add from the library (Home's and a dashboard's, the `ArrangedPane`s): its groups and its add
   private get libraryPane(): LibraryPage | null {
     const pane = this.editedPane as Partial<LibraryPage> | null;
     return pane && typeof pane.libraryGroups === 'function' && typeof pane.addItem === 'function'

@@ -77,8 +77,8 @@ const headings = (lang: keyof typeof TITLES) => async (house: House) => {
     // a tablet's Energy pane draws no header of its own: the one in the pane is the detail's, titled Home energy
     if (tab === 'energy' && !isPhone(house))
       return await expect(pane.locator('hp-energy-detail hp-pane-header h2')).toHaveCount(1);
-    // Climate, Car and Media are dashboards (spec 44): no pane header, the bar's name is the page's one h1
-    if (tab === 'climate' || tab === 'car' || tab === 'media') {
+    // Climate, Lights, Car and Media are dashboards (spec 44): no pane header, the bar's name is the page's one h1
+    if (tab === 'climate' || tab === 'lights' || tab === 'car' || tab === 'media') {
       await expect(pane.locator('hp-pane-header')).toHaveCount(0);
       return await expect(pane.getByRole('heading', {level: 1})).toHaveText(TITLES[lang][tab]);
     }
@@ -215,12 +215,12 @@ test.describe('full house', () => {
   }) => {
     await headings('en')(house);
     await eachShownTab(house, async (tab, pane) => {
-      // a tablet's Weather and Air panes have the header of their detail too, with the summary under it; Energy's has only its detail's; the Climate
-      // dashboard has none, nor have the Car's and the Media's (the bar is the heading, and their sheets are drawn only while open)
+      // a tablet's Weather and Air panes have the header of their detail too, with the summary under it; Energy's has only its detail's; the Climate,
+      // Lights, Car and Media dashboards have none (the bar is the heading, and their sheets are drawn only while open)
       const headers =
         (tab === 'weather' || tab === 'air') && !isPhone(house)
           ? 2
-          : tab === 'climate' || tab === 'car' || tab === 'media'
+          : tab === 'climate' || tab === 'lights' || tab === 'car' || tab === 'media'
             ? 0
             : 1;
       if (tab === 'home') return; // Home's one title is the greeting
@@ -228,13 +228,11 @@ test.describe('full house', () => {
     });
   });
 
-  test('53 the Lights line stays in its header and follows the lights: a light going off changes it', async ({
-    house,
-  }) => {
+  test('53 the Lights chip stays in its bar and follows the lights: a light going off changes it', async ({house}) => {
     await house.tab('lights');
-    const line = house.root().locator('#pane-lights hp-pane-header > [slot="sub"]');
+    const line = house.root().locator('#pane-lights hp-header-bar .chip', {hasText: / on$/});
     await expect(line).toBeVisible();
-    const lit = async () => Number(/^(\d+) lights? on/.exec((await line.textContent()) ?? '')?.[1]);
+    const lit = async () => Number(/^(\d+) on/.exec((await line.textContent())?.trim() ?? '')?.[1]);
     const before = await lit();
     expect(before, 'lights on before').toBeGreaterThan(1);
     await house.setState('light.office_1', {state: 'off'});

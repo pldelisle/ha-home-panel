@@ -103,7 +103,11 @@ test.describe('the page', () => {
     await expect(house.root().locator('hp-header:not([folded])')).toHaveCount(1);
     // Home's greeting is its title, and no pane has two
     await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
-    await house.tab('lights');
+    // a pane that is not a dashboard yet keeps the shell's header row (Weather's ticket moves it, Dashboards 10)
+    if (cls() === 'phone') {
+      await house.root().locator('#moretab').click();
+      await house.root().locator('#morelist hp-stat-tile[key="weather"] button').click();
+    } else await house.tab('weather');
     await expect(house.root().locator('header.head.slim')).toHaveCount(1);
     await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
     await expect(house.root().getByRole('heading', {level: 1})).toHaveText('Home panel');

@@ -36,6 +36,7 @@ export class HpChartCard extends LitElement {
     range: {},
     hint: {},
     summary: {},
+    now: {type: Number},
     formatValue: {attribute: false},
     maxLabels: {type: Number},
   };
@@ -64,6 +65,8 @@ export class HpChartCard extends LitElement {
   declare hint: string | undefined;
   /** What the curve shows, in words, for a screen reader ("Low 16° at 4:00, high 22° at 15:00"); the labelled points' values when left out. */
   declare summary: string | undefined;
+  /** A moment (epoch milliseconds) to mark on the curve with a line and a dot, when it is within the readings: where "now" is on today's curve. */
+  declare now: number | undefined;
   /** How a labelled point's value is written; one decimal when left out. */
   declare formatValue: ((v: number) => string) | undefined;
   /** The most labelled points on the curve (five). */
@@ -83,6 +86,7 @@ export class HpChartCard extends LitElement {
     this.points = [];
     this.ranges = [];
     this.maxLabels = 5;
+    this.now = undefined;
   }
 
   private onOpen = (e: Event): void => {
@@ -104,6 +108,7 @@ export class HpChartCard extends LitElement {
     return curveLayout(this.points, this.second, BOX, {
       maxLabels: this.maxLabels,
       under: this.under,
+      now: this.now,
       // the zone's own whole hours, from the first reading
       utcOffsetMinutes: -new Date(first).getTimezoneOffset(),
     });
@@ -138,6 +143,18 @@ export class HpChartCard extends LitElement {
         ${layout.second ? svg`<path class="second" d=${layout.second}></path>` : nothing}
         <path class="line" d=${layout.line}></path>
       </svg>
+      ${
+        layout.now
+          ? html`<span
+              class="now"
+              style=${styleMap({
+                left: `${(layout.now.x / BOX.width) * 100}%`,
+                '--y': `${(layout.now.y / BOX.height) * 100}%`,
+              })}
+              ><i></i
+            ></span>`
+          : nothing
+      }
       ${repeat(
         layout.labels,
         l => l.t,

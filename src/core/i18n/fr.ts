@@ -1469,15 +1469,9 @@ export const fr: Record<MessageKey, string> = {
   'automations.flow.noLibrary':
     'La bibliothèque qui dessine les parcours n’a pas été chargée : le dossier chunks manque à côté de home-panel.js, ou la connexion a été coupée. Rechargez la page pour réessayer.',
   'automations.flow.failed': 'Ce parcours n’a pas pu être dessiné.',
-  // the Lights tab (#259); the strip's and the pane's Adaptive Lighting lines and "now with", which the layer left in English, are new French
-  'lights.noLights': 'Aucune lumière trouvée',
-  'lights.noLightsHint': 'Aucune lumière trouvée.',
+  // the Lights tab (#259); the strip's Adaptive Lighting lines and "now with", which the layer left in English, are new French
   'lights.lightsOn': '{n, plural, one {# lumière allumée} other {# lumières allumées}}',
   'lights.allOff': 'Tout éteindre',
-  'lights.allLightsOff': 'Toutes les lumières éteintes',
-  'lights.alEverywhere': 'Éclairage adaptatif actif partout',
-  'lights.alSome': 'Éclairage adaptatif actif dans {on} sur {total}',
-  'lights.alNowhere': 'Éclairage adaptatif éteint partout',
   'lights.done': 'Fait',
   'lights.otherLights': 'Autres lumières',
   'lights.glance.on': '{n, plural, one {# allumée} other {# allumées}}',
@@ -1600,6 +1594,16 @@ export const fr: Record<MessageKey, string> = {
   'lights.roomUnlinked': 'Pièce déliée',
   // the Lights pane's save (#260); the link's refusal stays English with the French colon, as the rewrite layer leaves it
   'lights.linkNotSaved': "Couldn't save the link\u00a0: {reason}",
+  'lights.chip.adaptiveAll': 'Adaptatif partout',
+  'lights.chip.adaptiveSome': 'Adaptatif dans {on} sur {total}',
+  'lights.chip.adaptiveNone': 'Adaptatif désactivé',
+  'lights.adaptiveLighting': 'Éclairage adaptatif',
+  'lights.card.onEverywhere': 'Actif partout',
+  'lights.card.onIn': 'Actif dans {on} sur {total}',
+  'lights.history.hint': 'Ouvre l’historique',
+  'lights.history.title': 'Temps allumé',
+  'lights.history.series': 'Part du temps allumé',
+  'lights.history.failed': 'L’historique n’a pas pu être chargé.',
   // Who's home's words, from the rewrite layer's entries; the hint is English on purpose, as the layer leaves it (French is a visible change)
   'people.whosHome': 'Qui est à la maison',
   'people.home': 'à la maison',

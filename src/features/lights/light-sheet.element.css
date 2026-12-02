@@ -22,6 +22,18 @@
 .app:not(.cp) #sh-light > .panel {
   width: min(560px, 100%);
 }
+/* under Liquid Glass the sheet fills the screen, as <hp-sheet full-screen> does (the kit's `.full` rules), and its body keeps a column a hand can reach the pills in */
+.app:not(.cp):not([data-design='material']) #sh-light.full > .panel {
+  width: 100%;
+}
+.app:not(.cp):not([data-design='material']) #sh-light.full .lsbody {
+  width: min(100%, 640px);
+  margin-inline: auto;
+}
+/* a tablet's full-screen sheet is dragged by its grabber and its heading, as the phone's is */
+#sh-light.full .ph > .grow {
+  touch-action: none;
+}
 #sh-light .ph {
   align-items: center;
 }
