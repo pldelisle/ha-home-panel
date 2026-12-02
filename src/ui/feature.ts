@@ -10,11 +10,23 @@ import type {Item as LayoutItem, KindRules, LayoutClass, Size} from '../core/lay
 import type {PanelStore} from '../core/store.ts';
 import type {Chip} from './card-parts.ts';
 import type {RangeTab} from './range-tabs.ts';
+import type {Range} from './ranges.ts';
 import type {IconName} from './icons.ts';
 
-/** The subjects of the panel, in rail order: the ten tabs, and Devices, which has a room part and a tab only while some device has no room (spec 31). */
+/** The subjects of the panel, in rail order: the eleven tabs, and Devices, which has a room part and a tab only while some device has no room (spec 31). */
 export type FeatureKey =
-  'home' | 'lights' | 'climate' | 'weather' | 'car' | 'energy' | 'air' | 'media' | 'devices' | 'cams' | 'auto';
+  | 'home'
+  | 'lights'
+  | 'climate'
+  | 'weather'
+  | 'car'
+  | 'energy'
+  | 'review'
+  | 'air'
+  | 'media'
+  | 'devices'
+  | 'cams'
+  | 'auto';
 
 /** What a descriptor may read: this panel's store and the sheet host's answers. */
 export interface FeatureEnv {
@@ -134,6 +146,15 @@ export interface RoomPart {
   capsules?(env: FeatureEnv, areaIds: readonly string[]): ReadonlyMap<string, RoomCapsuleFact>;
 }
 
+/** The header bar's period stepper (`HeaderBarView.period`): the period's words, the steps either way and the buttons' names. */
+export interface PeriodStepper {
+  label: string;
+  previous?: () => void;
+  next?: () => void;
+  previousLabel: string;
+  nextLabel: string;
+}
+
 /** What a chip of the shell's header row says, which a bar's own chips may already say (`HeaderBarView.covers`). */
 export type ShellChip = 'weather' | 'peak';
 
@@ -157,6 +178,18 @@ export interface HeaderBarView {
    * and sheets (`dashboardRangeContext`); a pane that has no range leaves it out.
    */
   ranges?: readonly RangeTab[];
+  /**
+   * The range the subject holds itself, shown chosen in `ranges` in place of the pane's own (the Review's Month or Year, which its period stepper and its cards read): a tab tapped then goes to `onRange` and not to the
+   * pane's context. Absent means the pane holds the range (`dashboardRangeContext`).
+   */
+  range?: Range;
+  /** What a tab tapped chooses when the subject holds the range (`range`). */
+  onRange?: (range: Range) => void;
+  /**
+   * A period stepper beside the range choice (the Review's ‹ October 2026 ›): the period's words, and the step to the previous and the next one, each absent at an end (its button is then disabled); the buttons'
+   * names are worded by the subject ("Previous month"). The bar asks the page for its properties again after a step (`bar-change`).
+   */
+  period?: PeriodStepper;
   /**
    * The shell's header chips that these chips already give, which the shell then leaves out of the bar's end: `weather` for the weather chip, `peak` for the peak-rate chip. Absent means
    * none, so the bar carries both beside the clock and Settings (the live pill and the Ask button always stay: they are not chips of a subject).

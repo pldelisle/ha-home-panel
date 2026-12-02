@@ -49,7 +49,19 @@ export const PINS_CFG = {
 };
 
 // the tabs each screen shows; a tab hidden on purpose (no car, say) is skipped by the tests
-export const TABLET_TABS = ['home', 'lights', 'climate', 'weather', 'car', 'energy', 'air', 'media', 'cams', 'auto'];
+export const TABLET_TABS = [
+  'home',
+  'lights',
+  'climate',
+  'weather',
+  'car',
+  'energy',
+  'review',
+  'air',
+  'media',
+  'cams',
+  'auto',
+];
 export const PHONE_TABS = ['home', 'lights', 'climate', 'car'];
 
 // the screen sizes of the tablet and phone projects (playwright.config.ts uses these too)

@@ -74,14 +74,14 @@ test.describe('the dock as it is saved', () => {
     test('the saved order comes first after Home, the rest follow in the registry order, and a key nothing registers is dropped', async ({
       house,
     }) => {
-      const order = ['home', 'air', 'weather', 'lights', 'climate', 'car', 'energy', 'media', 'cams', 'auto'];
+      const order = ['home', 'air', 'weather', 'lights', 'climate', 'car', 'energy', 'review', 'media', 'cams', 'auto'];
       expect(await dock(house)).toEqual(phone() ? order.slice(0, 4) : order);
     });
 
     test('the phone bar is the first four rows and More holds the rest, in the same order', async ({house}) => {
       test.skip(!phone(), 'the phone has a bar and a More sheet');
       const keys = await moreKeys(house);
-      expect(keys).toEqual(['climate', 'car', 'energy', 'media', 'cams', 'auto']);
+      expect(keys).toEqual(['climate', 'car', 'energy', 'review', 'media', 'cams', 'auto']);
     });
 
     test('a swipe on a phone walks the rows in the saved order', async ({house}) => {
@@ -104,7 +104,7 @@ test.describe('the dock as it is saved', () => {
       await expect(tab(house, 'lights')).toBeHidden();
       if (phone()) {
         const more = await moreKeys(house);
-        expect(more).toEqual(['air', 'media', 'cams', 'auto']);
+        expect(more).toEqual(['review', 'air', 'media', 'cams', 'auto']);
       }
     });
 
@@ -167,8 +167,8 @@ test.describe('in edit mode', () => {
     expect(save.value.dock!.hidden).toEqual([]);
     expect(save.value.dock!.order.slice(0, moved.length)).toEqual(moved);
     expect(save.value.dock!.order[0]).toBe('home');
-    await expect(live(house)).toContainText('position 2 of 10');
-    expect(save.value.dock!.order).toHaveLength(10);
+    await expect(live(house)).toContainText('position 2 of 11');
+    expect(save.value.dock!.order).toHaveLength(11);
   });
 
   test('Home does not move: nothing is dropped before it and it cannot be lifted', async ({house}) => {
@@ -325,7 +325,7 @@ test.describe('under Material', () => {
   });
 
   test('the rail and the bar follow the same rows, and in edit mode their buttons carry the badge', async ({house}) => {
-    const order = ['home', 'air', 'weather', 'climate', 'car', 'energy', 'media', 'cams', 'auto'];
+    const order = ['home', 'air', 'weather', 'climate', 'car', 'energy', 'review', 'media', 'cams', 'auto'];
     expect(await dock(house)).toEqual(phone() ? order.slice(0, 4) : order);
     await edit(house);
     await expect(tab(house, 'air').locator('.dockrm')).toHaveCount(1);
@@ -366,7 +366,7 @@ test.describe('on a phone', () => {
     await tab(house, 'lights').locator('.dockrm').click();
     expect(await dock(house)).toEqual(['home', 'climate', 'car', 'weather']);
     await house.root().getByRole('button', {name: 'Done'}).click();
-    expect(await moreKeys(house)).toEqual(['energy', 'air', 'media', 'cams', 'auto']);
+    expect(await moreKeys(house)).toEqual(['energy', 'review', 'air', 'media', 'cams', 'auto']);
   });
 
   test('a section under More is hidden from the More sheet in edit mode, by its badge and by Delete, without being brought into the bar', async ({
@@ -382,9 +382,9 @@ test.describe('on a phone', () => {
         .root()
         .locator('#morelist hp-stat-tile')
         .evaluateAll(els => els.map(el => el.getAttribute('key')));
-    expect(await keys()).toEqual(['weather', 'energy', 'air', 'media', 'cams', 'auto']);
+    expect(await keys()).toEqual(['weather', 'energy', 'review', 'air', 'media', 'cams', 'auto']);
     await house.root().locator('#morelist').getByRole('button', {name: 'Remove Air'}).click();
-    await expect.poll(keys).toEqual(['weather', 'energy', 'media', 'cams', 'auto']);
+    await expect.poll(keys).toEqual(['weather', 'energy', 'review', 'media', 'cams', 'auto']);
     await expect.poll(() => lastSave(house)?.value.dock?.hidden).toEqual(['air']);
     // the bar is what it was: nothing moved into it
     expect(await dock(house)).toEqual(['home', 'lights', 'climate', 'car']);
@@ -397,7 +397,7 @@ test.describe('on a phone', () => {
         (el.shadowRoot!.querySelector('button') as HTMLElement).focus();
       });
     await house.page.keyboard.press('Delete');
-    await expect.poll(keys).toEqual(['energy', 'media', 'cams', 'auto']);
+    await expect.poll(keys).toEqual(['energy', 'review', 'media', 'cams', 'auto']);
     await expect.poll(() => lastSave(house)?.value.dock?.hidden).toEqual(['air', 'weather']);
   });
 
@@ -408,6 +408,6 @@ test.describe('on a phone', () => {
     expect(await dock(house)).toEqual(['home', 'car', 'lights', 'climate']);
     await expect
       .poll(() => lastSave(house)?.value.dock?.order)
-      .toEqual(['home', 'car', 'lights', 'climate', 'weather', 'energy', 'air', 'media', 'cams', 'auto']);
+      .toEqual(['home', 'car', 'lights', 'climate', 'weather', 'energy', 'review', 'air', 'media', 'cams', 'auto']);
   });
 });
