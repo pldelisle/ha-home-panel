@@ -4,7 +4,7 @@ Parent: [44 Every pane a dashboard](44-every-pane-a-dashboard.md) (the page this
 Recipe: the statistics cache (ADR 0028), the power history's slices (`src/providers/power-history.ts`), the climate archive port (`src/core/archive-statistics.ts`, `src/providers/climate-archive.ts`), the AI Task port of Ask (ADR 0040, `generateData` in `src/core/api.ts`), the kit's header bar, hero card and chart card (spec 44).
 Reference: an open-source monthly-report integration for Home Assistant (MIT licence; where to find it is in the project's notes, not in this public repository). It runs in Python on the server, writes one JSON report per month and draws them as full-screen slides. This spec takes **what it reports and how it computes it**, not its code, its look or its type; the look is ours.
 Depends on: spec 44's dashboard pane (`dashboard` on the descriptor, Dashboards 3, merged) and the kit of Dashboards 2 (merged).
-Issue: epic (filed with this spec), tickets Review 1 to Review 18. Ships as: one pull request per ticket. The pure tickets (nothing visible) are patch releases and may merge at any time; the visible ones are minor releases of 3.x and land **after 3.0.0** (it waits for epic #785 and its baselines; a new tab before then would add screens to re-record).
+Issue: epic #856, tickets Review 1 to Review 18 = #838 to #855. Ships as: one pull request per ticket. The pure tickets (nothing visible) are patch releases and may merge at any time; the visible ones are minor releases of 3.x and land **after 3.0.0** (it waits for epic #785 and its baselines; a new tab before then would add screens to re-record).
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be read as in RFC 2119.
 
@@ -134,26 +134,26 @@ A written summary is kept in Home Assistant's system data under `home_panel_revi
 
 ### The moves
 
-| Ticket    | What it delivers                                                                                                                                 | Blocked by   | Visible |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ | ------- |
-| Review 1  | ADR 0049, the glossary (Review, Observation, Comparison, Degree day), design.md's "Review" section                                               | None         | No      |
-| Review 2  | The API client: `energyPrefs()`, `week` and `month` periods, the `EnergySources` type, fixtures                                                  | None         | No      |
-| Review 3  | The pure core: the period (month, year, so far, in the house's zone), the meter's hourly deltas with glitches and resets, `compare`, degree days | None         | No      |
-| Review 4  | The sources: `reviewSources(prefs, config, states)` from the energy dashboard, else the panel's config; the setup issues                         | 2            | No      |
-| Review 5  | The electricity, the uses and the costs of a month (`review.tariff` in the config), the rhythm; the one-source test against Energy               | 3, 4         | No      |
-| Review 6  | The weather: `open-meteo.ts`, observed days from the archive, Open-Meteo or the sensor, the normals, `review.open_meteo`                         | 3            | No      |
-| Review 7  | The tracer: the tab, the bar with its period stepper and Month / Year, the cover and the electricity card and sheet, the loader                  | 5            | Yes     |
-| Review 8  | Costs and Where it went cards and sheets                                                                                                         | 7            | Yes     |
-| Review 9  | The day's rhythm card and sheet                                                                                                                  | 7            | Yes     |
-| Review 10 | Weather card and sheet                                                                                                                           | 6, 7         | Yes     |
-| Review 11 | Indoor card and sheet                                                                                                                            | 7            | Yes     |
-| Review 12 | The year review: the `month` reads, twelve bars beside last year's, "so far", `review.year_start`                                                | 8, 9, 10, 11 | Yes     |
-| Review 13 | Heat pump and car cards (`review.heat_pump`, `review.car`)                                                                                       | 10           | Yes     |
-| Review 14 | Solar and battery cards (energy dashboard only)                                                                                                  | 8            | Yes     |
-| Review 15 | Water and gas cards, the gas split                                                                                                               | 10           | Yes     |
-| Review 16 | The household's own figures (`review.figures`)                                                                                                   | 7            | Yes     |
-| Review 17 | In short: the observations, the AI Task, the number check, `home_panel_review`                                                                   | 12, 13       | Yes     |
-| Review 18 | The About sheet, the "new" dot, the README's section and screenshots, the settings editor's fields (if spec 42 has landed)                       | 12 to 17     | Yes     |
+| Ticket           | What it delivers                                                                                                                                 | Blocked by   | Visible |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ | ------- |
+| Review 1 (#838)  | ADR 0049, the glossary (Review, Observation, Comparison, Degree day), design.md's "Review" section                                               | None         | No      |
+| Review 2 (#839)  | The API client: `energyPrefs()`, `week` and `month` periods, the `EnergySources` type, fixtures                                                  | None         | No      |
+| Review 3 (#840)  | The pure core: the period (month, year, so far, in the house's zone), the meter's hourly deltas with glitches and resets, `compare`, degree days | None         | No      |
+| Review 4 (#841)  | The sources: `reviewSources(prefs, config, states)` from the energy dashboard, else the panel's config; the setup issues                         | 2            | No      |
+| Review 5 (#842)  | The electricity, the uses and the costs of a month (`review.tariff` in the config), the rhythm; the one-source test against Energy               | 3, 4         | No      |
+| Review 6 (#843)  | The weather: `open-meteo.ts`, observed days from the archive, Open-Meteo or the sensor, the normals, `review.open_meteo`                         | 3            | No      |
+| Review 7 (#844)  | The tracer: the tab, the bar with its period stepper and Month / Year, the cover and the electricity card and sheet, the loader                  | 5            | Yes     |
+| Review 8 (#845)  | Costs and Where it went cards and sheets                                                                                                         | 7            | Yes     |
+| Review 9 (#846)  | The day's rhythm card and sheet                                                                                                                  | 7            | Yes     |
+| Review 10 (#847) | Weather card and sheet                                                                                                                           | 6, 7         | Yes     |
+| Review 11 (#848) | Indoor card and sheet                                                                                                                            | 7            | Yes     |
+| Review 12 (#849) | The year review: the `month` reads, twelve bars beside last year's, "so far", `review.year_start`                                                | 8, 9, 10, 11 | Yes     |
+| Review 13 (#850) | Heat pump and car cards (`review.heat_pump`, `review.car`)                                                                                       | 10           | Yes     |
+| Review 14 (#851) | Solar and battery cards (energy dashboard only)                                                                                                  | 8            | Yes     |
+| Review 15 (#852) | Water and gas cards, the gas split                                                                                                               | 10           | Yes     |
+| Review 16 (#853) | The household's own figures (`review.figures`)                                                                                                   | 7            | Yes     |
+| Review 17 (#854) | In short: the observations, the AI Task, the number check, `home_panel_review`                                                                   | 12, 13       | Yes     |
+| Review 18 (#855) | The About sheet, the "new" dot, the README's section and screenshots, the settings editor's fields (if spec 42 has landed)                       | 12 to 17     | Yes     |
 
 Tickets 8 to 11 are independent of one another once the tracer has landed; so are 13 to 16.
 
