@@ -209,11 +209,11 @@
   --press-scale-cell: 0.97;
   --press-scale-tile: 0.97;
   --press-scale-icon: 0.86;
-  /* what floats above the content, lowest first: the switch's knob, a menu, a confirmation (the toast) and what sits over everything */
+  /* what floats above the content, lowest first: Material's switch handle, a menu, a confirmation (the toast) and what sits over everything */
   --elevation-1: 0 1px 3px rgba(0, 0, 0, 0.25);
   --elevation-2: 0 6px 18px -8px rgba(0, 0, 0, 0.35);
   --elevation-3: 0 10px 30px -10px rgba(0, 0, 0, 0.4);
-  /* the same, by what floats: a sheet's panel, the glass popup, a tile lifted to be moved, and the thumb of a slider */
+  /* the same, by what floats: a sheet's panel, the glass popup, a tile lifted to be moved, and the bar knob of the light sheet's colour pill (the other knobs are `--control-knob-edge`) */
   --elevation-sheet: 0 30px 80px -30px rgba(0, 0, 0, 0.5);
   --elevation-popup: 0 20px 50px -20px rgba(0, 0, 0, 0.45);
   --elevation-lifted: 0 18px 40px -12px rgba(0, 0, 0, 0.35);
