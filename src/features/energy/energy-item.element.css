@@ -1,0 +1,115 @@
+/*
+ * <hp-energy-item>'s own rules (spec 44): its host, a block that is a cell of the page grid (the grid gives it its height and its columns), the kit's tile and cards filling the cell, and the card that draws where the power goes. The tile and the cards
+ * size their own type and spacing from the room they are given (they are size containers); a `row` chart card names a height of its own from the grid's width, which it keeps by being no taller than its content asks (`height: auto`, not the cell's).
+ * The anatomy and the glass of the tile and the cards are the kit's; this file sets only their place, and the flow card's box.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+hp-device-tile,
+hp-hero-card,
+hp-chart-card {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+/* a `row` card has no height from the grid, so it names its own, the kit's (`max(150px, 18cqw)`, from the grid's width): as a plain height, and not only as the kit's `contain-intrinsic-block-size`, because the card's
+   container queries (the labelled points, the hour marks) read the height the card has, and a size container with only an intrinsic height reads none */
+:host([data-size='row']) hp-chart-card {
+  height: max(150px, 18cqw);
+}
+:host([data-size='row']) hp-hero-card {
+  height: max(200px, 24cqw);
+}
+/* ---- the card that draws where the power goes: a glass card, the title row over the live flow, the whole card a tap ---- */
+.flow {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 16px;
+  overflow: hidden;
+  border-radius: var(--shape-card);
+  color: var(--fg);
+  font-family: var(--f-body);
+}
+:host([glass]) .flow {
+  border-radius: var(--glass-radius-card, var(--shape-card));
+}
+.flow-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  aspect-ratio: 1;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--c-grid) 22%, transparent);
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 800;
+  font-size: calc(17px * var(--tx, 1));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chev {
+  flex: none;
+  color: var(--fg3);
+}
+/* the drawing takes the room under the title and sits in the middle of it: it scales with the card's width and stops growing at its own width */
+.flow-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-items: center;
+}
+.tap {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.tap:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+:host([design='material']) .flow {
+  background: var(--card);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:host([design='material']) .badge {
+  background: var(--control);
+  color: var(--on-control);
+}
+:host([design='material']) .name {
+  font-weight: 500;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flow {
+    transition: transform var(--motion-press-ms) var(--motion-standard);
+  }
+  .flow:has(.tap:active) {
+    transform: scale(var(--press-scale-tile));
+  }
+}

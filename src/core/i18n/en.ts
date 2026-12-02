@@ -839,6 +839,21 @@ export const en = {
   'energy.donut.overMeter': 'Devices report more than the meter today.',
   'energy.donut.total': 'kWh',
   'energy.donut.percent': '{n}%',
+  // the page's bar, its hero, its chart card and its tiles (spec 44, Dashboards 6)
+  'energy.rightNow': 'Right now',
+  'energy.rightNow.sub': 'Home power',
+  'energy.chip.grid': 'Grid {power}',
+  'energy.chip.heating': 'Heating {power}',
+  'energy.chip.rate': '{rate} ¢/kWh · {tier}',
+  'energy.history.hint': 'Opens the history',
+  'energy.hilo.hint': 'Opens the rate and the challenge',
+  'energy.water.hint': 'Opens the water heater',
+  'energy.used': 'Energy used',
+  'energy.period.today': 'since midnight',
+  'energy.tile.waterLine': '{temperature} · {state}',
+  'energy.tile.restLine': 'Everything else',
+  'energy.load.now': 'Drawing {power} now',
+  'energy.load.sum': '{kwh} kWh {period}',
   // the Climate list's items, the house, each room and the heat pump (src/features/climate/items.ts); the heat pump's maker is the
   // device's, so `{brand}` is a name; its action is Home Assistant's own word, worded here for the eight the legacy layer translated: three actions and the modes that stand in for a missing one
   'climate.wholeHouse': 'Whole house',

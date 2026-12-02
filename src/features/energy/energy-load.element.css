@@ -1,0 +1,7 @@
+/*
+ * <hp-energy-load>'s own rules: a block in the sheet's body, the kit's inner card holding the title, how much the load used and its chart. The card, the chart's well and the loading sentence are the kit's.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
