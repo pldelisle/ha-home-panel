@@ -18,6 +18,7 @@
     "src/devices/**/*.ts",
     "src/features/**/*.ts",
     "src/shell/**/*.ts",
-    "src/ui/**/*.ts"
+    "src/ui/**/*.ts",
+    "test/unit/ui/form-view.test.ts"
   ]
 }

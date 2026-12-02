@@ -2043,6 +2043,17 @@ export const en = {
   'devices.battery.ok': 'Normal',
   'devices.battery.percent': '{n}%',
   'devices.battery.unavailable': 'Unavailable',
+  // the kit's form: the entity picker and the reorderable list (src/ui/entity-picker.ts, reorder-list.ts), #733
+  'form.picker.clear': 'Clear',
+  'form.picker.none': 'Nothing matches',
+  'form.picker.count': '{n, plural, one {# match} other {# matches}}',
+  'form.picker.more':
+    '{n, plural, one {# more match. Keep typing to narrow it down.} other {# more matches. Keep typing to narrow them down.}}',
+  'form.list.add': 'Add',
+  'form.list.drag': 'Drag {name}',
+  'form.list.up': 'Move {name} up',
+  'form.list.down': 'Move {name} down',
+  'form.list.remove': 'Remove {name}',
   // House settings (spec 42, Install 7): the label and help of every option of the config, by its place in it (src/core/config-fields.ts)
   'houseSettings.section.people': 'People',
   'houseSettings.section.house': 'The house',
