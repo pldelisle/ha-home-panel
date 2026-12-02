@@ -1,6 +1,7 @@
 /*
- * <hp-header-bar>'s look (spec 44, ADR 0047, docs/design.md "Dashboards"): a full-row bar on the glass recipe (`class="hp-glass"` on `.bar`, ADR 0042) with `--shape-card`.
- * From the left: the badge (an icon in a rounded square tinted with the page's colour), the name and its sub-line, the chips, and the end slot. The grid areas are
+ * <hp-header-bar>'s look (spec 44, ADR 0047, docs/design.md "Dashboards"): a full-row bar on the glass recipe (`class="hp-glass"` on `.bar`, ADR 0042). Its radius is the Liquid Glass header bar's, `--glass-radius-bar`
+ * (22 px, the bar of Home's header that this one stands in for), and under glass off and Material the design's own card radius, `--shape-card`.
+ * From the left: the badge (an icon in a rounded square tinted with the page's colour), the name and its sub-line, the chips (the page's own, then what it slots with them), and the end slot. The grid areas are
  * `badge who chips end`; the chips take the room the name leaves and wrap inside it.
  *
  * It is an inline-size container and gives way by the width it is given: under 560 px (a phone, or a narrow column) the chips wrap under the name on a row of their own,
@@ -11,6 +12,9 @@
   display: block;
   container-type: inline-size;
   border-radius: var(--shape-card);
+}
+:host([glass]) {
+  border-radius: var(--glass-radius-bar);
 }
 .bar {
   display: grid;
@@ -59,9 +63,18 @@ h1 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.chiprow {
+.chipbox {
   grid-area: chips;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+/* nothing in it: the chips take no row and no gap */
+.chipbox[hidden] {
+  display: none;
 }
 .end {
   grid-area: end;
@@ -84,7 +97,7 @@ h1 {
       'badge who end'
       'chips chips chips';
   }
-  .chiprow {
+  .chipbox {
     justify-content: flex-start;
   }
   .badge {

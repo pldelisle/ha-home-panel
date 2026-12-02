@@ -5,8 +5,9 @@
 // Must not: hold state, import a feature or the shell's elements, or draw: `pane` only returns a template.
 import type {TemplateResult} from 'lit';
 import type {MessageKey} from '../core/i18n/en.ts';
-import type {KindRules, LayoutClass, Size} from '../core/layout.ts';
+import type {Item as LayoutItem, KindRules, LayoutClass, Size} from '../core/layout.ts';
 import type {PanelStore} from '../core/store.ts';
+import type {Chip} from './card-parts.ts';
 import type {IconName} from './icons.ts';
 
 /** The subjects of the panel, in rail order: the ten tabs, and Devices, which has a room part and a tab only while some device has no room (spec 31). */
@@ -89,6 +90,46 @@ export interface RoomPart {
   capsules?(env: FeatureEnv, areaIds: readonly string[]): ReadonlyMap<string, RoomCapsuleFact>;
 }
 
+/** What a chip of the shell's header row says, which a bar's own chips may already say (`HeaderBarView.covers`). */
+export type ShellChip = 'weather' | 'peak';
+
+/**
+ * The properties of the header bar a dashboard pane opens with (`<hp-header-bar>`, spec 44): the page's badge, its name (the page's `h1`, already in the panel's language), an optional
+ * short sub-line and the chips on the right. The clock, Settings and the rest of the shell's header row take the bar's end slot; the shell does that, not the feature.
+ */
+export interface HeaderBarView {
+  /** The badge's icon. */
+  icon: IconName;
+  /** A colour token for the badge, such as `var(--m-blue)`. */
+  color: string;
+  /** The page's name, worded. */
+  heading: string;
+  /** An optional short line under the name. */
+  sub?: string;
+  /** The chips at the right, in order. */
+  chips: readonly Chip[];
+  /**
+   * The shell's header chips that these chips already give, which the shell then leaves out of the bar's end: `weather` for the weather chip, `peak` for the peak-rate chip. Absent means
+   * none, so the bar carries both beside the clock and Settings (the live pill and the Ask button always stay: they are not chips of a subject).
+   */
+  covers?: readonly ShellChip[];
+}
+
+/**
+ * A subject drawn as a dashboard (spec 44, ADR 0047): a header bar over a page of items. The shell draws the bar from `header`, then the page grid with the layout
+ * `resolveLayout(saved[<feature key>] ?? defaultLayout(cls), known, cls)`, the items' templates coming from the feature's own `items`; edit mode works on it as on Home, and a save is
+ * kept under the feature's key. The bar is not an item: an admin cannot move or remove it.
+ */
+export interface Dashboard {
+  /** The bar's properties, asked on every change of the house the page reads. */
+  header(env: FeatureEnv): HeaderBarView;
+  /**
+   * The items the page shows with nothing saved, in order, for a class: the keys of this feature's `items` (or of the shell's), with the sizes that leave no hole in the grid. An item the house
+   * does not have is left out by the kind's `known`, so a default may list it. Phone, tablet and wide take the same order.
+   */
+  defaultLayout(cls: LayoutClass): LayoutItem[];
+}
+
 export interface FeatureDescriptor {
   key: FeatureKey;
   /** The rail label, the pane heading and the More list. */
@@ -121,6 +162,8 @@ export interface FeatureDescriptor {
   room?: RoomPart;
   /** The kinds of item this subject contributes to the pages that can be arranged; absent means none. */
   items?: readonly ItemKind[];
+  /** The pane as a dashboard (spec 44): when present the shell draws the bar and the page grid, and `pane` is not drawn; absent means the pane is drawn as it is, until its ticket. */
+  dashboard?: Dashboard;
   /** The pane's content: a feature's element. */
   pane: (env: FeatureEnv) => TemplateResult;
 }

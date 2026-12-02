@@ -1,4 +1,6 @@
 // <hp-header-bar>: the full-row glass bar a dashboard opens with (spec 44, ADR 0047): the page's badge, its name as the page's `h1`, an optional sub-line, a row of chips and, in the `end` slot, what the shell passes.
+// The `chips` slot sits with the chips, after them, for what the page passes that is no figure (the shell's weather chip and live pill); the `end` slot is the bar's last column.
+// The `popups` slot is outside the glass, drawn after it: what hangs from the bar (the shell's popups) is the host's, a layout container, so it sits under the bar and blurs the page behind it; slotted in the bar's own glass it would blur nothing, a backdrop filter being a root.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) with a slot (Lit docs, Shadow DOM: Slots) over the glass recipe (ADR 0042): `icon`, `color`, `heading`, `sub` and `chips` down, whatever sits at the end (range tabs, a pill, the clock, Settings) slotted by the page.
 // Phone: under 560 px of width the chips wrap under the name (a container query; docs/design.md "Dashboards").
 // Its name is the page's one `h1` (ADR 0047): a pane that draws a bar is a page with no other, so the shell's own hidden `h1` (header.ts) is to give way on such a pane.
@@ -33,6 +35,8 @@ export class HpHeaderBar extends LitElement {
 
   // whether anything is slotted at the end, so an empty end takes no gap
   private ended = false;
+  // and whether anything is slotted with the chips, which the shell passes (its weather chip, the live pill)
+  private chipped = false;
 
   // The host is a block and an inline-size container: the bar is as tall as its content, so its parts give way by the width it is given.
   static override styles = [common, glass, cardParts, unsafeCSS(forShadow(headerBarOwn))];
@@ -55,16 +59,27 @@ export class HpHeaderBar extends LitElement {
     }
   };
 
+  private readonly onChips = (e: Event): void => {
+    const chipped = (e.target as HTMLSlotElement).assignedElements().length > 0;
+    if (chipped !== this.chipped) {
+      this.chipped = chipped;
+      this.requestUpdate();
+    }
+  };
+
   protected override render() {
     return html`<div class="bar hp-glass">
-      <span class="badge" aria-hidden="true" style=${styleMap({'--acc': this.color})}>${ico(this.icon, 26)}</span>
-      <div class="who">
-        <h1>${this.heading}</h1>
-        ${this.sub ? html`<p class="sub">${this.sub}</p>` : nothing}
+        <span class="badge" aria-hidden="true" style=${styleMap({'--acc': this.color})}>${ico(this.icon, 26)}</span>
+        <div class="who">
+          <h1>${this.heading}</h1>
+          ${this.sub ? html`<p class="sub">${this.sub}</p>` : nothing}
+        </div>
+        <div class="chipbox" ?hidden=${!this.chips.length && !this.chipped}>
+          ${chipsView(this.chips)}<slot name="chips" @slotchange=${this.onChips}></slot>
+        </div>
+        <div class="end" ?hidden=${!this.ended}><slot name="end" @slotchange=${this.onEnd}></slot></div>
       </div>
-      ${chipsView(this.chips)}
-      <div class="end" ?hidden=${!this.ended}><slot name="end" @slotchange=${this.onEnd}></slot></div>
-    </div>`;
+      <slot name="popups"></slot>`;
   }
 }
 

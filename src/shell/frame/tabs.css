@@ -145,8 +145,9 @@
   color: var(--nav-sel-fg);
   background: var(--nav-sel-bg);
 }
-/* Home pane: the configuration card, then the page grid of the items (home-pane.css) */
-.pane-home {
+/* Home pane: the configuration card, then the page grid of the items (home-pane.css); a dashboard pane (spec 44): its header bar, then the page grid */
+.pane-home,
+.pane-dash {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
@@ -453,7 +454,7 @@
 .app.wide .wrap {
   max-width: var(--wide-max);
 }
-.app.wide .pane:not(.pane-home) {
+.app.wide .pane:not(.pane-home):not(.pane-dash) {
   max-width: calc(var(--tablet-max) - 32px);
   margin-inline: auto;
 }
@@ -463,7 +464,7 @@
   max-width: calc(var(--tablet-max) - 32px);
   margin-inline: auto;
 }
-.app.wide:not(.dk) .pane:not(.pane-home),
+.app.wide:not(.dk) .pane:not(.pane-home):not(.pane-dash),
 .app.wide:not(.dk) .head.slim {
   max-width: calc(var(--tablet-max) - var(--nav-rail-w) - 40px);
 }

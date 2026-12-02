@@ -14,6 +14,7 @@ import {isWebKit} from '../core/blur.ts';
 import {resolveConfig} from '../core/config.ts';
 import type {PanelHass} from '../core/hass.ts';
 import {browserDefaults} from '../core/i18n/browser.ts';
+import type {MessageKey} from '../core/i18n/en.ts';
 import {ENGLISH_TAG, panelLocale} from '../core/i18n/locale.ts';
 import {createSettings, type KeyValueStorage} from '../core/settings.ts';
 import {deviceDesign, type DeviceHint} from '../core/device-design.ts';
@@ -70,6 +71,7 @@ import {EditMode, type EditState} from './edit-mode.ts';
 import type {ArrangedPage, EditAnnounceEvent, EditBusyEvent, EditDragEvent, EditSavedEvent} from '../ui/edit-events.ts';
 import {IdleTimer, type IdleState} from './idle-timer.ts';
 import {headerStyles, type AskToggleEvent, type SettingsToggleEvent} from './header.ts'; // defines <hp-header>
+import './dashboard-pane.ts'; // defines <hp-dashboard-pane>
 import {homePaneStyles} from './home-pane.ts';
 import type {ForecastEvent} from '../features/weather/forecast-controller.ts';
 import {ASK_SHEET} from '../features/ask/sheets.ts'; // the id alone: the feature's elements are imported on the first tap of the Ask button
@@ -412,9 +414,20 @@ export class HomePanel extends LitElement {
     return this.edit.editing;
   }
 
-  /** The page is Home or Lights, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
+  /** The dashboard the section shown is drawn as (spec 44), or undefined for Home, Lights, a pane drawn as it was and a room view. */
+  private get dashboard(): FeatureDescriptor | undefined {
+    const feature = FEATURES.find(f => f.key === this.section);
+    return feature?.dashboard ? feature : undefined;
+  }
+
+  /** The page is Home, Lights or a dashboard pane, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
   private get arrangeable(): boolean {
-    return this.answered && this.store.isAdmin && this.section !== null && ARRANGEABLE.includes(this.section);
+    return (
+      this.answered &&
+      this.store.isAdmin &&
+      this.section !== null &&
+      (ARRANGEABLE.includes(this.section) || this.dashboard !== undefined)
+    );
   }
 
   /** A hold may enter edit mode now: an arrangeable page is on screen with no sheet over it and the clock is not showing. */
@@ -660,17 +673,29 @@ export class HomePanel extends LitElement {
     void this.focusShownView();
   };
 
-  // The pane of the page being edited (Home's, or the Lights tab's), which saves what edit mode changes and takes back what Undo gives; it draws in this root's light DOM.
+  // The title of the page being edited, which the Reset question names.
+  private editedPage(): MessageKey {
+    const key = this.editedSection;
+    return key === 'lights'
+      ? 'lights.title'
+      : (FEATURES.find(f => f.key === key && f.dashboard)?.title ?? 'home.title');
+  }
+
+  // The pane of the page being edited (Home's, the Lights tab's or a dashboard's), which saves what edit mode changes and takes back what Undo gives; it draws in this root's light DOM.
   private get editedPane(): ArrangedPage | null {
     const key = this.editedSection;
-    if (!key || !ARRANGEABLE.includes(key)) return null;
-    const pane = this.renderRoot.querySelector<HTMLElement & Partial<ArrangedPage>>(`hp-${key}-pane`);
+    if (!key) return null;
+    const dashboard = FEATURES.some(f => f.key === key && f.dashboard);
+    if (!dashboard && !ARRANGEABLE.includes(key)) return null;
+    const pane = this.renderRoot.querySelector<HTMLElement & Partial<ArrangedPage>>(
+      dashboard ? `#pane-${key} > hp-dashboard-pane` : `hp-${key}-pane`,
+    );
     return pane && typeof pane.restore === 'function' && typeof pane.resetPage === 'function'
       ? (pane as ArrangedPage)
       : null;
   }
 
-  // The edited pane, when it can take an add from the library (Home's; the Lights page's own items come with their own ticket): its groups and its add
+  // The edited pane, when it can take an add from the library (Home's and a dashboard's, the `ArrangedPane`s; the Lights page's own items come with their own ticket): its groups and its add
   private get libraryPane(): LibraryPage | null {
     const pane = this.editedPane as Partial<LibraryPage> | null;
     return pane && typeof pane.libraryGroups === 'function' && typeof pane.addItem === 'function'
@@ -1314,19 +1339,7 @@ export class HomePanel extends LitElement {
   // A pane behind a sheet has no tabpanel role: its tab is not the selected one, and the sheet it holds is the dialog on screen.
   private renderWrap(): TemplateResult {
     return html`<div class="wrap">
-      <hp-header
-        .statusOpen=${this.statusOpen}
-        .settingsOpen=${this.settingsOpen}
-        .live=${this.liveRunning}
-        .ask=${this.hasAsk}
-        .askOpen=${this.sheets.isOpen(ASK_SHEET)}
-        .liveKey=${this.liveKey}
-        .historyAt=${this.statistics.lastLoadedAt}
-        .historyAnsweredAt=${this.historyAnsweredAt}
-        .tab=${this.tab}
-        .attention=${this.attention}
-        .arrange=${this.arrangeable && !this.editing}
-      ></hp-header>
+      ${this.dashboard ? nothing : this.renderHeader()}
       <div class="tabview" id="tabview">
         ${this.renderRail()}
         <div
@@ -1345,7 +1358,7 @@ export class HomePanel extends LitElement {
             f => f.key,
             f =>
               html`<section
-                class="pane pane-${f.key} ${this.sheetBehind(f) ? 'behind' : ''}"
+                class="pane pane-${f.key} ${f.dashboard ? 'pane-dash' : ''} ${this.sheetBehind(f) ? 'behind' : ''}"
                 id="pane-${f.key}"
                 tabindex="-1"
                 role=${ifDefined(this.sheetBehind(f) ? undefined : 'tabpanel')}
@@ -1353,13 +1366,47 @@ export class HomePanel extends LitElement {
                 ?hidden=${this.section !== f.key && !this.sheetBehind(f)}
                 ${ref(el => this.scopeStatistics(f.key, el))}
               >
-                ${f.pane({...this.env, editing: this.editing && this.section === f.key})}
+                ${f.dashboard ? this.renderDashboard(f) : f.pane({...this.env, editing: this.editing && this.section === f.key})}
               </section>`,
           )}${this.renderRoom()}
         </div>
       </div>
       ${this.renderEditBar()}
     </div>`;
+  }
+
+  // The shell's header row. On a dashboard pane (spec 44) it is not drawn as a row: the bar of the pane on screen carries it (`folded`: the weather chip and the live pill with the bar's chips, the clock and Settings at its end,
+  // and the popups at its foot, all but the chips that bar says itself), so there is one header's worth and one `h1` in the page.
+  private renderHeader(folded?: FeatureDescriptor): TemplateResult {
+    const covers = folded?.dashboard?.header(this.env).covers ?? [];
+    const part = (fold?: 'chips' | 'end' | 'popups') =>
+      html`<hp-header
+        slot=${ifDefined(fold)}
+        .folded=${fold}
+        .covers=${covers}
+        .statusOpen=${this.statusOpen}
+        .settingsOpen=${this.settingsOpen}
+        .live=${this.liveRunning}
+        .ask=${this.hasAsk}
+        .askOpen=${this.sheets.isOpen(ASK_SHEET)}
+        .liveKey=${this.liveKey}
+        .historyAt=${this.statistics.lastLoadedAt}
+        .historyAnsweredAt=${this.historyAnsweredAt}
+        .tab=${this.tab}
+        .attention=${this.attention}
+        .arrange=${this.arrangeable && !this.editing}
+      ></hp-header>`;
+    return folded ? html`${part('chips')}${part('end')}${part('popups')}` : part();
+  }
+
+  // A subject drawn as a dashboard: its pane is the bar over the page grid, the header folded into the bar of the one that is on screen.
+  private renderDashboard(f: FeatureDescriptor): TemplateResult {
+    return html`<hp-dashboard-pane
+      .feature=${f}
+      .env=${this.env}
+      .editing=${this.editing && this.section === f.key}
+      .end=${this.section === f.key ? this.renderHeader(f) : nothing}
+    ></hp-dashboard-pane>`;
   }
 
   // The edit bar floats above the dock while the page is edited: Add, Undo, Reset this page and Done. A toolbar with a name, as the controls of a page being arranged are. Reset asks first, in the kit's dialog.
@@ -1385,7 +1432,7 @@ export class HomePanel extends LitElement {
       </div>
       <hp-dialog
         .open=${this.resetOpen}
-        .heading=${t('arrange.reset.title', {page: t(this.editedSection === 'lights' ? 'lights.title' : 'home.title')})}
+        .heading=${t('arrange.reset.title', {page: t(this.editedPage())})}
         .line=${t('arrange.reset.line')}
         .confirmLabel=${t('arrange.reset.confirm')}
         .cancelLabel=${t('arrange.reset.cancel')}
