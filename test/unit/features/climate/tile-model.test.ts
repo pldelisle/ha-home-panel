@@ -258,6 +258,12 @@ describe('the tile is the setpoint (Liquid Glass)', () => {
     expect(climateTileModel(item('bedroom'), undefined, words({setpoint: 5})).state).toBe('Off');
   });
 
+  test('a slide that reaches the frost guard says Off but stays a slide, so the hand can come back up', () => {
+    const model = climateTileModel(item('bedroom'), undefined, words({setpoint: 5}));
+    expect(model).toMatchObject({state: 'Off', level: 0, slide: true, washed: false});
+    expect(tileView(model, t).slidable).toBe(true);
+  });
+
   test('a thermostat that says no setpoint keeps the reading and the status it had', () => {
     const none = literal({sub: 'Heating', value: '19.0°', tone: 'on', active: true});
     expect(climateTileModel(none, undefined, words())).toEqual(climateTileModel(none));

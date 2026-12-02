@@ -64,6 +64,30 @@ test.describe('on a phone', () => {
     await expectOneSetpoint(house, 'a slide is one call');
   });
 
+  test('a slide down to the frost guard says Off and stays a slide: the hand comes back up and sends what it rests on', async ({
+    house,
+  }) => {
+    await house.setState('climate.bedroom', {attributes: {temperature: 20}});
+    const tile = tileOf(grid(house), 'bedroom');
+    await tile.scrollIntoViewIfNeeded();
+    const box = (await tile.boundingBox())!;
+    const x = box.x + box.width * 0.7;
+    const y = box.y + box.height * 0.5;
+    await house.page.mouse.move(x, y);
+    await house.page.mouse.down();
+    await house.page.mouse.move(x - 14, y, {steps: 3});
+    // far past the lowest end: Off, and still the hand's
+    await house.page.mouse.move(box.x - box.width, y, {steps: 8});
+    await expect(tile.locator('.state')).toHaveText('Off');
+    // and back to where 20 was
+    await house.page.mouse.move(x, y, {steps: 8});
+    await expect(tile.locator('.state')).not.toHaveText('Off');
+    await house.page.mouse.up();
+    await house.page.waitForTimeout(1300);
+    expect(setpoints(house).length, callsMessage(house, 'one call')).toBe(1);
+    expect(setpoints(house)[0]).not.toMatchObject({temperature: 5});
+  });
+
   test('the keys of the tile’s slider move one step and send one call', async ({house}) => {
     const tile = tileOf(grid(house), 'bedroom');
     const slider = tile.getByRole('slider');
@@ -247,6 +271,18 @@ test.describe('under Material', () => {
 
 // the sheet's own slider, on a tablet: the room view's tile opens it
 test.describe('the sheet’s target slider', () => {
+  test('a thermostat that moves by a degree: the sheet’s stepper and slider move by a degree', async ({house}) => {
+    tabletOnly();
+    await openRoom(house, 'living_room');
+    await house.setState('climate.living_room', {attributes: {target_temp_step: 1}});
+    await tileOf(roomView(house), 'living_room').locator('button.tap').click();
+    const controls = house.root().locator('#pane-climate hp-climate-pane hp-sheet hp-climate-controls');
+    await expect(controls.locator('hp-slider').getByRole('slider')).toHaveAttribute('aria-valuenow', '21');
+    await controls.locator('hp-stepper[aria-label="Setpoint"]').getByRole('button', {name: 'Raise setpoint'}).click();
+    await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.living_room","temperature":22\}$/);
+    await expectOneSetpoint(house, 'one tap is one call');
+  });
+
   test('a tablet’s room sheet has a slider labelled with the target, the reading marked on it, and the keys send one call', async ({
     house,
   }) => {
@@ -269,6 +305,21 @@ test.describe('the sheet’s target slider', () => {
     await expectOneSetpoint(house, 'two keys are one call');
     const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
     expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+});
+
+test.describe('the dial, on a phone', () => {
+  test('a thermostat that moves by a degree: the dial’s arrows move by a degree', async ({house}) => {
+    phoneOnly();
+    await house.tab('climate');
+    await house.setState('climate.bedroom', {attributes: {temperature: 20, target_temp_step: 1}});
+    await tileOf(grid(house), 'bedroom').locator('button.tap').click();
+    const dial = grid(house).locator('hp-sheet hp-dial [role="slider"]');
+    await dial.focus();
+    await house.page.keyboard.press('ArrowUp');
+    await expect(dial).toHaveAttribute('aria-valuenow', '21');
+    await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.bedroom","temperature":21\}$/);
+    await expectOneSetpoint(house, 'one key is one call');
   });
 });
 

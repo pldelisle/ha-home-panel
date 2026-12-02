@@ -138,6 +138,7 @@ export class ClimateDetail extends LitElement {
     value,
     lo,
     hi,
+    step,
   }: NonNullable<Detail['dial']>) {
     return keyed(
       this.selection,
@@ -152,6 +153,7 @@ export class ClimateDetail extends LitElement {
         .value=${value ?? lo}
         .lo=${lo}
         .hi=${hi}
+        .step=${step}
         @dial-input=${this.onDialInput}
         @dial-change=${this.onDialChange}
       ></hp-dial>`,

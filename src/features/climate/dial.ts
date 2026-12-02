@@ -9,6 +9,7 @@ import {classMap} from 'lit/directives/class-map.js';
 import {ifDefined} from 'lit/directives/if-defined.js';
 import dialOwn from './dial.element.css?inline';
 import {DIAL_SIZE, dialHaptic, dialValueFromKey, dialValueFromPointer, type DialGeometry} from './dial-geometry.ts';
+import {SETPOINT_STEP} from './commands.ts';
 import type {ClimateTone} from './tone.ts';
 import {ContextConsumer} from '@lit/context';
 import {appearanceContext} from '../../ui/contexts.ts';
@@ -47,6 +48,7 @@ export class Dial extends LitElement {
     value: {type: Number},
     lo: {type: Number},
     hi: {type: Number},
+    step: {type: Number},
     held: {state: true},
   };
   /** The drawing, from `dialGeometry`. */
@@ -66,6 +68,8 @@ export class Dial extends LitElement {
   declare value: number;
   declare lo: number;
   declare hi: number;
+  /** What the setpoint moves by: the unit's own step (`target_temp_step`), half a degree unless it says another. */
+  declare step: number;
   /** A finger or a mouse is dragging the knob: it grows. */
   declare private held: boolean;
 
@@ -92,6 +96,7 @@ export class Dial extends LitElement {
     this.value = 0;
     this.lo = 0;
     this.hi = 0;
+    this.step = SETPOINT_STEP;
   }
 
   // a drag does not outlive the element: the browser lets the pointer go with the node, and a dial put back has no drag on (the owner's controller releases the held value)
@@ -177,8 +182,8 @@ export class Dial extends LitElement {
   // the setpoint under the pointer, from the drawing's own box: a value at or below the frost guard is the lowest setpoint, as the legacy dial's
   private valueAt(e: PointerEvent): number {
     const box = this.renderRoot.querySelector('svg')?.getBoundingClientRect();
-    const {lo, hi} = this;
-    const value = box ? dialValueFromPointer(box, e.clientX, e.clientY, lo, hi) : lo;
+    const {lo, hi, step} = this;
+    const value = box ? dialValueFromPointer(box, e.clientX, e.clientY, lo, hi, step) : lo;
     return value === 'off' ? lo : value;
   }
 
@@ -208,7 +213,7 @@ export class Dial extends LitElement {
 
   // one tick for each step the knob crosses, whatever the pointer's events, and a lighter one at either end of the scale
   private drag(value: number): void {
-    const tick = dialHaptic(this.dragging ?? this.value, value, this.lo, this.hi);
+    const tick = dialHaptic(this.dragging ?? this.value, value, this.lo, this.hi, this.step);
     if (tick) haptic(tick);
     this.dragging = value;
     this.dispatchEvent(new CustomEvent<DialDetail>('dial-input', {detail: {value}}));
@@ -217,7 +222,7 @@ export class Dial extends LitElement {
   // a key is a whole gesture: the value it asks for is input and change at once
   private readonly onKey = (e: KeyboardEvent): void => {
     if (!this.editable) return;
-    const value = dialValueFromKey(e.key, this.value, this.lo, this.hi);
+    const value = dialValueFromKey(e.key, this.value, this.lo, this.hi, this.step);
     if (value === null) return;
     e.preventDefault();
     this.dispatchEvent(new CustomEvent<DialDetail>('dial-input', {detail: {value}}));

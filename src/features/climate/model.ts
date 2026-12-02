@@ -10,7 +10,7 @@ import {degrees, fixedOr, powerParts, temperature, temperatureFigure, whole} fro
 import {roomName} from '../../core/i18n/room-name.ts';
 import {HEATER_PICTURES} from '../../core/system-data.ts';
 import {FUJITSU_BRAND, NO_TARGET_MODES, type HeatPumpInputs} from '../../providers/heat-pump.ts';
-import {DEFAULT_MAX_TEMP, FROST_GUARD, OFF_AT_OR_BELOW, type RoomPower} from '../../providers/power.ts';
+import {DEFAULT_MAX_TEMP, DEFAULT_STEP, FROST_GUARD, OFF_AT_OR_BELOW, type RoomPower} from '../../providers/power.ts';
 import {emptyChartText} from '../../ui/chart-notice.ts';
 import type {Overlay} from '../../ui/overlay-store.ts';
 import {RANGES, type Range} from '../../ui/ranges.ts';
@@ -237,6 +237,8 @@ export interface DialView {
   hi: number;
   /** The setpoint the knob stands for (`lo` when off); null while it is unknown. */
   value: number | null;
+  /** What a drag or a key moves the setpoint by: the unit's own step. */
+  step: number;
   geometry: DialGeometry;
   /** The centre's text: the setpoint, "Off", or the temperature while the setpoint is unknown. */
   big: string;
@@ -301,7 +303,13 @@ interface Head {
   /** The setpoint the gauge marks; the house has none. */
   mark: number | null;
   /** The dial's scale and setpoint: a number, `null` for off, `undefined` for not loaded (the house's). */
-  dial: Bounded<number | null | undefined> & {editable: boolean; target: SetpointTarget | null; tone: ClimateTone};
+  dial: Bounded<number | null | undefined> & {
+    editable: boolean;
+    target: SetpointTarget | null;
+    tone: ClimateTone;
+    /** The unit's own step (`target_temp_step`), half a degree by default. */
+    step: number;
+  };
   tiles: DetailTile[];
   note: string | null;
   controls: ControlsView;
@@ -542,7 +550,15 @@ function houseHead(
     pill: {text: house.sub, tone: house.tone},
     temperature: averageTemperature(rooms),
     mark: null,
-    dial: {value: undefined, lo: FROST_GUARD, hi: DEFAULT_MAX_TEMP, editable: false, target: null, tone: 'heat'},
+    dial: {
+      value: undefined,
+      lo: FROST_GUARD,
+      hi: DEFAULT_MAX_TEMP,
+      editable: false,
+      target: null,
+      tone: 'heat',
+      step: DEFAULT_STEP,
+    },
     tiles: [
       named(warmest, 'climate.warmest'),
       named(coolest, 'climate.coolest'),
@@ -599,6 +615,7 @@ function heatPumpHead(
       editable: !idle,
       target: idle ? null : {kind: 'hp', id: hp.id},
       tone: climateTone(mode, hp.action),
+      step: hp.step,
     },
     tiles: [
       rangeTile(deps, range, figures),
@@ -642,6 +659,7 @@ function roomHead(room: RoomPower, deps: ClimateModelDeps, range: Range, figures
       editable: room.available,
       target: room.available ? {kind: 'room', id: room.climate, name: roomName(room, deps)} : null,
       tone: roomTone(room),
+      step: room.step,
     },
     tiles: [
       rangeTile(deps, range, figures),
@@ -672,7 +690,7 @@ function dialValueText({shown, off}: DialGeometry, {t, fmt}: ClimateModelDeps): 
 
 function dialView(head: Head, outside: number | null, deps: ClimateModelDeps): DialView {
   const {t, fmt} = deps;
-  const {value: sp, lo, hi, editable, target, tone} = head.dial;
+  const {value: sp, lo, hi, editable, target, tone, step} = head.dial;
   const geometry = dialGeometry(head.temperature, sp, lo, hi);
   const reading = head.temperature;
   return {
@@ -682,6 +700,7 @@ function dialView(head: Head, outside: number | null, deps: ClimateModelDeps): D
     lo,
     hi,
     value: geometry.shown,
+    step,
     geometry,
     big: dialBig(geometry, reading, deps),
     caption: [

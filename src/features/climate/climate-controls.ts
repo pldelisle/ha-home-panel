@@ -103,7 +103,7 @@ export class ClimateControls extends LitElement {
     this.asking = null;
   }
 
-  /** Liquid Glass: the target is a slider (`renderTarget`); Material keeps its stepper. */
+  /** Liquid Glass: the target has a slider beside its stepper (`renderTarget`); Material keeps its stepper alone. */
   private get glass(): boolean {
     const design = this.appearance.value?.design;
     return design !== undefined && design !== 'material';
@@ -159,7 +159,7 @@ export class ClimateControls extends LitElement {
                         .value=${target.value ?? 0}
                         .min=${target.lo}
                         .max=${target.hi}
-                        .step=${SETPOINT_STEP}
+                        .step=${hp.step}
                         .valueText=${target.value === null ? DASH : temperature(fmt, target.value)}
                         .decrementLabel=${t('climate.lowerTarget')}
                         .incrementLabel=${t('climate.raiseTarget')}
@@ -401,7 +401,7 @@ export class ClimateControls extends LitElement {
                   .value=${setpoint.value}
                   .min=${setpoint.lo}
                   .max=${setpoint.hi}
-                  .step=${SETPOINT_STEP}
+                  .step=${room.step}
                   .valueText=${setpoint.off ? t('climate.off') : temperature(fmt, setpoint.value)}
                   .decrementLabel=${t('climate.lowerSetpoint')}
                   .incrementLabel=${t('climate.raiseSetpoint')}
@@ -446,7 +446,7 @@ export class ClimateControls extends LitElement {
   // the stepper says which way a tap went (it keeps its value between the ends by itself); `nextSetpoint` knows the frost guard
   private onRoomStep(room: Room, asked: number): void {
     const {value, lo, hi} = room.setpoint;
-    this.askRoom(room, nextSetpoint(value, asked > value ? SETPOINT_STEP : -SETPOINT_STEP, lo, hi));
+    this.askRoom(room, nextSetpoint(value, asked > value ? room.step : -room.step, lo, hi, room.step));
   }
 
   // shown now, sent once the taps stop: five taps on `+` are one call at the last value

@@ -184,8 +184,9 @@ export class ClimateTile extends LitElement {
   // the stepper says which way a tap went; a room knows the frost guard (down from the lowest is off, up from off is 15), the heat pump does not
   private readonly onStep = (e: CustomEvent<StepDetail>): void => {
     e.stopPropagation();
-    const target = this.item?.target;
-    const key = this.setpointKey(this.item as ClimateItem);
+    const {item} = this;
+    const target = item?.target;
+    const key = item && this.setpointKey(item);
     if (!target || !key) return;
     const current = this.optimistic.read<number | null>(key, target.value) ?? target.min;
     const delta = e.detail.value > current ? target.step : -target.step;

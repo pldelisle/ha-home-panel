@@ -92,6 +92,12 @@ describe('dialValueFromPointer', () => {
     expect(dialValueFromPointer(rect, ...at(100), 16, 30)).toBe(21); // 21.19
   });
 
+  test('snapped to the unit’s own step when it says one', () => {
+    expect(dialValueFromPointer(rect, ...at(30), 16, 30, 1)).toBe(18); // 17.56
+    expect(dialValueFromPointer(rect, ...at(100), 16, 30, 1)).toBe(21); // 21.19
+    expect(dialValueFromPointer(rect, ...at(10), 16, 30, 0.1)).toBe(16.5); // 16.52
+  });
+
   test('a value at or below the frost guard is off, whatever the scale reads lower', () => {
     expect(dialValueFromPointer(rect, ...at(0), 5, 30)).toBe('off');
     expect(dialValueFromPointer(rect, ...at(8), 5, 30)).toBe('off'); // 5.74 snaps to 5.5
@@ -114,6 +120,12 @@ describe('dialValueFromKey', () => {
     expect(dialValueFromKey('ArrowRight', 21, 5, 30)).toBe(21.5);
     expect(dialValueFromKey('ArrowDown', 21, 5, 30)).toBe(20.5);
     expect(dialValueFromKey('ArrowLeft', 21, 5, 30)).toBe(20.5);
+  });
+
+  test('the arrows move by the unit’s own step when it says one', () => {
+    expect(dialValueFromKey('ArrowUp', 21, 5, 30, 1)).toBe(22);
+    expect(dialValueFromKey('ArrowDown', 21, 16, 30, 1)).toBe(20);
+    expect(dialValueFromKey('ArrowUp', 21, 16, 30, 0.1)).toBe(21.1);
   });
 
   test('a step up from off is 15, and a step down to the frost guard is the lowest setpoint', () => {

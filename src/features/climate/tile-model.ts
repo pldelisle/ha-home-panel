@@ -118,7 +118,9 @@ export function climateTileModel(
   const hp = target.kind === 'hp';
   const off = hp ? mode === 'off' : held !== null && held <= OFF_AT_OR_BELOW;
   const set = !off && held !== null && !(hp && mode !== undefined && NO_TARGET_MODES.has(mode));
-  const level = set ? setpointLevel(held, target.min, target.max) : undefined;
+  // a slide that reaches a room's frost guard says Off but stays a slide, so the hand can come back up: only a thermostat Home Assistant says is off takes none
+  const roomOn = !hp && target.value !== null && target.value > OFF_AT_OR_BELOW;
+  const level = held !== null && (set || roomOn) ? setpointLevel(held, target.min, target.max) : undefined;
   const sliding = level !== undefined;
   const status = item.missing === true ? sub : t('climate.tile.line', {now: value, status: sub});
   const modeTone = climateTone(mode ?? null, cooling ? 'cooling' : tone === 'on' ? 'heating' : null);
@@ -127,7 +129,7 @@ export function climateTileModel(
     kind: status,
     state: off ? t('climate.off') : set ? figure(fmt, held) : value,
     // the unit is on without running: the fill shows the setpoint, the drawing is at its normal brightness, and the tile is not lit (Material keeps it neutral)
-    washed: !lit && sliding,
+    washed: !lit && set && sliding,
     level,
     slide: sliding,
     slideStep: sliding ? target.step / (target.max - target.min) : undefined,
