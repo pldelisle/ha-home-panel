@@ -10,6 +10,7 @@ import './car-actions.ts'; // defines <hp-car-actions>
 import './car-departure.ts'; // defines <hp-car-departure>
 import './car-ford.ts'; // defines <hp-car-ford>
 import './car-history-sheet.ts'; // defines <hp-car-history-sheet>
+import './car-map.ts'; // defines <hp-car-map>
 import './car-status.ts'; // defines <hp-car-status>
 import './car-summary.ts'; // defines <hp-car-summary>
 import './car-trend.ts'; // defines <hp-car-trend>
@@ -19,7 +20,7 @@ import {partOf, type CarPart} from './dashboard.ts';
 import {carIds} from './ids.ts';
 import {readCarFeature, type CarFeatureInputs} from './inputs.ts';
 import {CarHistory, type CarHistoryHost} from './loader.ts';
-import {carModel, isHistoryWindow, type CarDetail, type CarViewModel, type HistoryWindow} from './model.ts';
+import {carModel, isHistoryWindow, whereOf, type CarDetail, type CarViewModel, type HistoryWindow} from './model.ts';
 import {DETAIL_SHEET, HISTORY_SHEET} from './sheets.ts';
 import type {TrendPart} from './trend.ts';
 import {CarTrend} from './trend-loader.ts';
@@ -44,11 +45,11 @@ const DEFAULT_RANGE: Range = 'day';
 const rangeTabs = (t: Translate): RangeTab[] =>
   (Object.keys(RANGES) as Range[]).map(range => ({range, label: t(RANGES[range].tabKey)}));
 
-/** The part a sheet was asked to show: the tile's (`{sel}`), or the car when it was asked with nothing (Home's tile, the live pill). The charging history is its own sheet, so it is not a part of this one. */
+/** The part a sheet was asked to show: the tile's (`{sel}`), or the car when it was asked with nothing (Home's tile, the live pill). The charging history is its own sheet, so it is not a part of this one; the map is the car's. */
 function partOfDetail(detail: unknown): TrendPart {
   const sel = typeof detail === 'object' && detail !== null && 'sel' in detail ? detail.sel : undefined;
   const part = typeof sel === 'string' ? partOf(`car:${sel}`) : undefined;
-  return part === undefined || part === 'history' ? 'hero' : part;
+  return part === undefined || part === 'history' || part === 'map' ? 'hero' : part;
 }
 
 export class CarPane extends LitElement {
@@ -266,7 +267,7 @@ export class CarPane extends LitElement {
             .imageFailed=${this.imageFailed}
             @car-image-failed=${this.onImageFailed}
           ></hp-car-summary
-          >${actions}${detail.ford ? html`<hp-car-ford .view=${detail.ford}></hp-car-ford>` : nothing}`;
+          >${this.renderLocation()}${actions}${detail.ford ? html`<hp-car-ford .view=${detail.ford}></hp-car-ford>` : nothing}`;
       case 'charger':
         return html`<hp-charger-controls .inputs=${this.inputs}></hp-charger-controls>`;
       case 'lock':
@@ -282,6 +283,27 @@ export class CarPane extends LitElement {
         return html`<hp-car-status .view=${detail.status} .only=${'rows'}></hp-car-status
           >${error ? html`<p class="hline">${error}</p>` : nothing}`;
     }
+  }
+
+  // where the car is parked, on the frontend's map (the house's zone with it), which a finger can move; none while the tracker gives no coordinates
+  private renderLocation() {
+    const {store} = this.storeController;
+    const {t} = store;
+    const car = this.inputs?.car;
+    if (!car?.position || !this.ref) return nothing;
+    const where = whereOf(car, t);
+    return html`<div class="inner location">
+      <h3>${t('car.item.map')}</h3>
+      ${where ? html`<p class="where">${where}</p>` : nothing}
+      <hp-car-map
+        .hass=${store.hass}
+        .trackerId=${this.ref.id('device_tracker', 'tracker')}
+        .dark=${this.appearance.value?.theme === 'dark'}
+        .interactive=${true}
+        .failed=${t('car.map.unavailable')}
+        .label=${t('car.map.label')}
+      ></hp-car-map>
+    </div>`;
   }
 
   // the charging history's sheet, over the screen on both shapes; what it holds exists only while it is open, so a closed sheet holds no chart

@@ -204,6 +204,10 @@ describe.each([
       'car.item.lock',
       'car.item.charging',
       'car.item.tires',
+      // the map of where the car is parked
+      'car.item.map',
+      'car.map.label',
+      'car.map.unavailable',
       'car.hint.history',
       'car.hint.details',
       'car.trend.power',

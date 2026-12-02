@@ -1,7 +1,7 @@
 // The Car dashboard (spec 44, Dashboards 7; spec 21 for what the sheets hold): a bar (`<hp-header-bar>`, the page's one h1) with the chips that say where the car is, then the page grid of `<hp-car-item>`s: the car,
-// the charger, the lock, the charging switch, the tires, the odometer and the charging history. A tap on a tile or a card opens its sheet, which `<hp-car-pane>` draws: the part's history as a chart first, then
+// the charger, the lock, the charging switch, where the car is parked on a map, the tires, the odometer and the charging history. A tap on a tile or a card opens its sheet, which `<hp-car-pane>` draws: the part's history as a chart first, then
 // what the old detail held for it (the summary and the actions, the charger, the tires, the departure, the status rows) and the charging history's own sheet. The quick actions stay on the tiles and nothing the old tab did is gone.
-// The test house has a car at 64 percent with 280 km of range, locked and charging, a limit of 90 percent, and a Wallbox that says Charging (32 A of 6 to 40, unlocked); it has no departure switch until a test adds one.
+// The test house has a car at 64 percent with 280 km of range, parked at home (its tracker's coordinates near the house's), locked and charging, a limit of 90 percent, and a Wallbox that says Charging (32 A of 6 to 40, unlocked); it has no departure switch until a test adds one.
 import AxeBuilder from '@axe-core/playwright';
 import type {Locator} from '@playwright/test';
 import {test, expect, expectCall, phoneOnly, tabletOnly, type House} from './fixtures';
@@ -42,7 +42,16 @@ const STATISTICS = 'recorder/statistics_during_period';
 const CHARGER = 'sensor.charger_power';
 const GRID_POWER = 'sensor.house_power';
 const PICTURE = 'image.fordpass_test_vehicleimage';
-const ORDER = ['car:hero', 'car:charger', 'car:lock', 'car:charging', 'car:tires', 'car:odometer', 'car:history'];
+const ORDER = [
+  'car:hero',
+  'car:charger',
+  'car:lock',
+  'car:charging',
+  'car:map',
+  'car:tires',
+  'car:odometer',
+  'car:history',
+];
 
 // the two windows of the Car's history, as the panel asks the recorder: the Wallbox's hourly power for the sessions, and the grid's and the charger's daily mean for the bars
 const windowReads = async (house: House) => {
@@ -113,6 +122,8 @@ test.describe('the page, on a tablet', () => {
       charger: 'Charging current limit',
       lock: 'Lock',
       charging: 'Charging power',
+      // the map is where the car is: it opens the car's own sheet
+      map: 'Battery',
       tires: 'Tires',
       odometer: 'Odometer',
     } as const;
@@ -297,7 +308,7 @@ test.describe('the page, on a phone', () => {
   });
 
   test('every item opens its sheet with the chart first', async ({house}) => {
-    for (const part of ['hero', 'charger', 'lock', 'charging', 'tires', 'odometer']) {
+    for (const part of ['hero', 'charger', 'lock', 'charging', 'map', 'tires', 'odometer']) {
       await open(house, part);
       await expect(detail(house).locator('.blocks > :first-child'), part).toHaveJSProperty('localName', 'hp-car-trend');
       await expect(trend(house).locator('hp-chart .apexcharts-canvas'), part).toBeVisible();
@@ -367,6 +378,126 @@ test.describe('a house with less', () => {
     await house.tab('car');
     await expect(itemOf(house, 'departure')).toHaveCount(0);
     await expect(itemOf(house, 'charger')).toHaveCount(1);
+  });
+});
+
+// Where the car is parked (owner, 2026-12-02): Home Assistant's own map element, which the frontend defines when a map card is made through its card helpers. The harness is not the frontend: it has no helpers, so the card and the
+// sheet say the map is unavailable, as a panel opened without network or outside Home Assistant does; a stand-in frontend proves what the panel hands the element.
+const MAP_STAND_IN = () => {
+  const page = window as unknown as {loadCardHelpers: () => Promise<object>; mapCards: number};
+  page.mapCards = 0;
+  page.loadCardHelpers = () =>
+    Promise.resolve({
+      createCardElement: () => {
+        page.mapCards++;
+        if (!customElements.get('ha-map')) customElements.define('ha-map', class extends HTMLElement {});
+        return document.createElement('div');
+      },
+    });
+};
+const mapOf = (scope: Locator) => scope.locator('hp-car-map');
+const propsOf = (map: Locator) =>
+  map.locator('ha-map').evaluate(el => {
+    const m = el as HTMLElement & {
+      entities: unknown;
+      themeMode: string;
+      renderPassive: boolean;
+      autoFit: boolean;
+      hass: unknown;
+    };
+    return {
+      entities: m.entities,
+      themeMode: m.themeMode,
+      renderPassive: m.renderPassive,
+      autoFit: m.autoFit,
+      hass: !!m.hass,
+    };
+  });
+const TRACKER = 'device_tracker.fordpass_test_tracker';
+
+test.describe('the map', () => {
+  test('without the frontend’s helpers the card and the car’s sheet say the map is unavailable, and the card still opens the car’s sheet', async ({
+    house,
+  }) => {
+    await house.tab('car');
+    const card = itemOf(house, 'map');
+    await expect(tapOf(house, 'map')).toHaveAccessibleName('Location, Parked at home');
+    await expect(mapOf(card).locator('.mnote')).toHaveText('Map unavailable');
+    await open(house, 'map');
+    await expect(trend(house).getByRole('region', {name: 'Battery'})).toBeVisible();
+    const location = detail(house).locator('.location');
+    await expect(location.locator('h3')).toHaveText('Location');
+    await expect(location.locator('.where')).toHaveText('Parked at home');
+    await expect(mapOf(location).getByRole('region', {name: 'Where the car is parked, on a map'})).toBeVisible();
+    await expect(mapOf(location).locator('.mnote')).toHaveText('Map unavailable');
+  });
+
+  test('a tracker with no coordinates has no map card and no map in the sheet', async ({house}) => {
+    await house.setState(TRACKER, {state: 'home', attributes: {latitude: null, longitude: null}});
+    await house.tab('car');
+    await expect(itemOf(house, 'hero')).toBeVisible();
+    await expect(itemOf(house, 'map')).toHaveCount(0);
+    await open(house, 'hero');
+    await expect(summary(house)).toBeVisible();
+    await expect(detail(house).locator('.location')).toHaveCount(0);
+  });
+
+  test('with the frontend, the card holds its map element still under the tap, the sheet’s takes a finger, and the page that is not shown holds none', async ({
+    house,
+  }) => {
+    await house.page.evaluate(MAP_STAND_IN);
+    await expect(house.root().locator('hp-car-map')).toHaveCount(0);
+    await house.tab('car');
+    const card = itemOf(house, 'map');
+    await expect(mapOf(card).locator('ha-map')).toHaveCount(1);
+    expect(await propsOf(mapOf(card))).toEqual({
+      entities: [{entity_id: TRACKER}],
+      themeMode: 'light',
+      renderPassive: true,
+      autoFit: true,
+      hass: true,
+    });
+    // a new reading reaches the map on screen, which is not made again
+    await house.setState(TRACKER, {state: 'not_home', attributes: {latitude: 43.7, longitude: -79.4}});
+    await expect(card.locator('.where')).toHaveText('Away');
+    await expect(mapOf(card).locator('ha-map')).toHaveCount(1);
+    await open(house, 'map');
+    const sheetMap = mapOf(detail(house).locator('.location'));
+    await expect(sheetMap.locator('ha-map')).toHaveCount(1);
+    expect((await propsOf(sheetMap)).renderPassive).toBe(false);
+    await house.page.keyboard.press('Escape');
+    await expect(detail(house).locator('.sheet')).toBeHidden();
+    await house.tab('home');
+    await expect(house.root().locator('#pane-car hp-car-map')).toHaveCount(0);
+    expect(await house.page.evaluate(() => (window as unknown as {mapCards: number}).mapCards)).toBe(1);
+  });
+
+  test.describe('dark', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, theme: 'dark'}});
+
+    test('the map is dark with the panel', async ({house}) => {
+      await house.page.evaluate(MAP_STAND_IN);
+      await house.tab('car');
+      await expect(mapOf(itemOf(house, 'map')).locator('ha-map')).toHaveCount(1);
+      expect((await propsOf(mapOf(itemOf(house, 'map')))).themeMode).toBe('dark');
+    });
+  });
+
+  test.describe('in French', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, lang: 'fr'}});
+
+    test('the card, the sheet and the failure are in French', async ({house}) => {
+      await house.tab('car');
+      await expect(tapOf(house, 'map')).toHaveAccessibleName(/^Emplacement, /);
+      await expect(mapOf(itemOf(house, 'map')).locator('.mnote')).toHaveText('Carte non disponible');
+      await open(house, 'map');
+      await expect(detail(house).locator('.location h3')).toHaveText('Emplacement');
+      await expect(
+        mapOf(detail(house).locator('.location')).getByRole('region', {
+          name: "L'endroit où la voiture est garée, sur une carte",
+        }),
+      ).toBeVisible();
+    });
   });
 });
 

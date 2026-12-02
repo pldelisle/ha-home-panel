@@ -22,6 +22,8 @@ src/features/car/
   trend.ts                 the trends, pure: trendPlan(part, house), trendWindow, deriveTrend, trendOptions, trendValue
   trend-loader.ts          CarTrend: the part's trend for the range, through the panel's cache, kept ten minutes (a reactive controller)
   car-trend.ts             <hp-car-trend>: the first region of a detail sheet: the heading and the chart, or the empty sentence, or the failure
+  map.ts                   mountMap(host, options, env): Home Assistant's own map element (`ha-map`), asked for through the frontend's card helpers; loadMap, mapEntities (the tracker and the home zone)
+  car-map.ts               <hp-car-map>: the box the map is put in, or "Map unavailable"; a new map only when the tracker, the theme or the interaction changes
   charger-controls.ts      <hp-charger-controls>: the current limit, the charge limit, the charging and lock switches
   car-actions.ts           <hp-car-actions>: Unlock or Lock, Start… or Stop engine, Pause or Resume charging, Honk & flash; the Unlock and Start questions as the kit's `<hp-dialog>` (ADR 0035)
   car-departure.ts         <hp-car-departure>: the departure row and its switch, and the editor sheet (Cancel, Save) with the draft
@@ -81,6 +83,10 @@ A tile is the kit's: the hero card for the car, the group tile where there is a 
 ## The pane
 
 `<hp-car-pane>` is now only the sheets, drawn by the descriptor's `dashboard.sheets` over whichever tab is shown. The detail sheet opens on the part it was asked for (a tile's, or the car when Home's tile and the live pill ask with nothing), with the sheet's own range tabs (Day, Week, Month, Year; the choice is the viewer's), then `<hp-car-trend>`, then the part's controls and the blocks the old inline detail held: the summary, the actions and Ford's messages for the car, the charger's controls, the actions for the lock and the charging switch, the tires' four pressures, the departure's row and editor, the status rows for the odometer. It reads the car and the charger in `willUpdate` through `readCarFeature`, runs `carModel` and keeps the view; its store controller listens to `carIds` while a sheet is open. `CarHistory` asks its two windows when the page, whose history card draws them, is first on screen and not again for fifteen minutes; the windows go through the shell's cache (`sessionsWindow`, one definition), so each is read once for the panel.
+
+## The map
+
+Where the car is parked is the tracker's `latitude` and `longitude` (`positionOf` in the FordPass provider: both numbers, on the globe, and not 0 and 0), shown on Home Assistant's own map element and not on a map of the panel's: `map.ts` makes a map card through the frontend's `loadCardHelpers`, whose module defines `ha-map`, waits up to ten seconds for it, and puts one in `<hp-car-map>` with the tracker and the home zone (`zone.home`, where the house has it), fitted to both, light or dark with the panel. The page's card (`car:map`) holds it still under its tap, which opens the car's sheet, and only while the page is on screen; the car's sheet holds a second one after the summary, which takes a finger. Without the helpers, or when the element never comes, the box says "Map unavailable" (`car.map.unavailable`); the frontend's map has no tiles without network, and keeps its markers. Nothing is bundled: no map library, no tile address.
 
 ## The trend
 
