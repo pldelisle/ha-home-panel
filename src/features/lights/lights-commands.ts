@@ -32,13 +32,18 @@ export class LightsCommands {
   }
 
   /** The tile's bulb: its room (and its partner, which acts as one room) goes off if any is on, else on. Nothing when the tile is gone. */
-  toggleArea<T extends CommandTile>(tiles: T[], key: string): Promise<boolean> {
+  toggleArea<T extends CommandTile>(tiles: readonly T[], key: string): Promise<boolean> {
     const tile = tiles.find(t => t.key === key);
     return tile ? this.runner.runAll(toggleArea(pairOf(tile, tiles))) : Promise.resolve(true);
   }
 
   /** A slide on the tile ended: the room (and its partner) is set to `percent` by hand, as the sheet's brightness pill does. Nothing when the tile is gone. */
-  dim<T extends CommandTile>(tiles: T[], key: string, percent: number, services: LightServices): Promise<boolean> {
+  dim<T extends CommandTile>(
+    tiles: readonly T[],
+    key: string,
+    percent: number,
+    services: LightServices,
+  ): Promise<boolean> {
     const tile = tiles.find(t => t.key === key);
     return tile ? this.runner.runAll(setBrightness(pairOf(tile, tiles), percent, services)) : Promise.resolve(true);
   }

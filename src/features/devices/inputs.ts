@@ -3,8 +3,13 @@
 // Home's, not a room's (spec 31, "Where a tile shows"): `homeCalendars` is what the Home part reads (it words the tile itself). A purifier's fan and the
 // charger's switch are their subjects' already (entity-kinds' `claimed`), so the readers never give them.
 // Pattern: a pure selection over the device layer's readers (ADR 0025's shared reads), so the descriptor's `areas` and the room's element agree.
+// The library reads the same house one device at a time (`countedDevice`, `devicesItemIds`) and its sensors (`librarySensors`): answered once for each state the house sends (`lastOf`), since the library asks hundreds of times.
 // Must not: word anything, read the clock, or touch the DOM.
-import {registriesOf} from '../../core/registry.ts';
+import type {PinSpec, ResolvedConfig} from '../../core/config.ts';
+import type {PanelHass} from '../../core/hass.ts';
+import type {Names} from '../../core/i18n/names.ts';
+import {lastOf} from '../../core/memo.ts';
+import {isHidden, registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {readCalendars, type CalendarInputs} from '../../devices/calendars.ts';
 import {coversInArea, familyOf, readCovers, type CoverInputs} from '../../devices/covers.ts';
@@ -12,7 +17,8 @@ import {fansInArea, readFans, type FanInputs} from '../../devices/fans.ts';
 import {humidifierIds, humidifiersInArea, readHumidifiers, type HumidifierInputs} from '../../devices/humidifiers.ts';
 import {lockIds, readLocks} from '../../devices/locks.ts';
 import {readSwitches, switchIds, switchesInArea, type SwitchInputs} from '../../devices/switches.ts';
-import {pinAreas, readPins, type PinInputs} from '../../devices/pins.ts';
+import {pinAreas, pinSpecOf, readPins, type PinInputs} from '../../devices/pins.ts';
+import {deviceIds, readDevices, type DeviceReads} from '../../devices/reads.ts';
 import {readTimers, timersInArea, type TimerInputs} from '../../devices/timers.ts';
 import {readVacuums, vacuumIds, vacuumsInArea, type VacuumInputs} from '../../devices/vacuums.ts';
 import {readValves, valvesInArea, type ValveInputs} from '../../devices/valves.ts';
@@ -20,6 +26,9 @@ import {readWaterHeaters, waterHeatersInArea, type WaterHeaterInputs} from '../.
 import {entityKinds, type CountedEntity} from '../../providers/entity-kinds.ts';
 
 type Reads = Pick<PanelStore, 'hass' | 'config' | 'names'>;
+
+/** The answer before the house has been heard: one empty list, the same each time, so a reader that is asked again sees the same one. */
+const NONE: readonly never[] = [];
 
 /** The covers the Devices subject places: every cover but a garage door or a gate. */
 export function devicesCovers({hass, config, names}: Reads): CoverInputs[] {
@@ -91,9 +100,72 @@ export const devicesAreas = (store: Reads): string[] => [
 export const homeCalendars = ({hass, config, names}: Reads): CalendarInputs[] =>
   hass ? readCalendars(hass, config, names) : [];
 
-/** Every entity that counts, of every kind, with its area: what the Devices pane lists by room and kind (spec 31). */
-export const devicesCounted = ({hass, config}: Reads): CountedEntity[] =>
-  hass ? Object.values(entityKinds(hass.states, registriesOf(hass), config)).flat() : [];
+const countedOf = lastOf((hass: PanelHass, config: ResolvedConfig): readonly CountedEntity[] =>
+  Object.values(entityKinds(hass.states, registriesOf(hass), config)).flat(),
+);
+const countedById = lastOf((counted: readonly CountedEntity[]) => new Map(counted.map(entity => [entity.id, entity])));
+
+/** Every entity that counts, of every kind, with its area: what the Devices pane lists by room and kind (spec 31). The same list for the same house. */
+export const devicesCounted = ({hass, config}: Reads): readonly CountedEntity[] =>
+  hass ? countedOf(hass, config) : NONE;
+
+/** One counted entity by its id: the `device:` item of a page and the library read the house this way, one device at a time. */
+export const countedDevice = (store: Reads, id: string): CountedEntity | undefined =>
+  countedById(devicesCounted(store)).get(id);
+
+const devicesOf = lastOf((hass: PanelHass, config: ResolvedConfig, names: Names): DeviceReads =>
+  readDevices(hass, config, names),
+);
+
+/** What the device layer reads of the house, every kind in one read, the same for the same house: each `device:` item of a page takes its device out of it, so the house is walked once however many items there are. Undefined before the house has been heard. */
+export const houseDevices = ({hass, config, names}: Reads): DeviceReads | undefined =>
+  hass ? devicesOf(hass, config, names) : undefined;
+
+/** The ids the tile of one counted device listens to (the device and what its tile reads beside it); the entity alone when the house does not count it. */
+export function devicesItemIds(store: Reads, id: string): string[] {
+  const reads = houseDevices(store);
+  const counted = countedDevice(store, id);
+  if (!reads || !counted) return [id];
+  return [...new Set([id, ...deviceIds(counted.kind, reads, id)])];
+}
+
+const sensorsOf = lastOf((hass: PanelHass): readonly string[] => {
+  const registries = registriesOf(hass);
+  return Object.keys(hass.states).filter(id => isLibrarySensor(id, registries, hass.states));
+});
+const sensorSet = lastOf((sensors: readonly string[]): ReadonlySet<string> => new Set(sensors));
+const pinnedSet = lastOf((config: ResolvedConfig): ReadonlySet<string> => new Set(config.pins.map(pin => pin.entity)));
+const isLibrarySensor = (
+  id: string,
+  registries: ReturnType<typeof registriesOf>,
+  states: PanelHass['states'],
+): boolean =>
+  /^(binary_)?sensor\./.test(id) &&
+  states[id] !== undefined &&
+  !isHidden(id, registries) &&
+  !registries.entities?.[id]?.entity_category;
+
+/**
+ * The sensors the library offers (spec 40): every `sensor` and `binary_sensor` the house has that is not hidden, disabled (a disabled entity has no state), diagnostic or configuration, in the order of the states.
+ * The same list for the same house.
+ */
+export const librarySensors = ({hass}: Reads): readonly string[] => (hass ? sensorsOf(hass) : NONE);
+
+/** Whether a `sensor:` item has its sensor: one the library offers, or one the config pins (a pin the house lacks draws unavailable, as it always has). */
+export const sensorShown = (store: Reads, id: string): boolean =>
+  pinnedSet(store.config).has(id) || sensorSet(librarySensors(store)).has(id);
+
+/** The sensors the config pins to Home, once each, in the config's order: the pins with no room, or a room the house does not have (a pin shows where `readPins` puts it). Home has them as items by default. */
+export const homePins = ({hass, config}: Reads): string[] => [
+  ...new Set(
+    config.pins
+      .filter(pin => pin.room === null || !hass?.areas || !Object.hasOwn(hass.areas, pin.room))
+      .map(pin => pin.entity),
+  ),
+];
+
+/** The pin a `sensor:` item draws: the config's for that sensor (its name and its icon), else a plain one with the house's name and the sensor's own icon. */
+export const pinOf = ({config}: Reads, id: string): PinSpec => pinSpecOf(config.pins, id);
 
 /**
  * The ids the Devices pane listens to: every counted entity, and the ones its tiles read beside it (a plug's power sensor, a lock's and a vacuum's battery,

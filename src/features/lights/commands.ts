@@ -23,7 +23,7 @@ const saying = (commands: Command[], key: MessageKey): Command[] =>
   commands.length ? [...commands.slice(0, -1), {...commands[commands.length - 1], done: {key}}] : commands;
 
 /** A tile and its partner, which act as one room: the tile alone when it is not linked. */
-export function pairOf<T extends CommandTile>(tile: T, tiles: T[]): T[] {
+export function pairOf<T extends CommandTile>(tile: T, tiles: readonly T[]): T[] {
   const partner = tile.link ? tiles.find(o => o.key === tile.link!.other) : undefined;
   return partner ? [tile, partner] : [tile];
 }

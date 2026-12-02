@@ -24,6 +24,7 @@ declare global {
     };
     house: {
       setState(entityId: string, patch: object): void;
+      removeState(entityId: string): void;
       setAreaName(areaId: string, name: string): void;
       removeArea(areaId: string): void;
       register(entityId: string, row: object): void;
@@ -151,6 +152,8 @@ export type House = {
   tab: (name: string) => Promise<void>;
   /** what Home Assistant does on a state change: a new state object inside a new hass object */
   setState: (entityId: string, patch: object) => Promise<void>;
+  /** an entity is removed from Home Assistant: a new states object without it inside a new hass object (`window.house.removeState`) */
+  removeState: (entityId: string) => Promise<void>;
   /** an area is renamed in Home Assistant: a new areas registry inside a new hass object */
   setAreaName: (areaId: string, name: string) => Promise<void>;
   /** an area is deleted in Home Assistant: gone from the areas registry and cleared from its devices and entities (`window.house.removeArea`) */
@@ -326,6 +329,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         await expect(root().locator(`#pane-${name}`)).toBeVisible();
       },
       setState: (id, patch) => page.evaluate(([id, patch]) => window.house.setState(id, patch), [id, patch] as const),
+      removeState: id => page.evaluate(id => window.house.removeState(id), id),
       register: (id, row) => page.evaluate(([id, row]) => window.house.register(id, row), [id, row] as const),
       setAreaName: (areaId, name) =>
         page.evaluate(([areaId, name]) => window.house.setAreaName(areaId, name), [areaId, name] as const),

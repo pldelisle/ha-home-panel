@@ -229,3 +229,32 @@
   font: var(--type-label-large);
   letter-spacing: var(--track-label-large);
 }
+/* one camera as an item of a page (`data-single` is set by the item, spec 40): the grid's cell is the picture, with the card's box, its title line and its padding gone, the label over the picture's foot as it is in the card */
+:host([data-single]) {
+  height: 100%;
+}
+:host([data-single]) .camcard,
+:host([data-single][glass]) .camcard {
+  height: 100%;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-radius: var(--shape-tile);
+}
+:host([data-single]) .top {
+  display: none;
+}
+:host([data-single]) .camgrid,
+:host([data-single][compact]) .camgrid {
+  display: block;
+  height: 100%;
+}
+:host([data-single]) .cam {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: var(--shape-tile);
+}
