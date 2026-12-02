@@ -14,7 +14,7 @@ import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {SheetRequestEvent} from '../ui/events.ts';
 import {ico} from '../ui/icons.ts';
-import {common} from '../ui/styles/index.ts';
+import {button, common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 import '../ui/device-tile.ts'; // defines <hp-device-tile>
 
@@ -25,6 +25,7 @@ export class ValveTiles extends LitElement {
 
   static override styles = [
     common,
+    button,
     unsafeCSS(forShadow(askCss)),
     unsafeCSS(forShadow(tilesCss)),
     unsafeCSS(forShadow(own)),
@@ -71,7 +72,7 @@ export class ValveTiles extends LitElement {
               ><button
                 slot="aside"
                 type="button"
-                class="details"
+                class="details btn-clear round"
                 aria-label=${t('devices.details', {name: valve.name})}
                 @click=${() => this.dispatchEvent(new SheetRequestEvent(VALVE_SHEET, {id: valve.id}))}
               >
