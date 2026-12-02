@@ -14,6 +14,7 @@ import {
 } from '../core/layout.ts';
 import type {FeatureDescriptor, FeatureEnv} from '../ui/feature.ts';
 import {itemKnown} from './items.ts';
+import {roomItemsOf} from './room-parts.ts';
 
 /** What a page shows for a class. */
 export interface PageLayout {
@@ -46,6 +47,18 @@ export function pageLayout(
 export function dashboardDefaults(feature: FeatureDescriptor, env: FeatureEnv, cls: LayoutClass): Item[] {
   const known = itemKnown(env, cls);
   return (feature.dashboard?.defaultLayout(cls) ?? []).flatMap(({key, size}) => {
+    const rules = known(key);
+    return rules ? [{key, size: rules.sizes.includes(size) ? size : rules.default}] : [];
+  });
+}
+
+/**
+ * The default items of a room view for a class: its subjects' items in the registry's order (`roomItemsOf`, ADR 0039), those the house has, as `dashboardDefaults` filters them: an item whose kind says the house has
+ * none is left out, and a size its kind does not allow becomes the kind's own. Asked with `env.room` set to `areaId`, the room the page shows.
+ */
+export function roomDefaults(env: FeatureEnv, areaId: string, cls: LayoutClass): Item[] {
+  const known = itemKnown(env, cls);
+  return roomItemsOf(env.features, env, areaId, cls).flatMap(({key, size}) => {
     const rules = known(key);
     return rules ? [{key, size: rules.sizes.includes(size) ? size : rules.default}] : [];
   });

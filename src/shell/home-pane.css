@@ -1,12 +1,13 @@
 /*
  * The Home pane's own rules (ADR 0032): <hp-home-pane> draws in light DOM, so these join the shell's root after the legacy sheet.
- * `<hp-dashboard-pane>` (dashboard-pane.ts) is drawn by the same rules: its grid is `.hdash` where Home's is `#hhome`. The host lays out nothing: the configuration card is an item of the `.pane-home` column (tabs.css), then comes `<hp-page-grid>` (#hhome), whose children are the items
+ * `<hp-dashboard-pane>` (dashboard-pane.ts) is drawn by the same rules: its grid is `.hdash` where Home's is `#hhome`, and so is a room view's page (`<hp-room-page>`, room-page.ts, slotted into the room pane). The host lays out nothing: the configuration card is an item of the `.pane-home` column (tabs.css), then comes `<hp-page-grid>` (#hhome), whose children are the items
  * of the item registry (items.ts): the weather card, Who's home, the smart stack, the six tiles, the Security card, the scenes row and the room cards, placed in equal
  * columns by their `data-size` (spec 40). A card whose height is its content's carries `data-fit`. Moved from tabs.css and phone.css by the Home move (#268); the tile's and
  * the weather card's own rules are in their `*.element.css`.
  */
 hp-home-pane,
-hp-dashboard-pane {
+hp-dashboard-pane,
+hp-room-page {
   display: contents;
 }
 /* the grid's gap is the status view's 16 px (the kit's default is 12); a dashboard pane's grid (`.hdash`, dashboard-pane.ts) is laid out the same */

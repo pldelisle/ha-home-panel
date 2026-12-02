@@ -79,6 +79,11 @@ export interface RoomPart {
   areas(env: FeatureEnv): readonly string[];
   /** Its tiles for one area; its element asks for the feature's own sheets as the pane does. */
   part(env: FeatureEnv, areaId: string): TemplateResult;
+  /**
+   * The items of this subject's tiles in one room (spec 40, C12), by key and default size, in the order the part draws them: the keys of this feature's `items` (`light:<key>`, `device:<entity_id>`), so that an admin
+   * arranges each tile. Absent means the part is one block, which the room's page places as a whole (`card:part.<key>`, the shell's own kind); the part is what draws it either way until a layout is saved.
+   */
+  items?(env: FeatureEnv, areaId: string, cls: LayoutClass): readonly LayoutItem[];
   /** Whether the room part shows; absent means it follows the tab's `available`. Devices draws its rooms before it has a tab (spec 31). */
   shown?(env: FeatureEnv): boolean;
   /** A short reading for the room's header ("21°", "45 %"), or null; Climate fills it, the Air ticket will. */

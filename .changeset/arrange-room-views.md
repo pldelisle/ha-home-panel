@@ -1,0 +1,5 @@
+---
+'ha-home-panel': minor
+---
+
+An admin can now arrange a room's page. Hold a finger on a room (or pick Edit this page in Settings) and the room's parts wobble: drag one, move it earlier or later from its menu, or take it off with its minus badge, and Add lists the room's own things first, under the room's name. The room's name, picture and readings stay where they are. Once a room is arranged it shows one page in your order, without the small headings; Reset this page brings the headings back. A room nobody has arranged looks as it always did.

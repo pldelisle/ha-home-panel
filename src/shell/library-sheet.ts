@@ -33,7 +33,8 @@ declare global {
 }
 
 /** The icon each group's rows wear. */
-const ICONS: Record<ItemGroup, IconName> = {
+const ICONS: Record<ItemGroup | 'room', IconName> = {
+  room: 'house',
   cards: 'grip',
   rooms: 'door',
   devices: 'bulb',
