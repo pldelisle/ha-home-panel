@@ -17,6 +17,7 @@ import type {PanelHass} from '../core/hass.ts';
 import {browserDefaults} from '../core/i18n/browser.ts';
 import {ENGLISH_TAG, panelLocale} from '../core/i18n/locale.ts';
 import {createSettings, type KeyValueStorage} from '../core/settings.ts';
+import {inNight, sleepMinutes} from '../core/sleep.ts';
 import {deviceDesign, type DeviceHint} from '../core/device-design.ts';
 import {createStatisticsCache, STATISTICS_TTL_MS} from '../core/statistics-cache.ts';
 import type {ForecastEntry, PanelSystemData} from '../core/ha.ts';
@@ -377,10 +378,14 @@ export class HomePanel extends LitElement {
   // where a finger went down on a button of the dock, and whether the press that just ended moved far enough to be a drag
   private dockDownAt: {x: number; y: number} | undefined;
   private dockMoved = false;
-  // Five minutes without a touch and a tablet shows the clock; a phone never does by itself. The listeners are the
-  // controller's, on this root and the window, from connection to disconnection.
+  // This screen's Sleep after without a touch (five minutes by default) and a tablet shows the clock; a phone never does by itself.
+  // The listeners are the controller's, on this root and the window, from connection to disconnection.
   private readonly idle = new IdleTimer(this, {
-    delayMs: 5 * 60_000,
+    delayMinutes: () => sleepMinutes(this.settings.get().sleepAfter),
+    night: () => {
+      const {nightFrom, nightTo} = this.settings.get();
+      return inNight(nightFrom, nightTo, Date.now(), this.hass?.config.time_zone ?? 'UTC');
+    },
     wakeMs: 400,
     compact: () => this.phone.matches,
     ready: () => this.hass !== undefined,
@@ -428,6 +433,8 @@ export class HomePanel extends LitElement {
   // what the frame was last drawn for: the store's config generation and the language; a change after the first draw starts it over
   private drawnFor: string | undefined;
   private settingsOff: (() => void) | undefined;
+  // This screen's Sleep after as last seen, so the idle timer runs again with a new delay
+  private sleepAfterOff: (() => void) | undefined;
   private editOff: (() => void) | undefined;
   // the view whose page edit mode was entered on (a section's key, a room's `room:<area_id>` or a custom page's `page:<id>`): leaving it, for another view, ends edit mode
   private editedView: string | null = null;
@@ -2245,6 +2252,14 @@ export class HomePanel extends LitElement {
     // Escape tries the popups in the order they registered: the Status checks close first, then the settings
     this.statusOff?.();
     this.statusOff = this.sheets.registerPopup({isOpen: () => this.statusOpen, close: () => this.closeStatus()});
+    this.sleepAfterOff?.();
+    let sleepAfter = this.settings.get().sleepAfter;
+    this.sleepAfterOff = this.settings.subscribe(() => {
+      const next = this.settings.get().sleepAfter;
+      if (next === sleepAfter) return;
+      sleepAfter = next;
+      this.idle.delayChanged();
+    });
     this.settingsOff?.();
     this.settingsOff = this.sheets.registerPopup({
       isOpen: () => this.settingsOpen,
@@ -2383,6 +2398,8 @@ export class HomePanel extends LitElement {
     this.availabilityOff = undefined;
     this.settingsOff?.();
     this.settingsOff = undefined;
+    this.sleepAfterOff?.();
+    this.sleepAfterOff = undefined;
     this.editOff?.();
     this.editOff = undefined;
     // a panel put back on the page starts with no sheet open: the edit state went with its controller

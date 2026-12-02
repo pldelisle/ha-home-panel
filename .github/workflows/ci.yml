@@ -46,6 +46,54 @@ jobs:
           path: |
             test-results/
             playwright-report/
+  # The Home Assistant integration (ADR 0053), in Python and apart from the Node jobs: ruff check, ruff format --check
+  # and pytest with Home Assistant's custom-component test plugin, pinned in requirements-test.txt. Its steps run only
+  # when the integration, its tests or its Python settings changed (the same git diff and grep as changeset.yml);
+  # otherwise the job passes without installing anything, so it can be a required check.
+  integration:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    env:
+      PYTHON_PATHS: '^(custom_components/|test/home_panel/|pyproject\.toml$|requirements-test\.txt$)'
+      BEFORE: ${{ github.event.before }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git fetch --no-tags origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
+            range="origin/${GITHUB_BASE_REF}...HEAD"
+          else
+            range="${BEFORE}..HEAD"
+          fi
+          # a push with no usable previous commit (a new branch, a force push) checks everything
+          if git diff --name-only --no-renames "$range" > "$RUNNER_TEMP/changed-files.txt" 2>/dev/null; then
+            if grep -Eq "$PYTHON_PATHS" "$RUNNER_TEMP/changed-files.txt"; then
+              echo "python=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "The integration did not change, so its checks are skipped."
+            fi
+          else
+            echo "python=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changed.outputs.python == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: requirements-test.txt
+      - if: steps.changed.outputs.python == 'true'
+        run: pip install -r requirements-test.txt
+      - if: steps.changed.outputs.python == 'true'
+        run: ruff check
+      - if: steps.changed.outputs.python == 'true'
+        run: ruff format --check
+      - if: steps.changed.outputs.python == 'true'
+        run: pytest
   visual:
     needs: lint
     runs-on: ubuntu-24.04-arm

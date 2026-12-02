@@ -204,6 +204,48 @@ describe('system data', () => {
   });
 });
 
+describe('user data (spec 41)', () => {
+  test("gets the person's value under the key, from the fake's memory", async () => {
+    const {hass, api} = setup();
+    hass.userData.home_panel = {look: {theme: 'dark'}};
+    expect(await api.getUserData('home_panel')).toEqual({look: {theme: 'dark'}});
+    expect(hass.calls.ws).toEqual([{type: 'frontend/get_user_data', key: 'home_panel'}]);
+  });
+
+  test('is null when nothing is set, or when there is no reply', async () => {
+    const {hass, api} = setup();
+    expect(await api.getUserData('home_panel')).toBeNull();
+    hass.replies.set('frontend/get_user_data', () => null);
+    expect(await api.getUserData('home_panel')).toBeNull();
+  });
+
+  test('sets the value under the key, and a read then has it', async () => {
+    const {hass, api} = setup();
+    await api.setUserData('home_panel', {look: {text: 'large'}});
+    expect(hass.calls.ws).toEqual([
+      {type: 'frontend/set_user_data', key: 'home_panel', value: {look: {text: 'large'}}},
+    ]);
+    expect(hass.userData).toEqual({home_panel: {look: {text: 'large'}}});
+    expect(await api.getUserData('home_panel')).toEqual({look: {text: 'large'}});
+  });
+
+  test('a read that opts out of the staleness check resolves although the config changed meanwhile', async () => {
+    const ctx = setup();
+    let release = () => {};
+    ctx.hass.replies.set(
+      'frontend/get_user_data',
+      () =>
+        new Promise(resolve => {
+          release = () => resolve({value: {look: {theme: 'light'}}});
+        }),
+    );
+    const asked = ctx.api.getUserData('home_panel', {stale: false});
+    ctx.store.setPanelConfig({people: ['x']});
+    release();
+    await expect(asked).resolves.toEqual({look: {theme: 'light'}});
+  });
+});
+
 describe('automation traces', () => {
   const summary = {
     item_id: 'a1',
@@ -760,6 +802,7 @@ describe('stale replies', () => {
       'frontend/get_system_data',
       (api: ReturnType<typeof setup>['api']) => api.getSystemData('home_panel'),
     ],
+    ['getUserData', 'frontend/get_user_data', (api: ReturnType<typeof setup>['api']) => api.getUserData('home_panel')],
     ['traceList', 'trace/list', (api: ReturnType<typeof setup>['api']) => api.traceList('automation')],
     ['traceGet', 'trace/get', (api: ReturnType<typeof setup>['api']) => api.traceGet('automation', 'a', 'b')],
     [
@@ -811,6 +854,14 @@ describe('stale replies', () => {
     await expect(saved).resolves.toBeUndefined();
   });
 
+  test('setUserData is a save: it resolves although the config changed meanwhile', async () => {
+    const {api, store, release} = held('frontend/set_user_data', null);
+    const saved = api.setUserData('home_panel', {look: {theme: 'dark'}});
+    store.setPanelConfig({people: ['x']});
+    release();
+    await expect(saved).resolves.toBeUndefined();
+  });
+
   test('runService resolves although the config changed meanwhile', async () => {
     const ctx = setup();
     let release = () => {};
@@ -848,6 +899,7 @@ describe('before Home Assistant has handed over a hass', () => {
     const api = createApi(createStore({defaultTimeZone: 'UTC', resolve: resolveConfig}));
     await expect(api.traceList('automation')).rejects.toThrow('not connected');
     await expect(api.setSystemData('home_panel', {})).rejects.toThrow('not connected');
+    await expect(api.setUserData('home_panel', {})).rejects.toThrow('not connected');
     await expect(api.runService('light', 'turn_on')).rejects.toThrow('not connected');
     await expect(api.subscribeForecast('weather.home', 'daily', vi.fn())).rejects.toThrow('not connected');
     await expect(api.calendarEvents('calendar.family', START, END)).rejects.toThrow('not connected');
