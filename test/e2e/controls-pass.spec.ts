@@ -30,6 +30,7 @@ const SURFACES: Surface[] = [
     name: 'the Media tab',
     open: async h => {
       await h.tab('media');
+      await expect(h.root().locator('#pane-media hp-slider [role="slider"]')).toBeVisible();
     },
     scope: h => h.root().locator('#pane-media'),
     sliders: [{name: 'Living room volume', text: /^\d+\s?%$/}],
@@ -81,6 +82,7 @@ const SURFACES: Surface[] = [
     name: 'the light sheet',
     open: async h => {
       await openOfficeSheet(h);
+      await expect(h.root().locator('#lsheet [role="slider"]').first()).toBeVisible();
     },
     scope: h => h.root().locator('#sh-light'),
   },
@@ -132,42 +134,64 @@ SURFACES.push(THERMOSTAT_SHEET, {
 /** the elements of a subtree, the shadow roots inside it included, that a keyboard can stop on */
 const STOPS = `button, [role="slider"], [role="switch"], [role="radio"], [role="tab"], a[href], select, input, textarea, [tabindex]`;
 
+/** more Tabs than any surface has stops: a walk that has not left the surface by then has gone round */
+const MAX_TABS = 150;
+
+/** what a keyboard can stop on in the surface now: drawn, not disabled, not out of the Tab order (a roving group has one stop) */
+const stopsOf = (scope: Locator) =>
+  scope.evaluate((root, stops) => {
+    const out: string[] = [];
+    // two stops can carry one name (the light sheet has two "Auto colour" switches), so each element has its own number
+    const ID = Symbol.for('controls-pass-id');
+    const describe = (el: Element) => {
+      const w = window as unknown as {__stops?: number};
+      const e = el as unknown as {[k: symbol]: number};
+      e[ID] ??= w.__stops = (w.__stops ?? 0) + 1;
+      return `${el.localName}${el.getAttribute('role') ? `[${el.getAttribute('role')}]` : ''} "${el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 24) ?? ''}" #${e[ID]}`;
+    };
+    const walk = (node: ParentNode) => {
+      for (const el of node.querySelectorAll('*')) {
+        if (el.shadowRoot) walk(el.shadowRoot);
+        if (!el.matches(stops)) continue;
+        const he = el as HTMLElement;
+        const r = he.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        if (he.matches('[disabled], [aria-disabled="true"], [tabindex="-1"], [inert], [inert] *')) continue;
+        if (getComputedStyle(he).visibility === 'hidden') continue;
+        if (he.closest('[inert]') || he.closest('[hidden]')) continue;
+        out.push(describe(el));
+      }
+    };
+    if (root.shadowRoot) walk(root.shadowRoot);
+    walk(root);
+    return out;
+  }, STOPS);
+
+/** waits until the surface has drawn: its stops are there and the same on two reads in a row (no fixed wait, so a slow runner only waits longer) */
+const settled = async (scope: Locator) => {
+  let last = '';
+  await expect
+    .poll(
+      async () => {
+        const now = JSON.stringify(await stopsOf(scope));
+        const same = now === last && now !== '[]';
+        last = now;
+        return same;
+      },
+      {message: 'the surface settles', intervals: [100, 250, 500]},
+    )
+    .toBe(true);
+};
+
 test.describe('keyboard', () => {
   test.beforeEach(() => tabletOnly());
 
   for (const surface of SURFACES)
     test(`${surface.name}: Tab reaches every control, each wears a focus ring`, async ({house}) => {
       await surface.open(house);
-      await house.page.waitForTimeout(500);
       const scope = surface.scope(house);
-      // what a keyboard can stop on in the surface now: drawn, not disabled, not out of the Tab order (a roving group has one stop)
-      const expected = await scope.evaluate((root, stops) => {
-        const out: string[] = [];
-        // two stops can carry one name (the light sheet has two "Auto colour" switches), so each element has its own number
-        const ID = Symbol.for('controls-pass-id');
-        const describe = (el: Element) => {
-          const w = window as unknown as {__stops?: number};
-          const e = el as unknown as {[k: symbol]: number};
-          e[ID] ??= w.__stops = (w.__stops ?? 0) + 1;
-          return `${el.localName}${el.getAttribute('role') ? `[${el.getAttribute('role')}]` : ''} "${el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 24) ?? ''}" #${e[ID]}`;
-        };
-        const walk = (node: ParentNode) => {
-          for (const el of node.querySelectorAll('*')) {
-            if (el.shadowRoot) walk(el.shadowRoot);
-            if (!el.matches(stops)) continue;
-            const he = el as HTMLElement;
-            const r = he.getBoundingClientRect();
-            if (r.width === 0 || r.height === 0) continue;
-            if (he.matches('[disabled], [aria-disabled="true"], [tabindex="-1"], [inert], [inert] *')) continue;
-            if (getComputedStyle(he).visibility === 'hidden') continue;
-            if (he.closest('[inert]') || he.closest('[hidden]')) continue;
-            out.push(describe(el));
-          }
-        };
-        if (root.shadowRoot) walk(root.shadowRoot);
-        walk(root);
-        return out;
-      }, STOPS);
+      await settled(scope);
+      const expected = await stopsOf(scope);
       expect(expected.length, 'the surface has controls').toBeGreaterThan(0);
 
       // the first stop of the surface takes the focus (as the surface does when it opens), then Tab goes on until the focus leaves the surface or comes round again
@@ -213,14 +237,14 @@ test.describe('keyboard', () => {
           return {inside, label, outlined, focusedShadow: cs.boxShadow};
         });
       // back to the start: Shift+Tab until the focus is out of the surface, so the Tabs that follow meet the stops in the order a person does (and draw their ring: a script's focus draws none)
-      for (let back = 0; back < 80; back++) {
+      for (let back = 0; back < MAX_TABS; back++) {
         const here = await stopNow();
         if (!here || !here.inside) break;
         await house.page.keyboard.press('Shift+Tab');
       }
       const reached: string[] = [];
       const ringless: string[] = [];
-      for (let i = 0; i < 80; i++) {
+      for (let i = 0; i < MAX_TABS; i++) {
         await house.page.keyboard.press('Tab');
         const stop = await stopNow();
         if (!stop || !stop.inside) {
@@ -265,8 +289,8 @@ test.describe('screen reader', () => {
     test(`${surface.name}: every <hp-slider> has a name and a value text`, async ({house}) => {
       await surface.open(house);
       const knobs = surface.scope(house).locator('hp-slider [role="slider"]');
-      const count = await knobs.count();
-      expect(count, 'sliders in the surface').toBe(surface.sliders!.length);
+      const count = surface.sliders!.length;
+      await expect(knobs, 'sliders in the surface').toHaveCount(count);
       for (let i = 0; i < count; i++) {
         const knob = knobs.nth(i);
         const want = surface.sliders![i];
@@ -311,8 +335,10 @@ test.describe('screen reader', () => {
   test('the light sheet’s two pills are sliders with a name and a value text', async ({house}) => {
     await openOfficeSheet(house);
     const pills = house.root().locator('#lsheet .lpill [role="slider"], #lsheet [role="slider"][data-lp]');
+    await expect
+      .poll(() => pills.count(), {message: 'the brightness and the colour temperature pills'})
+      .toBeGreaterThanOrEqual(2);
     const count = await pills.count();
-    expect(count, 'the brightness and the colour temperature pills').toBeGreaterThanOrEqual(2);
     for (let i = 0; i < count; i++) {
       await expect(pills.nth(i)).not.toHaveAccessibleName('');
       await expect(pills.nth(i)).toHaveAttribute('aria-valuetext', /./);
@@ -387,9 +413,9 @@ test.describe('Reduce Motion', () => {
       const reduces = await house.page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
       expect(reduces, 'the run asks for Reduce Motion').toBe(true);
       await surface.open(house);
-      await house.page.waitForTimeout(500);
-      // touch the controls the way a hand does, so a press, a hover and a flip are in the state they animate from
       const scope = surface.scope(house);
+      await settled(scope);
+      // touch the controls the way a hand does, so a press, a hover and a flip are in the state they animate from
       const switches = scope.getByRole('switch');
       if (await switches.count()) await switches.first().focus();
       const slider = scope.getByRole('slider').first();

@@ -209,7 +209,7 @@
   --press-scale-cell: 0.97;
   --press-scale-tile: 0.97;
   --press-scale-icon: 0.86;
-  /* what floats above the content, lowest first: Material's switch handle, a menu, a confirmation (the toast) and what sits over everything */
+  /* what floats above the content, lowest first: Material's switch handle and sheet and the now marker on the Lights tab's Adaptive Lighting strip, a menu, a confirmation (the toast) and what sits over everything */
   --elevation-1: 0 1px 3px rgba(0, 0, 0, 0.25);
   --elevation-2: 0 6px 18px -8px rgba(0, 0, 0, 0.35);
   --elevation-3: 0 10px 30px -10px rgba(0, 0, 0, 0.4);
@@ -218,8 +218,6 @@
   --elevation-popup: 0 20px 50px -20px rgba(0, 0, 0, 0.45);
   --elevation-lifted: 0 18px 40px -12px rgba(0, 0, 0, 0.35);
   --elevation-drag: 0 10px 30px -10px rgba(0, 0, 0, 0.45);
-  --elevation-thumb: 0 1px 4px rgb(0 0 0 / 0.35);
-  --elevation-thumb-soft: 0 1px 4px rgba(0, 0, 0, 0.3);
   --elevation-thumb-lg: 0 2px 8px rgba(0, 0, 0, 0.35);
   /* the ring a keyboard focus draws */
   --focus-color: var(--c-home);
@@ -568,8 +566,6 @@
   --elevation-popup: var(--elevation-2);
   --elevation-lifted: var(--elevation-1);
   --elevation-drag: var(--elevation-1);
-  --elevation-thumb: var(--elevation-1);
-  --elevation-thumb-soft: var(--elevation-1);
   --elevation-thumb-lg: var(--elevation-1);
   /* the state layer: the content colour over a control at these opacities (common.css) */
   --state-hover: 0.08;
