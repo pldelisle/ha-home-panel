@@ -18,7 +18,7 @@ import {
   WATER_HEATER_SHEET,
 } from './sheets.ts';
 import {deviceKind} from './device-kind.ts';
-import {devicesAreas, devicesHomeless, devicesPageItems, devicesRoomItems} from './inputs.ts';
+import {devicesAreas, devicesHomeless, devicesPageItems, devicesPaneIds, devicesRoomItems} from './inputs.ts';
 import {sensorKind} from './sensor-kind.ts';
 import './devices-pane.ts'; // defines <hp-devices-pane>
 import './devices-home.ts'; // defines <hp-devices-home>, which Home's pane places
@@ -49,7 +49,7 @@ export const devicesFeature: FeatureDescriptor = {
     BATTERY_SHEET,
   ],
   // the pane is arranged under its header (spec 40, C12): every counted device by room and kind until an admin saves a layout under `layouts.devices`
-  arranged: {defaults: ({store}) => devicesPageItems(store)},
+  arranged: {defaults: ({store}) => devicesPageItems(store), ids: devicesPaneIds},
   pane: (env, page) =>
     html`<hp-devices-pane
       .coverId=${env.sheetOpen(COVER_SHEET) ? entityIdOf(env.sheetDetail(COVER_SHEET)) : undefined}

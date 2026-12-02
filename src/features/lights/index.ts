@@ -7,7 +7,7 @@
 // Must not: draw or hold state, import another feature, or read an entity itself.
 import {html} from 'lit';
 import {lightKind} from './light-kind.ts';
-import {lightRoomItems} from './inputs.ts';
+import {lightRoomItems, lightRoomUnits} from './inputs.ts';
 import {lightRoomAreas} from './model.ts';
 import {lightsCapsule} from './room-capsule.ts';
 import {ROOM_SHEET, roomKeyOf} from './sheets.ts';
@@ -39,7 +39,8 @@ export const lightsFeature: FeatureDescriptor = {
       return hass ? lightRoomAreas(lightAreas(hass.states, registriesOf(hass), store.names, store.config)) : [];
     },
     // a tile of the room is a `light:` item of the room's page, so that the lamp used most can come first (spec 40, C12)
-    items: ({store}, areaId) => lightRoomItems(store, areaId),
+    items: ({store, systemData}, areaId, cls) => lightRoomItems(store, areaId, systemData, cls),
+    units: ({store, systemData}, areaId, cls) => lightRoomUnits(store, areaId, systemData, cls),
     part: (_env, areaId) => html`<hp-lights-room .areaId=${areaId}></hp-lights-room>`,
     // the room cards' capsules: how many of each area's lights are on, the Lights tab's tiles read once for all the cards
     capsules: ({store}, areaIds) => {

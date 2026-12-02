@@ -4,6 +4,7 @@
 // Lives in the kit so a feature can type its descriptor without importing the shell (ADR 0017); the registry is the shell's.
 // Must not: hold state, import a feature or the shell's elements, or draw: `pane` only returns a template.
 import type {TemplateResult} from 'lit';
+import type {PanelSystemData} from '../core/ha.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
 import type {Item as LayoutItem, KindRules, LayoutClass, Size} from '../core/layout.ts';
 import type {PanelStore} from '../core/store.ts';
@@ -31,6 +32,11 @@ export interface FeatureEnv {
   readonly features: readonly FeatureDescriptor[];
   /** Edit mode is on (spec 40): the page, if it is arrangeable, takes no taps of its own and lets its items be dragged. Absent for a panel that has no edit mode. */
   readonly editing?: boolean;
+  /**
+   * The house's system data as the page that draws the descriptor's items has read it (null: it has none): what a subject needs to list its items in the order the house arranged elsewhere, as Lights lists a room's
+   * tiles in the order of the Lights page. Absent where no page has read it.
+   */
+  readonly systemData?: PanelSystemData | null;
 }
 
 /** What every item's template is given by the page that draws it: its shape, whether it is on screen and what a card says upward (a card with nothing to show hides its item). */
@@ -88,6 +94,11 @@ export interface RoomPart {
    * arranges each tile. Absent means the part is one block, which the room's page places as a whole (`card:part.<key>`, the shell's own kind); the part is what draws it either way until a layout is saved.
    */
   items?(env: FeatureEnv, areaId: string, cls: LayoutClass): readonly LayoutItem[];
+  /**
+   * The items of `items` that are one unit in this room, each as its keys, the first's first (a linked pair of Lights, which the Lights page moves, sizes and removes as one block): the room's page draws a unit
+   * as one wide block, and moves, removes and names it whole. Absent means every item stands alone.
+   */
+  units?(env: FeatureEnv, areaId: string, cls: LayoutClass): readonly (readonly string[])[];
   /** Whether the room part shows; absent means it follows the tab's `available`. Devices draws its rooms before it has a tab (spec 31). */
   shown?(env: FeatureEnv): boolean;
   /** A short reading for the room's header ("21°", "45 %"), or null; Climate fills it, the Air ticket will. */
@@ -146,6 +157,8 @@ export interface Dashboard {
 export interface Arranged {
   /** The items the page shows with nothing saved, in order, for a class: the keys of this feature's `items` (or the shell's). An item the house does not have is left out by the kind's `known`. */
   defaults(env: FeatureEnv, cls: LayoutClass): readonly LayoutItem[];
+  /** The entity ids the page's own draw depends on (the set of devices it lists), so that it is told of nothing else (ADR 0012). Absent means every change. */
+  ids?(store: PanelStore): readonly string[];
 }
 
 export interface FeatureDescriptor {

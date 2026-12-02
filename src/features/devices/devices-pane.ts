@@ -5,8 +5,8 @@
 // Paused with `active`, as Security's pane is: a hidden pane listens to no entity and draws nothing but an open sheet.
 // Must not: read an entity but through the device layer, word a tile (the kinds' models do), or open or close a sheet itself.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
-import {devicesCounted, devicesPaneIds, houseDevices} from './inputs.ts';
-import {overview, type OverviewGroup} from '../../devices/overview.ts';
+import {devicesCounted, devicesOverview, devicesPaneIds, houseDevices} from './inputs.ts';
+import type {OverviewGroup} from '../../devices/overview.ts';
 import type {PageLayoutEvent, PageLayoutState} from '../../ui/edit-events.ts';
 import type {DeviceReads} from '../../devices/reads.ts';
 import {renderKind} from './kind-tiles.ts';
@@ -71,7 +71,7 @@ export class DevicesPane extends LitElement {
   static override styles = [common, unsafeCSS(forShadow(paneOwn))];
 
   private readonly storeController = new StoreController(this, {ids: store => devicesPaneIds(store)});
-  private groups: OverviewGroup[] = [];
+  private groups: readonly OverviewGroup[] = [];
   private total = 0;
   private read: DeviceReads | undefined;
 
@@ -102,11 +102,9 @@ export class DevicesPane extends LitElement {
       else this.storeController.pause();
     }
     const {store} = this.storeController;
-    const {hass, names, t, language} = store;
-    if (!this.active || !hass) return;
-    const counted = devicesCounted(store);
-    this.total = counted.length;
-    this.groups = overview(counted, id => names.name(id), t('devices.noRoom'), new Intl.Collator(language).compare);
+    if (!this.active || !store.hass) return;
+    this.total = devicesCounted(store).length;
+    this.groups = devicesOverview(store);
     this.read = houseDevices(store);
   }
 

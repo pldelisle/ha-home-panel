@@ -3,6 +3,7 @@
 // `arranged` on its descriptor; the shell asks, a feature never imports the shell (ADR 0017).
 // Must not: draw the pane's header, know a subject (the descriptor does), read an entity, or word anything the catalog does not.
 import type {Item, LayoutClass, PageId} from '../core/layout.ts';
+import type {PanelStore} from '../core/store.ts';
 import type {FeatureDescriptor, FeatureEnv} from '../ui/feature.ts';
 import {BodyPage} from './body-page.ts';
 import {arrangedDefaults} from './page-layout.ts';
@@ -19,16 +20,27 @@ export class SubjectPage extends BodyPage {
     this.feature = undefined;
   }
 
+  // the page is the subject's: it has none until it is given its descriptor, and draws nothing meanwhile
+  protected override get ready(): boolean {
+    return this.feature !== undefined;
+  }
+
   protected get page(): PageId {
     // the descriptor's key is the page's key (`lights` and `devices` are pages of their own)
-    return this.feature?.key ?? 'home';
+    if (!this.feature) throw new Error('A subject page has no page until it is given its subject');
+    return this.feature.key;
   }
 
   protected get gridId(): string {
     return `hsubject-${this.feature?.key ?? ''}`;
   }
 
-  protected defaults(env: FeatureEnv, cls: LayoutClass): Item[] {
+  // what the subject says its default items depend on, else every change (ADR 0012): the Devices page lists the counted devices, so a state change that touches none of them does not draw it again
+  protected override storeIds(store: PanelStore): readonly string[] | '*' {
+    return this.feature?.arranged?.ids?.(store) ?? '*';
+  }
+
+  protected compose(env: FeatureEnv, cls: LayoutClass): Item[] {
     return this.feature ? arrangedDefaults(this.feature, env, cls) : [];
   }
 }

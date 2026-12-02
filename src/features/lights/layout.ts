@@ -3,7 +3,7 @@
 // `pairsBeside` is `applyLinks`' rule (`order.ts`) for a list of items, since the layout may have put a pair's second tile anywhere. Spec 40, "The layout model", "What is saved, and the migration".
 // Must not: touch the DOM or a global, read an entity, word anything, mutate its arguments, or know which tiles are on screen (the page filters what it draws).
 import type {PanelSystemData} from '../../core/ha.ts';
-import {resetPlan} from '../../core/arrange.ts';
+import {resetPlan, unitsBeside} from '../../core/arrange.ts';
 import {columnsFor, resolveLayout, type Item, type KindRules, type LayoutClass} from '../../core/layout.ts';
 import {lightsLayout} from '../../core/system-data.ts';
 
@@ -36,18 +36,8 @@ export const lightsKnown = (tiles: readonly PlacedTile[]): ((key: string) => Kin
 export const lightUnits = (tiles: readonly PlacedTile[]): string[][] =>
   tiles.flatMap(tile => (tile.link?.first ? [[lightKey(tile.key), lightKey(tile.link.other)]] : []));
 
-/** The items with each pair's second item moved right after its first; a pair with a tile off the list is left alone. */
-export function pairsBeside(items: readonly Item[], units: readonly (readonly string[])[]): Item[] {
-  const out = [...items];
-  for (const [first, second] of units) {
-    const b = out.findIndex(item => item.key === second);
-    if (b < 0 || !out.some(item => item.key === first)) continue;
-    // the partner leaves first and the place is found after, as `applyLinks` does: removing it from before the first moves the first up
-    const [partner] = out.splice(b, 1);
-    out.splice(out.findIndex(item => item.key === first) + 1, 0, partner);
-  }
-  return out;
-}
+/** The items with each pair's second item moved right after its first; a pair with a tile off the list is left alone (`unitsBeside`, the core's rule for any unit). */
+export const pairsBeside = unitsBeside;
 
 /** What the Lights page shows, and what an edit starts from. */
 export interface LightsPage {

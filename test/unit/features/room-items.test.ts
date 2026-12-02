@@ -3,12 +3,19 @@
 import {describe, expect, test} from 'vitest';
 import {devicesFeature} from '../../../src/features/devices/index.ts';
 import {lightsFeature} from '../../../src/features/lights/index.ts';
-import {FULL_CFG, PINS_CFG} from '../../e2e/houses.ts';
+import {FULL_CFG, LINK_CFG, PINS_CFG} from '../../e2e/houses.ts';
 import type {FeatureEnv} from '../../../src/ui/feature.ts';
 import {fullHouse, storeOf} from './media/support.ts';
 
-const envOf = (cfg: object) =>
-  ({store: storeOf(fullHouse, cfg), rooms: [], roomCards: true, room: null, features: []}) as unknown as FeatureEnv;
+const envOf = (cfg: object, systemData?: object) =>
+  ({
+    store: storeOf(fullHouse, cfg),
+    rooms: [],
+    roomCards: true,
+    room: null,
+    features: [],
+    systemData,
+  }) as unknown as FeatureEnv;
 const keys = (items: readonly {key: string}[] | undefined) => items?.map(item => item.key);
 
 describe('the Lights part of a room', () => {
@@ -16,6 +23,48 @@ describe('the Lights part of a room', () => {
     const env = envOf(FULL_CFG);
     expect(lightsFeature.room!.items!(env, 'office', 'tablet')).toEqual([{key: 'light:office', size: 's'}]);
     expect(lightsFeature.room!.items!(env, 'garage', 'tablet')).toEqual([]);
+  });
+});
+
+describe('the lights of a room that a house links or arranges', () => {
+  // the kitchen's two groups are split into a tile each; the office is linked to the living room, which is another room
+  const ids = (env: FeatureEnv, area: string) => keys(lightsFeature.room!.items!(env, area, 'tablet'));
+  const units = (env: FeatureEnv, area: string) => lightsFeature.room!.units!(env, area, 'tablet');
+
+  test('a linked pair is listed side by side and is one unit of the room', () => {
+    const env = envOf(LINK_CFG);
+    expect(ids(env, 'kitchen')).toEqual(['light:light.kitchen_island', 'light:light.kitchen_sink']);
+    expect(units(env, 'kitchen')).toEqual([['light:light.kitchen_island', 'light:light.kitchen_sink']]);
+  });
+
+  test('a pair whose other tile sits in another room is no unit of this one, and its tile stands alone', () => {
+    const env = envOf(LINK_CFG);
+    expect(ids(env, 'office')).toEqual(['light:office']);
+    expect(units(env, 'office')).toEqual([]);
+  });
+
+  test('the tiles follow the order the Lights page saved for the class', () => {
+    const unlinked = {...LINK_CFG, light_links: []};
+    const saved = {
+      layouts: {
+        lights: {
+          tablet: {
+            items: [
+              {key: 'light:light.kitchen_sink', size: 's'},
+              {key: 'light:light.kitchen_island', size: 's'},
+            ],
+            hidden: [],
+          },
+        },
+      },
+    };
+    expect(ids(envOf(unlinked), 'kitchen')).toEqual(['light:light.kitchen_island', 'light:light.kitchen_sink']);
+    expect(ids(envOf(unlinked, saved), 'kitchen')).toEqual(['light:light.kitchen_sink', 'light:light.kitchen_island']);
+    // another class has its own layout: the tablet's is not the phone's
+    expect(keys(lightsFeature.room!.items!(envOf(unlinked, saved), 'kitchen', 'phone'))).toEqual([
+      'light:light.kitchen_island',
+      'light:light.kitchen_sink',
+    ]);
   });
 });
 

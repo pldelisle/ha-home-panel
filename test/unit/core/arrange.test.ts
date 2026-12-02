@@ -1,6 +1,6 @@
 // What a drop on Home asks of the layout (src/core/arrange.ts): which item moved and before which, and the layout the drop saves. Orders are literals.
 import {describe, expect, test} from 'vitest';
-import {movedItem, removedLayout, reorderedLayout, resetPlan} from '../../../src/core/arrange.ts';
+import {movedItem, removedLayout, reorderedLayout, resetPlan, unitsBeside} from '../../../src/core/arrange.ts';
 import {keepingSaved, materialise, resolveLayout} from '../../../src/core/layout.ts';
 import type {SavedLayout} from '../../../src/core/layout.ts';
 
@@ -223,5 +223,20 @@ describe('resetPlan', () => {
 
   test('a wide screen showing the tablet’s layout shadows it with one of its own, and leaves the tablet’s', () => {
     expect(resetPlan({tablet: some}, 'wide')).toBe('shadow');
+  });
+});
+
+describe('unitsBeside', () => {
+  const items = (...keys: string[]) => keys.map(key => ({key, size: 's' as const}));
+  const keys = (list: readonly {key: string}[]) => list.map(item => item.key);
+
+  test('the other items of a unit are pulled right after its first, in the unit’s order', () => {
+    expect(keys(unitsBeside(items('c', 'x', 'a', 'y', 'b'), [['a', 'b', 'c']]))).toEqual(['x', 'a', 'b', 'c', 'y']);
+  });
+
+  test('a unit with an item off the list is left as it is, and so is a list with no unit', () => {
+    expect(keys(unitsBeside(items('b', 'x', 'a'), [['a', 'b', 'z']]))).toEqual(['b', 'x', 'a']);
+    expect(keys(unitsBeside(items('b', 'x', 'a'), [['q', 'b']]))).toEqual(['b', 'x', 'a']);
+    expect(keys(unitsBeside(items('b', 'x', 'a'), []))).toEqual(['b', 'x', 'a']);
   });
 });

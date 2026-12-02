@@ -11,6 +11,7 @@ import {
   partSubject,
   roomItemKeys,
   roomItemsOf,
+  roomUnitsOf,
 } from '../../../src/shell/room-parts.ts';
 import type {LibraryGroup} from '../../../src/shell/library.ts';
 import type {FeatureDescriptor, FeatureEnv} from '../../../src/ui/feature.ts';
@@ -38,6 +39,9 @@ const lights = subject('lights', ['office', 'kitchen'], id => [
   {key: `light:${id}`, size: 's'},
   {key: `light:${id}.lamp`, size: 'w'},
 ]);
+// the kitchen's two lights are one unit; the office's are two that stand alone
+(lights.room as {units?: unknown}).units = (_env: FeatureEnv, id: string) =>
+  id === 'kitchen' ? [['light:kitchen', 'light:kitchen.lamp']] : [];
 const climate = subject('climate', ['office']);
 const air = subject('air', ['kitchen']);
 const devices = subject('devices', ['office'], () => [{key: 'device:fan.office', size: 's'}]);
@@ -149,5 +153,18 @@ describe("the library of a room's page", () => {
     const before = JSON.stringify(groups);
     leadWithRoom(groups, ['card:part.climate'], 'Office');
     expect(JSON.stringify(groups)).toBe(before);
+  });
+});
+
+describe('the units of a room', () => {
+  test('are what its subjects say are one block, each as its keys, in registry order', () => {
+    expect(roomUnitsOf([home, lights, climate, devices], env, 'kitchen', 'tablet')).toEqual([
+      ['light:kitchen', 'light:kitchen.lamp'],
+    ]);
+  });
+
+  test('are none for a room whose subjects list none, and for a subject that has no units at all', () => {
+    expect(roomUnitsOf([home, lights, climate, devices], env, 'office', 'tablet')).toEqual([]);
+    expect(roomUnitsOf([home, climate, air], env, 'kitchen', 'tablet')).toEqual([]);
   });
 });

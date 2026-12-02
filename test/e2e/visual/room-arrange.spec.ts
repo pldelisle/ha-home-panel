@@ -7,7 +7,7 @@ import {openRoom} from '../rooms-nav';
 
 test.beforeEach(({house}) => fontsLoaded(house));
 
-// the Office's blocks with the Security one first and Climate taken off, at the full row they have
+// the Office with the Security block first, its light after it and Climate taken off
 const SAVED = (cls: 'tablet' | 'phone') => ({
   home_panel: {
     layouts: {
@@ -15,7 +15,7 @@ const SAVED = (cls: 'tablet' | 'phone') => ({
         [cls]: {
           items: [
             {key: 'card:part.cams', size: 'row'},
-            {key: 'card:part.lights', size: 'row'},
+            {key: 'light:office', size: 's'},
           ],
           hidden: ['card:part.climate'],
         },

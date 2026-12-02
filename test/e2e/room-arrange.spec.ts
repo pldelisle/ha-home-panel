@@ -259,8 +259,8 @@ test.describe('in French', () => {
 });
 
 test.describe('the lamp used most comes first in its room', () => {
-  // the kitchen's lights are two tiles, the island and the sink: each is an item of the room
-  test.use({houseOpts: {cfg: LINK_CFG, time: AFTERNOON}});
+  // the kitchen's lights are two tiles, the island and the sink, which this house does not link: each is an item of the room
+  test.use({houseOpts: {cfg: {...LINK_CFG, light_links: []}, time: AFTERNOON}});
 
   test('Move earlier on the sink puts it before the island, in the saved layout and on the page after Done', async ({
     house,
@@ -289,5 +289,115 @@ test.describe('the lamp used most comes first in its room', () => {
     // the bulb of an item still switches its lights, as the Lights tab's does
     await room(house).locator('#hroom > [data-key="light:light.kitchen_sink"] button.lbulb').click();
     await expect.poll(() => house.calls.some(c => /^light\.turn_(on|off) .*kitchen_sink/.test(c))).toBe(true);
+  });
+});
+
+test.describe('the lamps follow the order the Lights page saved', () => {
+  // the Lights page keeps the sink first, on a tablet and on a phone
+  const layout = {
+    items: [
+      {key: 'light:light.kitchen_sink', size: 's'},
+      {key: 'light:light.kitchen_island', size: 's'},
+    ],
+    hidden: [],
+  };
+  test.use({
+    houseOpts: {
+      cfg: {...LINK_CFG, light_links: []},
+      time: AFTERNOON,
+      sysdata: {home_panel: {layouts: {lights: {tablet: layout, phone: layout}}}},
+    },
+  });
+
+  test('so that edit mode does not move a lamp', async ({house}) => {
+    await enter(house, 'kitchen');
+    expect((await keys(house)).filter(key => key.startsWith('light:'))).toEqual([
+      'light:light.kitchen_sink',
+      'light:light.kitchen_island',
+    ]);
+  });
+});
+
+test.describe('a linked pair of lights in a room', () => {
+  // the kitchen's two groups are linked through a switch that is on: the Lights page draws them as one wide block, and so does the room
+  test.use({houseOpts: {cfg: LINK_CFG, time: AFTERNOON}});
+  const FIRST = 'light:light.kitchen_island';
+  const SECOND = 'light:light.kitchen_sink';
+
+  test('is one wide block of the grid, holding both tiles, named for both and with no size to change', async ({
+    house,
+  }) => {
+    await enter(house, 'kitchen');
+    const block = room(house).locator(`#hroom > [data-key="${FIRST}"]`);
+    await expect(block).toHaveAttribute('data-size', 'w');
+    await expect(block.locator('hp-light-item')).toHaveCount(2);
+    await expect(room(house).locator(`#hroom > [data-key="${SECOND}"]`)).toHaveCount(0);
+    expect(await keys(house)).not.toContain(SECOND);
+    await expect(block).toHaveAttribute('aria-label', 'Island lights and Sink lights');
+    await expect(controls(house, FIRST)).toHaveCount(1);
+    await expect(controls(house, SECOND)).toHaveCount(0);
+    await expect(controls(house, FIRST).locator('.handle')).toHaveCount(0);
+  });
+
+  test('moves whole: the layout saves both tiles side by side', async ({house}) => {
+    await enter(house, 'kitchen');
+    const before = await keys(house);
+    expect(before[0]).toBe(FIRST);
+    await controls(house, FIRST).locator('.menu-btn').click();
+    await controls(house, FIRST).getByRole('menuitem', {name: 'Move later'}).click();
+    const next = before[1];
+    await expect.poll(() => keys(house)).toEqual([next, FIRST, ...before.slice(2)]);
+    await expect
+      .poll(() =>
+        savedRoom(house, 'kitchen')
+          ?.items.map(i => i.key)
+          .slice(0, 3),
+      )
+      .toEqual([next, FIRST, SECOND]);
+  });
+
+  test('is taken off whole, and both of its tiles are hidden', async ({house}) => {
+    await enter(house, 'kitchen');
+    await controls(house, FIRST).locator('.badge').click();
+    await expect.poll(() => keys(house)).not.toContain(FIRST);
+    await expect.poll(() => savedRoom(house, 'kitchen')?.hidden).toEqual(expect.arrayContaining([FIRST, SECOND]));
+    expect(savedRoom(house, 'kitchen')!.items.map(i => i.key)).not.toContain(SECOND);
+  });
+
+  test('a tile whose partner is in another room stands alone in its own', async ({house}) => {
+    // the office is linked to the living room
+    await enter(house, 'office');
+    await expect(room(house).locator('#hroom > [data-key="light:office"]')).toHaveAttribute('data-size', 's');
+    await expect(room(house).locator('#hroom > .hunit')).toHaveCount(0);
+  });
+});
+
+test.describe('a room opens drawn, without waiting for the house to answer', () => {
+  // each read of the system data is answered late, as a slow connection answers it
+  const SLOW = 3000;
+
+  test('a room nothing was saved for shows its subjects at once', async ({house}) => {
+    await house.tab('home');
+    await house.page.evaluate(ms => {
+      window.SYSDATA_DELAY = ms;
+    }, SLOW);
+    await openRoom(house, 'office');
+    // well before the house answers, and before the page would give up waiting (half a second)
+    await expect(subjects(house)).toHaveText(['Lights', 'Climate', 'Air', 'Devices', 'Security'], {timeout: 300});
+  });
+
+  test('a room that was arranged shows its grid at once, from what the panel saw saved', async ({house}) => {
+    await enter(house, 'office');
+    await controls(house, 'light:office').locator('.menu-btn').click();
+    await controls(house, 'light:office').getByRole('menuitem', {name: 'Move later'}).click();
+    await expect.poll(() => savedRoom(house)?.items.length).toBeGreaterThan(0);
+    await bar(house).getByRole('button', {name: 'Done'}).click();
+    await house.tab('home');
+    await house.page.evaluate(ms => {
+      window.SYSDATA_DELAY = ms;
+    }, SLOW);
+    await openRoom(house, 'office');
+    await expect(room(house).locator('#hroom > [data-key]').first()).toBeVisible({timeout: 300});
+    await expect(subjects(house)).toHaveCount(0);
   });
 });

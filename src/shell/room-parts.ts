@@ -48,6 +48,15 @@ export function roomItemsOf(
   return items;
 }
 
+/** The units of a room's items (`room.units`): the keys of items its subjects say are one block, as a linked pair of lights is, each unit's first key first, in registry order. */
+export const roomUnitsOf = (
+  features: readonly FeatureDescriptor[],
+  env: FeatureEnv,
+  areaId: string,
+  cls: LayoutClass,
+): string[][] =>
+  subjectsOf(features, env, areaId).flatMap(f => (f.room?.units?.(env, areaId, cls) ?? []).map(unit => [...unit]));
+
 /** The keys of `roomItemsOf`: what the library calls the room's own. */
 export const roomItemKeys = (
   features: readonly FeatureDescriptor[],
