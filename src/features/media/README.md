@@ -26,6 +26,7 @@ src/features/media/
   tv-box.ts                <hp-tv-box>: the name, status and app beside the power button, and the four buttons; tv-box.element.css
   speaker-pod.ts           <hp-speaker-pod>: the cover, the track, the volume control and play; speaker-pod.element.css
   volume-control.ts        <hp-volume-control>: a speaker's volume slider with its − and +, drawn in the pod (the phone's tile drew it too until spec 30 A12, where the tile's slide sets the same level); volume-control.element.css
+  round-button.css         .media-tone: the Media wash's hue on the kit's `.btn-tint.round` (the TV's power, a speaker's play), adopted by tv-power, speaker-pod and media-tile
   scene-tiles.ts           <hp-scene-tiles>: the Home scenes row, placed by the shell's Home pane; scene-tiles.element.css
 src/core/
   registry.ts              areaOf, isHidden, nameOwner, entitiesByDevice: the registry rules the store, the providers and the features share

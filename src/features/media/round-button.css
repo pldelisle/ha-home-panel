@@ -1,7 +1,8 @@
 /* The media wash's hue on a round tinted button (spec 43, Controls 10): the television's power button, a speaker's play button in its pod and in its tile. They are the kit's `.btn-tint.round` (button.css, which owns the glass, the rim, the press and the focus ring)
    with `.media-tone` added; this sets only the tone, `--tile-glow-media`, the opaque hue of the Media wash the tiles of the pane carry. The button
    that is on (the set is on, the speaker plays) is the tone at full strength; one that is off is the same hue at 45 %, so the state reads without the words, as the filled and plain buttons did.
-   Adopted by `<hp-tv-power>`, `<hp-speaker-pod>` and `<hp-media-tile>` through `forShadow`; Material keeps its own button, set in each element's rules. */
+   Adopted by `<hp-tv-power>`, `<hp-speaker-pod>` and `<hp-media-tile>` through `forShadow`; Material keeps its own button, set in each element's rules.
+   Must not: draw the button's shape, glass, press or focus (button.css owns them), size it (each element does) or select under Material. */
 .media-tone {
   --btn-tone: color-mix(in srgb, var(--tile-glow-media) 45%, transparent);
 }

@@ -1,9 +1,10 @@
 // <hp-volume-control>: a speaker's volume, the slider with its − and + and the level, drawn once for the pod and for the phone's tile.
 // Pattern: humble object (Meszaros) over the model's `VolumeView`; the kit's <hp-slider> holds the level on `slider-input` and the − and + taps hold theirs
 // in the panel's overlay store, and both go through `debounce(450)`, so a drag or a burst is one `volume_set` at the last level (ADR 0023).
-// A continuous value is a slider (Apple's HIG, Sliders), the kit's own (#771), with a detent every ten percent, between the − and + of the kit's `.btn-clear.round` (button.css, spec 43, Controls 10). A send still waiting is cancelled in `disconnectedCallback` and its level
+// A continuous value is a slider (Apple's HIG, Sliders), the kit's own (#771), with a detent every ten percent. A send still waiting is cancelled in `disconnectedCallback` and its level
 // released, so a control that leaves the document sends nothing and never shows an unsent level when it comes back; connecting arms
 // nothing (a tap does). Moved out of <hp-speaker-pod> so the tile reuses it (#424): a composed part, not a copy.
+// The − and + are the kit's `.btn-clear.round` (button.css, spec 43, Controls 10).
 // Must not: read an entity or the store's state (its owner hands it `volume`), word a string, send a level per tap, or sit inside a button.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {K, speakerVolume} from './commands.ts';

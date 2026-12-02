@@ -397,7 +397,7 @@ plain language, not with a placeholder. Enforced by `test/unit/format.test.ts` a
 ## One control per device
 
 **A device gets the same control on every screen size**; the layout changes, not the control. The TV is its power button
-(`<hp-tv-power>`, `src/features/media/tv-power.ts`, a tinted round button) in the iPad's box and in the phone's tile, and a speaker's volume is one level with one
+(`<hp-tv-power>`, `src/features/media/tv-power.ts`, a tinted round button) in the tablet's box and in the phone's tile, and a speaker's volume is one level with one
 overlay key and one command: the slider with its − and + (`<hp-volume-control>`, `src/features/media/volume-control.ts`) in the pod, and the
 slide of the finger or the arrow keys on the tile (`<hp-device-tile>` with `slide`, spec 30 A12), which draw the same level and send the same
 `volume_set` once the hand rests. Each is its own element that both layouts compose, so the two can never drift; a feature that needs a device on a second screen reuses the

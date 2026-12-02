@@ -1,7 +1,8 @@
 // <hp-tv-power>: the television's power button, drawn once for the pane's box and the phone's tile.
 // Pattern: humble object (Meszaros) over the model's `TvView`, and command (Gamma et al.): a tap holds the opposite of what shows in the
 // panel's overlay store, then runs `tvPower` through `CommandRunner`, whose failure releases that hold alone (ADR 0023). A toggle button
-// (`aria-pressed`), the kit's `.btn-tint.round` in the Media wash's hue (round-button.css, spec 43, Controls 10), not a switch: Apple's Toggles page keeps switches for list rows. Shared so the box and the tile never differ (#424).
+// (`aria-pressed`), not a switch: Apple's Toggles page keeps switches for list rows. Shared so the box and the tile never differ (#424).
+// The button is the kit's `.btn-tint.round` in the Media wash's hue (round-button.css, spec 43, Controls 10).
 // Must not: read an entity or the store's state (its owner hands it `tv`), word a string, or show a state it has not held.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
