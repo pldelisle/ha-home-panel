@@ -116,7 +116,7 @@ export function enterSheet({sheet, panel}: SheetParts, {origin, compact}: SheetM
 
 /**
  * A sheet is closing: the scrim fades out over `--motion-micro-ms`; a tablet's panel goes back into its origin as it is now, in half the opening's time on `--motion-exit`, or, with none (or one that is gone or off
- * the screen), shrinks to 0.96 and fades over `--motion-micro-ms`; a phone's slides down, unless a drag already took it. The animations hold their end until the element says it is closed (`enterSheet` ends them).
+ * the screen), shrinks to 0.96 and fades over `--motion-micro-ms`; a phone's slides down; after a drag, which already took the panel, only the scrim fades. The animations hold their end until the element says it is closed (`enterSheet` ends them).
  */
 export function leaveSheet(
   {sheet, panel}: SheetParts,
@@ -127,13 +127,13 @@ export function leaveSheet(
   const t = tokens(panel);
   const hold = {fill: 'forwards'} as const;
   play(sheet, sheet, scrimKeyframes(sheet, false), {...hold, duration: t.micro, easing: t.exit});
+  if (dragged) return; // the finger took the panel off (a phone's, or a tablet's that fills the screen): only the scrim fades
   if (compact) {
-    if (!dragged)
-      play(sheet, panel, [{transform: 'none'}, {transform: 'translateY(100%)'}], {
-        ...hold,
-        duration: t.expand,
-        easing: t.exit,
-      });
+    play(sheet, panel, [{transform: 'none'}, {transform: 'translateY(100%)'}], {
+      ...hold,
+      duration: t.expand,
+      easing: t.exit,
+    });
     return;
   }
   const now = origin && (origin.remeasure ? origin.remeasure() : origin);

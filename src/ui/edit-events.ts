@@ -36,6 +36,13 @@ export class EditBusyEvent extends CustomEvent<{busy: boolean}> {
   }
 }
 
+/** The empty custom page's Add: an admin asks to arrange this page and to open the library at once; the shell enters edit mode and opens it. */
+export class EditStartEvent extends CustomEvent<null> {
+  constructor() {
+    super('edit-start', {bubbles: true, composed: true, detail: null});
+  }
+}
+
 /** What a pane draws below its header while an arranged page sits in its `grid` slot: nothing while the house's layout is awaited, the page's grid, or the pane's own sections (nothing arranged yet). */
 export type PageLayoutState = 'pending' | 'grid' | 'sections';
 
@@ -68,6 +75,7 @@ declare global {
     'edit-announce': EditAnnounceEvent;
     'edit-saved': EditSavedEvent;
     'edit-busy': EditBusyEvent;
+    'edit-start': EditStartEvent;
     'page-layout': PageLayoutEvent;
     'system-data': SystemDataEvent;
   }

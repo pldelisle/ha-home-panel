@@ -148,6 +148,11 @@ export class EditMode implements ReactiveController {
     return entry;
   }
 
+  /** Drops the entries `test` names (what was changed on a page that is gone): Undo is disabled if none is left. */
+  forget(test: (entry: UndoEntry) => boolean): void {
+    if (this.undoStack.drop(test)) this.host.requestUpdate();
+  }
+
   /** An entry `takeUndo` gave that could not be saved goes back on top; once edit mode has ended nothing is kept. */
   putBack(entry: UndoEntry): void {
     if (!this.editing) return;

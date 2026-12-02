@@ -300,6 +300,21 @@ describe('EditMode', () => {
       expect(edit.takeUndo()).toBeUndefined();
     });
 
+    test('forget drops the entries a test names, tells the host only when one went, and leaves Undo disabled when none is left', () => {
+      const {edit, host} = setup();
+      edit.send('hold');
+      edit.record(before(1));
+      edit.record(before(2));
+      host.requestUpdate.mockClear();
+      edit.forget(() => false);
+      expect(host.requestUpdate).not.toHaveBeenCalled();
+      edit.forget(entry => 'layout' in entry && entry.layout.items[0]?.key === 'k2');
+      expect(host.requestUpdate).toHaveBeenCalled();
+      expect(edit.peekUndo()).toEqual(before(1));
+      edit.forget(() => true);
+      expect(edit.canUndo).toBe(false);
+    });
+
     test('a failed undo puts the entry back where it was', () => {
       const {edit} = setup();
       edit.send('hold');

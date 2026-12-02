@@ -1,4 +1,4 @@
-// <hp-climate-detail>: the selection's head (title, line, state pill), then the gauge and the big number on a tablet or the dial on a phone, the controls, the tiles, the chart and the note.
+// <hp-climate-detail>: the selection's head (title, line, state pill), then the gauge and the big number on a tablet or the dial on a phone (and in a tablet's full-screen sheet under Liquid Glass), the controls, the tiles, the chart and the note.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) placing the model's `detail` and the options `ClimateCharts` made, through `chart-place.ts`. The chart is `<hp-chart>` (ADR 0022); the controls are
 // `<hp-climate-controls>`; the dial's drag and keys are told here (`dial-input`, `dial-change`), shown at once in the overlay and sent once the finger rests, through `ControlSender` (ADR 0023).
 // Must not: read an entity, compute a figure or word a string (the model does), build the chart's options (the pane's `ClimateCharts` does), build a command by hand, or be given the selection by anyone but the pane (a tile's tap tells it upward as `select`).
@@ -89,7 +89,7 @@ export class ClimateDetail extends LitElement {
           <span class=${`status ${STATUS_TONE[view.pill.tone]}`}><i aria-hidden="true"></i>${view.pill.text}</span>
         </div>
         ${view.dial ? this.renderDial(view.dial) : this.renderGauge(view)}
-        <hp-climate-controls .view=${view.controls}></hp-climate-controls>
+        <hp-climate-controls .view=${view.controls} .dial=${view.dial !== null}></hp-climate-controls>
         <div class="tiles" style=${`grid-template-columns:repeat(${view.tiles.length},minmax(0,1fr))`}>
           ${repeat(
             view.tiles,
@@ -126,7 +126,7 @@ export class ClimateDetail extends LitElement {
       ${chartPlace(block, this.chart, 230, `${title}. ${sub}`)}`;
   }
 
-  // the phone: the dial, a slider named for what it sets when it can be moved, else an image whose name says its value; redrawn from its first frame for each room chosen
+  // the phone's, and a tablet's full-screen sheet's: the dial, a slider named for what it sets when it can be moved, else an image whose name says its value; redrawn from its first frame for each room chosen
   private renderDial({
     geometry,
     tone,
