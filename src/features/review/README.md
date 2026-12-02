@@ -1,0 +1,20 @@
+# Review
+
+The Review tab tells how the house did over a month or a year ([spec 45](../../../docs/specs/45-review.md), epic #856; [ADR 0049](../../../docs/adr/0049-the-review-is-computed-in-the-browser.md)): electricity and what it cost, where it went, the weather against normal, the rooms, the heat pump and the car. The panel reads the long-term statistics when the tab is opened and computes the review here, in pure modules; nothing is stored.
+
+This folder is built in slices. **The pure core** (Review 3, #840) is here: the periods, the meter's hours, the comparisons and the degree days. The sources (Review 4), the month's energy (Review 5) and the weather (Review 6) come next; the tab itself (Review 7) lands after 3.0.0.
+
+## The folder
+
+```
+src/features/review/
+  README.md
+  period.ts        ReviewPeriod (a month, or a year from any month); periodWindow(period, zone, now): the hours and days in the house's zone, cut at the hour while it runs;
+                   lastCompleteMonth, step, sameLastYear, twelveBefore, yearOf, addMonths, monthsOf, firstDay, monthKey
+  meter.ts         hourlyDeltas(rows, hours, cap): a meter's count per hour from its sums, resets read through, glitches above the cap set aside;
+                   meanAsEnergy(rows, hours): a power sensor's hourly means (kW) as kWh; total, addHours
+  compare.ts       compare(value, lastYear, twelve, kind): against last year, else the mean of the twelve months before (at least three); more, less or about the same
+  degree-days.ts   heatingDegreeDays(dailyMeans, unit): base 18 °C or 65 °F, unweighted, with the days that had no mean
+```
+
+Every file is a pure module: values in, values out; no clock (`now` is passed), no DOM, no `hass`. The zone is the formatters' `isoDay`, as Climate's and Energy's windows take it.
