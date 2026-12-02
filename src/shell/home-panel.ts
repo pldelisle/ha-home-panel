@@ -1239,8 +1239,9 @@ export class HomePanel extends LitElement {
   // would take it). Only a focus that has left the items (a moment after, when it has not arrived at another) takes the hint away.
   private readonly onItemFocus = (e: FocusEvent): void => {
     clearTimeout(this.itemBlurTimer);
-    const on =
-      e.target instanceof HTMLElement && e.target.matches('hp-page-grid[data-arranging] > [data-key][tabindex]');
+    // a pane that draws in a shadow root of its own (Lights) retargets the event to its host: the item is the first of the path
+    const target = e.composedPath()[0];
+    const on = target instanceof HTMLElement && target.matches('hp-page-grid[data-arranging] > [data-key][tabindex]');
     if (on !== this.itemFocused) {
       this.itemFocused = on;
       this.requestUpdate();

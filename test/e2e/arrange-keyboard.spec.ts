@@ -309,3 +309,50 @@ test.describe('a custom page', () => {
     await expect(pageButton(house)).toHaveCount(0);
   });
 });
+
+// Every page that is arranged says what a key does, not Home alone: Lights draws its blocks in a root of its own, and the Devices page is the registry's dashboard grid.
+test.describe('every arranged page describes its items', () => {
+  for (const name of ['lights', 'devices', 'auto'] as const) {
+    test(`${name}: the hint, the visible hint and a click with no pointer`, async ({house}) => {
+      if (name === 'devices') {
+        // a plug and a lock with no area: the plug has no other home, so the tab shows
+        await house.setState('switch.shed_plug', {
+          state: 'on',
+          attributes: {friendly_name: 'Shed plug', device_class: 'outlet'},
+        });
+        await house.setState('lock.shed_lock', {state: 'locked', attributes: {friendly_name: 'Shed lock'}});
+      }
+      if ((name === 'devices' || name === 'auto') && cls() === 'phone') {
+        await house.root().locator('#moretab').click();
+        await house.root().locator(`#morelist hp-stat-tile[key="${name}"] button`).click();
+      } else await house.tab(name);
+      const grid = house.root().locator(`#pane-${name} hp-page-grid`).first();
+      await expect(grid).toBeVisible();
+      await house.root().locator('#gear').click();
+      await house.root().locator('[data-edit]').click();
+      await expect(grid).toHaveAttribute('data-arranging');
+      const unit = grid.locator(':scope > [data-key][tabindex="0"]').first();
+      await expect(unit).toBeVisible();
+      // the description is an element of the tree the unit is in, with the words
+      const said = await unit.evaluate(el => {
+        const id = el.getAttribute('aria-describedby');
+        return id ? ((el.getRootNode() as Document | ShadowRoot).getElementById(id)?.textContent ?? null) : null;
+      });
+      expect(said).toBe('Enter for the menu, arrow keys to move');
+      // the badge and the menu button straddle the unit's top corners, as on Home: they do not cover the first letters of a title
+      const key = (await unit.getAttribute('data-key'))!;
+      const at = (await unit.boundingBox())!;
+      const badge = (await house.root().locator(`hp-item-controls .box[data-key="${key}"] .badge`).boundingBox())!;
+      expect(Math.abs(badge.x - (at.x - 12)), 'the badge is 12px past the left edge').toBeLessThanOrEqual(3);
+      expect(Math.abs(badge.y - (at.y - 12)), 'and 12px above the top').toBeLessThanOrEqual(3);
+      // shown above the bar while the unit has the focus
+      const shown = house.root().locator('.edithint');
+      await expect(shown).toHaveCount(0);
+      await unit.focus();
+      await expect(shown).toHaveText('Enter for the menu, arrow keys to move');
+      // a click with no pointer opens its menu
+      await unit.dispatchEvent('click');
+      await expect(menuOf(house, key)).toBeVisible();
+    });
+  }
+});
