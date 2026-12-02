@@ -626,3 +626,43 @@ describe('resolveConfig keeps what is understood', () => {
     expect(resolveConfig(null).stack).toEqual({on: true, sunriseOff: false, reminders: []});
   });
 });
+
+describe('the review block (spec 45)', () => {
+  const say = (problem: {key: Parameters<ReturnType<typeof createMessages>['t']>[0]; values: Record<string, string>}) =>
+    createMessages({language: 'fr', tag: 'fr'}).t(problem.key, problem.values);
+
+  test("the spec's example is accepted and resolved, each left-out amount at its default", () => {
+    const review = {
+      max_hour_kwh: 25,
+      open_meteo: true,
+      tariff: {price: 0.1, first_kwh_per_day: 40, first_price: 0.08, fixed_per_day: 0.5},
+    };
+    expect(checkConfig({review})).toEqual([]);
+    expect(resolveConfig({review}).review).toEqual({
+      openMeteo: true,
+      maxHourKwh: 25,
+      tariff: {price: 0.1, firstKwhPerDay: 40, firstPrice: 0.08, fixedPerDay: 0.5, fixedPerMonth: 0},
+    });
+    expect(resolveConfig({review: {tariff: {price: 0.12}}}).review.tariff).toEqual({
+      price: 0.12,
+      firstKwhPerDay: 0,
+      firstPrice: 0.12,
+      fixedPerDay: 0,
+      fixedPerMonth: 0,
+    });
+    expect(resolveConfig({}).review).toEqual({openMeteo: true, maxHourKwh: 25, tariff: null});
+  });
+
+  test('a negative price, a cap of zero and a tariff with no price are refused, in French', () => {
+    const [negative] = checkConfig({review: {tariff: {price: -0.1}}});
+    expect(negative).toEqual({
+      path: 'review.tariff.price',
+      key: 'config.belowZero',
+      values: {path: 'review.tariff.price', got: '-0.1'},
+    });
+    expect(say(negative)).toBe('review.tariff.price : -0.1 est sous zéro.');
+    const [cap] = checkConfig({review: {max_hour_kwh: 0}});
+    expect(say(cap)).toBe('review.max_hour_kwh : 0 doit être plus grand que zéro.');
+    expect(checkConfig({review: {tariff: {first_price: 0.08}}}).map(p => p.key)).toEqual(['config.missingKey']);
+  });
+});

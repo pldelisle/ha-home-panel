@@ -84,7 +84,21 @@ describe.each([
     'media.',
     ['src/features/media/', 'src/providers/'],
     ['common.failed'],
-    ['media.state.playing', 'media.state.paused', 'media.state.idle'],
+    [
+      'media.state.playing',
+      'media.state.paused',
+      'media.state.idle',
+      // the page's bar, the media card's skip keys and the sheet's history (spec 44, Dashboards 8)
+      'media.chip.playing',
+      'media.previous',
+      'media.next',
+      'media.history.hint',
+      'media.history.loading',
+      'media.history.failed',
+      'media.history.notPlaying',
+      'media.history.playedFor',
+      'media.history.onFor',
+    ],
   ],
   ['security', 'security.', ['src/features/security/'], [], ['security.live']],
   [
@@ -95,7 +109,29 @@ describe.each([
     // the page's bar chip and its reading tiles' names (spec 44, Dashboards 9)
     ['air.chip.outside', 'air.metricItem'],
   ],
-  ['energy', 'energy.', ['src/features/energy/', 'src/providers/'], ['common.noReading']],
+  // the page's bar, its hero, its chart card and its tiles (spec 44, Dashboards 6) are new words of the redesign, not moved ones: the catalogs' own test covers their French
+  [
+    'energy',
+    'energy.',
+    ['src/features/energy/', 'src/providers/'],
+    ['common.noReading'],
+    [
+      'energy.rightNow',
+      'energy.rightNow.sub',
+      'energy.chip.grid',
+      'energy.chip.heating',
+      'energy.chip.rate',
+      'energy.history.hint',
+      'energy.hilo.hint',
+      'energy.water.hint',
+      'energy.used',
+      'energy.period.today',
+      'energy.tile.waterLine',
+      'energy.tile.restLine',
+      'energy.load.now',
+      'energy.load.sum',
+    ],
+  ],
   [
     'climate',
     'climate.',
@@ -152,10 +188,11 @@ describe.each([
   // the bar's Next chip (spec 44, Dashboards 12) is a new word of the redesign, not a moved one: the catalogs' own test covers its French
   ['automations', 'automations.', ['src/features/automations/'], [], ['automations.chip.next']],
   // the colour row of the room's sheet (spec 31, B15) is new words, not moved ones: the catalogs' own test covers their French
+  // (the name of a linked pair is said by the shell's arranged page, which draws a unit of items)
   [
     'lights',
     'lights.',
-    ['src/features/lights/'],
+    ['src/features/lights/', 'src/shell/'],
     [],
     [
       'lights.colourRow',
@@ -166,6 +203,17 @@ describe.each([
       'lights.hueValue',
       'lights.saturation',
       'lights.swatch',
+      // the dashboard's bar, its Adaptive Lighting card and the history of its sheets (spec 44, Dashboards 5)
+      'lights.chip.adaptiveAll',
+      'lights.chip.adaptiveSome',
+      'lights.chip.adaptiveNone',
+      'lights.adaptiveLighting',
+      'lights.card.onEverywhere',
+      'lights.card.onIn',
+      'lights.history.hint',
+      'lights.history.title',
+      'lights.history.series',
+      'lights.history.failed',
     ],
   ],
   ['people', 'people.', ['src/features/people/'], []],

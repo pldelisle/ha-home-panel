@@ -177,6 +177,7 @@ test.describe('entering', () => {
   test('a slide on a light tile never enters edit mode, and still dims the room', async ({house}) => {
     await house.tab('lights');
     const tile = house.root().locator(`${OFFICE_TILE}:visible`);
+    await tile.scrollIntoViewIfNeeded();
     const box = (await tile.boundingBox())!;
     const y = box.y + box.height * 0.6;
     const x = box.x + box.width * 0.5;

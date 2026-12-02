@@ -1,8 +1,12 @@
 name: Release
 # Runs on every push to main. When package.json's version has no published GitHub release yet, it builds that version,
 # runs the unit tests, zips dist/ and creates the release v<version> with that version's CHANGELOG.md section as the
-# notes and home-panel.zip attached. Merging the "Release" pull request (version-pr.yml) is what bumps the version, so
-# that merge is what publishes; any other push to main finds the release and exits early.
+# notes and two assets from that one build: home-panel.zip (dist/, the zip install) and the Home Assistant integration
+# (custom_components/home_panel/ with dist/ in its frontend/ folder, ADR 0053), under the file name hacs.json gives,
+# which HACS downloads and unzips into <config>/custom_components/home_panel/. GitHub records each asset's sha256
+# digest; the updater refuses an asset without one, and the last step checks both. Merging the "Release" pull request
+# (version-pr.yml) is what bumps the version, so that merge is what publishes; any other push to main finds the release
+# and exits early.
 #
 # This is the only place that creates tags, and it does not run `git tag`: `gh release create --target <sha>` makes
 # GitHub create the tag v<version> at that commit when the release is published. Tags made with GITHUB_TOKEN start no
@@ -10,7 +14,8 @@ name: Release
 # draft, uploads them and only then publishes it, so a failed upload leaves a draft and no tag. The next run removes
 # that draft and starts over. A tag with no release (made by hand, or by an interrupted run) is completed, not
 # skipped, but only when it points at the commit being built; otherwise the run fails rather than attach a zip built
-# from one commit to a tag on another.
+# from one commit to a tag on another. Both assets go up in the one `gh release create`, so a release never has one
+# without the other.
 #
 # If the run for the Release pull request's merge fails, re-run that failed run (it builds the same commit). Do not
 # push another commit to main first: the next push would publish this version from that later commit.
@@ -96,6 +101,38 @@ jobs:
           grep -Eqx 'main-[A-Za-z0-9_-]+\.js\.map' "$RUNNER_TEMP/zip.txt"
           # every file the build put in dist/ (chunks/ and LICENSES.md included) is at its place in the zip
           diff "$RUNNER_TEMP/dist.txt" "$RUNNER_TEMP/zip.txt"
+      # HACS unzips the asset into <config>/custom_components/home_panel/, so the integration's files are at the root of
+      # the zip: manifest.json, the Python, translations/, brand/ and frontend/ (dist/ whole, the .gz and .br copies
+      # included, replaced by integration:link as a zip install's folder is). The file name is hacs.json's, read here
+      # so that the two cannot drift; the manifest's version must be the one being released.
+      - name: Zip the integration (its files at the root of the zip)
+        id: integration
+        if: steps.version.outputs.exists != 'true'
+        run: |
+          FILENAME=$(node -p "require('./hacs.json').filename")
+          echo "filename=$FILENAME" >> "$GITHUB_OUTPUT"
+          MANIFEST_VERSION=$(node -p "require('./custom_components/home_panel/manifest.json').version")
+          if [ "$MANIFEST_VERSION" != "$VERSION" ]; then
+            echo "::error::custom_components/home_panel/manifest.json says $MANIFEST_VERSION, package.json $VERSION." \
+              "Run node scripts/sync-version.mjs."
+            exit 1
+          fi
+          npm run integration:link
+          (cd custom_components/home_panel && zip -r "../../$FILENAME" . -x '*__pycache__*')
+          unzip -Z1 "$FILENAME" | grep -v '/$' | sort > "$RUNNER_TEMP/integration.txt"
+          cat "$RUNNER_TEMP/integration.txt"
+          grep -qx 'manifest.json' "$RUNNER_TEMP/integration.txt"
+          grep -qx '__init__.py' "$RUNNER_TEMP/integration.txt"
+          grep -qx 'brand/icon.png' "$RUNNER_TEMP/integration.txt"
+          grep -qx 'frontend/home-panel.js' "$RUNNER_TEMP/integration.txt"
+          grep -Eqx 'frontend/main-[A-Za-z0-9_-]+\.js\.(br|gz)' "$RUNNER_TEMP/integration.txt"
+          # outside frontend/, exactly the integration's committed files; inside it, exactly the build's, as in
+          # home-panel.zip
+          git ls-files custom_components/home_panel | sed 's|^custom_components/home_panel/||' | sort > "$RUNNER_TEMP/tracked.txt"
+          { sed 's|^|frontend/|' "$RUNNER_TEMP/dist.txt"; cat "$RUNNER_TEMP/tracked.txt"; } | sort > "$RUNNER_TEMP/expected.txt"
+          diff "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/integration.txt"
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
       - name: Create the release (and its tag)
         if: steps.version.outputs.exists != 'true'
         run: |
@@ -107,8 +144,22 @@ jobs:
           if [ -n "$LATEST" ] && [ "$HIGHEST" != "$VERSION" ]; then
             FLAGS+=(--latest=false)
           fi
-          gh release create "v$VERSION" home-panel.zip --target "$GITHUB_SHA" --title "$VERSION" \
+          gh release create "v$VERSION" home-panel.zip "$INTEGRATION" --target "$GITHUB_SHA" --title "$VERSION" \
             --notes-file notes.md "${FLAGS[@]}"
+          # GitHub computes each asset's sha256 digest on upload; the updater, and anyone checking a download, relies on
+          # it
+          for ASSET in home-panel.zip "$INTEGRATION"; do
+            WANT="sha256:$(sha256sum "$ASSET" | cut -d ' ' -f 1)"
+            GOT=$(ASSET="$ASSET" gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION" \
+              --jq '.assets[] | select(.name == env.ASSET) | .digest')
+            if [ "$GOT" != "$WANT" ]; then
+              echo "::error::The release's $ASSET has the digest '$GOT', not $WANT. The release is published:" \
+                "check the asset by hand, and if it is wrong, delete the release and its tag and re-run this run."
+              exit 1
+            fi
+            echo "$ASSET $WANT"
+          done
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
+          INTEGRATION: ${{ steps.integration.outputs.filename }}

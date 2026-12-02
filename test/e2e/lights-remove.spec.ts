@@ -1,5 +1,5 @@
-// Remove, Undo and Reset this page on the Lights tab (spec 40, tickets C8 and C11): a remove badge on each block in edit mode, the edit bar's Undo and Reset this page, which are the shell's and work on the page being
-// edited. A linked pair is one block and is removed whole: both rooms leave the Lights page together (they stay in their room views, and the link stays), and Undo brings both back side by side.
+// Remove, Undo and Reset this page on the Lights dashboard (spec 40, tickets C8 and C11; spec 44): a remove badge on each item in edit mode, the edit bar's Undo and Reset this page, which are the shell's and work on the page being
+// edited. A room's tile is removed alone: its lamps stay on the page, the room stays in its room view, and a link it has stays.
 // Driven as a person drives it; what is read back is the page, the toast, the live region and the system data the harness logs. Every spec here runs with Reduce Motion unless it says otherwise.
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, type House} from './fixtures';
@@ -19,18 +19,23 @@ const confirm = async (house: House) => {
   await reset(house).click();
   await dialog(house).getByRole('button', {name: 'Reset'}).click();
 };
-/** the names on the tiles shown, read without a tap on the tab: the focus is what some of these check */
-const tileNames = (house: House) => house.root().locator('#pane-lights .lcell:visible .name').allTextContents();
+/** the names on the room tiles shown (the lamps' small tiles are not read), without a tap on the tab: the focus is what some of these check */
+const tileNames = (house: House) =>
+  house.root().locator('#hdash-lights > [data-key^="light:"]:visible .name').allTextContents();
+/** the keys of the room tiles on the page, in order */
+const roomKeys = (house: House) =>
+  house
+    .root()
+    .locator('#hdash-lights > [data-key^="light:"]')
+    .evaluateAll(els => els.map(el => el.getAttribute('data-key')));
 const controls = (house: House, key: string) =>
-  house.root().locator(`#pane-lights hp-item-controls .box[data-key="light:${key}"]`);
+  house.root().locator(`#pane-lights hp-item-controls .box[data-key="${key}"]`);
 const badge = (house: House, key: string) => controls(house, key).locator('.badge');
 const blocks = (house: House) =>
   house
     .root()
-    .locator('#pane-lights .lgrid > .lunit')
-    .evaluateAll(els =>
-      els.map(el => ({key: el.getAttribute('data-key')!.slice('light:'.length), size: el.getAttribute('data-size')!})),
-    );
+    .locator('#hdash-lights > [data-key^="light:"]')
+    .evaluateAll(els => els.map(el => ({key: el.getAttribute('data-key')!, size: el.getAttribute('data-size')!})));
 
 type Saved = {items: {key: string; size: string}[]; hidden: string[]};
 const writes = (house: House) => house.ws.filter(m => m.type === 'frontend/set_system_data');
@@ -40,32 +45,38 @@ const lastSave = (house: House) =>
 /** what the house has saved for this screen's class on the Lights page, from the last write the panel sent (undefined: none) */
 const saved = (house: House): Saved | undefined => lastSave(house)?.value.layouts?.lights?.[cls()];
 
-test.describe('a single tile', () => {
+test.describe('a room’s tile', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
   test('has a badge named for it, and a tap removes it: out of the items, in hidden, with a toast and the live region saying so', async ({
     house,
   }) => {
     await editLights(house);
-    await expect(badge(house, 'kitchen')).toHaveAccessibleName('Remove Kitchen');
-    const box = (await badge(house, 'kitchen').boundingBox())!;
+    await expect(badge(house, 'light:kitchen')).toHaveAccessibleName('Remove Kitchen lights');
+    const box = (await badge(house, 'light:kitchen').boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(44);
-    await badge(house, 'kitchen').click();
+    await badge(house, 'light:kitchen').click();
     await expect.poll(() => tileNames(house)).toEqual(['Living room', 'Office']);
     await expect.poll(() => saved(house)?.hidden).toEqual(['light:kitchen']);
-    expect(saved(house)?.items.map(i => i.key)).toEqual(['light:living_room', 'light:office']);
+    // the kitchen's lamps, which are items of their own, stay on the page
+    expect(saved(house)?.items.map(i => i.key)).toEqual([
+      'lamp:light.kitchen_island',
+      'lamp:light.kitchen_sink',
+      'light:living_room',
+      'light:office',
+      'lights:al',
+      'card:scenes',
+    ]);
     expect(Object.keys(lastSave(house)!.value)).toEqual(['layouts']);
     await expect(live(house)).toHaveText('Removed, undo available');
     await expect(toast(house)).toContainText('Removed');
     await expect(undo(house)).toBeEnabled();
-    // focus went to the block that took the place
-    await expect(house.root().locator('#pane-lights .lgrid > .lunit[data-key="light:living_room"]')).toBeFocused();
   });
 
   test('the menu’s Remove removes it too, and the toast’s Undo brings it back where it was', async ({house}) => {
     await editLights(house);
-    await controls(house, 'living_room').locator('.menu-btn').click();
-    await controls(house, 'living_room').getByRole('menuitem', {name: 'Remove'}).click();
+    await controls(house, 'light:living_room').locator('.menu-btn').click();
+    await controls(house, 'light:living_room').getByRole('menuitem', {name: 'Remove'}).click();
     await expect.poll(() => tileNames(house)).toEqual(['Kitchen', 'Office']);
     await toast(house).getByRole('button', {name: 'Undo'}).click();
     await expect.poll(() => tileNames(house)).toEqual(['Kitchen', 'Living room', 'Office']);
@@ -74,20 +85,31 @@ test.describe('a single tile', () => {
     await expect.poll(() => saved(house)).toBeUndefined();
   });
 
+  test('a lamp, the Adaptive Lighting card and the Scenes row are removed as a room’s tile is', async ({house}) => {
+    await editLights(house);
+    await badge(house, 'lamp:light.kitchen_sink').click();
+    await badge(house, 'lights:al').click();
+    await badge(house, 'card:scenes').click();
+    await expect.poll(() => saved(house)?.hidden).toEqual(['lamp:light.kitchen_sink', 'lights:al', 'card:scenes']);
+    expect(await roomKeys(house)).toEqual(['light:kitchen', 'light:living_room', 'light:office']);
+    await expect(house.root().locator('#hdash-lights > [data-key="lamp:light.kitchen_sink"]')).toHaveCount(0);
+  });
+
   test('the edit bar’s Undo takes back a resize, then a removal, in turn, and is disabled when nothing is left', async ({
     house,
   }) => {
     await editLights(house);
     await expect(undo(house)).toBeDisabled();
-    await controls(house, 'office').locator('.handle').click();
-    await expect.poll(async () => (await blocks(house)).find(b => b.key === 'office')?.size).toBe('w');
-    await badge(house, 'kitchen').click();
+    // the handle gives the next size: a room's tile is large, and wraps to small
+    await controls(house, 'light:office').locator('.handle').click();
+    await expect.poll(async () => (await blocks(house)).find(b => b.key === 'light:office')?.size).toBe('s');
+    await badge(house, 'light:kitchen').click();
     await expect.poll(() => tileNames(house)).toEqual(['Living room', 'Office']);
     await undo(house).click();
     await expect.poll(() => tileNames(house)).toEqual(['Kitchen', 'Living room', 'Office']);
-    expect((await blocks(house)).find(b => b.key === 'office')?.size).toBe('w');
+    expect((await blocks(house)).find(b => b.key === 'light:office')?.size).toBe('s');
     await undo(house).click();
-    await expect.poll(async () => (await blocks(house)).find(b => b.key === 'office')?.size).toBe('s');
+    await expect.poll(async () => (await blocks(house)).find(b => b.key === 'light:office')?.size).toBe('l');
     await expect(undo(house)).toBeDisabled();
     await expect(reset(house)).toBeFocused();
   });
@@ -95,7 +117,7 @@ test.describe('a single tile', () => {
   test('a save Home Assistant refuses puts it back, and nothing is offered to undo', async ({house}) => {
     await editLights(house);
     await house.failNext('set_system_data');
-    await badge(house, 'kitchen').click();
+    await badge(house, 'light:kitchen').click();
     await expect(toast(house)).toContainText("Couldn't save the layout: the save failed on purpose");
     await expect.poll(() => tileNames(house)).toEqual(['Kitchen', 'Living room', 'Office']);
     await expect(undo(house)).toBeDisabled();
@@ -105,7 +127,7 @@ test.describe('a single tile', () => {
   test('with motion allowed it fades before it goes (180 ms), its controls gone meanwhile', async ({house}) => {
     await house.page.emulateMedia({reducedMotion: 'no-preference'});
     await editLights(house);
-    const block = house.root().locator('#pane-lights .lgrid > .lunit[data-key="light:kitchen"]');
+    const block = house.root().locator('#hdash-lights > [data-key="light:kitchen"]');
     await block.evaluate(el => {
       (window as unknown as {seen: string[]}).seen = [];
       new MutationObserver(() => {
@@ -115,55 +137,35 @@ test.describe('a single tile', () => {
         );
       }).observe(el, {attributes: true, attributeFilter: ['data-leaving']});
     });
-    await badge(house, 'kitchen').click();
-    await expect(controls(house, 'kitchen')).toBeHidden();
+    await badge(house, 'light:kitchen').click();
+    await expect(controls(house, 'light:kitchen')).toBeHidden();
     await expect(block).toHaveCount(0);
     expect(await house.page.evaluate(() => (window as unknown as {seen: string[]}).seen[0])).toBe('true 0.18s none');
     await expect.poll(() => writes(house).length).toBe(1);
   });
 });
 
-test.describe('a linked pair', () => {
+test.describe('a linked room', () => {
   test.use({houseOpts: {cfg: LINK_CFG, time: AFTERNOON}});
 
-  test('is one block with one badge, named for both rooms, and a tap removes both rooms, the link left as it was', async ({
-    house,
-  }) => {
+  test('is removed alone, the link left as it was, and the room stays in its room view', async ({house}) => {
     await editLights(house);
-    await expect(badge(house, 'light.kitchen_island')).toHaveAccessibleName('Remove Island and Sink');
-    await badge(house, 'light.kitchen_island').click();
-    await expect.poll(() => tileNames(house)).toEqual(['Office', 'Living room']);
-    await expect.poll(() => saved(house)?.hidden).toEqual(['light:light.kitchen_island', 'light:light.kitchen_sink']);
-    expect(saved(house)?.items.map(i => i.key)).toEqual(['light:office', 'light:living_room']);
+    await badge(house, 'light:office').click();
+    await expect.poll(() => tileNames(house)).toEqual(['Island', 'Sink', 'Living room']);
+    await expect.poll(() => saved(house)?.hidden).toEqual(['light:office']);
     // only the layout was written: the links are the system data's own and stay
     expect(Object.keys(lastSave(house)!.value)).toEqual(['layouts']);
-    // the other pair is whole and still side by side
-    await expect(house.root().locator('#pane-lights .llink.on')).toHaveCount(1);
     await expect(live(house)).toHaveText('Removed, undo available');
-  });
-
-  test('is removed by the menu as well, and Undo brings both rooms back side by side, in their place', async ({
-    house,
-  }) => {
-    await editLights(house);
-    await controls(house, 'office').locator('.menu-btn').click();
-    await controls(house, 'office').getByRole('menuitem', {name: 'Remove'}).click();
-    await expect.poll(() => tileNames(house)).toEqual(['Island', 'Sink']);
     await undo(house).click();
     await expect.poll(() => tileNames(house)).toEqual(['Island', 'Sink', 'Office', 'Living room']);
-    await expect(house.root().locator('#pane-lights .llink.on')).toHaveCount(2);
-    expect(await blocks(house)).toEqual([
-      {key: 'light.kitchen_island', size: 'w'},
-      {key: 'office', size: 'w'},
-    ]);
     await expect(undo(house)).toBeDisabled();
   });
 
-  test('a room whose pair was removed is still in its room view', async ({house}) => {
+  test('a room whose tile was removed is still in its room view', async ({house}) => {
     test.skip(test.info().project.name === 'phone', 'the tablet’s room cards');
     await editLights(house);
-    await badge(house, 'office').click();
-    await expect.poll(() => tileNames(house)).toEqual(['Island', 'Sink']);
+    await badge(house, 'light:office').click();
+    await expect.poll(() => tileNames(house)).toEqual(['Island', 'Sink', 'Living room']);
     await house.root().getByRole('button', {name: 'Done'}).click();
     await house.tab('home');
     await house.root().locator('hp-room-card[area-id="office"]').click();
@@ -209,7 +211,7 @@ test.describe('Reset this page', () => {
       house,
     }) => {
       await house.tab('lights');
-      await expect.poll(() => tileNames(house)).toEqual(['Office', 'Living room']);
+      await expect.poll(() => roomKeys(house)).toEqual(['light:office', 'light:living_room']);
       await editLights(house);
       await confirm(house);
       await expect.poll(() => tileNames(house)).toEqual(['Kitchen', 'Living room', 'Office']);
@@ -227,7 +229,7 @@ test.describe('Reset this page', () => {
       await confirm(house);
       await expect.poll(() => tileNames(house)).toEqual(['Kitchen', 'Living room', 'Office']);
       await undo(house).click();
-      await expect.poll(() => tileNames(house)).toEqual(['Office', 'Living room']);
+      await expect.poll(() => roomKeys(house)).toEqual(['light:office', 'light:living_room']);
       await expect.poll(() => saved(house)?.hidden).toEqual(['light:kitchen']);
     });
   });
@@ -252,6 +254,10 @@ test.describe('Reset this page', () => {
       expect(saved(house)).toEqual({items: [], hidden: []});
       await expect(live(house)).toHaveText('Page reset');
       expect((lastSave(house)!.value as {light_order?: string[]}).light_order).toEqual(['office', 'kitchen']);
+      // the page shows the default now: a second Reset has nothing to write
+      await confirm(house);
+      await house.clock.runFor(500);
+      expect(writes(house)).toHaveLength(1);
     });
 
     test('Undo gives the old order back', async ({house}) => {
@@ -272,12 +278,12 @@ test.describe('in French', () => {
     await editLights(house);
     const frBar = house.root().getByRole('toolbar', {name: 'Modification de la page'});
     await expect(frBar.getByRole('button', {name: 'Défaire'})).toBeDisabled();
-    await expect(badge(house, 'light.kitchen_island')).toHaveAccessibleName(/^Retirer /);
-    await badge(house, 'light.kitchen_island').click();
+    await expect(badge(house, 'light:light.kitchen_island')).toHaveAccessibleName(/^Retirer /);
+    await badge(house, 'light:light.kitchen_island').click();
     await expect(live(house)).toHaveText('Retiré, annulation possible');
     await expect(toast(house).getByRole('button', {name: 'Défaire'})).toBeVisible();
     await frBar.getByRole('button', {name: 'Réinitialiser cette page'}).click();
-    await expect(dialog(house).getByRole('heading')).toHaveText('Réinitialiser Lumières à la disposition du panneau ?');
+    await expect(dialog(house).getByRole('heading')).toHaveText('Réinitialiser Lumières à la disposition du panneau ?');
     await dialog(house).getByRole('button', {name: 'Réinitialiser'}).click();
     await expect(live(house)).toHaveText('Page réinitialisée');
   });

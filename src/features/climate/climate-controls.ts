@@ -1,16 +1,14 @@
-// <hp-climate-controls>: what a person sets in the Climate detail: the heat pump's mode, target, fan, preset and louvers; the house's "set every room" with its two buttons, which ask in a dialog before they change every room; a room's setpoint and quick buttons, and for an admin its Picture row.
+// <hp-climate-controls>: what a person sets in the Climate detail: the heat pump's mode, target, fan, preset and louvers; the house's "set every room" with its two buttons, which ask in a dialog before they change every room; a room's setpoint and quick buttons; the room's Picture choice is the sheet's gear's (`<hp-climate-gear>`).
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `ControlsView`: it switches on `kind` and computes nothing but the next setpoint (commands.ts). A tap shows its value at once in the panel's overlay and runs a
 // `Command` through the kit's `CommandRunner` (ADR 0023), through `ControlSender`: a setpoint waits 1,100 ms for the taps to stop, a mode goes now. The two questions are the kit's `<hp-dialog>` (ADR 0036), opened by `asking`;
 // `<hp-seg>` and `<hp-stepper>` are the kit's controls.
 // Under Liquid Glass (spec 43, Controls 9) the groups are toned by the unit's mode (`tone`: heat orange, cool blue, none for an automatic unit that is idle), a choice of four or fewer louver positions is a group too (more stay a select),
 // "Set all" is `.btn-tint` in heat's tone, "All off" and the room's quick buttons are `.btn-clear` (the one that is on is `.btn-tint`), and a setpoint's figure takes the tone's ink; Material keeps its controls.
 // Beside the stepper the glass kit gives a room's setpoint and the heat pump's target a slider (spec 43, Controls 13): `<hp-slider>` toned by the unit, the temperature it reads now marked on its scale, a tick at each step, labelled "Target · 21°".
-// Must not: read an entity or the store's states (the view has what it needs), build a command by hand (commands.ts does), word a question (the model does), send a setpoint per tap, send "all rooms" before its dialog's button, keep a thermostat's value (the overlay does), or save a picture (it says `picture-change`; the pane saves).
+// Must not: read an entity or the store's states (the view has what it needs), build a command by hand (commands.ts does), word a question (the model does), send a setpoint per tap, send "all rooms" before its dialog's button, or keep a thermostat's value (the overlay does).
 import {LitElement, html, nothing, unsafeCSS, type TemplateResult} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import {DASH} from '../../core/figures.ts';
-import type {HeaterPicture} from '../../core/ha.ts';
-import {isHeaterPicture} from '../../core/system-data.ts';
 import {FROST_GUARD} from '../../providers/power.ts';
 import controlsOwn from './climate-controls.element.css?inline';
 import {
@@ -31,7 +29,7 @@ import {
 import {temperature, temperatureFigure} from '../../core/i18n/format.ts';
 import {ControlSender} from './sender.ts';
 import type {ClimateTone} from './tone.ts';
-import type {AskView, Bounded, ControlOption, ControlsView, PictureView} from './model.ts';
+import type {AskView, Bounded, ControlOption, ControlsView} from './model.ts';
 import type {Command} from '../../core/commands.ts';
 import {CommandRunner} from '../../ui/commands.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
@@ -47,12 +45,6 @@ import type {StepDetail} from '../../ui/stepper.ts';
 import {button, common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import {SEG_TONE} from './seg-tone.ts';
-
-/** What a tap on the Picture row says upward (`picture-change`, bubbling and composed): the room's item key and the picture chosen for it; the pane saves it. */
-export interface PictureChange {
-  key: string;
-  picture: HeaterPicture;
-}
 
 type Hp = Extract<ControlsView, {kind: 'hp'; offline?: false}>;
 type House = Extract<ControlsView, {kind: 'house'}>;
@@ -379,67 +371,50 @@ export class ClimateControls extends LitElement {
     const {t, fmt} = this.storeController.store;
     const {setpoint, quick, tone} = room;
     return html`<div class="crow">
-        ${
-          this.dial
-            ? nothing
-            : html`${
-                  this.glass
-                    ? this.renderTarget(
-                        room,
-                        t('climate.dial.setpoint'),
-                        setpoint,
-                        tone,
-                        value => setRoomTemperature(room, value, fmt),
-                        setpoint.off,
-                      )
-                    : nothing
-                }<hp-stepper
-                  data-tone=${setpoint.off ? nothing : tone}
-                  aria-label=${t('climate.dial.setpoint')}
-                  .label=${t('climate.dial.setpoint')}
-                  .value=${setpoint.value}
-                  .min=${setpoint.lo}
-                  .max=${setpoint.hi}
-                  .step=${room.step}
-                  .valueText=${setpoint.off ? t('climate.off') : temperature(fmt, setpoint.value)}
-                  .decrementLabel=${t('climate.lowerSetpoint')}
-                  .incrementLabel=${t('climate.raiseSetpoint')}
-                  @step-change=${(e: CustomEvent<StepDetail>) => this.onRoomStep(room, e.detail.value)}
-                ></hp-stepper>`
-        }
-        <div class="quick" data-tone=${tone}>
-          ${repeat(
-            quick,
-            ({label}) => label,
-            ({value, label, pressed}) =>
-              html`<button
-                type="button"
-                class=${pressed ? 'btn-tint' : 'btn-clear'}
-                aria-pressed=${pressed ? 'true' : 'false'}
-                @click=${() => this.askRoom(room, quickSetpoint(value, setpoint.lo, setpoint.hi))}
-              >
-                ${label}
-              </button>`,
-          )}
-        </div>
+      ${
+        this.dial
+          ? nothing
+          : html`${
+                this.glass
+                  ? this.renderTarget(
+                      room,
+                      t('climate.dial.setpoint'),
+                      setpoint,
+                      tone,
+                      value => setRoomTemperature(room, value, fmt),
+                      setpoint.off,
+                    )
+                  : nothing
+              }<hp-stepper
+                data-tone=${setpoint.off ? nothing : tone}
+                aria-label=${t('climate.dial.setpoint')}
+                .label=${t('climate.dial.setpoint')}
+                .value=${setpoint.value}
+                .min=${setpoint.lo}
+                .max=${setpoint.hi}
+                .step=${room.step}
+                .valueText=${setpoint.off ? t('climate.off') : temperature(fmt, setpoint.value)}
+                .decrementLabel=${t('climate.lowerSetpoint')}
+                .incrementLabel=${t('climate.raiseSetpoint')}
+                @step-change=${(e: CustomEvent<StepDetail>) => this.onRoomStep(room, e.detail.value)}
+              ></hp-stepper>`
+      }
+      <div class="quick" data-tone=${tone}>
+        ${repeat(
+          quick,
+          ({label}) => label,
+          ({value, label, pressed}) =>
+            html`<button
+              type="button"
+              class=${pressed ? 'btn-tint' : 'btn-clear'}
+              aria-pressed=${pressed ? 'true' : 'false'}
+              @click=${() => this.askRoom(room, quickSetpoint(value, setpoint.lo, setpoint.hi))}
+            >
+              ${label}
+            </button>`,
+        )}
       </div>
-      ${room.picture ? this.renderPicture(room.picture) : nothing}`;
-  }
-
-  // an admin's row: which heater the room's tile draws, for every screen of the house; the pane saves the tap
-  private renderPicture({key, label, options}: PictureView) {
-    const {t} = this.storeController.store;
-    return html`<div class="clbl">${label}</div>
-      ${this.renderGroup(t('climate.pictureLabel'), options, value => {
-        if (isHeaterPicture(value))
-          this.dispatchEvent(
-            new CustomEvent<PictureChange>('picture-change', {
-              detail: {key, picture: value},
-              bubbles: true,
-              composed: true,
-            }),
-          );
-      })}`;
+    </div>`;
   }
 
   // the stepper says which way a tap went (it keeps its value between the ends by itself); `nextSetpoint` knows the frost guard

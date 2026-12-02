@@ -30,9 +30,9 @@ const SURFACES: Surface[] = [
     name: 'the Media tab',
     open: async h => {
       await h.tab('media');
-      await expect(h.root().locator('#pane-media hp-slider [role="slider"]')).toBeVisible();
+      await expect(h.root().getByRole('slider', {name: 'Living room volume'})).toBeVisible();
     },
-    scope: h => h.root().locator('#pane-media'),
+    scope: h => h.root().locator('#hdash-media'), // the grid of cards: the bar's end holds the Settings popup, whose Transparency slider is not Media's
     sliders: [{name: 'Living room volume', text: /^\d+\s?%$/}],
   },
   {

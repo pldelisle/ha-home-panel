@@ -82,15 +82,22 @@ test('Climate’s state is text with a dot, not a capsule', async ({house}) => {
 });
 
 test('the water heater’s and Hilo’s states are text with a dot', async ({house}) => {
-  tabletOnly(); // on a phone the cards are in sheets
+  tabletOnly(); // a phone reaches the Energy page through More
   await house.tab('energy');
   await house.setState('sensor.hilo_gateway_hilo_rate_low', {state: '0.0732'});
   await house.setState('sensor.hilo_gateway_hilo_rate_current', {state: '0.0732'});
-  await expect(house.root().locator('hp-hilo-card')).toHaveCount(1);
-  const states = house.root().locator('hp-water-card .hero .status, hp-hilo-card .hero .status');
-  await expectPlainText(states, 2);
-  await expect(states.first()).toHaveText('Idle · 0 W');
-  await expect(states.last()).toHaveText('Low tier');
+  // the cards are in sheets, one at a time: the water heater's tile, then Hilo's
+  await house.root().locator('#pane-energy hp-energy-item[data-key="energy:load:wh"] button.tap').click();
+  const water = house.root().locator('hp-water-card .hero .status');
+  await expectPlainText(water, 1);
+  await expect(water).toHaveText('Idle · 0 W');
+  expect(await contrast(house)).toEqual([]);
+  await house.page.keyboard.press('Escape');
+  await expect(house.root().locator('hp-water-card')).toHaveCount(0);
+  await house.root().locator('#pane-energy hp-energy-item[data-key="energy:grid"] button.tap').click();
+  const hilo = house.root().locator('hp-hilo-card .hero .status');
+  await expectPlainText(hilo, 1);
+  await expect(hilo).toHaveText('Low tier');
   expect(await contrast(house)).toEqual([]);
 });
 

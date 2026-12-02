@@ -1,10 +1,12 @@
 // readEnergy: the live power, Hilo, Hydro-Québec, the Wallbox and the water heater of the house, read into the inputs the model takes.
 // Pattern: a composition of readers (ADR 0025): the flow, the tier and the charger from the providers, the water heater from the config's two
 // sensors, so the feature knows no integration's naming; the water heater's name is the resolver's, picked by the rule of the legacy `whName` (deleted in #239).
+// `energyOf` is the store's reading of it, kept for one hass (what the dashboard's items ask).
 // Must not: word anything a person reads, read the clock, or touch the DOM or `hass`.
 import type {ResolvedConfig} from '../../core/config.ts';
 import type {HassEntities} from '../../core/hass.ts';
 import type {Names} from '../../core/i18n/names.ts';
+import type {PanelStore} from '../../core/store.ts';
 import {hasState, kilowattsOf, numberOf, textAttributeOf} from '../../core/states.ts';
 import {hiloChallenge, hiloPresent, hiloRates, hiloRewards, type HiloRates} from '../../providers/hilo.ts';
 import {hydroQuebec, type HydroQuebecInputs} from '../../providers/hydro-quebec.ts';
@@ -27,6 +29,8 @@ export interface WaterInputs {
 
 export interface EnergyInputs {
   power: PowerNow;
+  /** The house has a meter: the grid sensor (or its live one) is in the states, whatever it reads, so an unavailable meter is still the page's hero saying "No reading". */
+  metered: boolean;
   hilo: HiloRates;
   /** The house has Hilo: its current-rate sensor is in the states. */
   hiloPresent: boolean;
@@ -45,6 +49,7 @@ export function readEnergy(states: HassEntities, config: ResolvedConfig, names: 
   const named = [whT, whP].find((id): id is string => !!textAttributeOf(states, id, 'friendly_name'));
   return {
     power: powerNow(states, config),
+    metered: hasState(states, config.entities.gridLive) || hasState(states, config.entities.grid),
     hilo: hiloRates(states, config),
     hiloPresent: hiloPresent(states, config),
     challenge: hiloChallenge(states, config),
@@ -58,4 +63,20 @@ export function readEnergy(states: HassEntities, config: ResolvedConfig, names: 
       present: hasState(states, whT) || hasState(states, whP),
     },
   };
+}
+
+// the inputs last read for a hass: the page's items each ask whether the house has them, and every item of the page would read the house again for the same hass (Home Assistant hands over a new one for each change)
+const memo = new WeakMap<object, {config: object; names: object; inputs: EnergyInputs}>();
+
+/**
+ * The house's Energy inputs as the store has them now, or null before Home Assistant has answered: `readEnergy` over the store's hass, kept for as long as the hass, the config and the names are the same objects,
+ * so a page of a dozen items that each ask "does the house have this" reads the house once for each change.
+ */
+export function energyOf({hass, config, names}: Pick<PanelStore, 'hass' | 'config' | 'names'>): EnergyInputs | null {
+  if (!hass) return null;
+  const hit = memo.get(hass);
+  if (hit && hit.config === config && hit.names === names) return hit.inputs;
+  const inputs = readEnergy(hass.states, config, names);
+  memo.set(hass, {config, names, inputs});
+  return inputs;
 }

@@ -34,6 +34,8 @@ const inputsOf = (house: typeof fullHouse) => {
 const PLAY = 16384;
 const VOLUME_SET = 4;
 const PAUSE = 1;
+const PREVIOUS_TRACK = 16;
+const NEXT_TRACK = 32;
 
 const tv = (over: Partial<TvInputs> = {}): TvInputs => ({
   id: 'media_player.tv',
@@ -127,6 +129,7 @@ describe('the full test house, in English', () => {
           level: 0.35,
         },
         playPause: {enabled: true, label: 'Pause', icon: 'pause'},
+        skip: {previous: true, next: true, previousLabel: 'Previous track', nextLabel: 'Next track'},
       },
     ]);
   });
@@ -429,6 +432,24 @@ describe('a speaker', () => {
     expect(pp({state: 'paused', features: PAUSE})).toMatchObject({enabled: false, icon: 'play'});
     expect(pp({state: 'idle', title: null})).toMatchObject({enabled: false, icon: 'play'});
     expect(pp({state: 'unavailable', available: false, features: PLAY | PAUSE})).toMatchObject({enabled: false});
+  });
+
+  // Home Assistant's PREVIOUS_TRACK is bit 16 and NEXT_TRACK bit 32: the media card draws a skip key only where the player can skip that way and has a track loaded
+  test('skips only the way its features allow, and only with a track loaded', () => {
+    const skip = (over: Partial<SpeakerInputs>) => only(over).speakers[0].skip;
+    expect(skip({features: PLAY | PAUSE})).toMatchObject({previous: false, next: false});
+    expect(skip({features: PLAY | PAUSE | PREVIOUS_TRACK})).toMatchObject({previous: true, next: false});
+    expect(skip({features: PLAY | PAUSE | NEXT_TRACK})).toMatchObject({previous: false, next: true});
+    expect(skip({features: PLAY | PAUSE | PREVIOUS_TRACK | NEXT_TRACK, state: 'idle', title: null})).toMatchObject({
+      previous: false,
+      next: false,
+    });
+    expect(skip({features: PREVIOUS_TRACK | NEXT_TRACK})).toMatchObject({previous: true, next: true});
+  });
+
+  test('says its skip keys in French', () => {
+    const {skip} = modelOf({tv: null, speakers: [speaker({features: PLAY | PREVIOUS_TRACK})]}, 'fr').speakers[0];
+    expect([skip.previousLabel, skip.nextLabel]).toEqual(['Piste précédente', 'Piste suivante']);
   });
 
   test('its tile has a play control that follows', () => {

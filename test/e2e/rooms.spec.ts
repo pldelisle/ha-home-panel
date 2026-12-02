@@ -286,10 +286,12 @@ test.describe('Media in a room view', () => {
     await tile(house, 'speaker')
       .getByRole('button', {name: /^speaker, /})
       .click();
-    const sheet = house.root().getByRole('dialog', {name: 'Speakers'});
+    const sheet = house.root().getByRole('dialog', {name: 'Living room'});
     await expect(sheet).toBeVisible();
     // the card is slotted, so it is the sheet element's child and not the panel's
     await expect(house.root().locator('#pane-media hp-sheet hp-speaker-pod')).toHaveCount(1);
+    // the history leads, the controls follow
+    await expect(house.root().locator('#pane-media hp-sheet .inner').first().locator('hp-chart')).toHaveCount(1);
     // the tab did not change: the room's view is still the one selected, and the Media pane is in the page only behind the sheet
     await expect(roomsEntry(house)).toHaveAttribute('aria-selected', 'true');
     await expect(pane(house)).toBeVisible();

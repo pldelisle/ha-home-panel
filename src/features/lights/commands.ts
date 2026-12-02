@@ -29,10 +29,10 @@ export function pairOf<T extends CommandTile>(tile: T, tiles: readonly T[]): T[]
 }
 
 const idsOf = (pair: CommandTile[]) => pair.flatMap(x => x.ids);
-const litOf = (pair: CommandTile[]) => pair.flatMap(x => x.state.on);
+const litOf = (pair: readonly CommandTile[]) => pair.flatMap(x => x.state.on);
 
 /** All off: one `light.turn_off` with every lit light of the house; nothing when none is lit. */
-export function allOff(tiles: CommandTile[]): Command[] {
+export function allOff(tiles: readonly CommandTile[]): Command[] {
   const lit = litOf(tiles);
   return lit.length ? [call('light', 'turn_off', {entity_id: lit})] : [];
 }

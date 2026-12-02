@@ -226,11 +226,11 @@ hp-header-capsules {
 
 /* ---- Folded into a dashboard's bar (spec 44, `folded` of header.ts) ----
    The header row is not drawn on a dashboard pane; its parts are the bar's, each its own `hp-header` slotted into `<hp-header-bar>`: the weather chip and the live pill with the bar's chips (`chips`), the sidebar button, Settings
-   and the clock at the bar's end (`end`), and the two popups at its foot (`popups`, outside the bar's glass so they blur the page; the bar's host is their containing block, home-pane.css). A part is a flex line that wraps; the clock is
-   the size of the bar's own type, not the greeting's, and a phone has none (as the header's has none). The bar blurs once: its round buttons and chips draw no blur of their own, as on Home's bar above. */
+   and the clock at the bar's end (`end`), and the two popups at its foot (`popups`, outside the bar's glass so they blur the page; the bar's host is their containing block, home-pane.css). A part is one flex line that does not
+   wrap (the bar is one slim row, its chips scrolling: header-bar.element.css); the clock is the size of the bar's name, not the greeting's, its small line under it, and a phone has none (as the header's has none). The bar blurs once: its round buttons and chips draw no blur of their own, as on Home's bar above. */
 .hfold {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px 10px;
@@ -239,14 +239,22 @@ hp-header-capsules {
   margin-left: 0;
 }
 .hfold .clock {
-  font-size: calc(clamp(22px, 2.4vw, 30px) * var(--tx));
+  font-size: calc(22px * var(--tx));
 }
 .hfold .clock small {
-  margin-top: 2px;
-  font-size: calc(12px * var(--tx));
+  margin-top: 1px;
+  font-size: calc(11px * var(--tx));
 }
 .app.tabsv.cp .hfold .clock {
   display: none;
+}
+/* Material's clock in the bar is a headline, not the display size of its header row, so the bar stays one slim row */
+.app[data-design='material'] .hfold .clock {
+  font: var(--type-headline-small);
+  letter-spacing: var(--track-headline-small);
+}
+.app[data-design='material'] .hfold .clock small {
+  font: var(--type-label-small);
 }
 .app.gl .hfold #chips {
   --m-bd: none;

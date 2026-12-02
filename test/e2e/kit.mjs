@@ -611,3 +611,237 @@ export async function mountDashKit(panel) {
   );
   return kit;
 }
+
+// ---- the form kit (spec 42, Install 8): `?kit=form`, mountFormKit ----
+// <hp-config-form> with every field kind (a list of values and a list of blocks among them) empty, filled and with a problem, a read-only form, <hp-entity-picker> closed and open, and <hp-reorder-list>. Each form is held by this page the way House settings will
+// hold a draft: a `field-change` sets the value at its path in a draft and hands the section back, rebuilt from it, so what a spec types or moves is what it then reads. `window.kit.events` records what the elements say, in order.
+const FORM_STYLE = `
+#kit .forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-items: start; }
+#kit .formbox { padding: 16px; border-radius: var(--shape-card); background: var(--card); }
+#kit .pickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-items: start; }
+#kit .pickerbox { min-height: 120px; }
+#kit .pickerbox.tall { min-height: 440px; }
+`;
+
+// made-up rooms and things: four rooms of sixteen lamps give 64 lights, so a search that matches them all has more than fifty rows
+const ROOMS = ['Kitchen', 'Living room', 'Office', 'Salle de séjour'];
+const FORM_ENTITIES = [
+  ...ROOMS.flatMap(room =>
+    Array.from({length: 16}, (_, i) => ({
+      id: `light.${room.toLowerCase().replace(/[^a-z]+/g, '_')}_${i + 1}`,
+      name: `Lamp ${i + 1}`,
+      room,
+    })),
+  ),
+  {id: 'sensor.hall_temperature', name: 'Hall temperature', room: ''},
+  {id: 'light.cafe_bar', name: 'Café bar light', room: 'Kitchen'},
+];
+
+const CHOICES = [
+  {value: 'auto', label: 'Auto'},
+  {value: 'day', label: 'Day'},
+  {value: 'night', label: 'Night'},
+];
+const MANY = [...CHOICES, {value: 'a', label: 'Dawn'}, {value: 'b', label: 'Dusk'}];
+
+/** the draft of one form: `state` is empty, filled or problem; a key it lacks is an option left to its default */
+function formDraft(state) {
+  if (state === 'empty') return {};
+  return {
+    text: 'Garden',
+    number: 90,
+    yesno: true,
+    choice: 'day',
+    many: 'b',
+    time: '06:30',
+    url: 'https://example.com/feed',
+    color: '#3a7bd5',
+    entity: 'light.office_3',
+    entities: ['light.office_3', 'light.kitchen_1', 'light.living_room_2'],
+    people: ['Alex', 'Sam'],
+    pins: [
+      {entity: 'sensor.hall_temperature', name: 'Hall'},
+      {entity: 'light.cafe_bar', name: 'Bar'},
+    ],
+  };
+}
+
+// the descriptors of the kit's form, in the shape #732's `formModel` gives each field (`field` is the descriptor, `path` where the value sits)
+const KIT_FIELDS = [
+  ['text', 'Name', {kind: 'text'}],
+  ['number', 'Idle time', {kind: 'number', unit: 'seconds', min: 0, max: 600, step: 1}],
+  ['yesno', 'Show the clock', {kind: 'yesno'}],
+  ['choice', 'Look', {kind: 'choice'}, CHOICES],
+  ['many', 'Time of day', {kind: 'choice'}, MANY],
+  ['time', 'Wake up', {kind: 'time'}],
+  ['url', 'Web address', {kind: 'url'}],
+  ['color', 'Accent', {kind: 'color'}],
+  ['entity', 'Light', {kind: 'entity', domains: ['light']}],
+  ['entities', 'Lights to dim', {kind: 'entities', domains: ['light']}],
+];
+const PERSON = {kind: 'text'};
+const PIN_KEYS = [
+  ['entity', 'Pinned entity', {kind: 'entity', domains: ['sensor', 'light']}],
+  ['name', 'Pin title', {kind: 'text'}],
+];
+
+/** a section of the kit's form from its draft, as formModel draws one: a subject of single fields, then one of lists (of values, and of blocks) */
+function formSection(title, draft, bad) {
+  const field = (path, label, descriptor, value, extra = {}) => ({
+    field: descriptor,
+    path,
+    label,
+    help: `Help for ${label.toLowerCase()}.`,
+    value,
+    problems: bad ? [{path, text: `${label} is not right.`}] : [],
+    ...extra,
+  });
+  const single = KIT_FIELDS.map(([key, label, descriptor, options]) =>
+    field(`kit.${key}`, label, descriptor, draft[key], options ? {options} : {}),
+  );
+  const people = draft.people ?? [];
+  const pins = draft.pins ?? [];
+  const pinProblem = index => ({path: `kit.pins[${index}].entity`, text: 'Pinned entity is not right.'});
+  const lists = [
+    field('kit.people', 'People', {kind: 'list', of: PERSON}, draft.people, {
+      problems: [],
+      items: people.map((name, index) => ({
+        index,
+        path: `kit.people[${index}]`,
+        fields: [field(`kit.people[${index}]`, 'Person', PERSON, name, {problems: []})],
+      })),
+    }),
+    // with a problem, the list has one of its own and one at each element's entity, which the element says itself
+    field('kit.pins', 'Pins', {kind: 'list', of: PIN_KEYS.map(([, , descriptor]) => descriptor)}, draft.pins, {
+      problems: bad
+        ? [{path: 'kit.pins', text: 'Pins is not right.'}, ...pins.map((_, index) => pinProblem(index))]
+        : [],
+      items: pins.map((pin, index) => ({
+        index,
+        path: `kit.pins[${index}]`,
+        fields: PIN_KEYS.map(([key, label, descriptor]) =>
+          field(`kit.pins[${index}].${key}`, label, descriptor, pin[key], {
+            problems: bad && key === 'entity' ? [pinProblem(index)] : [],
+          }),
+        ),
+      })),
+    }),
+  ];
+  return {
+    id: 'kit',
+    title,
+    groups: [
+      {id: null, title: null, fields: single},
+      {id: 'lists', title: 'Lists', fields: lists},
+    ],
+  };
+}
+
+/** the draft with `value` at `path` (`kit.pins[1].name`), copying what is on the way, as the core's `setAt` does */
+function putAt(draft, path, value) {
+  const segments = [...path.replace(/^kit\./, '').matchAll(/([^.[\]]+)|\[(\d+)\]/g)].map(m =>
+    m[2] === undefined ? m[1] : Number(m[2]),
+  );
+  const put = (node, [head, ...rest]) => {
+    if (head === undefined) return value;
+    const copy = Array.isArray(node) ? [...node] : {...node};
+    copy[head] = put(node?.[head], rest);
+    return copy;
+  };
+  return put(draft, segments);
+}
+
+function formBox(id, title, state, readonly = false) {
+  const box = document.createElement('div');
+  box.className = 'formbox';
+  const h = document.createElement('h3');
+  h.textContent = title;
+  h.style.cssText = 'margin: 0 0 12px; font-size: 13px; color: var(--fg2)';
+  const form = document.createElement('hp-config-form');
+  form.id = id;
+  form.readonly = readonly;
+  form.entityOptions = ({domains}) => FORM_ENTITIES.filter(o => domains.includes(o.id.split('.')[0]));
+  let draft = formDraft(state);
+  form.section = formSection(title, draft, state === 'problem');
+  form.addEventListener('field-change', e => {
+    window.kit.events.push({type: 'field-change', id, path: e.detail.path, value: e.detail.value});
+    draft = putAt(draft, e.detail.path, e.detail.value);
+    form.section = formSection(title, draft, state === 'problem');
+  });
+  box.append(h, form);
+  return box;
+}
+
+/** Draws the form kit over `panel`'s frame and returns its element. */
+export async function mountFormKit(panel) {
+  await panel.updateComplete;
+  for (const tag of ['hp-config-form', 'hp-field', 'hp-entity-picker', 'hp-reorder-list'])
+    await customElements.whenDefined(tag);
+  const app = panel.shadowRoot.querySelector('.app');
+  const kit = document.createElement('div');
+  kit.id = 'kit';
+  const style = document.createElement('style');
+  style.textContent = STYLE + FORM_STYLE;
+  kit.append(style);
+  window.kit = {events: []};
+
+  const forms = section(kit, 'forms', 'Form');
+  forms.classList.add('forms');
+  forms.append(
+    formBox('form-empty', 'Empty', 'empty'),
+    formBox('form-filled', 'Filled', 'filled'),
+    formBox('form-problem', 'With a problem', 'problem'),
+    formBox('form-readonly', 'Read-only', 'filled', true),
+  );
+
+  // the picker closed (for the keys) and open (drawn open, with more than fifty matches); a pick or a clear is what the owner holds
+  const pickers = section(kit, 'pickers', 'Entity picker');
+  pickers.classList.add('pickers');
+  const pick = (id, value, open, tall) => {
+    const box = document.createElement('div');
+    box.className = tall ? 'pickerbox tall' : 'pickerbox';
+    const el = document.createElement('hp-entity-picker');
+    el.id = id;
+    Object.assign(el, {options: FORM_ENTITIES, value, label: 'Light', help: 'The light to dim.', open});
+    el.addEventListener('change', e => {
+      window.kit.events.push({type: 'pick', id, value: e.detail.value});
+      el.value = e.detail.value;
+    });
+    box.append(el);
+    return box;
+  };
+  pickers.append(pick('picker', '', false, false), pick('picker-open', 'light.office_3', true, true));
+
+  // the list, held by this page: the order it is told
+  const lists = section(kit, 'list', 'Reorderable list');
+  const list = document.createElement('hp-reorder-list');
+  list.id = 'scenes';
+  list.label = 'Scenes';
+  let items = ['Morning', 'Movie night', 'Dinner', 'Good night'].map(label => ({
+    key: label.toLowerCase().replace(/ /g, '-'),
+    label,
+  }));
+  list.items = items;
+  list.style.width = '340px';
+  list.addEventListener('move', e => {
+    window.kit.events.push({type: 'move', id: 'scenes', key: e.detail.key, from: e.detail.from, to: e.detail.to});
+    const next = [...items];
+    next.splice(e.detail.to, 0, ...next.splice(e.detail.from, 1));
+    list.items = items = next;
+  });
+  list.addEventListener('remove', e => {
+    window.kit.events.push({type: 'remove', id: 'scenes', key: e.detail.key});
+    list.items = items = items.filter(i => i.key !== e.detail.key);
+  });
+  list.addEventListener('add', () => {
+    window.kit.events.push({type: 'add', id: 'scenes'});
+    list.items = items = [...items, {key: `scene-${items.length + 1}`, label: `Scene ${items.length + 1}`}];
+  });
+  lists.append(list);
+
+  app.append(kit);
+  await Promise.all(
+    [...kit.querySelectorAll('hp-config-form, hp-entity-picker, hp-reorder-list')].map(e => e.updateComplete),
+  );
+  return kit;
+}

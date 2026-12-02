@@ -241,6 +241,32 @@
   right: -4px;
   transform: none;
 }
+/* the moment marked on the curve (`now`): a hairline from the line to the floor and a ringed dot on it */
+.now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+}
+.now::before {
+  content: '';
+  position: absolute;
+  left: -0.5px;
+  top: var(--y);
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--fg) 45%, transparent);
+}
+.now i {
+  position: absolute;
+  left: -5px;
+  top: calc(var(--y) - 5px);
+  width: 10px;
+  height: 10px;
+  border-radius: var(--shape-chip);
+  background: var(--fg);
+  box-shadow: 0 0 0 2px var(--tone);
+}
 /* ---- what the card is to a hand ---- */
 .tap {
   position: absolute;

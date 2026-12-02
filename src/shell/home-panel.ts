@@ -12,6 +12,7 @@ import {ContextProvider} from '@lit/context';
 import {createApi, rejectionReason} from '../core/api.ts';
 import {isWebKit} from '../core/blur.ts';
 import {resolveConfig} from '../core/config.ts';
+import {CONFIG_KEY, configSource} from '../core/config-source.ts';
 import type {PanelHass} from '../core/hass.ts';
 import {browserDefaults} from '../core/i18n/browser.ts';
 import {ENGLISH_TAG, panelLocale} from '../core/i18n/locale.ts';
@@ -24,6 +25,7 @@ import type {MessageKey} from '../core/i18n/en.ts';
 import {createStore} from '../core/store.ts';
 import {SYSTEM_DATA_KEY, parseSystemData} from '../core/system-data.ts';
 import {archiveHouse, createClimateArchive, jsonFetcher} from '../providers/climate-archive.ts';
+import {SavedConfig} from './saved-config.ts';
 import {InlineSizeController} from '../ui/controllers/inline-size.ts';
 import {MediaQueryController} from '../ui/controllers/media-query.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
@@ -130,6 +132,8 @@ import '../ui/group-tile.ts'; // defines <hp-group-tile>
 import '../ui/header-bar.ts'; // defines <hp-header-bar>
 import '../ui/hero-card.ts'; // defines <hp-hero-card>
 import '../ui/row-card.ts'; // defines <hp-row-card>
+// the settings form's elements (spec 42, Install 8): no pane draws them yet; the kit page of the test harness does (it loads only the built panel, so the shell defines them)
+import '../ui/config-form.ts'; // defines <hp-config-form>, and <hp-field>, <hp-entity-picker>, <hp-reorder-list> it draws with
 import {focusTo, stopAt} from '../ui/tabs-keys.ts';
 import {expiry, nextToast, type ToastAction, type ToastState} from '../ui/toast-schedule.ts';
 
@@ -152,10 +156,10 @@ interface LibraryPage extends ArrangedPage {
   libraryGroups(): LibraryGroup[];
   addItem(key: string): Promise<boolean>;
 }
-/** The sections whose page an admin may arrange (spec 40): Home, and from C11 the Lights tab. */
-const ARRANGEABLE: readonly FeatureKey[] = ['home', 'lights'];
+/** The sections whose own pane an admin may arrange (spec 40): Home's; the subjects drawn as dashboards are arranged as dashboards (spec 44). */
+const ARRANGEABLE: readonly FeatureKey[] = ['home'];
 
-/** A view that can be arranged, by what holds its page: a custom page, a room's page, a dashboard pane, or the pane of Home or Lights. */
+/** A view that can be arranged, by what holds its page: a custom page, a room's page, a dashboard pane, or the pane of Home. */
 type EditedView =
   {kind: 'page'; id: string} | {kind: 'room'; areaId: string} | {kind: 'dashboard' | 'own'; feature: FeatureDescriptor};
 // The device's own appearance: dark, and less transparency. The theme follows the first on auto; the glass lens yields to the second.
@@ -273,6 +277,16 @@ export class HomePanel extends LitElement {
   // this panel's services, none shared with another panel (ADR 0012)
   private readonly store = createStore(storeOptions());
   private readonly api = createApi(this.store);
+  // The saved config (key `home_panel_config`, ADR 0054): read once the first hass is in, and the first draw waits for it for a second and a half at most, so a house with saved options never draws its YAML ones first.
+  // A failed read says so once and is tried again when the panel is shown again.
+  private readonly savedConfig = new SavedConfig({
+    read: () => this.api.getSystemData(CONFIG_KEY, {stale: false}),
+    changed: () => {
+      this.applyConfig();
+      this.requestUpdate();
+    },
+    say: (message, detail) => console.warn(message, detail ?? ''),
+  });
   /** The one memo of the recorder's reads for this panel (ADR 0028); a reply stays fresh as long as a feature keeps its history. */
   /** Each reply moves the header's "Live · history" time, and the first turns the settings popup's version line to "kept fresh". */
   private readonly statistics = createStatisticsCache(this.api, {
@@ -354,6 +368,10 @@ export class HomePanel extends LitElement {
   // the side dock is fixed to the screen, but the panel is not at the screen's left edge when Home Assistant's own sidebar is beside it: the panel's left edge is measured (`--panel-left`) when it moves with the window or the sidebar
   private panelObserver: ResizeObserver | undefined;
   private readonly onWindowResize = (): void => this.setPanelLeft();
+  // the panel is shown again (the tab or the app came back): a read of the saved config that failed is tried again
+  private readonly onVisible = (): void => {
+    if (document.visibilityState === 'visible') this.savedConfig.shown();
+  };
   // the dock is held unseen until the house's dock has been read, at most this long, so the default order does not flash before the saved one
   private dockWaited = false;
   private dockTimer: ReturnType<typeof setTimeout> | undefined;
@@ -487,7 +505,7 @@ export class HomePanel extends LitElement {
 
   /**
    * What kind of page a view is, as far as arranging it goes (one lookup for the questions: may it be arranged, what is it called, which element holds it): a custom page, a room view, a subject drawn as a dashboard (spec 44),
-   * Home or Lights, which are their own panes; null for a page that cannot be arranged. `view` is a section's key, a room's `tab` or a page's `page:<id>`.
+   * or Home, which is its own pane; null for a page that cannot be arranged. `view` is a section's key, a room's `tab` or a page's `page:<id>`.
    */
   private kindOfView(view: string | null): EditedView | null {
     if (view === null) return null;
@@ -500,7 +518,7 @@ export class HomePanel extends LitElement {
     return feature && ARRANGEABLE.includes(feature.key) ? {kind: 'own', feature} : null;
   }
 
-  /** The page is Home, Lights, a dashboard pane, a room view or a custom page, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
+  /** The page is Home, a dashboard pane, a room view or a custom page, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
   private get arrangeable(): boolean {
     return this.answered && this.store.isAdmin && this.kindOfView(this.viewId) !== null;
   }
@@ -807,7 +825,7 @@ export class HomePanel extends LitElement {
       : null;
   }
 
-  // The edited pane, when it can take an add from the library (Home's and a dashboard's, the `ArrangedPane`s; the Lights page's own items come with their own ticket): its groups and its add
+  // The edited pane, when it can take an add from the library (Home's and a dashboard's, the `ArrangedPane`s): its groups and its add
   private get libraryPane(): LibraryPage | null {
     const pane = this.editedPane as Partial<LibraryPage> | null;
     return pane && typeof pane.libraryGroups === 'function' && typeof pane.addItem === 'function'
@@ -1721,6 +1739,7 @@ export class HomePanel extends LitElement {
         mc: a.glass.on && LENS_OK && a.blur === 'live',
       })}"
       id="app"
+      ?data-config-held=${this.savedConfig.held}
       data-modal-scope
       lang=${lang}
       data-theme=${a.theme}
@@ -1747,7 +1766,7 @@ export class HomePanel extends LitElement {
       @edit-busy=${this.onEditBusy}
       @click=${this.onTapOutside}
     >
-      ${keyed(this.epoch, this.renderWrap())} ${lens}
+      ${keyed(this.epoch, this.savedConfig.held ? nothing : this.renderWrap())} ${lens}
       <div class="sr" role="status" aria-live="polite" aria-atomic="true" data-modal-keep>${this.announcement}</div>
       <hp-toast
         data-modal-keep
@@ -2267,6 +2286,9 @@ export class HomePanel extends LitElement {
     this.phoneNow = this.phone.matches;
     this.toldCompact = this.phoneNow;
     this.toldTab = this.viewId;
+    // the first draw waits for the saved config; a panel put back on the page reads it again, as a panel shown again does
+    this.savedConfig.hold();
+    if (this.store.hass) this.savedConfig.load();
     this.requestFrame(); // the descriptors answer about the house from here on
     this.availabilityOff?.();
     this.availabilityOff = this.store.subscribe('*', this.onAvailability);
@@ -2301,14 +2323,13 @@ export class HomePanel extends LitElement {
     if (!this.answered) return;
     for (const key of changed.keys()) {
       if (key === 'hass' && this.hass) {
+        const first = this.store.hass === null;
         this.store.setHass(this.hass);
         this.drawIfNew();
+        // the API client needs a hass to read with: the saved config is asked for as soon as there is one
+        if (first) this.savedConfig.load();
       }
-      if (key === 'panel') {
-        // a new config is a new generation, and the replies cached under the old one go (StatisticsCache.clear)
-        if (this.store.setPanelConfig(this.panel?.config)) this.statistics.clear();
-        this.drawIfNew();
-      }
+      if (key === 'panel') this.applyConfig();
     }
     // the frame already follows the phone's shape (`cp`): the open sheet closes and the panels move
     if (this.compact !== this.toldCompact) {
@@ -2316,8 +2337,11 @@ export class HomePanel extends LitElement {
       this.sheets.compactChanged();
     }
     // a tab the house does not show gives way to Home, and comes back when the house shows it again
-    if (this.viewId !== this.toldTab) this.tellTab();
-    else if (this.epoch !== this.activeEpoch) this.syncActive();
+    // (while the first draw waits there are no panes to tell: they are told when it is drawn)
+    if (!this.savedConfig.held) {
+      if (this.viewId !== this.toldTab) this.tellTab();
+      else if (this.epoch !== this.activeEpoch) this.syncActive();
+    }
     this.revealSelectedTab();
   }
 
@@ -2332,9 +2356,26 @@ export class HomePanel extends LitElement {
     selected.scrollIntoView({block: 'nearest', inline: 'nearest'});
   }
 
-  // A draw counts as a touch, as it did: the five minutes start over, and an idle panel wakes. Nothing draws before the first hass.
+  // The store's config is the source's (spec 42): the saved options when there are some, else the YAML block, else none. Nothing is resolved while the first draw waits for the saved key, so the YAML options never show first.
+  private applyConfig(): void {
+    if (!this.answered || this.savedConfig.held) return;
+    const {config} = configSource(this.panel?.config, this.savedConfig.value, version =>
+      this.savedConfig.sayOnce(
+        `the saved config has a version this panel does not read (${String(version)}), so it is ignored`,
+      ),
+    );
+    // a new config is a new generation, and the replies cached under the old one go (StatisticsCache.clear)
+    if (this.store.setPanelConfig(config)) {
+      this.statistics.clear();
+      // what the house shows (a tab, a room, an alert) is asked of the descriptors again: they answer by the config
+      this.requestFrame();
+    }
+    this.drawIfNew();
+  }
+
+  // A draw counts as a touch, as it did: the five minutes start over, and an idle panel wakes. Nothing draws before the first hass, nor while the first draw waits for the saved config.
   private drawIfNew(): void {
-    if (!this.store.hass) return;
+    if (!this.store.hass || this.savedConfig.held) return;
     const key = `${this.store.generation}|${this.store.isFrench}`;
     if (key === this.drawnFor) return;
     if (this.drawnFor !== undefined) this.resetFrame();
@@ -2347,6 +2388,7 @@ export class HomePanel extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener('resize', this.onWindowResize);
+    document.addEventListener('visibilitychange', this.onVisible);
     if (this.hasUpdated) this.connectFrame();
   }
 
@@ -2375,6 +2417,8 @@ export class HomePanel extends LitElement {
     this.panelObserver?.disconnect();
     this.panelObserver = undefined;
     window.removeEventListener('resize', this.onWindowResize);
+    document.removeEventListener('visibilitychange', this.onVisible);
+    this.savedConfig.stop();
     // the toast goes with the panel: no timer runs for a panel off the page
     clearTimeout(this.toastTimer);
     this.toastTimer = undefined;

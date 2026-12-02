@@ -1,0 +1,57 @@
+/*
+ * <hp-config-form>'s own rules: the host is a block; the subjects stack 28 px apart under their titles and the fields 20 px apart, the way a settings page reads, and a custom field's slot takes the
+ * owner's element at the field's place. A list is drawn as a field is: its label above, the kit's reorderable list (each row holding its element's fields 12 px apart), and its help and problem lines under it.
+ */
+:host {
+  display: block;
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.fields,
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.item {
+  gap: 12px;
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.title {
+  margin: 0;
+  font-size: calc(15px * var(--tx));
+  font-weight: 700;
+}
+.custom {
+  display: block;
+}
+.listfield {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.label {
+  font-weight: 600;
+  font-size: calc(13px * var(--tx));
+}
+.help,
+.problem {
+  margin: 0;
+  font-size: calc(12px * var(--tx));
+}
+.help {
+  color: var(--fg2);
+}
+.problem {
+  color: var(--crit);
+}
+.problem span {
+  display: block;
+}
