@@ -10,7 +10,16 @@ import {englishLocale} from '../../../../src/core/i18n/locale.ts';
 import {createMessages} from '../../../../src/core/i18n/messages.ts';
 import {automationIds} from '../../../../src/features/automations/ids.ts';
 import type {TracesData} from '../../../../src/features/automations/traces.ts';
-import {automationsBrief, automationsModel, runningText} from '../../../../src/features/automations/model.ts';
+import {
+  automationsBar,
+  automationsBrief,
+  automationsModel,
+  flowModel,
+  readState,
+  rowsModel,
+  runningText,
+  todayModel,
+} from '../../../../src/features/automations/model.ts';
 import type {Automation} from '../../../../src/providers/automations.ts';
 
 const t = createMessages({language: 'en', tag: 'en-CA'}).t;
@@ -290,4 +299,77 @@ test('automationIds: every automation and the sun, nothing before Home Assistant
     'sensor.sun_next_rising',
     'sensor.sun_next_setting',
   ]);
+});
+
+// the page's parts one at a time (spec 44, Dashboards 12): each card of the dashboard works out its own and the three together are the model
+describe('the parts of the page, one at a time', () => {
+  const list = [
+    run('a', 'r1', '2026-11-07T08:00:00Z'),
+    run('a', 'r2', '2026-11-07T10:00:00Z', {script_execution: 'failed_conditions'}),
+    run('b', 'r3', '2026-11-06T09:00:00Z'),
+  ];
+  const held = data({list, configs: {a: lamp}});
+  const automations = [auto('a', {last: '2026-11-07T08:00:00Z'}), auto('b', {on: false})];
+
+  test('say what the whole model says', () => {
+    const whole = automationsModel(inputs(automations), held, {item: 'a'}, deps);
+    expect(todayModel(inputs(automations), held, deps)).toEqual(whole.today);
+    expect(flowModel(inputs(automations), held, {item: 'a'}, deps)).toEqual({cards: whole.cards, empty: whole.empty});
+    expect(rowsModel(inputs(automations), {item: 'a'}, deps)).toEqual(whole.rows);
+    expect(readState(held, t)).toEqual({loading: whole.loading, refused: whole.refused});
+  });
+
+  test('the state of the reading: loading until a list or an error arrives, refused only with no list held', () => {
+    expect(readState(data({list: null}), t)).toEqual({loading: true, refused: null});
+    expect(readState(data({list: null, error: 'boom'}), t)).toMatchObject({
+      loading: false,
+      refused: expect.any(String) as string,
+    });
+    expect(readState(data({error: 'boom'}), t)).toEqual({loading: false, refused: null});
+  });
+
+  test('the list needs no run read: it is the automations, the latest first, with the selected one marked', () => {
+    expect(rowsModel(inputs(automations), {item: 'b'}, deps).map(r => [r.item, r.sel, r.off])).toEqual([
+      ['a', false, false],
+      ['b', true, true],
+    ]);
+  });
+});
+
+describe('the bar', () => {
+  const states = {};
+  const bar = (list: TracesData, automations = [auto('a'), auto('b', {on: false})], more = {}) =>
+    automationsBar({automations, states, now: NOW}, list, {...deps, ...more});
+
+  test('while nothing is read, the count of automations and no chip: a chip that says no runs before Home Assistant answered would be false', () => {
+    expect(bar(data({list: null}))).toEqual({sub: '2 automations', chips: []});
+  });
+
+  test('what runs now and how many are on and off, and the runs today and the next one as chips', () => {
+    const list = [
+      run('a', 'r1', '2026-11-07T08:00:00Z'),
+      run('a', 'r2', '2026-11-07T09:00:00Z', {script_execution: 'failed_conditions'}),
+      run('a', 'r3', '2026-11-07T11:59:00Z', {state: 'running', script_execution: undefined}),
+    ];
+    expect(bar(data({list, configs: {a: lamp}}))).toEqual({
+      sub: '1 running · 1 enabled · 1 off',
+      chips: [
+        {icon: 'flow', text: '2 runs today'},
+        {icon: 'clock', text: 'Next 1:00 pm'},
+      ],
+    });
+  });
+
+  test('with nothing more to come today there is no Next chip, and a read list with no run says 0 runs', () => {
+    expect(bar(data(), [auto('a')])).toEqual({
+      sub: 'nothing running · 1 enabled',
+      chips: [{icon: 'flow', text: '0 runs today'}],
+    });
+  });
+
+  test('in French', () => {
+    const fr = {t: createMessages({language: 'fr', tag: 'fr-CA'}).t, fmt: createFormatters(frenchUtc)};
+    const view = bar(data({list: [run('a', 'r1', '2026-11-07T08:00:00Z')], configs: {a: lamp}}), [auto('a')], fr);
+    expect(view.chips.map(c => c.text)).toEqual(["1 exécution aujourd'hui", expect.stringMatching(/^Prochaine à /)]);
+  });
 });

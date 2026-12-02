@@ -1,6 +1,7 @@
-// automationsModel: what the Automations pane shows, from the automations' states and what the loader read: the line under the
-// heading, the Today card (the timeline's dots and its tiles), the flow cards with their Mermaid definitions, and the list of every automation.
-// Pattern: a view model (Fowler, Presentation Model) the pane places, the rules of the legacy `renderAuto()`, worded in the panel's
+// automationsModel: what the Automations page shows, from the automations' states and what the loader read: the line under the
+// heading, the Today card (the timeline's dots and its tiles), the flow cards with their Mermaid definitions, and the list of every automation; each part on its own
+// (`todayModel`, `flowModel`, `rowsModel`, `automationsBar`) for the card of the dashboard that shows it (spec 44, Dashboards 12), and `automationsModel` as the three together.
+// Pattern: a view model (Fowler, Presentation Model) the cards place, the rules of the legacy `renderAuto()`, worded in the panel's
 // language through the catalog, so French is the catalog's from the first paint.
 // Must not: read the clock or the DOM (the time, the width and the theme's colours are passed in), load anything, or draw.
 import type {AutomationConfig, Trace, TraceSummary} from '../../core/ha.ts';
@@ -11,6 +12,7 @@ import type {Translate} from '../../core/i18n/messages.ts';
 import type {Names} from '../../core/i18n/names.ts';
 import {minutesOfDay, upcomingRuns, type Automation} from '../../providers/automations.ts';
 import {sunNext} from '../../providers/sun.ts';
+import type {Chip} from '../../ui/card-parts.ts';
 import {automationGraph} from './graph.ts';
 import {toMermaid, type FlowTokens} from './mermaid-def.ts';
 import {shortAlias} from './sentences.ts';
@@ -127,6 +129,9 @@ const KIND: Record<CardKind, MessageKey> = {
   completed: 'automations.card.completed',
 };
 
+/** The colours a flow is drawn in, for a part of the page that draws none (the bar's reading, the Today card, the list). */
+export const NO_TOKENS: FlowTokens = {ok: '', crit: '', warn: '', card: '', ring: '', fg: '', fg3: '', line: ''};
+
 /** The hours the Today line marks. */
 const TIMELINE_HOURS = [0, 6, 12, 18];
 
@@ -140,7 +145,7 @@ export const runningText = (since: number, now: number, t: Translate): string =>
 function subLine(
   automations: Automation[],
   list: TraceSummary[],
-  runs: number,
+  runs: number | null,
   noise: (s: TraceSummary) => boolean,
   t: Translate,
 ): string {
@@ -148,7 +153,7 @@ function subLine(
   const off = automations.filter(a => !a.on).length;
   return [
     running ? t('automations.sub.running', {n: running}) : t('automations.sub.idle'),
-    t('automations.sub.runsToday', {n: runs}),
+    ...(runs === null ? [] : [t('automations.sub.runsToday', {n: runs})]),
     t('automations.sub.enabled', {n: automations.length - off}),
     ...(off ? [t('automations.sub.off', {n: off})] : []),
   ].join(' · ');
@@ -184,24 +189,68 @@ function statusOf(
   };
 }
 
-export function automationsModel(
-  inputs: AutomationsInputs,
-  data: TracesData,
-  selection: Selection | null,
-  deps: AutomationsDeps,
-): AutomationsViewModel {
-  const {automations, states, now} = inputs;
-  const {t, fmt} = deps;
+/** What each part of the page reads of the runs: the list in order, the noise rule, the runs of today and those that ran (not stopped at a condition). */
+interface RunsRead {
+  list: TraceSummary[];
+  noise: (s: TraceSummary) => boolean;
+  today: TraceSummary[];
+  ran: TraceSummary[];
+}
+
+function runsRead(inputs: AutomationsInputs, data: TracesData, fmt: Formatters): RunsRead {
   const list = (data.list ?? []).slice().sort((a, b) => startOf(a) - startOf(b));
   const noise = noiseOf(data.configs);
-  const midnight = now - minutesOfDay(now, fmt) * 60000 - new Date(now).getSeconds() * 1000;
+  const midnight = inputs.now - minutesOfDay(inputs.now, fmt) * 60000 - new Date(inputs.now).getSeconds() * 1000;
   const today = todayRuns(list, midnight, noise);
-  const runs = today.filter(s => s.script_execution !== 'failed_conditions' && s.script_execution !== 'failed_single');
+  const ran = today.filter(s => s.script_execution !== 'failed_conditions' && s.script_execution !== 'failed_single');
+  return {list, noise, today, ran};
+}
+
+/** The runs still to come today, in order: the Today card's hollow dots and its Next and Then tiles, and the bar's Next chip. */
+const comingUp = (inputs: AutomationsInputs, data: TracesData, fmt: Formatters) =>
+  upcomingRuns(data.configs, inputs.automations, inputs.now, sunNext(inputs.states), fmt);
+
+/** Where the page's reading stands: nothing read yet (the loading line), or Home Assistant refused the runs and none are held (the refusal's line). Both are null once the runs are read. */
+export function readState(data: TracesData, t: Translate): {loading: boolean; refused: string | null} {
+  return {
+    loading: !data.list && !data.error,
+    refused: data.error && !data.list ? t('automations.refused', {error: data.error}) : null,
+  };
+}
+
+/**
+ * What the page's header bar says (spec 44, Dashboards 12): the line under the name (what runs now, how many are on and off) and the chips: how many ran today and when the next is due. Both are left out until the runs are
+ * read: the count of automations stands in for the line, and a chip that would say "0 runs" before Home Assistant has answered would be false.
+ */
+export function automationsBar(
+  inputs: Pick<AutomationsInputs, 'automations' | 'states' | 'now'>,
+  data: TracesData,
+  deps: AutomationsDeps,
+): {sub: string; chips: Chip[]} {
+  const {t, fmt} = deps;
+  const {automations} = inputs;
+  if (!data.list) return {sub: t('automations.count', {n: automations.length}), chips: []};
+  const full = {...inputs, width: 0, compact: false, tokens: NO_TOKENS};
+  const {list, noise, ran} = runsRead(full, data, fmt);
+  const [next] = comingUp(full, data, fmt);
+  return {
+    sub: subLine(automations, list, null, noise, t),
+    chips: [
+      {icon: 'flow', text: t('automations.sub.runsToday', {n: ran.length})},
+      ...(next ? [{icon: 'clock' as const, text: t('automations.chip.next', {time: fmt.time(new Date(next.t))})}] : []),
+    ],
+  };
+}
+
+/** The Today card: the day's line with its dots, the legend and the tiles. */
+export function todayModel(inputs: AutomationsInputs, data: TracesData, deps: AutomationsDeps): TodayView {
+  const {automations, now} = inputs;
+  const {t, fmt} = deps;
+  const {today, ran} = runsRead(inputs, data, fmt);
   const byItem = new Map(automations.filter(a => a.item).map(a => [a.item as string, a]));
-  const loading = !data.list && !data.error;
 
   // the Today line: runs closer together than a dot is wide share one dot, with the count on it
-  const up = upcomingRuns(data.configs, automations, now, sunNext(states), fmt);
+  const up = comingUp(inputs, data, fmt);
   const dots: TimelineDot[] = [
     ...today.map(summary => ({
       summary,
@@ -214,7 +263,7 @@ export function automationsModel(
   const layout = timelineLayout(dots, inputs.width || 800, now, {t, fmt});
   const skipped = today.filter(s => s.script_execution === 'failed_conditions').length;
   const [next, then] = up;
-  const todayView: TodayView = {
+  return {
     title: t('automations.today.title'),
     caption: t('automations.today.caption'),
     status: `${fmt.dateWeekday(new Date(now))} · ${fmt.time(now)}`,
@@ -243,7 +292,7 @@ export function automationsModel(
     tiles: [
       {
         label: t('automations.tile.ranToday'),
-        value: String(runs.length),
+        value: String(ran.length),
         sub: skipped ? t('automations.tile.skipped', {n: skipped}) : t('automations.tile.allPassed'),
       },
       {
@@ -256,8 +305,18 @@ export function automationsModel(
         : []),
     ],
   };
+}
 
-  // the flow cards: the selected run (or the selected automation's shape), then running now, the last decision, the last completed
+/** The flow cards: the selected run (or the selected automation's shape), then running now, the last decision, the last completed; and the line for when none has anything to draw. */
+export function flowModel(
+  inputs: AutomationsInputs,
+  data: TracesData,
+  selection: Selection | null,
+  deps: AutomationsDeps,
+): {cards: FlowCardView[]; empty: string | null} {
+  const {automations, states, now} = inputs;
+  const {t, fmt} = deps;
+  const byItem = new Map(automations.filter(a => a.item).map(a => [a.item as string, a]));
   const [sel, running, decision, completed] = pickedRuns(data, selection);
   const seen = new Set<string>();
   const cards: FlowCardView[] = [];
@@ -316,11 +375,19 @@ export function automationsModel(
   card(running, 'running');
   card(decision, 'decision');
   card(completed, 'completed');
+  return {cards, empty: cards.length ? null : t('automations.noRuns')};
+}
 
-  // every automation, the latest first
+/** Every automation, the latest first. */
+export function rowsModel(
+  inputs: Pick<AutomationsInputs, 'automations' | 'now'>,
+  selection: Selection | null,
+  deps: AutomationsDeps,
+): AutomationRowView[] {
+  const {t, fmt} = deps;
   const lastOf = (a: Automation) => (a.last ? Date.parse(a.last) : 0);
-  const day = fmt.isoDay(now);
-  const rows = automations
+  const day = fmt.isoDay(inputs.now);
+  return inputs.automations
     .slice()
     .sort((x, y) => lastOf(y) - lastOf(x))
     .map(a => ({
@@ -338,14 +405,27 @@ export function automationsModel(
               : fmt.date(new Date(a.last))
             : t('automations.chip.never'),
     }));
+}
 
+export function automationsModel(
+  inputs: AutomationsInputs,
+  data: TracesData,
+  selection: Selection | null,
+  deps: AutomationsDeps,
+): AutomationsViewModel {
+  const {t, fmt} = deps;
+  const {loading, refused} = readState(data, t);
+  const {list, noise, ran} = runsRead(inputs, data, fmt);
+  const {cards, empty} = flowModel(inputs, data, selection, deps);
   return {
-    sub: loading ? t('automations.count', {n: automations.length}) : subLine(automations, list, runs.length, noise, t),
+    sub: loading
+      ? t('automations.count', {n: inputs.automations.length})
+      : subLine(inputs.automations, list, ran.length, noise, t),
     loading,
-    refused: data.error && !data.list ? t('automations.refused', {error: data.error}) : null,
-    today: todayView,
+    refused,
+    today: todayModel(inputs, data, deps),
     cards,
-    empty: cards.length ? null : t('automations.noRuns'),
-    rows,
+    empty,
+    rows: rowsModel(inputs, selection, deps),
   };
 }

@@ -1,26 +1,23 @@
-// TracesLoader: what the Automations pane reads from Home Assistant's records: the stored runs, each automation's config and the
-// traces of the runs the flow cards draw. Pattern: Lit reactive controller (Lit docs, Reactive Controllers) over the API client
-// (spec 12), the timing rules of the legacy `auLoad()`: the list at most every twenty seconds unless forced, the configs every ten
-// minutes, a finished run's trace once; a change of the automations' states asks again 1.5 s later.
-// Must not: word anything, read an entity itself (the pane hands it the automations and the selection), or load while paused.
-import {ContextConsumer} from '@lit/context';
-import type {ReactiveController, ReactiveControllerHost} from 'lit';
+// TracesLoader: what the Automations page reads from Home Assistant's records: the stored runs, each automation's config and the
+// traces of the runs the flow cards draw. Pattern: a plain object over the API client (spec 12), the timing rules of the legacy `auLoad()`: the list at most every twenty seconds unless forced, the configs every ten
+// minutes, a finished run's trace once; a change of the automations' states asks again 1.5 s later. It is the hub's (hub.ts): the page's cards share one, so the records are read once whatever the number of cards, and it
+// tells the hub when they arrived.
+// Must not: word anything, read an entity itself (the hub hands it the automations and the selection), touch the DOM, or load while paused.
 import {StaleReply, type PanelApi} from '../../core/api.ts';
 import type {Automation} from '../../providers/automations.ts';
-import {apiContext} from '../../ui/contexts.ts';
 import {pickedRuns, type Selection, type TracesData} from './traces.ts';
 
 const LIST_MS = 20_000;
 const CONFIGS_MS = 600_000;
 const AFTER_CHANGE_MS = 1_500;
 
-/** The pane's side: its automations now and what the person picked. */
+/** The hub's side: its automations now and what the person picked. */
 export interface TracesSource {
   automations(): Automation[];
   selection(): Selection | null;
 }
 
-export class TracesLoader implements ReactiveController {
+export class TracesLoader {
   readonly data: TracesData = {list: null, error: null, configs: {}, traces: {}};
   private api: PanelApi | undefined;
   private busy = false;
@@ -30,18 +27,22 @@ export class TracesLoader implements ReactiveController {
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
-    private readonly host: ReactiveControllerHost & HTMLElement,
     private readonly source: TracesSource,
-  ) {
-    host.addController(this);
-    new ContextConsumer(host, {context: apiContext, subscribe: false, callback: api => (this.api = api)});
+    /** Called when the records arrived. */
+    private readonly onData: () => void,
+  ) {}
+
+  /** The connection's client, which arrives with the first card. */
+  setApi(api: PanelApi): void {
+    this.api = api;
   }
 
-  hostDisconnected(): void {
+  /** No card is left: nothing is pending. */
+  dispose(): void {
     clearTimeout(this.timer);
   }
 
-  /** The pane is off screen: no load starts, and a pending one after a change is dropped. */
+  /** The page is off screen: no load starts, and a pending one after a change is dropped. */
   pause(): void {
     this.paused = true;
     clearTimeout(this.timer);
@@ -57,7 +58,7 @@ export class TracesLoader implements ReactiveController {
     this.timer = setTimeout(() => void this.load(true), AFTER_CHANGE_MS);
   }
 
-  /** Reads the runs, at most every twenty seconds unless `force`; the host updates when they arrived. */
+  /** Reads the runs, at most every twenty seconds unless `force`; the hub is told when they arrived. */
   async load(force: boolean): Promise<void> {
     const api = this.api;
     if (this.busy || this.paused || !api) return;
@@ -119,6 +120,6 @@ export class TracesLoader implements ReactiveController {
     } finally {
       this.busy = false;
     }
-    this.host.requestUpdate();
+    this.onData();
   }
 }

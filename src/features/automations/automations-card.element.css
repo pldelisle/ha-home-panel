@@ -1,0 +1,12 @@
+/*
+ * <hp-automations-card>'s own rules: its host, a block that is a full row of the page grid; the flow cards are a column of them, sixteen pixels apart, as the page's column was.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
