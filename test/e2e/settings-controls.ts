@@ -58,9 +58,13 @@ export async function setTextSize(house: House, size: 'smaller' | 'auto' | 'norm
   await openSubmenu(house, 'text');
   await setAuto(house, size === 'auto');
   if (size !== 'auto') {
-    const slider = popup(house).locator('.stepbox input');
+    const slider = popup(house).locator('hp-slider.stepslider').getByRole('slider'); // named in the house's language
     await expect(slider).toBeEnabled();
-    await slider.fill(String(TEXT_STEPS.indexOf(size)));
+    // the keys, since a press on the rail would land under the bar on the phone: Home, then a step for each size above the smallest
+    await slider.focus();
+    await house.page.keyboard.press('Home');
+    for (let i = 0; i < TEXT_STEPS.indexOf(size); i++) await house.page.keyboard.press('ArrowRight');
+    await expect(slider).toHaveAttribute('aria-valuenow', String(TEXT_STEPS.indexOf(size)));
   }
   await backToModules(house);
 }

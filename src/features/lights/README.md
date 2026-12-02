@@ -1,6 +1,6 @@
 # Lights
 
-What the Lights tab reads and computes ([spec 23](../../../docs/specs/23-lights.md)): the house's lights grouped into one tile per area, the Adaptive Lighting switch that runs each, the linked rooms and the order an admin saved, what a tile's lights are doing, and the Adaptive Lighting strip. This folder holds the pure half of the first move (#258), the model (#259), the commands (#261), the pane with its tiles (#260), the room's sheet (#262) and Arrange's move into the kit (#263).
+What the Lights tab reads and computes ([spec 23](../../../docs/specs/23-lights.md)): the house's lights grouped into one tile per area, the Adaptive Lighting switch that runs each, the linked rooms and the layout an admin saved (its order and sizes), what a tile's lights are doing, and the Adaptive Lighting strip. This folder holds the pure half of the first move (#258), the model (#259), the commands (#261), the pane with its tiles (#260), the room's sheet (#262) Arrange's move into the kit (#263) and, from #699, the page drawn by the page grid and arranged by edit mode as Home is.
 
 ## The folder
 
@@ -15,11 +15,13 @@ src/providers/
 src/features/lights/
   README.md
   ids.ts                   lightIds(store): every light, the Adaptive Lighting switches and their sleep modes, the config pairs' switches
-  inputs.ts                readLights(states, registries, names, config, systemData): the tiles, linked and ordered, each with its state,
-                           mode, switches and bulbs; the pairs, the saved order and the house's Adaptive Lighting
-  model.ts                 lightsModel(inputs, deps): the pane's line, the card, the tiles, the strip, the Arrange bar;
+  inputs.ts                readLights(states, registries, names, config, systemData, cls): the tiles, linked and in the page's order (what the layout hides last), each with its state,
+                           mode, switches and bulbs; the page (what the layout shows), the pairs and the house's Adaptive Lighting
+  layout.ts                the Lights page as a layout of the spec 40 model (#699): lightsPage(tiles, data, cls) (`resolveLayout` over today's order and the saved layout or the old `light_order`), a pair's two items
+                           as one unit, pairsBeside, inLayoutOrder (the order a room view follows), LIGHT_RULES (a tile is `s` or `w`), lightsColumns
+  model.ts                 lightsModel(inputs, deps): the pane's line, the card, the tiles, the blocks the page draws (`units`, each with its size), the strip;
                            sheetModel(key, inputs, deps): a room's sheet and its "Link with" picker
-  order.ts                 linkPairs(systemData, configLinks, states); applyLinks(tiles, pairs); applyOrder(tiles, order)
+  order.ts                 linkPairs(systemData, configLinks, states); applyLinks(tiles, pairs)
   state.ts                 areaState(area, states): AreaState (with its colourful lights and the colour they show); tintOf(on, states)
   colour.ts                the colour row's table and arithmetic: hasColourMode, the eight SWATCHES (the warm white first), sameColour, the wheel's hsAt and pointAt
   al-strip-layout.ts       alStripLayout(curve, now, fmt): the gradient's stops, now, the sun's marks, the hours
@@ -27,8 +29,7 @@ src/features/lights/
                            each intent as the service calls to run, in order (CommandRunner.runAll runs them)
   glance.ts                glance(store): the Home pane's Lights tile (how many are on, each lit room's brightness), #267
   index.ts                 lightsFeature: the registry's descriptor (on the phone's bar, so no More word)
-  lights-pane.ts           <hp-lights-pane>: the header with Arrange and Reset order, the strip, the rows or the phone's grid, a pair
-                           side by side; runs the commands and saves the order and the links
+  lights-pane.ts           <hp-lights-pane>: the header, the strip, the tiles as the page grid's blocks (a pair one wide block); edit mode's overlay, drag and keys; runs the commands and saves the layout and the links
   light-tile.ts            <hp-light-tile>: one room as a use of the kit's <hp-device-tile> (A9, ADR 0044); the bulb over its corner asks the pane to switch it
                            (`area-toggle`), a slide or an arrow key to dim it (`area-level`), a tap on the tile opens its sheet
   sheets.ts                ROOM_SHEET ('lights.room'), the room sheet's id, and roomKeyOf(detail): the room it is asked to show
@@ -45,7 +46,7 @@ src/ui/
 src/ui/controllers/
   system-data.ts           SystemDataController(host, deps, key): one key of the house's frontend system data, read and written through
   store-controller.ts      gains `held` and `release()`: a change while held waits, and the release draws it once (#262)
-  drag-reorder.ts          DragReorderController(host, {enabled, keys, keyOf, onReorder}): the kit's drag and drop, Arrange's (#263)
+  drag-reorder.ts          DragReorderController(host, {enabled, keys, keyOf, onReorder}): the kit's drag and drop, edit mode's (#263, #694, #699)
 ```
 
 ## The tiles
@@ -60,9 +61,9 @@ The mode is the room's: **Auto** while the switch is on and none of the tile's l
 
 The strip draws today's curve as Adaptive Lighting does: the warmest colour temperature (the lowest `min_color_temp` of the switches, 2000 K unset) at sunrise, sunset and all night, the coolest (the highest `max_color_temp`, 5500 K unset) at solar noon, a parabola between. `alStripLayout` turns it into 49 half-hour stops over the local day (a night stop mixed 35 percent into the card's colour), the now mark, the sun's marks and the four hours, each a percentage.
 
-## Linked rooms and the order
+## Linked rooms and the layout
 
-The pairs in force are the system data's `light_links` once someone has picked a partner in a sheet, else the config's `light_links`, a pair with a switch counting while it is on. A pair's key is a tile's key, else one of its buttons or lights. `applyLinks` moves the second tile of a pair beside the first and marks both; a room in two pairs keeps the first. `applyOrder` sorts by the system data's `light_order`, a pair as one unit under its first tile's key, a tile the order does not name after the named ones; no order leaves the tiles by area.
+The pairs in force are the system data's `light_links` once someone has picked a partner in a sheet, else the config's `light_links`, a pair with a switch counting while it is on. A pair's key is a tile's key, else one of its buttons or lights. `applyLinks` moves the second tile of a pair beside the first and marks both; a room in two pairs keeps the first. The page is a layout (`layout.ts`, spec 40): each tile is the item `light:<key>`, `lightsPage` resolves the house's saved layout for the screen's class (`layouts.lights.<phone|tablet|wide>`, else the old `light_order` read as one: every tile `s`, nothing hidden) over today's order by area, and `pairsBeside` keeps a pair's second tile right after its first whatever the layout put between them. A pair is one unit of two items: `move` moves both, and a drag, the menu and an arrow key all name it by its first tile's key. A tile is `s` or `w`; a pair is always one wide block of two small tiles. A tile the layout hides is off the Lights page only: `readLights` still returns it (last), so a room view, the commands and the pair's partner see every light. The first change writes `layouts.lights.<class>` and leaves `light_order` as it was, for a panel of an older version on another screen.
 
 ## What a tile's lights are doing
 
@@ -70,13 +71,13 @@ The pairs in force are the system data's `light_links` once someone has picked a
 
 ## The model and the system data
 
-`lightsModel(inputs, deps)` words what the pane shows: its line (the lit lights and how many Adaptive Lighting switches are on, or how to drag while arranging), the card's title and right-hand words, the phone's line when the house has no light, the All off button, one `TileView` per tile (the line over its name, short on a phone, the large state, the level, the drawing, the bulb's accessible name, its tint and its place in a pair), the strip (`null` without a switch: the live kelvin of the first lit switch, else the curve's at now) and the Arrange bar (an admin's, with two units or more; Reset while arranging a saved order). `sheetModel(key, inputs, deps)` words a room's sheet: the power button, the brightness and colour sliders (the colour's words are Night's, else warm to 3000 K, cool from 5000 K, neutral between), the Auto brightness, Auto colour and Night rows from the switches' readings (Auto brightness or colour is on only while the switch is on, no light is held by hand and the part's twin is on), the chips for a room of two buttons or more, the Linked with row (an admin's to change) and the picker, which says who a room is now with. Its `deps` carry the clock, the sun, the screen and whether the viewer is an admin, so the model reads none of them.
+`lightsModel(inputs, deps)` words what the pane shows: its line (the lit lights and how many Adaptive Lighting switches are on), the card's title and right-hand words, the phone's line when the house has no light, the All off button, one `TileView` per tile (the line over its name, short on a phone, the large state, the level, the drawing, the bulb's accessible name, its tint and its place in a pair), the blocks the page draws (`units`: a tile or a pair, with its size) and the strip (`null` without a switch: the live kelvin of the first lit switch, else the curve's at now). `sheetModel(key, inputs, deps)` words a room's sheet: the power button, the brightness and colour sliders (the colour's words are Night's, else warm to 3000 K, cool from 5000 K, neutral between), the Auto brightness, Auto colour and Night rows from the switches' readings (Auto brightness or colour is on only while the switch is on, no light is held by hand and the part's twin is on), the chips for a room of two buttons or more, the Linked with row (an admin's to change) and the picker, which says who a room is now with. Its `deps` carry the clock, the sun, the screen and whether the viewer is an admin, so the model reads none of them.
 
-The order and the links are one key, `home_panel`, of Home Assistant's frontend system data: one value for every screen, which only an admin may write. `SystemDataController` reads it with `stale: false` (the value does not depend on the config) when the config changes and each time the pane is shown, since another screen may have rearranged meanwhile; `set(patch)` changes the value at once, tells the host and saves it, and a refused save puts the old value back and rejects, for the caller's toast.
+The layout, the old order and the links are one key, `home_panel`, of Home Assistant's frontend system data: one value for every screen, which only an admin may write. `SystemDataController` reads it with `stale: false` (the value does not depend on the config) when the config changes and each time the pane is shown, since another screen may have rearranged meanwhile; `set(patch)` changes the value at once, tells the host and saves it, and a refused save puts the old value back and rejects, for the caller's toast.
 
 ## The pane
 
-`<hp-lights-pane>` reads the tiles with `readLights` over its store controller (the lights and their switches only, paused while another tab is shown) and the system data, and `lightsModel` words them; the template places each unit (a room, or a linked pair drawn as two tiles side by side) keyed by its first tile. A bulb's `area-toggle` runs `toggleArea` on the room's pair, All off runs `allOff`, a slide on a tile (`area-level`) runs `setBrightness` on the room's pair, the sheet's own command, and a tap on a tile asks for the room's sheet with its key (`SheetRequestEvent('lights.room', {key})`). While an admin arranges (the kit's `DragReorderController`, enabled while `editing`), the units jiggle, a drag moves one (the unit under the pointer gives way and the page scrolls near the edges), an arrow key moves the focused one, and the order is saved when it changed; taps neither switch nor open.
+`<hp-lights-pane>` reads the tiles with `readLights` over its store controller (the lights and their switches only, paused while another tab is shown) and the system data, and `lightsModel` words them; the template places each unit (a room, or a linked pair drawn as one wide block of two tiles side by side) keyed by its first tile in `<hp-page-grid>` (2, 4 or 6 columns by the screen's layout class; a tile is as high as it was, a column's width over 1.3, 1.1 on a phone). A bulb's `area-toggle` runs `toggleArea` on the room's pair, All off runs `allOff`, a slide on a tile (`area-level`) runs `setBrightness` on the room's pair, the sheet's own command, and a tap on a tile asks for the room's sheet with its key (`SheetRequestEvent('lights.room', {key})`). The page is arranged by the shell's edit mode, as Home is (a hold of 800 ms, a right click, or "Edit this page" in the Settings popup; the shell sets `editing`, a feature never imports the shell): the blocks wobble and take no taps (their content is `inert`, each is one stop of the keyboard with its name), `<hp-item-controls>` draws the size handle and the menu (Move earlier, Move later, Small and Wide for a tile, Remove), the kit's `DragReorderController` lifts one (the unit under the pointer gives way and the page scrolls near the edges), an arrow key moves the focused one, and each change is saved as `layouts.lights.<class>` through `SystemDataController` (a refusal puts the old layout back and says so) and said through the shell's live region. The header has no Arrange or Reset order button. Remove, Undo and Reset this page are the shell's (C8): the pane offers `restore(snapshot)` and `resetPage()`, and sends `EditSavedEvent` (what was saved before, for Undo) and `EditBusyEvent`. Remove takes a block off the Lights page (its items out of the layout and into `hidden`); a linked pair is one block and goes whole, both rooms, with their link kept and both still in their room views, and Undo brings the two back side by side. Reset this page writes what `lightsResetPlan` says: the class's layout taken away, or, where the old `light_order` or the tablet's layout would show through, an empty layout of the class's own, so that the page is today's order by area (and `light_order` is never written).
 
 ## The sheet
 

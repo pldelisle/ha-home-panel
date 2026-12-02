@@ -1,6 +1,6 @@
-// What a drop on Home asks of the layout (src/shell/arrange.ts): which item moved and before which, and the layout the drop saves. Orders are literals.
+// What a drop on Home asks of the layout (src/core/arrange.ts): which item moved and before which, and the layout the drop saves. Orders are literals.
 import {describe, expect, test} from 'vitest';
-import {movedItem, removedLayout, reorderedLayout, resetPlan} from '../../../src/shell/arrange.ts';
+import {movedItem, removedLayout, reorderedLayout, resetPlan} from '../../../src/core/arrange.ts';
 import {keepingSaved, materialise, resolveLayout} from '../../../src/core/layout.ts';
 import type {SavedLayout} from '../../../src/core/layout.ts';
 
@@ -73,6 +73,20 @@ describe('reorderedLayout', () => {
 
   test('a drop that moved nothing saves nothing', () => {
     expect(reorderedLayout(layout, ['card:weather'], ['card:weather'])).toBeNull();
+  });
+
+  test('a unit that is two items moves as one, and a place inside a unit is the place before it', () => {
+    const pairs: SavedLayout = {
+      items: ['a', 'b', 'c', 'd', 'e'].map(key => ({key, size: 's' as const})),
+      hidden: [],
+    };
+    const units = [['b', 'c']];
+    // the drag speaks of what is drawn: b stands for the pair (b, c), and it is dropped after d
+    const later = reorderedLayout(pairs, ['a', 'b', 'd', 'e'], ['a', 'd', 'b', 'e'], 'b', units);
+    expect(later?.items.map(i => i.key)).toEqual(['a', 'd', 'b', 'c', 'e']);
+    // e dropped onto the pair goes before the pair, never between its two
+    const onto = reorderedLayout(pairs, ['a', 'b', 'd', 'e'], ['a', 'e', 'b', 'd'], 'e', units);
+    expect(onto?.items.map(i => i.key)).toEqual(['a', 'e', 'b', 'c', 'd']);
   });
 });
 
@@ -152,6 +166,27 @@ describe('removedLayout', () => {
       hidden: [],
     };
     expect(removedLayout(layout, 'device:light.hall', [...defaults]).hidden).toEqual([]);
+  });
+
+  test('a unit of several items goes whole, each hidden: a linked pair of Lights is one block', () => {
+    const lights = [
+      {key: 'light:a', size: 's'},
+      {key: 'light:b', size: 's'},
+      {key: 'light:c', size: 's'},
+    ] as const;
+    const layout = materialise([...lights], null, () => ({sizes: ['s', 'w'], default: 's'}));
+    // asked by either key of the unit
+    for (const key of ['light:a', 'light:b']) {
+      expect(shown(removedLayout(layout, key, [...lights], [['light:a', 'light:b']]))).toEqual({
+        items: [{key: 'light:c', size: 's'}],
+        hidden: ['light:a', 'light:b'],
+      });
+    }
+    // an item in no unit goes alone
+    expect(removedLayout(layout, 'light:c', [...lights], [['light:a', 'light:b']]).items.map(i => i.key)).toEqual([
+      'light:a',
+      'light:b',
+    ]);
   });
 
   test('it stays removed when the house gets a new item: the new one shows, the removed one does not', () => {

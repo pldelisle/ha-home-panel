@@ -1,28 +1,32 @@
 /*
- * The rules every device sheet shares: the row of actions, the sliders and the footnote line (a battery).
+ * The rules every device sheet shares: the row of actions (glass buttons, `.btn-clear` from the kit's button.css, and `.btn-destructive` for one that throws something away),
+ * the rows that hold a slider or a segmented control, and the footnote line (a battery).
  */
 .dacts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 10px;
 }
-.dact {
+/* Material keeps its own action block (ADR 0037, spec 43: Material keeps its controls): the flat tile-coloured block the sheets had before the glass buttons, over
+   button.css's Material tonal button, which these rules outrank. The state layer is common.css's, as before. */
+.app[data-design='material'] .dacts :is(.btn-clear, .btn-destructive) {
   min-height: 48px;
   padding: 10px 14px;
-  border: 0;
   border-radius: var(--shape-card-compact);
   background: var(--tile-off);
   color: var(--fg);
   font: inherit;
   font-weight: 600;
-  cursor: pointer;
+  letter-spacing: normal;
 }
-.dact:disabled {
+.app[data-design='material'] .dacts :is(.btn-clear, .btn-destructive)::after {
+  content: none;
+}
+.app[data-design='material'] .dacts :is(.btn-clear, .btn-destructive):disabled {
+  background: var(--tile-off);
   color: var(--fg3);
-  cursor: default;
 }
-.dact:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
+.app[data-design='material'] .dacts :is(.btn-clear, .btn-destructive):focus-visible {
   outline-offset: 2px;
 }
 .dnote {
@@ -41,12 +45,4 @@
 .dslide span {
   display: flex;
   justify-content: space-between;
-}
-.dslide input {
-  width: 100%;
-  accent-color: var(--m-blue);
-}
-.dslide input:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: 2px;
 }
