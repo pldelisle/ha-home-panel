@@ -144,7 +144,7 @@ export interface HeaderBarView {
 }
 
 /**
- * A subject drawn as a dashboard (spec 44, ADR 0047): a header bar over a page of items. The shell draws the bar from `header`, then the page grid with the layout
+ * A subject drawn as a dashboard (spec 44, ADR 0047): a header bar over a page of items. The shell draws the bar from `header` (and again when a card says what the bar reads has changed: `BarChangeEvent`), then the page grid with the layout
  * `resolveLayout(saved[<feature key>] ?? defaultLayout(cls), known, cls)`, the items' templates coming from the feature's own `items`; edit mode works on it as on Home, and a save is
  * kept under the feature's key. The bar is not an item: an admin cannot move or remove it.
  */
@@ -153,26 +153,22 @@ export interface Dashboard {
   header(env: FeatureEnv): HeaderBarView;
   /**
    * The items the page shows with nothing saved, in order, for a class: the keys of this feature's `items` (or of the shell's), with the sizes that leave no hole in the grid. An item the house
-   * does not have is left out by the kind's `known`, so a default may list it. Phone, tablet and wide take the same order. A subject whose items are the house's own things (the Climate page: one thermostat tile for each room) reads
+   * does not have is left out by the kind's `known`, so a default may list it. Phone, tablet and wide take the same order. A subject whose items are the house's own things (the Devices page: one tile for each device; the Climate page: one thermostat tile for each room) reads
    * the house through `env`; one whose items are fixed cards ignores it.
    */
   defaultLayout(cls: LayoutClass, env: FeatureEnv): LayoutItem[];
+  /** The entity ids the page's own draw (the bar and the order of its items) depends on, so that it is told of nothing else (ADR 0012). Absent means every change. */
+  ids?(store: PanelStore): readonly string[];
   /**
-   * The element sheets this subject's items open over the screen (Climate's detail and history sheets), drawn after the grid whether this is the pane on screen or another is
+   * The element sheets this subject's items open over the screen (the Devices pane's cover sheet, the Automations flow's sheet), drawn after the grid whether this is the pane on screen or another is
    * (`overSheets`): a sheet exists only while the sheet host has it open. Absent means none.
    */
   sheets?(env: FeatureEnv): TemplateResult;
-}
-
-/**
- * A subject whose pane is arranged under its own header (spec 40, C12): the pane keeps its header and draws its sections as it always did until an admin arranges it; edit mode then draws the page grid of its items, which the shell hands
- * the pane as the `page` argument of `pane` (a feature never imports the shell, ADR 0017), and the layout is saved under the subject's key.
- */
-export interface Arranged {
-  /** The items the page shows with nothing saved, in order, for a class: the keys of this feature's `items` (or the shell's). An item the house does not have is left out by the kind's `known`. */
-  defaults(env: FeatureEnv, cls: LayoutClass): readonly LayoutItem[];
-  /** The entity ids the page's own draw depends on (the set of devices it lists), so that it is told of nothing else (ADR 0012). Absent means every change. */
-  ids?(store: PanelStore): readonly string[];
+  /**
+   * Draw the bar and the grid only while this is the tab on screen (the Devices page: a tile for every device in the house, whose questions and sheets would otherwise exist twice with the room views'). Its `sheets` are
+   * drawn all the same. Absent means always drawn, as Home's and the cards' are.
+   */
+  shownOnly?: boolean;
 }
 
 export interface FeatureDescriptor {
@@ -209,8 +205,6 @@ export interface FeatureDescriptor {
   items?: readonly ItemKind[];
   /** The pane as a dashboard (spec 44): when present the shell draws the bar and the page grid, and `pane` is not drawn; absent means the pane is drawn as it is, until its ticket. */
   dashboard?: Dashboard;
-  /** The pane arranged under its own header (spec 40, C12); absent means the pane is not arranged here. */
-  arranged?: Arranged;
-  /** The pane's content: a feature's element. An `arranged` subject is also given the shell's page, which its element slots as `grid`. */
-  pane: (env: FeatureEnv, page?: TemplateResult) => TemplateResult;
+  /** The pane's content: a feature's element. */
+  pane: (env: FeatureEnv) => TemplateResult;
 }

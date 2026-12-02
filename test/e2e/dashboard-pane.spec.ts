@@ -13,7 +13,7 @@ const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
 const DEFAULT = ['dash.hero', 'dash.lamp', 'dash.fan', 'dash.chart', 'dash.scenes', 'dash.history'];
 const GRID = '#hdash-dash';
 
-// the test subject's pane: Climate is a dashboard now too, so the page has another hp-dashboard-pane
+// the test subject's own pane: the house's real dashboards (Automations, Devices) are panes of the page too
 const pane = (house: House) => house.root().locator('#pane-dash hp-dashboard-pane');
 const bar = (house: House) => house.root().locator('#pane-dash hp-dashboard-pane hp-header-bar');
 const toolbar = (house: House) => house.root().getByRole('toolbar', {name: 'Edit this page'});

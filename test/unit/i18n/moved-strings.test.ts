@@ -142,7 +142,8 @@ describe.each([
       'live.leakWetLine',
     ],
   ],
-  ['automations', 'automations.', ['src/features/automations/'], []],
+  // the bar's Next chip (spec 44, Dashboards 12) is a new word of the redesign, not a moved one: the catalogs' own test covers its French
+  ['automations', 'automations.', ['src/features/automations/'], [], ['automations.chip.next']],
   // the colour row of the room's sheet (spec 31, B15) is new words, not moved ones: the catalogs' own test covers their French
   [
     'lights',

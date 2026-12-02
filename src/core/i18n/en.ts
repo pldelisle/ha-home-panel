@@ -1482,6 +1482,7 @@ export const en = {
   'automations.chip.off': 'off',
   'automations.chip.running': 'running',
   'automations.chip.never': 'never',
+  'automations.chip.next': 'Next {time}',
   'automations.flow.noLibrary':
     "The flow drawing library didn't load: the chunks folder is missing next to home-panel.js, or the connection dropped. Reload the page to try again.",
   'automations.flow.failed': "This flow couldn't be drawn.",

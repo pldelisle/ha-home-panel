@@ -229,8 +229,10 @@ for (const lang of ['en', 'fr'] as const) {
       phoneOnly(); // a phone's list row opens it; a tablet draws the card inline, which every shown tab covers
       await openTab(house, 'auto');
       await house.root().locator('hp-automation-list .aurow:not([disabled])').first().click();
-      await expect(house.root().locator('hp-automations-pane hp-sheet .augraph svg')).toBeVisible({timeout: 10_000});
-      await scanDialog(house, 'automations.flow', 'hp-automations-pane hp-sheet .sheet');
+      await expect(house.root().locator('#pane-auto hp-automations-sheet hp-sheet .augraph svg')).toBeVisible({
+        timeout: 10_000,
+      });
+      await scanDialog(house, 'automations.flow', '#pane-auto hp-automations-sheet hp-sheet .sheet');
     });
 
     test('the camera sheet has no serious or critical finding', async ({house}) => {
@@ -251,7 +253,7 @@ for (const lang of ['en', 'fr'] as const) {
       await house.setState('switch.shed_plug', {state: 'on', attributes: {friendly_name: 'Shed plug'}});
       await house.setState('lock.shed_lock', {state: 'locked', attributes: {friendly_name: 'Shed lock'}});
       await openTab(house, 'devices');
-      await expect(house.root().locator('#pane-devices hp-devices-pane section.room')).not.toHaveCount(0);
+      await expect(house.root().locator('#pane-devices hp-devices-heading')).not.toHaveCount(0);
       await scanTab(house, 'devices');
     });
 
@@ -415,7 +417,7 @@ for (const lang of ['en', 'fr'] as const) {
       // the question with its keypad, over the sheet: arming this alarm wants the code
       await house
         .root()
-        .locator('hp-alarm-tiles hp-device-tile[data-entity="alarm_control_panel.house_alarm"] button.tap')
+        .locator('#pane-cams hp-alarm-tiles hp-device-tile[data-entity="alarm_control_panel.house_alarm"] button.tap')
         .click();
       await house.root().locator('hp-alarm-sheet [data-action="home"]').click();
       await expect(house.root().locator('hp-alarm-sheet hp-dialog[data-ask="alarm"] .keypad')).toBeVisible();
