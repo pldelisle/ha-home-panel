@@ -3,7 +3,7 @@
 // the tap is a `LibraryAddEvent`, the sheet's `sheet-close` passes through. It lists what `library` made of the page (`src/shell/library.ts`) and narrows it with `filterLibrary`; it knows no page.
 // An item the page has shows a check mark and is no button. After an add the sheet stays open: focus goes to the next item that can still be added (else the search field), the row that was pressed having stopped
 // being a button. Its own live region says what the page said ("Added Kitchen"), and so does the "nothing matches" line, which is there before it has anything to say: a sheet is modal, so a region outside it is not heard.
-// A group of many entries (the sensors, in a big house) is folded: its heading is a button, and its rows are drawn once it is opened or a search is typed, so that the sheet draws what is open and nothing more. Devices come under their room's heading.
+// The Sensors, when there are many (a big house has hundreds), are folded: its heading is a button, and its rows are drawn once it is opened or a search is typed, so that the sheet draws what is open and nothing more. Devices come under their room's heading.
 // Must not: draw a sheet's chrome, listen for Escape or know which sheet is open (the shell and its host do), add an item itself, read an entity, or import a feature.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
@@ -14,8 +14,11 @@ import '../ui/sheet.ts';
 import {common, list} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 import type {ItemGroup} from '../ui/feature.ts';
-import {FOLD_AT, filterLibrary, isFolded, searchForm, type LibraryEntry, type LibraryGroup} from './library.ts';
+import {filterLibrary, isFolded, type LibraryEntry, type LibraryGroup} from './library.ts';
 import ownCss from './library-sheet.element.css?inline';
+
+/** No group opened: `isFolded` over it says whether a group is one that folds, with nothing searched for. */
+const NOT_OPENED: ReadonlySet<ItemGroup> = new Set();
 
 /** A tap on an item the page does not have: the shell adds it. */
 export class LibraryAddEvent extends CustomEvent<{key: string}> {
@@ -146,8 +149,8 @@ export class LibrarySheet extends LitElement {
     const id = `library-${group.group}`;
     const folded = isFolded(group, this.query, this.opened);
     // a long group has a button for a heading until a search is typed: the search opens every group it finds something in
-    const long = group.entries.length > FOLD_AT && searchForm(this.query) === '';
-    const head = long
+    const foldable = isFolded(group, this.query, NOT_OPENED);
+    const head = foldable
       ? html`<h3 class="grouphead" id=${id}>
           <button
             type="button"
@@ -157,7 +160,7 @@ export class LibrarySheet extends LitElement {
             data-group=${group.group}
             @click=${this.onFold}
           >
-            ${group.label}<span class="count">${group.entries.length}</span>${ico('chev', 16)}
+            ${group.label} <span class="count">${group.entries.length}</span>${ico('chev', 16)}
           </button>
         </h3>`
       : html`<h3 class="grouphead" id=${id}>${group.label}</h3>`;

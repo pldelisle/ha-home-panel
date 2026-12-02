@@ -1,6 +1,7 @@
 // The light item kind (src/features/lights/light-kind.ts): a `light:<key>` key is one tile of the Lights page, small or wide, for any tile the house has (spec 40, ticket C10).
 import {describe, expect, test} from 'vitest';
 import {lightsFeature} from '../../../../src/features/lights/index.ts';
+import {houseLightTiles, lightItemIds} from '../../../../src/features/lights/inputs.ts';
 import type {FeatureEnv} from '../../../../src/ui/feature.ts';
 import {FULL_CFG, LINK_CFG} from '../../../e2e/houses.ts';
 import {fullHouse, houseOf, storeOf} from '../media/support.ts';
@@ -64,5 +65,43 @@ describe('the light kind', () => {
     expect(kind.known('light:kitchen', early, 'tablet')).toBe(false);
     expect(kind.area!('light:kitchen', early)).toBeNull();
     expect(kind.keys(envOf(storeOf(houseOf([], []), {})), 'tablet')).toEqual([]);
+  });
+});
+
+describe('the ids a light item listens to', () => {
+  const store = storeOf(fullHouse, FULL_CFG);
+
+  test('are the tile’s own lights and groups, and the Adaptive Lighting switches that colour it, and no light of another room', () => {
+    expect(lightItemIds(store, 'kitchen').sort()).toEqual([
+      'light.kitchen_island',
+      'light.kitchen_island_1',
+      'light.kitchen_island_2',
+      'light.kitchen_sink',
+      'light.kitchen_sink_1',
+    ]);
+    expect(lightItemIds(store, 'office').sort()).toEqual([
+      'light.office_1',
+      'switch.adaptive_lighting_office',
+      'switch.adaptive_lighting_office_adapt_brightness',
+      'switch.adaptive_lighting_office_adapt_color',
+      'switch.adaptive_lighting_office_sleep_mode',
+    ]);
+  });
+
+  test('take in the partner of a linked pair, which the bulb switches with it, and the switch of a link', () => {
+    const linked = storeOf(fullHouse, LINK_CFG);
+    expect(lightItemIds(linked, 'living_room')).toEqual(
+      expect.arrayContaining(['light.living_room_1', 'light.office_1', 'switch.adaptive_lighting_office']),
+    );
+    expect(lightItemIds(linked, 'light.kitchen_sink')).toEqual(
+      expect.arrayContaining(['light.kitchen_sink_1', 'light.kitchen_island_1', 'input_boolean.kitchen_lights_linked']),
+    );
+    expect(lightItemIds(linked, 'light.kitchen_sink')).not.toContain('light.office_1');
+  });
+
+  test('are none for a tile the house does not have, and before the house has answered', () => {
+    expect(lightItemIds(store, 'attic')).toEqual([]);
+    expect(lightItemIds(store, '')).toEqual([]);
+    expect(houseLightTiles({hass: null, names: store.names, config: store.config})).toEqual([]);
   });
 });

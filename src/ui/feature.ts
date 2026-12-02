@@ -63,7 +63,7 @@ export interface ItemKind<Ctx extends ItemContext = ItemContext> extends KindRul
   known(key: string, env: FeatureEnv, cls: LayoutClass): boolean;
   /** The item's name, for the library and a screen reader. */
   name(key: string, env: FeatureEnv): string;
-  /** The keys of this kind that Home has with nothing saved, in order: the household's own choices in the config (a pinned sensor), which are laid as small tiles after the device tiles. Absent for a kind that has none. */
+  /** The keys of this kind that Home draws as a part of its own, not as items of its layout: what the config pins (a pinned sensor, under its heading). The library shows them as on the page, and they cannot be added a second time. Absent for a kind that has none. */
   onHome?(env: FeatureEnv, cls: LayoutClass): string[];
   /** The area the item sits in, or null: the library lists Devices by room and says a sensor's room under its name. Absent for a kind that has no area (a card, a scene). */
   area?(key: string, env: FeatureEnv): string | null;

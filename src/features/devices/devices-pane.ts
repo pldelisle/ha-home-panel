@@ -4,9 +4,9 @@
 // Paused with `active`, as Security's pane is: a hidden pane listens to no entity and draws nothing but an open sheet.
 // Must not: read an entity but through the device layer, word a tile (the kinds' models do), or open or close a sheet itself.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
-import {devicesCounted, devicesPaneIds} from './inputs.ts';
+import {devicesCounted, devicesPaneIds, houseDevices} from './inputs.ts';
 import {overview, type OverviewGroup} from '../../devices/overview.ts';
-import {readDevices, type DeviceReads} from '../../devices/reads.ts';
+import type {DeviceReads} from '../../devices/reads.ts';
 import {renderKind} from './kind-tiles.ts';
 import '../../devices/battery-sheet.ts'; // defines <hp-battery-sheet>
 import '../../devices/calendar-sheet.ts'; // defines <hp-calendar-sheet>
@@ -93,12 +93,12 @@ export class DevicesPane extends LitElement {
       else this.storeController.pause();
     }
     const {store} = this.storeController;
-    const {hass, config, names, t, language} = store;
+    const {hass, names, t, language} = store;
     if (!this.active || !hass) return;
     const counted = devicesCounted(store);
     this.total = counted.length;
     this.groups = overview(counted, id => names.name(id), t('devices.noRoom'), new Intl.Collator(language).compare);
-    this.read = readDevices(hass, config, names);
+    this.read = houseDevices(store);
   }
 
   // a sheet exists only while the sheet host has it open, so a closed one listens to nothing

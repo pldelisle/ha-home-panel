@@ -1,5 +1,5 @@
 // <hp-home-pane>: the Home tab: the config card above a grid of items (`<hp-page-grid>`, 4 columns on a tablet and 2 on a phone) that today's status view lists (`homeDefaults`): the weather card,
-// Who's home, on a tablet the smart stack, the six tiles, the Rooms row, the Security card, the device tiles Home places (spec 31: the calendar, the to-do lists and the batteries, in `<hp-devices-home>`), the sensors pinned in the config (one item each, `sensor:<entity_id>`), the scenes row and the room cards. The shell imports features; a feature never imports the shell or another feature (ADR 0017).
+// Who's home, on a tablet the smart stack, the six tiles, the Rooms row, the Security card, the device tiles Home places (spec 31: the calendar, the to-do lists, the batteries and the pinned sensors, all in `<hp-devices-home>`), the scenes row and the room cards. The shell imports features; a feature never imports the shell or another feature (ADR 0017).
 // Pattern: a humble composition (Meszaros, xUnit Test Patterns), the composition root's child, and an `ArrangedPane` (arranged-pane.ts: the layout, the edit mode and its saves are the base's, spec 40, #694): the layout is `resolveLayout` over the defaults and the item registry (`items.ts`, spec 40), and each item is its feature's element on its
 // own ids (ADR 0012), drawn in light DOM (ADR 0032) so the pane's parts are the grid's children, styled by home-pane.css.
 // On a phone the weather card carries a button over it, named by `weatherCardLabel`, that shows the Weather tab, rather than being a button around its words. It loads the Energy and Water heater tiles' history (`HomeHistory`) and hands it down. Where the rooms are not cards (the phone, Material), the Rooms row of chips shows a room
@@ -13,7 +13,7 @@ import './config-card.ts'; // defines <hp-config-card>
 import {ArrangedPane} from './arranged-pane.ts';
 import {HomeHistory} from './home-history.ts';
 import {homeDefaults} from './home-defaults.ts';
-import {itemKind} from './items.ts';
+import {itemKind, onHomeKeys} from './items.ts';
 import {roomCardViews, type RoomCardView} from './room-card-view.ts';
 import paneCss from './home-pane.css?inline';
 import type {Item, LayoutClass, PageId} from '../core/layout.ts';
@@ -90,6 +90,10 @@ export class HomePane extends ArrangedPane {
       else this.roomsController.pause();
     }
   }
+
+  // the sensors the config pins to Home are drawn by the Devices part, under their heading, and are not items of the layout
+  protected override readonly drawnApart = (env: FeatureEnv, cls: LayoutClass): readonly string[] =>
+    onHomeKeys(env, cls);
 
   // today's status view; the stack, hidden until it has a card, leaves its room to what follows it
   protected defaults(env: FeatureEnv, cls: LayoutClass): Item[] {

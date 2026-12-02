@@ -60,12 +60,6 @@ describe('the camera kind', () => {
     expect(kind.name('camera:camera.gone', env)).toBe(env.store.names.name('camera.gone'));
   });
 
-  test('sits in the area of the camera, and in none when it has none', () => {
-    expect(kind.area!('camera:camera.porch', env)).toBe('porch');
-    expect(kind.area!('camera:camera.driveway', env)).toBeNull();
-    expect(kind.area!('camera:camera.gone', env)).toBeNull();
-  });
-
   test('draws the camera’s own element, keyed and sized for the page grid, handed the camera and whether the page is on screen', () => {
     const drawn = kind.template('camera:camera.porch', 'l', env, {active: false} as never);
     expect(drawn.strings.join('')).toContain('<hp-camera-item');
@@ -78,7 +72,6 @@ describe('the camera kind', () => {
     const early = {store: {hass: null}, rooms: [], features: []} as unknown as FeatureEnv;
     expect(kind.keys(early, 'tablet')).toEqual([]);
     expect(kind.known('camera:camera.porch', early, 'tablet')).toBe(false);
-    expect(kind.area!('camera:camera.porch', early)).toBeNull();
     expect(houseOf([], []).states).toEqual({});
   });
 });

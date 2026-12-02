@@ -251,7 +251,7 @@ export const libraryKinds = (env: FeatureEnv, cls: LayoutClass): LibraryKind[] =
     ...(k.area ? {area: (key: string) => k.area!(key, env)} : {}),
   }));
 
-/** The keys the kinds put on Home by default, in the registry's order: what the config chose (a pinned sensor). */
+/** The keys the kinds draw on Home as parts of its own, not as items, in the registry's order: what the config pinned (a sensor). */
 export const onHomeKeys = (env: FeatureEnv, cls: LayoutClass): string[] => [
   ...new Set(kindsOf(env).flatMap(k => k.onHome?.(env, cls) ?? [])),
 ];

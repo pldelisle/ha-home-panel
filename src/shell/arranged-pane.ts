@@ -440,7 +440,7 @@ export abstract class ArrangedPane extends LitElement {
     const {env} = this;
     if (!env) return [];
     const cls = this.layoutClass;
-    const {t, language} = this.storeController.store;
+    const {t, language, names} = this.storeController.store;
     return library(
       libraryKinds(env, cls),
       itemKnown(env, cls),
@@ -449,8 +449,12 @@ export abstract class ArrangedPane extends LitElement {
       t,
       language,
       env.rooms,
+      {areaName: id => names.name(id), drawn: new Set(this.drawnApart(env, cls))},
     );
   }
+
+  /** The keys the page draws as a part of its own, not as items of its layout (Home's pinned sensors): the library marks them as on the page and an add of one is refused. None, but for a page that has such parts. */
+  protected readonly drawnApart: (env: FeatureEnv, cls: LayoutClass) => readonly string[] = () => [];
 
   /**
    * Puts an item of the library on the page: at the end, in its kind's default size, saved for every screen like any change (so Undo takes it back) and said ("Added Kitchen") once Home Assistant has
@@ -462,7 +466,7 @@ export abstract class ArrangedPane extends LitElement {
     const cls = this.layoutClass;
     const {defaults, known, saved, items} = this.layoutOf(env, cls);
     const rules = known(key);
-    if (!rules || items.some(item => item.key === key)) return false;
+    if (!rules || items.some(item => item.key === key) || this.drawnApart(env, cls).includes(key)) return false;
     const layout = add(materialise(defaults, saved, keepingSaved(known, saved)), key, rules.default);
     const adding = (this.adding = {key, empty: false});
     const wasSaved = await this.change(layout, cls);

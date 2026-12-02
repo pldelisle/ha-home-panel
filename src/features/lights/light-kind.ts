@@ -26,5 +26,10 @@ export const lightKind: ItemKind = {
   },
   area: (key, {store}) => lightTileOf(store, keyOf(key))?.areaId ?? null,
   template: (key, size, _env, ctx) =>
-    html`<hp-light-item data-key=${key} data-size=${size} .tile=${keyOf(key)} .active=${ctx.active}></hp-light-item>`,
+    html`<hp-light-item
+      data-key=${key}
+      data-size=${size}
+      .tileKey=${keyOf(key)}
+      .active=${ctx.active}
+    ></hp-light-item>`,
 };

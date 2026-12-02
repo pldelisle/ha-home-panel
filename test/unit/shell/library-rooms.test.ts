@@ -38,23 +38,33 @@ describe('the Devices group, by room', () => {
     english.t,
     'en',
     houseRooms,
+    {areaName: id => (id === 'attic' ? 'Attic' : '')},
   ).find(g => g.group === 'devices')!;
 
-  test('lists the rooms in the house’s order, the devices with no room last, each entry saying its room', () => {
+  test('lists the rooms in the house’s order, then an area no room card has by its own name, the devices with no room last, each entry saying its room', () => {
     expect(devices.entries.map(e => [e.room, e.name])).toEqual([
       ['Kitchen', 'Blind'],
       ['Kitchen', 'Fan'],
       ['Living room', 'Plug'],
       ['Zen', 'Back door'],
-      ['No room', 'Plug'],
+      ['Attic', 'Plug'],
       ['No room', 'Plug'],
     ]);
   });
 
-  test('takes an area the house does not list as no room, and words it in French', () => {
-    expect(devices.entries.filter(e => e.room === 'No room').map(e => e.key)).toEqual([
-      'device:fan.gone_room',
-      'device:switch.c',
+  test('takes an area with no name as no room, and words it in French', () => {
+    const unnamed = library(
+      [{group: 'devices', keys: ['device:fan.gone_room', 'device:switch.c'], area: key => areas[key]}],
+      () => rules,
+      [],
+      key => key,
+      english.t,
+      'en',
+      houseRooms,
+    )[0];
+    expect(unnamed.entries.map(e => [e.key, e.room])).toEqual([
+      ['device:fan.gone_room', 'No room'],
+      ['device:switch.c', 'No room'],
     ]);
     const fr = library(
       [{group: 'devices', keys: ['device:fan.b', 'device:switch.c'], area: key => areas[key]}],
@@ -127,11 +137,53 @@ describe('the Sensors group', () => {
     ]);
     expect(sensors.entries[0]).not.toHaveProperty('room');
   });
+
+  test('names an area no room card has from the house’s areas, and says "No room" only for none', () => {
+    const named = library(
+      [
+        {
+          group: 'sensors',
+          keys: ['sensor:sensor.a', 'sensor:sensor.b'],
+          area: key => (key.endsWith('.a') ? 'attic' : null),
+        },
+      ],
+      () => rules,
+      [],
+      key => key.slice(-1).toUpperCase(),
+      english.t,
+      'en',
+      [],
+      {areaName: id => (id === 'attic' ? 'Attic' : '')},
+    )[0];
+    expect(named.entries.map(e => [e.name, e.detail])).toEqual([
+      ['A', 'Attic'],
+      ['B', 'No room'],
+    ]);
+  });
+});
+
+describe('what Home draws apart from its items', () => {
+  test('has its check mark, as an item the page shows has', () => {
+    const groups = library(
+      [{group: 'sensors', keys: ['sensor:sensor.a', 'sensor:sensor.b']}],
+      () => rules,
+      [],
+      key => key.slice(-1).toUpperCase(),
+      english.t,
+      'en',
+      [],
+      {drawn: new Set(['sensor:sensor.b'])},
+    );
+    expect(groups[0].entries.map(e => [e.name, e.onPage])).toEqual([
+      ['A', false],
+      ['B', true],
+    ]);
+  });
 });
 
 describe('a long group is folded', () => {
-  const group = (n: number): LibraryGroup => ({
-    group: 'sensors',
+  const group = (n: number, which: LibraryGroup['group'] = 'sensors'): LibraryGroup => ({
+    group: which,
     label: 'Sensors',
     entries: Array.from({length: n}, (_, i) => ({key: `sensor:s${i}`, name: `S${i}`, detail: '', onPage: false})),
   });
@@ -147,5 +199,10 @@ describe('a long group is folded', () => {
   test('is never closed at FOLD_AT entries or fewer', () => {
     expect(isFolded(group(FOLD_AT), '', none)).toBe(false);
     expect(isFolded(group(1), '', none)).toBe(false);
+  });
+
+  test('is the Sensors only: Devices, listed by room, is as long as the house and is never closed', () => {
+    for (const other of ['devices', 'cards', 'rooms', 'scenes', 'cameras'] as const)
+      expect(isFolded(group(500, other), '', none), other).toBe(false);
   });
 });

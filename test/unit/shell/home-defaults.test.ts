@@ -170,6 +170,73 @@ describe('the sizes that fill the rows', () => {
     }
   });
 
+  /** The answer by trying every combination of small and wide, as the sizes were first found: the reference the fast search must agree with. */
+  const everyCombination = (n: number, columns: number, lead: number[]): string => {
+    const emptyOf = (widths: number[]): number => {
+      let [row, free, empty] = [0, lead[0] ?? columns, 0];
+      const room = (r: number) => lead[r] ?? columns;
+      for (const raw of widths) {
+        const width = Math.min(raw, columns);
+        while (width > free) {
+          empty += free;
+          row++;
+          free = room(row);
+        }
+        free -= width;
+        if (free === 0) {
+          row++;
+          free = room(row);
+        }
+      }
+      return empty + (free === room(row) ? 0 : free);
+    };
+    let best: {sizes: string; empty: number; wide: number} | null = null;
+    for (let mask = 0; mask < 1 << n; mask++) {
+      const sizes = Array.from({length: n}, (_, i) => (mask & (1 << i) ? 'w' : 's'));
+      const empty = emptyOf(sizes.map(size => (size === 'w' ? 2 : 1)));
+      const wide = sizes.filter(size => size === 'w').length;
+      const text = sizes.join('');
+      if (
+        !best ||
+        empty < best.empty ||
+        (empty === best.empty && (wide < best.wide || (wide === best.wide && text < best.sizes)))
+      )
+        best = {sizes: text, empty, wide};
+    }
+    return best?.sizes ?? '';
+  };
+
+  test('are the same as trying every combination gives, for any count the reference can search', () => {
+    for (const [columns, leads] of [
+      [2, [[]]],
+      [4, [[], [2]]],
+      [6, [[], [4], [2, 4]]],
+    ] as const)
+      for (const lead of leads)
+        for (let n = 0; n <= 15; n++)
+          expect(tileSizes(n, columns, [...lead]).join(''), `${n} in ${columns} after ${lead.join(',')}`).toBe(
+            everyCombination(n, columns, [...lead]),
+          );
+  });
+
+  test('forty tiles, or a hundred, take no time: only the last rows are searched', () => {
+    const started = Date.now();
+    for (const columns of [2, 4, 6]) {
+      for (const n of [40, 100]) {
+        const sizes = tileSizes(n, columns);
+        expect(sizes).toHaveLength(n);
+        expect(sizes.slice(0, n - 2 * columns).every(size => size === 's')).toBe(true);
+        expect(
+          holesOf(
+            sizes.map((size): Item => ({key: 'k', size})),
+            columns,
+          ),
+        ).toBe(0);
+      }
+    }
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   test('rooms pair up, and an odd count starts with a large card', () => {
     expect(roomSizes(4).join('')).toBe('wwww');
     expect(roomSizes(5).join('')).toBe('lwwww');

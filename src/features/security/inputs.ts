@@ -52,7 +52,7 @@ const camerasOf = lastOf(
 );
 
 /** Every camera the house has, in list order; the same list for the same house, empty before the house has been heard. */
-export const houseCameras = ({hass, names}: Pick<PanelStore, 'hass' | 'names'>): CameraInputs[] =>
+export const houseCameras = ({hass, names}: Pick<PanelStore, 'hass' | 'names'>): readonly CameraInputs[] =>
   hass ? camerasOf(hass, names) : [];
 
 /** One camera by its entity id, or undefined: what the `camera:` item and the library ask for. */

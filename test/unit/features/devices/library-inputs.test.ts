@@ -5,6 +5,7 @@ import {
   countedDevice,
   devicesCounted,
   devicesItemIds,
+  houseDevices,
   librarySensors,
   homePins,
   pinOf,
@@ -61,6 +62,23 @@ describe('the ids a device’s tile listens to', () => {
   test('are the entity alone for one the house does not count, and for a house not heard', () => {
     expect(devicesItemIds(store, 'lock.gone')).toEqual(['lock.gone']);
     expect(devicesItemIds(unheard(), 'lock.front_door')).toEqual(['lock.front_door']);
+  });
+});
+
+describe('the device reads, for every device item of a page', () => {
+  const store = storeOf(fullHouse, FULL_CFG);
+
+  test('are every kind in one read, and the same read for the same house, however many items ask', () => {
+    const all = houseDevices(store)!;
+    expect(all.locks.map(l => l.id)).toEqual(['lock.front_door', 'lock.back_door']);
+    expect(all.covers.map(c => c.id)).toContain('cover.garage_door');
+    expect(houseDevices(store)).toBe(all);
+    devicesItemIds(store, 'lock.front_door');
+    expect(houseDevices(store)).toBe(all);
+  });
+
+  test('are none before the house has been heard', () => {
+    expect(houseDevices(unheard())).toBeUndefined();
   });
 });
 

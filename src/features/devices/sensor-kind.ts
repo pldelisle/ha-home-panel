@@ -1,5 +1,5 @@
 // sensorKind: the `sensor:<entity_id>` kind of item (spec 40, "The item registry"): one sensor or binary sensor as a figure tile, the tile spec 31's pins draw, so a household can put any sensor on a page without writing YAML for it.
-// Small or wide; small to begin with. A pin written in the config (`pins:`, no room) is the default item of Home for its sensor, and it is drawn with the config's name and icon.
+// Small or wide; small to begin with. A pin written in the config (`pins:`, no room) is drawn by Home's Devices part under its heading and is no item: the library shows it as already on Home (`onHome`). An item for a sensor the config pins is drawn with the config's name and icon.
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); the tile is `<hp-pin-tiles>` asked for one sensor.
 // A sensor is known while the library offers it (`librarySensors`: not hidden, disabled, diagnostic or configuration) or the config pins it, as a pin the house lacks has always drawn unavailable.
 // Must not: read an entity but through `inputs.ts`, send a command (a figure has nothing to open), import the shell or another feature, or hold state.

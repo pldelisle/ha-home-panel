@@ -9,7 +9,7 @@ test.beforeEach(({house}) => fontsLoaded(house));
 
 const KEYS = ['device:lock.front_door', 'camera:camera.porch', 'sensor:sensor.house_energy'];
 
-/** edit mode, then each key added from the library (the long groups are opened, or searched), then back to the page */
+/** edit mode, then each key added from the library (the Sensors are searched), then back to the page */
 async function addThree(house: House) {
   const sheet = house.root().locator('hp-library-sheet');
   await house.tab('home');
@@ -18,7 +18,6 @@ async function addThree(house: House) {
   await expect(house.root().locator('hp-home-pane')).toHaveAttribute('editing');
   await house.root().locator('.editadd').click();
   await expect(sheet.getByRole('dialog')).toBeVisible();
-  await sheet.locator('button.fold[data-group="devices"]').click();
   for (const key of KEYS) {
     if (key.startsWith('sensor:')) await sheet.getByRole('searchbox').fill('house energy');
     await sheet.locator(`.arow[data-key="${key}"]`).click();

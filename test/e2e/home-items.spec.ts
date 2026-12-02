@@ -24,11 +24,10 @@ const keys = (house: House) =>
     .locator('#hhome > [data-key]:not([hidden])')
     .evaluateAll(els => els.map(el => el.getAttribute('data-key')!).filter(key => key !== 'heading:rooms'));
 
-/** a long group is closed until it is opened: opens the group a key is listed in, if it is not drawn yet */
+/** the Sensors are closed until they are opened: opens them, if the key is a sensor's and it is not drawn yet */
 const reveal = async (house: House, key: string) => {
-  if ((await row(house, key).count()) > 0) return;
-  const group = key.startsWith('sensor:') ? 'sensors' : key.startsWith('camera:') ? 'cameras' : 'devices';
-  await sheet(house).locator(`button.fold[data-group="${group}"]`).click();
+  if (!key.startsWith('sensor:') || (await row(house, key).count()) > 0) return;
+  await sheet(house).locator('button.fold[data-group="sensors"]').click();
 };
 
 const enter = async (house: House) => {
@@ -92,7 +91,6 @@ test.describe('the groups', () => {
   test('list the devices room by room, in the house’s order, the devices with no room last', async ({house}) => {
     await enter(house);
     await openLibrary(house);
-    await reveal(house, 'device:lock.front_door');
     const rooms = await sheet(house).locator('.roomhead').allTextContents();
     expect(rooms.at(-1)).toBe('No room');
     expect(rooms.slice(0, -1)).toEqual([...rooms.slice(0, -1)].sort((a, b) => a.localeCompare(b)));
@@ -112,8 +110,9 @@ test.describe('the groups', () => {
     await enter(house);
     await openLibrary(house);
     const fold = sheet(house).getByRole('button', {name: /^Sensors/});
-    // Devices is long too, and closed: the heading says how many it holds
-    await expect(sheet(house).getByRole('button', {name: /^Devices/})).toHaveAttribute('aria-expanded', 'false');
+    // only the Sensors fold: the Devices, though as many, are listed room by room and open
+    await expect(sheet(house).getByRole('button', {name: /^Devices/})).toHaveCount(0);
+    await expect(row(house, 'device:lock.front_door')).toBeVisible();
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
     await expect(sheet(house).locator('.arow[data-key^="sensor:"]')).toHaveCount(0);
     await fold.click();
@@ -155,7 +154,6 @@ test.describe('a lock, a camera and a sensor', () => {
   test('are added to Home at the end, each in its default size, saved for the house and said', async ({house}) => {
     await enter(house);
     await openLibrary(house);
-    await reveal(house, KEYS[0]);
     await row(house, KEYS[0]).click();
     await expect(live(house)).toHaveText('Added Front door lock');
     await row(house, KEYS[1]).click();
@@ -268,7 +266,6 @@ test.describe('a device taken out of Home Assistant', () => {
     for (const height of cells) expect(height).toBeGreaterThan(20);
     await enter(house);
     await openLibrary(house);
-    await reveal(house, 'device:lock.back_door');
     await expect(row(house, 'device:lock.front_door')).toHaveCount(0);
     await expect(row(house, 'device:lock.back_door')).toBeVisible();
   });
@@ -285,36 +282,39 @@ test.describe('a device taken out of Home Assistant', () => {
 test.describe('a pin from the config', () => {
   test.use({houseOpts: {cfg: PINS_CFG, time: AFTERNOON}});
   const PIN = 'sensor:sensor.house_power';
+  const pins = (house: House) => house.root().locator('hp-devices-home hp-pin-tiles');
 
-  test('is an item of Home with nothing saved, once, drawn with the config’s name', async ({house}) => {
+  test('stays where it was on Home, under its heading, and is no item of the page', async ({house}) => {
     await house.tab('home');
-    await expect(item(house, PIN)).toHaveCount(1);
-    await expect(item(house, PIN).locator('hp-device-tile .name')).toHaveText('Grid');
-    await expect(item(house, 'sensor:sensor.charger_status')).toHaveCount(1);
-    // the pins of a room are not Home's
-    await expect(item(house, 'sensor:sensor.water_heater_temperature')).toHaveCount(0);
-    expect((await keys(house)).filter(key => key === PIN)).toHaveLength(1);
+    await expect(pins(house).locator('h2')).toHaveText('Pinned sensors');
+    await expect(pins(house).locator('hp-device-tile')).toHaveCount(2);
+    await expect(pins(house).locator('hp-device-tile[data-entity="sensor.house_power"] .name')).toHaveText('Grid');
+    await expect(item(house, PIN)).toHaveCount(0);
+    expect((await keys(house)).filter(key => key.startsWith('sensor:'))).toEqual([]);
   });
 
-  test('has a check mark in the library and is no button there, so it cannot be added twice', async ({house}) => {
+  test('has a check mark in the library and is no button there, so it cannot be put on the page a second time', async ({
+    house,
+  }) => {
     await enter(house);
     await openLibrary(house);
     await sheet(house).getByRole('searchbox', {name: 'Search'}).fill('Grid');
     await expect(row(house, PIN)).toHaveJSProperty('tagName', 'DIV');
     await expect(row(house, PIN)).toContainText('Already on the page');
+    await closeLibrary(house);
+    await done(house);
+    await expect(pins(house).locator('hp-device-tile')).toHaveCount(2);
+    expect((await keys(house)).filter(key => key.startsWith('sensor:'))).toEqual([]);
   });
 
-  test('shows once when it is removed and added again from the library', async ({house}) => {
+  test('leaves a sensor that is not pinned free to be added as an item', async ({house}) => {
     await enter(house);
-    await house.root().locator(`hp-item-controls .box[data-key="${PIN}"] .badge`).click();
-    await expect.poll(() => keys(house)).not.toContain(PIN);
     await openLibrary(house);
-    await sheet(house).getByRole('searchbox', {name: 'Search'}).fill('Grid');
-    await row(house, PIN).click();
-    await expect(live(house)).toHaveText('Added Grid');
+    await sheet(house).getByRole('searchbox', {name: 'Search'}).fill('house energy');
+    await row(house, 'sensor:sensor.house_energy').click();
     await closeLibrary(house);
-    await expect.poll(async () => (await keys(house)).filter(key => key === PIN)).toHaveLength(1);
-    expect(saved(house)?.hidden).not.toContain(PIN);
-    expect(saved(house)?.items.filter(i => i.key === PIN)).toHaveLength(1);
+    await done(house);
+    await expect(item(house, 'sensor:sensor.house_energy')).toHaveCount(1);
+    await expect(pins(house).locator('hp-device-tile')).toHaveCount(2);
   });
 });

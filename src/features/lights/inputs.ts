@@ -122,7 +122,7 @@ export function readLights(
 }
 
 const tilesOf = lastOf(
-  (hass: PanelHass, names: Names, config: ResolvedConfig): LightTile[] =>
+  (hass: PanelHass, names: Names, config: ResolvedConfig): readonly LightTile[] =>
     readLights(hass.states, registriesOf(hass), names, config, null, 'tablet').tiles,
 );
 
@@ -130,11 +130,41 @@ const tilesOf = lastOf(
  * The tiles of the house as the library and a `light:` item read them: in the default order, a linked pair as the config links it (the links saved in the system data are the pane's to read, so a pair picked in a sheet
  * is not told here), the same list for the same house, empty before the house has been heard.
  */
-export const houseLightTiles = ({hass, names, config}: Pick<PanelStore, 'hass' | 'names' | 'config'>): LightTile[] =>
-  hass ? tilesOf(hass, names, config) : [];
+export const houseLightTiles = ({
+  hass,
+  names,
+  config,
+}: Pick<PanelStore, 'hass' | 'names' | 'config'>): readonly LightTile[] => (hass ? tilesOf(hass, names, config) : []);
 
 /** One tile by its key, or undefined; the Other tile (no area, an empty key) is no item. */
 export const lightTileOf = (
   store: Pick<PanelStore, 'hass' | 'names' | 'config'>,
   key: string,
 ): LightTile | undefined => (key === '' ? undefined : houseLightTiles(store).find(tile => tile.key === key));
+
+/**
+ * The ids the item of one tile listens to, so that it is told of nothing else: the tile's own lights and groups, the Adaptive Lighting switches it reads, the partner's of a linked pair (the bulb switches both),
+ * and the switches of the config's links, which decide whether the pair is one. None for a tile the house does not have.
+ */
+export function lightItemIds(store: Pick<PanelStore, 'hass' | 'names' | 'config'>, key: string): string[] {
+  const tile = lightTileOf(store, key);
+  if (!tile) return [];
+  const partner = tile.link ? houseLightTiles(store).find(other => other.key === tile.link!.other) : undefined;
+  const ofTile = (t: LightTile): (string | null)[] => [
+    ...t.ids,
+    ...t.units,
+    t.al,
+    t.mode.nightSwitch,
+    t.mode.brightnessSwitch,
+    t.mode.colourSwitch,
+  ];
+  return [
+    ...new Set(
+      [
+        ...ofTile(tile),
+        ...(partner ? ofTile(partner) : []),
+        ...store.config.lightLinks.map(link => link.sw ?? null),
+      ].filter((id): id is string => !!id),
+    ),
+  ];
+}
