@@ -1,0 +1,36 @@
+/*
+ * <hp-climate-tile>'s own rules: its place in the grid (a square the grid gives its column's width, which `climate-tiles.css` sets on the house's wide one and at Larger text) and what its controls sit in.
+ * The anatomy, the wash, the drawing and the glass are the kit's (`<hp-device-tile>`, ADR 0044); no rule here selects into it but its size.
+ */
+:host {
+  display: block;
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 1;
+  /* the tile's, so a lifted tile's shadow and edit mode's outline follow its corners */
+  border-radius: var(--shape-tile);
+}
+:host([compact]) {
+  border-radius: var(--shape-tile-compact);
+}
+/* the device tile fills the host and sizes its own type and spacing from the room it is given */
+hp-device-tile {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+}
+/* the tile's `controls` slot: a stepper and, for the heat pump, its modes, side by side while they fit and one over the other when they do not */
+.ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+/* the stepper's figure wears the tone's ink, as the sheet's does */
+hp-stepper[data-tone='heat'] {
+  --stepper-ink: var(--tone-ink-heat);
+}
+hp-stepper[data-tone='cool'] {
+  --stepper-ink: var(--tone-ink-cool);
+}

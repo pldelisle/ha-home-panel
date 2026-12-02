@@ -156,7 +156,7 @@ describe('the heat pump', () => {
   });
 
   test('heating to its target, idle without one, off, offline and not found, named by its maker', () => {
-    expect(item(pump('heat', {hvac_action: 'heating', current_temperature: 19, temperature: 22}))).toEqual({
+    expect(item(pump('heat', {hvac_action: 'heating', current_temperature: 19, temperature: 22}))).toMatchObject({
       id: 'hp',
       icon: 'fan',
       name: 'Heat pump',

@@ -35,6 +35,8 @@
 :host([data-hp-tone='heat']) {
   --hp-surface-tone: var(--tile-wash-heat);
   --tile-glow: var(--tile-glow-heat);
+  --tile-fill-deep: var(--tile-wash-heat-deep);
+  --tile-ink-tone: var(--tone-ink-heat);
 }
 :host([data-hp-tone='heat'][data-hp-wash='diagonal']) {
   --hp-tone: var(--tile-wash-heat);
@@ -43,6 +45,8 @@
 :host([data-hp-tone='cool']) {
   --hp-surface-tone: var(--tile-wash-cool);
   --tile-glow: var(--tile-glow-cool);
+  --tile-fill-deep: var(--tile-wash-cool-deep);
+  --tile-ink-tone: var(--tone-ink-cool);
 }
 :host([data-hp-tone='cool'][data-hp-wash='diagonal']) {
   --hp-tone: var(--tile-wash-cool);
@@ -185,6 +189,13 @@
 /* under a finger the fill follows it at once */
 .dt.sliding .wash.fill {
   transition: none;
+}
+/* a target (a thermostat's setpoint, spec 43 Controls 13): the fill is the tone's wash toward a deeper one at the top, and the figure wears the tone's ink while the tile is on */
+.dt.tgt .wash.fill {
+  background: linear-gradient(to top, var(--hp-surface-tone), var(--tile-fill-deep, var(--hp-surface-tone)));
+}
+.dt.tgt:is(.lit, .washed) .state {
+  color: var(--tile-ink-tone, inherit);
 }
 
 /* ---- the anatomy ---- */
@@ -434,6 +445,25 @@
 }
 .lit .obj .on {
   opacity: 1;
+}
+/* the drawing of a device that is set (a thermostat, the heat pump; Liquid Glass): dimmed while it is off, as it is while it holds a setpoint, and glowing in the tone while it runs (the glow is `--tile-glow`, the tone's) */
+.og .obj {
+  filter: brightness(0.7) saturate(0.85);
+}
+.og.washed .obj {
+  filter: none;
+}
+.og.lit .obj {
+  filter: drop-shadow(0 0 calc(var(--tile-object) * 0.09cqmin) color-mix(in srgb, var(--tile-glow) 70%, transparent));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .og .obj {
+    transition: filter var(--motion-state-ms) var(--motion-standard);
+  }
+}
+:host([design='material']) .og .obj {
+  filter: none;
+  transition: none;
 }
 .na .obj {
   opacity: 0.5;

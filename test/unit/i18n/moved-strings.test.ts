@@ -106,6 +106,11 @@ describe.each([
       'climate.picture.thermostat',
       'climate.pictureSaved',
       'climate.pictureNotSaved',
+      // the tile that is the setpoint, and the sheet's target slider (spec 43, Controls 13)
+      'climate.tile.line',
+      'climate.tile.setpointOf',
+      'climate.targetIs',
+      'climate.targetOff',
     ],
   ],
   ['car', 'car.', ['src/features/car/', 'src/providers/'], []],

@@ -199,15 +199,18 @@ test.describe('on a phone', () => {
       'Living room',
       'Office',
     ]);
-    await expect(tileHost(house, 'house')).toHaveClass(/wide/);
-    await expect(tileHost(house, 'bedroom').locator('.state')).toHaveText('20.8°');
+    await expect(pane(house).locator('hp-climate-tile[data-key="house"]')).toHaveClass(/wide/);
+    // the tile is the setpoint: its large figure is the target, its small line the reading and the power
+    await expect(tileHost(house, 'bedroom').locator('.state')).toHaveText('21°');
+    await expect(tileHost(house, 'house').locator('.state')).toHaveText('20.6°');
     // a heating room is lit in the heating tone; one that only holds its setpoint is at rest, and says so in words
     await expect(tileHost(house, 'bedroom')).toHaveAttribute('tone', 'heat');
     await expect(tileHost(house, 'bedroom')).toHaveAttribute('active', '');
-    await expect(tileHost(house, 'bedroom').locator('.kind')).toHaveText('Heating · 1.2 kW');
+    await expect(tileHost(house, 'bedroom').locator('.kind')).toHaveText('20.8° now · Heating · 1.2 kW');
     await expect(tileHost(house, 'office')).not.toHaveAttribute('active', '');
-    await expect(tileHost(house, 'office').locator('.kind')).toHaveText('Holding 21°');
-    await expect(tile(house, 'bedroom')).toHaveAccessibleName('Bedroom, 20.8°');
+    await expect(tileHost(house, 'office')).toHaveAttribute('washed', '');
+    await expect(tileHost(house, 'office').locator('.kind')).toHaveText('20.4° now · Holding 21°');
+    await expect(tile(house, 'bedroom')).toHaveAccessibleName('Bedroom, 21°');
     await expect(sheet(house)).not.toHaveAttribute('open', '');
   });
 
@@ -363,7 +366,7 @@ test.describe('on a phone', () => {
   test('a thermostat change updates the room’s tile and gives zero mutations in the security pane', async ({house}) => {
     await house.mutations.reset();
     await house.setState('climate.bedroom', {attributes: {current_temperature: 22.5}});
-    await expect(tileHost(house, 'bedroom').locator('.state')).toHaveText('22.5°');
+    await expect(tileHost(house, 'bedroom').locator('.kind')).toHaveText('22.5° now · Heating · 1.2 kW');
     await house.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     expect(await house.mutations.count('hp-security-pane'), 'mutations').toBe(0);
   });

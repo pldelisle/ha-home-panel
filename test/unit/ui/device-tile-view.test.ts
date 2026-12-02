@@ -191,3 +191,44 @@ describe('the object set', () => {
     expect(isObjectKey('toaster')).toBe(false);
   });
 });
+
+describe('a target: a level the device is set to, not one it is at (a thermostat’s setpoint)', () => {
+  const setpoint: TileModel = {
+    name: 'Office',
+    state: '21°',
+    tone: 'heat',
+    washed: true,
+    level: 0.64,
+    slide: true,
+    slideStep: 0.02,
+    target: true,
+    glow: true,
+  };
+
+  test('the fill is the level in the tone, on a tile that is on and not lit, and the model’s flags reach the view', () => {
+    const view = tileView(setpoint, t);
+    expect(view).toMatchObject({
+      lit: false,
+      washed: true,
+      wash: {shape: 'fill', fraction: 0.64},
+      target: true,
+      glow: true,
+    });
+    expect(view.slideStep).toBe(0.02);
+    expect(view.slidable).toBe(true);
+    expect(view.percent).toBe(64);
+  });
+
+  test('a tile with no level has no target to speak of, and a step that is no step is none', () => {
+    expect(tileView({...setpoint, level: undefined, slide: false}, t).target).toBe(false);
+    expect(tileView({...setpoint, slideStep: 0}, t).slideStep).toBeUndefined();
+    expect(tileView({...setpoint, slideStep: undefined}, t).slideStep).toBeUndefined();
+    expect(tileView(base, t)).toMatchObject({target: false, glow: false, slideStep: undefined});
+  });
+
+  test('off has no wash: the tile is neither lit nor washed', () => {
+    expect(tileView({...setpoint, washed: false, level: undefined, slide: false, state: 'Off'}, t).wash).toEqual({
+      shape: 'none',
+    });
+  });
+});

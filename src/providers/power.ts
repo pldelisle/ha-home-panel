@@ -28,6 +28,8 @@ export const FROST_GUARD = 5;
 export const OFF_AT_OR_BELOW = 5.5;
 /** A thermostat that does not say its own range goes up to 30. */
 export const DEFAULT_MAX_TEMP = 30;
+/** A thermostat or a heat pump that does not say its own step (`target_temp_step`) moves by half a degree. */
+export const DEFAULT_STEP = 0.5;
 /** A room whose own power sensor reads over 50 W is heating even when its thermostat says otherwise (the legacy `live()`, deleted in #241); Climate's chart draws a bar only above it. */
 export const HEATING_KW = 0.05;
 
@@ -45,6 +47,8 @@ export interface RoomPower extends RoomNameInputs {
   minTemp: number;
   /** The thermostat's `max_temp`, else 30. */
   maxTemp: number;
+  /** The thermostat's `target_temp_step`, else half a degree: what a tile's slide and its stepper move the setpoint by. */
+  step: number;
   /** The thermostat offers `cool` or `heat_cool`: it drives a central system, not a heater of the room alone (what a tile draws it as). */
   central: boolean;
   /** The thermostat is on the cooling side (`onCoolingSide`): its `hvac_action` says `cooling`, or its mode is `cool`, idle or not. */
@@ -85,6 +89,9 @@ const offersCooling = (states: HassEntities, id: string): boolean => {
 export const onCoolingSide = (action: string | null, mode: string | null): boolean =>
   action === 'cooling' || mode === 'cool';
 
+/** A unit's own step when it says a usable one, else the default: a step that is not a positive number moves nothing. */
+export const stepOf = (said: number | null): number => (said !== null && said > 0 ? said : DEFAULT_STEP);
+
 /** One room's reading; its name is left to `roomName`, which needs the language. */
 export function roomPower(states: HassEntities, room: RoomSpec): RoomPower {
   const available = isAvailable(states[room.climate]);
@@ -102,6 +109,7 @@ export function roomPower(states: HassEntities, room: RoomSpec): RoomPower {
     setpoint: available ? numberAttributeOf(states, room.climate, 'temperature') : null,
     minTemp: (available ? numberAttributeOf(states, room.climate, 'min_temp') : null) ?? FROST_GUARD,
     maxTemp: (available ? numberAttributeOf(states, room.climate, 'max_temp') : null) ?? DEFAULT_MAX_TEMP,
+    step: stepOf(available ? numberAttributeOf(states, room.climate, 'target_temp_step') : null),
     central: available && offersCooling(states, room.climate),
     cool: available && onCoolingSide(action, textOf(states, room.climate)),
     cooling: action === 'cooling',
