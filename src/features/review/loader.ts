@@ -10,7 +10,7 @@ import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {apiContext, statisticsCacheContext} from '../../ui/contexts.ts';
 import {step} from './core.ts';
-import {reviewHubFor, type MonthState, type ReviewHub} from './hub.ts';
+import {reviewHubFor, type MonthState, type ReviewHub, type WeatherState} from './hub.ts';
 import type {MonthPeriod} from './model.ts';
 
 /** What the controller needs of its host: Lit's, an element to consume contexts from, and whether it is shown. */
@@ -19,6 +19,8 @@ export type ReviewLoaderHost = ReactiveControllerHost &
     readonly shown: boolean;
     /** The host draws the month before beside the month on screen (the Rhythm sheet), so it is read too. */
     readonly withPrevious?: boolean;
+    /** The host draws the month's weather (the Weather card and sheet, the cover), so it is read too. */
+    readonly withWeather?: boolean;
   };
 
 export class ReviewLoader implements ReactiveController {
@@ -52,6 +54,7 @@ export class ReviewLoader implements ReactiveController {
     const now = Date.now();
     this.hub.load(now);
     if (this.host.withPrevious) this.hub.load(now, this.previousPeriod);
+    if (this.host.withWeather) this.hub.loadWeather(now);
   }
 
   hostDisconnected(): void {
@@ -71,6 +74,11 @@ export class ReviewLoader implements ReactiveController {
   /** The month before the one on screen. */
   get previousPeriod(): MonthPeriod {
     return step(this.period, -1) as MonthPeriod;
+  }
+
+  /** The month on screen's weather: read only for a host that asks for it (`withWeather`). */
+  get weather(): WeatherState {
+    return this.hub.weatherState(Date.now());
   }
 
   /** What the month before the one on screen is: read only for a host that asks for it (`withPrevious`). */

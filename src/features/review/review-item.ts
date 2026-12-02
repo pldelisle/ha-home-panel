@@ -21,7 +21,8 @@ import type {ReviewMonth} from './model.ts';
 import itemOwn from './review-item.element.css?inline';
 import {costsFigures, costsHeadline, costsSource} from './costs.ts';
 import {meanPower, RHYTHM_DAY, rhythmHeadline, rhythmPoints, rhythmSummary} from './rhythm.ts';
-import {COSTS_SHEET, DEVICES_SHEET, POWER_SHEET, RHYTHM_SHEET} from './sheets.ts';
+import {outsideChip, tempWords, weatherFigures, weatherHeadline, weatherSource} from './outside.ts';
+import {COSTS_SHEET, DEVICES_SHEET, POWER_SHEET, RHYTHM_SHEET, WEATHER_SHEET} from './sheets.ts';
 import {whereView, type UseBar} from './uses.ts';
 import {
   cash,
@@ -36,7 +37,7 @@ import {
 } from './words.ts';
 
 /** Which card of the Review an element is. */
-export type ReviewPart = 'cover' | 'power' | 'costs' | 'devices' | 'rhythm';
+export type ReviewPart = 'cover' | 'power' | 'costs' | 'devices' | 'rhythm' | 'weather';
 
 // the sheet each card asks for; the cover opens the electricity sheet until the About sheet (Review 18)
 const SHEET: Record<ReviewPart, string> = {
@@ -45,6 +46,7 @@ const SHEET: Record<ReviewPart, string> = {
   costs: COSTS_SHEET,
   devices: DEVICES_SHEET,
   rhythm: RHYTHM_SHEET,
+  weather: WEATHER_SHEET,
 };
 
 export class ReviewItemElement extends LitElement {
@@ -75,6 +77,11 @@ export class ReviewItemElement extends LitElement {
     return this.active;
   }
 
+  /** The Weather card and the cover draw the month's weather, so the loader reads it. */
+  get withWeather(): boolean {
+    return this.which === 'weather' || this.which === 'cover';
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has('active')) {
       if (this.active) this.storeController.resume();
@@ -97,6 +104,7 @@ export class ReviewItemElement extends LitElement {
     if (this.which === 'costs') return this.renderCosts(state);
     if (this.which === 'devices') return this.renderDevices(state);
     if (this.which === 'rhythm') return this.renderRhythm(state);
+    if (this.which === 'weather') return this.renderWeather(state);
     return this.renderPower(state);
   }
 
@@ -114,7 +122,7 @@ export class ReviewItemElement extends LitElement {
   }
 
   // a Review glass card: its title row (badge, name, the month's figure), its sentence, its body, and the tap over it
-  private card(icon: 'bolt' | 'coin' | 'flow', title: string, figure: unknown, said: string, body: unknown) {
+  private card(icon: 'bolt' | 'coin' | 'flow' | 'wx', title: string, figure: unknown, said: string, body: unknown) {
     const {t} = this.storeController.store;
     return html`<section class="rv-card hp-glass" aria-label=${title}>
       <div class="rv-head" aria-hidden="true">
@@ -208,6 +216,39 @@ export class ReviewItemElement extends LitElement {
 
   private readonly kwValue = (v: number): string => this.storeController.store.fmt.fixed(v, 1);
 
+  // the cover's chips: what the house used and what it cost, then the month's average outside once its weather is read
+  private coverChips(month: ReviewMonth) {
+    const weather = this.loader.weather;
+    const outside = outsideChip(weather.status === 'ready' ? weather.weather : null, this.deps);
+    return [...coverFigures(month, this.deps), ...(outside ? [{icon: 'therm' as const, text: outside}] : [])];
+  }
+
+  // the weather: the month outside against its normal, its degree days and precipitation, then where they come from
+  private renderWeather(state: MonthState) {
+    const {t} = this.storeController.store;
+    const deps = this.deps;
+    const month = state.status === 'ready' ? state.month : null;
+    const read = this.loader.weather;
+    const weather = read.status === 'ready' ? read.weather : null;
+    const mean = weather?.month?.mean ?? null;
+    const figures = month && weather ? weatherFigures(month, weather, deps) : [];
+    const source = weather ? weatherSource(weather, deps) : '';
+    return this.card(
+      'wx',
+      t('review.weather.name'),
+      mean === null ? null : html`<span class="fig num">${tempWords(mean, deps)}</span>`,
+      month && weather ? weatherHeadline(month, weather, deps) : month ? t('review.loading') : this.waiting(state),
+      html`${
+        figures.length
+          ? html`<ul class="cells">
+              ${figures.map(figure => this.cell(figure))}
+            </ul>`
+          : nothing
+      }
+      ${source ? html`<p class="rv-source">${source}</p>` : nothing}`,
+    );
+  }
+
   private useBar(bar: UseBar, rest: boolean) {
     return html`<li class=${classMap({use: true, rest})}>
       <span class="use-name" aria-hidden="true">${bar.name}</span>
@@ -233,7 +274,7 @@ export class ReviewItemElement extends LitElement {
       .figure=${name}
       .unit=${year}
       .sub=${t('review.cover.sub')}
-      .chips=${month ? coverFigures(month, this.deps) : []}
+      .chips=${month ? this.coverChips(month) : []}
       .hint=${t('review.cover.hint')}
       @card-open=${() => this.open()}
     ></hp-hero-card>`;

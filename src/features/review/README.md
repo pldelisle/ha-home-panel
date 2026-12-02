@@ -2,7 +2,7 @@
 
 The Review tab tells how the house did over a month or a year ([spec 45](../../../docs/specs/45-review.md), epic #856; [ADR 0049](../../../docs/adr/0049-the-review-is-computed-in-the-browser.md)): electricity and what it cost, where it went, the weather against normal, the rooms, the heat pump and the car. The panel reads the long-term statistics when the tab is opened and computes the review here, in pure modules; nothing is stored.
 
-This folder is built in slices. **The pure core** (Review 3, #840) is here: the periods, the meter's hours, the comparisons and the degree days. **The weather** (Review 6, #843) is here too: Environment and Climate Change Canada's days and normals, Open-Meteo only where no ECCC station answers, the outdoor sensor last. **The sources** (Review 4, #841) say which statistics a house's review reads, and **the energy** (Review 5, #842) turns their hours into the period's electricity, its uses and its cost. **The tab** (Review 7, #844) is a dashboard (spec 44): its bar with the period stepper and Month, the cover and the electricity card, and the electricity sheet. **The costs and where it went** (Review 8, #845) add their cards and sheets, and the cover its cost (or, once, that the house has no price). **The day's rhythm** (Review 9, #846) adds the month's hours as a curve and its sheet beside the month before.
+This folder is built in slices. **The pure core** (Review 3, #840) is here: the periods, the meter's hours, the comparisons and the degree days. **The weather** (Review 6, #843) is here too: Environment and Climate Change Canada's days and normals, Open-Meteo only where no ECCC station answers, the outdoor sensor last. **The sources** (Review 4, #841) say which statistics a house's review reads, and **the energy** (Review 5, #842) turns their hours into the period's electricity, its uses and its cost. **The tab** (Review 7, #844) is a dashboard (spec 44): its bar with the period stepper and Month, the cover and the electricity card, and the electricity sheet. **The costs and where it went** (Review 8, #845) add their cards and sheets, and the cover its cost (or, once, that the house has no price). **The day's rhythm** (Review 9, #846) adds the month's hours as a curve and its sheet beside the month before. **The weather** (Review 10, #847) wires Review 6's chain into the hub and adds its card, its sheet and the cover's average outside.
 
 ## The folder
 
@@ -39,19 +39,21 @@ src/providers/
                    the cost per day, where the prices come from, and the sheet's bought, sold and fixed costs
   uses.ts          Where it went: the top five uses and everything else, their shares adding to 100 % (the largest remainder); the over-meter case;
                    the sheet's uses ranked, a device's children under it, with share, cost and change
+  outside.ts       the Weather card's and sheet's words: the month against its normal (else last year), degree days, precipitation, the source line
+                   (station and normals' years, or the fallbacks), the cover's chip, the temperature band and precipitation charts
   rhythm.ts        the day's rhythm: the 24 hours as the kit's curve points, the busiest hour worded in the language's clock, the curve in words, the sheet's
                    figures (busiest hour, highest hours of import and export) and its chart beside the month before, dashed
   charts.ts        dailyOptions: the electricity sheet's stacked bars a day (grid, solar used directly, battery; returned under the axis);
                    costOptions: the cost per day; usesOptions: the uses as horizontal bars
   kinds.ts         the item kinds review:cover, review:power (while the house has an electricity source, hasReview), review:costs (while it has a price, hasCosts)
-                   review:devices (while it measures a use, hasUses) and review:rhythm
+                   review:devices (while it measures a use, hasUses), review:rhythm and review:weather (while the house has a place or an outdoor sensor, hasWeather)
   review-item.ts   <hp-review-item>: the cover (the kit's hero card), the electricity, Costs and Where it went cards (the Review's own glass card), and the
                    day's rhythm (the kit's chart card)
-  review-pane.ts   <hp-review-pane>: the electricity, Costs, Where it went and Rhythm sheets
+  review-pane.ts   <hp-review-pane>: the electricity, Costs, Where it went, Rhythm and Weather sheets
   sheets.ts        the sheet ids
   index.ts         reviewFeature: the descriptor (under More on a phone)
 ```
 
-The weather providers are not wired into the tab yet: the Weather card (Review 10) builds them over the shell's `jsonFetcher()` and `deviceStore()`, as the Weather tab's archive is built.
+The hub builds the weather providers itself, over `jsonFetcher()` and `deviceStore()` (a feature may import a provider), and reads the weather only for a card or sheet that draws it (the Weather card and sheet, the cover).
 
 The pure modules (all but the hub, the loader, the kinds, the elements and the descriptor) take values and give values: no clock (`now` is passed), no DOM, no `hass`. The zone is the formatters' `isoDay` (and `dayParts` for the hour of day), as Climate's and Energy's windows take it.

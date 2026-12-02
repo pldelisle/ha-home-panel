@@ -1,15 +1,28 @@
-// ReviewHub: what the Review page's bar, cards and sheets share (spec 45, Review 7): the period on screen, the energy dashboard's settings read once for each config, and the months' documents read and kept.
+// ReviewHub: what the Review page's bar, cards and sheets share (spec 45, Reviews 7 and 10): the period on screen, the energy dashboard's settings read once for each config, and the months' documents and weather read and kept.
 // Pattern: a mediator (Gamma et al., Design Patterns) with a registry of its subscribers, one for each panel store (`reviewHubFor`: a store never changes for a given tree, ADR 0018), as the Automations page's hub
 // and Energy's range hub are. It asks the recorder through the panel's statistics cache (scoped `review`, ADR 0028) only while a card is on screen, keeps the last six months' documents of a config in memory,
+// reads a month's weather (Review 6's chain: ECCC over the panel's fetcher, Open-Meteo where `review.open_meteo` allows, the outdoor sensor's days through the cache) only for a card that draws it,
 // drops a reply that arrives for a config or a period no longer asked, and tells its cards to draw again and the bar to be asked again (`BarChangeEvent`) when a document arrives or the period moves.
-// Must not: draw, word anything, call Home Assistant but through the API client and the cache, read an entity but through `reviewSources`, or import another feature or the shell (ADR 0017).
+// Must not: draw, word anything, call Home Assistant but through the API client and the cache, fetch but through the weather providers, read an entity but through `reviewSources`, or import another feature or the shell (ADR 0017).
 import type {ReactiveControllerHost} from 'lit';
 import {rejectionReason, StaleReply, type PanelApi} from '../../core/api.ts';
 import type {EnergySources} from '../../core/ha.ts';
 import {HISTORY_RETRY_MS, type StatisticsCache} from '../../core/statistics-cache.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {BarChangeEvent} from '../../ui/events.ts';
-import {lastCompleteMonth, monthKey, reviewSources, step, type ReviewSources} from './core.ts';
+import {
+  lastCompleteMonth,
+  monthKey,
+  periodWindow,
+  reviewSources,
+  sameLastYear,
+  step,
+  type ReviewSources,
+} from './core.ts';
+import {jsonFetcher} from '../../providers/climate-archive.ts';
+import {createClimateNormals, deviceStore, type ObservedDay} from '../../providers/climate-normals.ts';
+import {createOpenMeteo} from '../../providers/open-meteo.ts';
+import {startOfDay} from '../../core/i18n/format.ts';
 import {
   monthReads,
   reviewMonth,
@@ -18,6 +31,7 @@ import {
   type ReviewMonth,
   type StatisticsRead,
 } from './model.ts';
+import {loadMonthWeather, type MonthWeather, type WeatherSources} from './weather.ts';
 
 /** A card or a sheet: an element the hub tells to draw again. */
 export type Subscriber = ReactiveControllerHost & HTMLElement;
@@ -31,6 +45,9 @@ export const CACHE_SCOPE = 'review';
 /** What a month on screen is: being read, read (`month` null when the house has nothing to review), or failed. */
 export type MonthState =
   {status: 'loading'} | {status: 'ready'; month: ReviewMonth | null} | {status: 'failed'; reason: string; at: number};
+
+/** What a month's weather is: being read, or read (`weather` null when the month has no day yet). A source that fails counts as one that has nothing. */
+export type WeatherState = {status: 'loading'} | {status: 'ready'; weather: MonthWeather};
 
 /** What the hub asks with: the API client (the energy dashboard's settings) and the statistics cache. */
 export interface ReviewReaders {
@@ -50,6 +67,13 @@ export class ReviewHub {
   private generation = -1;
   // the first month the meter has, once a month was read
   private first: {year: number; month: number} | null = null;
+  // the months' weather of one generation, newest asked last
+  private readonly weathers = new Map<string, WeatherState>();
+  // ECCC's normals and days, and Open-Meteo: made once, over the panel's fetcher and the device's store; the house is read at each call
+  private weatherProviders: {
+    normals: ReturnType<typeof createClimateNormals>;
+    openMeteo: ReturnType<typeof createOpenMeteo>;
+  } | null = null;
 
   constructor(private readonly store: PanelStore) {}
 
@@ -109,11 +133,84 @@ export class ReviewHub {
     void this.read(period, key, now, this.readers);
   }
 
+  /** What the month on screen's weather is now. */
+  weatherState(now: number): WeatherState {
+    this.sync();
+    const period = this.period(now);
+    return this.weathers.get(monthKey(period.year, period.month)) ?? {status: 'loading'};
+  }
+
+  /** Reads the month on screen's weather (and the same days last year's) if it is not read or being read under this config. */
+  loadWeather(now: number): void {
+    this.sync();
+    const period = this.period(now);
+    const key = monthKey(period.year, period.month);
+    if (!this.readers || this.weathers.has(key)) return;
+    this.weathers.set(key, {status: 'loading'});
+    while (this.weathers.size > KEPT_MONTHS) this.weathers.delete(this.weathers.keys().next().value as string);
+    void this.readWeather(period, key, now, this.readers);
+  }
+
+  private async readWeather(period: MonthPeriod, key: string, now: number, readers: ReviewReaders): Promise<void> {
+    const {generation, fmt} = this.store;
+    const days = periodWindow(period, fmt, now).days;
+    const before = periodWindow(sameLastYear(period), fmt, now).days;
+    const weather = await loadMonthWeather(this.weatherSources(readers), period.month, days, before);
+    if (generation !== this.store.generation) return;
+    this.weathers.set(key, {status: 'ready', weather});
+    this.redraw();
+  }
+
+  /** The weather's sources for this house: ECCC's station, Open-Meteo where `review.open_meteo` allows and the house has a place, and the outdoor sensor's days. */
+  private weatherSources(readers: ReviewReaders): WeatherSources {
+    const {config, hass, fmt} = this.store;
+    const place = () => ({latitude: hass?.config.latitude ?? null, longitude: hass?.config.longitude ?? null});
+    this.weatherProviders ??= {
+      normals: createClimateNormals({
+        fetch: jsonFetcher(),
+        now: Date.now,
+        house: () => ({...place(), station: this.store.config.climateStation}),
+        store: deviceStore(),
+      }),
+      openMeteo: createOpenMeteo({fetch: jsonFetcher(), now: Date.now, store: deviceStore()}),
+    };
+    const {normals, openMeteo} = this.weatherProviders;
+    const {latitude, longitude} = place();
+    const zone = hass?.config.time_zone ?? 'UTC';
+    const outside = config.entities.outT;
+    return {
+      ecccDays: (first, last) => normals.days(first, last),
+      ecccNormals: () => normals.normals(),
+      openMeteo:
+        config.review.openMeteo && latitude !== null && longitude !== null
+          ? {
+              days: (first, last) => openMeteo.days(latitude, longitude, first, last, zone),
+              normals: () => openMeteo.normals(latitude, longitude),
+            }
+          : null,
+      sensorDays: async (first, last) => {
+        if (!outside) return null;
+        const start = new Date(startOfDay(first, fmt));
+        const end = new Date(startOfDay(last, fmt) + 36 * 3_600_000);
+        const reply = await readers.cache
+          .scoped(CACHE_SCOPE)
+          .statistics([outside], 'day', start, ['mean', 'min', 'max'], end);
+        return (reply[outside] ?? []).flatMap((row): ObservedDay[] => {
+          const day = fmt.isoDay(row.start + 12 * 3_600_000);
+          return day < first || day > last
+            ? []
+            : [{day, mean: row.mean ?? null, min: row.min ?? null, max: row.max ?? null, precip: null}];
+        });
+      },
+    };
+  }
+
   // a new config: what was read belongs to the old one
   private sync(): void {
     if (this.generation === this.store.generation) return;
     this.generation = this.store.generation;
     this.months.clear();
+    this.weathers.clear();
   }
 
   private keep(key: string, state: MonthState): void {
