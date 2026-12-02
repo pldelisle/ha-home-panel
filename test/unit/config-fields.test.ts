@@ -247,7 +247,7 @@ describe('the descriptors', () => {
   test('each section is there, in order, with the optional blocks last', () => {
     const sections = [...new Set(FIELDS.map(f => f.section))];
     expect(sections).toStrictEqual([...SECTION_IDS]);
-    expect(SECTION_IDS.slice(-3)).toStrictEqual(['ask', 'climate_station', 'pins']);
+    expect(SECTION_IDS.slice(-4)).toStrictEqual(['ask', 'climate_station', 'review', 'pins']);
   });
 
   test('the number fields say their unit and limits, a pair of lights is exactly two, and a time is a time', () => {
@@ -351,6 +351,7 @@ describe('formModel', () => {
       'Names',
       'Ask',
       'Climate station',
+      'Review',
       'Pinned sensors',
     ]);
     const entities = sections.find(s => s.id === 'entities')!;
