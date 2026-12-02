@@ -201,9 +201,32 @@ for (const lang of ['en', 'fr'] as const) {
 
     test('a weather tile history has no serious or critical finding', async ({house}) => {
       await openTab(house, 'weather');
-      await house.root().locator('#pane-weather button[data-wx="wind"]').click();
+      await house.root().locator('#hdash-weather > [data-key="weather:figure:wind"] button.tap').click();
       await expect(house.root().locator('hp-weather-history hp-chart .apexcharts-canvas')).toBeVisible();
       await scanDialog(house, 'weather.history', 'hp-weather-history hp-sheet .sheet');
+    });
+
+    test('the Weather hero sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'weather');
+      await house.root().locator('#hdash-weather > [data-key="weather:hero"] button.tap').click();
+      await expect(house.root().locator('hp-weather-forecast hp-chart .apexcharts-canvas').first()).toBeVisible();
+      await scanDialog(house, 'weather.forecast', 'hp-weather-forecast hp-sheet .sheet');
+    });
+
+    test('the Weather Sun sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'weather');
+      await house.root().locator('#hdash-weather > [data-key="weather:sun"] button.tap').click();
+      await scanDialog(house, 'weather.sun', 'hp-weather-sun hp-sheet .sheet');
+    });
+
+    test('the Weather Radar sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'weather');
+      await house
+        .root()
+        .locator('#hdash-weather > [data-key="weather:radar"]')
+        .getByRole('button', {name: /Radar/})
+        .click();
+      await scanDialog(house, 'weather.radar', 'hp-weather-radar hp-sheet .sheet');
     });
 
     test('the Energy detail sheet has no serious or critical finding', async ({house}) => {
@@ -242,7 +265,7 @@ for (const lang of ['en', 'fr'] as const) {
     });
 
     test('the Car detail sheet has no serious or critical finding', async ({house}) => {
-      phoneOnly(); // the sheet is the phone's, from Home's car tile; the Car tab shows the detail inline, which every shown tab covers
+      phoneOnly(); // the sheet over Home, from Home's car tile; the Car page's own tiles open it too (the car.history scan below, car.spec.ts)
       await openTab(house, 'home');
       await house.root().locator('[data-opens="car.detail"]').first().click();
       await expect(house.root().locator('hp-car-pane hp-sheet hp-car-summary .carhero')).toBeVisible();
@@ -312,9 +335,16 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'air.detail', 'hp-air-pane hp-sheet:has(hp-air-detail) .sheet');
     });
 
+    test('the Air outside sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'air');
+      await house.root().locator('#pane-air hp-air-item[data-key="air:outside"] button.tap').click();
+      await expect(house.root().locator('hp-air-outside hp-chart .apexcharts-canvas').first()).toBeVisible();
+      await scanDialog(house, 'air.outside', 'hp-air-outside hp-sheet .sheet');
+    });
+
     test('an Air reading history has no serious or critical finding', async ({house}) => {
       await openTab(house, 'air');
-      await house.root().locator('#pane-air hp-air-room').getByRole('button', {name: /^CO₂/}).first().click();
+      await house.root().locator('#pane-air hp-air-item[data-key$=":co2"] button.tap').click();
       await expect(house.root().locator('hp-air-history hp-chart .apexcharts-canvas')).toBeVisible();
       await scanDialog(house, 'air.history', 'hp-air-history hp-sheet .sheet');
     });
@@ -340,7 +370,7 @@ for (const lang of ['en', 'fr'] as const) {
       await openTab(house, 'cams');
       await house
         .root()
-        .locator('#pane-cams hp-sensor-card')
+        .locator('#pane-cams #hdash-cams > [data-key="door:binary_sensor.front_door"]')
         .getByRole('button', {name: /^Front door/})
         .click();
       await expect(house.root().locator('hp-sensor-history .sevents li').first()).toBeVisible();
@@ -351,18 +381,27 @@ for (const lang of ['en', 'fr'] as const) {
       await openTab(house, 'cams');
       await house
         .root()
-        .locator('#pane-cams hp-lock-tiles hp-device-tile[data-entity="lock.front_door"] button.details')
+        .locator('#pane-cams #hdash-cams > [data-key="lock:lock.front_door"] hp-device-tile button.tap')
         .click();
       await scanDialog(house, 'security.lock', 'hp-lock-sheet hp-sheet .sheet');
     });
 
     test('a cover’s sheet has no serious or critical finding', async ({house}) => {
+      await openRoom(house, 'bedroom');
+      await house
+        .root()
+        .locator('#pane-room hp-cover-tiles hp-device-tile[data-entity="cover.bedroom_blind"] button.details')
+        .click();
+      await scanDialog(house, 'devices.cover', 'hp-cover-sheet hp-sheet .sheet');
+    });
+
+    test('the garage door’s sheet has no serious or critical finding', async ({house}) => {
       await openTab(house, 'cams');
       await house
         .root()
-        .locator('#pane-cams hp-cover-tiles hp-device-tile[data-entity="cover.garage_door"] button.details')
+        .locator('#pane-cams #hdash-cams > [data-key="garage:cover.garage_door"] hp-device-tile button.tap')
         .click();
-      await scanDialog(house, 'devices.cover', 'hp-cover-sheet hp-sheet .sheet');
+      await scanDialog(house, 'security.garage', 'hp-cover-sheet hp-sheet .sheet');
     });
 
     test('a fan’s sheet has no serious or critical finding', async ({house}) => {
@@ -441,13 +480,17 @@ for (const lang of ['en', 'fr'] as const) {
       await openTab(house, 'cams');
       await house
         .root()
-        .locator('#pane-cams hp-alarm-tiles hp-device-tile[data-entity="alarm_control_panel.house_alarm"] button.tap')
+        .locator(
+          '#pane-cams #hdash-cams > [data-key="alarm:alarm_control_panel.house_alarm"] hp-device-tile button.tap',
+        )
         .click();
       await scanDialog(house, 'security.alarm', 'hp-alarm-sheet hp-sheet .sheet');
       // the question with its keypad, over the sheet: arming this alarm wants the code
       await house
         .root()
-        .locator('#pane-cams hp-alarm-tiles hp-device-tile[data-entity="alarm_control_panel.house_alarm"] button.tap')
+        .locator(
+          '#pane-cams #hdash-cams > [data-key="alarm:alarm_control_panel.house_alarm"] hp-device-tile button.tap',
+        )
         .click();
       await house.root().locator('hp-alarm-sheet [data-action="home"]').click();
       await expect(house.root().locator('hp-alarm-sheet hp-dialog[data-ask="alarm"] .keypad')).toBeVisible();
@@ -475,7 +518,7 @@ for (const lang of ['en', 'fr'] as const) {
 
       test('the charging history sheet has no serious or critical finding', async ({house}) => {
         await openTab(house, 'car');
-        await house.root().locator('hp-car-history .hist').click();
+        await house.root().locator('#pane-car hp-car-item[data-key="car:history"] button.tap').click();
         await expect(house.root().locator('hp-car-sessions')).toBeVisible();
         await scanDialog(house, 'car.history', 'hp-car-pane hp-sheet.history .sheet');
       });

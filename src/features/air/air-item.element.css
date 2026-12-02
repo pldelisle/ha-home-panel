@@ -1,0 +1,25 @@
+/*
+ * <hp-air-item>'s own rules (spec 44): its host, a block that is a cell of the page grid (the grid gives it its height and its columns), and the kit's tile or card filling the cell. The tile and the card size their own type and spacing
+ * from the room they are given (they are size containers); a `row` card names a height of its own from the grid's width, which it keeps by being no taller than its content asks. The anatomy and the glass of the tile and the card
+ * are the kit's; this file sets only their place, and what the room card's controls sit in.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+hp-device-tile,
+hp-chart-card {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+/* a `row` card has no height from the grid, so it names its own, the kit's (`max(150px, 18cqw)`, from the grid's width): as a plain height, and not only as the kit's `contain-intrinsic-block-size`, because the card's
+   container queries (the labelled points, the hour marks) read the height the card has, and a size container with only an intrinsic height reads none */
+:host([data-size='row']) hp-chart-card {
+  height: max(150px, 18cqw);
+}
+/* the tile's `controls` slot: the Automagic or Manual choice and, in Manual, the stepper, side by side while they fit and one over the other when they do not. The purifier's picture sits at the tile's bottom right
+   (it starts a little over half way across), so the controls keep to the left half of the tile's width and the picture shows clear of them */
+.ctl {
+  max-width: 52cqw;
+}

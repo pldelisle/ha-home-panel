@@ -37,6 +37,8 @@ export const optimisticContext = createContext<OverlayStore>(Symbol('home-panel.
  * every element below that reads tomorrow, the smart stack today; empty until the first message.
  */
 export const forecastContext = createContext<readonly ForecastEntry[]>(Symbol('home-panel.forecast'));
+/** The weather entity's hourly forecast, heard the same way: the Weather dashboard's hero reads the next hours (spec 44, Dashboards 10); empty until the first message. */
+export const hourlyForecastContext = createContext<readonly ForecastEntry[]>(Symbol('home-panel.hourly-forecast'));
 
 /**
  * How the panel looks now, as one value the shell replaces whole when anything in it changes, so a consumer compares

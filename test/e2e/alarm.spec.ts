@@ -11,8 +11,8 @@ test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 test.beforeEach(() => tabletOnly());
 
 const ALARM = 'alarm_control_panel.house_alarm';
-const tiles = (house: House) => house.root().locator('#pane-cams hp-security-pane hp-alarm-tiles');
-const tile = (house: House) => tiles(house).locator(`hp-device-tile[data-entity="${ALARM}"]`);
+const tile = (house: House) =>
+  house.root().locator(`#pane-cams #hdash-cams > [data-key="alarm:${ALARM}"] hp-device-tile`);
 const sheet = (house: House) => house.root().locator('hp-alarm-sheet');
 // the question's dialog (its heading and buttons), and the `<hp-dialog>` whose slotted field and keypad the sheet draws
 const question = (house: House) => sheet(house).locator('hp-dialog[data-ask="alarm"] dialog');
@@ -27,12 +27,14 @@ const typeOnKeypad = async (house: House, code: string) => {
   for (const digit of code) await ask(house).locator(`.keypad [data-key="${digit}"]`).click();
 };
 
-test('the Security tab shows the alarm first, under its heading; a tap opens its sheet and sends nothing', async ({
+test('the Security tab shows the alarm first; a tap opens its sheet, which leads with its history, and sends nothing', async ({
   house,
 }) => {
   await house.tab('cams');
-  await expect(tiles(house).locator('h3')).toHaveText('Alarm');
-  await expect(house.root().locator('#pane-cams hp-security-pane h3').first()).toHaveText('Alarm');
+  await expect(house.root().locator('#pane-cams #hdash-cams > [data-key]').first()).toHaveAttribute(
+    'data-key',
+    `alarm:${ALARM}`,
+  );
   await expect(tile(house).locator('.state .now')).toHaveText('Disarmed');
   await openSheet(house);
   await expect(sheet(house).locator('[data-action="disarm"]')).toBeDisabled();

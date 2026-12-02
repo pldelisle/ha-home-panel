@@ -101,12 +101,17 @@ test.describe('a name set for a device the house did not rename', () => {
   // the hall sensor's device has only the name its integration gave it, and the house names it by its id
   test.use({houseOpts: {cfg: {...FULL_CFG, names: {s2: {fr: 'Away'}}}, lang: 'fr'}});
 
-  test('the Doors and motion card keeps the name the house gave, not the one the French layer has for it', async ({
+  test('the door and motion tiles keep the name the house gave, not the one the French layer has for it', async ({
     house,
   }) => {
     test.skip(isPhone(), 'the Cameras tab is on the tablet');
     await house.tab('cams');
-    await expect(house.root().locator('hp-sensor-card hp-device-tile .name')).toHaveText(['Front door', 'Away']);
+    await expect(
+      house
+        .root()
+        .locator('#pane-cams #hdash-cams > [data-key^="door:"], #pane-cams #hdash-cams > [data-key^="motion:"]')
+        .locator('hp-device-tile .name'),
+    ).toHaveText(['Front door', 'Away']);
   });
 });
 

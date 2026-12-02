@@ -3,6 +3,7 @@
 // the shared provider (ADR 0025); the adapter list sits in `providers/cameras.ts`, where a new source is one line.
 // A room view's cut (ADR 0039) is two pure functions over those inputs: `securityAreas` and `securityInArea`.
 // The cameras one by one (`houseCameras`, `cameraById`) are what the library and a `camera:` item read, once for each state the house sends (`lastOf`).
+// `securityHouse` is the whole page's reading (the alarms, the locks, the garage doors, the leak sensors, the doors, the motion sensors and the cameras), kept for as long as the house sends the same objects, so a page of a dozen items reads the house once.
 // Must not: know an integration (that is a source), word anything a person reads, read the clock, or touch the DOM or `hass`.
 import type {HassEntities, PanelHass, Registries} from '../../core/hass.ts';
 import type {Names} from '../../core/i18n/names.ts';
@@ -12,6 +13,10 @@ import type {PanelStore} from '../../core/store.ts';
 import type {CameraInputs, CameraSource} from '../../providers/camera-source.ts';
 import {CAMERA_SOURCES} from '../../providers/cameras.ts';
 import {doorMotionSensors, type SensorInputs} from '../../providers/door-motion.ts';
+import {readAlarms, type AlarmInputs} from '../../devices/alarms.ts';
+import {gatedCovers, readCovers, type CoverInputs} from '../../devices/covers.ts';
+import {readLeaks, type LeakInputs} from '../../devices/leaks.ts';
+import {readLocks, type LockInputs} from '../../devices/locks.ts';
 
 export interface SecurityInputs {
   /** What the sources read, in list order; within a source, by name. */
@@ -58,3 +63,53 @@ export const houseCameras = ({hass, names}: Pick<PanelStore, 'hass' | 'names'>):
 /** One camera by its entity id, or undefined: what the `camera:` item and the library ask for. */
 export const cameraById = (store: Pick<PanelStore, 'hass' | 'names'>, id: string): CameraInputs | undefined =>
   houseCameras(store).find(camera => camera.id === id);
+
+/** Everything the Security page draws, each list in the order the page draws it. */
+export interface SecurityHouse {
+  alarms: AlarmInputs[];
+  locks: LockInputs[];
+  /** The garage doors and gates: the other covers are blinds, which the Devices page and the room views draw. */
+  garages: CoverInputs[];
+  leaks: LeakInputs[];
+  /** The door sensors, by name. */
+  doors: SensorInputs[];
+  /** The motion sensors, by name: a camera's own motion is not one of them, and nothing here is read from it. */
+  motions: SensorInputs[];
+  /** The motion sensors of a device that is a camera (one with a `camera.*` entity of another integration than Protect, whose own are left out by the provider): a tile each, after the motion sensors, and read for nothing else (the household's rule). */
+  cameraMotions: SensorInputs[];
+  cameras: CameraInputs[];
+}
+
+/** The devices that hold a camera, so their motion sensors are told from the house's own. */
+function cameraDevices(registries: Registries): Set<string> {
+  const devices = new Set<string>();
+  for (const entry of Object.values(registries.entities ?? {}))
+    if (entry.device_id && entry.entity_id.startsWith('camera.')) devices.add(entry.device_id);
+  return devices;
+}
+
+const houseOf = lastOf((hass: PanelHass, config: PanelStore['config'], names: Names): SecurityHouse => {
+  const registries = registriesOf(hass);
+  const {cameras, sensors} = readSecurity(hass.states, registries, names);
+  const onCamera = cameraDevices(registries);
+  const isCameraMotion = (sensor: SensorInputs): boolean =>
+    onCamera.has(registries.entities?.[sensor.id]?.device_id ?? '');
+  const motion = sensors.filter(sensor => sensor.kind === 'motion');
+  return {
+    alarms: readAlarms(hass, config, names),
+    locks: readLocks(hass, config, names),
+    garages: gatedCovers(readCovers(hass, config, names)),
+    leaks: readLeaks(hass, config, names),
+    doors: sensors.filter(sensor => sensor.kind === 'door'),
+    motions: motion.filter(sensor => !isCameraMotion(sensor)),
+    cameraMotions: motion.filter(isCameraMotion),
+    cameras,
+  };
+});
+
+/** The house as Security draws it, or null before Home Assistant has answered. */
+export const securityHouse = ({
+  hass,
+  config,
+  names,
+}: Pick<PanelStore, 'hass' | 'config' | 'names'>): SecurityHouse | null => (hass ? houseOf(hass, config, names) : null);

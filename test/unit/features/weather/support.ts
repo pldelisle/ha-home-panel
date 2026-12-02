@@ -4,6 +4,7 @@
 // Must not: hold an expectation, or reach into the model.
 import {resolveConfig} from '../../../../src/core/config.ts';
 import {createFormatters} from '../../../../src/core/i18n/format.ts';
+import {createStore, type PanelStore} from '../../../../src/core/store.ts';
 import {panelLocale} from '../../../../src/core/i18n/locale.ts';
 import {createMessages} from '../../../../src/core/i18n/messages.ts';
 import {readWeather} from '../../../../src/features/weather/inputs.ts';
@@ -62,3 +63,11 @@ export const inEnglish = (patch: Partial<WeatherInputs>, reading: Reading = {}) 
 /** The figures and words of tiles, without their label, icon and tone. */
 export const shown = (tiles: WeatherViewModel['now']['tiles']) =>
   tiles.map(({key, value, unit, sub}) => ({key, value, unit, sub}));
+
+/** The store a hass is handed to, as the shell does, in a language: the catalog, the formats and the config of the panel. */
+export function storeOf(hass: FakeHass, language: Language = 'en', config: unknown = {}): PanelStore {
+  const store = createStore({defaultTimeZone: 'America/Toronto', resolve: resolveConfig});
+  store.setHass({...hass, locale: {language}});
+  store.setPanelConfig(config);
+  return store;
+}

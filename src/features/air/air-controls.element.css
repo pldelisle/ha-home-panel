@@ -1,0 +1,31 @@
+/*
+ * <hp-air-controls>'s own rules: the row the Automagic or Manual choice and the fan's stepper sit in, moved from <hp-air-room>'s `.aqctl` rules. The choice and the stepper are the kit's (`<hp-seg>`, `<hp-stepper>`),
+ * and the group is sized from here (`.aqctl hp-seg`). Known copy of a rule the legacy panel's other cards still draw, read here under the element's own selector: `.hint` (base.css) as `.aqctl .hint`.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+.aqctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.aqctl hp-seg {
+  flex: 1 1 200px;
+}
+.aqctl .hint {
+  flex: 1 1 100%;
+  font-size: calc(12px * var(--tx));
+  color: var(--fg2);
+  margin: 0;
+}
+/* inside the dashboard's tile the stepper sits over the tone's fill, where the secondary text falls under 4.5:1: its figure and its word take the text ink (as Climate's tile does) */
+:host([in-tile]) hp-stepper {
+  --fg2: var(--fg);
+}
+/* the line that says what Automagic is doing is the sheet's: the tile keeps the choice and the stepper, which are its quick action, and its picture clear of a paragraph */
+:host([in-tile]) .hint {
+  display: none;
+}

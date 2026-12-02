@@ -148,7 +148,7 @@ test.describe('on a phone', () => {
   test('the Car tile opens the car sheet, and the tab stays Home', async ({house}) => {
     await house.tab('home');
     await tile(house, 'car').click();
-    await expect(house.root().locator('hp-car-pane hp-sheet hp-car-detail')).toBeVisible();
+    await expect(house.root().locator('hp-car-pane hp-sheet.detail hp-car-summary')).toBeVisible();
     await expect(house.root().locator('#pane-home')).toBeVisible();
   });
 
@@ -174,7 +174,7 @@ test.describe('on a phone', () => {
     await expect(house.root().locator('#pane-home #hwho.card hp-who-card')).toBeAttached();
     await expect(house.root().locator('#pane-home #hstk')).toHaveCount(0);
     await card.click();
-    await expect(house.root().locator('#pane-weather hp-weather-detail')).toBeVisible();
+    await expect(house.root().locator('#pane-weather hp-header-bar')).toBeVisible();
   });
 });
 

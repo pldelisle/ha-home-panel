@@ -197,17 +197,23 @@ function alertViews(inputs: WeatherInputs, {t}: Say): AlertView[] {
   }));
 }
 
-function summaryLine(inputs: WeatherInputs, alerts: number, condition: string, {t, fmt}: Say): string {
-  const {observation, pressure} = inputs;
+/** When the reading was taken and where the pressure is going, as the lines of the pane say it ("observed 1:30 pm at Springfield", "pressure rising"): what the bar keeps under its name. */
+function observationParts({observation, pressure}: WeatherInputs, {t, fmt}: Say): string[] {
   return [
-    condition,
     observation
       ? observation.station
         ? t('weather.observedAt', {time: fmt.time(observation.at), station: observation.station})
         : t('weather.observed', {time: fmt.time(observation.at)})
       : '',
     pressure.tendency ? t('weather.pressureTrend', {tendency: pressure.tendency.toLowerCase()}) : '',
-    alerts ? t('weather.alerts.count', {n: alerts}) : t('weather.alerts.none'),
+  ].filter(Boolean);
+}
+
+function summaryLine(inputs: WeatherInputs, alerts: number, condition: string, say: Say): string {
+  return [
+    condition,
+    ...observationParts(inputs, say),
+    alerts ? say.t('weather.alerts.count', {n: alerts}) : say.t('weather.alerts.none'),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -519,6 +525,29 @@ export function weatherChipModel(
 export function weatherBrief(inputs: WeatherInputs, {fmt, t}: Pick<WeatherModelDeps, 'fmt' | 't'>): string {
   if (inputs.temperature === null) return '';
   return `${temperature(fmt, inputs.temperature)} · ${conditionOf(inputs, sayWith(t, fmt))}`;
+}
+
+/** What the Weather bar says: the condition ("Mainly sunny"), how many alerts are in effect, and the observation and the pressure's way under the name. */
+export interface WeatherBarView {
+  /** The condition in words, or null when the house reads none. */
+  condition: string | null;
+  alerts: number;
+  /** "observed 1:30 pm at Springfield · pressure rising", or what of it the sensors give; empty when none. */
+  line: string;
+}
+
+/** The house reads a weather: a condition or a temperature. A house that does not has nothing for the page's hero and tiles to say. */
+export const hasWeather = (inputs: WeatherInputs): boolean =>
+  inputs.condition !== null || inputs.conditionWords !== null || inputs.temperature !== null;
+
+export function weatherBarModel(inputs: WeatherInputs, {fmt, t}: Pick<WeatherModelDeps, 'fmt' | 't'>): WeatherBarView {
+  const say = sayWith(t, fmt);
+  const condition = inputs.condition !== null || inputs.conditionWords !== null;
+  return {
+    condition: condition ? conditionOf(inputs, say) : null,
+    alerts: inputs.alerts.length,
+    line: observationParts(inputs, say).join(' · '),
+  };
 }
 
 /**
