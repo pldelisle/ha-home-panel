@@ -721,6 +721,12 @@ test.describe('it feels like glass: Home’s tiles and cards', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}, reducedMotion: 'no-preference'});
   const DIPPED = /^matrix\(0\.97, 0, 0, 0\.97, 0, 0\)$/;
   const glance = (house: House) => house.root().locator('#hhome hp-glance-tile hp-device-tile').first();
+  // The page's clock stands still: a press held while an expectation waits (a slow runner) would otherwise reach the 800 ms hold, enter edit mode, and the inert, wobbling page dips
+  // nothing (nor holds still). A hold is a hold only where a test runs the clock past it.
+  test.beforeEach(async ({house}) => {
+    // a little ahead, as the page's clock runs on while it is read, and again if a slow runner let it pass that: nothing is pressed yet, so the jump fires nothing of a press
+    await expect(async () => house.clock.pauseAt(await house.page.evaluate(() => Date.now() + 500))).toPass();
+  });
   const pane = (house: House) => house.root().locator('hp-home-pane');
   const pointer = (target: Locator, type: 'pointerdown' | 'pointerup') =>
     target.evaluate(
