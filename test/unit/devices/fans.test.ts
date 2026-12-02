@@ -1,7 +1,16 @@
 // The fans' rules (spec 31, B6): which fans are read, what each tile says and does, the speed rounded to the fan's step, and the sheet with
 // only the controls the fan supports, in English and French.
 import {describe, expect, test} from 'vitest';
-import {fanIds, fanSheet, fanTile, fansInArea, readFans, snapSpeed, type FanInputs} from '../../../src/devices/fans.ts';
+import {
+  fanIds,
+  fanSheet,
+  fanTile,
+  fansInArea,
+  readFans,
+  snapSpeed,
+  speedDetents,
+  type FanInputs,
+} from '../../../src/devices/fans.ts';
 import {deviceKeys} from '../../../src/providers/device-commands.ts';
 import type {Overlay} from '../../../src/ui/overlay-store.ts';
 import {FULL_CFG} from '../../e2e/houses.ts';
@@ -96,6 +105,19 @@ describe('the speed', () => {
   });
 });
 
+describe('the speed slider’s detents', () => {
+  test.each([
+    [33.333, 33.333],
+    [20, 20],
+    [1, 10],
+    [0.5, 10],
+    [0, 10],
+  ])('a step of %s ticks every %s', (step, detents) => {
+    expect(speedDetents(fanOf('on', {step}))).toBe(detents);
+    expect(fanSheet(fanOf('on', {step}), none, en).speed?.detents).toBe(detents);
+  });
+});
+
 describe('the sheet', () => {
   test('the switch, the speed, the presets, the oscillation and the direction, in French', () => {
     const fan = fanOf('on', {
@@ -107,7 +129,7 @@ describe('the sheet', () => {
     });
     const sheet = fanSheet(fan, none, fr);
     expect([sheet.heading, sheet.state, sheet.on, sheet.enabled]).toEqual(['X', '60%', true, true]);
-    expect(sheet.speed).toEqual({label: 'Vitesse', value: 60, step: 20});
+    expect(sheet.speed).toEqual({label: 'Vitesse', value: 60, step: 20, detents: 20});
     expect(sheet.presets).toEqual({
       label: 'Mode',
       value: null,

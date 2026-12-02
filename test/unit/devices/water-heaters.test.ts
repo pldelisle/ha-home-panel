@@ -133,7 +133,7 @@ describe('the sheet', () => {
   test('the target within its limits, the modes in words, Away', () => {
     const sheet = waterHeaterSheet(heaterOf('eco'), none, en);
     expect([sheet.heading, sheet.state, sheet.enabled]).toEqual(['X', '49° · Eco', true]);
-    expect(sheet.target).toEqual({label: 'Target', value: 50, text: '50°', min: 40, max: 60});
+    expect(sheet.target).toEqual({label: 'Target', value: 50, text: '50°', min: 40, max: 60, marker: 49});
     expect(sheet.modes).toEqual({
       label: 'Mode',
       value: 'eco',
@@ -157,6 +157,13 @@ describe('the sheet', () => {
   test('the slider takes the target to its whole-degree step; the text keeps it as it is', () => {
     const sheet = waterHeaterSheet(heaterOf('eco', {target: 52.5}), none, en);
     expect([sheet.target?.value, sheet.target?.text]).toEqual([53, '52.5°']);
+  });
+
+  test('the tank’s own reading is the slider’s marker when it falls on the scale, and none when it does not or is not known', () => {
+    expect(waterHeaterSheet(heaterOf('eco', {current: 48.5}), none, en).target?.marker).toBe(48.5);
+    expect(waterHeaterSheet(heaterOf('eco', {current: 12}), none, en).target?.marker).toBeNull();
+    expect(waterHeaterSheet(heaterOf('eco', {current: 75}), none, en).target?.marker).toBeNull();
+    expect(waterHeaterSheet(heaterOf('eco', {current: null}), none, en).target?.marker).toBeNull();
   });
 
   test('held values: the target, the mode and Away show at once', () => {

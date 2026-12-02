@@ -1433,10 +1433,7 @@ export const en = {
   'lights.alEverywhere': 'Adaptive Lighting on everywhere',
   'lights.alSome': 'Adaptive Lighting on in {on} of {total}',
   'lights.alNowhere': 'Adaptive Lighting off everywhere',
-  'lights.dragHint': 'Drag the lights into the order you want',
-  'lights.arrange': 'Arrange',
   'lights.done': 'Done',
-  'lights.resetOrder': 'Reset order',
   'lights.otherLights': 'Other lights',
   // the Home pane's Lights tile (src/features/lights/glance.ts, #267)
   'lights.glance.on': '{n, plural, one {# on} other {# on}}',
@@ -1457,6 +1454,7 @@ export const en = {
   'lights.sunMark': '{kind, select, sunrise {Sunrise} noon {Noon} other {Sunset}} {time}',
   'lights.bulbCount': '{n, plural, one {# bulb} other {# bulbs}}',
   'lights.linkedTo': 'Linked with {name}',
+  'lights.pairName': '{first} and {second}',
   'lights.areaLights': '{name} lights',
   'lights.brightness': 'Brightness',
   'lights.colourTemperature': 'Colour temperature',
@@ -1554,10 +1552,7 @@ export const en = {
   'lights.setByHand': 'Set by hand, Auto off',
   'lights.roomsLinked': 'Rooms linked',
   'lights.roomUnlinked': 'Room unlinked',
-  // the Lights pane's saves (#260): Arrange's order and the room sheet's link, said once Home Assistant accepts or refuses them
-  'lights.orderSaved': 'Light order saved',
-  'lights.orderReset': 'Light order reset',
-  'lights.orderNotSaved': "Couldn't save the light order: {reason}",
+  // the Lights pane's saves (#260): the room sheet's link, said once Home Assistant accepts or refuses it
   'lights.linkNotSaved': "Couldn't save the link: {reason}",
   // Who's home (src/features/people, #264): the header's chips and the Home card's label, each person's state, and the card's hint
   'people.whosHome': "Who's home",

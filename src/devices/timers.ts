@@ -168,8 +168,8 @@ export interface TimerSheet {
   state: string;
   /** The time left as a clock face, or null while there is none (idle). */
   left: string | null;
-  /** Start, Pause, Cancel and Finish, in that order; each disabled while it would do nothing. */
-  actions: {action: TimerAction; label: string; enabled: boolean}[];
+  /** Start, Pause, Cancel and Finish, in that order; each disabled while it would do nothing. `destructive` is Cancel's alone: it throws the time left away, with no question. */
+  actions: {action: TimerAction; label: string; enabled: boolean; destructive: boolean}[];
 }
 
 /** The sheet of a timer: its state, its time left and its four buttons. */
@@ -191,6 +191,7 @@ export function timerSheet(timer: TimerInputs, overlay: Overlay, t: Translate, n
       action,
       label: t(`devices.timer.action.${action}`),
       enabled: enabled[action],
+      destructive: action === 'cancel',
     })),
   };
 }

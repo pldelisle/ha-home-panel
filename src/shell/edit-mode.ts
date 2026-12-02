@@ -4,7 +4,7 @@
 // timer: the idle timer's five minutes count a pointer as a touch for the clock, and this one counts it for the editor, so neither knows the other.
 // Must not: touch the DOM beyond its listeners, know what the shell draws, save a layout (it only keeps what the page says it saved), or decide whether a hold may enter (the owner sends `hold` only for an admin on an arrangeable page).
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
-import type {LayoutSnapshot} from './arrange.ts';
+import type {LayoutSnapshot} from '../core/arrange.ts';
 import type {DockSnapshot} from './dock.ts';
 import {UndoStack} from './undo-stack.ts';
 

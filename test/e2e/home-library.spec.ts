@@ -4,6 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
+import {editLights} from './lights';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
@@ -93,6 +94,18 @@ test.describe('Add', () => {
     await expect(pane(house)).toHaveAttribute('editing');
     await house.page.keyboard.press('Escape');
     await expect(pane(house)).not.toHaveAttribute('editing');
+  });
+});
+
+test.describe('on the Lights page', () => {
+  // the library lists what Home can have; the Lights page's own items (its lights) come with their own ticket, so its edit bar has no Add
+  test('the edit bar has no Add, and Home’s still has', async ({house}) => {
+    await editLights(house);
+    await expect(bar(house).getByRole('button', {name: 'Undo'})).toBeVisible();
+    await expect(bar(house).getByRole('button', {name: 'Add'})).toHaveCount(0);
+    await house.root().getByRole('button', {name: 'Done'}).click();
+    await enter(house);
+    await expect(bar(house).getByRole('button', {name: 'Add'})).toBeVisible();
   });
 });
 
