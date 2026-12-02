@@ -298,9 +298,10 @@ describe('the bar and the page', () => {
     );
   });
 
-  test('the default page: the cover across the row, the electricity card, the costs, where it went and the rhythm', () => {
+  test('the default page: the cover across the row, the summary under it, the electricity card, the costs, where it went and the rhythm', () => {
     expect(reviewLayout()).toEqual([
       {key: 'review:cover', size: 'row'},
+      {key: 'review:summary', size: 'row'},
       {key: 'review:power', size: 'l'},
       {key: 'review:costs', size: 'w'},
       {key: 'review:devices', size: 'l'},

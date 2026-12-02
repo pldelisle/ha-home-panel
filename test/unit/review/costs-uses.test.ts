@@ -285,6 +285,7 @@ describe('Where it went', () => {
 test('the default layout holds the costs and where it went after the electricity card', () => {
   expect(reviewLayout().map(item => [item.key, item.size])).toEqual([
     ['review:cover', 'row'],
+    ['review:summary', 'row'],
     ['review:power', 'l'],
     ['review:costs', 'w'],
     ['review:devices', 'l'],

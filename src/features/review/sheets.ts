@@ -40,3 +40,6 @@ export const GAS_SHEET = 'review.gas';
 
 /** A household's own figure: its value each day, then the figure against last year; the figure is the request's `index`. */
 export const FIGURE_SHEET = 'review.figure';
+
+/** The summary's sheet: the observations the summary is written from, in the panel's language. */
+export const SUMMARY_SHEET = 'review.summary';

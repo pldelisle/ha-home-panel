@@ -1,7 +1,7 @@
 // The Review's item kinds (spec 45, spec 40 "The item registry"): the cover, the electricity card, the costs, where it went, the day's rhythm, the weather and the rooms, each a kind the Review page's grid can hold.
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); one element, `<hp-review-item>`, draws them, told which by `which`.
 // A kind is known while the house has an electricity source (`reviewHubFor(store).sources()`), as the tab is; the costs while it has a price (cost statistics or `review.tariff`), where it went while it has a use;
-// the day's rhythm and the rooms only while a month is on screen (Review 12); the heat pump while the settings name it, the car while the house has one or a charger (Review 13); the solar panels and the batteries while the energy dashboard has them (Review 14), and its water and gas likewise (Review 15).
+// the day's rhythm and the rooms only while a month is on screen (Review 12); the heat pump while the settings name it, the car while the house has one or a charger (Review 13); the solar panels and the batteries while the energy dashboard has them (Review 14), and its water and gas likewise (Review 15); the summary written by AI while an AI Task can write it (Review 17).
 // Must not: read the recorder, draw (the element does), or import the shell or another feature.
 import {html} from 'lit';
 import type {Size} from '../../core/layout.ts';
@@ -15,6 +15,7 @@ import {
   INDOOR_KEY,
   POWER_KEY,
   RHYTHM_KEY,
+  SUMMARY_KEY,
   SOLAR_KEY,
   BATTERY_KEY,
   FIGURE_PREFIX,
@@ -101,6 +102,11 @@ export function hasGasMeter(env: Pick<FeatureEnv, 'store'>): boolean {
   return hasReview(env) && reviewHubFor(env.store).sources().gas.length > 0;
 }
 
+/** Whether the summary can be written: an AI Task (`review.summary.entity`, else the Ask sheet's). */
+export function hasSummary(env: Pick<FeatureEnv, 'store'>): boolean {
+  return hasReview(env) && reviewHubFor(env.store).summaryEntity() !== null;
+}
+
 /** A figure's place in `review.figures`, from its key; past any list's end for a key that is not one. */
 export const figureIndex = (key: string): number => {
   const n = Number(key.slice(FIGURE_PREFIX.length));
@@ -142,6 +148,15 @@ const single = (
 
 export const coverKind = single(COVER_KEY, 'cover', {sizes: ['w', 'l', 'row'], default: 'row'}, env =>
   env.store.t('review.title'),
+);
+
+export const summaryKind = single(
+  SUMMARY_KEY,
+  'summary',
+  {sizes: ['w', 'l', 'row'], default: 'row'},
+  env => env.store.t('review.summary.name'),
+  hasSummary,
+  true,
 );
 
 export const powerKind = single(POWER_KEY, 'power', {sizes: ['w', 'l', 'row'], default: 'l'}, env =>
@@ -269,6 +284,7 @@ export const figureKind: ItemKind = {
 /** Every kind the Review contributes, in the order the library and a layout meet them. */
 export const reviewKinds: readonly ItemKind[] = [
   coverKind,
+  summaryKind,
   powerKind,
   costsKind,
   devicesKind,

@@ -556,6 +556,17 @@ for (const lang of ['en', 'fr'] as const) {
       });
     });
 
+    test.describe('with an AI Task', () => {
+      test.use({houseOpts: {cfg: ASK_CFG, lang, longRecorder: true}});
+
+      test('the Review’s summary sheet has no serious or critical finding', async ({house}) => {
+        await openTab(house, 'review');
+        await house.root().locator('hp-review-item[data-key="review:summary"] .summary-foot button').first().click();
+        await expect(house.root().locator('hp-review-pane hp-sheet .sheet')).toBeVisible();
+        await scanDialog(house, 'review.summary', 'hp-review-pane hp-sheet .sheet');
+      });
+    });
+
     test.describe('with a heat pump', () => {
       test.use({houseOpts: {cfg: {...FULL_CFG, review: {heat_pump: {energy: 'sensor.heater_energy'}}}, lang}});
 

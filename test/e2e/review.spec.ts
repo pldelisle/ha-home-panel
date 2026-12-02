@@ -559,6 +559,134 @@ test.describe('the household’s own figures', () => {
   });
 });
 
+// the AI Task answers a text whose numbers are the month's (818 kWh, $97, October 2025), so the check passes
+const WRITER = 'ai_task.local_model';
+const SUMMARY = 'The house used 818 kWh in October, more than in October 2025.\n\nThe energy cost $97.';
+const summaryOf = (house: House) => itemOf(house, 'review:summary');
+const summaryCfg = {...PRICED, ask: {entity: WRITER}};
+const summaryOpts = {
+  cfg: summaryCfg,
+  time: AFTERNOON,
+  longRecorder: true,
+  aiTask: {replies: {'energy review': {text: SUMMARY}}},
+};
+const setReply = (house: House, reply: unknown) =>
+  house.page.evaluate(
+    reply =>
+      Object.assign((window as unknown as {AI_TASK: {replies: object}}).AI_TASK.replies, {'energy review': reply}),
+    reply,
+  );
+
+test.describe('the summary written by AI', () => {
+  test.use({houseOpts: summaryOpts});
+
+  test('Write asks the AI Task, checks its numbers, shows the text labelled as AI’s and keeps an admin’s', async ({
+    house,
+  }) => {
+    await open(house);
+    const card = summaryOf(house);
+    await expect(card.getByRole('region', {name: 'In short'})).toBeVisible();
+    await expect(card.locator('.summary-text')).toHaveText(/written by the house’s AI/);
+    await expect(card.locator('.ai-label')).toHaveText('Written by AI from the figures below');
+    await card.getByRole('button', {name: 'Write'}).click();
+    await expect(card.locator('.summary-text p')).toHaveText([
+      'The house used 818 kWh in October, more than in October 2025.',
+      'The energy cost $97.',
+    ]);
+    await expect(card.getByRole('button', {name: 'Write again'})).toBeVisible();
+    // the prompt: the figures in sentences, never an entity id or a room's name
+    const [call] = await house.generated();
+    const data = call.data as {entity_id: string; instructions: string};
+    expect(data.entity_id).toBe(WRITER);
+    expect(data.instructions).toContain('Electricity: Used, 818 kWh, 10% more than October last year');
+    expect(data.instructions).not.toMatch(/sensor\.|climate\.|ai_task\.|Office|Bedroom|Living/);
+    // kept for every screen: an admin's
+    const kept = await house.page.evaluate(
+      () => (window as unknown as {SYSDATA: Record<string, Record<string, {text: string; lang: string}>>}).SYSDATA,
+    );
+    expect(kept.home_panel_review['2026-10']).toMatchObject({text: SUMMARY, lang: 'en'});
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+
+    // another screen, or this one again: the kept text is shown without asking the AI Task
+    await house.page.addInitScript(value => {
+      (window as unknown as {SYSDATA: object}).SYSDATA = value;
+    }, kept);
+    await house.page.reload();
+    await house.root().locator('#rail').first().waitFor({state: 'attached'});
+    await open(house);
+    await expect(summaryOf(house).locator('.summary-text p').first()).toHaveText(
+      'The house used 818 kWh in October, more than in October 2025.',
+    );
+    expect(await house.generated()).toHaveLength(0);
+  });
+
+  test('a text with a number not in the figures is dropped, and Write again tries again', async ({house}) => {
+    await setReply(house, {text: 'The house used 1,234 kWh in October.'});
+    await open(house);
+    const card = summaryOf(house);
+    await card.getByRole('button', {name: 'Write'}).click();
+    await expect(card.locator('.summary-text')).toHaveText('The summary couldn’t be checked. Try again');
+    await setReply(house, {text: SUMMARY});
+    await card.getByRole('button', {name: 'Write again'}).click();
+    await expect(card.locator('.summary-text p').first()).toHaveText(
+      'The house used 818 kWh in October, more than in October 2025.',
+    );
+  });
+
+  test('Cancel stops waiting, and the card offers Write again', async ({house}) => {
+    await house.page.evaluate(() => Object.assign((window as unknown as {AI_TASK: object}).AI_TASK, {delayMs: 20_000}));
+    await open(house);
+    const card = summaryOf(house);
+    await card.getByRole('button', {name: 'Write'}).click();
+    await expect(card.locator('.summary-text')).toHaveText('Writing…');
+    await expect(card.getByRole('region', {name: 'In short'})).toHaveAttribute('aria-busy', 'true');
+    await card.getByRole('button', {name: 'Cancel'}).click();
+    await expect(card.getByRole('button', {name: 'Write', exact: true})).toBeVisible();
+    await expect(card.locator('.summary-text')).toHaveText(/written by the house’s AI/);
+  });
+
+  test('its sheet lists the figures it is written from', async ({house}) => {
+    await open(house);
+    await summaryOf(house).getByRole('button', {name: 'The figures'}).click();
+    await expect(sheet(house).locator('.observations li').first()).toHaveText('Period: October 2026.');
+    await expect(sheet(house).locator('.observations li').nth(1)).toHaveText(
+      'Electricity: Used, 818 kWh, 10% more than October last year (October 2025: 744 kWh).',
+    );
+  });
+});
+
+test.describe('the summary written by AI for a member', () => {
+  test.use({houseOpts: {...summaryOpts, admin: false}});
+
+  test('is shown, and not kept', async ({house}) => {
+    await open(house);
+    const card = summaryOf(house);
+    await card.getByRole('button', {name: 'Write'}).click();
+    await expect(card.locator('.summary-text p').first()).toHaveText(
+      'The house used 818 kWh in October, more than in October 2025.',
+    );
+    const kept = await house.page.evaluate(() => (window as unknown as {SYSDATA?: Record<string, unknown>}).SYSDATA);
+    expect(kept?.home_panel_review).toBeUndefined();
+  });
+});
+
+test.describe('the summary written by AI that takes too long', () => {
+  test.use({houseOpts: summaryOpts});
+
+  test('says so after thirty seconds', async ({house}) => {
+    await house.page.evaluate(() =>
+      Object.assign((window as unknown as {AI_TASK: object}).AI_TASK, {delayMs: 120_000}),
+    );
+    await open(house);
+    const card = summaryOf(house);
+    await card.getByRole('button', {name: 'Write'}).click();
+    await expect(card.locator('.summary-text')).toHaveText('Writing…');
+    await house.clock.runFor(30_001);
+    await expect(card.locator('.summary-text')).toHaveText('The AI took too long. Try again');
+  });
+});
+
 test.describe('the weather with Open-Meteo turned off', () => {
   test.use({houseOpts: {cfg: {...FULL_CFG, review: {open_meteo: false}}, time: AFTERNOON, longRecorder: true}});
 

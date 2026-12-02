@@ -2237,6 +2237,12 @@ export const en = {
   'houseSettings.review.gas_use.help':
     "Hot water only for a house whose gas heats water and cooks but not the house: the Review's gas card then counts all of it as hot water and cooking. Left out, the card splits heating from the rest by the month's degree days.",
   'houseSettings.review.gas_use.option.hot_water_only': 'Hot water and cooking only',
+  'houseSettings.review.summary.entity.label': 'Summary AI Task',
+  'houseSettings.review.summary.entity.help':
+    "The AI Task that writes the Review's short summary from its figures. Left out, the Ask sheet's AI Task writes it; with neither, the Review has no summary.",
+  'houseSettings.review.summary.instructions.label': 'Summary instructions',
+  'houseSettings.review.summary.instructions.help':
+    'Words of your own added to what the AI Task is told, such as a tone to write in. The figures are checked all the same.',
   'houseSettings.review.figures.label': 'Your own figures',
   'houseSettings.review.figures.help':
     'Figures of your own on the Review, each a card: a sensor with long-term statistics and a way to sum it up over the month. Left out, the Review has none.',
@@ -2665,6 +2671,24 @@ export const en = {
     '{how, select, total {Total} mean {Mean} max {Highest} min {Lowest} hours_above {Hours above {threshold}} days_above {Days above {threshold}} other {Times above {threshold}}}',
   'review.figure.topDay': 'Highest day',
   'review.figure.chart': 'Each day',
+  'review.summary.name': 'In short',
+  'review.summary.label': 'Written by AI from the figures below',
+  'review.summary.idle': 'A few sentences on the figures below, written by the house’s AI',
+  'review.summary.figures': 'The figures',
+  'review.summary.write': 'Write',
+  'review.summary.again': 'Write again',
+  'review.summary.writing': 'Writing…',
+  'review.summary.cancel': 'Cancel',
+  'review.summary.rejected': 'The summary couldn’t be checked. Try again',
+  'review.summary.timeout': 'The AI took too long. Try again',
+  'review.summary.unavailable': 'The AI couldn’t write it. Try again',
+  'review.summary.sheet': 'What the summary is written from',
+  'review.summary.sheetNote':
+    'The AI is given these sentences and nothing else. Every number it writes must be one of theirs.',
+  'review.summary.period':
+    'Period: {period}{sofar, select, yes { (the first {days, plural, one {# day} other {# days}})} other {}}.',
+  'review.summary.observation': '{topic}: {said}{compared, select, yes { ({ref}: {refValue})} other {}}.',
+  'review.summary.use': '{topic}: {said}.',
   'review.dayCount': '{n, plural, one {# day} other {# days}}',
   'review.col.start': 'Started',
   'review.col.length': 'Length',

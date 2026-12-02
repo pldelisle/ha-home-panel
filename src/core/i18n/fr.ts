@@ -2182,6 +2182,12 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.review.gas_use.help':
     'Eau chaude seulement pour une maison dont le gaz chauffe l’eau et sert à cuisiner, mais ne chauffe pas la maison\u00a0: la carte gaz du Bilan le compte alors en entier comme eau chaude et cuisson. Sans réglage, la carte sépare le chauffage du reste selon les degrés-jours du mois.',
   'houseSettings.review.gas_use.option.hot_water_only': 'Eau chaude et cuisson seulement',
+  'houseSettings.review.summary.entity.label': 'Entité AI Task du résumé',
+  'houseSettings.review.summary.entity.help':
+    'L’entité AI Task qui écrit le court résumé du Bilan à partir de ses chiffres. Sans réglage, celle de la feuille Interroger l’écrit\u00a0; sans l’une ni l’autre, le Bilan n’a pas de résumé.',
+  'houseSettings.review.summary.instructions.label': 'Consignes du résumé',
+  'houseSettings.review.summary.instructions.help':
+    'Des mots à vous ajoutés à ce que reçoit l’entité AI Task, comme un ton à prendre. Les chiffres sont vérifiés quand même.',
   'houseSettings.review.figures.label': 'Vos propres chiffres',
   'houseSettings.review.figures.help':
     'Des chiffres à vous dans le Bilan, chacun une carte\u00a0: un capteur avec des statistiques à long terme et une façon de le résumer sur le mois. Sans réglage, le Bilan n’en a aucun.',
@@ -2638,6 +2644,24 @@ export const fr: Record<MessageKey, string> = {
     '{how, select, total {Total} mean {Moyenne} max {Maximum} min {Minimum} hours_above {Heures au-dessus de {threshold}} days_above {Jours au-dessus de {threshold}} other {Fois au-dessus de {threshold}}}',
   'review.figure.topDay': 'Jour le plus haut',
   'review.figure.chart': 'Chaque jour',
+  'review.summary.name': 'En bref',
+  'review.summary.label': 'Écrit par l’IA à partir des chiffres ci-dessous',
+  'review.summary.idle': 'Quelques phrases sur les chiffres ci-dessous, écrites par l’IA de la maison',
+  'review.summary.figures': 'Les chiffres',
+  'review.summary.write': 'Écrire',
+  'review.summary.again': 'Réécrire',
+  'review.summary.writing': 'Écriture…',
+  'review.summary.cancel': 'Annuler',
+  'review.summary.rejected': 'Le résumé n’a pas pu être vérifié. Réessayez',
+  'review.summary.timeout': 'L’IA a pris trop de temps. Réessayez',
+  'review.summary.unavailable': 'L’IA n’a pas pu l’écrire. Réessayez',
+  'review.summary.sheet': 'Ce dont le résumé est tiré',
+  'review.summary.sheetNote':
+    'L’IA reçoit ces phrases et rien d’autre. Chaque nombre qu’elle écrit doit être l’un des leurs.',
+  'review.summary.period':
+    'Période\u00a0: {period}{sofar, select, yes { (les {days, plural, one {# premier jour} other {# premiers jours}})} other {}}.',
+  'review.summary.observation': '{topic}\u00a0: {said}{compared, select, yes { ({ref}\u00a0: {refValue})} other {}}.',
+  'review.summary.use': '{topic}\u00a0: {said}.',
   'review.dayCount': '{n, plural, one {#\u00a0jour} other {#\u00a0jours}}',
   'review.col.start': 'Début',
   'review.col.length': 'Durée',
