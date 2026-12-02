@@ -1232,6 +1232,18 @@ export const en = {
   'car.departureSwitchedOn': 'Departure times on',
   'car.departureSwitchedOff': 'Departure times off',
   'car.scheduleSaved': 'Departure schedule saved: {when}',
+  // the page's bar, tiles and sheets (spec 44, Dashboards 7)
+  'car.chip.checked': 'checked {time}',
+  'car.item.charger': 'Charger',
+  'car.item.lock': 'Lock',
+  'car.item.charging': 'Charging',
+  'car.item.tires': 'Tires',
+  'car.hint.history': 'Opens the history',
+  'car.hint.details': 'Opens the details',
+  'car.trend.power': 'Charging power',
+  'car.trend.failed': "The history isn't available right now.",
+  'car.departure.turnOn': 'Turn departure times on',
+  'car.departure.turnOff': 'Turn departure times off',
   // the header's Status checks (src/features/live/checks.ts): each check's title and line, and the phrase it says when all is well
   'live.alarmTriggered': 'Alarm triggered: {name}',
   'live.alarmTriggeredLine': 'Check the house, then disarm it from Security.',

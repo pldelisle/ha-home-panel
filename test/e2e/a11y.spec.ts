@@ -221,7 +221,7 @@ for (const lang of ['en', 'fr'] as const) {
     });
 
     test('the Car detail sheet has no serious or critical finding', async ({house}) => {
-      phoneOnly(); // the sheet is the phone's, from Home's car tile; the Car tab shows the detail inline, which every shown tab covers
+      phoneOnly(); // the sheet over Home, from Home's car tile; the Car page's own tiles open it too (the car.history scan below, car.spec.ts)
       await openTab(house, 'home');
       await house.root().locator('[data-opens="car.detail"]').first().click();
       await expect(house.root().locator('hp-car-pane hp-sheet hp-car-summary .carhero')).toBeVisible();
@@ -461,7 +461,7 @@ for (const lang of ['en', 'fr'] as const) {
 
       test('the charging history sheet has no serious or critical finding', async ({house}) => {
         await openTab(house, 'car');
-        await house.root().locator('hp-car-history .hist').click();
+        await house.root().locator('#pane-car hp-car-item[data-key="car:history"] button.tap').click();
         await expect(house.root().locator('hp-car-sessions')).toBeVisible();
         await scanDialog(house, 'car.history', 'hp-car-pane hp-sheet.history .sheet');
       });

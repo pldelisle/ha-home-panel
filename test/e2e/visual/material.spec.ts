@@ -207,7 +207,7 @@ for (const {viewport, theme} of [
   });
 }
 
-// The Material switch and switch row (#464): the Car's charger card holds a switch row (the lock), shown off and then on (the owner holds the tap's value
+// The Material switch and switch row (#464): the Car's charger sheet holds a switch row (the lock), shown off and then on (the owner holds the tap's value
 // at once) on the tablet in light and dark and on the phone in light. Element shots, so the history's chart and the car's picture stay out of them.
 for (const {viewport, theme} of SHOTS) {
   test.describe(`${viewport}, ${theme}, switches`, () => {
@@ -218,7 +218,9 @@ for (const {viewport, theme} of SHOTS) {
 
     test('the switch row in Material, off and on', async ({house}) => {
       await house.tab('car');
-      const charger = house.root().locator('#pane-car hp-charger-controls');
+      // the charger's sheet holds the controls card whole (a phone's tile is too short for them)
+      await house.root().locator('#pane-car hp-car-item[data-key="car:charger"] button.tap').click();
+      const charger = house.root().locator('#pane-car hp-car-pane hp-charger-controls');
       await expect(charger.locator('h3')).toHaveText('Home charger');
       // the row's 40 px icon container is the Material anatomy
       await expect(charger.locator('hp-switch-row .ic')).toBeVisible();

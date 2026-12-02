@@ -293,7 +293,7 @@ test.describe('The Media tiles in French', () => {
   });
 });
 
-// The Car's charging history sheet (#422): the 30 days' chart on its card, the Sessions card and the last plug-in, over the tab. Twelve sessions twelve hours apart, from the frozen clock, so the dates are the same on every run.
+// The Car's charging history sheet (#422): the 30 days' chart on its card, the Sessions card and the last plug-in, over the Car page. Twelve sessions twelve hours apart, from the frozen clock, so the dates are the same on every run.
 test.describe('Car charging history sheet', () => {
   test.use({
     viewport: VIEWPORTS.tablet,
@@ -310,8 +310,9 @@ test.describe('Car charging history sheet', () => {
   test('tablet, light', async ({house}) => {
     await house.tab('car');
     const pane = house.root().locator('#pane-car hp-car-pane');
-    await expect(pane.locator('hp-car-history .hist .tx small')).not.toBeEmpty();
-    await pane.locator('hp-car-history .hist').click();
+    const card = house.root().locator('#pane-car hp-car-item[data-key="car:history"] button.tap');
+    await expect(card).toHaveAccessibleName(/kWh/);
+    await card.click();
     await expect(pane.locator('hp-car-history-sheet .daily hp-chart .apexcharts-bar-area').first()).toBeVisible();
     await expect(house.page).toHaveScreenshot('car-history-sheet-tablet-light-en.png');
   });
