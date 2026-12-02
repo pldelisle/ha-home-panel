@@ -2119,6 +2119,9 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.review.max_hour_kwh.label': "Heure maximale d'un compteur",
   'houseSettings.review.max_hour_kwh.help':
     'Un compteur qui compte plus que ceci en une heure est lu comme une erreur et ignoré. 25 kWh par défaut.',
+  'houseSettings.review.year_start.label': 'Premier mois de l’année',
+  'houseSettings.review.year_start.help':
+    'Le mois où commence l’année du Bilan, de 1 à 12 : 9 montre une saison de chauffage de septembre à août. Par défaut 1, janvier.',
   'houseSettings.review.tariff.price.label': 'Prix du kWh',
   'houseSettings.review.tariff.price.help':
     "Pour une maison dont le tableau de bord Énergie n'a pas de coûts : le prix d'un kWh, dans la devise de la maison. Sans valeur, le bilan ne montre pas de coûts.",
@@ -2345,6 +2348,14 @@ export const fr: Record<MessageKey, string> = {
   'review.sofar': '{first, select, 1 {1er} other {{first}}} au {last} {month}',
   'review.previousMonth': 'Mois précédent',
   'review.nextMonth': 'Mois suivant',
+  'review.previousYear': 'Année précédente',
+  'review.nextYear': 'Année suivante',
+  'review.yearSpan': '{first} – {last}',
+  'review.yearSofar': '{year}, jusqu’ici',
+  'review.cover.sofar': 'jusqu’ici',
+  'review.cover.yearHint': 'Montre l’électricité de l’année',
+  'review.col.year': 'Cette année',
+  'review.strip.year': 'Électricité consommée chaque mois, à côté de l’an dernier',
   'review.cover.sub': 'Le bilan de la maison',
   'review.cover.used': '{kwh}\u00a0kWh consommés',
   'review.cover.cost': '{amount} d’énergie',
@@ -2353,11 +2364,11 @@ export const fr: Record<MessageKey, string> = {
   'review.power.headline':
     '{direction, select, more {La maison a consommé {pct}\u00a0% plus d’électricité {than}} less {La maison a consommé {pct}\u00a0% moins d’électricité {than}} same {La maison a consommé à peu près autant d’électricité {as}} other {La maison a consommé {kwh}\u00a0kWh d’électricité}}',
   'review.than':
-    '{against, select, lastYear {qu’en {month} l’an dernier} sameDays {que les mêmes jours l’an dernier} other {que la moyenne des 12 mois}}',
+    '{against, select, lastYear {qu’en {month} l’an dernier} year {que l’an dernier} sameDays {que les mêmes jours l’an dernier} other {que la moyenne des 12 mois}}',
   'review.as':
-    '{against, select, lastYear {qu’en {month} l’an dernier} sameDays {que les mêmes jours l’an dernier} other {que la moyenne des 12 mois}}',
+    '{against, select, lastYear {qu’en {month} l’an dernier} year {que l’an dernier} sameDays {que les mêmes jours l’an dernier} other {que la moyenne des 12 mois}}',
   'review.ref':
-    '{against, select, lastYear {{month}} sameDays {Les mêmes jours de {month}} other {Moyenne des 12 mois}}',
+    '{against, select, lastYear {{month}} year {{month}} sameDays {Les mêmes jours de {month}} other {Moyenne des 12 mois}}',
   'review.change':
     '{direction, select, more {{pct}\u00a0% de plus {than}} less {{pct}\u00a0% de moins {than}} other {à peu près pareil {as}}}',
   'review.delta': '{direction, select, more {+{pct}\u00a0%} less {−{pct}\u00a0%} other {≈}}',

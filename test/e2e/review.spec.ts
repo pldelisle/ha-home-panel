@@ -38,13 +38,15 @@ test.describe('the page', () => {
     await open(house);
   });
 
-  test('the bar: the name as the page’s heading, the month as its sub-line, the stepper and Month', async ({house}) => {
+  test('the bar: the name as the page’s heading, the month as its sub-line, the stepper, Month and Year', async ({
+    house,
+  }) => {
     await expect(bar(house).getByRole('heading', {level: 1, name: 'Review'})).toBeVisible();
     await expect(bar(house).locator('.sub')).toHaveText('October 2026');
     await expect(bar(house).locator('.period')).toHaveText('October 2026');
     await expect(bar(house).getByRole('button', {name: 'Next month'})).toBeEnabled();
     await expect(bar(house).getByRole('button', {name: 'Previous month'})).toBeEnabled();
-    await expect(bar(house).locator('hp-range-tabs [role="tab"]')).toHaveText(['Month']);
+    await expect(bar(house).locator('hp-range-tabs [role="tab"]')).toHaveText(['Month', 'Year']);
     await expect(bar(house).locator('hp-range-tabs [role="tab"][aria-selected="true"]')).toHaveText('Month');
   });
 
@@ -90,6 +92,42 @@ test.describe('the page', () => {
     await expect(power(house).locator('.headline')).toHaveText(
       'The house used 10% more electricity than the same days last year',
     );
+  });
+
+  test('Year: the year so far against the same days last year, twelve months each beside last year’s; Month and Year keep the year', async ({
+    house,
+  }) => {
+    await bar(house).locator('hp-range-tabs [role="tab"]', {hasText: 'Year'}).click();
+    await expect(bar(house).locator('hp-range-tabs [role="tab"][aria-selected="true"]')).toHaveText('Year');
+    await expect(bar(house).locator('.sub')).toHaveText('2026, so far');
+    await expect(bar(house).getByRole('button', {name: 'Next year'})).toBeDisabled();
+    // the hours' cards are a month's: the year leaves them out
+    await expect
+      .poll(() => itemKeys(house))
+      .toEqual(['review:cover', 'review:power', 'review:costs', 'review:devices', 'review:weather']);
+    await expect(itemOf(house, 'review:cover').locator('hp-hero-card .fig')).toHaveText('2026so far');
+    await expect(power(house).locator('.headline')).toHaveText(
+      'The house used 10% more electricity than the same days last year',
+    );
+    await expect(power(house).locator('.strip .bar')).toHaveCount(12);
+    await expect(power(house).locator('.strip .bar i.before')).toHaveCount(12);
+    await expect(power(house).locator('.cell .label')).toHaveText(['Used', 'From the grid']);
+    await expect(power(house).locator('.sr').first()).toContainText(
+      'Electricity used each month, beside last year’s: ',
+    );
+    // the days are read by the day, to the end of yesterday
+    const days = (await house.asked(STATISTICS)).filter(m => m.period === 'day');
+    expect(days.some(m => (m.start_time as string).startsWith('2025-12-31'))).toBe(true);
+    await bar(house).getByRole('button', {name: 'Previous year'}).click();
+    await expect(bar(house).locator('.sub')).toHaveText('2025');
+    await expect(power(house).locator('.headline')).toHaveText('The house used 9% less electricity than last year');
+    // back to Month: the year's last month
+    await bar(house).locator('hp-range-tabs [role="tab"]', {hasText: 'Month'}).click();
+    await expect(bar(house).locator('.sub')).toHaveText('December 2025');
+    await bar(house).locator('hp-range-tabs [role="tab"]', {hasText: 'Year'}).click();
+    await expect(bar(house).locator('.sub')).toHaveText('2025');
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
   });
 
   test('the electricity sheet opens on a tap, the chart first and every figure in text', async ({house}) => {
@@ -369,6 +407,38 @@ test.describe('the weather with Open-Meteo turned off', () => {
 });
 
 // the page is the shell's: an admin arranges it as Home, and the order is saved under `review`
+test.describe('a heating season: the year from September', () => {
+  test.use({
+    houseOpts: {cfg: {...PRICED, review: {...PRICED.review, year_start: 9}}, time: AFTERNOON, longRecorder: true},
+  });
+
+  test('the year is labelled and read from September across the calendar year', async ({house}) => {
+    await open(house);
+    await bar(house).locator('hp-range-tabs [role="tab"]', {hasText: 'Year'}).click();
+    await expect(bar(house).locator('.sub')).toHaveText('Sep 2026 – Aug 2027, so far');
+    await bar(house).getByRole('button', {name: 'Previous year'}).click();
+    await expect(bar(house).locator('.sub')).toHaveText('Sep 2025 – Aug 2026');
+    // four months of an odd year and eight of an even one, against the other way round
+    await expect(power(house).locator('.headline')).toHaveText('The house used 3% more electricity than last year');
+    await expect(power(house).locator('.strip .bar small')).toHaveText([
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+    ]);
+    const days = (await house.asked(STATISTICS)).filter(m => m.period === 'day');
+    expect(days.some(m => (m.start_time as string).startsWith('2025-08-31'))).toBe(true);
+  });
+});
+
 test('an admin moves the cover a place later, and the layout is saved under review', async ({house}) => {
   const saves = () => house.ws.filter(m => m.type === 'frontend/set_system_data');
   await open(house);

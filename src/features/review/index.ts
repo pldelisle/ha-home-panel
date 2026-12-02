@@ -37,6 +37,7 @@ export const reviewFeature: FeatureDescriptor = {
           period: hub.period(now),
           ...(previous ? {previous: () => hub.choose(previous)} : {}),
           ...(next ? {next: () => hub.choose(next)} : {}),
+          kind: kind => hub.chooseKind(kind, Date.now()),
         },
         {t: store.t, fmt: store.fmt, now},
       );

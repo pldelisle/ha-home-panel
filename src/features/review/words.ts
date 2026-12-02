@@ -4,7 +4,7 @@
 // Must not: import Lit or the DOM, compute a figure the document does not hold, read the clock (`now` is passed), or word a string but through `t`.
 import {money, noonOf, power, whole, type Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
-import {compare, type Comparison} from './core.ts';
+import {compare, sameLastYear, type Comparison, type ReviewPeriod} from './core.ts';
 import {monthName} from './dashboard.ts';
 import type {MonthPeriod, ReviewMonth, StripBar} from './model.ts';
 
@@ -17,7 +17,7 @@ export interface WordDeps {
 }
 
 /** What a figure is compared with, as the catalog's `select` names it. */
-export type Against = 'lastYear' | 'sameDays' | 'twelve';
+export type Against = 'lastYear' | 'sameDays' | 'twelve' | 'year';
 
 /** A figure of a card or a sheet: its label, its value worded, its comparison worded short ("+21%") and in full for a screen reader. */
 export interface FigureView {
@@ -36,7 +36,8 @@ export interface FigureView {
 
 /** A bar of a strip: its share of the tallest, its month's short name, and the month on screen marked. */
 export interface StripView {
-  bars: {key: string; height: number; label: string; current: boolean; known: boolean}[];
+  /** `before`: last year's same month's height beside it, in a year's strip (null when it has no reading); undefined in a month's. */
+  bars: {key: string; height: number; label: string; current: boolean; known: boolean; before?: number | null}[];
   /** The strip in words: each month and its figure. */
   spoken: string;
 }
@@ -46,11 +47,15 @@ const KWH = 'kWh';
 /** A quantity of energy: a whole number of kWh from 100, one decimal under it. */
 export const kwhFigure = (fmt: Formatters, kwh: number): string => (kwh >= 100 ? whole(fmt, kwh) : fmt.fixed(kwh, 1));
 
-/** What a comparison is against, for the month on screen: last year's same month, its same days while it runs, or the twelve months before. */
-export function againstOf(comparison: Comparison, sofar: boolean): Against | null {
+/** What a comparison is against, for the period on screen: last year's same month (or last year, for a year), its same days while it runs, or the twelve months before. */
+export function againstOf(
+  comparison: Comparison,
+  sofar: boolean,
+  kind: ReviewPeriod['kind'] = 'month',
+): Against | null {
   if (comparison.against === null) return null;
   if (comparison.against === 'twelve-months') return 'twelve';
-  return sofar ? 'sameDays' : 'lastYear';
+  return sofar ? 'sameDays' : kind === 'year' ? 'year' : 'lastYear';
 }
 
 /** The cover's month: its name ("October") and its year, drawn as a large figure and its small unit. */
@@ -60,8 +65,10 @@ export const monthParts = (period: MonthPeriod, fmt: Formatters): [string, strin
 ];
 
 /** The month's name alone ("October"), which "than October last year" reads. */
-const monthAlone = (period: MonthPeriod, fmt: Formatters): string =>
-  fmt.month(noonOf(`${period.year}-${String(period.month).padStart(2, '0')}-01`, fmt), 'long');
+const monthAlone = (period: ReviewPeriod, fmt: Formatters): string =>
+  period.kind === 'year'
+    ? String(period.startYear)
+    : fmt.month(noonOf(`${period.year}-${String(period.month).padStart(2, '0')}-01`, fmt), 'long');
 
 export const pctOf = (comparison: Comparison): number => Math.round(Math.abs(comparison.share ?? 0) * 100);
 
@@ -78,17 +85,16 @@ export function thanWords(
   {t, fmt}: WordDeps,
   word: 'than' | 'as' = 'than',
 ): string {
-  const against = againstOf(comparison, month.window.sofar);
+  const against = againstOf(comparison, month.window.sofar, month.period.kind);
   if (against === null) return '';
   return t(word === 'than' ? 'review.than' : 'review.as', {against, month: monthAlone(month.period, fmt)});
 }
 
 /** The reference's own name for a table: "October 2025", "The same days of October 2025", "12-month average". */
 function refName(month: ReviewMonth, comparison: Comparison, {t, fmt}: WordDeps): string {
-  const against = againstOf(comparison, month.window.sofar);
+  const against = againstOf(comparison, month.window.sofar, month.period.kind);
   if (against === null) return '';
-  const last = {kind: 'month' as const, year: month.period.year - 1, month: month.period.month};
-  return t('review.ref', {against, month: monthName(last, {t, fmt})});
+  return t('review.ref', {against, month: monthName(sameLastYear(month.period), {t, fmt})});
 }
 
 /** One figure with its comparison. */
@@ -272,18 +278,29 @@ export function powerSheetFigures(month: ReviewMonth, deps: WordDeps): FigureVie
 
 /** The 13-month strip: each bar's height as a share of the tallest, the months' short names, and the strip in words. */
 export function stripView(strip: readonly StripBar[], {t, fmt}: WordDeps): StripView {
-  const top = Math.max(0, ...strip.map(bar => bar.value ?? 0));
+  const top = Math.max(0, ...strip.map(bar => Math.max(bar.value ?? 0, bar.before ?? 0)));
   const name = (bar: StripBar) => fmt.month(noonOf(`${bar.key}-01`, fmt), 'short');
+  const share = (value: number | null) => (top > 0 && value !== null ? value / top : 0);
   const bars = strip.map(bar => ({
     key: bar.key,
-    height: top > 0 && bar.value !== null ? bar.value / top : 0,
+    height: share(bar.value),
     label: name(bar),
     current: bar.current,
     known: bar.value !== null,
+    ...(bar.before === undefined ? {} : {before: bar.before === null ? null : share(bar.before)}),
   }));
   const spoken = strip
-    .filter(bar => bar.value !== null)
-    .map(bar => t('review.stripMonth', {month: `${name(bar)} ${bar.year}`, kwh: kwhFigure(fmt, bar.value ?? 0)}))
+    .filter(bar => bar.value !== null || (bar.before ?? null) !== null)
+    .map(bar =>
+      [
+        ...(bar.value === null
+          ? []
+          : [t('review.stripMonth', {month: `${name(bar)} ${bar.year}`, kwh: kwhFigure(fmt, bar.value)})]),
+        ...(bar.before === undefined || bar.before === null
+          ? []
+          : [t('review.stripMonth', {month: `${name(bar)} ${bar.year - 1}`, kwh: kwhFigure(fmt, bar.before)})]),
+      ].join(', '),
+    )
     .join(', ');
   return {bars, spoken};
 }

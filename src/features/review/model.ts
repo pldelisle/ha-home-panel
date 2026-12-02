@@ -37,7 +37,7 @@ export const STRIP_MONTHS = 13;
 /** One read of the recorder, in the cache's terms. */
 export interface StatisticsRead {
   ids: string[];
-  period: 'hour' | 'month';
+  period: 'hour' | 'day' | 'month';
   start: number;
   /** Exclusive; null reads to now. */
   end: number | null;
@@ -58,26 +58,28 @@ export interface MonthReplies {
   monthly: HourlyReply;
 }
 
-/** One bar of a strip: a month and what the house used in it, `current` for the month on screen. */
+/** One bar of a strip: a month and what the house used in it, `current` for the period on screen's months; a year's month has last year's same month beside it (`before`). */
 export interface StripBar {
   key: string;
   year: number;
   month: number;
   value: number | null;
   current: boolean;
+  /** The same month a year earlier, in a year's strip; undefined in a month's. */
+  before?: number | null;
 }
 
-/** A month's review. Energies are kWh; `null` where the house does not have the figure. */
+/** A month's review, or a year's (year.ts: the same document read from the days' rows). Energies are kWh; `null` where the house does not have the figure. */
 export interface ReviewMonth {
-  period: MonthPeriod;
+  period: ReviewPeriod;
   key: string;
-  /** The month's window: its start and end, whether it runs ("so far") and its days. */
+  /** The period's window: its start and end, whether it runs ("so far") and its days. */
   window: Pick<PeriodWindow, 'start' | 'end' | 'sofar' | 'days'>;
   origin: Exclude<ReviewSources['origin'], null>;
   energy: ReviewEnergy;
   /** The same month (the same days of it, for a running month) last year, when the meter has it whole. */
   lastYear: ReviewEnergy | null;
-  /** The month and the twelve before it, oldest first. */
+  /** The month and the twelve before it, oldest first; a year's twelve months. */
   strip: StripBar[];
   compare: {used: Comparison; imported: Comparison; baseLoad: Comparison};
   /** The first month the meter has a row in, or null when the months' read has none. */
@@ -94,7 +96,7 @@ export interface MonthDeps {
 const unique = (ids: readonly (string | null)[]): string[] => [...new Set(ids.filter((id): id is string => !!id))];
 
 /** The statistics the house's electricity is made of: imports, exports, solar and batteries, which the strips and the stepper read by month. */
-function meterIds(sources: ReviewSources): string[] {
+export function meterIds(sources: ReviewSources): string[] {
   return unique([
     ...sources.imports.map(source => source.stat),
     ...sources.exports.map(source => source.stat),
@@ -104,7 +106,7 @@ function meterIds(sources: ReviewSources): string[] {
 }
 
 /** Every statistic a month's hours read: the meters, the prices and the uses. */
-function hourIds(sources: ReviewSources): string[] {
+export function hourIds(sources: ReviewSources): string[] {
   return unique([
     ...meterIds(sources),
     ...sources.imports.map(source => source.cost),
@@ -140,9 +142,18 @@ export function monthReads(
   return {
     hourly: hours(window),
     lastYear: hours(last),
-    monthly: {ids: meterIds(sources), period: 'month', start: MONTHS_FROM, end: null, types: ['change', 'mean']},
+    monthly: monthsRead(sources),
   };
 }
+
+/** Every month of the meters from 2000: the strips' bars and the stepper's first month. */
+export const monthsRead = (sources: ReviewSources): StatisticsRead => ({
+  ids: meterIds(sources),
+  period: 'month',
+  start: MONTHS_FROM,
+  end: null,
+  types: ['change', 'mean'],
+});
 
 const known = (n: number | null | undefined): n is number => n !== null && n !== undefined && Number.isFinite(n);
 
@@ -181,7 +192,7 @@ export function monthlyUsed(
 }
 
 /** The first month an import statistic has a row in. */
-function firstMonthOf(
+export function firstMonthOf(
   sources: ReviewSources,
   reply: HourlyReply,
   zone: Pick<Formatters, 'isoDay'>,
@@ -196,7 +207,7 @@ function firstMonthOf(
 }
 
 /** A year ago's electricity is compared with only when its meter covers the whole of the same hours. */
-const whole = (energy: ReviewEnergy): boolean => energy.imported > 0 && energy.partialFrom === null;
+export const whole = (energy: ReviewEnergy): boolean => energy.imported > 0 && energy.partialFrom === null;
 
 /** The month's review from the replies of its reads (`monthReads`): the electricity, last year's, the strip and the comparisons. */
 export function reviewMonth(

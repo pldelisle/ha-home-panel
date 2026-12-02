@@ -2170,6 +2170,9 @@ export const en = {
   'houseSettings.review.max_hour_kwh.label': 'Largest hour of a meter',
   'houseSettings.review.max_hour_kwh.help':
     'A meter that counts more than this in one hour is read as a glitch and skipped. The default is 25 kWh.',
+  'houseSettings.review.year_start.label': 'First month of the year',
+  'houseSettings.review.year_start.help':
+    'The month the Review’s Year starts in, 1 to 12: 9 shows a heating season from September to August. The default is 1, January.',
   'houseSettings.review.tariff.price.label': 'Price per kWh',
   'houseSettings.review.tariff.price.help':
     "For a house whose energy dashboard has no costs: the price of a kWh, in the house's currency. Left out, the Review shows no costs.",
@@ -2369,6 +2372,14 @@ export const en = {
   'review.sofar': '{first, select, 1 {1} other {{first}}} to {last} {month}',
   'review.previousMonth': 'Previous month',
   'review.nextMonth': 'Next month',
+  'review.previousYear': 'Previous year',
+  'review.nextYear': 'Next year',
+  'review.yearSpan': '{first} – {last}',
+  'review.yearSofar': '{year}, so far',
+  'review.cover.sofar': 'so far',
+  'review.cover.yearHint': 'Shows this year’s electricity',
+  'review.col.year': 'This year',
+  'review.strip.year': 'Electricity used each month, beside last year’s',
   'review.cover.sub': 'How the house did',
   'review.cover.used': '{kwh} kWh used',
   'review.cover.cost': '{amount} of energy',
@@ -2377,10 +2388,10 @@ export const en = {
   'review.power.headline':
     '{direction, select, more {The house used {pct}% more electricity {than}} less {The house used {pct}% less electricity {than}} same {The house used about as much electricity {as}} other {The house used {kwh} kWh of electricity}}',
   'review.than':
-    '{against, select, lastYear {than {month} last year} sameDays {than the same days last year} other {than the 12-month average}}',
+    '{against, select, lastYear {than {month} last year} year {than last year} sameDays {than the same days last year} other {than the 12-month average}}',
   'review.as':
-    '{against, select, lastYear {as {month} last year} sameDays {as the same days last year} other {as the 12-month average}}',
-  'review.ref': '{against, select, lastYear {{month}} sameDays {The same days of {month}} other {12-month average}}',
+    '{against, select, lastYear {as {month} last year} year {as last year} sameDays {as the same days last year} other {as the 12-month average}}',
+  'review.ref': '{against, select, lastYear {{month}} year {{month}} sameDays {The same days of {month}} other {12-month average}}',
   'review.change':
     '{direction, select, more {{pct}% more {than}} less {{pct}% less {than}} other {about the same {as}}}',
   'review.delta': '{direction, select, more {+{pct}%} less {−{pct}%} other {≈}}',
