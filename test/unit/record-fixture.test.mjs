@@ -25,7 +25,7 @@ import {
   stringify,
   STATISTIC_SPANS,
 } from '../../scripts/record-fixture.mjs';
-import {BANNED_PATTERNS, bannedHits, scannedFiles, scannedTexts} from '../personal-data.mjs';
+import {BANNED_PATTERNS, INTEGRATION_MANIFEST, bannedHits, scannedFiles, scannedTexts} from '../personal-data.mjs';
 import * as full from '../houses/full.mjs';
 import {REFERENCE_MS} from '../houses/clock.mjs';
 import {readHouse} from '../houses/read.mjs';
@@ -928,6 +928,14 @@ describe('the personal-data scan over a fixture folder', () => {
   test('the repository address is not a hit, a name beside it is', () => {
     expect(bannedHits([['a', 'github.com/pldelisle/ha-home-panel']])).toEqual([]);
     expect(bannedHits([['a', `${BANNED_TOWN} near pldelisle/ha-home-panel`]])).toHaveLength(1);
+  });
+
+  test("the integration manifest's code owner is not a hit, the same handle elsewhere is", () => {
+    // in pieces, so that this file holds no string the scan looks for: the exemption is the manifest's alone
+    const owner = '{"codeowners": ["@pldel' + 'isle"]}';
+    expect(bannedHits([[INTEGRATION_MANIFEST, owner]])).toEqual([]);
+    expect(bannedHits([['other/manifest.json', owner]])).toHaveLength(1);
+    expect(bannedHits([['a', 'written by @pldel' + 'isle']])).toHaveLength(1);
   });
 });
 
