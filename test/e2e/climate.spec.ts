@@ -123,6 +123,8 @@ test.describe('the page, on a tablet', () => {
     expect(l.scrolls).toBe(false);
     expect(l.tabDrawn).toBeLessThan(44);
     expect(l.tabTarget).toBeGreaterThanOrEqual(44);
+    // a row that fits takes no focus of its own
+    await expect(bar(house).locator('.chipbox')).not.toHaveAttribute('tabindex', /./);
   });
 
   test('the tiles say what the list said: a room’s setpoint, its reading and its power, and the house’s figures', async ({
@@ -348,6 +350,19 @@ test.describe('on a phone', () => {
     expect(l.scrolls).toBe(true);
     await expect(bar(house).locator('.chip').first()).toBeInViewport();
     expect(l.tabTarget).toBeGreaterThanOrEqual(44);
+  });
+
+  test('the chips’ row that scrolls is a tab stop, and the arrow keys scroll it back to the first chip', async ({
+    house,
+  }) => {
+    const box = bar(house).locator('.chipbox');
+    await expect(box).toHaveAttribute('tabindex', '0');
+    // the live pill after the figures takes focus and scrolls them out of view
+    await bar(house).locator('hp-live-pill').locator('button').focus();
+    await expect.poll(() => box.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+    await box.focus();
+    for (let i = 0; i < 20; i++) await house.page.keyboard.press('ArrowLeft');
+    await expect.poll(() => box.evaluate(el => el.scrollLeft)).toBe(0);
   });
 
   test('a tap on each kind of item opens its sheet, and the history sheets open on a chart', async ({house}) => {
