@@ -84,3 +84,22 @@ export function resetPlan(saved: SavedByClass | null | undefined, cls: LayoutCla
   if (!pickSaved(saved, cls)) return 'none';
   return cls === 'wide' && saved?.tablet && !saved.wide ? 'shadow' : 'remove';
 }
+
+/**
+ * The items with each unit's other items moved right after its first: a layout may have put a unit's items anywhere (a linked pair of Lights is one unit of two items). A unit with an item off the list is left alone.
+ * The second of a unit leaves first and the place is found after, so that taking it from before the first moves the first up.
+ */
+export function unitsBeside(items: readonly Item[], units: readonly (readonly string[])[]): Item[] {
+  const out = [...items];
+  for (const [first, ...rest] of units) {
+    if (!out.some(item => item.key === first) || !rest.every(key => out.some(item => item.key === key))) continue;
+    for (const key of rest) {
+      const [partner] = out.splice(
+        out.findIndex(item => item.key === key),
+        1,
+      );
+      out.splice(out.findIndex(item => item.key === first) + 1 + rest.indexOf(key), 0, partner);
+    }
+  }
+  return out;
+}

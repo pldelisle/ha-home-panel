@@ -301,4 +301,34 @@ describe('SystemDataController', () => {
     expect(writes.at(-1)).toEqual(['home_panel', {light_links: [['x']]}]);
     expect(controller.busy).toBe(false);
   });
+
+  test('adopting a value another reader has: the host is settled at once, and a later read that agrees changes nothing', async () => {
+    const {controller, host, answer} = setup({light_order: ['office']});
+    controller.hostConnected();
+    expect(controller.settled).toBe(false);
+    controller.adopt({light_order: ['office']});
+    expect(controller.settled).toBe(true);
+    expect(controller.value).toEqual({light_order: ['office']});
+    expect(host.requestUpdate).toHaveBeenCalledTimes(1);
+    await answer({light_order: ['office']});
+    expect(host.requestUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  test('a value adopted for a house with none saved settles it with nothing', () => {
+    const {controller} = setup();
+    controller.adopt(null);
+    expect(controller.settled).toBe(true);
+    expect(controller.value).toBeNull();
+  });
+
+  test('an adopted value is replaced by what the house answers, and one that has been read is not replaced by an adoption of the same', async () => {
+    const {controller, host, answer} = setup({light_order: ['den']});
+    controller.hostConnected();
+    controller.adopt({light_order: ['office']});
+    await answer({light_order: ['den']});
+    expect(controller.value).toEqual({light_order: ['den']});
+    host.requestUpdate.mockClear();
+    controller.adopt({light_order: ['den']});
+    expect(host.requestUpdate).not.toHaveBeenCalled();
+  });
 });

@@ -4,7 +4,7 @@ import {describe, expect, test} from 'vitest';
 import type {Item, LayoutClass, SavedLayout} from '../../../src/core/layout.ts';
 import {parseSystemData, withLayout, withoutLayout} from '../../../src/core/system-data.ts';
 import {itemKnown} from '../../../src/shell/items.ts';
-import {dashboardDefaults, pageLayout} from '../../../src/shell/page-layout.ts';
+import {arrangedDefaults, dashboardDefaults, pageLayout} from '../../../src/shell/page-layout.ts';
 import type {FeatureDescriptor, FeatureEnv, ItemKind} from '../../../src/ui/feature.ts';
 
 // a house with a thermostat and no car: `known` says so for the keys of each kind (the car's are in `HAS` and refused: a kind decides by the house, not by a list)
@@ -130,6 +130,54 @@ describe('pageLayout of a dashboard key', () => {
     expect(page.known('climate.pump')).toEqual({sizes: ['s', 'w', 'row'], default: 's'});
     expect(page.known('car.hero')).toBeNull();
     expect(itemKnown(env, 'tablet')('nothing.here')).toBeNull();
+  });
+});
+
+describe('pageLayout with units', () => {
+  const defaults = dashboardDefaults(climate, env, 'tablet');
+
+  test('a unit’s items are drawn right after its first, and a unit with both items on the page is returned', () => {
+    const saved = layout(['climate.pump', 'w'], ['climate.history', 'w'], ['climate.room', 's']);
+    const page = pageLayout(defaults, {tablet: saved}, env, 'tablet', [['climate.room', 'climate.pump']]);
+    expect(keys(page.items)).toEqual(['climate.history', 'climate.room', 'climate.pump']);
+    expect(page.units).toEqual([['climate.room', 'climate.pump']]);
+  });
+
+  test('a unit with an item the page does not show is no unit of it, and its item stands alone', () => {
+    const saved = {...layout(['climate.pump', 'w'], ['climate.room', 's']), hidden: ['climate.history']};
+    const page = pageLayout(defaults, {tablet: saved}, env, 'tablet', [['climate.room', 'climate.history']]);
+    expect(page.units).toEqual([]);
+    expect(keys(page.items)).toEqual(['climate.pump', 'climate.room']);
+  });
+
+  test('a page with no units has none', () => {
+    expect(pageLayout(defaults, undefined, env, 'tablet').units).toEqual([]);
+  });
+});
+
+describe('arrangedDefaults', () => {
+  const devices: FeatureDescriptor = {
+    ...climate,
+    key: 'devices',
+    dashboard: undefined,
+    arranged: {
+      defaults: () => [
+        {key: 'climate.room', size: 's'},
+        {key: 'car.hero', size: 'l'},
+        {key: 'climate.pump', size: 'l'},
+      ],
+    },
+  };
+
+  test('are the subject’s own, those the house has, each at a size its kind allows', () => {
+    expect(arrangedDefaults(devices, env, 'tablet')).toEqual([
+      {key: 'climate.room', size: 's'},
+      {key: 'climate.pump', size: 's'},
+    ]);
+  });
+
+  test('are none for a subject that is not arranged', () => {
+    expect(arrangedDefaults(climate, env, 'tablet')).toEqual([]);
   });
 });
 

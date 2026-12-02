@@ -543,6 +543,24 @@ test.describe('sizes and the menu', () => {
     await expect(menu(house, all.at(-1)!).getByRole('menuitem', {name: 'Move earlier'})).toBeEnabled();
   });
 
+  test('the menu has the focus as soon as it opens, so an Escape at once closes it and edit mode stays', async ({
+    house,
+  }) => {
+    await house.tab('home');
+    await enter(house);
+    await menuButton(house, 'card:people').scrollIntoViewIfNeeded();
+    // the press and what has the focus right after it, in one task: the popover's `toggle` has not come yet
+    const focused = await menuButton(house, 'card:people').evaluate(button => {
+      (button as HTMLButtonElement).click();
+      return (button.getRootNode() as ShadowRoot).activeElement?.getAttribute('role');
+    });
+    expect(focused).toBe('menuitem');
+    await house.page.keyboard.press('Escape');
+    await expect(menu(house, 'card:people')).toBeHidden();
+    await expect(menuButton(house, 'card:people')).toBeFocused();
+    await expect(pane(house)).toHaveAttribute('editing');
+  });
+
   test('Move earlier and Move later move the item one place, save it, say its position and give the focus back', async ({
     house,
   }) => {

@@ -127,7 +127,7 @@ export class HpItemControls extends LitElement {
    */
   openMenu(key: string, returnTo?: HTMLElement): void {
     this.returnTo = returnTo ?? null;
-    void this.updateComplete.then(() => this.menuOf(key)?.showPopover?.());
+    void this.updateComplete.then(() => this.menus.show(this.menuOf(key)));
   }
 
   // the items are measured before each draw, in the same update: what is drawn is where they stand now
@@ -209,7 +209,7 @@ export class HpItemControls extends LitElement {
     this.returnTo = null;
     const menu = this.menuOf(key);
     if (menu?.matches(':popover-open')) menu.hidePopover();
-    else menu?.showPopover?.();
+    else this.menus.show(menu);
   };
 
   // ArrowDown or ArrowUp on the button opens the menu, as on any menu button
@@ -218,7 +218,7 @@ export class HpItemControls extends LitElement {
     e.preventDefault();
     e.stopPropagation();
     this.returnTo = null;
-    this.menuOf(key)?.showPopover?.();
+    this.menus.show(this.menuOf(key));
   };
 
   // a choice: the menu closes, the focus goes back to where the menu was asked from, and the owner is told

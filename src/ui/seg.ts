@@ -143,7 +143,8 @@ export class HpSeg extends LitElement {
   }
 
   // Material's overflow button: the `more` icon, or the chosen option's word (and drawn chosen) when the choice is in the menu. It is not a radio (it opens a menu), so the
-  // group's tab stop is its when the choice is behind it; `popovertarget` opens and closes the menu, light dismiss and Escape are the popover's.
+  // group's tab stop is its when the choice is behind it; a press opens and closes the menu by the kit's `show`, so its entry has the focus at once (`popovertarget` stays, which makes the
+  // button the menu's invoker: a press on it is no light dismiss); light dismiss and Escape are the popover's.
   private renderMore(count: number, checked: number, stop: number | null) {
     const inMenu = checked >= count;
     const word = inMenu ? this.options[checked].label : undefined;
@@ -157,6 +158,7 @@ export class HpSeg extends LitElement {
       aria-controls="more-menu"
       aria-describedby=${word !== undefined && this.selectedText ? 'more-selected' : nothing}
       popovertarget="more-menu"
+      @click=${this.onMore}
       ?data-chosen=${inMenu}
       tabindex=${stop !== null && stop >= count ? 0 : -1}
       ?disabled=${this.disabled}
@@ -227,6 +229,13 @@ export class HpSeg extends LitElement {
   }
 
   // an arrow, Home or End moves the choice and the focus together, as a native radio group does; an option in the overflow has no button, so the More button takes the focus
+  // the press, a click or Enter or Space: the popover's own toggle would give the focus a frame later, and an Escape in between would close the sheet the group is in
+  private readonly onMore = (e: Event): void => {
+    e.preventDefault();
+    if (this.menu?.matches(':popover-open')) this.menu.hidePopover();
+    else this.menus.show(this.menu);
+  };
+
   private readonly onKey = (e: KeyboardEvent): void => {
     if (this.disabled) return;
     // the radios are the shown options, one for one, and the More button, if any, comes last
@@ -237,7 +246,7 @@ export class HpSeg extends LitElement {
     // ArrowDown on More opens the menu, as on a menu button; the other arrows move the choice
     if (onMore && e.key === 'ArrowDown') {
       e.preventDefault();
-      this.menu?.showPopover?.();
+      this.menus.show(this.menu);
       return;
     }
     const focused = buttons.findIndex(button => button === active);

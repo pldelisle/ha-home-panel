@@ -11,6 +11,8 @@ declare global {
   interface Window {
     PANEL_CFG: object | null;
     SYSDATA: object | null;
+    /** milliseconds each read of the system data waits before it is answered: a test sets it once the panel is up, to see a page before the reply */
+    SYSDATA_DELAY?: number;
     AUTOMATIONS: object[] | null;
     CHARGES: HouseOpts['charges'] | null;
     AI_TASK: HouseOpts['aiTask'] | null;

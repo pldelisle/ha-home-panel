@@ -4,6 +4,7 @@
 // the value changes at once and is put back if Home Assistant refuses it. The value is the same under every config, so a reply is never stale.
 // A save reads first (a stale or empty value would otherwise wipe keys this screen never saw), and the saves go to Home Assistant one at a time, in the order they were made (one promise chain), so that
 // two quick saves never read the same fresh value and the later one never loses the earlier's keys; the value still changes at once for each.
+// A value that another reader of the key already has can be adopted (`adopt`), so that a page built after the panel has read the key draws from its first frame.
 // Must not: toast, word or draw anything (the caller says "Couldn't save"), keep a reply that arrives after its host left, or hold a value per config.
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
 import type {PanelApi} from '../../core/api.ts';
@@ -65,6 +66,17 @@ export class SystemDataController implements ReactiveController {
     this.ticket++;
     this.shown = false;
     this.settled = false;
+  }
+
+  /**
+   * Takes a value another reader of the same key has (the shell's, which read it when the panel connected, or what a pane saved since): this host is settled from its first draw, with no wait for its own read, whose answer
+   * still follows and replaces it if the house says otherwise. A value equal to the one held changes nothing.
+   */
+  adopt(value: PanelSystemData | null): void {
+    if (this.settled && JSON.stringify(value) === JSON.stringify(this.value)) return;
+    this.value = value;
+    this.settled = true;
+    this.host.requestUpdate();
   }
 
   /** A save is in flight or waiting its turn. */

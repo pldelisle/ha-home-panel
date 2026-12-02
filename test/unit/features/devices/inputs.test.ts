@@ -7,6 +7,8 @@ import {
   devicesHomeless,
   devicesPaneIds,
   devicesFans,
+  devicesOverview,
+  devicesPageItems,
   devicesPins,
   devicesHumidifiers,
   devicesSwitches,
@@ -101,6 +103,26 @@ describe('the Devices pane’s list', () => {
 
   test('has no device without another home in the test house', () => {
     expect(devicesHomeless(store)).toBe(false);
+  });
+
+  test('is grouped once for the house as it is: the pane and the page’s items read the same groups, and the same items', () => {
+    const groups = devicesOverview(store);
+    expect(devicesOverview(store)).toBe(groups);
+    expect(groups.at(-1)).toEqual(expect.objectContaining({areaId: null, name: 'No room'}));
+    expect(devicesPageItems(store)).toBe(devicesPageItems(store));
+    expect(devicesPageItems(store).map(item => item.key)).toEqual(
+      groups.flatMap(group => group.kinds.flatMap(({ids}) => ids.map(id => `device:${id}`))),
+    );
+  });
+
+  test('is told of nothing but the counted devices and what their tiles read: the ids are the same list for the same house', () => {
+    expect(devicesPaneIds(store)).toBe(devicesPaneIds(store));
+  });
+
+  test('is empty before the house has been heard', () => {
+    const unheard = {hass: null, config: store.config, names: store.names, t: store.t, language: store.language};
+    expect(devicesOverview(unheard)).toEqual([]);
+    expect(devicesPageItems(unheard)).toEqual([]);
   });
 });
 

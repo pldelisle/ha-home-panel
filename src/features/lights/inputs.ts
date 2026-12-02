@@ -12,7 +12,7 @@ import {registriesOf} from '../../core/registry.ts';
 import {attributeOf, isAvailable} from '../../core/states.ts';
 import {adaptiveSwitch, alMode, type AlMode} from '../../providers/adaptive-lighting.ts';
 import {lightAreas, type LightArea} from '../../providers/light-areas.ts';
-import type {LayoutClass} from '../../core/layout.ts';
+import type {Item, LayoutClass} from '../../core/layout.ts';
 import {parseSystemData} from '../../core/system-data.ts';
 import {inLayoutOrder, lightsPage, type LightsPage} from './layout.ts';
 import {applyLinks, linkPairs, type TileLink} from './order.ts';
@@ -135,6 +135,46 @@ export const houseLightTiles = ({
   names,
   config,
 }: Pick<PanelStore, 'hass' | 'names' | 'config'>): readonly LightTile[] => (hass ? tilesOf(hass, names, config) : []);
+
+/**
+ * The tiles of the house as the Lights page keeps them for a screen: in the page's layout order, a linked pair as the system data or the config links it. A room view lists its tiles in this order, as its sections do,
+ * so that the lamp used most does not jump when edit mode starts. Empty before the house has been heard.
+ */
+const pageTiles = (
+  {hass, names, config}: Pick<PanelStore, 'hass' | 'names' | 'config'>,
+  systemData: unknown,
+  cls: LayoutClass,
+): readonly LightTile[] =>
+  hass ? readLights(hass.states, registriesOf(hass), names, config, systemData, cls).tiles : [];
+
+/**
+ * The `light:` items of a room view (spec 40, C12): the tiles of the area, each small, in the order the Lights page keeps for the class (`systemData` is the house's, as the page reads it); a linked pair is side by side.
+ * The Other tile has no area, so is none of them.
+ */
+export const lightRoomItems = (
+  store: Pick<PanelStore, 'hass' | 'names' | 'config'>,
+  areaId: string,
+  systemData: unknown,
+  cls: LayoutClass,
+): Item[] =>
+  pageTiles(store, systemData, cls)
+    .filter(tile => tile.areaId === areaId && tile.key !== '')
+    .map(tile => ({key: `light:${tile.key}`, size: 's' as const}));
+
+/** The linked pairs of a room view, each as its two `light:` keys, the first tile's first: a pair is one block of the room's page. A pair with a tile in another room is no unit here (that tile stands alone). */
+export const lightRoomUnits = (
+  store: Pick<PanelStore, 'hass' | 'names' | 'config'>,
+  areaId: string,
+  systemData: unknown,
+  cls: LayoutClass,
+): string[][] => {
+  const inRoom = pageTiles(store, systemData, cls).filter(tile => tile.areaId === areaId && tile.key !== '');
+  return inRoom.flatMap(tile =>
+    tile.link?.first && inRoom.some(other => other.key === tile.link!.other)
+      ? [[`light:${tile.key}`, `light:${tile.link.other}`]]
+      : [],
+  );
+};
 
 /** One tile by its key, or undefined; the Other tile (no area, an empty key) is no item. */
 export const lightTileOf = (

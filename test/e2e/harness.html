@@ -105,7 +105,9 @@
         // message is the house's to answer (the registries, the recorder), the way fakeHass.fromHouse answers it in Vitest
         callWS: async m =>
           m.type === 'frontend/get_system_data'
-            ? {value: (window.SYSDATA || {})[m.key] ?? null}
+            ? // window.SYSDATA_DELAY (ms, set by a test once the panel is up) holds each read back, as a slow connection does
+              (window.SYSDATA_DELAY && (await new Promise(resolve => setTimeout(resolve, window.SYSDATA_DELAY))),
+              {value: (window.SYSDATA || {})[m.key] ?? null})
             : m.type === 'frontend/set_system_data'
               ? (console.log('WS', JSON.stringify(m)),
                 // a save the pattern names (`failNext('set_system_data')`) is refused once, as Home Assistant's socket refuses one, and stores nothing

@@ -18,7 +18,7 @@ import {StoreController} from '../ui/controllers/store-controller.ts';
 import {TickController} from '../ui/controllers/tick.ts';
 import {SheetRequestEvent} from '../ui/events.ts';
 import {ico} from '../ui/icons.ts';
-import {common} from '../ui/styles/index.ts';
+import {button, common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 import '../ui/device-tile.ts'; // defines <hp-device-tile>
 
@@ -27,7 +27,7 @@ export class TimerTiles extends LitElement {
   /** The timers to draw, read by the owner. */
   declare timers: readonly TimerInputs[];
 
-  static override styles = [common, unsafeCSS(forShadow(tilesCss)), unsafeCSS(forShadow(own))];
+  static override styles = [common, button, unsafeCSS(forShadow(tilesCss)), unsafeCSS(forShadow(own))];
 
   // the catalog only: the owner hands the timers down on every change it hears
   private readonly storeController = new StoreController(this, {ids: () => []});
@@ -74,7 +74,7 @@ export class TimerTiles extends LitElement {
               ><button
                 slot="aside"
                 type="button"
-                class="details"
+                class="details btn-clear round"
                 aria-label=${t('devices.details', {name: timer.name})}
                 @click=${() => this.dispatchEvent(new SheetRequestEvent(TIMER_SHEET, {id: timer.id}))}
               >
