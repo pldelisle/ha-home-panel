@@ -113,3 +113,4 @@ Tickets 5 to 11 are independent of one another once the tracer has landed.
 
 - **Decided by the owner on 2026-12-01**: every pane but Home takes the dashboard layout; on the card, "Both, rooms and subjects".
 - The panel keeps spec 40's 2, 4 and 6 columns rather than a finer grid; the items' sizes give the same look at a coarser step.
+- **As built (Dashboards 3, #788)**: the shell's header row has no car capsule (Home's lights and power capsules are Home's own bar), so "the weather and the car's capsule" above reads "the weather and peak-rate chips"; a bar says which of them it already gives with `HeaderBarView.covers`.

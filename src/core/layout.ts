@@ -3,8 +3,14 @@
 // Every edit returns a new value, in the style of a reducer (Redux, "Reducers"). Linked rooms move as one unit, as `order.ts` moves a pair.
 // Must not: touch the DOM or a global, import outside `src/core/`, mutate its arguments, throw on a saved value of a bad shape, or return a key twice.
 
-/** A page: `home`, `lights`, `devices`, a room by its area id, or a custom page by its id. */
-export type PageId = 'home' | 'lights' | 'devices' | `room:${string}` | `page:${string}`;
+/**
+ * The subjects whose pane is a dashboard (spec 44, ADR 0047): a page of the page grid saved under the subject's own key. `lights` and `devices` are pages of their own
+ * and are in `PageId` beside them. A subject added to `FeatureKey` (`src/ui/feature.ts`) is added here too; `src/shell/dashboard-pane.ts` checks it at compile time.
+ */
+export type SubjectPageId = 'climate' | 'weather' | 'car' | 'energy' | 'air' | 'media' | 'cams' | 'auto';
+
+/** A page: `home`, a subject (`lights`, `devices`, `climate`, `car`, ...), a room by its area id (`room:<area_id>`), or a custom page by its id (`page:<id>`, the custom pages' own namespace). */
+export type PageId = 'home' | 'lights' | 'devices' | SubjectPageId | `room:${string}` | `page:${string}`;
 
 /** The three layouts a page can be saved for. */
 export type LayoutClass = 'phone' | 'tablet' | 'wide';

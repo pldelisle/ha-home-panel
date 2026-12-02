@@ -839,3 +839,35 @@ describe('the recorded house', () => {
     }
   });
 });
+
+describe('the tone of the dial and the controls', () => {
+  test('a heating room is heat, and the dial’s arc has it; off has none', () => {
+    const heating = roomOf([thermostat('den', 'heat', {hvac_action: 'heating', temperature: 21})], {compact: true});
+    expect(heating.detail.dial).toMatchObject({tone: 'heat'});
+    expect(room(heating.detail.controls).tone).toBe('heat');
+    const off = roomOf([thermostat('den', 'heat', {temperature: 5})], {compact: true});
+    expect(off.detail.dial).toMatchObject({tone: null});
+    const unknown = roomOf([thermostat('den', 'heat', {})], {compact: true});
+    expect(unknown.detail.dial?.tone).toBeNull();
+  });
+
+  test('a thermostat in cool mode is cool even while it idles, and an automatic one follows what it does', () => {
+    const cool = roomOf([thermostat('den', 'cool', {hvac_action: 'idle', temperature: 24})], {compact: true});
+    expect(cool.detail.dial).toMatchObject({tone: 'cool'});
+    expect(room(cool.detail.controls).tone).toBe('cool');
+    const auto = (action: string) =>
+      room(roomOf([thermostat('den', 'heat_cool', {hvac_action: action, temperature: 22})]).detail.controls).tone;
+    expect(auto('cooling')).toBe('cool');
+    expect(auto('heating')).toBe('heat');
+    expect(auto('idle')).toBe('both');
+  });
+
+  test('the heat pump’s tone is its mode’s, a held mode included', () => {
+    const attrs = {hvac_action: 'heating', temperature: 22, current_temperature: 19.5, min_temp: 16, max_temp: 30};
+    expect(hp(pumpOf(pump('heat', attrs)).detail.controls).tone).toBe('heat');
+    expect(hp(pumpOf(pump('cool', {...attrs, hvac_action: 'cooling'})).detail.controls).tone).toBe('cool');
+    const held = pumpOf(pump('heat', attrs), {overlay: holding({[K.hp.mode('climate.pump')]: 'cool'}), compact: true});
+    expect(hp(held.detail.controls).tone).toBe('cool');
+    expect(held.detail.dial).toMatchObject({tone: 'cool'});
+  });
+});

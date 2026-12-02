@@ -1,6 +1,6 @@
 /*
- * <hp-tv-power>'s own rules: the television's power button, a toggle filled while the set is on, drawn once for the box and the phone's
- * tile. 56 pt by default, above the 44 pt floor; the tile sets `--power-size` to 44px to sit level with a speaker's play button.
+ * <hp-tv-power>'s own rules: the television's power button, a toggle drawn once for the box and the phone's tile. It is the kit's `.btn-tint.round` in the Media wash's hue
+ * (button.css and round-button.css), so only its size is set here: 56 pt by default, above the 44 pt floor; the tile sets `--power-size` to 44px to sit level with a speaker's play button.
  */
 /* no box of its own: the button is an item of its host's flex line */
 :host {
@@ -10,39 +10,11 @@
   flex: none;
   width: var(--power-size, 56px);
   height: var(--power-size, 56px);
-  border: 0;
-  border-radius: 50%;
-  background: var(--ctl-bg);
-  box-shadow: var(--ctl-edge);
-  color: var(--fg);
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-}
-.power.on {
-  background: var(--c-home);
-  color: #fff;
-}
-.power:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.power:active {
-  transform: scale(var(--press-scale-cell));
-}
-@media (prefers-reduced-motion: no-preference) {
-  .power {
-    transition:
-      transform var(--motion-press-ms) var(--motion-standard),
-      border-radius var(--motion-press-ms) var(--motion-standard),
-      background-color var(--motion-fade-ms) var(--motion-fade),
-      box-shadow var(--motion-fade-ms) var(--motion-fade),
-      color var(--motion-fade-ms) var(--motion-fade);
-  }
 }
 /* Material's icon button (#468): a pill that tightens its corners under a finger (common.css), tonal at rest and primary while the set is on */
 :host([design='material']) .power {
   border-radius: var(--shape-pill);
+  padding: 0;
   background: var(--control);
   color: var(--on-control);
   box-shadow: none;

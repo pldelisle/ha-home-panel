@@ -3,6 +3,10 @@
  * draws itself, then the knob and the figure land), with the keyframes it names, which a shadow root resolves in its own styles only, and the slider's
  * cursor, focus ring and the knob's press. Moved from the legacy `.dial` and `.dialc` rules (phone.css, glass.css, motion.css), which this move deleted;
  * the legacy `.dialc em` had no user and is gone.
+ * Spec 43, Controls 9 (docs/design.md "Climate"): outside Material the track is the well (`--control-well`), the arc is the fill in the unit's tone with a soft glow of it (heat's
+ * `--tile-glow-heat`, cool's `--tile-glow-cool`, an automatic unit's blue to orange; no arc while it is off, which the geometry gives), the knob is the kit's one knob
+ * (`--control-knob`, `--control-knob-edge`: an element of its own over the drawing, since an inset edge is a box shadow's) that grows to 1.1 about its centre while held, and the
+ * figure takes the tone's ink (`--tone-ink-heat`, `--tone-ink-cool`, tokens.css: the tones' own text colours, 4.5:1 on the glass in both themes). Material keeps the legacy circle and gradient.
  */
 :host {
   display: block;
@@ -27,8 +31,8 @@
   stroke-width: 14;
   stroke-linecap: round;
 }
-:host([glass]) .dial .dtrack {
-  stroke: var(--g-tile);
+.dial:not(.mat) .dtrack {
+  stroke: var(--control-well);
 }
 .dial .dact {
   fill: none;
@@ -42,7 +46,7 @@
 .dial .dnow {
   fill: var(--fg);
 }
-.dial .dknob {
+svg .dknob {
   fill: var(--card);
   stroke: var(--fg);
   stroke-width: 3;
@@ -59,8 +63,50 @@
   outline-offset: 4px;
   border-radius: 50%;
 }
-.dial.ed:active .dknob {
+.dial.ed:active svg .dknob {
   transform: scale(1.18);
+}
+/* Liquid Glass: the arc and the knob (a Material dial has the circle and the gradient above, and no `span.dknob`) */
+.dial {
+  --dial-tone: var(--tile-glow-heat);
+}
+.dial[data-tone='cool'] {
+  --dial-tone: var(--tile-glow-cool);
+}
+.dial[data-tone='both'] {
+  --dial-tone: color-mix(in srgb, var(--tile-glow-cool), var(--tile-glow-heat));
+}
+.dial:not(.mat) .dact {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--dial-tone) 55%, transparent));
+}
+/* an automatic unit's arc is the gradient the element draws, as the stroke attribute says; one side is the tone's solid */
+.dial:not(.mat, [data-tone='both']) .dact {
+  stroke: var(--dial-tone);
+}
+span.dknob {
+  position: absolute;
+  width: calc(28 / 260 * 100%);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: var(--shape-knob);
+  background: var(--control-knob);
+  box-shadow: var(--control-knob-edge);
+  pointer-events: none;
+  scale: 1;
+}
+.dial.held span.dknob {
+  scale: 1.1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  span.dknob {
+    transition: scale var(--motion-expand-ms) var(--motion-standard);
+  }
+}
+.dial:not(.mat)[data-tone='heat'] .dialc b {
+  color: var(--tone-ink-heat);
+}
+.dial:not(.mat)[data-tone='cool'] .dialc b {
+  color: var(--tone-ink-cool);
 }
 .dialc {
   position: absolute;
@@ -125,14 +171,4 @@
   .dial .dknob {
     transition: none;
   }
-}
-/* Material's type roles: see tokens.css. */
-:host([design='material']) .dialc b {
-  font: var(--type-display-medium);
-  letter-spacing: var(--track-display-medium);
-  font-variant-numeric: tabular-nums;
-}
-:host([design='material']) .dialc small {
-  font: var(--type-body-small);
-  letter-spacing: var(--track-body-small);
 }

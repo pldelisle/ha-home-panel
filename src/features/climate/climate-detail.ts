@@ -127,11 +127,23 @@ export class ClimateDetail extends LitElement {
   }
 
   // the phone: the dial, a slider named for what it sets when it can be moved, else an image whose name says its value; redrawn from its first frame for each room chosen
-  private renderDial({geometry, label, valueText, big, caption, editable, value, lo, hi}: NonNullable<Detail['dial']>) {
+  private renderDial({
+    geometry,
+    tone,
+    label,
+    valueText,
+    big,
+    caption,
+    editable,
+    value,
+    lo,
+    hi,
+  }: NonNullable<Detail['dial']>) {
     return keyed(
       this.selection,
       html`<hp-dial
         .geometry=${geometry}
+        .tone=${tone}
         .label=${editable || !valueText ? label : `${label}: ${valueText}`}
         .valueText=${valueText}
         .big=${big}

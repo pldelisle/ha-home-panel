@@ -1,7 +1,7 @@
 // <hp-tv-box>: the television's box in the Media pane: its name, status and app beside the power button, and four buttons.
 // Pattern: humble object (Meszaros) over the model's `TvView`, and command (Gamma et al.): a tap holds the value it asks for in the
 // panel's overlay store, then runs the feature's command through `CommandRunner`, whose failure releases that hold alone (ADR 0023).
-// The power is <hp-tv-power>, a toggle button that the phone's tile draws too.
+// The power is <hp-tv-power>, a toggle button that the phone's tile draws too. The four keys are the kit's `.btn-clear.key` (button.css, spec 43, Controls 10).
 // Its play button shows what a press will do when the set says playing or paused, and the neutral play-or-pause glyph when it says only on.
 // Must not: read an entity or the store's state (the pane hands it `tv`), word a string, or show a state it has not held.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
@@ -14,7 +14,7 @@ import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {OptimisticController} from '../../ui/controllers/optimistic.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {ico} from '../../ui/icons.ts';
-import {common} from '../../ui/styles/index.ts';
+import {button, common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
 export class TvBox extends LitElement {
@@ -25,7 +25,7 @@ export class TvBox extends LitElement {
   declare tv: TvView | undefined;
 
   // The element's own rules, its `:host` and what only its tree has, are in tv-box.element.css.
-  static override styles = [common, unsafeCSS(forShadow(boxOwn))];
+  static override styles = [common, button, unsafeCSS(forShadow(boxOwn))];
 
   // the catalog for the runner's toasts, and no entity: `ids` is empty, so no state change reaches the box
   private readonly storeController = new StoreController(this, {ids: () => []});
@@ -54,14 +54,27 @@ export class TvBox extends LitElement {
         <hp-tv-power .tv=${tv}></hp-tv-power>
       </div>
       <div class="tvkeys" role="group" aria-label=${tv.controlsLabel}>
-        <button type="button" aria-label=${volumeDown.label} ?disabled=${!tv.on} @click=${this.onVolumeDown}>
+        <button
+          type="button"
+          class="btn-clear key"
+          aria-label=${volumeDown.label}
+          ?disabled=${!tv.on}
+          @click=${this.onVolumeDown}
+        >
           ${volumeDown.text}
         </button>
-        <button type="button" aria-label=${volumeUp.label} ?disabled=${!tv.on} @click=${this.onVolumeUp}>
+        <button
+          type="button"
+          class="btn-clear key"
+          aria-label=${volumeUp.label}
+          ?disabled=${!tv.on}
+          @click=${this.onVolumeUp}
+        >
           ${volumeUp.text}
         </button>
         <button
           type="button"
+          class="btn-clear key"
           aria-pressed=${tv.muted ? 'true' : 'false'}
           aria-label=${mute.label}
           ?disabled=${!tv.on}
@@ -69,7 +82,13 @@ export class TvBox extends LitElement {
         >
           ${mute.text}
         </button>
-        <button type="button" aria-label=${playPause.label} ?disabled=${!tv.on} @click=${this.onPlayPause}>
+        <button
+          type="button"
+          class="btn-clear key"
+          aria-label=${playPause.label}
+          ?disabled=${!tv.on}
+          @click=${this.onPlayPause}
+        >
           ${ico(playPause.icon, 24)}
         </button>
       </div>`;
