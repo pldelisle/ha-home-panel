@@ -13,7 +13,7 @@ import './config-card.ts'; // defines <hp-config-card>
 import {ArrangedPane} from './arranged-pane.ts';
 import {HomeHistory} from './home-history.ts';
 import {homeDefaults} from './home-defaults.ts';
-import {itemKind} from './items.ts';
+import {itemKind, onHomeKeys} from './items.ts';
 import {roomCardViews, type RoomCardView} from './room-card-view.ts';
 import paneCss from './home-pane.css?inline';
 import type {Item, LayoutClass, PageId} from '../core/layout.ts';
@@ -90,6 +90,10 @@ export class HomePane extends ArrangedPane {
       else this.roomsController.pause();
     }
   }
+
+  // the sensors the config pins to Home are drawn by the Devices part, under their heading, and are not items of the layout
+  protected override readonly drawnApart = (env: FeatureEnv, cls: LayoutClass): readonly string[] =>
+    onHomeKeys(env, cls);
 
   // today's status view; the stack, hidden until it has a card, leaves its room to what follows it
   protected defaults(env: FeatureEnv, cls: LayoutClass): Item[] {

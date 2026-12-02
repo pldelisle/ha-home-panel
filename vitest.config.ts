@@ -24,7 +24,7 @@ export default defineConfig({
         'src/features/car/loader.ts', // a controller over the statistics cache, tested with a fake cache, store and host; the pane that mounts it is proven by the harness
         'src/features/climate/sender.ts', // a controller over the overlay and the runner, tested with fakes and a fake clock; its two elements are proven by the harness
         'src/devices/calendar-agenda.ts', // a controller over the API client, tested with a fake client, store and host; the sheet that mounts it is proven by the harness
-        'src/devices/{locks,covers,switches,fans,vacuums,todos,calendars,leaks,batteries,pins,pin-history,alarms,timers,humidifiers,water-heaters,valves,overview}.ts', // the device layer's pure models (spec 31); its elements are proven by the harness
+        'src/devices/{locks,covers,switches,fans,vacuums,todos,calendars,leaks,batteries,pins,pin-history,alarms,timers,humidifiers,water-heaters,valves,overview,reads}.ts', // the device layer's pure models (spec 31); its elements are proven by the harness
         'src/ui/{ranges,seg-keys,steps,thin-axis,toast-schedule,tile-slide,device-tile-view,object-keys,detent,haptics}.ts', // the kit's pure files; its elements are proven by the harness
         'src/ui/commands.ts', // the command layer: the runner, the store and its controller are tested with fakes (ADR 0023)
         'src/ui/overlay-store.ts',
@@ -37,6 +37,7 @@ export default defineConfig({
         'src/shell/library.ts', // what the library lists and how its search narrows it, a pure function over the registry's keys
         'src/shell/edit-mode.ts', // edit mode's transition table and its controller; the host is a stub, no element is mounted
         'src/features/media/scene-item.ts', // the scene kind of the item registry: its rules and its template, tested with a store over a house; the tile it draws is proven by the harness
+        'src/features/{devices/device-kind,devices/sensor-kind,lights/light-kind,security/camera-kind}.ts', // the device, sensor, light and camera kinds of the item registry (spec 40, C10): the same, each over a house
         'src/shell/sheets.ts', // the ids of the shell's own sheet and popup, constants only
         'src/shell/home-line.ts', // the line under the greeting and the Home heading, a pure model
         'src/shell/home-tiles.ts', // the table of the six glance tiles: ids and readers, no element
@@ -79,7 +80,7 @@ export default defineConfig({
         'src/features/car/loader.ts': {statements: 100},
         'src/features/climate/sender.ts': {statements: 100},
         'src/devices/calendar-agenda.ts': {statements: 100},
-        'src/devices/{locks,covers,switches,fans,vacuums,humidifiers,water-heaters,valves,alarms,timers,todos,calendars,leaks,batteries,pins,pin-history,overview}.ts':
+        'src/devices/{locks,covers,switches,fans,vacuums,humidifiers,water-heaters,valves,alarms,timers,todos,calendars,leaks,batteries,pins,pin-history,overview,reads}.ts':
           {
             statements: 100,
           },
@@ -106,6 +107,9 @@ export default defineConfig({
         'src/shell/room-parts.ts': {statements: 100, branches: 100},
         'src/shell/edit-mode.ts': {statements: 100},
         'src/features/media/scene-item.ts': {statements: 100},
+        'src/features/{devices/device-kind,devices/sensor-kind,lights/light-kind,security/camera-kind}.ts': {
+          statements: 100,
+        },
         'src/shell/sheets.ts': {statements: 100, branches: 100},
         'src/shell/home-line.ts': {statements: 100},
         'src/shell/home-tiles.ts': {statements: 100},

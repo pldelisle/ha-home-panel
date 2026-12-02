@@ -216,6 +216,12 @@
           };
           for (const p of panels) p.hass = hass;
         },
+        // an entity is removed from Home Assistant (a device taken out of the house): a new states object without it, inside a new hass object
+        removeState(id) {
+          const {[id]: gone, ...states} = hass.states;
+          hass = {...hass, states};
+          for (const p of panels) p.hass = hass;
+        },
         // an entity is registered in Home Assistant (its entity registry row): a new entities registry inside a new hass object, which every later setState keeps
         register(id, row) {
           hass = {...hass, entities: {...hass.entities, [id]: {entity_id: id, ...row}}};

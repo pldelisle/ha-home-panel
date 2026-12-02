@@ -107,6 +107,11 @@ export function readPins(
   });
 }
 
+/** The pin a sensor item of a page draws (spec 40): the config's pin for the sensor, with its name and icon, the one with no room first (the page is Home's), else a plain one that takes the house's name and the class's icon and has no room. */
+export const pinSpecOf = (pins: readonly PinSpec[], entity: string): PinSpec =>
+  pins.find(pin => pin.entity === entity && pin.room === null) ??
+  pins.find(pin => pin.entity === entity) ?? {entity, room: null, name: null, icon: null};
+
 /** The pins that show on Home: those with no room, or a room the house does not have. */
 export const pinsOnHome = (pins: readonly PinInputs[]): PinInputs[] => pins.filter(pin => pin.areaId === null);
 

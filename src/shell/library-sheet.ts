@@ -3,6 +3,7 @@
 // the tap is a `LibraryAddEvent`, the sheet's `sheet-close` passes through. It lists what `library` made of the page (`src/shell/library.ts`) and narrows it with `filterLibrary`; it knows no page.
 // An item the page has shows a check mark and is no button. After an add the sheet stays open: focus goes to the next item that can still be added (else the search field), the row that was pressed having stopped
 // being a button. Its own live region says what the page said ("Added Kitchen"), and so does the "nothing matches" line, which is there before it has anything to say: a sheet is modal, so a region outside it is not heard.
+// The Sensors, when there are many (a big house has hundreds), are folded: its heading is a button, and its rows are drawn once it is opened or a search is typed, so that the sheet draws what is open and nothing more. Devices come under their room's heading.
 // Must not: draw a sheet's chrome, listen for Escape or know which sheet is open (the shell and its host do), add an item itself, read an entity, or import a feature.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
@@ -13,8 +14,11 @@ import '../ui/sheet.ts';
 import {common, list} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 import type {ItemGroup} from '../ui/feature.ts';
-import {filterLibrary, type LibraryGroup} from './library.ts';
+import {filterLibrary, isFolded, type LibraryEntry, type LibraryGroup} from './library.ts';
 import ownCss from './library-sheet.element.css?inline';
+
+/** No group opened: `isFolded` over it says whether a group is one that folds, with nothing searched for. */
+const NOT_OPENED: ReadonlySet<ItemGroup> = new Set();
 
 /** A tap on an item the page does not have: the shell adds it. */
 export class LibraryAddEvent extends CustomEvent<{key: string}> {
@@ -49,6 +53,7 @@ export class LibrarySheet extends LitElement {
     open: {type: Boolean, reflect: true},
     announcement: {},
     query: {state: true},
+    opened: {state: true},
   };
   /** What the page can have, from the shell (`library`): the whole list, which the search narrows. */
   declare groups: readonly LibraryGroup[];
@@ -57,6 +62,8 @@ export class LibrarySheet extends LitElement {
   declare announcement: string;
   /** What the search field holds. */
   declare private query: string;
+  /** The long groups the person has opened. */
+  declare private opened: ReadonlySet<ItemGroup>;
 
   // `display: contents`: the sheet is `position: fixed`, so the host takes no room in the frame it sits in
   static override styles = [common, list, unsafeCSS(forShadow(ownCss))];
@@ -74,12 +81,14 @@ export class LibrarySheet extends LitElement {
     this.open = false;
     this.announcement = '';
     this.query = '';
+    this.opened = new Set();
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     // the search starts empty each time the library opens
     if (changed.has('open') && !this.open) {
       this.query = '';
+      this.opened = new Set();
       this.focusAfter = undefined;
     }
   }
@@ -139,30 +148,68 @@ export class LibrarySheet extends LitElement {
 
   private renderGroup(group: LibraryGroup) {
     const id = `library-${group.group}`;
-    const {t} = this.store.store;
+    const folded = isFolded(group, this.query, this.opened);
+    // a long group has a button for a heading until a search is typed: the search opens every group it finds something in
+    const foldable = isFolded(group, this.query, NOT_OPENED);
+    const head = foldable
+      ? html`<h3 class="grouphead" id=${id}>
+          <button
+            type="button"
+            class="fold"
+            aria-expanded=${folded ? 'false' : 'true'}
+            aria-controls="${id}-rows"
+            data-group=${group.group}
+            @click=${this.onFold}
+          >
+            ${group.label} <span class="count">${group.entries.length}</span>${ico('chev', 16)}
+          </button>
+        </h3>`
+      : html`<h3 class="grouphead" id=${id}>${group.label}</h3>`;
     return html`<div class="group" role="group" aria-labelledby=${id}>
-      <h3 class="grouphead" id=${id}>${group.label}</h3>
-      <div class="att">
-        ${repeat(
-          group.entries,
-          entry => entry.key,
-          entry => {
-            const icon = html`<span class="ic acc" style="--acc: var(--c-home)">${ico(ICONS[group.group], 20)}</span>`;
-            const text = html`<div class="at"><b>${entry.name}</b><span>${entry.detail}</span></div>`;
-            return entry.onPage
-              ? html`<div class="arow on" data-key=${entry.key}>
-                  ${icon}${text}<span class="tick"
-                    >${ico('check', 20)}<span class="sr">${t('library.onPage')}</span></span
-                  >
-                </div>`
-              : html`<button type="button" class="arow" data-key=${entry.key} @click=${this.onAdd}>
-                  ${icon}${text}
-                </button>`;
-          },
-        )}
-      </div>
+      ${head}${folded ? nothing : html`<div class="rows" id="${id}-rows">${this.renderRows(group)}</div>`}
     </div>`;
   }
+
+  // the rows, under a heading for each room where the group is split by room (a list of its own for each, so that the kit's rows keep their spacing)
+  private renderRows(group: LibraryGroup) {
+    const runs: {room: string | undefined; entries: LibraryEntry[]}[] = [];
+    for (const entry of group.entries) {
+      const last = runs.at(-1);
+      if (last && last.room === entry.room) last.entries.push(entry);
+      else runs.push({room: entry.room, entries: [entry]});
+    }
+    return repeat(
+      runs,
+      run => run.room ?? '',
+      run =>
+        html`${run.room === undefined ? nothing : html`<h4 class="roomhead">${run.room}</h4>`}
+          <div class="att">
+            ${repeat(
+              run.entries,
+              entry => entry.key,
+              entry => this.renderRow(group, entry),
+            )}
+          </div>`,
+    );
+  }
+
+  private renderRow(group: LibraryGroup, entry: LibraryEntry) {
+    const {t} = this.store.store;
+    const icon = html`<span class="ic acc" style="--acc: var(--c-home)">${ico(ICONS[group.group], 20)}</span>`;
+    const text = html`<div class="at"><b>${entry.name}</b><span>${entry.detail}</span></div>`;
+    return entry.onPage
+      ? html`<div class="arow on" data-key=${entry.key}>
+          ${icon}${text}<span class="tick">${ico('check', 20)}<span class="sr">${t('library.onPage')}</span></span>
+        </div>`
+      : html`<button type="button" class="arow" data-key=${entry.key} @click=${this.onAdd}>${icon}${text}</button>`;
+  }
+
+  private readonly onFold = (e: Event): void => {
+    const group = (e.currentTarget as HTMLElement).dataset.group as ItemGroup;
+    const next = new Set(this.opened);
+    if (!next.delete(group)) next.add(group);
+    this.opened = next;
+  };
 
   private readonly onInput = (e: Event): void => {
     this.query = (e.currentTarget as HTMLInputElement).value;

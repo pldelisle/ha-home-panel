@@ -141,10 +141,14 @@ function tileKind(tile: LightTile, t: Translate, short: boolean, partner: string
 }
 
 /** A linked tile's partner. */
-const partnerOf = (tile: LightTile, tiles: LightTile[]) =>
+const partnerOf = (tile: LightTile, tiles: readonly LightTile[]) =>
   tile.link ? (tiles.find(o => o.key === tile.link!.other) ?? null) : null;
 
-export function tileView(tile: LightTile, tiles: LightTile[], deps: Pick<LightsDeps, 't' | 'compact'>): TileView {
+export function tileView(
+  tile: LightTile,
+  tiles: readonly LightTile[],
+  deps: Pick<LightsDeps, 't' | 'compact'>,
+): TileView {
   const {t} = deps;
   const partner = partnerOf(tile, tiles);
   const name = nameOf(tile, t);

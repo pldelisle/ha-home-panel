@@ -71,8 +71,15 @@ test.describe('Add', () => {
     await expect(sheet(house).locator('hp-sheet')).not.toHaveAttribute('open', '');
     await openLibrary(house);
     // the groups, in the spec's order, each under a heading
-    const heads = await sheet(house).locator('.grouphead').allTextContents();
-    expect(heads).toEqual(phone() ? ['Cards', 'Scenes'] : ['Cards', 'Rooms', 'Scenes']);
+    const heads = (await sheet(house).locator('.grouphead').allTextContents()).map(head =>
+      head
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/ ?\d+$/, ''),
+    );
+    expect(heads).toEqual(
+      phone() ? ['Cards', 'Devices', 'Scenes', 'Sensors'] : ['Cards', 'Rooms', 'Devices', 'Scenes', 'Sensors'],
+    );
   });
 
   test('does nothing outside edit mode: there is no Add button then', async ({house}) => {
@@ -280,8 +287,15 @@ test.describe('in French', () => {
       .click();
     const french = house.root().locator('hp-library-sheet').getByRole('dialog', {name: 'Ajouter à cette page'});
     await expect(french).toBeVisible();
-    const heads = await sheet(house).locator('.grouphead').allTextContents();
-    expect(heads).toEqual(phone() ? ['Cartes', 'Scènes'] : ['Cartes', 'Pièces', 'Scènes']);
+    const heads = (await sheet(house).locator('.grouphead').allTextContents()).map(head =>
+      head
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/ ?\d+$/, ''),
+    );
+    expect(heads).toEqual(
+      phone() ? ['Cartes', 'Appareils', 'Scènes', 'Capteurs'] : ['Cartes', 'Pièces', 'Appareils', 'Scènes', 'Capteurs'],
+    );
     await sheet(house).getByRole('searchbox', {name: 'Rechercher'}).fill('SCENE');
     // "SCENE" finds the card Scènes: the accent and the case do not matter, and the group that has nothing left has no heading
     await expect(sheet(house).locator('.grouphead')).toHaveText(['Cartes']);
