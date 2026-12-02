@@ -1,6 +1,6 @@
 // readCarFeature: the FordPass car and the Wallbox of the house, composed from their providers; a house with no car reads no car, and still its charger.
 import {describe, expect, test} from 'vitest';
-import {readCarFeature} from '../../../../src/features/car/inputs.ts';
+import {carOf, readCarFeature} from '../../../../src/features/car/inputs.ts';
 import {FULL_CFG} from '../../../e2e/houses.ts';
 import {entity} from '../../fake-hass.ts';
 import {fullHouse, houseOf, storeOf} from '../media/support.ts';
@@ -20,5 +20,18 @@ describe('readCarFeature', () => {
     const {ref, car, charger} = readCarFeature(hass.states, store.config, store.names);
     expect([ref, car]).toEqual([null, null]);
     expect(charger).toMatchObject({power: 3, present: true});
+  });
+});
+
+describe('carOf', () => {
+  test('nothing before Home Assistant has answered, and one reading for a hass, a config and names asked again', () => {
+    const store = storeOf(fullHouse, FULL_CFG);
+    expect(carOf({hass: null, config: store.config, names: store.names})).toBeNull();
+    const first = carOf(store);
+    expect(first?.car).toMatchObject({soc: 64});
+    expect(carOf(store)).toBe(first);
+    // another config over the same hass is read again
+    const other = storeOf(fullHouse, {});
+    expect(carOf({hass: fullHouse, config: other.config, names: store.names})).not.toBe(first);
   });
 });

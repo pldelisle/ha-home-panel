@@ -4,6 +4,7 @@
 // Must not: know an integration (that is a source), read the clock, or touch the DOM or `hass`.
 import type {ResolvedConfig} from '../../core/config.ts';
 import type {HassEntities} from '../../core/hass.ts';
+import type {PanelStore} from '../../core/store.ts';
 import {textOf} from '../../core/states.ts';
 import {environmentCanadaSource} from '../../providers/environment-canada.ts';
 import {weatherEntitySource} from '../../providers/weather-entity.ts';
@@ -53,4 +54,14 @@ export function readWeather(
     Object.assign(inputs, Object.fromEntries(known));
   }
   return inputs;
+}
+
+/** What the house reads of the weather, or undefined before Home Assistant has answered: the one reader of the dashboard's bar, its layout and its kinds. */
+export function weatherOf({hass, config}: Pick<PanelStore, 'hass' | 'config'>): WeatherInputs | undefined {
+  return hass ? readWeather(hass.states, config) : undefined;
+}
+
+/** The house has a place, which is all the Sun card and the Radar card need: the sun and the map are the place's. Every Home Assistant has one. */
+export function isLocated({hass}: Pick<PanelStore, 'hass'>): boolean {
+  return typeof hass?.config.latitude === 'number' && typeof hass.config.longitude === 'number';
 }

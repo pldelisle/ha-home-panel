@@ -1,13 +1,14 @@
-// <hp-air-history>: one reading's history: a sheet with the range tabs and a chart of that reading in the tapped room, with the outdoor station's PM2.5 beside it.
+// <hp-air-history>: one reading's history: a sheet with the range tabs and a chart of that reading in the tapped room, with the outdoor station's PM2.5 beside it; from the room's card (`controls`), the room's controls under the chart.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the pure history.ts: `metricIds`, `metricSeries`, `chartText` and `airChartOptions` make what
 // it places; the statistics come through the pane's cache (read-through, spec 15) and the chart through <hp-chart> (ADR 0022). The range is the pane's
 // (controlled component): a tap on a tab is told upward as `range-chosen`, and the pane hands the choice back. After Weather's `<hp-weather-history>`.
 // It exists only while the sheet is open, so it loads while connected and lets go on disconnect: a reply on its way is dropped, the chart goes.
-// Must not: read an entity (the pane's inputs name the sensors), call the API client but through the cache, mutate a cached reply, or open or close a sheet itself.
+// Must not: read an entity (the pane's inputs name the sensors), call the API client but through the cache, mutate a cached reply, send a command (the controls do), or open or close a sheet itself.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {StaleReply} from '../../core/api.ts';
 import type {StatisticRow} from '../../core/ha.ts';
 import type {StatisticsCache} from '../../core/statistics-cache.ts';
+import './air-controls.ts'; // defines <hp-air-controls>
 import historyOwn from './air-history.element.css?inline';
 import {
   airChartOptions,
@@ -24,6 +25,7 @@ import {
   type MetricSeries,
 } from './history.ts';
 import type {AirInputs} from './inputs.ts';
+import type {RoomDetail} from './model.ts';
 import {HISTORY_SHEET} from './sheets.ts';
 import '../../ui/chart.ts'; // defines <hp-chart>
 import type {ChartOptions} from '../../ui/chart-options.ts';
@@ -59,6 +61,7 @@ export class AirHistory extends LitElement {
   static override properties = {
     request: {attribute: false},
     inputs: {attribute: false},
+    room: {attribute: false},
     cache: {attribute: false},
     range: {},
   };
@@ -66,6 +69,8 @@ export class AirHistory extends LitElement {
   declare request: HistoryRequest | undefined;
   /** What the pane read: the room's sensor and the station's, which the statistics are asked for. */
   declare inputs: AirInputs | undefined;
+  /** The request's room as the pane's model says it, held values included: what the controls of a room's card are drawn from. */
+  declare room: RoomDetail | undefined;
   /** The pane's statistics cache, whose replies are shared: nothing here changes one. */
   declare cache: StatisticsCache | undefined;
   /** The range chosen: the pane keeps the last choice for the panel's life and passes it in. */
@@ -87,6 +92,7 @@ export class AirHistory extends LitElement {
     super();
     this.request = undefined;
     this.inputs = undefined;
+    this.room = undefined;
     this.cache = undefined;
     this.range = 'day';
   }
@@ -134,15 +140,17 @@ export class AirHistory extends LitElement {
     if (!request || !room) return nothing;
     const {t, fmt} = this.storeController.store;
     const text = chartText(request.metric, this.range, {t, fmt});
+    // a room's card is the room's sheet (its name, how its air is), a reading's tile that reading's (its name, the room)
+    const card = request.controls === true && this.room !== undefined;
     return html`<hp-sheet
         .open=${true}
         .icon=${'aq'}
         .color=${'var(--ok)'}
-        .heading=${t(METRICS[request.metric].label)}
+        .heading=${card ? room.name : t(METRICS[request.metric].label)}
         .closeLabel=${t('air.close')}
         @sheet-close=${this.dismiss}
       >
-        <div slot="sub">${room.name}</div>
+        <div slot="sub">${card ? this.room?.headline : room.name}</div>
         <hp-range-tabs
           slot="tabs"
           .ranges=${rangeTabs(t)}
@@ -154,6 +162,7 @@ export class AirHistory extends LitElement {
           <p>${text.caption}</p>
           ${this.renderBody(`${text.title}. ${text.caption}`)}
         </div>
+        ${card ? html`<div class="inner"><hp-air-controls .room=${this.room}></hp-air-controls></div>` : nothing}
       </hp-sheet>
       ${lens}`;
   }

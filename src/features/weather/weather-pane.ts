@@ -1,45 +1,51 @@
-// <hp-weather-pane>: the Weather tab: the detail inline (on the phone under the pane's header, on a tablet with its own) and, over any tab,
-// the sheet of the tile whose history is open.
-// Pattern: humble object (Meszaros, xUnit Test Patterns) over a view model: `weatherModel` runs in `willUpdate` and the template only
-// places what it returns, keyed (Lit docs, repeat); a store controller on the ids it reads (ADR 0012), paused while the pane is hidden.
-// It owns the statistics caches, over the recorder's reads with ECCC's archive in front (`withArchive`), and hands the model and a cache
-// to the detail and the history, which it draws only while they are on screen.
-// Must not: read an entity itself (`readWeather` does, from the states it is handed), format a figure or hold a string the household reads, or open a sheet (it asks).
+// <hp-weather-pane>: the sheets of the Weather dashboard (spec 44), the only thing of the old pane that stays: the hero's (the last seven days, the alerts, the forecast and the season), a figure's history, the Sun's and the Radar's. The page itself is the shell's: a
+// header bar and the page grid of `<hp-weather-item>`s; an item asks for a sheet and this element, which the descriptor's `dashboard.sheets` draws after the grid, answers (ADR 0021). It also holds the page's one forecast subscription, which the shell hears (ADR 0030)
+// and hands on to the hero and to the smart stack, so it is drawn, empty, while no sheet is open.
+// Pattern: humble object (Meszaros, xUnit Test Patterns) over a view model: `weatherModel` runs in `willUpdate`, only while a sheet is open, and the template places what it returns, keyed (Lit docs, repeat); a store controller on the ids it reads (ADR 0012), paused while no
+// sheet is open. It owns the statistics caches, over the recorder's reads with ECCC's archive in front (`withArchive`), and hands the model and a cache to the sheets, which it draws only while they are open.
+// Must not: draw the page or a tile (the shell and `<hp-weather-item>` do), read an entity itself (`readWeather` does), format a figure or hold a string the household reads, or open a sheet (an item asks).
 import {ContextConsumer} from '@lit/context';
-import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
+import {LitElement, css, html, nothing} from 'lit';
 import {readWeather} from './inputs.ts';
 import {archiveKeys, weatherIds} from './ids.ts';
 import {weatherModel, type WeatherViewModel} from './model.ts';
 import {ForecastController} from './forecast-controller.ts';
 import {HISTORY_TTL_MS, STATISTICS_TTL_MS} from './history.ts';
 import type {TileKey} from './tiles.ts';
-import './weather-detail.ts'; // defines <hp-weather-detail>
+import './weather-forecast.ts'; // defines <hp-weather-forecast>
 import './weather-history.ts'; // defines <hp-weather-history>
+import './weather-radar.ts'; // defines <hp-weather-radar>
+import './weather-sun.ts'; // defines <hp-weather-sun>
 import type {PanelApi} from '../../core/api.ts';
 import {withArchive, type ArchivedStatistics, type StatisticsArchive} from '../../core/archive-statistics.ts';
 import {createStatisticsCache, type StatisticsCache} from '../../core/statistics-cache.ts';
-import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {apiContext, climateArchiveContext} from '../../ui/contexts.ts';
-import '../../ui/pane-header.ts'; // defines <hp-pane-header>
-import {common} from '../../ui/styles/index.ts';
-import {forShadow} from '../../ui/styles/host.ts';
-import weatherPaneOwn from './weather-pane.element.css?inline';
 
 export class WeatherPane extends LitElement {
   static override properties = {
-    active: {type: Boolean, reflect: true},
     historyTile: {},
+    forecastOpen: {type: Boolean},
+    sunOpen: {type: Boolean},
+    radarOpen: {type: Boolean},
   };
-  /** Set by the shell: this pane is the tab on screen. A hidden pane listens to nothing and draws nothing. */
-  declare active: boolean;
-  /** Bound by the registry's template to the tile whose history the sheet host has open, or undefined: a sheet over the screen, on any tab. */
+  /** Bound by the descriptor to the tile whose history the sheet host has open, or undefined: a sheet over the screen, on any tab. */
   declare historyTile: TileKey | undefined;
+  /** Bound by the descriptor to the sheet host's `isOpen('weather.forecast')`: the hero's sheet is on screen. */
+  declare forecastOpen: boolean;
+  /** Bound by the descriptor to the sheet host's `isOpen('weather.sun')`: the Sun card's sheet is on screen. */
+  declare sunOpen: boolean;
+  /** Bound by the descriptor to the sheet host's `isOpen('weather.radar')`: the Radar card's sheet is on screen. */
+  declare radarOpen: boolean;
 
-  // The host lays itself out as a column with the sixteen pixels between its parts on the phone (the header, the detail), a block on a
-  // tablet, where the detail is its one child.
-  // The element's own rules, its `:host` and what only its tree has, are in weather-pane.element.css.
-  static override styles = [common, unsafeCSS(forShadow(weatherPaneOwn))];
+  // The host has no box of its own: its sheets are fixed to the screen, so it takes no room in the page.
+  static override styles = [
+    css`
+      :host {
+        display: contents;
+      }
+    `,
+  ];
 
   private readonly storeController = new StoreController(this, {ids: store => weatherIds(store.config)});
   private readonly forecast = new ForecastController(this);
@@ -54,11 +60,13 @@ export class WeatherPane extends LitElement {
 
   constructor() {
     super();
-    // reflects `compact` and `data-theme` as attributes on the host, which its CSS reads
-    new AppearanceConsumer(this);
-    this.active = false;
     this.historyTile = undefined;
-    // the caches are the pane's: the detail is drawn and dropped as the pane is shown and left, and a second opening within the
+    this.forecastOpen = false;
+    this.sunOpen = false;
+    this.radarOpen = false;
+    // no sheet is open: the pane listens to no entity until one is
+    this.storeController.pause();
+    // the caches are the pane's: a sheet is drawn and dropped as it is opened and closed, and a second opening within the
     // fifteen minutes is the cache's hit; a client and an archive never change for a given tree
     new ContextConsumer(this, {
       context: apiContext,
@@ -87,17 +95,24 @@ export class WeatherPane extends LitElement {
     this.historyCache = createStatisticsCache(archived, {ttlMs: HISTORY_TTL_MS});
   }
 
+  /** A sheet of the page is open: the pane reads the house and the store tells it of a change, which it does not otherwise. */
+  private get shown(): boolean {
+    return this.historyTile !== undefined || this.forecastOpen || this.sunOpen || this.radarOpen;
+  }
+
+  private listening = false;
+
   // The pause and the resume sit in willUpdate and not in updated: a resume asks for an update, and one asked for inside
   // willUpdate is this one, where `updated` would draw twice.
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    const shown = this.active;
-    if (changed.has('active')) {
+  protected override willUpdate(): void {
+    const shown = this.shown;
+    if (shown !== this.listening) {
+      this.listening = shown;
       if (shown) this.storeController.resume();
       else this.storeController.pause();
     }
-    // A pane never shown has nothing to keep fresh. One that was shown and left has paused its store controller, so only a forecast
-    // message reaches it; it draws that and the next change of an entity it reads.
-    if (!shown && !this.view) return;
+    // With no sheet open there is nothing to keep fresh: the forecast is held by the controller and handed on by the shell, and the page's own items read the house themselves.
+    if (!shown) return;
     const {store} = this.storeController;
     const {hass} = store;
     if (!hass) return;
@@ -121,15 +136,9 @@ export class WeatherPane extends LitElement {
   }
 
   protected override render() {
-    const view = this.view;
-    if (!view) return nothing;
-    const {t} = this.storeController.store;
-    // On a tablet the pane is the detail's place alone: the header is there and not shown, as the old pane's was, and the detail draws its own.
-    // On a phone the pane's header is the tab's, and the detail has none.
-    return html`<hp-pane-header .icon=${'wx'} .color=${'var(--m-blue)'} .heading=${t('weather.title')}>
-        <div slot="sub">${view.summary}</div>
-      </hp-pane-header>
-      ${this.renderInline(view)}${this.renderHistory()}`;
+    const {view} = this;
+    if (!view || !this.shown) return nothing;
+    return html`${this.renderForecast(view)}${this.renderSun(view)}${this.renderRadar()}${this.renderHistory()}`;
   }
 
   // a tile's history exists only while its sheet is open, so a closed one holds no chart and asks for nothing
@@ -143,15 +152,23 @@ export class WeatherPane extends LitElement {
       : nothing;
   }
 
-  // the tab shows the detail in the pane while the pane is the tab; leaving the tab drops it, charts and radar with it
-  private renderInline(view: WeatherViewModel) {
-    return this.active
-      ? html`<hp-weather-detail
+  // the hero's sheet: the last seven days, the alerts, the forecast and the season, drawn only while it is open
+  private renderForecast(view: WeatherViewModel) {
+    return this.forecastOpen
+      ? html`<hp-weather-forecast
           .view=${view}
           .cache=${this.cache}
           .archiveNotice=${this.archived?.notice}
-        ></hp-weather-detail>`
+        ></hp-weather-forecast>`
       : nothing;
+  }
+
+  private renderSun({sun}: WeatherViewModel) {
+    return this.sunOpen ? html`<hp-weather-sun .sun=${sun}></hp-weather-sun>` : nothing;
+  }
+
+  private renderRadar() {
+    return this.radarOpen ? html`<hp-weather-radar></hp-weather-radar>` : nothing;
   }
 }
 
