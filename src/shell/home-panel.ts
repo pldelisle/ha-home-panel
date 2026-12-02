@@ -307,6 +307,9 @@ export class HomePanel extends LitElement {
   });
   // a button of the dock has focus: the edit bar says which keys move and hide it
   private dockFocused = false;
+  // an item of an arranged page has focus: the edit bar says which keys open its menu and move it
+  private itemFocused = false;
+  private itemBlurTimer: ReturnType<typeof setTimeout> | undefined;
   // the floating row above the edit bar, watched for its height (`--edithidden-h`), so the page and a toast clear it
   private auxObserver: ResizeObserver | undefined;
   // the edit bar, watched for its height (`--editbar-h`), so a toast rises above all of its rows
@@ -949,6 +952,27 @@ export class HomePanel extends LitElement {
     }
   };
 
+  // The hint follows the focus from item to item without a render: a render between the focus leaving one item and reaching the next would find the document with no focus (a control that gives a lost focus back
+  // would take it). Only a focus that has left the items (a moment after, when it has not arrived at another) takes the hint away.
+  private readonly onItemFocus = (e: FocusEvent): void => {
+    clearTimeout(this.itemBlurTimer);
+    const on =
+      e.target instanceof HTMLElement && e.target.matches('hp-page-grid[data-arranging] > [data-key][tabindex]');
+    if (on !== this.itemFocused) {
+      this.itemFocused = on;
+      this.requestUpdate();
+    }
+  };
+
+  private readonly onItemBlur = (): void => {
+    clearTimeout(this.itemBlurTimer);
+    this.itemBlurTimer = setTimeout(() => {
+      if (!this.itemFocused) return;
+      this.itemFocused = false;
+      this.requestUpdate();
+    });
+  };
+
   private readonly onDockBlur = (): void => {
     if (this.dockFocused) {
       this.dockFocused = false;
@@ -1453,6 +1477,8 @@ export class HomePanel extends LitElement {
           @contextmenu=${this.hold.onContextMenu}
           @keydown=${this.hold.onKeyDown}
           @click=${this.hold.onClickCapture}
+          @focusin=${this.onItemFocus}
+          @focusout=${this.onItemBlur}
         >
           ${repeat(
             FEATURES,
@@ -1555,12 +1581,13 @@ export class HomePanel extends LitElement {
       ></hp-dialog>`;
   }
 
-  // What floats above the edit bar's buttons, out of the bar's flow: the keys' hint while a dock button has focus, and the "Hidden sections" row while the dock hides some. Its height is measured (`watchAux`) so the page and a toast clear it.
+  // What floats above the edit bar's buttons, out of the bar's flow: the keys' hint while a dock button or an item has focus, and the "Hidden sections" row while the dock hides some. Its height is measured (`watchAux`) so the page and a toast clear it.
   private renderEditAux(): TemplateResult | typeof nothing {
-    if (!this.editing || (this.hiddenInDock.length === 0 && !this.dockFocused)) return nothing;
+    if (!this.editing || (this.hiddenInDock.length === 0 && !this.dockFocused && !this.itemFocused)) return nothing;
     const {t} = this.store;
     return html`<div class="editaux">
       ${this.dockFocused ? html`<span class="edithint" aria-hidden="true">${t('arrange.dock.hint')}</span>` : nothing}
+      ${this.itemFocused ? html`<span class="edithint" aria-hidden="true">${t('arrange.itemHint')}</span>` : nothing}
       ${this.renderHiddenSections()}
     </div>`;
   }

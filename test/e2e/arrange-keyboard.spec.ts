@@ -161,3 +161,60 @@ test('entering, Done and Escape put the focus on the page without scrolling it: 
   await expect(house.root().locator('#pane-home')).toBeFocused();
   expect(await scrolled(), 'Escape').toBe(0);
 });
+
+// With the menu button and the badge out of the Tab order, a person has to be told what an item does: a hint every item is described by, the same words shown above the bar while an item has the focus (as the dock's are),
+// and a click with no pointer (a screen reader's activation of the focused item, `detail` 0) opening its menu, since a browse mode's Enter is that click and not a key.
+test.describe('the item says what a key does', () => {
+  const unit = (house: House) => item(house, 'card:people');
+  const edit = async (house: House) => {
+    await expect(pane(house)).toBeVisible();
+    await house.root().locator('#gear').click();
+    await house.root().locator('[data-edit]').click();
+    await expect(pane(house)).toHaveAttribute('editing');
+  };
+
+  test('every item is described by the hint, which is also shown above the bar while an item has the focus', async ({
+    house,
+  }) => {
+    await edit(house);
+    const id = await unit(house).getAttribute('aria-describedby');
+    expect(id, 'the item points at its hint').toBeTruthy();
+    await expect(house.root().locator(`[id="${id}"]`)).toHaveText('Enter for the menu, arrow keys to move');
+    for (const key of await keys(house)) await expect(item(house, key)).toHaveAttribute('aria-describedby', id!);
+    // shown for the sighted keyboard user while an item has the focus, and gone when it does not
+    const shown = house.root().locator('.edithint');
+    await expect(shown).toHaveCount(0);
+    await unit(house).focus();
+    await expect(shown).toHaveText('Enter for the menu, arrow keys to move');
+    await house.root().getByRole('button', {name: 'Done'}).focus();
+    await expect(shown).toHaveCount(0);
+    // leaving takes the description back
+    await house.page.keyboard.press('Escape');
+    await expect(pane(house)).not.toHaveAttribute('editing');
+    await expect(unit(house)).not.toHaveAttribute('aria-describedby');
+  });
+
+  test('a click with no pointer on the focused item opens its menu, and a click with one does not', async ({house}) => {
+    await edit(house);
+    const menu = menuOf(house, 'card:people');
+    // a mouse click on an item is the start of a drag that did not move: nothing opens
+    const at = (await unit(house).boundingBox())!;
+    await house.page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await expect(menu).toBeHidden();
+    // a screen reader's activation is a click with `detail` 0
+    await unit(house).dispatchEvent('click');
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  });
+
+  test.describe('in French', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, lang: 'fr'}});
+    test('the hint is in French', async ({house}) => {
+      await edit(house);
+      const id = await unit(house).getAttribute('aria-describedby');
+      await expect(house.root().locator(`[id="${id}"]`)).toHaveText('Entrée pour le menu, flèches pour déplacer');
+      await unit(house).focus();
+      await expect(house.root().locator('.edithint')).toHaveText('Entrée pour le menu, flèches pour déplacer');
+    });
+  });
+});

@@ -238,8 +238,8 @@ export abstract class ArrangedPane extends LitElement {
       @pointercancel=${this.onPointerUp}
       @keydown=${this.onKeyDown}
       @keyup=${this.onKeyUp}
-      @click=${this.reorder.onClickCapture}
-      >${items}${this.renderControls(env)}</hp-page-grid
+      @click=${this.onClick}
+      >${this.renderItemHint()}${items}${this.renderControls(env)}</hp-page-grid
     >`;
   }
 
@@ -600,6 +600,27 @@ export abstract class ArrangedPane extends LitElement {
     }
   };
 
+  // A click that stops here is the start of a drag that did not move. A click with no pointer (`detail` 0) is not: a screen reader's activation of the focused item, which a browse mode's Enter is, opens the
+  // item's menu as the Enter key does.
+  protected readonly onClick = {
+    handleEvent: (e: MouseEvent): void => {
+      this.reorder.onClickCapture.handleEvent(e);
+      if (e.detail !== 0 || !this.editing) return;
+      const unit = e
+        .composedPath()
+        .find((n): n is HTMLElement => n instanceof HTMLElement && n.parentElement === e.currentTarget);
+      const key = unit && this.unitKey(unit);
+      if (unit && key !== undefined) this.querySelector('hp-item-controls')?.openMenu(key, unit);
+    },
+    capture: true,
+  };
+
+  // The words every item is described by while the page is edited (`aria-describedby`), here in the grid so that the id is in the tree the items are in. The sighted keyboard user reads the same words above the bar.
+  protected renderItemHint() {
+    if (!this.editing) return nothing;
+    return html`<span id="${this.gridId}-hint" hidden>${this.storeController.store.t('arrange.itemHint')}</span>`;
+  }
+
   protected readonly onPointerUp = (e: PointerEvent): void => {
     const lifted = this.reorder.lifted !== null;
     this.reorder.onPointerUp(e);
@@ -621,12 +642,14 @@ export abstract class ArrangedPane extends LitElement {
         unit.tabIndex = 0;
         unit.setAttribute('role', 'group');
         unit.setAttribute('aria-label', this.nameOf(key, env, units));
+        unit.setAttribute('aria-describedby', `${this.gridId}-hint`);
         unit.toggleAttribute('data-lifted', this.reorder.lifted === key);
         this.marked.add(unit);
       } else if (this.marked.delete(unit)) {
         unit.removeAttribute('tabindex');
         unit.removeAttribute('role');
         unit.removeAttribute('aria-label');
+        unit.removeAttribute('aria-describedby');
         unit.removeAttribute('data-lifted');
       }
       for (const part of [...unit.children, ...(unit.shadowRoot?.children ?? [])]) {

@@ -443,6 +443,10 @@ hp-dashboard-pane > hp-header-bar {
     var(--elevation-2);
   cursor: pointer;
 }
+/* Material's rail runs to the screen's left edge, where a badge 5px out of its button was cut off by the window */
+.app[data-design='material']:not(.cp) .rtab .dockrm {
+  left: 4px;
+}
 @keyframes hp-wobble-dock-a {
   from {
     rotate: -2.5deg;
