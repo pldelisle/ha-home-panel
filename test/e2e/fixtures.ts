@@ -117,6 +117,8 @@ export type HouseOpts = {
   frozen?: boolean;
   /** the frontend's system data to start from, e.g. {home_panel: {light_order: [...]}} */
   sysdata?: object;
+  /** milliseconds every read of the system data waits before it is answered, from the first one: a slow connection (the saved config's read is the first thing the panel asks) */
+  sysdataDelay?: number;
   /** the signed-in person's frontend user data to start from, e.g. {home_panel: {look: {theme: 'dark'}}} */
   userdata?: object;
   /** the full house's automations ({entity_id, config} each), in place of the `automations` of test/houses/full.mjs */
@@ -214,9 +216,10 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
       chunks: Chunk[] = [],
       fonts: House['fonts'] = [];
     await page.addInitScript(
-      ([cfg, sysdata, automations, theme, charges, design, seed, aiTask, dock, userdata]) => {
+      ([cfg, sysdata, automations, theme, charges, design, seed, aiTask, dock, userdata, sysdataDelay]) => {
         window.PANEL_CFG = cfg;
         window.SYSDATA = sysdata;
+        if (sysdataDelay) window.SYSDATA_DELAY = sysdataDelay;
         window.USERDATA = userdata;
         window.AUTOMATIONS = automations;
         window.CHARGES = charges;
@@ -241,6 +244,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         o.aiTask ?? null,
         o.dock ?? null,
         o.userdata ?? null,
+        o.sysdataDelay ?? 0,
       ] as const,
     );
     // a Google Fonts request fails the test; it is also aborted, so that a run never depends on the internet
