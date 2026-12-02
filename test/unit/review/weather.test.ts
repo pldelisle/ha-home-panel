@@ -327,6 +327,33 @@ describe('the month', () => {
     expect(w).toMatchObject({source: 'sensor', mean: 6, normal: null});
   });
 
+  test('a month with no reading at all: no mean, no extremes', () => {
+    expect(reviewWeather({source: 'sensor', station: null, days: []}, null, OCT)).toMatchObject({
+      mean: null,
+      lowest: null,
+      highest: null,
+      missingDays: 31,
+    });
+  });
+
+  test('Open-Meteo fills only what ECCC lacks: the normal beside ECCC’s days, or the days beside ECCC’s normal', async () => {
+    const normalOnly = sources({ecccNormals: () => Promise.resolve(null)});
+    const a = await loadReviewWeather(normalOnly, 10, OCT);
+    expect(a).toMatchObject({source: 'eccc', mean: 8, normal: {source: 'open-meteo'}});
+    expect(normalOnly.openMeteo?.days).not.toHaveBeenCalled();
+    const daysOnly = sources({ecccDays: () => Promise.resolve(null)});
+    const b = await loadReviewWeather(daysOnly, 10, OCT);
+    expect(b).toMatchObject({source: 'open-meteo', mean: 7, normal: {source: 'eccc'}});
+    expect(daysOnly.openMeteo?.normals).not.toHaveBeenCalled();
+    // Open-Meteo has too few days and no normals: the outdoor sensor's days, and no normal
+    const thin = sources({
+      ecccDays: () => Promise.resolve(null),
+      ecccNormals: () => Promise.resolve(null),
+      openMeteo: {days: () => Promise.resolve(days(7).slice(0, 3)), normals: () => Promise.resolve(null)},
+    });
+    expect(await loadReviewWeather(thin, 10, OCT)).toMatchObject({source: 'sensor', mean: 6, normal: null});
+  });
+
   test('nothing answers: no weather', async () => {
     const none = () => Promise.resolve(null);
     expect(
