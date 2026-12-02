@@ -72,7 +72,9 @@ test.describe('tablet', () => {
     expect(await cardKey(house, '#istk')).toBe('car');
     await house.root().locator('#istk .sc').click();
     await expect(house.root().locator('#idle')).toBeHidden();
-    await expect(house.root().locator('#pane-car')).toBeVisible();
+    // the Car is a dashboard now (spec 44): the card asks for its sheet, which opens over the screen as a room's does, with the car's history first
+    await expect(house.root().locator('#pane-car hp-sheet.detail .sheet')).toBeVisible();
+    await expect(house.root().locator('#pane-car hp-car-trend')).toBeVisible();
   });
 
   // the stack's air card reads the providers' rating (the legacy `roomAir` is gone): PM2.5 above 35 µg/m³ is poor

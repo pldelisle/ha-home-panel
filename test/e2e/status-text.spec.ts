@@ -50,11 +50,14 @@ test('the Air rating of the outside is text with a dot, and the room’s is its 
   house,
 }) => {
   await openAir(house);
-  const detail = house.root().locator('#pane-air hp-air-detail');
-  await expect(detail.locator('hp-air-room hp-device-tile .state')).toHaveText('Moderate');
-  await expect(detail.locator('hp-air-room .status')).toHaveCount(0);
-  await expectPlainText(detail.locator('.aqsum .status'), 1);
-  await expect(detail.locator('.aqsum .status')).toHaveText('Good');
+  const pane = house.root().locator('#pane-air');
+  await expect(pane.locator('hp-air-item[data-key^="air:room:"] hp-device-tile .state')).toHaveText('Moderate');
+  await expect(pane.locator('hp-air-item[data-key^="air:room:"] .status')).toHaveCount(0);
+  // the station's words are in the sheet the outside card opens
+  await pane.locator('hp-air-item[data-key="air:outside"] button.tap').click();
+  const station = pane.locator('hp-air-outside hp-air-station');
+  await expectPlainText(station.locator('.aqsum .status'), 1);
+  await expect(station.locator('.aqsum .status')).toHaveText('Good');
   expect(await contrast(house)).toEqual([]);
 });
 

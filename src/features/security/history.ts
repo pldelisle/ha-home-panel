@@ -1,4 +1,4 @@
-// The sensor history sheet's rules as pure functions: a door's or motion sensor's states in, the on-periods, the strip's axis,
+// The history sheet's rules as pure functions: the states of a door, a motion sensor, a leak sensor, a lock, a garage door or an alarm in, the on-periods (open, motion, wet, unlocked, armed), the strip's axis,
 // the event rows, the four tiles and the sheet's words out.
 // Pattern: functional core (Bernhardt, Boundaries), the data half of a humble object (Meszaros); each rule is that of the legacy
 // panel's `sensSheet`, deleted by #227, and the sheet only places what comes out; `fmt`, `t` and `now` are arguments.
@@ -10,9 +10,12 @@ import type {Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {SensorKind} from '../../providers/door-motion.ts';
 
+/** What a history is of: a door or a motion sensor, and what the page's other tiles keep a history of too: a leak sensor (wet), a lock (unlocked), a garage door or a gate (open) and an alarm (armed). */
+export type PeriodKind = SensorKind | 'leak' | 'lock' | 'garage' | 'alarm';
+
 /** The words that differ by kind: a door opens and closes, a motion sensor detects; the rows, the tiles and the sheet read this one table. */
 const KIND_WORDS: Record<
-  SensorKind,
+  PeriodKind,
   {
     /** The line under the sheet's title. */
     kind: MessageKey;
@@ -48,7 +51,59 @@ const KIND_WORDS: Record<
     periods: 'security.motionPeriods',
     none: 'security.noMotionInPeriod',
   },
+  leak: {
+    kind: 'devices.leak.kind',
+    live: 'security.wetNow',
+    lasted: 'security.wetFor',
+    count: 'security.timesWet',
+    total: 'security.totalWet',
+    periods: 'security.wetPeriods',
+    none: 'security.notWetInPeriod',
+  },
+  lock: {
+    kind: 'devices.lock.kind',
+    live: 'security.stillUnlocked',
+    lasted: 'security.unlockedFor',
+    count: 'security.timesUnlocked',
+    total: 'security.totalUnlocked',
+    periods: 'security.unlockedPeriods',
+    none: 'security.notUnlockedInPeriod',
+  },
+  garage: {
+    kind: 'security.garage',
+    live: 'security.stillOpen',
+    lasted: 'security.openFor',
+    count: 'security.timesOpened',
+    total: 'security.totalOpen',
+    periods: 'security.openPeriods',
+    none: 'security.notOpenedInPeriod',
+  },
+  alarm: {
+    kind: 'devices.alarm.heading',
+    live: 'security.stillArmed',
+    lasted: 'security.armedFor',
+    count: 'security.timesArmed',
+    total: 'security.totalArmed',
+    periods: 'security.armedPeriods',
+    none: 'security.notArmedInPeriod',
+  },
 };
+
+/** Whether a recorded state is the thing the history draws: a sensor `on`, a lock that is not locked, a garage door that is not closed, an alarm that is armed, arming or going off. A state that says nothing (`unavailable`, `unknown`) ends a period, as any other that is not on. */
+export function isOn(kind: PeriodKind, state: string): boolean {
+  switch (kind) {
+    case 'lock':
+      return (
+        state === 'unlocked' || state === 'unlocking' || state === 'open' || state === 'opening' || state === 'jammed'
+      );
+    case 'garage':
+      return state === 'open' || state === 'opening' || state === 'closing';
+    case 'alarm':
+      return state.startsWith('armed_') || state === 'arming' || state === 'pending' || state === 'triggered';
+    default:
+      return state === 'on';
+  }
+}
 
 /** The two ranges the sheet offers; its axis is four spans of the day, or seven of the week. */
 export type SheetRange = 'day' | 'week';
@@ -67,16 +122,22 @@ export const HISTORY_TTL_MS = 10 * 60_000;
 export const EVENT_LIMIT = 40;
 
 /**
- * The on-periods of a sensor's states, sorted by time: the first `on` starts at its own time, or at `t0` when it began before
+ * The on-periods of a thing's states, sorted by time: the first `on` starts at its own time, or at `t0` when it began before
  * the window (Home Assistant sends the state at the window's start); an `on` run ends at the next state that is not `on`; a run
- * still on at the end ends at `now` and is live.
+ * still on at the end ends at `now` and is live. `on` says which states are on: a sensor's `on`, unless the kind says another.
  */
-export function segments(points: readonly HistoryPoint[], t0: number, now: number): Segment[] {
+export function segments(
+  points: readonly HistoryPoint[],
+  t0: number,
+  now: number,
+  on: (state: string) => boolean = state => state === 'on',
+): Segment[] {
   const out: Segment[] = [];
   let from: number | null = null;
   for (const {state, lastUpdated} of points) {
-    if (state === 'on' && from === null) from = Math.max(lastUpdated, t0);
-    else if (state !== 'on' && from !== null) {
+    const isOnNow = on(state);
+    if (isOnNow && from === null) from = Math.max(lastUpdated, t0);
+    else if (!isOnNow && from !== null) {
       out.push({a: from, b: lastUpdated, live: false});
       from = null;
     }
@@ -156,7 +217,7 @@ export interface EventRow {
 /** The last forty periods, newest first, as the list's rows. */
 export function eventRows(
   segs: readonly Segment[],
-  kind: SensorKind,
+  kind: PeriodKind,
   range: SheetRange,
   fmt: Formatters,
   t: Translate,
@@ -179,7 +240,7 @@ export interface StatTile extends Pick<Reading, 'value' | 'missing'> {
 /** The four tiles under the strip: how many, the total, the longest, and when the last one was; "No reading" for what there is not. */
 export function statTiles(
   stats: PeriodStats,
-  kind: SensorKind,
+  kind: PeriodKind,
   now: number,
   fmt: Formatters,
   t: Translate,
@@ -215,7 +276,7 @@ export interface SheetTexts {
 }
 
 /** The sheet's words for a sensor and the range's label ("last 24 hours"). */
-export function sheetTexts(kind: SensorKind, name: string, rangeLabel: string, t: Translate): SheetTexts {
+export function sheetTexts(kind: PeriodKind, name: string, rangeLabel: string, t: Translate): SheetTexts {
   const words = KIND_WORDS[kind];
   return {
     title: name,

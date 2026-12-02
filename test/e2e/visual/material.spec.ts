@@ -131,13 +131,14 @@ for (const {viewport, theme} of SHOTS) {
       } else {
         await house.tab('air');
       }
-      const pane = house.root().locator('#pane-air hp-air-pane');
-      // the range tabs: in the pane's header on a phone, in the detail on a tablet
-      await expect(pane.locator('hp-range-tabs [role="tab"]').first()).toBeVisible();
-      await expect(pane.locator('hp-air-room').getByRole('radio', {name: 'Automagic'})).toHaveAttribute(
+      const pane = house.root().locator('#pane-air');
+      // the mode group is on the room's card; the range tabs are in the sheet the outside card opens
+      await expect(pane.locator('hp-air-controls').getByRole('radio', {name: 'Automagic'})).toHaveAttribute(
         'aria-checked',
         'true',
       );
+      await pane.locator('hp-air-item[data-key="air:outside"] button.tap').click();
+      await expect(pane.locator('hp-air-outside hp-range-tabs [role="tab"]').first()).toBeVisible();
       await settled(house);
       await expect(house.page).toHaveScreenshot(`material-button-group-${viewport}-${theme}-en.png`);
     });
@@ -162,7 +163,8 @@ test.describe('button group, phone, light, French', () => {
     await house.root().locator('#moretab').click();
     await house.root().locator('#morelist hp-stat-tile[key="air"] button').click();
     await expect(house.root().locator('#pane-air')).toBeVisible();
-    await expect(house.root().locator('#pane-air hp-range-tabs [role="tab"]').first()).toBeVisible();
+    await house.root().locator('#pane-air hp-air-item[data-key="air:outside"] button.tap').click();
+    await expect(house.root().locator('#pane-air hp-air-outside hp-range-tabs [role="tab"]').first()).toBeVisible();
     await settled(house);
     await expect(house.page).toHaveScreenshot('material-button-group-phone-light-fr.png');
   });
@@ -205,7 +207,7 @@ for (const {viewport, theme} of [
   });
 }
 
-// The Material switch and switch row (#464): the Car's charger card holds a switch row (the lock), shown off and then on (the owner holds the tap's value
+// The Material switch and switch row (#464): the Car's charger sheet holds a switch row (the lock), shown off and then on (the owner holds the tap's value
 // at once) on the tablet in light and dark and on the phone in light. Element shots, so the history's chart and the car's picture stay out of them.
 for (const {viewport, theme} of SHOTS) {
   test.describe(`${viewport}, ${theme}, switches`, () => {
@@ -216,7 +218,9 @@ for (const {viewport, theme} of SHOTS) {
 
     test('the switch row in Material, off and on', async ({house}) => {
       await house.tab('car');
-      const charger = house.root().locator('#pane-car hp-charger-controls');
+      // the charger's sheet holds the controls card whole (a phone's tile is too short for them)
+      await house.root().locator('#pane-car hp-car-item[data-key="car:charger"] button.tap').click();
+      const charger = house.root().locator('#pane-car hp-car-pane hp-charger-controls');
       await expect(charger.locator('h3')).toHaveText('Home charger');
       // the row's 40 px icon container is the Material anatomy
       await expect(charger.locator('hp-switch-row .ic')).toBeVisible();

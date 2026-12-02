@@ -3,7 +3,7 @@
 // read when the owner has one (#170).
 import {describe, expect, test} from 'vitest';
 import {airIds} from '../../../../src/features/air/ids.ts';
-import {readAir} from '../../../../src/features/air/inputs.ts';
+import {airOf, readAir} from '../../../../src/features/air/inputs.ts';
 import {resolveConfig} from '../../../../src/core/config.ts';
 import {createStore} from '../../../../src/core/store.ts';
 import {fakeHass} from '../../fake-hass.ts';
@@ -113,5 +113,25 @@ describe('what is listed', () => {
   test('a store with no hass lists nothing', () => {
     const store = createStore({defaultTimeZone: 'America/Toronto', resolve: resolveConfig});
     expect(airIds(store)).toEqual([]);
+  });
+});
+
+describe('the inputs of a store', () => {
+  test('are the house’s, read once for as long as the hass, the config and the names are the same', () => {
+    const store = storeOf(houseOf(HOUSE), {entities: {aqhi: 'sensor.ec_aqhi'}});
+    const inputs = airOf(store);
+    expect(inputs?.rooms.map(r => r.fanId)).toEqual(['fan.den']);
+    expect(inputs?.aqhi).toBe(3);
+    expect(airOf(store), 'the same object for the same hass').toBe(inputs);
+  });
+
+  test('are read again when the config or the names change, and are null before Home Assistant has answered', () => {
+    const store = storeOf(houseOf(HOUSE), {entities: {aqhi: 'sensor.ec_aqhi'}});
+    const before = airOf(store);
+    store.setPanelConfig({entities: {aqhi: 'sensor.nowhere'}});
+    const after = airOf(store);
+    expect(after).not.toBe(before);
+    expect(after?.aqhi).toBeNull();
+    expect(airOf(createStore({defaultTimeZone: 'America/Toronto', resolve: resolveConfig}))).toBeNull();
   });
 });

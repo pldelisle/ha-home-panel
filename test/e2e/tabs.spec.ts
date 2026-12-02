@@ -1,6 +1,6 @@
 // Every tab opens, on a tablet and a phone, in the full and the bare house; nothing covers the Home button; no page error.
 // Test titles start with the check's number in docs/specs/01-playwright-test.md.
-import {test, expect, tabletOnly, phoneOnly, eachShownTab, countAdded, isPhone, type House} from './fixtures';
+import {test, expect, tabletOnly, phoneOnly, eachShownTab, isPhone, type House} from './fixtures';
 import type {Locator} from '@playwright/test';
 import {FULL_CFG} from './houses';
 import {openOfficeSheet} from './lights';
@@ -44,7 +44,7 @@ const rememberedCar = test.extend({
   },
 });
 
-// the title each pane but Home's opens with (Home's is the header's greeting, #426), in the order of the rail: `<hp-pane-header>`'s heading, from the catalog (the Car's is the car's name, and the catalog's "Car" where it has none)
+// the title each pane but Home's opens with (Home's is the header's greeting, #426), in the order of the rail: `<hp-pane-header>`'s heading, from the catalog (the Car's bar names the page "Car" and has the car's own name under it)
 const TITLES = {
   en: {
     lights: 'Lights',
@@ -74,12 +74,21 @@ const headings = (lang: keyof typeof TITLES) => async (house: House) => {
   await eachShownTab(house, async (tab, pane) => {
     // Home has no header of its own: the greeting is its one title
     if (tab === 'home') return await expect(pane.locator('hp-pane-header')).toHaveCount(0);
-    // Climate, Lights, Media and Energy are dashboards (spec 44): no pane header, the bar's name is the page's one h1
-    if (tab === 'climate' || tab === 'lights' || tab === 'media' || tab === 'energy') {
+    // Climate, Lights, Energy, Car, Media, Air, Weather and Security are dashboards (spec 44): no pane header, the bar's name is the page's one h1
+    if (
+      tab === 'climate' ||
+      tab === 'lights' ||
+      tab === 'energy' ||
+      tab === 'car' ||
+      tab === 'media' ||
+      tab === 'air' ||
+      tab === 'weather' ||
+      tab === 'cams'
+    ) {
       await expect(pane.locator('hp-pane-header')).toHaveCount(0);
       return await expect(pane.getByRole('heading', {level: 1})).toHaveText(TITLES[lang][tab]);
     }
-    // the pane's own header is the first; on a tablet the Weather and Air details draw one of their own after it, and the Car pane's only is its detail's
+    // any other pane's own header is the first
     await expect(pane.locator('hp-pane-header h2').first(), tab).toHaveText(
       TITLES[lang][tab as keyof (typeof TITLES)['en']],
     );
@@ -130,16 +139,25 @@ test.describe('full house', () => {
     await shown(house.root().locator('#rail [data-tab="car"]')).toBe(true);
   });
 
-  // The Weather detail is an element with a root of its own. It mounts its radar map when it opens, and the container is written once;
+  // The Weather page's Radar card is an item with a root of its own. It mounts its radar map when the page opens, and the container is written once;
   // a second mount would write it again (and start the radar twice). The roots are watched from the moment they are made.
-  test('49 opening the Weather tab draws its inline detail once', async ({house}) => {
+  test('49 opening the Weather tab draws its Radar card once', async ({house}) => {
     tabletOnly();
-    const written = await countAdded(house, 'rnote');
+    // the page's items exist from the start (a page that is not shown mounts nothing), so the card's root is watched where it is
+    const radar = house.root().locator('#hdash-weather > [data-key="weather:radar"]');
+    await radar.evaluate(el => {
+      const w = window as unknown as {rnotes: number};
+      w.rnotes = 0;
+      new MutationObserver(records => {
+        for (const r of records)
+          for (const n of r.addedNodes) if (n instanceof Element && n.classList.contains('rnote')) w.rnotes++;
+      }).observe(el.shadowRoot!, {subtree: true, childList: true});
+    });
     await house.tab('weather');
-    await expect(house.root().locator('hp-weather-detail .radar .rnote')).toBeVisible();
+    await expect(radar.locator('.rmap .rnote')).toBeVisible();
     // one frame more, in case a second draw was queued behind the first
     await house.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-    expect(await written()).toBe(1);
+    expect(await house.page.evaluate(() => (window as unknown as {rnotes: number}).rnotes)).toBe(1);
   });
 
   // every project sets Reduce Motion; under it a tap changes the tab bar in one step. A highlight that still faded redrew the glass
@@ -213,15 +231,19 @@ test.describe('full house', () => {
   }) => {
     await headings('en')(house);
     await eachShownTab(house, async (tab, pane) => {
-      // a tablet's Weather and Air panes have the header of their detail too, with the summary under it; the Climate, Lights, Media and Energy
-      // dashboards have none (the bar is the heading, and its sheets are drawn only while open); a Car pane has two on both shapes, its own on a phone (the detail is inline there too) or its detail's on a
-      // tablet, and its charging history's sheet's, closed
+      // the Climate, Lights, Energy, Car, Media, Air, Weather and Security dashboards have none (the bar is the heading, and their sheets are drawn only
+      // while open)
       const headers =
-        ((tab === 'weather' || tab === 'air') && !isPhone(house)) || tab === 'car'
-          ? 2
-          : tab === 'climate' || tab === 'lights' || tab === 'media' || tab === 'energy'
-            ? 0
-            : 1;
+        tab === 'climate' ||
+        tab === 'lights' ||
+        tab === 'energy' ||
+        tab === 'car' ||
+        tab === 'media' ||
+        tab === 'air' ||
+        tab === 'weather' ||
+        tab === 'cams'
+          ? 0
+          : 1;
       if (tab === 'home') return; // Home's one title is the greeting
       await expect(pane.locator('hp-pane-header > [slot="sub"]'), tab).toHaveCount(headers);
     });
@@ -241,19 +263,21 @@ test.describe('full house', () => {
   test('54 the Car heading is the catalog\'s "Car" where neither the config nor Ford names the car', async ({
     house,
   }) => {
-    phoneOnly(); // the summary header, which only the phone shows, is where the car is named
     await house.tab('car');
-    await expect(house.root().locator('#pane-car hp-pane-header h2').first()).toHaveText('Car');
+    const bar = house.root().locator('#pane-car hp-header-bar');
+    await expect(bar.getByRole('heading', {level: 1})).toHaveText('Car');
+    await expect(bar.locator('.sub')).toHaveCount(0);
   });
 });
 
 test.describe('a named car', () => {
   test.use({houseOpts: {cfg: {...FULL_CFG, car: {...FULL_CFG.car, name: 'Roadster'}}}});
 
-  test('55 the Car heading is the name the config gives the car', async ({house}) => {
-    phoneOnly();
+  test('55 the Car bar has the name the config gives the car under it', async ({house}) => {
     await house.tab('car');
-    await expect(house.root().locator('#pane-car hp-pane-header h2').first()).toHaveText('Roadster');
+    const bar = house.root().locator('#pane-car hp-header-bar');
+    await expect(bar.getByRole('heading', {level: 1})).toHaveText('Car');
+    await expect(bar.locator('.sub')).toHaveText('Roadster');
   });
 });
 
@@ -369,9 +393,9 @@ test.describe('French', () => {
   test('43 the Security pane reads in French, with no English word and no colon', async ({house}) => {
     tabletOnly();
     await house.tab('cams');
-    await expect(house.root().locator('hp-security-pane [slot="sub"]')).toHaveText(
-      'Aucune caméra · toutes les portes fermées · mouvement en cours',
-    );
+    const chips = house.root().locator('#pane-cams hp-header-bar .chiprow .chip');
+    await expect(chips.first()).toHaveText('Tout est fermé');
+    await expect(chips.last()).toHaveText('Mouvement en cours');
   });
 
   test('56 every pane opens with its title in French, from the catalog', async ({house}) => {
