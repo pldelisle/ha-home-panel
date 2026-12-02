@@ -2178,6 +2178,10 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.review.car.charger.label': 'Énergie de la borne',
   'houseSettings.review.car.charger.help':
     'Le capteur d’énergie de la borne, en kWh, pour la carte voiture du Bilan. Sans lui, le Bilan additionne la puissance de la Wallbox.',
+  'houseSettings.review.gas_use.label': 'Usage du gaz',
+  'houseSettings.review.gas_use.help':
+    'Eau chaude seulement pour une maison dont le gaz chauffe l’eau et sert à cuisiner, mais ne chauffe pas la maison\u00a0: la carte gaz du Bilan le compte alors en entier comme eau chaude et cuisson. Sans réglage, la carte sépare le chauffage du reste selon les degrés-jours du mois.',
+  'houseSettings.review.gas_use.option.hot_water_only': 'Eau chaude et cuisson seulement',
   'houseSettings.review.year_start.label': 'Premier mois de l’année',
   'houseSettings.review.year_start.help':
     'Le mois où commence l’année du Bilan, de 1 à 12\u00a0: 9 montre une saison de chauffage de septembre à août. Par défaut 1, janvier.',
@@ -2580,6 +2584,22 @@ export const fr: Record<MessageKey, string> = {
   'review.fig.peakCharge': 'Charge maximale',
   'review.fig.peakDischarge': 'Décharge maximale',
   'review.fig.worth': 'Valeur',
+  'review.water.name': 'Eau',
+  'review.water.headline':
+    '{direction, select, more {{amount} d’eau, {pct}\u00a0% de plus {than}} less {{amount} d’eau, {pct}\u00a0% de moins {than}} same {{amount} d’eau, à peu près autant {as}} other {{amount} d’eau}}',
+  'review.water.chart': 'Eau par jour',
+  'review.gas.name': 'Gaz',
+  'review.gas.headline':
+    '{direction, select, more {{amount} de gaz, {pct}\u00a0% de plus {than}} less {{amount} de gaz, {pct}\u00a0% de moins {than}} same {{amount} de gaz, à peu près autant {as}} other {{amount} de gaz}}',
+  'review.gas.chart': 'Gaz par jour et degrés-jours',
+  'review.gas.noSplit':
+    '{kind, select, year {Le chauffage et l’eau chaude ne peuvent pas être départagés cette année} other {Le chauffage et l’eau chaude ne peuvent pas être départagés ce mois-ci}}',
+  'review.gas.fitLine': 'Droite ajustée',
+  'review.fig.gasHeating': 'Chauffage',
+  'review.fig.gasHotWater': 'Eau chaude et cuisson',
+  'review.fig.gasCost': 'Gaz',
+  'review.fig.gasBase': 'Eau chaude et cuisson par jour',
+  'review.fig.gasFit': 'Ajustement (R²)',
   'review.dayCount': '{n, plural, one {#\u00a0jour} other {#\u00a0jours}}',
   'review.col.start': 'Début',
   'review.col.length': 'Durée',

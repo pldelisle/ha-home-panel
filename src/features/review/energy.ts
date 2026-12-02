@@ -12,6 +12,7 @@ import {addHours, hourlyDeltas, meanAsEnergy, type MeterHours} from './meter.ts'
 import type {PeriodWindow} from './period.ts';
 import {reviewStorage, type ReviewStorage} from './storage.ts';
 import {countedUses, type ReviewSources, type SourceKind} from './sources.ts';
+import {reviewUtilities, type ReviewUtilities} from './utilities.ts';
 
 /** The recorder's hourly rows of the sources' statistics, from a few hours before the window. */
 export type HourlyReply = Readonly<Record<string, readonly StatisticRow[]>>;
@@ -40,13 +41,16 @@ export interface ReviewUseEnergy {
   cost: number | null;
 }
 
-/** What the period's electricity cost: from the cost statistics, from `review.tariff`, or not known. */
+/** What the period's energy cost: the electricity from the cost statistics, from `review.tariff`, or not known; the gas from its own cost statistic or price. */
 export interface ReviewCost {
   bought: number | null;
   sold: number | null;
   fixed: number | null;
+  /** The gas's cost; null without gas or without its price. */
+  gas: number | null;
+  /** The electricity's and the gas's. */
   total: number | null;
-  /** The total over the kWh bought. */
+  /** The electricity's total over the kWh bought. */
   perKwh: number | null;
   source: 'statistics' | 'tariff' | null;
 }
@@ -88,6 +92,8 @@ export interface ReviewEnergy {
   partialFrom: number | null;
   /** The solar panels and the batteries; null for a house with neither. */
   storage: ReviewStorage | null;
+  /** The water and the gas the energy dashboard measures. */
+  utilities: ReviewUtilities;
 }
 
 /** What `reviewEnergy` needs beside the rows. */
@@ -267,6 +273,18 @@ export function reviewEnergy({sources, window, reply, config, zone, slot = 'hour
   const exportedTotal = sumOf(exported.values());
   const solarTotal = sources.solar.length > 0 ? sumOf(solar.values()) : null;
 
+  const utilities = reviewUtilities({sources, reply, window, zone, slot});
+  const gasCost = utilities.gas?.cost ?? null;
+  const cost: ReviewCost =
+    gasCost === null
+      ? {...price.cost, gas: null}
+      : {
+          ...price.cost,
+          gas: gasCost,
+          total: (price.cost.total ?? 0) + gasCost,
+          source: price.cost.source ?? 'statistics',
+        };
+
   const firstImport = Math.min(...imported.keys());
   return {
     used: usedTotal,
@@ -296,8 +314,8 @@ export function reviewEnergy({sources, window, reply, config, zone, slot = 'hour
     uses,
     rest: Math.max(0, restRaw),
     overMeter: restRaw < 0,
-    cost: price.cost,
-    glitches: reader.glitches,
+    cost,
+    glitches: reader.glitches + (utilities.water?.glitches ?? 0),
     resets: reader.resets,
     partialFrom: imported.size > 0 && firstImport > window.start ? firstImport : null,
     storage: reviewStorage({
@@ -309,6 +327,7 @@ export function reviewEnergy({sources, window, reply, config, zone, slot = 'hour
       energy: {solar: solarTotal, exported: exportedTotal},
       batteries: perBattery,
     }),
+    utilities,
   };
 }
 
@@ -386,7 +405,7 @@ interface Price {
 }
 
 const NO_PRICE: Price = {
-  cost: {bought: null, sold: null, fixed: null, total: null, perKwh: null, source: null},
+  cost: {bought: null, sold: null, fixed: null, gas: null, total: null, perKwh: null, source: null},
   hourly: null,
   daily: null,
 };
@@ -436,6 +455,7 @@ function fromStatistics(
       bought: boughtTotal,
       sold,
       fixed: null,
+      gas: null,
       total: boughtTotal - (sold ?? 0),
       perKwh: importedTotal > 0 ? boughtTotal / importedTotal : null,
       source: 'statistics',
@@ -478,6 +498,7 @@ function fromTariff(
       bought,
       sold: null,
       fixed,
+      gas: null,
       total: bought + fixed,
       perKwh: importedTotal > 0 ? (bought + fixed) / importedTotal : null,
       source: 'tariff',

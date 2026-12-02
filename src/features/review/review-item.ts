@@ -29,15 +29,26 @@ import {
   CAR_SHEET,
   COSTS_SHEET,
   DEVICES_SHEET,
+  GAS_SHEET,
   HEAT_PUMP_SHEET,
   INDOOR_SHEET,
   POWER_SHEET,
   RHYTHM_SHEET,
   SOLAR_SHEET,
+  WATER_SHEET,
   WEATHER_SHEET,
 } from './sheets.ts';
 import {carFigures, carHeadline, chargingCost, heatPumpFigures, heatPumpHeadline} from './appliance-words.ts';
 import {batteryFigures, batteryHeadline, batteryTotals, solarFigures, solarHeadline} from './storage-words.ts';
+import {
+  amountOf,
+  gasFigures,
+  gasHeadline,
+  gasSplitNote,
+  splitOf,
+  waterFigures,
+  waterHeadline,
+} from './utility-words.ts';
 import {whole} from '../../core/i18n/format.ts';
 import {roomName} from '../../core/i18n/room-name.ts';
 import {whereView, type UseBar} from './uses.ts';
@@ -55,7 +66,19 @@ import {
 
 /** Which card of the Review an element is. */
 export type ReviewPart =
-  'cover' | 'power' | 'costs' | 'devices' | 'rhythm' | 'weather' | 'indoor' | 'heatPump' | 'car' | 'solar' | 'battery';
+  | 'cover'
+  | 'power'
+  | 'costs'
+  | 'devices'
+  | 'rhythm'
+  | 'weather'
+  | 'indoor'
+  | 'heatPump'
+  | 'car'
+  | 'solar'
+  | 'battery'
+  | 'water'
+  | 'gas';
 
 // the sheet each card asks for; the cover opens the electricity sheet until the About sheet (Review 18)
 const SHEET: Record<ReviewPart, string> = {
@@ -70,6 +93,8 @@ const SHEET: Record<ReviewPart, string> = {
   car: CAR_SHEET,
   solar: SOLAR_SHEET,
   battery: BATTERY_SHEET,
+  water: WATER_SHEET,
+  gas: GAS_SHEET,
 };
 
 export class ReviewItemElement extends LitElement {
@@ -100,9 +125,15 @@ export class ReviewItemElement extends LitElement {
     return this.active;
   }
 
-  /** The Weather card, the cover, the heat pump (its degree days) and the panels (the sunshine) draw the month's weather, so the loader reads it. */
+  /** The Weather card, the cover, the heat pump and the gas (their degree days) and the panels (the sunshine) draw the month's weather, so the loader reads it. */
   get withWeather(): boolean {
-    return this.which === 'weather' || this.which === 'cover' || this.which === 'heatPump' || this.which === 'solar';
+    return (
+      this.which === 'weather' ||
+      this.which === 'cover' ||
+      this.which === 'heatPump' ||
+      this.which === 'solar' ||
+      this.which === 'gas'
+    );
   }
 
   /** The heat pump's and the car's cards draw them, so the loader reads them. */
@@ -160,6 +191,8 @@ export class ReviewItemElement extends LitElement {
     if (this.which === 'car') return this.renderCar(state);
     if (this.which === 'solar') return this.renderSolar(state);
     if (this.which === 'battery') return this.renderBattery(state);
+    if (this.which === 'water') return this.renderWater(state);
+    if (this.which === 'gas') return this.renderGas(state);
     return this.renderPower(state);
   }
 
@@ -178,7 +211,7 @@ export class ReviewItemElement extends LitElement {
 
   // a Review glass card: its title row (badge, name, the month's figure), its sentence, its body, and the tap over it
   private card(
-    icon: 'bolt' | 'coin' | 'flow' | 'wx' | 'therm' | 'fan' | 'car' | 'lsun' | 'batt',
+    icon: 'bolt' | 'coin' | 'flow' | 'wx' | 'therm' | 'fan' | 'car' | 'lsun' | 'batt' | 'drop' | 'lflame',
     title: string,
     figure: unknown,
     said: string,
@@ -417,6 +450,59 @@ export class ReviewItemElement extends LitElement {
             ${figures.map(figure => this.cell(figure))}
           </ul>`
         : nothing,
+    );
+  }
+
+  // the water: what the house used against last year, and per day
+  private renderWater(state: MonthState) {
+    const {t} = this.storeController.store;
+    const deps = this.deps;
+    const month = state.status === 'ready' ? state.month : null;
+    const water = month?.energy.utilities.water ?? null;
+    const figures = month ? waterFigures(month, deps) : [];
+    const [value, unit] = water ? [amountOf(deps, water.total, null), water.unit] : [];
+    return this.card(
+      'drop',
+      t('review.water.name'),
+      water ? html`<span class="fig num">${value}<small>${unit}</small></span>` : null,
+      month ? (water ? waterHeadline(month, deps) : t('review.nothing')) : this.waiting(state),
+      figures.length
+        ? html`<ul class="cells">
+            ${figures.map(figure => this.cell(figure))}
+          </ul>`
+        : nothing,
+    );
+  }
+
+  // the gas: what the house used against last year, per degree day, and its split into heating and hot water with cooking
+  private renderGas(state: MonthState) {
+    const {t, config} = this.storeController.store;
+    const deps = this.deps;
+    const month = state.status === 'ready' ? state.month : null;
+    const gas = month?.energy.utilities.gas ?? null;
+    const weatherRead = this.loader.weather;
+    const weather = weatherRead.status === 'ready' ? weatherRead.weather : null;
+    const split =
+      month && weatherRead.status === 'ready' ? splitOf(month, weather, config.review.gasHotWaterOnly) : null;
+    const figures = month && weatherRead.status === 'ready' ? gasFigures(month, weather, split, deps) : [];
+    const note = month && weatherRead.status === 'ready' ? gasSplitNote(month, split, deps) : '';
+    return this.card(
+      'lflame',
+      t('review.gas.name'),
+      gas
+        ? html`<span class="fig num"
+            >${amountOf(deps, gas.total, null)}${gas.unit ? html`<small>${gas.unit}</small>` : nothing}</span
+          >`
+        : null,
+      month ? (gas ? gasHeadline(month, deps) : t('review.nothing')) : this.waiting(state),
+      html`${
+        figures.length
+          ? html`<ul class="cells">
+              ${figures.map(figure => this.cell(figure))}
+            </ul>`
+          : nothing
+      }
+      ${note ? html`<p class="rv-source">${note}</p>` : nothing}`,
     );
   }
 

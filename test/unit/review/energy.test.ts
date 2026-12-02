@@ -93,6 +93,7 @@ describe('a panel-config house priced by its tariff', () => {
       bought: expect.closeTo(810 * 0.08) as number,
       sold: null,
       fixed: 15,
+      gas: null,
       total: expect.closeTo(810 * 0.08 + 15) as number,
       perKwh: expect.closeTo((810 * 0.08 + 15) / 810) as number,
       source: 'tariff',
@@ -192,7 +193,15 @@ describe('the tariff', () => {
       config: REVIEW(),
       zone: ZONE,
     });
-    expect(energy.cost).toEqual({bought: null, sold: null, fixed: null, total: null, perKwh: null, source: null});
+    expect(energy.cost).toEqual({
+      bought: null,
+      sold: null,
+      fixed: null,
+      gas: null,
+      total: null,
+      perKwh: null,
+      source: null,
+    });
     expect(energy.daily[0].cost).toBeNull();
     expect(energy.uses[0].cost).toBeNull();
   });
@@ -356,4 +365,49 @@ test('cost statistics with nothing sold: no compensation, the total is what was 
   expect(energy.cost).toMatchObject({sold: null, source: 'statistics'});
   expect(energy.cost.total).toBeCloseTo(29 * 24 * 0.1);
   expect(energy.daily[0].cost).toBe(0);
+});
+
+test('the gas is priced into the total, beside the electricity or alone; its hours read by the water and gas model', () => {
+  const prefs = (grid: boolean) =>
+    readEnergyPrefs({
+      energy_sources: [
+        ...(grid
+          ? [
+              {
+                type: 'grid',
+                flow_from: [{stat_energy_from: 'sensor.meter_in', stat_cost: 'sensor.meter_in_cost'}],
+                flow_to: [],
+              },
+            ]
+          : [{type: 'grid', flow_from: [{stat_energy_from: 'sensor.meter_in'}], flow_to: []}]),
+        {type: 'gas', stat_energy_from: 'sensor.gas', stat_cost: 'sensor.gas_cost'},
+        {type: 'water', stat_energy_from: 'sensor.water'},
+      ],
+    });
+  const reply = {
+    'sensor.meter_in': meter(() => 1),
+    'sensor.meter_in_cost': meter(() => 0.1),
+    'sensor.gas': meter(() => 0.2),
+    'sensor.gas_cost': meter(() => 0.05),
+    'sensor.water': meter(at => (at === NOVEMBER.start + 5 * HOUR ? 9000 : 10)),
+  };
+  const read = (grid: boolean) =>
+    reviewEnergy({
+      sources: reviewSources(prefs(grid), PANEL, {}),
+      window: NOVEMBER,
+      reply,
+      config: REVIEW(),
+      zone: ZONE,
+    });
+  const both = read(true);
+  expect(both.cost.gas).toBeCloseTo(720 * 0.05);
+  expect(both.cost.total).toBeCloseTo(720 * 0.1 + 720 * 0.05);
+  expect(both.cost.perKwh).toBeCloseTo(0.1);
+  expect(both.utilities.gas?.total).toBeCloseTo(720 * 0.2);
+  // the water's glitch hour is the About sheet's too
+  expect(both.utilities.water?.glitches).toBe(1);
+  expect(both.glitches).toBe(1);
+  const gasOnly = read(false);
+  expect(gasOnly.cost).toMatchObject({bought: null, source: 'statistics'});
+  expect(gasOnly.cost.total).toBeCloseTo(720 * 0.05);
 });

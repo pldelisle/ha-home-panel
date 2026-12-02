@@ -2233,6 +2233,10 @@ export const en = {
   'houseSettings.review.car.charger.label': 'Car charger energy',
   'houseSettings.review.car.charger.help':
     "The charger's energy sensor, in kWh, for the Review's car card. Left out, the Review adds up the Wallbox's power.",
+  'houseSettings.review.gas_use.label': 'Gas use',
+  'houseSettings.review.gas_use.help':
+    "Hot water only for a house whose gas heats water and cooks but not the house: the Review's gas card then counts all of it as hot water and cooking. Left out, the card splits heating from the rest by the month's degree days.",
+  'houseSettings.review.gas_use.option.hot_water_only': 'Hot water and cooking only',
   'houseSettings.review.year_start.label': 'First month of the year',
   'houseSettings.review.year_start.help':
     'The month the Review’s Year starts in, 1 to 12: 9 shows a heating season from September to August. The default is 1, January.',
@@ -2608,6 +2612,22 @@ export const en = {
   'review.fig.peakCharge': 'Highest charge',
   'review.fig.peakDischarge': 'Highest discharge',
   'review.fig.worth': 'Worth',
+  'review.water.name': 'Water',
+  'review.water.headline':
+    '{direction, select, more {{amount} of water, {pct}% more {than}} less {{amount} of water, {pct}% less {than}} same {{amount} of water, about as much {as}} other {{amount} of water}}',
+  'review.water.chart': 'Water per day',
+  'review.gas.name': 'Gas',
+  'review.gas.headline':
+    '{direction, select, more {{amount} of gas, {pct}% more {than}} less {{amount} of gas, {pct}% less {than}} same {{amount} of gas, about as much {as}} other {{amount} of gas}}',
+  'review.gas.chart': 'Gas per day against degree days',
+  'review.gas.noSplit':
+    "{kind, select, year {Heating and hot water can't be told apart this year} other {Heating and hot water can't be told apart this month}}",
+  'review.gas.fitLine': 'Fitted line',
+  'review.fig.gasHeating': 'Heating',
+  'review.fig.gasHotWater': 'Hot water and cooking',
+  'review.fig.gasCost': 'Gas',
+  'review.fig.gasBase': 'Hot water and cooking a day',
+  'review.fig.gasFit': 'Fit (R²)',
   'review.dayCount': '{n, plural, one {# day} other {# days}}',
   'review.col.start': 'Started',
   'review.col.length': 'Length',

@@ -148,6 +148,8 @@ describe('the Costs card', () => {
       energy: {...october.energy, cost: {...october.energy.cost, sold: 0, fixed: null}},
     };
     expect(costsHeadline(first, EN)).toBe('Energy cost $97');
+    const heated: ReviewMonth = {...first, energy: {...first.energy, cost: {...first.energy.cost, gas: 12.5}}};
+    expect(costsSheetFigures(heated, EN).find(f => f.key === 'gas')).toMatchObject({label: 'Gas', value: '$12.50'});
     expect(costsSheetFigures(first, EN).map(f => [f.key, f.refValue, f.delta])).toEqual([
       ['bought', '', ''],
       ['total', '', ''],
@@ -293,5 +295,7 @@ test('the default layout holds the costs and where it went after the electricity
     ['review:car', 'w'],
     ['review:solar', 'w'],
     ['review:battery', 'w'],
+    ['review:water', 's'],
+    ['review:gas', 'w'],
   ]);
 });

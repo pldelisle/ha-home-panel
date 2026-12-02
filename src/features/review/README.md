@@ -37,6 +37,11 @@ src/providers/
   storage.ts       storageIds: the batteries' state of charge and the power sensors a period reads (with lows and highs); reviewStorage: the panels' share used at home and
                    highest power, each battery's round trip, cycles, full days and peaks each way (reviewEnergy gives the meters' kWh and the worth at each hour's price)
   storage-words.ts the Solar and Battery cards' and sheets' words: the sentences, the figures (added over several batteries, each one's own), the two charts
+  utilities.ts     reviewUtilities: the water (litres or US gallons, the 2000 L / 500 gal hour cap) and the gas (its meter's unit, its cost) in total and per day,
+                   read with the electricity (reviewEnergy's `utilities`); utilityIds: the statistics they add to a period's read
+  gas.ts           fitGas: each day's gas against its degree days by least squares; gasSplit: heating against hot water and cooking (the fit when it holds,
+                   else earlierBase: the mean daily gas of earlier months with no heating, else none; `review.gas_use: hot_water_only`)
+  utility-words.ts the Water and Gas cards' and sheets' words: against last year, per day and per degree day, the split or why there is none, the two charts
   model.ts         monthReads(sources, period, zone, now): a month's three reads (its hours, last year's same hours, the meters' months from 2000);
                    reviewMonth(sources, period, replies, deps): the ReviewMonth document (the electricity, last year's, the 13-month strip, the comparisons, the first month)
   hub.ts           ReviewHub, one for each panel store (reviewHubFor): the period on screen, the energy dashboard's settings once per config, the last six months' documents

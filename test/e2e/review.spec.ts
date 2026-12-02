@@ -456,8 +456,8 @@ test.describe('the heat pump against the degree days', () => {
   });
 });
 
-// The panels and the battery (Review 14), from an energy dashboard: panels that make 3 kW at noon and send back what is over 1 kW, a battery that takes 3 kWh a day and gives back 2.7 kWh
-test.describe('an energy dashboard with solar panels and a battery', () => {
+// The panels and the battery (Review 14), the water and the gas (Review 15), from an energy dashboard: panels that make 3 kW at noon and send back what is over 1 kW, a battery that takes 3 kWh a day and gives back 2.7 kWh
+test.describe('an energy dashboard with solar panels, a battery, water and gas', () => {
   test.use({houseOpts: {cfg: PRICED, time: AFTERNOON, longRecorder: true, energyPrefs: SOLAR_BATTERY_PREFS}});
 
   test('the Solar and Battery cards and sheets; the electricity sheet stacks them', async ({house}) => {
@@ -492,6 +492,32 @@ test.describe('an energy dashboard with solar panels and a battery', () => {
     await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
     for (const key of ['exported', 'solar', 'fromBattery', 'toBattery', 'selfSufficiency'])
       await expect(sheet(house).locator(`tr[data-figure="${key}"]`)).toBeVisible();
+  });
+
+  // Review 15: water at 20 L an hour from 06:00 to 22:00 (320 L a day), gas at 0.1 an hour whatever the weather, so no line tells heating apart
+  test('the Water and Gas cards and sheets', async ({house}) => {
+    await open(house);
+    const water = itemOf(house, 'review:water');
+    await water.scrollIntoViewIfNeeded();
+    await expect(water.locator('.headline')).toHaveText('9,920 L of water, about as much as October last year');
+    await expect(water.locator('.cell .label')).toHaveText(['Used', 'Per day']);
+    await expect(water.locator('.cell .value')).toHaveText(['9,920 L', '320 L']);
+    await water.locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('h3')).toHaveText(['Water per day', 'The month’s figures']);
+    await house.page.keyboard.press('Escape');
+    await expect(sheet(house)).toHaveCount(0);
+    const gas = itemOf(house, 'review:gas');
+    await gas.scrollIntoViewIfNeeded();
+    await expect(gas.locator('.headline')).toHaveText('74.4 of gas, about as much as October last year');
+    await expect(gas.locator('.cell .label')).toHaveText(['Used', 'Per degree day']);
+    await expect(gas.locator('.rv-source')).toHaveText("Heating and hot water can't be told apart this month");
+    await gas.locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('h3')).toHaveText(['Gas per day against degree days', 'The month’s figures']);
+    await expect(sheet(house).locator('.rv-note')).toHaveText("Heating and hot water can't be told apart this month");
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
   });
 });
 

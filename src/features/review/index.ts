@@ -14,11 +14,13 @@ import {
   CAR_SHEET,
   COSTS_SHEET,
   DEVICES_SHEET,
+  GAS_SHEET,
   HEAT_PUMP_SHEET,
   INDOOR_SHEET,
   POWER_SHEET,
   RHYTHM_SHEET,
   SOLAR_SHEET,
+  WATER_SHEET,
   WEATHER_SHEET,
 } from './sheets.ts';
 
@@ -33,9 +35,11 @@ const SHEETS = [
   CAR_SHEET,
   SOLAR_SHEET,
   BATTERY_SHEET,
+  WATER_SHEET,
+  GAS_SHEET,
 ] as const;
 
-// the dashboard's sheets: the electricity, Costs, Where it went, Rhythm, Weather, Indoor, Heat pump, Car, Solar and Battery sheets, open over whichever tab is shown
+// the dashboard's sheets: the electricity, Costs, Where it went, Rhythm, Weather, Indoor, Heat pump, Car, Solar, Battery, Water and Gas sheets, open over whichever tab is shown
 const sheets = (env: FeatureEnv) =>
   html`<hp-review-pane .sheet=${SHEETS.find(sheet => env.sheetOpen(sheet)) ?? null}></hp-review-pane>`;
 

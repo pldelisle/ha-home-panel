@@ -311,6 +311,8 @@ describe('the bar and the page', () => {
       {key: 'review:car', size: 'w'},
       {key: 'review:solar', size: 'w'},
       {key: 'review:battery', size: 'w'},
+      {key: 'review:water', size: 's'},
+      {key: 'review:gas', size: 'w'},
     ]);
   });
 });

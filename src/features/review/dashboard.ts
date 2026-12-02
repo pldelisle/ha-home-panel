@@ -31,6 +31,10 @@ export const CAR_KEY = 'review:car';
 export const SOLAR_KEY = 'review:solar';
 /** The batteries: what they took and gave, their round trip, cycles and worth. */
 export const BATTERY_KEY = 'review:battery';
+/** The water: what the house used against last year. */
+export const WATER_KEY = 'review:water';
+/** The gas: what the house used, per degree day, and split into heating and hot water with cooking. */
+export const GAS_KEY = 'review:gas';
 
 /** The Review's colour, its badge's and its cards'. */
 export const REVIEW_COLOR = 'var(--c-home)';
@@ -108,7 +112,7 @@ export function reviewBar({period, previous, next, kind}: ReviewBarInputs, deps:
 
 const item = (key: string, size: Size): Item => ({key, size});
 
-/** The items of the page with nothing saved, the same order on every shape (spec 45, "The cards"): the cover across the row, the electricity card, the costs, where it went, the day's rhythm, the weather, the rooms, the heat pump, the car, the solar panels and the batteries; a card the house has nothing for is left
+/** The items of the page with nothing saved, the same order on every shape (spec 45, "The cards"): the cover across the row, the electricity card, the costs, where it went, the day's rhythm, the weather, the rooms, the heat pump, the car, the solar panels, the batteries, the water and the gas; a card the house has nothing for is left
  * out. */
 export function reviewLayout(): Item[] {
   return [
@@ -123,5 +127,7 @@ export function reviewLayout(): Item[] {
     item(CAR_KEY, 'w'),
     item(SOLAR_KEY, 'w'),
     item(BATTERY_KEY, 'w'),
+    item(WATER_KEY, 's'),
+    item(GAS_KEY, 'w'),
   ];
 }

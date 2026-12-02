@@ -54,7 +54,7 @@
       // (every other power a twentieth of it)
       // window.ENERGY_PREFS (set before the page loads) is the energy dashboard `energy/get_prefs` answers; the long recorder answers its `sensor.review_*` statistics, which the house has no state for, with
       // an invented house's: its grid in at the house's curve, panels that make 3 kW at noon UTC (0 at night) and send back what is over 1 kW, a battery that takes 1 kW from 10:00 to 13:00 and gives 1.35 kW from
-      // 19:00 to 21:00, its charge 20 % at night and full from noon to 19:00, its power signed (discharging positive)
+      // 19:00 to 21:00, its charge 20 % at night and full from noon to 19:00, its power signed (discharging positive); water 20 L an hour from 06:00 to 22:00, gas 0.1 an hour
       const energyCurve = id => {
         const h = t => new Date(t).getUTCHours(),
           sun = t => Math.max(0, 3 * Math.sin(((h(t) - 6) / 12) * Math.PI)),
@@ -71,6 +71,8 @@
           'sensor.review_battery_soc': t =>
             h(t) < 10 || h(t) >= 20 ? 20 : h(t) < 12 ? 20 + (h(t) - 9) * 30 : h(t) < 19 ? 100 : 60,
           'sensor.review_battery_power': t => (charging(t) ? -1 : discharging(t) ? 1.35 : 0),
+          'sensor.review_water': t => (h(t) >= 6 && h(t) < 22 ? 20 : 0),
+          'sensor.review_gas': () => 0.1,
         }[id];
       };
       const longStatistics = m => {
