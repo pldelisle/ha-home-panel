@@ -77,8 +77,8 @@ const headings = (lang: keyof typeof TITLES) => async (house: House) => {
     // a tablet's Energy pane draws no header of its own: the one in the pane is the detail's, titled Home energy
     if (tab === 'energy' && !isPhone(house))
       return await expect(pane.locator('hp-energy-detail hp-pane-header h2')).toHaveCount(1);
-    // Climate and Car are dashboards (spec 44): no pane header, the bar's name is the page's one h1
-    if (tab === 'climate' || tab === 'car') {
+    // Climate, Car and Media are dashboards (spec 44): no pane header, the bar's name is the page's one h1
+    if (tab === 'climate' || tab === 'car' || tab === 'media') {
       await expect(pane.locator('hp-pane-header')).toHaveCount(0);
       return await expect(pane.getByRole('heading', {level: 1})).toHaveText(TITLES[lang][tab]);
     }
@@ -216,9 +216,13 @@ test.describe('full house', () => {
     await headings('en')(house);
     await eachShownTab(house, async (tab, pane) => {
       // a tablet's Weather and Air panes have the header of their detail too, with the summary under it; Energy's has only its detail's; the Climate
-      // dashboard has none, nor has the Car's (its bar is the heading, and its sheets are drawn only while open)
+      // dashboard has none, nor have the Car's and the Media's (the bar is the heading, and their sheets are drawn only while open)
       const headers =
-        (tab === 'weather' || tab === 'air') && !isPhone(house) ? 2 : tab === 'climate' || tab === 'car' ? 0 : 1;
+        (tab === 'weather' || tab === 'air') && !isPhone(house)
+          ? 2
+          : tab === 'climate' || tab === 'car' || tab === 'media'
+            ? 0
+            : 1;
       if (tab === 'home') return; // Home's one title is the greeting
       await expect(pane.locator('hp-pane-header > [slot="sub"]'), tab).toHaveCount(headers);
     });

@@ -215,6 +215,15 @@ export const fr: Record<MessageKey, string> = {
     "{kind, select, now {À l'instant} minutes {Il y a {n} min} hours {Il y a {n} h} other {Lancée le {date}}}",
   // the legacy panel wrote this French itself for a routine that is off (it never went through the layer, which says Éteint)
   'media.modeIsOff': 'Désactivé',
+  'media.chip.playing': '{count} en lecture',
+  'media.previous': 'Piste précédente',
+  'media.next': 'Piste suivante',
+  'media.history.hint': "Ouvre l'historique",
+  'media.history.loading': "Chargement de l'historique…",
+  'media.history.failed': "L'historique n'est pas disponible pour le moment.",
+  'media.history.notPlaying': 'Pas en lecture',
+  'media.history.playedFor': 'En lecture pendant {duration}',
+  'media.history.onFor': 'Allumée pendant {duration}',
   'security.title': 'Sécurité',
   'auto.title': 'Automatisations',
   'nav.more': 'Plus',
@@ -287,6 +296,8 @@ export const fr: Record<MessageKey, string> = {
   'config.notOneOf': '{path} : {got} ne fait pas partie de {options}.',
   'config.notAPair': '{path} : un lien doit relier exactement deux cartes.',
   'config.notATime': "{path} : {got} n'est pas une heure comme 20:00.",
+  'config.belowZero': '{path} : {got} est sous zéro.',
+  'config.notAboveZero': '{path} : {got} doit être plus grand que zéro.',
   'config.missingKey': '{path} : {missing} est obligatoire.',
   'config.askCheatSheetNotHttps': "{path} : {got} n'est pas une adresse https. Elle commence par https://.",
   'config.askNotAiTask': "{path} : {got} n'est pas une entité AI Task. Son identifiant commence par ai_task.",
@@ -2087,6 +2098,23 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.review.open_meteo.label': 'Météo hors du Canada',
   'houseSettings.review.open_meteo.help':
     "Là où aucune station d'Environnement Canada ne répond, le bilan lit la météo du mois et sa normale chez Open-Meteo, qui ne reçoit que l'emplacement de la maison arrondi à environ 10 km. Désactivé : le capteur extérieur, sans normale. Activé par défaut.",
+  'houseSettings.review.max_hour_kwh.label': "Heure maximale d'un compteur",
+  'houseSettings.review.max_hour_kwh.help':
+    'Un compteur qui compte plus que ceci en une heure est lu comme une erreur et ignoré. 25 kWh par défaut.',
+  'houseSettings.review.tariff.price.label': 'Prix du kWh',
+  'houseSettings.review.tariff.price.help':
+    "Pour une maison dont le tableau de bord Énergie n'a pas de coûts : le prix d'un kWh, dans la devise de la maison. Sans valeur, le bilan ne montre pas de coûts.",
+  'houseSettings.review.tariff.first_kwh_per_day.label': 'Première tranche par jour',
+  'houseSettings.review.tariff.first_kwh_per_day.help':
+    'Les kWh de chaque jour facturés au premier prix, pour un tarif à deux paliers. Sans valeur, chaque kWh est au prix.',
+  'houseSettings.review.tariff.first_price.label': 'Prix de la première tranche',
+  'houseSettings.review.tariff.first_price.help': "Le prix d'un kWh dans la première tranche. Sans valeur, le prix.",
+  'houseSettings.review.tariff.fixed_per_day.label': 'Fixe par jour',
+  'houseSettings.review.tariff.fixed_per_day.help':
+    'Un montant facturé chaque jour, quelle que soit la consommation. Sans valeur, aucun.',
+  'houseSettings.review.tariff.fixed_per_month.label': 'Fixe par mois',
+  'houseSettings.review.tariff.fixed_per_month.help':
+    'Un montant facturé une fois par mois; un mois en cours en compte sa part. Sans valeur, aucun.',
   'houseSettings.pins.label': 'Capteurs épinglés',
   'houseSettings.pins.help':
     "Des capteurs épinglés comme tuiles de chiffres sur Accueil ou dans une pièce. Sans valeur, aucun n'est épinglé.",

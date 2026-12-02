@@ -1,0 +1,101 @@
+/*
+ * <hp-climate-gear>'s own rules: the gear in a sheet's header, the kit's round glass button (`.btn-clear.round`, button.css) in the sheet's own corner circle, and the menu it opens, a native popover (top layer, `position: fixed`;
+ * the kit's `PopoverMenuController` sets `top` and `right` in viewport pixels when it opens): a small caption, then 44px entries in the body type with a check on the picture now, in the item menu's look (item-controls.element.css).
+ * Spec 43, Controls 14 (docs/design.md "Climate"): Liquid Glass draws the gear as the sheet's Close is drawn (the frost fill and the rim); Material keeps its tonal button (the kit's rules) and its menu on surface-container.
+ */
+:host {
+  display: inline-block;
+}
+.gear {
+  padding: 0;
+}
+:host([glass]) .gear {
+  background: var(--hp-frost-fill, var(--g-fill));
+  box-shadow: var(--g-nav-rim-s);
+}
+/* on a phone the sheet's Close is in the corner (sheet.element.css), so the gear sits clear of it, to its left, as the Ask sheet's link does */
+@media (max-width: 720px) {
+  :host {
+    position: absolute;
+    top: 0;
+    right: 52px;
+  }
+  :host([design='material']) {
+    right: 56px;
+  }
+}
+.gearmenu {
+  inset: auto;
+  margin: 0;
+  padding: 6px;
+  border: 0;
+  min-width: 220px;
+  max-width: calc(100vw - 16px);
+  overflow: hidden;
+  background: var(--card);
+  color: var(--fg);
+  border-radius: var(--shape-menu);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--pop-shadow);
+}
+.gearmenu:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+.caption {
+  box-sizing: border-box;
+  height: 32px;
+  padding: 10px 8px 0;
+  color: var(--fg2);
+  font-size: calc(12px * var(--tx));
+  font-weight: 600;
+}
+.gearmenu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: var(--shape-menu);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: calc(15px * var(--tx));
+  text-align: start;
+  cursor: pointer;
+}
+.gearmenu button b {
+  font-weight: 600;
+  font-size: inherit;
+  color: inherit;
+  white-space: nowrap;
+}
+.gearmenu .mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+}
+.gearmenu button:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: -2px;
+}
+.gearmenu button:hover {
+  background: var(--card2);
+}
+:host([design='material']) .gearmenu {
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+  box-shadow: var(--elevation-2);
+}
+:host([design='material']) .gearmenu button[aria-checked='true'] {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+@media (prefers-contrast: more) {
+  .gearmenu {
+    box-shadow: 0 0 0 2px var(--fg);
+  }
+}

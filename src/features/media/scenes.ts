@@ -54,6 +54,18 @@ export const sceneIcon = (id: string): SceneIcon =>
 /** Where a scene sits in the config's order; the ones it does not list come after, alphabetically. */
 const rankIn = (order: readonly string[], id: string): number => order.indexOf(id) + 1 || 99;
 
+/** Whether the house has a scene or a mode to show: whether the Media page places the Scenes row. */
+export function hasScenes(
+  states: HassEntities,
+  registries: Registries,
+  config: Pick<ResolvedConfig, 'modes'>,
+): boolean {
+  return (
+    Object.keys(states).some(id => id.startsWith('scene.') && !isHidden(id, registries)) ||
+    config.modes.some(id => states[id] !== undefined)
+  );
+}
+
 /** The visible scenes in the config's order, then the config's modes that exist. */
 export function sceneTiles(
   states: HassEntities,

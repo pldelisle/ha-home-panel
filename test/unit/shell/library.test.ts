@@ -43,10 +43,11 @@ const names = (groups: LibraryGroup[], group: string) =>
 describe('the library of the full house', () => {
   const groups = libraryOf(fullEnv());
 
-  test('has the groups Cards, Rooms and Scenes, in that order, each with its heading', () => {
+  test('has the groups Cards, Rooms, Devices and Scenes, in that order, each with its heading', () => {
     expect(groups.map(g => [g.group, g.label])).toEqual([
       ['cards', 'Cards'],
       ['rooms', 'Rooms'],
+      ['devices', 'Devices'],
       ['scenes', 'Scenes'],
     ]);
   });
@@ -70,6 +71,15 @@ describe('the library of the full house', () => {
 
   test('lists the rooms with the locale’s collation: an accent does not put Écho after Zen', () => {
     expect(names(groups, 'rooms')).toEqual(['Écho', 'Kitchen', 'Living room', 'Zen']);
+  });
+
+  // Media's speaker and television cards (spec 44) are Devices, each under the room it sits in
+  test('lists the television and the speaker as Devices, by their room (the test house gives them none)', () => {
+    const devices = groups.find(g => g.group === 'devices')?.entries ?? [];
+    expect(devices.map(e => [e.key, e.name, e.room])).toEqual([
+      ['speaker:media_player.living_room_speaker', 'Living room speaker', 'No room'],
+      ['media:tv', 'Samsung TV', 'No room'],
+    ]);
   });
 
   test('lists the scenes by the name the house gives them', () => {
@@ -102,13 +112,13 @@ describe('the library of the full house', () => {
 
   test('is worded in French, and sorted by the French names', () => {
     const fr = libraryOf(fullEnv(), [], 'tablet', 'fr');
-    expect(fr.map(g => g.label)).toEqual(['Cartes', 'Pièces', 'Scènes']);
+    expect(fr.map(g => g.label)).toEqual(['Cartes', 'Pièces', 'Appareils', 'Scènes']);
     expect(fr.find(g => g.group === 'cards')?.entries.find(e => e.key === 'card:weather')?.detail).toBe('Grand');
   });
 
   test('is a phone’s with no room cards and no smart stack', () => {
     const phone = libraryOf(fullEnv(), [], 'phone');
-    expect(phone.map(g => g.group)).toEqual(['cards', 'scenes']);
+    expect(phone.map(g => g.group)).toEqual(['cards', 'devices', 'scenes']);
     expect(names(phone, 'cards')).not.toContain('Smart stack');
   });
 });
