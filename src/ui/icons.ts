@@ -60,6 +60,8 @@ export const ICONS = {
   desk: svg`<path d="M3 9h18M5 9v11M19 9v11M14 9v6h5"/>`,
   bed: svg`<path d="M3 19V6M3 14h18v5M21 14v-2a3 3 0 0 0-3-3h-7v5M7 11.5h.01"/>`,
   bath: svg`<path d="M4 12h16v3a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM6 12V6a2 2 0 0 1 4 0M7 19l-1 2M17 19l1 2"/>`,
+  // a battery on its side, two bars of charge: the Review's Battery card
+  batt: svg`<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 11v2M7 10v4M11 10v4"/>`,
   fan: svg`<path d="M12 12c0-5 1-8 4-8s2 5-4 8zM12 12c5 0 8 1 8 4s-5 2-8-4zM12 12c0 5-1 8-4 8s-2-5 4-8zM12 12c-5 0-8-1-8-4s5-2 8 4z"/>`,
   rear: svg`<rect x="4" y="6" width="16" height="12" rx="3"/><path d="M8 10h8M8 14h8"/>`,
   wheel: svg`<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M4.5 10h5M14.5 10h5M12 14v6"/>`,

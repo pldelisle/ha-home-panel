@@ -25,3 +25,9 @@ export const HEAT_PUMP_SHEET = 'review.heatPump';
 
 /** The Car sheet: the km of each day, the charging sessions, then every figure. */
 export const CAR_SHEET = 'review.car';
+
+/** The Solar sheet: the production of each day, then every figure. */
+export const SOLAR_SHEET = 'review.solar';
+
+/** The Battery sheet: what it took and gave each day, then every figure, a table per battery when there are several. */
+export const BATTERY_SHEET = 'review.battery';

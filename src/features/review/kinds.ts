@@ -1,7 +1,7 @@
 // The Review's item kinds (spec 45, spec 40 "The item registry"): the cover, the electricity card, the costs, where it went, the day's rhythm, the weather and the rooms, each a kind the Review page's grid can hold.
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); one element, `<hp-review-item>`, draws them, told which by `which`.
 // A kind is known while the house has an electricity source (`reviewHubFor(store).sources()`), as the tab is; the costs while it has a price (cost statistics or `review.tariff`), where it went while it has a use;
-// the day's rhythm and the rooms only while a month is on screen (Review 12); the heat pump while the settings name it, the car while the house has one or a charger (Review 13).
+// the day's rhythm and the rooms only while a month is on screen (Review 12); the heat pump while the settings name it, the car while the house has one or a charger (Review 13); the solar panels and the batteries while the energy dashboard has them (Review 14).
 // Must not: read the recorder, draw (the element does), or import the shell or another feature.
 import {html} from 'lit';
 import type {Size} from '../../core/layout.ts';
@@ -15,6 +15,8 @@ import {
   INDOOR_KEY,
   POWER_KEY,
   RHYTHM_KEY,
+  SOLAR_KEY,
+  BATTERY_KEY,
   WEATHER_KEY,
 } from './dashboard.ts';
 import {reviewHubFor} from './hub.ts';
@@ -74,6 +76,16 @@ export function hasHeatPump(env: Pick<FeatureEnv, 'store'>): boolean {
 /** Whether the house has a car with an odometer, or a charger: the settings' kWh meter or the Wallbox's power. */
 export function hasCar(env: Pick<FeatureEnv, 'store'>): boolean {
   return hasReview(env) && !!reviewHubFor(env.store).applianceSources().car;
+}
+
+/** Whether the energy dashboard has solar panels. */
+export function hasSolar(env: Pick<FeatureEnv, 'store'>): boolean {
+  return hasReview(env) && reviewHubFor(env.store).sources().solar.length > 0;
+}
+
+/** Whether the energy dashboard has a battery. */
+export function hasBattery(env: Pick<FeatureEnv, 'store'>): boolean {
+  return hasReview(env) && reviewHubFor(env.store).sources().batteries.length > 0;
 }
 
 /**
@@ -179,6 +191,24 @@ export const carKind = single(
   true,
 );
 
+export const solarKind = single(
+  SOLAR_KEY,
+  'solar',
+  {sizes: ['w', 'l', 'row'], default: 'w'},
+  env => env.store.t('review.solar.name'),
+  hasSolar,
+  true,
+);
+
+export const batteryKind = single(
+  BATTERY_KEY,
+  'battery',
+  {sizes: ['w', 'l', 'row'], default: 'w'},
+  env => env.store.t('review.battery.name'),
+  hasBattery,
+  true,
+);
+
 /** Every kind the Review contributes, in the order the library and a layout meet them. */
 export const reviewKinds: readonly ItemKind[] = [
   coverKind,
@@ -190,4 +220,6 @@ export const reviewKinds: readonly ItemKind[] = [
   indoorKind,
   heatPumpKind,
   carKind,
+  solarKind,
+  batteryKind,
 ];

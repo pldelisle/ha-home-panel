@@ -19,6 +19,8 @@ declare global {
     CHARGES: HouseOpts['charges'] | null;
     /** the recorder reaches back two years (`houseOpts.longRecorder`) */
     LONG_RECORDER: boolean;
+    /** what `energy/get_prefs` answers (`houseOpts.energyPrefs`) */
+    ENERGY_PREFS: object | null;
     AI_TASK: HouseOpts['aiTask'] | null;
     /** the harness-only subject that declares a dashboard (`houseOpts.dash`, test/e2e/dash-feature.mjs) */
     dashFeature: {
@@ -143,6 +145,11 @@ export type HouseOpts = {
    * each power a curve of the hour of the day that is a tenth higher in an even year than in an odd one
    */
   longRecorder?: boolean;
+  /**
+   * the energy dashboard's settings `energy/get_prefs` answers, as Home Assistant sends them; the long recorder then answers the `sensor.review_*` statistics they name with an invented
+   * house's panels and battery (harness.html, `energyCurve`)
+   */
+  energyPrefs?: object;
 };
 
 export type House = {
@@ -236,6 +243,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         userdata,
         longRecorder,
         sysdataDelay,
+        energyPrefs,
       ]) => {
         window.PANEL_CFG = cfg;
         window.SYSDATA = sysdata;
@@ -244,6 +252,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         window.AUTOMATIONS = automations;
         window.CHARGES = charges;
         window.LONG_RECORDER = longRecorder;
+        window.ENERGY_PREFS = energyPrefs;
         window.AI_TASK = aiTask;
         try {
           localStorage.setItem('home-panel-theme', theme);
@@ -267,6 +276,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         o.userdata ?? null,
         o.longRecorder ?? false,
         o.sysdataDelay ?? 0,
+        o.energyPrefs ?? null,
       ] as const,
     );
     // a Google Fonts request fails the test; it is also aborted, so that a run never depends on the internet

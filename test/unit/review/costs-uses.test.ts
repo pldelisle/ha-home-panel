@@ -250,5 +250,7 @@ test('the default layout holds the costs and where it went after the electricity
     ['review:indoor', 'l'],
     ['review:heat-pump', 'w'],
     ['review:car', 'w'],
+    ['review:solar', 'w'],
+    ['review:battery', 'w'],
   ]);
 });

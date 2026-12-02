@@ -4,7 +4,7 @@
 // by a tariff in the settings, 10¢ a kWh and 50¢ a day. The clock is 7 November 2026, so the tab opens on October.
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, type House} from './fixtures';
-import {AFTERNOON, FULL_CFG} from './houses';
+import {AFTERNOON, FULL_CFG, SOLAR_BATTERY_PREFS} from './houses';
 
 const PRICED = {...FULL_CFG, review: {tariff: {price: 0.1, fixed_per_day: 0.5}}};
 test.use({houseOpts: {cfg: PRICED, time: AFTERNOON, longRecorder: true}});
@@ -453,6 +453,45 @@ test.describe('the heat pump against the degree days', () => {
     ]);
     const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
     expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+});
+
+// The panels and the battery (Review 14), from an energy dashboard: panels that make 3 kW at noon and send back what is over 1 kW, a battery that takes 3 kWh a day and gives back 2.7 kWh
+test.describe('an energy dashboard with solar panels and a battery', () => {
+  test.use({houseOpts: {cfg: PRICED, time: AFTERNOON, longRecorder: true, energyPrefs: SOLAR_BATTERY_PREFS}});
+
+  test('the Solar and Battery cards and sheets; the electricity sheet stacks them', async ({house}) => {
+    await open(house);
+    const solar = itemOf(house, 'review:solar');
+    await solar.scrollIntoViewIfNeeded();
+    await expect(solar.locator('.headline')).toHaveText('The panels made 706 kWh, 46% of it used at home');
+    await expect(solar.locator('.cell .value')).toHaveText(['706 kWh', '46%', '3.2 kW']);
+    const battery = itemOf(house, 'review:battery');
+    await battery.scrollIntoViewIfNeeded();
+    await expect(battery.locator('.headline')).toHaveText('The battery gave back 83.7 kWh, 90% of what it took');
+    await expect(battery.locator('.cell .value')).toHaveText(['93.0 kWh', '83.7 kWh', '90%', '−$0.93']);
+    await battery.locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('h3')).toHaveText(['Charged and discharged per day', 'The month’s figures']);
+    await expect(sheet(house).locator('tr[data-figure] td.num:first-of-type')).toHaveText([
+      '93.0 kWh',
+      '83.7 kWh',
+      '90%',
+      '−$0.93',
+      '24.8',
+      '31 days',
+      '1.2 kW',
+      '1.6 kW',
+    ]);
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+    // the electricity sheet stacks the panels and the battery (Review 7) and lists them
+    await house.page.keyboard.press('Escape');
+    await expect(sheet(house)).toHaveCount(0);
+    await power(house).locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    for (const key of ['exported', 'solar', 'fromBattery', 'toBattery', 'selfSufficiency'])
+      await expect(sheet(house).locator(`tr[data-figure="${key}"]`)).toBeVisible();
   });
 });
 
