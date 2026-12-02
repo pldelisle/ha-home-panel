@@ -15,7 +15,7 @@ export default defineConfig({
       include: [
         'src/core/**/*.ts',
         'src/providers/**/*.ts',
-        'src/features/*/{ids,inputs,model,tiles,history,scenes,commands,colour,flow-layout,water-chart,charts,sankey-layout,schedule,checks,order,layout,state,al-strip-layout,traces,sentences,timeline-layout,graph,mermaid-def,activities,done,cards,rotation,card-cache,glance,catalog,period,plan,instructions,evaluate,meter,compare,degree-days}.ts', // the pure files; the elements are proven by the harness
+        'src/features/*/{ids,inputs,model,tiles,history,scenes,commands,colour,flow-layout,water-chart,charts,sankey-layout,schedule,checks,order,layout,state,al-strip-layout,traces,sentences,timeline-layout,graph,mermaid-def,activities,done,cards,rotation,card-cache,glance,catalog,period,plan,instructions,evaluate,meter,compare,degree-days,sources,weather}.ts', // the pure files; the elements are proven by the harness
         'src/features/stack/loader.ts', // the same, for the smart stack's Energy-today filler
         'src/features/ask/loader.ts', // the Ask sheet's controller over the AI Task and the statistics cache, tested with a fake API client, cache and host; the sheet that mounts it is proven by the harness
         'src/features/live/loader.ts', // a controller over the statistics cache through the kit's WindowedHistory, tested with a fake cache, store and host
@@ -68,7 +68,7 @@ export default defineConfig({
         branches: 98,
         'src/core/**/*.ts': {statements: 100},
         'src/providers/**/*.ts': {statements: 100},
-        'src/features/*/{ids,inputs,model,tiles,history,scenes,commands,colour,flow-layout,water-chart,charts,sankey-layout,schedule,checks,order,state,al-strip-layout,traces,sentences,timeline-layout,graph,mermaid-def,activities,done,cards,rotation,card-cache,glance,catalog,period,plan,instructions,evaluate,meter,compare,degree-days}.ts':
+        'src/features/*/{ids,inputs,model,tiles,history,scenes,commands,colour,flow-layout,water-chart,charts,sankey-layout,schedule,checks,order,state,al-strip-layout,traces,sentences,timeline-layout,graph,mermaid-def,activities,done,cards,rotation,card-cache,glance,catalog,period,plan,instructions,evaluate,meter,compare,degree-days,sources,weather}.ts':
           {
             statements: 100,
           },

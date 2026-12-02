@@ -1,4 +1,4 @@
-// The Review's pure core in one import: the periods, the meter's hours, the comparisons and the degree days (spec 45, Review 3).
+// The Review's pure core in one import: the periods, the meter's hours, the comparisons, the degree days (spec 45, Review 3) and the sources (Review 4).
 // Pattern: a facade module (Gamma et al.) that the month's model and the tab's loader import from, so a pure module of the core is never imported from
 // two places with two spellings; it re-exports and adds nothing.
 // Must not: hold logic or state, or re-export anything but the pure core of this folder.
@@ -19,3 +19,11 @@ export {
   type PeriodWindow,
   type ReviewPeriod,
 } from './period.ts';
+export {
+  countedUses,
+  reviewSources,
+  type ReviewSources,
+  type ReviewUse,
+  type SetupIssue,
+  type SourceKind,
+} from './sources.ts';

@@ -224,6 +224,16 @@ export const en = {
   'media.done': 'Done',
   'media.last': 'Last {kind, select, now {just now} minutes {{n} min ago} hours {{n} h ago} other {{date}}}',
   'media.modeIsOff': 'Off',
+  // the page as a dashboard (spec 44, Dashboards 8): the bar's chip, the skip keys of the media card, and the sheet's history
+  'media.chip.playing': '{count} playing',
+  'media.previous': 'Previous track',
+  'media.next': 'Next track',
+  'media.history.hint': 'Opens the history',
+  'media.history.loading': 'Loading history…',
+  'media.history.failed': 'History is not available right now.',
+  'media.history.notPlaying': 'Not playing',
+  'media.history.playedFor': 'Played for {duration}',
+  'media.history.onFor': 'On for {duration}',
   'security.title': 'Security',
   'auto.title': 'Automations',
   'nav.more': 'More',
@@ -950,7 +960,7 @@ export const en = {
   'climate.fan': 'Fan',
   'climate.preset': 'Preset',
   'climate.louvers': 'Louvers',
-  // the Picture row an admin sees in a room's detail: which heater the room's tile draws (#802)
+  // the Picture menu behind the gear of a room's sheet, which an admin sees: which heater the room's tile draws (#802)
   'climate.picture': 'Picture',
   'climate.pictureLabel': 'Picture of the room’s heater',
   'climate.picture.baseboard': 'Baseboard',
@@ -2028,6 +2038,7 @@ export const en = {
   'houseSettings.section.names': 'Names',
   'houseSettings.section.ask': 'Ask',
   'houseSettings.section.climate_station': 'Climate station',
+  'houseSettings.section.review': 'Review',
   'houseSettings.section.pins': 'Pinned sensors',
   'houseSettings.group.weather': 'Weather',
   'houseSettings.group.sun': 'Sun',
@@ -2125,6 +2136,9 @@ export const en = {
   'houseSettings.climate_station.label': 'Climate station',
   'houseSettings.climate_station.help':
     "The Environment Canada climate station whose past fills the Weather charts before the recorder's first row: its climate identifier, or none to turn that off. Left out, the nearest active hourly station within 40 km is used.",
+  'houseSettings.review.open_meteo.label': 'Weather outside Canada',
+  'houseSettings.review.open_meteo.help':
+    "Where no Environment Canada station answers, the Review reads the month's weather and its normal from Open-Meteo, sent only the house's location rounded to about 10 km. Off: the outdoor sensor, with no normal. The default is on.",
   'houseSettings.pins.label': 'Pinned sensors',
   'houseSettings.pins.help': 'Sensors pinned as figure tiles on Home or in a room. Left out, none is pinned.',
   'houseSettings.pins.item.entity.label': 'Sensor',

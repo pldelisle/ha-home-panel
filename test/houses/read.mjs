@@ -147,7 +147,7 @@ function statisticsOf(states, now, ids, period) {
  * minutes past an hour so that a time shows its minutes. A thermostat or heat pump (`climate.`) has two readings with their
  * attributes, five days ago and two hours ago (the recorder keeps about ten days of state history, so a month's line starts late);
  * a light (`light.`) was off, then on for the five hours from seven to two hours ago, then off (so a day's chart of its on-time has a block in it);
- * every other id has none.
+ * a media player has two hours of play (the television: on) in the last eight, the second still going; every other id has none.
  */
 function historyOf(now, ids) {
   const MIN = 6e4,
@@ -171,6 +171,12 @@ function historyOf(now, ids) {
     {s: 'on', lu: (now - 7 * HOUR) / 1000},
     {s: 'off', lu: (now - 2 * HOUR) / 1000},
   ];
+  const player = (on, off) => [
+    {s: off, lu: (now - 30 * HOUR) / 1000},
+    {s: on, lu: (now - 7 * HOUR) / 1000},
+    {s: off, lu: (now - 5 * HOUR) / 1000},
+    {s: on, lu: (now - 2 * HOUR) / 1000},
+  ];
   return Object.fromEntries(
     ids.flatMap(id =>
       id.startsWith('binary_sensor.')
@@ -179,7 +185,9 @@ function historyOf(now, ids) {
           ? [[id, unit]]
           : id.startsWith('light.')
             ? [[id, lamp]]
-            : [],
+            : id.startsWith('media_player.')
+              ? [[id, /_tv$/.test(id) ? player('on', 'off') : player('playing', 'idle')]]
+              : [],
     ),
   );
 }

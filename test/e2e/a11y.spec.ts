@@ -229,14 +229,10 @@ for (const lang of ['en', 'fr'] as const) {
     });
 
     test('the Media sheet has no serious or critical finding', async ({house}) => {
-      phoneOnly(); // the tiles that open it are the phone's; a tablet's Media tab is the cards, which every shown tab covers
+      phoneOnly(); // the phone's; a tablet's Media tab is the cards, which every shown tab covers
       await openTab(house, 'media');
-      await house
-        .root()
-        .locator('hp-media-tile')
-        .first()
-        .getByRole('button', {name: /Samsung TV/})
-        .click();
+      await house.root().locator('hp-media-item[data-key="media:tv"] button.tap').click();
+      await expect(house.root().locator('hp-media-pane hp-sheet hp-chart .apexcharts-canvas')).toBeVisible();
       await scanDialog(house, 'media.controls', 'hp-media-pane hp-sheet .sheet');
     });
 

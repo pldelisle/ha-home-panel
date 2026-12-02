@@ -1,4 +1,5 @@
 // <hp-climate-detail>: the selection's head (title, line, state pill), then the gauge and the big number on a tablet or the dial on a phone (and in a tablet's full-screen sheet under Liquid Glass), the controls, the tiles, the chart and the note.
+// Under Liquid Glass on a tablet the sheet is two columns (Controls 14): the dial, as large as its column and the screen's height allow, with its controls under it, fills the left and stays in view; the three figures, the chart and the note scroll on the right. The phone keeps one column, and so does Material.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) placing the model's `detail` and the options `ClimateCharts` made, through `chart-place.ts`. The chart is `<hp-chart>` (ADR 0022); the controls are
 // `<hp-climate-controls>`; the dial's drag and keys are told here (`dial-input`, `dial-change`), shown at once in the overlay and sent once the finger rests, through `ControlSender` (ADR 0023).
 // Must not: read an entity, compute a figure or word a string (the model does), build the chart's options (the pane's `ClimateCharts` does), build a command by hand, or be given the selection by anyone but the pane (a tile's tap tells it upward as `select`).
@@ -67,11 +68,12 @@ export class ClimateDetail extends LitElement {
     t: () => this.storeController.store.t,
   });
   private readonly sender = new ControlSender(this, {overlay: this.optimistic, commands: this.commands});
+  private readonly appearance: AppearanceConsumer;
 
   constructor() {
     super();
     // `compact` and `glass` come from the shell as host attributes the element's rules test
-    new AppearanceConsumer(this);
+    this.appearance = new AppearanceConsumer(this);
     this.view = undefined;
     this.selection = 'house';
     this.chart = null;
@@ -80,7 +82,10 @@ export class ClimateDetail extends LitElement {
   protected override render() {
     const {view} = this;
     if (!view) return nothing;
-    return html`<div class="inner cdet" aria-live="polite">
+    // two columns where the dial is on a screen wider than the phone's, outside Material (which keeps its gauge, and its single column, when it has no dial)
+    const appearance = this.appearance.value;
+    const split = view.dial !== null && appearance?.compact === false && appearance.design !== 'material';
+    return html`<div class=${split ? 'inner cdet split' : 'inner cdet'} aria-live="polite">
         <div class="big">
           <div>
             <h3>${view.title}</h3>
@@ -88,16 +93,20 @@ export class ClimateDetail extends LitElement {
           </div>
           <span class=${`status ${STATUS_TONE[view.pill.tone]}`}><i aria-hidden="true"></i>${view.pill.text}</span>
         </div>
-        ${view.dial ? this.renderDial(view.dial) : this.renderGauge(view)}
-        <hp-climate-controls .view=${view.controls} .dial=${view.dial !== null}></hp-climate-controls>
-        <div class="tiles" style=${`grid-template-columns:repeat(${view.tiles.length},minmax(0,1fr))`}>
-          ${repeat(
-            view.tiles,
-            ({label}) => label,
-            tile => this.renderTile(tile),
-          )}
+        <div class="dialcol">
+          ${view.dial ? this.renderDial(view.dial) : this.renderGauge(view)}
+          <hp-climate-controls .view=${view.controls} .dial=${view.dial !== null}></hp-climate-controls>
         </div>
-        ${this.renderChart(view)} ${view.note ? html`<p class="note">${view.note}</p>` : nothing}
+        <div class="figcol">
+          <div class="tiles" style=${`grid-template-columns:repeat(${view.tiles.length},minmax(0,1fr))`}>
+            ${repeat(
+              view.tiles,
+              ({label}) => label,
+              tile => this.renderTile(tile),
+            )}
+          </div>
+          ${this.renderChart(view)} ${view.note ? html`<p class="note">${view.note}</p>` : nothing}
+        </div>
       </div>
       ${lens}`;
   }

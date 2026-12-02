@@ -215,6 +215,15 @@ export const fr: Record<MessageKey, string> = {
     "{kind, select, now {À l'instant} minutes {Il y a {n} min} hours {Il y a {n} h} other {Lancée le {date}}}",
   // the legacy panel wrote this French itself for a routine that is off (it never went through the layer, which says Éteint)
   'media.modeIsOff': 'Désactivé',
+  'media.chip.playing': '{count} en lecture',
+  'media.previous': 'Piste précédente',
+  'media.next': 'Piste suivante',
+  'media.history.hint': "Ouvre l'historique",
+  'media.history.loading': "Chargement de l'historique…",
+  'media.history.failed': "L'historique n'est pas disponible pour le moment.",
+  'media.history.notPlaying': 'Pas en lecture',
+  'media.history.playedFor': 'En lecture pendant {duration}',
+  'media.history.onFor': 'Allumée pendant {duration}',
   'security.title': 'Sécurité',
   'auto.title': 'Automatisations',
   'nav.more': 'Plus',
@@ -1977,6 +1986,7 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.section.names': 'Noms',
   'houseSettings.section.ask': 'Interroger',
   'houseSettings.section.climate_station': 'Station climatologique',
+  'houseSettings.section.review': 'Bilan',
   'houseSettings.section.pins': 'Capteurs épinglés',
   'houseSettings.group.weather': 'Météo',
   'houseSettings.group.sun': 'Soleil',
@@ -2076,6 +2086,9 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.climate_station.label': 'Station climatologique',
   'houseSettings.climate_station.help':
     "La station climatologique d'Environnement Canada dont le passé remplit les graphiques de la météo avant la première donnée de l'enregistreur : son identifiant climatologique, ou aucune pour s'en passer. Sans valeur, la station horaire active la plus proche, à moins de 40 km, est utilisée.",
+  'houseSettings.review.open_meteo.label': 'Météo hors du Canada',
+  'houseSettings.review.open_meteo.help':
+    "Là où aucune station d'Environnement Canada ne répond, le bilan lit la météo du mois et sa normale chez Open-Meteo, qui ne reçoit que l'emplacement de la maison arrondi à environ 10 km. Désactivé : le capteur extérieur, sans normale. Activé par défaut.",
   'houseSettings.pins.label': 'Capteurs épinglés',
   'houseSettings.pins.help':
     "Des capteurs épinglés comme tuiles de chiffres sur Accueil ou dans une pièce. Sans valeur, aucun n'est épinglé.",
