@@ -29,11 +29,11 @@ p {
   align-items: center;
   margin-top: 10px;
 }
-/* the phone's line is centred, and so are the quick buttons under the dial */
-:host([compact]) .crow {
+/* a line under the dial (the phone's, a tablet's full-screen sheet's) is centred, and so are the quick buttons */
+:host([dial]) .crow {
   justify-content: center;
 }
-:host([compact]) .quick {
+:host([dial]) .quick {
   justify-content: center;
   width: 100%;
 }

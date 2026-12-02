@@ -1,7 +1,7 @@
 // <hp-sheet>: the kit's sheet: a backdrop, a panel with a grabber, a header (badge, heading, sub-line, tabs, actions, Close) and a body.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) composing <hp-pane-header>, with slots for what varies (Lit docs, Shadow DOM:
-// Slots); properties down (`open`, `inline`, `origin`), events up (`sheet-close`), the drag to close a controller (Lit docs, Reactive Controllers), how it comes and goes under Liquid Glass sheet-motion.ts's (FLIP from `origin`); the host reflects `has-actions`
-// while its owner slots an action, for the phone's heading padding.
+// Slots); properties down (`open`, `inline`, `fullScreen`, `origin`), events up (`sheet-close`), the drag to close a controller (Lit docs, Reactive Controllers), how it comes and goes under Liquid Glass sheet-motion.ts's (FLIP from `origin`); the host reflects `has-actions`
+// while its owner slots an action, for the phone's heading padding. A sheet that opts in with `full-screen` fills a tablet's screen as the phone's does, under Liquid Glass only.
 // Must not: know which sheet is open or listen for Escape (the sheet host does, ADR 0021), fetch anything, or choose `inline` itself.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, type PropertyValues, unsafeCSS} from 'lit';
@@ -9,7 +9,7 @@ import {ifDefined} from 'lit/directives/if-defined.js';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
 import {sheetOriginContext} from './contexts.ts';
 import {Exit} from './controllers/exit.ts';
-import {SwipeToClose} from './controllers/swipe-to-close.ts';
+import {canDrag, SwipeToClose} from './controllers/swipe-to-close.ts';
 import {ico, type IconName} from './icons.ts';
 import {enterSheet, leaveSheet, settled} from './sheet-motion.ts';
 import type {SheetOrigin} from './sheet-flip.ts';
@@ -22,6 +22,7 @@ export class HpSheet extends LitElement {
   static override properties = {
     open: {type: Boolean, reflect: true},
     inline: {type: Boolean, reflect: true},
+    fullScreen: {type: Boolean, reflect: true, attribute: 'full-screen'},
     icon: {},
     color: {},
     heading: {},
@@ -37,6 +38,11 @@ export class HpSheet extends LitElement {
   declare open: boolean;
   /** Placed in its pane (a tablet's detail panel) instead of over the page: no backdrop, no `aria-modal`, no swipe, and a region, not a dialog, for a screen reader. */
   declare inline: boolean;
+  /**
+   * Opt in: on a tablet too the sheet fills the screen, rising on the phone's shape with its grabber, and is dragged down to close (sheet.css, `.full`). It still grows out of its tile and goes back into it.
+   * Material keeps the sheet it had, and an inline sheet has no screen to fill. The phone's sheet is full already, so it changes nothing there.
+   */
+  declare fullScreen: boolean;
   declare icon: IconName;
   /** A colour token for the badge (`--acc`), such as `var(--c-home)`. */
   declare color: string;
@@ -66,9 +72,15 @@ export class HpSheet extends LitElement {
   static override styles = [common, motion, sheet, unsafeCSS(forShadow(sheetOwn))];
 
   private readonly appearance = new AppearanceConsumer(this);
-  // on a phone, dragged down by its grabber or its header to close; a press on a control is the control's
+  // on a phone, and on a tablet for a sheet that fills the screen, dragged down by its grabber or its header to close; a press on a control is the control's
   private readonly swipe = new SwipeToClose(this, {
-    enabled: () => this.appearance.value?.compact === true && !this.inline,
+    enabled: () =>
+      canDrag({
+        compact: this.isCompact(),
+        fullScreen: this.fullScreen,
+        material: this.isMaterial(),
+        inline: this.inline,
+      }),
     close: () => {
       this.dragged = true; // it has slid off under the finger: no second slide on the way out
       this.close();
@@ -114,6 +126,7 @@ export class HpSheet extends LitElement {
     super();
     this.open = false;
     this.inline = false;
+    this.fullScreen = false;
     this.icon = 'house';
     this.color = 'var(--fg3)';
     this.heading = '';
@@ -129,7 +142,7 @@ export class HpSheet extends LitElement {
   // which has no box of its own for the margin the pane header's `::slotted` rules give.
   protected override render() {
     return html`<div
-      class="sheet ${this.leaving ? 'leaving' : ''} ${this.dragged ? 'dragged' : ''}"
+      class="sheet ${this.leaving ? 'leaving' : ''} ${this.dragged ? 'dragged' : ''} ${this.fullScreen ? 'full' : ''}"
       ?hidden=${!this.open && !this.leaving}
       @click=${this.onBackdrop}
     >

@@ -73,11 +73,14 @@ const chosen = (options: readonly ControlOption[]): string | undefined => option
 export class ClimateControls extends LitElement {
   static override properties = {
     view: {attribute: false},
+    dial: {type: Boolean, reflect: true},
     allSetpoint: {state: true},
     asking: {state: true},
   };
   /** The model's controls for what the detail shows; the element draws it and changes nothing in it. */
   declare view: ControlsView | undefined;
+  /** The detail above has the dial (the phone's, and a tablet's full-screen sheet), which sets a room's setpoint and the heat pump's target: their steppers and sliders are not drawn here. */
+  declare dial: boolean;
   /** The "set every room" stepper's value: the element's own state, until the person moves it. */
   declare allSetpoint: number;
   /** The question on screen, if any: the dialog that is open. */
@@ -99,6 +102,7 @@ export class ClimateControls extends LitElement {
   constructor() {
     super();
     this.view = undefined;
+    this.dial = false;
     this.allSetpoint = ALL_ROOMS.start;
     this.asking = null;
   }
@@ -107,11 +111,6 @@ export class ClimateControls extends LitElement {
   private get glass(): boolean {
     const design = this.appearance.value?.design;
     return design !== undefined && design !== 'material';
-  }
-
-  /** The phone's detail has the dial, which sets a room's setpoint and the heat pump's target: their steppers are not drawn there. */
-  private get compact(): boolean {
-    return this.appearance.value?.compact === true;
   }
 
   protected override render() {
@@ -139,7 +138,7 @@ export class ClimateControls extends LitElement {
         target
           ? html`<div class="crow">
               ${
-                this.compact
+                this.dial
                   ? nothing
                   : html`${
                         this.glass && target.value !== null
@@ -381,7 +380,7 @@ export class ClimateControls extends LitElement {
     const {setpoint, quick, tone} = room;
     return html`<div class="crow">
         ${
-          this.compact
+          this.dial
             ? nothing
             : html`${
                   this.glass

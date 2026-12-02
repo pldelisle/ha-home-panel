@@ -19,10 +19,13 @@ h2 {
 :host([compact]) hp-pane-header {
   margin-bottom: 14px;
 }
-/* what a phone's drag may start on, besides the grabber: the badge and the heading block, not the controls */
+/* what a phone's drag may start on, besides the grabber: the badge and the heading block, not the controls; a tablet's sheet that fills the screen is dragged by the same */
 :host([compact]) hp-pane-header::part(badge),
 :host([compact]) h2,
-:host([compact]) .subline {
+:host([compact]) .subline,
+:host([full-screen]:not([design='material'])) hp-pane-header::part(badge),
+:host([full-screen]:not([design='material'])) h2,
+:host([full-screen]:not([design='material'])) .subline {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;

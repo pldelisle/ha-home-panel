@@ -1,6 +1,6 @@
 // What a phone sheet's release does, at the pure seam (ADR 0005): the speed it is let go at, where that carries it in 200 ms, and the close point at 40% of its height.
 import {describe, expect, test} from 'vitest';
-import {onRelease, pastClosePoint, releaseSpeed} from '../../../src/ui/controllers/swipe-to-close.ts';
+import {canDrag, onRelease, pastClosePoint, releaseSpeed} from '../../../src/ui/controllers/swipe-to-close.ts';
 
 describe('pastClosePoint', () => {
   test.each([
@@ -98,5 +98,24 @@ describe('onRelease', () => {
   ];
   test.each(table)('%s', (_name, dy, height, speed, expected) => {
     expect(onRelease(dy, height, speed)).toBe(expected);
+  });
+});
+
+describe('canDrag', () => {
+  const sheet = {compact: false, fullScreen: false, material: false, inline: false};
+
+  test('a phone’s sheet is dragged, and a tablet’s centred panel is not', () => {
+    expect(canDrag({...sheet, compact: true})).toBe(true);
+    expect(canDrag(sheet)).toBe(false);
+  });
+
+  test('a tablet’s sheet that asks to fill the screen is dragged under Liquid Glass, and under Material it keeps its sheet and is not', () => {
+    expect(canDrag({...sheet, fullScreen: true})).toBe(true);
+    expect(canDrag({...sheet, fullScreen: true, material: true})).toBe(false);
+  });
+
+  test('a sheet placed in its pane is never dragged', () => {
+    expect(canDrag({...sheet, compact: true, inline: true})).toBe(false);
+    expect(canDrag({...sheet, fullScreen: true, inline: true})).toBe(false);
   });
 });
