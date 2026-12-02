@@ -303,7 +303,7 @@ test.describe('edit mode', () => {
   test('another section ends it, and a page that is not one of the grid is not edited', async ({house}) => {
     await open(house);
     await edit(house);
-    await house.tab('lights');
+    await house.tab('climate');
     await expect(toolbar(house)).toBeHidden();
     await house.root().locator('#gear').click();
     await expect(house.root().locator('[data-edit]')).toHaveCount(0);
