@@ -96,13 +96,17 @@ button.icon:focus-visible {
 .sheet > .panel > * + * {
   margin-top: 16px;
 }
-/* sheets rise from the bottom, full width, with a grabber */
-.app.cp .sheet {
+/* sheets rise from the bottom, full width, with a grabber. A tablet's sheet that asks to fill the screen (<hp-sheet full-screen>, which puts `.full` on its scrim) takes the phone's scrim, panel, grabber and drag
+   to close, its panel the whole height from the top gap, and none of the phone's slide: it grows out of its tile and goes back into it (sheet-motion.ts) as a tablet's sheet does. Never under Material; on the
+   phone the phone's own rules stand, `.full` or not; the other sheets never have `.full`. */
+.app.cp .sheet,
+.app:not(.cp):not([data-design='material']) .sheet.full {
   padding: 0;
   place-items: end stretch;
   background: rgba(20, 16, 12, 0.38);
 }
-.app.cp .sheet > .panel {
+.app.cp .sheet > .panel,
+.app:not(.cp):not([data-design='material']) .sheet.full > .panel {
   width: 100%;
   max-width: none;
   max-height: calc(100% - max(40px, env(safe-area-inset-top, 0px)));
@@ -111,17 +115,23 @@ button.icon:focus-visible {
   overscroll-behavior: contain;
   transition: transform var(--motion-morph-ms) var(--motion-morph);
 }
+.app:not(.cp):not([data-design='material']) .sheet.full > .panel {
+  height: calc(100% - max(40px, env(safe-area-inset-top, 0px)));
+  padding-inline: 24px;
+}
 /* the grabber: drag it, or the title, down to close the sheet; a short drag springs back */
 .grab {
   display: none;
 }
-.app.cp .sheet > .panel > .grab {
+.app.cp .sheet > .panel > .grab,
+.app:not(.cp):not([data-design='material']) .sheet.full > .panel > .grab {
   display: block;
   padding: 6px 0 12px;
   touch-action: none;
   cursor: grab;
 }
-.app.cp .sheet > .panel > .grab::before {
+.app.cp .sheet > .panel > .grab::before,
+.app:not(.cp):not([data-design='material']) .sheet.full > .panel > .grab::before {
   content: '';
   display: block;
   width: 36px;
@@ -134,7 +144,8 @@ button.icon:focus-visible {
 .app.cp .sheet > .panel > .grab + * {
   margin-top: 0;
 }
-.app.cp .sheet > .panel.dragging {
+.app.cp .sheet > .panel.dragging,
+.app:not(.cp):not([data-design='material']) .sheet.full > .panel.dragging {
   transition: none;
 }
 .app.cp .sheet > .panel > .grab,
@@ -198,10 +209,12 @@ button.icon:focus-visible {
   -webkit-backdrop-filter: var(--scrim-bd);
   backdrop-filter: var(--scrim-bd);
 }
-.app.gl.cp .sheet {
+.app.gl.cp .sheet,
+.app.gl:not(.cp):not([data-design='material']) .sheet.full {
   background: rgba(20, 16, 12, 0.2);
 }
-.app.gl.cp .sheet > .panel > .grab::before {
+.app.gl.cp .sheet > .panel > .grab::before,
+.app.gl:not(.cp):not([data-design='material']) .sheet.full > .panel > .grab::before {
   background: var(--fg2);
 }
 .app.gl .sheet button.icon.close {
@@ -212,7 +225,8 @@ button.icon:focus-visible {
   box-shadow: var(--g-nav-rim-s);
 }
 @media (prefers-reduced-transparency: reduce) {
-  .app.gl.cp .sheet > .panel {
+  .app.gl.cp .sheet > .panel,
+  .app.gl:not(.cp):not([data-design='material']) .sheet.full > .panel {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background: var(--card);
@@ -239,14 +253,16 @@ button.icon:focus-visible {
 .sheet.leaving {
   pointer-events: none;
 }
-.app.cp .sheet.leaving.dragged > .panel {
+.app.cp .sheet.leaving.dragged > .panel,
+.app:not(.cp):not([data-design='material']) .sheet.full.leaving.dragged > .panel {
   opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   .app.cp .sheet > .panel {
     animation: none;
   }
-  .app.cp .sheet > .panel {
+  .app.cp .sheet > .panel,
+  .app:not(.cp):not([data-design='material']) .sheet.full > .panel {
     transition: none;
   }
 }

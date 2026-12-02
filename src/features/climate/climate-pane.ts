@@ -110,6 +110,18 @@ export class ClimatePane extends LitElement {
   private get compact(): boolean {
     return this.appearance.value?.compact === true;
   }
+
+  /** Liquid Glass: the sheet that is not Material's. */
+  private get glass(): boolean {
+    const design = this.appearance.value?.design;
+    return design !== undefined && design !== 'material';
+  }
+
+  /** The detail is a sheet over the screen under Liquid Glass: it fills the screen and has the dial, on a tablet as on the phone. Material's tablet sheet keeps its panel, its gauge and its stepper. */
+  private get fullScreen(): boolean {
+    return this.asSheet && this.glass;
+  }
+
   constructor() {
     super();
     this.active = false;
@@ -170,6 +182,7 @@ export class ClimatePane extends LitElement {
       admin: store.isAdmin,
       pictures: this.systemData.parsed.pictures,
       compact,
+      dial: this.fullScreen,
       range,
       historyFailed: this.history.failed(range, store.generation),
     }));
@@ -291,6 +304,7 @@ export class ClimatePane extends LitElement {
     const {t} = this.storeController.store;
     return html`<hp-sheet
       .open=${this.detailOpen}
+      .fullScreen=${this.glass}
       .icon=${'therm'}
       .color=${'var(--c-home)'}
       .heading=${t('climate.homeClimate')}

@@ -337,6 +337,44 @@ describe('the test house, on the tablet', () => {
   });
 });
 
+describe('the test house, in a tablet’s full-screen sheet', () => {
+  test('the dial replaces the big number, the gauge and the heatmap, as on the phone, while the chart keeps the tablet’s', () => {
+    const {detail} = modelOf(fullHouse, 'bedroom', {dial: true});
+    expect(detail).toMatchObject({temperature: null, outside: null, gauge: null, heatmap: null});
+    expect(detail.dial).toMatchObject({editable: true, lo: 5, hi: 30, value: 21, big: '21.0°', label: 'Setpoint'});
+  });
+
+  test('the dial moves by the thermostat’s own step, half a degree when it names none', () => {
+    const attrs = {temperature: 20, min_temp: 7, max_temp: 28};
+    const dial = (extra: Record<string, unknown>) =>
+      roomOf([thermostat('den', 'heat', {...attrs, ...extra})], {dial: true}).detail.dial;
+    expect(dial({target_temp_step: 1})).toMatchObject({step: 1, lo: 7, hi: 28, value: 20});
+    expect(dial({})).toMatchObject({step: 0.5});
+  });
+
+  test('the heat pump’s dial is its target, on its own step', () => {
+    const attrs = {
+      temperature: 22,
+      min_temp: 17,
+      max_temp: 28,
+      hvac_modes: ['off', 'heat', 'cool'],
+      target_temp_step: 1,
+    };
+    const {detail} = pumpOf(['climate.pump', 'heat', attrs, {platform: 'climate', device_id: 'd'}, {id: 'd'}], {
+      dial: true,
+    });
+    expect(detail.dial).toMatchObject({editable: true, lo: 17, hi: 28, value: 22, step: 1, target: {kind: 'hp'}});
+    expect(detail.gauge).toBeNull();
+  });
+
+  test('without it the tablet keeps its number and its gauge, and no dial', () => {
+    const {detail} = modelOf(fullHouse, 'bedroom');
+    expect(detail.dial).toBeNull();
+    expect(detail.temperature).not.toBeNull();
+    expect(detail.gauge).not.toBeNull();
+  });
+});
+
 describe('the test house, on the phone', () => {
   test('the dial replaces the big number and the gauge: the setpoint, the dot at the reading, the caption with the outside', () => {
     const {detail} = modelOf(fullHouse, 'bedroom', {compact: true});
