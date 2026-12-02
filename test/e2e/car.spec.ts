@@ -636,6 +636,8 @@ test.describe('the controls, in the sheets', () => {
     await openTab(house, 'hero');
     await dip(actions(house).locator('button.act').first());
     await house.page.keyboard.press('Escape');
+    // with motion on, the closing sheet's backdrop takes a tap until it has gone
+    await expect(detail(house).locator('.sheet')).toBeHidden();
     await open(house, 'departure');
     await dip(departure(house).locator('.open'));
   });
