@@ -54,7 +54,7 @@ export const sceneIcon = (id: string): SceneIcon =>
 /** Where a scene sits in the config's order; the ones it does not list come after, alphabetically. */
 const rankIn = (order: readonly string[], id: string): number => order.indexOf(id) + 1 || 99;
 
-/** Whether the house has a scene or a mode to show: what the page's Scenes row card is known by. */
+/** Whether the house has a scene or a mode to show: whether the Media page places the Scenes row. */
 export function hasScenes(
   states: HassEntities,
   registries: Registries,

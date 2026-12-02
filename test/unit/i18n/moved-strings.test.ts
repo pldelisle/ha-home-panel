@@ -88,10 +88,8 @@ describe.each([
       'media.state.playing',
       'media.state.paused',
       'media.state.idle',
-      // the page's bar, its Scenes row card, the media card's skip keys and the sheet's history (spec 44, Dashboards 8)
+      // the page's bar, the media card's skip keys and the sheet's history (spec 44, Dashboards 8)
       'media.chip.playing',
-      'media.scenes',
-      'media.scenesRow',
       'media.previous',
       'media.next',
       'media.history.hint',

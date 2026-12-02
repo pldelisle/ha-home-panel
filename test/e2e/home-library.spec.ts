@@ -297,9 +297,9 @@ test.describe('in French', () => {
       phone() ? ['Cartes', 'Appareils', 'Scènes', 'Capteurs'] : ['Cartes', 'Pièces', 'Appareils', 'Scènes', 'Capteurs'],
     );
     await sheet(house).getByRole('searchbox', {name: 'Rechercher'}).fill('SCENE');
-    // "SCENE" finds the cards Rangée de scènes (the Media page's row) and Scènes: the accent and the case do not matter, and the group that has nothing left has no heading
+    // "SCENE" finds the card Scènes: the accent and the case do not matter, and the group that has nothing left has no heading
     await expect(sheet(house).locator('.grouphead')).toHaveText(['Cartes']);
-    await expect(sheet(house).locator('.arow b')).toHaveText(['Rangée de scènes', 'Scènes']);
+    await expect(sheet(house).locator('.arow b')).toHaveText(['Scènes']);
     await sheet(house).getByRole('searchbox', {name: 'Rechercher'}).fill('zzzz');
     await expect(sheet(house).getByText('Rien ne correspond à «\u00a0zzzz\u00a0».')).toBeVisible();
     await sheet(house).getByRole('searchbox', {name: 'Rechercher'}).fill('');

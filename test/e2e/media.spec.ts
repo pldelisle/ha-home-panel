@@ -1,5 +1,5 @@
-// The Media dashboard (spec 44, Dashboards 8; spec 16 for the controls): a bar (`<hp-header-bar>`, the page's one h1) with its chips, then the page grid of `<hp-media-item>`s: a card for each speaker (`l` for the one that plays), the
-// television's card and the Scenes row. A tap on a speaker's or the television's tile or card opens its sheet, which `<hp-media-pane>` draws: the history first, then the controls (the box or the pod). What a control sends and shows at
+// The Media dashboard (spec 44, Dashboards 8; spec 16 for the controls): a bar (`<hp-header-bar>`, the page's one h1) with its chips, then the page grid: an `<hp-media-item>` card for each speaker (`l` for the one that plays), the
+// television's card and the shell's Scenes row (`card:scenes`, the one Home draws). A tap on a speaker's or the television's tile or card opens its sheet, which `<hp-media-pane>` draws: the history first, then the controls (the box or the pod). What a control sends and shows at
 // once, and what the page costs, are tested here with them; the Home tab's scenes row is at the end.
 // Test titles that start with a number are the checks of docs/specs/01-playwright-test.md.
 import AxeBuilder from '@axe-core/playwright';
@@ -13,7 +13,8 @@ const TV = 'media_player.living_room_tv';
 const SPEAKER = 'media_player.living_room_speaker';
 const WAKE = 'button.wake_on_lan_living_room_tv';
 const SPEAKER_KEY = `speaker:${SPEAKER}`;
-const ORDER = [SPEAKER_KEY, 'media:tv', 'media:scenes'];
+const SCENES_KEY = 'card:scenes';
+const ORDER = [SPEAKER_KEY, 'media:tv', SCENES_KEY];
 
 // the page: the bar over the grid of items; the sheets are `<hp-media-pane>`'s, beside it
 const page = (house: House) => house.root().locator('#pane-media hp-dashboard-pane');
@@ -23,9 +24,9 @@ const GRID = '#hdash-media';
 const itemKeys = (house: House) =>
   house
     .root()
-    .locator(`${GRID} > hp-media-item`)
+    .locator(`${GRID} > [data-key]`)
     .evaluateAll(els => els.map(el => el.getAttribute('data-key')));
-const itemOf = (house: House, key: string) => page(house).locator(`hp-media-item[data-key="${key}"]`);
+const itemOf = (house: House, key: string) => page(house).locator(`${GRID} > [data-key="${key}"]`);
 const sheet = (house: House) => pane(house).locator('hp-sheet');
 // the speaker's card on the page, and the television's: the controls on them are the page's, and the sheet's are the pane's
 const card = (house: House) => itemOf(house, SPEAKER_KEY).locator('hp-media-card');
@@ -69,7 +70,7 @@ test.describe('the tablet', () => {
     expect(await itemKeys(house)).toEqual(ORDER);
     await expect(itemOf(house, SPEAKER_KEY)).toHaveAttribute('data-size', 'l');
     await expect(itemOf(house, 'media:tv')).toHaveAttribute('data-size', 'w');
-    await expect(itemOf(house, 'media:scenes')).toHaveAttribute('data-size', 'row');
+    await expect(itemOf(house, SCENES_KEY)).toHaveAttribute('data-size', 'row');
     // the list of players and the box and pods in a column are the sheets' now
     await expect(page(house).locator('hp-tv-box')).toHaveCount(1);
     await expect(page(house).locator('hp-speaker-pod, hp-media-tile')).toHaveCount(0);
@@ -156,19 +157,28 @@ test.describe('the tablet', () => {
     expect(await serious()).toEqual([]);
   });
 
-  test("five quick taps on a speaker's + show each level at once and send one volume_set, at the last level", async ({
-    house,
-  }) => {
-    await openMedia(house);
-    const up = card(house).getByRole('button', {name: 'Volume up'});
-    for (let i = 0; i < 5; i++) await up.click();
-    await expect(slider(house)).toHaveAttribute('aria-valuenow', '60');
-    await expect(card(house).locator('.vv')).toHaveText('60%');
-    await expectCall(
+  test.describe('a burst of taps', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
+
+    // The control waits 450 ms after the last tap. Five clicks on the real clock are five actionability checks, which a busy machine can space more than 450 ms apart, so the wait
+    // would end mid-burst and send twice: the page's clock stands still instead, so the burst is one burst however slow the clicks are, and only fastForward ends the wait.
+    test("five quick taps on a speaker's + show each level at once and send one volume_set, at the last level", async ({
       house,
-      /^media_player\.volume_set \{"entity_id":"media_player\.living_room_speaker","volume_level":0\.6\}$/,
-    );
-    expect(calls(house, 'media_player.volume_set'), 'one call for the burst').toHaveLength(1);
+    }) => {
+      await openMedia(house);
+      await house.clock.pauseAt((await house.page.evaluate(() => Date.now())) + 1000);
+      const up = card(house).getByRole('button', {name: 'Volume up'});
+      for (let i = 0; i < 5; i++) await up.click();
+      await expect(slider(house)).toHaveAttribute('aria-valuenow', '60');
+      await expect(card(house).locator('.vv')).toHaveText('60%');
+      expect(calls(house, 'media_player.volume_set'), 'nothing sent while the taps may go on').toHaveLength(0);
+      await house.clock.fastForward(450);
+      await expectCall(
+        house,
+        /^media_player\.volume_set \{"entity_id":"media_player\.living_room_speaker","volume_level":0\.6\}$/,
+      );
+      expect(calls(house, 'media_player.volume_set'), 'one call for the burst').toHaveLength(1);
+    });
   });
 
   // the slider's own box: the rail the pointer is read along, where a knob's centre is for a level (the rail keeps 14 px free at each end)
@@ -552,7 +562,7 @@ test.describe('arranging the page', () => {
     await box.getByRole('menu').getByRole('menuitem', {name: 'Move earlier'}).click();
     await expect.poll(() => saves(house).length).toBeGreaterThan(0);
     expect(saves(house)[0].key).toBe('home_panel');
-    expect(saved(house)).toEqual(['media:tv', SPEAKER_KEY, 'media:scenes']);
+    expect(saved(house)).toEqual(['media:tv', SPEAKER_KEY, SCENES_KEY]);
     await house.root().getByRole('button', {name: 'Done'}).click();
     expect(await itemKeys(house)).toEqual(saved(house));
   });
@@ -573,7 +583,7 @@ test.describe('the phone', () => {
     expect(await itemKeys(house)).toEqual(ORDER);
     await expect(card(house)).toBeVisible();
     await expect(tvCard(house).locator('hp-tv-box')).toBeVisible();
-    await expect(itemOf(house, 'media:scenes').getByRole('button', {name: /Movie night/})).toBeVisible();
+    await expect(itemOf(house, SCENES_KEY).getByRole('button', {name: /Movie night/})).toBeVisible();
     await expect(page(house).locator('hp-speaker-pod, hp-media-tile')).toHaveCount(0);
   });
 

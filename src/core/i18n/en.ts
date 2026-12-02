@@ -224,10 +224,8 @@ export const en = {
   'media.done': 'Done',
   'media.last': 'Last {kind, select, now {just now} minutes {{n} min ago} hours {{n} h ago} other {{date}}}',
   'media.modeIsOff': 'Off',
-  // the page as a dashboard (spec 44, Dashboards 8): the bar's chip, the Scenes row card's title, the skip keys of the media card, and the sheet's history
+  // the page as a dashboard (spec 44, Dashboards 8): the bar's chip, the skip keys of the media card, and the sheet's history
   'media.chip.playing': '{count} playing',
-  'media.scenes': 'Scenes',
-  'media.scenesRow': 'Scenes row',
   'media.previous': 'Previous track',
   'media.next': 'Next track',
   'media.history.hint': 'Opens the history',

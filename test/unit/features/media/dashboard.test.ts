@@ -113,7 +113,7 @@ describe('the descriptor’s default layout, for each class', () => {
     expect(dashboardDefaults(mediaFeature, env, cls)).toEqual([
       {key: 'speaker:media_player.living_room_speaker', size: 'l'},
       {key: 'media:tv', size: 'w'},
-      {key: 'media:scenes', size: 'row'},
+      {key: 'card:scenes', size: 'row'},
     ]);
   });
 
@@ -124,7 +124,7 @@ describe('the descriptor’s default layout, for each class', () => {
 
   test.each(CLASSES)('a house with scenes and no player, on a %s, has only the Scenes row', cls => {
     const {env} = envOf(houseOf([], [SCENE]));
-    expect(dashboardDefaults(mediaFeature, env, cls)).toEqual([{key: 'media:scenes', size: 'row'}]);
+    expect(dashboardDefaults(mediaFeature, env, cls)).toEqual([{key: 'card:scenes', size: 'row'}]);
   });
 });
 
@@ -138,7 +138,7 @@ describe('the kinds', () => {
       }
     }
     const all = mediaKinds.flatMap(kind => kind.keys(env, 'tablet'));
-    expect(all).toEqual(['speaker:media_player.living_room_speaker', 'media:tv', 'media:scenes']);
+    expect(all).toEqual(['speaker:media_player.living_room_speaker', 'media:tv']);
   });
 
   test('a house with no player and no scene has none of them', () => {
@@ -148,18 +148,16 @@ describe('the kinds', () => {
 
   test('a speaker or a television the house does not have is not known', () => {
     const {env} = envOf(houseOf([speaker('kitchen', 'idle')]));
-    const [speakers, tv, scenes] = mediaKinds;
+    const [speakers, tv] = mediaKinds;
     expect(speakers.known('speaker:media_player.kitchen', env, 'tablet')).toBe(true);
     expect(speakers.known('speaker:media_player.attic', env, 'tablet')).toBe(false);
     expect(tv.known('media:tv', env, 'tablet')).toBe(false);
-    expect(scenes.known('media:scenes', env, 'tablet')).toBe(false);
   });
 
-  test('the speakers and the television are Devices by their room, the Scenes row a Card, each with the sizes the page names', () => {
+  test('the speakers and the television are Devices by their room, each with the sizes the page names', () => {
     expect(mediaKinds.map(kind => [kind.prefix, kind.group, kind.sizes, kind.default])).toEqual([
       ['speaker:', 'devices', ['s', 'w', 'l'], 'w'],
       ['media:tv', 'devices', ['s', 'w'], 'w'],
-      ['media:scenes', 'cards', ['row'], 'row'],
     ]);
   });
 
@@ -171,6 +169,12 @@ describe('the kinds', () => {
   });
 
   test('the descriptor lists the scene tile first, then these, so Home’s row and a custom page keep the scene tile', () => {
-    expect(mediaFeature.items?.map(kind => kind.prefix)).toEqual(['scene:', 'speaker:', 'media:tv', 'media:scenes']);
+    expect(mediaFeature.items?.map(kind => kind.prefix)).toEqual(['scene:', 'speaker:', 'media:tv']);
+  });
+
+  // the page's Scenes row is the shell's, the one Home draws: Media adds no second Scenes card to the library
+  test('the Scenes row is the shell’s `card:scenes`, and no kind of Media is a card', () => {
+    expect(SCENES_KEY).toBe('card:scenes');
+    expect(mediaKinds.filter(kind => kind.group === 'cards')).toEqual([]);
   });
 });

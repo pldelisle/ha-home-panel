@@ -1,6 +1,6 @@
 /*
- * <hp-media-item>'s own rules (spec 44): its host, a block that is a cell of the page grid (the grid gives it its height and its columns), the kit's tile, the speaker's card and the Scenes row filling the cell, and the glass card that holds the
- * television's box. The tile and the cards size their own type and spacing from the room they are given (they are size containers); the Scenes row is as tall as its content (the grid gives a `row` no height).
+ * <hp-media-item>'s own rules (spec 44): its host, a block that is a cell of the page grid (the grid gives it its height and its columns), the kit's tile and the speaker's card filling the cell, and the glass card that holds the
+ * television's box. The tile and the cards size their own type and spacing from the room they are given (they are size containers).
  */
 :host {
   display: block;
@@ -12,9 +12,6 @@ hp-media-tile,
 hp-media-card {
   width: 100%;
   height: 100%;
-}
-hp-row-card {
-  width: 100%;
 }
 /* ---- the television's card: a glass card, its box inside it, and a tap laid over it (the box's own controls take their taps above it) ---- */
 .tvc {

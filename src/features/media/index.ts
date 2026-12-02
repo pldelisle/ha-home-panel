@@ -2,7 +2,7 @@
 // Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data, and its elements are linked by importing this module. Media is a dashboard (spec 44, ADR 0047): `dashboard` is the bar (`mediaBar`), the default layout
 // (`mediaLayout`) and the sheet (`<hp-media-pane>`: a speaker's or the television's history and controls, ADR 0021), and its `items` are the kinds the page is made of (kinds.ts) beside the scene tile Home's row and a custom page draw (scene-item.ts);
 // the shell draws the bar and the page grid, so `pane` is only the sheet again. The sheet is over the screen on every shape (`overSheets`, no `detailSheet`), so a room view's tile opens it over the room, as it did.
-// Its `room` part is the tiles of the players in a room view (ADR 0039). Always shown: a house with no player says so in the bar and has the Scenes row if it has scenes, as it said "Nothing playing" before.
+// Its `room` part is the tiles of the players in a room view (ADR 0039). Always shown: a house with no player says so in the bar and has the shell's Scenes row (`card:scenes`) if it has scenes, as it said "Nothing playing" before.
 // Must not: draw or hold state, import another feature, or read an entity beyond what `mediaOf` and the brief line read.
 import {html} from 'lit';
 import {registriesOf} from '../../core/registry.ts';
@@ -50,7 +50,7 @@ export const mediaFeature: FeatureDescriptor = {
     },
     part: (_env, areaId) => html`<hp-media-room .areaId=${areaId}></hp-media-room>`,
   },
-  // a scene is an item of the arrangeable pages: one small tile of the scenes row (spec 40); the page's own are a card for each speaker, the television's card and the Scenes row card
+  // a scene is an item of the arrangeable pages: one small tile of the scenes row (spec 40); the page's own are a card for each speaker and the television's card; its Scenes row is the shell's `card:scenes`
   items: [sceneKind, ...mediaKinds],
   dashboard: {
     header: ({store}) => mediaBar(mediaOf(store) ?? NOTHING, store),

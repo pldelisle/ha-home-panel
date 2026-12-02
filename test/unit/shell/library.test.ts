@@ -61,7 +61,6 @@ describe('the library of the full house', () => {
       'Energy',
       'Lights',
       'Scenes',
-      'Scenes row',
       'Security',
       'Smart stack',
       'Water heater',

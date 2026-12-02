@@ -216,8 +216,6 @@ export const fr: Record<MessageKey, string> = {
   // the legacy panel wrote this French itself for a routine that is off (it never went through the layer, which says Éteint)
   'media.modeIsOff': 'Désactivé',
   'media.chip.playing': '{count} en lecture',
-  'media.scenes': 'Scènes',
-  'media.scenesRow': 'Rangée de scènes',
   'media.previous': 'Piste précédente',
   'media.next': 'Piste suivante',
   'media.history.hint': "Ouvre l'historique",

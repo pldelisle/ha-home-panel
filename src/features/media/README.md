@@ -1,6 +1,6 @@
 # Media
 
-What the Media page computes and draws ([spec 16](../../../docs/specs/16-media.md), then [spec 44](../../../docs/specs/44-dashboards.md) for the page). This folder holds the pure half, the rules that find the television and the speakers, the model every Media element draws, the bar and the default items of the dashboard, the history of when a player was active, the scenes row and the commands, pinned in Vitest against the test house, and the elements: the page is `<hp-dashboard-pane>`'s (a bar over a grid), whose items are `<hp-media-item>`s, a `<hp-media-card>` for each speaker, the television's card (`<hp-tv-box>`) and the Scenes row, and `<hp-media-pane>` draws only the sheets a tap opens, the history first and then the controls (`<hp-tv-box>` or `<hp-speaker-pod>`); and the Home tab's scenes row, `<hp-scene-tiles>`, which the Home pane composes (#268). The hidden Home TV card was deleted, not moved (#219).
+What the Media page computes and draws ([spec 16](../../../docs/specs/16-media.md), then [spec 44](../../../docs/specs/44-dashboards.md) for the page). This folder holds the pure half, the rules that find the television and the speakers, the model every Media element draws, the bar and the default items of the dashboard, the history of when a player was active, the scenes row and the commands, pinned in Vitest against the test house, and the elements: the page is `<hp-dashboard-pane>`'s (a bar over a grid), whose items are `<hp-media-item>`s, a `<hp-media-card>` for each speaker, the television's card (`<hp-tv-box>`), and the shell's Scenes row (`card:scenes`, the Home tab's `<hp-scene-tiles>`), and `<hp-media-pane>` draws only the sheets a tap opens, the history first and then the controls (`<hp-tv-box>` or `<hp-speaker-pod>`); and the Home tab's scenes row, `<hp-scene-tiles>`, which the Home pane composes (#268). The hidden Home TV card was deleted, not moved (#219).
 
 ## The folder
 
@@ -14,8 +14,8 @@ src/features/media/
   README.md
   index.ts                 mediaFeature: the registry's descriptor (its `dashboard`, its item kinds and its sheets) and the More sheet's line (mediaBrief)
   dashboard.ts             mediaBar(inputs, {t}): HeaderBarView, mediaLayout(inputs, scenes): Item[]; the item keys; pure, table-tested
-  kinds.ts                 mediaKinds: the speaker, the television and the Scenes row as item kinds of the registry
-  media-item.ts            <hp-media-item>: one item of the page (a speaker, the television or the scenes), a card or, in a small cell, a tile; media-item.element.css
+  kinds.ts                 mediaKinds: the speaker and the television as item kinds of the registry (the Scenes row is the shell's `card:scenes`)
+  media-item.ts            <hp-media-item>: one item of the page (a speaker or the television), a card or, in a small cell, a tile; media-item.element.css
   media-card.ts            <hp-media-card>: a speaker's glass card (the disc, the track, previous, play, next, the volume); media-card.element.css
   history.ts               activityOf(points, active, start, now), activityOptions: when a player played or was on, as steps and a chart's options; pure
   loader.ts                MediaHistory: a controller that reads a player's states through the panel's one cache for the sheet's range
@@ -85,9 +85,9 @@ Each element's rules are its own `<element>.element.css`, under selectors of the
 
 ## The page (spec 44, Dashboards 8)
 
-`mediaBar` and `mediaLayout` are pure and say the whole page: the bar's chips ("TV on", "1 playing"; "No TV or speakers found." for a house with neither) and, in the house's order, a `speaker:<id>` item for each speaker (`l` while it plays, `w` otherwise), `media:tv` (`w`) and `media:scenes` (`row`), each only when the house has it. The descriptor's `dashboard.ids` is `mediaIds`, so the page and each item listen to the Media entities alone (a thermostat change draws nothing in an item, `media.spec.ts`).
+`mediaBar` and `mediaLayout` are pure and say the whole page: the bar's chips ("TV on", "1 playing"; "No TV or speakers found." for a house with neither) and, in the house's order, a `speaker:<id>` item for each speaker (`l` while it plays, `w` otherwise), `media:tv` (`w`) and the shell's `card:scenes` (`row`, the Home tab's row, so the library has one Scenes card), each only when the house has it. The descriptor's `dashboard.ids` is `mediaIds`, so the page and each item listen to the Media entities alone (a thermostat change draws nothing in an item, `media.spec.ts`).
 
-`<hp-media-item>` runs `mediaModel` (or `sceneTiles`, redrawn each minute) in `willUpdate` and draws the part it is told: a speaker is a `<hp-media-card>`, or the device tile when its cell is `s`; the television is the box in a glass card, or its device tile when `s`; the scenes are the kit's row card. Every card's tap is a button laid over it that asks the sheet host for `media.controls` with the player's key, and the controls above it (play, skip, power, the keys, the volume) are siblings of that button, so a quick action never opens the sheet.
+`<hp-media-item>` runs `mediaModel` in `willUpdate` and draws the part it is told: a speaker is a `<hp-media-card>`, or the device tile when its cell is `s`; the television is the box in a glass card, or its device tile when `s`. Every card's tap is a button laid over it that asks the sheet host for `media.controls` with the player's key, and the controls above it (play, skip, power, the keys, the volume) are siblings of that button, so a quick action never opens the sheet.
 
 `<hp-media-pane>` is now only the sheets: it draws `<hp-sheet>` while `controlsKey` is set, with the history first (the step chart of `activityOf` over the range, from `MediaHistory`, which asks the panel's statistics cache for the player's states on the hour and again after a minute when the read failed) and the controls under it. The sheet's tabs are Day, Week and Month; the dashboard's range, when it has one, is followed. A player that Home Assistant no longer lists closes its sheet. The descriptor's `overSheets` is unchanged, so a room view opens the same sheet.
 

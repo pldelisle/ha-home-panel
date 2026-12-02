@@ -1,7 +1,7 @@
 // mediaBar, mediaLayout and the item keys: what Media is as a dashboard (spec 44, ADR 0047): the header bar's properties and the default items of the page, from the house's inputs.
 // Pattern: pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core), the shape Climate set (`<subject>Bar(inputs, deps): HeaderBarView`, `<subject>Layout(inputs): LayoutItem[]`): inputs in, the bar's chips and the
-// ordered keys of the page out, every word through `deps.t`, so the page is a table test in Node. The page is a media card for each speaker (`l` for the one playing, `w` otherwise), the television's card (`w`) and the Scenes row card (`row`);
-// a house with no speaker, no television and no scene has none of them.
+// ordered keys of the page out, every word through `deps.t`, so the page is a table test in Node. The page is a media card for each speaker (`l` for the one playing, `w` otherwise), the television's card (`w`) and the shell's Scenes row
+// (`card:scenes`, `row`, the one Home draws: a card of the item registry any page may hold, as Lights places it); a house with no speaker, no television and no scene has none of them.
 // Must not: import Lit or the DOM, read an entity (`readMedia` does), read the clock, word a string but through `deps.t`, or know the shell: a feature never imports it (ADR 0017).
 import type {Item, Size} from '../../core/layout.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
@@ -12,9 +12,10 @@ import {mediaSummary, playingCount} from './model.ts';
 
 /** The key of a speaker's card: `speaker:<entity_id>`. */
 export const SPEAKER_PREFIX = 'speaker:';
-/** The keys of the items that are one of a kind: the television's card and the Scenes row card. */
+/** The key of the television's card, the one item of its kind. */
 export const TV_KEY = 'media:tv';
-export const SCENES_KEY = 'media:scenes';
+/** The shell's Scenes row, the one the Home page draws (`<hp-scene-tiles>`): Media places it and contributes no row of its own, so the library lists one Scenes card. */
+export const SCENES_KEY = 'card:scenes';
 
 export const speakerKey = (id: string): string => `${SPEAKER_PREFIX}${id}`;
 export const speakerOfKey = (key: string): string => key.slice(SPEAKER_PREFIX.length);
@@ -51,7 +52,7 @@ const item = (key: string, size: Size): Item => ({key, size});
 
 /**
  * The items of the page with nothing saved, the same for a phone, a tablet and a wide screen (a `w` and an `l` are the phone's full width): a card for each speaker, in the house's order, `l` for one that plays and `w` for one that does not;
- * the television's card (`w`) when the house has one; the Scenes row card (`row`) when it has a scene or a mode. A house with none of them has no item.
+ * the television's card (`w`) when the house has one; the shell's Scenes row (`row`) when it has a scene or a mode. A house with none of them has no item.
  */
 export function mediaLayout({tv, speakers}: MediaInputs, scenes: boolean): Item[] {
   return [
