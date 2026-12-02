@@ -3,7 +3,8 @@
 // A bad leaf is dropped and the rest kept; a key this panel does not know stays as it is, for an older or newer panel on another screen that wrote it.
 // Must not: throw, mutate its argument, touch the DOM or a global, remove `light_order` (an older panel still reads it), or import outside `src/core/`.
 import {is, size, string, type, type Infer} from 'superstruct';
-import type {HeaterPicture, PanelSystemData} from './ha.ts';
+import type {HeaterPicture, PanelSystemData, PanelUserData} from './ha.ts';
+import {parseLook} from './look.ts';
 import {pickSaved, type Item, type LayoutClass, type PageId, type SavedLayout} from './layout.ts';
 
 /** The pictures an admin can give a room's heater, in the order the Picture row offers them. The core cannot import the kit, so a test holds them to its drawn objects. */
@@ -93,6 +94,24 @@ export function parseSystemData(raw: unknown): PanelSystemData {
   if (parsedPages) data.pages = parsedPages;
   const parsedPictures = parsePictures(pictures);
   if (parsedPictures) data.pictures = parsedPictures;
+  return data;
+}
+
+/** The frontend user data's key that holds the panel's value for the signed-in person (ADR 0050): their look, and the pages they arranged for themselves. */
+export const USER_DATA_KEY = 'home_panel';
+
+/**
+ * The person's value read at the edge, as the house's is: the look by `parseLook` (absent when nothing in it is good), the layouts by the house's own rule,
+ * and a key this panel does not know kept as it is.
+ */
+export function parseUserData(raw: unknown): PanelUserData {
+  if (!isRecord(raw)) return {};
+  const {look, layouts, ...rest} = raw;
+  const data: PanelUserData = {...rest};
+  const parsedLook = parseLook(look);
+  if (Object.keys(parsedLook).length > 0) data.look = parsedLook;
+  const parsedLayouts = parseLayouts(layouts);
+  if (parsedLayouts) data.layouts = parsedLayouts;
   return data;
 }
 

@@ -16,6 +16,7 @@ import type {PanelHass} from '../core/hass.ts';
 import {browserDefaults} from '../core/i18n/browser.ts';
 import {ENGLISH_TAG, panelLocale} from '../core/i18n/locale.ts';
 import {createSettings, type KeyValueStorage} from '../core/settings.ts';
+import {inNight, sleepMinutes} from '../core/sleep.ts';
 import {deviceDesign, type DeviceHint} from '../core/device-design.ts';
 import {createStatisticsCache, STATISTICS_TTL_MS} from '../core/statistics-cache.ts';
 import type {ForecastEntry, PanelSystemData} from '../core/ha.ts';
@@ -28,6 +29,7 @@ import {MediaQueryController} from '../ui/controllers/media-query.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {DragReorderController} from '../ui/controllers/drag-reorder.ts';
 import {SystemDataController} from '../ui/controllers/system-data.ts';
+import {sheetsDrawn} from '../ui/controllers/focus-containment.ts';
 import {
   apiContext,
   climateArchiveContext,
@@ -360,10 +362,14 @@ export class HomePanel extends LitElement {
   // where a finger went down on a button of the dock, and whether the press that just ended moved far enough to be a drag
   private dockDownAt: {x: number; y: number} | undefined;
   private dockMoved = false;
-  // Five minutes without a touch and a tablet shows the clock; a phone never does by itself. The listeners are the
-  // controller's, on this root and the window, from connection to disconnection.
+  // This screen's Sleep after without a touch (five minutes by default) and a tablet shows the clock; a phone never does by itself.
+  // The listeners are the controller's, on this root and the window, from connection to disconnection.
   private readonly idle = new IdleTimer(this, {
-    delayMs: 5 * 60_000,
+    delayMinutes: () => sleepMinutes(this.settings.get().sleepAfter),
+    night: () => {
+      const {nightFrom, nightTo} = this.settings.get();
+      return inNight(nightFrom, nightTo, Date.now(), this.hass?.config.time_zone ?? 'UTC');
+    },
     wakeMs: 400,
     compact: () => this.phone.matches,
     ready: () => this.hass !== undefined,
@@ -411,6 +417,8 @@ export class HomePanel extends LitElement {
   // what the frame was last drawn for: the store's config generation and the language; a change after the first draw starts it over
   private drawnFor: string | undefined;
   private settingsOff: (() => void) | undefined;
+  // This screen's Sleep after as last seen, so the idle timer runs again with a new delay
+  private sleepAfterOff: (() => void) | undefined;
   private editOff: (() => void) | undefined;
   // the view whose page edit mode was entered on (a section's key, a room's `room:<area_id>` or a custom page's `page:<id>`): leaving it, for another view, ends edit mode
   private editedView: string | null = null;
@@ -1054,12 +1062,14 @@ export class HomePanel extends LitElement {
     if (this.pageEditing !== null || this.pageDeleting !== null) this.pageDialogsMounted = true;
     if (!this.pageDialogsMounted) return nothing;
     return html`<hp-page-editor
+        data-modal-keep
         .open=${this.pageEditing !== null}
         .page=${this.editorPage}
         @page-save=${this.onPageSave}
         @page-cancel=${this.onPageCancel}
       ></hp-page-editor>
       <hp-dialog
+        data-modal-keep
         .open=${this.pageDeleting !== null}
         .heading=${this.nameInHeading(this.store.t('pages.delete.title', {name: NAME_MARK}), this.deletingName)}
         .line=${this.store.t('pages.delete.line')}
@@ -1211,11 +1221,18 @@ export class HomePanel extends LitElement {
 
   private async focusDockAfterDelete(neighbour: string | undefined): Promise<void> {
     await this.updateComplete;
+    await sheetsDrawn();
     const root = this.renderRoot as ShadowRoot;
     const drawn = (key: string | undefined) => {
       const button = key === undefined ? null : root.querySelector<HTMLElement>(`.rtab[data-tab="${CSS.escape(key)}"]`);
       return button && button.checkVisibility() ? button : null;
     };
+    // More stays open over the page when the page was deleted from it, and holds the focus: it goes to the neighbour's cell there, or the first one
+    if (this.sheets.isOpen(MORE_SHEET)) {
+      const more = root.querySelector('hp-more-sheet');
+      await more?.updateComplete;
+      if (more?.focusCell(neighbour)) return;
+    }
     // the phone's bar holds a few rows: the neighbour may be one that sits under More, so the focus goes to the first button the bar draws
     const target = drawn(neighbour) ?? root.querySelector<HTMLElement>('.rtab:not([hidden])[data-ph]:not(.rrooms)');
     target?.focus();
@@ -1464,8 +1481,10 @@ export class HomePanel extends LitElement {
 
   // Focus goes to the room's heading, or to the pane of the section shown (a tabpanel with tabindex -1), once the frame and the room pane have drawn. Entering and leaving edit mode pass `scroll: false`: the person is
   // where they were, and a page that jumps by the header's height moves what they were looking at.
+  // A sheet that closed with it lets the page go once it has drawn (focus-containment.ts): until then the view is inert and would not take the focus.
   private async focusShownView(scroll = true): Promise<void> {
     await this.updateComplete;
+    await sheetsDrawn();
     const options = {preventScroll: !scroll};
     if (this.customPage !== null) return this.renderRoot.querySelector('hp-custom-page')?.focusHeading();
     if (this.room === null) return this.renderRoot.querySelector<HTMLElement>(`#pane-${this.visible}`)?.focus(options);
@@ -1678,6 +1697,8 @@ export class HomePanel extends LitElement {
 
   // `.app#app` sits outside `keyed`: it is the one frame element a fresh draw keeps; the wrap inside is new at each draw. `mc`
   // turns the Mercury drop on (glass.css), whose filter is `lens`, drawn once and kept through every draw (#198).
+  // It is the scope of a modal sheet (`data-modal-scope`, ui/controllers/focus-containment.ts): what is behind an open sheet is inert up to here and never above, in Home Assistant's page; the live region, the toast,
+  // the idle overlay and the page's menu and dialogs (which the More sheet opens over itself) say `data-modal-keep` and stay live.
   protected override render() {
     const a = (this.drawn = this.appearance.value);
     const lang = this.localeTag;
@@ -1700,6 +1721,7 @@ export class HomePanel extends LitElement {
         mc: a.glass.on && LENS_OK && a.blur === 'live',
       })}"
       id="app"
+      data-modal-scope
       lang=${lang}
       data-theme=${a.theme}
       data-design=${a.design}
@@ -1726,8 +1748,9 @@ export class HomePanel extends LitElement {
       @click=${this.onTapOutside}
     >
       ${keyed(this.epoch, this.renderWrap())} ${lens}
-      <div class="sr" role="status" aria-live="polite" aria-atomic="true">${this.announcement}</div>
+      <div class="sr" role="status" aria-live="polite" aria-atomic="true" data-modal-keep>${this.announcement}</div>
       <hp-toast
+        data-modal-keep
         .open=${this.toastNow !== null}
         .message=${this.toastNow?.message ?? ''}
         .sticky=${this.toastNow?.sticky === true}
@@ -1751,7 +1774,7 @@ export class HomePanel extends LitElement {
         @sheet-close=${this.onLibraryClose}
       ></hp-library-sheet>
       ${this.pageDialogs()}
-      <hp-page-menu .side=${this.sideDock}></hp-page-menu>
+      <hp-page-menu data-modal-keep .side=${this.sideDock}></hp-page-menu>
       <hp-more-sheet
         .rows=${this.moreRows}
         .editing=${this.editing}
@@ -1785,6 +1808,7 @@ export class HomePanel extends LitElement {
     return html`<div
       class="idle ${classMap({wake: this.idleState === 'waking'})}"
       id="idle"
+      data-modal-keep
       ?hidden=${this.idleState === 'active'}
       aria-hidden="true"
     >
@@ -2211,6 +2235,14 @@ export class HomePanel extends LitElement {
     // Escape tries the popups in the order they registered: the Status checks close first, then the settings
     this.statusOff?.();
     this.statusOff = this.sheets.registerPopup({isOpen: () => this.statusOpen, close: () => this.closeStatus()});
+    this.sleepAfterOff?.();
+    let sleepAfter = this.settings.get().sleepAfter;
+    this.sleepAfterOff = this.settings.subscribe(() => {
+      const next = this.settings.get().sleepAfter;
+      if (next === sleepAfter) return;
+      sleepAfter = next;
+      this.idle.delayChanged();
+    });
     this.settingsOff?.();
     this.settingsOff = this.sheets.registerPopup({
       isOpen: () => this.settingsOpen,
@@ -2326,6 +2358,8 @@ export class HomePanel extends LitElement {
     this.availabilityOff = undefined;
     this.settingsOff?.();
     this.settingsOff = undefined;
+    this.sleepAfterOff?.();
+    this.sleepAfterOff = undefined;
     this.editOff?.();
     this.editOff = undefined;
     // a panel put back on the page starts with no sheet open: the edit state went with its controller

@@ -1,4 +1,5 @@
-// The per-browser settings (theme, text size, wallpaper, glass level, blur, last tab, design, where the dock sits) behind a storage parameter.
+// The per-browser settings (theme, text size, wallpaper, glass level, blur, last tab, design, where the dock sits, and This screen's sleep, night,
+// presence, start page and kiosk) behind a storage parameter.
 // Pattern: a Storage-like parameter (accept dependencies, don't create them: Ousterhout, A Philosophy of Software
 // Design); parse at the edge, so a bad value becomes the default (King, Parse, don't validate).
 // Observer (Gamma et al., Design Patterns): `subscribe` tells a listener after each write, so what reads a setting need not poll.
@@ -8,6 +9,17 @@
 import {parseBlur} from './blur.ts';
 import {parseSeed} from './seeds.ts';
 import {parseDock, type Dock} from './dock.ts';
+import {
+  parseAsleep,
+  parseKiosk,
+  parseOpenOn,
+  parseSleepAfter,
+  parseTime,
+  parseWakeOn,
+  type Asleep,
+  type Kiosk,
+  type SleepAfter,
+} from './sleep.ts';
 
 /** The slice of the browser's Storage that the settings use; the element passes localStorage. */
 export interface KeyValueStorage {
@@ -33,6 +45,20 @@ export interface Settings {
   blur: string;
   /** Where the dock sits on this screen: `bottom` (the default), `side` (icons, at the left edge) or `side-labels` (icons and names); anything else parses to `bottom`. Apple's, and not the phone's, which keeps its bar. */
   dock: Dock;
+  // This screen (ADR 0051): the device's, never a person's and never part of the look; each default is today's behaviour (`core/sleep.ts`).
+  /** Sleep after, in minutes (`1`, `2`, `5`, `10`, `30`) or `never`; default `5`. */
+  sleepAfter: SleepAfter;
+  /** While asleep: `clock` (the default), `dim` or `black`. */
+  asleep: Asleep;
+  /** The night window's ends, `HH:MM`, or empty for no night. */
+  nightFrom: string;
+  nightTo: string;
+  /** The presence sensors that wake this screen, as entity ids; stored as JSON. */
+  wakeOn: string[];
+  /** The section this screen opens on: `last` (the default) or a dock key. */
+  openOn: string;
+  /** `on` or `off` (the default). */
+  kiosk: Kiosk;
 }
 
 export interface PanelSettings {
@@ -53,6 +79,13 @@ const KEYS: Record<keyof Settings, string> = {
   seed: 'home-panel-seed',
   blur: 'home-panel-blur',
   dock: 'home-panel-dock',
+  sleepAfter: 'home-panel-sleep-after',
+  asleep: 'home-panel-asleep',
+  nightFrom: 'home-panel-night-from',
+  nightTo: 'home-panel-night-to',
+  wakeOn: 'home-panel-wake-on',
+  openOn: 'home-panel-open-on',
+  kiosk: 'home-panel-kiosk',
 };
 // `home-panel-sidebar` (`collapsed` or `open`, 2.x) is retired by ADR 0043: both values mean the dock, so there is nothing to carry over, and the key is neither read nor
 // changed. A value left in the browser is harmless, and a return to 2.x finds the choice it made.
@@ -100,6 +133,13 @@ export function createSettings(storage: KeyValueStorage, defaults: SettingsDefau
       seed: parseSeed(read('seed')),
       blur: parseBlur(read('blur')),
       dock: parseDock(read('dock')),
+      sleepAfter: parseSleepAfter(read('sleepAfter')),
+      asleep: parseAsleep(read('asleep')),
+      nightFrom: parseTime(read('nightFrom')),
+      nightTo: parseTime(read('nightTo')),
+      wakeOn: parseWakeOn(read('wakeOn')),
+      openOn: parseOpenOn(read('openOn')),
+      kiosk: parseKiosk(read('kiosk')),
     }),
 
     set(key, value) {
@@ -109,7 +149,8 @@ export function createSettings(storage: KeyValueStorage, defaults: SettingsDefau
           storage.setItem(VERSION_KEY, VERSION);
           versioned = true;
         }
-        storage.setItem(KEYS[key], String(value));
+        // a list is kept as JSON, every other value as its string
+        storage.setItem(KEYS[key], Array.isArray(value) ? JSON.stringify(value) : String(value));
       } catch {
         // a full quota or blocked storage: the setting lasts until the page reloads
       }

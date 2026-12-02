@@ -15,3 +15,10 @@ scripts/omlx_grid_results/
 
 # Python bytecode (scripts/ha/ runs in Home Assistant)
 __pycache__/
+
+# the integration's copy of dist/, made by npm run integration:link or by the release, never committed
+custom_components/home_panel/frontend/
+# the integration's Python tooling (pyproject.toml, requirements-test.txt)
+.venv/
+.pytest_cache/
+.ruff_cache/

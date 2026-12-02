@@ -308,6 +308,26 @@ The source map points a stack trace or the browser's DevTools back at the files 
 The test houses in `test/houses/` are made up. Keep real names, addresses and entity IDs out of the repository:
 `npm test` fails if it finds some of them in any committed file.
 
+### The Home Assistant integration
+
+`custom_components/home_panel/` is a Home Assistant integration (ADR 0053) that puts the panel in the sidebar when it is added from Settings > Devices & services, and takes it out when it is removed. It serves its own `frontend/` folder, a copy of `dist/` that is never committed, at `/home_panel_files/` and registers the panel with `?v=` set to its manifest's version.
+It needs Home Assistant 2025.8 or later (the oldest with every call it makes: the options flow reloads it through `OptionsFlowWithReload`, new in 2025.8).
+To run a checkout as the integration, build and copy the bundle, then copy or mount `custom_components/home_panel/` into Home Assistant's `custom_components/` folder and restart:
+
+```sh
+npm run build
+npm run integration:link   # replaces custom_components/home_panel/frontend/ with dist/
+```
+
+Home Assistant serves that folder with a month's cache. A release changes the version, so browsers fetch the new entry file. A rebuild at the same version does not: hard-reload the browser after each `integration:link`, or it keeps the old entry file, which imports a `main-<hash>.js` that is no longer there.
+
+Its Python tooling is kept apart from npm: `pyproject.toml` configures ruff and pytest, and `requirements-test.txt` pins Home Assistant's custom-component test plugin (which pins Home Assistant) and ruff. The CI job `integration` runs the same three commands, only when the integration, its tests or these two files changed:
+
+```sh
+python3.13 -m venv .venv && .venv/bin/pip install -r requirements-test.txt
+.venv/bin/ruff check && .venv/bin/ruff format --check && .venv/bin/pytest
+```
+
 ## Credits
 
 The colour palette comes from [Origami](https://github.com/hazymorning/origami) by hazymorning.
