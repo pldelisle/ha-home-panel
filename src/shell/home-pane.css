@@ -330,7 +330,9 @@ hp-dashboard-pane > hp-header-bar {
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  /* Add, Undo, Reset this page and Done: they wrap onto a further row rather than leave the screen (a phone's tighter padding, below, keeps them to one in English) */
+  /* Add, Undo, Reset this page and Done: they wrap onto a further row rather than leave the screen (a phone's tighter padding, below, keeps them to one in English). Without `width: max-content` a fixed box at `left: 50%`
+     is shrunk to the half of the screen that is left of it, and a phone's bar wrapped into three rows (the keyboard pass of #705) */
+  width: max-content;
   max-width: calc(100% - var(--panel-left) - var(--dock-clear-l) - 24px);
   padding: 6px;
   border-radius: var(--shape-pill);
@@ -382,7 +384,7 @@ hp-dashboard-pane > hp-header-bar {
   padding: 0 12px;
 }
 .app.cp .editdone {
-  padding: 0 20px;
+  padding: 0 16px;
 }
 .editbtn:disabled {
   opacity: 0.4;
@@ -393,19 +395,19 @@ hp-dashboard-pane > hp-header-bar {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
 }
-/* a toast (a refused save) rises above the bar instead of over Done: the toast adds this to its own bottom (toast.element.css) */
+/* a toast (a removal's Undo, a refused save) rises above the bar instead of over Done: the toast adds this to its own bottom (toast.element.css). The bar's height is measured (`--editbar-h`), since a phone's bar wraps into two rows */
 .app.editing {
-  --toast-lift: calc(72px + var(--edithidden-h, 0px));
+  --toast-lift: calc(var(--editbar-h, 56px) + 16px + var(--edithidden-h, 0px));
 }
 .app.editing .pane-home,
 .app.editing .pane-lights,
 .app.editing .pane-dash {
-  padding-bottom: calc(var(--dock-clear) + 60px + var(--edithidden-h, 0px));
+  padding-bottom: calc(var(--dock-clear) + var(--editbar-h, 56px) + 4px + var(--edithidden-h, 0px));
 }
 .app:not(.dk).editing .pane-home,
 .app:not(.dk).editing .pane-lights,
 .app:not(.dk).editing .pane-dash {
-  padding-bottom: calc(96px + var(--edithidden-h, 0px));
+  padding-bottom: calc(40px + var(--editbar-h, 56px) + var(--edithidden-h, 0px));
 }
 /* ---- The dock in edit mode (spec 40, ticket C13). ----
    In edit mode the dock's buttons that can move (every section but Home, the bar's own on a phone: `[data-unit]`) wobble, each draws a remove badge at its top left (`.dockrm`, the remove badge of `<hp-item-controls>` in the dock's size, a pointer's way: it is hidden from

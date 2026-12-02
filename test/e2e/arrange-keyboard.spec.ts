@@ -1,0 +1,163 @@
+// Arrange 17 (spec 40, ticket C17): the whole of edit mode with no pointer. A person who cannot use one enters from the Settings popup, moves an item with the arrow keys, resizes it from its menu, adds from the
+// library and leaves with Escape, every key a real one (Tab, Enter, the arrows, Escape) from a page nobody has clicked. What is read back is the page, the focus and what a screen reader hears. A walk
+// that needs more than a handful of Tab presses to reach a control is a finding: `tabTo` gives it `MAX_TABS`, and the item controls' own stops (a menu button and a badge on each of the page's items, which the item's
+// Enter and its menu already do) are not part of the walk.
+import {test, expect, type House} from './fixtures';
+import {AFTERNOON, FULL_CFG} from './houses';
+import type {Locator} from '@playwright/test';
+
+test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
+
+/** the most Tab presses a walk to one control may take: Home has a dozen items, each a stop of its own, and the bar comes after them */
+const MAX_TABS = 24;
+
+const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+const pane = (house: House) => house.root().locator('hp-home-pane');
+const live = (house: House) => house.root().locator('.app > .sr[role="status"]');
+const bar = (house: House) => house.root().getByRole('toolbar', {name: 'Edit this page'});
+const item = (house: House, key: string) => house.root().locator(`#hhome > [data-key="${key}"]`);
+const menuOf = (house: House, key: string) =>
+  house.root().locator(`hp-item-controls .box[data-key="${key}"]`).getByRole('menu');
+const libraryDialog = (house: House) =>
+  house.root().locator('hp-library-sheet').getByRole('dialog', {name: 'Add to this page'});
+
+const items = (house: House) =>
+  house
+    .root()
+    .locator('#hhome > [data-key]:not([hidden])')
+    .evaluateAll(els =>
+      els
+        .filter(el => el.getAttribute('data-key') !== 'heading:rooms')
+        .map(el => ({key: el.getAttribute('data-key')!, size: el.getAttribute('data-size')!})),
+    );
+const keys = async (house: House) => (await items(house)).map(i => i.key);
+
+const isFocused = (target: Locator) => target.evaluate(el => el.matches(':focus'));
+
+/** Tab until `target` has the focus, at most `max` presses: how many it took, or a failure that says where the focus ended */
+const tabTo = async (house: House, target: Locator, max = MAX_TABS) => {
+  for (let presses = 1; presses <= max; presses++) {
+    await house.page.keyboard.press('Tab');
+    if (await isFocused(target)) return presses;
+  }
+  const where = await house.page.evaluate(() => {
+    let a: Element | null = document.activeElement;
+    let last = '';
+    while (a) {
+      last = `${a.tagName.toLowerCase()}${a.id ? `#${a.id}` : ''} ${a.getAttribute('aria-label') ?? (a.textContent ?? '').trim().slice(0, 30)}`;
+      a = (a as unknown as {shadowRoot?: ShadowRoot}).shadowRoot?.activeElement ?? null;
+    }
+    return last;
+  });
+  throw new Error(`${max} Tab presses did not reach ${String(target)}; the focus is on ${where}`);
+};
+
+const saves = (house: House) => house.ws.filter(m => m.type === 'frontend/set_system_data');
+const savedHome = (house: House) =>
+  (
+    saves(house).at(-1) as
+      {value: {layouts: {home: Record<string, {items: {key: string; size: string}[]; hidden: string[]}>}}} | undefined
+  )?.value.layouts.home[cls()];
+
+test('enter from the Settings popup, move with the arrows, resize from the menu, add from the library and leave with Escape: no pointer', async ({
+  house,
+}) => {
+  await expect(pane(house)).toBeVisible();
+  const before = await keys(house);
+
+  // Settings is two Tabs from the top of the page, and the popup's last entry is "Edit this page"
+  const gear = house.root().locator('#gear');
+  await tabTo(house, gear);
+  await house.page.keyboard.press('Enter');
+  const entry = house.root().locator('[data-edit]');
+  await expect(entry).toBeVisible();
+  await tabTo(house, entry);
+  await house.page.keyboard.press('Enter');
+  await expect(pane(house)).toHaveAttribute('editing');
+  await expect(live(house)).toHaveText('Edit mode');
+  await expect(house.root().locator('#setpop')).toBeHidden();
+
+  // the arrow keys move the item that has the focus, and it keeps it
+  const people = item(house, 'card:people');
+  await tabTo(house, people);
+  const at = before.indexOf('card:people');
+  await house.page.keyboard.press('ArrowRight');
+  const moved = [...before];
+  moved.splice(at + 1, 0, ...moved.splice(at, 1));
+  await expect.poll(() => keys(house)).toEqual(moved);
+  await expect(people).toBeFocused();
+  await expect(live(house)).toHaveText(`Who's home, position ${at + 2} of ${before.length}`);
+  expect(
+    savedHome(house)
+      ?.items.map(i => i.key)
+      .slice(0, moved.length),
+  ).toEqual(moved);
+
+  // Enter opens its menu with the focus in it; the arrows go down to a size, Enter picks it and the focus is the item's again
+  const size = (await items(house)).find(i => i.key === 'card:people')!.size;
+  const other = size === 'w' ? 'row' : 'w';
+  const word = {w: 'Wide', row: 'Full row'}[other];
+  await house.page.keyboard.press('Enter');
+  const menu = menuOf(house, 'card:people');
+  await expect(menu).toBeVisible();
+  const entryFor = menu.getByRole('menuitemradio', {name: word});
+  for (let down = 0; down < 6 && !(await isFocused(entryFor)); down++) await house.page.keyboard.press('ArrowDown');
+  await expect(entryFor).toBeFocused();
+  await house.page.keyboard.press('Enter');
+  await expect(menu).toBeHidden();
+  await expect(people).toBeFocused();
+  await expect.poll(async () => (await items(house)).find(i => i.key === 'card:people')!.size).toBe(other);
+  await expect(live(house)).toHaveText(`Who's home, ${word.toLowerCase()}`);
+
+  // the edit bar is a few Tabs on: Add opens the library, whose first stop is its search field; a row is a button, Enter adds it and the sheet stays open
+  const add = bar(house).getByRole('button', {name: 'Add'});
+  await tabTo(house, add);
+  await house.page.keyboard.press('Enter');
+  await expect(libraryDialog(house)).toBeVisible();
+  // the list is long, and each row a stop: a person types a few letters of the name, and the rows that are left are the next stops
+  const search = house.root().locator('hp-library-sheet').getByRole('searchbox', {name: 'Search'});
+  await tabTo(house, search);
+  await house.page.keyboard.type('dinner');
+  const scene = house.root().locator('hp-library-sheet .arow[data-key="scene:scene.dinner"]');
+  await tabTo(house, scene, 3);
+  await house.page.keyboard.press('Enter');
+  await expect(house.root().locator('hp-library-sheet [role="status"][aria-live]')).toHaveText('Added Dinner');
+  await expect.poll(async () => (await keys(house)).at(-1)).toBe('scene:scene.dinner');
+  expect(savedHome(house)?.items.at(-1)).toEqual({key: 'scene:scene.dinner', size: 's'});
+
+  // the first Escape closes the library and gives the focus back to Add; the second leaves edit mode and says so
+  await house.page.keyboard.press('Escape');
+  await expect(libraryDialog(house)).toBeHidden();
+  await expect(pane(house)).toHaveAttribute('editing');
+  await expect(add).toBeFocused();
+  await house.page.keyboard.press('Escape');
+  await expect(pane(house)).not.toHaveAttribute('editing');
+  await expect(live(house)).toHaveText('Done');
+  await expect(bar(house)).toBeHidden();
+  // the focus was on a button of the bar, which is gone: it goes to the page, as Done and entering put it there, and not to the top of the document
+  await expect(house.root().locator('#pane-home')).toBeFocused();
+});
+
+test('entering, Done and Escape put the focus on the page without scrolling it: the header and the item the person looked at stay where they were', async ({
+  house,
+}) => {
+  await expect(pane(house)).toBeVisible();
+  const scrolled = () => house.page.evaluate(() => window.scrollY);
+  expect(await scrolled()).toBe(0);
+  await house.root().locator('#gear').click();
+  await house.root().locator('[data-edit]').click();
+  await expect(pane(house)).toHaveAttribute('editing');
+  await expect(house.root().locator('#pane-home')).toBeFocused();
+  expect(await scrolled(), 'entering').toBe(0);
+  await house.root().getByRole('button', {name: 'Done'}).click();
+  await expect(pane(house)).not.toHaveAttribute('editing');
+  await expect(house.root().locator('#pane-home')).toBeFocused();
+  expect(await scrolled(), 'Done').toBe(0);
+  await house.root().locator('#gear').click();
+  await house.root().locator('[data-edit]').click();
+  await expect(pane(house)).toHaveAttribute('editing');
+  await house.page.keyboard.press('Escape');
+  await expect(pane(house)).not.toHaveAttribute('editing');
+  await expect(house.root().locator('#pane-home')).toBeFocused();
+  expect(await scrolled(), 'Escape').toBe(0);
+});

@@ -1,7 +1,7 @@
 // Remove, Undo and Reset this page on Home (spec 40, ticket C8): a remove badge on each item in edit mode, the edit bar's Undo (the last twenty changes, emptied on leaving) and Reset this page, which asks first.
 // Driven as a person drives it; what is read back is the page, the toast, the live region and the system data the harness logs. Every spec here runs with Reduce Motion unless it says otherwise, so an item leaves at once.
 import AxeBuilder from '@axe-core/playwright';
-import {test, expect, type House} from './fixtures';
+import {test, expect, fontsLoaded, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
@@ -75,16 +75,15 @@ test.describe('the remove badge', () => {
     await expect(house.root().locator('hp-item-controls')).toHaveCount(0);
   });
 
-  test('the menu button comes first in the keyboard’s order, then the badge; the menu’s Remove removes too', async ({
+  test('the menu button and the badge are not stops of the Tab key (the item\u2019s Enter has the menu), and the menu\u2019s Remove removes too', async ({
     house,
   }) => {
     await enter(house);
     const before = await keys(house);
     const box = controls(house, 'card:people');
-    const order = await box.evaluate(el =>
-      [...el.querySelectorAll('button:not([tabindex="-1"])')].map(b => b.className),
-    );
-    expect(order.slice(0, 2)).toEqual(['btn menu-btn', 'btn badge']);
+    await expect(box.locator('.menu-btn')).toHaveAttribute('tabindex', '-1');
+    await expect(box.locator('.badge')).toHaveAttribute('tabindex', '-1');
+    await expect(box.locator('button:not([tabindex="-1"])')).toHaveCount(0);
     await box.locator('.menu-btn').click();
     await box.getByRole('menuitem', {name: 'Remove'}).click();
     await expect.poll(() => keys(house)).toEqual(before.filter(k => k !== 'card:people'));
@@ -231,6 +230,25 @@ test.describe('Undo', () => {
     await expect(undo(house)).toBeDisabled();
     // the toast's own Undo is not a tap on the toast: nothing else was dismissed or run
     await expect(pane(house)).toHaveAttribute('editing');
+  });
+
+  test('the toast stands above the edit bar, however many rows the bar wraps into, and not over Add, Undo, Reset or Done', async ({
+    house,
+  }) => {
+    await enter(house);
+    await badge(house, 'card:people').click();
+    await expect(toast(house).getByRole('button', {name: 'Undo'})).toBeVisible();
+    // the toast's own box is the pill inside the host
+    const pill = (await house.root().locator('hp-toast #toast').boundingBox())!;
+    const box = (await bar(house).boundingBox())!;
+    expect(pill.y + pill.height, 'the toast ends above the bar').toBeLessThanOrEqual(box.y + 1);
+    // a narrow phone's bar wraps into two rows, which the toast's fixed lift of one row's height let it cover
+    expect(box.height, 'the bar is two rows at most').toBeLessThan(2 * 44 + 8 + 2 * 6 + 2);
+    // and at the phone's own width the four buttons of English share one row (the bundled font, which sets their widths, is loaded first)
+    if (test.info().project.name === 'phone') {
+      await fontsLoaded(house);
+      await expect.poll(async () => (await bar(house).boundingBox())!.height).toBeLessThan(44 + 2 * 6 + 2);
+    }
   });
 
   test('the toast’s Undo, left until something else was done, takes back nothing', async ({house}) => {

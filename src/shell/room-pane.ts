@@ -56,8 +56,8 @@ export class RoomPane extends LitElement {
   private readonly appearance = new AppearanceConsumer(this);
 
   /** Moves focus to the room's heading: the shell calls it after a tap of Home's Rooms row, of More's or of Back took the person here (WCAG 2.4.3). */
-  focusHeading(): void {
-    this.renderRoot.querySelector<HTMLElement>('h2')?.focus();
+  focusHeading(options?: FocusOptions): void {
+    this.renderRoot.querySelector<HTMLElement>('h2')?.focus(options);
   }
 
   // The room is drawn as if it had no picture from now on; the heading is another element then, so a person who was on it is put on the new one (WCAG 2.4.3).
