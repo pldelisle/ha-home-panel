@@ -611,3 +611,171 @@ export async function mountDashKit(panel) {
   );
   return kit;
 }
+
+// ---- the form kit (spec 42, Install 8): `?kit=form`, mountFormKit ----
+// <hp-config-form> with every field kind empty, filled and with a problem, a read-only form, <hp-entity-picker> closed and open, and <hp-reorder-list>. Each form is held by this page the way House settings will
+// hold a draft: a `field-change` sets the value and hands the section back, so what a spec types or moves is what it then reads. `window.kit.events` records what the elements say, in order.
+const FORM_STYLE = `
+#kit .forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-items: start; }
+#kit .formbox { padding: 16px; border-radius: var(--shape-card); background: var(--card); }
+#kit .pickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-items: start; }
+#kit .pickerbox { min-height: 120px; }
+#kit .pickerbox.tall { min-height: 440px; }
+`;
+
+// made-up rooms and things: four rooms of sixteen lamps give 64 lights, so a search that matches them all has more than fifty rows
+const ROOMS = ['Kitchen', 'Living room', 'Office', 'Salle de séjour'];
+const FORM_ENTITIES = [
+  ...ROOMS.flatMap(room =>
+    Array.from({length: 16}, (_, i) => ({
+      id: `light.${room.toLowerCase().replace(/[^a-z]+/g, '_')}_${i + 1}`,
+      name: `Lamp ${i + 1}`,
+      room,
+    })),
+  ),
+  {id: 'sensor.hall_temperature', name: 'Hall temperature', room: ''},
+  {id: 'light.cafe_bar', name: 'Café bar light', room: 'Kitchen'},
+];
+
+const CHOICES = [
+  {value: 'auto', label: 'Auto'},
+  {value: 'day', label: 'Day'},
+  {value: 'night', label: 'Night'},
+];
+const MANY = [...CHOICES, {value: 'a', label: 'Dawn'}, {value: 'b', label: 'Dusk'}];
+
+/** the fields of one form: `state` is empty, filled or problem */
+function formFields(state) {
+  const f = state === 'filled' || state === 'problem';
+  const bad = state === 'problem';
+  const field = (kind, key, label, value, extra = {}) => ({
+    path: ['kit', key],
+    kind,
+    label,
+    help: `Help for ${label.toLowerCase()}.`,
+    value,
+    problems: bad ? [`${label} is not right.`] : [],
+    ...extra,
+  });
+  return [
+    field('text', 'text', 'Name', f ? 'Garden' : ''),
+    field('number', 'number', 'Idle time', f ? 90 : null, {unit: 'seconds', min: 0, max: 600, step: 1}),
+    field('yesno', 'yesno', 'Show the clock', f),
+    field('choice', 'choice', 'Look', f ? 'day' : '', {options: CHOICES}),
+    field('choice', 'many', 'Time of day', f ? 'b' : '', {options: MANY}),
+    field('time', 'time', 'Wake up', f ? '06:30' : ''),
+    field('url', 'url', 'Web address', f ? 'https://example.com/feed' : ''),
+    field('color', 'color', 'Accent', f ? '#3a7bd5' : ''),
+    field('entity', 'entity', 'Light', f ? 'light.office_3' : '', {domains: ['light']}),
+    field(
+      'entities',
+      'entities',
+      'Lights to dim',
+      f ? ['light.office_3', 'light.kitchen_1', 'light.living_room_2'] : [],
+      {
+        domains: ['light'],
+      },
+    ),
+  ];
+}
+
+const keyOf = path => (Array.isArray(path) ? path.join('.') : path);
+
+function formBox(id, title, state, readonly = false) {
+  const box = document.createElement('div');
+  box.className = 'formbox';
+  const h = document.createElement('h3');
+  h.textContent = title;
+  h.style.cssText = 'margin: 0 0 12px; font-size: 13px; color: var(--fg2)';
+  const form = document.createElement('hp-config-form');
+  form.id = id;
+  form.readonly = readonly;
+  form.entityOptions = ({domains}) => FORM_ENTITIES.filter(o => domains.includes(o.id.split('.')[0]));
+  let section = {id: 'kit', label: title, fields: formFields(state)};
+  form.section = section;
+  form.addEventListener('field-change', e => {
+    window.kit.events.push({type: 'field-change', id, path: e.detail.path, value: e.detail.value});
+    const key = keyOf(e.detail.path);
+    section = {
+      ...section,
+      fields: section.fields.map(f => (keyOf(f.path) === key ? {...f, value: e.detail.value} : f)),
+    };
+    form.section = section;
+  });
+  box.append(h, form);
+  return box;
+}
+
+/** Draws the form kit over `panel`'s frame and returns its element. */
+export async function mountFormKit(panel) {
+  await panel.updateComplete;
+  for (const tag of ['hp-config-form', 'hp-field', 'hp-entity-picker', 'hp-reorder-list'])
+    await customElements.whenDefined(tag);
+  const app = panel.shadowRoot.querySelector('.app');
+  const kit = document.createElement('div');
+  kit.id = 'kit';
+  const style = document.createElement('style');
+  style.textContent = STYLE + FORM_STYLE;
+  kit.append(style);
+  window.kit = {events: []};
+
+  const forms = section(kit, 'forms', 'Form');
+  forms.classList.add('forms');
+  forms.append(
+    formBox('form-empty', 'Empty', 'empty'),
+    formBox('form-filled', 'Filled', 'filled'),
+    formBox('form-problem', 'With a problem', 'problem'),
+    formBox('form-readonly', 'Read-only', 'filled', true),
+  );
+
+  // the picker closed (for the keys) and open (drawn open, with more than fifty matches); a pick or a clear is what the owner holds
+  const pickers = section(kit, 'pickers', 'Entity picker');
+  pickers.classList.add('pickers');
+  const pick = (id, value, open, tall) => {
+    const box = document.createElement('div');
+    box.className = tall ? 'pickerbox tall' : 'pickerbox';
+    const el = document.createElement('hp-entity-picker');
+    el.id = id;
+    Object.assign(el, {options: FORM_ENTITIES, value, label: 'Light', help: 'The light to dim.', open});
+    el.addEventListener('change', e => {
+      window.kit.events.push({type: 'pick', id, value: e.detail.value});
+      el.value = e.detail.value;
+    });
+    box.append(el);
+    return box;
+  };
+  pickers.append(pick('picker', '', false, false), pick('picker-open', 'light.office_3', true, true));
+
+  // the list, held by this page: the order it is told
+  const lists = section(kit, 'list', 'Reorderable list');
+  const list = document.createElement('hp-reorder-list');
+  list.id = 'scenes';
+  list.label = 'Scenes';
+  let items = ['Morning', 'Movie night', 'Dinner', 'Good night'].map(label => ({
+    key: label.toLowerCase().replace(/ /g, '-'),
+    label,
+  }));
+  list.items = items;
+  list.style.width = '340px';
+  list.addEventListener('move', e => {
+    window.kit.events.push({type: 'move', id: 'scenes', key: e.detail.key, from: e.detail.from, to: e.detail.to});
+    const next = [...items];
+    next.splice(e.detail.to, 0, ...next.splice(e.detail.from, 1));
+    list.items = items = next;
+  });
+  list.addEventListener('remove', e => {
+    window.kit.events.push({type: 'remove', id: 'scenes', key: e.detail.key});
+    list.items = items = items.filter(i => i.key !== e.detail.key);
+  });
+  list.addEventListener('add', () => {
+    window.kit.events.push({type: 'add', id: 'scenes'});
+    list.items = items = [...items, {key: `scene-${items.length + 1}`, label: `Scene ${items.length + 1}`}];
+  });
+  lists.append(list);
+
+  app.append(kit);
+  await Promise.all(
+    [...kit.querySelectorAll('hp-config-form, hp-entity-picker, hp-reorder-list')].map(e => e.updateComplete),
+  );
+  return kit;
+}

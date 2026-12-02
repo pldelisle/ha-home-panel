@@ -1,0 +1,127 @@
+/*
+ * <hp-entity-picker>'s own rules: the host is a block its owner sizes from outside; the label, the text box on the kit's well, the clear button, the list under the box (absolutely placed, so it
+ * overlays what follows and takes no room when it opens) and the help and problem lines. The list's rows are 48 px tall (the touch target), the active one on the control's own wash.
+ */
+:host {
+  display: block;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+label {
+  font-weight: 600;
+  font-size: calc(13px * var(--tx));
+}
+.combo {
+  position: relative;
+}
+.box {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 44px 0 14px;
+  font: inherit;
+  font-size: calc(15px * var(--tx));
+  color: var(--fg);
+  background: var(--card2);
+  border: 1px solid var(--line);
+  border-radius: var(--shape-control);
+}
+.box::placeholder {
+  color: var(--fg2);
+}
+.box:disabled {
+  opacity: 0.6;
+}
+.box:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: 0;
+}
+.box[aria-invalid='true'] {
+  border-color: var(--crit);
+}
+.erase {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg2);
+  cursor: pointer;
+}
+.erase:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: calc(var(--focus-offset) * -1);
+  border-radius: var(--shape-control);
+}
+.popup {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  max-height: 320px;
+  overflow: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--shape-menu);
+  box-shadow: var(--elevation-popup);
+}
+ul {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+li {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 48px;
+  padding: 6px 12px;
+  border-radius: var(--shape-control-sm);
+  cursor: pointer;
+}
+li b {
+  font-weight: 600;
+  font-size: calc(14px * var(--tx));
+  overflow-wrap: anywhere;
+}
+li small {
+  font-size: calc(12px * var(--tx));
+  color: var(--fg2);
+  overflow-wrap: anywhere;
+}
+li[aria-selected='true'] {
+  background: var(--control-well);
+  outline: 2px solid var(--focus-color);
+  outline-offset: -2px;
+}
+li[data-chosen] b::after {
+  content: ' ✓';
+}
+.rest {
+  margin: 0;
+  padding: 8px 14px 12px;
+  font-size: calc(12px * var(--tx));
+  color: var(--fg2);
+}
+.help,
+.problem {
+  margin: 0;
+  font-size: calc(12px * var(--tx));
+}
+.help {
+  color: var(--fg2);
+}
+.problem {
+  color: var(--crit);
+}
+.problem span {
+  display: block;
+}

@@ -1,0 +1,14 @@
+/*
+ * <hp-config-form>'s own rules: the host is a block; the fields stack 20 px apart, the way a settings page reads, and a custom field's slot takes the owner's element at the field's place.
+ */
+:host {
+  display: block;
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.custom {
+  display: block;
+}

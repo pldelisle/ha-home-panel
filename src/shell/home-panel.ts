@@ -129,6 +129,8 @@ import '../ui/group-tile.ts'; // defines <hp-group-tile>
 import '../ui/header-bar.ts'; // defines <hp-header-bar>
 import '../ui/hero-card.ts'; // defines <hp-hero-card>
 import '../ui/row-card.ts'; // defines <hp-row-card>
+// the settings form's elements (spec 42, Install 8): no pane draws them yet; the kit page of the test harness does (it loads only the built panel, so the shell defines them)
+import '../ui/config-form.ts'; // defines <hp-config-form>, and <hp-field>, <hp-entity-picker>, <hp-reorder-list> it draws with
 import {focusTo, stopAt} from '../ui/tabs-keys.ts';
 import {expiry, nextToast, type ToastAction, type ToastState} from '../ui/toast-schedule.ts';
 
