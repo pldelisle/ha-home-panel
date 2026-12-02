@@ -255,6 +255,19 @@ test.describe('the dock on the side, icons only', () => {
       expect(await keys(house)).toEqual(before);
     });
 
+    test('the library covers the column, as a sheet does, and the edit bar’s Add opens it', async ({house}) => {
+      tabletOnly();
+      await edit(house);
+      const p = await box(house, '#rail');
+      const top = [(p.left + p.right) / 2, p.top + 30] as const;
+      expect((await topAt(house, ...top)).inDock).toBe(true);
+      await house.root().getByRole('toolbar', {name: 'Edit this page'}).getByRole('button', {name: 'Add'}).click();
+      await expect(
+        house.root().locator('hp-library-sheet').getByRole('dialog', {name: 'Add to this page'}),
+      ).toBeVisible();
+      expect((await topAt(house, ...top)).inDock).toBe(false);
+    });
+
     test('the edit bar stays at the bottom of the screen, centred in the room the dock leaves', async ({house}) => {
       tabletOnly();
       await edit(house);
