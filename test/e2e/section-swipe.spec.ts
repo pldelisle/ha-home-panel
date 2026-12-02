@@ -41,6 +41,13 @@ const swipe = async (house: House, key: string, dx: number, dy = 0) => {
     await drag(house, box.x + box.width / 2 + (dx < 0 ? 40 : -40), box.y + box.height / 2, dx, dy);
     return;
   }
+  // a dashboard's ground is its bar, in the empty space between its name and its buttons (the cards under it are tiles and charts, which a swipe does not start on)
+  const bar = house.root().locator(`#pane-${key} hp-header-bar`).first();
+  if (await bar.count()) {
+    const box = (await bar.boundingBox())!;
+    await drag(house, box.x + box.width / 2 + (dx < 0 ? 40 : -40), box.y + 28, dx, dy);
+    return;
+  }
   const box = (await house.root().locator(`#pane-${key}`).boundingBox())!;
   await drag(house, dx < 0 ? box.x + box.width - 2 : box.x + 8, 420, dx, dy);
 };

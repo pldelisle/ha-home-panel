@@ -1,6 +1,6 @@
-// hasClimate: whether a house has something for the Climate tab, the descriptor's `available`: a thermostat in the config, or a heat pump Home Assistant knows.
+// hasClimate: whether a house has something for the Climate tab, the descriptor's `available`: a thermostat in the config, or a heat pump Home Assistant knows. climateOf: null before Home Assistant has answered.
 import {describe, expect, test} from 'vitest';
-import {hasClimate} from '../../../../src/features/climate/inputs.ts';
+import {climateOf, hasClimate} from '../../../../src/features/climate/inputs.ts';
 import {entity} from '../../fake-hass.ts';
 
 const states = (...ids: string[]) => Object.fromEntries(ids.map(id => [id, entity(id, 'heat')]));
@@ -19,5 +19,11 @@ describe('hasClimate', () => {
   test('a heat pump Home Assistant does not know, and one the house does not name, are not', () => {
     expect(hasClimate({}, config(0, 'climate.pump'))).toBe(false);
     expect(hasClimate(states('climate.pump'), config(0, null))).toBe(false);
+  });
+});
+
+describe('climateOf', () => {
+  test('is null before Home Assistant has answered', () => {
+    expect(climateOf({hass: null, config: {}} as unknown as Parameters<typeof climateOf>[0])).toBeNull();
   });
 });

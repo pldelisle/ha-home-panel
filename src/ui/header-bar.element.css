@@ -1,8 +1,8 @@
 /*
  * <hp-header-bar>'s look (spec 44, ADR 0047, docs/design.md "Dashboards"): a full-row bar on the glass recipe (`class="hp-glass"` on `.bar`, ADR 0042). Its radius is the Liquid Glass header bar's, `--glass-radius-bar`
  * (22 px, the bar of Home's header that this one stands in for), and under glass off and Material the design's own card radius, `--shape-card`.
- * From the left: the badge (an icon in a rounded square tinted with the page's colour), the name and its sub-line, the chips (the page's own, then what it slots with them), and the end slot. The grid areas are
- * `badge who chips end`; the chips take the room the name leaves and wrap inside it.
+ * From the left: the badge (an icon in a rounded square tinted with the page's colour), the name and its sub-line, the chips (the page's own, then what it slots with them), the range choice and the end slot. The grid areas are
+ * `badge who chips range end`; the chips take the room the name leaves and wrap inside it.
  *
  * It is an inline-size container and gives way by the width it is given: under 560 px (a phone, or a narrow column) the chips wrap under the name on a row of their own,
  * under 420 px the sub-line goes. Its height is its content's, so its sizes are the panel's type scale (`--tx`) and not `cqmin`.
@@ -88,6 +88,22 @@ h1 {
 .end[hidden] {
   display: none;
 }
+/* the page's range choice, between the chips and the end */
+.range {
+  grid-area: range;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.range[hidden] {
+  display: none;
+}
+/* a bar with a range choice (`ranged`) has a column for it; one without keeps the bar it had, with no empty column or row and its gap */
+.bar.ranged {
+  /* the name keeps a width of its own before the chips, the range and the end take what they ask: they wrap or go under it, and the heading is never left an ellipsis */
+  grid-template-columns: auto minmax(8rem, 1fr) auto auto auto;
+  grid-template-areas: 'badge who chips range end';
+}
 
 /* ---- container queries: the chips wrap under the name, then the sub-line goes ---- */
 @container (width < 560px) {
@@ -97,8 +113,22 @@ h1 {
       'badge who end'
       'chips chips chips';
   }
+  .bar.ranged {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'badge who end'
+      'chips chips chips'
+      'range range range';
+  }
   .chipbox {
     justify-content: flex-start;
+  }
+  /* the range tabs take the bar's full width on a row of their own */
+  .range {
+    display: block;
+  }
+  .range[hidden] {
+    display: none;
   }
   .badge {
     width: 44px;

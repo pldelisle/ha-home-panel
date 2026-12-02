@@ -105,8 +105,8 @@ for (const design of ['apple', 'material'] as const) {
     }) => {
       await house.tab('home');
       const home = (await grid(house).boundingBox())!;
-      await house.tab('climate');
-      const pane = house.root().locator('#pane-climate');
+      await house.tab('car');
+      const pane = house.root().locator('#pane-car');
       const climate = (await pane.boundingBox())!;
       const head = (await house.root().locator('header.head').boundingBox())!;
       expect(home.width).toBeGreaterThan(climate.width);
@@ -118,9 +118,9 @@ for (const design of ['apple', 'material'] as const) {
     });
 
     test('are centred in the column the panes have', async ({house}) => {
-      await house.tab('climate');
+      await house.tab('car');
       const column = (await house.root().locator('.panes').boundingBox())!;
-      const climate = (await house.root().locator('#pane-climate').boundingBox())!;
+      const climate = (await house.root().locator('#pane-car').boundingBox())!;
       expect(climate.x - column.x).toBeCloseTo(column.x + column.width - (climate.x + climate.width), 0);
       expect(climate.width).toBeLessThan(column.width);
     });

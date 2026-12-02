@@ -111,6 +111,13 @@ describe.each([
       'climate.tile.setpointOf',
       'climate.targetIs',
       'climate.targetOff',
+      // the page's bar, its card that sets every room and its history (spec 44, Dashboards 4)
+      'climate.setEveryRoom',
+      'climate.history',
+      'climate.history.hint',
+      'climate.chip.inside',
+      'climate.chip.outside',
+      'climate.chip.heating',
     ],
   ],
   ['car', 'car.', ['src/features/car/', 'src/providers/'], []],

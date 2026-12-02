@@ -1,4 +1,4 @@
-// The libraries are lazy chunks: the Home tab fetches none (only the tiles' object set), the first tab that draws a chart fetches ApexCharts once, and
+// The libraries are lazy chunks: the Home tab fetches none (only the tiles' object set), the first tab or sheet that draws a chart fetches ApexCharts once, and
 // the Automations tab fetches Mermaid. `house.chunkRequests` lists what the panel asked for under chunks/ and
 // `house.chunks` what arrived, with its text, so a library is told by what is inside the chunk, not by a file name
 // (names carry a content hash).
@@ -20,6 +20,16 @@ const libraries = (house: House) => house.chunkRequests.filter(u => !OBJECTS.tes
 
 // the library's own <style id="apexcharts-css"> is in the shadow root, the panel's old #apexcss is not, and a tooltip that
 // has not been asked for is hidden (opacity 0 comes from the library's stylesheet only)
+// the Climate tab draws curves of its own (no library): a sheet with a chart is the first thing that asks for ApexCharts, and the history card opens one
+const openClimateHistory = async (house: House) => {
+  await house.root().locator('hp-climate-item[data-key="climate:history"] hp-chart-card button.tap').click();
+  await expect(house.root().locator('#pane-climate hp-climate-pane hp-sheet')).toHaveAttribute('open', '');
+};
+const closeClimateSheet = async (house: House) => {
+  await house.root().locator('#pane-climate hp-climate-pane hp-sheet .close').click();
+  await expect(house.root().locator('#pane-climate hp-climate-pane hp-sheet')).toHaveCount(0);
+};
+
 async function expectLibraryStyles(house: House) {
   await expect(house.root().locator('style#apexcharts-css').first()).toBeAttached();
   expect(await house.root().locator('style#apexcharts-css').count(), 'style elements from the library').toBeGreaterThan(
@@ -34,20 +44,26 @@ async function expectLibraryStyles(house: House) {
 test.describe('lazy chunks', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
-  // Climate is the first tab that draws a chart as it opens (Energy opens on Now, the live flow alone)
-  test('the charts library is fetched when the Climate tab opens, not on Home', async ({house}) => {
+  // Climate's page draws its curves itself; the first chart of the library is a sheet's (Energy opens on Now, the live flow alone)
+  test('the charts library is fetched when a Climate sheet with a chart opens, not on Home or with the page', async ({
+    house,
+  }) => {
     // four minutes pass on Home (the idle screen comes at five): a timer that fetched the library later would fire
     await house.clock.runFor(4 * 60_000);
     expect(libraries(house), 'chunks asked for on the Home tab').toEqual([]);
 
     await house.tab('climate');
-    await expect.poll(() => house.chunksWith(APEX), 'chunks holding ApexCharts on the Climate tab').toHaveLength(1);
+    await expect(house.root().locator('hp-climate-item[data-key="climate:house"] hp-chart-card')).toBeVisible();
+    expect(libraries(house), 'the page has curves of its own, drawn by no library').toEqual([]);
+    await openClimateHistory(house);
+    await expect.poll(() => house.chunksWith(APEX), 'chunks holding ApexCharts on the history sheet').toHaveLength(1);
     const [apex] = house.chunksWith(APEX);
     // the chart is drawn, and styled by the stylesheet ApexCharts writes into the shadow root itself: the panel adds none
     await expect(house.root().locator('#pane-climate .apexcharts-canvas').first()).toBeVisible();
     await expectLibraryStyles(house);
 
     // the second tab with charts reuses it: no further request for the library
+    await closeClimateSheet(house);
     await house.tab('weather');
     await expect(house.root().locator('hp-weather-detail hp-chart .apexcharts-canvas').first()).toBeVisible();
     await expect.poll(() => house.chunksWith(APEX)).toEqual([apex]);
@@ -56,12 +72,15 @@ test.describe('lazy chunks', () => {
 
   test('the charts are styled by the library after the panel is rebuilt', async ({house}) => {
     await house.tab('climate');
+    await openClimateHistory(house);
     await expect(house.root().locator('#pane-climate .apexcharts-canvas').first()).toBeVisible();
     await expectLibraryStyles(house);
+    await closeClimateSheet(house);
     // a profile in French makes Home Assistant hand the panel a new hass; the panel redraws itself, shadow root included
     await house.setLanguage('fr');
     await expect(house.root().locator('#app')).toHaveAttribute('lang', 'fr-CA');
     await house.tab('climate');
+    await openClimateHistory(house);
     await expect(house.root().locator('#pane-climate .apexcharts-canvas').first()).toBeVisible();
     await expectLibraryStyles(house);
   });
@@ -78,8 +97,10 @@ test.describe('lazy chunks', () => {
   test('when the chunk cannot be fetched the panel says so, and nothing else breaks', async ({house}) => {
     await house.page.route(CHUNK_URL, r => r.abort());
     await house.tab('climate');
+    await openClimateHistory(house);
     await expect(house.root().locator('#toast')).toContainText('Charts library failed to load');
     expect(house.chunksWith(APEX)).toEqual([]);
+    await closeClimateSheet(house);
     await house.tab('home');
   });
 

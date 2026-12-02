@@ -27,7 +27,11 @@ export abstract class RegistryPane extends ArrangedPane {
 
   /** The grid's children: each item as its kind draws it, a unit as one wide block of its items. */
   protected renderItems(env: FeatureEnv) {
-    const ctx = Object.assign(this.context, {compact: this.compact, active: this.active});
+    const ctx = Object.assign(this.context, {
+      compact: this.compact,
+      active: this.active,
+      pictures: this.systemData.parsed.pictures,
+    });
     const {units} = this.layoutOf(env, this.layoutClass);
     const draw = (key: string) => itemKind(key, env)!.template(key, 's', env, ctx);
     return repeat(

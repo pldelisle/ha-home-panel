@@ -35,6 +35,8 @@ export interface CurveLayout {
   area: string;
   /** The second series' line, if one was given and has a span. */
   second: string;
+  /** The `under` series' line and its area closed down to the floor, if one was given and has a span: empty strings otherwise. */
+  under: {line: string; area: string};
   /** The x of each dotted hour mark, left to right. */
   marks: number[];
   labels: CurveLabel[];
@@ -49,7 +51,14 @@ export interface CurveOptions {
   utcOffsetMinutes?: number;
   /** The most dotted marks to draw; the step between them grows by a whole number of hours until they fit. */
   maxMarks?: number;
+  /**
+   * A series on a scale of its own, from nothing to its highest reading, drawn low in the box under the curves (the heating power under a temperature). It follows the time span of the first two series; the readings outside it are not drawn.
+   */
+  under?: readonly CurvePoint[];
 }
+
+/** The share of the box's height that the `under` series' highest reading reaches. */
+export const UNDER_SHARE = 0.38;
 
 const HOUR = 3_600_000;
 // the steps between marks, in hours: each divides a day, so a mark is at the same hours every day
@@ -101,6 +110,10 @@ export function markStep(span: number, max: number): number {
 
 const round = (n: number): number => Math.round(n * 10) / 10;
 
+/** The points that are right of the one before: two readings a few seconds apart land on one x of a box, and a spline has no slope across no width. */
+const rightward = (points: readonly SplinePoint[]): SplinePoint[] =>
+  points.filter((p, i) => i === 0 || p[0] > points[i - 1][0]);
+
 /** The layout of `points` (and a `second` series on the same scale) in `box`. */
 export function curveLayout(
   points: readonly CurvePoint[],
@@ -110,7 +123,15 @@ export function curveLayout(
 ): CurveLayout {
   const main = cleanPoints(points);
   const other = cleanPoints(second ?? []);
-  const empty: CurveLayout = {line: '', area: '', second: '', marks: [], labels: [], empty: true};
+  const empty: CurveLayout = {
+    line: '',
+    area: '',
+    second: '',
+    under: {line: '', area: ''},
+    marks: [],
+    labels: [],
+    empty: true,
+  };
   if (main.length < 2) return empty;
   // one scale for both series: they are read against each other (inside and outside, a reading and its setpoint)
   const all = [...main, ...other];
@@ -125,10 +146,18 @@ export function curveLayout(
   const x = (t: number) => round(((t - t0) / (t1 - t0 || 1)) * box.width);
   const y = (v: number) => round(hi === lo ? box.height / 2 : floor - ((v - lo) / range) * (floor - top));
   const at = (p: CurvePoint): SplinePoint => [x(p.t), y(p.v)];
-  const spline = main.map(at);
+  const spline = rightward(main.map(at));
   const line = monotonePath(spline);
   const area = `${line}L${spline[spline.length - 1][0]},${box.height}L${spline[0][0]},${box.height}Z`;
   const step = markStep(t1 - t0, options.maxMarks ?? 12);
+  // the series of its own: nothing at the floor, its highest reading `UNDER_SHARE` of the way up, in the span of the others
+  const below = cleanPoints(options.under ?? []).filter(p => p.t >= t0 && p.t <= t1);
+  const peak = Math.max(0, ...below.map(p => p.v));
+  const floorY = box.height;
+  const underPoints = rightward(
+    peak > 0 ? below.map((p): SplinePoint => [x(p.t), round(floorY - (p.v / peak) * box.height * UNDER_SHARE)]) : [],
+  );
+  const underLine = underPoints.length > 1 ? monotonePath(underPoints) : '';
   const labels = pickLabels(main, options.maxLabels ?? 5).map((p): CurveLabel => {
     const px = x(p.t);
     const frac = px / box.width;
@@ -137,7 +166,13 @@ export function curveLayout(
   return {
     line,
     area,
-    second: other.length > 1 ? monotonePath(other.map(at)) : '',
+    second: other.length > 1 ? monotonePath(rightward(other.map(at))) : '',
+    under: underLine
+      ? {
+          line: underLine,
+          area: `${underLine}L${underPoints[underPoints.length - 1][0]},${floorY}L${underPoints[0][0]},${floorY}Z`,
+        }
+      : {line: '', area: ''},
     marks: hourMarks(t0, t1, step, options.utcOffsetMinutes).map(x),
     labels,
     empty: false,

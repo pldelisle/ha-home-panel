@@ -257,12 +257,19 @@ for (const lang of ['en', 'fr'] as const) {
       await scanTab(house, 'devices');
     });
 
+    // the Climate sheets are over the dashboard on every shape: a thermostat's tile opens the detail, the history card the history
     test('the Climate detail sheet has no serious or critical finding', async ({house}) => {
-      phoneOnly(); // on a tablet the detail is the Climate tab, which every shown tab covers
-      await house.tab('home');
-      await house.root().locator('#hhome [data-opens="climate.detail"]').click();
+      await house.tab('climate');
+      await house.root().locator('hp-climate-item[data-key="thermostat:bedroom"] hp-device-tile button.tap').click();
       await expect(house.root().locator('hp-climate-pane hp-climate-detail')).toBeVisible();
       await scanDialog(house, 'climate.detail', 'hp-climate-pane hp-sheet .sheet');
+    });
+
+    test('the Climate history sheet has no serious or critical finding', async ({house}) => {
+      await house.tab('climate');
+      await house.root().locator('hp-climate-item[data-key="climate:history"] hp-chart-card button.tap').click();
+      await expect(house.root().locator('hp-climate-pane hp-chart .apexcharts-canvas').first()).toBeVisible();
+      await scanDialog(house, 'climate.history', 'hp-climate-pane hp-sheet .sheet');
     });
 
     test('the Air detail sheet has no serious or critical finding', async ({house}) => {

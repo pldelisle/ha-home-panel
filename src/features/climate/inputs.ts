@@ -4,7 +4,9 @@
 // Must not: word anything a person reads, read the clock, or touch the DOM or `hass`.
 import type {ResolvedConfig} from '../../core/config.ts';
 import type {HassEntities, Registries} from '../../core/hass.ts';
+import {registriesOf} from '../../core/registry.ts';
 import {numberAttributeOf, numberOf} from '../../core/states.ts';
+import type {PanelStore} from '../../core/store.ts';
 import {heatPump, type HeatPumpInputs} from '../../providers/heat-pump.ts';
 import {powerNow, type RoomPower} from '../../providers/power.ts';
 
@@ -43,4 +45,20 @@ export function hasClimate(
   {entities, rooms}: Pick<ResolvedConfig, 'entities' | 'rooms'>,
 ): boolean {
   return rooms.length > 0 || (!!entities.hp && states[entities.hp] !== undefined);
+}
+
+// the inputs last read for a hass: the page's items each ask whether the house has them, and every item of the page would read the house again for the same hass (Home Assistant hands over a new one for each change)
+const memo = new WeakMap<object, {config: object; inputs: ClimateInputs}>();
+
+/**
+ * The house's Climate inputs as the store has them now, or null before Home Assistant has answered: `readClimate` over the store's hass, kept for as long as the hass and the config are the same
+ * objects, so a page of a dozen items that each ask "does the house have this" reads the house once for each change.
+ */
+export function climateOf({hass, config}: Pick<PanelStore, 'hass' | 'config'>): ClimateInputs | null {
+  if (!hass) return null;
+  const hit = memo.get(hass);
+  if (hit && hit.config === config) return hit.inputs;
+  const inputs = readClimate(hass.states, registriesOf(hass), config);
+  memo.set(hass, {config, inputs});
+  return inputs;
 }
