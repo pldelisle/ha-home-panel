@@ -1,6 +1,6 @@
-// The Security tab (spec 17): <hp-security-pane> on the tablet, its cameras' card and its doors-and-motion card, what a tap opens (the
-// camera's sheet and a sensor's history), and what the pane costs. The test house has a door and a motion sensor and no camera: each test that
-// needs one adds it the way Home Assistant adds any entity. The camera's picture is a Home Assistant proxy URL the harness never
+// The Security tab (spec 17, spec 44 Dashboards 11): the camera cards and the door and motion tiles of the dashboard, what a tap opens (the
+// camera's sheet and a sensor's history), and what the page costs. The page itself (the bar, the order, the other tiles) is in security-dashboard.spec.ts.
+// The test house has a door and a motion sensor and no camera: each test that needs one adds it the way Home Assistant adds any entity. The camera's picture is a Home Assistant proxy URL the harness never
 // serves, so a tile with one shows a broken image, as the legacy panel's did; the tests read its `src`, not its pixels.
 import AxeBuilder from '@axe-core/playwright';
 import type {Locator} from '@playwright/test';
@@ -13,11 +13,17 @@ test.beforeEach(() => tabletOnly());
 const PORCH = 'camera.porch';
 const PICTURE = '/api/camera_proxy/camera.porch?token=x';
 
-const pane = (house: House) => house.root().locator('#pane-cams hp-security-pane');
-const cameras = (house: House) => pane(house).locator('hp-camera-card');
-const sensors = (house: House) => pane(house).locator('hp-sensor-card');
+const GRID = '#pane-cams hp-dashboard-pane #hdash-cams';
+const cameras = (house: House) => house.root().locator(`${GRID} > [data-key^="camera:"] hp-camera-card`);
+const item = (house: House, key: string) => house.root().locator(`${GRID} > [data-key="${key}"]`);
 // the sensors are device tiles (spec 30 A12): a tile's own words are in its shadow root, which a locator reaches through
-const tiles = (house: House) => sensors(house).locator('hp-device-tile');
+const DOOR = 'door:binary_sensor.front_door';
+const MOTION_KEY = 'motion:binary_sensor.hall_motion';
+const tiles = (house: House) =>
+  house
+    .root()
+    .locator(`${GRID} > [data-key="${DOOR}"], ${GRID} > [data-key="${MOTION_KEY}"]`)
+    .locator('hp-device-tile');
 
 const addPorch = (house: House) =>
   house.setState(PORCH, {
@@ -30,20 +36,15 @@ const stampOf = async (house: House) => {
   return Number(/[?&]t=(\d+)$/.exec(src ?? '')?.[1]);
 };
 
-test('the tab shows the house cameras and sensors, doors first, under the summary line', async ({house}) => {
+test('a camera card names the camera and says what it does, under the tiles', async ({house}) => {
   await addPorch(house);
   await house.tab('cams');
-  await expect(pane(house).locator('[slot="sub"]')).toHaveText('1 camera · all doors closed · motion now');
-  await expect(cameras(house).locator('.lbl')).toHaveText('Cameras');
-  await expect(cameras(house).locator('.right')).toHaveText('1 camera');
   await expect(cameras(house).locator('.camlbl b')).toHaveText(['Porch']);
   await expect(cameras(house).locator('.camlbl small')).toHaveText(['Idle']);
-  await expect(sensors(house).locator('.lbl')).toHaveText('Doors & motion');
-  await expect(sensors(house).locator('.right')).toHaveText('Door closed');
   await expect(tiles(house).locator('.name')).toHaveText(['Front door', 'Hall motion']);
   await expect(tiles(house).locator('.state .now')).toHaveText(['Closed', 'Motion now']);
   await expect(tiles(house).locator('.kind')).toHaveText(['Door · 1 h ago', 'Motion']);
-  await expect(sensors(house).locator('hp-device-tile[tone="security"]')).toHaveCount(1);
+  await expect(tiles(house).and(house.root().locator('hp-device-tile[tone="security"]'))).toHaveCount(1);
 });
 
 // "Motion now" is a status, not a link: the text colour with a dot, never the blue that says "tap me"
@@ -60,18 +61,6 @@ const looksOf = (text: Locator) =>
     return {fontFamily, fontSize, fontWeight, letterSpacing};
   });
 
-test('a house without a camera shows the empty state and its link to the integration', async ({house}) => {
-  await house.tab('cams');
-  await expect(cameras(house).locator('.camempty b')).toHaveText('No cameras yet');
-  const link = cameras(house).getByRole('link', {name: 'Add UniFi Protect'});
-  await expect(link).toHaveAttribute('href', '/config/integrations/dashboard/add?domain=unifiprotect');
-  await expect(link).toHaveAttribute('target', '_top');
-  // a bordered button the size of a finger, not text in a well
-  await expect(link).not.toHaveCSS('border-top-width', '0px');
-  await expect(link).not.toHaveCSS('border-top-style', 'none');
-  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-});
-
 // a door is a device tile whose wash is the open one or the closed one, and whose large word is Open or Closed: the colour never says it alone
 test('a closed door takes the closed wash, an open one the open wash, each with its word', async ({house}) => {
   await house.tab('cams');
@@ -85,7 +74,7 @@ test('a closed door takes the closed wash, an open one the open wash, each with 
   // the diagonal is the recipe's, painted from the host's data-hp-wash (the tile draws no element for it)
   await expect(door).toHaveAttribute('data-hp-wash', 'diagonal');
   await house.setState('binary_sensor.front_door', {state: 'on'});
-  await expect(sensors(house).locator('.right b.warn')).toHaveText('1 door open');
+  await expect(house.root().locator('#pane-cams hp-header-bar .chiprow .chip').first()).toHaveText('1 door open');
   await expect(door.locator('.state .now')).toHaveText('Open');
   await expect(door).toHaveAttribute('tone', 'warn');
   await expect(door).toHaveAttribute('active', '');
@@ -99,30 +88,23 @@ test('a closed door takes the closed wash, an open one the open wash, each with 
   await expect(door.locator('.wash')).toHaveCount(0);
 });
 
-// one blur per stack (glass.css): the sensors' card is the glass recipe's and blurs, and the tiles inside it tint and do not blur again
-test("the sensors' card blurs once, and the tiles inside it do not blur again", async ({house}) => {
-  await house.tab('cams');
-  await expect(sensors(house).locator('.sencard')).toHaveClass(/hp-glass/);
-  await expect(sensors(house).locator('.sencard')).not.toHaveCSS('backdrop-filter', 'none');
-  await expect(tiles(house).first().locator('.dt')).toHaveCSS('backdrop-filter', 'none');
-});
-
 test('a sensor tile is a button named by its name and its word, and a tile of the pane is a use of the kit tile', async ({
   house,
 }) => {
   await house.tab('cams');
   await expect(tiles(house)).toHaveCount(2);
   await expect(doorChip(house)).toHaveAccessibleName('Front door, Closed');
-  await expect(sensors(house).getByRole('button', {name: 'Hall motion, Motion now'})).toBeVisible();
+  await expect(item(house, MOTION_KEY).getByRole('button', {name: 'Hall motion, Motion now'})).toBeVisible();
   // the tile draws the door; the motion sensor has no drawing and wears the walker on its badge
-  await expect(tiles(house).first().locator('svg.obj')).toBeVisible();
+  await expect(tiles(house).first().locator('svg.obj')).toHaveCount(1);
   await expect(tiles(house).last().locator('svg.obj')).toHaveCount(0);
 });
 
 const cameraSheet = (house: House) => house.root().locator('hp-camera-sheet');
 const history = (house: House) => house.root().locator('hp-sensor-history');
 const porchTile = (house: House) => cameras(house).getByRole('button', {name: /^Porch/});
-const doorChip = (house: House) => sensors(house).getByRole('button', {name: /^Front door/});
+const motionChip = (house: House) => item(house, MOTION_KEY).getByRole('button', {name: /^Hall motion/});
+const doorChip = (house: House) => item(house, DOOR).getByRole('button', {name: /^Front door/});
 
 // Home Assistant's player is not in the harness, so the sheet shows the proxy image, whose token is the camera's own attribute
 test('a tap on a camera opens its sheet with its name, its state and the live image, and Escape gives the focus back', async ({
@@ -219,15 +201,13 @@ test.describe('a sensor history', () => {
     house,
   }) => {
     await house.tab('cams');
-    await sensors(house)
-      .getByRole('button', {name: /^Hall motion/})
-      .click();
+    await motionChip(house).click();
     await expect(history(house).locator('hp-sheet > [slot="sub"]')).toHaveText('Motion');
     await expect(history(house).locator('.sevents li span').first()).toHaveText('Motion for 1 h 5 min');
     await expect(history(house).locator('.tiles .k').first()).toHaveText('Motion events');
     await house.page.keyboard.press('Escape');
     await expect(history(house)).toHaveCount(0);
-    await expect(sensors(house).getByRole('button', {name: /^Hall motion/})).toBeFocused();
+    await expect(motionChip(house)).toBeFocused();
   });
 
   // the Home card's rows ask the sheet host for the same sheet, which shows over the Home tab
@@ -245,9 +225,7 @@ test.describe('a sensor history', () => {
     await history(house).getByRole('tab', {name: 'Week'}).click();
     await expect(history(house).locator('.saxis span')).toHaveCount(8);
     await house.page.keyboard.press('Escape');
-    await sensors(house)
-      .getByRole('button', {name: /^Hall motion/})
-      .click();
+    await motionChip(house).click();
     await expect(history(house).locator('[role="tab"][aria-selected="true"]')).toHaveText('Week');
   });
 
@@ -320,7 +298,7 @@ test('a thermostat change draws nothing in the pane or its cards', async ({house
   await house.mutations.reset();
   await house.setState('climate.living_room', {attributes: {temperature: 23}});
   await house.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-  expect(await house.mutations.count('hp-security-pane, hp-camera-card, hp-sensor-card'), 'mutations').toBe(0);
+  expect(await house.mutations.count('hp-security-pane, hp-camera-card, hp-security-item'), 'mutations').toBe(0);
 });
 
 test('the tab has no serious or critical accessibility finding', async ({house}) => {
