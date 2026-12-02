@@ -262,7 +262,7 @@ for (const lang of ['en', 'fr'] as const)
       await house.tab('cams');
       await house
         .root()
-        .locator('hp-sensor-card')
+        .locator('#pane-cams #hdash-cams > [data-key="door:binary_sensor.front_door"]')
         .getByRole('button', {name: /^Front door/})
         .click();
       await expect(house.root().locator('hp-sensor-history .sevents li')).toHaveCount(3);

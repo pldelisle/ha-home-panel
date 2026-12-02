@@ -41,17 +41,25 @@ describe('carBar', () => {
 });
 
 describe('carLayout', () => {
-  test('the test house: the car, the charger, the lock, the charging switch, the tires, the odometer and the history', () => {
+  test('the test house: the car, the charger, the lock, the charging switch, the map, the tires, the odometer and the history', () => {
     const {store} = envOf(fullHouse);
     expect(carLayout(carOf(store)!)).toEqual([
       {key: 'car:hero', size: 'l'},
       {key: 'car:charger', size: 'w'},
       {key: 'car:lock', size: 's'},
       {key: 'car:charging', size: 's'},
+      {key: 'car:map', size: 'w'},
       {key: 'car:tires', size: 'w'},
       {key: 'car:odometer', size: 's'},
       {key: 'car:history', size: 'w'},
     ]);
+  });
+
+  test('a car whose tracker gives no coordinates has no map', () => {
+    const {store} = envOf(fullHouse);
+    const inputs = carOf(store)!;
+    expect(hasPart('map', inputs)).toBe(true);
+    expect(hasPart('map', {...inputs, car: {...inputs.car!, position: null}})).toBe(false);
   });
 
   test('a house with no car has no item', () => {

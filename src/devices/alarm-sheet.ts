@@ -1,4 +1,4 @@
-// <hp-alarm-sheet>: one alarm panel's sheet: its state, the modes it arms in and Disarm, and the question with its keypad when a code is wanted.
+// <hp-alarm-sheet>: one alarm panel's sheet: its state, the modes it arms in and Disarm, and the question with its keypad when a code is wanted. A page that has the alarm's history slots it as `history`, which then leads the sheet and the modes follow it.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `alarmSheet`, the pure view; `AlarmAsker` runs the commands and asks first (ADR 0023, ADR 0036).
 // It listens to its alarm itself, since it is open over any tab while the pane behind it is paused, and exists only while it is open.
 // Must not: read an entity but through `readAlarms`, disarm before the dialog's button, keep a code, or open or close a sheet itself.
@@ -71,6 +71,7 @@ export class AlarmSheet extends LitElement {
         @sheet-close=${this.dismiss}
       >
         <div slot="sub" class=${view.triggered ? 'dalert' : ''}>${view.state}</div>
+        <slot name="history"></slot>
         <div class="dacts">
           ${repeat(
             view.actions,

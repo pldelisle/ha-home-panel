@@ -1,7 +1,7 @@
 // carBar, carLayout and the item keys: what Car is as a dashboard (spec 44, ADR 0047): the header bar's properties and the default items of the page, from the car and the charger of the house.
 // Pattern: pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core), the shape Climate's `dashboard.ts` set: `carBar(inputs, deps): HeaderBarView`, `carLayout(inputs): LayoutItem[]` and the keys
-// the item kinds (`kinds.ts`) are named by, every word through `deps.t`. The page is the car (`l`), the charger, the lock, the charging switch, the tires, the departure, the odometer and the charging history; a house with no FordPass
-// car has none of them, and an item whose devices the house lacks (no Wallbox, no departure switch, no tire readings) is left out, so the page has no empty tile.
+// the item kinds (`kinds.ts`) are named by, every word through `deps.t`. The page is the car (`l`), the charger, the lock, the charging switch, the map, the tires, the departure, the odometer and the charging history; a house with no FordPass
+// car has none of them, and an item whose devices the house lacks (no Wallbox, no departure switch, no tire readings, no coordinates) is left out, so the page has no empty tile.
 // Must not: import Lit or the DOM, read an entity (`readCarFeature` does), read the clock, word a string but through `deps.t`, or know the shell: a feature never imports it (ADR 0017).
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
@@ -12,7 +12,17 @@ import type {CarFeatureInputs} from './inputs.ts';
 import {whereOf} from './model.ts';
 
 /** The parts of the page, in the order the default layout draws them: each is the key `car:<part>`. */
-export const PARTS = ['hero', 'charger', 'lock', 'charging', 'tires', 'departure', 'odometer', 'history'] as const;
+export const PARTS = [
+  'hero',
+  'charger',
+  'lock',
+  'charging',
+  'map',
+  'tires',
+  'departure',
+  'odometer',
+  'history',
+] as const;
 export type CarPart = (typeof PARTS)[number];
 
 export const CAR_PREFIX = 'car:';
@@ -60,7 +70,7 @@ export function carBar({car}: CarFeatureInputs, {t, fmt}: CarBarDeps): HeaderBar
   };
 }
 
-/** Whether the house has what each part shows: the car for the hero, the history and the odometer's reading, the Wallbox's entities, the door lock, the departure switch and the tires' readings. */
+/** Whether the house has what each part shows: the car for the hero, the history and the odometer's reading, the Wallbox's entities, the door lock, the departure switch, the tires' readings and the tracker's coordinates for the map. */
 export function hasPart(part: CarPart, {car, charger}: CarFeatureInputs): boolean {
   if (!car) return false;
   switch (part) {
@@ -79,6 +89,8 @@ export function hasPart(part: CarPart, {car, charger}: CarFeatureInputs): boolea
       return car.departureAvailable || car.schedule !== null;
     case 'odometer':
       return car.odometer !== null;
+    case 'map':
+      return car.position !== null;
   }
 }
 
@@ -87,6 +99,7 @@ const SIZES: Record<CarPart, Size> = {
   charger: 'w',
   lock: 's',
   charging: 's',
+  map: 'w',
   tires: 'w',
   departure: 's',
   odometer: 's',
@@ -94,7 +107,7 @@ const SIZES: Record<CarPart, Size> = {
 };
 
 /**
- * The items of the page with nothing saved, the same for a phone, a tablet and a wide screen (a `w` and an `l` are the phone's full width): the car (`l`), the charger (`w`), the lock and the charging switch (`s`), the tires (`w`),
+ * The items of the page with nothing saved, the same for a phone, a tablet and a wide screen (a `w` and an `l` are the phone's full width): the car (`l`), the charger (`w`), the lock and the charging switch (`s`), where the car is parked on a map (`w`), the tires (`w`),
  * the departure and the odometer (`s`) and the charging history (`w`). The odometer comes before the history so that the tires, the departure and the odometer fill a row of four columns and no cell is left empty; a part the house
  * has no devices for is left out, and a house with no car has none.
  */

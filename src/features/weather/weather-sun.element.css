@@ -1,0 +1,18 @@
+:host {
+  display: contents;
+}
+:host([compact]) .inner {
+  padding: 14px;
+  border-radius: var(--shape-card-compact);
+}
+/* the arc, as wide as the sheet allows it to be, and the three events under it */
+.sunarc {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  margin: 6px auto 8px;
+}
+.events {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}

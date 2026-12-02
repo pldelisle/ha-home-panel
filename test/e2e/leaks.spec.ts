@@ -14,19 +14,21 @@ test.beforeEach(async ({house}) => {
 
 const WET = 'binary_sensor.kitchen_sink_leak';
 const DRY = 'binary_sensor.utility_leak';
-const tile = (house: House, id: string) => house.root().locator(`hp-leak-tiles hp-device-tile[data-entity="${id}"]`);
+const GRID = '#pane-cams hp-dashboard-pane #hdash-cams';
+const tile = (house: House, id: string) => house.root().locator(`${GRID} > [data-key="leak:${id}"] hp-device-tile`);
 
-test('the Security tab shows each sensor under its heading: Leak with the glow, Dry without', async ({house}) => {
+test('the Security tab shows each sensor as a tile: Leak with the glow, Dry without; a tap opens its history and sends nothing', async ({
+  house,
+}) => {
   tabletOnly();
   await house.tab('cams');
-  await expect(house.root().locator('#pane-cams hp-leak-tiles h3')).toHaveText('Leak sensors');
   await expect(tile(house, WET).locator('.state .now')).toHaveText('Leak');
   await expect(tile(house, WET)).toHaveAttribute('attention', '');
   await expect(tile(house, DRY).locator('.state .now')).toHaveText('Dry');
   await expect(tile(house, DRY)).not.toHaveAttribute('attention');
-  // a tap does nothing: the tile is no button, and nothing is sent
-  await expect(tile(house, WET).locator('button.tap')).toHaveCount(0);
-  await tile(house, WET).click();
+  // a tap opens the history of the sensor, and nothing is sent
+  await tile(house, WET).locator('button.tap').click();
+  await expect(house.root().locator('hp-sensor-history hp-sheet h2')).toHaveText('Kitchen sink leak sensor');
   await house.page.waitForTimeout(200);
   expect(house.calls).toEqual([]);
 });

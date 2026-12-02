@@ -187,7 +187,12 @@ b.add('sensor.fordpass_test_soc', 64, {batteryRange: 280});
 b.add('sensor.fordpass_test_elvehcharging', 'CHARGING', {globalAcTargetSoc: 90});
 b.add('sensor.fordpass_test_elvehplug', 'CONNECTED');
 b.add('lock.fordpass_test_doorlock', 'locked');
-b.add('device_tracker.fordpass_test_tracker', 'home');
+b.add('device_tracker.fordpass_test_tracker', 'home', {
+  latitude: 43.6503,
+  longitude: -79.3807,
+  gps_accuracy: 12,
+  source_type: 'gps',
+});
 b.add('sensor.fordpass_test_odometer', 12000);
 b.add('sensor.fordpass_test_tirepressure', 'NORMAL_OPERATION', {
   frontLeft: 240,

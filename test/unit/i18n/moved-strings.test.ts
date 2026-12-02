@@ -78,7 +78,14 @@ const ofMove = (prefix: string, except: string[]) =>
 // did not (the room view's Back button, `room.back`, #511, is the shell's: src/shell/room-pane.ts; Climate's heating bars' names, #626; the Status
 // checks of the house's own monitoring and the alarm's (spec 31), which came after the move and were never the legacy layer's; the speaker's state words and the camera's Live mark, A12)
 describe.each([
-  ['weather', 'weather.', ['src/features/weather/', 'src/providers/', 'src/core/i18n/'], []],
+  [
+    'weather',
+    'weather.',
+    ['src/features/weather/', 'src/providers/', 'src/core/i18n/'],
+    [],
+    // the page's bar and the hints of its cards (spec 44, Dashboards 10)
+    ['weather.chip.noAlerts', 'weather.chip.alerts', 'weather.hero.hint', 'weather.sun.hint', 'weather.radar.hint'],
+  ],
   [
     'media',
     'media.',
@@ -102,7 +109,43 @@ describe.each([
       'media.history.onFor',
     ],
   ],
-  ['security', 'security.', ['src/features/security/'], [], ['security.live']],
+  // the page's bar chip, the Last motion card, the quick actions and the history's words for a leak sensor, a lock, a garage door and an alarm (spec 44, Dashboards 11) are new words of the redesign, not moved ones
+  [
+    'security',
+    'security.',
+    ['src/features/security/'],
+    [],
+    [
+      'security.live',
+      'security.chip.allClosed',
+      'security.lastMotionCard',
+      'security.history.hint',
+      'security.quick.lock',
+      'security.quick.unlock',
+      'security.quick.open',
+      'security.quick.close',
+      'security.quick.stop',
+      'security.garage',
+      'security.wetNow',
+      'security.wetFor',
+      'security.timesWet',
+      'security.totalWet',
+      'security.wetPeriods',
+      'security.notWetInPeriod',
+      'security.stillUnlocked',
+      'security.unlockedFor',
+      'security.timesUnlocked',
+      'security.totalUnlocked',
+      'security.unlockedPeriods',
+      'security.notUnlockedInPeriod',
+      'security.stillArmed',
+      'security.armedFor',
+      'security.timesArmed',
+      'security.totalArmed',
+      'security.armedPeriods',
+      'security.notArmedInPeriod',
+    ],
+  ],
   ['air', 'air.', ['src/features/air/', 'src/providers/'], []],
   // the page's bar, its hero, its chart card and its tiles (spec 44, Dashboards 6) are new words of the redesign, not moved ones: the catalogs' own test covers their French
   [
@@ -173,6 +216,10 @@ describe.each([
       'car.item.lock',
       'car.item.charging',
       'car.item.tires',
+      // the map of where the car is parked
+      'car.item.map',
+      'car.map.label',
+      'car.map.unavailable',
       'car.hint.history',
       'car.hint.details',
       'car.trend.power',

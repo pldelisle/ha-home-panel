@@ -1,5 +1,4 @@
-// A Weather tile's history (spec 15, pull request 3): `<hp-weather-history>` over the screen, on the phone from a pane tile and on a tablet
-// from a tile of the detail. What a person reads and does in it, and what it costs: each test proves a mechanism by what it saves or sends.
+// A Weather tile's history (spec 15, pull request 3; spec 44, Dashboards 10): `<hp-weather-history>` over the screen, from a figure tile of the Weather page on a phone and on a tablet. What a person reads and does in it, and what it costs: each test proves a mechanism by what it saves or sends.
 // Spec: docs/specs/15-weather.md, "The elements" (`<hp-weather-history>`) and "Performance, by construction".
 import {test, expect, isPhone, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
@@ -10,8 +9,9 @@ const STATISTICS = 'recorder/statistics_during_period';
 const history = (house: House) => house.root().locator('hp-weather-history');
 const tab = (house: House, name: string) => history(house).locator('[role="tab"]', {hasText: name});
 
-// the Wind tile: the detail's button, in the tab on both shapes; the phone's Weather tab sits under More
-const windTile = (house: House) => house.root().locator('hp-weather-detail button[data-wx="wind"]');
+// the Wind tile: the page's figure tile, in the tab on both shapes; the phone's Weather tab sits under More
+const windTile = (house: House) =>
+  house.root().locator('#hdash-weather > [data-key="weather:figure:wind"] hp-device-tile button.tap');
 
 async function openWind(house: House) {
   if (isPhone(house)) {
@@ -19,11 +19,12 @@ async function openWind(house: House) {
     await house.root().locator('#morelist hp-stat-tile[key="weather"] button').click();
     await expect(house.root().locator('#pane-weather')).toBeVisible();
   } else await house.tab('weather');
+  await expect(windTile(house)).toBeVisible();
   await windTile(house).click();
   await expect(history(house).locator('hp-sheet .sheet')).toBeVisible();
 }
 
-// the history's own requests: the ones that name the wind and the gust, and no more (the detail's name the wind among six, and the gust with the air)
+// the history's own requests: the ones that name the wind and the gust, and no more (the hero's sheet names the wind among six, and the gust with the air)
 const mine = async (house: House) =>
   (await house.asked(STATISTICS)).filter(m => {
     const ids = m.statistic_ids as string[];
