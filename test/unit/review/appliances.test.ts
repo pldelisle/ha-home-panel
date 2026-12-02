@@ -14,10 +14,13 @@ import {
   copOf,
   heatPumpFigures,
   heatPumpHeadline,
+  heatPumpOptions,
+  kmOptions,
   per100Km,
   perDegreeDay,
   sessionRows,
 } from '../../../src/features/review/appliance-words.ts';
+import type {ReviewTokens} from '../../../src/features/review/charts.ts';
 import {
   applianceReads,
   applianceSources,
@@ -296,5 +299,137 @@ describe('the words', () => {
         peak: '7.4 kW',
       },
     ]);
+  });
+});
+
+describe('the edges', () => {
+  test('a charger and no car: no km, its kWh from a meter that has no change for a day; nothing last year, nothing compared', () => {
+    const sources: ApplianceSources = {heatPump: null, car: {odometer: null, charger: {stat: 'sensor.m', kind: 'sum'}}};
+    const appliances = reviewAppliances(
+      sources,
+      {days: {'sensor.m': [row(OCT, {change: 6}), row(OCT + DAY, {})]}, lastYear: {}, hours: null},
+      WINDOW,
+      LAST,
+      FMT,
+    );
+    expect(appliances.car).toMatchObject({km: null, kwh: 6, sessions: []});
+    expect(appliances.car?.daily.every(day => day.km === null)).toBe(true);
+    expect(appliances.lastYear.car).toBeNull();
+    expect(carHeadline(appliances, EN)).toBe('6.0 kWh charged at home');
+    expect(carFigures(MONTH, appliances, null, EN).map(f => [f.key, f.delta])).toEqual([['charged', '']]);
+  });
+
+  test('a power with no mean that hour adds nothing; a heat pump with no heat meter has no COP', () => {
+    const sources: ApplianceSources = {
+      heatPump: {energy: ['sensor.hp'], heat: []},
+      car: {odometer: null, charger: {stat: 'sensor.p', kind: 'mean-power'}},
+    };
+    const appliances = reviewAppliances(
+      sources,
+      {
+        days: {'sensor.hp': [row(OCT, {change: 5})], 'sensor.p': [row(OCT, {mean: 1}), row(OCT + DAY, {})]},
+        lastYear: {'sensor.p': [row(LAST.start, {mean: 0.5})]},
+        hours: {},
+      },
+      WINDOW,
+      LAST,
+      FMT,
+    );
+    expect(appliances.heatPump).toMatchObject({electricity: 5, heat: null});
+    expect(copOf(appliances.heatPump)).toBeNull();
+    expect(appliances.car?.kwh).toBe(24);
+    // last year charged but did not drive: still a car to compare with
+    expect(appliances.lastYear.car?.kwh).toBe(12);
+    expect(appliances.lastYear.heatPump).toBeNull();
+    expect(heatPumpHeadline(MONTH, appliances, null, EN)).toBe('The heat pump used 5.0 kWh');
+    expect(heatPumpFigures(MONTH, appliances, null, EN).map(f => [f.key, f.refValue])).toEqual([['electricity', '']]);
+    expect(perDegreeDay(appliances, weatherOf(0, 0))).toEqual({now: null, then: null});
+  });
+
+  test('nothing read of the car; a car with no km has no km figure', () => {
+    const none: ReviewAppliances = {heatPump: null, car: null, lastYear: {heatPump: null, car: null}};
+    expect(carFigures(MONTH, none, null, EN)).toEqual([]);
+    expect(heatPumpHeadline(MONTH, none, null, EN)).toBe('The heat pump used 0.0 kWh');
+    const unread: ReviewAppliances = {...none, car: {km: null, kwh: null, daily: [], sessions: []}};
+    expect(carHeadline(unread, EN)).toBe('Nothing was read of the car');
+    expect(carHeadline({...none, car: {...CAR, kwh: null}}, FR)).toBe('1\u202f240\u00a0km parcourus');
+    expect(carFigures(MONTH, unread, null, EN)).toEqual([]);
+  });
+
+  test('the heat against last year’s, and last year’s COP', () => {
+    const both: ReviewAppliances = {
+      heatPump: {electricity: 400, heat: 1200, daily: []},
+      car: null,
+      lastYear: {heatPump: {electricity: 400, heat: 1000, daily: []}, car: null},
+    };
+    expect(heatPumpFigures(MONTH, both, null, EN).map(f => [f.key, f.value, f.refValue, f.delta])).toEqual([
+      ['electricity', '400 kWh', '400 kWh', '≈'],
+      ['heat', '1,200 kWh', '1,000 kWh', '+20%'],
+      ['cop', '3.0', '2.5', '+20%'],
+    ]);
+  });
+});
+
+const TOKENS: ReviewTokens = {
+  grid: '#111',
+  solar: '#222',
+  battery: '#333',
+  returned: '#444',
+  card: '#fff',
+  accent: '#555',
+};
+
+describe('the sheets’ charts', () => {
+  const hp = {
+    electricity: 24,
+    heat: null,
+    daily: [
+      {day: '2026-10-01', kwh: 12.34},
+      {day: '2026-10-02', kwh: null},
+    ],
+  };
+  const weather = {
+    month: {
+      degreeDays: 30,
+      days: [
+        {day: '2026-10-01', mean: 8},
+        {day: '2026-10-02', mean: null},
+      ],
+    },
+    lastYear: null,
+  } as unknown as MonthWeather;
+
+  test('the heat pump: its days as bars, the degree days as a line on a second axis', () => {
+    const options = heatPumpOptions(hp, weather, {...EN, tokens: TOKENS, compact: false});
+    const series = options.series as {name: string; data: (number | null)[]}[];
+    expect(series.map(one => one.data)).toEqual([
+      [12.3, null],
+      [10, null],
+    ]);
+    expect((options.stroke as {width: number[]}).width).toEqual([0, 3]);
+    const axes = options.yaxis as {labels: {formatter: (v: number) => string}}[];
+    expect(axes.map(axis => axis.labels.formatter(12))).toEqual(['12 kWh', '12']);
+    const alone = heatPumpOptions(hp, null, {...EN, tokens: TOKENS, compact: true});
+    expect((alone.series as unknown[]).length).toBe(1);
+    expect((alone.stroke as {width: number[]}).width).toEqual([0, 2]);
+  });
+
+  test('the car: the km of each day', () => {
+    const car: CarPeriod = {
+      km: 61,
+      kwh: null,
+      daily: [
+        {day: '2026-10-01', km: 60.6},
+        {day: '2026-10-02', km: null},
+      ],
+      sessions: [],
+    };
+    for (const compact of [false, true]) {
+      const options = kmOptions(car, {...EN, tokens: TOKENS, compact});
+      expect((options.series as {data: (number | null)[]}[])[0]?.data).toEqual([61, null]);
+      expect((options.stroke as {width: number}).width).toBe(compact ? 1 : 2);
+      expect((options.yaxis as {labels: {formatter: (v: number) => string}}).labels.formatter(1240)).toBe('1,240 km');
+      expect((options.tooltip as {y: {formatter: (v: number) => string}}).y.formatter(60)).toBe('60 km');
+    }
   });
 });
