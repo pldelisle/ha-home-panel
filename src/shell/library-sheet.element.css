@@ -72,3 +72,7 @@
 .group .arow {
   min-height: 56px;
 }
+/* the line is in the page from the start, so that a screen reader hears it when it fills; empty, it takes no room */
+.none:empty {
+  margin: 0;
+}

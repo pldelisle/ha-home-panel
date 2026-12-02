@@ -176,6 +176,7 @@ export class HomePanel extends LitElement {
     liveKey: {state: true},
     attention: {state: true},
     announcement: {state: true},
+    libraryAnnouncement: {state: true},
   };
   declare hass: PanelHass | undefined;
   declare narrow: boolean;
@@ -200,6 +201,8 @@ export class HomePanel extends LitElement {
   declare private attention: number;
   /** What the polite live region says: edit mode's entry, each move, a removal, an Undo, a Reset and Done. */
   declare private announcement: string;
+  /** What the library, while it is open, last said of an add: its own region's text, which only an add writes and which is empty when the sheet opens and closes, so closing it re-reads nothing. */
+  declare private libraryAnnouncement: string;
   /** The question "Reset Home to the panel's layout?" is on screen. */
   declare private resetOpen: boolean;
   /** An Undo is being saved: Undo is off until Home Assistant has answered. */
@@ -332,7 +335,9 @@ export class HomePanel extends LitElement {
     setTab: key => this.setTab(key),
     // the library's edit state follows its sheet: closed by its Close button, by Escape or by anything else, edit mode is `editing` again
     onClose: id => {
-      if (id === LIBRARY_SHEET) this.edit.send('closeLibrary');
+      if (id !== LIBRARY_SHEET) return;
+      this.libraryAnnouncement = '';
+      this.edit.send('closeLibrary');
     },
     onOrigin: origin => this.sheetOrigin.setValue(origin),
     editing: () => this.editing,
@@ -435,6 +440,7 @@ export class HomePanel extends LitElement {
     this.liveKey = 0;
     this.attention = 0;
     this.announcement = '';
+    this.libraryAnnouncement = '';
     this.resetOpen = false;
     this.undoing = false;
     this.dockSaving = false;
@@ -736,11 +742,19 @@ export class HomePanel extends LitElement {
     this.edit.send(e.detail.phase === 'start' ? 'dragStart' : 'drop');
   };
 
-  // the page worded a move, and the live region says it
+  // the page worded a move or an add: the live region says it, even when it is the same words as the last time. While the library is open (a modal sheet) its own region is the one heard.
   private readonly onEditAnnounce = (e: EditAnnounceEvent): void => {
     e.stopPropagation();
-    this.announcement = e.detail.message;
+    if (this.sheets.isOpen(LIBRARY_SHEET)) this.sayInLibrary(e.detail.message);
+    else this.say(e.detail.message);
   };
+
+  private sayInLibrary(message: string): void {
+    this.libraryAnnouncement = '';
+    void this.updateComplete.then(() => {
+      this.libraryAnnouncement = message;
+    });
+  }
 
   // ---- the dock in edit mode (spec 40, "The dock and custom pages") ----
 
@@ -941,7 +955,11 @@ export class HomePanel extends LitElement {
     } else if (state === 'viewing') {
       this.announcement = t('arrange.done');
       this.resetOpen = false;
-      this.sheets.close(LIBRARY_SHEET);
+      // the sheet goes with edit mode (three minutes, idle, a section): focus was to return to the Add button, which is gone with the bar, so it goes to the page
+      if (this.sheets.isOpen(LIBRARY_SHEET)) {
+        this.sheets.close(LIBRARY_SHEET);
+        void this.focusShownView();
+      }
     }
   }
 
@@ -995,6 +1013,7 @@ export class HomePanel extends LitElement {
     if (this.edit.state !== 'editing') return;
     this.statusOpen = false;
     this.settingsOpen = false;
+    this.libraryAnnouncement = '';
     this.sheets.open(LIBRARY_SHEET);
     this.edit.send('openLibrary');
   }
@@ -1161,8 +1180,6 @@ export class HomePanel extends LitElement {
   // turns the Mercury drop on (glass.css), whose filter is `lens`, drawn once and kept through every draw (#198).
   protected override render() {
     const a = (this.drawn = this.appearance.value);
-    // the library says it for itself (a modal sheet's own region is the one heard), so the frame's is left empty while it is open
-    const said = this.sheets.isOpen(LIBRARY_SHEET) ? '' : this.announcement;
     const lang = this.localeTag;
     return html`<div
       class="app ${classMap({
@@ -1205,7 +1222,7 @@ export class HomePanel extends LitElement {
       @click=${this.onTapOutside}
     >
       ${keyed(this.epoch, this.renderWrap())} ${lens}
-      <div class="sr" role="status" aria-live="polite" aria-atomic="true">${said}</div>
+      <div class="sr" role="status" aria-live="polite" aria-atomic="true">${this.announcement}</div>
       <hp-toast
         .open=${this.toastNow !== null}
         .message=${this.toastNow?.message ?? ''}
@@ -1225,7 +1242,7 @@ export class HomePanel extends LitElement {
       <hp-library-sheet
         .groups=${this.libraryGroups}
         .open=${this.sheets.isOpen(LIBRARY_SHEET)}
-        .announcement=${this.announcement}
+        .announcement=${this.libraryAnnouncement}
         @library-add=${this.onLibraryAdd}
         @sheet-close=${this.onLibraryClose}
       ></hp-library-sheet>
@@ -1670,6 +1687,9 @@ export class HomePanel extends LitElement {
     this.settingsOff = undefined;
     this.editOff?.();
     this.editOff = undefined;
+    // a panel put back on the page starts with no sheet open: the edit state went with its controller
+    this.sheets.forget(LIBRARY_SHEET);
+    this.libraryAnnouncement = '';
     clearTimeout(this.dockTimer);
     this.auxObserver?.disconnect();
     this.auxWatched = null;

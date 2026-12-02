@@ -138,6 +138,8 @@ export class HomePane extends LitElement {
   private grabbed: string | undefined;
   // where each item stood before an action that reflows the grid (a resize, a move from the menu), and until when the slide may still start: the grid reflows on the next draw
   private flipFrom: {boxes: Map<string, Box>; until: number} | null = null;
+  // the item the library is adding, and whether it said it has nothing to show once drawn (a card that hides itself: the smart stack, the scenes row)
+  private adding: {key: string; empty: boolean} | undefined;
   // the layout class the page had when editing began, kept until it ends
   private editedClass: LayoutClass | undefined;
 
@@ -194,6 +196,8 @@ export class HomePane extends LitElement {
     // a card is hidden until it says it has something, as the stack and the scenes row were
     empty: key => !this.filled.has(key),
     setEmpty: (key, empty) => {
+      // a card the library has just added says it has nothing: it will stay hidden, which `addItem` tells
+      if (this.adding?.key === key) this.adding.empty = empty;
       if (this.filled.has(key) === !empty) return;
       const next = new Set(this.filled);
       if (empty) next.delete(key);
@@ -503,9 +507,16 @@ export class HomePane extends LitElement {
     const rules = known(key);
     if (!rules || items.some(item => item.key === key)) return false;
     const layout = add(materialise(defaults, saved, keepingSaved(known, saved)), key, rules.default);
-    if (!(await this.change(layout, cls))) return false;
+    const adding = (this.adding = {key, empty: false});
+    const wasSaved = await this.change(layout, cls);
+    // the item is drawn by now and has said whether it has anything to show: if not, nothing appears on the page, and the household is told why
+    await this.updateComplete;
+    await Promise.resolve();
+    if (this.adding === adding) this.adding = undefined;
+    if (!wasSaved) return false;
     const {t} = this.storeController.store;
-    this.dispatchEvent(new EditAnnounceEvent(t('arrange.added', {name: itemName(key, env)})));
+    const name = itemName(key, env);
+    this.dispatchEvent(new EditAnnounceEvent(t(adding.empty ? 'arrange.addedEmpty' : 'arrange.added', {name})));
     return true;
   }
 

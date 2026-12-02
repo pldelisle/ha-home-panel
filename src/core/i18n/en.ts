@@ -63,6 +63,7 @@ export const en = {
   // the library (spec 40, C9): the edit bar's Add, the sheet it opens, its groups and what a screen reader hears of an add
   'arrange.add': 'Add',
   'arrange.added': 'Added {name}',
+  'arrange.addedEmpty': '{name} added, but it has nothing to show yet, so it stays hidden',
   'library.title': 'Add to this page',
   'library.sub': 'Tap one to add it. What is already on the page has a check mark.',
   'library.close': 'Close',

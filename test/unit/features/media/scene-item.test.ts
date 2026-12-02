@@ -42,4 +42,17 @@ describe('the scene kind', () => {
   test('is named by the house’s name for the scene', () => {
     expect(kind.name('scene:scene.movie_night', envOf(fullHouse))).toBe('Movie night');
   });
+
+  test('draws the scene as a tile of the scenes row, keyed and sized for the page grid', () => {
+    const drawn = kind.template('scene:scene.dinner', 's', envOf(fullHouse), {} as never);
+    // a template's static strings and values, the way the page's render reads them: the key, the size and the scene's entity id
+    expect(drawn.strings.join('')).toContain('<hp-scene-tiles');
+    expect(drawn.values).toEqual(['scene:scene.dinner', 's', 'scene.dinner']);
+  });
+
+  test('has no scene to list, and knows none, before the house has answered', () => {
+    const env = {store: {hass: null}, rooms: [], roomCards: true, room: null, features: []} as unknown as FeatureEnv;
+    expect(kind.keys(env, 'tablet')).toEqual([]);
+    expect(kind.known('scene:scene.dinner', env, 'tablet')).toBe(false);
+  });
 });

@@ -13,23 +13,6 @@ export type UndoEntry = LayoutSnapshot | DockSnapshot;
 
 export type EditState = 'viewing' | 'editing' | 'dragging' | 'library';
 
-/**
- * What can happen to the page: a hold (800 ms, a right click, the menu key) or the Settings popup's "Edit this page" enters; Done, Escape, a change of section (`leave`), the panel going
- * idle and three minutes without a touch (`timeout`) leave; an item lifted and put down are `dragStart` and `drop`; the library sheet opening and closing are `openLibrary` and `closeLibrary`.
- */
-export type EditEvent =
-  | 'hold'
-  | 'menuEdit'
-  | 'done'
-  | 'escape'
-  | 'leave'
-  | 'idle'
-  | 'timeout'
-  | 'dragStart'
-  | 'drop'
-  | 'openLibrary'
-  | 'closeLibrary';
-
 const EVENTS = [
   'hold',
   'menuEdit',
@@ -42,7 +25,13 @@ const EVENTS = [
   'drop',
   'openLibrary',
   'closeLibrary',
-] as const satisfies readonly EditEvent[];
+] as const;
+
+/**
+ * What can happen to the page: a hold (800 ms, a right click, the menu key) or the Settings popup's "Edit this page" enters; Done, Escape, a change of section (`leave`), the panel going
+ * idle and three minutes without a touch (`timeout`) leave; an item lifted and put down are `dragStart` and `drop`; the library sheet opening and closing are `openLibrary` and `closeLibrary`.
+ */
+export type EditEvent = (typeof EVENTS)[number];
 
 /**
  * The transition table: a state, then the state each event leads to. Nothing is discarded by leaving: every change was saved as it was made.

@@ -60,6 +60,7 @@ export const fr: Record<MessageKey, string> = {
   'arrange.menu.remove': 'Retirer',
   'arrange.add': 'Ajouter',
   'arrange.added': 'Ajouté\u00a0: {name}',
+  'arrange.addedEmpty': 'Ajouté\u00a0: {name}. Rien à afficher pour l’instant, il reste donc caché',
   'library.title': 'Ajouter à cette page',
   'library.sub': 'Touchez un élément pour l’ajouter. Ce qui est déjà sur la page est coché.',
   'library.close': 'Fermer',

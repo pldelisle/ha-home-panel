@@ -2,7 +2,7 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns) composing the kit's <hp-sheet> for its chrome, as <hp-more-sheet> does; properties down (`groups`, `open`, `announcement`), events up (Lit docs, Events):
 // the tap is a `LibraryAddEvent`, the sheet's `sheet-close` passes through. It lists what `library` made of the page (`src/shell/library.ts`) and narrows it with `filterLibrary`; it knows no page.
 // An item the page has shows a check mark and is no button. After an add the sheet stays open: focus goes to the next item that can still be added (else the search field), the row that was pressed having stopped
-// being a button. Its own live region says what the page said ("Added Kitchen"): a sheet is modal, so a region outside it is not heard.
+// being a button. Its own live region says what the page said ("Added Kitchen"), and so does the "nothing matches" line, which is there before it has anything to say: a sheet is modal, so a region outside it is not heard.
 // Must not: draw a sheet's chrome, listen for Escape or know which sheet is open (the shell and its host do), add an item itself, read an entity, or import a feature.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
@@ -128,21 +128,18 @@ export class LibrarySheet extends LitElement {
         .value=${this.query}
         @input=${this.onInput}
       />
-      ${
-        groups.length === 0
-          ? html`<p class="none" role="status">${t('library.none', {query: this.query.trim()})}</p>`
-          : repeat(
-              groups,
-              group => group.group,
-              group => this.renderGroup(group),
-            )
-      }`;
+      <p class="none" role="status">${groups.length === 0 ? t('library.none', {query: this.query.trim()}) : ''}</p>
+      ${repeat(
+        groups,
+        group => group.group,
+        group => this.renderGroup(group),
+      )}`;
   }
 
   private renderGroup(group: LibraryGroup) {
     const id = `library-${group.group}`;
     const {t} = this.store.store;
-    return html`<section class="group" aria-labelledby=${id}>
+    return html`<div class="group" role="group" aria-labelledby=${id}>
       <h3 class="grouphead" id=${id}>${group.label}</h3>
       <div class="att">
         ${repeat(
@@ -163,7 +160,7 @@ export class LibrarySheet extends LitElement {
           },
         )}
       </div>
-    </section>`;
+    </div>`;
   }
 
   private readonly onInput = (e: Event): void => {

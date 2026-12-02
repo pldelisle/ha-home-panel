@@ -5,6 +5,7 @@
 import type {Translate} from '../core/i18n/messages.ts';
 import type {Item, KindRules} from '../core/layout.ts';
 import type {ItemGroup} from '../ui/feature.ts';
+import {collatorOf} from './collator.ts';
 
 /** The keys one kind of item offers the house, and the library group they are listed in. */
 export interface LibraryKind {
@@ -42,7 +43,7 @@ export function library(
   t: Translate,
   locale: string,
 ): LibraryGroup[] {
-  const collator = new Intl.Collator(locale);
+  const collator = collatorOf(locale);
   const shown = new Set(layout.map(item => item.key));
   const seen = new Set<string>();
   const groups: LibraryGroup[] = [];

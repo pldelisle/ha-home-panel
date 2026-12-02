@@ -247,6 +247,31 @@ describe('EditMode', () => {
     expect(changes).toEqual([['viewing', 'editing']]);
   });
 
+  test('with no timers given it runs on the page’s own, and the three minutes end it there too', () => {
+    vi.useFakeTimers();
+    try {
+      const host = {
+        addController: vi.fn(),
+        requestUpdate: vi.fn(),
+        renderRoot: {addEventListener: vi.fn(), removeEventListener: vi.fn()},
+      };
+      vi.stubGlobal('window', {addEventListener: vi.fn(), removeEventListener: vi.fn()});
+      const edit = new EditMode(host as never, {delayMs: 180_000, onChange: vi.fn()});
+      edit.send('hold');
+      vi.advanceTimersByTime(179_000);
+      expect(edit.editing).toBe(true);
+      vi.advanceTimersByTime(2_000);
+      expect(edit.editing).toBe(false);
+      // leaving by hand clears the page's timer rather than leaving it to run
+      edit.send('hold');
+      edit.send('done');
+      vi.advanceTimersByTime(1_000_000);
+      expect(edit.editing).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   describe('the undo stack', () => {
     const before = (n: number) => ({
       cls: 'tablet' as const,
@@ -283,6 +308,16 @@ describe('EditMode', () => {
       const entry = edit.takeUndo()!;
       edit.putBack(entry);
       expect(edit.peekUndo()).toBe(entry);
+    });
+
+    test('an entry put back after edit mode ended is not kept', () => {
+      const {edit} = setup();
+      edit.send('hold');
+      edit.record(before(1));
+      const entry = edit.takeUndo()!;
+      edit.send('done');
+      edit.putBack(entry);
+      expect(edit.canUndo).toBe(false);
     });
 
     test.each(['done', 'escape', 'leave', 'idle', 'timeout'] as const)('%s clears it', event => {

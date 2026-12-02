@@ -281,7 +281,102 @@ test.describe('in French', () => {
   });
 });
 
+/** the frame's own live region: what it says is read again when its text changes, so what changes it is recorded */
+const frameLive = (house: House) => house.root().locator('.app > .sr[role="status"]');
+const watchFrameLive = (house: House) =>
+  frameLive(house).evaluate(el => {
+    const seen: string[] = [];
+    (window as unknown as {frameSaid: string[]}).frameSaid = seen;
+    new MutationObserver(() => seen.push(el.textContent ?? '')).observe(el, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+  });
+const frameSaid = (house: House) => house.page.evaluate(() => (window as unknown as {frameSaid: string[]}).frameSaid);
+
+test.describe('what a screen reader hears', () => {
+  test('closing the library says nothing again: the frame’s region is not given its old text back', async ({house}) => {
+    await enter(house);
+    await expect(frameLive(house)).toHaveText('Edit mode');
+    await watchFrameLive(house);
+    await openLibrary(house);
+    // the sheet's own region starts empty, whatever was said before it opened
+    await expect(live(house)).toHaveText('');
+    await row(house, 'scene:scene.dinner').click();
+    await expect(live(house)).toHaveText('Added Dinner');
+    await dialog(house).getByRole('button', {name: 'Close'}).click();
+    await expect(dialog(house)).toBeHidden();
+    await house.clock.runFor(500);
+    await expect(frameLive(house)).toHaveText('Edit mode');
+    expect(await frameSaid(house)).toEqual([]);
+    // and it opens empty the next time, too
+    await openLibrary(house);
+    await expect(live(house)).toHaveText('');
+  });
+
+  test('"Nothing matches" is a live region that was there before it had anything to say', async ({house}) => {
+    await enter(house);
+    await openLibrary(house);
+    const none = sheet(house).locator('.none[role="status"]');
+    await expect(none).toHaveCount(1);
+    await expect(none).toHaveText('');
+    await sheet(house).getByRole('searchbox', {name: 'Search'}).fill('zzzz');
+    await expect(none).toHaveText('Nothing matches “zzzz”.');
+  });
+
+  test('the groups are groups, not landmarks', async ({house}) => {
+    await enter(house);
+    await openLibrary(house);
+    await expect(sheet(house).locator('section.group, [role="region"]')).toHaveCount(0);
+    await expect(sheet(house).getByRole('group', {name: 'Scenes'})).toHaveCount(1);
+  });
+});
+
+test.describe('a card with nothing to show', () => {
+  // a house with no scene: the scenes row hides itself, and a household that removed it earlier can add it back
+  test.use({
+    houseOpts: {
+      house: 'bare',
+      cfg: null,
+      time: AFTERNOON,
+      sysdata: {
+        home_panel: {
+          layouts: {home: {tablet: {items: [], hidden: ['card:scenes']}, phone: {items: [], hidden: ['card:scenes']}}},
+        },
+      },
+    },
+  });
+
+  test('says so when it is added, since nothing appears', async ({house}) => {
+    await enter(house);
+    await openLibrary(house);
+    await row(house, 'card:scenes').click();
+    await expect(live(house)).toHaveText('Scenes added, but it has nothing to show yet, so it stays hidden');
+  });
+});
+
 test.describe('leaving edit mode', () => {
+  test('after three minutes with the sheet open, focus is not left on the hidden Add button', async ({house}) => {
+    await enter(house);
+    await openLibrary(house);
+    await house.clock.runFor(181_000);
+    await expect(pane(house)).not.toHaveAttribute('editing');
+    await expect(house.root().locator('#pane-home')).toBeFocused();
+  });
+
+  test('a panel taken off the page and put back does not show a library that is gone', async ({house}) => {
+    await enter(house);
+    await openLibrary(house);
+    await house.page.evaluate(() => {
+      const el = document.querySelector('home-panel')!;
+      const parent = el.parentElement!;
+      el.remove();
+      parent.append(el);
+    });
+    await expect(dialog(house)).toBeHidden();
+    await expect(pane(house)).not.toHaveAttribute('editing');
+  });
   test('three minutes without a touch end edit mode and take the sheet with it', async ({house}) => {
     await enter(house);
     await openLibrary(house);
