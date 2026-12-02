@@ -79,7 +79,9 @@ export class SecurityPane extends LitElement {
 
   // The pause and the resume sit in willUpdate: a resume asks for an update, and one asked for here is this one.
   protected override willUpdate(changed: PropertyValues<this>): void {
+    // the first update too: a pane connected with no sheet open listens to nothing
     if (
+      !this.hasUpdated ||
       changed.has('cameraId') ||
       changed.has('historyId') ||
       changed.has('lockId') ||
@@ -98,7 +100,9 @@ export class SecurityPane extends LitElement {
     };
     // a door and a motion sensor are one list of sensors with a kind; a leak sensor has its own list
     const sensor =
-      this.historyId === undefined ? undefined : [...house.doors, ...house.motions].find(s => s.id === this.historyId);
+      this.historyId === undefined
+        ? undefined
+        : [...house.doors, ...house.motions, ...house.cameraMotions].find(s => s.id === this.historyId);
     this.subjects = {
       history: sensor
         ? {id: sensor.id, kind: sensor.kind, name: sensor.name}
@@ -121,8 +125,15 @@ export class SecurityPane extends LitElement {
             @range-chosen=${this.onHistoryRange}
           ></hp-sensor-history>`
         : nothing
-    }${lock ? html`<hp-lock-sheet .lockId=${lock.id}>${this.historyOf(lock)}</hp-lock-sheet>` : nothing}${
-      alarm ? html`<hp-alarm-sheet .alarmId=${alarm.id}>${this.historyOf(alarm)}</hp-alarm-sheet>` : nothing
+    }${
+      // the lock's and the alarm's sheets are drawn while their ids are open, found or not: a lock or an alarm Home Assistant no longer lists closes its own sheet
+      this.lockId
+        ? html`<hp-lock-sheet .lockId=${this.lockId}>${lock ? this.historyOf(lock) : nothing}</hp-lock-sheet>`
+        : nothing
+    }${
+      this.alarmId
+        ? html`<hp-alarm-sheet .alarmId=${this.alarmId}>${alarm ? this.historyOf(alarm) : nothing}</hp-alarm-sheet>`
+        : nothing
     }${
       garage
         ? html`<hp-cover-sheet .coverId=${garage.id} .sheetId=${GARAGE_SHEET}

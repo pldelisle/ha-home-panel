@@ -134,6 +134,38 @@ describe('securityBar', () => {
     expect(house.cameras[0].motion?.on).toBe(true);
     expect(securityBar(house, store).chips).toEqual([]);
   });
+
+  test('the motion sensor of a camera of another integration keeps its tile and counts for neither the chip, the order nor the Last motion card', () => {
+    const reolink = (id: string, state: string): Player => [
+      id,
+      state,
+      {device_class: 'motion', friendly_name: id},
+      {platform: 'reolink', device_id: 'drive'},
+      {id: 'drive', name: 'Drive'},
+    ];
+    const drive: Player = [
+      'camera.drive',
+      'idle',
+      {friendly_name: 'Drive'},
+      {platform: 'reolink', device_id: 'drive'},
+      {id: 'drive', name: 'Drive'},
+    ];
+    const hass = houseOf([drive, reolink('binary_sensor.drive_motion', 'on'), motion('hall', 'off')]);
+    const {house, store} = houseAt(hass);
+    expect(house.motions.map(m => m.id)).toEqual(['binary_sensor.hall']);
+    expect(house.cameraMotions.map(m => m.id)).toEqual(['binary_sensor.drive_motion']);
+    expect(securityBar(house, store).chips).toEqual([]);
+    expect(lastMotion(house.motions)?.id).toBe('binary_sensor.hall');
+    expect(securityLayout(house).map(i => i.key)).toEqual([
+      'motion:binary_sensor.hall',
+      'motion:binary_sensor.drive_motion',
+      'security:cameras',
+      'security:motion',
+    ]);
+    // a house whose only motion sensor is a camera's has no Last motion card
+    const only = houseAt(houseOf([drive, reolink('binary_sensor.drive_motion', 'on')])).house;
+    expect(securityLayout(only).map(i => i.key)).toEqual(['motion:binary_sensor.drive_motion', 'security:cameras']);
+  });
 });
 
 describe('worstAlarm', () => {

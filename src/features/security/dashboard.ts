@@ -96,7 +96,7 @@ const item = (key: string, size: Size): Item => ({key, size});
 
 /**
  * The items of the page with nothing saved, the same for a phone, a tablet and a wide screen (a `w` and an `l` are the phone's full width): a small tile (`s`) for each alarm, lock, garage door or gate, leak sensor, door sensor and motion sensor,
- * in that order; a camera card (`l`) for each camera; the Last motion card (`w`) when the house has a motion sensor; and, in a house with no camera, the card that says how to add them (`w`). An empty house has none of them but that card.
+ * in that order (a camera's own motion sensor, of an integration other than Protect, is a tile after the house's and is read for nothing else); a camera card (`l`) for each camera; the Last motion card (`w`) when the house has a motion sensor that is not a camera's; and, in a house with no camera, the card that says how to add them (`w`). An empty house has none of them but that card.
  */
 export function securityLayout(house: SecurityHouse): Item[] {
   return [
@@ -105,7 +105,7 @@ export function securityLayout(house: SecurityHouse): Item[] {
     ...house.garages.map(garage => item(`${GARAGE_PREFIX}${garage.id}`, 's')),
     ...house.leaks.map(leak => item(`${LEAK_PREFIX}${leak.id}`, 's')),
     ...house.doors.map(door => item(`${DOOR_PREFIX}${door.id}`, 's')),
-    ...house.motions.map(motion => item(`${MOTION_PREFIX}${motion.id}`, 's')),
+    ...[...house.motions, ...house.cameraMotions].map(motion => item(`${MOTION_PREFIX}${motion.id}`, 's')),
     ...(house.cameras.length
       ? house.cameras.map(camera => item(`${CAMERA_PREFIX}${camera.id}`, 'l'))
       : [item(NO_CAMERAS_KEY, 'w')]),

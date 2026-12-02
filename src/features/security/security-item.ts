@@ -105,7 +105,9 @@ export class SecurityItem extends LitElement {
       }
       case 'door':
       case 'motion': {
-        const sensor = [...house.doors, ...house.motions].find(candidate => candidate.id === this.sel);
+        const sensor = [...house.doors, ...house.motions, ...house.cameraMotions].find(
+          candidate => candidate.id === this.sel,
+        );
         return sensor ? this.renderSensor(sensor) : nothing;
       }
       case 'last':

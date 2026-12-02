@@ -75,18 +75,34 @@ export interface SecurityHouse {
   doors: SensorInputs[];
   /** The motion sensors, by name: a camera's own motion is not one of them, and nothing here is read from it. */
   motions: SensorInputs[];
+  /** The motion sensors of a device that is a camera (one with a `camera.*` entity of another integration than Protect, whose own are left out by the provider): a tile each, after the motion sensors, and read for nothing else (the household's rule). */
+  cameraMotions: SensorInputs[];
   cameras: CameraInputs[];
 }
 
+/** The devices that hold a camera, so their motion sensors are told from the house's own. */
+function cameraDevices(registries: Registries): Set<string> {
+  const devices = new Set<string>();
+  for (const entry of Object.values(registries.entities ?? {}))
+    if (entry.device_id && entry.entity_id.startsWith('camera.')) devices.add(entry.device_id);
+  return devices;
+}
+
 const houseOf = lastOf((hass: PanelHass, config: PanelStore['config'], names: Names): SecurityHouse => {
-  const {cameras, sensors} = readSecurity(hass.states, registriesOf(hass), names);
+  const registries = registriesOf(hass);
+  const {cameras, sensors} = readSecurity(hass.states, registries, names);
+  const onCamera = cameraDevices(registries);
+  const isCameraMotion = (sensor: SensorInputs): boolean =>
+    onCamera.has(registries.entities?.[sensor.id]?.device_id ?? '');
+  const motion = sensors.filter(sensor => sensor.kind === 'motion');
   return {
     alarms: readAlarms(hass, config, names),
     locks: readLocks(hass, config, names),
     garages: gatedCovers(readCovers(hass, config, names)),
     leaks: readLeaks(hass, config, names),
     doors: sensors.filter(sensor => sensor.kind === 'door'),
-    motions: sensors.filter(sensor => sensor.kind === 'motion'),
+    motions: motion.filter(sensor => !isCameraMotion(sensor)),
+    cameraMotions: motion.filter(isCameraMotion),
     cameras,
   };
 });

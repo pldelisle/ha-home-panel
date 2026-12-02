@@ -79,7 +79,10 @@ export const leakKind = tiles(LEAK_PREFIX, 'leak', 'devices', house => house.lea
 /** `door:<entity_id>`: a door or window sensor's tile (`s`), which a tap opens the history of. */
 export const doorKind = tiles(DOOR_PREFIX, 'door', 'sensors', house => house.doors);
 /** `motion:<entity_id>`: a motion sensor's tile (`s`), which a tap opens the history of. */
-export const motionKind = tiles(MOTION_PREFIX, 'motion', 'sensors', house => house.motions);
+export const motionKind = tiles(MOTION_PREFIX, 'motion', 'sensors', house => [
+  ...house.motions,
+  ...house.cameraMotions,
+]);
 
 /** One of a kind: the key says it whole. */
 const single = (
