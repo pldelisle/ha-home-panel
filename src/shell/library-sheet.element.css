@@ -1,0 +1,78 @@
+/* <hp-library-sheet>'s own rules (spec 40, the library): the search field, a heading for each group and the kit's rows (list.css) as buttons; a row the page has takes a check mark and no button. The sheet's chrome
+   is <hp-sheet>'s. `.app[data-design]` reads as `:host([design])`. */
+:host {
+  display: contents;
+}
+.field {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin: 0 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--shape-control);
+  background: var(--card);
+  color: var(--fg);
+  padding: 0 16px;
+  /* at least 16px, or iOS zooms the page when the field takes focus */
+  font: inherit;
+  font-size: max(16px, calc(16px * var(--tx)));
+}
+.field::placeholder {
+  color: var(--fg2);
+  opacity: 1;
+}
+.field:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+.grouphead {
+  margin: 20px 0 10px;
+  color: var(--fg2);
+  font: 600 calc(15px * var(--tx)) var(--f-body);
+  letter-spacing: 0.02em;
+}
+:host([design='material']) .grouphead {
+  font: var(--type-title-small);
+  letter-spacing: var(--track-title-small);
+}
+.none {
+  margin: 20px 4px;
+  color: var(--fg2);
+  font-size: calc(15px * var(--tx));
+  line-height: 1.4;
+}
+/* the words of a row: the name, and what it is added as under it */
+.arow .at {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.arow .at span {
+  display: block;
+}
+/* what the page has already: no button, a check mark at the end, and the row a step quieter */
+.arow.on {
+  align-items: center;
+  color: var(--fg2);
+}
+.arow.on .ic {
+  opacity: 0.6;
+}
+.arow .tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font-size: inherit;
+  color: var(--ok);
+}
+.arow .tick .sr {
+  position: absolute;
+}
+.group .arow {
+  min-height: 56px;
+}
+/* the line is in the page from the start, so that a screen reader hears it when it fills; empty, it takes no room */
+.none:empty {
+  margin: 0;
+}

@@ -3,14 +3,75 @@
 import {afterEach, describe, expect, test, vi} from 'vitest';
 import {EditMode, nextEdit, type EditEvent, type EditState} from '../../../src/shell/edit-mode.ts';
 
-const EVENTS: EditEvent[] = ['hold', 'menuEdit', 'done', 'escape', 'leave', 'idle', 'timeout', 'dragStart', 'drop'];
+const EVENTS: EditEvent[] = [
+  'hold',
+  'menuEdit',
+  'done',
+  'escape',
+  'leave',
+  'idle',
+  'timeout',
+  'dragStart',
+  'drop',
+  'openLibrary',
+  'closeLibrary',
+];
 
 // state -> the state each event leads to, in EVENTS' order
 const TABLE: Record<EditState, EditState[]> = {
-  //            hold        menuEdit    done       escape     leave      idle       timeout    dragStart   drop
-  viewing: ['editing', 'editing', 'viewing', 'viewing', 'viewing', 'viewing', 'viewing', 'viewing', 'viewing'],
-  editing: ['editing', 'editing', 'viewing', 'viewing', 'viewing', 'viewing', 'viewing', 'dragging', 'editing'],
-  dragging: ['dragging', 'dragging', 'viewing', 'viewing', 'viewing', 'viewing', 'dragging', 'dragging', 'editing'],
+  //            hold        menuEdit    done       escape     leave      idle       timeout    dragStart   drop       openLibrary  closeLibrary
+  viewing: [
+    'editing',
+    'editing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+  ],
+  editing: [
+    'editing',
+    'editing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'dragging',
+    'editing',
+    'library',
+    'editing',
+  ],
+  dragging: [
+    'dragging',
+    'dragging',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'dragging',
+    'dragging',
+    'editing',
+    'dragging',
+    'dragging',
+  ],
+  library: [
+    'library',
+    'library',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'viewing',
+    'library',
+    'library',
+    'library',
+    'editing',
+  ],
 };
 
 describe('nextEdit: every state against every event', () => {
@@ -20,8 +81,8 @@ describe('nextEdit: every state against every event', () => {
   test.each(cells)('%s + %s -> %s', (state, event, expected) => {
     expect(nextEdit(state, event)).toBe(expected);
   });
-  test('the table is whole: 3 states by 9 events', () => {
-    expect(cells).toHaveLength(27);
+  test('the table is whole: 4 states by 11 events', () => {
+    expect(cells).toHaveLength(44);
   });
 });
 
@@ -145,6 +206,28 @@ describe('EditMode', () => {
     expect(edit.editing).toBe(false);
   });
 
+  test('the library is a state of its own: the three minutes still run in it, a touch starts them over, and closing returns to editing', () => {
+    const {edit, time, listeners, changes} = setup();
+    edit.send('hold');
+    edit.send('openLibrary');
+    expect(edit.state).toBe('library');
+    expect(edit.editing).toBe(true);
+    time.advance(179_000);
+    listeners.get('pointerdown')!();
+    time.advance(179_000);
+    expect(edit.state).toBe('library');
+    edit.send('closeLibrary');
+    expect(edit.state).toBe('editing');
+    expect(changes).toEqual([
+      ['viewing', 'editing'],
+      ['editing', 'library'],
+      ['library', 'editing'],
+    ]);
+    edit.send('openLibrary');
+    time.advance(181_000);
+    expect(edit.state).toBe('viewing');
+  });
+
   test('leaving stops the timer, so a later entry has the full three minutes', () => {
     const {edit, time} = setup();
     edit.send('hold');
@@ -162,6 +245,31 @@ describe('EditMode', () => {
     time.advance(1_000_000);
     expect(edit.state).toBe('viewing');
     expect(changes).toEqual([['viewing', 'editing']]);
+  });
+
+  test('with no timers given it runs on the page’s own, and the three minutes end it there too', () => {
+    vi.useFakeTimers();
+    try {
+      const host = {
+        addController: vi.fn(),
+        requestUpdate: vi.fn(),
+        renderRoot: {addEventListener: vi.fn(), removeEventListener: vi.fn()},
+      };
+      vi.stubGlobal('window', {addEventListener: vi.fn(), removeEventListener: vi.fn()});
+      const edit = new EditMode(host as never, {delayMs: 180_000, onChange: vi.fn()});
+      edit.send('hold');
+      vi.advanceTimersByTime(179_000);
+      expect(edit.editing).toBe(true);
+      vi.advanceTimersByTime(2_000);
+      expect(edit.editing).toBe(false);
+      // leaving by hand clears the page's timer rather than leaving it to run
+      edit.send('hold');
+      edit.send('done');
+      vi.advanceTimersByTime(1_000_000);
+      expect(edit.editing).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe('the undo stack', () => {
@@ -200,6 +308,16 @@ describe('EditMode', () => {
       const entry = edit.takeUndo()!;
       edit.putBack(entry);
       expect(edit.peekUndo()).toBe(entry);
+    });
+
+    test('an entry put back after edit mode ended is not kept', () => {
+      const {edit} = setup();
+      edit.send('hold');
+      edit.record(before(1));
+      const entry = edit.takeUndo()!;
+      edit.send('done');
+      edit.putBack(entry);
+      expect(edit.canUndo).toBe(false);
     });
 
     test.each(['done', 'escape', 'leave', 'idle', 'timeout'] as const)('%s clears it', event => {

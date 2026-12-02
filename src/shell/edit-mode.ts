@@ -1,5 +1,5 @@
 // Edit mode's state: whether the page is being viewed, edited or has an item under a finger, and the three minutes without a touch that end it. A transition table (`nextEdit`, pure) inside a
-// Lit reactive controller that owns the one timer and the touch listeners; spec 40, "Edit mode" (the `library` state comes with Arrange 9). It also keeps Undo's stack, the saved layouts before each change (the last twenty), and empties it when the page is left.
+// Lit reactive controller that owns the one timer and the touch listeners; spec 40, "Edit mode" (`library` is the state while the library sheet is open). It also keeps Undo's stack, the saved layouts before each change (the last twenty), and empties it when the page is left.
 // Pattern: State, in its table form (Gamma et al., Design Patterns), as `idle-timer.ts` holds its own; reactive controller (Lit docs, Reactive Controllers). The three minutes are this controller's own
 // timer: the idle timer's five minutes count a pointer as a touch for the clock, and this one counts it for the editor, so neither knows the other.
 // Must not: touch the DOM beyond its listeners, know what the shell draws, save a layout (it only keeps what the page says it saved), or decide whether a hold may enter (the owner sends `hold` only for an admin on an arrangeable page).
@@ -11,61 +11,68 @@ import {UndoStack} from './undo-stack.ts';
 /** What Undo can give back: a saved layout of a page, or the saved dock. */
 export type UndoEntry = LayoutSnapshot | DockSnapshot;
 
-export type EditState = 'viewing' | 'editing' | 'dragging';
+export type EditState = 'viewing' | 'editing' | 'dragging' | 'library';
+
+const EVENTS = [
+  'hold',
+  'menuEdit',
+  'done',
+  'escape',
+  'leave',
+  'idle',
+  'timeout',
+  'dragStart',
+  'drop',
+  'openLibrary',
+  'closeLibrary',
+] as const;
 
 /**
  * What can happen to the page: a hold (800 ms, a right click, the menu key) or the Settings popup's "Edit this page" enters; Done, Escape, a change of section (`leave`), the panel going
- * idle and three minutes without a touch (`timeout`) leave; an item lifted and put down are `dragStart` and `drop`.
+ * idle and three minutes without a touch (`timeout`) leave; an item lifted and put down are `dragStart` and `drop`; the library sheet opening and closing are `openLibrary` and `closeLibrary`.
  */
-export type EditEvent = 'hold' | 'menuEdit' | 'done' | 'escape' | 'leave' | 'idle' | 'timeout' | 'dragStart' | 'drop';
+export type EditEvent = (typeof EVENTS)[number];
 
 /**
  * The transition table: a state, then the state each event leads to. Nothing is discarded by leaving: every change was saved as it was made.
  *
- * | State      | hold     | menuEdit | done    | escape  | leave   | idle    | timeout  | dragStart | drop    |
- * | ---------- | -------- | -------- | ------- | ------- | ------- | ------- | -------- | --------- | ------- |
- * | `viewing`  | editing  | editing  | viewing | viewing | viewing | viewing | viewing  | viewing   | viewing |
- * | `editing`  | editing  | editing  | viewing | viewing | viewing | viewing | viewing  | dragging  | editing |
- * | `dragging` | dragging | dragging | viewing | viewing | viewing | viewing | dragging | dragging  | editing |
+ * | State      | hold     | menuEdit | done    | escape  | leave   | idle    | timeout  | dragStart | drop    | openLibrary | closeLibrary |
+ * | ---------- | -------- | -------- | ------- | ------- | ------- | ------- | -------- | --------- | ------- | ----------- | ------------ |
+ * | `viewing`  | editing  | editing  | viewing | viewing | viewing | viewing | viewing  | viewing   | viewing | viewing     | viewing      |
+ * | `editing`  | editing  | editing  | viewing | viewing | viewing | viewing | viewing  | dragging  | editing | library     | editing      |
+ * | `dragging` | dragging | dragging | viewing | viewing | viewing | viewing | dragging | dragging  | editing | dragging    | dragging     |
+ * | `library`  | library  | library  | viewing | viewing | viewing | viewing | viewing  | library   | library | library     | editing      |
  *
  * A finger that is down is a touch, so `timeout` leaves a drag in progress alone (the drop starts the three minutes over). `dragStart` and `drop` in `viewing` are stale events of a drag that
- * outlived the mode: nothing.
+ * outlived the mode: nothing. The library is a sheet over the page, so nothing is dragged while it is open, and a touch in it counts: the three minutes end edit mode, the sheet with it.
+ * The library opens from `editing` only: a request in any other state is a stale one, and a `closeLibrary` outside `library` is the sheet's close that came after something else ended it.
  */
 const TABLE: Readonly<Record<EditState, Readonly<Record<EditEvent, EditState>>>> = {
-  viewing: {
-    hold: 'editing',
-    menuEdit: 'editing',
-    done: 'viewing',
-    escape: 'viewing',
-    leave: 'viewing',
-    idle: 'viewing',
-    timeout: 'viewing',
-    dragStart: 'viewing',
-    drop: 'viewing',
-  },
-  editing: {
-    hold: 'editing',
-    menuEdit: 'editing',
+  viewing: row('viewing', {hold: 'editing', menuEdit: 'editing'}),
+  editing: row('editing', {
     done: 'viewing',
     escape: 'viewing',
     leave: 'viewing',
     idle: 'viewing',
     timeout: 'viewing',
     dragStart: 'dragging',
-    drop: 'editing',
-  },
-  dragging: {
-    hold: 'dragging',
-    menuEdit: 'dragging',
+    openLibrary: 'library',
+  }),
+  dragging: row('dragging', {done: 'viewing', escape: 'viewing', leave: 'viewing', idle: 'viewing', drop: 'editing'}),
+  library: row('library', {
     done: 'viewing',
     escape: 'viewing',
     leave: 'viewing',
     idle: 'viewing',
-    timeout: 'dragging',
-    dragStart: 'dragging',
-    drop: 'editing',
-  },
+    timeout: 'viewing',
+    closeLibrary: 'editing',
+  }),
 };
+
+/** A row of the table: the state it stays in for every event, but those it names. */
+function row(stay: EditState, changes: Partial<Record<EditEvent, EditState>>): Record<EditEvent, EditState> {
+  return Object.fromEntries(EVENTS.map(event => [event, changes[event] ?? stay])) as Record<EditEvent, EditState>;
+}
 
 export const nextEdit = (state: EditState, event: EditEvent): EditState => TABLE[state][event];
 
@@ -180,7 +187,7 @@ export class EditMode implements ReactiveController {
   }
 
   private readonly touched = (): void => {
-    if (this.current === 'editing') this.start();
+    if (this.current === 'editing' || this.current === 'library') this.start();
   };
 
   private start(): void {
