@@ -1,6 +1,6 @@
 // The Lights tab's arrangement as pure facts: the pairs in force, a pair drawn side by side, and the order an admin saved.
 import {describe, expect, test} from 'vitest';
-import {applyLinks, applyOrder, linkPairs} from '../../../../src/features/lights/order.ts';
+import {applyLinks, linkPairs} from '../../../../src/features/lights/order.ts';
 import {entity} from '../../fake-hass.ts';
 
 const tile = (key: string, units: string[] = [], ids: string[] = []) => ({key, units, ids});
@@ -57,20 +57,5 @@ describe('applyLinks', () => {
         ['den', 'light.den_1'],
       ]).every(t => t.link === null),
     ).toBe(true);
-  });
-});
-
-describe('applyOrder', () => {
-  const linked = applyLinks([tile('attic'), tile('den'), tile('kitchen'), tile('office')], [['attic', 'kitchen']]);
-
-  test('a pair moves as one unit under its first tile’s key, unknown tiles go last in their own order', () => {
-    expect(keys(applyOrder(linked, ['office', 'attic']))).toEqual(['office', 'attic', 'kitchen', 'den']);
-    // naming the pair's second tile does not move it apart from its first
-    expect(keys(applyOrder(linked, ['kitchen', 'den']))).toEqual(['den', 'attic', 'kitchen', 'office']);
-  });
-
-  test('no order, an empty one or one that is not a list leaves the tiles as they are', () => {
-    for (const order of [null, undefined, [], 'attic'])
-      expect(keys(applyOrder(linked, order))).toEqual(['attic', 'kitchen', 'den', 'office']);
   });
 });

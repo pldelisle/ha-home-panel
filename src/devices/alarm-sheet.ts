@@ -11,10 +11,11 @@ import askCss from './ask.css?inline';
 import sheetCss from './sheet.css?inline';
 import own from './alarm-sheet.element.css?inline';
 import type {PanelStore} from '../core/store.ts';
+import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {SheetDismissEvent} from '../ui/events.ts';
 import '../ui/sheet.ts'; // defines <hp-sheet>
-import {common} from '../ui/styles/index.ts';
+import {button, common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 
 export class AlarmSheet extends LitElement {
@@ -24,6 +25,7 @@ export class AlarmSheet extends LitElement {
 
   static override styles = [
     common,
+    button,
     unsafeCSS(forShadow(askCss)),
     unsafeCSS(forShadow(sheetCss)),
     unsafeCSS(forShadow(own)),
@@ -40,6 +42,8 @@ export class AlarmSheet extends LitElement {
 
   constructor() {
     super();
+    // the design and `glass` as host attributes, which the kit's glass buttons and the Material action block test (button.css, sheet.css)
+    new AppearanceConsumer(this);
     this.alarmId = undefined;
   }
 
@@ -74,7 +78,7 @@ export class AlarmSheet extends LitElement {
             a =>
               html`<button
                 type="button"
-                class="dact"
+                class="btn-clear"
                 data-action=${a.action}
                 ?disabled=${!a.enabled}
                 @click=${() => this.asker.act(alarm, a.action)}

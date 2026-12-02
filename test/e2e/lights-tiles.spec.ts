@@ -45,11 +45,13 @@ test.describe('whole areas', () => {
   test('25 two tiles to a row on a phone', async ({house}) => {
     test.skip(!isPhone(), 'phone layout');
     await house.tab('lights');
-    const columns = await house
-      .root()
-      .locator('#ltiles')
-      .evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length);
-    expect(columns).toBe(2);
+    // the page grid draws its columns in its own shadow root: the columns it was given, and the ones it drew
+    const grid = house.root().locator('#ltiles');
+    await expect(grid).toHaveAttribute('columns', '2');
+    const drawn = await grid.evaluate(
+      e => getComputedStyle(e.shadowRoot!.querySelector('.grid')!).gridTemplateColumns.split(' ').length,
+    );
+    expect(drawn).toBe(2);
   });
 });
 

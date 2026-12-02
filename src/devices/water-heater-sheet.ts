@@ -1,6 +1,6 @@
 // <hp-water-heater-sheet>: one water heater's sheet: its temperature and mode, the target, the operation modes and Away, each only when it has them.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `waterHeaterSheet`, the pure view; the device layer's `DeviceAsker` runs the commands and
-// holds the asked-for values (ADR 0023). The kit's `<hp-switch-row>` and `<hp-seg>` are the controls.
+// holds the asked-for values (ADR 0023). The kit's `<hp-switch-row>`, `<hp-slider>` (which sends on `slider-change`, the tank's reading as its marker) and `<hp-seg>` are the controls.
 // It listens to its water heater itself, since it is open over any tab while the pane behind it is paused, and exists only while it is open.
 // Must not: read an entity but through `readWaterHeaters`, or open or close a sheet itself.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
@@ -18,8 +18,13 @@ import type {SwitchChangeDetail} from '../ui/switch.ts';
 import '../ui/seg.ts'; // defines <hp-seg>
 import '../ui/sheet.ts'; // defines <hp-sheet>
 import '../ui/switch-row.ts'; // defines <hp-switch-row>
+import type {SliderDetail} from '../ui/slider.ts';
+import '../ui/slider.ts'; // defines <hp-slider>
 import {common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
+
+/** The fill is heat's orange, the hue of the heating tiles' wash (`--tile-wash-heat`) at full strength; the fallback is the same colour for a sheet drawn where the token is not declared. */
+const HEAT_TONE = 'var(--tile-glow-heat, #e0643a)';
 
 export class WaterHeaterSheet extends LitElement {
   static override properties = {heaterId: {}};
@@ -67,20 +72,22 @@ export class WaterHeaterSheet extends LitElement {
       <div slot="sub">${view.state}</div>
       ${
         view.target
-          ? html`<label class="dslide" data-slider="target"
-              ><span>${view.target.label}<b>${view.target.text}</b></span
-              ><input
-                type="range"
-                min=${view.target.min}
-                max=${view.target.max}
-                step="1"
-                .value=${String(view.target.value)}
+          ? html`<div class="dslide" data-slider="target">
+              <span>${view.target.label}<b>${view.target.text}</b></span>
+              <hp-slider
+                .value=${view.target.value}
+                .min=${view.target.min}
+                .max=${view.target.max}
+                .detents=${'step'}
+                .tone=${HEAT_TONE}
+                .markers=${view.target.marker === null ? [] : [view.target.marker]}
+                .label=${view.target.label}
+                .valueText=${view.target.text}
                 ?disabled=${!view.enabled}
-                @change=${(e: Event) =>
-                  this.runner.send(
-                    waterHeaterCommands.setTemperature(heater.id, Number((e.target as HTMLInputElement).value)),
-                  )}
-            /></label>`
+                @slider-change=${(e: CustomEvent<SliderDetail>) =>
+                  this.runner.send(waterHeaterCommands.setTemperature(heater.id, Number(e.detail.value)))}
+              ></hp-slider>
+            </div>`
           : nothing
       }
       ${

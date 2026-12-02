@@ -96,7 +96,7 @@ sensor:
 
 The Lights tab shows one tile per room, the way Apple's Home app does: the bulb switches the room and the rest of the tile opens it. The room's sheet has a brightness slider and a colour temperature slider side by side, and, when the room has an Adaptive Lighting instance, an Auto switch (the schedule) and a Night switch (its sleep mode). Moving a slider by hand takes the room off Auto until Auto is turned on again.
 
-To change the order of the Lights tab, an admin taps Arrange and drags the tiles; the order is saved in Home Assistant and every screen uses it.
+To change the order of the Lights tab, an admin holds a finger on it for a second (or picks Edit this page in Settings), drags the tiles, makes one wide with the handle on its corner, and taps Done; the layout is saved in Home Assistant and every screen uses it. Two linked rooms move together.
 
 An area holding several light groups shows as one card, with a button per group in its sheet. To give each group its own card, list the area under `split_light_areas`, for example `split_light_areas: [living_room]`.
 

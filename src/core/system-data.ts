@@ -99,9 +99,14 @@ export function parseSystemData(raw: unknown): PanelSystemData {
 /**
  * The saved layout of the Lights page for a class (its own, else for `wide` the tablet one). With none, the old `light_order` is read as one:
  * `light:<key>` items at size `s`, nothing hidden; a `light_order` that is not a list (reset, or never saved) is no layout.
+ * Give the page's `defaults` and a wide screen lent the tablet's layout takes the sizes they give (`pickSaved`).
  */
-export function lightsLayout(data: PanelSystemData | null | undefined, cls: LayoutClass): SavedLayout | null {
-  const saved = pickSaved(data?.layouts?.lights, cls);
+export function lightsLayout(
+  data: PanelSystemData | null | undefined,
+  cls: LayoutClass,
+  defaults?: Item[],
+): SavedLayout | null {
+  const saved = pickSaved(data?.layouts?.lights, cls, defaults);
   if (saved) return saved;
   const order = data?.light_order;
   if (!Array.isArray(order)) return null;

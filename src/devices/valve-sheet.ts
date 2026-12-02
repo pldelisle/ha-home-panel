@@ -1,6 +1,6 @@
 // <hp-valve-sheet>: one valve's sheet: its state, Open and Close, and its position when the valve sets one. Opening asks first.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `valveSheet`, the pure view; `ValveAsker` runs the commands, holds the asked-for values and
-// the question (ADR 0023, ADR 0036).
+// the question (ADR 0023, ADR 0036). The position is the kit's <hp-slider>, which sends on `slider-change`; the actions are glass buttons.
 // It listens to its valve itself, since it is open over any tab while the pane behind it is paused, and exists only while it is open.
 // Must not: read an entity but through `readValves`, open a valve before its dialog's button, or open or close a sheet itself.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
@@ -12,11 +12,17 @@ import askCss from './ask.css?inline';
 import sheetCss from './sheet.css?inline';
 import own from './valve-sheet.element.css?inline';
 import type {PanelStore} from '../core/store.ts';
+import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {SheetDismissEvent} from '../ui/events.ts';
 import '../ui/sheet.ts'; // defines <hp-sheet>
-import {common} from '../ui/styles/index.ts';
+import type {HpSlider, SliderDetail} from '../ui/slider.ts';
+import '../ui/slider.ts'; // defines <hp-slider>
+import {button, common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
+
+/** The slider ticks under a finger every ten percent of a valve's opening, and at each end. */
+const VALVE_DETENT = 10;
 
 export class ValveSheet extends LitElement {
   static override properties = {valveId: {}};
@@ -25,6 +31,7 @@ export class ValveSheet extends LitElement {
 
   static override styles = [
     common,
+    button,
     unsafeCSS(forShadow(askCss)),
     unsafeCSS(forShadow(sheetCss)),
     unsafeCSS(forShadow(own)),
@@ -41,6 +48,8 @@ export class ValveSheet extends LitElement {
 
   constructor() {
     super();
+    // the design and `glass` as host attributes, which the kit's glass buttons and the Material action block test (button.css, sheet.css)
+    new AppearanceConsumer(this);
     this.valveId = undefined;
   }
 
@@ -75,7 +84,7 @@ export class ValveSheet extends LitElement {
             a =>
               html`<button
                 type="button"
-                class="dact"
+                class="btn-clear"
                 data-action=${a.action}
                 ?disabled=${!a.enabled}
                 @click=${() => this.asker.act(valve, a.action)}
@@ -86,17 +95,17 @@ export class ValveSheet extends LitElement {
         </div>
         ${
           view.position
-            ? html`<label class="dslide" data-slider="position"
-                ><span>${view.position.label}<b>${view.position.text}</b></span
-                ><input
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="1"
-                  .value=${String(view.position.value)}
+            ? html`<div class="dslide" data-slider="position">
+                <span>${view.position.label}<b>${view.position.text}</b></span>
+                <hp-slider
+                  .value=${view.position.value}
+                  .detents=${VALVE_DETENT}
+                  .label=${view.position.label}
+                  .valueText=${view.position.text}
                   ?disabled=${!view.position.enabled}
-                  @change=${(e: Event) => this.slide(e, valve, view.position?.value ?? 0)}
-              /></label>`
+                  @slider-change=${(e: CustomEvent<SliderDetail>) => this.slide(e, valve, view.position?.value ?? 0)}
+                ></hp-slider>
+              </div>`
             : nothing
         }
       </hp-sheet>
@@ -109,9 +118,8 @@ export class ValveSheet extends LitElement {
   }
 
   /** A slide to a position; when it asks first, the slider goes back to where the valve is, and moves only if the question is answered Open. */
-  private slide(event: Event, valve: ValveInputs, shown: number): void {
-    const input = event.target as HTMLInputElement;
-    if (this.asker.position(valve, Number(input.value))) input.value = String(shown);
+  private slide(event: CustomEvent<SliderDetail>, valve: ValveInputs, shown: number): void {
+    if (this.asker.position(valve, Number(event.detail.value))) (event.target as HpSlider).value = shown;
   }
 
   private readonly dismiss = (event?: Event): void => {
