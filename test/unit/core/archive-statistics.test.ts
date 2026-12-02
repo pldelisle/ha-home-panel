@@ -80,6 +80,15 @@ describe('the gap split', () => {
 });
 
 describe('failure and passing through', () => {
+  test.each(['week', 'month'] as const)(
+    "a read by %s is the recorder's alone: the archive keeps fixed-length buckets only",
+    async period => {
+      const {api, rows} = setup({}, archived(START.getTime()));
+      expect(await api.statistics(['sensor.wind'], period, START, ['mean'])).toEqual({});
+      expect(rows).not.toHaveBeenCalled();
+    },
+  );
+
   test('an archive that fails, or has no rows, gives the recorder rows alone', async () => {
     const recorded = {'sensor.wind': [row(START.getTime() + HOUR, 9)]};
     const failing = setup(recorded, () => Promise.reject(new Error('offline')));

@@ -7,6 +7,8 @@ import type {
   AgendaEvent,
   AiTaskStructure,
   AutomationConfig,
+  CalendarPeriod,
+  EnergySources,
   ForecastEntry,
   HistoryPoint,
   LovelaceResource,
@@ -16,6 +18,7 @@ import type {
   Trace,
   TraceSummary,
 } from './ha.ts';
+import {readEnergyPrefs} from './energy-prefs.ts';
 import type {PanelHass} from './hass.ts';
 import type {PanelStore} from './store.ts';
 
@@ -97,7 +100,7 @@ export interface PanelApi {
   /** Statistics of the given ids (empty and missing ids dropped, repeated ids asked once); `{}` and no message when none are left. */
   statistics(
     ids: readonly (string | null | undefined)[],
-    period: StatisticsPeriod,
+    period: StatisticsPeriod | CalendarPeriod,
     start: Date,
     types: readonly string[],
     end?: Date,
@@ -115,6 +118,11 @@ export interface PanelApi {
   /** The config is null when Home Assistant has none, so a caller's fallback (the trace's copy) still applies. */
   automationConfig(entityId: string): Promise<{config: AutomationConfig | null}>;
   lovelaceResources(): Promise<LovelaceResource[]>;
+  /**
+   * The energy dashboard's settings (`energy/get_prefs`) in the panel's own shape (`readEnergyPrefs`), or null when the dashboard was never set up
+   * (Home Assistant rejects with `not_found`); any other rejection is passed on. Spec 45, the Review's sources.
+   */
+  energyPrefs(): Promise<EnergySources | null>;
   /** The returned function unsubscribes. */
   subscribeForecast(entityId: string, type: ForecastType, cb: (forecast: ForecastEntry[]) => void): Promise<() => void>;
   /** The items of a to-do list: the list now, then again each time it changes. The returned function unsubscribes. */
@@ -312,6 +320,15 @@ export function createApi(store: PanelStore): PanelApi {
         {type: 'automation/config', entity_id: entityId},
         wire => ({config: wire?.config || wire || null}),
       );
+    },
+
+    async energyPrefs() {
+      try {
+        return await read<unknown, EnergySources>({type: 'energy/get_prefs'}, readEnergyPrefs);
+      } catch (error) {
+        if ((error as {code?: unknown} | null)?.code === 'not_found') return null;
+        throw error;
+      }
     },
 
     lovelaceResources() {
