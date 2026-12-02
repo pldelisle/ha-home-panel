@@ -44,7 +44,8 @@ export class SavedConfig {
     if (this.reading) return;
     this.reading = true;
     const ticket = ++this.ticket;
-    this.opts.read().then(
+    // a read that throws before it returns a promise fails as one that rejects, so `reading` never stays on and the wait still ends
+    new Promise<unknown>(resolve => resolve(this.opts.read())).then(
       value => {
         if (ticket !== this.ticket) return;
         this.reading = false;

@@ -145,11 +145,36 @@ describe('toYaml', () => {
     '-',
     '?',
     'é: 1',
+    'ON',
+    'Y',
+    'NULL',
+    'Null',
+    '<<',
+    '=',
+    '1_000',
+    '+1',
+    '-1',
+    '1e3',
+    '.5',
+    '1:30:00',
+    '60:30',
+    'a,b',
+    'next\u0085line',
+    'line\u2028sep',
+    'para\u2029sep',
+    'del\u007f',
+    'c1\u0090',
   ])('the text %j reads back as the same text, as a value and as a key', text => {
     const value = {names: {key: {x: text}}, people: [text]};
     expect(read(toYaml(value))).toEqual(value);
     const keyed = {names: {[text]: {fr: 'x'}}};
     expect(read(toYaml(keyed))).toEqual(keyed);
+  });
+
+  test('a line break JSON leaves bare and a character YAML 1.1 refuses are written as escapes, so PyYAML reads them back', () => {
+    expect(toYaml({people: ['a\u0085b\u2028c\u2029d\u007fe\u0090f']})).toBe(
+      'people:\n  - "a\\u0085b\\u2028c\\u2029d\\u007fe\\u0090f"\n',
+    );
   });
 
   test.each(['Alex', 'Living room', 'light.kitchen_island', 'Salon de détente', 'a-b/c', '_x', 'sensor.a_1'])(

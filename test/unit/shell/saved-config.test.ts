@@ -147,6 +147,29 @@ describe('a failed read', () => {
     expect(changed).toHaveBeenCalledTimes(2);
   });
 
+  test('a read that throws at once fails as one that rejects, and can be tried again', async () => {
+    const changed = vi.fn();
+    const say = vi.fn();
+    let calls = 0;
+    const saved = new SavedConfig({
+      read: () => {
+        calls++;
+        if (calls === 1) throw new Error('not connected');
+        return Promise.resolve(null);
+      },
+      changed,
+      say,
+    });
+    saved.hold();
+    expect(() => saved.load()).not.toThrow();
+    await settle();
+    expect(saved.held).toBe(false);
+    expect(say).toHaveBeenCalledTimes(1);
+    saved.shown();
+    await settle();
+    expect(calls).toBe(2);
+  });
+
   test('a panel shown again whose read did not fail reads nothing', async () => {
     const {saved, reads} = setup();
     saved.load();
