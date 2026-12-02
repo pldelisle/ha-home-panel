@@ -109,8 +109,8 @@ export interface RoomPart {
   /** Its tiles for one area; its element asks for the feature's own sheets as the pane does. */
   part(env: FeatureEnv, areaId: string): TemplateResult;
   /**
-   * The items of this subject's tiles in one room (spec 40, C12), by key and default size, in the order the part draws them: the keys of this feature's `items` (`light:<key>`, `device:<entity_id>`), so that an admin
-   * arranges each tile. Absent means the part is one block, which the room's page places as a whole (`card:part.<key>`, the shell's own kind); the part is what draws it either way until a layout is saved.
+   * The items of this subject's tiles in one room (spec 40, C12), by key and default size, each with the `slot` that places it among the room's other items (spec 44, "A room"): the keys of this feature's `items` (`light:<key>`, `device:<entity_id>`), so that an admin
+   * arranges each tile. Absent means the part is one block, which the room's page places as a whole at the end (`card:part.<key>`, the shell's own kind, which draws `part`).
    */
   items?(env: FeatureEnv, areaId: string, cls: LayoutClass): readonly RoomItem[];
   /**

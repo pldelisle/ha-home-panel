@@ -197,7 +197,7 @@ const KINDS: readonly HomeKind[] = [
       </div>`,
   },
   {
-    // a room view's subject that lists no items of its own is one block of the room (spec 40, C12): its part, which the room view draws under a heading until a layout is saved; known in a room view only
+    // a room view's subject that lists no items of its own is one block of the room (spec 40, C12): its part, drawn as one full-row card at the end of the room; known in a room view only
     prefix: 'card:part.',
     group: 'cards',
     sizes: ['row'],
