@@ -2,7 +2,7 @@
 // The `chips` slot sits with the chips, after them, for what the page passes that is no figure (the shell's weather chip and live pill); the `range` slot is the page's range choice (`<hp-range-tabs>`), after the chips; the `end` slot is the bar's last column.
 // The `popups` slot is outside the glass, drawn after it: what hangs from the bar (the shell's popups) is the host's, a layout container, so it sits under the bar and blurs the page behind it; slotted in the bar's own glass it would blur nothing, a backdrop filter being a root.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) with a slot (Lit docs, Shadow DOM: Slots) over the glass recipe (ADR 0042): `icon`, `color`, `heading`, `sub` and `chips` down, whatever sits at the end (range tabs, a pill, the clock, Settings) slotted by the page.
-// Phone: under 560 px of width the chips wrap under the name (a container query; docs/design.md "Dashboards").
+// Slim: one row of 60 to 64 px on a tablet, the chips one row that scrolls sideways and never wraps; under 720 px of width two rows, the name with the end, then the chips with the range (a container query; docs/design.md "Dashboards").
 // Its name is the page's one `h1` (ADR 0047): a pane that draws a bar is a page with no other, so the shell's own hidden `h1` (header.ts) is to give way on such a pane.
 // Must not: word a string (the page passes it worded), know the page it heads or the house, decide where it sits (the page draws it above the grid), or be an item of the grid: it takes no part in edit mode.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
