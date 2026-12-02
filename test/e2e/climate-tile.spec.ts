@@ -337,6 +337,9 @@ test.describe('the full-screen sheet, on a phone', () => {
     const sheet = grid(house).locator('hp-sheet');
     await expect(sheet).toHaveAttribute('open', '');
     await sheet.locator('.panel').evaluate(p => Promise.all(p.getAnimations().map(a => a.finished)));
+    // the tablet's opt-in (`full-screen`, which the pane sets on the phone too) leaves the phone's own panel as it was
+    await expect(sheet).toHaveAttribute('full-screen', '');
+    await expect(sheet.locator('.panel')).toHaveCSS('padding-left', '16px');
     // the first screen is the big control: the dial, with the modes under it
     const dial = sheet.locator('hp-dial [role="slider"]');
     await expect(dial).toBeInViewport();

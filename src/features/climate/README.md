@@ -27,7 +27,7 @@ src/features/climate/
   gauge-geometry.ts        gaugeGeometry(t, sp): positions on the 14 to 30 scale and which caption goes under it
   glance.ts                glance(store): the Home pane's Climate tile (the mean temperature, the rooms heating, the heat pump), #267
   index.ts                 climateFeature: the descriptor, `available` from hasClimate, the pane's template
-  sheets.ts                DETAIL_SHEET: the id of the sheet (the phone's, and a tablet's over a room view or Home)
+  sheets.ts                DETAIL_SHEET: the id of the sheet (the phone's, and a tablet's over a room view)
   climate-pane.ts          <hp-climate-pane>: the header, the phone's tiles and sheet, the tablet's list and detail; keeps the room and the range
   climate-list.ts          <hp-climate-list>: the listbox of the house, the rooms and the heat pump; tells its choice as `select`
   climate-detail.ts        <hp-climate-detail>: the head, the gauge or the dial, the controls, the tiles, the chart and the note; sends the dial's value

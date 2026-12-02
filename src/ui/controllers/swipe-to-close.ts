@@ -1,4 +1,4 @@
-// A controller that lets a phone's sheet, or a tablet's that fills the screen, be dragged down by its grabber or its header to close, as iOS sheets are.
+// A controller that lets a phone's sheet, or a tablet's that fills the screen, be dragged down by its grabber or its header to close.
 // Pattern: Lit reactive controller (Lit docs, Reactive Controllers) that keeps the drag outside the render, so a drag
 // redraws nothing and moves the panel with a transform; the element binds its four handlers in its template. What a release does is
 // three pure functions of the distance, the height and the speed (`onRelease`), tested without a DOM; the panel's own transition (sheet.css) is the settle and the slide off.
