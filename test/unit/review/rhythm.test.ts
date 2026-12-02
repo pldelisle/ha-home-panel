@@ -88,6 +88,14 @@ describe('the card', () => {
   test('the month’s mean power, and the curve in words', () => {
     // 22 hours at 1 kW, one at 4 and one at 0.5: 26.5 kWh a day
     expect(meanPower(OCTOBER)).toBeCloseTo(26.5 / 24);
+    // a running month: its used hours over the hours it has had, not over its days' whole hours
+    const start = Date.UTC(2026, 11, 1);
+    const running: ReviewMonth = {
+      ...OCTOBER,
+      window: {...OCTOBER.window, start, end: start + 39 * 3_600_000, sofar: true, days: ['2026-12-01', '2026-12-02']},
+      energy: {...OCTOBER.energy, used: 39},
+    };
+    expect(meanPower(running)).toBe(1);
     expect(rhythmSummary(OCTOBER, EN)).toBe(
       `Lowest 500\u00a0W at ${FMT.hourOfDay(4)}, highest 4.0\u00a0kW at ${FMT.hourOfDay(18)}`,
     );
