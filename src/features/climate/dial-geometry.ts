@@ -5,7 +5,7 @@
 // Must not: import Lit or the DOM, read state or the clock, or hold a word or a formatted number (the model words "Off" and the figures from `off` and `shown`).
 import {OFF_AT_OR_BELOW} from '../../providers/power.ts';
 import {detent} from '../../ui/detent.ts';
-import {nextSetpoint, SETPOINT_STEP} from './commands.ts';
+import {clampSetpoint, nextSetpoint, SETPOINT_STEP} from './commands.ts';
 
 /** The dial's drawing, in the legacy constants: a 270 degree track opening downwards, 55 ticks and every sixth one long. */
 const DIAL = {radius: 106, start: 135, sweep: 270, ticks: 55, majorEvery: 6} as const;
@@ -94,7 +94,7 @@ export function dialGeometry(
 
 /**
  * The setpoint under a pointer: the angle from the centre of `rect` (the dial's drawing), measured round from the start and
- * snapped to half degrees. A value at or below the frost guard is `'off'`. The quarter turn below the dial has no value of its
+ * snapped to the unit's `step` (half a degree unless the entity says another). A value at or below the frost guard is `'off'`. The quarter turn below the dial has no value of its
  * own: the pointer there reads as the end it is nearer to, as the legacy dial did.
  */
 export function dialValueFromPointer(
@@ -103,33 +103,40 @@ export function dialValueFromPointer(
   y: number,
   lo: number,
   hi: number,
+  step = SETPOINT_STEP,
 ): number | 'off' {
   const {start, sweep} = DIAL;
   const pointer = Math.atan2(y - (rect.top + rect.height / 2), x - (rect.left + rect.width / 2));
   let angle = ((pointer * HALF_TURN) / Math.PI - start + 2 * FULL_TURN) % FULL_TURN;
   if (angle > DEAD_ZONE_START) angle = angle > DEAD_ZONE_MIDDLE ? 0 : sweep;
-  const value = Math.round((lo + (angle / sweep) * (hi - lo)) * 2) / 2;
+  const value = clampSetpoint(lo + (angle / sweep) * (hi - lo), lo, hi, step);
   return value <= OFF_AT_OR_BELOW ? 'off' : value;
 }
 
-/** The keys that move the knob a half degree, up and down. */
+/** The keys that move the knob a step, up (1) and down (-1). */
 const STEP_KEYS: Readonly<Record<string, number>> = {
-  ArrowUp: SETPOINT_STEP,
-  ArrowRight: SETPOINT_STEP,
-  ArrowDown: -SETPOINT_STEP,
-  ArrowLeft: -SETPOINT_STEP,
+  ArrowUp: 1,
+  ArrowRight: 1,
+  ArrowDown: -1,
+  ArrowLeft: -1,
 };
 
 /**
- * The setpoint a key asks for from `value`, or null for a key the dial does not use: the arrows step by half a degree as `nextSetpoint` does (a step down
+ * The setpoint a key asks for from `value`, or null for a key the dial does not use: the arrows move one of the unit's steps (half a degree unless the entity says another) as `nextSetpoint` does (a step down
  * to the frost guard is `lo`, a step up from off is 15), Home is the lowest setpoint and End the highest. At or below the frost guard the setpoint is `lo`, as the pointer's.
  */
-export function dialValueFromKey(key: string, value: number, lo: number, hi: number): number | null {
+export function dialValueFromKey(
+  key: string,
+  value: number,
+  lo: number,
+  hi: number,
+  step = SETPOINT_STEP,
+): number | null {
   if (key === 'Home') return lo;
   if (key === 'End') return hi;
-  const delta = STEP_KEYS[key];
-  if (delta === undefined) return null;
-  const next = nextSetpoint(value, delta, lo, hi);
+  const way = STEP_KEYS[key];
+  if (way === undefined) return null;
+  const next = nextSetpoint(value, way * step, lo, hi, step);
   return next <= OFF_AT_OR_BELOW ? lo : next;
 }
 

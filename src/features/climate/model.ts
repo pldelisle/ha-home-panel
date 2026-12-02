@@ -10,7 +10,7 @@ import {degrees, fixedOr, powerParts, temperature, temperatureFigure, whole} fro
 import {roomName} from '../../core/i18n/room-name.ts';
 import {HEATER_PICTURES} from '../../core/system-data.ts';
 import {FUJITSU_BRAND, NO_TARGET_MODES, type HeatPumpInputs} from '../../providers/heat-pump.ts';
-import {DEFAULT_MAX_TEMP, FROST_GUARD, OFF_AT_OR_BELOW, type RoomPower} from '../../providers/power.ts';
+import {DEFAULT_MAX_TEMP, DEFAULT_STEP, FROST_GUARD, OFF_AT_OR_BELOW, type RoomPower} from '../../providers/power.ts';
 import {emptyChartText} from '../../ui/chart-notice.ts';
 import type {Overlay} from '../../ui/overlay-store.ts';
 import {RANGES, type Range} from '../../ui/ranges.ts';
@@ -30,6 +30,7 @@ import {
 import {lateHeatPumpStart, RANGE_WORDS, selectedKwh, selectedSeries, type ClimateHistoryData} from './history.ts';
 import type {HeatPumpTarget, RoomTarget} from './commands.ts';
 import {K} from './keys.ts';
+import {settingWord} from './setting-words.ts';
 import {roomPicture, type HeaterPictures} from './tile-model.ts';
 import {climateTone, type ClimateTone} from './tone.ts';
 
@@ -87,28 +88,6 @@ const DEFAULT_RANGE: Range = 'day';
 /** The room's quick setpoints, `off` first: the frost guard is what a tap on it asks for. */
 const QUICK: readonly (number | 'off')[] = ['off', 19, 20, 21, 22];
 
-/**
- * The heat pump's settings the catalog words, by what Home Assistant calls them: the modes, the fan speeds and the presets. Any
- * other is shown capitalised, as the legacy `cap()` did (`heat_cool` and `fan_only` are the legacy `HVAC` table's, which said `Auto` and `Fan`).
- */
-const SETTING_WORDS: ReadonlyMap<string, MessageKey> = new Map([
-  ['off', 'climate.off'],
-  ['heat', 'climate.word.heat'],
-  ['cool', 'climate.word.cool'],
-  ['auto', 'climate.word.auto'],
-  ['heat_cool', 'climate.word.auto'],
-  ['dry', 'climate.word.dry'],
-  ['fan_only', 'climate.word.fan'],
-  ['quiet', 'climate.word.quiet'],
-  ['low', 'climate.word.low'],
-  ['medium', 'climate.word.medium'],
-  ['high', 'climate.word.high'],
-  ['boost', 'climate.word.boost'],
-  ['eco', 'climate.word.eco'],
-  ['comfort', 'climate.word.comfort'],
-  ['sleep', 'climate.word.sleep'],
-  ['diffuse', 'climate.word.diffuse'],
-]);
 /**
  * The pill's words for a mode standing in for a missing action where they differ from the mode button's: the legacy pill wrote `cap(hp.state)`,
  * "Fan only" and "Heat cool", where the `HVAC` table's button said "Fan" and "Auto"; the layer translated the pill's to "Ventilation" and "Auto".
@@ -199,6 +178,9 @@ export type ControlsView =
       modes: ControlOption[];
       /** The target's stepper; null in a mode that has none. A unit that reports no target has one with a null value: the stepper reads a dash, both buttons disabled, as the legacy drew it. */
       target: Bounded<number | null> | null;
+      /** What the target moves by (the unit's own step), and the temperature the unit reads now, which the target's slider marks on its scale. */
+      step: number;
+      now: number | null;
       /** Null when the unit is off or has no such setting. */
       fan: ControlOption[] | null;
       preset: ControlOption[] | null;
@@ -219,6 +201,9 @@ export type ControlsView =
       id: string;
       name: string;
       setpoint: Bounded & {off: boolean};
+      /** What the setpoint moves by (the thermostat's own step), and the temperature the room reads now, which the setpoint's slider marks on its scale. */
+      step: number;
+      now: number | null;
       /** The quick setpoints; `off` is a tap for the frost guard. */
       quick: {value: number | 'off'; label: string; pressed: boolean}[];
       /** Which picture the room's heater is drawn as; null for a person who is not an admin and for a room that drives a central system, whose picture is the thermostat. */
@@ -252,6 +237,8 @@ export interface DialView {
   hi: number;
   /** The setpoint the knob stands for (`lo` when off); null while it is unknown. */
   value: number | null;
+  /** What a drag or a key moves the setpoint by: the unit's own step. */
+  step: number;
   geometry: DialGeometry;
   /** The centre's text: the setpoint, "Off", or the temperature while the setpoint is unknown. */
   big: string;
@@ -316,7 +303,13 @@ interface Head {
   /** The setpoint the gauge marks; the house has none. */
   mark: number | null;
   /** The dial's scale and setpoint: a number, `null` for off, `undefined` for not loaded (the house's). */
-  dial: Bounded<number | null | undefined> & {editable: boolean; target: SetpointTarget | null; tone: ClimateTone};
+  dial: Bounded<number | null | undefined> & {
+    editable: boolean;
+    target: SetpointTarget | null;
+    tone: ClimateTone;
+    /** The unit's own step (`target_temp_step`), half a degree by default. */
+    step: number;
+  };
   tiles: DetailTile[];
   note: string | null;
   controls: ControlsView;
@@ -335,10 +328,7 @@ function toneOf(on: boolean, bad: boolean): Tone {
 }
 
 /** A setting as the catalog words it, else as Home Assistant says it, capitalised. */
-function settingLabel(value: string, {t}: ClimateModelDeps): string {
-  const word = SETTING_WORDS.get(value);
-  return word ? t(word) : capitalWords(value);
-}
+const settingLabel = (value: string, {t}: ClimateModelDeps): string => settingWord(value, t);
 
 /** A louver position as the catalog words it, else as Home Assistant says it, capitalised (`swingName`). */
 function swingLabel(value: string, {t}: ClimateModelDeps): string {
@@ -422,6 +412,8 @@ function heatPumpControls(hp: HeatPumpInputs, deps: ClimateModelDeps): ControlsV
     mode,
     modes: hp.modes.map(value => ({value, label: settingLabel(value, deps), checked: value === mode})),
     target: NO_TARGET_MODES.has(mode) ? null : {value: target, lo: hp.minTemp, hi: hp.maxTemp},
+    step: hp.step,
+    now: hp.temperature,
     fan: off ? null : options(hp.fanModes, overlay(K.hp.fan(hp.id), hp.fan), value => settingLabel(value, deps)),
     preset: off
       ? null
@@ -470,6 +462,8 @@ function roomControls(room: RoomPower, deps: ClimateModelDeps): ControlsView {
     id: room.climate,
     name: roomName(room, deps),
     setpoint: {value, lo: room.minTemp, hi: room.maxTemp, off: value <= OFF_AT_OR_BELOW},
+    step: room.step,
+    now: room.temperature,
     quick: QUICK.map(q => ({
       value: q,
       label: q === 'off' ? t('climate.off') : degrees(fmt, q),
@@ -556,7 +550,15 @@ function houseHead(
     pill: {text: house.sub, tone: house.tone},
     temperature: averageTemperature(rooms),
     mark: null,
-    dial: {value: undefined, lo: FROST_GUARD, hi: DEFAULT_MAX_TEMP, editable: false, target: null, tone: 'heat'},
+    dial: {
+      value: undefined,
+      lo: FROST_GUARD,
+      hi: DEFAULT_MAX_TEMP,
+      editable: false,
+      target: null,
+      tone: 'heat',
+      step: DEFAULT_STEP,
+    },
     tiles: [
       named(warmest, 'climate.warmest'),
       named(coolest, 'climate.coolest'),
@@ -613,6 +615,7 @@ function heatPumpHead(
       editable: !idle,
       target: idle ? null : {kind: 'hp', id: hp.id},
       tone: climateTone(mode, hp.action),
+      step: hp.step,
     },
     tiles: [
       rangeTile(deps, range, figures),
@@ -656,6 +659,7 @@ function roomHead(room: RoomPower, deps: ClimateModelDeps, range: Range, figures
       editable: room.available,
       target: room.available ? {kind: 'room', id: room.climate, name: roomName(room, deps)} : null,
       tone: roomTone(room),
+      step: room.step,
     },
     tiles: [
       rangeTile(deps, range, figures),
@@ -686,7 +690,7 @@ function dialValueText({shown, off}: DialGeometry, {t, fmt}: ClimateModelDeps): 
 
 function dialView(head: Head, outside: number | null, deps: ClimateModelDeps): DialView {
   const {t, fmt} = deps;
-  const {value: sp, lo, hi, editable, target, tone} = head.dial;
+  const {value: sp, lo, hi, editable, target, tone, step} = head.dial;
   const geometry = dialGeometry(head.temperature, sp, lo, hi);
   const reading = head.temperature;
   return {
@@ -696,6 +700,7 @@ function dialView(head: Head, outside: number | null, deps: ClimateModelDeps): D
     lo,
     hi,
     value: geometry.shown,
+    step,
     geometry,
     big: dialBig(geometry, reading, deps),
     caption: [

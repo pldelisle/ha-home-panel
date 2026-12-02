@@ -1,0 +1,94 @@
+/*
+ * <hp-page-editor>'s own rules: the name field and the grid of icons that sit in the kit's dialog (src/ui/dialog.element.css draws the box, the title and the two buttons). The icons are native radio buttons,
+ * hidden but for their ring, so the browser gives the group its arrow keys and its one tab stop.
+ */
+:host {
+  display: contents;
+}
+.field {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 14px;
+}
+.field label,
+.icons legend {
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx));
+  font-weight: 600;
+}
+.field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--shape-well);
+  background: var(--ctl-bg);
+  box-shadow: var(--ctl-edge);
+  color: var(--fg);
+  font: inherit;
+}
+.field input:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+.field input[aria-invalid='true'] {
+  box-shadow: 0 0 0 2px var(--crit);
+}
+.field small {
+  color: var(--fg3);
+  font-size: calc(12px * var(--tx));
+}
+.icons {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.icons legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+/* six to a row on a phone's width, as many as fit on a tablet's dialog: each a 44px target */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+}
+.ic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--shape-well);
+  background: var(--ctl-bg);
+  box-shadow: var(--ctl-edge);
+  color: var(--fg2);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ic input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ic span {
+  display: grid;
+  pointer-events: none;
+}
+.ic:has(input:checked) {
+  background: var(--nav-sel-bg);
+  color: var(--nav-sel-fg);
+}
+.ic:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+@media (hover: hover) {
+  .ic:not(:has(input:checked)):hover {
+    color: var(--fg);
+  }
+}

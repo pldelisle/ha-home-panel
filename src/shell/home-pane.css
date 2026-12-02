@@ -7,6 +7,7 @@
  */
 hp-home-pane,
 hp-dashboard-pane,
+hp-custom-page,
 hp-room-page,
 hp-subject-page {
   display: contents;
@@ -427,6 +428,22 @@ hp-dashboard-pane > hp-header-bar {
   cursor: grabbing;
   box-shadow: var(--elevation-lifted);
 }
+.rtab .dockmenu {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--fg);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--elevation-2);
+  cursor: pointer;
+}
 .rtab .dockrm {
   position: absolute;
   top: -5px;
@@ -520,6 +537,27 @@ hp-dashboard-pane > hp-header-bar {
   box-shadow:
     0 0 0 1px var(--line),
     var(--shadow);
+}
+/* a `tab` setting that names a custom page waits for the house's dock, which says whether the page is there (at most half a second): Home is not shown for a moment and the page after it */
+.panes[data-pending] {
+  visibility: hidden;
+}
+/* an empty custom page: one line and, to an admin, the Add button that begins edit mode with the library open */
+.pageempty {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 48px 16px;
+  color: var(--fg2);
+  text-align: center;
+}
+.pageempty p {
+  margin: 0;
+  font-size: calc(15px * var(--tx));
+}
+.pageempty .pageadd {
+  min-height: 44px;
+  padding: 0 22px;
 }
 /* until the house's dock has been read (at most half a second) the dock is laid out but not seen, so the default order does not flash before the saved one */
 .rtabs[data-unsettled] {
