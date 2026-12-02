@@ -2,7 +2,12 @@
 // pointer and a key ask for. The path data and the coordinates are literals computed once from the legacy `dial()` formula (src/home-panel.js, deleted
 // in #244) in a scratch script, rounded to one decimal as its SVG string was; the tests do not import the legacy source.
 import {describe, expect, test} from 'vitest';
-import {dialGeometry, dialValueFromKey, dialValueFromPointer} from '../../../../src/features/climate/dial-geometry.ts';
+import {
+  dialGeometry,
+  dialHaptic,
+  dialValueFromKey,
+  dialValueFromPointer,
+} from '../../../../src/features/climate/dial-geometry.ts';
 import {gaugeGeometry} from '../../../../src/features/climate/gauge-geometry.ts';
 
 describe('dialGeometry', () => {
@@ -149,5 +154,40 @@ describe('gaugeGeometry', () => {
 
   test('no reading, no gauge', () => {
     expect(gaugeGeometry(null, 21)).toBeNull();
+  });
+});
+
+describe('dialHaptic', () => {
+  // the room scale 5 to 30 in half degrees
+  const tick = (from: number, to: number) => dialHaptic(from, to, 5, 30);
+
+  test('a drag over two degrees crosses four half-degree steps, so it earns four selection ticks if each pointer move lands on a step', () => {
+    const steps = [21.5, 22, 22.5, 23];
+    let from = 21;
+    const kinds = steps.map(to => {
+      const kind = tick(from, to);
+      from = to;
+      return kind;
+    });
+    expect(kinds).toEqual(['selection', 'selection', 'selection', 'selection']);
+  });
+
+  test('a fast move across several steps is one tick, and a move inside a step none', () => {
+    expect(tick(21, 23)).toBe('selection');
+    expect(tick(21, 21)).toBeNull();
+    expect(tick(21, 21.2)).toBeNull();
+  });
+
+  test('arriving at the lowest or the highest setpoint is a light tick, in both directions, and staying there is none', () => {
+    expect(tick(6, 5)).toBe('light');
+    expect(tick(29.5, 30)).toBe('light');
+    expect(tick(5, 5)).toBeNull();
+    expect(tick(30, 30)).toBeNull();
+    expect(tick(5, 5.5)).toBe('selection');
+  });
+
+  test('an entity with a whole-degree step ticks at each degree only', () => {
+    expect(dialHaptic(21, 21.5, 5, 30, 1)).toBeNull();
+    expect(dialHaptic(21, 22, 5, 30, 1)).toBe('selection');
   });
 });

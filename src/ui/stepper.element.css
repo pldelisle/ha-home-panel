@@ -1,7 +1,7 @@
 /*
  * <hp-stepper>'s look: the pill, its two buttons and the value between them. The legacy climate controls' `.stepper` rules (extra.css, glass.css, motion.css),
  * which the Climate move (#248) deleted, and Media's speaker pod's `.vol` moved here; the selectors are `.step` and `.sv`. An owner sizes it from outside: `flex`, `order` and `padding` on the tag,
- * `::part(button)` and `::part(value)` for the buttons and the value.
+ * `::part(button)` and `::part(value)` for the buttons and the value; `--stepper-ink`, when an owner sets it, colours the value's figure (the text colour otherwise).
  */
 :host {
   display: flex;
@@ -32,6 +32,8 @@
 }
 .sv b {
   font-size: calc(22px * var(--tx));
+  /* an owner that says what the value is (a setpoint, in its tone) sets `--stepper-ink`; the value takes the text colour otherwise */
+  color: var(--stepper-ink, currentcolor);
 }
 .sv small {
   font-size: calc(11px * var(--tx));

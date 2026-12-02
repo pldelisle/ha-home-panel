@@ -3,6 +3,8 @@
  * line that says what Off means for the house's two buttons. Moved from the legacy `.cctl`, `.clbl`, `.crow`, `.quick`, `.csel` and `.cctl .hint` rules (extra.css, phone.css, motion.css),
  * which this move deleted. The radio groups, the steppers and the pill buttons are the kit's (`<hp-seg>`, `<hp-stepper>`, `.abtn`); the groups are sized from here through their parts.
  * `.chint` is a known copy of the legacy `.hint` (base.css), which the Home and Automations panes still draw.
+ * Spec 43, Controls 9 (docs/design.md "Climate"): the quick buttons are the kit's `.btn-clear`, the one that is on `.btn-tint` in the room's tone (`--btn-tone`), "Set all" is `.btn-tint` in heat's, "All off" `.btn-clear`;
+ * a setpoint's figure in a stepper takes the tone's ink (`--stepper-ink`, `data-tone` on the stepper), outside Material, which keeps its own controls and so its own quick buttons (the rules at the end).
  */
 :host {
   display: block;
@@ -40,38 +42,44 @@ p {
   gap: 6px;
   flex-wrap: wrap;
 }
-.quick button {
-  border: 0;
+.quick {
+  --btn-tone: var(--tile-glow-heat);
+}
+.quick[data-tone='cool'] {
+  --btn-tone: var(--tile-glow-cool);
+}
+.quick[data-tone='both'] {
+  --btn-tone: color-mix(in srgb, var(--tile-glow-cool), var(--tile-glow-heat));
+}
+.all-set {
+  --btn-tone: var(--tile-glow-heat);
+}
+:host(:not([design='material'])) hp-stepper[data-tone='heat'] {
+  --stepper-ink: var(--tone-ink-heat);
+}
+:host(:not([design='material'])) hp-stepper[data-tone='cool'] {
+  --stepper-ink: var(--tone-ink-cool);
+}
+.csel:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+/* Material keeps the quick buttons it had: a tonal pill, the one that is on raised (the kit's buttons are tonal there already, and these set their own size and the legacy words) */
+:host([design='material']) .quick button.btn-clear,
+:host([design='material']) .quick button.btn-tint {
   background: var(--card2);
   border-radius: var(--shape-pill);
   padding: 9px 13px;
   min-height: 40px;
   font: 600 calc(13px * var(--tx)) var(--f-body);
+  letter-spacing: normal;
   color: var(--fg);
-  cursor: pointer;
+  box-shadow: none;
 }
-.quick button[aria-pressed='true'] {
+:host([design='material']) .quick button.btn-tint {
   background: var(--card);
   box-shadow: var(--shadow);
   color: var(--t-wh);
-}
-.quick button:focus-visible,
-.csel:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: var(--focus-offset);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .quick button {
-    transition:
-      transform var(--motion-press-ms) var(--motion-standard),
-      border-radius var(--motion-press-ms) var(--motion-standard),
-      background-color var(--motion-fade-ms) var(--motion-fade),
-      box-shadow var(--motion-fade-ms) var(--motion-fade),
-      color var(--motion-fade-ms) var(--motion-fade);
-  }
-}
-.quick button:active {
-  transform: scale(var(--press-scale));
 }
 /* the two directions of louvers side by side, each its word over its select; one under the other on a narrow phone */
 .cdirs {
