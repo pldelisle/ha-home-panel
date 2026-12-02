@@ -10,7 +10,9 @@ import {openRoom} from './rooms-nav';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 
-const grid = (house: House) => house.root().locator('#pane-climate hp-climate-pane');
+// the Climate page is a dashboard: its tiles are `<hp-climate-item>`s in the grid, and the sheets a tile opens are `<hp-climate-pane>`'s
+const grid = (house: House) => house.root().locator('#pane-climate hp-dashboard-pane');
+const sheets = (house: House) => house.root().locator('#pane-climate hp-climate-pane');
 const roomView = (house: House) => house.root().locator('#pane-room hp-climate-room');
 // the tile of a room, the kit's device tile inside the Climate tile
 const tileOf = (scope: ReturnType<typeof grid>, key: string) => scope.locator(`hp-device-tile[data-key="${key}"]`);
@@ -134,8 +136,8 @@ test.describe('on a phone', () => {
 
   test('a tap still opens the tile’s sheet', async ({house}) => {
     await tileOf(grid(house), 'bedroom').locator('button.tap').click();
-    await expect(grid(house).locator('hp-sheet')).toHaveAttribute('open', '');
-    await expect(grid(house).locator('hp-climate-detail h3')).toHaveText('Bedroom');
+    await expect(sheets(house).locator('hp-sheet')).toHaveAttribute('open', '');
+    await expect(sheets(house).locator('hp-climate-detail h3')).toHaveText('Bedroom');
   });
 });
 
@@ -269,47 +271,23 @@ test.describe('under Material', () => {
   });
 });
 
-// the target's slider and stepper, on a tablet: the Climate tab's detail has them beside the gauge (the sheet over a room view has the dial, below)
-const tabControls = (house: House) =>
-  house.root().locator('#pane-climate hp-climate-pane hp-climate-detail hp-climate-controls');
-const openInTab = async (house: House, key: string) => {
-  await house.tab('climate');
-  await house.root().locator(`#pane-climate hp-climate-pane hp-climate-list [data-id="${key}"]`).click();
-};
+// The target's stepper, on a tablet: the Climate page's sheet under Material keeps it beside the gauge (under Liquid Glass the sheet has the dial, below; the Climate page has no inline detail left, so the glass kit's slider
+// beside the stepper is drawn nowhere a tablet reaches)
+test.describe('the detail’s target stepper, on a tablet, under Material', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true, design: 'material'}});
 
-test.describe('the detail’s target slider, on a tablet', () => {
-  test('a thermostat that moves by a degree: the stepper and the slider move by a degree', async ({house}) => {
+  test('a thermostat that moves by a degree: the stepper moves by a degree', async ({house}) => {
     tabletOnly();
     await house.setState('climate.living_room', {attributes: {target_temp_step: 1}});
-    await openInTab(house, 'living_room');
-    const controls = tabControls(house);
-    await expect(controls.locator('hp-slider').getByRole('slider')).toHaveAttribute('aria-valuenow', '21');
-    await controls.locator('hp-stepper[aria-label="Setpoint"]').getByRole('button', {name: 'Raise setpoint'}).click();
+    await house.tab('climate');
+    await tileOf(grid(house), 'living_room').locator('button.tap').click();
+    const controls = sheets(house).locator('hp-sheet hp-climate-detail hp-climate-controls');
+    const stepper = controls.locator('hp-stepper[aria-label="Setpoint"]');
+    await expect(stepper.locator('.sv b')).toHaveText('21.0°');
+    await stepper.getByRole('button', {name: 'Raise setpoint'}).click();
+    await expect(stepper.locator('.sv b')).toHaveText('22.0°');
     await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.living_room","temperature":22\}$/);
     await expectOneSetpoint(house, 'one tap is one call');
-  });
-
-  test('a tablet’s room has a slider labelled with the target, the reading marked on it, and the keys send one call', async ({
-    house,
-  }) => {
-    tabletOnly();
-    await openInTab(house, 'living_room');
-    const detail = house.root().locator('#pane-climate hp-climate-pane hp-climate-detail');
-    const slider = detail.locator('hp-climate-controls hp-slider');
-    await expect(detail.locator('hp-climate-controls .ctarget .clbl')).toHaveText('Target · 21°');
-    const knob = slider.getByRole('slider');
-    await expect(knob).toHaveAccessibleName('Setpoint');
-    await expect(knob).toHaveAttribute('aria-valuemin', '5');
-    await expect(knob).toHaveAttribute('aria-valuemax', '30');
-    await expect(knob).toHaveAttribute('aria-valuenow', '21');
-    await knob.focus();
-    await house.page.keyboard.press('ArrowRight');
-    await house.page.keyboard.press('ArrowRight');
-    await expect(detail.locator('hp-climate-controls .ctarget .clbl')).toHaveText('Target · 22°');
-    await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.living_room","temperature":22\}$/);
-    await expectOneSetpoint(house, 'two keys are one call');
-    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
-    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
   });
 });
 
@@ -319,7 +297,7 @@ test.describe('the dial, on a phone', () => {
     await house.tab('climate');
     await house.setState('climate.bedroom', {attributes: {temperature: 20, target_temp_step: 1}});
     await tileOf(grid(house), 'bedroom').locator('button.tap').click();
-    const dial = grid(house).locator('hp-sheet hp-dial [role="slider"]');
+    const dial = sheets(house).locator('hp-sheet hp-dial [role="slider"]');
     await dial.focus();
     await house.page.keyboard.press('ArrowUp');
     await expect(dial).toHaveAttribute('aria-valuenow', '21');
@@ -334,7 +312,7 @@ test.describe('the full-screen sheet, on a phone', () => {
     phoneOnly();
     await house.tab('climate');
     await tileOf(grid(house), 'bedroom').locator('button.tap').click();
-    const sheet = grid(house).locator('hp-sheet');
+    const sheet = sheets(house).locator('hp-sheet');
     await expect(sheet).toHaveAttribute('open', '');
     await sheet.locator('.panel').evaluate(p => Promise.all(p.getAnimations().map(a => a.finished)));
     // the tablet's opt-in (`full-screen`, which the pane sets on the phone too) leaves the phone's own panel as it was
@@ -367,7 +345,7 @@ test.describe('the full-screen sheet, on a phone', () => {
     }
     await house.page.waitForTimeout(150);
     await house.page.mouse.up();
-    await expect(sheet).not.toHaveAttribute('open', '');
+    await expect(sheet).toHaveCount(0);
   });
 });
 
@@ -473,6 +451,39 @@ test.describe('the full-screen sheet, on a tablet', () => {
     expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
   });
 
+  // the Climate page is a dashboard (Dashboards 4): its thermostat tiles open the same sheet, which is the only detail a tablet has
+  test('the Climate page’s thermostat tile opens it too: the whole screen, the dial first, the history below, a drag closes it', async ({
+    house,
+  }) => {
+    await house.tab('climate');
+    await tileOf(grid(house), 'bedroom').locator('button.tap').click();
+    const sheet = sheetOf(house);
+    await expect(sheet).toHaveAttribute('open', '');
+    await expect(sheet).toHaveAttribute('full-screen', '');
+    await sheet.locator('.panel').evaluate(p => Promise.all(p.getAnimations().map(a => a.finished)));
+    const viewport = house.page.viewportSize()!;
+    const panel = (await sheet.locator('.panel').boundingBox())!;
+    expect(Math.round(panel.width)).toBe(viewport.width);
+    await expect(sheet.locator('hp-climate-detail h3')).toHaveText('Bedroom');
+    const dial = sheet.locator('hp-dial [role="slider"]');
+    await expect(dial).toBeInViewport();
+    await expect(sheet.locator('hp-climate-controls hp-stepper, hp-climate-controls hp-slider, hp-gauge')).toHaveCount(
+      0,
+    );
+    await dial.focus();
+    await house.page.keyboard.press('ArrowUp');
+    await expect(dial).toHaveAttribute('aria-valuenow', '21.5');
+    await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.bedroom","temperature":21\.5\}$/);
+    const chart = sheet.locator('hp-climate-detail hp-chart .apexcharts-canvas');
+    await chart.scrollIntoViewIfNeeded();
+    await expect(chart).toBeInViewport({ratio: 0.9});
+    await sheet.locator('.panel').evaluate(p => p.scrollTo({top: 0}));
+    await dragDown(house, sheet, 0.5);
+    await expect(sheet).toHaveCount(0);
+    await expect(grid(house).locator('hp-header-bar'), 'the page stays').toBeVisible();
+    await expectOneSetpoint(house, 'the set and the drag are one call');
+  });
+
   test('another sheet keeps its tablet panel: no grabber, and not the width of the screen', async ({house}) => {
     await house.root().locator('#roomstab').click();
     const other = house.root().locator('hp-rooms-sheet hp-sheet');
@@ -481,6 +492,44 @@ test.describe('the full-screen sheet, on a tablet', () => {
     await expect(other.locator('.grab')).toBeHidden();
     const panel = (await other.locator('.panel').boundingBox())!;
     expect(panel.width).toBeLessThan(house.page.viewportSize()!.width - 8);
+  });
+});
+
+test.describe('the heat pump’s sheet, on a tablet', () => {
+  test.use({
+    houseOpts: {
+      cfg: {...FULL_CFG, entities: {...FULL_CFG.entities, heat_pump: 'climate.heat_pump'}},
+      time: AFTERNOON,
+      frozen: true,
+    },
+  });
+
+  test('the Climate page’s heat pump tile opens the full-screen sheet with the dial, the modes under it', async ({
+    house,
+  }) => {
+    tabletOnly();
+    await house.setState('climate.heat_pump', {
+      state: 'heat',
+      attributes: {
+        hvac_action: 'heating',
+        current_temperature: 19.5,
+        temperature: 22,
+        min_temp: 16,
+        max_temp: 30,
+        hvac_modes: ['off', 'heat', 'cool'],
+      },
+    });
+    await house.tab('climate');
+    await grid(house).locator('hp-climate-item[data-key="climate:hp"] hp-device-tile button.tap').click();
+    const sheet = sheets(house).locator('hp-sheet');
+    await expect(sheet).toHaveAttribute('open', '');
+    await expect(sheet).toHaveAttribute('full-screen', '');
+    await expect(sheet.locator('hp-dial [role="slider"]')).toBeVisible();
+    await expect(sheet.locator('hp-gauge, hp-climate-controls hp-stepper')).toHaveCount(0);
+    await expect(sheet.locator('hp-climate-controls hp-seg').first().getByRole('radiogroup')).toHaveAccessibleName(
+      'Heat pump mode',
+    );
+    await expect(sheet.locator('.grab')).toBeVisible();
   });
 });
 

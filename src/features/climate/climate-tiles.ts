@@ -1,5 +1,5 @@
-// climateTile: one of the Climate tiles as the phone's grid and a room view both draw it: a `<hp-climate-tile>` (the kit's device tile in the heating tone, and the one that sets the setpoint), from `climateTileModel`.
-// Pattern: one template function two elements share (as the Lights `renderUnit` is, ADR 0019's one-source rule): the grid it sits in is `climate-tiles.css`, which both elements adopt through `forShadow`;
+// climateTile: one of the Climate tiles as a room view draws it (the Climate page's own items draw theirs in `<hp-climate-item>`, spec 44): a `<hp-climate-tile>` (the kit's device tile in the heating tone, and the one that sets the setpoint), from `climateTileModel`.
+// Pattern: one template function and the grid it sits in, `climate-tiles.css`, which the room view adopts through `forShadow` (as the Lights `renderUnit` is shared, ADR 0019's one-source rule);
 // the words and the tone are `climateItems`'s and the model is `climateTileModel`'s, so the two never word a tile twice. A tile says `tile-tap`; the element that holds the grid reads which room from `tileKey`.
 // Must not: read the store, ask for a sheet (the element that holds the grid listens for `tile-tap`), word a string, or style the tile (it passes an item).
 import {html} from 'lit';

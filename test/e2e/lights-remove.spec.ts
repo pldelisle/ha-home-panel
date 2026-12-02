@@ -14,7 +14,7 @@ const bar = (house: House) => house.root().getByRole('toolbar', {name: 'Edit thi
 const undo = (house: House) => bar(house).getByRole('button', {name: 'Undo'});
 const reset = (house: House) => bar(house).getByRole('button', {name: 'Reset this page'});
 const toast = (house: House) => house.root().locator('hp-toast #toast');
-const dialog = (house: House) => house.root().locator('hp-dialog dialog');
+const dialog = (house: House) => house.root().locator('hp-dialog dialog[open]');
 const confirm = async (house: House) => {
   await reset(house).click();
   await dialog(house).getByRole('button', {name: 'Reset'}).click();

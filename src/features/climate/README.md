@@ -1,6 +1,6 @@
 # Climate
 
-What the Climate tab computes and draws ([spec 20](../../../docs/specs/20-climate.md)): the Hilo thermostats and the heat pump as a list, the phone's dial and the tablet's gauge. This folder holds the pure half of the first move: the heat pump's reading, the list's items, and the dial and the gauge as geometry (#242), and the model that words and shapes all of it (#243); and the pane, the list, the detail, the gauge and the dial that draw it (#244). The history's rules come as pure functions (#245) and are loaded and drawn in the move after it (#246): the pane loads one range at a time through the panel's cache and draws the chart and the heatmap through `<hp-chart>`. The controls, the draggable dial and the commands (#248) end the move: the legacy panel keeps no Climate code but its Home tile's line and the gate that hides the tile.
+What the Climate tab computes and draws ([spec 20](../../../docs/specs/20-climate.md)): the Hilo thermostats and the heat pump as a dashboard (spec 44, Dashboards 4, #789): a bar with chips and the range, then tiles and cards on the page grid; the dial and the gauge are the detail sheet's. This folder holds the pure half of the first move: the heat pump's reading, the list's items, and the dial and the gauge as geometry (#242), and the model that words and shapes all of it (#243); and the pane, the list, the detail, the gauge and the dial that draw it (#244). The history's rules come as pure functions (#245) and are loaded and drawn in the move after it (#246): the pane loads one range at a time through the panel's cache and draws the chart and the heatmap through `<hp-chart>`. The controls, the draggable dial and the commands (#248) end the move: the legacy panel keeps no Climate code but its Home tile's line and the gate that hides the tile.
 
 ## The folder
 
@@ -13,7 +13,7 @@ src/core/
 src/features/climate/
   README.md
   ids.ts                   climateIds(store): each room's thermostat, temperature, target and power, the heat pump, the weather entity and the outside sensor
-  inputs.ts                readClimate(states, registries, config): ClimateInputs
+  inputs.ts                readClimate(states, registries, config): ClimateInputs; climateOf(store): the same for the store's hass, read once for each change
   items.ts                 climateItems(inputs, deps): the house, each room and the heat pump, with their words, figures and tones
   history.ts               climateWindow, rangeSeries, setpointSeries, heatingKwh, heatingPower, sumHeating, heatingAlong, heatingShare, houseSeries, bucket, heatScale, heatColor, heatRanges, heatLegend, deriveClimateHistory, selectedSeries, and the options of the heatmap and the room chart
   loader.ts                ClimateHistory: the per-range loads through the statistics cache, an entry drawn from memory for ten minutes
@@ -27,9 +27,12 @@ src/features/climate/
   gauge-geometry.ts        gaugeGeometry(t, sp): positions on the 14 to 30 scale and which caption goes under it
   glance.ts                glance(store): the Home pane's Climate tile (the mean temperature, the rooms heating, the heat pump), #267
   index.ts                 climateFeature: the descriptor, `available` from hasClimate, the pane's template
-  sheets.ts                DETAIL_SHEET: the id of the sheet (the phone's, and a tablet's over a room view)
-  climate-pane.ts          <hp-climate-pane>: the header, the phone's tiles and sheet, the tablet's list and detail; keeps the room and the range
-  climate-list.ts          <hp-climate-list>: the listbox of the house, the rooms and the heat pump; tells its choice as `select`
+  sheets.ts                DETAIL_SHEET and HISTORY_SHEET: the ids of the two sheets (the detail's fills the screen under Liquid Glass, on a tablet as on the phone)
+  dashboard.ts             climateBar(inputs, deps): the bar's chips and range; climateLayout(inputs): the default keys of the page; the keys (`climate:house`, `thermostat:<room>`, `climate:figure:<id>`) and their readers
+  kinds.ts                 climateKinds: the item kinds the descriptor contributes (house, a thermostat for each room, heat pump, set every room, four figures, history), each known while the house has what it shows
+  climate-item.ts, .element.css  <hp-climate-item>: draws every kind, told which by `which` and `sel`; a tap asks for the detail sheet (a tile) or the history sheet (the hero, a figure, the history, the head of the set-every-room card)
+  select-detail.ts         SelectDetail: the data a tap sends with the detail sheet's request
+  climate-pane.ts          <hp-climate-pane>: the sheets only, the detail sheet and the history sheet; keeps the room the sheet is on and reads the range from the bar
   climate-detail.ts        <hp-climate-detail>: the head, the gauge or the dial, the controls, the tiles, the chart and the note; sends the dial's value
   climate-controls.ts      <hp-climate-controls>: the heat pump's groups, target and louvers, the house's "set every room" and its two second-tap buttons, a room's stepper and quick buttons
   chart-place.ts           legendItems, noticeLine, chartPlace: a chart's legend and its place (the notice, the <hp-chart>, or nothing) for the detail and the pane
@@ -37,7 +40,7 @@ src/features/climate/
   heatmap-legend.ts        <hp-heat-legend>: the heat scale's colour bar and its degrees
   tile-model.ts            climateTileModel(item, pictures, options): TileModel: what a thermostat's, the house's and the heat pump's item says to `<hp-device-tile>` (heating tone, lit while it heats; under Liquid Glass the setpoint is the state, the fill, the slide, the stepper and the modes, spec 43 Controls 13); setpointLevel, levelSetpoint
   climate-tile.ts, .element.css  <hp-climate-tile>: the device tile over that model, which also sets the setpoint (a slide, the keys, the stepper, one call after 1,100 ms) and the heat pump's mode
-  climate-tiles.ts, .css   climateTile(item, wide): the phone's tile, an `<hp-climate-tile>` (spec 30, A10), and the grid both the phone and a room view draw it in; tileKey(e): the room a `tile-tap` came from
+  climate-tiles.ts, .css   climateTile(item, wide): the room view's tile, an `<hp-climate-tile>` (spec 30, A10), and the grid it draws it in (the Climate page's items are `climate-item.ts`'s); tileKey(e): the room a `tile-tap` came from
   setting-words.ts         settingWord(value, t): a mode, fan speed or preset as the catalog words it, for the detail's controls and the tile's mode choice
   seg-tone.ts              SEG_TONE: the colour a group of choices wears for a tone
   room-items.ts            climateRoomAreas, climateItemsIn, climateChip: the thermostats cut to one area, for a room view (ADR 0039)
@@ -71,7 +74,7 @@ The words are `climate.*` messages through the `t` the caller gives; the heat pu
 
 ## The pane and the controls
 
-`<hp-climate-pane>` keeps the room and the range for the panel's life, reads the held values from the panel's overlay (`OptimisticController`) for the model, and draws the header, the phone's tiles and sheet, the tablet's list and detail, and the heatmap under them. The chart is the detail's (`<hp-chart>` under the tiles, with its legend); the heatmap (a title, `<hp-heat-legend>` and the chart) is the pane's block under the grid, on a tablet only (the outside is the room chart's line, so it has no chart of its own since 2026-11-17). On a phone a tile asks for `climate.detail` with its room and the sheet holds the same detail with the dial; Home's Climate tile asks for it with nothing and gets the house.
+The page is a dashboard (spec 44, ADR 0047): the descriptor says `dashboard: {header, defaultLayout, sheets}` and `items: climateKinds`, and the shell draws the bar, the grid and the saved layout (under `climate`). Nothing here draws the page itself. `<hp-climate-item>` draws one item and reads the bar's range from `dashboardRangeContext`; the hero and the history are `<hp-chart-card>`s over `ClimateHistory`'s loads, the thermostats `<hp-climate-tile>`s, the figures `<hp-device-tile>`s from the house's model. `<hp-climate-pane>` is what the descriptor's `sheets` draws: the detail sheet of a room or the heat pump (`climate.detail`, with the dial, as the phone's sheet was) and the history sheet (`climate.history`: the chart and its legend first, then the heatmaps, and the house's controls). Both are `overSheets`, so a tablet opens them over the page. Home's Climate tile asks for the detail with nothing and gets the house.
 
 ## The commands and the controls
 

@@ -116,6 +116,7 @@ export class HomePane extends ArrangedPane {
     const ctx = Object.assign(this.context, {
       compact,
       active: this.active,
+      pictures: this.systemData.parsed.pictures,
       deps: {history: this.history.data, now: Date.now()},
       roomView: (areaId: string) => views.get(areaId),
     });

@@ -4,11 +4,12 @@
 // Lives in the kit so a feature can type its descriptor without importing the shell (ADR 0017); the registry is the shell's.
 // Must not: hold state, import a feature or the shell's elements, or draw: `pane` only returns a template.
 import type {TemplateResult} from 'lit';
-import type {PanelSystemData} from '../core/ha.ts';
+import type {HeaterPicture, PanelSystemData} from '../core/ha.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
 import type {Item as LayoutItem, KindRules, LayoutClass, Size} from '../core/layout.ts';
 import type {PanelStore} from '../core/store.ts';
 import type {Chip} from './card-parts.ts';
+import type {RangeTab} from './range-tabs.ts';
 import type {IconName} from './icons.ts';
 
 /** The subjects of the panel, in rail order: the ten tabs, and Devices, which has a room part and a tab only while some device has no room (spec 31). */
@@ -45,6 +46,8 @@ export interface ItemContext {
   compact: boolean;
   /** The page is on screen. */
   active: boolean;
+  /** The pictures an admin chose for the rooms' heaters, by the room's key, as the page has read them with its layout; absent where the page has read none. Climate's thermostat tiles draw them, so a page of a dozen tiles reads the house's system data once. */
+  pictures?: Readonly<Record<string, HeaterPicture>>;
   /** Whether the card at this key said it has nothing: its item is hidden, as the legacy panel hid it. */
   empty(key: string): boolean;
   setEmpty(key: string, empty: boolean): void;
@@ -129,6 +132,11 @@ export interface HeaderBarView {
   /** The chips at the right, in order. */
   chips: readonly Chip[];
   /**
+   * The pane's range choice (Day, Week, Month, Year) as the bar's segmented control, its tabs worded: present means the pane has one. The shell's dashboard pane holds the range chosen and gives it to the pane's items
+   * and sheets (`dashboardRangeContext`); a pane that has no range leaves it out.
+   */
+  ranges?: readonly RangeTab[];
+  /**
    * The shell's header chips that these chips already give, which the shell then leaves out of the bar's end: `weather` for the weather chip, `peak` for the peak-rate chip. Absent means
    * none, so the bar carries both beside the clock and Settings (the live pill and the Ask button always stay: they are not chips of a subject).
    */
@@ -145,7 +153,7 @@ export interface Dashboard {
   header(env: FeatureEnv): HeaderBarView;
   /**
    * The items the page shows with nothing saved, in order, for a class: the keys of this feature's `items` (or of the shell's), with the sizes that leave no hole in the grid. An item the house
-   * does not have is left out by the kind's `known`, so a default may list it. Phone, tablet and wide take the same order. A subject whose items are the house's own things (the Devices page: one tile for each device) reads
+   * does not have is left out by the kind's `known`, so a default may list it. Phone, tablet and wide take the same order. A subject whose items are the house's own things (the Devices page: one tile for each device; the Climate page: one thermostat tile for each room) reads
    * the house through `env`; one whose items are fixed cards ignores it.
    */
   defaultLayout(cls: LayoutClass, env: FeatureEnv): LayoutItem[];

@@ -10,13 +10,11 @@ test.use({houseOpts: {cfg: FULL_CFG, two: true}});
 // first's and a pointer click would land on it: the click event goes to the button itself
 const openTab = (panel: Locator, tab: string) => panel.locator(`[data-tab="${tab}"]`).first().dispatchEvent('click');
 
-// the rooms a panel's Climate tab lists, once opened (not the whole-house item or the heat pump): a list on the tablet, tiles on the phone
+// the rooms a panel's Climate tab shows, once opened: a thermostat tile for each (not the whole house, the heat pump or a figure)
 const climateRooms = async (panel: Locator) => {
   await openTab(panel, 'climate');
   await expect(panel.locator('#pane-climate')).toBeVisible();
-  const room = (item: string, key: string, name: string) =>
-    `#pane-climate ${item}[${key}]:not([${key}="house"]):not([${key}="hp"]) ${name}`;
-  return panel.locator(`${room('.citem', 'data-id', '.nm')}, ${room('hp-device-tile', 'data-key', '.name')}`);
+  return panel.locator('#pane-climate hp-climate-item[data-key^="thermostat:"] hp-device-tile .name');
 };
 
 test('two panels on one page show their own houses', async ({house}) => {
