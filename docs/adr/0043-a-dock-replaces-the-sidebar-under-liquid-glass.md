@@ -1,6 +1,6 @@
 # 0043: Under Liquid Glass a floating dock replaces the sidebar and the phone's bar
 
-Status: accepted (2026-11-30); supersedes [0038](0038-liquid-glass-sidebar-replaces-the-rail-on-the-tablet.md), as the dock ticket of [spec 30](../specs/30-design-refresh.md) (A8) landed
+Status: accepted (2026-11-30); supersedes [0038](0038-liquid-glass-sidebar-replaces-the-rail-on-the-tablet.md), as the dock ticket of [spec 30](../specs/30-design-refresh.md) (A8) landed; amended by [0048](0048-the-dock-can-sit-on-the-side.md)
 
 ## Context
 

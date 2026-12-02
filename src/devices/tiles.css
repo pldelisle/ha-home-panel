@@ -40,3 +40,23 @@
 :host([design='material']) .details.round::after {
   content: none;
 }
+/*
+ * One device as an item of a page (`data-single` is set on the element by the page's item, spec 40): the grid's cell is the tile, with no heading over it and no row to wrap in. The tile fills the cell instead of keeping its own square,
+ * and scales its type from the cell as it does from any box (ADR 0044), so a small cell drops the controls and the drawing and a large one keeps them.
+ */
+:host([data-single]) {
+  height: 100%;
+}
+:host([data-single]) .heading {
+  display: none;
+}
+:host([data-single]) .devrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+}
+:host([data-single]) .devrow > hp-device-tile {
+  height: 100%;
+  aspect-ratio: auto;
+}

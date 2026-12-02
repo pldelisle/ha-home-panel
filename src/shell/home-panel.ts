@@ -1,6 +1,6 @@
 // <home-panel>, the one element Home Assistant mounts: it owns the store, the API client, the settings and the optimistic values, provides them through context and draws the frame from the registry in its one shadow root.
 // Pattern: composition root (Seemann, Dependency Injection Principles, Practices, and Patterns); humble object (Meszaros, xUnit Test Patterns): it forwards `hass`, `panel` and `narrow` and decides nothing the registry and the store decide.
-// A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). Edit mode (spec 40, #694) is its to own, for Home and the Lights tab: the state and its three minutes (`EditMode`), the hold that enters it (`PressHold`), the edit bar and the one live region. It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state, which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
+// A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). Edit mode (spec 40, #694) is its to own, for Home and the Lights tab: the state and its three minutes (`EditMode`), the hold that enters it (`PressHold`), the edit bar and the one live region. On a tablet the dock may sit on the side (`appearance.dock`, ADR 0048): the shell then tells the tablist it is vertical and measures the panel's left edge and the named column's width for the page. It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state, which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
 // Must not: decide what the store and the models decide. The legacy panel it hosted as its guest is gone (#277, ADR 0035).
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
@@ -298,6 +298,12 @@ export class HomePanel extends LitElement {
   // the floating row above the edit bar, watched for its height (`--edithidden-h`), so the page and a toast clear it
   private auxObserver: ResizeObserver | undefined;
   private auxWatched: Element | null = null;
+  // the named side dock is as wide as its longest name (between two widths of tokens.css), which the page keeps clear of: its width is measured (`--dock-w`)
+  private railObserver: ResizeObserver | undefined;
+  private railWatched: Element | null = null;
+  // the side dock is fixed to the screen, but the panel is not at the screen's left edge when Home Assistant's own sidebar is beside it: the panel's left edge is measured (`--panel-left`) when it moves with the window or the sidebar
+  private panelObserver: ResizeObserver | undefined;
+  private readonly onWindowResize = (): void => this.setPanelLeft();
   // the dock is held unseen until the house's dock has been read, at most this long, so the default order does not flash before the saved one
   private dockWaited = false;
   private dockTimer: ReturnType<typeof setTimeout> | undefined;
@@ -490,6 +496,11 @@ export class HomePanel extends LitElement {
   /** Whether the dock is drawn (ADR 0043): every design but Material, which keeps its rail and its bar. */
   private get docked(): boolean {
     return this.appearance.value.design !== 'material';
+  }
+
+  /** Whether the dock stands on the side, with or without names (ADR 0048): a tablet under Liquid Glass whose Navigation setting says so. */
+  private get sideDock(): boolean {
+    return this.appearance.value.dock !== 'bottom';
   }
 
   /** Whether Home shows the rooms as cards: the dock on a screen that is not a phone. The phone and Material keep Home's Rooms row of chips; the phone's More sheet lists the rooms too. */
@@ -930,6 +941,46 @@ export class HomePanel extends LitElement {
     this.setAuxHeight();
   }
 
+  // The named side dock's width goes to a custom property of the frame, which the page's left inset and the edit bar's centre read; the other layouts leave it unset.
+  private watchRail(): void {
+    const rail = this.appearance.value.dock === 'side-labels' ? this.renderRoot.querySelector('#rail') : null;
+    if (rail === this.railWatched) return;
+    if (typeof ResizeObserver === 'undefined') return;
+    this.railObserver ??= new ResizeObserver(() => this.setRailWidth());
+    if (this.railWatched) this.railObserver.unobserve(this.railWatched);
+    this.railWatched = rail;
+    if (rail) this.railObserver.observe(rail);
+    this.setRailWidth();
+  }
+
+  // The panel's distance from the window's left edge goes to a custom property of the frame, which the column, the edit bar and a toast read; only the side layouts have it (the bottom dock stays centred on the window as it was).
+  private watchPanel(): void {
+    const side = this.sideDock;
+    if (side === (this.panelObserver !== undefined)) return;
+    if (side && typeof ResizeObserver !== 'undefined') {
+      this.panelObserver = new ResizeObserver(() => this.setPanelLeft());
+      this.panelObserver.observe(this);
+    } else {
+      this.panelObserver?.disconnect();
+      this.panelObserver = undefined;
+    }
+    this.setPanelLeft();
+  }
+
+  private setPanelLeft(): void {
+    const app = this.renderRoot.querySelector<HTMLElement>('#app');
+    if (this.sideDock)
+      app?.style.setProperty('--panel-left', `${Math.max(0, Math.round(this.getBoundingClientRect().left))}px`);
+    else app?.style.removeProperty('--panel-left');
+  }
+
+  private setRailWidth(): void {
+    const width = this.railWatched?.getBoundingClientRect().width ?? 0;
+    const app = this.renderRoot.querySelector<HTMLElement>('#app');
+    if (width > 0) app?.style.setProperty('--dock-w', `${Math.ceil(width)}px`);
+    else app?.style.removeProperty('--dock-w');
+  }
+
   private setAuxHeight(): void {
     const height = this.auxWatched?.getBoundingClientRect().height ?? 0;
     this.renderRoot
@@ -1240,6 +1291,8 @@ export class HomePanel extends LitElement {
         editing: this.editing,
         dragging: this.edit.state === 'dragging',
         dk: this.docked,
+        dks: a.dock === 'side',
+        dkn: a.dock === 'side-labels',
         gl: a.glass.on,
         gc: a.glass.cards,
         txl: a.largeText,
@@ -1511,6 +1564,8 @@ export class HomePanel extends LitElement {
     const tab = this.section;
     const dock = this.docked;
     const editing = this.editing;
+    // on the side the dock is a column: the tablist lies vertically (ADR 0048)
+    const side = this.sideDock;
     // The buttons in the dock's order: the rows (Home, then the rest as a drag has it), then the sections the house does not show or the dock hides, which stay in the page, hidden.
     const [home, ...rest] = this.rows;
     const arranged = [...(home ? [home] : []), ...this.dockReorder.arrange(rest, row => row.key)];
@@ -1537,7 +1592,7 @@ export class HomePanel extends LitElement {
         class="rtabs"
         role="tablist"
         aria-label=${t('nav.sections')}
-        aria-orientation=${this.compact || dock ? 'horizontal' : 'vertical'}
+        aria-orientation=${side || (!this.compact && !dock) ? 'vertical' : 'horizontal'}
         ?data-arranging=${editing}
         ?data-unsettled=${!this.dockData.settled && !this.dockWaited}
         @focusin=${this.onDockFocus}
@@ -1636,7 +1691,8 @@ export class HomePanel extends LitElement {
       buttons.map(b => ({disabled: !on(b)})),
       from,
       e.key,
-      this.docked ? 'sideways' : this.compact ? 'horizontal' : 'vertical',
+      // the bottom dock lies on one line and leaves Up and Down to the page; the side dock is a column that takes all four arrows
+      this.sideDock ? 'all-arrows' : this.docked ? 'sideways' : this.compact ? 'all-arrows' : 'vertical',
     );
     if (to === null) return;
     e.preventDefault();
@@ -1701,6 +1757,8 @@ export class HomePanel extends LitElement {
   // store is fed here: feeding it before would turn the harness's two draws into one.
   protected override updated(changed: PropertyValues<this>): void {
     this.watchAux();
+    this.watchRail();
+    this.watchPanel();
     if (!this.answered) return;
     for (const key of changed.keys()) {
       if (key === 'hass' && this.hass) {
@@ -1727,7 +1785,7 @@ export class HomePanel extends LitElement {
   // The tablet's dock scrolls sideways on a screen too narrow for all its buttons (ADR 0043): the view shown, chosen from Home's cards or a remembered one, must not sit out of sight.
   // Once for each view and frame, and only once its button is drawn (they are hidden until the house has answered).
   private revealSelectedTab(): void {
-    const key = `${this.epoch}|${this.viewId}`;
+    const key = `${this.epoch}|${this.viewId}|${this.appearance.value.dock}`;
     if (key === this.revealedFor || !this.docked || this.compact) return;
     const selected = this.renderRoot.querySelector<HTMLElement>('#rail .rtab[aria-selected="true"]');
     if (!selected || selected.hidden) return;
@@ -1749,6 +1807,7 @@ export class HomePanel extends LitElement {
   // connection is a reconnect.
   override connectedCallback(): void {
     super.connectedCallback();
+    window.addEventListener('resize', this.onWindowResize);
     if (this.hasUpdated) this.connectFrame();
   }
 
@@ -1768,6 +1827,11 @@ export class HomePanel extends LitElement {
     clearTimeout(this.dockTimer);
     this.auxObserver?.disconnect();
     this.auxWatched = null;
+    this.railObserver?.disconnect();
+    this.railWatched = null;
+    this.panelObserver?.disconnect();
+    this.panelObserver = undefined;
+    window.removeEventListener('resize', this.onWindowResize);
     // the toast goes with the panel: no timer runs for a panel off the page
     clearTimeout(this.toastTimer);
     this.toastTimer = undefined;

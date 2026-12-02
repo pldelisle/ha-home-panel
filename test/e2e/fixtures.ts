@@ -24,6 +24,7 @@ declare global {
     };
     house: {
       setState(entityId: string, patch: object): void;
+      removeState(entityId: string): void;
       setAreaName(areaId: string, name: string): void;
       removeArea(areaId: string): void;
       register(entityId: string, row: object): void;
@@ -94,6 +95,8 @@ export type HouseOpts = {
   theme?: 'light' | 'dark' | 'auto';
   /** the design language (`home-panel-design`), set before the page loads; the panel's default is Apple */
   design?: 'apple' | 'material';
+  /** where the dock sits (`home-panel-dock`: `bottom`, `side` or `side-labels`), set before the page loads; the panel's default is the bottom */
+  dock?: string;
   /** under Material, the seed (`home-panel-seed`: `house`, `dawn`, `lake`, `meadow`, ...), set before the page loads; the panel's default is House */
   seed?: string;
   /** the device's own appearance (`prefers-color-scheme`), set before the page loads; the browser's default is light */
@@ -149,6 +152,8 @@ export type House = {
   tab: (name: string) => Promise<void>;
   /** what Home Assistant does on a state change: a new state object inside a new hass object */
   setState: (entityId: string, patch: object) => Promise<void>;
+  /** an entity is removed from Home Assistant: a new states object without it inside a new hass object (`window.house.removeState`) */
+  removeState: (entityId: string) => Promise<void>;
   /** an area is renamed in Home Assistant: a new areas registry inside a new hass object */
   setAreaName: (areaId: string, name: string) => Promise<void>;
   /** an area is deleted in Home Assistant: gone from the areas registry and cleared from its devices and entities (`window.house.removeArea`) */
@@ -203,7 +208,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
       chunks: Chunk[] = [],
       fonts: House['fonts'] = [];
     await page.addInitScript(
-      ([cfg, sysdata, automations, theme, charges, design, seed, aiTask]) => {
+      ([cfg, sysdata, automations, theme, charges, design, seed, aiTask, dock]) => {
         window.PANEL_CFG = cfg;
         window.SYSDATA = sysdata;
         window.AUTOMATIONS = automations;
@@ -213,6 +218,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
           localStorage.setItem('home-panel-theme', theme);
           if (design) localStorage.setItem('home-panel-design', design);
           if (seed) localStorage.setItem('home-panel-seed', seed);
+          if (dock) localStorage.setItem('home-panel-dock', dock);
         } catch {
           // storage is blocked: the panel keeps its default theme
         }
@@ -226,6 +232,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         o.design ?? null,
         o.seed ?? null,
         o.aiTask ?? null,
+        o.dock ?? null,
       ] as const,
     );
     // a Google Fonts request fails the test; it is also aborted, so that a run never depends on the internet
@@ -322,6 +329,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         await expect(root().locator(`#pane-${name}`)).toBeVisible();
       },
       setState: (id, patch) => page.evaluate(([id, patch]) => window.house.setState(id, patch), [id, patch] as const),
+      removeState: id => page.evaluate(id => window.house.removeState(id), id),
       register: (id, row) => page.evaluate(([id, row]) => window.house.register(id, row), [id, row] as const),
       setAreaName: (areaId, name) =>
         page.evaluate(([areaId, name]) => window.house.setAreaName(areaId, name), [areaId, name] as const),

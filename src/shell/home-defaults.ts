@@ -40,11 +40,16 @@ function holes(widths: number[], columns: number, lead: number[]): number {
   return empty + (free === (rows[row] ?? columns) ? 0 : free);
 }
 
-/** The sizes of `n` tiles (`s` or `w`) that fill their rows: the fewest wide ones, the earliest tiles small. `lead` is the free cells of the first rows, where something large takes the rest of them. */
+/**
+ * The sizes of `n` tiles (`s` or `w`) that fill their rows: the fewest wide ones, the earliest tiles small. `lead` is the free cells of the first rows, where something large takes the rest of them.
+ * Small tiles fill whole rows, so only the last two rows can need a wide one: every tile before them is small, and the combinations tried are those of the last `2 * columns` tiles (all of them, for a short run).
+ */
 export function tileSizes(n: number, columns: number, lead: number[] = []): Size[] {
-  let best: {sizes: Size[]; empty: number; wide: number} | null = null;
-  for (let mask = 0; mask < 1 << n; mask++) {
-    const sizes = Array.from({length: n}, (_, i): 'w' | 's' => (mask & (1 << i) ? 'w' : 's'));
+  const tail = Math.min(n, 2 * columns);
+  const head = Array.from({length: n - tail}, (): 's' | 'w' => 's');
+  let best: {sizes: ('s' | 'w')[]; empty: number; wide: number} | null = null;
+  for (let mask = 0; mask < 1 << tail; mask++) {
+    const sizes = [...head, ...Array.from({length: tail}, (_, i): 'w' | 's' => (mask & (1 << i) ? 'w' : 's'))];
     const empty = holes(
       sizes.map(s => WIDTH[s]),
       columns,

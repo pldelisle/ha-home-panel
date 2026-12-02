@@ -2,10 +2,13 @@
 // Pattern: a composition of strategies (Gamma et al.): the cameras from every camera source in list order, the sensors from
 // the shared provider (ADR 0025); the adapter list sits in `providers/cameras.ts`, where a new source is one line.
 // A room view's cut (ADR 0039) is two pure functions over those inputs: `securityAreas` and `securityInArea`.
+// The cameras one by one (`houseCameras`, `cameraById`) are what the library and a `camera:` item read, once for each state the house sends (`lastOf`).
 // Must not: know an integration (that is a source), word anything a person reads, read the clock, or touch the DOM or `hass`.
-import type {HassEntities, Registries} from '../../core/hass.ts';
+import type {HassEntities, PanelHass, Registries} from '../../core/hass.ts';
 import type {Names} from '../../core/i18n/names.ts';
-import {areaOf} from '../../core/registry.ts';
+import {lastOf} from '../../core/memo.ts';
+import {areaOf, registriesOf} from '../../core/registry.ts';
+import type {PanelStore} from '../../core/store.ts';
 import type {CameraInputs, CameraSource} from '../../providers/camera-source.ts';
 import {CAMERA_SOURCES} from '../../providers/cameras.ts';
 import {doorMotionSensors, type SensorInputs} from '../../providers/door-motion.ts';
@@ -43,3 +46,15 @@ export function securityInArea(inputs: SecurityInputs, registries: Registries, a
     sensors: inputs.sensors.filter(sensor => sensor.areaId === areaId),
   };
 }
+
+const camerasOf = lastOf(
+  (hass: PanelHass, names: Names) => readSecurity(hass.states, registriesOf(hass), names).cameras,
+);
+
+/** Every camera the house has, in list order; the same list for the same house, empty before the house has been heard. */
+export const houseCameras = ({hass, names}: Pick<PanelStore, 'hass' | 'names'>): readonly CameraInputs[] =>
+  hass ? camerasOf(hass, names) : [];
+
+/** One camera by its entity id, or undefined: what the `camera:` item and the library ask for. */
+export const cameraById = (store: Pick<PanelStore, 'hass' | 'names'>, id: string): CameraInputs | undefined =>
+  houseCameras(store).find(camera => camera.id === id);

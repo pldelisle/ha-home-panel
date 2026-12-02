@@ -8,7 +8,8 @@
 }
 .toast {
   position: fixed;
-  left: 50%;
+  /* centred in the room the page has: the screen, or what the side dock leaves of it (`--panel-left`, `--dock-clear-l`; nothing at the bottom) */
+  left: calc(50% + (var(--panel-left, 0px) + var(--dock-clear-l, 0px)) / 2);
   bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + var(--toast-lift, 0px));
   transform: translateX(-50%);
   z-index: 40;
@@ -18,7 +19,7 @@
   border-radius: var(--shape-snackbar);
   font-size: calc(13px * var(--tx));
   width: max-content;
-  max-width: calc(100% - 32px);
+  max-width: calc(100% - var(--panel-left, 0px) - var(--dock-clear-l, 0px) - 32px);
   box-shadow: var(--elevation-3);
 }
 .toast[hidden] {
@@ -80,9 +81,9 @@
   padding: 12px 18px;
   font-weight: 600;
 }
-/* the dock floats at the bottom (ADR 0043, dock.css): a toast sits above it, whatever the screen and whether glass is on */
+/* the dock floats at the bottom (ADR 0043, dock.css): a toast sits above it, whatever the screen and whether glass is on; with the dock on the side (ADR 0048) `--dock-rise` is only the clear of the edge */
 .app:not([data-design='material']) .toast {
-  bottom: calc(var(--dock-bottom) + var(--dock-h) + 12px + env(safe-area-inset-bottom, 0px) + var(--toast-lift, 0px));
+  bottom: calc(var(--dock-rise) + var(--toast-lift, 0px));
 }
 /* Reduce Transparency: the glass turns back into a near-solid card */
 @media (prefers-reduced-transparency: reduce) {

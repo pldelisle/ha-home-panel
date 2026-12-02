@@ -1,4 +1,4 @@
-// AppearanceController: the shell's theme, design, seed, glass, text size, document background and `live` class, gathered into one frozen Appearance.
+// AppearanceController: the shell's theme, design, seed, glass, text size, where the dock sits, document background and `live` class, gathered into one frozen Appearance.
 // Pattern: Lit reactive controller (Lit docs, Reactive Controllers) wrapping what were six methods of the legacy class; it
 // provides its value by context (ADR 0018, after the Context Protocol) and the pure rules of appearance-rules.ts decide.
 // Must not: read localStorage (the settings module does), hold a rule (the rules do), or write into the frame beyond `.app`'s inline custom properties.
@@ -16,7 +16,15 @@ import type {MediaQueryController} from '../ui/controllers/media-query.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {SEEDS, parseSeed} from '../core/seeds.ts';
 import {materialScheme} from './material-scheme.ts';
-import {glassDensity, glassWallpaper, isDark, isLargeText, textScale} from './appearance-rules.ts';
+import {
+  dockInset,
+  dockLayout,
+  glassDensity,
+  glassWallpaper,
+  isDark,
+  isLargeText,
+  textScale,
+} from './appearance-rules.ts';
 import {claimDocument, type DocumentClaim} from './document-background.ts';
 import {skyWallpaper, type SunDay} from './sky.ts';
 
@@ -64,6 +72,7 @@ const same = (a: Appearance, b: Appearance): boolean =>
   a.blur === b.blur &&
   a.seed === b.seed &&
   a.moreContrast === b.moreContrast &&
+  a.dock === b.dock &&
   a.live === b.live;
 
 export class AppearanceController implements ReactiveController {
@@ -198,11 +207,13 @@ export class AppearanceController implements ReactiveController {
     const design = set.design === 'material' ? 'material' : 'apple';
     const wallpaper = glassWallpaper(set.glass, () => this.sky(), design);
     const scale = textScale(set.text, this.probePx);
+    const dock = dockLayout(set.dock, design, compact.matches);
     return Object.freeze({
       theme: isDark(set.theme, dark.matches) ? 'dark' : 'light',
       design,
       compact: compact.matches,
-      wide: wide.atLeast,
+      // the pane is measured, not the window: what the side dock takes on the left is not the pane's, and the hysteresis holds for what is left
+      wide: wide.isAtLeast(dockInset(dock, scale)),
       narrow: Boolean(this.host.narrow), // Lit sets the property after the controllers are built
       glass: Object.freeze({
         on: wallpaper !== null,
@@ -221,6 +232,7 @@ export class AppearanceController implements ReactiveController {
       seed: parseSeed(set.seed),
       moreContrast: moreContrast.matches,
       live: this.touched,
+      dock,
     });
   }
 

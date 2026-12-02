@@ -3,8 +3,10 @@
 // linked by importing this module. The pane binds the camera and the sensor whose sheet is open to the sheet host's answers (ADR 0021).
 // Its `room` part is the room's alarm, leak sensors, locks, garage doors, cameras and sensors (ADR 0039): each opens its sheet over the room view.
 // The More word is `securityMoreWord` over the provider's doors and motion, the legacy panel's rule (#277); the tab is always shown.
+// Its `items` are the cameras, one snapshot tile each (spec 40).
 // Must not: draw or hold state, import another feature, or read an entity other than through `readSecurity` (the camera sources and the shared door and motion provider).
 import {html} from 'lit';
+import {cameraKind} from './camera-kind.ts';
 import {ALARM_SHEET, CAMERA_SHEET, HISTORY_SHEET, LOCK_SHEET, entityIdOf} from './sheets.ts';
 import './security-pane.ts'; // defines <hp-security-pane>
 import './security-card.ts'; // defines <hp-security-card>, which the Home pane places
@@ -46,6 +48,8 @@ export const securityFeature: FeatureDescriptor = {
       .lockId=${env.sheetOpen(LOCK_SHEET) ? entityIdOf(env.sheetDetail(LOCK_SHEET)) : undefined}
       .alarmId=${env.sheetOpen(ALARM_SHEET) ? entityIdOf(env.sheetDetail(ALARM_SHEET)) : undefined}
     ></hp-security-pane>`,
+  // a camera is an item of the arrangeable pages: its snapshot tile, wide or large (spec 40)
+  items: [cameraKind],
   room: {
     // the areas of the alarms, the locks, the cameras and the door and motion sensors; one with no area is in no room
     areas: ({store}) => {

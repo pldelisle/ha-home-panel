@@ -13,12 +13,12 @@ describe('focusTo', () => {
     expect(focusTo(tabs, 2, 'ArrowUp', 'vertical')).toBe(0);
   });
 
-  test('Left and Right are no keys of a vertical list, and move a horizontal one beside Up and Down', () => {
+  test('Left and Right are no keys of a vertical list, and move an all-arrows one (the phone bar, the dock column on the side) beside Up and Down', () => {
     expect(focusTo(tabs, 0, 'ArrowRight', 'vertical')).toBeNull();
     expect(focusTo(tabs, 0, 'ArrowLeft', 'vertical')).toBeNull();
-    expect(focusTo(tabs, 0, 'ArrowRight', 'horizontal')).toBe(2);
-    expect(focusTo(tabs, 0, 'ArrowLeft', 'horizontal')).toBe(3);
-    expect(focusTo(tabs, 0, 'ArrowDown', 'horizontal')).toBe(2);
+    expect(focusTo(tabs, 0, 'ArrowRight', 'all-arrows')).toBe(2);
+    expect(focusTo(tabs, 0, 'ArrowLeft', 'all-arrows')).toBe(3);
+    expect(focusTo(tabs, 0, 'ArrowDown', 'all-arrows')).toBe(2);
   });
 
   test("the dock's sideways list moves on Left, Right, Home and End, and leaves Up and Down to the page", () => {
@@ -34,7 +34,7 @@ describe('focusTo', () => {
     expect(focusTo(edges, 2, 'Home', 'vertical')).toBe(1);
     expect(focusTo(edges, 1, 'End', 'vertical')).toBe(2);
     expect(focusTo(tabs, 0, 'Enter', 'vertical')).toBeNull();
-    expect(focusTo(tabs, 0, 'Tab', 'horizontal')).toBeNull();
+    expect(focusTo(tabs, 0, 'Tab', 'all-arrows')).toBeNull();
   });
 
   test('no tab on screen, no move', () => {

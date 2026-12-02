@@ -125,13 +125,14 @@ The maintainer:
 - An `<hp-sheet>` asked for with a `SheetRequestEvent` (ADR 0021). Groups in order: Cards, Rooms, Devices (by room), Scenes, Cameras, Sensors. A search field filters by display name. An item already on the page is shown with a check mark and is not offered again.
 - Its content is a pure function `library(kinds, known, layout, names, t, locale) → groups` (the shell's `src/shell/library.ts`: `kinds` are the registry's keys by group, `known` its rules, `layout` the items the page shows, `names` the display name of a key, `t` the words, `locale` the collation), from the item registry and the entity-kinds provider (spec 31); each entry is `{key, name, detail, onPage}`, `detail` being the size the item is added at, and a group with no entry is left out. Sensors lists every `sensor` and `binary_sensor` that is not hidden, disabled, diagnostic or configuration, with its room.
 - A tap adds the item at the end of the page in its default size, announces it, and leaves the sheet open for the next; the add is a change like any other, so it is saved for the house and Undo takes it back. The edit state is `library` while the sheet is open and returns to `editing` when it closes. A `scene:<entity_id>` item is the tile of Home's scenes row for one scene, size `s` only, known while the scene is not hidden (a disabled entity has no state).
-- A `sensor:` item is the figure tile of spec 31's pins. A pin written in the config (`pins:`) is a default item of its page; one added here lives only in the layout.
+- A `sensor:` item is the figure tile of spec 31's pins. A pin written in the config (`pins:`, no room) stays where it is on Home, under the "Pinned sensors" heading drawn by the Devices part; the library shows its sensor as already on Home (the check mark) and does not offer it a second time. A sensor added here is an item of its own and lives only in the layout.
 
 ### The dock and custom pages
 
 - The dock's order and hidden list are `dock` in the system data; `dockRows(features, pages, dock) → rows` (pure, shell) replaces the registry's order for the dock, the phone's four and its More sheet. Home is always first and cannot be hidden. On the phone the first four shown are the bar and the rest go under More, so the order also chooses the bar.
 - In edit mode the dock's buttons are draggable with the same controller, each with a remove badge, and a **+** button at its end adds a page. A hidden section's tab is not reachable; if the `tab` setting names one, the shell shows Home (the `visibleTab` rule).
 - Changes of the dock (a move, a hiding, a return) join the same Undo stack as the layouts' changes; Undo saves the dock as it was before the change, whole.
+- **Where the dock sits** (C18, [ADR 0048](../adr/0048-the-dock-can-sit-on-the-side.md)): the `dock` setting of the browser (`home-panel-dock`, per screen, like the theme) has three layouts. **Bottom** is the pill of ADR 0043 and the default. **Side** is a vertical pill of the same round icon buttons at the left edge, centred on the height, clear of the safe area; the page keeps clear of it on the left and not at the bottom, and a column too tall for the screen scrolls with Home first. **Side with names** is a floating column of rows, each an icon and the section's name (a custom page shows its own), as wide as the longest name between two widths, a long name ending in an ellipsis with its tooltip. Names are drawn only there. On the side the tablist is `aria-orientation="vertical"`, Up and Down move focus (Left and Right still do), Home and End go to the ends, and there is one tab stop. Edit mode arranges the column along its axis, the edit bar stays at the bottom centred in the room the column leaves, and a sheet covers it as it covers the bottom dock. A phone always draws the bottom bar and Material its rail, whatever is stored; the choice is drawn in the settings (Appearance, "Navigation": "At the bottom", "On the side", "On the side, with names") only on a tablet under Liquid Glass. The wide layout takes the column's width from the panel's before it compares with 1500 px, and the hysteresis holds.
 - On a phone the More sheet's tiles also carry the remove badge in edit mode (and Delete), so a section under More is hidden without first being brought into the bar. Dragging tiles within More is not part of this spec: the order is chosen by dragging the bar's buttons, or on a tablet.
 - A **custom page** is `{id, name, icon}` in `pages` and a layout under `page:<id>`. The id is a short random string made once, never the name. Its dock button shows its icon, and its name is the accessible name and the pane header's title. Name: 1 to 24 characters, trimmed. Icon: one of the kit's icons, chosen from a grid. The same dialog renames it; Delete asks first and removes the page and its layouts in one save.
 - A custom page's default layout is empty; an empty page shows one line and an Add button to admins, and the line alone to others.
@@ -148,7 +149,7 @@ The maintainer:
 
 ### The moves
 
-The issues are #689 to #705, in the order of the table. C1 to C4 can start today; C5 waits for Home in the new look (spec 30's A6 and A7).
+The issues are #689 to #705, in the order of the table (C18, asked for on 2026-12-01, is #815). C1 to C4 can start today; C5 waits for Home in the new look (spec 30's A6 and A7).
 
 | Ticket | What it delivers                                                                                                                                                   | Blocked by     | Visible |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- | ------- |
@@ -169,6 +170,7 @@ The issues are #689 to #705, in the order of the table. C1 to C4 can start today
 | C15    | The wide layout                                                                                                                                                    | C6             | Yes     |
 | C16    | The swipe between sections on a phone                                                                                                                              | A8             | Yes     |
 | C17    | The README's "Arrange" section, the configuration reference and a last pass with a screen reader and a keyboard                                                    | C11 to C16     | No      |
+| C18    | The dock's place: at the bottom or on the side, with or without names                                                                                              | C13, C15       | Yes     |
 
 C7, C8, C13, C15 and C16 are independent of one another once C6 has landed.
 
@@ -191,7 +193,7 @@ A good test here reads what the household sees or what the house saved, never ho
 - A free grid, overlapping tiles, and a layout per orientation.
 - Arranging inside the composed panes (Climate, Energy, Car, Air, Media, Weather, Security, Automations) beyond hiding their section from the dock.
 - A person's own layout, a start page per device and a per-user dock: spec 41.
-- A movable header, a second dock, folders of pages.
+- A movable header, a second dock, a dock on the right or at the top, folders of pages.
 - Lovelace cards as items (plan phase 6), a widget store, per-item settings beyond the size.
 - A layout chosen by YAML. Nothing here is a config option.
 - Swipe on a tablet, and swiping between rooms.

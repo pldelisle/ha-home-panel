@@ -1,0 +1,7 @@
+/*
+ * <hp-device-item>'s own rules: its host, a block that is a cell of the page grid (the grid gives it its height). The tile inside is the device layer's, which fills the cell through the `single` rules of src/devices/tiles.css.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}

@@ -1,6 +1,9 @@
 // The appearance rules (src/shell/appearance-rules.ts), over the values the legacy class's apply methods were given.
 import {describe, expect, test} from 'vitest';
 import {
+  dockChoosable,
+  dockInset,
+  dockLayout,
   glassDensity,
   glassWallpaper,
   housePicture,
@@ -124,5 +127,48 @@ describe('housePicture', () => {
     expect(housePicture({day: '/d.webp', night: null}, 'house', true, true)).toBe('/d.webp');
     expect(housePicture({day: null, night: '/n.webp'}, 'house', true, false)).toBe('/n.webp');
     expect(housePicture({day: null, night: null}, 'house', true, false)).toBeNull();
+  });
+});
+
+describe('dockLayout', () => {
+  test('a tablet under Liquid Glass draws the place the setting names', () => {
+    expect(dockLayout('bottom', 'apple', false)).toBe('bottom');
+    expect(dockLayout('side', 'apple', false)).toBe('side');
+    expect(dockLayout('side-labels', 'apple', false)).toBe('side-labels');
+  });
+
+  test('a phone always keeps its bottom bar, and the stored choice is kept for the tablet', () => {
+    expect(dockLayout('side', 'apple', true)).toBe('bottom');
+    expect(dockLayout('side-labels', 'apple', true)).toBe('bottom');
+  });
+
+  test('Material keeps its rail and bar, whatever the dock setting holds', () => {
+    expect(dockLayout('side', 'material', false)).toBe('bottom');
+    expect(dockLayout('side-labels', 'material', false)).toBe('bottom');
+  });
+});
+
+describe('dockChoosable', () => {
+  test('the Navigation choice is drawn on a tablet under Liquid Glass and nowhere else', () => {
+    expect(dockChoosable('apple', false)).toBe(true);
+    expect(dockChoosable('apple', true)).toBe(false);
+    expect(dockChoosable('material', false)).toBe(false);
+    expect(dockChoosable('material', true)).toBe(false);
+  });
+});
+
+describe('dockInset', () => {
+  test('the bottom dock takes nothing from the page on the left', () => {
+    expect(dockInset('bottom', 1)).toBe(0);
+  });
+
+  test('the icon column takes its width, the gap at the edge and the air beside it', () => {
+    expect(dockInset('side', 1)).toBe(64 + 20 + 24);
+  });
+
+  test('the named column takes its widest, and both grow with the text size up to one and a half times', () => {
+    expect(dockInset('side-labels', 1)).toBe(264 + 20 + 24);
+    expect(dockInset('side', 1.3)).toBeCloseTo(64 * 1.3 + 20 + 24);
+    expect(dockInset('side', 1.6)).toBeCloseTo(64 * 1.5 + 20 + 24);
   });
 });

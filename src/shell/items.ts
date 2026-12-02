@@ -245,7 +245,16 @@ export const itemKeys = (env: FeatureEnv, cls: LayoutClass): string[] => kindsOf
 
 /** What each kind offers the library: its group and every key of it the house has, for `library` (`src/shell/library.ts`). */
 export const libraryKinds = (env: FeatureEnv, cls: LayoutClass): LibraryKind[] =>
-  kindsOf(env).map(k => ({group: k.group, keys: k.keys(env, cls)}));
+  kindsOf(env).map(k => ({
+    group: k.group,
+    keys: k.keys(env, cls),
+    ...(k.area ? {area: (key: string) => k.area!(key, env)} : {}),
+  }));
+
+/** The keys the kinds draw on Home as parts of its own, not as items, in the registry's order: what the config pinned (a sensor). */
+export const onHomeKeys = (env: FeatureEnv, cls: LayoutClass): string[] => [
+  ...new Set(kindsOf(env).flatMap(k => k.onHome?.(env, cls) ?? [])),
+];
 
 /** The `known` argument of `resolveLayout`: the kind's rules for a key the house has, else null. */
 export const itemKnown =
