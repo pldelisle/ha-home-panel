@@ -2,7 +2,7 @@
 // for the month while its host is shown (and the month before, for a host that draws it beside: the Rhythm sheet), so the hub reads the recorder only while some card is on screen (ADR 0012, 0028). The host draws again
 // when a month arrives or the period moves (the hub tells it).
 // Pattern: a Lit reactive controller (Lit docs, Reactive controllers) over a mediator (hub.ts); the contexts are consumed once (`subscribe: false`), as Energy's cards consume the cache.
-// It also gathers what the summary's observations are made of, and asks the hub for the summary written by AI (Review 17).
+// It also gathers what the summary's observations are made of, and asks the hub for the summary written by AI (Review 17). Once a month on screen it says `alert-change`, so the dock's "new" dot goes.
 // Must not: call the API client or the cache itself (the hub does), draw or word anything, or keep a month (the hub keeps six).
 import {ContextConsumer} from '@lit/context';
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
@@ -10,6 +10,7 @@ import type {PanelApi} from '../../core/api.ts';
 import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {apiContext, statisticsCacheContext} from '../../ui/contexts.ts';
+import {AlertChangeEvent} from '../../ui/events.ts';
 import {chargingCost} from './appliance-words.ts';
 import {periodKey, step, type ReviewPeriod} from './core.ts';
 import type {ObservationInputs} from './observations.ts';
@@ -70,6 +71,7 @@ export class ReviewLoader implements ReactiveController {
     if (!this.host.shown) return;
     if (this.api && this.cache) this.hub.setReaders({api: this.api, cache: this.cache});
     const now = Date.now();
+    if (this.hub.markSeen(now)) this.host.dispatchEvent(new AlertChangeEvent());
     this.hub.load(now);
     if (this.host.withPrevious) this.hub.load(now, this.previousPeriod);
     if (this.host.withWeather) this.hub.loadWeather(now);
@@ -115,6 +117,16 @@ export class ReviewLoader implements ReactiveController {
   /** The heat pump's and the car's statistics in this house. */
   get applianceSources() {
     return this.hub.applianceSources();
+  }
+
+  /** The house's sources: where its electricity is read from, and what its setup lacks. */
+  get sources() {
+    return this.hub.sources();
+  }
+
+  /** The summary's AI Task, or null with none. */
+  get summaryEntity(): string | null {
+    return this.hub.summaryEntity();
   }
 
   /** The house's uses (what each is read from), which say which one is the car's charger. */

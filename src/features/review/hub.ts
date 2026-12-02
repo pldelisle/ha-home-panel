@@ -43,6 +43,7 @@ import {
   type StatisticsRead,
 } from './model.ts';
 import {indoorRead, indoorSources, reviewIndoor, type ReviewIndoor} from './indoor.ts';
+import {isNewReview, seenStore} from './seen.ts';
 import {loadMonthWeather, type MonthWeather, type WeatherSources} from './weather.ts';
 import {milaRooms} from '../../providers/mila.ts';
 import {registriesOf} from '../../core/registry.ts';
@@ -138,7 +139,25 @@ export class ReviewHub {
     openMeteo: ReturnType<typeof createOpenMeteo>;
   } | null = null;
 
+  // the device's memory of the month the tab was last opened in, for the "new" dot
+  private readonly seen = seenStore();
+  private seenMonth: string | null = null;
+
   constructor(private readonly store: PanelStore) {}
+
+  /** Whether the tab's entry says "New review": the 1st to the 3rd of a month, until the tab is opened once on this device. */
+  isNew(now: number): boolean {
+    return isNewReview(this.store.fmt.isoDay(now), this.seen.get());
+  }
+
+  /** The tab is on screen: this month's review has been seen on this device (written once a month); true when that is new, so the dock's dot is asked again. */
+  markSeen(now: number): boolean {
+    const month = this.store.fmt.isoDay(now).slice(0, 7);
+    if (this.seenMonth === month) return false;
+    this.seenMonth = month;
+    this.seen.set(month);
+    return true;
+  }
 
   /** The period on screen: the one chosen, else the last complete month; a year starts in `review.year_start`, even one chosen before it changed. */
   period(now: number): ReviewPeriod {

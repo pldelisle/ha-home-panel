@@ -768,3 +768,63 @@ test.describe('a house with no meter', () => {
     await expect(house.root().locator('[data-tab="review"]:visible')).toHaveCount(0);
   });
 });
+
+// About this review (Review 18): the cover's sheet says where the figures come from, what was left out and what leaves the house
+test.describe('About this review', () => {
+  const lists = (house: House) => sheet(house).locator('section.block');
+
+  test('the cover opens it: its three lists, in order', async ({house}) => {
+    await open(house);
+    await itemOf(house, 'review:cover').locator('hp-hero-card button.tap').click();
+    await expect(sheet(house).getByRole('heading', {name: 'About this review'})).toBeVisible();
+    await expect(lists(house).locator('h3')).toHaveText([
+      'Where the figures come from',
+      'What was left out',
+      'What leaves the house',
+    ]);
+    await expect(lists(house).first().locator('li')).toContainText(['Prices from the tariff in the settings']);
+    await expect(lists(house).last().locator('li').last()).toHaveText(
+      'Everything else is computed on this screen from Home Assistant’s statistics. Nothing is stored but a summary an admin writes.',
+    );
+  });
+
+  test.describe('in French', () => {
+    test.use({houseOpts: {cfg: PRICED, time: AFTERNOON, longRecorder: true, lang: 'fr'}});
+
+    test('the same lists, in Québec French', async ({house}) => {
+      await open(house);
+      await itemOf(house, 'review:cover').locator('hp-hero-card button.tap').click();
+      await expect(sheet(house).getByRole('heading', {name: 'À propos de ce bilan'})).toBeVisible();
+      await expect(lists(house).first().locator('li')).toContainText(['Les prix viennent du tarif des réglages']);
+    });
+  });
+});
+
+// the "new" dot (Review 18): from the 1st to the 3rd of a month the dock's Review entry says "New review" until the tab is opened on this device
+test.describe('the "new" dot', () => {
+  // the dock's entry for the Review: its own on a tablet, More's on a phone
+  const entry = (house: House) => house.root().locator(isPhone() ? '#moretab' : '#rail [data-tab="review"]');
+
+  test.describe('on the 2nd', () => {
+    test.use({houseOpts: {cfg: PRICED, time: '2026-12-02T10:00:00-05:00', longRecorder: true}});
+
+    test('shows until the tab is opened, then stays gone after a reload', async ({house}) => {
+      await expect(entry(house)).toHaveAttribute('data-alert', '');
+      if (!isPhone()) await expect(entry(house)).toHaveAttribute('aria-label', 'Review, New review');
+      await open(house);
+      await expect(entry(house)).not.toHaveAttribute('data-alert');
+      await house.page.reload();
+      await expect(house.root().locator('#rail')).toBeVisible();
+      await expect(entry(house)).not.toHaveAttribute('data-alert');
+    });
+  });
+
+  test.describe('on the 4th', () => {
+    test.use({houseOpts: {cfg: PRICED, time: '2026-12-04T10:00:00-05:00', longRecorder: true}});
+
+    test('does not show', async ({house}) => {
+      await expect(house.root().locator('#rail')).toBeVisible();
+      await expect(entry(house)).not.toHaveAttribute('data-alert');
+    });
+  });
+});

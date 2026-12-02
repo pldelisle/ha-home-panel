@@ -49,6 +49,9 @@ src/providers/
                    englishWords: the English the model is told them in (the sheet shows them in the panel's language)
   summary.ts       the summary written by AI: the instructions (the language, two short paragraphs, nothing calculated, no cause or advice), the one text field,
                    the reply read, the number check (every number of the text one of the observations', rounded down or up to its decimals), the observations' hash
+  about.ts         About this review, the cover's sheet in words: where the figures come from, what was left out and why (the setup's issues, a meter that starts late,
+                   the rooms with no readings, the glitches skipped), and what leaves the house
+  seen.ts          the "new" dot: isNewReview (the 1st to the 3rd, until the tab is opened this month), seenStore (`home-panel:review-seen`, every access in a try)
   model.ts         monthReads(sources, period, zone, now): a month's three reads (its hours, last year's same hours, the meters' months from 2000);
                    reviewMonth(sources, period, replies, deps): the ReviewMonth document (the electricity, last year's, the 13-month strip, the comparisons, the first month)
   hub.ts           ReviewHub, one for each panel store (reviewHubFor): the period on screen, the energy dashboard's settings once per config, the last six months' documents

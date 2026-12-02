@@ -2450,13 +2450,13 @@ export const fr: Record<MessageKey, string> = {
   'review.yearSpan': '{first} – {last}',
   'review.yearSofar': '{year}, jusqu’ici',
   'review.cover.sofar': 'jusqu’ici',
-  'review.cover.yearHint': 'Montre l’électricité de l’année',
+  'review.cover.yearHint': 'Montre d’où viennent les chiffres de l’année',
   'review.col.year': 'Cette année',
   'review.strip.year': 'Électricité consommée chaque mois, à côté de l’an dernier',
   'review.cover.sub': 'Le bilan de la maison',
   'review.cover.used': '{kwh}\u00a0kWh consommés',
   'review.cover.cost': '{amount} d’énergie',
-  'review.cover.hint': 'Affiche l’électricité du mois',
+  'review.cover.hint': 'Montre d’où viennent les chiffres du mois',
   'review.power.name': 'Électricité',
   'review.power.headline':
     '{direction, select, more {La maison a consommé {pct}\u00a0% plus d’électricité {than}} less {La maison a consommé {pct}\u00a0% moins d’électricité {than}} same {La maison a consommé à peu près autant d’électricité {as}} other {La maison a consommé {kwh}\u00a0kWh d’électricité}}',
@@ -2644,6 +2644,33 @@ export const fr: Record<MessageKey, string> = {
     '{how, select, total {Total} mean {Moyenne} max {Maximum} min {Minimum} hours_above {Heures au-dessus de {threshold}} days_above {Jours au-dessus de {threshold}} other {Fois au-dessus de {threshold}}}',
   'review.figure.topDay': 'Jour le plus haut',
   'review.figure.chart': 'Chaque jour',
+  'review.about.title': 'À propos de ce bilan',
+  'review.about.sources': 'D’où viennent les chiffres',
+  'review.about.leftOut': 'Ce qui a été laissé de côté',
+  'review.about.privacy': 'Ce qui sort de la maison',
+  'review.about.origin':
+    '{origin, select, energyDashboard {L’électricité vient de votre tableau de bord Énergie} panelConfig {L’électricité vient des réglages du panneau\u00a0: la puissance du réseau et celle de chaque usage} other {Aucune source d’électricité}}',
+  'review.about.prices':
+    '{source, select, statistics {Les prix viennent de votre tableau de bord Énergie} tariff {Les prix viennent du tarif des réglages} other {Aucun prix\u00a0: le bilan n’a pas de coût}}',
+  'review.about.summary': 'Le résumé est écrit par votre entité AI Task à partir des chiffres',
+  'review.about.issue':
+    '{issue, select, noGrid {Le tableau de bord Énergie n’a pas de réseau\u00a0: aucun bilan possible} noPrice {Le réseau n’a pas de prix\u00a0: ajoutez-en un dans le tableau de bord Énergie ou un tarif dans les réglages} solarWithoutPower {Les panneaux solaires n’ont pas de capteur de puissance\u00a0: pas de puissance maximale} batteryWithoutSoc {La batterie n’a pas de niveau de charge\u00a0: ni cycles ni jours pleins} other {Un réglage manque}}',
+  'review.about.partialFrom': 'L’électricité est comptée à partir du {day} {month}\u00a0: le compteur commence alors',
+  'review.about.silentRooms': 'Aucune lecture de {rooms}\u00a0: laissées de côté dans les chiffres de la maison',
+  'review.about.glitches':
+    '{n, plural, one {# heure écartée} other {# heures écartées}}\u00a0: un compteur a sauté de plus de {cap}\u00a0kWh en une heure',
+  'review.about.waterGlitches':
+    '{n, plural, one {# heure d’eau écartée} other {# heures d’eau écartées}}\u00a0: plus de {cap} en une heure',
+  'review.about.nothingLeftOut': 'Rien n’a été laissé de côté',
+  'review.about.openMeteo':
+    'Là où Environnement Canada n’a rien, Open-Meteo reçoit l’emplacement de la maison arrondi à environ 10\u00a0km pour la météo. Désactivez-le avec review.open_meteo: false.',
+  'review.about.noOpenMeteo':
+    'Aucun emplacement ne sort de la maison pour la météo\u00a0: Open-Meteo n’est pas interrogé.',
+  'review.about.aiTask':
+    'Votre entité AI Task reçoit les chiffres en phrases, avec les noms d’appareils du tableau de bord Énergie\u00a0; aucun nom de pièce ni identifiant d’entité.',
+  'review.about.local':
+    'Tout le reste est calculé sur cet écran à partir des statistiques de Home Assistant. Rien n’est conservé, sauf un résumé écrit par un administrateur.',
+  'review.new': 'Nouveau bilan',
   'review.summary.name': 'En bref',
   'review.summary.label': 'Écrit par l’IA à partir des chiffres ci-dessous',
   'review.summary.idle': 'Quelques phrases sur les chiffres ci-dessous, écrites par l’IA de la maison',

@@ -223,6 +223,36 @@ It needs an AI Task entity: an integration that exposes a model (a local one, if
 
 What leaves the panel for the AI Task entity is the question you typed, today's date and weekday, and the names and kinds of the sensors the panel already shows (the catalog, at most 60). No reading, no state and no entity id of your house is sent. The model answers with a plan (which sensor, which period) and writes no sentence: the panel reads the history from Home Assistant's recorder, computes every figure itself and writes the answer in its own language. This first version answers how a temperature or a power reading varied over a day, a week or a month; other questions get a message that the panel cannot look that up yet.
 
+### The Review
+
+The Review tab looks back on a month or a year of the house: the electricity used and what it cost, where it went, the rhythm of a day, the weather outside and the rooms inside, the heat pump, the car, solar, the battery, water and gas when the house has them, and figures of your own. Every figure is computed on the screen from Home Assistant's statistics. It reads the energy dashboard when you have one, else the panel's `grid_power` and the power of each use. The cover opens **About this review**, which says where the figures come from, what was left out and why (a setting that is missing, a meter that starts after the month began, a room with no readings, an hour a meter jumped), and what leaves the house. From the 1st to the 3rd of a month the tab's button says "New review" until the tab is opened on that screen.
+
+| The Review on a tablet                    | About this review on a phone                      |
+| ----------------------------------------- | ------------------------------------------------- |
+| ![The Review tab](docs/review-tablet.png) | ![About this review](docs/review-about-phone.png) |
+
+```yaml
+      review:
+        open_meteo: true # false: no weather from Open-Meteo where Environment Canada has nothing
+        max_hour_kwh: 25 # an hour a meter jumps by more than this is skipped
+        year_start: 1 # the month a year starts in (9 for a school year)
+        tariff: # prices when the energy dashboard has none
+          price: 0.1 # a kWh, after the first ones
+          first_kwh_per_day: 40
+          first_price: 0.07
+          fixed_per_day: 0.5
+        heat_pump: {energy: sensor.heat_pump_energy, heat: sensor.heat_pump_heat}
+        car: {charger: sensor.charger_energy}
+        gas_use: hot_water_only
+        figures: # figures of your own, from any statistic
+          - {name: Shower runs, statistic: sensor.shower_flow, how: runs, threshold: 2, gap_minutes: 10, icon: drop}
+        summary: # a few sentences written by an AI Task from the figures; the Ask sheet's entity when none is named
+          entity: ai_task.local_model
+          instructions: Mention the car first.
+```
+
+`how` is one of `total`, `mean`, `max`, `min`, `hours_above`, `days_above` and `runs`. What leaves the house: the house's location rounded to about 10 km, to Open-Meteo, only when Environment Canada has no station near and `open_meteo` is not false; and the figures in sentences, to your AI Task, only when one is set. A summary an admin writes is kept in Home Assistant's system data (under `home_panel_review`) so the other screens show it.
+
 ## Arrange
 
 An admin can arrange the panel: what each page shows, in which order, and how big. Nothing has a Save button and nothing is written in YAML.

@@ -1759,6 +1759,7 @@ export class HomePanel extends LitElement {
       @toast=${this.onToast}
       @weather-forecast=${this.onForecast}
       @live-activities=${this.onLiveActivities}
+      @alert-change=${this.onAvailability}
       @settings-toggle=${this.toggleSettings}
       @ask-toggle=${this.onAskToggle}
       @sleep-now=${this.onSleepNow}

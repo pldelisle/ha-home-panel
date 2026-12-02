@@ -25,6 +25,7 @@ import {meanPower, RHYTHM_DAY, rhythmHeadline, rhythmPoints, rhythmSummary} from
 import {outsideChip, tempWords, weatherFigures, weatherHeadline, weatherSource} from './outside.ts';
 import {indoorFigures, indoorHeadline, insideChip, type InsideDeps} from './inside.ts';
 import {
+  ABOUT_SHEET,
   BATTERY_SHEET,
   CAR_SHEET,
   COSTS_SHEET,
@@ -88,9 +89,9 @@ export type ReviewPart =
   | 'figure'
   | 'summary';
 
-// the sheet each card asks for; the cover opens the electricity sheet until the About sheet (Review 18)
+// the sheet each card asks for; the cover opens About this review
 const SHEET: Record<ReviewPart, string> = {
-  cover: POWER_SHEET,
+  cover: ABOUT_SHEET,
   power: POWER_SHEET,
   costs: COSTS_SHEET,
   devices: DEVICES_SHEET,
