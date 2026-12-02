@@ -41,14 +41,17 @@ export const isRecord = (v: unknown): v is Record<string, unknown> => isObject(v
 // `any` is how superstruct itself types "a struct of anything"; Struct<T> is invariant in T, so no narrower type holds them
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyStruct = Struct<any, any>;
-type Picker = (value: unknown) => AnyStruct;
+type Picker = ((value: unknown) => AnyStruct) & {branches?: readonly [AnyStruct, AnyStruct]};
 
 /**
  * One of two structs, chosen by what the value is. superstruct's `union` tries every struct and reports all of their
  * failures, which says nothing about the one the person meant; here a failure belongs to the shape the value had.
  */
 function either<A, B>(isFirst: (value: unknown) => boolean, first: Struct<A, unknown>, second: Struct<B, unknown>) {
-  const pick: Picker = value => (isFirst(value) ? first : second);
+  // the two structs ride on the picker, which `optional` and `nullable` copy as the schema, so a walk of the schema finds them
+  const pick: Picker = Object.assign((value: unknown) => (isFirst(value) ? first : second), {
+    branches: [first, second] as const,
+  });
   return new Struct<A | B, Picker>({
     type: 'either',
     schema: pick,
@@ -63,6 +66,13 @@ function either<A, B>(isFirst: (value: unknown) => boolean, first: Struct<A, unk
     },
   });
 }
+
+/**
+ * The two structs an `either` chooses between (a wrapper such as `optional` keeps them), or undefined for any other struct. A walk of the
+ * schema reads the shapes a setting may have from here, since the picker alone only answers for a value.
+ */
+export const branchesOf = (struct: AnyStruct): readonly AnyStruct[] | undefined =>
+  typeof struct.schema === 'function' ? (struct.schema as Picker).branches : undefined;
 
 /** What is not a block of settings fails with this one name, the same wherever a block is expected. */
 const notABlock = define<never>('object', () => false);
@@ -126,7 +136,7 @@ const pin = block({
 });
 
 // what `wallpaper:` may say: the house picture (the default), or none of it
-const WALLPAPERS = ['house', 'none'] as const;
+export const WALLPAPERS = ['house', 'none'] as const;
 
 /** The `config:` block under `panel_custom:`, as a person writes it; every key is optional. */
 export const panelConfig = block({
