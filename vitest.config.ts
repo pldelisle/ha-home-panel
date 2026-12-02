@@ -33,6 +33,9 @@ export default defineConfig({
         'src/ui/styles/glass-properties.ts',
         'src/shell/features.ts',
         'src/shell/ask-watch.ts', // the Ask button's watch of the AI Task entity, a controller tested with a fake store and host
+        'src/shell/library.ts', // what the library lists and how its search narrows it, a pure function over the registry's keys
+        'src/shell/edit-mode.ts', // edit mode's transition table and its controller; the host is a stub, no element is mounted
+        'src/features/media/scene-item.ts', // the scene kind of the item registry: its rules and its template, tested with a store over a house; the tile it draws is proven by the harness
         'src/shell/sheets.ts', // the ids of the shell's own sheet and popup, constants only
         'src/shell/home-line.ts', // the line under the greeting and the Home heading, a pure model
         'src/shell/home-tiles.ts', // the table of the six glance tiles: ids and readers, no element
@@ -98,6 +101,9 @@ export default defineConfig({
         'src/shell/drift.ts': {statements: 100},
         'src/shell/features.ts': {statements: 100},
         'src/shell/ask-watch.ts': {statements: 100},
+        'src/shell/library.ts': {statements: 100, branches: 100},
+        'src/shell/edit-mode.ts': {statements: 100},
+        'src/features/media/scene-item.ts': {statements: 100},
         'src/shell/sheets.ts': {statements: 100, branches: 100},
         'src/shell/home-line.ts': {statements: 100},
         'src/shell/home-tiles.ts': {statements: 100},

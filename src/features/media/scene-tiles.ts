@@ -2,6 +2,7 @@
 // Pattern: humble object (Meszaros) over `sceneTiles`, run in `willUpdate` with the panel's held values (ADR 0023); a tap holds what
 // it asks for and runs `runScene` or `setMode` through its `CommandRunner`; the row says `hp-empty` when it has nothing to show.
 // A store controller on `mediaIds` (ADR 0012), and a redraw each minute while connected, so a "Last 5 min ago" line keeps time.
+// Given `scene`, it is the tile of that one scene and nothing else (an item of an arrangeable page, spec 40: a square cell, the icon over the name), and it does not say `hp-empty`.
 // Must not: read an entity itself (`sceneTiles` does), hold a string the household reads, or tell its container more than `hp-empty`.
 import {LitElement, html, unsafeCSS} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
@@ -26,6 +27,10 @@ import {forShadow} from '../../ui/styles/host.ts';
 const REDRAW_MS = 60_000;
 
 export class SceneTiles extends LitElement {
+  static override properties = {scene: {}};
+  /** The entity id of the one scene to draw, as an item of a page; empty for the whole row. */
+  declare scene: string;
+
   // The element's own rules, its `:host` and what only its tree has, are in scene-tiles.element.css.
   static override styles = [common, unsafeCSS(forShadow(tilesOwn))];
 
@@ -43,6 +48,7 @@ export class SceneTiles extends LitElement {
 
   constructor() {
     super();
+    this.scene = '';
     // `compact` and `glass` come from the shell as host attributes the tiles' rules test
     new AppearanceConsumer(this);
   }
@@ -58,9 +64,12 @@ export class SceneTiles extends LitElement {
   }
 
   protected override willUpdate(): void {
+    // the stylesheet tells the one tile of a page from the row by this attribute, which an empty `scene` must not set
+    this.toggleAttribute('single', this.scene !== '');
     const {hass, config, t, fmt, names} = this.storeController.store;
     if (!hass) return;
-    this.tiles = sceneTiles(hass.states, registriesOf(hass), config, this.overlay, {t, fmt, names, now: Date.now()});
+    const tiles = sceneTiles(hass.states, registriesOf(hass), config, this.overlay, {t, fmt, names, now: Date.now()});
+    this.tiles = this.scene ? tiles.filter(tile => tile.kind === 'scene' && tile.id === this.scene) : tiles;
   }
 
   protected override render() {
@@ -84,6 +93,7 @@ export class SceneTiles extends LitElement {
   // the container hides the row while it has nothing, as the legacy panel hid it; told once per change
   protected override updated(): void {
     const empty = this.tiles.length === 0;
+    if (this.scene) return;
     if (empty === this.empty) return;
     this.empty = empty;
     this.dispatchEvent(new EmptyEvent(empty));

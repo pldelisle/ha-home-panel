@@ -10,7 +10,7 @@ import tileOwn from './light-tile.element.css?inline';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {SheetRequestEvent} from '../../ui/events.ts';
 import {ico} from '../../ui/icons.ts';
-import {common} from '../../ui/styles/index.ts';
+import {button, common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import '../../ui/device-tile.ts'; // defines <hp-device-tile>
 import type {LevelDetail} from '../../ui/device-tile.ts';
@@ -48,7 +48,7 @@ export class LightTile extends LitElement {
   declare editing: boolean;
 
   // The element's own rules, its `:host` and what only its tree has, are in light-tile.element.css.
-  static override styles = [common, unsafeCSS(forShadow(tileOwn))];
+  static override styles = [common, button, unsafeCSS(forShadow(tileOwn))];
 
   // the level a slide ended on, drawn until the room's own brightness reaches it (or `HELD_MS` passes), so the tile does not snap back while the call is out,
   // nor flicker to a level Adaptive Lighting passes through on the way
@@ -117,7 +117,7 @@ export class LightTile extends LitElement {
             : html`<button
                 type="button"
                 slot="aside"
-                class="lbulb"
+                class="lbulb round ${tile.on ? 'btn-tint' : 'btn-clear'}"
                 role="switch"
                 aria-checked=${tile.on ? 'true' : 'false'}
                 aria-label=${tile.bulbLabel}

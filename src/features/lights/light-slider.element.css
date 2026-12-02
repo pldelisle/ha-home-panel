@@ -1,6 +1,12 @@
 /*
  * <hp-light-slider>'s own rules: the tall pill, its fill or its handle, the marks at its ends, the Night look, and the value under it.
  * Moved from the room sheet's rules (lights.css) in #262. The host has no box: the pill and its value are a column of the sheet's row.
+ *
+ * Under Liquid Glass (spec 43, Controls 7) the pill is a `sink` well (glass.css) and the brightness fill is the glass recipe toned in the light's own colour
+ * (`--pill-tone`, from the light model's colour, else the warm light wash) at 90 % and no rim; the colour-temperature pill keeps its gradient inside the well, and its bar
+ * knob is the shared knob (`--control-knob`, `--control-knob-edge`). A held pill grows to 1.02 (`scale`, `--motion-expand-ms`); its fill follows the finger with no
+ * transition and eases over `--motion-morph-ms` when the value changes from outside. Reduce Motion: no growth, no ease. Material keeps the pill it had (its own block, last).
+ * The control, focus and motion tokens it reads carry a fallback, for a bare element outside the panel's `.app`; the pill's corner (`--shape-slider`) does not, since the pill only lives in the sheet.
  */
 :host {
   display: contents;
@@ -19,51 +25,49 @@
   min-height: 200px;
   border-radius: var(--shape-slider);
   overflow: hidden;
-  background: var(--card2);
-  box-shadow: inset 0 0 0 1px var(--ring);
   cursor: ns-resize;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
-  transition:
-    transform 0.18s ease,
-    box-shadow 0.18s ease;
-}
-.app.gl .lpill {
-  background: rgba(127, 127, 127, 0.18);
+  /* the pill's own scale, so a growing pill never fights `transform` */
+  scale: 1;
 }
 .app.cp .lpill {
   width: 100px;
   height: min(240px, 32vh);
 }
-.lpill .lpf {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: var(--v);
-  background: var(--lc, var(--warn));
-  transition: height var(--motion-fade-ms) var(--motion-fade);
-}
-.lpill.drag .lpf,
-.lpill.drag .lphd {
-  transition: none;
-}
-/* while a finger is on it the slider lifts and takes a glass rim, as Apple's do */
-.lpill.drag {
-  transform: scale(1.04);
-  box-shadow:
-    inset 0 0 14px -4px rgba(255, 255, 255, 0.7),
-    inset 0 0 0 1.5px rgba(255, 255, 255, 0.7),
-    var(--elevation-drag);
-}
 .lpill:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
+  outline: var(--focus-width, 2px) solid var(--focus-color, Highlight);
   outline-offset: 3px;
 }
 .lpill[aria-disabled='true'] {
   opacity: 0.4;
   cursor: default;
+}
+.lpill .lpf,
+.lpill .lpt {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.lpill .lpf {
+  bottom: 0;
+  height: var(--v);
+}
+/* the colour pill's gradient lies inside the well, a little in from its rim */
+.lpill .lpt {
+  inset: 3px;
+  border-radius: inherit;
+  background: linear-gradient(to top, var(--warm), var(--mid), var(--cool));
+  pointer-events: none;
+}
+.lpill .lphd {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  height: 10px;
+  border-radius: var(--shape-track-lg);
+  bottom: calc(var(--v) - 5px);
 }
 .lpill .lpmx,
 .lpill .lpmn {
@@ -84,38 +88,14 @@
 .lpill.lbr .lpmx {
   color: var(--fg2);
 }
-.lpill.lbr.off .lpmn {
-  color: var(--fg2);
-}
-.lpill.lct,
-.app.gl .lpill.lct {
-  background: linear-gradient(to top, var(--warm), var(--mid), var(--cool));
-}
 .lpill.lct .lpmx {
   color: rgba(30, 40, 70, 0.55);
 }
 .lpill.lct .lpmn {
   color: rgba(90, 40, 0, 0.6);
 }
-.lpill .lphd {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  height: 10px;
-  border-radius: var(--shape-track-lg);
-  bottom: calc(var(--v) - 5px);
-  background: #fff;
-  box-shadow:
-    0 0 0 2px rgba(0, 0, 0, 0.28),
-    var(--elevation-thumb-lg);
-  transition: bottom var(--motion-fade-ms) var(--motion-fade);
-}
 .lpill .lpnl {
   display: none;
-}
-.lpill.lct.night,
-.app.gl .lpill.lct.night {
-  background: linear-gradient(to top, #a81c00, #ff2800);
 }
 .lpill.lct.night .lphd,
 .lpill.lct.night .lpmx,
@@ -127,7 +107,7 @@
   position: absolute;
   inset: auto 0 18px;
   text-align: center;
-  font-size: calc(13px * var(--tx));
+  font-size: calc(13px * var(--tx, 1));
   font-weight: 600;
   color: #fff;
   pointer-events: none;
@@ -138,21 +118,107 @@
 }
 .lpv b {
   display: block;
-  font-size: calc(22px * var(--tx));
+  font-size: calc(22px * var(--tx, 1));
   font-weight: 600;
   letter-spacing: -0.02em;
 }
 .lpv small {
-  font-size: calc(13px * var(--tx));
+  font-size: calc(13px * var(--tx, 1));
   color: var(--fg2);
 }
-@media (prefers-reduced-motion: reduce) {
-  .lpill,
-  .lpill .lpf,
-  .lpill .lphd {
+
+/* Liquid Glass and the solid look (every design but Material): the well, the toned fill, the shared knob */
+:host(:not([design='material'])) .lpill.lbr .lpmn {
+  color: var(--fg2);
+}
+:host(:not([design='material'])) .lpill.lbr:not(.off) .lpmn {
+  color: var(--fg, currentColor);
+}
+:host(:not([design='material'])) .lpill .lpf {
+  /* the recipe's fill: the light's colour at 90 %, no rim, no lift (see glass.css, the sink with a tone) */
+  --hp-tone: var(--pill-tone, var(--tile-wash-light, rgba(245, 170, 60, 0.45)));
+  --hp-wash: 90%;
+  --hp-rim: 0;
+}
+:host(:not([design='material'])) .lpill.lct.night .lpt {
+  background: linear-gradient(to top, #a81c00, #ff2800);
+}
+:host(:not([design='material'])) .lpill .lphd {
+  background: var(--control-knob, #fff);
+  box-shadow: var(--control-knob-edge, none);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :host(:not([design='material'])) .lpill {
+    transition: scale var(--motion-expand-ms, 200ms) var(--motion-standard, ease-out);
+  }
+  :host(:not([design='material'])) .lpill.drag {
+    scale: 1.02;
+  }
+  /* a value that arrives from outside eases; the one under a finger has no transition at all */
+  :host(:not([design='material'])) .lpill .lpf {
+    transition: height var(--motion-morph-ms, 300ms) var(--motion-standard, ease-out);
+  }
+  :host(:not([design='material'])) .lpill .lphd {
+    transition: bottom var(--motion-morph-ms, 300ms) var(--motion-standard, ease-out);
+  }
+  :host(:not([design='material'])) .lpill.drag .lpf,
+  :host(:not([design='material'])) .lpill.drag .lphd {
     transition: none;
   }
-  .lpill.drag {
-    transform: none;
+}
+/* Under Reduce Transparency the fill is the tone itself, opaque, as <hp-slider>'s is */
+@media (prefers-reduced-transparency: reduce) {
+  :host(:not([design='material'])) .lpill .lpf {
+    background: var(--pill-tone, var(--tile-wash-light, #f5aa3c));
+  }
+}
+
+/* The Material pill (ADR 0037) is the one it had: the second card colour, a ring, a fill in the lights' colour, a white bar, a lift while held */
+:host([design='material']) .lpill {
+  background: var(--card2);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+:host([design='material']) .lpill .lpf {
+  background: var(--lc, var(--warn));
+}
+:host([design='material']) .lpill.lbr.off .lpmn {
+  color: var(--fg2);
+}
+:host([design='material']) .lpill .lpt {
+  /* inside the ring of the pill, as the gradient was the pill's own background */
+  inset: 1px;
+  border-radius: inherit;
+}
+:host([design='material']) .lpill.lct.night .lpt {
+  background: linear-gradient(to top, #a81c00, #ff2800);
+}
+:host([design='material']) .lpill .lphd {
+  background: #fff;
+  box-shadow:
+    0 0 0 2px rgba(0, 0, 0, 0.28),
+    var(--elevation-thumb-lg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :host([design='material']) .lpill {
+    transition:
+      transform 0.18s ease,
+      box-shadow 0.18s ease;
+  }
+  :host([design='material']) .lpill .lpf {
+    transition: height var(--motion-fade-ms) var(--motion-fade);
+  }
+  :host([design='material']) .lpill .lphd {
+    transition: bottom var(--motion-fade-ms) var(--motion-fade);
+  }
+  :host([design='material']) .lpill.drag .lpf,
+  :host([design='material']) .lpill.drag .lphd {
+    transition: none;
+  }
+  :host([design='material']) .lpill.drag {
+    transform: scale(1.04);
+    box-shadow:
+      inset 0 0 14px -4px rgba(255, 255, 255, 0.7),
+      inset 0 0 0 1.5px rgba(255, 255, 255, 0.7),
+      var(--elevation-drag);
   }
 }

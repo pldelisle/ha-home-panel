@@ -25,7 +25,7 @@ import {ico} from '../../ui/icons.ts';
 import {lens} from '../../ui/lens.ts';
 import type {SheetOrigin} from '../../ui/sheet-flip.ts';
 import {enterSheet, leaveSheet, settled} from '../../ui/sheet-motion.ts';
-import {common, glass, motion, sheet} from '../../ui/styles/index.ts';
+import {button, common, glass, motion, sheet} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import '../../ui/switch.ts'; // defines <hp-switch>
 
@@ -75,6 +75,7 @@ export class LightSheet extends LitElement {
     motion,
     sheet,
     glass,
+    button,
     unsafeCSS(forShadow(rowsCss)),
     unsafeCSS(forShadow(sheetOwn)),
   ];
@@ -175,7 +176,7 @@ export class LightSheet extends LitElement {
           <div class="ph">
             <button
               type="button"
-              class="lpwr"
+              class="lpwr round ${v.power.on ? 'btn-tint' : 'btn-clear'}"
               id="lshpwr"
               role="switch"
               aria-checked=${v.power.on ? 'true' : 'false'}
@@ -183,7 +184,7 @@ export class LightSheet extends LitElement {
               data-l="area"
               data-a=${v.key}
               ?disabled=${!v.power.available}
-              style=${styleMap({'--lc': tint})}
+              style=${styleMap({'--lc': tint, '--btn-tone': tint})}
               @click=${this.onPower}
             >
               ${ico('lpow', 24)}
@@ -192,7 +193,14 @@ export class LightSheet extends LitElement {
               <h2 id="lshh">${v.title}</h2>
               <div class="sub" id="lshsub">${v.sub}</div>
             </div>
-            <button class="close ldone" type="button" @click=${this.dismiss}>${this.doneLabel}</button>
+            <button
+              class="close ldone btn-tint"
+              type="button"
+              style=${styleMap({'--btn-tone': tint})}
+              @click=${this.dismiss}
+            >
+              ${this.doneLabel}
+            </button>
           </div>
           <div class="lsbody" id="lsheet">
             ${
@@ -213,6 +221,7 @@ export class LightSheet extends LitElement {
           .kind=${'br'}
           .slider=${v.brightness}
           .off=${v.brightness.off}
+          .tone=${v.power.tint}
           .word=${words?.br ?? String}
         ></hp-light-slider
         >${
