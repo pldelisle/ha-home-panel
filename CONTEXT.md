@@ -34,6 +34,16 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Header bar** — The full-row glass bar a Dashboard opens with (`<hp-header-bar>`, in the kit): the page's badge and name, an optional short sub-line, and on the right a row of Chips and, where the pane has one, its range choice. It is the page's `h1`, it is drawn above the grid and is not an Item, so an admin cannot move or remove it. On a Dashboard it takes in the shell's header row: the clock and Settings stay, the weather and peak-rate chips stay Chips on the panes that do not show them already (`HeaderBarView.covers`; the shell's header row has no car capsule). It replaces the Pane header on a Dashboard. Not the shell's header row (the live pill, the gear and the clock), which Home keeps. Avoid: title bar, banner, toolbar.
 
+**Review** — The tab that tells how the house did over a month or a year (spec 45, ADR 0049): electricity and what it cost, where it went, the weather against normal, the rooms, the heat pump, the car; also the period's document the panel computes from the long-term statistics when the tab is opened, `ReviewMonth` or `ReviewYear`. French: Bilan. Avoid: report, recap, summary (the Summary is its AI-written card).
+
+**Comparison** — What a Review figure is set against: the same month (or year) last year when the statistics reach that far, else the mean of the twelve months before (with at least three known); "about the same" under 3 % for an amount and under 0.3° for a temperature. Every figure says which. Avoid: baseline, delta.
+
+**Observation** — A plain sentence the panel computes from a Review's figures and their Comparisons ("Electricity used in the house: 928 kWh, 21% more than October 2025"), given to the household's AI Task to phrase the Summary; the model calculates nothing, and a text with a number not in the observations is dropped. Avoid: fact, insight.
+
+**Degree day** — A heating degree day: how far a day's mean outside temperature is below 18 °C (65 °F), unweighted; a month's sum says how much heating its weather called for. Avoid: HDD in what a person reads.
+
+**Glitch** — A meter step larger than `review.max_hour_kwh` (25 kWh by default) in one hour: the Review skips that hour and counts it in its About sheet. Not a reset (a sum that drops, read from its new start). Avoid: spike, outlier.
+
 **Sheet** — A detail view opened from a pane by tapping a tile or card, such as a room's light sheet; it slides up on a phone and is a narrow panel on a tablet. Avoid: modal, dialog (a dialog is the next term).
 
 **Dialog** — A modal interruption an element owns and opens over everything (ADR 0036): a confirmation before an intentional action, such as Unlock or Start, or an editor holding a draft with Cancel and Save, such as the departure editor. A confirmation is the kit's `<hp-dialog>`, which also hosts a small editor whose owner keeps the draft (`keep-draft`: the backdrop never cancels; `confirm-disabled`: Save waits for a valid draft), such as the page editor. Not a detail view: that is a Sheet. Avoid: alert, popup, modal.
