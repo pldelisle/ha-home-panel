@@ -1,11 +1,19 @@
-// scripts/sync-version.mjs: the ?v= snippets, the lockfile version and the changelog tidy-up after `changeset version`
+// scripts/sync-version.mjs: the ?v= snippets, the lockfile version, the integration's manifest version and the changelog
+// tidy-up after `changeset version`
 import {test, expect, beforeEach, afterEach} from 'vitest';
 import {execFileSync} from 'node:child_process';
 import {cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {cleanChangelog, syncLockfile, syncSnippet, syncVersion} from '../../scripts/sync-version.mjs';
+import {
+  MANIFEST,
+  cleanChangelog,
+  syncLockfile,
+  syncManifest,
+  syncSnippet,
+  syncVersion,
+} from '../../scripts/sync-version.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const real = file => readFileSync(join(repo, file), 'utf8');
@@ -18,6 +26,7 @@ const readJson = file => JSON.parse(read(file));
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'sync-version-'));
   mkdirSync(join(dir, 'examples'));
+  mkdirSync(join(dir, 'custom_components/home_panel'), {recursive: true});
 });
 afterEach(() => rmSync(dir, {recursive: true, force: true}));
 
@@ -98,12 +107,40 @@ test('syncLockfile sets the root version in both places and nothing else', () =>
   expect(out.packages['node_modules/y'].version).toBe('2.11.1');
 });
 
+// the manifest as Prettier lays it out: arrays on one line, which JSON.stringify would not keep
+const manifest = version => `{
+  "domain": "home_panel",
+  "codeowners": ["@someone"],
+  "dependencies": ["frontend", "http"],
+  "version": "${version}"
+}
+`;
+
+test('syncManifest sets the version and leaves the rest of the text as it is', () => {
+  expect(syncManifest(manifest('2.11.1'), '2.12.0')).toBe(manifest('2.12.0'));
+  expect(syncManifest(manifest('2.11.1'), '2.12.0-beta.1')).toBe(manifest('2.12.0-beta.1'));
+  expect(syncManifest(manifest('2.12.0'), '2.12.0')).toBe(manifest('2.12.0'));
+});
+
+test('syncManifest refuses a manifest whose version it cannot set', () => {
+  expect(() => syncManifest('{"domain": "home_panel"}\n', '2.12.0')).toThrow(MANIFEST);
+  expect(() => syncManifest('{"domain": "home_panel", "version": "2.11.1"}\n', '2.12.0')).toThrow(MANIFEST);
+});
+
+// The CI check: the test job runs npm test, so a manifest that disagrees with package.json fails it (and the release,
+// which runs npm test before it zips anything)
+test("the integration's manifest carries package.json's version", () => {
+  expect(JSON.parse(real(MANIFEST)).version).toBe(JSON.parse(real('package.json')).version);
+  expect(syncManifest(real(MANIFEST), '99.0.0')).toContain('"version": "99.0.0"');
+});
+
 /** A project root whose package.json is already at 2.12.0, as after `changeset version`. */
 function putProject() {
   put('package.json', JSON.stringify({name: 'x', version: '2.12.0'}));
   put('package-lock.json', JSON.stringify({name: 'x', version: '2.11.1', packages: {'': {version: '2.11.1'}}}));
   put('README.md', 'module_url: /local/home-panel/home-panel.js?v=2.7.0\n');
   put('examples/configuration.yaml', 'module_url: /local/home-panel/home-panel.js?v=2.12.0\n');
+  put(MANIFEST, manifest('2.11.1'));
   put('CHANGELOG.md', written);
 }
 
@@ -114,9 +151,11 @@ test('syncVersion rewrites the files under a root and says which changed', () =>
     'README.md: ?v=2.12.0',
     'examples/configuration.yaml: already current',
     'package-lock.json: 2.12.0',
+    `${MANIFEST}: 2.12.0`,
     'CHANGELOG.md: tidied',
   ]);
   expect(read('README.md')).toBe('module_url: /local/home-panel/home-panel.js?v=2.12.0\n');
+  expect(read(MANIFEST)).toBe(manifest('2.12.0'));
   expect(read('CHANGELOG.md')).not.toContain('### ');
   // a second run has nothing left to do
   expect(syncVersion(dir).every(line => line.endsWith('already current'))).toBe(true);
@@ -146,6 +185,7 @@ test('changeset version plus syncVersion on two changesets: 2.11.1 becomes 2.12.
   );
   put('README.md', 'home-panel.js?v=2.7.0\n');
   put('examples/configuration.yaml', 'home-panel.js?v=2.7.0\n');
+  put(MANIFEST, manifest('2.11.1'));
   put('CHANGELOG.md', '# Changelog\n\n## 2.11.1\n\n- Light tiles show a chevron.\n');
   put('.changeset/a.md', "---\n'ha-home-panel': patch\n---\n\nRooms that are on show a small dot.\n");
   put(
@@ -164,6 +204,7 @@ test('changeset version plus syncVersion on two changesets: 2.11.1 becomes 2.12.
   expect(read('README.md')).toBe('home-panel.js?v=2.12.0\n');
   expect(read('examples/configuration.yaml')).toBe('home-panel.js?v=2.12.0\n');
   expect(readJson('package-lock.json').packages[''].version).toBe('2.12.0');
+  expect(readJson(MANIFEST).version).toBe('2.12.0');
   expect(read('CHANGELOG.md')).toBe(`# Changelog
 
 ## 2.12.0
