@@ -1,7 +1,7 @@
 // The icons of src/ui/icons.ts: `ico` draws one at the size asked. The legacy class's own icon table, which each path was checked
 // against while the class drew it, went with its last reader, the Home tiles (#268), and the class itself with the guest (#277).
 import {describe, expect, test} from 'vitest';
-import {ICONS, conditionKind, ico, weatherIcon} from '../../src/ui/icons.ts';
+import {DEFAULT_PAGE_ICON, ICONS, PAGE_ICONS, conditionKind, ico, pageIcon, weatherIcon} from '../../src/ui/icons.ts';
 
 describe('the icons', () => {
   test('ico draws an svg of the size asked, and 20 pixels by default', () => {
@@ -17,6 +17,27 @@ describe('the icons', () => {
   test('the Cheat sheet link has its own icon, a document with lines', () => {
     expect(ico('cheatsheet', 22).values).toEqual([22, 22, ICONS.cheatsheet]);
     expect(ICONS.cheatsheet).not.toBe(ICONS.ask);
+  });
+});
+
+describe('the icons a custom page can take', () => {
+  test('are drawn icons of the kit, each once, and none of the controls the panel draws for itself', () => {
+    expect(new Set(PAGE_ICONS).size).toBe(PAGE_ICONS.length);
+    for (const name of PAGE_ICONS) expect(Object.keys(ICONS)).toContain(name);
+    for (const chrome of ['minus', 'plus', 'check', 'chev', 'chevl', 'grip', 'dots', 'resize', 'menu', 'gear', 'more'])
+      expect(PAGE_ICONS).not.toContain(chrome);
+  });
+
+  test('the first of the grid is the one a new page starts with', () => {
+    expect(PAGE_ICONS[0]).toBe(DEFAULT_PAGE_ICON);
+    expect(DEFAULT_PAGE_ICON).toBe('sofa');
+  });
+
+  test('a saved name the grid offers is that icon; any other is the default, so a page is always drawn', () => {
+    expect(pageIcon('desk')).toBe('desk');
+    expect(pageIcon('mdi:tablet')).toBe('sofa');
+    expect(pageIcon('gear')).toBe('sofa');
+    expect(pageIcon('')).toBe('sofa');
   });
 });
 

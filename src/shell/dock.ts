@@ -4,6 +4,7 @@
 // Home is always first and cannot be hidden. On a phone the first `BAR_SIZE` rows are the bar and the rest go under More, so the order also chooses the bar.
 // Must not: touch the DOM or a global, mutate its arguments, save anything, or know what a section draws (it walks keys and the descriptor it was given).
 import type {PanelSystemData} from '../core/ha.ts';
+import {pageKey} from '../core/pages.ts';
 import type {FeatureDescriptor, FeatureKey} from '../ui/feature.ts';
 
 /** How many rows the phone's bar holds before More, once the dock is arranged. */
@@ -29,8 +30,7 @@ export type DockShown = Readonly<Partial<Record<FeatureKey, boolean>>>;
 
 const HOME = 'home';
 
-/** The key a custom page has in the dock, in the `tab` setting and in the layouts. */
-export const pageKey = (id: string): string => `page:${id}`;
+export {pageKey}; // the key a custom page has in the dock, in the `tab` setting and in the layouts (`core/pages.ts`)
 
 /** Every row that could be in the dock, in registry order and then the pages' (the order an unsaved dock has), and whether the house shows it. */
 function candidates(

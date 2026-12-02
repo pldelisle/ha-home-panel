@@ -35,6 +35,13 @@ export class EditBusyEvent extends CustomEvent<{busy: boolean}> {
   }
 }
 
+/** The empty custom page's Add: an admin asks to arrange this page and to open the library at once; the shell enters edit mode and opens it. */
+export class EditStartEvent extends CustomEvent<null> {
+  constructor() {
+    super('edit-start', {bubbles: true, composed: true, detail: null});
+  }
+}
+
 /** What the shell asks of the page being edited: put a saved layout back (Undo), and reset the page to what the panel composes. A feature's pane (Home, Lights) offers both, so the shell never imports it. */
 export interface ArrangedPage {
   restore(snapshot: LayoutSnapshot): Promise<boolean>;
@@ -47,5 +54,6 @@ declare global {
     'edit-announce': EditAnnounceEvent;
     'edit-saved': EditSavedEvent;
     'edit-busy': EditBusyEvent;
+    'edit-start': EditStartEvent;
   }
 }

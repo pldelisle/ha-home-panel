@@ -280,6 +280,15 @@
   left: auto;
   margin-top: -14px;
 }
+/* a custom page's row also has its menu badge, 6 px before the remove badge; the row keeps clear of both */
+.app.tabsv.dkn .rail .rtabs .rtab[data-unit]:has(.dockmenu) {
+  padding-right: calc(10px + 28px + 6px + 28px + 6px);
+}
+.app.tabsv.dkn .rail .rtabs .rtab .dockmenu {
+  top: 50%;
+  right: calc(10px + 28px + 6px);
+  margin-top: -14px;
+}
 /* up to the phone's width the page is one column, as it was */
 @media (max-width: 720px) {
   .app.tabsv.dk .wrap {

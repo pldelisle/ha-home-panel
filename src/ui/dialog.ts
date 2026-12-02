@@ -1,7 +1,8 @@
 // <hp-dialog>: the kit's confirmation: a title, a line, optional slotted content, Cancel and a named action, in a native `<dialog>` opened with `showModal()` (ADR 0036).
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the platform's modal `<dialog>`: the browser gives the top layer, the inert page, the focus trap and its return; properties down (`open`, the words),
 // events up (`dialog-confirm`, `dialog-cancel`), the owner holding what is asked (Lit docs, Events). Escape and a tap on the backdrop cancel; the shared rules are in dialogs.ts.
-// Must not: send a service call, know what it confirms, open a sheet or another dialog, or hold a draft (an editor with Cancel and Save owns its own `<dialog>` and takes the look and `stopEscape` from dialogs.ts).
+// An editor whose owner holds the draft (the page editor's name and icon, slotted in) sets `keep-draft`, so a tap on the backdrop never cancels it, and `confirm-disabled` while its Save has nothing valid to send.
+// Must not: send a service call, know what it confirms, open a sheet or another dialog, or hold a draft (the owner does; an editor that wants more than a slot owns its own `<dialog>` and takes the look and `stopEscape` from dialogs.ts).
 import {LitElement, html, nothing, type PropertyValues} from 'lit';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
 import {Exit} from './controllers/exit.ts';
@@ -16,6 +17,8 @@ export class HpDialog extends LitElement {
     line: {},
     confirmLabel: {attribute: 'confirm-label'},
     cancelLabel: {attribute: 'cancel-label'},
+    confirmDisabled: {type: Boolean, attribute: 'confirm-disabled'},
+    keepDraft: {type: Boolean, attribute: 'keep-draft'},
   };
   /** On screen. Its owner binds it to what it asks; the dialog turns it false itself when a button, Escape or the backdrop closes it, and says so by an event. */
   declare open: boolean;
@@ -25,6 +28,10 @@ export class HpDialog extends LitElement {
   /** The primary button: the action named, not "OK" (HIG, Alerts). */
   declare confirmLabel: string;
   declare cancelLabel: string;
+  /** The primary button cannot be pressed: an editor's Save while its draft is not valid. */
+  declare confirmDisabled: boolean;
+  /** The owner holds a draft: a tap on the backdrop does not cancel (ADR 0036: a stray tap would drop it). Escape and Cancel still do. */
+  declare keepDraft: boolean;
 
   // `display: contents` and the look are in dialog.element.css; the dialog is in the top layer, so the host takes no room.
   static override styles = [common, dialogLook];
@@ -36,6 +43,8 @@ export class HpDialog extends LitElement {
     this.line = '';
     this.confirmLabel = '';
     this.cancelLabel = '';
+    this.confirmDisabled = false;
+    this.keepDraft = false;
     // `glass` and `compact` come from the shell as host attributes the rules test
     new AppearanceConsumer(this);
   }
@@ -53,7 +62,12 @@ export class HpDialog extends LitElement {
       <slot></slot>
       <div class="btns">
         <button type="button" class="dbtn" @click=${() => this.finish('dialog-cancel')}>${this.cancelLabel}</button
-        ><button type="button" class="dbtn prim" @click=${() => this.finish('dialog-confirm')}>
+        ><button
+          type="button"
+          class="dbtn prim"
+          ?disabled=${this.confirmDisabled}
+          @click=${() => this.finish('dialog-confirm')}
+        >
           ${this.confirmLabel}
         </button>
       </div>
@@ -83,7 +97,7 @@ export class HpDialog extends LitElement {
   };
 
   private readonly onBackdrop = (e: MouseEvent): void => {
-    if (tappedBackdrop(e)) this.finish('dialog-cancel');
+    if (!this.keepDraft && tappedBackdrop(e)) this.finish('dialog-cancel');
   };
 
   // the browser closed it (Escape, or the backdrop's `close()`): that is a cancel, said once; a close this element asked for already turned `open` false

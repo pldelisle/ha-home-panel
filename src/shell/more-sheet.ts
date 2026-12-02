@@ -1,7 +1,7 @@
 // <hp-more-sheet>: the phone's More sheet, the sections the bar does not hold, one summary tile each, in its own shadow root.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) drawn from the dock's rows after the bar, composing the kit's <hp-sheet> for its chrome;
 // properties down, events up (Lit docs, Events): a tile's `tile-open` becomes the kit's `TabSelectEvent`; the sheet's `sheet-close` passes through.
-// Below the sections it lists the rooms, a Rooms heading and a row for each, since the phone has no room cards (ADR 0039, #511): the kit's list rows (`.arow`).
+// A custom page of the house is a tile like a section (its icon and its name, drawn as text); in edit mode its cell also has a menu button that asks for Rename and Delete, as its dock button's menu does. Below the sections it lists the rooms, a Rooms heading and a row for each, since the phone has no room cards (ADR 0039, #511): the kit's list rows (`.arow`).
 // Must not: draw a sheet's chrome, choose the tab, listen for Escape or know which sheet is open (the shell and its host do), or import a feature.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
@@ -10,25 +10,32 @@ import {StoreController} from '../ui/controllers/store-controller.ts';
 import '../ui/sheet.ts';
 import '../ui/stat-tile.ts';
 import type {TileOpenDetail} from '../ui/stat-tile.ts';
-import {ico} from '../ui/icons.ts';
+import {ico, pageIcon} from '../ui/icons.ts';
 import {common, list, more} from '../ui/styles/index.ts';
-import type {FeatureDescriptor, FeatureKey} from '../ui/feature.ts';
+import type {FeatureKey} from '../ui/feature.ts';
 import {TabSelectEvent} from '../ui/events.ts';
-import {isFeatureKey} from './features.ts';
+import type {DockRow} from './dock.ts';
 import {roomIcon, type Room} from './room.ts';
 import moreSheetOwn from './more-sheet.element.css?inline';
 import {forShadow} from '../ui/styles/host.ts';
 
 /** In edit mode a section of the list is hidden from the dock (its badge, or Delete on it): the shell saves it. */
-export class HideSectionEvent extends CustomEvent<{key: FeatureKey}> {
-  constructor(key: FeatureKey) {
+export class HideSectionEvent extends CustomEvent<{key: string}> {
+  constructor(key: string) {
     super('hide-section', {bubbles: true, composed: true, detail: {key}});
+  }
+}
+
+/** In edit mode a custom page's cell asks for its menu (Rename, Delete): the shell hangs it under `anchor`, the button that asked. */
+export class PageMenuRequestEvent extends CustomEvent<{id: string; anchor: HTMLElement}> {
+  constructor(id: string, anchor: HTMLElement) {
+    super('page-menu-request', {bubbles: true, composed: true, detail: {id, anchor}});
   }
 }
 
 export class MoreSheet extends LitElement {
   static override properties = {
-    features: {attribute: false},
+    rows: {attribute: false},
     shown: {attribute: false},
     rooms: {attribute: false},
     roomColor: {},
@@ -37,8 +44,8 @@ export class MoreSheet extends LitElement {
     open: {type: Boolean, reflect: true},
     editing: {type: Boolean},
   };
-  /** The sections it lists: the dock's rows after the phone's bar (`dockRows`), in the dock's order. */
-  declare features: readonly FeatureDescriptor[];
+  /** What it lists: the dock's rows after the phone's bar (`dockRows`), sections and custom pages, in the dock's order. */
+  declare rows: readonly DockRow[];
   /** Which tabs this house shows; a section it hides is not listed. */
   declare shown: Readonly<Partial<Record<FeatureKey, boolean>>>;
   /** The rooms of the house, from the shell (`roomList`): a row each under the sections. */
@@ -47,13 +54,13 @@ export class MoreSheet extends LitElement {
   declare roomColor: string;
   /** The word under each section, in the panel's language; none for a section that has nothing to say. */
   declare summaries: Readonly<Partial<Record<FeatureKey, string | null>>>;
-  /** The tab shown: its tile carries the ring. */
-  declare current: FeatureKey;
+  /** The key of the tab shown (a section's, or `page:<id>`): its tile carries the ring. */
+  declare current: string;
   declare open: boolean;
   /** Edit mode is on (an admin arranging the dock): each section carries a remove badge, and Delete on a tile hides it. */
   declare editing: boolean;
   // the tile that takes focus once the list is drawn again without the one that was hidden
-  private refocus: FeatureKey | undefined;
+  private refocus: string | undefined;
 
   // `display: contents`: the sheet is `position: fixed`, so the host takes no room in the frame it sits in
   // The element's own rules, its `:host` and what only its tree has, are in more-sheet.element.css.
@@ -67,7 +74,7 @@ export class MoreSheet extends LitElement {
   constructor() {
     super();
 
-    this.features = [];
+    this.rows = [];
     this.shown = {};
     this.rooms = [];
     this.roomColor = 'var(--c-grid)';
@@ -96,30 +103,47 @@ export class MoreSheet extends LitElement {
   private renderTiles() {
     const {t} = this.store.store;
     return repeat(
-      this.features.filter(f => this.shown[f.key] !== false),
-      f => f.key,
-      f => {
+      this.rows.filter(row => row.kind === 'page' || this.shown[row.key] !== false),
+      row => row.key,
+      row => {
+        const page = row.kind === 'page' ? row.page : null;
+        const name = row.kind === 'feature' ? t(row.feature.title) : row.page.name;
         const tile = html`<hp-stat-tile
-          .key=${f.key}
-          .icon=${f.icon}
+          .key=${row.key}
+          .icon=${row.kind === 'feature' ? row.feature.icon : pageIcon(row.page.icon)}
           .size=${22}
-          .label=${t(f.title)}
-          .sub=${this.summaries[f.key] ?? ''}
-          .color=${f.color}
-          .tone=${f.key === this.current ? 'list sel' : 'list'}
+          .label=${name}
+          .sub=${(row.kind === 'feature' ? this.summaries[row.feature.key] : null) ?? ''}
+          .color=${row.kind === 'feature' ? row.feature.color : this.roomColor}
+          .tone=${row.key === this.current ? 'list sel' : 'list'}
+          translate=${page ? 'no' : 'yes'}
           @tile-open=${this.select}
         ></hp-stat-tile>`;
         return this.editing
-          ? html`<div class="morecell" data-key=${f.key}>
+          ? html`<div class="morecell" data-key=${row.key}>
               ${tile}
               <button
                 type="button"
                 class="morerm"
-                aria-label=${t('arrange.remove', {name: t(f.title)})}
-                @click=${() => this.hide(f.key)}
+                aria-label=${t('arrange.remove', {name})}
+                @click=${() => this.hide(row.key)}
               >
                 ${ico('minus', 14)}
               </button>
+              ${
+                page
+                  ? html`<button
+                      type="button"
+                      class="moremenu"
+                      aria-haspopup="menu"
+                      aria-label=${t('arrange.itemMenu', {name})}
+                      @click=${(e: Event) =>
+                        this.dispatchEvent(new PageMenuRequestEvent(page.id, e.currentTarget as HTMLElement))}
+                    >
+                      ${ico('dots', 16)}
+                    </button>`
+                  : nothing
+              }
             </div>`
           : tile;
       },
@@ -133,15 +157,15 @@ export class MoreSheet extends LitElement {
       .composedPath()
       .find((n): n is HTMLElement => n instanceof HTMLElement && n.classList.contains('morecell'));
     const key = cell?.dataset.key;
-    if (!key || !isFeatureKey(key)) return;
+    if (!key) return;
     e.preventDefault();
     this.hide(key);
   };
 
-  private hide(key: FeatureKey): void {
+  private hide(key: string): void {
     const cells = [...this.renderRoot.querySelectorAll<HTMLElement>('.morecell')];
     const at = cells.findIndex(c => c.dataset.key === key);
-    this.refocus = (cells[at + 1] ?? cells[at - 1])?.dataset.key as FeatureKey | undefined;
+    this.refocus = (cells[at + 1] ?? cells[at - 1])?.dataset.key;
     this.dispatchEvent(new HideSectionEvent(key));
   }
 
@@ -185,7 +209,9 @@ export class MoreSheet extends LitElement {
   private readonly select = (e: CustomEvent<TileOpenDetail>): void => {
     e.stopPropagation();
     const {key} = e.detail;
-    if (isFeatureKey(key)) this.dispatchEvent(new TabSelectEvent(key));
+    const row = this.rows.find(r => r.key === key);
+    if (row?.kind === 'feature') this.dispatchEvent(new TabSelectEvent(row.feature.key));
+    else if (row) this.dispatchEvent(new TabSelectEvent({page: row.page.id}));
   };
 }
 

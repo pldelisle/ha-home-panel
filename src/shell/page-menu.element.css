@@ -1,0 +1,59 @@
+/*
+ * <hp-page-menu>'s look: the item menu of the kit (item-controls.element.css) for a dock button, a popover in the top layer with 44px entries; the place under or beside the button is set by the element when it opens.
+ */
+:host {
+  display: contents;
+}
+.pagemenu {
+  inset: auto;
+  margin: 0;
+  padding: 6px;
+  border: 0;
+  min-width: 180px;
+  max-width: calc(100vw - 16px);
+  overflow: hidden;
+  background: var(--card);
+  color: var(--fg);
+  border-radius: var(--shape-menu);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--pop-shadow);
+}
+.pagemenu:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+.pagemenu button {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--shape-menu);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: calc(15px * var(--tx));
+  text-align: start;
+  cursor: pointer;
+}
+.pagemenu button b {
+  font-weight: 600;
+  font-size: inherit;
+  white-space: nowrap;
+}
+.pagemenu button.danger {
+  color: var(--crit);
+}
+.pagemenu button:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: -2px;
+}
+.pagemenu button:hover {
+  background: var(--card2);
+}
+:host([design='material']) .pagemenu {
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+  box-shadow: var(--elevation-2);
+}
