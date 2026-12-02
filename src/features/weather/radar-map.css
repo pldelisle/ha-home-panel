@@ -1,0 +1,33 @@
+/* The radar's map, in the Radar card and in the Radar sheet: the Weather Radar Card reads Home Assistant's theme variables, and these map them onto the panel's palette, so one stylesheet
+   dresses both. The map's frame is a well of the card it sits in; under Liquid Glass it is the tile's glass. */
+.rmap {
+  overflow: hidden;
+  background: var(--card2);
+  font-family: var(--f-body);
+  --ha-card-background: var(--card2);
+  --card-background-color: var(--card2);
+  --secondary-background-color: var(--card2);
+  --ha-card-border-radius: 0;
+  --ha-card-border-width: 0;
+  --ha-card-box-shadow: none;
+  --primary-text-color: var(--fg);
+  --secondary-text-color: var(--fg2);
+  --primary-color: var(--c-home);
+  --divider-color: var(--line);
+}
+.rmap weather-radar-card {
+  display: block;
+}
+.rmap .rnote {
+  margin: 0;
+  padding: 16px;
+}
+:host([glass]) .rmap {
+  background: var(--g-tile);
+  box-shadow: var(--g-edge-s);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :host([glass]) .rmap {
+    background: var(--card2);
+  }
+}
