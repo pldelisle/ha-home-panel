@@ -3,7 +3,7 @@
 // names a French-speaking household gives them, and the English panel reads them as `Living room`.
 import {test, expect, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
-import {tileNames} from './lights';
+import {roomNames as tileNames} from './lights';
 
 const NAMES_CFG = {...FULL_CFG, names: {'Living room': {fr: 'Salon'}}};
 const OVERRIDES_CFG = {...FULL_CFG, names: {'Living room': {fr: 'Salon'}, Office: {fr: 'Atelier'}}};

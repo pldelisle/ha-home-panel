@@ -238,6 +238,18 @@ describe('lightsResetPlan', () => {
       'tablet',
       'shadow',
     ],
+    [
+      'the empty layout a reset over the old order saved: the page shows the default already',
+      {...legacy, layouts: {lights: {tablet: {items: [], hidden: []}}}},
+      'tablet',
+      'none',
+    ],
+    [
+      'a wide screen with its own empty layout over the old order shows the default already',
+      {...legacy, layouts: {lights: {tablet: own.layouts!.lights.tablet, wide: {items: [], hidden: []}}}},
+      'wide',
+      'none',
+    ],
     ['an old order with nothing in it is no order', {light_order: []}, 'tablet', 'none'],
     ['an old order that is not a list is no order', {light_order: 'x' as unknown as string[]}, 'tablet', 'none'],
   ] as [string, PanelSystemData, 'phone' | 'tablet' | 'wide', string][])('%s', (_name, data, cls, plan) => {

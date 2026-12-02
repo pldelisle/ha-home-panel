@@ -11,6 +11,7 @@ const officeTile = (house: House) => house.root().locator(`${OFFICE_TILE}:visibl
 
 /** a finger down in the middle of the tile, moved sideways by `fraction` of its width, and lifted */
 const slide = async (house: House, fraction: number, tile = officeTile(house)) => {
+  await tile.scrollIntoViewIfNeeded();
   const box = (await tile.boundingBox())!;
   const y = box.y + box.height * 0.6;
   const x = box.x + box.width * 0.5;
@@ -133,11 +134,13 @@ test.describe('the full house', () => {
     await expect(house.root().locator('#sh-light')).toBeVisible();
   });
 
-  test('in edit mode, the tile is no slider and a sideways drag dims nothing', async ({house}) => {
+  test('in edit mode, the tile is inert and a sideways drag dims nothing', async ({house}) => {
     test.skip(test.info().project.name === 'phone', 'the tablet’s tile; the phone shares it');
     await editLights(house);
-    const tile = officeTile(house);
-    await expect(tile.getByRole('slider')).toHaveCount(0);
+    // the shell makes the content of each item inert while the page is edited: the slide, the bulb and the tap are out of reach
+    await expect(
+      house.root().locator('#pane-lights hp-light-item[data-key="light:office"]:visible hp-light-tile'),
+    ).toHaveAttribute('inert', '');
     await slide(house, 0.2);
     await house.page.waitForTimeout(600);
     expect(lightCalls(house), callsMessage(house, 'arranging dims nothing')).toEqual([]);

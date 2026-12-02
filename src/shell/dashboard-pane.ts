@@ -97,8 +97,14 @@ export class DashboardPane extends RegistryPane {
     return 'hdash';
   }
 
+  // a subject whose defaults read an older saved order than its layout (Lights' `light_order`) says what a reset must write so that the default comes back
+  protected override resetPlanFor(cls: LayoutClass): 'none' | 'remove' | 'shadow' {
+    return this.feature?.dashboard?.resetPlan?.(this.systemData.parsed, cls) ?? super.resetPlanFor(cls);
+  }
+
   protected defaults(env: FeatureEnv, cls: LayoutClass): Item[] {
-    return this.feature ? dashboardDefaults(this.feature, env, cls) : [];
+    // the defaults may read what the house saved (an old order, a link): the page's own read of the system data, once for every item
+    return this.feature ? dashboardDefaults(this.feature, {...env, systemData: this.systemData.parsed}, cls) : [];
   }
 
   protected override render() {
@@ -113,7 +119,7 @@ export class DashboardPane extends RegistryPane {
         .heading=${bar.heading}
         .sub=${bar.sub}
         .chips=${bar.chips}
-        >${
+        >${bar.pills ?? nothing}${
           bar.ranges
             ? html`<hp-range-tabs
                 slot="range"

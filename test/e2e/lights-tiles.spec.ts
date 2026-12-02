@@ -1,9 +1,9 @@
-// The Lights tab shows one tile per room, the way Apple's Home app does: the bulb switches the room and the rest of the
-// tile opens it. An area is one tile unless split_light_areas gives each of its light groups a tile.
+// The Lights dashboard shows a large tile per room: the bulb switches the room and the rest of the
+// tile opens it, and a lamp tile after it for each button of a room that has more than one. An area is one tile unless split_light_areas gives each of its light groups a tile.
 // Test titles start with the check's number in docs/specs/01-playwright-test.md.
 import {test, expect} from './fixtures';
 import {FULL_CFG} from './houses';
-import {tileNames, callsMessage} from './lights';
+import {itemKeys, tileNames, callsMessage} from './lights';
 
 const SPLIT_CFG = {...FULL_CFG, split_light_areas: ['kitchen']};
 const isPhone = () => test.info().project.name === 'phone';
@@ -19,6 +19,7 @@ test.describe('split kitchen', () => {
       'Living room',
       'Office',
     ]);
+    // a group of one button has no lamp tile of its own: the tile is the button
     await house.root().locator('#pane-lights .lcell button.lbulb[data-a="light.kitchen_sink"]').click();
     await expect
       .poll(
@@ -39,14 +40,24 @@ test.describe('whole areas', () => {
 
   test('24 without split_light_areas an area is one tile', async ({house}) => {
     test.skip(isPhone(), 'tablet layout');
-    expect(await tileNames(house)).toEqual(['Kitchen', 'Living room', 'Office']);
+    // the kitchen has two buttons, so each has its lamp tile after the room's
+    expect(await tileNames(house)).toEqual(['Kitchen', 'Island', 'Sink', 'Living room', 'Office']);
+    expect(await itemKeys(house)).toEqual([
+      'light:kitchen',
+      'lamp:light.kitchen_island',
+      'lamp:light.kitchen_sink',
+      'light:living_room',
+      'light:office',
+      'lights:al',
+      'card:scenes',
+    ]);
   });
 
   test('25 two tiles to a row on a phone', async ({house}) => {
     test.skip(!isPhone(), 'phone layout');
     await house.tab('lights');
     // the page grid draws its columns in its own shadow root: the columns it was given, and the ones it drew
-    const grid = house.root().locator('#ltiles');
+    const grid = house.root().locator('#hdash-lights');
     await expect(grid).toHaveAttribute('columns', '2');
     const drawn = await grid.evaluate(
       e => getComputedStyle(e.shadowRoot!.querySelector('.grid')!).gridTemplateColumns.split(' ').length,
@@ -60,7 +71,7 @@ test.describe('what it costs', () => {
 
   // A tripwire: a light's state object is changed in place, which no store notices (it compares references), so the pane shows it
   // only if it draws again. A thermostat change must not make it draw: the pane listens to the lights and their switches alone.
-  test('a thermostat change draws nothing in the pane, its tiles or its strip', async ({house}) => {
+  test('a thermostat change draws nothing in the pane, its tiles or its cards', async ({house}) => {
     await house.tab('lights');
     await expect(house.root().locator('#pane-lights .lcell:visible').first()).toBeVisible();
     await house.page.evaluate(() => {
@@ -70,6 +81,9 @@ test.describe('what it costs', () => {
     await house.mutations.reset();
     await house.setState('climate.living_room', {attributes: {temperature: 23}});
     await house.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-    expect(await house.mutations.count('hp-lights-pane, hp-light-tile, hp-al-strip'), 'mutations').toBe(0);
+    expect(
+      await house.mutations.count('hp-lights-pane, hp-light-tile, hp-al-card, hp-lights-all-off'),
+      'mutations',
+    ).toBe(0);
   });
 });
