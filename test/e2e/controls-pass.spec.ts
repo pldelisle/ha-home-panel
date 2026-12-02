@@ -345,13 +345,17 @@ test.describe('screen reader', () => {
     }
   });
 
-  test('the Climate tab’s setpoint slider is named for the room and says the temperature', async ({house}) => {
+  // the Climate tab is a dashboard (Dashboards 4): a room's tile opens the full-screen sheet, whose dial is the setpoint
+  test('the Climate tab’s setpoint dial is named for what it sets and says the temperature', async ({house}) => {
     await house.tab('climate');
-    await house.root().locator('#pane-climate hp-climate-list [data-id="bedroom"]').click();
-    const knob = house.root().locator('#pane-climate hp-slider [role="slider"]');
+    await house
+      .root()
+      .locator('#pane-climate hp-climate-item[data-key="thermostat:bedroom"] hp-device-tile button.tap')
+      .click();
+    const knob = house.root().locator('#pane-climate hp-climate-pane hp-sheet hp-dial [role="slider"]');
     await expect(knob).toHaveCount(1);
     await expect(knob).toHaveAccessibleName('Setpoint');
-    await expect(knob).toHaveAttribute('aria-valuetext', /^\d+(\.\d)?°$/);
+    await expect(knob).toHaveAttribute('aria-valuetext', /^\d+(\.\d+)? degrees$/);
   });
 
   test('the thermostat sheet’s dial is a slider with a name and a value text', async ({house}) => {
