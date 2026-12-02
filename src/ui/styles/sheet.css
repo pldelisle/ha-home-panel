@@ -231,6 +231,62 @@ button.icon:focus-visible {
 .sheet button.icon.close:active {
   transform: scale(var(--press-scale));
 }
+/* a sheet that asks to fill the screen on a tablet too (<hp-sheet full-screen>, which puts `.full` on its scrim): the phone's shape, from the sheet's top gap to the bottom edge, with its grabber, its scrim and its drag to close,
+   and none of its slide: the panel grows out of its tile and goes back into it (sheet-motion.ts) as a tablet's sheet does. Material keeps its sheet, whatever the sheet asks; the other sheets never have `.full`. */
+.app:not([data-design='material']) .sheet.full {
+  padding: 0;
+  place-items: end stretch;
+  background: rgba(20, 16, 12, 0.38);
+}
+.app.gl:not([data-design='material']) .sheet.full {
+  background: rgba(20, 16, 12, 0.2);
+}
+.app:not([data-design='material']) .sheet.full > .panel {
+  width: 100%;
+  max-width: none;
+  height: calc(100% - max(40px, env(safe-area-inset-top, 0px)));
+  max-height: none;
+  border-radius: var(--shape-dialog) var(--shape-dialog) 0 0;
+  padding: 8px 24px calc(24px + env(safe-area-inset-bottom, 0px));
+  overscroll-behavior: contain;
+  transition: transform var(--motion-morph-ms) var(--motion-morph);
+}
+.app:not([data-design='material']) .sheet.full > .panel > .grab {
+  display: block;
+  padding: 6px 0 12px;
+  touch-action: none;
+  cursor: grab;
+}
+.app:not([data-design='material']) .sheet.full > .panel > .grab::before {
+  content: '';
+  display: block;
+  width: 36px;
+  height: 5px;
+  border-radius: var(--shape-bar);
+  background: var(--fg3);
+  margin: 0 auto;
+}
+.app.gl:not([data-design='material']) .sheet.full > .panel > .grab::before {
+  background: var(--fg2);
+}
+.app:not([data-design='material']) .sheet.full > .panel.dragging {
+  transition: none;
+}
+.app:not([data-design='material']) .sheet.full.leaving.dragged > .panel {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app:not([data-design='material']) .sheet.full > .panel {
+    transition: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app.gl:not([data-design='material']) .sheet.full > .panel {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--card);
+  }
+}
 /* sheets (Liquid Glass): the phone's slides up on the morph curve, whole, from below its edge; its scrim, and a tablet's panel growing out of its tile or rising, are played by sheet-motion.ts
    (the Web Animations API: the keyframes are measurements, and the durations are these tokens'). A sheet that is going leaves its scrim alone to a tap. After a drag the panel has gone off under the finger. */
 .app.cp .sheet > .panel {

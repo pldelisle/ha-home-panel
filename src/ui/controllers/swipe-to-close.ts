@@ -1,19 +1,35 @@
-// A controller that lets a phone's sheet be dragged down by its grabber or its header to close, as iOS sheets are.
+// A controller that lets a phone's sheet, or a tablet's that fills the screen, be dragged down by its grabber or its header to close, as iOS sheets are.
 // Pattern: Lit reactive controller (Lit docs, Reactive Controllers) that keeps the drag outside the render, so a drag
 // redraws nothing and moves the panel with a transform; the element binds its four handlers in its template. What a release does is
 // three pure functions of the distance, the height and the speed (`onRelease`), tested without a DOM; the panel's own transition (sheet.css) is the settle and the slide off.
-// Must not: render, decide whether the screen is a phone (the host says), close the sheet itself (it asks), or hold a duration or an easing (the stylesheet's transition does).
+// Must not: render, decide whether the screen is a phone (the host says; `canDrag` is the rule it applies), close the sheet itself (it asks), or hold a duration or an easing (the stylesheet's transition does).
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
 import {haptic} from '../haptics.ts';
 
 export interface SwipeToCloseOptions {
-  /** Whether a drag may start now: only on the phone's shape. */
+  /** Whether a drag may start now: the phone's shape, or a tablet's sheet that fills the screen (`canDrag`). */
   enabled: () => boolean;
   /** Called after the panel has slid off, when the drag was far or fast enough. */
   close: () => void;
   /** Where a drag may start, as a selector inside the panel. */
   handle: string;
 }
+
+/** What decides whether a sheet may be dragged down to close it. */
+export interface DragFacts {
+  /** The phone's shape. */
+  compact: boolean;
+  /** The sheet asked to fill the screen on a tablet too (`<hp-sheet full-screen>`). */
+  fullScreen: boolean;
+  /** Material keeps its own sheet, which a tablet's is never dragged. */
+  material: boolean;
+  /** Placed in its pane, not over the page. */
+  inline: boolean;
+}
+
+/** A phone's sheet is dragged; so is a tablet's that asks to fill the screen, outside Material; a sheet in its pane never is. */
+export const canDrag = ({compact, fullScreen, material, inline}: DragFacts): boolean =>
+  !inline && (compact || (fullScreen && !material));
 
 /** Where the finger was and when, one sample for each pointer move. */
 export interface Sample {

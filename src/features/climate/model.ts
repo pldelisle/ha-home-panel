@@ -118,6 +118,8 @@ export interface ClimateModelDeps extends ClimateItemsDeps {
   overlay: Overlay;
   /** The phone: the detail has the dial, not the big number and the gauge. */
   compact: boolean;
+  /** The detail is a full-screen sheet on a tablet (Liquid Glass): it has the dial, as the phone's does, though the screen is not the phone's (the chart keeps the tablet's axis). */
+  dial?: boolean;
   /** The detail's range, which names the Range and Heating tiles; the legacy sheet's own default when it has none. */
   range?: Range;
   /** The person is an admin (`hass.user.is_admin`): a room's detail offers the Picture row. */
@@ -860,7 +862,8 @@ export function climateModel(
   const {t, fmt} = deps;
   // loaded, and no room read anything over the range: the heatmap is empty; the chart is when its own selection has no reading
   const dry = !!history && figures !== null && Object.values(history.rooms).every(readings => readings.length === 0);
-  const heatmap = deps.compact ? null : heatmapBlock(rooms, range, figures !== null, deps, dry);
+  const dialled = deps.compact || deps.dial === true;
+  const heatmap = dialled ? null : heatmapBlock(rooms, range, figures !== null, deps, dry);
   return {
     summary: summaryOf(inputs, deps),
     items,
@@ -870,10 +873,10 @@ export function climateModel(
       title: head.title,
       sub: head.sub,
       pill: head.pill,
-      temperature: deps.compact ? null : (temperatureFigure(fmt, head.temperature) ?? DASH),
-      outside: deps.compact ? null : t('climate.outsideNow', {n: temperatureFigure(fmt, outside) ?? DASH}),
-      gauge: deps.compact ? null : gaugeView(head, deps),
-      dial: deps.compact ? dialView(head, outside, deps) : null,
+      temperature: dialled ? null : (temperatureFigure(fmt, head.temperature) ?? DASH),
+      outside: dialled ? null : t('climate.outsideNow', {n: temperatureFigure(fmt, outside) ?? DASH}),
+      gauge: dialled ? null : gaugeView(head, deps),
+      dial: dialled ? dialView(head, outside, deps) : null,
       tiles: head.tiles,
       note: head.note,
       controls: head.controls,
