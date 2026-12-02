@@ -1,7 +1,7 @@
 // <hp-car-trend>: the first region of a Car sheet (spec 44: "a tap shows the history"): the part's heading and its trend as a chart on a card, the sentence that says there is none yet, or its place held while the recorder answers.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) placing the pane's `TrendData`: the chart is `<hp-chart>` drawn from the options of `trendOptions` (trend.ts), made again only when the data, the theme or the language changed
 // (a memo, as the history sheet's `ChargedChart`); the lines' colours are the page's tokens, read when the options are made. A trend with no line is the kit's empty sentence, not empty axes; a read that failed says so.
-// Must not: read an entity or call the cache (the pane's `CarTrendChart` does), word a string but through the catalog, or hold the range (the sheet's tabs do).
+// Must not: read an entity or call the cache (the pane's `CarTrend`, trend-loader.ts, does), word a string but through the catalog, or hold the range (the sheet's tabs do).
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';

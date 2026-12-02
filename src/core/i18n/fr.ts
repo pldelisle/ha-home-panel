@@ -1155,7 +1155,7 @@ export const fr: Record<MessageKey, string> = {
   'car.departureSwitchedOn': 'Heures de départ\u00a0: activé',
   'car.departureSwitchedOff': 'Heures de départ désactivées',
   'car.scheduleSaved': 'Horaire de départ enregistré\u00a0: {when}',
-  'car.chip.checked': 'contact à {time}',
+  'car.chip.checked': 'dernier contact à {time}',
   'car.item.charger': 'Borne',
   'car.item.lock': 'Verrouillage',
   'car.item.charging': 'Recharge',
