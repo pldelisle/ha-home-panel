@@ -116,7 +116,7 @@ const THERMOSTAT_SHEET: Surface = {
   name: 'the thermostat sheet',
   open: async h => {
     await openRoom(h, 'living_room');
-    await room(h).locator('hp-climate-room hp-device-tile[data-key="living_room"] button.tap').click();
+    await room(h).locator('hp-climate-item[data-key="thermostat:living_room"] hp-device-tile button.tap').click();
     const sheet = h.root().locator('#pane-climate hp-climate-pane hp-sheet');
     await expect(sheet).toHaveAttribute('open', '');
     await expect(sheet.locator('hp-dial [role="slider"]')).toBeVisible();

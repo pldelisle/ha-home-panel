@@ -119,7 +119,9 @@ const TABLET_SHEETS: Case[] = [
     name: 'the thermostat sheet',
     open: async house => {
       await openRoom(house, 'living_room');
-      await root(house).locator('#pane-room hp-climate-room hp-device-tile[data-key="living_room"] button.tap').click();
+      await root(house)
+        .locator('#pane-room hp-climate-item[data-key="thermostat:living_room"] hp-device-tile button.tap')
+        .click();
       await expect(root(house).locator('hp-climate-pane hp-sheet[open]').getByRole('dialog')).toBeVisible();
     },
     modal: house => root(house).locator('hp-climate-pane hp-sheet[open]'),

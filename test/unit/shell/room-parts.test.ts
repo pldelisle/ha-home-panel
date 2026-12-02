@@ -1,10 +1,8 @@
 // The room view's pure rules (src/shell/room-parts.ts, spec 40, C12): the items a room opens with, the block a subject without items of its own is, when the page draws one grid and not the subjects,
 // and the library's first group. Descriptors are plain objects; the expected lists are written out from the spec.
 import {describe, expect, test} from 'vitest';
-import type {SavedLayout} from '../../../src/core/layout.ts';
 import {
   blocksOf,
-  hasLayout,
   isPartKey,
   leadWithRoom,
   partKey,
@@ -14,7 +12,7 @@ import {
   roomUnitsOf,
 } from '../../../src/shell/room-parts.ts';
 import type {LibraryGroup} from '../../../src/shell/library.ts';
-import type {FeatureDescriptor, FeatureEnv} from '../../../src/ui/feature.ts';
+import type {FeatureDescriptor, FeatureEnv, RoomItem} from '../../../src/ui/feature.ts';
 
 const env = {room: 'office'} as unknown as FeatureEnv;
 
@@ -22,7 +20,7 @@ const env = {room: 'office'} as unknown as FeatureEnv;
 const subject = (
   key: string,
   areas: readonly string[],
-  items?: (areaId: string) => {key: string; size: 's' | 'w' | 'l' | 'row'}[],
+  items?: (areaId: string) => RoomItem[],
   shown = true,
 ): FeatureDescriptor =>
   ({
@@ -95,18 +93,64 @@ describe('the items a room opens with', () => {
   });
 });
 
-describe('whether the page draws a grid', () => {
-  const layout = (items: number, hidden: string[] = []): SavedLayout => ({
-    items: Array.from({length: items}, (_, i) => ({key: `k${i}`, size: 's' as const})),
-    hidden,
+describe('the order of a room', () => {
+  // each subject lists its items with the slot they take, as the features do: the order is the slots', not the registry's
+  const slotted = (key: string, areas: readonly string[], items: RoomItem[]) => subject(key, areas, () => items);
+  const media = slotted('media', ['office'], [{key: 'speaker:a', size: 'w', slot: 'media'}]);
+  const scenes = slotted('scenes', ['office'], [{key: 'scenes.room:office', size: 'row', slot: 'scenes'}]);
+  const tstat = slotted(
+    'climate',
+    ['office'],
+    [
+      {key: 'thermostat:office', size: 'w', slot: 'climate'},
+      {key: 'climate:room-chart:office', size: 'w', slot: 'chart'},
+    ],
+  );
+  const devs = slotted(
+    'devices',
+    ['office'],
+    [
+      {key: 'device:cover.a', size: 's', slot: 'devices'},
+      {key: 'sensor:sensor.a', size: 's', slot: 'sensors'},
+      {key: 'device:fan.a', size: 's', slot: 'devices'},
+    ],
+  );
+  const lamps = slotted('lights', ['office'], [{key: 'light:office', size: 'l', slot: 'lights'}]);
+
+  test('is the lights, the media, the thermostat, the blinds and other devices, the scenes, the sensors and the chart, whoever lists them', () => {
+    // the registry's order puts Climate before the others and Devices before Media, which the slots overrule
+    expect(roomItemKeys([tstat, devs, media, scenes, lamps], env, 'office', 'tablet')).toEqual([
+      'light:office',
+      'speaker:a',
+      'thermostat:office',
+      'device:cover.a',
+      'device:fan.a',
+      'scenes.room:office',
+      'sensor:sensor.a',
+      'climate:room-chart:office',
+    ]);
   });
-  test('a saved layout with something in it says so', () => {
-    expect(hasLayout(layout(2))).toBe(true);
-    expect(hasLayout(layout(0, ['card:part.air']))).toBe(true);
+
+  test('leaves out what the room does not have, with no hole', () => {
+    expect(roomItemKeys([tstat, lamps], env, 'office', 'tablet')).toEqual([
+      'light:office',
+      'thermostat:office',
+      'climate:room-chart:office',
+    ]);
+    expect(roomItemKeys([lamps], env, 'office', 'tablet')).toEqual(['light:office']);
+    expect(roomItemKeys([tstat, devs, media, scenes, lamps], env, 'garage', 'tablet')).toEqual([]);
   });
-  test('no saved layout, or an empty one (a wide screen that was reset), leaves the subjects as they were', () => {
-    expect(hasLayout(null)).toBe(false);
-    expect(hasLayout(layout(0))).toBe(false);
+
+  test('puts the blocks of the subjects that list no items after the slots, in the registry order', () => {
+    const block = subject('security', ['office']);
+    const air = subject('air', ['office']);
+    expect(roomItemKeys([block, tstat, air, lamps], env, 'office', 'tablet')).toEqual([
+      'light:office',
+      'thermostat:office',
+      'climate:room-chart:office',
+      'card:part.security',
+      'card:part.air',
+    ]);
   });
 });
 

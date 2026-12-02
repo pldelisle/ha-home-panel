@@ -9,7 +9,8 @@ import type {Formatters} from '../../core/i18n/format.ts';
 import {areaOf} from '../../core/registry.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import {OFF_AT_OR_BELOW, type RoomPower} from '../../providers/power.ts';
-import type {RoomCapsuleFact} from '../../ui/feature.ts';
+import type {RoomCapsuleFact, RoomItem} from '../../ui/feature.ts';
+import {roomChartKey, thermostatKey} from './dashboard.ts';
 import type {ClimateInputs} from './inputs.ts';
 import {averageTemperature, climateItems, degreesOf, type ClimateItem, type ClimateItemsDeps} from './items.ts';
 
@@ -32,6 +33,23 @@ export function climateItemsIn(
 ): ClimateItem[] {
   const keys = new Set(roomsIn(inputs.rooms, areaId, registries).map(({key}) => key));
   return climateItems(inputs, deps).filter(({id}) => keys.has(id));
+}
+
+/** The keys of the thermostats in the area, in the tab's order: the rooms of the Climate tab that sit there. */
+export const climateKeysIn = (inputs: ClimateInputs, areaId: string, registries: Registries): string[] =>
+  roomsIn(inputs.rooms, areaId, registries).map(({key}) => key);
+
+/**
+ * The items of a room's dashboard that are Climate's (spec 44, "A room"): a thermostat tile (`w`) for each thermostat in the area and the room's temperature chart card (`w`, its 24 h), none for a room with no thermostat.
+ * The thermostat takes the room's `climate` place and the chart the last, whatever else the room has.
+ */
+export function climateRoomItems(inputs: ClimateInputs, areaId: string, registries: Registries): RoomItem[] {
+  const keys = climateKeysIn(inputs, areaId, registries);
+  if (!keys.length) return [];
+  return [
+    ...keys.map(key => ({key: thermostatKey(key), size: 'w' as const, slot: 'climate' as const})),
+    {key: roomChartKey(areaId), size: 'w' as const, slot: 'chart' as const},
+  ];
 }
 
 /** The room's temperature for its header ("21.5°"): the mean of its thermostats' readings, null when none reads. */

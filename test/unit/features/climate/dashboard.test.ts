@@ -3,9 +3,11 @@
 import {describe, expect, test} from 'vitest';
 import type {LayoutClass} from '../../../../src/core/layout.ts';
 import {
+  areaOfChartKey,
   climateBar,
   climateLayout,
   figureOf,
+  roomChartKey,
   roomOfKey,
   thermostatKey,
 } from '../../../../src/features/climate/dashboard.ts';
@@ -164,6 +166,52 @@ describe('the kinds', () => {
       ['climate:all', 'cards'],
       ['climate:figure:', 'cards'],
       ['climate:history', 'cards'],
+      ['climate:room-chart:', 'cards'],
     ]);
+  });
+});
+
+describe("a room of the Climate dashboard (spec 44, 'A room')", () => {
+  const roomChart = climateKinds.find(kind => kind.prefix === 'climate:room-chart:')!;
+
+  test('a thermostat tile (`w`) for each thermostat of the area, then its temperature chart (`w`), in the climate and chart places', () => {
+    const {env} = envOf(fullHouse);
+    expect(climateFeature.room!.items!(env, 'living_room', 'tablet')).toEqual([
+      {key: thermostatKey('living_room'), size: 'w', slot: 'climate'},
+      {key: roomChartKey('living_room'), size: 'w', slot: 'chart'},
+    ]);
+    expect(areaOfChartKey(roomChartKey('living_room'))).toBe('living_room');
+  });
+
+  test('a room with no thermostat has none of them, nor does a house that has not been heard', () => {
+    const {env} = envOf(fullHouse);
+    expect(climateFeature.room!.items!(env, 'kitchen', 'tablet')).toEqual([]);
+    const before = {...env, store: {...env.store, hass: null}} as unknown as FeatureEnv;
+    expect(climateFeature.room!.items!(before, 'living_room', 'tablet')).toEqual([]);
+    expect(climateFeature.room!.reading!(before, 'living_room')).toBeNull();
+  });
+
+  test('the bar’s reading is the room’s temperature, said for a screen reader with its word', () => {
+    const {env} = envOf(fullHouse);
+    expect(climateFeature.room!.reading!(env, 'living_room')).toEqual({
+      icon: 'therm',
+      text: climateFeature.room!.chip!(env, 'living_room'),
+      label: `Temperature ${climateFeature.room!.chip!(env, 'living_room')}`,
+    });
+    expect(climateFeature.room!.reading!(env, 'kitchen')).toBeNull();
+  });
+
+  test('the chart is a Card of the room’s thermostat’s area, known while a thermostat sits there, named by the room', () => {
+    const {env, store} = envOf(fullHouse);
+    expect([...roomChart.keys(env, 'tablet')].sort()).toEqual(
+      ['bedroom', 'garage', 'living_room', 'office'].map(roomChartKey),
+    );
+    expect(roomChart.known(roomChartKey('office'), env, 'tablet')).toBe(true);
+    expect(roomChart.known(roomChartKey('kitchen'), env, 'tablet')).toBe(false);
+    expect(roomChart.area!(roomChartKey('office'), env)).toBe('office');
+    expect(roomChart.name(roomChartKey('office'), env)).toBe(`${store.names.name('office')} temperature`);
+    const before = {...env, store: {...env.store, hass: null}} as unknown as FeatureEnv;
+    expect(roomChart.keys(before, 'tablet')).toEqual([]);
+    expect(roomChart.known(roomChartKey('office'), before, 'tablet')).toBe(false);
   });
 });

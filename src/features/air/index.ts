@@ -49,6 +49,10 @@ export const airFeature: FeatureDescriptor = {
     part: (_env, areaId) => html`<hp-air-room-part .areaId=${areaId}></hp-air-room-part>`,
     // the room's humidity, the mean of its purifiers' readings, rounded
     chip: ({store}, areaId) => roomHumidity(roomsOf(store), areaId, store),
+    reading: ({store}, areaId) => {
+      const text = roomHumidity(roomsOf(store), areaId, store);
+      return text === null ? null : {icon: 'drop', text, label: store.t('room.reading.humidity', {n: text})};
+    },
   },
 };
 export {glance} from './glance.ts';

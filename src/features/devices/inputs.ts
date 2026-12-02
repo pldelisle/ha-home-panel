@@ -9,6 +9,7 @@ import type {PinSpec, ResolvedConfig} from '../../core/config.ts';
 import type {PanelHass} from '../../core/hass.ts';
 import type {Names} from '../../core/i18n/names.ts';
 import type {Item} from '../../core/layout.ts';
+import type {RoomItem} from '../../ui/feature.ts';
 import {lastOf} from '../../core/memo.ts';
 import {isHidden, registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
@@ -204,9 +205,9 @@ export const devicesHomeless = (store: Reads): boolean =>
 
 /**
  * The items of a room view's Devices part (spec 40, C12), in the order the part draws them: the covers, the switches, the fans, the vacuums, the humidifiers, the water heaters, the valves and the timers of the area as `device:` items,
- * then the sensors pinned to it as `sensor:` items; each small.
+ * then the sensors pinned to it as `sensor:` items; each small. The devices are the room's `devices` place (its blinds and other devices) and the sensors its `sensors`, which a room's dashboard lays out in that order (spec 44, "A room").
  */
-export const devicesRoomItems = (store: Reads, areaId: string): Item[] => [
+export const devicesRoomItems = (store: Reads, areaId: string): RoomItem[] => [
   ...[
     ...roomCovers(store, areaId),
     ...roomSwitches(store, areaId),
@@ -216,8 +217,12 @@ export const devicesRoomItems = (store: Reads, areaId: string): Item[] => [
     ...roomWaterHeaters(store, areaId),
     ...roomValves(store, areaId),
     ...roomTimers(store, areaId),
-  ].map(({id}) => ({key: `device:${id}`, size: 's' as const})),
-  ...pinsInArea(devicesPins(store), areaId).map(({id}) => ({key: `sensor:${id}`, size: 's' as const})),
+  ].map(({id}) => ({key: `device:${id}`, size: 's' as const, slot: 'devices' as const})),
+  ...pinsInArea(devicesPins(store), areaId).map(({id}) => ({
+    key: `sensor:${id}`,
+    size: 's' as const,
+    slot: 'sensors' as const,
+  })),
 ];
 
 type Language = Pick<PanelStore, 't' | 'language'>;

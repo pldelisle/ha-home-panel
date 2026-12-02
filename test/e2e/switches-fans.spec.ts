@@ -18,7 +18,7 @@ const sheet = (house: House) => house.root().locator('hp-fan-sheet');
 test('the living room’s plug says the power it draws and turns off at once; the helper turns on', async ({house}) => {
   await openRoom(house, 'living_room');
   const switches = room(house).locator('hp-switch-tiles');
-  await expect(switches.locator('h3')).toHaveText('Plugs and switches');
+  await expect(switches.locator('h3').first()).toHaveText('Plugs and switches'); // each switch is an item of the grid, with its own tiles
   await expect(switches.locator('hp-device-tile')).toHaveCount(2);
   await expect(tile(house, 'switch.charger_pause')).toHaveCount(0);
   const plug = tile(house, 'switch.reading_lamp_plug');

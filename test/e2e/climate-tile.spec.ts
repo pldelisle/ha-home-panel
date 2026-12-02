@@ -13,7 +13,7 @@ test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 // the Climate page is a dashboard: its tiles are `<hp-climate-item>`s in the grid, and the sheets a tile opens are `<hp-climate-pane>`'s
 const grid = (house: House) => house.root().locator('#pane-climate hp-dashboard-pane');
 const sheets = (house: House) => house.root().locator('#pane-climate hp-climate-pane');
-const roomView = (house: House) => house.root().locator('#pane-room hp-climate-room');
+const roomView = (house: House) => house.root().locator('#pane-room hp-climate-item[data-key^="thermostat:"]');
 // the tile of a room, the kit's device tile inside the Climate tile
 const tileOf = (scope: ReturnType<typeof grid>, key: string) => scope.locator(`hp-device-tile[data-key="${key}"]`);
 const setpoints = (house: House) =>

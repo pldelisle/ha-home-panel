@@ -8,8 +8,18 @@ import type {Size} from '../../core/layout.ts';
 import {areaOf, registriesOf} from '../../core/registry.ts';
 import type {FeatureEnv, ItemContext, ItemKind} from '../../ui/feature.ts';
 import './media-item.ts'; // defines <hp-media-item>
-import {SPEAKER_PREFIX, TV_KEY, speakerKey, speakerOfKey} from './dashboard.ts';
+import './scene-tiles.ts'; // defines <hp-scene-tiles>
+import {
+  ROOM_SCENES_PREFIX,
+  SPEAKER_PREFIX,
+  TV_KEY,
+  areaOfScenesKey,
+  roomScenesKey,
+  speakerKey,
+  speakerOfKey,
+} from './dashboard.ts';
 import {mediaOf} from './inputs.ts';
+import {roomSceneIds, sceneAreas} from './scenes.ts';
 import type {ItemPart} from './media-item.ts';
 
 /** The item as the grid's child: the one element, told which part of Media it is, the speaker it is for and the size the grid gave it. */
@@ -60,5 +70,29 @@ export const tvKind: ItemKind = {
   template: draw('tv', ''),
 };
 
+/**
+ * `scenes.room:<area_id>`: the scenes that sit in a room as one Scenes row (`row`), as Home's row draws them: a tile for each, which a tap runs. Known while a scene sits in the area; it is a room's own row, the house's is the shell's `card:scenes`.
+ */
+export const roomScenesKind: ItemKind = {
+  prefix: ROOM_SCENES_PREFIX,
+  group: 'scenes',
+  sizes: ['row'],
+  default: 'row',
+  keys: ({store}) => {
+    const {hass} = store;
+    return hass ? sceneAreas(hass.states, registriesOf(hass)).map(roomScenesKey) : [];
+  },
+  known: (key, {store}) => {
+    const {hass} = store;
+    return !!hass && roomSceneIds(hass.states, registriesOf(hass), areaOfScenesKey(key)).length > 0;
+  },
+  name: (key, {store}) => store.t('media.roomScenes', {name: store.names.name(areaOfScenesKey(key))}),
+  area: key => areaOfScenesKey(key),
+  template: (key, size) =>
+    html`<div class="hscenes" data-key=${key} data-size=${size}>
+      <hp-scene-tiles .area=${areaOfScenesKey(key)}></hp-scene-tiles>
+    </div>`,
+};
+
 /** Every kind Media contributes to a page, beside the scene tile: in the order the library and a layout meet them. */
-export const mediaKinds: readonly ItemKind[] = [speakerKind, tvKind];
+export const mediaKinds: readonly ItemKind[] = [speakerKind, tvKind, roomScenesKind];

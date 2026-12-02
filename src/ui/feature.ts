@@ -91,6 +91,17 @@ export interface RoomCapsuleFact {
   label: string;
 }
 
+/**
+ * What a room's dashboard is made of, in the order it is laid out (spec 44, "A room"): the room's lights as a group tile, its media, its thermostat, its blinds and other devices, its Scenes row, its sensors and its temperature
+ * chart. A subject says which of them an item is, so that the room opens in this order whichever subject lists it; an item with none (a block of a subject that lists no items) comes after them.
+ */
+export type RoomSlot = 'lights' | 'media' | 'climate' | 'devices' | 'scenes' | 'sensors' | 'chart';
+
+/** An item of a room's default layout: its key and size, and the place it takes among the room's items (`RoomSlot`). */
+export interface RoomItem extends LayoutItem {
+  slot?: RoomSlot;
+}
+
 /** A subject's part of a room view (ADR 0039): which areas it has tiles in, and its tiles for one of them. */
 export interface RoomPart {
   /** The areas this subject has a tile in, by area id: asked on every change, as `available` is. */
@@ -101,7 +112,7 @@ export interface RoomPart {
    * The items of this subject's tiles in one room (spec 40, C12), by key and default size, in the order the part draws them: the keys of this feature's `items` (`light:<key>`, `device:<entity_id>`), so that an admin
    * arranges each tile. Absent means the part is one block, which the room's page places as a whole (`card:part.<key>`, the shell's own kind); the part is what draws it either way until a layout is saved.
    */
-  items?(env: FeatureEnv, areaId: string, cls: LayoutClass): readonly LayoutItem[];
+  items?(env: FeatureEnv, areaId: string, cls: LayoutClass): readonly RoomItem[];
   /**
    * The items of `items` that are one unit in this room, each as its keys, the first's first (a linked pair of Lights, which the Lights page moves, sizes and removes as one block): the room's page draws a unit
    * as one wide block, and moves, removes and names it whole. Absent means every item stands alone.
@@ -111,6 +122,11 @@ export interface RoomPart {
   shown?(env: FeatureEnv): boolean;
   /** A short reading for the room's header ("21°", "45 %"), or null; Climate fills it, the Air ticket will. */
   chip?(env: FeatureEnv, areaId: string): string | null;
+  /**
+   * The same reading as a chip of the room's header bar (spec 44): its icon, the figure and the words a screen reader says for it ("Temperature 21°"), or null where the subject has none for the room. Climate gives the
+   * room's temperature and Air its humidity.
+   */
+  reading?(env: FeatureEnv, areaId: string): Chip | null;
   /**
    * The capsule of each room's card ("2 lights on", "Heating to 21°") for the areas asked, as a map by area id with no entry for an area the subject has nothing to say about;
    * asked once for all the cards of a render, so a subject reads the house once and not once for each room. Lights and Climate fill it.

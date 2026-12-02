@@ -10,7 +10,7 @@ import './climate-room.ts'; // defines <hp-climate-room>
 import {climateBar, climateLayout} from './dashboard.ts';
 import {hasClimate, climateOf, readClimate, type ClimateInputs} from './inputs.ts';
 import {climateKinds} from './kinds.ts';
-import {climateCapsule, climateChip, climateRoomAreas} from './room-items.ts';
+import {climateCapsule, climateChip, climateRoomAreas, climateRoomItems} from './room-items.ts';
 import {DETAIL_SHEET, HISTORY_SHEET} from './sheets.ts';
 import {registriesOf} from '../../core/registry.ts';
 import type {FeatureDescriptor, FeatureEnv} from '../../ui/feature.ts';
@@ -51,6 +51,19 @@ export const climateFeature: FeatureDescriptor = {
     // the areas the thermostats sit in; the heat pump is on the tab only
     areas: ({store}) => (store.hass ? climateRoomAreas(store.config, registriesOf(store.hass)) : []),
     part: (_env, areaId) => html`<hp-climate-room .areaId=${areaId}></hp-climate-room>`,
+    // a thermostat tile for each thermostat of the room and its temperature chart: items of the room's page (spec 44)
+    items: ({store}, areaId) => {
+      const {hass} = store;
+      const inputs = climateOf(store);
+      return hass && inputs ? climateRoomItems(inputs, areaId, registriesOf(hass)) : [];
+    },
+    reading: ({store}, areaId) => {
+      const {hass} = store;
+      if (!hass) return null;
+      const registries = registriesOf(hass);
+      const text = climateChip(readClimate(hass.states, registries, store.config), areaId, registries, store.fmt);
+      return text === null ? null : {icon: 'therm', text, label: store.t('room.reading.temperature', {n: text})};
+    },
     chip: ({store}, areaId) => {
       const {hass} = store;
       if (!hass) return null;

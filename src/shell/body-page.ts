@@ -1,26 +1,20 @@
 // BodyPage: an arranged page that sits under a pane's own header, in the pane's `grid` slot (spec 40, ticket C12): a room view's (`<hp-room-page>`).
 // Pattern: template method (Gamma et al., Design Patterns) on `RegistryPane` (registry-pane.ts): a page says which `page` it is and what it `compose`s (and which `units` of those items are one block), and this base draws the grid of the
-// items of the registry (the layout is `resolveLayout` over the defaults and the item registry, saved under the page's key, ADR 0046) and tells the pane it is slotted into what to draw below its header, with `page-layout`:
-// `pending` until the house's layout has answered (so the pane's own sections do not flash before the grid; a page the shell seeds with what it has read is settled from its first frame), `grid` when a layout was saved or the page is edited,
-// `sections` otherwise (the pane draws its sections as it always did). Reset this page removes the saved layout, so the sections are back when edit mode ends.
-// What the page composes is worked out from the house once for each state it is given (`lastOf`, one slot for each page and class), and not at all while the pane draws its sections: whether a layout was saved is decided without the defaults.
+// items of the registry (the layout is `resolveLayout` over the defaults and the item registry, saved under the page's key, ADR 0046). It draws nothing until the house's layout has answered (a page the shell seeds with what it has
+// read is settled from its first frame), so the default items do not flash before what an admin arranged; the room is always this grid, never its subjects under headings (spec 44, Dashboards 13).
+// What the page composes is worked out from the house once for each state it is given (`lastOf`, one slot for each page and class).
 // Light DOM (ADR 0032): the items are the grid's children, styled by home-pane.css (the grid is `.hdash`).
 // Must not: draw the pane's header (it is not an item and does not move), know a subject, read an entity, or word anything the catalog does not.
 import {nothing} from 'lit';
 import {lastOf} from '../core/memo.ts';
-import {pickSaved, type Item, type LayoutClass} from '../core/layout.ts';
-import {PageLayoutEvent, type PageLayoutState} from '../ui/edit-events.ts';
+import type {Item, LayoutClass} from '../core/layout.ts';
 import type {FeatureEnv} from '../ui/feature.ts';
 import {RegistryPane} from './registry-pane.ts';
-import {hasLayout} from './room-parts.ts';
 
 /** What stands for a reading the house has not given yet, so that a memo has an object to compare. */
 const NONE = {};
 
 export abstract class BodyPage extends RegistryPane {
-  /** What the last draw said, and what the pane was last told. */
-  private drawn: PageLayoutState = 'pending';
-  private told: PageLayoutState | undefined;
   // the house's readings a page's items depend on, remembered for each slot (a page and a class) until the house sends another state
   private readonly memos = new Map<string, (...inputs: object[]) => unknown>();
   private asked: {env: FeatureEnv; compute: (env: FeatureEnv) => unknown} | undefined;
@@ -69,24 +63,14 @@ export abstract class BodyPage extends RegistryPane {
     return read(hass ?? NONE, names, config, t, this.systemData.value ?? NONE);
   }
 
-  /** What the pane draws below its header: the page's grid when the page is edited or a layout was saved for this screen's class (the tablet's, lent to a wide screen). Decided without the page's items. */
-  private get state(): PageLayoutState {
+  /** Whether the page draws its grid: the house's layout has answered (or been waited for) and the page is on screen. Decided without the page's items. */
+  private get settled(): boolean {
     const {env} = this;
-    if (!env || !this.ready || !this.active || (!this.systemData.settled && !this.waited)) return 'pending';
-    if (this.editing) return 'grid';
-    return hasLayout(pickSaved(this.savedByClass, this.layoutClass)) ? 'grid' : 'sections';
+    return !!env && this.ready && this.active && (this.systemData.settled || this.waited);
   }
 
   protected override render() {
     const {env} = this;
-    const state = (this.drawn = this.state);
-    return env && state === 'grid' ? this.renderGrid(this.renderItems(env), env) : nothing;
-  }
-
-  protected override updated(): void {
-    super.updated();
-    if (this.drawn === this.told) return;
-    this.told = this.drawn;
-    this.dispatchEvent(new PageLayoutEvent(this.drawn));
+    return env && this.settled ? this.renderGrid(this.renderItems(env), env) : nothing;
   }
 }

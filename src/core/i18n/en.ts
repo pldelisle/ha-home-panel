@@ -226,6 +226,7 @@ export const en = {
   'media.modeIsOff': 'Off',
   // the page as a dashboard (spec 44, Dashboards 8): the bar's chip, the skip keys of the media card, and the sheet's history
   'media.chip.playing': '{count} playing',
+  'media.roomScenes': '{name} scenes',
   'media.previous': 'Previous track',
   'media.next': 'Next track',
   'media.history.hint': 'Opens the history',
@@ -242,6 +243,8 @@ export const en = {
   'nav.rooms': 'Rooms',
   // a room view on the phone: the button that returns to Home (src/shell/room-pane.ts)
   'room.back': 'Home',
+  'room.reading.temperature': 'Temperature {n}',
+  'room.reading.humidity': 'Humidity {n}',
   // the tablet's Rooms sheet (src/shell/rooms-sheet.ts), opened by the dock's Rooms entry: the line under its title and its Close button
   'rooms.sub': 'Every room of the house',
   'rooms.close': 'Close',
@@ -1018,6 +1021,8 @@ export const en = {
   'climate.chip.inside': '{n} inside',
   'climate.chip.outside': '{n} outside',
   'climate.chip.heating': '{n} heating',
+  'climate.roomChart.title': 'Temperature',
+  'climate.roomChart.name': '{name} temperature',
   'climate.thermostatUnavailable': "This thermostat is unavailable, so it can't be adjusted right now.",
   'climate.heatPumpOffline': "The heat pump is offline, so it can't be adjusted right now.",
   'climate.roomSet': '{name} set to {n}°',

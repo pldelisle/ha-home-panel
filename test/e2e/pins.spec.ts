@@ -96,11 +96,12 @@ test.describe('on Home', () => {
 });
 
 test.describe('in a room', () => {
-  test('the office has its pins under a heading: a numeric one with a sparkline, a text one without', async ({
+  test('the office has its pins as tiles of its grid: a numeric one with a sparkline, a text one without', async ({
     house,
   }) => {
     await openRoom(house, 'office');
-    await expect(room(house).locator('h3')).toHaveText('Pinned sensors');
+    await expect(house.root().locator('#pane-room #hroom > [data-key^="sensor:"]')).toHaveCount(2);
+    await expect(room(house).locator('h3')).toHaveCount(0); // a pin of a grid is a tile with no heading over it
     await expect(tile(room(house), 'sensor.water_heater_temperature').locator('.name')).toHaveText('Tank');
     await expect(state(room(house), 'sensor.water_heater_temperature')).toHaveText('50°C');
     await expect(tile(room(house), 'sensor.water_heater_temperature').locator('svg.spark path.line')).toHaveCount(1);

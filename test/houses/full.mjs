@@ -132,7 +132,8 @@ b.add(
 );
 b.add('input_boolean.kitchen_lights_linked', 'on', {friendly_name: 'Kitchen lights linked'});
 b.add('scene.movie_night', 'unknown', {friendly_name: 'Movie night'});
-b.add('scene.dinner', fromNow(-7200e3), {friendly_name: 'Dinner'});
+// the dinner scene sits in the living room, so that room's dashboard has a Scenes row (spec 44, Dashboards 13); the movie night is the house's
+b.add('scene.dinner', fromNow(-7200e3), {friendly_name: 'Dinner'}, {area_id: 'living_room', platform: 'homeassistant'});
 b.add('input_boolean.kids_bedtime', 'off', {friendly_name: 'Kids bedtime'});
 b.add(
   'binary_sensor.front_door',
