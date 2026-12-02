@@ -36,6 +36,13 @@ export default defineConfig({
     {name: 'tablet', testIgnore: '**/visual/**', use: {viewport: VIEWPORTS.tablet}},
     {name: 'phone', testIgnore: '**/visual/**', use: {viewport: VIEWPORTS.phone}},
     // the specs under visual/ set their own viewport per describe (the baseline names carry it); no retries, so a flaky frame shows
-    {name: 'visual', testMatch: '**/visual/*.spec.ts', retries: 0, timeout: 120_000, use: {viewport: VIEWPORTS.tablet}},
+    // and Chromium without partial raster: a tile repainted only in part kept stale pixels from an earlier frame (#485, #505, ADR 0004)
+    {
+      name: 'visual',
+      testMatch: '**/visual/*.spec.ts',
+      retries: 0,
+      timeout: 120_000,
+      use: {viewport: VIEWPORTS.tablet, launchOptions: {args: ['--disable-partial-raster']}},
+    },
   ],
 });

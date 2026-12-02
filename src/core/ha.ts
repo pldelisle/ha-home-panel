@@ -3,6 +3,7 @@
 // Assistant's whole schema, and the client fills it at the edge (times in milliseconds, history in camelCase).
 // Must not: import at runtime (a type import is erased), hold any value, or grow a field the panel does not read.
 import type {LayoutClass, SavedLayout} from './layout.ts';
+import type {Look} from './look.ts';
 
 /** The recorder's statistics periods of a fixed length: the length of one bucket of a statistic. */
 export type StatisticsPeriod = '5minute' | 'hour' | 'day';
@@ -35,6 +36,15 @@ export interface HistoryPoint {
 
 /** What a room's heater can be drawn as: the four pictures an admin chooses among (a name of the panel's drawn objects, which `src/ui/object-keys.ts` holds). */
 export type HeaterPicture = 'baseboard' | 'convector' | 'radiator' | 'thermostat';
+
+/**
+ * The panel's value in the signed-in person's frontend user data (key `home_panel`, spec 41, ADR 0050): what follows that person from one
+ * device to the next. `layouts` has the house's shape (`PanelSystemData`), for a page the person arranged for themselves alone.
+ */
+export interface PanelUserData {
+  look?: Partial<Look>;
+  layouts?: PanelSystemData['layouts'];
+}
 
 /** The panel's value in Home Assistant's frontend system data (key `home_panel`). */
 export interface PanelSystemData {
