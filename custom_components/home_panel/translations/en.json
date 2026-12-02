@@ -1,0 +1,34 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Home panel",
+        "description": "Adds Home panel to the sidebar. Its title and icon can be changed afterwards in this integration's options."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Home panel is already added. It can be added only once."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sidebar",
+        "data": {
+          "sidebar_title": "Title",
+          "sidebar_icon": "Icon"
+        },
+        "data_description": {
+          "sidebar_title": "The name of the panel in the sidebar.",
+          "sidebar_icon": "The icon beside it, such as mdi:home-analytics."
+        }
+      }
+    }
+  },
+  "issues": {
+    "installed_twice": {
+      "title": "Home panel is installed twice",
+      "description": "Home panel is installed twice. Delete the `panel_custom:` block for home-panel from configuration.yaml and restart Home Assistant."
+    }
+  }
+}

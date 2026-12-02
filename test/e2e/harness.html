@@ -102,26 +102,36 @@
           }
           console.log('SERVICE', d + '.' + s, JSON.stringify(data));
         },
-        // the frontend's system data (the panel keeps the house-wide light order there); window.SYSDATA can preset it. Every other
-        // message is the house's to answer (the registries, the recorder), the way fakeHass.fromHouse answers it in Vitest
+        // the frontend's system data (the panel keeps the house-wide light order there); window.SYSDATA can preset it. The signed-in
+        // person's user data likewise, from window.USERDATA, each write logged as the system data's are. Every other message is the
+        // house's to answer (the registries, the recorder), the way fakeHass.fromHouse answers it in Vitest
         callWS: async m =>
-          m.type === 'frontend/get_system_data'
-            ? // window.SYSDATA_DELAY (ms, set by a test once the panel is up) holds each read back, as a slow connection does
-              (window.SYSDATA_DELAY && (await new Promise(resolve => setTimeout(resolve, window.SYSDATA_DELAY))),
-              {value: (window.SYSDATA || {})[m.key] ?? null})
-            : m.type === 'frontend/set_system_data'
+          m.type === 'frontend/get_user_data'
+            ? {value: (window.USERDATA || {})[m.key] ?? null}
+            : m.type === 'frontend/set_user_data'
               ? (console.log('WS', JSON.stringify(m)),
-                // a save the pattern names (`failNext('set_system_data')`) is refused once, as Home Assistant's socket refuses one, and stores nothing
+                // `failNext('set_user_data')` refuses the next save once and stores nothing
                 failingCall !== null && m.type.includes(failingCall)
                   ? ((failingCall = null),
                     Promise.reject({code: 'unknown_error', message: 'the save failed on purpose'}))
-                  : (((window.SYSDATA = window.SYSDATA || {})[m.key] = m.value), null))
-              : (asked.push(m),
-                  m.type === 'recorder/statistics_during_period' && (failing === 'all' || m.period === failing))
-                ? Promise.reject(new Error('the recorder is down'))
-                : m.type === 'recorder/statistics_during_period' && empty
-                  ? {}
-                  : answer(m),
+                  : (((window.USERDATA = window.USERDATA || {})[m.key] = m.value), null))
+              : m.type === 'frontend/get_system_data'
+                ? // window.SYSDATA_DELAY (ms, set by a test once the panel is up) holds each read back, as a slow connection does
+                  (window.SYSDATA_DELAY && (await new Promise(resolve => setTimeout(resolve, window.SYSDATA_DELAY))),
+                  {value: (window.SYSDATA || {})[m.key] ?? null})
+                : m.type === 'frontend/set_system_data'
+                  ? (console.log('WS', JSON.stringify(m)),
+                    // a save the pattern names (`failNext('set_system_data')`) is refused once, as Home Assistant's socket refuses one, and stores nothing
+                    failingCall !== null && m.type.includes(failingCall)
+                      ? ((failingCall = null),
+                        Promise.reject({code: 'unknown_error', message: 'the save failed on purpose'}))
+                      : (((window.SYSDATA = window.SYSDATA || {})[m.key] = m.value), null))
+                  : (asked.push(m),
+                      m.type === 'recorder/statistics_during_period' && (failing === 'all' || m.period === failing))
+                    ? Promise.reject(new Error('the recorder is down'))
+                    : m.type === 'recorder/statistics_during_period' && empty
+                      ? {}
+                      : answer(m),
         connection: {
           subscribeMessage: async (callback, msg) => {
             console.log('WS', JSON.stringify(msg)); // the fixture's `ws` lists it, as it lists the system-data writes
@@ -199,7 +209,7 @@
         emptyStatistics(on) {
           empty = on;
         },
-        // the next service call whose `domain.service` contains the pattern rejects once, then calls work again (null: cancels it); `'set_system_data'` refuses the next save of the system data
+        // the next service call whose `domain.service` contains the pattern rejects once, then calls work again (null: cancels it); `'set_system_data'` refuses the next save of the system data, `'set_user_data'` the next of the user data
         failNext(pattern) {
           failingCall = pattern;
         },

@@ -13,6 +13,7 @@ import type {
   HistoryPoint,
   LovelaceResource,
   PanelSystemData,
+  PanelUserData,
   StatisticRow,
   StatisticsPeriod,
   Trace,
@@ -113,6 +114,14 @@ export interface PanelApi {
    */
   getSystemData(key: string, options?: ReadOptions): Promise<PanelSystemData | null>;
   setSystemData(key: string, value: PanelSystemData): Promise<void>;
+  /**
+   * What the signed-in person's frontend user data holds under the key (`frontend/get_user_data`), or null when nothing is: theirs alone, the
+   * same on every device they sign in to (spec 41). Like the system data, it does not depend on the panel's config (pass `{stale: false}`), and
+   * it is the RAW value; read its look through `parseLook`.
+   */
+  getUserData(key: string, options?: ReadOptions): Promise<PanelUserData | null>;
+  /** Writes the person's value under the key (`frontend/set_user_data`); any signed-in user may write their own. */
+  setUserData(key: string, value: PanelUserData): Promise<void>;
   traceList(domain: string): Promise<TraceSummary[]>;
   traceGet(domain: string, itemId: string, runId: string): Promise<Trace>;
   /** The config is null when Home Assistant has none, so a caller's fallback (the trace's copy) still applies. */
@@ -304,6 +313,19 @@ export function createApi(store: PanelStore): PanelApi {
     // a save is a save: no stale check, whatever the config did meanwhile
     async setSystemData(key, value) {
       await connected().callWS({type: 'frontend/set_system_data', key, value});
+    },
+
+    getUserData(key, options) {
+      return read<Wire<{value?: PanelUserData | null}>, PanelUserData | null>(
+        {type: 'frontend/get_user_data', key},
+        wire => wire?.value ?? null,
+        options,
+      );
+    },
+
+    // a save is a save, as the system data's
+    async setUserData(key, value) {
+      await connected().callWS({type: 'frontend/set_user_data', key, value});
     },
 
     traceList(domain) {
