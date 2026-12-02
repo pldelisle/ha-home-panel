@@ -1,7 +1,7 @@
 // Supply-chain rules for .github/workflows (docs/specs/05): every action is pinned to a commit with its version in a
 // comment, and every workflow declares its permissions at the top level. Checked on the file text, as there is no
 // YAML parser here, so only the forms the workflows use are supported: an unquoted `uses: owner/repo[/path]@<sha>`
-// followed by a `# vX.Y.Z` comment, or `# YYYY.M.P` for an action released by calendar version (Home Assistant's), or
+// followed by a `# vX.Y.Z` comment, or `# YYYY.M.P` for Home Assistant's actions alone (calendar versions), or
 // `# main` for HACS's action alone, which has published no release since 2022 (no docker:// references; ./ local
 // actions are skipped), and a top-level `permissions:` that is `read-all`, `{}`, an inline `{contents: read}` map or
 // a block of `name: read|write|none`.
@@ -23,7 +23,7 @@ const usesOf = f =>
     .filter(v => !v.startsWith('./'));
 
 const PINNED =
-  /^(?:[\w.-]+\/[\w.-]+(?:\/[\w./-]+)?@[0-9a-f]{40} # (?:v\d+\.\d+\.\d+|\d{4}\.\d+\.\d+)|hacs\/action@[0-9a-f]{40} # main)$/;
+  /^(?:[\w.-]+\/[\w.-]+(?:\/[\w./-]+)?@[0-9a-f]{40} # v\d+\.\d+\.\d+|home-assistant\/actions\/[\w./-]+@[0-9a-f]{40} # \d{4}\.\d+\.\d+|hacs\/action@[0-9a-f]{40} # main)$/;
 const PERMS =
   /^permissions:[ \t]*(?:read-all|\{\s*\}|\{[^}\n]*\}|(?:[ \t]*#.*)?\n(?: {2}[\w-]+: (?:read|write|none)(?: #.*)?\n)+)/m;
 
@@ -68,6 +68,15 @@ test('every action is pinned to a 40-character commit with a version comment', (
     }
   }
   expect(total).toBeGreaterThan(0);
+});
+
+test('a calendar-version or branch comment is accepted only for the actions that need it', () => {
+  const sha = 'a'.repeat(40);
+  expect(PINNED.test(`home-assistant/actions/hassfest@${sha} # 2026.11.0`)).toBe(true);
+  expect(PINNED.test(`hacs/action@${sha} # main`)).toBe(true);
+  expect(PINNED.test(`actions/checkout@${sha} # 2026.11.0`)).toBe(false);
+  expect(PINNED.test(`actions/checkout@${sha} # main`)).toBe(false);
+  expect(PINNED.test(`home-assistant/actions/hassfest@${sha} # main`)).toBe(false);
 });
 
 test('every workflow declares permissions at the top level', () => {
