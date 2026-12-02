@@ -12,7 +12,7 @@ import {registriesOf} from '../../core/registry.ts';
 import {attributeOf, isAvailable} from '../../core/states.ts';
 import {adaptiveSwitch, alMode, type AlMode} from '../../providers/adaptive-lighting.ts';
 import {lightAreas, type LightArea} from '../../providers/light-areas.ts';
-import type {LayoutClass} from '../../core/layout.ts';
+import type {Item, LayoutClass} from '../../core/layout.ts';
 import {parseSystemData} from '../../core/system-data.ts';
 import {inLayoutOrder, lightsPage, type LightsPage} from './layout.ts';
 import {applyLinks, linkPairs, type TileLink} from './order.ts';
@@ -135,6 +135,12 @@ export const houseLightTiles = ({
   names,
   config,
 }: Pick<PanelStore, 'hass' | 'names' | 'config'>): readonly LightTile[] => (hass ? tilesOf(hass, names, config) : []);
+
+/** The `light:` items of a room view (spec 40, C12): the tiles of the area, each small, in the default order of the Lights page. The Other tile has no area, so is none of them. */
+export const lightRoomItems = (store: Pick<PanelStore, 'hass' | 'names' | 'config'>, areaId: string): Item[] =>
+  houseLightTiles(store)
+    .filter(tile => tile.areaId === areaId && tile.key !== '')
+    .map(tile => ({key: `light:${tile.key}`, size: 's' as const}));
 
 /** One tile by its key, or undefined; the Other tile (no area, an empty key) is no item. */
 export const lightTileOf = (

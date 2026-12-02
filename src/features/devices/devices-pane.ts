@@ -1,11 +1,13 @@
 // <hp-devices-pane>: the Devices tab (spec 31, B16): every counted entity grouped by room, then by kind, with a last group for the devices with no area; it is drawn only while it is the tab on screen.
 // It also holds the device sheets drawn over the screen: the cover's, asked for by a tile in a room or in Security, the fan's, the vacuum's, the agenda's (asked for by Home's calendar tile), the humidifier's, the water heater's, the valve's, the timer's, the to-do list's (a tile on Home) and the batteries' list (asked for by Home's battery tile); the pane stays hidden behind them, so the tab does not change.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `overview`, the pure grouping, and the device layer's readers (ADR 0025's shared reads); the descriptor binds the open sheet's device to it (ADR 0021), and it mounts that sheet.
+// Its body is the arranged page's to say once the shell slots one as `grid` (spec 40, C12: `page-layout`): the rooms and kinds below as they always were while nothing is saved, the page's grid once an admin arranged it or while it is edited, nothing while the house's layout is awaited.
 // Paused with `active`, as Security's pane is: a hidden pane listens to no entity and draws nothing but an open sheet.
 // Must not: read an entity but through the device layer, word a tile (the kinds' models do), or open or close a sheet itself.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {devicesCounted, devicesPaneIds, houseDevices} from './inputs.ts';
 import {overview, type OverviewGroup} from '../../devices/overview.ts';
+import type {PageLayoutEvent, PageLayoutState} from '../../ui/edit-events.ts';
 import type {DeviceReads} from '../../devices/reads.ts';
 import {renderKind} from './kind-tiles.ts';
 import '../../devices/battery-sheet.ts'; // defines <hp-battery-sheet>
@@ -38,6 +40,7 @@ export class DevicesPane extends LitElement {
     todoId: {},
     batteries: {type: Boolean},
     calendarOpen: {type: Boolean},
+    layout: {state: true},
   };
   /** Set by the shell: this pane is the tab on screen. A hidden pane listens to no entity and draws nothing but an open sheet. */
   declare active: boolean;
@@ -61,6 +64,8 @@ export class DevicesPane extends LitElement {
   declare batteries: boolean;
   /** The to-do list whose sheet is open (asked for by a tile on Home), or undefined. */
   declare todoId: string | undefined;
+  /** What the slotted page says is below the header (`page-layout`). */
+  declare private layout: PageLayoutState;
 
   // The element's own rules, its `:host` and the rooms' spacing, are in devices-pane.element.css.
   static override styles = [common, unsafeCSS(forShadow(paneOwn))];
@@ -83,6 +88,10 @@ export class DevicesPane extends LitElement {
     this.timerId = undefined;
     this.batteries = false;
     this.todoId = undefined;
+    this.layout = 'pending';
+    this.addEventListener('page-layout', (e: PageLayoutEvent) => {
+      this.layout = e.detail.state;
+    });
     new AppearanceConsumer(this);
   }
 
@@ -124,13 +133,17 @@ export class DevicesPane extends LitElement {
     return html`<hp-pane-header .icon=${'gear'} .color=${'var(--m-blue)'} .heading=${t('devices.title')}>
         <div slot="sub">${t('devices.count', {n: this.total})}</div>
       </hp-pane-header>
-      ${this.groups.map(
-        (group, i) =>
-          html`<section class="room" aria-labelledby="room-${i}" data-room=${group.areaId ?? ''}>
-            <h2 class="roomhead" id="room-${i}">${group.name}</h2>
-            ${group.kinds.map(({kind, ids}) => renderKind(kind, ids, read, t))}
-          </section>`,
-      )}${this.renderSheets()}`;
+      ${
+        this.layout === 'sections'
+          ? this.groups.map(
+              (group, i) =>
+                html`<section class="room" aria-labelledby="room-${i}" data-room=${group.areaId ?? ''}>
+                  <h2 class="roomhead" id="room-${i}">${group.name}</h2>
+                  ${group.kinds.map(({kind, ids}) => renderKind(kind, ids, read, t))}
+                </section>`,
+            )
+          : nothing
+      }<slot name="grid"></slot>${this.renderSheets()}`;
   }
 }
 

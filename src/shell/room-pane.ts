@@ -15,8 +15,8 @@ import {roomPicture} from '../core/room-picture.ts';
 import {registriesOf} from '../core/registry.ts';
 import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
+import type {PageLayoutEvent, PageLayoutState} from '../ui/edit-events.ts';
 import {TabSelectEvent} from '../ui/events.ts';
-import type {RoomLayoutEvent, RoomLayoutState} from './room-page.ts';
 import type {FeatureDescriptor, FeatureEnv} from '../ui/feature.ts';
 import {ico} from '../ui/icons.ts';
 import '../ui/pane-header.ts'; // defines <hp-pane-header>
@@ -45,8 +45,8 @@ export class RoomPane extends LitElement {
   declare env: FeatureEnv | undefined;
   /** The picture that could not be loaded, if one: the room is then drawn as if it had none, until it has another. */
   declare private failed: string | null;
-  /** What the slotted page says is below the header (`room-layout`). */
-  declare private layout: RoomLayoutState;
+  /** What the slotted page says is below the header (`page-layout`). */
+  declare private layout: PageLayoutState;
 
   // The element's own rules, its `:host` and what only its tree has, are in room-pane.element.css.
   static override styles = [common, unsafeCSS(forShadow(roomPaneOwn))];
@@ -71,13 +71,14 @@ export class RoomPane extends LitElement {
     this.dispatchEvent(new TabSelectEvent('home'));
   };
 
-  private readonly onLayout = (e: RoomLayoutEvent): void => {
+  private readonly onLayout = (e: PageLayoutEvent): void => {
     this.layout = e.detail.state;
   };
 
   constructor() {
     super();
     this.layout = 'pending';
+    this.addEventListener('page-layout', this.onLayout);
     this.areaId = '';
     this.name = '';
     this.features = [];
@@ -142,7 +143,7 @@ export class RoomPane extends LitElement {
                 </section>`,
             )
           : nothing
-      }<slot name="grid" @room-layout=${this.onLayout}></slot>`;
+      }<slot name="grid"></slot>`;
   }
 }
 

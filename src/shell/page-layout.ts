@@ -40,26 +40,28 @@ export function pageLayout(
   return {defaults, known, saved, items: resolveLayout(defaults, saved, known)};
 }
 
-/**
- * The default items of a feature's dashboard for a class, those the house has: `defaultLayout(cls)` says what the page is made of and knows no house, so an item whose kind says the house has
- * none (a house with no car has no Car items) is left out, and a size its kind does not allow becomes the kind's own. None for a feature that has no dashboard.
- */
-export function dashboardDefaults(feature: FeatureDescriptor, env: FeatureEnv, cls: LayoutClass): Item[] {
+/** The items of a default list the house has, each at a size its kind allows (else the kind's own): what a page's defaults are once the registry has had its say. */
+function knownDefaults(list: readonly Item[], env: FeatureEnv, cls: LayoutClass): Item[] {
   const known = itemKnown(env, cls);
-  return (feature.dashboard?.defaultLayout(cls) ?? []).flatMap(({key, size}) => {
+  return list.flatMap(({key, size}) => {
     const rules = known(key);
     return rules ? [{key, size: rules.sizes.includes(size) ? size : rules.default}] : [];
   });
 }
 
 /**
- * The default items of a room view for a class: its subjects' items in the registry's order (`roomItemsOf`, ADR 0039), those the house has, as `dashboardDefaults` filters them: an item whose kind says the house has
- * none is left out, and a size its kind does not allow becomes the kind's own. Asked with `env.room` set to `areaId`, the room the page shows.
+ * The default items of a feature's dashboard for a class, those the house has: `defaultLayout(cls)` says what the page is made of and knows no house, so an item whose kind says the house has
+ * none (a house with no car has no Car items) is left out, and a size its kind does not allow becomes the kind's own. None for a feature that has no dashboard.
  */
-export function roomDefaults(env: FeatureEnv, areaId: string, cls: LayoutClass): Item[] {
-  const known = itemKnown(env, cls);
-  return roomItemsOf(env.features, env, areaId, cls).flatMap(({key, size}) => {
-    const rules = known(key);
-    return rules ? [{key, size: rules.sizes.includes(size) ? size : rules.default}] : [];
-  });
-}
+export const dashboardDefaults = (feature: FeatureDescriptor, env: FeatureEnv, cls: LayoutClass): Item[] =>
+  knownDefaults(feature.dashboard?.defaultLayout(cls) ?? [], env, cls);
+
+/** The default items of a subject whose pane is arranged under its own header (`arranged`, spec 40, C12), those the house has, as `dashboardDefaults` filters them. None for a subject that is not. */
+export const arrangedDefaults = (feature: FeatureDescriptor, env: FeatureEnv, cls: LayoutClass): Item[] =>
+  knownDefaults(feature.arranged?.defaults(env, cls) ?? [], env, cls);
+
+/**
+ * The default items of a room view for a class: its subjects' items in the registry's order (`roomItemsOf`, ADR 0039), those the house has, as `dashboardDefaults` filters them. Asked with `env.room` set to `areaId`, the room the page shows.
+ */
+export const roomDefaults = (env: FeatureEnv, areaId: string, cls: LayoutClass): Item[] =>
+  knownDefaults(roomItemsOf(env.features, env, areaId, cls), env, cls);

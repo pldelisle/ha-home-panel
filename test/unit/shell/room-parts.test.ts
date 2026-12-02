@@ -115,7 +115,14 @@ describe("the library of a room's page", () => {
       entries: [entry('card:part.climate', 'Climate'), entry('card:weather', 'Weather')],
     },
     {group: 'rooms', label: 'Rooms', entries: [entry('room:kitchen', 'Kitchen')]},
-    {group: 'devices', label: 'Devices', entries: [entry('device:fan.office', 'Office fan', true)]},
+    {
+      group: 'devices',
+      label: 'Devices',
+      entries: [
+        {...entry('device:fan.office', 'Office fan', true), room: 'Office'},
+        {...entry('device:fan.den', 'Den fan'), room: 'Den'},
+      ],
+    },
   ];
 
   test("lists the room's items first, under its name, in the room's order, and everything else after", () => {
@@ -124,7 +131,11 @@ describe("the library of a room's page", () => {
       ['room', 'Office', ['device:fan.office', 'card:part.climate']],
       ['cards', 'Cards', ['card:weather']],
       ['rooms', 'Rooms', ['room:kitchen']],
+      ['devices', 'Devices', ['device:fan.den']],
     ]);
+    // the first group is the room's, so its entries carry no room of their own, and the other rooms of Devices keep theirs
+    expect(out[0].entries.some(e => 'room' in e)).toBe(false);
+    expect(out[3].entries[0].room).toBe('Den');
     // what the page shows keeps its check mark in the first group
     expect(out[0].entries[0].onPage).toBe(true);
   });

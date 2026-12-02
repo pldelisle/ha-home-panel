@@ -35,6 +35,16 @@ export class EditBusyEvent extends CustomEvent<{busy: boolean}> {
   }
 }
 
+/** What a pane draws below its header while an arranged page sits in its `grid` slot: nothing while the house's layout is awaited, the page's grid, or the pane's own sections (nothing arranged yet). */
+export type PageLayoutState = 'pending' | 'grid' | 'sections';
+
+/** The arranged page in a pane's `grid` slot says what the pane draws below its header (a room view, the Devices pane): sent from the page, heard by the pane it is slotted into. Spec 40, C12. */
+export class PageLayoutEvent extends CustomEvent<{state: PageLayoutState}> {
+  constructor(state: PageLayoutState) {
+    super('page-layout', {bubbles: true, detail: {state}});
+  }
+}
+
 /** What the shell asks of the page being edited: put a saved layout back (Undo), and reset the page to what the panel composes. A feature's pane (Home, Lights) offers both, so the shell never imports it. */
 export interface ArrangedPage {
   restore(snapshot: LayoutSnapshot): Promise<boolean>;
@@ -47,5 +57,6 @@ declare global {
     'edit-announce': EditAnnounceEvent;
     'edit-saved': EditSavedEvent;
     'edit-busy': EditBusyEvent;
+    'page-layout': PageLayoutEvent;
   }
 }

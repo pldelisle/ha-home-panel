@@ -8,6 +8,7 @@
 import type {PinSpec, ResolvedConfig} from '../../core/config.ts';
 import type {PanelHass} from '../../core/hass.ts';
 import type {Names} from '../../core/i18n/names.ts';
+import type {Item} from '../../core/layout.ts';
 import {lastOf} from '../../core/memo.ts';
 import {isHidden, registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
@@ -17,8 +18,9 @@ import {fansInArea, readFans, type FanInputs} from '../../devices/fans.ts';
 import {humidifierIds, humidifiersInArea, readHumidifiers, type HumidifierInputs} from '../../devices/humidifiers.ts';
 import {lockIds, readLocks} from '../../devices/locks.ts';
 import {readSwitches, switchIds, switchesInArea, type SwitchInputs} from '../../devices/switches.ts';
-import {pinAreas, pinSpecOf, readPins, type PinInputs} from '../../devices/pins.ts';
+import {pinAreas, pinsInArea, pinSpecOf, readPins, type PinInputs} from '../../devices/pins.ts';
 import {deviceIds, readDevices, type DeviceReads} from '../../devices/reads.ts';
+import {overview} from '../../devices/overview.ts';
 import {readTimers, timersInArea, type TimerInputs} from '../../devices/timers.ts';
 import {readVacuums, vacuumIds, vacuumsInArea, type VacuumInputs} from '../../devices/vacuums.ts';
 import {readValves, valvesInArea, type ValveInputs} from '../../devices/valves.ts';
@@ -200,3 +202,30 @@ export const devicesHomeless = (store: Reads): boolean =>
     ...devicesValves(store),
     ...devicesTimers(store),
   ].some(device => device.areaId === null);
+
+/**
+ * The items of a room view's Devices part (spec 40, C12), in the order the part draws them: the covers, the switches, the fans, the vacuums, the humidifiers, the water heaters, the valves and the timers of the area as `device:` items,
+ * then the sensors pinned to it as `sensor:` items; each small.
+ */
+export const devicesRoomItems = (store: Reads, areaId: string): Item[] => [
+  ...[
+    ...roomCovers(store, areaId),
+    ...roomSwitches(store, areaId),
+    ...roomFans(store, areaId),
+    ...roomVacuums(store, areaId),
+    ...roomHumidifiers(store, areaId),
+    ...roomWaterHeaters(store, areaId),
+    ...roomValves(store, areaId),
+    ...roomTimers(store, areaId),
+  ].map(({id}) => ({key: `device:${id}`, size: 's' as const})),
+  ...pinsInArea(devicesPins(store), areaId).map(({id}) => ({key: `sensor:${id}`, size: 's' as const})),
+];
+
+/** The Devices page with nothing saved (spec 40, C12): every counted device as a `device:` item, by room (by name, the devices with no room last) and then by kind, as the pane lists them; each small. */
+export const devicesPageItems = (store: Reads & Pick<PanelStore, 't' | 'language'>): Item[] =>
+  overview(
+    devicesCounted(store),
+    id => store.names.name(id),
+    store.t('devices.noRoom'),
+    new Intl.Collator(store.language).compare,
+  ).flatMap(group => group.kinds.flatMap(({ids}) => ids.map(id => ({key: `device:${id}`, size: 's' as const}))));

@@ -75,7 +75,10 @@ export function leadWithRoom(groups: readonly LibraryGroup[], keys: readonly str
   const lead: LibraryGroup = {
     group: 'room',
     label,
-    entries: entries.sort((a, b) => order.get(a.key)! - order.get(b.key)!),
+    // the group is the room's, so an entry carries no room of its own: the sheet draws no heading for each room in it
+    entries: entries
+      .sort((a, b) => order.get(a.key)! - order.get(b.key)!)
+      .map(entry => ({key: entry.key, name: entry.name, detail: entry.detail, onPage: entry.onPage})),
   };
   const rest = groups
     .map(g => ({...g, entries: g.entries.filter(entry => !wanted.has(entry.key))}))

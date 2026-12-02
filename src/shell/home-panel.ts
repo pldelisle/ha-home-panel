@@ -87,6 +87,7 @@ import '../ui/device-tile.ts'; // defines <hp-device-tile>: no pane draws it unt
 import '../ui/pane-header.ts'; // defines <hp-pane-header>
 import './room-pane.ts'; // defines <hp-room-pane>
 import './room-page.ts'; // defines <hp-room-page>, the room view's page grid (spec 40, C12)
+import './subject-page.ts'; // defines <hp-subject-page>, the page grid of a subject arranged under its own header (the Devices pane)
 import {parseView, roomColor, roomList, roomTab, visibleView, type Room} from './rooms.ts';
 import {SheetMediator} from './sheet-host.ts';
 import {LIBRARY_SHEET, MORE_SHEET, ROOMS_SHEET} from './sheets.ts';
@@ -427,13 +428,20 @@ export class HomePanel extends LitElement {
     return feature?.dashboard ? feature : undefined;
   }
 
-  /** The page is Home, Lights, a dashboard pane or a room view, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
+  /** The subject whose pane is arranged under its own header (spec 40, C12: the Devices pane), when it is the section shown. */
+  private get arranged(): FeatureDescriptor | undefined {
+    const feature = FEATURES.find(f => f.key === this.section);
+    return feature?.arranged ? feature : undefined;
+  }
+
+  /** The page is Home, Lights, a dashboard pane, a room view or an arranged subject's pane, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
   private get arrangeable(): boolean {
     return (
       this.answered &&
       this.store.isAdmin &&
       (this.room !== null ||
-        (this.section !== null && (ARRANGEABLE.includes(this.section) || this.dashboard !== undefined)))
+        (this.section !== null &&
+          (ARRANGEABLE.includes(this.section) || this.dashboard !== undefined || this.arranged !== undefined)))
     );
   }
 
@@ -698,7 +706,9 @@ export class HomePanel extends LitElement {
     if (room !== null) return this.rooms.find(r => r.areaId === room)?.name ?? room;
     const key = this.editedView;
     const title: MessageKey =
-      key === 'lights' ? 'lights.title' : (FEATURES.find(f => f.key === key && f.dashboard)?.title ?? 'home.title');
+      key === 'lights'
+        ? 'lights.title'
+        : (FEATURES.find(f => f.key === key && (f.dashboard || f.arranged))?.title ?? 'home.title');
     return t(title);
   }
 
@@ -708,9 +718,16 @@ export class HomePanel extends LitElement {
     if (!key) return null;
     const room = this.editedRoom !== null;
     const dashboard = !room && FEATURES.some(f => f.key === key && f.dashboard);
-    if (!room && !dashboard && !ARRANGEABLE.includes(key)) return null;
+    const subject = !room && FEATURES.some(f => f.key === key && f.arranged);
+    if (!room && !dashboard && !subject && !ARRANGEABLE.includes(key)) return null;
     const pane = this.renderRoot.querySelector<HTMLElement & Partial<ArrangedPage>>(
-      room ? '#pane-room hp-room-page' : dashboard ? `#pane-${key} > hp-dashboard-pane` : `hp-${key}-pane`,
+      room
+        ? '#pane-room hp-room-page'
+        : subject
+          ? `#pane-${key} hp-subject-page`
+          : dashboard
+            ? `#pane-${key} > hp-dashboard-pane`
+            : `hp-${key}-pane`,
     );
     return pane && typeof pane.restore === 'function' && typeof pane.resetPage === 'function'
       ? (pane as ArrangedPage)
@@ -1430,7 +1447,7 @@ export class HomePanel extends LitElement {
                 ?hidden=${this.section !== f.key && !this.sheetBehind(f)}
                 ${ref(el => this.scopeStatistics(f.key, el))}
               >
-                ${f.dashboard ? this.renderDashboard(f) : f.pane({...this.env, editing: this.editing && this.section === f.key})}
+                ${f.dashboard ? this.renderDashboard(f) : f.pane({...this.env, editing: this.editing && this.section === f.key}, f.arranged ? this.renderSubjectPage(f) : undefined)}
               </section>`,
           )}${this.renderRoom()}
         </div>
@@ -1461,6 +1478,17 @@ export class HomePanel extends LitElement {
         .arrange=${this.arrangeable && !this.editing}
       ></hp-header>`;
     return folded ? html`${part('chips')}${part('end')}${part('popups')}` : part();
+  }
+
+  // The page grid of a subject arranged under its own header (the Devices pane): the pane slots it under its header.
+  private renderSubjectPage(f: FeatureDescriptor): TemplateResult {
+    return html`<hp-subject-page
+      slot="grid"
+      .feature=${f}
+      .env=${this.env}
+      .active=${this.section === f.key}
+      .editing=${this.editing && this.section === f.key}
+    ></hp-subject-page>`;
   }
 
   // A subject drawn as a dashboard: its pane is the bar over the page grid, the header folded into the bar of the one that is on screen.

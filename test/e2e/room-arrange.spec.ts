@@ -1,8 +1,8 @@
 // A room view is arranged like Home (spec 40, ticket C12): with nothing saved it draws as ADR 0039 has it, one section for each subject under its heading; an admin edits it (the Settings popup's "Edit this page", or a hold),
 // moves its items, and a saved layout (`layouts["room:<area_id>"]`) draws one grid with no headings, in the saved order and sizes; Reset this page brings the headings back; the room's header is no item; the library lists the
-// room's own items first under its name. A subject that has no item kinds yet is one block of the room (`card:part.<subject>`, a full row). Driven as a person drives it; what is read back is the page and the system data the harness logs.
+// room's own items first under its name. Lights and Devices list their tiles as items (`light:<key>`, `device:<entity_id>`); a subject that lists none is one block of the room (`card:part.<subject>`, a full row). Driven as a person drives it; what is read back is the page and the system data the harness logs.
 import {test, expect, type House} from './fixtures';
-import {AFTERNOON, FULL_CFG} from './houses';
+import {AFTERNOON, FULL_CFG, LINK_CFG} from './houses';
 import {openRoom} from './rooms-nav';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
@@ -10,8 +10,8 @@ test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 /** the layout class of the project's screen: what the panel saves under */
 const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
 
-// the Office has a light, a thermostat, a purifier, a vacuum and a motion sensor: one block each, in the registry's order
-const OFFICE = ['card:part.lights', 'card:part.climate', 'card:part.air', 'card:part.devices', 'card:part.cams'];
+// the Office has a light, a thermostat, a purifier, a vacuum and a motion sensor, in the registry's order: the light and the vacuum are items of their own (`light:`, `device:`), the others one block each
+const OFFICE = ['light:office', 'card:part.climate', 'card:part.air', 'device:vacuum.office_vacuum', 'card:part.cams'];
 
 const room = (house: House) => house.root().locator('#pane-room');
 const page = (house: House) => house.root().locator('hp-room-page');
@@ -56,11 +56,17 @@ test.describe('with nothing saved', () => {
   }) => {
     await enter(house);
     expect(await keys(house)).toEqual(OFFICE);
-    expect((await items(house)).every(i => i.size === 'row')).toBe(true);
+    expect(await items(house)).toEqual([
+      {key: 'light:office', size: 's'},
+      {key: 'card:part.climate', size: 'row'},
+      {key: 'card:part.air', size: 'row'},
+      {key: 'device:vacuum.office_vacuum', size: 's'},
+      {key: 'card:part.cams', size: 'row'},
+    ]);
     await expect(subjects(house)).toHaveCount(0);
     // the header is not an item: it has no key, no control and does not wobble
     await expect(room(house).locator('hp-pane-header h2')).toHaveText('Office');
-    await expect(controls(house, 'card:part.lights')).toHaveCount(1);
+    await expect(controls(house, 'light:office')).toHaveCount(1);
     await expect(live(house)).toHaveText('Edit mode');
     // each item is named for its subject, and takes no taps of its own
     await expect(room(house).locator('#hroom > [data-key="card:part.climate"]')).toHaveAttribute(
@@ -90,15 +96,21 @@ test.describe('arranging a room', () => {
     house,
   }) => {
     await enter(house);
-    await controls(house, 'card:part.lights').locator('.menu-btn').click();
-    await controls(house, 'card:part.lights').getByRole('menuitem', {name: 'Move later'}).click();
-    const order = ['card:part.climate', 'card:part.lights', 'card:part.air', 'card:part.devices', 'card:part.cams'];
+    await controls(house, 'light:office').locator('.menu-btn').click();
+    await controls(house, 'light:office').getByRole('menuitem', {name: 'Move later'}).click();
+    const order = [
+      'card:part.climate',
+      'light:office',
+      'card:part.air',
+      'device:vacuum.office_vacuum',
+      'card:part.cams',
+    ];
     await expect.poll(() => keys(house)).toEqual(order);
     await expect.poll(() => savedRoom(house)?.items.map(i => i.key)).toEqual(order);
-    expect(savedRoom(house)!.items.every(i => i.size === 'row')).toBe(true);
+    expect(savedRoom(house)!.items.map(i => i.size)).toEqual(['row', 's', 'row', 's', 'row']);
     // the first change writes the layout of this room and nothing else
     expect(Object.keys((saves(house).at(-1)!.value as object) ?? {})).toEqual(['layouts']);
-    await expect(live(house)).toHaveText('Lights, position 2 of 5');
+    await expect(live(house)).toHaveText('Office lights, position 2 of 5');
 
     await bar(house).getByRole('button', {name: 'Done'}).click();
     await expect(subjects(house)).toHaveCount(0);
@@ -119,7 +131,7 @@ test.describe('arranging a room', () => {
     await house.page.keyboard.press('ArrowUp');
     await expect
       .poll(() => keys(house))
-      .toEqual(['card:part.lights', 'card:part.air', 'card:part.climate', ...OFFICE.slice(3)]);
+      .toEqual(['light:office', 'card:part.air', 'card:part.climate', ...OFFICE.slice(3)]);
     await expect(controls(house, 'card:part.air').locator('.handle')).toHaveCount(0);
   });
 
@@ -168,10 +180,12 @@ test.describe('the library of a room', () => {
     expect(heads[0]).toBe('Office');
     expect(heads.slice(1)).toContain('Cards');
     const first = sheet(house).locator('.group').first();
-    await expect(first.locator('.arow')).toHaveCount(OFFICE.length);
+    // the room's items, and whatever else the house keeps in the room, with no heading of a room inside the room's group
+    for (const key of OFFICE) await expect(first.locator(`.arow[data-key="${key}"]`)).toHaveCount(1);
+    await expect(first.locator('.roomhead')).toHaveCount(0);
     // the block that was taken off is offered, the others show a check mark
     await expect(first.locator('.arow[data-key="card:part.air"]')).toBeVisible();
-    await expect(first.locator('.arow[data-key="card:part.lights"]')).toContainText('Lights');
+    await expect(first.locator('.arow[data-key="light:office"]')).toContainText('Office lights');
     await first.locator('.arow[data-key="card:part.air"]').click();
     await expect.poll(() => savedRoom(house)?.items.at(-1)).toEqual({key: 'card:part.air', size: 'row'});
     // each key is in one group only: the blocks are not in Cards as well
@@ -183,7 +197,7 @@ test.describe('after a reload with a layout saved for the room', () => {
   const layout = (size: string) => ({
     items: [
       {key: 'card:part.cams', size},
-      {key: 'card:part.lights', size},
+      {key: 'light:office', size},
     ],
     hidden: ['card:part.air'],
   });
@@ -194,14 +208,14 @@ test.describe('after a reload with a layout saved for the room', () => {
     await openRoom(house, 'office');
     await expect
       .poll(() => keys(house))
-      .toEqual(['card:part.cams', 'card:part.lights', 'card:part.climate', 'card:part.devices']);
+      .toEqual(['card:part.cams', 'light:office', 'card:part.climate', 'device:vacuum.office_vacuum']);
     await expect(subjects(house)).toHaveCount(0);
     await expect(room(house).locator('hp-pane-header h2')).toHaveText('Office');
     // the sections' tiles are drawn in the grid
     await expect(room(house).locator('hp-light-tile .name')).toHaveText(['Office']);
     // not edited, so no controls
     await expect(bar(house)).toBeHidden();
-    await expect(controls(house, 'card:part.lights')).toHaveCount(0);
+    await expect(controls(house, 'light:office')).toHaveCount(0);
   });
 
   test('another room is not touched by it', async ({house}) => {
@@ -241,5 +255,39 @@ test.describe('in French', () => {
     await house.root().locator('hp-dialog').getByRole('button', {name: 'Annuler'}).click();
     await house.root().getByRole('button', {name: 'Ajouter'}).click();
     expect((await sheet(house).locator('.grouphead').allTextContents())[0]).toBe(name);
+  });
+});
+
+test.describe('the lamp used most comes first in its room', () => {
+  // the kitchen's lights are two tiles, the island and the sink: each is an item of the room
+  test.use({houseOpts: {cfg: LINK_CFG, time: AFTERNOON}});
+
+  test('Move earlier on the sink puts it before the island, in the saved layout and on the page after Done', async ({
+    house,
+  }) => {
+    await enter(house, 'kitchen');
+    const lights = (await keys(house)).filter(key => key.startsWith('light:'));
+    expect(lights).toEqual(['light:light.kitchen_island', 'light:light.kitchen_sink']);
+    await controls(house, 'light:light.kitchen_sink').locator('.menu-btn').click();
+    await controls(house, 'light:light.kitchen_sink').getByRole('menuitem', {name: 'Move earlier'}).click();
+    await expect
+      .poll(() => keys(house).then(all => all.filter(key => key.startsWith('light:'))))
+      .toEqual(['light:light.kitchen_sink', 'light:light.kitchen_island']);
+    await expect
+      .poll(() =>
+        savedRoom(house, 'kitchen')
+          ?.items.map(i => i.key)
+          .slice(0, 2),
+      )
+      .toEqual(['light:light.kitchen_sink', 'light:light.kitchen_island']);
+    await bar(house).getByRole('button', {name: 'Done'}).click();
+    await expect(subjects(house)).toHaveCount(0);
+    await expect(room(house).locator('#hroom > [data-key^="light:"]').first()).toHaveAttribute(
+      'data-key',
+      'light:light.kitchen_sink',
+    );
+    // the bulb of an item still switches its lights, as the Lights tab's does
+    await room(house).locator('#hroom > [data-key="light:light.kitchen_sink"] button.lbulb').click();
+    await expect.poll(() => house.calls.some(c => /^light\.turn_(on|off) .*kitchen_sink/.test(c))).toBe(true);
   });
 });

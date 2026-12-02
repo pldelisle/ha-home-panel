@@ -18,7 +18,7 @@ import {
   WATER_HEATER_SHEET,
 } from './sheets.ts';
 import {deviceKind} from './device-kind.ts';
-import {devicesAreas, devicesHomeless} from './inputs.ts';
+import {devicesAreas, devicesHomeless, devicesPageItems, devicesRoomItems} from './inputs.ts';
 import {sensorKind} from './sensor-kind.ts';
 import './devices-pane.ts'; // defines <hp-devices-pane>
 import './devices-home.ts'; // defines <hp-devices-home>, which Home's pane places
@@ -48,7 +48,9 @@ export const devicesFeature: FeatureDescriptor = {
     CALENDAR_SHEET,
     BATTERY_SHEET,
   ],
-  pane: env =>
+  // the pane is arranged under its header (spec 40, C12): every counted device by room and kind until an admin saves a layout under `layouts.devices`
+  arranged: {defaults: ({store}) => devicesPageItems(store)},
+  pane: (env, page) =>
     html`<hp-devices-pane
       .coverId=${env.sheetOpen(COVER_SHEET) ? entityIdOf(env.sheetDetail(COVER_SHEET)) : undefined}
       .fanId=${env.sheetOpen(FAN_SHEET) ? entityIdOf(env.sheetDetail(FAN_SHEET)) : undefined}
@@ -60,12 +62,15 @@ export const devicesFeature: FeatureDescriptor = {
       .timerId=${env.sheetOpen(TIMER_SHEET) ? entityIdOf(env.sheetDetail(TIMER_SHEET)) : undefined}
       .todoId=${env.sheetOpen(TODO_SHEET) ? entityIdOf(env.sheetDetail(TODO_SHEET)) : undefined}
       .batteries=${env.sheetOpen(BATTERY_SHEET)}
-    ></hp-devices-pane>`,
+      >${page}</hp-devices-pane
+    >`,
   // the items of the arrangeable pages (spec 40): any counted device as its kind's tile, and any sensor as a figure
   items: [deviceKind, sensorKind],
   room: {
     shown: () => true,
     areas: ({store}) => devicesAreas(store),
+    // a device of the room, or a sensor pinned to it, is an item of the room's page (spec 40, C12)
+    items: ({store}, areaId) => devicesRoomItems(store, areaId),
     part: (_env, areaId) => html`<hp-devices-room .areaId=${areaId}></hp-devices-room>`,
   },
 };

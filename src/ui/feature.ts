@@ -139,6 +139,15 @@ export interface Dashboard {
   defaultLayout(cls: LayoutClass): LayoutItem[];
 }
 
+/**
+ * A subject whose pane is arranged under its own header (spec 40, C12): the pane keeps its header and draws its sections as it always did until an admin arranges it; edit mode then draws the page grid of its items, which the shell hands
+ * the pane as the `page` argument of `pane` (a feature never imports the shell, ADR 0017), and the layout is saved under the subject's key.
+ */
+export interface Arranged {
+  /** The items the page shows with nothing saved, in order, for a class: the keys of this feature's `items` (or the shell's). An item the house does not have is left out by the kind's `known`. */
+  defaults(env: FeatureEnv, cls: LayoutClass): readonly LayoutItem[];
+}
+
 export interface FeatureDescriptor {
   key: FeatureKey;
   /** The rail label, the pane heading and the More list. */
@@ -173,6 +182,8 @@ export interface FeatureDescriptor {
   items?: readonly ItemKind[];
   /** The pane as a dashboard (spec 44): when present the shell draws the bar and the page grid, and `pane` is not drawn; absent means the pane is drawn as it is, until its ticket. */
   dashboard?: Dashboard;
-  /** The pane's content: a feature's element. */
-  pane: (env: FeatureEnv) => TemplateResult;
+  /** The pane arranged under its own header (spec 40, C12); absent means the pane is not arranged here. */
+  arranged?: Arranged;
+  /** The pane's content: a feature's element. An `arranged` subject is also given the shell's page, which its element slots as `grid`. */
+  pane: (env: FeatureEnv, page?: TemplateResult) => TemplateResult;
 }
