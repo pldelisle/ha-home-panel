@@ -1,5 +1,6 @@
 // <hp-car-actions>: the Car tab's actions row (docs/apple-hig-audit-car-2026-11-17.md, findings 4 and 7): Unlock or Lock, Start… or Stop engine, and Pause or Resume charging, each with
 // how things stand under its name; unlocking and starting ask first in a dialog (HIG, Alerts), and the start's dialog holds the heaters the car runs with it as switches.
+// Each action is the kit's `.btn-clear.key` (button.css, spec 43, Controls 10), its icon and second line inside it; the row's own rules only lay the icon and the two lines out.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `carActions`, the model's pure view; a tap holds the value it asks for in the panel's overlay and runs a `Command` through the kit's
 // `CommandRunner` (ADR 0023). The two confirmations are the kit's `<hp-dialog>` (ADR 0036), opened by `asking`: the browser gives them the top layer, the focus and Escape; a tap on the backdrop cancels.
 // Must not: read an entity or the clock (the inputs and the model did), build a command by hand (commands.ts does), word a string, or send a start or an unlock before its dialog's button.
@@ -17,7 +18,7 @@ import {OptimisticController} from '../../ui/controllers/optimistic.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {ico, type IconName} from '../../ui/icons.ts';
 import type {Overlay} from '../../ui/overlay-store.ts';
-import {common} from '../../ui/styles/index.ts';
+import {button, common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import type {SwitchChangeDetail} from '../../ui/switch.ts';
 import '../../ui/dialog.ts'; // defines <hp-dialog>
@@ -30,7 +31,7 @@ export class CarActions extends LitElement {
   /** The question on screen, if any: the dialog that is open. The state is here, so a question the model stops asking (the car got unlocked elsewhere) is closed. */
   declare private asking: 'unlock' | 'start' | null;
 
-  static override styles = [common, unsafeCSS(forShadow(dialogCss)), unsafeCSS(forShadow(ownCss))];
+  static override styles = [common, button, unsafeCSS(forShadow(dialogCss)), unsafeCSS(forShadow(ownCss))];
 
   // the catalog and the formatters; no entity, so no state change reaches the row but through the pane's `inputs`
   private readonly storeController = new StoreController(this, {ids: () => []});
@@ -157,7 +158,7 @@ export class CarActions extends LitElement {
 
   // one action: its name and, under it, how things stand (the horn has no state to say)
   private renderAction(icon: IconName, {label, line = ''}: {label: string; line?: string}, act: () => void) {
-    return html`<button type="button" class="act" @click=${act}>
+    return html`<button type="button" class="act btn-clear key" @click=${act}>
       ${ico(icon, 20)}<span class="tx">${label}${line ? html`<small>${line}</small>` : nothing}</span>
     </button>`;
   }

@@ -3,7 +3,7 @@
  * the volume (<hp-volume-control>, which draws its own slider) under them, on a tablet and in a phone's sheet alike (#376 review: beside the name, the volume left the room
  * a few letters wide and "Living room" wrapped and was clipped), as the legacy `.app.cp .pod` rules had it for the phone.
  * The play button, `.play`, began as
- * the legacy `.pp`, which #218 deleted.
+ * the legacy `.pp`, which #218 deleted; it is the kit's `.btn-tint.round` now (button.css, round-button.css), so only its size is written here.
  */
 /* no box of its own: the pod is the item of the pane's list */
 :host {
@@ -69,22 +69,7 @@
   order: 1;
   width: 60px;
   height: 60px;
-  border-radius: var(--shape-sheet);
-  border: 0;
-  background: var(--card);
-  display: grid;
-  place-items: center;
-  color: var(--fg);
-  cursor: pointer;
   flex: none;
-}
-.player .play.on {
-  background: var(--c-home);
-  color: #fff;
-}
-.player .play:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 /* speakers in a phone's sheet: a size down */
 .app.cp .player {
@@ -107,7 +92,6 @@
   background: var(--g-tile);
   box-shadow: var(--g-edge-s);
 }
-.app.gl .player .play,
 .app.gl .player .pic {
   background: var(--g-sel);
   border-color: transparent;
@@ -115,24 +99,21 @@
 .app.gl .player.on {
   background: color-mix(in srgb, var(--c-home) 14%, var(--g-tile));
 }
-.app.gl .player .play.on {
-  background: var(--c-home);
-}
 @media (prefers-reduced-transparency: reduce) {
   .app.gl .player {
     background: var(--card2);
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .play {
-    transition:
-      transform var(--motion-press-ms) var(--motion-standard),
-      border-radius var(--motion-press-ms) var(--motion-standard),
-      background-color var(--motion-fade-ms) var(--motion-fade),
-      box-shadow var(--motion-fade-ms) var(--motion-fade),
-      color var(--motion-fade-ms) var(--motion-fade);
-  }
+/* Material keeps the play button it had: a rounded square, `--card` and `--c-home` while the speaker plays (the kit's tinted button is Material's tonal one) */
+:host([design='material']) .player .play {
+  border-radius: var(--shape-sheet);
+  padding: 0;
+  min-height: 0;
+  background: var(--card);
+  color: var(--fg);
+  box-shadow: none;
 }
-.play:active {
-  transform: scale(var(--press-scale));
+:host([design='material']) .player .play.on {
+  background: var(--c-home);
+  color: #fff;
 }
