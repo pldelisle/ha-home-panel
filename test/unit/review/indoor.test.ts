@@ -204,7 +204,7 @@ test('a flat month: the bars at their full height; nothing read: no figures; a r
   const flat = reviewIndoor(SOURCES.slice(1, 2), REPLY, WINDOW, fmtOf('en'));
   expect(roomRows(flat, EN)[0]?.bars).toEqual([0.15, 0.15, null]);
   expect(indoorFigures(MONTH, reviewIndoor(SOURCES.slice(2), REPLY, WINDOW, fmtOf('en')), EN)).toEqual([]);
-  const three = reviewIndoor([SOURCES[1]!, SOURCES[0]!, {...SOURCES[1]!, key: 'den'}], REPLY, WINDOW, fmtOf('en'));
+  const three = reviewIndoor([SOURCES[1], SOURCES[0], {...SOURCES[1], key: 'den'}], REPLY, WINDOW, fmtOf('en'));
   expect(roomRows(three, EN, 'humidity').map(r => r.key)).toEqual(['office', 'hall', 'den']);
   expect(roomRows(three, EN, 'humidity', false).map(r => r.key)).toEqual(['office', 'hall', 'den']);
 });
