@@ -148,7 +148,7 @@ test.describe('on a phone', () => {
   test('the Car tile opens the car sheet, and the tab stays Home', async ({house}) => {
     await house.tab('home');
     await tile(house, 'car').click();
-    await expect(house.root().locator('hp-car-pane hp-sheet hp-car-detail')).toBeVisible();
+    await expect(house.root().locator('hp-car-pane hp-sheet.detail hp-car-summary')).toBeVisible();
     await expect(house.root().locator('#pane-home')).toBeVisible();
   });
 

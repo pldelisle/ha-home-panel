@@ -149,8 +149,8 @@ describe('the test house, in English', () => {
       soc: {fill: 64, limit: 90, label: 'Battery 64 percent, charge limit 90 percent'},
       charging: true,
       facts: [
-        {text: 'Charging', tone: 'ok'},
-        {text: 'Locked', tone: 'plain'},
+        {id: 'plug', text: 'Charging', tone: 'ok'},
+        {id: 'lock', text: 'Locked', tone: 'plain'},
       ],
     });
     expect(vm.detail?.summary.soc.scale).toEqual({start: '0%', limit: 'Limit 90% · set in FordPass', end: '100%'});
@@ -264,13 +264,13 @@ describe('a car with every sensor', () => {
       scale: {start: '0%', limit: 'Limit 90% · set in FordPass', end: '100%'},
     });
     expect(detail.summary.facts).toEqual([
-      {text: 'Charging · 7.2\u00a0kW', tone: 'ok'},
-      {text: 'Doors closed', tone: 'plain'},
-      {text: 'Windows closed', tone: 'plain'},
-      {text: 'Hood and tailgate closed', tone: 'plain'},
-      {text: 'Locked', tone: 'plain'},
-      {text: 'Alarm off', tone: 'plain'},
-      {text: 'In park', tone: 'plain'},
+      {id: 'plug', text: 'Charging · 7.2\u00a0kW', tone: 'ok'},
+      {id: 'doors', text: 'Doors closed', tone: 'plain'},
+      {id: 'windows', text: 'Windows closed', tone: 'plain'},
+      {id: 'hood', text: 'Hood and tailgate closed', tone: 'plain'},
+      {id: 'lock', text: 'Locked', tone: 'plain'},
+      {id: 'alarm', text: 'Alarm off', tone: 'plain'},
+      {id: 'gear', text: 'In park', tone: 'plain'},
     ]);
   });
 
@@ -611,8 +611,8 @@ describe('the other shapes of a car', () => {
       }),
     );
     expect(vm.summary.line).toBe('Away · 64% · 280 km · plugged in');
-    expect(vm.detail?.summary.facts[0]).toEqual({text: 'Plugged in', tone: 'plain'});
-    expect(vm.detail?.summary.facts).toContainEqual({text: 'Unlocked', tone: 'warn'});
+    expect(vm.detail?.summary.facts[0]).toEqual({id: 'plug', text: 'Plugged in', tone: 'plain'});
+    expect(vm.detail?.summary.facts).toContainEqual({id: 'lock', text: 'Unlocked', tone: 'warn'});
     // the card takes the charging wash only while the car charges: plugged in is not charging
     expect(vm.detail?.summary.charging).toBe(false);
   });
@@ -634,7 +634,7 @@ describe('the other shapes of a car', () => {
       soc: {fill: 12, limit: null, label: 'Battery 12 percent'},
     });
     expect(vm.detail?.summary.soc.scale.limit).toBe('');
-    expect(vm.detail?.summary.facts[0]).toEqual({text: 'Unplugged', tone: 'plain'});
+    expect(vm.detail?.summary.facts[0]).toEqual({id: 'plug', text: 'Unplugged', tone: 'plain'});
     expect(vm.detail?.summary.charging).toBe(false);
     expect(vm.summary.line).toBe('Work · 12% · unplugged');
     expect(vm.detail?.status.rows.map(row => row.label)).not.toContain('Full range');
@@ -672,7 +672,7 @@ describe('the other shapes of a car', () => {
     const detail = vm.detail!;
     expect(vm.summary.line).toBe('64% · plugged in');
     expect(detail.sub).toBe('');
-    expect(detail.summary.facts).toEqual([{text: 'Plugged in', tone: 'plain'}]);
+    expect(detail.summary.facts).toEqual([{id: 'plug', text: 'Plugged in', tone: 'plain'}]);
     expect(detail.status.tires.map(tire => [tire.psi, tire.state])).toEqual([
       ['No reading', null],
       ['No reading', null],
@@ -695,12 +695,12 @@ describe('the other shapes of a car', () => {
       }),
     );
     expect(vm.detail?.summary.facts.slice(1)).toEqual([
-      {text: 'A door is open', tone: 'warn'},
-      {text: 'A window is open', tone: 'warn'},
-      {text: 'Hood or tailgate open', tone: 'warn'},
-      {text: 'Unlocked', tone: 'warn'},
-      {text: 'Alarm armed', tone: 'plain'},
-      {text: 'Gear drive', tone: 'plain'},
+      {id: 'doors', text: 'A door is open', tone: 'warn'},
+      {id: 'windows', text: 'A window is open', tone: 'warn'},
+      {id: 'hood', text: 'Hood or tailgate open', tone: 'warn'},
+      {id: 'lock', text: 'Unlocked', tone: 'warn'},
+      {id: 'alarm', text: 'Alarm armed', tone: 'plain'},
+      {id: 'gear', text: 'Gear drive', tone: 'plain'},
     ]);
     const other = modelOf(carHouse({'sensor.alarm': car('sensor', 'alarm', 'ARMING')}), null, {language: 'fr'});
     expect(other.detail?.summary.facts.find(fact => fact.text.startsWith('Alarme'))?.text).toBe('Alarme arming');
