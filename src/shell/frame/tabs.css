@@ -132,10 +132,6 @@
 .pane .ph .close {
   display: none;
 }
-.pane-media > hp-pane-header {
-  grid-column: 1/-1;
-  margin-bottom: 2px;
-}
 .pane > .panel {
   min-width: 0;
 }
@@ -230,13 +226,6 @@
   display: grid;
   gap: 16px;
 }
-/* Media pane: TV left, speakers right */
-.pane-media {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
 .pane-cams {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
@@ -244,7 +233,6 @@
   align-items: start;
 }
 @media (max-width: 1000px) {
-  .pane-media,
   .pane-cams,
   .hbot {
     grid-template-columns: 1fr;

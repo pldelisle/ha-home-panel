@@ -33,9 +33,12 @@ const VOLUME_DEBOUNCE_MS = 450;
 export class MediaTile extends LitElement {
   static override properties = {
     tile: {attribute: false},
+    fill: {type: Boolean, reflect: true},
   };
   /** The player as the pane's model says it, held values included. */
   declare tile: MediaTileView | undefined;
+  /** The tile is an item of a dashboard's grid (spec 44): it fills its cell, whatever the cell's shape, where in a list or a room it is a square of its own. */
+  declare fill: boolean;
 
   // The element's own rules, its `:host`, the tile's place and its play button, are in media-tile.element.css.
   static override styles = [common, button, unsafeCSS(forShadow(toneCss)), unsafeCSS(forShadow(tileOwn))];
@@ -57,6 +60,7 @@ export class MediaTile extends LitElement {
 
   constructor() {
     super();
+    this.fill = false;
     // `glass` and `compact` come from the shell as host attributes the tile's rules test
     new AppearanceConsumer(this);
   }

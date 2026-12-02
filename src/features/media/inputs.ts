@@ -1,10 +1,12 @@
-// readMedia: the television and the speakers of the house, read into the inputs the model takes; `TV_SOURCES` and `findTv`.
+// readMedia: the television and the speakers of the house, read into the inputs the model takes; `TV_SOURCES`, `findTv` and `mediaOf`, which reads them from the store once for every item of the page.
 // Pattern: a composition of strategies (Gamma et al.): the television from the TV sources in list order, the speakers from
 // the generic rule, each speaker's state read beside it; the README of this folder names the order. The adapter lists sit
 // here and not in the providers so a provider never imports its siblings (the weather precedent).
-// Must not: know an integration (that is a source), format a string for the household, read the clock, or touch the DOM or `hass`.
+// Must not: know an integration (that is a source), format a string for the household, read the clock, or touch the DOM; only `mediaOf` reads the store's `hass`.
 import type {HassEntities, Registries} from '../../core/hass.ts';
 import type {Names} from '../../core/i18n/names.ts';
+import {registriesOf} from '../../core/registry.ts';
+import type {PanelStore} from '../../core/store.ts';
 import {isAvailable, numberAttributeOf, textAttributeOf} from '../../core/states.ts';
 import {samsungTvSource} from '../../providers/samsung-tv.ts';
 import {tvEntitySource} from '../../providers/tv-entity.ts';
@@ -72,4 +74,19 @@ export function readMedia(
       volume: numberAttributeOf(states, speaker.id, 'volume_level'),
     })),
   };
+}
+
+const memo = new WeakMap<object, {names: Names; inputs: MediaInputs}>();
+
+/**
+ * The house's Media inputs as the store has them now, or null before Home Assistant has answered: `readMedia` over the store's hass, kept for as long as the hass and the names are the same objects, so a page of
+ * a dozen items that each ask "does the house have this speaker" reads the house once for each change.
+ */
+export function mediaOf({hass, names}: Pick<PanelStore, 'hass' | 'names'>): MediaInputs | null {
+  if (!hass) return null;
+  const hit = memo.get(hass);
+  if (hit && hit.names === names) return hit.inputs;
+  const inputs = readMedia(hass.states, registriesOf(hass), names);
+  memo.set(hass, {names, inputs});
+  return inputs;
 }

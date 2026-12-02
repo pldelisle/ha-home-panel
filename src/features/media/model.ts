@@ -17,6 +17,8 @@ type Translate = Messages['t'];
 // `supported_features` is a bit field: Home Assistant's `MediaPlayerEntityFeature`, of which Media reads three bits
 const PAUSE = 1; // MediaPlayerEntityFeature.PAUSE = 1
 const VOLUME_SET = 4; // MediaPlayerEntityFeature.VOLUME_SET = 4
+const PREVIOUS_TRACK = 16; // MediaPlayerEntityFeature.PREVIOUS_TRACK = 16
+const NEXT_TRACK = 32; // MediaPlayerEntityFeature.NEXT_TRACK = 32
 const PLAY = 16384; // MediaPlayerEntityFeature.PLAY = 16384
 
 export interface MediaModelDeps {
@@ -93,6 +95,8 @@ export interface SpeakerView {
   /** Null when the player cannot set a volume or reports none: no stepper. */
   volume: VolumeView | null;
   playPause: {enabled: boolean; label: string; icon: 'play' | 'pause'};
+  /** The transport's skip keys, which the media card draws where it has room: each is there only when the player can skip that way and has something loaded. */
+  skip: {previous: boolean; next: boolean; previousLabel: string; nextLabel: string};
 }
 
 /**
@@ -245,6 +249,12 @@ function speakerView(speaker: SpeakerInputs, {t, overlay, names}: MediaModelDeps
       label: t(playing ? 'media.pause' : 'media.play'),
       icon: playing ? 'pause' : 'play',
     },
+    skip: {
+      previous: loaded && can(PREVIOUS_TRACK),
+      next: loaded && can(NEXT_TRACK),
+      previousLabel: t('media.previous'),
+      nextLabel: t('media.next'),
+    },
   };
 }
 
@@ -254,7 +264,7 @@ function speakerView(speaker: SpeakerInputs, {t, overlay, names}: MediaModelDeps
  * differently from the same count alone (the layer's rule for a text that is not the whole line).
  */
 /** How many speakers Home Assistant says are playing: the lines count these, not what a tap holds. */
-const playingCount = (speakers: readonly SpeakerInputs[]): number =>
+export const playingCount = (speakers: readonly SpeakerInputs[]): number =>
   speakers.filter(speaker => speaker.state === 'playing').length;
 
 /** "TV on" or "TV off", the part a line opens with when the house has a television. */
@@ -265,7 +275,7 @@ const tvWord = (tv: TvInputs, t: Translate): string =>
 const playingWord = (playing: number, afterTv: boolean, t: Translate): string =>
   t(afterTv ? 'media.summaryPlaying' : 'media.speakersPlaying', {count: playing});
 
-function summaryOf({tv, speakers}: MediaInputs, t: Translate): string {
+export function mediaSummary({tv, speakers}: MediaInputs, t: Translate): string {
   const playing = playingCount(speakers);
   const parts = [
     ...(tv ? [tvWord(tv, t)] : []),
@@ -354,7 +364,7 @@ export function mediaModel(inputs: MediaInputs, deps: MediaModelDeps): MediaView
   const speakers = inputs.speakers.map(speaker => speakerView(speaker, deps));
   const playing = playingCount(inputs.speakers);
   return {
-    summary: summaryOf(inputs, t),
+    summary: mediaSummary(inputs, t),
     tv,
     speakers,
     speakersLine: !speakers.length

@@ -1,5 +1,6 @@
-// The Media tab (spec 16): <hp-media-pane> on the tablet, its television box and speaker pods, what a tap sends and shows at once,
-// and what the pane costs; on the phone its tiles, what their controls send, and the sheet a tile opens; the Home tab's scenes row.
+// The Media dashboard (spec 44, Dashboards 8; spec 16 for the controls): a bar (`<hp-header-bar>`, the page's one h1) with its chips, then the page grid of `<hp-media-item>`s: a card for each speaker (`l` for the one that plays), the
+// television's card and the Scenes row. A tap on a speaker's or the television's tile or card opens its sheet, which `<hp-media-pane>` draws: the history first, then the controls (the box or the pod). What a control sends and shows at
+// once, and what the page costs, are tested here with them; the Home tab's scenes row is at the end.
 // Test titles that start with a number are the checks of docs/specs/01-playwright-test.md.
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, expectCall, phoneOnly, tabletOnly, type House} from './fixtures';
@@ -11,17 +12,43 @@ test.use({houseOpts: {cfg: FULL_CFG}});
 const TV = 'media_player.living_room_tv';
 const SPEAKER = 'media_player.living_room_speaker';
 const WAKE = 'button.wake_on_lan_living_room_tv';
+const SPEAKER_KEY = `speaker:${SPEAKER}`;
+const ORDER = [SPEAKER_KEY, 'media:tv', 'media:scenes'];
 
+// the page: the bar over the grid of items; the sheets are `<hp-media-pane>`'s, beside it
+const page = (house: House) => house.root().locator('#pane-media hp-dashboard-pane');
+const bar = (house: House) => page(house).locator('hp-header-bar');
 const pane = (house: House) => house.root().locator('#pane-media hp-media-pane');
-const pod = (house: House) => pane(house).locator('hp-speaker-pod');
-const power = (house: House) => pane(house).getByRole('button', {name: /^Turn the TV (on|off)$/});
-const slider = (house: House) => pod(house).getByRole('slider', {name: 'Living room volume'});
+const GRID = '#hdash-media';
+const itemKeys = (house: House) =>
+  house
+    .root()
+    .locator(`${GRID} > hp-media-item`)
+    .evaluateAll(els => els.map(el => el.getAttribute('data-key')));
+const itemOf = (house: House, key: string) => page(house).locator(`hp-media-item[data-key="${key}"]`);
+const sheet = (house: House) => pane(house).locator('hp-sheet');
+// the speaker's card on the page, and the television's: the controls on them are the page's, and the sheet's are the pane's
+const card = (house: House) => itemOf(house, SPEAKER_KEY).locator('hp-media-card');
+const tvCard = (house: House) => itemOf(house, 'media:tv');
+const power = (house: House) => tvCard(house).getByRole('button', {name: /^Turn the TV (on|off)$/});
+const slider = (house: House) => card(house).getByRole('slider', {name: 'Living room volume'});
 const calls = (house: House, prefix: string) => house.calls.filter(c => c.startsWith(prefix));
+// the Media page: a tablet's tab, or a phone's More list
+const goToMedia = async (house: House) => {
+  if (test.info().project.name === 'phone') {
+    await house.root().locator('#moretab').click();
+    await house.root().locator('#morelist hp-stat-tile[key="media"] button').click();
+  } else await house.tab('media');
+};
+const openMedia = async (house: House) => {
+  await goToMedia(house);
+  await expect(itemOf(house, SPEAKER_KEY)).toBeVisible();
+};
 
 test('7 the TV mute and power buttons send their services', async ({house}) => {
   tabletOnly();
-  await house.tab('media');
-  await house.root().locator('#pane-media').getByRole('button', {name: 'Mute', exact: true}).click();
+  await openMedia(house);
+  await tvCard(house).getByRole('button', {name: 'Mute', exact: true}).click();
   await power(house).click();
   await expectCall(house, /^media_player\.volume_mute /);
   await expectCall(house, /^media_player\.turn_off /);
@@ -30,14 +57,113 @@ test('7 the TV mute and power buttons send their services', async ({house}) => {
 test.describe('the tablet', () => {
   test.beforeEach(() => tabletOnly());
 
+  test('the bar, with its chips, and the items in the default order: the speaker that plays large, then the television and the scenes', async ({
+    house,
+  }) => {
+    await openMedia(house);
+    await expect(bar(house).getByRole('heading', {level: 1, name: 'Media'})).toBeVisible();
+    await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
+    await expect(bar(house).locator('.chip').filter({hasText: 'TV'})).toHaveText('TV on');
+    await expect(bar(house).locator('.chip').filter({hasText: 'playing'})).toHaveText('1 playing');
+    await expect(bar(house).locator('hp-range-tabs')).toHaveCount(0);
+    expect(await itemKeys(house)).toEqual(ORDER);
+    await expect(itemOf(house, SPEAKER_KEY)).toHaveAttribute('data-size', 'l');
+    await expect(itemOf(house, 'media:tv')).toHaveAttribute('data-size', 'w');
+    await expect(itemOf(house, 'media:scenes')).toHaveAttribute('data-size', 'row');
+    // the list of players and the box and pods in a column are the sheets' now
+    await expect(page(house).locator('hp-tv-box')).toHaveCount(1);
+    await expect(page(house).locator('hp-speaker-pod, hp-media-tile')).toHaveCount(0);
+    await expect(sheet(house)).toHaveCount(0);
+  });
+
+  test('the speaker card says the room, the track and who asked, and the television card its status', async ({
+    house,
+  }) => {
+    await openMedia(house);
+    await expect(card(house).locator('.room')).toHaveText('Living room');
+    await expect(card(house).locator('.title')).toHaveText('Test tone');
+    await expect(card(house).locator('.sub')).toContainText('Nobody');
+    await expect(card(house).locator('button.tap')).toHaveAccessibleName('Living room, Playing');
+    await expect(card(house).locator('button.tap')).toHaveAccessibleDescription('Opens the history');
+    await expect(tvCard(house).locator('button.tap')).toHaveAccessibleName(/^Samsung TV, /);
+  });
+
+  test('the bar says what is playing and follows the house: a speaker that pauses, a television that goes off', async ({
+    house,
+  }) => {
+    await openMedia(house);
+    await house.setState(SPEAKER, {state: 'paused'});
+    await expect(bar(house).locator('.chip').filter({hasText: 'playing'})).toHaveText('Nothing playing');
+    await house.setState(TV, {state: 'off'});
+    await expect(bar(house).locator('.chip').filter({hasText: 'TV'})).toHaveText('TV off');
+  });
+
+  // every tap on a speaker or the television opens a sheet that leads with history: its first block is a chart, then the controls
+  test('a tap on each kind of tile opens its sheet on a chart, and the controls follow', async ({house}) => {
+    await openMedia(house);
+    for (const [key, title, controls] of [
+      [SPEAKER_KEY, 'Living room', 'hp-speaker-pod'],
+      ['media:tv', 'Samsung TV', 'hp-tv-box'],
+    ] as const) {
+      await itemOf(house, key).locator('button.tap').click();
+      await expect(sheet(house)).toHaveAttribute('open', '');
+      await expect(sheet(house).locator('h3').first()).toHaveText(title);
+      const first = sheet(house).locator('.inner').first();
+      await expect(first.locator('hp-chart .apexcharts-canvas')).toBeVisible();
+      await expect(sheet(house).locator('.inner').nth(1).locator(controls)).toHaveCount(1);
+      await sheet(house).locator('.close').click();
+      await expect(sheet(house)).not.toHaveAttribute('open', '');
+      await expect(
+        sheet(house).locator('hp-chart, hp-speaker-pod, hp-tv-box'),
+        'a closed sheet holds nothing',
+      ).toHaveCount(0);
+    }
+  });
+
+  test('the sheet says for how long it played, and its Week tab asks for a week', async ({house}) => {
+    await openMedia(house);
+    await itemOf(house, SPEAKER_KEY).locator('button.tap').click();
+    await expect(sheet(house).locator('hp-range-tabs [role="tab"]')).toHaveText(['Day', 'Week', 'Month']);
+    await expect(sheet(house).locator('hp-range-tabs [aria-selected="true"]')).toHaveText('Day');
+    await expect(sheet(house).locator('.inner').first().locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await sheet(house).locator('hp-range-tabs [role="tab"]', {hasText: 'Week'}).click();
+    await expect(sheet(house).locator('hp-range-tabs [aria-selected="true"]')).toHaveText('Week');
+    await expect(sheet(house).locator('.inner').first().locator('hp-chart .apexcharts-canvas')).toBeVisible();
+  });
+
+  test("a quick action on a tile stays on the tile: the television's power and the speaker's play open no sheet", async ({
+    house,
+  }) => {
+    await openMedia(house);
+    await card(house).getByRole('button', {name: 'Pause', exact: true}).click();
+    await expectCall(house, /^media_player\.media_pause \{"entity_id":"media_player\.living_room_speaker"\}$/);
+    await tvCard(house).getByRole('button', {name: 'Mute', exact: true}).click();
+    await expectCall(house, /^media_player\.volume_mute /);
+    await expect(sheet(house)).toHaveCount(0);
+  });
+
+  test('has no serious or critical accessibility finding: the bar, the cards, and the sheet over them', async ({
+    house,
+  }) => {
+    await openMedia(house);
+    const serious = async () => {
+      const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+      return violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id);
+    };
+    expect(await serious()).toEqual([]);
+    await itemOf(house, SPEAKER_KEY).locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    expect(await serious()).toEqual([]);
+  });
+
   test("five quick taps on a speaker's + show each level at once and send one volume_set, at the last level", async ({
     house,
   }) => {
-    await house.tab('media');
-    const up = pod(house).getByRole('button', {name: 'Volume up'});
+    await openMedia(house);
+    const up = card(house).getByRole('button', {name: 'Volume up'});
     for (let i = 0; i < 5; i++) await up.click();
     await expect(slider(house)).toHaveAttribute('aria-valuenow', '60');
-    await expect(pod(house).locator('.vv')).toHaveText('60%');
+    await expect(card(house).locator('.vv')).toHaveText('60%');
     await expectCall(
       house,
       /^media_player\.volume_set \{"entity_id":"media_player\.living_room_speaker","volume_level":0\.6\}$/,
@@ -46,7 +172,7 @@ test.describe('the tablet', () => {
   });
 
   // the slider's own box: the rail the pointer is read along, where a knob's centre is for a level (the rail keeps 14 px free at each end)
-  const rail = async (house: House) => (await pod(house).locator('hp-slider .sl-rail').boundingBox())!;
+  const rail = async (house: House) => (await card(house).locator('hp-slider .sl-rail').boundingBox())!;
   const atLevel = async (house: House, percent: number) => {
     const box = await rail(house);
     return {x: box.x + 14 + (percent / 100) * (box.width - 28), y: box.y + box.height / 2};
@@ -68,28 +194,28 @@ test.describe('the tablet', () => {
   test("dragging a speaker's volume slider shows the level and sends one volume_set when the finger rests", async ({
     house,
   }) => {
-    await house.tab('media');
+    await openMedia(house);
     await expect(slider(house)).toHaveAttribute('aria-valuenow', '35');
     await dragTo(house, 35, 72);
     await expect(slider(house)).toHaveAttribute('aria-valuenow', '72');
     await expect(slider(house)).toHaveAttribute('aria-valuetext', '72%');
-    await expect(pod(house).locator('.vv')).toHaveText('72%');
+    await expect(card(house).locator('.vv')).toHaveText('72%');
     await expectCall(house, volumeCall('0\\.72'));
     expect(calls(house, 'media_player.volume_set'), 'one call for the drag').toHaveLength(1);
   });
 
   test('a press on the rail moves the knob there and sends that level once', async ({house}) => {
-    await house.tab('media');
+    await openMedia(house);
     const to = await atLevel(house, 80);
     await house.page.mouse.click(to.x, to.y);
     await expect(slider(house)).toHaveAttribute('aria-valuenow', '80');
-    await expect(pod(house).locator('.vv')).toHaveText('80%');
+    await expect(card(house).locator('.vv')).toHaveText('80%');
     await expectCall(house, volumeCall('0\\.8'));
     expect(calls(house, 'media_player.volume_set'), 'one call for the press').toHaveLength(1);
   });
 
   test('a press on the knob itself does not move it, and sends nothing', async ({house}) => {
-    await house.tab('media');
+    await openMedia(house);
     const knob = (await slider(house).boundingBox())!;
     // 8 px off the knob's centre, still on the knob
     await house.page.mouse.click(knob.x + knob.width / 2 + 8, knob.y + knob.height / 2);
@@ -101,7 +227,7 @@ test.describe('the tablet', () => {
   test("the keys set a speaker's volume: a step, ten steps and the ends, each shown at once and one volume_set after", async ({
     house,
   }) => {
-    await house.tab('media');
+    await openMedia(house);
     await slider(house).focus();
     await house.page.keyboard.press('ArrowRight');
     await house.page.keyboard.press('ArrowRight');
@@ -109,7 +235,7 @@ test.describe('the tablet', () => {
     await expect(slider(house)).toHaveAttribute('aria-valuenow', '36');
     await house.page.keyboard.press('PageUp');
     await expect(slider(house)).toHaveAttribute('aria-valuenow', '46');
-    await expect(pod(house).locator('.vv')).toHaveText('46%');
+    await expect(card(house).locator('.vv')).toHaveText('46%');
     await house.page.keyboard.press('End');
     await expect(slider(house)).toHaveAttribute('aria-valuenow', '100');
     await house.page.keyboard.press('Home');
@@ -122,7 +248,7 @@ test.describe('the tablet', () => {
   test('a drag from 0 to 35% asks for three haptic ticks, one for each ten it crosses, and none per pointer move', async ({
     house,
   }) => {
-    await house.tab('media');
+    await openMedia(house);
     await slider(house).focus();
     await house.page.keyboard.press('Home');
     await expect(slider(house)).toHaveAttribute('aria-valuenow', '0');
@@ -138,10 +264,10 @@ test.describe('the tablet', () => {
     expect(ticks, 'the tens 10, 20 and 30').toEqual(['selection', 'selection', 'selection']);
   });
 
-  test('the slider is a named slider with its ends and the level as text, and axe finds nothing serious in the pod', async ({
+  test('the slider is a named slider with its ends and the level as text, and axe finds nothing serious on the page', async ({
     house,
   }) => {
-    await house.tab('media');
+    await openMedia(house);
     await expect(slider(house)).toHaveAttribute('aria-valuemin', '0');
     await expect(slider(house)).toHaveAttribute('aria-valuemax', '100');
     await expect(slider(house)).toHaveAttribute('aria-valuetext', '35%');
@@ -155,8 +281,8 @@ test.describe('the tablet', () => {
   test('a range of two knobs names each one, and the keys keep the low knob a step below the high one', async ({
     house,
   }) => {
-    // the element the pod draws, on its own as a range, beside the panel
-    await house.tab('media');
+    // the element the card draws, on its own as a range, beside the panel
+    await openMedia(house);
     await house.page.evaluate(() => {
       const range = document.createElement('hp-slider') as HTMLElement & Record<string, unknown>;
       range.value = [20, 60];
@@ -182,23 +308,23 @@ test.describe('the tablet', () => {
   }) => {
     const cdp = await house.page.context().newCDPSession(house.page);
     await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
-    await house.tab('media');
-    const fill = pod(house).locator('hp-slider .sl-fill');
+    await openMedia(house);
+    const fill = card(house).locator('hp-slider .sl-fill');
     await expect(fill).toHaveCSS('background-image', 'none');
     await expect(fill).toHaveCSS('background-color', /^rgb\(\d+, \d+, \d+\)$/);
     await cdp.detach();
   });
 
   test('the slider has the − and + buttons at its ends, and the TV card has no grey placeholder', async ({house}) => {
-    await house.tab('media');
-    const box = house.root().locator('#pane-media hp-tv-box');
+    await openMedia(house);
+    const box = tvCard(house).locator('hp-tv-box');
     await expect(box.getByText('Now on Netflix', {exact: true})).toBeVisible();
     await expect(box.locator('.tvscreen')).toHaveCount(0);
     await expect(power(house)).toHaveAttribute('aria-pressed', 'true');
     // the test house's TV says only `on`, so its play button claims neither Play nor Pause; the card no longer explains a slider it does not have
     await expect(box.getByRole('button', {name: 'Play or pause', exact: true})).toBeVisible();
-    await expect(pane(house).getByText(/no slider/)).toHaveCount(0);
-    await pod(house).getByRole('button', {name: 'Volume down'}).click();
+    await expect(page(house).getByText(/no slider/)).toHaveCount(0);
+    await card(house).getByRole('button', {name: 'Volume down'}).click();
     await expect(slider(house)).toHaveAttribute('aria-valuenow', '30');
   });
 
@@ -206,19 +332,19 @@ test.describe('the tablet', () => {
   test('the keys are clear glass keys, the power and play tinted round buttons, and the − and + clear round ones, each keeping its name', async ({
     house,
   }) => {
-    await house.tab('media');
-    const box = house.root().locator('#pane-media hp-tv-box');
+    await openMedia(house);
+    const box = tvCard(house).locator('hp-tv-box');
     const keys = box.locator('.tvkeys button');
     await expect(keys).toHaveCount(4);
     for (const key of await keys.all()) await expect(key).toHaveClass(/\bbtn-clear\b.*\bkey\b|\bkey\b.*\bbtn-clear\b/);
     await expect(box.getByRole('button', {name: 'Mute', exact: true})).toBeVisible();
     await expect(power(house)).toHaveClass(/\bbtn-tint\b/);
     await expect(power(house)).toHaveClass(/\bround\b/);
-    const play = pod(house).getByRole('button', {name: 'Pause', exact: true});
+    const play = card(house).getByRole('button', {name: 'Pause', exact: true});
     await expect(play).toHaveClass(/\bbtn-tint\b/);
     await expect(play).toHaveClass(/\bround\b/);
     for (const name of ['Volume down', 'Volume up']) {
-      const step = pod(house).getByRole('button', {name});
+      const step = card(house).getByRole('button', {name});
       await expect(step).toHaveClass(/\bbtn-clear\b/);
       await expect(step).toHaveClass(/\bround\b/);
       expect((await step.boundingBox())!.width).toBe(44);
@@ -231,66 +357,90 @@ test.describe('the tablet', () => {
     expect(await tone()).toContain('45%');
   });
 
-  test('a press dips a key and the power button to 0.97', async ({house}) => {
-    await house.page.emulateMedia({reducedMotion: 'no-preference'});
-    await house.tab('media');
-    for (const target of [
-      house.root().locator('#pane-media hp-tv-box .tvkeys button').nth(1),
-      power(house),
-      pod(house).getByRole('button', {name: 'Volume up'}),
-    ]) {
+  // a press that is held 800 ms starts the page's edit mode (its arranging wobble), so each target has a page of its own and is pressed once
+  for (const [name, find] of [
+    ['a remote key', (house: House) => tvCard(house).locator('hp-tv-box .tvkeys button').nth(1)],
+    ['the power button', (house: House) => power(house)],
+    ["a speaker's volume step", (house: House) => card(house).getByRole('button', {name: 'Volume up'})],
+  ] as const)
+    test(`a press dips ${name} to 0.97`, async ({house}) => {
+      await house.page.emulateMedia({reducedMotion: 'no-preference'});
+      await openMedia(house);
+      const target = find(house);
+      // the cards settle into the grid as the page opens, over a second or two: press where the target has come to rest (four reads in a row at the same place)
+      let rest = 0;
+      let last = '';
+      await expect
+        .poll(
+          async () => {
+            const now = JSON.stringify(await target.boundingBox());
+            rest = now === last ? rest + 1 : 0;
+            last = now;
+            return rest;
+          },
+          {intervals: [150], timeout: 15_000},
+        )
+        .toBeGreaterThanOrEqual(4);
       const at = (await target.boundingBox())!;
       await house.page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
       await house.page.mouse.down();
-      await expect
-        .poll(() => target.evaluate(el => getComputedStyle(el).transform))
-        .toBe('matrix(0.97, 0, 0, 0.97, 0, 0)');
-      await house.page.mouse.move(0, 0);
+      // read the dip inside the page, a frame at a time
+      const dipped = await target.evaluate(
+        el =>
+          new Promise<string>(resolve => {
+            const start = performance.now();
+            const look = () => {
+              const transform = getComputedStyle(el).transform;
+              if (transform === 'matrix(0.97, 0, 0, 0.97, 0, 0)' || performance.now() - start > 600) resolve(transform);
+              else requestAnimationFrame(look);
+            };
+            look();
+          }),
+      );
+      expect(dipped).toBe('matrix(0.97, 0, 0, 0.97, 0, 0)');
+      // the hand lifts on the button: a release outside the page is not heard
       await house.page.mouse.up();
-    }
-  });
+    });
 
   test('Material keeps its own remote keys and round buttons: 48 px keys, a rounded square play button', async ({
     house,
   }) => {
     await setDesign(house, 'material');
-    await house.tab('media');
-    const key = house.root().locator('#pane-media hp-tv-box .tvkeys button').first();
+    await openMedia(house);
+    const key = tvCard(house).locator('hp-tv-box .tvkeys button').first();
     expect((await key.boundingBox())!.height).toBe(48);
-    const step = pod(house).getByRole('button', {name: 'Volume up'});
+    const step = card(house).getByRole('button', {name: 'Volume up'});
     expect(await step.evaluate(el => getComputedStyle(el).borderRadius)).not.toBe('50%');
   });
 
   test("the television's play button says Pause while it plays and Play while it is paused", async ({house}) => {
-    await house.tab('media');
-    const box = house.root().locator('#pane-media hp-tv-box');
+    await openMedia(house);
+    const box = tvCard(house).locator('hp-tv-box');
     await house.setState(TV, {state: 'playing'});
     await expect(box.getByRole('button', {name: 'Pause', exact: true})).toBeVisible();
     await house.setState(TV, {state: 'paused'});
     await expect(box.getByRole('button', {name: 'Play', exact: true})).toBeVisible();
   });
 
-  test('the room name has a line to itself, whole, with the volume on a row under it', async ({house}) => {
-    await house.tab('media');
-    const name = pod(house).getByRole('heading', {name: 'Living room'});
-    const {height, clipped} = await name.evaluate(el => ({
-      height: el.getBoundingClientRect().height,
-      clipped: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth, // a pixel of rounding is no clip
-    }));
-    expect(height, 'one line').toBeLessThan(24);
+  test('the card says the room and the track, whole, with the volume under them', async ({house}) => {
+    await openMedia(house);
+    const room = card(house).locator('.room');
+    await expect(room).toHaveText('Living room');
+    const {clipped} = await room.evaluate(el => ({clipped: el.scrollWidth > el.clientWidth}));
     expect(clipped, 'not clipped').toBe(false);
-    const title = (await name.boundingBox())!;
-    const volume = (await pod(house).getByRole('button', {name: 'Volume down'}).boundingBox())!;
-    expect(volume.y, 'the volume sits under the name').toBeGreaterThanOrEqual(title.y + title.height);
+    await expect(card(house).locator('.title')).toHaveText('Test tone');
+    const name = (await room.boundingBox())!;
+    const volume = (await card(house).getByRole('button', {name: 'Volume down'}).boundingBox())!;
+    expect(volume.y, 'the volume sits under the name').toBeGreaterThanOrEqual(name.y + name.height);
   });
 
-  // the pod cancels its waiting send in disconnectedCallback and releases the level it held, and its connectedCallback arms nothing:
+  // the volume control cancels its waiting send in disconnectedCallback and releases the level it held, and its connectedCallback arms nothing:
   // a fresh tap starts a fresh wait
-  test('a volume tap whose pod leaves the document within the wait sends nothing, even when the panel comes back', async ({
+  test('a volume tap whose card leaves the document within the wait sends nothing, even when the panel comes back', async ({
     house,
   }) => {
-    await house.tab('media');
-    await pod(house).getByRole('button', {name: 'Volume up'}).click();
+    await openMedia(house);
+    await card(house).getByRole('button', {name: 'Volume up'}).click();
     await house.page.evaluate(() => {
       const p = (window as unknown as {panel: HTMLElement}).panel;
       const next = p.nextSibling;
@@ -307,10 +457,10 @@ test.describe('the tablet', () => {
 
   test('play on a paused speaker shows the pause button at once and sends media_play', async ({house}) => {
     await house.setState(SPEAKER, {state: 'paused'});
-    await house.tab('media');
-    await pod(house).getByRole('button', {name: 'Play', exact: true}).click();
+    await openMedia(house);
+    await card(house).getByRole('button', {name: 'Play', exact: true}).click();
     // the harness never answers with a new state, so what shows is the value the tap holds
-    await expect(pod(house).getByRole('button', {name: 'Pause', exact: true})).toBeEnabled();
+    await expect(card(house).getByRole('button', {name: 'Pause', exact: true})).toBeEnabled();
     await expectCall(house, /^media_player\.media_play \{"entity_id":"media_player\.living_room_speaker"\}$/);
     await expect(house.root().locator('#toast')).toHaveText('Living room playing');
   });
@@ -322,7 +472,7 @@ test.describe('the tablet', () => {
 
     test('is woken by its wake-on-LAN button when the house has one', async ({house}) => {
       await house.setState(WAKE, {state: 'unknown', attributes: {friendly_name: 'Wake on LAN TV'}});
-      await house.tab('media');
+      await openMedia(house);
       await house.failNext('media_player.turn_on');
       await power(house).click();
       await expectCall(house, /^button\.press \{"entity_id":"button\.wake_on_lan_living_room_tv"\}$/);
@@ -333,7 +483,7 @@ test.describe('the tablet', () => {
     test('says why in a toast that stays, and its power button returns to off, when the house has none', async ({
       house,
     }) => {
-      await house.tab('media');
+      await openMedia(house);
       await house.failNext('media_player.turn_on');
       await power(house).click();
       const toast = house.root().locator('#toast');
@@ -349,7 +499,7 @@ test.describe('the tablet', () => {
 
     // the television's fifteen seconds (the other controls hold twenty), as the legacy panel's; Home Assistant never answers
     test('holds what it asked for fifteen seconds, then shows what Home Assistant says', async ({house}) => {
-      await house.tab('media');
+      await openMedia(house);
       // the page's clock stands still, so only fastForward moves it and an expectation's retries cannot outwait a hold
       await house.clock.pauseAt((await house.page.evaluate(() => Date.now())) + 1000);
       await power(house).click();
@@ -362,63 +512,270 @@ test.describe('the tablet', () => {
   });
 
   test.describe('what it costs', () => {
-    // A tripwire: the speaker's state object is changed in place, which no store notices (it compares references), so the pane shows
-    // it only if it draws again. A thermostat change must not make it draw: the pane listens to the Media ids alone.
-    test('a thermostat change draws nothing in the pane, its box or its pods', async ({house}) => {
-      await house.tab('media');
+    // A tripwire: the speaker's volume is changed in its state object in place, which no store notices (it compares references), so a card shows
+    // it only if it draws again. A thermostat change must not make it draw: an item listens to the Media ids alone, and a page that draws
+    // again for the shell's own reasons hands each item what it already had.
+    test('a thermostat change draws nothing in the items, the box or the cards', async ({house}) => {
+      await openMedia(house);
       await expect(slider(house)).toHaveAttribute('aria-valuenow', '35');
       await house.page.evaluate(id => {
-        (window as unknown as {hass: {states: Record<string, {state: string}>}}).hass.states[id].state = 'idle';
+        const states = (window as unknown as {hass: {states: Record<string, {attributes: Record<string, unknown>}>}})
+          .hass.states;
+        states[id].attributes.volume_level = 0.9;
       }, SPEAKER);
       await house.mutations.reset();
       await house.setState('climate.living_room', {attributes: {temperature: 23}});
       await house.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-      expect(await house.mutations.count('hp-media-pane, hp-tv-box, hp-speaker-pod'), 'mutations').toBe(0);
-      await expect(pane(house).getByText('1 speaker playing', {exact: true})).toBeVisible();
+      expect(await house.mutations.count('hp-media-item, hp-media-card, hp-tv-box, hp-media-pane'), 'mutations').toBe(
+        0,
+      );
+      await expect(slider(house)).toHaveAttribute('aria-valuenow', '35');
     });
+  });
+});
+
+// the page is the shell's: an admin arranges it as Home, and the order is saved under `media`
+test.describe('arranging the page', () => {
+  const saves = (house: House) => house.ws.filter(m => m.type === 'frontend/set_system_data');
+  const saved = (house: House) =>
+    (
+      saves(house).at(-1)!.value as {layouts: Record<string, Record<string, {items: Array<{key: string}>}>>}
+    ).layouts.media[test.info().project.name === 'phone' ? 'phone' : 'tablet'].items.map(i => i.key);
+
+  test('an admin moves the television a place earlier, and the layout is saved under media', async ({house}) => {
+    await openMedia(house);
+    await house.root().locator('#gear').click();
+    await house.root().locator('[data-edit]').click();
+    await expect(page(house)).toHaveAttribute('editing');
+    const box = house.root().locator('hp-item-controls .box[data-key="media:tv"]');
+    await box.locator('.menu-btn').click();
+    await box.getByRole('menu').getByRole('menuitem', {name: 'Move earlier'}).click();
+    await expect.poll(() => saves(house).length).toBeGreaterThan(0);
+    expect(saves(house)[0].key).toBe('home_panel');
+    expect(saved(house)).toEqual(['media:tv', SPEAKER_KEY, 'media:scenes']);
+    await house.root().getByRole('button', {name: 'Done'}).click();
+    expect(await itemKeys(house)).toEqual(saved(house));
   });
 });
 
 test.describe('the phone', () => {
   test.beforeEach(async ({house}) => {
     phoneOnly();
-    await house.root().locator('#moretab').click();
-    await house.root().locator('#morelist hp-stat-tile[key="media"] button').click();
+    await openMedia(house);
   });
 
-  const tile = (house: House, name: string) => pane(house).locator('hp-media-tile').filter({hasText: name});
-  // the sheet's panel, by the name a screen reader gives it, and what the sheet holds: its card is slotted, so it is the
-  // element's child and not the panel's
+  // a panel by the name a screen reader gives it; what the sheet holds is slotted, so it is the element's child and not the panel's
   const panel = (house: House, name: string) => house.root().getByRole('dialog', {name});
-  const sheet = (house: House) => pane(house).locator('hp-sheet');
 
-  test("a tap on the television's tile opens its box in a sheet, and Escape closes it and gives the tile its focus back", async ({
+  test('the bar and the items, in the default order, as cards', async ({house}) => {
+    await expect(bar(house).getByRole('heading', {level: 1, name: 'Media'})).toBeVisible();
+    await expect(bar(house).locator('.chip').filter({hasText: 'playing'})).toHaveText('1 playing');
+    expect(await itemKeys(house)).toEqual(ORDER);
+    await expect(card(house)).toBeVisible();
+    await expect(tvCard(house).locator('hp-tv-box')).toBeVisible();
+    await expect(itemOf(house, 'media:scenes').getByRole('button', {name: /Movie night/})).toBeVisible();
+    await expect(page(house).locator('hp-speaker-pod, hp-media-tile')).toHaveCount(0);
+  });
+
+  test("a tap on the television's card opens its sheet on a chart, and Escape closes it and gives the card its focus back", async ({
     house,
   }) => {
-    await tile(house, 'Samsung TV').getByRole('button', {name: 'Samsung TV, On'}).click();
+    await tvCard(house).locator('button.tap').click();
     await expect(panel(house, 'Samsung TV')).toBeVisible();
+    await expect(sheet(house).locator('.inner').first().locator('hp-chart .apexcharts-canvas')).toBeVisible();
     await expect(sheet(house).getByRole('button', {name: 'Turn the TV off'})).toBeVisible();
     await house.page.keyboard.press('Escape');
     await expect(panel(house, 'Samsung TV')).toBeHidden();
     await expect(sheet(house).locator('hp-tv-box'), 'a closed sheet holds no box').toHaveCount(0);
-    await expect(tile(house, 'Samsung TV').getByRole('button', {name: /Samsung TV/})).toBeFocused();
+    await expect(tvCard(house).locator('button.tap')).toBeFocused();
   });
 
-  test("a speaker's tile opens the speakers' card, Enter as well as a tap", async ({house}) => {
-    await tile(house, 'Living room')
+  test("a speaker's card opens its sheet on a chart, Enter as well as a tap, and the pod follows", async ({house}) => {
+    await card(house).locator('button.tap').press('Enter');
+    await expect(panel(house, 'Living room')).toBeVisible();
+    await expect(sheet(house).locator('.inner').first().locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('hp-speaker-pod')).toHaveCount(1);
+  });
+
+  test("the card's play button and the television's power button are the tinted round buttons of the Media hue, 44 px or more, and keep their names", async ({
+    house,
+  }) => {
+    for (const button of [
+      tvCard(house).getByRole('button', {name: 'Turn the TV off'}),
+      card(house).getByRole('button', {name: 'Pause', exact: true}),
+    ]) {
+      await expect(button).toHaveClass(/\bbtn-tint\b/);
+      await expect(button).toHaveClass(/\bround\b/);
+      const box = (await button.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test("the power button on the television's card turns it off at once, and opens nothing", async ({house}) => {
+    await expect(power(house)).toHaveAttribute('aria-pressed', 'true');
+    await power(house).click();
+    await expect(tvCard(house).getByRole('button', {name: 'Turn the TV on'})).toHaveAttribute('aria-pressed', 'false');
+    await expectCall(house, /^media_player\.turn_off \{"entity_id":"media_player\.living_room_tv"\}$/);
+    await expect(house.root().getByRole('dialog')).toHaveCount(0);
+  });
+
+  test("the play button on a speaker's card pauses it at once, and opens nothing", async ({house}) => {
+    await card(house).getByRole('button', {name: 'Pause', exact: true}).click();
+    await expect(card(house).getByRole('button', {name: 'Play', exact: true})).toBeEnabled();
+    await expectCall(house, /^media_player\.media_pause \{"entity_id":"media_player\.living_room_speaker"\}$/);
+    await expect(house.root().getByRole('dialog')).toHaveCount(0);
+    // the toast names the room the card shows, not the entity's own name
+    await expect(house.root().locator('#toast')).toHaveText('Living room paused');
+  });
+
+  test("the arrow keys set a speaker's volume: each step shows at once, one volume_set goes when the keys stop, and nothing opens", async ({
+    house,
+  }) => {
+    await slider(house).press('ArrowUp');
+    await slider(house).press('ArrowUp');
+    await expect(slider(house)).toHaveAttribute('aria-valuenow', '37');
+    await expectCall(
+      house,
+      /^media_player\.volume_set \{"entity_id":"media_player\.living_room_speaker","volume_level":0\.37\}$/,
+    );
+    expect(calls(house, 'media_player.volume_set'), 'one call for the burst').toHaveLength(1);
+    await expect(house.root().getByRole('dialog'), 'a key on the volume opens nothing').toHaveCount(0);
+  });
+
+  test('the slider is named for the volume, and the tap says it opens the history', async ({house}) => {
+    await expect(slider(house)).toHaveAccessibleName('Living room volume');
+    await expect(card(house).getByRole('button', {name: 'Living room, Playing'})).toHaveAccessibleDescription(
+      'Opens the history',
+    );
+  });
+
+  test('the sheet over the cards has no serious or critical accessibility finding', async ({house}) => {
+    await card(house).locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+
+  // the speaker's sheet holds <hp-slider>; a finger on it sends real touch events (CDP, as a device sends them), which the browser may take as a pan
+  test.describe('with a finger on the sheet’s volume slider', () => {
+    test.use({hasTouch: true});
+
+    const sheetSlider = (house: House) => sheet(house).getByRole('slider', {name: 'Living room volume'});
+    const touchDrag = async (house: House, x: number, y: number, dx: number, dy: number) => {
+      const cdp = await house.page.context().newCDPSession(house.page);
+      const send = (type: string, px?: number, py?: number) =>
+        cdp.send('Input.dispatchTouchEvent', {type, touchPoints: px === undefined ? [] : [{x: px, y: py!}]});
+      await send('touchStart', x, y);
+      for (let i = 1; i <= 12; i++) await send('touchMove', x + (dx * i) / 12, y + (dy * i) / 12);
+      await send('touchEnd');
+      await cdp.detach();
+    };
+
+    test.beforeEach(async ({house}) => {
+      await card(house).locator('button.tap').press('Enter');
+      await expect(sheetSlider(house)).toHaveAttribute('aria-valuenow', '35');
+      // a sheet taller than the screen, so a vertical move has somewhere to scroll
+      await sheet(house).evaluate(el => {
+        const tall = document.createElement('div');
+        tall.style.height = '1200px';
+        el.append(tall);
+      });
+      await sheetSlider(house).scrollIntoViewIfNeeded();
+      await house.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    });
+
+    test('a vertical move that starts on the rail scrolls the sheet, and the volume stays where it was', async ({
+      house,
+    }) => {
+      const scroller = sheet(house).locator('.panel');
+      const before = await scroller.evaluate(el => el.scrollTop);
+      const rail = (await sheet(house).locator('hp-slider .sl-rail').boundingBox())!;
+      // a finger that goes up 200 px, with a few pixels of drift to the side
+      await touchDrag(house, rail.x + rail.width * 0.8, rail.y + rail.height / 2, 6, -200);
+      await expect.poll(() => scroller.evaluate(el => el.scrollTop)).toBeGreaterThan(before + 50);
+      await expect(sheetSlider(house)).toHaveAttribute('aria-valuenow', '35');
+      await house.page.waitForTimeout(600);
+      expect(calls(house, 'media_player.volume_set'), 'a scroll sets nothing').toHaveLength(0);
+    });
+
+    test('a sideways move on the rail slides the knob and sends one volume_set', async ({house}) => {
+      const scroller = sheet(house).locator('.panel');
+      const before = await scroller.evaluate(el => el.scrollTop);
+      const rail = (await sheet(house).locator('hp-slider .sl-rail').boundingBox())!;
+      const y = rail.y + rail.height / 2;
+      await touchDrag(house, rail.x + 14 + 0.35 * (rail.width - 28), y, 0.4 * (rail.width - 28), 0);
+      await expect(sheetSlider(house)).toHaveAttribute('aria-valuenow', '75');
+      expect(await scroller.evaluate(el => el.scrollTop), 'no scroll').toBe(before);
+      await expectCall(
+        house,
+        /^media_player\.volume_set \{"entity_id":"media_player\.living_room_speaker","volume_level":0\.75\}$/,
+      );
+      expect(calls(house, 'media_player.volume_set'), 'one call for the slide').toHaveLength(1);
+    });
+  });
+});
+
+// a house that keeps the players as small tiles (the layout saved for the phone): the kit's device tile, which the room views draw too
+test.describe('the phone, with the players as small tiles', () => {
+  test.use({
+    houseOpts: {
+      cfg: FULL_CFG,
+      sysdata: {
+        home_panel: {
+          layouts: {
+            media: {
+              phone: {
+                items: [
+                  {key: SPEAKER_KEY, size: 's'},
+                  {key: 'media:tv', size: 's'},
+                ],
+                hidden: [],
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  test.beforeEach(async ({house}) => {
+    phoneOnly();
+    await openMedia(house);
+  });
+
+  const tile = (house: House, key: string) => itemOf(house, key).locator('hp-media-tile');
+  const speakerTile = (house: House) => tile(house, SPEAKER_KEY);
+  const tvTile = (house: House) => tile(house, 'media:tv');
+  const panel = (house: House, name: string) => house.root().getByRole('dialog', {name});
+
+  test("a tap on the television's tile opens its sheet on a chart, and Escape closes it and gives the tile its focus back", async ({
+    house,
+  }) => {
+    await tvTile(house).getByRole('button', {name: 'Samsung TV, On'}).click();
+    await expect(panel(house, 'Samsung TV')).toBeVisible();
+    await expect(sheet(house).locator('.inner').first().locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).getByRole('button', {name: 'Turn the TV off'})).toBeVisible();
+    await house.page.keyboard.press('Escape');
+    await expect(panel(house, 'Samsung TV')).toBeHidden();
+    await expect(tvTile(house).getByRole('button', {name: /Samsung TV/})).toBeFocused();
+  });
+
+  test("a speaker's tile opens its sheet on a chart, Enter as well as a tap", async ({house}) => {
+    await speakerTile(house)
       .getByRole('button', {name: /Living room/})
       .press('Enter');
-    await expect(panel(house, 'Speakers')).toBeVisible();
+    await expect(panel(house, 'Living room')).toBeVisible();
+    await expect(sheet(house).locator('.inner').first().locator('hp-chart .apexcharts-canvas')).toBeVisible();
     await expect(sheet(house).locator('hp-speaker-pod')).toHaveCount(1);
-    await expect(sheet(house).getByText('1 speaker playing', {exact: true})).toBeVisible();
   });
 
   test("the tile's power and play buttons are the tinted round buttons of the Media hue, 44 px, and keep their names", async ({
     house,
   }) => {
     for (const button of [
-      tile(house, 'Samsung TV').getByRole('button', {name: 'Turn the TV off'}),
-      tile(house, 'Living room').getByRole('button', {name: 'Pause', exact: true}),
+      tvTile(house).getByRole('button', {name: 'Turn the TV off'}),
+      speakerTile(house).getByRole('button', {name: 'Pause', exact: true}),
     ]) {
       await expect(button).toHaveClass(/\bbtn-tint\b/);
       await expect(button).toHaveClass(/\bround\b/);
@@ -428,23 +785,19 @@ test.describe('the phone', () => {
   });
 
   test("the power button on the television's tile turns it off at once, and opens nothing", async ({house}) => {
-    const power = tile(house, 'Samsung TV').getByRole('button', {name: 'Turn the TV off'});
-    await expect(power).toHaveAttribute('aria-pressed', 'true');
-    await power.click();
-    await expect(tile(house, 'Samsung TV').getByRole('button', {name: 'Turn the TV on'})).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
+    const off = tvTile(house).getByRole('button', {name: 'Turn the TV off'});
+    await expect(off).toHaveAttribute('aria-pressed', 'true');
+    await off.click();
+    await expect(tvTile(house).getByRole('button', {name: 'Turn the TV on'})).toHaveAttribute('aria-pressed', 'false');
     await expectCall(house, /^media_player\.turn_off \{"entity_id":"media_player\.living_room_tv"\}$/);
     await expect(house.root().getByRole('dialog')).toHaveCount(0);
   });
 
   test("the play button on a speaker's tile pauses it at once, and opens nothing", async ({house}) => {
-    await tile(house, 'Living room').getByRole('button', {name: 'Pause', exact: true}).click();
-    await expect(tile(house, 'Living room').getByRole('button', {name: 'Play', exact: true})).toBeEnabled();
+    await speakerTile(house).getByRole('button', {name: 'Pause', exact: true}).click();
+    await expect(speakerTile(house).getByRole('button', {name: 'Play', exact: true})).toBeEnabled();
     await expectCall(house, /^media_player\.media_pause \{"entity_id":"media_player\.living_room_speaker"\}$/);
     await expect(house.root().getByRole('dialog')).toHaveCount(0);
-    // the toast names the room the card shows, not the entity's own name
     await expect(house.root().locator('#toast')).toHaveText('Living room paused');
   });
 
@@ -452,16 +805,16 @@ test.describe('the phone', () => {
   test('draws each player as a device tile: the television is On with its drawing, the speaker Playing with its volume as the fill', async ({
     house,
   }) => {
-    const tv = tile(house, 'Samsung TV').locator('hp-device-tile');
+    const tv = tvTile(house).locator('hp-device-tile');
     await expect(tv.locator('.state .now')).toHaveText('On');
     await expect(tv.locator('.kind')).toHaveText('Television · Netflix');
     await expect(tv).toHaveAttribute('tone', 'media');
     await expect(tv).toHaveAttribute('active', '');
-    const speaker = tile(house, 'Living room').locator('hp-device-tile');
+    const speaker = speakerTile(house).locator('hp-device-tile');
     await expect(speaker.locator('.state .now')).toHaveText('Playing');
     await expect(speaker.locator('.kind')).toHaveText('Speaker · Test tone · Nobody');
     await expect(speaker.locator('.wash.fill')).toHaveCSS('width', /^\d/);
-    await expect(tile(house, 'Living room').getByRole('slider', {name: 'Living room volume'})).toHaveAttribute(
+    await expect(speakerTile(house).getByRole('slider', {name: 'Living room volume'})).toHaveAttribute(
       'aria-valuenow',
       '35',
     );
@@ -474,10 +827,10 @@ test.describe('the phone', () => {
   test("the arrow keys set a speaker's volume: each step shows at once, one volume_set goes when the keys stop, and nothing opens", async ({
     house,
   }) => {
-    const slider = tile(house, 'Living room').getByRole('slider', {name: 'Living room volume'});
-    await slider.press('ArrowUp');
-    await slider.press('ArrowUp');
-    await expect(slider).toHaveAttribute('aria-valuenow', '45');
+    const volume = speakerTile(house).getByRole('slider', {name: 'Living room volume'});
+    await volume.press('ArrowUp');
+    await volume.press('ArrowUp');
+    await expect(volume).toHaveAttribute('aria-valuenow', '45');
     await expectCall(
       house,
       /^media_player\.volume_set \{"entity_id":"media_player\.living_room_speaker","volume_level":0\.45\}$/,
@@ -488,7 +841,7 @@ test.describe('the phone', () => {
 
   test("a slide across a paused speaker's tile draws its fill, so the hand has something to move", async ({house}) => {
     await house.setState(SPEAKER, {state: 'paused'});
-    const speaker = tile(house, 'Living room').locator('hp-device-tile');
+    const speaker = speakerTile(house).locator('hp-device-tile');
     await expect(speaker.locator('.state .now')).toHaveText('Paused');
     // not lit, and still its volume as a fill in the media colour (not transparent)
     const fill = speaker.locator('.wash.fill');
@@ -508,18 +861,10 @@ test.describe('the phone', () => {
     await expect(house.root().getByRole('dialog')).toHaveCount(0);
   });
 
-  test('the slider is named for the volume, and the tap says it opens the controls', async ({house}) => {
-    const speaker = tile(house, 'Living room').locator('hp-device-tile');
-    await expect(speaker.getByRole('slider')).toHaveAccessibleName('Living room volume');
-    await expect(speaker.getByRole('button', {name: 'Living room, Playing'})).toHaveAccessibleDescription(
-      /Opens the controls/,
-    );
-  });
-
   test("a slide across a speaker's tile sets its volume, and a slide is no tap: the sheet stays shut", async ({
     house,
   }) => {
-    const box = (await tile(house, 'Living room').locator('hp-device-tile').boundingBox())!;
+    const box = (await speakerTile(house).locator('hp-device-tile').boundingBox())!;
     const y = box.y + box.height * 0.6;
     await house.page.mouse.move(box.x + box.width * 0.3, y);
     await house.page.mouse.down();
@@ -535,69 +880,8 @@ test.describe('the phone', () => {
   });
 
   test('draws a tile per player, and leaves the box and the pods to the sheets', async ({house}) => {
-    await expect(pane(house).locator('hp-media-tile')).toHaveCount(2);
-    await expect(pane(house).locator('hp-tv-box, hp-speaker-pod')).toHaveCount(0);
-  });
-
-  // the speakers' sheet holds <hp-slider>; a finger on it sends real touch events (CDP, as a device sends them), which the browser may take as a pan
-  test.describe('with a finger on the sheet’s volume slider', () => {
-    test.use({hasTouch: true});
-
-    const sheetSlider = (house: House) => sheet(house).getByRole('slider', {name: 'Living room volume'});
-    const touchDrag = async (house: House, x: number, y: number, dx: number, dy: number) => {
-      const cdp = await house.page.context().newCDPSession(house.page);
-      const send = (type: string, px?: number, py?: number) =>
-        cdp.send('Input.dispatchTouchEvent', {type, touchPoints: px === undefined ? [] : [{x: px, y: py!}]});
-      await send('touchStart', x, y);
-      for (let i = 1; i <= 12; i++) await send('touchMove', x + (dx * i) / 12, y + (dy * i) / 12);
-      await send('touchEnd');
-      await cdp.detach();
-    };
-
-    test.beforeEach(async ({house}) => {
-      await tile(house, 'Living room')
-        .getByRole('button', {name: /Living room/})
-        .press('Enter');
-      await expect(sheetSlider(house)).toHaveAttribute('aria-valuenow', '35');
-      // a sheet taller than the screen, so a vertical move has somewhere to scroll
-      await sheet(house).evaluate(el => {
-        const tall = document.createElement('div');
-        tall.style.height = '1200px';
-        el.append(tall);
-      });
-    });
-
-    test('a vertical move that starts on the rail scrolls the sheet, and the volume stays where it was', async ({
-      house,
-    }) => {
-      const scroller = sheet(house).locator('.panel');
-      expect(await scroller.evaluate(el => el.scrollTop)).toBe(0);
-      const rail = (await sheet(house).locator('hp-slider .sl-rail').boundingBox())!;
-      // a finger that goes up 200 px, with a few pixels of drift to the side
-      await touchDrag(house, rail.x + rail.width * 0.8, rail.y + rail.height / 2, 6, -200);
-      await expect.poll(() => scroller.evaluate(el => el.scrollTop)).toBeGreaterThan(50);
-      await expect(sheetSlider(house)).toHaveAttribute('aria-valuenow', '35');
-      await house.page.waitForTimeout(600);
-      expect(calls(house, 'media_player.volume_set'), 'a scroll sets nothing').toHaveLength(0);
-    });
-
-    test('a sideways move on the rail slides the knob and sends one volume_set', async ({house}) => {
-      const rail = (await sheet(house).locator('hp-slider .sl-rail').boundingBox())!;
-      const y = rail.y + rail.height / 2;
-      await touchDrag(house, rail.x + 14 + 0.35 * (rail.width - 28), y, 0.4 * (rail.width - 28), 0);
-      await expect(sheetSlider(house)).toHaveAttribute('aria-valuenow', '75');
-      expect(
-        await sheet(house)
-          .locator('.panel')
-          .evaluate(el => el.scrollTop),
-        'no scroll',
-      ).toBe(0);
-      await expectCall(
-        house,
-        /^media_player\.volume_set \{"entity_id":"media_player\.living_room_speaker","volume_level":0\.75\}$/,
-      );
-      expect(calls(house, 'media_player.volume_set'), 'one call for the slide').toHaveLength(1);
-    });
+    await expect(page(house).locator('hp-media-tile')).toHaveCount(2);
+    await expect(page(house).locator('hp-tv-box, hp-speaker-pod')).toHaveCount(0);
   });
 });
 
@@ -695,13 +979,13 @@ test.describe('the Home scenes row, in a house with no scene and no mode', () =>
   });
 });
 
-test.describe('the phone, in a house with no player', () => {
+test.describe('a house with no player', () => {
   test.use({houseOpts: {house: 'bare'}});
 
-  test('says so where the tiles would be', async ({house}) => {
-    phoneOnly();
-    await house.root().locator('#moretab').click();
-    await house.root().locator('#morelist hp-stat-tile[key="media"] button').click();
-    await expect(pane(house).getByText('No TV or speakers found.', {exact: true})).toBeVisible();
+  test('says so in the bar, and has no item, on a tablet and on a phone', async ({house}) => {
+    await goToMedia(house);
+    await expect(bar(house).getByRole('heading', {level: 1, name: 'Media'})).toBeVisible();
+    await expect(bar(house).locator('.chip')).toHaveText('No TV or speakers found.');
+    expect(await itemKeys(house)).toEqual([]);
   });
 });
