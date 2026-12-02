@@ -1,0 +1,51 @@
+/*
+ * <hp-security-item>'s own rules: its host, a cell of the page grid, the device tile filling it, and the quick action's button in the tile's corner. The anatomy, the wash and the glass are the kit's (`<hp-device-tile>`, ADR 0044); no rule here
+ * selects into it but its size. The cards the item holds (the camera card of a house with no camera) are the Security card's own.
+ */
+:host {
+  display: block;
+  min-width: 0;
+  height: 100%;
+  border-radius: var(
+    --shape-tile
+  ); /* the tile's, so a lifted tile's shadow and edit mode's outline follow its corners */
+}
+:host([compact]) {
+  border-radius: var(--shape-tile-compact);
+}
+hp-device-tile {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+/* the card of a house with no camera fills its cell and keeps its own box */
+hp-camera-card {
+  height: 100%;
+}
+/* the quick action: a round glass button in the tile's aside slot, above its tap (the kit lets a press there be the owner's); the kit's clear button (button.css, spec 43), at the corner's size, smaller than its 44 px minimum which the tile's corner has no room for */
+.quick {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+:host([compact]) .quick {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+}
+/* Material keeps the plain quiet square it had: no tonal fill, no state layer, no larger target */
+:host([design='material']) .quick {
+  border-radius: var(--shape-icon-lg);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  box-shadow: none;
+}
+:host([design='material']) .quick::after {
+  content: none;
+}
