@@ -193,6 +193,12 @@ describe('a month with no last year', () => {
     expect(powerHeadline(lone!, EN)).toBe('The house used 744 kWh of electricity');
     expect(powerFigures(lone!, EN)[0]).toMatchObject({delta: '', ref: ''});
   });
+
+  test('a month the recorder has with no mean is not a month of the strip', () => {
+    const gap = months('2025-11').map((row, i) => (i === 3 ? {...row, mean: null} : row));
+    const holed = reviewMonth(SOURCES, OCTOBER, {hourly, lastYear: {}, monthly: {'sensor.grid': gap}}, DEPS);
+    expect(holed?.strip.filter(bar => bar.value === null).map(bar => bar.key)).toEqual(['2025-10', '2026-02']);
+  });
 });
 
 test('a house with no electricity source has no month', () => {
