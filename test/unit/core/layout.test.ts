@@ -2,6 +2,7 @@
 import {describe, expect, test} from 'vitest';
 import {
   add,
+  columnsFor,
   layoutClass,
   materialise,
   move,
@@ -242,5 +243,15 @@ describe('nextSize', () => {
     expect(nextSize(['row'], 'row')).toBe('row');
     expect(nextSize(['row'], 's')).toBe('row');
     expect(nextSize([], 'w')).toBe('w');
+  });
+});
+
+describe('columnsFor', () => {
+  test.each([
+    ['phone', 2],
+    ['tablet', 4],
+    ['wide', 6],
+  ] as const)('a %s page has %i columns', (cls, columns) => {
+    expect(columnsFor(cls)).toBe(columns);
   });
 });

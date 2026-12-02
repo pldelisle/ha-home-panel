@@ -1379,10 +1379,7 @@ export const fr: Record<MessageKey, string> = {
   'lights.alEverywhere': 'Éclairage adaptatif actif partout',
   'lights.alSome': 'Éclairage adaptatif actif dans {on} sur {total}',
   'lights.alNowhere': 'Éclairage adaptatif éteint partout',
-  'lights.dragHint': 'Glissez les lumières dans l’ordre voulu',
-  'lights.arrange': 'Réorganiser',
   'lights.done': 'Fait',
-  'lights.resetOrder': 'Ordre par défaut',
   'lights.otherLights': 'Autres lumières',
   'lights.glance.on': '{n, plural, one {# allumée} other {# allumées}}',
   'lights.glance.allOff': 'Tout éteint',
@@ -1402,6 +1399,7 @@ export const fr: Record<MessageKey, string> = {
   'lights.sunMark': '{kind, select, sunrise {Lever} noon {Midi} other {Coucher}} {time}',
   'lights.bulbCount': '{n, plural, one {# ampoule} other {# ampoules}}',
   'lights.linkedTo': 'Lié à {name}',
+  'lights.pairName': '{first} et {second}',
   'lights.areaLights': '{name}\u00a0: lumières',
   'lights.brightness': 'Luminosité',
   'lights.colourTemperature': 'Température de couleur',
@@ -1501,10 +1499,7 @@ export const fr: Record<MessageKey, string> = {
   'lights.setByHand': 'Réglé à la main, Auto désactivé',
   'lights.roomsLinked': 'Pièces liées',
   'lights.roomUnlinked': 'Pièce déliée',
-  // the Lights pane's saves (#260); the link's refusal stays English with the French colon, as the rewrite layer leaves it
-  'lights.orderSaved': 'Ordre des lumières enregistré',
-  'lights.orderReset': 'Ordre des lumières par défaut',
-  'lights.orderNotSaved': 'Impossible d’enregistrer l’ordre des lumières\u00a0: {reason}',
+  // the Lights pane's save (#260); the link's refusal stays English with the French colon, as the rewrite layer leaves it
   'lights.linkNotSaved': "Couldn't save the link\u00a0: {reason}",
   // Who's home's words, from the rewrite layer's entries; the hint is English on purpose, as the layer leaves it (French is a visible change)
   'people.whosHome': 'Qui est à la maison',

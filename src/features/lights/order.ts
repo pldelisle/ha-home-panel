@@ -1,7 +1,7 @@
-// The Lights tab's arrangement: which rooms are linked, a linked pair drawn side by side, and the order an admin saved for every screen.
+// The Lights tab's links: which rooms are linked and a linked pair drawn side by side. The order an admin saved is the page's layout (`layout.ts`).
 // Pattern: pure functions over plain data (Bernhardt, functional core); the rules are the second half of the legacy `lightAreas` and its
-// `lightLinkList`, whose copies went with the sheet (#262). The saved order and links arrive as Home Assistant's frontend system data, read by the pane.
-// Must not: read the clock, the DOM or `hass` itself, write the system data, or drop a tile (a key nobody knows sorts last).
+// `lightLinkList`, whose copies went with the sheet (#262). The saved links arrive as Home Assistant's frontend system data, read by the pane.
+// Must not: read the clock, the DOM or `hass` itself, write the system data, or drop a tile.
 import type {LightLink} from '../../core/config.ts';
 import type {HassEntities} from '../../core/hass.ts';
 import type {LightArea} from '../../providers/light-areas.ts';
@@ -45,25 +45,4 @@ export function applyLinks<T extends Arrangeable>(tiles: T[], pairs: string[][])
     b.link = {other: a.key, first: false};
   }
   return out;
-}
-
-/**
- * The tiles in the saved order (a list of keys): a linked pair moves as one unit under its first tile's key, a tile the order does not name goes
- * after the named ones in its own order, and no order (null, or empty) leaves the tiles as they are.
- */
-export function applyOrder<T extends {key: string; link: TileLink | null}>(tiles: T[], order: unknown): T[] {
-  if (!Array.isArray(order) || !order.length) return tiles;
-  const units: T[][] = [];
-  for (const t of tiles) {
-    if (!t.link) units.push([t]);
-    else if (t.link.first) units.push([t, ...tiles.filter(o => o.key === t.link!.other)]);
-  }
-  const at = (unit: T[]) => {
-    const i = order.indexOf(unit[0].key);
-    return i < 0 ? Infinity : i;
-  };
-  return units
-    .map((unit, i) => ({unit, i}))
-    .sort((x, y) => at(x.unit) - at(y.unit) || x.i - y.i)
-    .flatMap(x => x.unit);
 }
