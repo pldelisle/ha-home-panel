@@ -34,6 +34,16 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Header bar** — The full-row glass bar a Dashboard opens with (`<hp-header-bar>`, in the kit): the page's badge and name, an optional short sub-line, and on the right a row of Chips and, where the pane has one, its range choice. It is the page's `h1`, it is drawn above the grid and is not an Item, so an admin cannot move or remove it. On a Dashboard it takes in the shell's header row: the clock and Settings stay, the weather and peak-rate chips stay Chips on the panes that do not show them already (`HeaderBarView.covers`; the shell's header row has no car capsule). It replaces the Pane header on a Dashboard. Not the shell's header row (the live pill, the gear and the clock), which Home keeps. Avoid: title bar, banner, toolbar.
 
+**Review** — The tab that tells how the house did over a month or a year (spec 45, ADR 0049): electricity and what it cost, where it went, the weather against normal, the rooms, the heat pump, the car; also the period's document the panel computes from the long-term statistics when the tab is opened, `ReviewMonth` or `ReviewYear`. French: Bilan. Avoid: report, recap, summary (the Summary is its AI-written card).
+
+**Comparison** — What a Review figure is set against: the same month (or year) last year when the statistics reach that far, else the mean of the twelve months before (with at least three known); "about the same" under 3 % for an amount and under 0.3° for a temperature. Every figure says which. Avoid: baseline, delta.
+
+**Observation** — A plain sentence the panel computes from a Review's figures and their Comparisons ("Electricity used in the house: 928 kWh, 21% more than October 2025"), given to the household's AI Task to phrase the Summary; the model calculates nothing, and a text with a number not in the observations is dropped. Avoid: fact, insight.
+
+**Degree day** — A heating degree day: how far a day's mean outside temperature is below 18 °C (65 °F), unweighted; a month's sum says how much heating its weather called for. Avoid: HDD in what a person reads.
+
+**Glitch** — A meter step larger than `review.max_hour_kwh` (25 kWh by default) in one hour: the Review skips that hour and counts it in its About sheet. Not a reset (a sum that drops, read from its new start). Avoid: spike, outlier.
+
 **Sheet** — A detail view opened from a pane by tapping a tile or card, such as a room's light sheet; it slides up on a phone and is a narrow panel on a tablet. Avoid: modal, dialog (a dialog is the next term).
 
 **Dialog** — A modal interruption an element owns and opens over everything (ADR 0036): a confirmation before an intentional action, such as Unlock or Start, or an editor holding a draft with Cancel and Save, such as the departure editor. A confirmation is the kit's `<hp-dialog>`, which also hosts a small editor whose owner keeps the draft (`keep-draft`: the backdrop never cancels; `confirm-disabled`: Save waits for a valid draft), such as the page editor. Not a detail view: that is a Sheet. Avoid: alert, popup, modal.
@@ -68,7 +78,7 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Status checks** — The list of things that need attention, opened from the attention pill or from the live-activity pill's popup. Avoid: status block (removed from the Home card).
 
-**Settings popup** — The popup behind the gear in the header: the theme (Dark or Light, and Auto), the design (Liquid Glass or Material), Sleep now, the text size, the glass and its transparency (Apple's only), and the version; for an admin it also opens House settings. Each choice is written to the browser's settings, and the shell applies it. Avoid: settings sheet (a sheet is a detail view of a tile), settings dialog.
+**Settings popup** — The popup behind the gear in the header: the theme (Dark or Light, and Auto), the design (Liquid Glass or Material), Sleep now, the text size, the glass and its transparency (Apple's only), and the version; for an admin it also opens House settings. Each choice is written to the browser's settings, and the shell applies it; with spec 41 a choice of the Look goes to its Scope's owner instead, the popup gains This screen and, for an admin, People, and it stays reachable in Kiosk mode. Avoid: settings sheet (a sheet is a detail view of a tile), settings dialog.
 
 **House settings** — The full-height sheet, opened from the Settings popup by an admin, where every option of the config is edited on screen in sections (People, The house, Rooms, Sensors and devices by subject, Scenes and modes, Lights, Devices, The smart stack, Names, and one per optional block); a banner names the Source, Save applies at once and Cancel discards (spec 42). Avoid: config editor, options page.
 
@@ -88,7 +98,29 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Smart stack** — The cards that follow the moment (a door left open, the car charging overnight, tomorrow's weather), taking turns every 20 seconds with dots for how many there are; it sits beside the idle clock and fills the Home card on a tablet. Red cards stay alone and amber cards come first.
 
-**Idle clock** — The big clock shown after 5 minutes without a touch on a wall tablet, or by "Sleep now" in the settings; the smart stack sits beside it, or under it on a portrait screen.
+**Idle clock** — The big clock shown after a time without a touch on a tablet (This screen's Sleep after, 5 minutes by default, ADR 0051), or by "Sleep now" in the settings; the smart stack sits beside it, or under it on a portrait screen. It is the `clock` way of being Asleep.
+
+**Look** — The closed set of settings that follow a person (spec 41, ADR 0050): the Theme and its dark times, the Design, the seed, the accent, the wallpaper, the glass and its level, the cards, the Surface and the text size. Resolved per key: this screen's (only with "Only on this screen"), else the person's, else the House's look, else the default. Sleep, night, presence, the start page and Kiosk are never part of it. Avoid: theme (one key of it), profile, preferences.
+
+**Scope** — Whose a choice of the Look is: the person's (the default, saved in their Home Assistant profile and the same on every device they sign in to) or the device's, switched by "Only on this screen" in the Settings popup (`home-panel-scope`: `person` or `device`). Avoid: sync, local.
+
+**House's look** — The Look an admin saves for the whole house, in the panel's system data (`look`), which a person who has chosen nothing gets; "Use the house's look" drops a person's choices. Avoid: default look (the default is the panel's own, under the house's).
+
+**Surface** — How cards and tiles are drawn under Liquid Glass, the Blur choice renamed: Glass (live blur), Frosted (a pre-blurred copy of the wallpaper) or Paper (below); stored as `live`, `light` and `off`. Material has no Surface choice. Avoid: blur, for the choice (it is one of three drawings), material.
+
+**Paper** — The Surface with no blur at all: an opaque card in the theme's warm card colour, a soft two-layer shadow, no rim light and no wash gradient; what Reduce Transparency gives, and a look chosen on purpose for a slow tablet. Avoid: fallback, flat mode.
+
+**This screen** — The part of the Settings popup for the device in hand, whose settings are the browser's and never a person's (ADR 0051): Sleep after (1, 2, 5, 10 or 30 minutes, or never), While asleep, the Night window, Wake when someone is near, Open on and Kiosk. Not "Only on this screen", which is the Look's Scope. Avoid: device settings, tablet mode.
+
+**Asleep** — The state of a screen after Sleep after without a touch, drawn one of three ways (`asleep`): `clock` (the Idle clock), `dim` (the panel live under a 70% black veil, not touchable until it wakes) or `black` (nothing). A touch wakes it, and so does a chosen presence sensor outside the Night window. Avoid: screensaver, idle (the idle timer's state name in code).
+
+**Night window** — Two times (`nightFrom`, `nightTo`, across midnight when the first is later) between which an Asleep screen is black whatever was chosen and only a touch wakes it. Not the Night switch of a room's sheet (Adaptive Lighting's sleep mode). Avoid: quiet hours, do not disturb.
+
+**Kiosk** — A This screen setting for a screen on the wall: it asks Home Assistant to hide its sidebar on this browser and holds a screen wake lock where the browser allows one; the gear stays the way back. Avoid: wall mode, lock mode.
+
+**Look-only** — A Home Assistant user an admin names under People, whose screens draw every control as a Well and send no command; enforced by the API client's `runService`, which refuses with `LookOnly` (ADR 0052). An admin is never look-only. A courtesy of the interface, not access control: Home Assistant gives every user every entity. Avoid: read-only, guest mode, locked.
+
+**Sensitive kinds** — Locks, garage and gate covers, the alarm and cameras, which "Hide sensitive" keeps off every page and out of the Library for people who are not admins; their attention states still reach the live pill by name. A courtesy like Look-only. Avoid: private devices, secure devices.
 
 **Arrange** — The act of editing a page in edit mode: ordering its items, sizing them, removing them and adding them from the library, as an admin, for every screen of the house. The Lights tab is arranged this way too: it has no Arrange button, a hold or "Edit this page" enters edit mode, its order is saved as a layout (the old `light_order` is read as one until then), and Reset this page returns to the order by area.
 
@@ -182,9 +214,9 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Controller** — A Lit reactive controller: an object an element owns that hooks into its lifecycle, such as `StoreController` (subscribes the element to the entity ids it reads), `MediaQueryController`, `IdleTimer` (a state machine: active, idle, waking), the shell's `AppearanceController` and its counterpart in an element, `AppearanceConsumer`, which reflects the appearance on the element as attributes (`compact`, `glass`) its styles can test. Avoid: mixin.
 
-**Theme** — Light or dark. Set to Dark or Light it holds; on Auto ("Theme Auto") it is exactly the device's own light or dark setting, as it changes. The sun has no part in it, though it still picks the Sky wallpaper. Not the Auto of a room's lights, which is Adaptive Lighting's. Avoid: mode, skin.
+**Theme** — Light or dark, one key of the Look. Set to Dark or Light it holds; on Auto ("Theme Auto") it is exactly the device's own light or dark setting, as it changes; on Sunset to sunrise (`sun`) it is dark while Home Assistant's sun is below the horizon; on Between two times (`times`) it is dark from `darkFrom` to `darkTo`, across midnight, in Home Assistant's time zone (spec 41). Under Auto the sun has no part in it, though it still picks the Sky wallpaper. Not the Auto of a room's lights, which is Adaptive Lighting's. Avoid: mode, skin.
 
-**Appearance** — How the panel looks right now, as one frozen value the shell's `AppearanceController` replaces whenever anything in it changes and provides by context: dark or light, the glass wallpaper and its density, the text scale and whether it is large text, compact, wide (the panel is 1500 px or more, by its own width and not the window's), narrow, reduced transparency and `live` (a touch in the last minute). A consumer compares it by reference.
+**Appearance** — How the panel looks right now, computed from the resolved Look (spec 41) and the device, as one frozen value the shell's `AppearanceController` replaces whenever anything in it changes and provides by context: dark or light, the glass wallpaper and its density, the text scale and whether it is large text, compact, wide (the panel is 1500 px or more, by its own width and not the window's), narrow, reduced transparency and `live` (a touch in the last minute). A consumer compares it by reference.
 
 **Strangler fig** — The migration shape: rewrite in place, one feature per release, the live panel never going dark, until the legacy class is deleted. After Fowler's Strangler Fig Application.
 

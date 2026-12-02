@@ -379,6 +379,39 @@ The panes, as each ticket fills them in (the default layouts are in spec 44, "Th
 
 Why: one layout is learned once, and a page of named things is quicker to scan than a column of text (HIG, Consistency; WCAG 2.2, 1.3.2 Meaningful Sequence, which the page grid already keeps). Enforced, once the tickets land, by a default-layout table test per pane, `test/e2e` specs per pane through the `hass` seam and axe on each pane.
 
+## Review
+
+**The Review tab is a dashboard of the period's topics, each card one sentence first** ([ADR 0049](adr/0049-the-review-is-computed-in-the-browser.md), spec 45; asked by the owner on 2026-12-02).
+
+- **The bar** (Dashboards) says "Review" with the period as its sub-line ("October 2026"; "1 to 14 December" for a running month), and on the right a **period stepper** (‹ October 2026 ›, the next button disabled on the current period, the previous one on the first month the meter has rows) and the **Month / Year** segmented control. The tab opens on the last complete month.
+- **Each card leads with one sentence** built by the panel from its main Comparison ("The house used 21% more electricity than October last year"), an ICU message per topic with a `select` on the direction and on what it is compared with. A model never writes a card's sentence; only the Summary card is written by AI, and it says so.
+- **Every figure is compared and says against what**: the same month last year, else the 12-month average ("against October 2025", "against the 12-month average"). Nothing is compared when neither is known.
+- **The 13-month strip**: a card's large figure carries thirteen small bars, the period's own marked, where the statistics reach back. In the year review the strip is twelve bars, each beside last year's month in a lighter tone, and a running year says "so far".
+- **The colours** of grid, solar, battery and returned are the Energy tab's, so the same thing has one colour on both tabs. The look is the kit's: glass cards, the panel's type and `<hp-chart>`; no display serif, no full-screen slides.
+- **The cards**, in their default order (tablet sizes; the phone takes the same order in two columns, `l` and `w` full width):
+
+| Item                | Size  | On the card                                                                          | In its sheet                                                            |
+| ------------------- | ----- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `review:cover`      | `row` | The month's name large, "How the house did", up to five key figures                  | About this review: the sources, what was left out and why, the glitches |
+| `review:summary`    | `row` | "In short", written by the household's AI Task from the Observations, labelled as AI | The Observations it was written from                                    |
+| `review:power`      | `l`   | The sentence, the strip, used, from the grid, base load                              | Use per day, stacked; every figure with its Comparison                  |
+| `review:costs`      | `w`   | What energy cost, the average price per kWh                                          | Bought, sold, fixed costs, gas, cost per day                            |
+| `review:devices`    | `l`   | Where it went: the top uses as bars, the rest                                        | Every use ranked, with kWh, share and cost                              |
+| `review:rhythm`     | `w`   | Average power per hour of day, the busiest hour                                      | The same beside last month's, the highest hours of import and export    |
+| `review:weather`    | `l`   | Outside against normal, Degree days                                                  | Daily mean, low and high against the normal, precipitation, the station |
+| `review:indoor`     | `l`   | The house's median temperature and humidity, the warmest and coolest room            | Each room: median, low, high, humidity, CO₂                             |
+| `review:heat-pump`  | `w`   | Its electricity, kWh per Degree day, COP                                             | Per day against Degree days                                             |
+| `review:car`        | `w`   | km, kWh charged at home, kWh per 100 km                                              | The month's charging sessions, cost at home                             |
+| `review:solar`      | `w`   | Produced, share used at home, peak                                                   | Per day                                                                 |
+| `review:battery`    | `w`   | Charged, discharged, efficiency, cycles, value                                       | Per battery                                                             |
+| `review:water`      | `s`   | Water used                                                                           | Per day                                                                 |
+| `review:gas`        | `w`   | Gas, per Degree day, heating against hot water                                       | The day-against-Degree-day scatter and its line                         |
+| `review:figure:<n>` | `s`   | One of the household's own figures                                                   | Its per-day bars                                                        |
+
+A card whose source the house does not have is not drawn.
+
+Why: a household asks "how did last month go, and is that usual?" once a month; one sentence answers it and the sheet holds the proof.
+
 ## A card that wears a state: the Car's charging wash
 
 A card that is not a device tile can still show that its subject is on or needs a look, with the tile's **wash** (spec 30, ticket A11; ADR 0042). The Car's summary card is the first: while the car charges it takes `--tile-wash-car` as a 135 degree gradient over its own fill.
