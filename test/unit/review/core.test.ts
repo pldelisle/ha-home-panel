@@ -196,6 +196,11 @@ describe('compare', () => {
     expect(compare(-30, -20, [], 'amount')).toMatchObject({direction: 'less', share: -0.5});
   });
 
+  test('against nothing used: any amount is more, nothing is the same', () => {
+    expect(compare(5, 0, [], 'amount')).toMatchObject({share: null, direction: 'more'});
+    expect(compare(0, 0, [], 'amount')).toMatchObject({share: null, direction: 'same'});
+  });
+
   test('no value, nothing compared', () => {
     expect(compare(null, 100, [], 'amount').against).toBeNull();
   });

@@ -159,6 +159,31 @@ describe('the tariff', () => {
     expect(energy.cost.fixed).toBeCloseTo(10 + 10);
   });
 
+  test('cost statistics with no compensation for what went back: nothing sold', () => {
+    const prefs = readEnergyPrefs({
+      energy_sources: [
+        {
+          type: 'grid',
+          flow_from: [{stat_energy_from: 'sensor.meter_in', stat_cost: 'sensor.meter_in_cost'}],
+          flow_to: [{stat_energy_to: 'sensor.meter_out'}],
+        },
+      ],
+    });
+    const energy = reviewEnergy({
+      sources: reviewSources(prefs, PANEL, {}),
+      window: NOVEMBER,
+      reply: {
+        'sensor.meter_in': meter(() => 1),
+        'sensor.meter_in_cost': meter(() => 0.1),
+        'sensor.meter_out': meter(() => 0),
+      },
+      config: REVIEW(),
+      zone: ZONE,
+    });
+    expect(energy.cost).toMatchObject({sold: null, source: 'statistics'});
+    expect(energy.cost.total).toBeCloseTo(72);
+  });
+
   test('a house with neither cost statistics nor a tariff has no price', () => {
     const energy = reviewEnergy({
       sources: reviewSources(null, PANEL, {}),

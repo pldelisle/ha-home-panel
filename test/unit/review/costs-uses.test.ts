@@ -141,6 +141,28 @@ describe('the Costs card', () => {
     expect(tip.y.formatter(3.14)).toBe('$3.14');
   });
 
+  test('the meter’s first month: nothing to compare, nothing sold, the days that have no price drawn at zero', () => {
+    const first: ReviewMonth = {
+      ...october,
+      lastYear: null,
+      energy: {...october.energy, cost: {...october.energy.cost, sold: 0, fixed: null}},
+    };
+    expect(costsHeadline(first, EN)).toBe('Energy cost $97');
+    expect(costsSheetFigures(first, EN).map(f => [f.key, f.refValue, f.delta])).toEqual([
+      ['bought', '', ''],
+      ['total', '', ''],
+      ['perKwh', '', ''],
+      ['perDay', '', ''],
+    ]);
+    const blank: ReviewMonth = {
+      ...first,
+      energy: {...first.energy, daily: first.energy.daily.map(row => ({...row, cost: null}))},
+    };
+    const options = costOptions(blank, {...EN, tokens: TOKENS, compact: true});
+    expect((options.series as {data: number[]}[])[0]?.data[0]).toBe(0);
+    expect((options.stroke as {width: number}).width).toBe(1);
+  });
+
   test('money: dollars and a house with no currency read $, another currency is named', () => {
     expect(cash(1234.5, 'headline', EN)).toBe('$1,235');
     expect(cash(2.5, 'cents', {...FR, currency: 'CAD'})).toBe('2,50 $');
@@ -231,6 +253,25 @@ describe('Where it went', () => {
     const axis = options.xaxis as {labels: {formatter: (v: string) => string}};
     expect(axis.labels.formatter('200')).toBe('200');
     expect((options.tooltip as {y: {formatter: (v: number) => string}}).y.formatter(31)).toBe('31.0 kWh');
+  });
+
+  test('a month that used nothing: no widths, no shares; a use that used nothing last year is not compared', () => {
+    const idle: ReviewMonth = {
+      ...october,
+      energy: {...october.energy, used: 0, rest: 0, uses: october.energy.uses.map(use => ({...use, kwh: 0, share: 0}))},
+      lastYear: october.lastYear && {...october.lastYear, uses: october.lastYear.uses.map(use => ({...use, kwh: 0}))},
+    };
+    const view = whereView(idle, EN);
+    expect(view.bars).toEqual([]);
+    const rows = useRows(idle, EN);
+    expect(rows.map(row => [row.share, row.delta])).toEqual([
+      ['0%', ''],
+      ['0%', ''],
+      ['0%', ''],
+    ]);
+    const options = usesOptions(october, {...EN, tokens: TOKENS, compact: false});
+    expect((options.xaxis as {tickAmount: number}).tickAmount).toBe(5);
+    expect((options.stroke as {width: number}).width).toBe(2);
   });
 
   test('whole shares round by the largest remainder', () => {
