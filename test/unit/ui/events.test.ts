@@ -1,6 +1,7 @@
 // The events an element sends up (src/ui/events.ts): they must cross shadow roots, and carry what the shell or the guest reads.
 import {expect, test} from 'vitest';
 import {
+  BarChangeEvent,
   EmptyEvent,
   ItemControlEvent,
   SheetDismissEvent,
@@ -71,4 +72,11 @@ test("an item's control event bubbles and is composed, and carries the key, the 
   expect([e.bubbles, e.composed]).toEqual([true, true]);
   expect(e.detail).toEqual({key: 'card:weather', action: 'resize', size: 'row'});
   expect(new ItemControlEvent('card:weather', 'earlier').detail.size).toBeUndefined();
+});
+
+test('a bar change bubbles and is composed, and carries nothing: the dashboard pane asks its bar again', () => {
+  const e = new BarChangeEvent();
+  expect(e.type).toBe('bar-change');
+  expect([e.bubbles, e.composed]).toEqual([true, true]);
+  expect(e.detail).toBeNull();
 });

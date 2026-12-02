@@ -136,7 +136,7 @@ export interface HeaderBarView {
 }
 
 /**
- * A subject drawn as a dashboard (spec 44, ADR 0047): a header bar over a page of items. The shell draws the bar from `header`, then the page grid with the layout
+ * A subject drawn as a dashboard (spec 44, ADR 0047): a header bar over a page of items. The shell draws the bar from `header` (and again when a card says what the bar reads has changed: `BarChangeEvent`), then the page grid with the layout
  * `resolveLayout(saved[<feature key>] ?? defaultLayout(cls), known, cls)`, the items' templates coming from the feature's own `items`; edit mode works on it as on Home, and a save is
  * kept under the feature's key. The bar is not an item: an admin cannot move or remove it.
  */
@@ -145,9 +145,22 @@ export interface Dashboard {
   header(env: FeatureEnv): HeaderBarView;
   /**
    * The items the page shows with nothing saved, in order, for a class: the keys of this feature's `items` (or of the shell's), with the sizes that leave no hole in the grid. An item the house
-   * does not have is left out by the kind's `known`, so a default may list it. Phone, tablet and wide take the same order.
+   * does not have is left out by the kind's `known`, so a default may list it. Phone, tablet and wide take the same order. A subject whose items are the house's own things (the Devices page: one tile for each device) reads
+   * the house through `env`; one whose items are fixed cards ignores it.
    */
-  defaultLayout(cls: LayoutClass): LayoutItem[];
+  defaultLayout(cls: LayoutClass, env: FeatureEnv): LayoutItem[];
+  /** The entity ids the page's own draw (the bar and the order of its items) depends on, so that it is told of nothing else (ADR 0012). Absent means every change. */
+  ids?(store: PanelStore): readonly string[];
+  /**
+   * The element sheets this subject's items open over the screen (the Devices pane's cover sheet, the Automations flow's sheet), drawn after the grid whether this is the pane on screen or another is
+   * (`overSheets`): a sheet exists only while the sheet host has it open. Absent means none.
+   */
+  sheets?(env: FeatureEnv): TemplateResult;
+  /**
+   * Draw the bar and the grid only while this is the tab on screen (the Devices page: a tile for every device in the house, whose questions and sheets would otherwise exist twice with the room views'). Its `sheets` are
+   * drawn all the same. Absent means always drawn, as Home's and the cards' are.
+   */
+  shownOnly?: boolean;
 }
 
 /**

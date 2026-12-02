@@ -183,19 +183,20 @@ const openAuto = async (house: House) => {
   await expect(house.root().locator('#pane-auto')).toBeVisible();
 };
 
-// The pane drawn by the feature (#273): the line and the Today dots from the test house's runs, a chip's card with its flow, the
-// twenty-second rule of the runs' list, nothing redrawn for an entity the pane does not read, and no accessibility finding
-test.describe('the Automations pane', () => {
+// The page drawn by the feature (#273, spec 44 Dashboards 12): the bar's line and chips and the Today dots from the test house's runs, a row's card with its flow, the
+// twenty-second rule of the runs' list, nothing redrawn for an entity the page does not read, and no accessibility finding
+test.describe('the Automations page', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
   test.beforeEach(tabletOnly);
 
-  const pane = (house: House) => house.root().locator('hp-automations-pane');
+  const pane = (house: House) => house.root().locator('#pane-auto');
 
-  test('says what ran today and draws a dot per run', async ({house}) => {
+  test('says what ran today in its bar and draws a dot per run', async ({house}) => {
     await house.tab('auto');
-    await expect(pane(house).locator('hp-pane-header [slot="sub"]')).toHaveText(
-      'nothing running · 3 runs today · 3 enabled',
-    );
+    const bar = pane(house).locator('hp-header-bar');
+    await expect(bar.getByRole('heading', {level: 1, name: 'Automations'})).toBeVisible();
+    await expect(bar.locator('.sub')).toHaveText('nothing running · 3 enabled');
+    await expect(bar.locator('.chiprow > .chip')).toHaveText(['3 runs today', /^Next \d/]);
     await expect(pane(house).locator('.aud:not(.up)')).toHaveCount(3);
     // the 5 pm run still to come is a dot of its own with the 6 pm one, or in a group with a run: either way one says it is scheduled
     await expect(pane(house).locator('.aud[aria-label*="scheduled"]')).not.toHaveCount(0);
@@ -265,9 +266,11 @@ test.describe('the Automations pane', () => {
     await house.mutations.reset();
     await house.setState('light.living_room_1', {state: 'on'});
     await house.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-    expect(await house.mutations.count('hp-automations-pane, hp-run-timeline, hp-flow-card, hp-automation-list')).toBe(
-      0,
-    );
+    expect(
+      await house.mutations.count(
+        'hp-dashboard-pane, hp-automations-card, hp-run-timeline, hp-flow-card, hp-automation-list',
+      ),
+    ).toBe(0);
   });
 
   test('the tab has no serious or critical accessibility finding', async ({house}) => {
@@ -282,12 +285,12 @@ test.describe('the Automations pane', () => {
 });
 
 // HIG audit 15 (#428). Both shapes: the dots' legend of four marks replaces the paragraph that explained them.
-test.describe('the Automations pane, the dots legend', () => {
+test.describe('the Automations page, the dots legend', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
   test('names the four marks of a dot, in a legend and not in a paragraph', async ({house}) => {
     await openAuto(house);
-    const today = house.root().locator('hp-automations-pane hp-run-timeline');
+    const today = house.root().locator('#pane-auto hp-run-timeline');
     await expect(today.locator('.audots span')).toHaveText([
       'ran',
       'checked, did nothing',
@@ -300,14 +303,17 @@ test.describe('the Automations pane, the dots legend', () => {
 
 // On a phone Today's card is followed by the list; a row opens that automation's flow and last run in a sheet, and the flow is
 // drawn (Mermaid fetched) only then.
-test.describe('the Automations pane on a phone', () => {
+test.describe('the Automations page on a phone', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
   test.beforeEach(phoneOnly);
 
   test('has the list under Today and no flow until a row opens its sheet', async ({house}) => {
     await openAuto(house);
-    const pane = house.root().locator('hp-automations-pane');
-    await expect(pane.locator('hp-run-timeline + hp-automation-list')).toBeAttached();
+    const pane = house.root().locator('#pane-auto');
+    await expect(pane.locator('hp-automations-card[kind="today"] hp-run-timeline')).toBeAttached();
+    await expect(pane.locator('hp-automations-card[kind="list"] hp-automation-list')).toBeAttached();
+    // a phone has no Last completed card: the flow is a sheet's
+    await expect(pane.locator('hp-automations-card[kind="flow"]')).toHaveCount(0);
     await expect(pane.locator('.augraph')).toHaveCount(0);
     // Home's tiles ask for their object set; no library is asked for before a flow is opened
     expect(
@@ -329,7 +335,7 @@ test.describe('the Automations pane on a phone', () => {
   // the host may be asked for the sheet by something that selected nothing: no empty sheet stays over the tab
   test('closes the flow sheet when it is asked for with nothing selected', async ({house}) => {
     await openAuto(house);
-    const pane = house.root().locator('hp-automations-pane');
+    const pane = house.root().locator('#pane-auto');
     await pane
       .locator('hp-run-timeline')
       .evaluate(el =>
@@ -339,5 +345,118 @@ test.describe('the Automations pane on a phone', () => {
       );
     await expect(pane.locator('hp-sheet')).not.toHaveAttribute('open', /.*/);
     await expect(pane.locator('hp-sheet .sheet')).toBeHidden();
+  });
+});
+
+// The page is a dashboard (spec 44, Dashboards 12): a bar over three cards, each a full row of the page grid, which an admin arranges and the flow still follows a pick through.
+test.describe('the Automations page as a dashboard', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
+
+  const pane = (house: House) => house.root().locator('#pane-auto');
+  const grid = (house: House) => pane(house).locator('#hdash-auto');
+  const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+  const items = (house: House) =>
+    grid(house)
+      .locator('> [data-key]:not([hidden])')
+      .evaluateAll(els => els.map(el => ({key: el.getAttribute('data-key')!, size: el.getAttribute('data-size')!})));
+  const saves = (house: House) => house.ws.filter(m => m.type === 'frontend/set_system_data');
+  const savedOrder = (house: House) =>
+    (
+      (saves(house).at(-1)?.value as {layouts?: {auto?: Record<string, {items: {key: string}[]}>}} | undefined)?.layouts
+        ?.auto?.[cls()]?.items ?? []
+    ).map(i => i.key);
+  const controls = (house: House, key: string) => house.root().locator(`hp-item-controls .box[data-key="${key}"]`);
+  const edit = async (house: House) => {
+    await house.root().locator('#gear').click();
+    await house.root().locator('[data-edit]').click();
+    await expect(pane(house).locator('hp-dashboard-pane')).toHaveAttribute('editing');
+  };
+
+  test('is the bar over Today, Last completed and Every automation, each a row of the grid, the bar the page’s one h1', async ({
+    house,
+  }) => {
+    tabletOnly();
+    await house.tab('auto');
+    await expect(pane(house).locator('hp-run-timeline .autoday')).toBeVisible();
+    await expect(pane(house).locator('hp-flow-card .auc').first()).toBeVisible();
+    expect(await items(house)).toEqual([
+      {key: 'auto:today', size: 'row'},
+      {key: 'auto:flow', size: 'row'},
+      {key: 'auto:list', size: 'row'},
+    ]);
+    // the cards are the existing elements inside a card item, in the order of the page
+    await expect(grid(house).locator('> [data-key="auto:today"] hp-run-timeline')).toBeAttached();
+    await expect(grid(house).locator('> [data-key="auto:flow"] hp-flow-card').first()).toBeAttached();
+    await expect(grid(house).locator('> [data-key="auto:list"] hp-automation-list')).toBeAttached();
+    // the bar is above the grid and is no item of it; one h1, the bar's, where the shell's own is not drawn
+    const bar = (await pane(house).locator('hp-header-bar').boundingBox())!;
+    expect(bar.y + bar.height).toBeLessThanOrEqual((await grid(house).boundingBox())!.y);
+    await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
+    await expect(house.root().getByRole('heading', {level: 1})).toHaveText('Automations');
+    await expect(house.root().locator('header.head')).toHaveCount(0);
+  });
+
+  test('a row of the list still selects its flow, which the Last completed card draws first, and its close takes it away', async ({
+    house,
+  }) => {
+    tabletOnly();
+    await house.tab('auto');
+    await pane(house).locator('.aurow[data-au="front_door_light"]').click();
+    const card = grid(house).locator('> [data-key="auto:flow"] .auc.ausel');
+    await expect(card.locator('h3')).toHaveText(/^Selected · Entrance/);
+    await expect(card.locator('.augraph svg')).toBeVisible({timeout: 10_000});
+    // no sheet: the flow is on the page
+    await expect(house.root().locator('hp-automations-sheet hp-sheet .sheet')).toBeHidden();
+    await card.locator('.close').click();
+    await expect(grid(house).locator('.auc.ausel')).toHaveCount(0);
+  });
+
+  test('an admin arranges the cards: the list moved first is saved under layouts.auto, and the flow still follows a pick', async ({
+    house,
+  }) => {
+    tabletOnly();
+    await house.tab('auto');
+    await edit(house);
+    await controls(house, 'auto:list').locator('.menu-btn').click();
+    await controls(house, 'auto:list').getByRole('menuitem', {name: 'Move earlier'}).click();
+    await expect.poll(() => savedOrder(house)).toEqual(['auto:today', 'auto:list', 'auto:flow']);
+    await house.root().getByRole('toolbar', {name: 'Edit this page'}).getByRole('button', {name: 'Done'}).click();
+    expect((await items(house)).map(i => i.key)).toEqual(['auto:today', 'auto:list', 'auto:flow']);
+    await pane(house).locator('.aurow[data-au="front_door_light"]').click();
+    await expect(grid(house).locator('.auc.ausel .augraph svg')).toBeVisible({timeout: 10_000});
+  });
+
+  test('with the Last completed card taken off, a row opens the flow in the sheet instead', async ({house}) => {
+    tabletOnly();
+    await house.tab('auto');
+    await edit(house);
+    await controls(house, 'auto:flow').locator('.badge').click();
+    await expect.poll(() => savedOrder(house)).not.toContain('auto:flow');
+    await house.root().getByRole('toolbar', {name: 'Edit this page'}).getByRole('button', {name: 'Done'}).click();
+    await expect(pane(house).locator('hp-flow-card')).toHaveCount(0);
+    await pane(house).locator('.aurow[data-au="front_door_light"]').click();
+    const sheet = pane(house).locator('hp-automations-sheet hp-sheet .sheet');
+    await expect(sheet).toBeVisible();
+    await expect(pane(house).locator('hp-automations-sheet hp-flow-card .augraph svg')).toBeVisible({timeout: 10_000});
+    await house.page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+  });
+
+  test('a phone’s page has no Last completed card: the flow is a sheet’s there', async ({house}) => {
+    phoneOnly();
+    await openAuto(house);
+    expect((await items(house)).map(i => i.key)).toEqual(['auto:today', 'auto:list']);
+  });
+});
+
+test.describe('the Automations page in French', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, lang: 'fr', time: AFTERNOON}});
+
+  test('says its bar in French', async ({house}) => {
+    tabletOnly();
+    await house.tab('auto');
+    const bar = house.root().locator('#pane-auto hp-header-bar');
+    await expect(bar.getByRole('heading', {level: 1})).toHaveText('Automatisations');
+    await expect(bar.locator('.chiprow > .chip')).toHaveText([/^3 exécutions aujourd/, /^Prochaine à /]);
   });
 });

@@ -1,4 +1,4 @@
-// The events an element sends up: a request to open a sheet, to close one, a tab or a room view to show, a message for the toast, and `hp-empty`, an element with nothing to show.
+// The events an element sends up: a request to open a sheet, to close one, a tab or a room view to show, a message for the toast, `hp-empty`, an element with nothing to show, and `bar-change`, a card that read what its page's bar says.
 // Pattern: events up, properties down (Lit docs, Events): an element never imports the shell, it dispatches one of these
 // from itself, and the shell, listening on its root, calls the sheet host or draws the toast; whoever composed the element hears `hp-empty` (the idle screen, since #276).
 // Must not: carry state the shell has to hand back, or be dispatched with `composed: false`: they cross shadow roots.
@@ -70,6 +70,16 @@ export class EmptyEvent extends CustomEvent<EmptyDetail> {
   }
 }
 
+/**
+ * A card read something its page's header bar says (the runs Automations' bar counts, the next one it names), and it has just changed: the dashboard pane draws the bar again. A dashboard whose bar reads only
+ * entities needs none: the pane is told of those (`Dashboard.ids`).
+ */
+export class BarChangeEvent extends CustomEvent<null> {
+  constructor() {
+    super('bar-change', {bubbles: true, composed: true, detail: null});
+  }
+}
+
 /** What an item's controls ask for: a size (the handle's tap, or one chosen in the menu), a move one place, or its removal. */
 export type ItemAction = 'resize' | 'earlier' | 'later' | 'remove';
 
@@ -88,5 +98,6 @@ declare global {
     'tab-select': TabSelectEvent;
     toast: ToastEvent;
     'hp-empty': EmptyEvent;
+    'bar-change': BarChangeEvent;
   }
 }
