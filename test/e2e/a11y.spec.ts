@@ -241,6 +241,13 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'review.weather', 'hp-review-pane hp-sheet .sheet');
     });
 
+    test('the Review’s Indoors sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'review');
+      await house.root().locator('hp-review-item[data-key="review:indoor"] button.tap').click();
+      await expect(house.root().locator('hp-review-pane table.rooms')).toBeVisible();
+      await scanDialog(house, 'review.indoor', 'hp-review-pane hp-sheet .sheet');
+    });
+
     test('a load history sheet has no serious or critical finding', async ({house}) => {
       await openTab(house, 'energy');
       await house.root().locator('hp-energy-item[data-key="energy:load:ev"] hp-device-tile button.tap').click();

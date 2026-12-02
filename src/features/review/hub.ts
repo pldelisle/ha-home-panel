@@ -31,7 +31,10 @@ import {
   type ReviewMonth,
   type StatisticsRead,
 } from './model.ts';
+import {indoorRead, indoorSources, reviewIndoor, type ReviewIndoor} from './indoor.ts';
 import {loadMonthWeather, type MonthWeather, type WeatherSources} from './weather.ts';
+import {milaRooms} from '../../providers/mila.ts';
+import {registriesOf} from '../../core/registry.ts';
 
 /** A card or a sheet: an element the hub tells to draw again. */
 export type Subscriber = ReactiveControllerHost & HTMLElement;
@@ -48,6 +51,9 @@ export type MonthState =
 
 /** What a month's weather is: being read, or read (`weather` null when the month has no day yet). A source that fails counts as one that has nothing. */
 export type WeatherState = {status: 'loading'} | {status: 'ready'; weather: MonthWeather};
+
+/** What a month's rooms are: being read, or read (`indoor` null when the house has no room with a temperature, or the read failed). */
+export type IndoorState = {status: 'loading'} | {status: 'ready'; indoor: ReviewIndoor | null};
 
 /** What the hub asks with: the API client (the energy dashboard's settings) and the statistics cache. */
 export interface ReviewReaders {
@@ -69,6 +75,8 @@ export class ReviewHub {
   private first: {year: number; month: number} | null = null;
   // the months' weather of one generation, newest asked last
   private readonly weathers = new Map<string, WeatherState>();
+  // the months' rooms of one generation, newest asked last
+  private readonly indoors = new Map<string, IndoorState>();
   // ECCC's normals and days, and Open-Meteo: made once, over the panel's fetcher and the device's store; the house is read at each call
   private weatherProviders: {
     normals: ReturnType<typeof createClimateNormals>;
@@ -151,6 +159,54 @@ export class ReviewHub {
     void this.readWeather(period, key, now, this.readers);
   }
 
+  /** What the month on screen's rooms are now. */
+  indoorState(now: number): IndoorState {
+    this.sync();
+    const period = this.period(now);
+    return this.indoors.get(monthKey(period.year, period.month)) ?? {status: 'loading'};
+  }
+
+  /** The rooms the Review reads: the config's, each with the purifier of its area. */
+  indoorSources() {
+    const {config, hass, names} = this.store;
+    if (!hass) return [];
+    const registries = registriesOf(hass);
+    return indoorSources(config.rooms, milaRooms(hass.states, registries, names), registries);
+  }
+
+  /** Reads the month on screen's rooms if they are not read or being read under this config. */
+  loadIndoor(now: number): void {
+    this.sync();
+    const period = this.period(now);
+    const key = monthKey(period.year, period.month);
+    if (!this.readers || this.indoors.has(key)) return;
+    this.indoors.set(key, {status: 'loading'});
+    while (this.indoors.size > KEPT_MONTHS) this.indoors.delete(this.indoors.keys().next().value as string);
+    void this.readIndoor(period, key, now, this.readers);
+  }
+
+  private async readIndoor(period: MonthPeriod, key: string, now: number, readers: ReviewReaders): Promise<void> {
+    const {generation, fmt} = this.store;
+    const window = periodWindow(period, fmt, now);
+    const sources = this.indoorSources();
+    const read = indoorRead(sources, window);
+    let indoor: ReviewIndoor | null = null;
+    if (read) {
+      try {
+        const reply = await readers.cache
+          .scoped(CACHE_SCOPE)
+          .statistics(read.ids, read.period, new Date(read.start), read.types, new Date(read.end ?? now));
+        indoor = reviewIndoor(sources, reply, window, fmt);
+      } catch (error) {
+        // the rooms are not read this time: the card says so, and the next config asks again
+        if (!(error instanceof StaleReply)) console.error('home-panel review rooms', error);
+      }
+    }
+    if (generation !== this.store.generation) return;
+    this.indoors.set(key, {status: 'ready', indoor});
+    this.redraw();
+  }
+
   private async readWeather(period: MonthPeriod, key: string, now: number, readers: ReviewReaders): Promise<void> {
     const {generation, fmt} = this.store;
     const days = periodWindow(period, fmt, now).days;
@@ -211,6 +267,7 @@ export class ReviewHub {
     this.generation = this.store.generation;
     this.months.clear();
     this.weathers.clear();
+    this.indoors.clear();
   }
 
   private keep(key: string, state: MonthState): void {

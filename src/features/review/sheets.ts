@@ -16,3 +16,6 @@ export const RHYTHM_SHEET = 'review.rhythm';
 
 /** The Weather sheet: the daily mean in its band beside the normal, the precipitation per day, every figure against the normal, and where they come from. */
 export const WEATHER_SHEET = 'review.weather';
+
+/** The Indoor sheet: every room in a table sortable by any column, with its daily means as small bars. */
+export const INDOOR_SHEET = 'review.indoor';

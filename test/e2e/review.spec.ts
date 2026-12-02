@@ -1,4 +1,4 @@
-// The Review tab (spec 45, Reviews 7 and 8): a bar (`<hp-header-bar>`, the page's one h1) with the period as its sub-line, a period stepper and the Month choice, then the page grid of `<hp-review-item>`s: the cover, the
+// The Review tab (spec 45, Reviews 7 to 11): a bar (`<hp-header-bar>`, the page's one h1) with the period as its sub-line, a period stepper and the Month choice, then the page grid of `<hp-review-item>`s: the cover, the
 // electricity card, the costs and where it went, each of which opens its sheet (`<hp-review-pane>`: its chart first, then every figure). The test house's recorder reaches back two years (`longRecorder`): its grid power is 1 kW with
 // a half-kW swing over the day, a tenth higher in an even year, so October 2026 used 818 kWh against 744 kWh in October 2025; every other power (the rooms', the water heater's, the charger's) is a twentieth of it. The house is priced
 // by a tariff in the settings, 10¢ a kWh and 50¢ a day. The clock is 7 November 2026, so the tab opens on October.
@@ -56,6 +56,7 @@ test.describe('the page', () => {
       'review:devices',
       'review:rhythm',
       'review:weather',
+      'review:indoor',
     ]);
     const cover = itemOf(house, 'review:cover').locator('hp-hero-card');
     await expect(cover.locator('.fig')).toHaveText('October2026');
@@ -172,6 +173,52 @@ test.describe('the page', () => {
     await expect(sheet(house).locator('tr[data-figure="busiest"] td')).toHaveText('1.6 kW around 8 am');
   });
 
+  test('indoors: the house’s median with its warmest and coolest room; its sheet every room, sorted by any column from the keyboard', async ({
+    house,
+  }) => {
+    // each room's temperature swings a degree either way around its state (20.0, 20.4, 20.8 and 21.2 °C), the office's CO₂ up to 80 % above 640 ppm: 7 hours a day above 1000
+    const indoor = itemOf(house, 'review:indoor');
+    await indoor.scrollIntoViewIfNeeded();
+    await expect(indoor.locator('.headline')).toHaveText(
+      'A median of 20.6° inside, Garage the warmest and Living room the coolest',
+    );
+    await expect(indoor.locator('.cell .label')).toHaveText(['Median inside', 'Humidity', 'Warmest', 'Coolest']);
+    await expect(indoor.locator('.cell .value')).toHaveText(['20.6°', '38%', 'Garage · 21.2°', 'Living room · 20.0°']);
+    await expect(indoor.getByRole('region', {name: 'Indoors'})).toBeVisible();
+    await expect(itemOf(house, 'review:cover').locator('hp-hero-card .chip').last()).toContainText(
+      '20.6° average inside',
+    );
+    await indoor.locator('button.tap').click();
+    const rows = sheet(house).locator('table.rooms tbody tr');
+    await expect(rows).toHaveCount(4);
+    await expect(sheet(house).locator('table.rooms tbody th')).toHaveText([
+      'Garage',
+      'Bedroom',
+      'Office',
+      'Living room',
+    ]);
+    await expect(sheet(house).locator('tr[data-room="office"] td').nth(4)).toHaveText('640 ppm');
+    await expect(sheet(house).locator('tr[data-room="office"] td').nth(5)).toHaveText('217 h');
+    await expect(sheet(house).locator('tr[data-room="garage"] td').nth(4)).toHaveText('—');
+    const median = sheet(house).locator('th[aria-sort]').nth(1);
+    await expect(median).toHaveAttribute('aria-sort', 'descending');
+    // the median's button again turns the order round; the room's, then, sorts by name
+    await median.locator('button').focus();
+    await house.page.keyboard.press('Enter');
+    await expect(median).toHaveAttribute('aria-sort', 'ascending');
+    await expect(sheet(house).locator('table.rooms tbody th').first()).toHaveText('Living room');
+    await sheet(house).getByRole('button', {name: 'Sort by Room'}).focus();
+    await house.page.keyboard.press('Space');
+    await expect(sheet(house).locator('table.rooms tbody th')).toHaveText([
+      'Bedroom',
+      'Garage',
+      'Living room',
+      'Office',
+    ]);
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+
   test('has no serious or critical accessibility finding', async ({house}) => {
     await expect(power(house).locator('.strip')).toBeVisible();
     const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
@@ -210,6 +257,7 @@ test.describe('a house with no price', () => {
       'review:devices',
       'review:rhythm',
       'review:weather',
+      'review:indoor',
     ]);
     await expect(itemOf(house, 'review:cover').locator('hp-hero-card .chip').nth(1)).toContainText(
       'No prices: add a tariff in the settings',
@@ -339,6 +387,7 @@ test('an admin moves the cover a place later, and the layout is saved under revi
     'review:devices',
     'review:rhythm',
     'review:weather',
+    'review:indoor',
   ]);
 });
 

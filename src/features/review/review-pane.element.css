@@ -56,3 +56,40 @@
   padding-inline-start: 22px;
   font-weight: 500;
 }
+/* the Indoors table: wide, so it scrolls sideways on a phone; each header a button that sorts */
+.scroll {
+  overflow-x: auto;
+}
+.rooms {
+  min-width: 640px;
+}
+.sort {
+  all: unset;
+  cursor: pointer;
+  min-height: 24px;
+  border-radius: var(--shape-control-sm);
+}
+.sort:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 2px;
+}
+th[aria-sort='ascending'] .sort::after {
+  content: ' ▲';
+}
+th[aria-sort='descending'] .sort::after {
+  content: ' ▼';
+}
+.days {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 22px;
+  min-width: 90px;
+}
+.days i {
+  flex: 1;
+  min-width: 1px;
+  background: var(--c-home);
+  border-radius: var(--shape-bar);
+  opacity: 0.8;
+}

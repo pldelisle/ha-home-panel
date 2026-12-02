@@ -278,6 +278,7 @@ describe('the bar and the page', () => {
       {key: 'review:devices', size: 'l'},
       {key: 'review:rhythm', size: 'w'},
       {key: 'review:weather', size: 'l'},
+      {key: 'review:indoor', size: 'l'},
     ]);
   });
 });
