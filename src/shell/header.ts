@@ -2,7 +2,7 @@
 // the clock, and the two popups the shell keeps open or shut (the Status checks under the pill, the settings under the gear).
 // Pattern: a humble composition (Meszaros, xUnit Test Patterns), the composition root's child, drawn in light DOM (ADR 0033) so the legacy
 // `.head` rules still lay out its row, as the Home pane is (ADR 0032); its own rules are header.css. It replaced the guest's header (#269).
-// On a dashboard pane (spec 44) the shell draws it `folded`, twice: the `row` is the end of the pane's header bar (the chips but those the bar already says, `covers`, the gear and the clock) and the `popups` hang from the bar's foot; no greeting and
+// On a dashboard pane (spec 44) the shell draws it `folded`, three times: the `chips` sit with the bar's own (the weather and peak chips but those the bar already says, `covers`, the live pill, Ask), the `end` is the bar's last column (the sidebar button, the gear and the clock) and the `popups` hang from the bar's foot; no greeting and
 // no hidden h1, so the bar's name is the page's one h1 (ADR 0047). One element draws a part each, so a popup's id and the gear's are each in the page once.
 // The Ask button, when the shell says the house has the Ask sheet (`ask`), sits after the chips and only sends `ask-toggle`: the sheet is the shell's to open (the feature's code loads on the first tap).
 // Its accessible names (the gear, the settings popup, the Status checks, the Ask button) are catalog messages. Must not: decide whether a popup is open (the shell does, from the events the gear, the pill and the popups send up), or read an entity.

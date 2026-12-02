@@ -1,7 +1,7 @@
 // <hp-dashboard-pane>: a subject's pane drawn as a dashboard (spec 44, ADR 0047): its header bar (`<hp-header-bar>`) over a page grid of the items of the item registry, laid out by the feature's default layout with what the admin saved on top.
 // Pattern: a humble composition (Meszaros, xUnit Test Patterns) and an `ArrangedPane` (arranged-pane.ts): the descriptor's `dashboard` says the bar (`header(env)`) and the default items (`defaultLayout(cls)`), the registry (`items.ts`)
 // says what each key is, and the page is `resolveLayout` over them, exactly as Home's is; edit mode and its saves (under the feature's own key, `layouts.<feature key>`, ADR 0046) are the base's and are Home's unchanged.
-// The bar is drawn above the grid and is no item: an admin cannot move it or remove it. The shell slots its own header row's parts (the clock, Settings, the live pill, the weather chip) into the bar's end (`end`), only on the pane that is on
+// The bar is drawn above the grid and is no item: an admin cannot move it or remove it. The shell slots its own header row's parts into the bar (the weather chip and the live pill with its chips, the clock and Settings at its end, the popups at its foot: `end`), only on the pane that is on
 // screen, so one header is in the page and one `h1` (the bar's name, ADR 0047); a pane that is not shown draws its bar with nothing at the end. Light DOM (ADR 0032), as Home's pane: the items are the grid's children, styled by home-pane.css.
 // Must not: know a subject (the descriptor does), read an entity but through the descriptor's `header` and the items' own elements, word anything, or hold the shell's header state (the shell passes the end slotted).
 import {html, nothing, type TemplateResult} from 'lit';
