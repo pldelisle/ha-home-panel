@@ -3,6 +3,7 @@
 Parent: [production-grade-refactor.md](production-grade-refactor.md), phase 3.
 Depends on: [14 Lit shell](14-lit-shell.md) step D (the `IdleTimer` controller owns idle; the guest draws the clock), [15 Weather](15-weather.md) (`weatherIcon`, `sunTimes`, the weather provider's condition), [19 Energy](19-energy.md) (`powerNow` for the inside temperature), [24 Home](24-home.md) (`features/stack/` and `<hp-smart-stack>`). Blocks: the phase gate (#188).
 Ships as: two pull requests, each a patch release, each pixel-identical. the guest-gone ADR (numbered by #277) lands with the second.
+Superseded in part by: [ADR 0051](../adr/0051-sleep-and-kiosk-belong-to-the-device.md): the fixed five minutes are now the default of a per-device Sleep after setting ([spec 41](41-yours-and-wall-tablet.md)).
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be read as in RFC 2119.
 
