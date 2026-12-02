@@ -25,6 +25,7 @@ export const SECTION_IDS = [
   'names',
   'ask',
   'climate_station',
+  'review',
   'pins',
 ] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
@@ -259,6 +260,7 @@ export const FIELDS: readonly Field[] = [
   // an identifier (a text, or a number YAML read unquoted), false for none, or nothing for the nearest station: three states no one kind holds,
   // so the shell maps this to an element of its own (Nearest, None, This station and its identifier)
   descriptor('climate_station', 'climate_station', {kind: 'custom', element: 'hp-climate-station-field'}),
+  yesno('review.open_meteo', 'review'),
   listOf('pins', 'pins', [
     entity('pins[].entity', 'pins', ['sensor']),
     text('pins[].room', 'pins'),
