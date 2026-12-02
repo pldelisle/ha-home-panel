@@ -3,7 +3,7 @@
 // Pattern: a fake at the hass seam (ADR 0005); `next` hands over a new hass the way Home Assistant does; `fromHouse` reads a
 // house module (test/houses/) with the reader the harness uses, so a model test and a screenshot see the same house;
 // `fromFixture` reads a recorded, anonymised house (test/unit/fixtures/houses/) into the same shape.
-// Must not: grow behaviour beyond `calls`, `replies`, `aiTask` and `next`, which only record and replay what Home Assistant does.
+// Must not: grow behaviour beyond `calls`, `replies`, `aiTask`, `userData` and `next`, which only record and replay what Home Assistant does.
 // Unlike the harness's `failNext` (which covers every service call but this one), nothing makes `ai_task.generate_data` fail but `aiTask.fail`.
 import {readFileSync} from 'node:fs';
 import type {HassEntity, PanelHass} from '../../src/core/hass.ts';
@@ -21,6 +21,11 @@ export type FakeHass = PanelHass & {
    * by every `next` and read at each call: a test changes it in place (`hass.aiTask.replies[question] = plan`), it does not assign a new one.
    */
   aiTask: AiTaskOptions;
+  /**
+   * The signed-in person's frontend user data, by key: `frontend/get_user_data` answers from it and `frontend/set_user_data` writes to it (each
+   * write is in `calls.ws` too). Shared by every `next`; seed it with `fakeHass({userData: {home_panel: {...}}})` or change it in place.
+   */
+  userData: Record<string, unknown>;
   /** The `callWS` router, keyed by message type; set an entry to change a reply, delete one to get `{}`. */
   replies: Map<string, WsReply>;
   next(patch: Record<string, Partial<HassEntity>>): FakeHass;
@@ -58,27 +63,34 @@ function build(
   calls: FakeHass['calls'],
   replies: FakeHass['replies'],
   aiTask: AiTaskOptions,
+  userData: Record<string, unknown>,
 ): FakeHass {
   return {
     ...base,
     calls,
     replies,
     aiTask,
+    userData,
     next(patch) {
       const states = {...base.states};
       for (const [id, change] of Object.entries(patch)) {
         const prev = states[id] ?? entity(id, '');
         states[id] = {...prev, ...change, attributes: {...prev.attributes, ...change.attributes}};
       }
-      return build({...base, states}, calls, replies, aiTask);
+      return build({...base, states}, calls, replies, aiTask, userData);
     },
   };
 }
 
-export function fakeHass(init: Partial<PanelHass> & {aiTask?: AiTaskOptions} = {}): FakeHass {
-  const {aiTask = {replies: {}}, ...rest} = init;
+export function fakeHass(
+  init: Partial<PanelHass> & {aiTask?: AiTaskOptions; userData?: Record<string, unknown>} = {},
+): FakeHass {
+  const {aiTask = {replies: {}}, userData = {}, ...rest} = init;
   const calls: FakeHass['calls'] = {service: [], ws: []};
   const replies = defaultReplies();
+  // the person's user data, as Home Assistant's frontend storage answers it: `{value}` for a key, null for none; a write stores the value
+  replies.set('frontend/get_user_data', msg => ({value: userData[msg.key as string] ?? null}));
+  replies.set('frontend/set_user_data', msg => ((userData[msg.key as string] = msg.value), null));
   return build(
     {
       states: {},
@@ -106,6 +118,7 @@ export function fakeHass(init: Partial<PanelHass> & {aiTask?: AiTaskOptions} = {
     calls,
     replies,
     aiTask,
+    userData,
   );
 }
 
@@ -131,7 +144,7 @@ export type FromHouseOptions = {
   frenchAreas?: boolean;
   /** replaces the house's automations, as the e2e fixture's `automations` option does */
   automations?: HouseModule['automations'];
-} & Partial<PanelHass> & {aiTask?: AiTaskOptions};
+} & Partial<PanelHass> & {aiTask?: AiTaskOptions; userData?: Record<string, unknown>};
 
 /**
  * The fake `hass` of a house module: its states, registries and zone, and the registry and recorder replies the harness

@@ -1,0 +1,21 @@
+// The Review's pure core in one import: the periods, the meter's hours, the comparisons and the degree days (spec 45, Review 3).
+// Pattern: a facade module (Gamma et al.) that the month's model and the tab's loader import from, so a pure module of the core is never imported from
+// two places with two spellings; it re-exports and adds nothing.
+// Must not: hold logic or state, or re-export anything but the pure core of this folder.
+export {compare, MIN_MONTHS_FOR_AVERAGE, SAME_DEGREES, SAME_SHARE, type Comparison} from './compare.ts';
+export {DEGREE_DAY_BASE, heatingDegreeDays} from './degree-days.ts';
+export {addHours, hourlyDeltas, meanAsEnergy, total, type MeterHours} from './meter.ts';
+export {
+  addMonths,
+  firstDay,
+  lastCompleteMonth,
+  monthKey,
+  monthsOf,
+  periodWindow,
+  sameLastYear,
+  step,
+  twelveBefore,
+  yearOf,
+  type PeriodWindow,
+  type ReviewPeriod,
+} from './period.ts';
