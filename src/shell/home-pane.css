@@ -1,16 +1,23 @@
 /*
  * The Home pane's own rules (ADR 0032): <hp-home-pane> draws in light DOM, so these join the shell's root after the legacy sheet.
- * The host lays out nothing: the configuration card is an item of the `.pane-home` column (tabs.css), then comes `<hp-page-grid>` (#hhome), whose children are the items
+ * `<hp-dashboard-pane>` (dashboard-pane.ts) is drawn by the same rules: its grid is `.hdash` where Home's is `#hhome`. The host lays out nothing: the configuration card is an item of the `.pane-home` column (tabs.css), then comes `<hp-page-grid>` (#hhome), whose children are the items
  * of the item registry (items.ts): the weather card, Who's home, the smart stack, the six tiles, the Security card, the scenes row and the room cards, placed in equal
  * columns by their `data-size` (spec 40). A card whose height is its content's carries `data-fit`. Moved from tabs.css and phone.css by the Home move (#268); the tile's and
  * the weather card's own rules are in their `*.element.css`.
  */
-hp-home-pane {
+hp-home-pane,
+hp-dashboard-pane {
   display: contents;
 }
-/* the grid's gap is the status view's 16 px (the kit's default is 12) */
-#hhome {
+/* the grid's gap is the status view's 16 px (the kit's default is 12); a dashboard pane's grid (`.hdash`, dashboard-pane.ts) is laid out the same */
+:is(#hhome, .hdash) {
   --page-gap: 16px;
+}
+/* A dashboard pane (spec 44) is the `.pane-dash` column: its header bar, then the page grid. The bar carries the shell's header row at its end, and its popups (the Status checks, the settings) hang from the bar's foot, so the
+   bar is their containing block and stands over the cards below it as the header did (`z-index`, as `.head.bar` in header.css). */
+hp-dashboard-pane > hp-header-bar {
+  position: relative;
+  z-index: 20;
 }
 /* a glance tile is as tall as its own box (glance-tile.element.css: 164 px, a phone's less), not a square of the grid: the tile's figure scales from its height, and a taller box would
    wrap the words it holds; the tile fills the item */
@@ -239,33 +246,33 @@ hp-home-pane {
   padding: 8px 16px;
 }
 /* ---- Edit mode (spec 40, ticket C6): hold, drag to reorder, Done. ----
-   The grid's items are `#hhome > [data-key]`; the Rooms title (`heading:rooms`) is a child of the grid but no item, so it neither wobbles nor lifts. iOS's callout and text selection are off on the items, always:
+   The grid's items are `#hhome > [data-key]` (a dashboard pane's grid is `.hdash`, the rules are the same); the Rooms title (`heading:rooms`) is a child of the grid but no item, so it neither wobbles nor lifts. iOS's callout and text selection are off on the items, always:
    a hold of 800 ms would otherwise open the callout first. In edit mode the items' content is `inert` (home-pane.ts), they wobble (two alternating phases, `rotate` so the drag's own `transform` is left alone) and
    a finger on one drags it, so the browser does not take the gesture for a scroll. Under Reduce Motion nothing moves: the items take a dashed outline. */
 /* until the house's layout has arrived (at most half a second) the grid is laid out but not seen, so the default order does not flash before the saved one */
-#hhome[data-unsettled] {
+:is(#hhome, .hdash)[data-unsettled] {
   visibility: hidden;
 }
-#hhome > [data-key] {
+:is(#hhome, .hdash) > [data-key] {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
 }
-#hhome[data-arranging] > [data-key]:not([data-key='heading:rooms']) {
+:is(#hhome, .hdash)[data-arranging] > [data-key]:not([data-key='heading:rooms']) {
   touch-action: none;
   cursor: grab;
 }
-#hhome[data-arranging] > [data-key]:not([data-key='heading:rooms']):focus-visible {
+:is(#hhome, .hdash)[data-arranging] > [data-key]:not([data-key='heading:rooms']):focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
 }
 /* on a phone the items run the width of the screen and a finger on one drags it, so there would be nowhere to scroll from: in edit mode the grid is pulled 12px in from each side, and that gutter (with the gaps
    between the items) is not an item, so a finger there scrolls the page as it always does */
-.app.cp.editing #hhome[data-arranging] {
+.app.cp.editing :is(#hhome, .hdash)[data-arranging] {
   margin-inline: 12px;
 }
 /* the one in the hand: above the others and lifted, it does not wobble, and it lets the pointer through, so the item under the finger is the one that gives way (the kit's drag asks what is under it) */
-#hhome[data-arranging] > [data-lifted] {
+:is(#hhome, .hdash)[data-arranging] > [data-lifted] {
   z-index: 5;
   pointer-events: none;
   cursor: grabbing;
@@ -273,27 +280,27 @@ hp-home-pane {
   opacity: 0.96;
 }
 @media (prefers-reduced-motion: no-preference) {
-  #hhome[data-arranging] > [data-key]:not([data-key='heading:rooms'], [data-lifted]) {
+  :is(#hhome, .hdash)[data-arranging] > [data-key]:not([data-key='heading:rooms'], [data-lifted]) {
     animation: hp-wobble-a 0.28s ease-in-out infinite alternate;
   }
-  #hhome[data-arranging] > [data-key]:not([data-key='heading:rooms'], [data-lifted]):nth-child(even) {
+  :is(#hhome, .hdash)[data-arranging] > [data-key]:not([data-key='heading:rooms'], [data-lifted]):nth-child(even) {
     animation-name: hp-wobble-b;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #hhome[data-arranging] > [data-key]:not([data-key='heading:rooms'], [data-lifted]) {
+  :is(#hhome, .hdash)[data-arranging] > [data-key]:not([data-key='heading:rooms'], [data-lifted]) {
     outline: 2px dashed var(--fg2);
     outline-offset: -2px;
   }
-  #hhome[data-arranging] > [data-key]:not([data-key='heading:rooms'], [data-lifted]):focus-visible,
-  #hhome[data-arranging] > [data-lifted] {
+  :is(#hhome, .hdash)[data-arranging] > [data-key]:not([data-key='heading:rooms'], [data-lifted]):focus-visible,
+  :is(#hhome, .hdash)[data-arranging] > [data-lifted] {
     outline: var(--focus-width) solid var(--focus-color);
     outline-offset: -2px;
   }
 }
 /* an item on its way out fades (not under Reduce Motion, where it goes at once) */
 @media (prefers-reduced-motion: no-preference) {
-  #hhome[data-arranging] > [data-key][data-leaving][data-leaving] {
+  :is(#hhome, .hdash)[data-arranging] > [data-key][data-leaving][data-leaving] {
     opacity: 0;
     transition: opacity 0.18s ease-out;
     animation: none;
@@ -367,11 +374,13 @@ hp-home-pane {
   --toast-lift: calc(72px + var(--edithidden-h, 0px));
 }
 .app.editing .pane-home,
-.app.editing .pane-lights {
+.app.editing .pane-lights,
+.app.editing .pane-dash {
   padding-bottom: calc(var(--dock-clear) + 60px + var(--edithidden-h, 0px));
 }
 .app:not(.dk).editing .pane-home,
-.app:not(.dk).editing .pane-lights {
+.app:not(.dk).editing .pane-lights,
+.app:not(.dk).editing .pane-dash {
   padding-bottom: calc(96px + var(--edithidden-h, 0px));
 }
 /* ---- The dock in edit mode (spec 40, ticket C13). ----
@@ -512,10 +521,10 @@ hp-home-pane {
 }
 /* Sizes and the menu (spec 40, ticket C7): the item controls are one overlay over the whole grid, in the grid's own box, which the grid's `::slotted` rules would otherwise size as an item; it takes no
    pointer itself (the items under it stay draggable), and stands above the wobbling items, which each make a stacking context, and below the one in the hand (it steps aside while an item is lifted) */
-#hhome {
+:is(#hhome, .hdash) {
   position: relative;
 }
-#hhome > hp-item-controls {
+:is(#hhome, .hdash) > hp-item-controls {
   position: absolute;
   inset: 0;
   height: auto;

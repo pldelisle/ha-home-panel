@@ -1,0 +1,52 @@
+// pageLayout: what an arrangeable page shows, from its default items, what was saved for it under its key and the item registry: Home's and every dashboard's one rule (spec 40, "The layout model"; spec 44).
+// Pattern: a pure function over plain data (Bernhardt, functional core) that joins `pickSaved` and `resolveLayout` (`src/core/layout.ts`) with the registry's `known` (`items.ts`); the page asks for the layout of its class
+// and gets the defaults, the `known` function (which a save needs too), the saved layout it used and the items.
+// `dashboardDefaults` is the other half of a dashboard: the descriptor's `dashboard.defaultLayout(cls)`, and nothing for a feature that has none.
+// Must not: touch the DOM or a global, read an entity (the registry's `known` does, through the store), mutate its arguments, or save anything (the pane does).
+import {
+  pickSaved,
+  resolveLayout,
+  type Item,
+  type KindRules,
+  type LayoutClass,
+  type SavedByClass,
+  type SavedLayout,
+} from '../core/layout.ts';
+import type {FeatureDescriptor, FeatureEnv} from '../ui/feature.ts';
+import {itemKnown} from './items.ts';
+
+/** What a page shows for a class. */
+export interface PageLayout {
+  /** The default items, as the page composed them. */
+  defaults: Item[];
+  /** The registry's rules for a key the house has, else null: what `resolveLayout`, `materialise` and `keepingSaved` take. */
+  known: (key: string) => KindRules | null;
+  /** The layout saved for this class (a wide screen is lent the tablet's, with the wide defaults' sizes), or null. */
+  saved: SavedLayout | null;
+  /** The items drawn, in order. */
+  items: Item[];
+}
+
+/** The layout of a page: the saved items still known, in their order, then every default neither saved nor hidden (`resolveLayout`), the saved ones taken from `byClass` under this class. */
+export function pageLayout(
+  defaults: Item[],
+  byClass: SavedByClass | null | undefined,
+  env: FeatureEnv,
+  cls: LayoutClass,
+): PageLayout {
+  const known = itemKnown(env, cls);
+  const saved = pickSaved(byClass, cls, defaults);
+  return {defaults, known, saved, items: resolveLayout(defaults, saved, known)};
+}
+
+/**
+ * The default items of a feature's dashboard for a class, those the house has: `defaultLayout(cls)` says what the page is made of and knows no house, so an item whose kind says the house has
+ * none (a house with no car has no Car items) is left out, and a size its kind does not allow becomes the kind's own. None for a feature that has no dashboard.
+ */
+export function dashboardDefaults(feature: FeatureDescriptor, env: FeatureEnv, cls: LayoutClass): Item[] {
+  const known = itemKnown(env, cls);
+  return (feature.dashboard?.defaultLayout(cls) ?? []).flatMap(({key, size}) => {
+    const rules = known(key);
+    return rules ? [{key, size: rules.sizes.includes(size) ? size : rules.default}] : [];
+  });
+}
