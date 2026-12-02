@@ -1,5 +1,6 @@
 // <hp-cover-sheet>: one cover's sheet: its state, Open, Stop and Close, a position slider and a tilt slider, each only when the cover has it.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `coverSheet`, the pure view; `CoverAsker` runs the commands and asks before a garage door opens (ADR 0023, ADR 0036).
+// The sliders are the kit's <hp-slider>, which sends on `slider-change` (a finger lifted, a key); the actions are glass buttons.
 // It listens to its cover itself, since it is open over any tab while the pane behind it is paused (as the lock's sheet does), and exists only while it is open.
 // Must not: read an entity but through `readCovers`, open a garage door before the dialog's button, or open or close a sheet itself.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
@@ -11,11 +12,17 @@ import askCss from './ask.css?inline';
 import sheetCss from './sheet.css?inline';
 import own from './cover-sheet.element.css?inline';
 import type {PanelStore} from '../core/store.ts';
+import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {SheetDismissEvent} from '../ui/events.ts';
 import '../ui/sheet.ts'; // defines <hp-sheet>
-import {common} from '../ui/styles/index.ts';
+import type {HpSlider, SliderDetail} from '../ui/slider.ts';
+import '../ui/slider.ts'; // defines <hp-slider>
+import {button, common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
+
+/** The slider ticks under a finger every ten percent of a cover's travel, and at each end. */
+const COVER_DETENT = 10;
 
 export class CoverSheet extends LitElement {
   static override properties = {coverId: {}};
@@ -24,6 +31,7 @@ export class CoverSheet extends LitElement {
 
   static override styles = [
     common,
+    button,
     unsafeCSS(forShadow(askCss)),
     unsafeCSS(forShadow(sheetCss)),
     unsafeCSS(forShadow(own)),
@@ -40,6 +48,8 @@ export class CoverSheet extends LitElement {
 
   constructor() {
     super();
+    // the design and `glass` as host attributes, which the kit's glass buttons and the Material action block test (button.css, sheet.css)
+    new AppearanceConsumer(this);
     this.coverId = undefined;
   }
 
@@ -75,7 +85,7 @@ export class CoverSheet extends LitElement {
             a =>
               html`<button
                 type="button"
-                class="dact"
+                class="btn-clear"
                 data-action=${a.action}
                 ?disabled=${!a.enabled}
                 @click=${() => this.asker.act(cover, a.action)}
@@ -86,32 +96,32 @@ export class CoverSheet extends LitElement {
         </div>
         ${
           view.position
-            ? html`<label class="dslide" data-slider="position"
-                ><span>${view.position.label}<b>${view.position.value} %</b></span
-                ><input
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="1"
-                  .value=${String(view.position.value)}
+            ? html`<div class="dslide" data-slider="position">
+                <span>${view.position.label}<b>${view.position.value} %</b></span>
+                <hp-slider
+                  .value=${view.position.value}
+                  .detents=${COVER_DETENT}
+                  .label=${view.position.label}
+                  .valueText=${`${view.position.value} %`}
                   ?disabled=${!view.position.enabled}
-                  @change=${(e: Event) => this.slide(e, cover, view.position?.value ?? 0)}
-              /></label>`
+                  @slider-change=${(e: CustomEvent<SliderDetail>) => this.slide(e, cover, view.position?.value ?? 0)}
+                ></hp-slider>
+              </div>`
             : nothing
         }
         ${
           view.tilt
-            ? html`<label class="dslide" data-slider="tilt"
-                ><span>${view.tilt.label}<b>${view.tilt.value} %</b></span
-                ><input
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="1"
-                  .value=${String(view.tilt.value)}
+            ? html`<div class="dslide" data-slider="tilt">
+                <span>${view.tilt.label}<b>${view.tilt.value} %</b></span>
+                <hp-slider
+                  .value=${view.tilt.value}
+                  .detents=${COVER_DETENT}
+                  .label=${view.tilt.label}
+                  .valueText=${`${view.tilt.value} %`}
                   ?disabled=${!view.tilt.enabled}
-                  @change=${(e: Event) => this.asker.tilt(cover, Number((e.target as HTMLInputElement).value))}
-              /></label>`
+                  @slider-change=${(e: CustomEvent<SliderDetail>) => this.asker.tilt(cover, Number(e.detail.value))}
+                ></hp-slider>
+              </div>`
             : nothing
         }
       </hp-sheet>
@@ -124,9 +134,8 @@ export class CoverSheet extends LitElement {
   }
 
   /** A slide to a position; when it asks first, the slider goes back to where the cover is, and moves only if the question is answered Open. */
-  private slide(event: Event, cover: CoverInputs, shown: number): void {
-    const input = event.target as HTMLInputElement;
-    if (this.asker.position(cover, Number(input.value))) input.value = String(shown);
+  private slide(event: CustomEvent<SliderDetail>, cover: CoverInputs, shown: number): void {
+    if (this.asker.position(cover, Number(event.detail.value))) (event.target as HpSlider).value = shown;
   }
 
   private readonly dismiss = (event?: Event): void => {
