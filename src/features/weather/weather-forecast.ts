@@ -1,27 +1,21 @@
-// <hp-weather-detail>: the Weather detail: now, sun, alerts, radar, the next hours and days, three seven-day charts and the season.
+// <hp-weather-forecast>: the hero's sheet: the last seven days first (the temperature and the dew point), then the alerts, the text forecast, the next hours, the days and the season so far.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) placing the view model the pane hands down and the pure history of history.ts, keyed
-// (Lit docs, repeat); the statistics come through the pane's cache (read-through, spec 15) and the charts through <hp-chart> (ADR 0022).
-// It loads while connected and lets go on disconnect (the radar, a late reply, the charts): the pane shows it only when it is on screen.
-// Must not: read an entity (the pane's model did), call the API client for statistics except through the cache, mutate a cached reply, or open a sheet itself.
-import {ContextConsumer} from '@lit/context';
-import {LitElement, html, nothing, svg, unsafeCSS} from 'lit';
-import {ifDefined} from 'lit/directives/if-defined.js';
+// (Lit docs, repeat); the statistics come through the pane's cache (read-through, spec 15) and the charts through <hp-chart> (ADR 0022). The sheet leads with the history, as every sheet of a dashboard does (spec 44).
+// It loads while connected and lets go on disconnect: the pane draws it only while its sheet is open. The sun, the radar and the figures are the cards' own (a figure's history is `<hp-weather-history>`); what the old detail drew of them is in their sheets.
+// Must not: read an entity (the pane's model did), call the API client for statistics except through the cache, mutate a cached reply, or open or close a sheet itself (it says it is done).
+import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
-import {StaleReply, type PanelApi} from '../../core/api.ts';
-import type {PanelHass} from '../../core/hass.ts';
+import {StaleReply} from '../../core/api.ts';
 import type {StatisticRow} from '../../core/ha.ts';
 import type {ArchiveNotice, ArchivedStatistics} from '../../core/archive-statistics.ts';
 import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import '../../ui/chart.ts'; // defines <hp-chart>
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
-import {MediaQueryController} from '../../ui/controllers/media-query.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
-import {apiContext} from '../../ui/contexts.ts';
-import {SheetRequestEvent} from '../../ui/events.ts';
+import {SheetDismissEvent} from '../../ui/events.ts';
 import {weatherIcon} from '../../ui/icons.ts';
 import {lens} from '../../ui/lens.ts';
-import {figureCell} from '../../ui/figure-cell.ts';
-import '../../ui/pane-header.ts'; // defines <hp-pane-header>
+import '../../ui/sheet.ts'; // defines <hp-sheet>
 import {chart, common, inner, tiles} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import {
@@ -38,11 +32,10 @@ import {
   type SeasonView,
 } from './history.ts';
 import {sevenDayIds} from './ids.ts';
-import type {DayRow, HourCell, StatTileView, WeatherViewModel} from './model.ts';
-import {mountRadar, type RadarMount} from './radar.ts';
-import {HISTORY_SHEET} from './sheets.ts';
+import type {DayRow, HourCell, WeatherViewModel} from './model.ts';
+import {FORECAST_SHEET} from './sheets.ts';
 import detailStyles from './styles.css?inline';
-import weatherDetailOwn from './weather-detail.element.css?inline';
+import weatherForecastOwn from './weather-forecast.element.css?inline';
 
 type Rows = Record<string, readonly StatisticRow[]>;
 
@@ -56,38 +49,32 @@ interface Loaded {
   notice: ArchiveNotice | null;
 }
 
-/** The radar's narrow shape: the same breakpoint the legacy panel's `phone` test used. */
-const NARROW = '(max-width: 720px)';
-
-export class WeatherDetail extends LitElement {
+export class WeatherForecast extends LitElement {
   static override properties = {
     view: {attribute: false},
     cache: {attribute: false},
     archiveNotice: {attribute: false},
   };
-  /** The pane's view model: now, sun, alerts, hours and days. */
+  /** The pane's view model: the reading now, the alerts, the hours and the days. */
   declare view: WeatherViewModel | undefined;
   /** The pane's statistics cache. */
   declare cache: StatisticsCache | undefined;
   /** The pane's archive notice: where the rows before the recorder's first came from, asked with the arguments of the read. */
   declare archiveNotice: ArchivedStatistics['notice'] | undefined;
 
-  // The host is a block; its blocks are one column with the sixteen pixels between them the pane's `.panel` gave (fourteen on the phone).
-  // On a phone the detail sits in the tab under the pane's header; the rules that reach its `.inner` there are in weather-detail.element.css.
-  // The element's own rules, its `:host` and what only its tree has, are in weather-detail.element.css.
+  // The host has no box of its own: the sheet it holds is fixed to the screen, and its blocks are one column with sixteen pixels between them (fourteen on the phone).
+  // The element's own rules, its `:host` and what only its tree has, are in weather-forecast.element.css.
   static override styles = [
     common,
     inner,
     tiles,
     chart,
     unsafeCSS(forShadow(detailStyles)),
-    unsafeCSS(forShadow(weatherDetailOwn)),
+    unsafeCSS(forShadow(weatherForecastOwn)),
   ];
 
   private readonly storeController = new StoreController(this, {ids: () => []});
   private readonly appearance = new AppearanceConsumer(this);
-  private readonly narrow = new MediaQueryController(this, NARROW);
-  private api: PanelApi | undefined;
 
   private loaded: Loaded | undefined;
   /** The load in flight: which one (a later one, or a disconnect, makes an earlier reply stale) and under which config. */
@@ -104,33 +91,18 @@ export class WeatherDetail extends LitElement {
   private week: Pick<DetailCharts, 'temperature' | 'wind' | 'pressure'> | undefined;
   private season: SeasonView | null = null;
 
-  private radar: RadarMount | undefined;
-  private radarKey = '';
-  private radarHass: PanelHass | null = null;
-
   constructor() {
     super();
     this.view = undefined;
     this.cache = undefined;
     this.archiveNotice = undefined;
-    new ContextConsumer(this, {
-      context: apiContext,
-      subscribe: false,
-      callback: api => {
-        this.api = api;
-      },
-    });
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    // a reply on its way finds a newer token and is dropped; the radar's timers and card go with it
+    // a reply on its way finds a newer token and is dropped
     this.token++;
     this.request = undefined;
-    this.radar?.destroy();
-    this.radar = undefined;
-    this.radarKey = '';
-    this.radarHass = null;
   }
 
   // The options of a chart are rebuilt only when what they are made of changed: the hours when the forecast's points or the theme or
@@ -167,46 +139,34 @@ export class WeatherDetail extends LitElement {
     const {view} = this;
     if (!view) return nothing;
     const {t} = this.storeController.store;
-    const compact = this.appearance.value?.compact === true;
-    // lit-analyzer does not know `aria-description`; the ignore covers the tile buttons' tags below
-    return html`<div
-        class="blocks"
-        role=${ifDefined(compact ? undefined : 'region')}
-        aria-label=${ifDefined(compact ? undefined : t('weather.title'))}
-        @click=${this.onTile}
+    return html`<hp-sheet
+        .open=${true}
+        .icon=${'wx'}
+        .color=${'var(--m-blue)'}
+        .heading=${t('weather.title')}
+        .closeLabel=${t('weather.history.close')}
+        @sheet-close=${this.dismiss}
       >
-        ${compact ? nothing : this.renderHeader(view)} ${this.renderAlerts(view)}
-        <div class="two">
-          <div class="inner">${this.renderNow(view)}</div>
-          <div class="inner">${this.renderSun(view)}</div>
-        </div>
-        <div class="inner">
-          <h3>${t('weather.detail.radar')}</h3>
-          <p>${t('weather.detail.radarNote')}</p>
-          <div class="radar" id="wradar"></div>
-        </div>
-        <div class="two">
+        <div slot="sub">${view.summary}</div>
+        <div class="blocks">
+          ${this.renderWeek()} ${this.renderAlerts(view)} ${this.renderNow(view)}
           <div class="inner">${this.renderHours(view)}</div>
           <div class="inner">
             <h3>${t('weather.detail.days')}</h3>
             <p>${t('weather.detail.daysNote')}</p>
             <div id="wdays">${this.renderDays(view.days)}</div>
           </div>
+          <div class="inner">${this.renderSeason()}</div>
         </div>
-        ${this.renderWeek()}
-        <div class="inner">${this.renderSeason()}</div>
-      </div>
+      </hp-sheet>
       ${lens}`;
   }
 
-  // On a tablet the detail opens with its own header, the pane's being the phone's; on a phone the pane's header is above the detail.
-  private renderHeader({summary}: WeatherViewModel) {
-    const {t} = this.storeController.store;
-    return html`<hp-pane-header .icon=${'wx'} .color=${'var(--m-amber)'} .heading=${t('weather.title')}>
-      <span slot="icon">${weatherIcon('partlycloudy', 30, true, t('weather.cond.partlycloudy'))}</span>
-      <div slot="sub">${summary}</div>
-    </hp-pane-header>`;
-  }
+  // the sheet's Close button, its backdrop and its swipe: the host closes it, the element only says so
+  private readonly dismiss = (event: Event): void => {
+    event.stopPropagation();
+    this.dispatchEvent(new SheetDismissEvent(FORECAST_SHEET));
+  };
 
   private renderAlerts({alerts}: WeatherViewModel) {
     return html`<div class="walerts" ?hidden=${!alerts.length}>
@@ -219,63 +179,14 @@ export class WeatherDetail extends LitElement {
     </div>`;
   }
 
+  // the high and the low, and Environment Canada's text forecast when the house has it: what the old detail's first block said under the big figure
   private renderNow({now}: WeatherViewModel) {
-    const house = this.appearance.value?.compact ? this.storeController.store.config.house : null;
-    return html`<div class="wnow">
-        <div class="wicon">${weatherIcon(now.icon.condition, 64, now.icon.day, now.icon.label)}</div>
-        <div>
-          <div
-            class=${now.temperatureMissing ? 'na' : 'num'}
-            style=${now.temperatureMissing ? '' : 'font-size:64px;line-height:1'}
-          >
-            ${now.temperature}
-          </div>
-          <div style="font-weight:600;font-size:16px;margin-top:4px">${now.condition}</div>
-          <div class="muted">${now.line}</div>
-        </div>
-      </div>
-      ${
-        house
-          ? html`<div class="whouse">
-              <img class="house photo day" alt="" src=${house.day ?? ''} /><img
-                class="house photo night"
-                alt=""
-                src=${house.night ?? ''}
-              />
-            </div>`
-          : nothing
-      }
-      ${now.summary ? html`<p class="wsum">${now.summary}</p>` : nothing}
-      <div class="tiles" style="margin-top:14px">${now.tiles.map(tile => this.renderTileButton(tile))}</div>`;
-  }
-
-  // a tile that opens its history; the click is heard once on the blocks (`onTile`)
-  private renderTileButton(tile: StatTileView) {
-    const {t} = this.storeController.store;
-    return html`<!-- @ts-ignore -->
-      <button
-        type="button"
-        class="tile tilebtn"
-        data-wx=${tile.key}
-        aria-description=${t('weather.detail.opensHistory')}
-      >
-        <div class="k">${tile.label}</div>
-        ${figureCell(tile)} ${tile.sub || tile.arrow ? html`<div class="s">${this.tileSub(tile)}</div>` : nothing}
-      </button>`;
-  }
-
-  // the wind's bearing arrow is drawn after the compass point, which opens the line
-  private tileSub({sub, arrow}: StatTileView) {
-    if (!arrow) return sub;
-    return html`${sub.slice(0, arrow.after)}<svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        style=${`transform:rotate(${arrow.bearing + 180}deg);vertical-align:-2px;margin-left:4px`}
-        aria-hidden="true"
-      >
-        <path d="M12 3l6 16-6-4-6 4z" fill="currentColor" /></svg
-      >${sub.slice(arrow.after)}`;
+    return now.line || now.summary
+      ? html`<div class="inner">
+          ${now.line ? html`<p class="muted">${now.line}</p>` : nothing}
+          ${now.summary ? html`<p class="wsum">${now.summary}</p>` : nothing}
+        </div>`
+      : nothing;
   }
 
   private plainTile(label: string, value: string, unit: string, sub: string) {
@@ -284,50 +195,6 @@ export class WeatherDetail extends LitElement {
       <div class="v num">${value}<small>${unit}</small></div>
       ${sub ? html`<div class="s">${sub}</div>` : nothing}
     </div>`;
-  }
-
-  private renderSun({sun}: WeatherViewModel) {
-    if (!sun) return nothing;
-    const {t} = this.storeController.store;
-    const {cx, cy} = sun;
-    return html`<h3>${t('weather.detail.sun')}</h3>
-      <p>${sun.daylight}</p>
-      <svg class="sunarc" viewBox="0 0 300 150" role="img" aria-label=${sun.label}>
-        <path
-          d="M30 130 A120 110 0 0 1 270 130"
-          fill="none"
-          stroke="var(--line)"
-          stroke-width="3"
-          stroke-dasharray="2 6"
-          stroke-linecap="round"
-        />
-        ${
-          sun.isUp
-            ? svg`<path
-              d="M30 130 A120 110 0 0 1 ${cx} ${cy}"
-              fill="none"
-              stroke="var(--m-amber)"
-              stroke-width="3"
-              stroke-linecap="round"
-            />`
-            : nothing
-        }
-        <line x1="14" y1="130" x2="286" y2="130" stroke="var(--fg3)" stroke-opacity=".5" />
-        ${
-          sun.isUp
-            ? svg`<circle cx=${cx} cy=${cy} r="11" fill="var(--m-amber)" /><circle
-                cx=${cx}
-                cy=${cy}
-                r="18"
-                fill="var(--m-amber)"
-                opacity=".25"
-              />`
-            : nothing
-        }
-      </svg>
-      <div class="tiles" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-        ${sun.events.map(event => this.plainTile(event.label, event.time, '', event.sub))}
-      </div>`;
   }
 
   private renderHours({hours}: WeatherViewModel) {
@@ -466,39 +333,11 @@ export class WeatherDetail extends LitElement {
       ${season && notice ? html`<p class="muted">${archiveSource(notice, {fmt, t})}</p>` : nothing}`;
   }
 
-  // a tile's button anywhere in the blocks: the history is the shell's to open, as the pane's tiles are
-  private readonly onTile = (event: Event): void => {
-    const button = (event.target as Element).closest<HTMLElement>('[data-wx]');
-    if (button?.dataset.wx) this.dispatchEvent(new SheetRequestEvent(HISTORY_SHEET, {key: button.dataset.wx}));
-  };
-
   protected override updated(): void {
-    this.mountRadarIfDue();
     this.loadIfDue();
   }
 
-  // The radar is mounted while the detail is connected and drawn; a change of theme or of the window's shape makes a new map (the
-  // card reads them once), and any other update only hands it the newer `hass`.
-  private mountRadarIfDue(): void {
-    const box = this.renderRoot.querySelector<HTMLElement>('.radar');
-    const {api} = this;
-    const {store} = this.storeController;
-    if (!box || !api) return;
-    const dark = this.appearance.value?.theme === 'dark';
-    const phone = this.narrow.matches;
-    const key = `${dark}/${phone}`;
-    const {hass} = store;
-    if (this.radar && key === this.radarKey) {
-      if (hass && hass !== this.radarHass) this.radar.update(hass);
-    } else {
-      this.radar?.destroy();
-      this.radar = mountRadar(box, api, {dark, phone, hass, failed: store.t('weather.detail.radarFailed')});
-      this.radarKey = key;
-    }
-    this.radarHass = hass;
-  }
-
-  // The statistics are asked for when the detail first shows, and again when they are older than the cache keeps them or the config
+  // The statistics are asked for when the sheet first shows, and again when they are older than the cache keeps them or the config
   // changed; the cache answers a second opening within the time with the first one's reply (the hour-aligned start makes the call the same).
   private loadIfDue(): void {
     const {cache} = this;
@@ -549,8 +388,8 @@ export class WeatherDetail extends LitElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    'hp-weather-detail': WeatherDetail;
+    'hp-weather-forecast': WeatherForecast;
   }
 }
 
-if (!customElements.get('hp-weather-detail')) customElements.define('hp-weather-detail', WeatherDetail);
+if (!customElements.get('hp-weather-forecast')) customElements.define('hp-weather-forecast', WeatherForecast);

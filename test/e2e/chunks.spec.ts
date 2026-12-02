@@ -30,6 +30,13 @@ const closeClimateSheet = async (house: House) => {
   await expect(house.root().locator('#pane-climate hp-climate-pane hp-sheet')).toHaveCount(0);
 };
 
+// the Weather page has curves of its own too: the hero's sheet is the one that draws the seven days
+const openWeatherSheet = async (house: House) => {
+  await house.tab('weather');
+  await house.root().locator('#hdash-weather > [data-key="weather:hero"] button.tap').click();
+  await expect(house.root().locator('hp-weather-forecast hp-sheet')).toHaveAttribute('open', '');
+};
+
 async function expectLibraryStyles(house: House) {
   await expect(house.root().locator('style#apexcharts-css').first()).toBeAttached();
   expect(await house.root().locator('style#apexcharts-css').count(), 'style elements from the library').toBeGreaterThan(
@@ -64,8 +71,8 @@ test.describe('lazy chunks', () => {
 
     // the second tab with charts reuses it: no further request for the library
     await closeClimateSheet(house);
-    await house.tab('weather');
-    await expect(house.root().locator('hp-weather-detail hp-chart .apexcharts-canvas').first()).toBeVisible();
+    await openWeatherSheet(house);
+    await expect(house.root().locator('hp-weather-forecast hp-chart .apexcharts-canvas').first()).toBeVisible();
     await expect.poll(() => house.chunksWith(APEX)).toEqual([apex]);
     expect(libraries(house)).toEqual([apex]);
   });
@@ -85,13 +92,18 @@ test.describe('lazy chunks', () => {
     await expectLibraryStyles(house);
   });
 
-  test('the Weather tab, opened first, fetches the library and draws its charts', async ({house}) => {
+  test("the Weather hero's sheet, opened first, fetches the library and draws its charts; the page has none", async ({
+    house,
+  }) => {
     await house.clock.runFor(60_000);
     expect(libraries(house), 'chunks asked for on the Home tab').toEqual([]);
     await house.tab('weather');
+    await expect(house.root().locator('#hdash-weather > [data-key="weather:hero"]')).toBeVisible();
+    expect(libraries(house), 'the page has curves of its own, drawn by no library').toEqual([]);
+    await openWeatherSheet(house);
     await expect.poll(() => house.chunksWith(APEX)).toHaveLength(1);
     // the seven-day chart, drawn in its own <hp-chart> once the library is there
-    await expect(house.root().locator('hp-weather-detail hp-chart .apexcharts-canvas').first()).toBeVisible();
+    await expect(house.root().locator('hp-weather-forecast hp-chart .apexcharts-canvas').first()).toBeVisible();
   });
 
   test('when the chunk cannot be fetched the panel says so, and nothing else breaks', async ({house}) => {
@@ -104,8 +116,8 @@ test.describe('lazy chunks', () => {
     await house.tab('home');
   });
 
-  test('a Weather tab reopened while the chunk is still loading is drawn once', async ({house}) => {
-    // hold the chunk back, open Weather, leave and open it again, then let the chunk through
+  test('a Weather sheet reopened while the chunk is still loading is drawn once', async ({house}) => {
+    // hold the chunk back, open the hero's sheet, close it and open it again, then let the chunk through
     let release!: () => void;
     const gate = new Promise<void>(resolve => (release = resolve));
     await house.page.route(CHUNK_URL, async r => {
@@ -114,11 +126,12 @@ test.describe('lazy chunks', () => {
     });
     // count the charts the panel draws: a chart that drew after its element left would add a canvas
     const drawn = await countAdded(house, 'apexcharts-canvas');
-    await house.tab('weather');
-    await house.tab('home');
-    await house.tab('weather');
+    await openWeatherSheet(house);
+    await house.page.keyboard.press('Escape');
+    await expect(house.root().locator('hp-weather-forecast')).toHaveCount(0);
+    await house.root().locator('#hdash-weather > [data-key="weather:hero"] button.tap').click();
     release();
-    await expect(house.root().locator('hp-weather-detail hp-chart .apexcharts-canvas')).toHaveCount(3);
+    await expect(house.root().locator('hp-weather-forecast hp-chart .apexcharts-canvas')).toHaveCount(3);
     // let a second draw, if there were one, happen before counting
     await house.page.evaluate(
       () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))),

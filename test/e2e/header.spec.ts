@@ -4,12 +4,12 @@ import {test, expect, tabletOnly, phoneOnly, type House} from './fixtures';
 import {FULL_CFG} from './houses';
 import {pill, stopCharging} from './live';
 
-/** opens the Weather tab, which is not a dashboard yet: under More on a phone */
-const openWeather = async (house: House) => {
-  if (test.info().project.name !== 'phone') return house.tab('weather');
+/** opens the Security tab, which is not a dashboard yet: under More on a phone */
+const openSecurity = async (house: House) => {
+  if (test.info().project.name !== 'phone') return house.tab('cams');
   await house.root().locator('#moretab').click();
-  await house.root().locator('#morelist hp-stat-tile[key="weather"] button').click();
-  await expect(house.root().locator('#pane-weather')).toBeVisible();
+  await house.root().locator('#morelist hp-stat-tile[key="cams"] button').click();
+  await expect(house.root().locator('#pane-cams')).toBeVisible();
 };
 
 test.describe('at 4:59 in the morning', () => {
@@ -89,7 +89,7 @@ test.describe('the greeting belongs to Home', () => {
     await house.tab('lights');
     await expect(headings).toHaveCount(1);
     await expect(headings).toHaveText('Lights');
-    await openWeather(house);
+    await openSecurity(house);
     await expect(headings).toHaveCount(1);
     await expect(headings).toHaveText('Home panel');
     expect(await headings.boundingBox().then(box => (box ? box.width * box.height : 0))).toBeLessThanOrEqual(1);
@@ -97,16 +97,16 @@ test.describe('the greeting belongs to Home', () => {
 
   test('on a tablet the clock and Settings stay above the tab header', async ({house}) => {
     tabletOnly();
-    await openWeather(house);
+    await openSecurity(house);
     const clock = await house.root().locator('#clock').boundingBox();
-    const title = await house.root().locator('#pane-weather hp-pane-header h2').last().boundingBox();
+    const title = await house.root().locator('#pane-cams hp-pane-header h2').last().boundingBox();
     expect(clock!.y + clock!.height).toBeLessThanOrEqual(title!.y);
     await expect(house.root().locator('#gear')).toBeVisible();
   });
 
   test('on a phone the menu button and Settings share one row, and the title starts near the top', async ({house}) => {
     phoneOnly();
-    await openWeather(house);
+    await openSecurity(house);
     const menu = await house.root().locator('#menu').boundingBox();
     const gear = await house.root().locator('#gear').boundingBox();
     expect(Math.abs(menu!.y + menu!.height / 2 - (gear!.y + gear!.height / 2))).toBeLessThan(4);
@@ -115,7 +115,7 @@ test.describe('the greeting belongs to Home', () => {
     expect(live!.x).toBeGreaterThan(menu!.x + menu!.width);
     expect(live!.x + live!.width).toBeLessThanOrEqual(gear!.x);
     expect(Math.abs(live!.y + live!.height / 2 - (menu!.y + menu!.height / 2))).toBeLessThan(4);
-    const title = await house.root().locator('#pane-weather hp-pane-header h2').first().boundingBox();
+    const title = await house.root().locator('#pane-cams hp-pane-header h2').first().boundingBox();
     expect(title!.y).toBeLessThan(100);
   });
 });
@@ -129,7 +129,7 @@ for (const {lang, viewport} of [
     test.use({viewport, houseOpts: {cfg: FULL_CFG, lang, time: '2026-11-07T14:00:00-05:00'}});
 
     // a pane that is not a dashboard (a dashboard's bar folds the header into itself, so the controls keep their place from one dashboard to the next)
-    test('the clock, the weather, the live pill and the gear sit in the same place on Home and on Weather', async ({
+    test('the clock, the weather, the live pill and the gear sit in the same place on Home and on Security', async ({
       house,
     }) => {
       tabletOnly();
@@ -137,7 +137,7 @@ for (const {lang, viewport} of [
       const boxes = () => Promise.all(parts.map(part => house.root().locator(part).boundingBox()));
       await expect(pill(house)).toBeVisible(); // the car charges in this house
       const onHome = await boxes();
-      await openWeather(house);
+      await openSecurity(house);
       await expect(pill(house)).toBeVisible();
       expect(await boxes()).toEqual(onHome);
     });

@@ -201,9 +201,32 @@ for (const lang of ['en', 'fr'] as const) {
 
     test('a weather tile history has no serious or critical finding', async ({house}) => {
       await openTab(house, 'weather');
-      await house.root().locator('#pane-weather button[data-wx="wind"]').click();
+      await house.root().locator('#hdash-weather > [data-key="weather:figure:wind"] button.tap').click();
       await expect(house.root().locator('hp-weather-history hp-chart .apexcharts-canvas')).toBeVisible();
       await scanDialog(house, 'weather.history', 'hp-weather-history hp-sheet .sheet');
+    });
+
+    test('the Weather hero sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'weather');
+      await house.root().locator('#hdash-weather > [data-key="weather:hero"] button.tap').click();
+      await expect(house.root().locator('hp-weather-forecast hp-chart .apexcharts-canvas').first()).toBeVisible();
+      await scanDialog(house, 'weather.forecast', 'hp-weather-forecast hp-sheet .sheet');
+    });
+
+    test('the Weather Sun sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'weather');
+      await house.root().locator('#hdash-weather > [data-key="weather:sun"] button.tap').click();
+      await scanDialog(house, 'weather.sun', 'hp-weather-sun hp-sheet .sheet');
+    });
+
+    test('the Weather Radar sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'weather');
+      await house
+        .root()
+        .locator('#hdash-weather > [data-key="weather:radar"]')
+        .getByRole('button', {name: /Radar/})
+        .click();
+      await scanDialog(house, 'weather.radar', 'hp-weather-radar hp-sheet .sheet');
     });
 
     test('the Energy detail sheet has no serious or critical finding', async ({house}) => {

@@ -94,7 +94,7 @@ for (const width of [393, 320]) {
             .evaluate(el => parseFloat(getComputedStyle(el).fontSize));
           expect(size).toBe(68);
           await hero.getByRole('button').click();
-          await expect(house.root().locator('#pane-weather hp-weather-detail')).toBeVisible();
+          await expect(house.root().locator('#pane-weather hp-header-bar')).toBeVisible();
         });
 
         test('the six summary tiles are two across, the scenes and the room chips start at the gutter', async ({

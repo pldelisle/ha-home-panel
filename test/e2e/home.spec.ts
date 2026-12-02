@@ -174,7 +174,7 @@ test.describe('on a phone', () => {
     await expect(house.root().locator('#pane-home #hwho.card hp-who-card')).toBeAttached();
     await expect(house.root().locator('#pane-home #hstk')).toHaveCount(0);
     await card.click();
-    await expect(house.root().locator('#pane-weather hp-weather-detail')).toBeVisible();
+    await expect(house.root().locator('#pane-weather hp-header-bar')).toBeVisible();
   });
 });
 

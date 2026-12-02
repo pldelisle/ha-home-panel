@@ -34,6 +34,7 @@ import {
   apiContext,
   climateArchiveContext,
   forecastContext,
+  hourlyForecastContext,
   optimisticContext,
   settingsContext,
   sheetOriginContext,
@@ -290,6 +291,8 @@ export class HomePanel extends LitElement {
   private readonly optimistic = new OverlayStore();
   /** The daily forecast the Weather pane's subscription last heard, for the elements that read tomorrow (ADR 0030). */
   private readonly forecast: ContextProvider<typeof forecastContext>;
+  /** The hourly one, for the Weather dashboard's hero. */
+  private readonly hourly: ContextProvider<typeof hourlyForecastContext>;
   /** The element the sheet over the page grew out of, which the sheet host measures as it opens (spec 43). */
   private readonly sheetOrigin: ContextProvider<typeof sheetOriginContext>;
   // The shell draws again when a registry, the language or the user changes: it reads no entity itself; the descriptors' `available`
@@ -553,6 +556,7 @@ export class HomePanel extends LitElement {
     new ContextProvider(this, {context: settingsContext, initialValue: this.settings});
     new ContextProvider(this, {context: optimisticContext, initialValue: this.optimistic});
     this.forecast = new ContextProvider(this, {context: forecastContext, initialValue: []});
+    this.hourly = new ContextProvider(this, {context: hourlyForecastContext, initialValue: []});
     this.sheetOrigin = new ContextProvider(this, {context: sheetOriginContext, initialValue: undefined});
     // The store starts from the empty config, so a panel that arrives with none is no change; the store counts its
     // first config as one even then, which would make the frame draw a second time for nothing.
@@ -1567,7 +1571,9 @@ export class HomePanel extends LitElement {
   private readonly onForecast = (e: ForecastEvent): void => {
     e.stopPropagation();
     // the entries are the API client's, which the weather provider's type only widens (`datetime` may be a number there)
-    if (e.detail.type === 'daily') this.forecast.setValue(e.detail.forecast as readonly ForecastEntry[]);
+    const forecast = e.detail.forecast as readonly ForecastEntry[];
+    if (e.detail.type === 'daily') this.forecast.setValue(forecast);
+    else this.hourly.setValue(forecast);
   };
 
   // Each panel draws its own toast from the events of its own root, so two panels on one page never show each other's.
