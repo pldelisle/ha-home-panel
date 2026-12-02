@@ -2320,8 +2320,11 @@ export class HomePanel extends LitElement {
       this.sheets.compactChanged();
     }
     // a tab the house does not show gives way to Home, and comes back when the house shows it again
-    if (this.viewId !== this.toldTab) this.tellTab();
-    else if (this.epoch !== this.activeEpoch) this.syncActive();
+    // (while the first draw waits there are no panes to tell: they are told when it is drawn)
+    if (!this.savedConfig.held) {
+      if (this.viewId !== this.toldTab) this.tellTab();
+      else if (this.epoch !== this.activeEpoch) this.syncActive();
+    }
     this.revealSelectedTab();
   }
 
@@ -2345,7 +2348,11 @@ export class HomePanel extends LitElement {
       ),
     );
     // a new config is a new generation, and the replies cached under the old one go (StatisticsCache.clear)
-    if (this.store.setPanelConfig(config)) this.statistics.clear();
+    if (this.store.setPanelConfig(config)) {
+      this.statistics.clear();
+      // what the house shows (a tab, a room, an alert) is asked of the descriptors again: they answer by the config
+      this.requestFrame();
+    }
     this.drawIfNew();
   }
 
