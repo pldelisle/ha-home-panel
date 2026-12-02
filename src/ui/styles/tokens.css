@@ -822,6 +822,9 @@
   --tile-wash-heat: rgba(220, 100, 50, 0.38);
   /* the cool of a thermostat or heat pump (spec 43): a blue at the strength of heat's orange, the same in both themes as heat's is */
   --tile-wash-cool: rgba(50, 120, 230, 0.38);
+  /* the deeper end of a target's fill (a thermostat's setpoint, spec 43 Controls 13): the same hue stronger, at the top of the fill */
+  --tile-wash-heat-deep: rgba(220, 100, 50, 0.62);
+  --tile-wash-cool-deep: rgba(50, 120, 230, 0.62);
   --tile-wash-ok: rgba(60, 160, 100, 0.32);
   --tile-wash-warn: rgba(230, 120, 60, 0.35);
   --tile-wash-car: rgba(30, 150, 120, 0.34);
@@ -858,6 +861,7 @@
 .app[data-theme='dark'] {
   /* cooling's blue, a step lighter on a dark surface so the air lines and the digits keep their contrast; the other tones read the same in both */
   --tile-wash-cool: rgba(90, 155, 240, 0.34);
+  --tile-wash-cool-deep: rgba(90, 155, 240, 0.56);
   --tile-glow-cool: #5c9ee8;
   --tone-ink-heat: #f08a5e;
   --tone-ink-cool: #7db4f5;

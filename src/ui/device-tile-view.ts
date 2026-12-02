@@ -62,6 +62,15 @@ export interface TileModel {
   chevron?: boolean;
   /** The state is a count that changes by itself each second (a timer's): the tile swaps it with no fade. */
   counting?: boolean;
+  /**
+   * The level is a target the device is set to, between its own ends (a thermostat's setpoint), and not a level it is at: the fill is the tone's gradient, deeper at the top, the figure
+   * wears the tone's ink while the tile is on, and Material, which draws no wash, draws no track for it (the state says it).
+   */
+  target?: boolean;
+  /** The drawing is dimmed while the tile is not on and glows in the tone while it is lit (Liquid Glass only: the owner leaves it out under Material). */
+  glow?: boolean;
+  /** The level is on a grid: a slide and the keys move it by this fraction of the whole (a setpoint's step over its range), and the slide ticks at each one. */
+  slideStep?: number;
 }
 
 /** The model a subject passes; spec 31 names it so. */
@@ -108,6 +117,12 @@ export interface TileView {
   slidable: boolean;
   icon: IconName;
   object: ObjectKey | undefined;
+  /** The level is a target (see `TileModel.target`). */
+  target: boolean;
+  /** The drawing dims and glows (see `TileModel.glow`). */
+  glow: boolean;
+  /** The fraction of the whole a step of the level is, or undefined for a level on no grid. */
+  slideStep: number | undefined;
 }
 
 // the badge's icon for an object, among the icons the kit draws; a subject that knows better passes `icon`
@@ -183,5 +198,8 @@ export function tileView(model: TileModel, t: Translate): TileView {
     slidable: model.slide === true && !unavailable,
     icon: model.icon ?? iconFor(model.object),
     object: model.object,
+    target: model.target === true && level !== undefined,
+    glow: model.glow === true,
+    slideStep: model.slideStep !== undefined && model.slideStep > 0 ? model.slideStep : undefined,
   };
 }

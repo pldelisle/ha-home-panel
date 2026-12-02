@@ -35,8 +35,11 @@ src/features/climate/
   chart-place.ts           legendItems, noticeLine, chartPlace: a chart's legend and its place (the notice, the <hp-chart>, or nothing) for the detail and the pane
   gauge.ts, dial.ts        <hp-gauge> and <hp-dial>: the geometry placed with svg templates; the dial is a slider (pointer, arrows, Home and End) while its setpoint can be set
   heatmap-legend.ts        <hp-heat-legend>: the heat scale's colour bar and its degrees
-  tile-model.ts            climateTileModel(item): TileModel: what a thermostat's, the house's and the heat pump's item says to `<hp-device-tile>` (heating tone, lit while it heats, the status line as the kind line)
-  climate-tiles.ts, .css   climateTile(item, wide): the phone's tile, a `<hp-device-tile>` (spec 30, A10), and the grid both the phone and a room view draw it in; tileKey(e): the room a `tile-tap` came from
+  tile-model.ts            climateTileModel(item, pictures, options): TileModel: what a thermostat's, the house's and the heat pump's item says to `<hp-device-tile>` (heating tone, lit while it heats; under Liquid Glass the setpoint is the state, the fill, the slide, the stepper and the modes, spec 43 Controls 13); setpointLevel, levelSetpoint
+  climate-tile.ts, .element.css  <hp-climate-tile>: the device tile over that model, which also sets the setpoint (a slide, the keys, the stepper, one call after 1,100 ms) and the heat pump's mode
+  climate-tiles.ts, .css   climateTile(item, wide): the phone's tile, an `<hp-climate-tile>` (spec 30, A10), and the grid both the phone and a room view draw it in; tileKey(e): the room a `tile-tap` came from
+  setting-words.ts         settingWord(value, t): a mode, fan speed or preset as the catalog words it, for the detail's controls and the tile's mode choice
+  seg-tone.ts              SEG_TONE: the colour a group of choices wears for a tone
   room-items.ts            climateRoomAreas, climateItemsIn, climateChip: the thermostats cut to one area, for a room view (ADR 0039)
   climate-room.ts          <hp-climate-room>: the room view's thermostat tile; a tap asks for the detail sheet over the room
   *.element.css            each element's own rules, moved from the legacy sheet

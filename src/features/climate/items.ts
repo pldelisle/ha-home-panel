@@ -11,6 +11,7 @@ import type {HeatPumpInputs} from '../../providers/heat-pump.ts';
 import type {IconName} from '../../ui/icons.ts';
 import {bareReading, type Reading} from '../../ui/reading.ts';
 import {OFF_AT_OR_BELOW, onCoolingSide, type RoomPower} from '../../providers/power.ts';
+import {settingWord} from './setting-words.ts';
 import type {ClimateInputs} from './inputs.ts';
 
 /** The heat pump's actions, and the modes that stand in for a missing action, that the catalog words, by what Home Assistant says; any other is shown as it says it. */
@@ -28,6 +29,25 @@ const ACTION_WORDS: ReadonlyMap<string, MessageKey> = new Map([
 /** `on` for what is heating, `bad` for what is offline or unavailable. */
 export type Tone = '' | 'on' | 'bad';
 
+/**
+ * What a thermostat or the heat pump is set to, for the tile that shows it and sets it: the entity a command names, the setpoint and the ends and step it moves in and, for a unit that
+ * offers more than one mode (the heat pump), its modes. Whether it is off is the tile's to say (`climateTileModel`), since a held mode or setpoint changes it. Absent from the house,
+ * from a unit that cannot be reached and from a thermostat that reports no setpoint.
+ */
+export interface ClimateTarget {
+  kind: 'room' | 'hp';
+  /** The entity a command names (`climate.office`), which the overlay's keys are by; not the item's `id`, which is the room's key. */
+  entity: string;
+  /** The setpoint as the unit says it; null in a mode that has none (the heat pump's `fan_only` and `dry`) or when it says none. */
+  value: number | null;
+  min: number;
+  max: number;
+  step: number;
+  /** The heat pump's mode, and the ones it offers when it offers more than one: what the tile's mode choice shows. */
+  mode?: string;
+  modes?: {value: string; label: string}[];
+}
+
 export interface ClimateItem extends Pick<Reading, 'value' | 'missing'> {
   /** `house`, `hp`, or the room's key. */
   id: string;
@@ -44,6 +64,8 @@ export interface ClimateItem extends Pick<Reading, 'value' | 'missing'> {
   cool?: true;
   /** The heat pump, or a room on central heating, is cooling now (its action says `cooling`): its tile is lit, as heating lights it. Absent otherwise. */
   cooling?: true;
+  /** What the unit is set to; absent where the tile has no setpoint to show or set. */
+  target?: ClimateTarget;
 }
 
 /** The words, the figures and the names an item is written with. */
@@ -93,6 +115,34 @@ function heatPumpStatus(heatPump: HeatPumpInputs, brand: string, {t, fmt}: Clima
 export const degreesOf = (fmt: Formatters, n: number | null): string | null =>
   withSuffix(temperatureFigure(fmt, n), '°');
 
+/** A room's setpoint to the tile: its thermostat's, between its own ends; none for a thermostat that cannot be reached or says none. */
+function roomTarget(room: RoomPower): ClimateTarget | undefined {
+  if (!room.available || room.setpoint === null) return undefined;
+  return {
+    kind: 'room',
+    entity: room.climate,
+    value: room.setpoint,
+    min: room.minTemp,
+    max: room.maxTemp,
+    step: room.step,
+  };
+}
+
+/** The heat pump's target to the tile: its setpoint, and its modes when it offers more than one. */
+function heatPumpTarget(heatPump: HeatPumpInputs, t: Translate): ClimateTarget | undefined {
+  if (!heatPump.present || !heatPump.available) return undefined;
+  return {
+    kind: 'hp',
+    entity: heatPump.id,
+    value: heatPump.target,
+    min: heatPump.minTemp,
+    max: heatPump.maxTemp,
+    step: heatPump.step,
+    mode: heatPump.mode,
+    modes: heatPump.modes.length > 1 ? heatPump.modes.map(value => ({value, label: settingWord(value, t)})) : undefined,
+  };
+}
+
 /** The items in list order: the whole house, each room, then the heat pump when the house has one. */
 export function climateItems({rooms, heatPump, heatPumpOn}: ClimateInputs, deps: ClimateItemsDeps): ClimateItem[] {
   const {t, fmt} = deps;
@@ -119,6 +169,7 @@ export function climateItems({rooms, heatPump, heatPumpOn}: ClimateInputs, deps:
       central: room.central,
       cool: room.central && room.cool ? true : undefined,
       cooling: room.central && room.cooling ? true : undefined,
+      target: roomTarget(room),
     })),
   ];
   if (heatPump) {
@@ -132,6 +183,7 @@ export function climateItems({rooms, heatPump, heatPumpOn}: ClimateInputs, deps:
       active: heatPump.present && heatPump.available && heatPump.mode !== 'off',
       cool: heatPump.available && onCoolingSide(heatPump.action, heatPump.mode) ? true : undefined,
       cooling: heatPump.available && heatPump.action === 'cooling' ? true : undefined,
+      target: heatPumpTarget(heatPump, t),
     });
   }
   return items;

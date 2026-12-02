@@ -1,12 +1,11 @@
-// climateTile: one of the Climate tiles as the phone's grid and a room view both draw it: a `<hp-device-tile>` in the heating tone, from `climateTileModel`.
-// Pattern: one template function two elements share (as the Lights `renderUnit` is, ADR 0019's one-source rule), over the kit's one device tile (ADR 0044): the
-// grid it sits in is `climate-tiles.css`, which both elements adopt through `forShadow`; the words and the tone are `climateItems`'s and the model is
-// `climateTileModel`'s, so the two never word a tile twice. A tile says `tile-tap`; the element that holds the grid reads which room from `tileKey`.
-// Must not: read the store, ask for a sheet (the element that holds the grid listens for `tile-tap`), word a string, or style the tile (it passes a model).
+// climateTile: one of the Climate tiles as the phone's grid and a room view both draw it: a `<hp-climate-tile>` (the kit's device tile in the heating tone, and the one that sets the setpoint), from `climateTileModel`.
+// Pattern: one template function two elements share (as the Lights `renderUnit` is, ADR 0019's one-source rule): the grid it sits in is `climate-tiles.css`, which both elements adopt through `forShadow`;
+// the words and the tone are `climateItems`'s and the model is `climateTileModel`'s, so the two never word a tile twice. A tile says `tile-tap`; the element that holds the grid reads which room from `tileKey`.
+// Must not: read the store, ask for a sheet (the element that holds the grid listens for `tile-tap`), word a string, or style the tile (it passes an item).
 import {html} from 'lit';
+import './climate-tile.ts'; // defines <hp-climate-tile>
 import type {ClimateItem} from './items.ts';
-import {climateTileModel, type HeaterPictures} from './tile-model.ts';
-import '../../ui/device-tile.ts'; // defines <hp-device-tile>
+import type {HeaterPictures} from './tile-model.ts';
 
 /** The class that sets a thermostat or the heat pump that is on (`act`) apart from one that is off (`rest`); the house is neither. */
 export const activeClass = (active: boolean | null): string => (active === null ? '' : active ? ' act' : ' rest');
@@ -16,18 +15,10 @@ export const tileKey = (e: Event): string => (e.target instanceof HTMLElement ? 
 
 /** `wide` is the house's tile across the top of the phone's grid; a room view has none. `pictures` are the heaters the house chose for its rooms. */
 export function climateTile(item: ClimateItem, wide = false, pictures?: HeaterPictures) {
-  const {kind, name, state, tone, active, attention, object, icon, acts} = climateTileModel(item, pictures);
-  return html`<hp-device-tile
+  return html`<hp-climate-tile
     class=${wide ? 'wide' : ''}
     data-key=${item.id}
-    .kind=${kind}
-    .name=${name}
-    .state=${state}
-    .tone=${tone ?? 'neutral'}
-    .active=${active ?? false}
-    .attention=${attention ?? false}
-    .object=${object}
-    .icon=${icon}
-    .acts=${acts ?? false}
-  ></hp-device-tile>`;
+    .item=${item}
+    .pictures=${pictures}
+  ></hp-climate-tile>`;
 }

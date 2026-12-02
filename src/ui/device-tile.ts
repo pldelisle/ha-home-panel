@@ -23,7 +23,7 @@ import type {ObjectKey} from './object-keys.ts';
 import {loadDrawings, loadedDrawings} from './object-set.ts';
 import {common, glass} from './styles/index.ts';
 import {forShadow} from './styles/host.ts';
-import {levelByKey, move, press, release, slideDetent, type Gesture} from './tile-slide.ts';
+import {levelByKey, move, press, release, slideDetent, snapLevel, type Gesture} from './tile-slide.ts';
 import tileOwn from './device-tile.element.css?inline';
 
 /** What the tile says when its level moves: the level now, 0 to 1. `level-input` is every step of a slide or a key; `level-change` is the one a hand ends on. */
@@ -57,6 +57,9 @@ export class HpDeviceTile extends LitElement {
     line: {},
     chevron: {type: Boolean},
     counting: {type: Boolean},
+    target: {type: Boolean},
+    glow: {type: Boolean},
+    slideStep: {type: Number},
   };
   /** The small line over the name ("Door", "Lights · 4 bulbs"), already in the panel's language; the object's own word when left out. */
   declare kind: string | undefined;
@@ -95,6 +98,12 @@ export class HpDeviceTile extends LitElement {
   declare chevron: boolean;
   /** The state is a count that changes by itself each second (a timer's): a new one replaces the old with no fade, so the digits do not flicker. */
   declare counting: boolean;
+  /** The level is a target (a thermostat's setpoint): the fill is the tone's gradient and the figure wears its ink while the tile is on. */
+  declare target: boolean;
+  /** The drawing dims while the tile is not on and glows in the tone while it is lit. */
+  declare glow: boolean;
+  /** The level is on a grid of this fraction of the whole: a slide and the keys snap to it, and the slide ticks at each step. */
+  declare slideStep: number | undefined;
 
   // The host is a size container, a square when its layout gives it no height (device-tile.element.css); the shell's appearance reaches it as host attributes.
   static override styles = [common, glass, unsafeCSS(forShadow(tileOwn))];
@@ -140,6 +149,8 @@ export class HpDeviceTile extends LitElement {
     this.chevron = false;
     this.summary = false;
     this.counting = false;
+    this.target = false;
+    this.glow = false;
   }
 
   private get words(): Translate {
@@ -167,6 +178,9 @@ export class HpDeviceTile extends LitElement {
         summary: this.summary,
         line: this.line,
         chevron: this.chevron,
+        target: this.target,
+        glow: this.glow,
+        slideStep: this.slideStep,
       },
       this.words,
     );
@@ -213,7 +227,7 @@ export class HpDeviceTile extends LitElement {
     const percent = v.percent;
     const drawings = loadedDrawings();
     return html`<div
-      class="dt hp-glass ${v.lit ? 'lit' : ''} ${v.washed && !v.lit ? 'washed' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${v.summary ? 'sum' : ''} ${
+      class="dt hp-glass ${v.lit ? 'lit' : ''} ${v.washed && !v.lit ? 'washed' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${v.summary ? 'sum' : ''} ${v.target ? 'tgt' : ''} ${v.glow ? 'og' : ''} ${
         this.gesture.phase === 'sliding' ? 'sliding' : ''
       } ${this.pressing ? 'pressing' : ''}"
       role=${ifDefined(group ? ('group' as const) : undefined)}
@@ -361,11 +375,13 @@ export class HpDeviceTile extends LitElement {
       haptic('selection');
       this.requestUpdate();
     }
-    if (m.level !== undefined && m.level !== this.dragLevel) {
-      if (slideDetent(this.felt, m.level)) haptic('selection');
-      this.felt = m.level;
-      this.dragLevel = m.level;
-      this.emit('level-input', m.level);
+    // a level on a grid (a setpoint) is shown and said on the grid: the finger moves between steps, the tile and its owner do not
+    const level = m.level === undefined ? undefined : snapLevel(m.level, this.view().slideStep);
+    if (level !== undefined && level !== this.dragLevel) {
+      if (slideDetent(this.felt, level, this.view().slideStep)) haptic('selection');
+      this.felt = level;
+      this.dragLevel = level;
+      this.emit('level-input', level);
       this.requestUpdate();
     }
   };
@@ -398,7 +414,7 @@ export class HpDeviceTile extends LitElement {
   private readonly onKey = (e: KeyboardEvent): void => {
     const v = this.view();
     if (!v.slidable || e.altKey || e.ctrlKey || e.metaKey) return;
-    const next = levelByKey(v.level ?? 0, e.key);
+    const next = levelByKey(v.level ?? 0, e.key, v.slideStep);
     if (next === null) return;
     e.preventDefault();
     this.emit('level-input', next);

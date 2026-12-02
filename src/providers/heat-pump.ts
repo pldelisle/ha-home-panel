@@ -7,6 +7,7 @@ import type {ResolvedConfig} from '../core/config.ts';
 import type {HassEntities, Registries} from '../core/hass.ts';
 import type {HistoryPoint} from '../core/ha.ts';
 import {attributeOf, isAvailable, numberAttributeOf, textAttributeOf} from '../core/states.ts';
+import {stepOf} from './power.ts';
 
 /** The defaults of a unit that does not say its own range. */
 const DEFAULT_MIN = 16;
@@ -40,6 +41,8 @@ export interface HeatPumpInputs {
   target: number | null;
   minTemp: number;
   maxTemp: number;
+  /** The unit's `target_temp_step`, else half a degree. */
+  step: number;
   modes: string[];
   /** Null when the unit has no such setting. */
   fanModes: string[] | null;
@@ -95,6 +98,7 @@ export function heatPump(
     target: numberAttributeOf(read, id, 'temperature'),
     minTemp: numberAttributeOf(read, id, 'min_temp') ?? DEFAULT_MIN,
     maxTemp: numberAttributeOf(read, id, 'max_temp') ?? DEFAULT_MAX,
+    step: stepOf(numberAttributeOf(read, id, 'target_temp_step')),
     modes: listAttributeOf(read, id, 'hvac_modes') ?? DEFAULT_MODES,
     fanModes: listAttributeOf(read, id, 'fan_modes'),
     presetModes: listAttributeOf(read, id, 'preset_modes'),
