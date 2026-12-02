@@ -46,10 +46,14 @@
   touch-action: manipulation;
   -webkit-appearance: none;
   appearance: none;
+  /* the disc is the `::after` (behind the icon, inside the button's own stacking context): Material's state layer is the `::before` of every button (common.css) and beat a `::before` disc with its opacity of 0, so Material drew no disc at all (the keyboard pass of #705) */
+  isolation: isolate;
+  border-radius: 50%;
 }
-.btn::before {
+.btn::after {
   content: '';
   position: absolute;
+  z-index: -1;
   inset: 6px;
   border-radius: 50%;
   background: var(--card);
@@ -63,21 +67,23 @@
 .btn:focus-visible {
   outline: none;
 }
-.btn:focus-visible::before {
+.btn:focus-visible::after {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
 }
+/* the two discs at the top straddle the item's corners, 6px out and 26px in (a 44px target 12px past the edge puts a 32px disc's centre 10px inside), so that they cover the first letters of a title
+   the least: two neighbours' discs, 6px out each, only touch across the smallest gap (12px, Lights'), and a phone's gutter (12px) has room for one (the keyboard pass of #705) */
 .menu-btn {
-  top: 0;
-  right: 0;
+  top: -12px;
+  right: -12px;
 }
 /* the remove badge (#696): at the item's top left, the same 44px target, its disc a red one with a white minus (the card colour's ring keeps it clear on a photograph) */
 .badge {
-  top: 0;
-  left: 0;
+  top: -12px;
+  left: -12px;
   color: #fff;
 }
-.badge::before {
+.badge::after {
   background: var(--crit-fill);
   box-shadow:
     0 0 0 2px var(--card),
@@ -157,7 +163,7 @@
   color: var(--md-on-secondary-container);
 }
 @media (prefers-contrast: more) {
-  .btn::before {
+  .btn::after {
     box-shadow: 0 0 0 2px var(--fg);
   }
 }
