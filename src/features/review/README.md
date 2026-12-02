@@ -14,6 +14,7 @@ src/features/review/
   meter.ts         hourlyDeltas(rows, hours, cap): a meter's count per hour from its sums, resets read through, glitches above the cap set aside;
                    meanAsEnergy(rows, hours): a power sensor's hourly means (kW) as kWh; total, addHours
   compare.ts       compare(value, lastYear, twelve, kind): against last year, else the mean of the twelve months before (at least three); more, less or about the same
+  core.ts          the pure core in one import (a facade the model and the loader import from)
   degree-days.ts   heatingDegreeDays(dailyMeans, unit): base 18 °C or 65 °F, unweighted, with the days that had no mean
 ```
 
