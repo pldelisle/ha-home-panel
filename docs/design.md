@@ -429,6 +429,11 @@ Why: one layout is learned once, and a page of named things is quicker to scan t
 
 A card whose source the house does not have is not drawn.
 
+- **The stepper and the Month choice** sit in the bar's range column (`HeaderBarView.period`, `range`, `onRange`): two 44 px buttons named "Previous month" and "Next month" round the period's words in a well like the range tabs', and the Month tab, which the Review holds itself (its hub), shown chosen. Under 720 px they are the bar's second row with the chips.
+- **The cover** is the kit's hero card: the month's name as the figure and its year as the unit, "How the house did", and the month's key figures as its chips.
+- **The topic cards** are the Review's own glass card (`<hp-review-item>`), the kit's anatomy (badge, name, the figure at the right) over the card's sentence, the strip and its figure cells (label, value, "+21%"), the whole card one tap: the kit's chart card draws a curve, and a Review card needs bars and a sentence. Each is a region named by its title; its strip is said in words beside it and each figure cell carries its whole sentence for a screen reader.
+- **The sheets** lead with the chart (`<hp-chart>`) and give every figure in a table: the month, what it is compared with and the change.
+
 Why: a household asks "how did last month go, and is that usual?" once a month; one sentence answers it and the sheet holds the proof.
 
 ## A card that wears a state: the Car's charging wash

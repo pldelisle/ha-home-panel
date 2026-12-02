@@ -5,12 +5,15 @@
 // Slim: one row of 60 to 64 px on a tablet, the chips one row that scrolls sideways and never wraps; under 720 px of width two rows, the name with the end, then the chips with the range (a container query; docs/design.md "Dashboards").
 // A chips' row that scrolls is a tab stop of its own (WCAG 2.1.1): its figures take no focus, and a slotted button after them scrolls them out of view when it is focused, so the arrow keys must be able to bring them back.
 // Its name is the page's one `h1` (ADR 0047): a pane that draws a bar is a page with no other, so the shell's own hidden `h1` (header.ts) is to give way on such a pane.
+// A period stepper (`period`, the Review's ‹ October 2026 ›) sits in the range's column before the range choice: two named buttons round the period's words, a button disabled where the page gives no step; a step is told upward as `bar-change`, so the page asks for its properties again.
 // Must not: word a string (the page passes it worded), know the page it heads or the house, decide where it sits (the page draws it above the grid), or be an item of the grid: it takes no part in edit mode.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
 import {styleMap} from 'lit/directives/style-map.js';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
 import {cardParts, chipsView, type Chip} from './card-parts.ts';
+import {BarChangeEvent} from './events.ts';
+import type {PeriodStepper} from './feature.ts';
 import {ico, type IconName} from './icons.ts';
 import {common, glass} from './styles/index.ts';
 import {forShadow} from './styles/host.ts';
@@ -23,6 +26,7 @@ export class HpHeaderBar extends LitElement {
     heading: {},
     sub: {},
     chips: {attribute: false},
+    period: {attribute: false},
   };
   /** The badge's icon. */
   declare icon: IconName;
@@ -34,6 +38,8 @@ export class HpHeaderBar extends LitElement {
   declare sub: string | undefined;
   /** The chips at the right: small glass capsules, each an icon and a figure. */
   declare chips: readonly Chip[];
+  /** The period stepper, or undefined for a page that has none. */
+  declare period: PeriodStepper | undefined;
 
   // whether anything is slotted at the end, so an empty end takes no gap
   private ended = false;
@@ -114,8 +120,40 @@ export class HpHeaderBar extends LitElement {
     }
   };
 
+  // a step of the period: the page's own, then the page is asked for the bar again
+  private step(go: (() => void) | undefined): void {
+    if (!go) return;
+    go();
+    this.dispatchEvent(new BarChangeEvent());
+  }
+
+  private stepper(period: PeriodStepper) {
+    return html`<div class="stepper" role="group" aria-label=${period.label}>
+      <button
+        type="button"
+        class="step"
+        aria-label=${period.previousLabel}
+        ?disabled=${!period.previous}
+        @click=${() => this.step(period.previous)}
+      >
+        ${ico('chevl', 18)}
+      </button>
+      <span class="period num" aria-live="polite">${period.label}</span>
+      <button
+        type="button"
+        class="step"
+        aria-label=${period.nextLabel}
+        ?disabled=${!period.next}
+        @click=${() => this.step(period.next)}
+      >
+        ${ico('chev', 18)}
+      </button>
+    </div>`;
+  }
+
   protected override render() {
-    return html`<div class=${this.ranged ? 'bar hp-glass ranged' : 'bar hp-glass'}>
+    const ranged = this.ranged || !!this.period;
+    return html`<div class=${ranged ? 'bar hp-glass ranged' : 'bar hp-glass'}>
         <span class="badge" aria-hidden="true" style=${styleMap({'--acc': this.color})}>${ico(this.icon, 26)}</span>
         <div class="who">
           <h1>${this.heading}</h1>
@@ -128,7 +166,9 @@ export class HpHeaderBar extends LitElement {
         >
           ${chipsView(this.chips)}<slot name="chips" @slotchange=${this.onChips}></slot>
         </div>
-        <div class="range" ?hidden=${!this.ranged}><slot name="range" @slotchange=${this.onRange}></slot></div>
+        <div class="range" ?hidden=${!ranged}>
+          ${this.period ? this.stepper(this.period) : nothing}<slot name="range" @slotchange=${this.onRange}></slot>
+        </div>
         <div class="end" ?hidden=${!this.ended}><slot name="end" @slotchange=${this.onEnd}></slot></div>
       </div>
       <slot name="popups"></slot>`;

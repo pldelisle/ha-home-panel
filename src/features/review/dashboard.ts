@@ -1,0 +1,78 @@
+// reviewBar, reviewLayout and the item keys: what the Review is as a dashboard (spec 44, spec 45 Review 7): the header bar with its period stepper and its Month choice, and the default items of the page.
+// Pattern: pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core), the shape every dashboard copies from Climate's: `reviewBar(inputs, deps): HeaderBarView`, `reviewLayout(): LayoutItem[]` and the keys the
+// item kinds (`kinds.ts`) are named by. The bar's steps are the hub's, passed in as functions, so this stays a table test in Node.
+// Must not: import Lit or the DOM, read the clock (`now` is passed), read an entity or the recorder, word a string but through `deps.t`, or know the shell: a feature never imports it (ADR 0017).
+import {noonOf, type Formatters} from '../../core/i18n/format.ts';
+import type {Translate} from '../../core/i18n/messages.ts';
+import type {Item, Size} from '../../core/layout.ts';
+import type {HeaderBarView} from '../../ui/feature.ts';
+import {firstDay, periodWindow, type ReviewPeriod} from './core.ts';
+
+/** The cover: the month's name, "How the house did" and its key figures. */
+export const COVER_KEY = 'review:cover';
+/** The electricity card: its sentence, the 13-month strip, used, from the grid and the base load. */
+export const POWER_KEY = 'review:power';
+
+/** The Review's colour, its badge's and its cards'. */
+export const REVIEW_COLOR = 'var(--c-home)';
+
+/** What the bar is worded with. */
+export interface ReviewBarDeps {
+  t: Translate;
+  fmt: Pick<Formatters, 'month' | 'isoDay' | 'integer'>;
+  now: number;
+}
+
+/** What the bar shows and steps: the period on screen and the steps to the one before and after, absent at an end. */
+export interface ReviewBarInputs {
+  period: ReviewPeriod;
+  previous?: () => void;
+  next?: () => void;
+}
+
+/** "October 2026": a month's name and year, the month's from the formatter (never a list). */
+export function monthName(period: ReviewPeriod & {kind: 'month'}, {t, fmt}: Pick<ReviewBarDeps, 't' | 'fmt'>): string {
+  const day = firstDay(period.year, period.month);
+  return t('review.monthYear', {month: fmt.month(noonOf(day, fmt), 'long'), year: String(period.year)});
+}
+
+/** The period's words: "October 2026", or "1 to 14 December" for the month that runs. */
+export function periodWords(period: ReviewPeriod, {t, fmt, now}: ReviewBarDeps): string {
+  if (period.kind !== 'month') return String(period.startYear);
+  const window = periodWindow(period, fmt, now);
+  if (!window.sofar) return monthName(period, {t, fmt});
+  const last = window.days[window.days.length - 1];
+  const month = fmt.month(noonOf(firstDay(period.year, period.month), fmt), 'long');
+  if (!last) return monthName(period, {t, fmt});
+  return t('review.sofar', {first: 1, last: Number(last.slice(8)), month});
+}
+
+/** The bar: the badge, "Review" with the period as its sub-line, the stepper and the Month choice (Year comes with Review 12). */
+export function reviewBar({period, previous, next}: ReviewBarInputs, deps: ReviewBarDeps): HeaderBarView {
+  const {t} = deps;
+  const words = periodWords(period, deps);
+  return {
+    icon: 'calcheck',
+    color: REVIEW_COLOR,
+    heading: t('review.title'),
+    sub: words,
+    chips: [],
+    ranges: [{range: 'month', label: t('range.month.tab')}],
+    range: 'month',
+    onRange: () => undefined,
+    period: {
+      label: words,
+      ...(previous ? {previous} : {}),
+      ...(next ? {next} : {}),
+      previousLabel: t('review.previousMonth'),
+      nextLabel: t('review.nextMonth'),
+    },
+  };
+}
+
+const item = (key: string, size: Size): Item => ({key, size});
+
+/** The items of the page with nothing saved, the same order on every shape (spec 45, "The cards"): the cover across the row, then the electricity card. */
+export function reviewLayout(): Item[] {
+  return [item(COVER_KEY, 'row'), item(POWER_KEY, 'l')];
+}

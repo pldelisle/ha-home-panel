@@ -1,0 +1,47 @@
+// reviewFeature: the descriptor of the Review subject (spec 45, Review 7), which the registry lists and the shell draws the dock's entry, the bar and the page from.
+// Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data, and its elements are linked by importing this module. The Review is a dashboard (spec 44, ADR 0047): `dashboard` is the bar (`reviewBar`, with
+// the hub's period and its steps), the default layout (`reviewLayout`) and the sheets (`<hp-review-pane>`); its `items` are the kinds the page is made of (kinds.ts). It sits under More on a phone (`phoneBar: false`) and is shown
+// to a house with an electricity source (`hasReview`): the energy dashboard's, once read, or the panel's own meter or grid power.
+// Must not: draw or hold state (the hub holds the period), import another feature, or read an entity beyond what `reviewSources` reads.
+import {html} from 'lit';
+import type {FeatureDescriptor, FeatureEnv} from '../../ui/feature.ts';
+import {REVIEW_COLOR, reviewBar, reviewLayout} from './dashboard.ts';
+import {reviewHubFor} from './hub.ts';
+import {hasReview, reviewKinds} from './kinds.ts';
+import './review-pane.ts'; // defines <hp-review-pane>
+import {POWER_SHEET} from './sheets.ts';
+
+// the dashboard's sheets: the electricity sheet, open over whichever tab is shown
+const sheets = (env: FeatureEnv) => html`<hp-review-pane .powerOpen=${env.sheetOpen(POWER_SHEET)}></hp-review-pane>`;
+
+export const reviewFeature: FeatureDescriptor = {
+  key: 'review',
+  title: 'review.title',
+  icon: 'calcheck',
+  color: REVIEW_COLOR,
+  phoneBar: false,
+  available: env => hasReview(env),
+  overSheets: [POWER_SHEET],
+  items: reviewKinds,
+  dashboard: {
+    header: ({store}) => {
+      const hub = reviewHubFor(store);
+      const now = Date.now();
+      const previous = hub.neighbour(now, -1);
+      const next = hub.neighbour(now, 1);
+      return reviewBar(
+        {
+          period: hub.period(now),
+          ...(previous ? {previous: () => hub.choose(previous)} : {}),
+          ...(next ? {next: () => hub.choose(next)} : {}),
+        },
+        {t: store.t, fmt: store.fmt, now},
+      );
+    },
+    defaultLayout: () => reviewLayout(),
+    // the bar reads the hub, not an entity: it is asked again when a month arrives or the period moves
+    ids: () => [],
+    sheets,
+  },
+  pane: sheets,
+};

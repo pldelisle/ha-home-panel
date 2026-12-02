@@ -1,0 +1,53 @@
+/*
+ * <hp-review-pane>'s own rules: the element holds only the Review's sheets, which are fixed to the screen, so it takes no box of its own; inside a sheet, its sentence, the chart's block and the figures' table.
+ */
+:host {
+  display: contents;
+}
+.headline {
+  margin: 0 0 14px;
+  font-weight: 600;
+  font-size: calc(17px * var(--tx, 1));
+  line-height: 1.3;
+  color: var(--fg);
+}
+.rv-note {
+  color: var(--fg2);
+}
+.block {
+  margin-bottom: 18px;
+}
+.block h3 {
+  margin: 0 0 8px;
+  color: var(--fg2);
+  font-weight: 700;
+  font-size: calc(13px * var(--tx, 1));
+}
+.figures {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: calc(14px * var(--tx, 1));
+  color: var(--fg);
+}
+.figures th,
+.figures td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--ring);
+  text-align: start;
+  vertical-align: top;
+}
+.figures thead th {
+  color: var(--fg2);
+  font-weight: 600;
+  font-size: calc(12px * var(--tx, 1));
+}
+.figures tbody th {
+  font-weight: 600;
+}
+.figures .num {
+  font-family: var(--f-num);
+  font-variant-numeric: tabular-nums;
+}
+.figures td:first-of-type {
+  font-weight: 700;
+}

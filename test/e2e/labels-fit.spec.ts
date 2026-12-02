@@ -119,7 +119,7 @@ for (const lang of ['en', 'fr'] as const) {
     test('no title or caption is cut, and every tile is as tall as its row', async ({house}) => {
       await house.root().locator('#moretab').click();
       const tiles = house.root().locator('#morelist hp-stat-tile');
-      await expect(tiles).toHaveCount(6);
+      await expect(tiles).toHaveCount(7);
       const {cut, heights} = await tiles.evaluateAll(list => ({
         cut: list
           .flatMap(tile => [...(tile.shadowRoot ?? tile).querySelectorAll<HTMLElement>('b, small')])

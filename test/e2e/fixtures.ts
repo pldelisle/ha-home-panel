@@ -17,6 +17,8 @@ declare global {
     SYSDATA_DELAY?: number;
     AUTOMATIONS: object[] | null;
     CHARGES: HouseOpts['charges'] | null;
+    /** the recorder reaches back two years (`houseOpts.longRecorder`) */
+    LONG_RECORDER: boolean;
     AI_TASK: HouseOpts['aiTask'] | null;
     /** the harness-only subject that declares a dashboard (`houseOpts.dash`, test/e2e/dash-feature.mjs) */
     dashFeature: {
@@ -134,6 +136,11 @@ export type HouseOpts = {
   aiTask?: {replies: Record<string, unknown>; delayMs?: number; fail?: boolean};
   /** one charger's hours of charging, for the recorder's hourly rows of that sensor: 0 kW outside each run, the run's power inside it (`hoursAgo` is when it began) */
   charges?: {id: string; runs: Array<{hoursAgo: number; hours: number; kw: number}>};
+  /**
+   * the recorder reaches back two years, as a house that has had it that long (the Review, spec 45): an hourly read with an end is answered hour by hour over its whole window, and a `month` read by calendar month,
+   * each power a curve of the hour of the day that is a tenth higher in an even year than in an odd one
+   */
+  longRecorder?: boolean;
 };
 
 export type House = {
@@ -214,12 +221,13 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
       chunks: Chunk[] = [],
       fonts: House['fonts'] = [];
     await page.addInitScript(
-      ([cfg, sysdata, automations, theme, charges, design, seed, aiTask, dock, userdata]) => {
+      ([cfg, sysdata, automations, theme, charges, design, seed, aiTask, dock, userdata, longRecorder]) => {
         window.PANEL_CFG = cfg;
         window.SYSDATA = sysdata;
         window.USERDATA = userdata;
         window.AUTOMATIONS = automations;
         window.CHARGES = charges;
+        window.LONG_RECORDER = longRecorder;
         window.AI_TASK = aiTask;
         try {
           localStorage.setItem('home-panel-theme', theme);
@@ -241,6 +249,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         o.aiTask ?? null,
         o.dock ?? null,
         o.userdata ?? null,
+        o.longRecorder ?? false,
       ] as const,
     );
     // a Google Fonts request fails the test; it is also aborted, so that a run never depends on the internet
