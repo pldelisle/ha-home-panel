@@ -131,13 +131,14 @@ for (const {viewport, theme} of SHOTS) {
       } else {
         await house.tab('air');
       }
-      const pane = house.root().locator('#pane-air hp-air-pane');
-      // the range tabs: in the pane's header on a phone, in the detail on a tablet
-      await expect(pane.locator('hp-range-tabs [role="tab"]').first()).toBeVisible();
-      await expect(pane.locator('hp-air-room').getByRole('radio', {name: 'Automagic'})).toHaveAttribute(
+      const pane = house.root().locator('#pane-air');
+      // the mode group is on the room's card; the range tabs are in the sheet the outside card opens
+      await expect(pane.locator('hp-air-controls').getByRole('radio', {name: 'Automagic'})).toHaveAttribute(
         'aria-checked',
         'true',
       );
+      await pane.locator('hp-air-item[data-key="air:outside"] button.tap').click();
+      await expect(pane.locator('hp-air-outside hp-range-tabs [role="tab"]').first()).toBeVisible();
       await settled(house);
       await expect(house.page).toHaveScreenshot(`material-button-group-${viewport}-${theme}-en.png`);
     });
@@ -162,7 +163,8 @@ test.describe('button group, phone, light, French', () => {
     await house.root().locator('#moretab').click();
     await house.root().locator('#morelist hp-stat-tile[key="air"] button').click();
     await expect(house.root().locator('#pane-air')).toBeVisible();
-    await expect(house.root().locator('#pane-air hp-range-tabs [role="tab"]').first()).toBeVisible();
+    await house.root().locator('#pane-air hp-air-item[data-key="air:outside"] button.tap').click();
+    await expect(house.root().locator('#pane-air hp-air-outside hp-range-tabs [role="tab"]').first()).toBeVisible();
     await settled(house);
     await expect(house.page).toHaveScreenshot('material-button-group-phone-light-fr.png');
   });

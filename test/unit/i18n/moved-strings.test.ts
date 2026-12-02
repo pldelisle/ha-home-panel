@@ -146,7 +146,14 @@ describe.each([
       'security.notArmedInPeriod',
     ],
   ],
-  ['air', 'air.', ['src/features/air/', 'src/providers/'], []],
+  [
+    'air',
+    'air.',
+    ['src/features/air/', 'src/providers/'],
+    [],
+    // the page's bar chip and its reading tiles' names (spec 44, Dashboards 9)
+    ['air.chip.outside', 'air.metricItem'],
+  ],
   // the page's bar, its hero, its chart card and its tiles (spec 44, Dashboards 6) are new words of the redesign, not moved ones: the catalogs' own test covers their French
   [
     'energy',

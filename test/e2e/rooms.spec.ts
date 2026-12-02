@@ -230,7 +230,7 @@ test.describe('the Air part of a room', () => {
     await expect(house.root().locator('#rail [data-tab="air"]')).toHaveAttribute('aria-selected', 'false');
     await expect(house.root().locator('#pane-air')).toHaveClass(/behind/);
     await house.page.keyboard.press('Escape');
-    await expect(sheet).not.toHaveAttribute('open', '');
+    await expect(sheet).toHaveCount(0); // the pane draws a sheet only while it is open
     await expect(pane(house)).toBeVisible();
     await expect(house.root().locator('#pane-air')).not.toHaveClass(/behind/);
   });

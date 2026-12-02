@@ -728,6 +728,8 @@ export const fr: Record<MessageKey, string> = {
   'air.aqhiSeries': 'CAS (Environnement Canada)',
   'air.axis.aqi': 'IQA américain',
   'air.axis.aqhi': 'CAS',
+  'air.chip.outside': 'Dehors : {level}',
+  'air.metricItem': '{metric} ({room})',
   // Énergie
   'energy.card.title': 'Énergie de la maison',
   'energy.close': 'Fermer',

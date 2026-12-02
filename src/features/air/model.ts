@@ -128,6 +128,8 @@ export interface RoomDetail {
   headline: string;
   /** The purifier's fan answers and runs: the room's tile takes the air tone's wash. */
   fanOn: boolean;
+  /** The reading the room's history opens on: the pollutant that is highest above good, else PM2.5, the one the legacy detail led with. */
+  lead: Metric;
   tiles: Tile[];
   control: RoomControl;
 }
@@ -322,6 +324,7 @@ function roomDetail(room: AirRoomInputs, rating: RoomRating, deps: AirModelDeps)
     state: rating.level < 0 ? DASH : t(LEVEL_WORDS[tone]),
     headline: joined(headline, room.readings.temperature === null ? '' : temperature(fmt, room.readings.temperature)),
     fanOn: room.fan.available && room.fan.on,
+    lead: rating.why[0]?.k ?? 'pm2_5',
     tiles: tilesOf(room, rating, deps),
     control: controlOf(room, deps),
   };
@@ -406,6 +409,37 @@ export function roomHumidity(
   return value === null ? null : t('air.humidityChip', {n: whole(fmt, value)});
 }
 
+/** The sub-line: "2 purifiers · Good", "2 purifiers · Moderate · Office: CO₂ 1,050", "No purifiers found". */
+function summaryOf(rooms: number, worst: Level, level: string, why: string, t: Translate): string {
+  return rooms
+    ? joined(t('air.purifiers', {n: rooms}), worst < 0 ? t('air.noDataLower') : level, worst > 0 ? why : '')
+    : t('air.noPurifiers');
+}
+
+/** What the dashboard's bar says: the sub-line and the two chips' words, each null when the house has nothing to say for it. */
+export interface AirHead {
+  summary: string;
+  /** The worst room's level, "Moderate"; null while no room reads. */
+  level: string | null;
+  /** The station's level, "Outside good"; null without a station reading. */
+  outside: string | null;
+}
+
+/** The words of the Air dashboard's bar, from the inputs: the legacy pane header's sub-line and the worst level in the rooms and outside. */
+export function airHead(inputs: AirInputs, deps: Pick<AirModelDeps, 't' | 'fmt'>): AirHead {
+  const {t} = deps;
+  const {worst, why} = overallOf(
+    inputs.rooms.map(room => ({room, rating: rateRoom(room)})),
+    deps,
+  );
+  const station = inputs.outside?.readings.aqi ?? null;
+  return {
+    summary: summaryOf(inputs.rooms.length, worst, worst < 0 ? '' : t(LEVEL_WORDS[toneOf(worst)]), why, t),
+    level: worst < 0 ? null : t(LEVEL_WORDS[toneOf(worst)]),
+    outside: station === null ? null : t('air.chip.outside', {level: t(LOWER_WORDS[outdoorLevel(station)])}),
+  };
+}
+
 /** The Air tab's view: the card, the detail and the sub-line, from the inputs, in the language `deps.t` words. */
 export function airModel(inputs: AirInputs, deps: AirModelDeps): AirViewModel {
   const {t, fmt} = deps;
@@ -422,9 +456,7 @@ export function airModel(inputs: AirInputs, deps: AirModelDeps): AirViewModel {
         ? t('air.allRoomsClean', {n: rooms})
         : t('air.roomsClean', {n: clean, total: rooms});
   return {
-    summary: rooms
-      ? joined(t('air.purifiers', {n: rooms}), worst < 0 ? t('air.noDataLower') : level, worst > 0 ? why : '')
-      : t('air.noPurifiers'),
+    summary: summaryOf(rooms, worst, level, why, t),
     card: {
       title: t('air.quality'),
       ...(rooms

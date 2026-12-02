@@ -5,6 +5,7 @@ import {readAir, type AirInputs} from '../../../../src/features/air/inputs.ts';
 import {K} from '../../../../src/features/air/commands.ts';
 import {
   airBrief,
+  airHead,
   airModel,
   airRoomAreas,
   roomDetailsIn,
@@ -489,5 +490,45 @@ describe('a room view’s part (ADR 0039)', () => {
   test('no reading, or no purifier in the area, is no chip', () => {
     expect(roomHumidity(rooms, 'office', deps())).toBeNull();
     expect(roomHumidity(rooms, 'attic', deps())).toBeNull();
+  });
+});
+
+describe('the dashboard’s words', () => {
+  const {states, registries, names, store} = readingOf(fullHouse);
+  const inputs = readAir(states, registries, names, store.config);
+
+  test('the test house: the sub-line the pane had, the worst room’s level and the station’s', () => {
+    const {t, fmt} = depsOf(fullHouse, 'en');
+    expect(airHead(inputs, {t, fmt})).toEqual({
+      summary: '1 purifier · Moderate · Office: PM2.5 20',
+      level: 'Moderate',
+      outside: 'Outside good',
+    });
+    const fr = depsOf(fullHouse, 'fr');
+    expect(airHead(inputs, fr)).toMatchObject({level: 'Moyen', outside: 'Dehors : bon'});
+  });
+
+  test('the sub-line is the model’s own, word for word', () => {
+    const {t, fmt} = depsOf(fullHouse, 'en');
+    expect(airHead(inputs, {t, fmt}).summary).toBe(modelOf(inputs).summary);
+    const none = inputsOf([]);
+    expect(airHead(none, {t, fmt})).toEqual({summary: 'No purifiers found', level: null, outside: null});
+  });
+
+  test('a room that reads nothing has no level, a poor station is called poor', () => {
+    const {t, fmt} = depsOf(fullHouse, 'en');
+    expect(airHead(inputsOf([room()], station({aqi: 180})), {t, fmt})).toEqual({
+      summary: '1 purifier · no data',
+      level: null,
+      outside: 'Outside poor',
+    });
+    expect(airHead(inputsOf([room()], station({aqi: null})), {t, fmt}).outside).toBeNull();
+  });
+
+  test('the history of a room’s card opens on the pollutant that is highest above good, else PM2.5', () => {
+    expect(modelOf(inputs).detail.rooms[0]?.lead).toBe('pm2_5');
+    const co2 = modelOf(inputsOf([room({readings: {co2: 1500, pm2_5: 4}})])).detail.rooms[0];
+    expect(co2?.lead).toBe('co2');
+    expect(modelOf(inputsOf([room({readings: {airQuality: 70}})])).detail.rooms[0]?.lead).toBe('pm2_5');
   });
 });
