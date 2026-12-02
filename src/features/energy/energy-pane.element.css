@@ -1,29 +1,11 @@
 /*
- * <hp-energy-pane>'s own rules: it lays out nothing itself, so the header, the card, the tiles, the legacy detail's slot and the two cards'
- * grid are items of the pane section's own column (`.pane-energy`, tabs.css and phone.css: sixteen pixels between them), as the old pane's
- * were; the sheets are fixed to the screen. On a tablet the header is not drawn, as before. Moved from the legacy `.eside` and `.etiles`
- * rules (tabs.css, phone.css), which this move deleted; the section's rules stay with the shell's panes.
+ * <hp-energy-pane>'s own rules: the element holds only the dashboard's sheets, which are fixed to the screen, so it takes no box of its own. The old pane's rules (the header's place, the two cards' grid, the phone's column of tiles)
+ * went with the page, which is the shell's bar and grid now (spec 44); the sheets' inner cards and the cards themselves are the kit's and the feature's own.
  */
 :host {
   display: contents;
 }
-:host([compact]) hp-pane-header {
-  margin-bottom: 0;
-}
-/* the water heater's card and Hilo's side by side, one column on a narrow window */
-.eside {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-@media (max-width: 720px) {
-  .eside {
-    grid-template-columns: 1fr;
-  }
-}
-/* the phone's two tiles, one under the other */
-.etiles {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
+/* the sheet's icon art takes no box of its own, so the badge centres the drawing as the legacy header's did */
+[slot='icon'] {
+  display: contents;
 }

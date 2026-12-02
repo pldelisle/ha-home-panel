@@ -27,6 +27,7 @@ export class HpHeroCard extends LitElement {
     sub: {},
     chips: {attribute: false},
     picture: {reflect: true},
+    drawing: {},
     photo: {},
     hint: {},
   };
@@ -44,6 +45,8 @@ export class HpHeroCard extends LitElement {
   declare chips: readonly Chip[];
   /** An object of the device tile's set, drawn at the bottom right. */
   declare picture: ObjectKey | undefined;
+  /** A drawing of the owner's own, as the inner markup of a 96 by 96 svg in the object set's classes (`.h .b .s .d .k .gl .g .sh`), where the set has no object for the thing (a house): drawn as a `picture` is, and a `picture` wins over it. */
+  declare drawing: string | undefined;
   /** The address of a photograph, drawn as the backdrop under a scrim. A `picture` is not drawn with it. */
   declare photo: string | undefined;
   /** What a tap does, said after the card's name ("Opens the history"). */
@@ -86,6 +89,8 @@ export class HpHeroCard extends LitElement {
   protected override render() {
     const drawings = loadedDrawings();
     const photo = this.photo;
+    // an object of the set, once its chunk is in, else the owner's own drawing; a photograph has neither
+    const drawn = photo ? undefined : this.picture ? drawings?.[this.picture] : this.drawing;
     return html`<div
       class="hr-card hp-glass ${photo ? 'has-photo' : ''} ${this.tone === 'neutral' ? '' : 'toned'}"
       style=${styleMap(toneStyle(this.tone, !photo))}
@@ -108,10 +113,8 @@ export class HpHeroCard extends LitElement {
       </div>
       ${chipsView(this.chips)}
       ${
-        !photo && this.picture && drawings
-          ? html`<svg class="obj" viewBox="0 0 96 96" aria-hidden="true" focusable="false">
-              ${unsafeSVG(drawings[this.picture])}
-            </svg>`
+        drawn
+          ? html`<svg class="obj" viewBox="0 0 96 96" aria-hidden="true" focusable="false">${unsafeSVG(drawn)}</svg>`
           : nothing
       }
       <button
