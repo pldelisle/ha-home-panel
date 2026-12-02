@@ -882,3 +882,42 @@ describe('the fake hass router', () => {
     expect(next.calls).toBe(hass.calls);
   });
 });
+
+describe('energyPrefs', () => {
+  test("sends energy/get_prefs and reads the reply into the panel's shape", async () => {
+    const {hass, api} = setup();
+    hass.replies.set('energy/get_prefs', () => ({
+      energy_sources: [{type: 'grid', stat_energy_from: 'sensor.grid_in', stat_cost: 'sensor.grid_in_cost'}],
+      device_consumption: [{stat_consumption: 'sensor.dryer'}],
+    }));
+    const prefs = await api.energyPrefs();
+    expect(hass.calls.ws).toEqual([{type: 'energy/get_prefs'}]);
+    expect(prefs?.grid.imports).toEqual([{stat: 'sensor.grid_in', cost: 'sensor.grid_in_cost', price: null}]);
+    expect(prefs?.devices).toEqual([{stat: 'sensor.dryer', name: null, parent: null}]);
+  });
+
+  test('is null when the energy dashboard was never set up', async () => {
+    const {hass, api} = setup();
+    hass.replies.set('energy/get_prefs', () =>
+      Promise.reject(Object.assign(new Error('No prefs'), {code: 'not_found'})),
+    );
+    expect(await api.energyPrefs()).toBeNull();
+  });
+
+  test('passes any other rejection on', async () => {
+    const {hass, api} = setup();
+    hass.replies.set('energy/get_prefs', () =>
+      Promise.reject(Object.assign(new Error('Unknown command.'), {code: 'unknown_command'})),
+    );
+    await expect(api.energyPrefs()).rejects.toMatchObject({code: 'unknown_command'});
+  });
+});
+
+describe('statistics by week and month', () => {
+  test('passes the period through', async () => {
+    const {hass, api} = setup();
+    await api.statistics(['sensor.a'], 'month', START, ['change']);
+    await api.statistics(['sensor.a'], 'week', START, ['change']);
+    expect(hass.calls.ws.map(m => (m as {period?: string}).period)).toEqual(['month', 'week']);
+  });
+});
