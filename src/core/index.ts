@@ -10,6 +10,7 @@ export * from './i18n/format.ts';
 export * from './i18n/locale.ts';
 export * from './i18n/names.ts';
 export * from './layout.ts';
+export * from './look.ts';
 export * from './settings.ts';
 export * from './store.ts';
 export * from './system-data.ts';

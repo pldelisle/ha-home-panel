@@ -1,4 +1,5 @@
-// The idle timer: after five minutes without a touch the tablet shows its clock; a touch wakes it. A state machine
+// The idle timer: after This screen's Sleep after without a touch (five minutes by default, ADR 0051) the tablet sleeps; a touch wakes it, and so
+// does a presence sensor outside the night window. A state machine
 // (`nextIdle`, a pure transition table) inside a Lit reactive controller that owns the timers and the four listeners.
 // Pattern: State, in its table form (Gamma et al., Design Patterns); reactive controller (Lit docs, Reactive Controllers).
 // The table below is the specification and the code; the shell draws the state and the idle screen (#276).
@@ -14,7 +15,14 @@ export type IdleEvent =
   | {type: 'timeout'}
   | {type: 'sleepNow'}
   | {type: 'compactChanged'; compact: boolean}
+  | {type: 'presence'}
   | {type: 'wakeDone'};
+
+/** What the table reads besides the state and the event: whether the screen is a phone's, and whether now is in the night window (none by default). */
+export interface IdleEnv {
+  compact: boolean;
+  night?: boolean;
+}
 
 /** What the controller does with its timers: run the idle timer, stop it, or run the wake timer; null leaves both alone. */
 type TimerCommand = 'start' | 'stop' | 'wake' | null;
@@ -30,29 +38,35 @@ const stay = (state: IdleState): IdleStep => ({state, timer: null});
 const arming = (compact: boolean): TimerCommand => (compact ? 'stop' : 'start');
 
 /**
- * The transition table. `compact` is whether the screen is a phone's; for `compactChanged` it is the event's.
+ * The transition table. `compact` is whether the screen is a phone's; for `compactChanged` it is the event's. `night` is whether now is in
+ * This screen's night window.
  *
- * | State    | touch                       | timeout      | sleepNow     | compact: true   | compact: false  | wakeDone                    |
- * | -------- | --------------------------- | ------------ | ------------ | --------------- | --------------- | --------------------------- |
- * | `active` | `active`, start or stop \*  | `idle`, stop | `idle`, stop | `active`, stop  | `active`, start | `active`, nothing           |
- * | `idle`   | `waking`, wake              | nothing      | nothing      | `waking`, wake  | `waking`, wake  | nothing                     |
- * | `waking` | nothing                     | nothing      | nothing      | nothing         | nothing         | `active`, start or stop \*  |
+ * | State    | touch                       | timeout      | sleepNow     | compact: true   | compact: false  | presence                          | wakeDone                    |
+ * | -------- | --------------------------- | ------------ | ------------ | --------------- | --------------- | --------------------------------- | --------------------------- |
+ * | `active` | `active`, start or stop \*  | `idle`, stop | `idle`, stop | `active`, stop  | `active`, start | `active`, start or stop \*        | `active`, nothing           |
+ * | `idle`   | `waking`, wake              | nothing      | nothing      | `waking`, wake  | `waking`, wake  | `waking`, wake; at night, nothing | nothing                     |
+ * | `waking` | nothing                     | nothing      | nothing      | nothing         | nothing         | nothing                           | `active`, start or stop \*  |
  *
  * \* Start on a tablet, stop on a phone, which never goes idle by itself. "Nothing" is the same state and no timer
- * command. `compact: true` and `compact: false` are the event `compactChanged`. Start runs the 5-minute timer again,
+ * command. `compact: true` and `compact: false` are the event `compactChanged`. `presence` is a chosen presence sensor seeing
+ * someone: in a room with people in it the screen does not fall asleep, and it wakes a sleeping one, except in the night
+ * window, where only a touch wakes it (a touch wakes at night as always). Start runs the timer of This screen's Sleep after again,
  * stop clears it, wake runs the 400 ms timer whose end is `wakeDone`. A tap that wakes the panel is swallowed because
  * the overlay stays on screen, faded out, until the wake ends. A change of shape wakes an idle panel like a touch, as
  * the legacy panel's `compactChanged` did by arming the timer; the wake then ends in start or stop for the new shape.
  */
-export function nextIdle(state: IdleState, event: IdleEvent, env: {compact: boolean}): IdleStep {
+export function nextIdle(state: IdleState, event: IdleEvent, env: IdleEnv): IdleStep {
   if (state === 'waking') {
     return event.type === 'wakeDone' ? {state: 'active', timer: arming(env.compact)} : stay('waking');
   }
   if (state === 'idle') {
-    return event.type === 'touch' || event.type === 'compactChanged' ? {state: 'waking', timer: 'wake'} : stay('idle');
+    const wakes =
+      event.type === 'touch' || event.type === 'compactChanged' || (event.type === 'presence' && !env.night);
+    return wakes ? {state: 'waking', timer: 'wake'} : stay('idle');
   }
   switch (event.type) {
     case 'touch':
+    case 'presence':
       return {state: 'active', timer: arming(env.compact)};
     case 'timeout':
     case 'sleepNow':
@@ -76,8 +90,10 @@ const pageTimers: Timers = {
 };
 
 export interface IdleTimerOptions {
-  /** Without a touch for this long, a tablet goes idle (5 minutes). */
-  delayMs: number;
+  /** This screen's Sleep after, in minutes, or null for never (the timer is not armed); asked each time the timer starts. */
+  delayMinutes: () => number | null;
+  /** Whether now is in This screen's night window; asked at each event. None when not given. */
+  night?: () => boolean;
   /** How long the wake lasts, the overlay's fade-out (400 ms). */
   wakeMs: number;
   /** Whether the screen is a phone's; asked at each event, never kept. */
@@ -135,6 +151,16 @@ export class IdleTimer implements ReactiveController {
     this.send({type: 'compactChanged', compact});
   }
 
+  /** A chosen presence sensor saw someone. */
+  presence(): void {
+    this.send({type: 'presence'});
+  }
+
+  /** Sleep after changed: an active screen's timer runs again with the new delay (or stops, for never); an idle or waking one is left alone. */
+  delayChanged(): void {
+    if (this.current === 'active') this.send({type: 'touch'});
+  }
+
   hostConnected(): void {
     const {renderRoot} = this.host;
     for (const type of TOUCHES) renderRoot.addEventListener(type, this.touched, {passive: true});
@@ -154,15 +180,22 @@ export class IdleTimer implements ReactiveController {
   }
 
   private send(event: IdleEvent): void {
-    const step = nextIdle(this.current, event, {compact: this.options.compact()});
+    const step = nextIdle(this.current, event, {
+      compact: this.options.compact(),
+      night: this.options.night?.() ?? false,
+    });
     switch (step.timer) {
-      case 'start':
+      case 'start': {
         this.clearIdle();
+        const minutes = this.options.delayMinutes();
+        // never: the timer is not armed, and only Sleep now puts the screen to sleep
+        if (minutes === null) break;
         this.idleId = this.timers.setTimeout(() => {
           this.idleId = undefined;
           this.sendWhenReady({type: 'timeout'});
-        }, this.options.delayMs);
+        }, minutes * 60_000);
         break;
+      }
       case 'stop':
         this.clearIdle();
         break;

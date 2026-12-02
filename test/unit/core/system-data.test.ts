@@ -6,6 +6,7 @@ import {
   HEATER_PICTURES,
   lightsLayout,
   parseSystemData,
+  parseUserData,
   withLayout,
   withoutLayout,
   withPicture,
@@ -368,5 +369,26 @@ describe('withPicture', () => {
     expect(withPicture({pictures: 'x'} as unknown as PanelSystemData, 'den', 'convector')).toEqual({
       pictures: {den: 'convector'},
     });
+  });
+});
+
+describe('parseUserData (spec 41)', () => {
+  test.each([null, undefined, 'x', 3, []])('%j is an empty value', raw => {
+    expect(parseUserData(raw)).toEqual({});
+  });
+
+  test('the look is read by parseLook, and is absent when nothing in it is good', () => {
+    expect(parseUserData({look: {theme: 'sun', blur: 'heavy'}})).toEqual({look: {theme: 'sun'}});
+    expect(parseUserData({look: {blur: 'heavy'}})).toEqual({});
+    expect(parseUserData({look: 'dark'})).toEqual({});
+  });
+
+  test("the layouts are read by the house's rule, and a key this panel does not know is kept", () => {
+    const layout = {items: [{key: 'x', size: 's', note: 'later'}], hidden: []};
+    expect(parseUserData({layouts: {home: {phone: layout}}, later: 1})).toEqual({
+      layouts: {home: {phone: {items: [{key: 'x', size: 's'}], hidden: []}}},
+      later: 1,
+    });
+    expect(parseUserData({layouts: 'none'})).toEqual({});
   });
 });
