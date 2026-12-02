@@ -426,6 +426,20 @@ test.describe('the Automations page as a dashboard', () => {
     await expect(grid(house).locator('.auc.ausel .augraph svg')).toBeVisible({timeout: 10_000});
   });
 
+  test('the Last completed card moved later still draws a pick on the page, with no sheet', async ({house}) => {
+    tabletOnly();
+    await house.tab('auto');
+    await edit(house);
+    // the card itself is moved in the grid (it leaves the page and comes back): it is still the flow's place
+    await controls(house, 'auto:flow').locator('.menu-btn').click();
+    await controls(house, 'auto:flow').getByRole('menuitem', {name: 'Move later'}).click();
+    await expect.poll(() => savedOrder(house)).toEqual(['auto:today', 'auto:list', 'auto:flow']);
+    await house.root().getByRole('toolbar', {name: 'Edit this page'}).getByRole('button', {name: 'Done'}).click();
+    await pane(house).locator('.aurow[data-au="front_door_light"]').click();
+    await expect(grid(house).locator('.auc.ausel .augraph svg')).toBeVisible({timeout: 10_000});
+    await expect(house.root().locator('hp-automations-sheet hp-sheet .sheet')).toBeHidden();
+  });
+
   test('with the Last completed card taken off, a row opens the flow in the sheet instead', async ({house}) => {
     tabletOnly();
     await house.tab('auto');

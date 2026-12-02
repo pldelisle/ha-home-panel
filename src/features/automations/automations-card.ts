@@ -85,6 +85,12 @@ export class AutomationsCard extends LitElement {
     new TickController(this, 20_000, () => this.active);
   }
 
+  // a card moved in the grid leaves the page and comes back (the hub forgot it on leaving): it says again that it is on screen, and whether it draws the flow
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) this.feed.hub.show(this, this.active, this.kind === 'flow');
+  }
+
   private get phone(): boolean {
     return this.appearance.value?.compact === true;
   }

@@ -4,7 +4,7 @@ import {describe, expect, test} from 'vitest';
 import type {Item, LayoutClass, SavedLayout} from '../../../src/core/layout.ts';
 import {parseSystemData, withLayout, withoutLayout} from '../../../src/core/system-data.ts';
 import {itemKnown} from '../../../src/shell/items.ts';
-import {arrangedDefaults, dashboardDefaults, pageLayout} from '../../../src/shell/page-layout.ts';
+import {dashboardDefaults, pageLayout} from '../../../src/shell/page-layout.ts';
 import type {FeatureDescriptor, FeatureEnv, ItemKind} from '../../../src/ui/feature.ts';
 
 // a house with a thermostat and no car: `known` says so for the keys of each kind (the car's are in `HAS` and refused: a kind decides by the house, not by a list)
@@ -152,32 +152,6 @@ describe('pageLayout with units', () => {
 
   test('a page with no units has none', () => {
     expect(pageLayout(defaults, undefined, env, 'tablet').units).toEqual([]);
-  });
-});
-
-describe('arrangedDefaults', () => {
-  const devices: FeatureDescriptor = {
-    ...climate,
-    key: 'devices',
-    dashboard: undefined,
-    arranged: {
-      defaults: () => [
-        {key: 'climate.room', size: 's'},
-        {key: 'car.hero', size: 'l'},
-        {key: 'climate.pump', size: 'l'},
-      ],
-    },
-  };
-
-  test('are the subject’s own, those the house has, each at a size its kind allows', () => {
-    expect(arrangedDefaults(devices, env, 'tablet')).toEqual([
-      {key: 'climate.room', size: 's'},
-      {key: 'climate.pump', size: 's'},
-    ]);
-  });
-
-  test('are none for a subject that is not arranged', () => {
-    expect(arrangedDefaults(climate, env, 'tablet')).toEqual([]);
   });
 });
 

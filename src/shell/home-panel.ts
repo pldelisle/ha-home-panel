@@ -114,7 +114,6 @@ import '../ui/device-tile.ts'; // defines <hp-device-tile>: no pane draws it unt
 import '../ui/pane-header.ts'; // defines <hp-pane-header>
 import './room-pane.ts'; // defines <hp-room-pane>
 import './room-page.ts'; // defines <hp-room-page>, the room view's page grid (spec 40, C12)
-import './subject-page.ts'; // defines <hp-subject-page>, the page grid of a subject arranged under its own header (the Devices pane)
 import {parseView, roomColor, roomList, roomTab, visibleView, type Room} from './rooms.ts';
 import {SheetMediator} from './sheet-host.ts';
 import {LIBRARY_SHEET, MORE_SHEET, ROOMS_SHEET} from './sheets.ts';
@@ -154,11 +153,9 @@ interface LibraryPage extends ArrangedPage {
 /** The sections whose page an admin may arrange (spec 40): Home, and from C11 the Lights tab. */
 const ARRANGEABLE: readonly FeatureKey[] = ['home', 'lights'];
 
-/** A view that can be arranged, by what holds its page: a custom page, a room's page, a dashboard pane, a subject's page under its own header, or the pane of Home or Lights. */
+/** A view that can be arranged, by what holds its page: a custom page, a room's page, a dashboard pane, or the pane of Home or Lights. */
 type EditedView =
-  | {kind: 'page'; id: string}
-  | {kind: 'room'; areaId: string}
-  | {kind: 'dashboard' | 'subject' | 'own'; feature: FeatureDescriptor};
+  {kind: 'page'; id: string} | {kind: 'room'; areaId: string} | {kind: 'dashboard' | 'own'; feature: FeatureDescriptor};
 // The device's own appearance: dark, and less transparency. The theme follows the first on auto; the glass lens yields to the second.
 const DARK = '(prefers-color-scheme: dark)';
 const REDUCED_TRANSPARENCY = '(prefers-reduced-transparency: reduce)';
@@ -475,8 +472,8 @@ export class HomePanel extends LitElement {
   }
 
   /**
-   * What kind of page a view is, as far as arranging it goes (one lookup for the questions: may it be arranged, what is it called, which element holds it): a custom page, a room view, a subject drawn as a dashboard (spec 44), a subject whose
-   * pane is arranged under its own header (spec 40, C12: the Devices pane), Home or Lights, which are their own panes; null for a page that cannot be arranged. `view` is a section's key, a room's `tab` or a page's `page:<id>`.
+   * What kind of page a view is, as far as arranging it goes (one lookup for the questions: may it be arranged, what is it called, which element holds it): a custom page, a room view, a subject drawn as a dashboard (spec 44),
+   * Home or Lights, which are their own panes; null for a page that cannot be arranged. `view` is a section's key, a room's `tab` or a page's `page:<id>`.
    */
   private kindOfView(view: string | null): EditedView | null {
     if (view === null) return null;
@@ -486,11 +483,10 @@ export class HomePanel extends LitElement {
     if (parsed.kind === 'room') return {kind: 'room', areaId: parsed.areaId};
     const feature = FEATURES.find(f => f.key === view);
     if (feature?.dashboard) return {kind: 'dashboard', feature};
-    if (feature?.arranged) return {kind: 'subject', feature};
     return feature && ARRANGEABLE.includes(feature.key) ? {kind: 'own', feature} : null;
   }
 
-  /** The page is Home, Lights, a dashboard pane, a room view, an arranged subject's pane or a custom page, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
+  /** The page is Home, Lights, a dashboard pane, a room view or a custom page, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
   private get arrangeable(): boolean {
     return this.answered && this.store.isAdmin && this.kindOfView(this.viewId) !== null;
   }
@@ -779,7 +775,7 @@ export class HomePanel extends LitElement {
     return this.store.t(edited?.feature.title ?? 'home.title');
   }
 
-  // The pane of the page being edited (Home's, the Lights tab's, a dashboard's, an arranged subject's, the room view's or a custom page's), which saves what edit mode changes and takes back what Undo gives; it draws in this root's light DOM.
+  // The pane of the page being edited (Home's, the Lights tab's, a dashboard's, the room view's or a custom page's), which saves what edit mode changes and takes back what Undo gives; it draws in this root's light DOM.
   private get editedPane(): ArrangedPage | null {
     const edited = this.kindOfView(this.editedView);
     if (!edited) return null;
@@ -788,11 +784,9 @@ export class HomePanel extends LitElement {
         ? '#pane-page hp-custom-page'
         : edited.kind === 'room'
           ? '#pane-room hp-room-page'
-          : edited.kind === 'subject'
-            ? `#pane-${edited.feature.key} hp-subject-page`
-            : edited.kind === 'dashboard'
-              ? `#pane-${edited.feature.key} > hp-dashboard-pane`
-              : `hp-${edited.feature.key}-pane`;
+          : edited.kind === 'dashboard'
+            ? `#pane-${edited.feature.key} > hp-dashboard-pane`
+            : `hp-${edited.feature.key}-pane`;
     const pane = this.renderRoot.querySelector<HTMLElement & Partial<ArrangedPage>>(selector);
     return pane && typeof pane.restore === 'function' && typeof pane.resetPage === 'function'
       ? (pane as ArrangedPage)
@@ -1782,7 +1776,7 @@ export class HomePanel extends LitElement {
                 ?hidden=${this.section !== f.key && !this.sheetBehind(f)}
                 ${ref(el => this.scopeStatistics(f.key, el))}
               >
-                ${f.dashboard ? this.renderDashboard(f) : f.pane({...this.env, editing: this.editing && this.section === f.key}, f.arranged ? this.renderSubjectPage(f) : undefined)}
+                ${f.dashboard ? this.renderDashboard(f) : f.pane({...this.env, editing: this.editing && this.section === f.key})}
               </section>`,
           )}${this.renderRoom()}${this.renderPage()}
         </div>
@@ -1813,19 +1807,6 @@ export class HomePanel extends LitElement {
         .arrange=${this.arrangeable && !this.editing}
       ></hp-header>`;
     return folded ? html`${part('chips')}${part('end')}${part('popups')}` : part();
-  }
-
-  // The page grid of a subject arranged under its own header (the Devices pane): the pane slots it under its header.
-  private renderSubjectPage(f: FeatureDescriptor): TemplateResult {
-    return html`<hp-subject-page
-      slot="grid"
-      .feature=${f}
-      .env=${this.env}
-      .seed=${this.seed}
-      .active=${this.section === f.key}
-      .editing=${this.editing && this.section === f.key}
-      @system-data=${this.onSystemData}
-    ></hp-subject-page>`;
   }
 
   // A subject drawn as a dashboard: its pane is the bar over the page grid, the header folded into the bar of the one that is on screen.

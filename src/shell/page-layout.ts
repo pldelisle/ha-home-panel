@@ -71,10 +71,6 @@ function knownDefaults(list: readonly Item[], env: FeatureEnv, cls: LayoutClass)
 export const dashboardDefaults = (feature: FeatureDescriptor, env: FeatureEnv, cls: LayoutClass): Item[] =>
   knownDefaults(feature.dashboard?.defaultLayout(cls, env) ?? [], env, cls);
 
-/** The default items of a subject whose pane is arranged under its own header (`arranged`, spec 40, C12), those the house has, as `dashboardDefaults` filters them. None for a subject that is not. */
-export const arrangedDefaults = (feature: FeatureDescriptor, env: FeatureEnv, cls: LayoutClass): Item[] =>
-  knownDefaults(feature.arranged?.defaults(env, cls) ?? [], env, cls);
-
 /**
  * The default items of a room view for a class: its subjects' items in the registry's order (`roomItemsOf`, ADR 0039), those the house has, as `dashboardDefaults` filters them. Asked with `env.room` set to `areaId`, the room the page shows.
  */
