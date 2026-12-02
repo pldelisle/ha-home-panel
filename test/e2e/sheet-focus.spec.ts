@@ -302,7 +302,9 @@ test.describe('on a phone', () => {
 
   test('the thermostat’s full-screen sheet on the Climate grid holds the keyboard too', async ({house}) => {
     await house.tab('climate');
-    await root(house).locator('#pane-climate hp-climate-pane hp-device-tile[data-key="bedroom"] button.tap').click();
+    await root(house)
+      .locator('#pane-climate hp-climate-item[data-key="thermostat:bedroom"] hp-device-tile button.tap')
+      .click();
     const modal = root(house).locator('#pane-climate hp-climate-pane hp-sheet[open]');
     await expect(modal.getByRole('dialog')).toBeVisible();
     await expectHeld(house, modal);
