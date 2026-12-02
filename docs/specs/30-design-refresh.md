@@ -134,6 +134,7 @@ Boards 1 to 4 of the sketch canvas are the reference; boards 5 to 15 are redrawn
 | Dock                    | A 64 px pill (62 px on a phone), 50 px icon buttons; the current one has the selection fill, a blue icon and `0 0 18px rgba(80,140,230,.45)` | Same                                | A8     |
 | Sheet panel             | `rgba(255,255,255,.78)`, at least that thick whatever the transparency setting (`--g-dense-a`)                                               | `rgba(20,20,24,.68)`, same          | A15    |
 | Sheet wash              | The room's light colour at 40 % over the panel (`--glass-sheet-wash`)                                                                        | 12 %                                | A15    |
+| Sheet button wash       | The light sheet's Done and power button, washed in the lights' colour at 55 % (`--glass-sheet-btn-wash`, which is `--btn-tint` there)        | 30 %                                | A15    |
 
 On Home the weather hero is kept as the status view has it, by the owner's decision of 2026-11-30 (see the build of ticket A6): the sky, the sun times, the figure and the house picture, without the hours' curve and the days' range bars; the curve row above is drawn on the Weather tab, where the forecast is, and not in the hero.
 

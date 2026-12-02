@@ -45,6 +45,11 @@
 .lpwr[aria-checked='true'] {
   color: var(--fg);
 }
+/* the tint is the colour of the lights, whatever it is: the share washed in is the sheet's own, thinner in dark where the text is the lighter one */
+#sh-light .ldone,
+#sh-light .lpwr {
+  --btn-tint: var(--glass-sheet-btn-wash);
+}
 #sh-light .ldone {
   min-width: 64px;
   height: 44px;

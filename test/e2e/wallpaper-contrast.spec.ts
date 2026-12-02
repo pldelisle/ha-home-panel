@@ -6,6 +6,9 @@
 // page (made transparent), the page is photographed, and each text's own box is read for the colour that was behind it; the text's colour, over
 // that, must hold 4.5:1, or 3:1 for a large figure (24 px, or 18.66 px in bold). A text's contrast is its tenth-percentile pixel, so a corner of a
 // rounded chip or a hairline under it does not decide it, and a text that is half over a bad ground does.
+// Arranging (spec 40, epic #688) is measured the same way: the edit mode of every page that can be arranged (the bar, the dock with its + button and Hidden sections row, the tiles'
+// round buttons), the library, a custom page empty, in edit mode and filled, the page's editor and menu, the item's menu, the Removed note and the confirmations, the dock on the
+// side with and without its names, and the Settings popup's Appearance submenu that chooses it.
 // Not measured: text drawn inside a chart's SVG (the chart's own colours are tested with the chart), a disabled control and decoration hidden from
 // screen readers (WCAG exempts both) and text that is not on screen.
 import {test, expect, eachShownTab, isPhone, type House} from './fixtures';
@@ -149,6 +152,13 @@ const collectDockIcons = (house: House) =>
       const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
       return [r, g, b, a / 255];
     };
+    const glyph = (svg: SVGSVGElement) => {
+      const r = svg.getBoundingClientRect();
+      const vb = svg.viewBox.baseVal;
+      const bb = svg.getBBox();
+      const [sx, sy] = [r.width / (vb.width || 24), r.height / (vb.height || 24)];
+      return {x: r.x + (bb.x - vb.x) * sx, y: r.y + (bb.y - vb.y) * sy, width: bb.width * sx, height: bb.height * sy};
+    };
     const root = document.querySelector('home-panel')!.shadowRoot!;
     const pill = root.querySelector('#rail')!.getBoundingClientRect();
     const out: Seen[] = [];
@@ -158,15 +168,73 @@ const collectDockIcons = (house: House) =>
       const r = svg.getBoundingClientRect();
       // a button scrolled out of the pill is clipped, not seen
       if (r.left < pill.left || r.right > pill.right || r.top < pill.top || r.bottom > pill.bottom) continue;
+      // the drawing's own box and not the icon's square: in edit mode the remove badge sits over the square's corner, where there is no drawing
+      const g = glyph(svg);
       out.push({
         text: `icon ${button.id}`,
-        rect: {x: r.x, y: r.y, width: r.width, height: r.height},
+        rect: g,
         color: rgba(getComputedStyle(svg).color),
         large: true,
         where: `${button.id}${button.getAttribute('aria-selected') === 'true' ? ' (open)' : ''}`,
         inPane: false,
       });
     }
+    return out;
+  });
+
+/**
+ * The round buttons of edit mode that are on screen, as non-text marks (WCAG 1.4.11): the minus badge and the menu button of a tile, the size handle at its corner, and the dock's own minus and menu. Each is a drawing on a
+ * round fill of its own, so the drawing's colour is held against that fill (the photograph has the fill and not the drawing).
+ */
+const collectEditMarks = (house: House) =>
+  house.page.evaluate((): Seen[] => {
+    const probe = document.createElement('canvas').getContext('2d', {willReadFrequently: true})!;
+    const rgba = (css: string): [number, number, number, number] => {
+      probe.clearRect(0, 0, 1, 1);
+      probe.fillStyle = '#000';
+      probe.fillStyle = css;
+      probe.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
+    const view = {w: window.innerWidth, h: window.innerHeight};
+    const out: Seen[] = [];
+    // the element on top at a point, through the shadow roots
+    const topAt = (x: number, y: number): Element | null => {
+      let top = document.elementFromPoint(x, y);
+      for (;;) {
+        const inner = top?.shadowRoot?.elementFromPoint(x, y);
+        if (!inner || inner === top) return top;
+        top = inner;
+      }
+    };
+    const wrap = document.querySelector('home-panel')?.shadowRoot?.querySelector('.wrap');
+    const edge =
+      wrap && getComputedStyle(wrap, '::after').content !== 'none'
+        ? parseFloat(getComputedStyle(wrap, '::after').height) || 0
+        : 0;
+    const walk = (root: Document | ShadowRoot): void => {
+      for (const el of root.querySelectorAll('*')) if (el.shadowRoot) walk(el.shadowRoot);
+      for (const svg of root.querySelectorAll('svg')) {
+        const button = svg.closest('.btn.badge, .btn.menu-btn, .btn.handle, .dockrm, .dockmenu');
+        if (!button || !svg.checkVisibility()) continue;
+        const r = svg.getBoundingClientRect();
+        if (r.left < 0 || r.top < 0 || r.right > view.w || r.bottom > view.h) continue;
+        // a button the dock or the edit bar floats over (the page scrolls under them) is not shown: whatever is on top of its centre is not it
+        if (!button.contains(topAt(r.x + r.width / 2, r.y + r.height / 2))) continue;
+        // and one in the dock's scroll edge, where what scrolls under the dock dissolves (the band is a veil over the page, its fade is not a ground to read against)
+        if (r.y + r.height / 2 > view.h - edge) continue;
+        out.push({
+          text: `mark ${button.className.toString().trim().split(/\s+/).join('.')}`,
+          rect: {x: r.x, y: r.y, width: r.width, height: r.height},
+          color: rgba(getComputedStyle(svg).color),
+          large: true,
+          where: button.closest('[data-key]')?.getAttribute('data-key') ?? button.closest('.rtab')?.id ?? '',
+          inPane: false,
+        });
+      }
+    };
+    walk(document);
     return out;
   });
 
@@ -252,7 +320,9 @@ const measurePane = async (house: House, tab: string) => {
       icons.filter(i => i.where.endsWith('(open)')).map(i => i.text),
       `the open icon of the ${tab} pane is measured`,
     ).toEqual([`icon ${await house.root().locator('#rail .rtab[aria-selected="true"]').first().getAttribute('id')}`]);
-  return shortfalls(house, [...texts, ...icons], await withoutText(house));
+  // edit mode's round buttons are marks too: the page in edit mode has them, and any other has none
+  const marks = await collectEditMarks(house);
+  return shortfalls(house, [...texts, ...icons, ...marks], await withoutText(house));
 };
 
 /** the same for what lies over a pane (a sheet, a popup, the idle clock): the texts of `scope` alone, since what is behind a sheet's scrim is not read */
@@ -269,6 +339,34 @@ const openFromMore = async (house: House, tab: string) => {
   await house.root().locator(`#morelist hp-stat-tile[key="${tab}"] button`).click();
   await expect(house.root().locator(`#pane-${tab}`)).toBeVisible();
 };
+
+/** a section, as the screen offers it: the dock's or the bar's button, or on a phone a cell of More */
+const toTab = async (house: House, tab: string) => {
+  if (isPhone(house) && !PHONE_TABS.includes(tab)) await openFromMore(house, tab);
+  else await house.tab(tab);
+};
+
+/** the way into edit mode that needs no hold: the Settings popup's "Edit this page" */
+const startEditing = async (house: House) => {
+  await openSettings(house);
+  await house.root().locator('[data-edit]').click();
+  await expect(house.root().getByRole('toolbar', {name: 'Edit this page'})).toBeVisible();
+};
+const stopEditing = async (house: House) => {
+  await house.root().getByRole('button', {name: 'Done'}).click();
+  await expect(house.root().getByRole('toolbar', {name: 'Edit this page'})).toBeHidden();
+};
+
+/** the library, open: the edit bar's Add */
+const openLibrary = async (house: House) => {
+  await house.root().getByRole('toolbar', {name: 'Edit this page'}).getByRole('button', {name: 'Add'}).click();
+  await expect(house.root().locator('hp-library-sheet').getByRole('dialog', {name: 'Add to this page'})).toBeVisible();
+};
+
+/** a house that has arranged: a page of its own (`KITCHEN`), a section hidden from the dock (Air), so that the edit bar lists it */
+const KITCHEN = {id: 'ab12cd34', name: 'Kitchen wall', icon: 'desk'};
+const ARRANGED = {home_panel: {pages: [KITCHEN], dock: {order: [], hidden: ['air']}}};
+const PAGE = `page:${KITCHEN.id}`;
 
 /** the blur setting, kept as the Glass submenu keeps it; the page is loaded again so that the whole frame starts from it */
 const setBlur = async (house: House, blur: Blur, glassT?: number) => {
@@ -346,10 +444,193 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
             await house.setState('lock.shed_lock', {state: 'locked', attributes: {friendly_name: 'Shed lock'}});
             if (isPhone(house)) await openFromMore(house, 'devices');
             else await house.tab('devices');
-            await expect(house.root().locator('#pane-devices hp-devices-pane section.room').first()).toBeVisible();
+            await expect(house.root().locator('#pane-devices hp-devices-heading h2').first()).toBeVisible();
             const bad = await measurePane(house, 'devices');
             expect(bad, 'texts under their contrast, in the Devices pane').toEqual([]);
           });
+
+        // arranging (spec 40): the pages that can be arranged, in edit mode: the edit bar over the page, the dock with its + button and the Hidden sections row, the tiles' controls
+        if (glassT === undefined)
+          test.describe('a house that has arranged', () => {
+            test.use({
+              houseOpts: {
+                cfg: {...PINS_CFG, house_image: picture},
+                time: AFTERNOON,
+                theme,
+                frozen: true,
+                sysdata: ARRANGED,
+              },
+            });
+
+            test('every page that can be arranged holds 4.5:1 in edit mode', async ({house}) => {
+              await setBlur(house, blur, glassT);
+              await house.setState('switch.shed_plug', {
+                state: 'on',
+                attributes: {friendly_name: 'Shed plug', device_class: 'outlet'},
+              });
+              const failing: Record<string, unknown> = {};
+              const edited = async (tab: string, open: () => Promise<void>) => {
+                await open();
+                await startEditing(house);
+                // the page's tiles have their round buttons: a walk that met none would pass for the wrong reason
+                expect(
+                  (await collectEditMarks(house)).length,
+                  `${tab} in edit mode shows its round buttons`,
+                ).toBeGreaterThan(3);
+                const bad = await measurePane(house, tab);
+                if (bad.length) failing[`${tab} in edit mode`] = bad;
+                await stopEditing(house);
+              };
+              await edited('home', () => house.tab('home'));
+              await edited('lights', () => house.tab('lights'));
+              await edited('auto', async () => {
+                await toTab(house, 'auto');
+                await expect(house.root().locator('#pane-auto .augraph:not([data-drawn])')).toHaveCount(0, {
+                  timeout: 10_000,
+                });
+              });
+              await edited('devices', () => toTab(house, 'devices'));
+              await edited('room', () => openRoom(house, 'living_room'));
+              await edited('room', () => openRoom(house, 'office'));
+              expect(failing, 'texts under their contrast, by page').toEqual({});
+            });
+
+            test('a page of its own holds 4.5:1: empty, in edit mode, and filled from the library', async ({house}) => {
+              await setBlur(house, blur, glassT);
+              const failing: Record<string, unknown> = {};
+              const check = async (what: string) => {
+                const bad = await measurePane(house, 'page');
+                if (bad.length) failing[what] = bad;
+              };
+              // the page is a section of the dock for a tablet and one of More's for a phone
+              if (isPhone(house)) {
+                await house.root().locator('#moretab').click();
+                await house.root().locator(`#morelist hp-stat-tile[key="${PAGE}"] button`).click();
+                await expect(house.root().locator('#pane-page')).toBeVisible();
+              } else {
+                await house.root().locator(`.rtab[data-tab="${PAGE}"]`).click();
+                await expect(house.root().locator('#pane-page')).toBeVisible();
+              }
+              await expect(house.root().locator('#pane-page hp-custom-page h2')).toHaveText(KITCHEN.name);
+              await check('empty');
+              await startEditing(house);
+              await check('empty, in edit mode');
+              await openLibrary(house);
+              const rows = house.root().locator('hp-library-sheet button.arow');
+              for (let i = 0; i < 4; i++) await rows.nth(i).click();
+              await house.page.keyboard.press('Escape');
+              await expect(house.root().locator('hp-library-sheet').getByRole('dialog')).toBeHidden();
+              expect((await collectEditMarks(house)).length, 'the filled page shows its round buttons').toBeGreaterThan(
+                3,
+              );
+              await check('filled, in edit mode');
+              await stopEditing(house);
+              await check('filled');
+              expect(failing, 'texts under their contrast, by state of the page').toEqual({});
+            });
+          });
+
+        // the dock on the side (a per-screen setting; a phone keeps its bar), with its icons alone and with the names beside them, and in edit mode
+        if (glassT === undefined)
+          for (const dock of ['side', 'side-labels'] as const)
+            test.describe(`with the dock on the side (${dock})`, () => {
+              test.use({
+                houseOpts: {cfg: {...PINS_CFG, house_image: picture}, time: AFTERNOON, theme, frozen: true, dock},
+              });
+
+              test('its pages and its edit mode hold 4.5:1', async ({house}) => {
+                test.skip(isPhone(house), 'a phone always keeps its bottom bar');
+                await setBlur(house, blur, glassT);
+                await expect(house.root().locator('#rail').getByRole('tablist')).toHaveAttribute(
+                  'aria-orientation',
+                  'vertical',
+                );
+                const failing: Record<string, unknown> = {};
+                for (const tab of ['home', 'lights', 'climate']) {
+                  await house.tab(tab);
+                  const bad = await measurePane(house, tab);
+                  if (bad.length) failing[tab] = bad;
+                }
+                await house.tab('home');
+                await startEditing(house);
+                const bad = await measurePane(house, 'home');
+                if (bad.length) failing['home in edit mode'] = bad;
+                expect(failing, 'texts under their contrast, by page').toEqual({});
+              });
+            });
+
+        // the sheets, popups and notes of arranging (spec 40), under every setting: the library and its search, an item's menu, the Removed note, the confirmations, the page's editor and its menu
+        test.describe('arranging, over a house that has arranged', () => {
+          test.use({
+            houseOpts: {
+              cfg: {...PINS_CFG, house_image: picture},
+              time: AFTERNOON,
+              theme,
+              frozen: true,
+              sysdata: ARRANGED,
+            },
+          });
+
+          test('the library, the menus, the note and the dialogs hold 4.5:1', async ({house}) => {
+            await setBlur(house, blur, glassT);
+            const root = house.root();
+            const failing: Record<string, unknown> = {};
+            const check = async (what: string, scope: string) => {
+              const bad = await measureOver(house, scope);
+              if (bad.length) failing[what] = bad;
+            };
+            await house.tab('home');
+            await startEditing(house);
+            // the library: its groups, a search that finds, a search that finds nothing
+            await openLibrary(house);
+            await check('the library', 'hp-library-sheet');
+            const search = root.locator('hp-library-sheet').getByRole('searchbox');
+            await search.fill('e');
+            await expect(root.locator('hp-library-sheet button.arow').first()).toBeVisible();
+            await check('the library, searched', 'hp-library-sheet');
+            await search.fill('zzzqx');
+            await expect(root.locator('hp-library-sheet .none')).not.toBeEmpty();
+            await check('the library, with nothing found', 'hp-library-sheet');
+            await house.page.keyboard.press('Escape');
+            await expect(root.locator('hp-library-sheet').getByRole('dialog')).toBeHidden();
+            // an item's menu (the moves, the sizes and Remove), then the note that follows a Remove, which has an Undo
+            const box = root.locator('hp-item-controls .box[data-key="card:people"]');
+            await box.locator('.menu-btn').click();
+            await expect(box.getByRole('menu')).toBeVisible();
+            await check('an item\u2019s menu', 'hp-item-controls');
+            await box.getByRole('menuitem', {name: 'Remove'}).click();
+            await expect(root.locator('hp-toast #toast').getByRole('button', {name: 'Undo'})).toBeVisible();
+            await check('the Removed note', 'hp-toast');
+            // Reset asks first
+            await root
+              .getByRole('toolbar', {name: 'Edit this page'})
+              .getByRole('button', {name: 'Reset this page'})
+              .click();
+            await expect(root.locator('hp-dialog dialog[open]')).toBeVisible();
+            await check('the Reset question', 'hp-dialog');
+            await root.locator('hp-dialog dialog[open]').getByRole('button', {name: 'Cancel'}).click();
+            await expect(root.locator('hp-dialog dialog[open]')).toBeHidden();
+            // the editor of a page of its own, empty and with a name typed, and the page's menu, with the question Delete asks
+            await root.locator('#addtab').click();
+            const editor = root.locator('hp-page-editor').getByRole('dialog');
+            await expect(editor).toBeVisible();
+            await check('the page editor', 'hp-page-editor');
+            await root.locator('hp-page-editor').getByLabel('Name').fill('Garage');
+            await check('the page editor, with a name', 'hp-page-editor');
+            await editor.getByRole('button', {name: 'Cancel'}).click();
+            await expect(editor).toBeHidden();
+            if (isPhone(house)) {
+              await root.locator('#moretab').click();
+              await root.locator(`hp-more-sheet .morecell[data-key="${PAGE}"] .moremenu`).click();
+            } else await root.locator(`.rtab[data-tab="${PAGE}"] .dockmenu`).click();
+            await expect(root.locator('hp-page-menu').getByRole('menu')).toBeVisible();
+            await check('the page menu', 'hp-page-menu');
+            await root.locator('hp-page-menu').getByRole('menuitem', {name: 'Delete'}).click();
+            await expect(root.locator('hp-dialog dialog[open]')).toBeVisible();
+            await check('the Delete question', 'hp-dialog');
+            expect(failing, 'texts under their contrast, by sheet').toEqual({});
+          });
+        });
 
         test('the sheets, the popup and the idle clock hold 4.5:1 too', async ({house}) => {
           await setBlur(house, blur, glassT);
@@ -375,6 +656,10 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
           await openSubmenu(house, 'glass');
           await check('the Glass submenu', 'hp-settings-popup');
           await house.page.keyboard.press('Escape');
+          // Appearance holds the Navigation choice (where the dock is) with the theme's
+          await openSubmenu(house, 'appearance');
+          await check('the Appearance submenu', 'hp-settings-popup');
+          await house.page.keyboard.press('Escape');
           await house.page.keyboard.press('Escape');
           await expect(house.root().locator('#setpop')).toBeHidden();
           // a room's sheet, tinted with the colour of its lights
@@ -390,6 +675,8 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
 
         // the sheets the device tiles open (spec 31), the lock, camera and history sheets and the Status popup: each is a panel of the navigation layer, its texts alone are measured
         test('the device sheets and the Status popup hold 4.5:1 too', async ({house}) => {
+          // it opens, photographs and closes twenty sheets: 23 s to 31 s on a busy machine, against the 30 s every test gets
+          test.slow();
           await setBlur(house, blur, glassT);
           const failing: Record<string, unknown> = {};
           const root = house.root();

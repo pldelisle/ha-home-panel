@@ -680,6 +680,8 @@
   --glass-radius-bar: 22px;
   /* how strongly a sheet's panel is washed in the colour of what it is about (the light sheet, in the colour of the room's lights): a share of that colour, as a percentage */
   --glass-sheet-wash: 40%;
+  /* how strongly the light sheet's Done and power button are washed in the colour of the lights (a tint button's own share, `--btn-tint`, 55 %): the colour is the bulb's, any colour, so the button's text holds on it */
+  --glass-sheet-btn-wash: 55%;
 }
 .app[data-theme='dark'] {
   --glass-text: #f5f2ec;
@@ -691,6 +693,7 @@
   --glass-rim-ring: rgba(255, 255, 255, 0.12);
   --glass-lift-color: rgba(0, 0, 0, 0.6);
   --glass-sheet-wash: 12%;
+  --glass-sheet-btn-wash: 30%;
   --glass-sink-rim-top: rgba(0, 0, 0, 0.45);
   --glass-sink-rim-bottom: rgba(255, 255, 255, 0.12);
   /* the control tokens whose value differs by theme (the others are with `--on-tint`): the well is a light veil on a dark card, a red readable on glass */
