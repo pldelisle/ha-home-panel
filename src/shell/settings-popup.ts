@@ -372,6 +372,7 @@ export class SettingsPopup extends LitElement {
         .value=${glassLevel}
         .detents=${TRANSPARENCY_DETENT}
         .label=${t('settings.transparency')}
+        .valueText=${`${glassLevel} %`}
         @slider-input=${this.onRange}
       ></hp-slider
       ><span>${t('settings.transparency.clear')}</span>
