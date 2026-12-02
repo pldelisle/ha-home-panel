@@ -3,7 +3,7 @@
  * tile both) and the note. The inner card and the tiles' wells are the kit's (`.inner`, `.tiles`, `.tile`); the controls and the chart are elements of
  * their own. Moved from the legacy `.cdet`, `.big` and `#ctiles` rules (base.css, extra.css), which this move deleted; the controls' own rules
  * are `<hp-climate-controls>`'s. The state is the kit's `.status` (status.css).
- * Spec 43, Controls 14 (docs/design.md "Climate"): under Liquid Glass on a tablet (`.split`) the card is two columns under the head: the dial and its controls on the left, in view while the right scrolls, and the three figures,
+ * Spec 43, Controls 14 (docs/design.md "Climate"): under Liquid Glass on a tablet 960px or wider (`.split`) the card is two columns under the head: the dial and its controls on the left, in view while the right scrolls, and the three figures,
  * the chart and the note on the right. The two columns' wrappers draw no box in the one column of the phone and of Material (`display: contents`).
  */
 :host {
@@ -85,34 +85,44 @@
   display: contents;
 }
 /*
- * The tablet's two columns. The dial takes the column's width, and no more than the height the screen leaves it (the sheet's header, the head of the card and the controls under the dial are the 330px), so it is as large as
- * both allow and stays a circle. The column stays in view while the figures and the chart scroll, and scrolls itself where its controls (the heat pump's) are taller than the screen.
+ * A tablet's sheet (`.split`, Liquid Glass and a dial). Where the screen is too narrow for two columns of a useful width (a tablet held upright), it stays one column as the phone's, with the dial larger: half the
+ * screen's height, never less than the phone's 260px and never wider than the card.
  */
-.cdet.split {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  column-gap: 28px;
-  align-items: start;
-}
-.cdet.split > .big {
-  grid-column: 1 / -1;
-}
-.cdet.split > .dialcol {
-  display: block;
-  position: sticky;
-  top: 0;
-  max-height: calc(100dvh - 150px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  min-width: 0;
-}
-.cdet.split > .figcol {
-  display: block;
-  min-width: 0;
-}
 .cdet.split hp-dial {
-  --dial-size: min(100%, calc(100dvh - 330px));
+  --dial-size: min(100%, max(260px, 50dvh));
 }
-.cdet.split .tiles {
-  margin-top: 0;
+/*
+ * The two columns, from 960px. The dial takes the column's width, and no more than the height the screen leaves it: the sheet's header, the head of the card and the quick buttons under the dial are about 330px, of which the
+ * lines of text (about 100px) grow with the text size (`--tx`), so it is as large as both allow and stays a circle; never less than the phone's 260px on a short screen, where the column scrolls instead. The column stays in view while the figures and
+ * the chart scroll, and scrolls itself where its controls (the heat pump's) are taller than the screen.
+ */
+@media (min-width: 960px) {
+  .cdet.split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    column-gap: 28px;
+    align-items: start;
+  }
+  .cdet.split > .big {
+    grid-column: 1 / -1;
+  }
+  .cdet.split > .dialcol {
+    display: block;
+    position: sticky;
+    top: 0;
+    max-height: calc(100dvh - 150px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    min-width: 0;
+  }
+  .cdet.split > .figcol {
+    display: block;
+    min-width: 0;
+  }
+  .cdet.split hp-dial {
+    --dial-size: min(100%, max(260px, calc(100dvh - 230px - 100px * var(--tx, 1))));
+  }
+  .cdet.split .tiles {
+    margin-top: 0;
+  }
 }

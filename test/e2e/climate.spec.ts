@@ -1323,6 +1323,92 @@ test.describe('the climate sheet’s two columns', () => {
     expect(quick.y + quick.height).toBeLessThanOrEqual(house.page.viewportSize()!.height);
   });
 
+  // the height the dial may take is the screen's less what is above and under it: on other tablets than 1180 by 820, lying or standing, it is still large and the quick buttons are still on the first screen
+  for (const size of [
+    {width: 1024, height: 768},
+    {width: 1366, height: 1024},
+    {width: 1024, height: 600},
+  ])
+    test(`on a ${size.width} by ${size.height} tablet: two columns, a large dial and its quick buttons on the first screen`, async ({
+      house,
+    }) => {
+      tabletOnly();
+      await house.page.setViewportSize(size);
+      await house.tab('climate');
+      await tile(house, 'bedroom').click();
+      await expect(charts(house)).toHaveCount(1);
+      const {width, dial, quick, figures} = await sides(house);
+      expect(dial.x + dial.width).toBeLessThanOrEqual(width / 2 + 24);
+      expect(dial.width).toBeGreaterThanOrEqual(Math.min(width * 0.4, size.height - 340));
+      expect(dial.width, 'never smaller than the phone’s').toBeGreaterThanOrEqual(259);
+      expect(figures.x).toBeGreaterThanOrEqual(width / 2);
+      expect(quick.y + quick.height).toBeLessThanOrEqual(size.height);
+      expect(await house.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+
+  test('on a tablet held upright: one column, the dial larger than the phone’s, the quick buttons on the first screen and the figures under them', async ({
+    house,
+  }) => {
+    tabletOnly();
+    await house.page.setViewportSize({width: 768, height: 1024});
+    await house.tab('climate');
+    await tile(house, 'bedroom').click();
+    await expect(charts(house)).toHaveCount(1);
+    const {width, dial, quick, figures, chart} = await sides(house);
+    expect(dial.width).toBeGreaterThanOrEqual(480);
+    expect(dial.x + dial.width / 2).toBeCloseTo(width / 2, -1);
+    expect(quick.y).toBeGreaterThan(dial.y + dial.height * 0.7);
+    expect(quick.y + quick.height).toBeLessThanOrEqual(1024);
+    expect(figures.y).toBeGreaterThan(quick.y + quick.height);
+    expect(figures.width).toBeGreaterThan(width * 0.8);
+    expect(chart.y).toBeGreaterThan(figures.y + figures.height);
+  });
+
+  // the gear and Close are one group in the sheet's header: where the header runs out of room they go to the next row together, at its end, and Close is never alone
+  test('on a narrow tablet the gear and Close stay side by side, at the end of the header', async ({house}) => {
+    tabletOnly();
+    await house.page.setViewportSize({width: 768, height: 1024});
+    await house.tab('climate');
+    await tile(house, 'bedroom').click();
+    const close = (await sheet(house).getByRole('button', {name: 'Close'}).boundingBox())!;
+    const gearBox = (await pane(house).getByRole('button', {name: 'Settings'}).boundingBox())!;
+    expect(Math.abs(gearBox.y - close.y)).toBeLessThan(4);
+    expect(gearBox.x + gearBox.width).toBeLessThan(close.x);
+    const panel = (await sheet(house).locator('.panel').boundingBox())!;
+    expect(panel.x + panel.width - (close.x + close.width)).toBeLessThan(48);
+  });
+
+  // the two columns change nothing in how the sheet goes: a drag down from the heading closes it, and a press on the gear in the same header is the gear's, not a drag
+  test('on a tablet a drag down from the heading closes the two-column sheet; a press on the gear does not drag it', async ({
+    house,
+  }) => {
+    tabletOnly();
+    await house.tab('climate');
+    await tile(house, 'bedroom').click();
+    await expect(detail(house).locator('.cdet')).toHaveClass(/split/);
+    await sheet(house)
+      .locator('.panel')
+      .evaluate(p => Promise.all(p.getAnimations().map(a => a.finished)));
+    const panel = (await sheet(house).locator('.panel').boundingBox())!;
+    const drag = async (from: {x: number; y: number}) => {
+      await house.page.mouse.move(from.x, from.y);
+      await house.page.mouse.down();
+      for (let i = 1; i <= 10; i++) {
+        await house.page.mouse.move(from.x, from.y + (panel.height * 0.5 * i) / 10);
+        await house.page.waitForTimeout(30);
+      }
+      await house.page.waitForTimeout(150);
+      await house.page.mouse.up();
+    };
+    const gearBox = (await pane(house).getByRole('button', {name: 'Settings'}).boundingBox())!;
+    await drag({x: gearBox.x + gearBox.width / 2, y: gearBox.y + gearBox.height / 2});
+    await expect(sheet(house)).toHaveAttribute('open', '');
+    await expect.poll(async () => (await sheet(house).locator('.panel').boundingBox())!.y).toBeLessThanOrEqual(48);
+    const heading = (await sheet(house).locator('h2').boundingBox())!;
+    await drag({x: heading.x + 20, y: heading.y + heading.height / 2});
+    await expect(sheet(house)).toHaveCount(0);
+  });
+
   test('on a tablet the dial stays in view while the right side scrolls', async ({house}) => {
     tabletOnly();
     await house.page.setViewportSize({width: 1180, height: 600});
@@ -1360,6 +1446,11 @@ test.describe('the climate sheet’s two columns', () => {
       const quick = (await controls(house).locator('.quick').boundingBox())!;
       const figures = (await detail(house).locator('.tiles').boundingBox())!;
       expect(figures.y).toBeGreaterThan(quick.y + quick.height - 1);
+      // Material's narrower sheet has no room for the gear and Close beside the range: they go to the next row together, at its end
+      const close = (await sheet(house).getByRole('button', {name: 'Close'}).boundingBox())!;
+      const gearBox = (await pane(house).getByRole('button', {name: 'Settings'}).boundingBox())!;
+      expect(Math.abs(gearBox.y + gearBox.height / 2 - (close.y + close.height / 2))).toBeLessThan(4);
+      expect(gearBox.x + gearBox.width).toBeLessThan(close.x);
     });
   });
 });

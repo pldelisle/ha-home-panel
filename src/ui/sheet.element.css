@@ -40,10 +40,21 @@ h2 {
 .actions {
   display: contents;
 }
+/* the owner's actions and Close are one group: where the header runs out of room they wrap together, to the end of the next row, and Close is never left alone on a row of its own */
+.end {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  margin-left: auto;
+}
 /* the legacy sheet's rule: Close in the corner, and the heading clear of it, on a phone and on a narrow window */
 @media (max-width: 720px) {
   hp-pane-header {
     position: relative;
+  }
+  /* (Close and the actions beside it are placed in the corner, each on its own) */
+  .end {
+    display: contents;
   }
   h2,
   .subline {
