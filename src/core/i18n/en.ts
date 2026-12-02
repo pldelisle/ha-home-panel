@@ -94,6 +94,9 @@ export const en = {
   'pages.added': 'Page added: {name}',
   'pages.renamed': 'Page renamed: {name}',
   'pages.deleted': 'Page deleted: {name}',
+  'pages.addFailed': 'The page was not added: {name}',
+  'pages.renameFailed': 'The page was not renamed: {name}',
+  'pages.deleteFailed': 'The page was not deleted: {name}',
   'pages.dock.hint':
     'Arrow keys move this page, Delete or Backspace hides it from the dock, the menu key opens Rename and Delete',
   'pages.icon.sofa': 'Sofa',

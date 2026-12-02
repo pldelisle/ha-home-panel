@@ -8,7 +8,7 @@ import {cleanPageName, type CustomPage} from '../core/pages.ts';
 import {MAX_PAGE_NAME} from '../core/system-data.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import '../ui/dialog.ts'; // defines <hp-dialog>
-import {DEFAULT_PAGE_ICON, PAGE_ICONS, ico, pageIcon} from '../ui/icons.ts';
+import {DEFAULT_PAGE_ICON, PAGE_ICONS, ico} from '../ui/icons.ts';
 import {common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 import editorOwn from './page-editor.element.css?inline';
@@ -52,7 +52,8 @@ export class PageEditor extends LitElement {
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has('open') && this.open) {
       this.name = this.page?.name ?? '';
-      this.icon = pageIcon(this.page?.icon ?? DEFAULT_PAGE_ICON);
+      // the saved icon is kept as it is, one the grid does not offer too (another version's), until the person picks another
+      this.icon = this.page?.icon ?? DEFAULT_PAGE_ICON;
     }
   }
 

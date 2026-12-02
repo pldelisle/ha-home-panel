@@ -4,8 +4,10 @@
 // Home is always first and cannot be hidden. On a phone the first `BAR_SIZE` rows are the bar and the rest go under More, so the order also chooses the bar.
 // Must not: touch the DOM or a global, mutate its arguments, save anything, or know what a section draws (it walks keys and the descriptor it was given).
 import type {PanelSystemData} from '../core/ha.ts';
+import type {Translate} from '../core/i18n/messages.ts';
 import {pageKey} from '../core/pages.ts';
 import type {FeatureDescriptor, FeatureKey} from '../ui/feature.ts';
+import {pageIcon, type IconName} from '../ui/icons.ts';
 
 /** How many rows the phone's bar holds before More, once the dock is arranged. */
 export const BAR_SIZE = 4;
@@ -30,7 +32,13 @@ export type DockShown = Readonly<Partial<Record<FeatureKey, boolean>>>;
 
 const HOME = 'home';
 
-export {pageKey}; // the key a custom page has in the dock, in the `tab` setting and in the layouts (`core/pages.ts`)
+/** What a row is called: a section by its title in the house's language, a page by the name it was given (not translated). */
+export const rowName = (row: DockRow, t: Translate): string =>
+  row.kind === 'feature' ? t(row.feature.title) : row.page.name;
+
+/** The icon of a row: a section's own, a page's from the grid (an icon the grid does not offer shows the default). */
+export const rowIcon = (row: DockRow): IconName =>
+  row.kind === 'feature' ? row.feature.icon : pageIcon(row.page.icon);
 
 /** Every row that could be in the dock, in registry order and then the pages' (the order an unsaved dock has), and whether the house shows it. */
 function candidates(

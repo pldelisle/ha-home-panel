@@ -3,7 +3,7 @@
 // events up (`dialog-confirm`, `dialog-cancel`), the owner holding what is asked (Lit docs, Events). Escape and a tap on the backdrop cancel; the shared rules are in dialogs.ts.
 // An editor whose owner holds the draft (the page editor's name and icon, slotted in) sets `keep-draft`, so a tap on the backdrop never cancels it, and `confirm-disabled` while its Save has nothing valid to send.
 // Must not: send a service call, know what it confirms, open a sheet or another dialog, or hold a draft (the owner does; an editor that wants more than a slot owns its own `<dialog>` and takes the look and `stopEscape` from dialogs.ts).
-import {LitElement, html, nothing, type PropertyValues} from 'lit';
+import {LitElement, html, nothing, type PropertyValues, type TemplateResult} from 'lit';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
 import {Exit} from './controllers/exit.ts';
 import {dialogLook, stopEscape, tappedBackdrop} from './dialogs.ts';
@@ -23,7 +23,7 @@ export class HpDialog extends LitElement {
   /** On screen. Its owner binds it to what it asks; the dialog turns it false itself when a button, Escape or the backdrop closes it, and says so by an event. */
   declare open: boolean;
   /** The question, already in the panel's language. */
-  declare heading: string;
+  declare heading: string | TemplateResult;
   declare line: string;
   /** The primary button: the action named, not "OK" (HIG, Alerts). */
   declare confirmLabel: string;

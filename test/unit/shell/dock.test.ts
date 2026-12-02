@@ -10,6 +10,8 @@ import {
   hideFromDock,
   reachable,
   reorderedDock,
+  rowIcon,
+  rowName,
   showInDock,
   type DockPage,
 } from '../../../src/shell/dock.ts';
@@ -241,5 +243,30 @@ describe('barSize', () => {
   test('a house with fewer rows than the bar has no more than it has', () => {
     const rows = dockRows(PHONE.slice(0, 2), [], {order: ['lights'], hidden: []}, {});
     expect(barSize(rows, {order: ['lights'], hidden: []})).toBe(2);
+  });
+});
+
+describe('rowName and rowIcon', () => {
+  const feature = {
+    kind: 'feature' as const,
+    key: 'lights' as const,
+    feature: {title: 'lights.title', icon: 'bulb'} as unknown as FeatureDescriptor,
+  };
+  const page = (icon: string) => ({
+    kind: 'page' as const,
+    key: 'page:k1',
+    page: {id: 'k1', name: 'Kitchen wall', icon},
+  });
+  const t = ((key: string) => `<${key}>`) as unknown as Parameters<typeof rowName>[1];
+
+  test('a section is named by its title in the house’s language and a page by its own name', () => {
+    expect(rowName(feature, t)).toBe('<lights.title>');
+    expect(rowName(page('desk'), t)).toBe('Kitchen wall');
+  });
+
+  test('a section has its own icon and a page the one it chose, or the default when the grid has no such icon', () => {
+    expect(rowIcon(feature)).toBe('bulb');
+    expect(rowIcon(page('desk'))).toBe('desk');
+    expect(rowIcon(page('from-another-version'))).toBe('sofa');
   });
 });

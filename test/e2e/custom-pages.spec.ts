@@ -77,8 +77,10 @@ const addItem = async (house: House, key: string) => {
 const openPageMenu = async (house: House, id: string) => {
   if (await button(house, `page:${id}`).isVisible()) await button(house, `page:${id}`).locator('.dockmenu').click();
   else {
-    await house.root().locator('#moretab').click();
-    await house.root().locator(`hp-more-sheet .morecell[data-key="page:${id}"] .moremenu`).click();
+    const cell = house.root().locator(`hp-more-sheet .morecell[data-key="page:${id}"] .moremenu`);
+    // More stays open behind the editor of a rename
+    if (!(await cell.isVisible())) await house.root().locator('#moretab').click();
+    await cell.click();
   }
   await expect(house.root().locator('hp-page-menu').getByRole('menu')).toBeVisible();
 };
@@ -539,5 +541,180 @@ test.describe('in French', () => {
     await house.root().getByRole('button', {name: 'Terminé'}).click();
     await expect(heading(house)).toHaveText('Cuisine murale');
     await expect(pane(house).getByText('Rien ici pour l’instant')).toBeVisible();
+  });
+});
+
+test.describe('a house served over plain HTTP', () => {
+  for (const how of ['has no randomUUID', 'has a randomUUID that throws']) {
+    test(`adds a page where the page ${how}`, async ({house}) => {
+      await house.page.evaluate(missing => {
+        Object.defineProperty(crypto, 'randomUUID', {
+          configurable: true,
+          value: missing
+            ? undefined
+            : () => {
+                throw new TypeError('not a secure context');
+              },
+        });
+      }, how === 'has no randomUUID');
+      const id = await addPage(house, 'Plain HTTP');
+      expect(id).toMatch(/^[0-9a-f]{8}$/);
+      await expect(heading(house)).toHaveText('Plain HTTP');
+    });
+  }
+});
+
+test.describe('a save Home Assistant refuses', () => {
+  test('is said, and nothing is added', async ({house}) => {
+    await edit(house);
+    await openEditor(house, 'Den');
+    await house.failNext('set_system_data');
+    await save(house).click();
+    await expect(live(house)).toHaveText('The page was not added: Den');
+    // the write was refused: no page button, and Home still shows (the harness lists the refused write too, so the log is not the proof)
+    await expect(house.root().locator('.rtab[data-tab^="page:"]')).toHaveCount(0);
+    await expect(house.root().locator('#pane-page')).toBeHidden();
+  });
+
+  test.describe('on a page the house has', () => {
+    test.use(withPages(KITCHEN));
+
+    test.beforeEach(async ({house}) => {
+      await house.page.evaluate(id => localStorage.setItem('home-panel-tab', `page:${id}`), KITCHEN.id);
+      await house.page.reload();
+      await edit(house);
+    });
+
+    test('a delete is said, and the page stays', async ({house}) => {
+      await openPageMenu(house, KITCHEN.id);
+      await choose(house, 'Delete');
+      await house.failNext('set_system_data');
+      await house
+        .root()
+        .getByRole('dialog', {name: 'Delete Kitchen wall?'})
+        .getByRole('button', {name: 'Delete'})
+        .click();
+      await expect(live(house)).toHaveText('The page was not deleted: Kitchen wall');
+      await expect(heading(house)).toHaveText('Kitchen wall');
+    });
+
+    test('a rename is said, and the page keeps its name', async ({house}) => {
+      await openPageMenu(house, KITCHEN.id);
+      await choose(house, 'Rename');
+      await fields(house).getByLabel('Name').fill('Pantry');
+      await house.failNext('set_system_data');
+      await save(house).click();
+      await expect(live(house)).toHaveText('The page was not renamed: Pantry');
+      await expect(heading(house)).toHaveText('Kitchen wall');
+    });
+
+    test('the name is text the browser’s translation leaves alone: the dock button, and the name in the question', async ({
+      house,
+    }) => {
+      await expect(button(house, `page:${KITCHEN.id}`)).toHaveAttribute('translate', 'no');
+      await openPageMenu(house, KITCHEN.id);
+      await choose(house, 'Delete');
+      const ask = house.root().getByRole('dialog', {name: 'Delete Kitchen wall?'});
+      await expect(ask.locator('span[translate="no"]')).toHaveText('Kitchen wall');
+    });
+  });
+});
+
+test.describe('an icon another version saved', () => {
+  test.use(withPages({id: 'ab12cd34', name: 'Old name', icon: 'from-a-newer-grid'}));
+
+  test('stays on the page through a rename, unless the person picks another', async ({house}) => {
+    await house.page.evaluate(() => localStorage.setItem('home-panel-tab', 'page:ab12cd34'));
+    await house.page.reload();
+    await edit(house);
+    await openPageMenu(house, 'ab12cd34');
+    await choose(house, 'Rename');
+    await expect(fields(house).getByRole('radio', {checked: true})).toHaveCount(0);
+    await fields(house).getByLabel('Name').fill('New name');
+    await save(house).click();
+    await expect
+      .poll(() => saved(house)?.pages?.[0])
+      .toEqual({id: 'ab12cd34', name: 'New name', icon: 'from-a-newer-grid'});
+    await openPageMenu(house, 'ab12cd34');
+    await choose(house, 'Rename');
+    await fields(house).getByRole('radio', {name: 'Moon'}).check({force: true});
+    await save(house).click();
+    await expect.poll(() => saved(house)?.pages?.[0]?.icon).toBe('moon');
+  });
+});
+
+test.describe('the keyboard and the edit mode', () => {
+  test('the + button is a Tab stop in edit mode: the button before it hands the focus on, and Enter opens the editor', async ({
+    house,
+  }) => {
+    await edit(house);
+    const add = house.root().locator('#addtab');
+    await expect(add).toHaveAttribute('tabindex', '0');
+    await house.root().locator('.rtab[data-unit]:visible').last().focus();
+    await house.page.keyboard.press('Tab');
+    await expect(add).toBeFocused();
+    await house.page.keyboard.press('Enter');
+    await expect(editor(house)).toBeVisible();
+    await house.page.keyboard.press('Escape');
+    await expect(add).toBeFocused();
+  });
+
+  test('Undo is disabled once the page whose changes it held is deleted', async ({house}) => {
+    const id = await addPage(house, 'Short lived');
+    await addItem(house, 'card:weather');
+    await house.root().locator('hp-library-sheet').getByRole('button', {name: 'Close'}).click();
+    const undo = house.root().getByRole('button', {name: 'Undo'});
+    await expect(undo).toBeEnabled();
+    await openPageMenu(house, id);
+    await choose(house, 'Delete');
+    await house.root().getByRole('dialog', {name: 'Delete Short lived?'}).getByRole('button', {name: 'Delete'}).click();
+    await expect(house.root().locator('#pane-home')).toBeVisible();
+    await expect(undo).toBeDisabled();
+    // the focus went to a control that is drawn and works, not to the disabled button
+    await expect
+      .poll(() =>
+        house.root().evaluate(el => {
+          const now = (el as HTMLElement).shadowRoot?.activeElement as HTMLButtonElement | null;
+          return !!now && !now.disabled && now.checkVisibility();
+        }),
+      )
+      .toBe(true);
+  });
+
+  test.describe('a page the dock then hides', () => {
+    test('ends edit mode, as another tab does', async ({house}) => {
+      test.skip(phone(), 'the phone’s bar and More hold the page, the badge is the tablet’s');
+      const id = await addPage(house, 'Hidden next');
+      await house.root().locator('hp-library-sheet').getByRole('button', {name: 'Close'}).click();
+      await button(house, `page:${id}`).locator('.dockrm').click();
+      await expect.poll(() => saved(house)?.dock?.hidden).toEqual([`page:${id}`]);
+      await expect(house.root().locator('#pane-home')).toBeVisible();
+      await expect(bar(house)).toBeHidden();
+    });
+  });
+});
+
+test.describe('deleting from More on a phone', () => {
+  test.use(withPages(KITCHEN));
+
+  test('leaves the focus on a button that is drawn', async ({house}) => {
+    test.skip(!phone(), 'the phone has More');
+    await edit(house);
+    await openPageMenu(house, KITCHEN.id);
+    await choose(house, 'Delete');
+    await house
+      .root()
+      .getByRole('dialog', {name: 'Delete Kitchen wall?'})
+      .getByRole('button', {name: 'Delete'})
+      .click();
+    await expect.poll(() => saved(house)?.pages).toEqual([]);
+    await expect
+      .poll(() =>
+        house.root().evaluate(el => {
+          const now = (el as HTMLElement).shadowRoot?.activeElement as HTMLElement | null;
+          return !!now && now.checkVisibility();
+        }),
+      )
+      .toBe(true);
   });
 });

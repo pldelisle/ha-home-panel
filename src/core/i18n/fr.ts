@@ -91,6 +91,9 @@ export const fr: Record<MessageKey, string> = {
   'pages.added': 'Page ajoutée\u00a0: {name}',
   'pages.renamed': 'Page renommée\u00a0: {name}',
   'pages.deleted': 'Page supprimée\u00a0: {name}',
+  'pages.addFailed': 'La page n’a pas été ajoutée\u00a0: {name}',
+  'pages.renameFailed': 'La page n’a pas été renommée\u00a0: {name}',
+  'pages.deleteFailed': 'La page n’a pas été supprimée\u00a0: {name}',
   'pages.dock.hint':
     'Les flèches déplacent cette page, Suppr ou Retour arrière la masque de la barre de navigation, la touche de menu ouvre Renommer et Supprimer',
   'pages.icon.sofa': 'Canapé',

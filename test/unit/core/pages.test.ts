@@ -5,7 +5,9 @@ import type {PanelSystemData} from '../../../src/core/ha.ts';
 import {
   canAddPage,
   cleanPageName,
+  isPageKey,
   newPageId,
+  randomSeed,
   pageIdOf,
   pageKey,
   withPageAdded,
@@ -16,6 +18,15 @@ import {MAX_PAGES} from '../../../src/core/system-data.ts';
 
 const page = (id: string, name = `Page ${id}`, icon = 'sofa') => ({id, name, icon});
 const full = Array.from({length: MAX_PAGES}, (_, i) => page(`p${i}`));
+
+describe('isPageKey', () => {
+  test('is true for a key of a custom page and false for anything else', () => {
+    expect(isPageKey('page:3f2a9c1e')).toBe(true);
+    expect(isPageKey('room:kitchen')).toBe(false);
+    expect(isPageKey('lights')).toBe(false);
+    expect(isPageKey('')).toBe(false);
+  });
+});
 
 describe('pageKey and pageIdOf', () => {
   test('a page is `page:` and its id', () => {
@@ -61,6 +72,45 @@ describe('newPageId', () => {
   test('draws again for an id a page has', () => {
     const draws = ['3f2a9c1e-0000-4000-8000-000000000000', '0b7d5e42-0000-4000-8000-000000000000'];
     expect(newPageId([page('3f2a9c1e')], () => draws.shift()!)).toBe('0b7d5e42');
+  });
+});
+
+describe('newPageId, whatever the random id does', () => {
+  test('ends when every draw is taken: it gives an id of the whole random id and the count, not a loop', () => {
+    const same = '3f2a9c1e-7b4d-4e6a-8c1d-5a9b0e2f7d34';
+    expect(newPageId([page('3f2a9c1e')], () => same)).toBe('3f2a9c1e7b4d4e6a8c1d5a9b0e2f7d341');
+  });
+});
+
+describe('randomSeed', () => {
+  test('is the random id of a secure context', () => {
+    expect(randomSeed({randomUUID: () => 'aaaa-bbbb', getRandomValues: a => a})).toBe('aaaa-bbbb');
+  });
+
+  test('is made of random bytes where the page is served over plain HTTP and `randomUUID` is not there', () => {
+    const bytes = Uint8Array.from([0, 1, 2, 15, 16, 255, 171, 205, 1, 2, 3, 4, 5, 6, 7, 8]);
+    const seed = randomSeed({
+      getRandomValues: a => {
+        a.set(bytes);
+        return a;
+      },
+    });
+    expect(seed).toBe('0001020f10ffabcd0102030405060708');
+  });
+
+  test('is made of random bytes where `randomUUID` throws', () => {
+    const seed = randomSeed({
+      randomUUID: () => {
+        throw new TypeError('not a secure context');
+      },
+      getRandomValues: a => a.fill(10),
+    });
+    expect(seed).toBe('0a'.repeat(16));
+  });
+
+  test('the first eight characters of the fallback make an id, as the random id does', () => {
+    const seed = randomSeed({getRandomValues: a => a.fill(171)});
+    expect(newPageId([], () => seed)).toBe('abababab');
   });
 });
 
@@ -147,5 +197,67 @@ describe('withoutPage', () => {
     const copy = structuredClone(data);
     withoutPage(data, 'aa');
     expect(data).toEqual(copy);
+  });
+});
+
+describe('the writes, on a value that holds what another version wrote', () => {
+  const raw = {
+    pages: [
+      {id: 'aa', name: 'Kitchen', icon: 'desk', accent: 'teal'},
+      {id: 'bb', name: 'Hall', icon: 'door', pinned: true},
+    ],
+    layouts: {
+      home: {
+        tablet: {items: [{key: 'card:weather', size: 'l', tint: 'warm'}], hidden: []},
+        wall: {items: [], hidden: []},
+      },
+      'page:aa': {tablet: {items: [], hidden: []}},
+      'page:bb': {phone: {items: [{key: 'scene:scene.dinner', size: 's', note: 'x'}], hidden: [], zoom: 2}},
+    },
+    dock: {order: ['page:aa', 'car'], hidden: ['page:aa'], compact: true},
+    pictures: {kitchen: {kind: 'a'}},
+  } as unknown as PanelSystemData;
+
+  test('a delete keeps the layout classes, item fields, dock keys and page fields it does not know', () => {
+    expect(withoutPage(raw, 'aa')).toEqual({
+      pages: [{id: 'bb', name: 'Hall', icon: 'door', pinned: true}],
+      layouts: {
+        home: {
+          tablet: {items: [{key: 'card:weather', size: 'l', tint: 'warm'}], hidden: []},
+          wall: {items: [], hidden: []},
+        },
+        'page:bb': {phone: {items: [{key: 'scene:scene.dinner', size: 's', note: 'x'}], hidden: [], zoom: 2}},
+      },
+      dock: {order: ['car'], hidden: [], compact: true},
+    });
+  });
+
+  test('a rename keeps the fields of the page it does not know, and the other pages as they are', () => {
+    expect(withPageChanged(raw, 'aa', {name: 'Pantry', icon: 'moon'})).toEqual({
+      pages: [
+        {id: 'aa', name: 'Pantry', icon: 'moon', accent: 'teal'},
+        {id: 'bb', name: 'Hall', icon: 'door', pinned: true},
+      ],
+    });
+  });
+
+  test('an add keeps the pages as they are, fields of another version included', () => {
+    expect(withPageAdded(raw, page('cc', 'Den', 'bed'))).toEqual({
+      pages: [
+        {id: 'aa', name: 'Kitchen', icon: 'desk', accent: 'teal'},
+        {id: 'bb', name: 'Hall', icon: 'door', pinned: true},
+        {id: 'cc', name: 'Den', icon: 'bed'},
+      ],
+    });
+  });
+
+  test('a delete from a dock that lacks a list, or holds what is not a key, keeps the dock’s other keys and drops the rest', () => {
+    const odd = {pages: [page('aa')], dock: {hidden: ['page:aa', 7, 'car'], note: 'x'}} as unknown as PanelSystemData;
+    expect(withoutPage(odd, 'aa')).toEqual({pages: [], dock: {order: [], hidden: ['car'], note: 'x'}});
+  });
+
+  test('a delete from a value whose layouts or dock are not records names them not', () => {
+    const odd = {pages: [page('aa')], layouts: 3, dock: 'x'} as unknown as PanelSystemData;
+    expect(withoutPage(odd, 'aa')).toEqual({pages: []});
   });
 });
