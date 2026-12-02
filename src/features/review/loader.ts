@@ -1,5 +1,6 @@
 // ReviewLoader: the controller a Review card or sheet adds to read the month on screen: it joins the page's hub (`reviewHubFor`), hands it the API client and the statistics cache it found by context, and asks it
-// for the month while its host is shown, so the hub reads the recorder only while some card is on screen (ADR 0012, 0028). The host draws again when a month arrives or the period moves (the hub tells it).
+// for the month while its host is shown (and the month before, for a host that draws it beside: the Rhythm sheet), so the hub reads the recorder only while some card is on screen (ADR 0012, 0028). The host draws again
+// when a month arrives or the period moves (the hub tells it).
 // Pattern: a Lit reactive controller (Lit docs, Reactive controllers) over a mediator (hub.ts); the contexts are consumed once (`subscribe: false`), as Energy's cards consume the cache.
 // Must not: call the API client or the cache itself (the hub does), draw or word anything, or keep a month (the hub keeps six).
 import {ContextConsumer} from '@lit/context';
@@ -8,11 +9,17 @@ import type {PanelApi} from '../../core/api.ts';
 import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {apiContext, statisticsCacheContext} from '../../ui/contexts.ts';
+import {step} from './core.ts';
 import {reviewHubFor, type MonthState, type ReviewHub} from './hub.ts';
 import type {MonthPeriod} from './model.ts';
 
 /** What the controller needs of its host: Lit's, an element to consume contexts from, and whether it is shown. */
-export type ReviewLoaderHost = ReactiveControllerHost & HTMLElement & {readonly shown: boolean};
+export type ReviewLoaderHost = ReactiveControllerHost &
+  HTMLElement & {
+    readonly shown: boolean;
+    /** The host draws the month before beside the month on screen (the Rhythm sheet), so it is read too. */
+    readonly withPrevious?: boolean;
+  };
 
 export class ReviewLoader implements ReactiveController {
   private api: PanelApi | undefined;
@@ -42,7 +49,9 @@ export class ReviewLoader implements ReactiveController {
   hostUpdate(): void {
     if (!this.host.shown) return;
     if (this.api && this.cache) this.hub.setReaders({api: this.api, cache: this.cache});
-    this.hub.load(Date.now());
+    const now = Date.now();
+    this.hub.load(now);
+    if (this.host.withPrevious) this.hub.load(now, this.previousPeriod);
   }
 
   hostDisconnected(): void {
@@ -57,5 +66,15 @@ export class ReviewLoader implements ReactiveController {
   /** What the month on screen is now: being read, read or failed. */
   get state(): MonthState {
     return this.hub.state(Date.now());
+  }
+
+  /** The month before the one on screen. */
+  get previousPeriod(): MonthPeriod {
+    return step(this.period, -1) as MonthPeriod;
+  }
+
+  /** What the month before the one on screen is: read only for a host that asks for it (`withPrevious`). */
+  get previous(): MonthState {
+    return this.hub.state(Date.now(), this.previousPeriod);
   }
 }

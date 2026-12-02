@@ -49,7 +49,13 @@ test.describe('the page', () => {
   });
 
   test('the cover and the electricity card, in order, with the month’s figures and its sentence', async ({house}) => {
-    expect(await itemKeys(house)).toEqual(['review:cover', 'review:power', 'review:costs', 'review:devices']);
+    expect(await itemKeys(house)).toEqual([
+      'review:cover',
+      'review:power',
+      'review:costs',
+      'review:devices',
+      'review:rhythm',
+    ]);
     const cover = itemOf(house, 'review:cover').locator('hp-hero-card');
     await expect(cover.locator('.fig')).toHaveText('October2026');
     await expect(cover.locator('.chip').first()).toContainText('818 kWh used');
@@ -143,6 +149,28 @@ test.describe('the page', () => {
     await expect(sheet(house).locator('tr[data-use="heat"] td').nth(3)).toHaveText('+10%');
   });
 
+  test('the day’s rhythm: the month’s hours as a curve, the busiest hour marked and worded; its sheet beside September, dashed', async ({
+    house,
+  }) => {
+    // the house's power peaks at noon UTC, 8 a.m. in Toronto in October
+    const card = itemOf(house, 'review:rhythm').locator('hp-chart-card');
+    await card.scrollIntoViewIfNeeded();
+    await expect(card.locator('.sub')).toHaveText('Busiest around 8 am');
+    await expect(card.locator('.now')).toHaveCount(1);
+    await expect(itemOf(house, 'review:rhythm').getByRole('region', {name: 'Daily rhythm'})).toBeVisible();
+    await expect(card.locator('button.tap')).toHaveAttribute(
+      'aria-label',
+      /Lowest 550\sW at 8\spm, highest 1\.6\skW at 8\sam/,
+    );
+    await card.locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('h3').first()).toHaveText('Average power by hour of day');
+    // the month before is read for the sheet and drawn beside it
+    await expect(sheet(house).locator('table.sr thead th')).toHaveText(['Hour', 'October 2026', 'September 2026']);
+    await expect(sheet(house).locator('.figures tbody th')).toHaveText(['Busiest hour', 'Highest hour from the grid']);
+    await expect(sheet(house).locator('tr[data-figure="busiest"] td')).toHaveText('1.6 kW around 8 am');
+  });
+
   test('has no serious or critical accessibility finding', async ({house}) => {
     await expect(power(house).locator('.strip')).toBeVisible();
     const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
@@ -175,7 +203,7 @@ test.describe('a house with no price', () => {
   test('has no costs card, and its cover says so once', async ({house}) => {
     await open(house);
     await expect(power(house).locator('.strip')).toBeVisible();
-    expect(await itemKeys(house)).toEqual(['review:cover', 'review:power', 'review:devices']);
+    expect(await itemKeys(house)).toEqual(['review:cover', 'review:power', 'review:devices', 'review:rhythm']);
     await expect(itemOf(house, 'review:cover').locator('hp-hero-card .chip').nth(1)).toContainText(
       'No prices: add a tariff in the settings',
     );
@@ -199,6 +227,7 @@ test('an admin moves the cover a place later, and the layout is saved under revi
     'review:cover',
     'review:costs',
     'review:devices',
+    'review:rhythm',
   ]);
 });
 

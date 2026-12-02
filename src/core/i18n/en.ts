@@ -2444,6 +2444,15 @@ export const en = {
   'review.col.kwh': 'Energy',
   'review.col.share': 'Share',
   'review.col.cost': 'Cost',
+  'review.rhythm.name': 'Daily rhythm',
+  'review.rhythm.sub': 'Average power by hour',
+  'review.rhythm.headline': 'Busiest around {hour}',
+  'review.rhythm.none': 'No hour was read this month',
+  'review.rhythm.summary': 'Lowest {low} at {lowAt}, highest {high} at {highAt}',
+  'review.rhythm.chart': 'Average power by hour of day',
+  'review.rhythm.at': '{power} around {hour}',
+  'review.fig.busiest': 'Busiest hour',
+  'review.col.hour': 'Hour',
   'review.close': 'Close',
 } as const;
 

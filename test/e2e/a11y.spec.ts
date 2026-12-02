@@ -227,6 +227,13 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'review.devices', 'hp-review-pane hp-sheet .sheet');
     });
 
+    test('the Review’s Rhythm sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'review');
+      await house.root().locator('hp-review-item[data-key="review:rhythm"] hp-chart-card button.tap').click();
+      await expect(house.root().locator('hp-review-pane hp-chart .apexcharts-canvas')).toBeVisible();
+      await scanDialog(house, 'review.rhythm', 'hp-review-pane hp-sheet .sheet');
+    });
+
     test('a load history sheet has no serious or critical finding', async ({house}) => {
       await openTab(house, 'energy');
       await house.root().locator('hp-energy-item[data-key="energy:load:ev"] hp-device-tile button.tap').click();

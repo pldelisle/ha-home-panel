@@ -2,7 +2,7 @@
 
 The Review tab tells how the house did over a month or a year ([spec 45](../../../docs/specs/45-review.md), epic #856; [ADR 0049](../../../docs/adr/0049-the-review-is-computed-in-the-browser.md)): electricity and what it cost, where it went, the weather against normal, the rooms, the heat pump and the car. The panel reads the long-term statistics when the tab is opened and computes the review here, in pure modules; nothing is stored.
 
-This folder is built in slices. **The pure core** (Review 3, #840) is here: the periods, the meter's hours, the comparisons and the degree days. **The weather** (Review 6, #843) is here too: Environment and Climate Change Canada's days and normals, Open-Meteo only where no ECCC station answers, the outdoor sensor last. **The sources** (Review 4, #841) say which statistics a house's review reads, and **the energy** (Review 5, #842) turns their hours into the period's electricity, its uses and its cost. **The tab** (Review 7, #844) is a dashboard (spec 44): its bar with the period stepper and Month, the cover and the electricity card, and the electricity sheet. **The costs and where it went** (Review 8, #845) add their cards and sheets, and the cover its cost (or, once, that the house has no price).
+This folder is built in slices. **The pure core** (Review 3, #840) is here: the periods, the meter's hours, the comparisons and the degree days. **The weather** (Review 6, #843) is here too: Environment and Climate Change Canada's days and normals, Open-Meteo only where no ECCC station answers, the outdoor sensor last. **The sources** (Review 4, #841) say which statistics a house's review reads, and **the energy** (Review 5, #842) turns their hours into the period's electricity, its uses and its cost. **The tab** (Review 7, #844) is a dashboard (spec 44): its bar with the period stepper and Month, the cover and the electricity card, and the electricity sheet. **The costs and where it went** (Review 8, #845) add their cards and sheets, and the cover its cost (or, once, that the house has no price). **The day's rhythm** (Review 9, #846) adds the month's hours as a curve and its sheet beside the month before.
 
 ## The folder
 
@@ -30,6 +30,7 @@ src/providers/
   model.ts         monthReads(sources, period, zone, now): a month's three reads (its hours, last year's same hours, the meters' months from 2000);
                    reviewMonth(sources, period, replies, deps): the ReviewMonth document (the electricity, last year's, the 13-month strip, the comparisons, the first month)
   hub.ts           ReviewHub, one for each panel store (reviewHubFor): the period on screen, the energy dashboard's settings once per config, the last six months' documents
+                   (the month on screen, or another one: the month before, which the Rhythm sheet draws)
   loader.ts        ReviewLoader: the reactive controller a card or a sheet adds; it hands the hub the API client and the cache and asks for the month while shown
   dashboard.ts     reviewBar (the bar, its stepper and Month), reviewLayout (the default page), the item keys, periodWords ("October 2026", "1 to 14 December")
   words.ts         the cards' and the sheet's words: the sentence from a Comparison, the figures with their comparisons, the strip, the cover's figures,
@@ -38,12 +39,15 @@ src/providers/
                    the cost per day, where the prices come from, and the sheet's bought, sold and fixed costs
   uses.ts          Where it went: the top five uses and everything else, their shares adding to 100 % (the largest remainder); the over-meter case;
                    the sheet's uses ranked, a device's children under it, with share, cost and change
+  rhythm.ts        the day's rhythm: the 24 hours as the kit's curve points, the busiest hour worded in the language's clock, the curve in words, the sheet's
+                   figures (busiest hour, highest hours of import and export) and its chart beside the month before, dashed
   charts.ts        dailyOptions: the electricity sheet's stacked bars a day (grid, solar used directly, battery; returned under the axis);
                    costOptions: the cost per day; usesOptions: the uses as horizontal bars
   kinds.ts         the item kinds review:cover, review:power (while the house has an electricity source, hasReview), review:costs (while it has a price, hasCosts)
-                   and review:devices (while it measures a use, hasUses)
-  review-item.ts   <hp-review-item>: the cover (the kit's hero card), and the electricity, Costs and Where it went cards (the Review's own glass card)
-  review-pane.ts   <hp-review-pane>: the electricity, Costs and Where it went sheets
+                   review:devices (while it measures a use, hasUses) and review:rhythm
+  review-item.ts   <hp-review-item>: the cover (the kit's hero card), the electricity, Costs and Where it went cards (the Review's own glass card), and the
+                   day's rhythm (the kit's chart card)
+  review-pane.ts   <hp-review-pane>: the electricity, Costs, Where it went and Rhythm sheets
   sheets.ts        the sheet ids
   index.ts         reviewFeature: the descriptor (under More on a phone)
 ```

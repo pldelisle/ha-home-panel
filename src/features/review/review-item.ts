@@ -10,6 +10,7 @@ import {styleMap} from 'lit/directives/style-map.js';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {SheetRequestEvent} from '../../ui/events.ts';
+import '../../ui/chart-card.ts'; // defines <hp-chart-card>
 import '../../ui/hero-card.ts'; // defines <hp-hero-card>
 import {ico} from '../../ui/icons.ts';
 import {common, glass} from '../../ui/styles/index.ts';
@@ -19,7 +20,8 @@ import {ReviewLoader} from './loader.ts';
 import type {ReviewMonth} from './model.ts';
 import itemOwn from './review-item.element.css?inline';
 import {costsFigures, costsHeadline, costsSource} from './costs.ts';
-import {COSTS_SHEET, DEVICES_SHEET, POWER_SHEET} from './sheets.ts';
+import {meanPower, RHYTHM_DAY, rhythmHeadline, rhythmPoints, rhythmSummary} from './rhythm.ts';
+import {COSTS_SHEET, DEVICES_SHEET, POWER_SHEET, RHYTHM_SHEET} from './sheets.ts';
 import {whereView, type UseBar} from './uses.ts';
 import {
   cash,
@@ -34,7 +36,7 @@ import {
 } from './words.ts';
 
 /** Which card of the Review an element is. */
-export type ReviewPart = 'cover' | 'power' | 'costs' | 'devices';
+export type ReviewPart = 'cover' | 'power' | 'costs' | 'devices' | 'rhythm';
 
 // the sheet each card asks for; the cover opens the electricity sheet until the About sheet (Review 18)
 const SHEET: Record<ReviewPart, string> = {
@@ -42,6 +44,7 @@ const SHEET: Record<ReviewPart, string> = {
   power: POWER_SHEET,
   costs: COSTS_SHEET,
   devices: DEVICES_SHEET,
+  rhythm: RHYTHM_SHEET,
 };
 
 export class ReviewItemElement extends LitElement {
@@ -93,6 +96,7 @@ export class ReviewItemElement extends LitElement {
     if (this.which === 'cover') return this.renderCover(month);
     if (this.which === 'costs') return this.renderCosts(state);
     if (this.which === 'devices') return this.renderDevices(state);
+    if (this.which === 'rhythm') return this.renderRhythm(state);
     return this.renderPower(state);
   }
 
@@ -172,6 +176,37 @@ export class ReviewItemElement extends LitElement {
         : nothing,
     );
   }
+
+  // the day's rhythm: the kit's chart card over the month's 24 hours, the busiest hour marked on the curve and worded as its sub-line, in a region named by its title
+  private renderRhythm(state: MonthState) {
+    const {t, fmt} = this.storeController.store;
+    const deps = this.deps;
+    const month = state.status === 'ready' ? state.month : null;
+    const title = t('review.rhythm.name');
+    const mean = month ? meanPower(month) : null;
+    const busiest = month?.energy.busiestHour ?? null;
+    const said = month ? rhythmHeadline(month, deps) : this.waiting(state);
+    return html`<section class="rv-wrap" aria-label=${title}>
+      <hp-chart-card
+        data-size=${this.size}
+        .icon=${'clock'}
+        .tone=${'energy'}
+        .name=${title}
+        .sub=${said}
+        .figure=${mean === null ? '' : fmt.fixed(mean, 1)}
+        .unit=${mean === null ? undefined : 'kW'}
+        .points=${month ? rhythmPoints(month) : []}
+        .now=${busiest === null ? undefined : RHYTHM_DAY + busiest * 3_600_000}
+        .maxLabels=${3}
+        .formatValue=${this.kwValue}
+        .summary=${month ? rhythmSummary(month, deps) : undefined}
+        .hint=${t('review.hint')}
+        @card-open=${() => this.open()}
+      ></hp-chart-card>
+    </section>`;
+  }
+
+  private readonly kwValue = (v: number): string => this.storeController.store.fmt.fixed(v, 1);
 
   private useBar(bar: UseBar, rest: boolean) {
     return html`<li class=${classMap({use: true, rest})}>
