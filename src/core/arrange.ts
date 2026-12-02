@@ -11,7 +11,7 @@ import {
   type PageId,
   type SavedByClass,
   type SavedLayout,
-} from '../core/layout.ts';
+} from './layout.ts';
 
 /** What Undo gives back: the layout saved for a page and class before a change (null: none was, the page showed what the panel composes). The page is named so that another page's edits can join the stack. */
 export interface LayoutSnapshot {
@@ -43,23 +43,35 @@ export function movedItem(
 /**
  * The layout a drop saves: `layout` (what the page shows, from `materialise`) with the item the drag moved placed where the drag left it. `shown` and `dropped` are the keys drawn, before and
  * after the drag, and `grabbed` the key the hand was on; an item on the page that is not drawn (a card with nothing to say) keeps its place among the rest. Null when nothing moved.
+ * A key of `shown` that stands for a unit of several items (a linked pair of Lights, drawn as one block under its first key) moves them all: `units` is passed on to `move`.
  */
 export function reorderedLayout(
   layout: SavedLayout,
   shown: readonly string[],
   dropped: readonly string[],
   grabbed?: string,
+  units: string[][] = [],
 ): SavedLayout | null {
   const moved = movedItem(shown, dropped, grabbed);
-  return moved && move(layout, moved.key, moved.beforeKey);
+  return moved && move(layout, moved.key, moved.beforeKey, units);
 }
 
-/** The layout a removal saves: `key` out of `layout`, and, when it is one of the page's `defaults`, hidden so that it stays removed after a reload and when the house gains a device. */
-export function removedLayout(layout: SavedLayout, key: string, defaults: readonly Item[]): SavedLayout {
-  return remove(
+/** The layout a removal saves: `key` out of `layout` (with the others of its unit, when it is in one of `units`: a linked pair of Lights goes whole), and, when it is one of the page's `defaults`, hidden so that it stays removed after a reload and when the house gains a device. */
+export function removedLayout(
+  layout: SavedLayout,
+  key: string,
+  defaults: readonly Item[],
+  units: readonly (readonly string[])[] = [],
+): SavedLayout {
+  const keys = units.find(unit => unit.includes(key)) ?? [key];
+  return keys.reduce(
+    (out, k) =>
+      remove(
+        out,
+        k,
+        defaults.some(d => d.key === k),
+      ),
     layout,
-    key,
-    defaults.some(d => d.key === key),
   );
 }
 

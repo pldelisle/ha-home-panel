@@ -366,10 +366,12 @@ hp-home-pane {
 .app.editing {
   --toast-lift: calc(72px + var(--edithidden-h, 0px));
 }
-.app.editing .pane-home {
+.app.editing .pane-home,
+.app.editing .pane-lights {
   padding-bottom: calc(var(--dock-clear) + 60px + var(--edithidden-h, 0px));
 }
-.app:not(.dk).editing .pane-home {
+.app:not(.dk).editing .pane-home,
+.app:not(.dk).editing .pane-lights {
   padding-bottom: calc(96px + var(--edithidden-h, 0px));
 }
 /* ---- The dock in edit mode (spec 40, ticket C13). ----

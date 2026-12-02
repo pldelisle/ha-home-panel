@@ -209,7 +209,7 @@ describe('the sheet', () => {
       true,
       'Humidity in the room: 38%',
     ]);
-    expect(sheet.target).toEqual({label: 'Target', value: 45, text: '45%', min: 30, max: 70});
+    expect(sheet.target).toEqual({label: 'Target', value: 45, text: '45%', min: 30, max: 70, marker: 38});
     expect(sheet.modes).toEqual({
       label: 'Mode',
       value: 'auto_eco',
@@ -225,6 +225,13 @@ describe('the sheet', () => {
       'Mode',
       'Humidité de la pièce : 38 %',
     ]);
+  });
+
+  test('the room’s humidity is the slider’s marker when it falls on the scale, and none when it does not or is not known', () => {
+    expect(humidifierSheet(humidifierOf('on', {room: 38}), none, en).target?.marker).toBe(38);
+    expect(humidifierSheet(humidifierOf('on', {room: 20}), none, en).target?.marker).toBeNull();
+    expect(humidifierSheet(humidifierOf('on', {room: 80}), none, en).target?.marker).toBeNull();
+    expect(humidifierSheet(humidifierOf('on', {room: null}), none, en).target?.marker).toBeNull();
   });
 
   test('only what it supports: no modes service, no list, no target, no reading; unavailable says so', () => {

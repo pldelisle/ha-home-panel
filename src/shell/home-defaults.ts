@@ -4,13 +4,13 @@
 // The order is the status view's: on a tablet the weather hero, Who's home, the smart stack, the tiles, the Rooms row (where the rooms are chips), the Security card, the device tiles, the scenes row and the room cards; on a
 // phone the scenes row comes first, there is no smart stack, and the cards take the full row.
 // Must not: touch the DOM, read an entity but through the registry, or know how the items are drawn.
-import type {Item, LayoutClass, Size} from '../core/layout.ts';
+import {columnsFor, type Item, type LayoutClass, type Size} from '../core/layout.ts';
 import type {FeatureEnv} from '../ui/feature.ts';
 import {GLANCE_SOURCES} from './home-tiles.ts';
 import {itemKnown} from './items.ts';
 
 /** How many columns a layout class has: the pane's grid (4 on a tablet, 2 on a phone, 6 on a wide screen). */
-export const homeColumns = (cls: LayoutClass): number => (cls === 'phone' ? 2 : cls === 'wide' ? 6 : 4);
+export const homeColumns = (cls: LayoutClass): number => columnsFor(cls);
 
 const WIDTH: Record<'s' | 'w', number> = {s: 1, w: 2};
 

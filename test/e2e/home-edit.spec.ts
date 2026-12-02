@@ -151,7 +151,8 @@ test.describe('entering', () => {
     await expect(house.root().locator('[data-edit]')).toHaveCount(0);
     await house.root().locator('#gear').click();
     await house.root().getByRole('button', {name: 'Done'}).click();
-    await house.tab('lights');
+    // Lights is arranged the same way (its own spec); a page that is composed has none
+    await house.tab('climate');
     await house.root().locator('#gear').click();
     await expect(house.root().locator('[data-edit]')).toHaveCount(0);
   });
@@ -173,9 +174,7 @@ test.describe('entering', () => {
     });
   });
 
-  test('a hold and a slide on the Lights tab never enter edit mode, and the slide still dims the room', async ({
-    house,
-  }) => {
+  test('a slide on a light tile never enters edit mode, and still dims the room', async ({house}) => {
     await house.tab('lights');
     const tile = house.root().locator(`${OFFICE_TILE}:visible`);
     const box = (await tile.boundingBox())!;
@@ -193,12 +192,7 @@ test.describe('entering', () => {
       .poll(() => house.calls.filter(c => /^light\.turn_on /.test(c)).length, callsMessage(house, 'the slide dims'))
       .toBeGreaterThan(0);
     await house.clock.runFor(1_000);
-    await expect(pane(house)).not.toHaveAttribute('editing');
-    // and a hold that rests on a tile of another tab enters nothing either
-    await house.page.mouse.move(x, y);
-    await house.page.mouse.down();
-    await house.clock.runFor(1_500);
-    await house.page.mouse.up();
+    await expect(house.root().locator('hp-lights-pane')).not.toHaveAttribute('editing');
     await expect(pane(house)).not.toHaveAttribute('editing');
   });
 });

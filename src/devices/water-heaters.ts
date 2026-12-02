@@ -135,8 +135,8 @@ export interface WaterHeaterSheet {
   state: string;
   enabled: boolean;
   /** The target slider, within the entity's own limits (30 to 70 °C when it gives none). */
-  /** The slider's value is the target rounded to its whole-degree step; the text says the target as it is. */
-  target: {label: string; value: number; text: string; min: number; max: number} | null;
+  /** The slider's value is the target rounded to its whole-degree step; the text says the target as it is. `marker` is the tank's own reading when it falls on the scale, for the slider to tick. */
+  target: {label: string; value: number; text: string; min: number; max: number; marker: number | null} | null;
   /** The modes, when the water heater sets one and lists them. */
   modes: {label: string; value: string; options: {value: string; label: string}[]} | null;
   /** Away, a switch, when the water heater has it. */
@@ -149,6 +149,8 @@ const DEFAULT_RANGE = {min: 30, max: 70} as const;
 /** The sheet of a water heater: its state, its target, its mode and Away. */
 export function waterHeaterSheet(heater: WaterHeaterInputs, overlay: Overlay, t: Translate): WaterHeaterSheet {
   const now = shownWaterHeater(heater, overlay);
+  const min = heater.min ?? DEFAULT_RANGE.min;
+  const max = heater.max ?? DEFAULT_RANGE.max;
   return {
     heading: heater.name,
     state: heater.available ? stateWord(heater, now.mode, now.target, t) : t('ui.tile.unavailable'),
@@ -159,8 +161,9 @@ export function waterHeaterSheet(heater: WaterHeaterInputs, overlay: Overlay, t:
             label: t('devices.waterHeater.target'),
             value: Math.round(now.target),
             text: t('devices.waterHeater.degrees', {n: now.target}),
-            min: heater.min ?? DEFAULT_RANGE.min,
-            max: heater.max ?? DEFAULT_RANGE.max,
+            min,
+            max,
+            marker: heater.current !== null && heater.current >= min && heater.current <= max ? heater.current : null,
           }
         : null,
     modes:

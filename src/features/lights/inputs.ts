@@ -1,7 +1,7 @@
 // readLights: the house's lights read into what the Lights model takes: the tiles (each area with its Adaptive Lighting switch, mode and state,
-// linked and ordered), the saved order and the house's Adaptive Lighting.
+// linked, and in the order of the page's layout), the page itself (what the layout shows) and the house's Adaptive Lighting.
 // Pattern: a composition of readers (ADR 0025): the areas from the light-areas provider, the switch from Adaptive Lighting's, the pairs and the
-// order from this feature's own rules, so the feature names no integration. The system data is what the pane read; null before it has.
+// page from this feature's own rules (`order.ts`, `layout.ts`), so the feature names no integration. The system data is what the pane read; null before it has.
 // Must not: word anything a person reads, read the clock, or touch the DOM or `hass`.
 import type {ResolvedConfig} from '../../core/config.ts';
 import type {HassEntities, Registries} from '../../core/hass.ts';
@@ -9,7 +9,10 @@ import type {Names} from '../../core/i18n/names.ts';
 import {attributeOf, isAvailable} from '../../core/states.ts';
 import {adaptiveSwitch, alMode, type AlMode} from '../../providers/adaptive-lighting.ts';
 import {lightAreas, type LightArea} from '../../providers/light-areas.ts';
-import {applyLinks, applyOrder, linkPairs, type TileLink} from './order.ts';
+import type {LayoutClass} from '../../core/layout.ts';
+import {parseSystemData} from '../../core/system-data.ts';
+import {inLayoutOrder, lightsPage, type LightsPage} from './layout.ts';
+import {applyLinks, linkPairs, type TileLink} from './order.ts';
 import {areaState, tintOf, type AreaState} from './state.ts';
 
 /** A switch the sheet draws, or one of its bulbs: whether it is on and whether it has a state that means something. */
@@ -50,12 +53,12 @@ export interface AdaptiveReading {
 }
 
 export interface LightsInputs {
-  /** The tiles in the order they are drawn: a linked pair side by side, the saved order applied. */
+  /** Every tile of the house in the page's order, a linked pair side by side; the tiles the layout hides come last (a room view still shows them). */
   tiles: LightTile[];
+  /** What the Lights page shows of them for the screen's layout class, and what an edit of it starts from. */
+  page: LightsPage;
   /** The linked pairs in force, as keys. */
   pairs: string[][];
-  /** The saved order, as keys; empty when there is none. */
-  order: string[];
   adaptive: AdaptiveReading | null;
 }
 
@@ -65,21 +68,23 @@ const reading = (states: HassEntities, id: string): SwitchReading => ({
   available: isAvailable(states[id]),
 });
 
-/** The inputs of the house at these states, with the system data the pane read (`{light_order, light_links}`, or null). */
+/** The inputs of the house at these states, with the system data the pane read (`{layouts, light_order, light_links}`, or null) and the layout class of the screen (a phone's, a tablet's or a wide one's). */
 export function readLights(
   states: HassEntities,
   registries: Registries,
   names: Names,
   config: Pick<ResolvedConfig, 'splitLightAreas' | 'alAreas' | 'lightLinks'>,
   systemData: unknown,
+  cls: LayoutClass,
 ): LightsInputs {
   const areas = lightAreas(states, registries, names, config).map(area => ({
     ...area,
     al: adaptiveSwitch(area, states, registries, config.alAreas),
   }));
   const pairs = linkPairs(systemData, config.lightLinks, states);
-  const saved = (systemData as {light_order?: unknown} | null | undefined)?.light_order;
-  const arranged = applyOrder(applyLinks(areas, pairs), saved);
+  const linked = applyLinks(areas, pairs);
+  const page = lightsPage(linked, parseSystemData(systemData), cls);
+  const arranged = inLayoutOrder(linked, page.items);
   const lit = (ids: string[]) => ids.filter(id => states[id]?.state === 'on');
   const tiles = arranged.map(tile => {
     const mode = alMode(tile, tile.al, states);
@@ -100,8 +105,8 @@ export function readLights(
   const live = switchesOn.map(id => attributeOf(states, id, 'color_temp_kelvin')).find(v => v != null);
   return {
     tiles,
+    page,
     pairs,
-    order: Array.isArray(saved) ? saved.map(String) : [],
     adaptive: switches.length
       ? {
           switches: switches.length,

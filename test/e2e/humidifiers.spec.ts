@@ -44,8 +44,15 @@ test('a slide sets the target, kept within the humidifier’s limits', async ({h
 test('the sheet: the switch, the target and a mode; the room stays behind it', async ({house}) => {
   await openRoom(house, 'bedroom');
   await tile(house).locator('button.details').click();
-  await expect(sheet(house).locator('[data-slider="target"] input')).toHaveValue('45');
-  await sheet(house).locator('[data-slider="target"] input').fill('55');
+  const target = sheet(house).getByRole('slider', {name: 'Target'});
+  await expect(target).toHaveAttribute('aria-valuenow', '45');
+  await expect(
+    sheet(house).locator('[data-slider="target"] hp-slider .mark'),
+    'the room’s 38 % is a marker',
+  ).toHaveCount(1);
+  await target.focus();
+  await house.page.keyboard.press('PageUp');
+  await expect(target).toHaveAttribute('aria-valuenow', '55');
   await expectCall(house, /^humidifier\.set_humidity \{"entity_id":"humidifier\.bedroom_humidifier","humidity":55\}$/);
   await expect(sheet(house).locator('[data-control="mode"]').getByRole('radio', {name: 'Normal'})).toHaveAttribute(
     'aria-checked',

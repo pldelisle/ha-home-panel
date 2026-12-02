@@ -10,8 +10,10 @@ import type {Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import {alCurve, curveKelvin, type AlCurve} from '../../providers/adaptive-lighting.ts';
 import type {ObjectKey} from '../../ui/object-keys.ts';
+import type {Item, Size} from '../../core/layout.ts';
 import {alStripLayout} from './al-strip-layout.ts';
 import {sameColour, SWATCHES, WARM_WHITE_SPREAD_K, type Hs, type SwatchKey} from './colour.ts';
+import {lightKey} from './layout.ts';
 import type {AdaptiveReading, LightsInputs, LightTile, SwitchReading} from './inputs.ts';
 
 export interface LightsDeps {
@@ -22,8 +24,6 @@ export interface LightsDeps {
   sun: AlCurve['sun'];
   /** The phone's layout: a tile's line leaves out the colour temperature, and the strip's marks their names. */
   compact: boolean;
-  /** Arrange is on: the pane's line says how to drag. */
-  editing: boolean;
   /** Only an admin may arrange the tiles or link rooms (Home Assistant refuses anyone else's system-data write). */
   isAdmin: boolean;
 }
@@ -77,10 +77,11 @@ export interface LightsViewModel {
   /** The phone's line where the tiles would be, when the house has no light. */
   emptyHint: string | null;
   allOff: {show: boolean; count: number; label: string};
+  /** Every tile of the house (a room view and the commands read all of them), in the page's order. */
   tiles: TileView[];
+  /** What the page draws: the blocks its layout keeps, in order, each with its size. */
+  units: PlacedUnit[];
   strip: StripView | null;
-  /** The header's two buttons: Arrange (an admin's, with two units or more) and Reset order (while arranging a saved order). */
-  arrange: {show: boolean; editing: boolean; canReset: boolean; label: string; resetLabel: string};
 }
 
 /** How many of the house's Adaptive Lighting switches are on. */
@@ -165,10 +166,40 @@ export function tileView(tile: LightTile, tiles: LightTile[], deps: Pick<LightsD
   };
 }
 
-/** One block of the rows: a room, or a linked pair, under its first tile's key; what Arrange moves, and what a room view draws. */
+/** One block of the rows: a room, or a linked pair, under its first tile's key; what edit mode moves, and what a room view draws. */
 export interface Unit {
   key: string;
   tiles: TileView[];
+}
+
+/** A block on the Lights page: a pair is always wide (`w`, two small tiles side by side), any other tile has the size its layout gives it. */
+export interface PlacedUnit extends Unit {
+  size: Size;
+}
+
+/**
+ * The blocks the page draws: `items` (what the layout keeps, a pair's second right after its first) over the tiles' views. A pair is one block of its two tiles while both are on the page
+ * (`units` are the pairs whole); a tile whose partner the layout hides stands alone, drawn as a single (`pair: null`, no pair tint), as in a room view whose partner sits in another room.
+ */
+export function placedUnits(
+  views: readonly TileView[],
+  items: readonly Item[],
+  units: readonly string[][],
+): PlacedUnit[] {
+  const byKey = new Map(views.map(view => [lightKey(view.key), view]));
+  const out: PlacedUnit[] = [];
+  const taken = new Set<string>();
+  for (const {key, size} of items) {
+    const view = byKey.get(key);
+    if (!view || taken.has(key)) continue;
+    const pair = units.find(unit => unit[0] === key);
+    const partner = pair && byKey.get(pair[1]);
+    if (pair && partner) {
+      taken.add(pair[1]);
+      out.push({key: view.key, size: 'w', tiles: [view, partner]});
+    } else out.push({key: view.key, size, tiles: [{...view, pair: null, pairTint: ''}]});
+  }
+  return out;
 }
 
 /** The tiles as blocks: a linked pair is one block of its two tiles, any other tile its own. */
@@ -197,7 +228,7 @@ export const lightRoomAreas = (tiles: readonly Pick<LightTile, 'areaId'>[]): str
   ...new Set(tiles.map(tile => tile.areaId).filter((id): id is string => !!id)),
 ];
 
-/** The pane: its line, the card's words, the tiles, the strip and the Arrange bar. */
+/** The pane: its line, the card's words, the tiles, the blocks the page draws and the strip. */
 export function lightsModel(inputs: LightsInputs, deps: LightsDeps): LightsViewModel {
   const {t} = deps;
   const {tiles, adaptive} = inputs;
@@ -206,9 +237,9 @@ export function lightsModel(inputs: LightsInputs, deps: LightsDeps): LightsViewM
   const alLine = !adaptive
     ? ''
     : t(ON_WORDS.pane[howMany(adaptive)], {on: String(adaptive.on), total: String(adaptive.switches)});
-  const units = tiles.filter(tile => !tile.link || tile.link.first).length;
+  const views = tiles.map(tile => tileView(tile, tiles, deps));
   return {
-    summary: deps.editing ? t('lights.dragHint') : joined(lit ? lightsOn : t('lights.allLightsOff'), alLine),
+    summary: joined(lit ? lightsOn : t('lights.allLightsOff'), alLine),
     card: {
       title: t('lights.title'),
       right: !tiles.length ? t('lights.noLights') : lit ? lightsOn : t('lights.allOff'),
@@ -216,15 +247,9 @@ export function lightsModel(inputs: LightsInputs, deps: LightsDeps): LightsViewM
     },
     emptyHint: tiles.length ? null : t('lights.noLightsHint'),
     allOff: {show: lit > 0, count: lit, label: t('lights.allOff')},
-    tiles: tiles.map(tile => tileView(tile, tiles, deps)),
+    tiles: views,
+    units: placedUnits(views, inputs.page.items, inputs.page.units),
     strip: stripView(inputs, deps),
-    arrange: {
-      show: deps.isAdmin && units >= 2,
-      editing: deps.editing,
-      canReset: deps.editing && inputs.order.length > 0,
-      label: t(deps.editing ? 'lights.done' : 'lights.arrange'),
-      resetLabel: t('lights.resetOrder'),
-    },
   };
 }
 
