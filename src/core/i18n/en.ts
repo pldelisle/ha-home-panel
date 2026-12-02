@@ -1258,6 +1258,18 @@ export const en = {
   'car.departureSwitchedOn': 'Departure times on',
   'car.departureSwitchedOff': 'Departure times off',
   'car.scheduleSaved': 'Departure schedule saved: {when}',
+  // the page's bar, tiles and sheets (spec 44, Dashboards 7)
+  'car.chip.checked': 'checked {time}',
+  'car.item.charger': 'Charger',
+  'car.item.lock': 'Lock',
+  'car.item.charging': 'Charging',
+  'car.item.tires': 'Tires',
+  'car.hint.history': 'Opens the history',
+  'car.hint.details': 'Opens the details',
+  'car.trend.power': 'Charging power',
+  'car.trend.failed': "The history isn't available right now.",
+  'car.departure.turnOn': 'Turn departure times on',
+  'car.departure.turnOff': 'Turn departure times off',
   // the header's Status checks (src/features/live/checks.ts): each check's title and line, and the phrase it says when all is well
   'live.alarmTriggered': 'Alarm triggered: {name}',
   'live.alarmTriggeredLine': 'Check the house, then disarm it from Security.',
@@ -2072,6 +2084,17 @@ export const en = {
   'devices.battery.ok': 'Normal',
   'devices.battery.percent': '{n}%',
   'devices.battery.unavailable': 'Unavailable',
+  // the kit's form: the entity picker and the reorderable list (src/ui/entity-picker.ts, reorder-list.ts), #733
+  'form.picker.clear': 'Clear',
+  'form.picker.none': 'Nothing matches',
+  'form.picker.count': '{n, plural, one {# match} other {# matches}}',
+  'form.picker.more':
+    '{n, plural, one {# more match. Keep typing to narrow it down.} other {# more matches. Keep typing to narrow them down.}}',
+  'form.list.add': 'Add',
+  'form.list.drag': 'Drag {name}',
+  'form.list.up': 'Move {name} up',
+  'form.list.down': 'Move {name} down',
+  'form.list.remove': 'Remove {name}',
   // House settings (spec 42, Install 7): the label and help of every option of the config, by its place in it (src/core/config-fields.ts)
   'houseSettings.section.people': 'People',
   'houseSettings.section.house': 'The house',

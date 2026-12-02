@@ -25,13 +25,14 @@ export default defineConfig({
         'src/features/climate/sender.ts', // a controller over the overlay and the runner, tested with fakes and a fake clock; its two elements are proven by the harness
         'src/devices/calendar-agenda.ts', // a controller over the API client, tested with a fake client, store and host; the sheet that mounts it is proven by the harness
         'src/devices/{locks,covers,switches,fans,vacuums,todos,calendars,leaks,batteries,pins,pin-history,alarms,timers,humidifiers,water-heaters,valves,overview,reads}.ts', // the device layer's pure models (spec 31); its elements are proven by the harness
-        'src/ui/{ranges,seg-keys,steps,thin-axis,toast-schedule,tile-slide,device-tile-view,object-keys,detent,haptics}.ts', // the kit's pure files; its elements are proven by the harness
+        'src/ui/{ranges,seg-keys,entity-picker-keys,picker-options,steps,thin-axis,toast-schedule,tile-slide,device-tile-view,object-keys,detent,haptics}.ts', // the kit's pure files; its elements are proven by the harness
         'src/ui/commands.ts', // the command layer: the runner, the store and its controller are tested with fakes (ADR 0023)
         'src/ui/overlay-store.ts',
         'src/ui/controllers/{optimistic,armed,windowed-history,system-data}.ts',
         'src/ui/styles/host.ts',
         'src/ui/styles/glass-properties.ts',
         'src/shell/features.ts',
+        'src/shell/saved-config.ts', // the saved config's read and the first draw's wait, a state holder tested with a fake read and fake timers
         'src/shell/ask-watch.ts', // the Ask button's watch of the AI Task entity, a controller tested with a fake store and host
         'src/shell/room-parts.ts', // a room view's items, its subjects' blocks and its library's first group, pure functions over the descriptors
         'src/shell/library.ts', // what the library lists and how its search narrows it, a pure function over the registry's keys
@@ -103,6 +104,7 @@ export default defineConfig({
         'src/shell/drift.ts': {statements: 100},
         'src/shell/features.ts': {statements: 100},
         'src/shell/ask-watch.ts': {statements: 100},
+        'src/shell/saved-config.ts': {statements: 100, branches: 100},
         'src/shell/library.ts': {statements: 100, branches: 100},
         'src/shell/room-parts.ts': {statements: 100, branches: 100},
         'src/shell/edit-mode.ts': {statements: 100},

@@ -1,6 +1,8 @@
 // <hp-hero-card>: a large glass card with a big figure and its unit, a sub-line, chips, and an object picture at the bottom right or a photograph behind a scrim ("Right now", the weather, the car).
 // Pattern: humble object (Meszaros, xUnit Test Patterns): it draws what its owner passes and says `card-open` on a tap, through a button overlay as the device tile's tap is (Lit docs, Events). The object set is the device
 // tile's one lazy chunk (ADR 0041, object-set.ts). A photograph sits under a scrim that holds the text at 4.5:1: the text never sits directly on a photo.
+// Two slots let an owner add what the card's own props do not draw: `art`, a picture of its own that fills the card behind the text (the Car's photograph, which the owner places), and the default slot, a line of its own under the sub-line
+// (the Car's battery bar), which goes first when the card is short. Both are decoration for the pointer: the card's tap lies over them, and its name is made of the card's words.
 // Must not: fetch a reading or a photograph, word a string, know the subject, or draw the text on the picture: the scrim and the column the text keeps to are what make it legible.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {styleMap} from 'lit/directives/style-map.js';
@@ -99,6 +101,7 @@ export class HpHeroCard extends LitElement {
               <div class="scrim"></div>`
           : nothing
       }
+      <div class="art" aria-hidden="true"><slot name="art"></slot></div>
       <div class="hr-head">
         ${this.icon ? html`<span class="badge" aria-hidden="true">${ico(this.icon, 22)}</span>` : nothing}
         ${this.name ? html`<span class="name" aria-hidden="true">${this.name}</span>` : nothing}
@@ -106,6 +109,7 @@ export class HpHeroCard extends LitElement {
       <div class="main" aria-hidden="true">
         <span class="fig">${this.figure}${this.unit ? html`<small>${this.unit}</small>` : nothing}</span>
         ${this.sub ? html`<span class="sub">${this.sub}</span>` : nothing}
+        <div class="extra"><slot></slot></div>
       </div>
       ${chipsView(this.chips)}
       ${

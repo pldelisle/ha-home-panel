@@ -105,24 +105,24 @@ for (const design of ['apple', 'material'] as const) {
     }) => {
       await house.tab('home');
       const home = (await grid(house).boundingBox())!;
-      await house.tab('car');
-      const pane = house.root().locator('#pane-car');
-      const climate = (await pane.boundingBox())!;
+      await house.tab('weather');
+      const pane = house.root().locator('#pane-weather');
+      const other = (await pane.boundingBox())!;
       const head = (await house.root().locator('header.head').boundingBox())!;
-      expect(home.width).toBeGreaterThan(climate.width);
+      expect(home.width).toBeGreaterThan(other.width);
       // the pane is as wide as a tablet's at its widest: the wrap's 1440 px less its padding, and under Material less the rail and its gap too
-      expect(climate.width).toBeCloseTo(design === 'material' ? 1304 : 1408, 0);
+      expect(other.width).toBeCloseTo(design === 'material' ? 1304 : 1408, 0);
       // the header's edges are the pane's
-      expect(head.x).toBeCloseTo(climate.x, 0);
-      expect(head.width).toBeCloseTo(climate.width, 0);
+      expect(head.x).toBeCloseTo(other.x, 0);
+      expect(head.width).toBeCloseTo(other.width, 0);
     });
 
     test('are centred in the column the panes have', async ({house}) => {
-      await house.tab('car');
+      await house.tab('weather');
       const column = (await house.root().locator('.panes').boundingBox())!;
-      const climate = (await house.root().locator('#pane-car').boundingBox())!;
-      expect(climate.x - column.x).toBeCloseTo(column.x + column.width - (climate.x + climate.width), 0);
-      expect(climate.width).toBeLessThan(column.width);
+      const other = (await house.root().locator('#pane-weather').boundingBox())!;
+      expect(other.x - column.x).toBeCloseTo(column.x + column.width - (other.x + other.width), 0);
+      expect(other.width).toBeLessThan(column.width);
     });
   });
 }

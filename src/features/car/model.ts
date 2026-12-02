@@ -125,8 +125,12 @@ export interface TireView {
   state: {text: string; ok: boolean} | null;
 }
 
+/** What a fact says, so the hero card can pick the ones it keeps as chips: the plug, the doors, the windows, the hood, the lock, the alarm or the gear. */
+export type FactId = 'plug' | 'doors' | 'windows' | 'hood' | 'lock' | 'alarm' | 'gear';
+
 /** One fact under the summary's bar, with its tone: `ok` for the good news of the moment (charging), `warn` for what needs a look (a door open, unlocked), `plain` for the rest. */
 export interface Fact {
+  id: FactId;
   text: string;
   tone: 'ok' | 'warn' | 'plain';
 }
@@ -273,7 +277,7 @@ const written = (fmt: Formatters, value: number | null): string | null => (value
 const stopAfter = (date: string): string => (date.endsWith('.') ? '' : '.');
 
 /** Where the car is: at home, away, or the zone the tracker names; nothing while the tracker reads nothing. */
-function whereOf(car: CarInputs, t: Translate): string {
+export function whereOf(car: CarInputs, t: Translate): string {
   if (car.tracker === null) return '';
   if (car.tracker === 'home') return t('car.where.home');
   return car.tracker === 'not_home' ? t('car.where.away') : car.tracker;
@@ -333,10 +337,11 @@ function summaryOf(car: CarInputs, {t, fmt}: CarModelDeps) {
 function plugFact(car: CarInputs, {t, fmt}: CarModelDeps): Fact {
   if (car.charging)
     return {
+      id: 'plug',
       text: joined(t('car.plug.charging'), car.chargingKw ? power(fmt, car.chargingKw * 1000) : ''),
       tone: 'ok',
     };
-  return {text: t(car.plugged ? 'car.plug.pluggedIn' : 'car.plug.unplugged'), tone: 'plain'};
+  return {id: 'plug', text: t(car.plugged ? 'car.plug.pluggedIn' : 'car.plug.unplugged'), tone: 'plain'};
 }
 
 function summaryBlockOf(car: CarInputs, deps: CarModelDeps): SummaryBlock {
@@ -368,32 +373,42 @@ function tireOf(label: string, {psi, state}: CarInputs['tires']['frontLeft'], {t
 /** The doors, windows, hood, lock, alarm and gear as facts, what needs a look in the warning tone; a sensor the car does not have gives none. */
 function factsOf(car: CarInputs, {t}: CarModelDeps): Fact[] {
   const {doors, windowsClosed, locked, alarm, gear} = car;
-  const chips: ({text: string; good: boolean} | null)[] = [
+  const chips: ({id: FactId; text: string; good: boolean} | null)[] = [
     doors.closed === null
       ? null
-      : {text: t(doors.closed ? 'car.chip.doorsClosed' : 'car.chip.doorOpen'), good: doors.closed},
+      : {id: 'doors', text: t(doors.closed ? 'car.chip.doorsClosed' : 'car.chip.doorOpen'), good: doors.closed},
     windowsClosed === null
       ? null
-      : {text: t(windowsClosed ? 'car.chip.windowsClosed' : 'car.chip.windowOpen'), good: windowsClosed},
+      : {
+          id: 'windows',
+          text: t(windowsClosed ? 'car.chip.windowsClosed' : 'car.chip.windowOpen'),
+          good: windowsClosed,
+        },
     doors.hoodTailgateClosed === null
       ? null
       : {
+          id: 'hood',
           text: t(doors.hoodTailgateClosed ? 'car.chip.hoodClosed' : 'car.chip.hoodOpen'),
           good: doors.hoodTailgateClosed,
         },
-    locked === null ? null : {text: t(locked ? 'car.chip.locked' : 'car.chip.unlocked'), good: locked},
+    locked === null ? null : {id: 'lock', text: t(locked ? 'car.chip.locked' : 'car.chip.unlocked'), good: locked},
     alarm === null
       ? null
       : {
+          id: 'alarm',
           text: alarm === 'DISARMED' ? t('car.chip.alarmOff') : t('car.chip.alarm', {state: alarm.toLowerCase()}),
           good: true,
         },
     gear === null
       ? null
-      : {text: gear === 'PARK' ? t('car.chip.park') : t('car.chip.gear', {gear: gear.toLowerCase()}), good: true},
+      : {
+          id: 'gear',
+          text: gear === 'PARK' ? t('car.chip.park') : t('car.chip.gear', {gear: gear.toLowerCase()}),
+          good: true,
+        },
   ];
   return chips.flatMap(chip =>
-    chip === null ? [] : [{text: chip.text, tone: chip.good ? ('plain' as const) : ('warn' as const)}],
+    chip === null ? [] : [{id: chip.id, text: chip.text, tone: chip.good ? ('plain' as const) : ('warn' as const)}],
   );
 }
 

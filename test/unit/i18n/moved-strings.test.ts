@@ -192,7 +192,26 @@ describe.each([
       'climate.chip.heating',
     ],
   ],
-  ['car', 'car.', ['src/features/car/', 'src/providers/'], []],
+  [
+    'car',
+    'car.',
+    ['src/features/car/', 'src/providers/'],
+    [],
+    [
+      // the page's bar, its tiles and the trend its sheets lead with (spec 44, Dashboards 7)
+      'car.chip.checked',
+      'car.item.charger',
+      'car.item.lock',
+      'car.item.charging',
+      'car.item.tires',
+      'car.hint.history',
+      'car.hint.details',
+      'car.trend.power',
+      'car.trend.failed',
+      'car.departure.turnOn',
+      'car.departure.turnOff',
+    ],
+  ],
   [
     'live',
     'live.',
