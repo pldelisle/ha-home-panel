@@ -1,6 +1,6 @@
 /*
  * <hp-car-pane>'s own rules (spec 44): it draws only sheets, which are the kit's `<hp-sheet>` over the page, so it has no box of its own. In the detail sheet the blocks (the trend's card, the summary, the actions, the charger's controls,
- * the tires and the value rows, Ford's messages) are one column with fourteen pixels between them, as the old detail's were on a phone; the departure row sits on a card of its own, a list row with a hairline round it (HIG, Lists and tables).
+ * the tires and the value rows, the map, Ford's messages) are one column with fourteen pixels between them, as the old detail's were on a phone; the departure row sits on a card of its own, a list row with a hairline round it (HIG, Lists and tables).
  */
 :host {
   display: contents;
@@ -27,4 +27,20 @@
   margin: 0 4px;
   font-size: calc(12.5px * var(--tx));
   color: var(--fg2);
+}
+/* where the car is parked: its heading, the place in words, and the frontend's map, tall enough to move about in */
+.location {
+  display: grid;
+  gap: 8px;
+}
+.location h3,
+.location .where {
+  margin: 0;
+}
+.location .where {
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx));
+}
+.location hp-car-map {
+  height: 260px;
 }

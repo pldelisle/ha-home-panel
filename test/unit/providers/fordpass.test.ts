@@ -111,6 +111,24 @@ describe('the charge and the plug', () => {
     expect(read([soc({batteryRange: 'far'}), sensor('elveh', 'unavailable')]).range).toBeNull();
   });
 
+  test('the position is the tracker’s latitude and longitude, with its accuracy; none without a pair of numbers on the globe', () => {
+    const at = (attributes: Record<string, unknown>) =>
+      read([entity('device_tracker.fordpass_test_tracker', 'home', attributes)]).position;
+    expect(read().position).toBeNull();
+    expect(at({latitude: 43.6503, longitude: -79.3807, gps_accuracy: 12})).toEqual({
+      latitude: 43.6503,
+      longitude: -79.3807,
+      accuracy: 12,
+    });
+    expect(at({latitude: 45.5, longitude: -73.57})).toEqual({latitude: 45.5, longitude: -73.57, accuracy: null});
+    expect(at({latitude: '45.5', longitude: -73.57})).toBeNull();
+    expect(at({latitude: 45.5})).toBeNull();
+    // no fix, and numbers off the globe
+    expect(at({latitude: 0, longitude: 0})).toBeNull();
+    expect(at({latitude: 91, longitude: 10})).toBeNull();
+    expect(at({latitude: 10, longitude: -181})).toBeNull();
+  });
+
   test('locked, at home and where: each is null until Home Assistant has a value', () => {
     expect(read()).toMatchObject({locked: null, home: null, tracker: null, lockAvailable: false});
     const car = (lock: string, tracker: string) =>

@@ -23,6 +23,22 @@ const SOC_SUFFIX = '_soc';
 /** What Ford calls the vehicle's picture entity, which the car's own name is read from. */
 const PICTURE_SUFFIX = /\s*Vehicle Picture$/i;
 
+/** A place on the map, in degrees, with the tracker's accuracy in metres. */
+export interface CarPosition {
+  latitude: number;
+  longitude: number;
+  accuracy: number | null;
+}
+
+/** The tracker's coordinates, when both are numbers on the globe; a tracker that says nothing, or 0 and 0 (no fix), gives none. */
+export function positionOf(states: HassEntities, id: string): CarPosition | null {
+  const latitude = numberAttributeOf(states, id, 'latitude');
+  const longitude = numberAttributeOf(states, id, 'longitude');
+  if (latitude === null || longitude === null) return null;
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || (latitude === 0 && longitude === 0)) return null;
+  return {latitude, longitude, accuracy: numberAttributeOf(states, id, 'gps_accuracy')};
+}
+
 /** The car's entities: its prefix, and the id of one of them. */
 export interface CarRef {
   /** `fordpass_<name>`. */
@@ -147,6 +163,8 @@ export interface CarInputs {
   home: boolean | null;
   /** The tracker's state (`home`, `not_home` or a zone's name); null when it reads nothing. */
   tracker: string | null;
+  /** Where the tracker puts the car: its `latitude` and `longitude` attributes, and how sure it is in metres (`gps_accuracy`, null when not said); null while it gives no pair of numbers in range. */
+  position: CarPosition | null;
   /** When the car last checked in, in milliseconds; null when the sensor reads no date. */
   lastRefresh: number | null;
   battery: {
@@ -393,7 +411,8 @@ export function readCar(
     state: textAttributeOf(states, tirePressure, `${key}_state`) || null,
   });
   const lock = ref.id('lock', 'doorlock');
-  const tracker = textOf(states, ref.id('device_tracker', 'tracker'));
+  const trackerId = ref.id('device_tracker', 'tracker');
+  const tracker = textOf(states, trackerId);
   const lastRefresh = textOf(states, sensor('lastrefresh'));
   const plug = textOf(states, sensor('elvehplug'));
   const chargeState = textOf(states, charging);
@@ -420,6 +439,7 @@ export function readCar(
     lockState: textOf(states, lock),
     home: tracker === null ? null : tracker === 'home',
     tracker,
+    position: positionOf(states, trackerId),
     lastRefresh: lastRefresh === null ? null : asTime(lastRefresh),
     battery: {
       remainingKwh: numberAttributeOf(states, elveh, 'batteryEnergyRemaining'),
