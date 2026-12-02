@@ -78,7 +78,7 @@ export class HpHeaderBar extends LitElement {
   };
 
   protected override render() {
-    return html`<div class="bar hp-glass">
+    return html`<div class=${this.ranged ? 'bar hp-glass ranged' : 'bar hp-glass'}>
         <span class="badge" aria-hidden="true" style=${styleMap({'--acc': this.color})}>${ico(this.icon, 26)}</span>
         <div class="who">
           <h1>${this.heading}</h1>

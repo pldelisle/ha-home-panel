@@ -141,20 +141,37 @@ test.describe('the page, on a tablet', () => {
     await expect(sheet(house).locator('hp-climate-controls')).toBeVisible();
   });
 
-  test('a room’s detail holds its controls and chart, with the gauge, and the heatmap is the history’s', async ({
+  // under Liquid Glass a room's detail is the full-screen sheet with the dial (Controls 14); Material's keeps the gauge and the stepper (below)
+  test('a room’s detail holds the dial, its quick buttons and chart, and the heatmap is the history’s', async ({
     house,
   }) => {
     await item(house, 'office').click();
+    await expect(sheet(house)).toHaveAttribute('full-screen', '');
     await expect(detail(house).locator('h3')).toHaveText('Office');
-    await expect(controls(house).locator('hp-stepper')).toBeVisible();
+    await expect(detail(house).locator('hp-dial [role="slider"]')).toHaveAttribute('aria-valuenow', '21');
+    await expect(detail(house).locator('hp-gauge')).toHaveCount(0);
+    await expect(controls(house).locator('hp-stepper')).toHaveCount(0);
     await expect(controls(house).locator('.quick button')).toHaveCount(5);
     await expect(detail(house).locator('.legend')).toContainText('Office');
     await expect(charts(house)).toHaveCount(1);
-    await expect(detail(house).locator('hp-gauge [role="img"]')).toHaveAccessibleName(
-      'Temperature 20.4 degrees, setpoint 21 degrees on a 14 to 30 degree scale',
-    );
-    await expect(detail(house).locator('.big .status')).toHaveText('Holding 21°');
     await expect(pane(house).locator('hp-heat-legend')).toHaveCount(0);
+  });
+
+  test.describe('under Material', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, design: 'material'}});
+
+    test('a room’s detail holds its controls and chart, with the gauge', async ({house}) => {
+      await item(house, 'office').click();
+      await expect(sheet(house)).not.toHaveAttribute('full-screen', '');
+      await expect(detail(house).locator('h3')).toHaveText('Office');
+      await expect(controls(house).locator('hp-stepper')).toBeVisible();
+      await expect(controls(house).locator('.quick button')).toHaveCount(5);
+      await expect(charts(house)).toHaveCount(1);
+      await expect(detail(house).locator('hp-gauge [role="img"]')).toHaveAccessibleName(
+        'Temperature 20.4 degrees, setpoint 21 degrees on a 14 to 30 degree scale',
+      );
+      await expect(detail(house).locator('.big .status')).toHaveText('Holding 21°');
+    });
   });
 
   test('the house’s Warmest and Coolest figures lead to that room’s history', async ({house}) => {
@@ -654,15 +671,17 @@ test.describe('the heat pump’s controls, on a tablet', () => {
     await expect(house.root().locator('#toast')).toHaveText('Heat pump: cool');
   });
 
-  test('its target stepper sends one call for a burst of taps, and the fan, the preset and the louvers send theirs', async ({
+  test('its dial sends one call for a burst of keys, and the fan, the preset and the louvers send theirs', async ({
     house,
   }) => {
-    const target = controls(house).locator('hp-stepper[aria-label="Target"]');
-    await expect(target.locator('.sv b')).toHaveText('22.0°');
-    for (let tap = 0; tap < 3; tap++) await target.getByRole('button', {name: 'Raise target'}).click();
-    await expect(target.locator('.sv b')).toHaveText('23.5°');
+    // under Liquid Glass the sheet is full screen and the dial sets the target (Controls 14); Material's stepper is below
+    const dial = detail(house).locator('hp-dial [role="slider"]');
+    await expect(dial).toHaveAttribute('aria-valuenow', '22');
+    await dial.focus();
+    for (let key = 0; key < 3; key++) await house.page.keyboard.press('ArrowUp');
+    await expect(dial).toHaveAttribute('aria-valuenow', '23.5');
     await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.heat_pump","temperature":23\.5\}$/);
-    await expectOneSetpoint(house, 'three taps are one call');
+    await expectOneSetpoint(house, 'three keys are one call');
     await controls(house).locator('hp-seg').nth(1).getByRole('radio', {name: 'Quiet'}).click();
     await expectCall(house, /^climate\.set_fan_mode \{"entity_id":"climate\.heat_pump","fan_mode":"quiet"\}$/);
     await controls(house).locator('hp-seg').nth(2).getByRole('radio', {name: 'Boost'}).click();
@@ -737,13 +756,6 @@ test.describe('the heat pump’s controls, on a tablet', () => {
     await expect.poll(() => thumbTone(2)).toBe('var(--tile-glow-cool)');
   });
 
-  test('the target’s figure is in the mode’s ink, and cool mode turns it blue', async ({house}) => {
-    const figure = controls(house).locator('hp-stepper[aria-label="Target"] .sv b');
-    await expect(figure).toHaveCSS('color', 'rgb(156, 61, 23)');
-    await controls(house).locator('hp-seg').first().getByRole('radio', {name: 'Cool'}).click();
-    await expect(figure).toHaveCSS('color', 'rgb(26, 90, 168)');
-  });
-
   test('a mode with no target has no stepper, and off has no fan, preset or louvers', async ({house}) => {
     const radios = controls(house).locator('hp-seg').first().getByRole('radio');
     await radios.nth(3).click();
@@ -758,6 +770,25 @@ test.describe('the heat pump’s controls, on a tablet', () => {
     await house.setState('climate.heat_pump', {state: 'unavailable'});
     await expect(controls(house)).toContainText("The heat pump is offline, so it can't be adjusted right now.");
     await expect(controls(house).locator('hp-seg, hp-stepper, select')).toHaveCount(0);
+  });
+
+  // Material keeps its sheet, its gauge and its target stepper on a tablet
+  test.describe('under Material', () => {
+    test.use({
+      houseOpts: {
+        cfg: {...FULL_CFG, entities: {...FULL_CFG.entities, heat_pump: 'climate.heat_pump'}},
+        design: 'material',
+      },
+    });
+
+    test('its target stepper sends one call for a burst of taps', async ({house}) => {
+      const target = controls(house).locator('hp-stepper[aria-label="Target"]');
+      await expect(target.locator('.sv b')).toHaveText('22.0°');
+      for (let tap = 0; tap < 3; tap++) await target.getByRole('button', {name: 'Raise target'}).click();
+      await expect(target.locator('.sv b')).toHaveText('23.5°');
+      await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.heat_pump","temperature":23\.5\}$/);
+      await expectOneSetpoint(house, 'three taps are one call');
+    });
   });
 });
 
@@ -889,36 +920,25 @@ test.describe('a room’s and the house’s controls, on a tablet', () => {
     await house.tab('climate');
   });
 
-  test('five taps on + are one climate.set_temperature, at the last value, and the value shows at once', async ({
+  // under Liquid Glass the sheet has the dial and the quick buttons; the stepper is Material's (below)
+  test('a quick button sends its setpoint and Off is the frost guard; the dial’s keys send one call', async ({
     house,
   }) => {
     await item(house, 'bedroom').click();
-    const stepper = controls(house).locator('hp-stepper[aria-label="Setpoint"]');
-    await expect(stepper.locator('.sv b')).toHaveText('21.0°');
-    for (let tap = 0; tap < 5; tap++) await stepper.getByRole('button', {name: 'Raise setpoint'}).click();
-    await expect(stepper.locator('.sv b'), 'shown before it is sent').toHaveText('23.5°');
-    await expect(controls(house).locator('.quick button[aria-pressed="true"]')).toHaveCount(0);
-    await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.bedroom","temperature":23\.5\}$/);
-    await expectOneSetpoint(house, 'five taps are one call');
-    await expect(house.root().locator('#toast')).toHaveText('Bedroom set to 23.5°');
-  });
-
-  test('a quick button sends its setpoint, Off is the frost guard, and a step up from off is 15', async ({house}) => {
-    await item(house, 'bedroom').click();
     const quick = controls(house).locator('.quick button');
+    const dial = detail(house).locator('hp-dial [role="slider"]');
     await expect(quick.filter({hasText: '21°'})).toHaveAttribute('aria-pressed', 'true');
     await quick.filter({hasText: 'Off'}).click();
     await expect(quick.filter({hasText: 'Off'})).toHaveAttribute('aria-pressed', 'true');
-    const stepper = controls(house).locator('hp-stepper[aria-label="Setpoint"]');
-    await expect(stepper.locator('.sv b')).toHaveText('Off');
-    await expect(stepper.getByRole('button', {name: 'Lower setpoint'})).toBeDisabled();
     await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.bedroom","temperature":5\}$/);
     await expect(house.root().locator('#toast')).toHaveText('Bedroom off');
-    await stepper.getByRole('button', {name: 'Raise setpoint'}).click();
-    await expect(stepper.locator('.sv b')).toHaveText('15.0°');
-    await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.bedroom","temperature":15\}$/);
     await quick.filter({hasText: '22°'}).click();
     await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.bedroom","temperature":22\}$/);
+    await expect(dial).toHaveAttribute('aria-valuenow', '22');
+    await dial.focus();
+    for (let key = 0; key < 3; key++) await house.page.keyboard.press('ArrowUp');
+    await expect(dial).toHaveAttribute('aria-valuenow', '23.5');
+    await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.bedroom","temperature":23\.5\}$/);
   });
 
   test('a thermostat that is unavailable says so and has no control', async ({house}) => {
@@ -1022,6 +1042,43 @@ test.describe('a room’s and the house’s controls, on a tablet', () => {
     await expect(allControls(house).locator('hp-dialog[data-ask="alloff"] dialog')).toBeVisible();
     const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
     expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+
+  // Material keeps its sheet, its gauge and its setpoint stepper on a tablet
+  test.describe('under Material', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, design: 'material'}});
+
+    test('five taps on + are one climate.set_temperature, at the last value, and the value shows at once', async ({
+      house,
+    }) => {
+      await item(house, 'bedroom').click();
+      const stepper = controls(house).locator('hp-stepper[aria-label="Setpoint"]');
+      await expect(stepper.locator('.sv b')).toHaveText('21.0°');
+      for (let tap = 0; tap < 5; tap++) await stepper.getByRole('button', {name: 'Raise setpoint'}).click();
+      await expect(stepper.locator('.sv b'), 'shown before it is sent').toHaveText('23.5°');
+      await expect(controls(house).locator('.quick button[aria-pressed="true"]')).toHaveCount(0);
+      await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.bedroom","temperature":23\.5\}$/);
+      await expectOneSetpoint(house, 'five taps are one call');
+      await expect(house.root().locator('#toast')).toHaveText('Bedroom set to 23.5°');
+    });
+
+    test('a quick button sends its setpoint, Off is the frost guard, and a step up from off is 15', async ({house}) => {
+      await item(house, 'bedroom').click();
+      const quick = controls(house).locator('.quick button');
+      await expect(quick.filter({hasText: '21°'})).toHaveAttribute('aria-pressed', 'true');
+      await quick.filter({hasText: 'Off'}).click();
+      await expect(quick.filter({hasText: 'Off'})).toHaveAttribute('aria-pressed', 'true');
+      const stepper = controls(house).locator('hp-stepper[aria-label="Setpoint"]');
+      await expect(stepper.locator('.sv b')).toHaveText('Off');
+      await expect(stepper.getByRole('button', {name: 'Lower setpoint'})).toBeDisabled();
+      await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.bedroom","temperature":5\}$/);
+      await expect(house.root().locator('#toast')).toHaveText('Bedroom off');
+      await stepper.getByRole('button', {name: 'Raise setpoint'}).click();
+      await expect(stepper.locator('.sv b')).toHaveText('15.0°');
+      await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.bedroom","temperature":15\}$/);
+      await quick.filter({hasText: '22°'}).click();
+      await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.bedroom","temperature":22\}$/);
+    });
   });
 });
 

@@ -152,13 +152,14 @@ export interface Dashboard {
   /** The bar's properties, asked on every change of the house the page reads. */
   header(env: FeatureEnv): HeaderBarView;
   /**
-   * The items the page shows with nothing saved, in order, for a class: the keys of this feature's `items` (or of the shell's), with the sizes that leave no hole in the grid. The house is asked
-   * for the keys that are its own (one thermostat tile for each room); an item the house does not have is left out by the kind's `known`, so a default may list it. Phone, tablet and wide take the same order.
+   * The items the page shows with nothing saved, in order, for a class: the keys of this feature's `items` (or of the shell's), with the sizes that leave no hole in the grid. An item the house
+   * does not have is left out by the kind's `known`, so a default may list it. Phone, tablet and wide take the same order. A subject whose items are the house's own things (the Climate page: one thermostat tile for each room) reads
+   * the house through `env`; one whose items are fixed cards ignores it.
    */
   defaultLayout(cls: LayoutClass, env: FeatureEnv): LayoutItem[];
   /**
-   * The subject's sheets, drawn after the grid whichever tab is on screen (a tile's or a card's tap asks the sheet host for one, `overSheets` names them): the pane element of a subject that is a dashboard is not drawn, so
-   * the sheets it used to hold are drawn from here, by an element of the feature's own that holds only them. The grid's items ask for a sheet with `SheetRequestEvent`, as every tile does (ADR 0021). Absent means the subject has none.
+   * The element sheets this subject's items open over the screen (Climate's detail and history sheets), drawn after the grid whether this is the pane on screen or another is
+   * (`overSheets`): a sheet exists only while the sheet host has it open. Absent means none.
    */
   sheets?(env: FeatureEnv): TemplateResult;
 }
@@ -206,7 +207,7 @@ export interface FeatureDescriptor {
   room?: RoomPart;
   /** The kinds of item this subject contributes to the pages that can be arranged; absent means none. */
   items?: readonly ItemKind[];
-  /** The pane as a dashboard (spec 44): when present the shell draws the bar and the page grid, and `pane` is not drawn (the subject's sheets are `dashboard.sheets`); absent means the pane is drawn as it is, until its ticket. */
+  /** The pane as a dashboard (spec 44): when present the shell draws the bar and the page grid, and `pane` is not drawn; absent means the pane is drawn as it is, until its ticket. */
   dashboard?: Dashboard;
   /** The pane arranged under its own header (spec 40, C12); absent means the pane is not arranged here. */
   arranged?: Arranged;

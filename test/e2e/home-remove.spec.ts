@@ -290,7 +290,7 @@ test.describe('Reset this page', () => {
     await badge(house, 'card:people').click();
     await expect.poll(() => saved(house).writes).toBe(1);
     await reset(house).click();
-    const dialog = house.root().locator('hp-dialog dialog');
+    const dialog = house.root().locator('hp-dialog dialog[open]');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('heading')).toHaveText("Reset Home to the panel's layout?");
     await expect(dialog.getByRole('button', {name: 'Reset'})).toBeVisible();
@@ -306,8 +306,8 @@ test.describe('Reset this page', () => {
   test('Cancel also changes nothing', async ({house}) => {
     await enter(house);
     await reset(house).click();
-    await house.root().locator('hp-dialog dialog').getByRole('button', {name: 'Cancel'}).click();
-    await expect(house.root().locator('hp-dialog dialog')).toBeHidden();
+    await house.root().locator('hp-dialog dialog[open]').getByRole('button', {name: 'Cancel'}).click();
+    await expect(house.root().locator('hp-dialog dialog[open]')).toBeHidden();
     await expect(reset(house)).toBeFocused();
     expect(saved(house).writes).toBe(0);
   });
@@ -323,7 +323,7 @@ test.describe('Reset this page', () => {
     await moveEarlier(house, (await keys(house))[1]);
     await expect.poll(() => saved(house).writes).toBe(2);
     await reset(house).click();
-    await house.root().locator('hp-dialog dialog').getByRole('button', {name: 'Reset'}).click();
+    await house.root().locator('hp-dialog dialog[open]').getByRole('button', {name: 'Reset'}).click();
     await expect.poll(() => saved(house).writes).toBe(3);
     await expect.poll(() => items(house)).toEqual(composed);
     const last = house.ws.filter(m => m.type === 'frontend/set_system_data').at(-1) as {
@@ -341,7 +341,7 @@ test.describe('Reset this page', () => {
     await expect.poll(() => saved(house).writes).toBe(1);
     const arranged = await keys(house);
     await reset(house).click();
-    await house.root().locator('hp-dialog dialog').getByRole('button', {name: 'Reset'}).click();
+    await house.root().locator('hp-dialog dialog[open]').getByRole('button', {name: 'Reset'}).click();
     await expect.poll(() => keys(house)).toContain('card:people');
     await undo(house).click();
     await expect.poll(() => keys(house)).toEqual(arranged);
@@ -351,7 +351,7 @@ test.describe('Reset this page', () => {
   test('on a page with nothing saved it changes nothing and writes nothing', async ({house}) => {
     await enter(house);
     await reset(house).click();
-    await house.root().locator('hp-dialog dialog').getByRole('button', {name: 'Reset'}).click();
+    await house.root().locator('hp-dialog dialog[open]').getByRole('button', {name: 'Reset'}).click();
     // nothing was written, so nothing is said: the live region still has what it said last
     await house.clock.runFor(200);
     await expect(live(house)).toHaveText('Edit mode');
@@ -383,7 +383,7 @@ test.describe('another class and a newer panel’s keys', () => {
     await badge(house, 'card:people').click();
     await expect.poll(() => saved(house).writes).toBe(1);
     await reset(house).click();
-    await house.root().locator('hp-dialog dialog').getByRole('button', {name: 'Reset'}).click();
+    await house.root().locator('hp-dialog dialog[open]').getByRole('button', {name: 'Reset'}).click();
     await expect.poll(() => saved(house).writes).toBe(2);
     const last = house.ws.filter(m => m.type === 'frontend/set_system_data').at(-1) as {
       value: {future: unknown; layouts: {home: Record<string, unknown>; lights: unknown}};
@@ -406,7 +406,7 @@ test.describe('in French', () => {
     await expect(toast(house)).toContainText('Retiré');
     await expect(toast(house).getByRole('button', {name: 'Défaire'})).toBeVisible();
     await frBar.getByRole('button', {name: 'Réinitialiser cette page'}).click();
-    const dialog = house.root().locator('hp-dialog dialog');
+    const dialog = house.root().locator('hp-dialog dialog[open]');
     await expect(dialog.getByRole('heading')).toHaveText('Réinitialiser Maison à la disposition du panneau ?');
     await dialog.getByRole('button', {name: 'Réinitialiser'}).click();
     await expect(live(house)).toHaveText('Page réinitialisée');
@@ -416,7 +416,7 @@ test.describe('in French', () => {
 test('axe finds nothing serious in edit mode with the badges and the open question', async ({house}) => {
   await enter(house);
   await reset(house).click();
-  await expect(house.root().locator('hp-dialog dialog')).toBeVisible();
+  await expect(house.root().locator('hp-dialog dialog[open]')).toBeVisible();
   const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
   expect(
     violations

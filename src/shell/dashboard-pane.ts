@@ -2,7 +2,7 @@
 // Pattern: a humble composition (Meszaros, xUnit Test Patterns) and a `RegistryPane` (registry-pane.ts, an `ArrangedPane`, arranged-pane.ts): the descriptor's `dashboard` says the bar (`header(env)`) and the default items (`defaultLayout(cls)`), the registry (`items.ts`)
 // says what each key is, and the page is `resolveLayout` over them, exactly as Home's is; edit mode and its saves (under the feature's own key, `layouts.<feature key>`, ADR 0046) are the base's and are Home's unchanged.
 // The pane holds the range its bar's range tabs choose (a pane whose bar has none, none) and gives it to its items and sheets as a context (`dashboardRangeContext`), so an item draws the range the bar says and a sheet's own tabs choose it too.
-// A subject's sheets (`dashboard.sheets`) are drawn after the grid, and are all that is drawn while the pane is only behind one (`behind`: a tile of another page asked for it).
+// A subject's element sheets (`dashboard.sheets`) are drawn after the grid, on the pane on screen or not: a sheet a tile opens stays over whichever tab is shown (behind another tab's sheet the pane's bar and grid are not shown: tabs.css).
 // The bar is drawn above the grid and is no item: an admin cannot move it or remove it. The shell slots its own header row's parts into the bar (the weather chip and the live pill with its chips, the clock and Settings at its end, the popups at its foot: `end`), only on the pane that is on
 // screen, so one header is in the page and one `h1` (the bar's name, ADR 0047); a pane that is not shown draws its bar with nothing at the end. Light DOM (ADR 0032), as Home's pane: the items are the grid's children, styled by home-pane.css.
 // Must not: know a subject (the descriptor does), read an entity but through the descriptor's `header` and the items' own elements, word anything, or hold the shell's header state (the shell passes the end slotted).
@@ -28,14 +28,11 @@ export class DashboardPane extends RegistryPane {
   static override properties = {
     feature: {attribute: false},
     end: {attribute: false},
-    behind: {type: Boolean},
   };
   /** The subject this pane draws: its descriptor has a `dashboard`. */
   declare feature: FeatureDescriptor | undefined;
   /** What the shell puts at the bar's end (its header row's parts, slotted `end`): nothing on a pane that is not on screen. */
   declare end: TemplateResult | typeof nothing;
-  /** Another page is on screen and a sheet of this subject is open over it: the pane draws only its sheets. */
-  declare behind: boolean;
 
   // the range the bar's tabs chose, a day until they do; kept for the panel's life, as the tabs' choice was in the panes it replaces
   private range: Range = 'day';
@@ -48,7 +45,6 @@ export class DashboardPane extends RegistryPane {
     super();
     this.feature = undefined;
     this.end = nothing;
-    this.behind = false;
     this.addEventListener('system-data', this.onSheetData);
   }
 
@@ -94,8 +90,6 @@ export class DashboardPane extends RegistryPane {
     const {env, feature} = this;
     if (!env || !feature?.dashboard) return nothing;
     const sheets = feature.dashboard.sheets?.(env) ?? nothing;
-    // behind another page's sheet the pane is in the page without a box of its own: only the sheet shows
-    if (this.behind) return sheets;
     const bar = feature.dashboard.header(env);
     return html`<hp-header-bar
         .icon=${bar.icon}

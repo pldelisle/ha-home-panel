@@ -71,6 +71,7 @@ export class ClimateItemElement extends LitElement {
   static override styles = [common, glass, unsafeCSS(forShadow(itemOwn))];
 
   private readonly storeController = new StoreController(this, {ids: store => climateIds(store)});
+  // reflects the design, the theme and the glass onto the host, which climate-item.element.css reads (`:host([design='material'])`, `:host([glass])`)
   private readonly appearance = new AppearanceConsumer(this);
   private cache: StatisticsCache | undefined;
   // the bar's range, a day when the pane has none
@@ -108,11 +109,6 @@ export class ClimateItemElement extends LitElement {
   /** The range the part shows: a day for the house's card, the bar's for the history and the heating figure. */
   private get shownRange(): Range {
     return this.which === 'house' ? 'day' : (this.range.value?.value ?? 'day');
-  }
-
-  private get glassOn(): boolean {
-    const design = this.appearance.value?.design;
-    return design !== undefined && design !== 'material';
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {

@@ -18,9 +18,8 @@
 }
 .bar {
   display: grid;
-  /* the name keeps a width of its own before the chips, the range and the end take what they ask: they wrap or go under it, and the heading is never left an ellipsis */
-  grid-template-columns: auto minmax(8rem, 1fr) auto auto auto;
-  grid-template-areas: 'badge who chips range end';
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'badge who chips end';
   align-items: center;
   column-gap: 14px;
   row-gap: 10px;
@@ -99,10 +98,22 @@ h1 {
 .range[hidden] {
   display: none;
 }
+/* a bar with a range choice (`ranged`) has a column for it; one without keeps the bar it had, with no empty column or row and its gap */
+.bar.ranged {
+  /* the name keeps a width of its own before the chips, the range and the end take what they ask: they wrap or go under it, and the heading is never left an ellipsis */
+  grid-template-columns: auto minmax(8rem, 1fr) auto auto auto;
+  grid-template-areas: 'badge who chips range end';
+}
 
 /* ---- container queries: the chips wrap under the name, then the sub-line goes ---- */
 @container (width < 560px) {
   .bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'badge who end'
+      'chips chips chips';
+  }
+  .bar.ranged {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
       'badge who end'
