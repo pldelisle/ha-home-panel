@@ -2013,6 +2013,295 @@ export const en = {
   'devices.battery.ok': 'Normal',
   'devices.battery.percent': '{n}%',
   'devices.battery.unavailable': 'Unavailable',
+  // House settings (spec 42, Install 7): the label and help of every option of the config, by its place in it (src/core/config-fields.ts)
+  'houseSettings.section.people': 'People',
+  'houseSettings.section.house': 'The house',
+  'houseSettings.section.rooms': 'Rooms',
+  'houseSettings.section.entities': 'Sensors and devices',
+  'houseSettings.section.scenes': 'Scenes and modes',
+  'houseSettings.section.lights': 'Lights',
+  'houseSettings.section.devices': 'Devices',
+  'houseSettings.section.stack': 'The smart stack',
+  'houseSettings.section.names': 'Names',
+  'houseSettings.section.ask': 'Ask',
+  'houseSettings.section.climate_station': 'Climate station',
+  'houseSettings.section.pins': 'Pinned sensors',
+  'houseSettings.group.weather': 'Weather',
+  'houseSettings.group.sun': 'Sun',
+  'houseSettings.group.energy': 'Energy',
+  'houseSettings.group.waterHeater': 'Water heater',
+  'houseSettings.group.charger': 'Car charger',
+  'houseSettings.group.hilo': 'Hilo',
+  'houseSettings.group.hydroQuebec': 'Hydro-Québec',
+  'houseSettings.group.heatPump': 'Heat pump',
+  'houseSettings.group.house': 'The house',
+  'houseSettings.group.monitoring': 'Monitoring',
+  'houseSettings.wallpaper.option.house': 'House',
+  'houseSettings.wallpaper.option.none': 'None',
+  'houseSettings.people.label': 'People',
+  'houseSettings.people.help': "The first names shown in who's home. Left out, every person entity is shown.",
+  'houseSettings.people.item.label': 'Name',
+  'houseSettings.people.item.help': "One person's first name.",
+  'houseSettings.house_image.day.label': 'House picture, day',
+  'houseSettings.house_image.day.help':
+    'The picture of the house on the weather card, an address or a file under /local. Left out, there is no picture.',
+  'houseSettings.house_image.night.label': 'House picture, night',
+  'houseSettings.house_image.night.help': 'The picture of the house at night. Left out, the day picture is used.',
+  'houseSettings.wallpaper.label': 'Wallpaper',
+  'houseSettings.wallpaper.help':
+    'House puts the house picture behind every pane; None keeps it on the weather card only. The default is House.',
+  'houseSettings.car.name.label': 'Car name',
+  'houseSettings.car.name.help': 'What the car is called. Left out, the vehicle name from FordPass is used.',
+  'houseSettings.car.color.label': 'Car colour',
+  'houseSettings.car.color.help':
+    'The body colour of the drawing shown when FordPass has no photo. Left out, the drawing is blue.',
+  'houseSettings.car.battery_kwh.label': 'Battery size',
+  'houseSettings.car.battery_kwh.help':
+    'The usable battery size, for the time to full on the charging pill when FordPass gives none. Left out, no time is guessed.',
+  'houseSettings.rooms.label': 'Rooms',
+  'houseSettings.rooms.help':
+    'The rooms on the Climate tab, in this order. Left out, every thermostat except the heat pump is a room.',
+  'houseSettings.rooms.item.climate.label': 'Thermostat',
+  'houseSettings.rooms.item.climate.help': 'The thermostat that makes this a room; every room needs one.',
+  'houseSettings.rooms.item.name.label': 'Name',
+  'houseSettings.rooms.item.name.help': "What the room is called. Left out, the thermostat's own name is used.",
+  'houseSettings.rooms.item.icon.label': 'Icon',
+  'houseSettings.rooms.item.icon.help': "The room's icon. Left out, one is chosen from the room's name.",
+  'houseSettings.rooms.item.key.label': 'Key',
+  'houseSettings.rooms.item.key.help':
+    "A short word that stands for the room. Left out, it comes from the thermostat's name.",
+  'houseSettings.rooms.item.image.label': 'Picture',
+  'houseSettings.rooms.item.image.help':
+    "A picture for the room's card, about 600 pixels wide. Left out, the picture of the room's area in Home Assistant is used.",
+  'houseSettings.rooms.item.temperature.label': 'Temperature sensor',
+  'houseSettings.rooms.item.temperature.help':
+    "The sensor that holds the room's temperature. Left out, the thermostat's name followed by _temperature.",
+  'houseSettings.rooms.item.target.label': 'Setpoint sensor',
+  'houseSettings.rooms.item.target.help':
+    "The sensor that holds the room's setpoint. Left out, the thermostat's name followed by _target_temperature.",
+  'houseSettings.rooms.item.power.label': 'Heating power sensor',
+  'houseSettings.rooms.item.power.help':
+    "The sensor that holds the room's heating power. Left out, the thermostat's name followed by _power.",
+  'houseSettings.scenes.label': 'Scenes',
+  'houseSettings.scenes.help': 'The scene tiles in this order; the others follow alphabetically.',
+  'houseSettings.modes.label': 'Modes',
+  'houseSettings.modes.help':
+    'Input booleans shown as on and off routine tiles beside the scenes. Left out, there is none.',
+  'houseSettings.adaptive_lighting_areas.label': 'Adaptive Lighting',
+  'houseSettings.adaptive_lighting_areas.help':
+    'For an area whose lights the panel cannot match by name, the Adaptive Lighting switch that goes with it. Left out, every area is matched by name.',
+  'houseSettings.split_light_areas.label': 'Split areas',
+  'houseSettings.split_light_areas.help':
+    'Areas whose light groups, and lights outside a group, each get their own card instead of one card for the area. Left out, each area has one card.',
+  'houseSettings.split_light_areas.item.label': 'Area',
+  'houseSettings.split_light_areas.item.help': 'The id of a Home Assistant area.',
+  'houseSettings.light_links.label': 'Linked lights',
+  'houseSettings.light_links.help':
+    'Pairs of light cards that move together: one switch or slider reaches both. Left out, each card moves alone.',
+  'houseSettings.light_links.item.lights.label': 'Cards',
+  'houseSettings.light_links.item.lights.help':
+    'The two cards of the pair, each an area id or a light entity; a link needs both.',
+  'houseSettings.light_links.item.lights.item.label': 'Card',
+  'houseSettings.light_links.item.lights.item.help': 'An area id or a light entity.',
+  'houseSettings.light_links.item.switch.label': 'Link switch',
+  'houseSettings.light_links.item.switch.help':
+    'An input boolean that links and unlinks the pair from the panel. Left out, the pair stays linked.',
+  'houseSettings.devices.hide.label': 'Hide',
+  'houseSettings.devices.hide.help':
+    'Entity ids or globs, such as fan.*, left out of every room, Home, Security and the Devices tab. Left out, nothing is hidden.',
+  'houseSettings.devices.hide.item.label': 'Entity or glob',
+  'houseSettings.devices.hide.item.help': 'An entity id, or a glob with * that stands for several.',
+  'houseSettings.devices.show.label': 'Show',
+  'houseSettings.devices.show.help':
+    'Entities the default rule leaves out, such as a helper with no area; they win over Hide. Left out, none is added.',
+  'houseSettings.devices.battery_low.label': 'Low battery',
+  'houseSettings.devices.battery_low.help': 'A battery at or under this percent counts as low. The default is 20.',
+  'houseSettings.names.label': 'Names',
+  'houseSettings.names.help':
+    'A name per language for a Home Assistant name, an entity id, an area id or a device id; it beats the built-in room words. Left out, the names Home Assistant gives are used.',
+  'houseSettings.climate_station.label': 'Climate station',
+  'houseSettings.climate_station.help':
+    "The Environment Canada climate station whose past fills the Weather charts before the recorder's first row: its climate identifier, or none to turn that off. Left out, the nearest active hourly station within 40 km is used.",
+  'houseSettings.pins.label': 'Pinned sensors',
+  'houseSettings.pins.help': 'Sensors pinned as figure tiles on Home or in a room. Left out, none is pinned.',
+  'houseSettings.pins.item.entity.label': 'Sensor',
+  'houseSettings.pins.item.entity.help': 'The sensor to pin; every pin needs one.',
+  'houseSettings.pins.item.room.label': 'Room',
+  'houseSettings.pins.item.room.help': 'The area id of the room the tile shows in. Left out, it shows on Home.',
+  'houseSettings.pins.item.name.label': 'Name',
+  'houseSettings.pins.item.name.help': "The tile's name. Left out, the sensor's own name is used.",
+  'houseSettings.pins.item.icon.label': 'Icon',
+  'houseSettings.pins.item.icon.help':
+    "One of the panel's icons, such as therm, hum, drop or bolt. Left out, the sensor's class picks one.",
+  'houseSettings.ask.entity.label': 'AI Task entity',
+  'houseSettings.ask.entity.help':
+    'The AI Task entity that plans the questions of the Ask sheet. Without this block there is no Ask button.',
+  'houseSettings.ask.exclude.label': 'Kept out',
+  'houseSettings.ask.exclude.help': 'Entities kept out of what the model is told. Left out, none is.',
+  'houseSettings.ask.cheat_sheet.label': 'Cheat sheet',
+  'houseSettings.ask.cheat_sheet.help':
+    "The address of your own page of what to ask, opened by an icon in the sheet's header. It starts with https://. Left out, there is no icon.",
+  'houseSettings.idle_stack.enabled.label': 'Smart stack',
+  'houseSettings.idle_stack.enabled.help': 'Turn off to keep the idle clock alone. The default is on.',
+  'houseSettings.idle_stack.sunrise_lights_off.label': 'Lights off at sunrise',
+  'houseSettings.idle_stack.sunrise_lights_off.help':
+    'Turn on if this house turns every light off at sunrise, so the sunrise card says so. The default is off.',
+  'houseSettings.idle_stack.reminders.label': 'Reminders',
+  'houseSettings.idle_stack.reminders.help':
+    'A card beside the clock for a number of minutes before each time. Left out, there is none.',
+  'houseSettings.idle_stack.reminders.item.at.label': 'Time',
+  'houseSettings.idle_stack.reminders.item.at.help': 'When the reminder is due, like 20:00; every reminder needs one.',
+  'houseSettings.idle_stack.reminders.item.title.label': 'Title',
+  'houseSettings.idle_stack.reminders.item.title.help': 'The title of the card. The default is Reminder.',
+  'houseSettings.idle_stack.reminders.item.text.label': 'Text',
+  'houseSettings.idle_stack.reminders.item.text.help': 'A line under the title. Left out, there is none.',
+  'houseSettings.idle_stack.reminders.item.lead.label': 'Minutes before',
+  'houseSettings.idle_stack.reminders.item.lead.help': 'How long before the time the card shows. The default is 30.',
+  'houseSettings.entities.weather.label': 'Weather',
+  'houseSettings.entities.weather.help': 'The weather entity. Left out, the first weather entity is used.',
+  'houseSettings.entities.condition.label': 'Condition',
+  'houseSettings.entities.condition.help':
+    "The current condition. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.outdoor_temperature.label': 'Outdoor temperature',
+  'houseSettings.entities.outdoor_temperature.help':
+    "The temperature outside. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.high.label': 'High',
+  'houseSettings.entities.high.help': "Today's high. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.low.label': 'Low',
+  'houseSettings.entities.low.help': "Tonight's low. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.normal_high.label': 'Normal high',
+  'houseSettings.entities.normal_high.help':
+    "The normal high for the date. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.normal_low.label': 'Normal low',
+  'houseSettings.entities.normal_low.help':
+    "The normal low for the date. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.wind.label': 'Wind speed',
+  'houseSettings.entities.wind.help': "The wind speed. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.wind_direction.label': 'Wind direction',
+  'houseSettings.entities.wind_direction.help':
+    "The compass direction of the wind. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.humidity.label': 'Humidity',
+  'houseSettings.entities.humidity.help': "The humidity outside. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.uv.label': 'UV index',
+  'houseSettings.entities.uv.help': "The UV index. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.aqhi.label': 'Air quality',
+  'houseSettings.entities.aqhi.help':
+    "The Air Quality Health Index. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.warnings.label': 'Warnings',
+  'houseSettings.entities.warnings.help':
+    "The sensor that holds the weather warnings. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.dew.label': 'Dew point',
+  'houseSettings.entities.dew.help': "The dew point. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.pres.label': 'Pressure',
+  'houseSettings.entities.pres.help': "The barometric pressure. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.tend.label': 'Pressure tendency',
+  'houseSettings.entities.tend.help':
+    "Whether the pressure is rising, falling or steady. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.gust.label': 'Wind gust',
+  'houseSettings.entities.gust.help':
+    "The strongest gust of wind. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.chill.label': 'Wind chill',
+  'houseSettings.entities.chill.help': "The wind chill. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.humidex.label': 'Humidex',
+  'houseSettings.entities.humidex.help': "The humidex. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.vis.label': 'Visibility',
+  'houseSettings.entities.vis.help': "How far one can see. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.pop.label': 'Chance of precipitation',
+  'houseSettings.entities.pop.help':
+    "The chance of precipitation. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.summary.label': 'Summary',
+  'houseSettings.entities.summary.help':
+    "The forecast's summary sentence. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.obs.label': 'Observation time',
+  'houseSettings.entities.obs.help':
+    "When the weather was last observed. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.bearing.label': 'Wind bearing',
+  'houseSettings.entities.bearing.help':
+    "The wind direction in degrees. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.watches.label': 'Watches',
+  'houseSettings.entities.watches.help':
+    "The sensor that holds the weather watches. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.advisories.label': 'Advisories',
+  'houseSettings.entities.advisories.help':
+    "The sensor that holds the weather advisories. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.statements.label': 'Statements',
+  'houseSettings.entities.statements.help':
+    "The sensor that holds the weather statements. Left out, it is found from the weather entity's name.",
+  'houseSettings.entities.sun.label': 'Sun',
+  'houseSettings.entities.sun.help': 'The sun entity. The default is sun.sun.',
+  'houseSettings.entities.sun_setting.label': 'Next sunset',
+  'houseSettings.entities.sun_setting.help': 'The sensor with the next sunset. The default is sensor.sun_next_setting.',
+  'houseSettings.entities.sun_rising.label': 'Next sunrise',
+  'houseSettings.entities.sun_rising.help': 'The sensor with the next sunrise. The default is sensor.sun_next_rising.',
+  'houseSettings.entities.sun_dawn.label': 'Next dawn',
+  'houseSettings.entities.sun_dawn.help': 'The sensor with the next dawn. The default is sensor.sun_next_dawn.',
+  'houseSettings.entities.grid_power.label': 'Grid power',
+  'houseSettings.entities.grid_power.help': 'The whole-house power meter. Left out, what needs it stays hidden.',
+  'houseSettings.entities.grid_power_live.label': 'Live grid power',
+  'houseSettings.entities.grid_power_live.help':
+    'The grid for the live flow, when the meter reports one-minute samples and the thermostats an average. Left out, the grid power is used.',
+  'houseSettings.entities.energy_total.label': 'Energy total',
+  'houseSettings.entities.energy_total.help': 'The whole-house energy total. The default is sensor.hilo_energy_total.',
+  'houseSettings.entities.water_heater_power.label': 'Water heater power',
+  'houseSettings.entities.water_heater_power.help': "The water heater's power. Left out, what needs it stays hidden.",
+  'houseSettings.entities.water_heater_temperature.label': 'Water heater temperature',
+  'houseSettings.entities.water_heater_temperature.help':
+    "The water heater's temperature. Left out, what needs it stays hidden.",
+  'houseSettings.entities.water_heater_energy.label': 'Water heater energy',
+  'houseSettings.entities.water_heater_energy.help': "The water heater's energy. Left out, what needs it stays hidden.",
+  'houseSettings.entities.ev_charger_power.label': 'Charger power',
+  'houseSettings.entities.ev_charger_power.help': "The car charger's power. Left out, what needs it stays hidden.",
+  'houseSettings.entities.ev_charger_status.label': 'Charger status',
+  'houseSettings.entities.ev_charger_status.help': "The car charger's status. Left out, what needs it stays hidden.",
+  'houseSettings.entities.ev_charger_current.label': 'Charger current',
+  'houseSettings.entities.ev_charger_current.help':
+    "The number that sets the car charger's maximum current. Left out, what needs it stays hidden.",
+  'houseSettings.entities.ev_charger_pause.label': 'Charger pause',
+  'houseSettings.entities.ev_charger_pause.help':
+    'The switch that pauses and resumes the car charger. Left out, what needs it stays hidden.',
+  'houseSettings.entities.ev_charger_lock.label': 'Charger lock',
+  'houseSettings.entities.ev_charger_lock.help': 'The lock of the car charger. Left out, what needs it stays hidden.',
+  'houseSettings.entities.ev_charger_price.label': 'Charger price',
+  'houseSettings.entities.ev_charger_price.help':
+    'The price of the energy at the car charger. Left out, what needs it stays hidden.',
+  'houseSettings.entities.hilo_rate.label': 'Rate',
+  'houseSettings.entities.hilo_rate.help': 'The current rate. The default is sensor.hilo_gateway_hilo_rate_current.',
+  'houseSettings.entities.hilo_rate_low.label': 'Low rate',
+  'houseSettings.entities.hilo_rate_low.help': 'The low rate. The default is sensor.hilo_gateway_hilo_rate_low.',
+  'houseSettings.entities.hilo_rate_medium.label': 'Medium rate',
+  'houseSettings.entities.hilo_rate_medium.help':
+    'The medium rate. The default is sensor.hilo_gateway_hilo_rate_medium.',
+  'houseSettings.entities.hilo_rate_reward.label': 'Reward rate',
+  'houseSettings.entities.hilo_rate_reward.help':
+    'The reward rate. The default is sensor.hilo_gateway_hilo_rate_reward_rate.',
+  'houseSettings.entities.hilo_challenge.label': 'Challenge',
+  'houseSettings.entities.hilo_challenge.help': 'The current challenge. The default is sensor.hilo_gateway_defi_hilo.',
+  'houseSettings.entities.hilo_rewards.label': 'Rewards',
+  'houseSettings.entities.hilo_rewards.help':
+    'The rewards earned. The default is sensor.hilo_gateway_recompenses_hilo.',
+  'houseSettings.entities.hilo_gateway.label': 'Gateway',
+  'houseSettings.entities.hilo_gateway.help':
+    'The gateway sensor. Left out, sensor.hilo_gateway, or its _2 copy, is found.',
+  'houseSettings.entities.hydro_quebec_balance.label': 'Balance',
+  'houseSettings.entities.hydro_quebec_balance.help': "The account's balance. Left out, what needs it stays hidden.",
+  'houseSettings.entities.hydro_quebec_peak.label': 'Critical peak',
+  'houseSettings.entities.hydro_quebec_peak.help':
+    'On while a critical peak is in progress. Left out, what needs it stays hidden.',
+  'houseSettings.entities.hydro_quebec_upcoming_peak.label': 'Upcoming critical peak',
+  'houseSettings.entities.hydro_quebec_upcoming_peak.help':
+    'On while a critical peak is coming. Left out, what needs it stays hidden.',
+  'houseSettings.entities.heat_pump.label': 'Heat pump',
+  'houseSettings.entities.heat_pump.help':
+    'A heat pump or air conditioner shown beside the rooms. Left out, what needs it stays hidden.',
+  'houseSettings.entities.away_mode.label': 'Away mode',
+  'houseSettings.entities.away_mode.help':
+    'An input boolean that is on while the house is in Away mode; the idle clock shows a card for it. Left out, what needs it stays hidden.',
+  'houseSettings.entities.infra_alerts.label': 'Infrastructure alerts',
+  'houseSettings.entities.infra_alerts.help':
+    'The sensor of the alerts Prometheus fires, shown in the status checks. The default is sensor.infra_alerts.',
+  'houseSettings.entities.security_digest.label': 'Security digest',
+  'houseSettings.entities.security_digest.help':
+    'The sensor of the nightly security digest, whose state is ok, watch or act. The default is sensor.security_digest.',
 } as const;
 
 /** Every message key; a key exists when it is written in `en`. */
