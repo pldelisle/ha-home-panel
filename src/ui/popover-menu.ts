@@ -1,6 +1,6 @@
 // The kit's popover menu behaviour: where a native popover menu hangs under its button, what closes it, and the keys of its entries. Used by `<hp-seg>`'s overflow menu and `<hp-item-controls>`'s item menu.
 // Pattern: Lit reactive controller (Lit docs, Reactive Controllers) holding no state of its own but the menus it has open; its three handlers are bound by the owner on each menu (`@beforetoggle`,
-// `@toggle`, `@keydown`) and read the menu from the event, so one controller serves a menu or one per item. Keys after the WAI-ARIA Authoring Practices' menu button: the arrows, Home and End move
+// `@toggle`, `@keydown`) and read the menu from the event, so one controller serves a menu or one per item; `show` opens one from script with the focus already in it. Keys after the WAI-ARIA Authoring Practices' menu button: the arrows, Home and End move
 // among the entries that can be chosen (`moveTo`, `seg-keys.ts`), Tab leaves, Escape closes and hands the focus back, and stops there (`stopEscape`): one Escape, one thing.
 // Must not: draw an entry, know what one does (the owner's `click` does), or hold the menu's open state for the owner (`onOpenChange` says it).
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
@@ -57,7 +57,24 @@ export class PopoverMenuController implements ReactiveController {
     menu.style.top = `${fits ? anchor.bottom + GAP_PX : Math.max(GAP_PX, anchor.top - GAP_PX - height)}px`;
   };
 
-  // opened: an entry takes the focus, and a scroll or a resize closes the menu, as it would hang in the air; closed: the watching stops with the last menu
+  /**
+   * Opens `menu` and puts the focus in it at once. `toggle` comes a task or a frame after `showPopover()`, and a key pressed in between (Escape at once) would reach the button and the
+   * page behind it, not the menu; an owner that opens its menu from script opens it here. A menu opened by `popovertarget` takes the focus on `toggle`.
+   */
+  show(menu: HTMLElement | null | undefined): void {
+    if (!menu?.showPopover || menu.matches(':popover-open')) return;
+    menu.showPopover();
+    this.focusFirst(menu);
+  }
+
+  // the entry the owner names, else the first that can be chosen
+  private focusFirst(menu: HTMLElement): void {
+    const entries = menuEntries(menu);
+    (this.options.initialFocus?.(entries) ?? entries.find(entry => !entry.disabled))?.focus();
+  }
+
+  // opened: an entry takes the focus (unless one already has it: `show` gave it, and an arrow may have moved it since), and a scroll or a resize closes the menu, as it would hang in
+  // the air; closed: the watching stops with the last menu
   readonly onToggle = (e: Event): void => {
     const menu = e.currentTarget as HTMLElement;
     const open = (e as ToggleEvent).newState === 'open';
@@ -69,8 +86,7 @@ export class PopoverMenuController implements ReactiveController {
         window.addEventListener('scroll', this.closeAll, {capture: true, passive: true});
         window.addEventListener('resize', this.closeAll);
       }
-      const entries = menuEntries(menu);
-      (this.options.initialFocus?.(entries) ?? entries.find(entry => !entry.disabled))?.focus();
+      if (!menu.contains((menu.getRootNode() as ShadowRoot | Document).activeElement)) this.focusFirst(menu);
     }
     this.options.onOpenChange?.(menu, open);
   };

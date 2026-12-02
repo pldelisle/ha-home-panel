@@ -3,7 +3,7 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns; Feathers, The Humble Dialog Box) over the pure `tileView` and `tile-slide`: it draws what they
 // return, forwards pointer positions and keys to them, and tells its owner by `tile-tap`, `level-input` and `level-change` (Lit docs, Events); the owner holds
 // the model and the level (a controlled component). The object set is one lazy chunk (ADR 0041, object-set.ts), asked for the first time a tile has an object to draw.
-// It feels like glass (spec 43, Controls 11): a press dips the tile to `--press-scale-tile` (not once a slide has begun, and not in edit mode, where the wobble is spec 40's), the slide ticks once when it arms
+// It feels like glass (spec 43, Controls 11): a press dips the tile to `--press-scale-tile` (not once a slide has begun, and not in edit mode, where the wobble is spec 40's: a hold that enters it lets the tile up), the slide ticks once when it arms
 // and at each tenth of the level and both ends (`slideDetent`, `haptic`), the fill follows the finger with no transition and eases `--motion-morph-ms` when the level changes from outside.
 // Must not: send a command, hold the level past a slide, know what a device is (a subject's provider and model do), or be styled by a feature (it passes a model).
 import {ContextConsumer} from '@lit/context';
@@ -109,6 +109,8 @@ export class HpDeviceTile extends LitElement {
   private felt = 0;
   // a finger is down on the tile and has not yet become a slide: the tile is dipped
   private pressing = false;
+  // while it is dipped: hears the page enter edit mode (`data-arranging` on a grid the tile sits in)
+  private arranging: MutationObserver | undefined;
   // lets go of a slide's level when the owner never sends one
   private settling: ReturnType<typeof setTimeout> | undefined;
   // the state a new one replaces, drawn fading out beside it
@@ -311,20 +313,28 @@ export class HpDeviceTile extends LitElement {
     this.noTap = false;
     this.settle();
     this.gesture = press(e.clientX, e.clientY, v.level ?? 0);
-    // the dip is the press of a tile that acts or slides; a page's items are inert while it is arranged, and this is the guard if one is ever reached (the wobble is spec 40's)
-    this.pressing = !inArrangement(this);
+    // the dip is the press of a tile that acts or slides; a page's items are inert while it is arranged, and this is the guard if one is ever reached (the wobble is spec 40's).
+    // The walk up the shadow roots is once a press, a score of nodes.
+    this.lift();
+    const chain = composedAncestors(this);
+    this.pressing = !chain.some(n => n.hasAttribute(ARRANGING));
     if (this.pressing) {
       // the lift is heard on the window as well: a hold that enters edit mode makes the tile inert, and the pointer's end would not reach it
       window.addEventListener('pointerup', this.lift, true);
       window.addEventListener('pointercancel', this.lift, true);
+      // and the hold that enters edit mode lets the tile up at once, so the wobble starts from a tile at its size (only while the finger is down: the observer goes with the lift)
+      this.arranging = new MutationObserver(this.lift);
+      for (const n of chain) this.arranging.observe(n, {attributes: true, attributeFilter: [ARRANGING]});
       this.requestUpdate();
     }
   };
 
-  // the finger is up, wherever: the tile comes back up
+  // the finger is up, wherever, or the press is no press any more: the tile comes back up
   private readonly lift = (): void => {
     window.removeEventListener('pointerup', this.lift, true);
     window.removeEventListener('pointercancel', this.lift, true);
+    this.arranging?.disconnect();
+    this.arranging = undefined;
     if (!this.pressing) return;
     this.pressing = false;
     this.requestUpdate();
@@ -338,10 +348,7 @@ export class HpDeviceTile extends LitElement {
     if (m.tapCancelled) {
       this.noTap = true;
       // a press that has moved past the slop is no press any more: the tile comes back up, whether it slides, the page scrolls or nobody may set the level
-      if (this.pressing) {
-        this.pressing = false;
-        this.requestUpdate();
-      }
+      this.lift();
     }
     if (m.gesture.phase !== 'sliding') return;
     // a slide that nobody may set is only a cancelled tap
@@ -366,7 +373,7 @@ export class HpDeviceTile extends LitElement {
   private readonly onUp = (): void => {
     const done = release(this.gesture);
     this.gesture = IDLE;
-    this.pressing = false;
+    this.lift();
     const level = this.dragLevel;
     if (done.change && level !== undefined) {
       this.emit('level-change', level);
@@ -403,11 +410,15 @@ export class HpDeviceTile extends LitElement {
   }
 }
 
-/** Whether the tile sits in a page that is being arranged (a grid with `data-arranging`: Home, a dashboard, the Lights tab), through the shadow roots that hold it. */
-function inArrangement(el: Element): boolean {
+/** What an arranged page's grid wears while it is being arranged (Home, a dashboard, the Lights tab; spec 40). */
+const ARRANGING = 'data-arranging';
+
+/** The tile and the elements that hold it, up through the shadow roots to the document's: where a grid being arranged would be. */
+function composedAncestors(el: Element): Element[] {
+  const chain: Element[] = [];
   for (let n: Node | null = el; n; n = n.parentNode instanceof ShadowRoot ? n.parentNode.host : n.parentNode)
-    if (n instanceof Element && n.hasAttribute('data-arranging')) return true;
-  return false;
+    if (n instanceof Element) chain.push(n);
+  return chain;
 }
 
 declare global {

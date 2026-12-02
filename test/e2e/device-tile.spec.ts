@@ -753,15 +753,20 @@ test.describe('it feels like glass: Home’s tiles and cards', () => {
     }
   });
 
-  test('a hold still enters edit mode for an admin, and the tile is not left dipped', async ({house}) => {
+  test('a hold still enters edit mode for an admin, and lets the tile up as it does, before the finger lifts', async ({
+    house,
+  }) => {
     const tileEl = glance(house);
     const at = await centreOf(tileEl);
     await house.page.mouse.move(at.x, at.y);
     await house.page.mouse.down();
     await expect(tileEl.locator('.dt')).toHaveClass(/pressing/);
     await house.clock.runFor(900);
-    await house.page.mouse.up();
     await expect(pane(house)).toHaveAttribute('editing');
+    // the finger is still down: the wobble starts from a tile at its size
+    await expect(tileEl.locator('.dt')).not.toHaveClass(/pressing/);
+    await expect(tileEl.locator('.dt')).toHaveCSS('transform', 'none');
+    await house.page.mouse.up();
     await expect(tileEl.locator('.dt')).not.toHaveClass(/pressing/);
     await expect(tileEl.locator('.dt')).toHaveCSS('transform', 'none');
   });
