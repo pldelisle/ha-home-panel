@@ -78,11 +78,33 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Status checks** — The list of things that need attention, opened from the attention pill or from the live-activity pill's popup. Avoid: status block (removed from the Home card).
 
-**Settings popup** — The popup behind the gear in the header: the theme (Dark or Light, and Auto), the design (Liquid Glass or Material), Sleep now, the text size, the glass and its transparency (Apple's only), and the version. Each choice is written to the browser's settings, and the shell applies it. Avoid: settings sheet (a sheet is a detail view of a tile), settings dialog.
+**Settings popup** — The popup behind the gear in the header: the theme (Dark or Light, and Auto), the design (Liquid Glass or Material), Sleep now, the text size, the glass and its transparency (Apple's only), and the version. Each choice is written to the browser's settings, and the shell applies it; with spec 41 a choice of the Look goes to its Scope's owner instead, the popup gains This screen and, for an admin, People, and it stays reachable in Kiosk mode. Avoid: settings sheet (a sheet is a detail view of a tile), settings dialog.
 
 **Smart stack** — The cards that follow the moment (a door left open, the car charging overnight, tomorrow's weather), taking turns every 20 seconds with dots for how many there are; it sits beside the idle clock and fills the Home card on a tablet. Red cards stay alone and amber cards come first.
 
-**Idle clock** — The big clock shown after 5 minutes without a touch on a wall tablet, or by "Sleep now" in the settings; the smart stack sits beside it, or under it on a portrait screen.
+**Idle clock** — The big clock shown after a time without a touch on a tablet (This screen's Sleep after, 5 minutes by default, ADR 0051), or by "Sleep now" in the settings; the smart stack sits beside it, or under it on a portrait screen. It is the `clock` way of being Asleep.
+
+**Look** — The closed set of settings that follow a person (spec 41, ADR 0050): the Theme and its dark times, the Design, the seed, the accent, the wallpaper, the glass and its level, the cards, the Surface and the text size. Resolved per key: this screen's (only with "Only on this screen"), else the person's, else the House's look, else the default. Sleep, night, presence, the start page and Kiosk are never part of it. Avoid: theme (one key of it), profile, preferences.
+
+**Scope** — Whose a choice of the Look is: the person's (the default, saved in their Home Assistant profile and the same on every device they sign in to) or the device's, switched by "Only on this screen" in the Settings popup (`home-panel-scope`: `person` or `device`). Avoid: sync, local.
+
+**House's look** — The Look an admin saves for the whole house, in the panel's system data (`look`), which a person who has chosen nothing gets; "Use the house's look" drops a person's choices. Avoid: default look (the default is the panel's own, under the house's).
+
+**Surface** — How cards and tiles are drawn under Liquid Glass, the Blur choice renamed: Glass (live blur), Frosted (a pre-blurred copy of the wallpaper) or Paper (below); stored as `live`, `light` and `off`. Material has no Surface choice. Avoid: blur, for the choice (it is one of three drawings), material.
+
+**Paper** — The Surface with no blur at all: an opaque card in the theme's warm card colour, a soft two-layer shadow, no rim light and no wash gradient; what Reduce Transparency gives, and a look chosen on purpose for a slow tablet. Avoid: fallback, flat mode.
+
+**This screen** — The part of the Settings popup for the device in hand, whose settings are the browser's and never a person's (ADR 0051): Sleep after (1, 2, 5, 10 or 30 minutes, or never), While asleep, the Night window, Wake when someone is near, Open on and Kiosk. Not "Only on this screen", which is the Look's Scope. Avoid: device settings, tablet mode.
+
+**Asleep** — The state of a screen after Sleep after without a touch, drawn one of three ways (`asleep`): `clock` (the Idle clock), `dim` (the panel live under a 70% black veil, not touchable until it wakes) or `black` (nothing). A touch wakes it, and so does a chosen presence sensor outside the Night window. Avoid: screensaver, idle (the idle timer's state name in code).
+
+**Night window** — Two times (`nightFrom`, `nightTo`, across midnight when the first is later) between which an Asleep screen is black whatever was chosen and only a touch wakes it. Not the Night switch of a room's sheet (Adaptive Lighting's sleep mode). Avoid: quiet hours, do not disturb.
+
+**Kiosk** — A This screen setting for a screen on the wall: it asks Home Assistant to hide its sidebar on this browser and holds a screen wake lock where the browser allows one; the gear stays the way back. Avoid: wall mode, lock mode.
+
+**Look-only** — A Home Assistant user an admin names under People, whose screens draw every control as a Well and send no command; enforced by the API client's `runService`, which refuses with `LookOnly` (ADR 0052). An admin is never look-only. A courtesy of the interface, not access control: Home Assistant gives every user every entity. Avoid: read-only, guest mode, locked.
+
+**Sensitive kinds** — Locks, garage and gate covers, the alarm and cameras, which "Hide sensitive" keeps off every page and out of the Library for people who are not admins; their attention states still reach the live pill by name. A courtesy like Look-only. Avoid: private devices, secure devices.
 
 **Arrange** — The act of editing a page in edit mode: ordering its items, sizing them, removing them and adding them from the library, as an admin, for every screen of the house. The Lights tab is arranged this way too: it has no Arrange button, a hold or "Edit this page" enters edit mode, its order is saved as a layout (the old `light_order` is read as one until then), and Reset this page returns to the order by area.
 
@@ -174,9 +196,9 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Controller** — A Lit reactive controller: an object an element owns that hooks into its lifecycle, such as `StoreController` (subscribes the element to the entity ids it reads), `MediaQueryController`, `IdleTimer` (a state machine: active, idle, waking), the shell's `AppearanceController` and its counterpart in an element, `AppearanceConsumer`, which reflects the appearance on the element as attributes (`compact`, `glass`) its styles can test. Avoid: mixin.
 
-**Theme** — Light or dark. Set to Dark or Light it holds; on Auto ("Theme Auto") it is exactly the device's own light or dark setting, as it changes. The sun has no part in it, though it still picks the Sky wallpaper. Not the Auto of a room's lights, which is Adaptive Lighting's. Avoid: mode, skin.
+**Theme** — Light or dark, one key of the Look. Set to Dark or Light it holds; on Auto ("Theme Auto") it is exactly the device's own light or dark setting, as it changes; on Sunset to sunrise (`sun`) it is dark while Home Assistant's sun is below the horizon; on Between two times (`times`) it is dark from `darkFrom` to `darkTo`, across midnight, in Home Assistant's time zone (spec 41). Under Auto the sun has no part in it, though it still picks the Sky wallpaper. Not the Auto of a room's lights, which is Adaptive Lighting's. Avoid: mode, skin.
 
-**Appearance** — How the panel looks right now, as one frozen value the shell's `AppearanceController` replaces whenever anything in it changes and provides by context: dark or light, the glass wallpaper and its density, the text scale and whether it is large text, compact, wide (the panel is 1500 px or more, by its own width and not the window's), narrow, reduced transparency and `live` (a touch in the last minute). A consumer compares it by reference.
+**Appearance** — How the panel looks right now, computed from the resolved Look (spec 41) and the device, as one frozen value the shell's `AppearanceController` replaces whenever anything in it changes and provides by context: dark or light, the glass wallpaper and its density, the text scale and whether it is large text, compact, wide (the panel is 1500 px or more, by its own width and not the window's), narrow, reduced transparency and `live` (a touch in the last minute). A consumer compares it by reference.
 
 **Strangler fig** — The migration shape: rewrite in place, one feature per release, the live panel never going dark, until the legacy class is deleted. After Fowler's Strangler Fig Application.
 
