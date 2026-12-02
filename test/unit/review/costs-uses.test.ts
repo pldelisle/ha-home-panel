@@ -248,5 +248,7 @@ test('the default layout holds the costs and where it went after the electricity
     ['review:rhythm', 'w'],
     ['review:weather', 'l'],
     ['review:indoor', 'l'],
+    ['review:heat-pump', 'w'],
+    ['review:car', 'w'],
   ]);
 });

@@ -24,7 +24,18 @@ import {costsFigures, costsHeadline, costsSource} from './costs.ts';
 import {meanPower, RHYTHM_DAY, rhythmHeadline, rhythmPoints, rhythmSummary} from './rhythm.ts';
 import {outsideChip, tempWords, weatherFigures, weatherHeadline, weatherSource} from './outside.ts';
 import {indoorFigures, indoorHeadline, insideChip, type InsideDeps} from './inside.ts';
-import {COSTS_SHEET, DEVICES_SHEET, INDOOR_SHEET, POWER_SHEET, RHYTHM_SHEET, WEATHER_SHEET} from './sheets.ts';
+import {
+  CAR_SHEET,
+  COSTS_SHEET,
+  DEVICES_SHEET,
+  HEAT_PUMP_SHEET,
+  INDOOR_SHEET,
+  POWER_SHEET,
+  RHYTHM_SHEET,
+  WEATHER_SHEET,
+} from './sheets.ts';
+import {carFigures, carHeadline, chargingCost, heatPumpFigures, heatPumpHeadline} from './appliance-words.ts';
+import {whole} from '../../core/i18n/format.ts';
 import {roomName} from '../../core/i18n/room-name.ts';
 import {whereView, type UseBar} from './uses.ts';
 import {
@@ -40,7 +51,7 @@ import {
 } from './words.ts';
 
 /** Which card of the Review an element is. */
-export type ReviewPart = 'cover' | 'power' | 'costs' | 'devices' | 'rhythm' | 'weather' | 'indoor';
+export type ReviewPart = 'cover' | 'power' | 'costs' | 'devices' | 'rhythm' | 'weather' | 'indoor' | 'heatPump' | 'car';
 
 // the sheet each card asks for; the cover opens the electricity sheet until the About sheet (Review 18)
 const SHEET: Record<ReviewPart, string> = {
@@ -51,6 +62,8 @@ const SHEET: Record<ReviewPart, string> = {
   rhythm: RHYTHM_SHEET,
   weather: WEATHER_SHEET,
   indoor: INDOOR_SHEET,
+  heatPump: HEAT_PUMP_SHEET,
+  car: CAR_SHEET,
 };
 
 export class ReviewItemElement extends LitElement {
@@ -81,9 +94,14 @@ export class ReviewItemElement extends LitElement {
     return this.active;
   }
 
-  /** The Weather card and the cover draw the month's weather, so the loader reads it. */
+  /** The Weather card, the cover and the heat pump (its degree days) draw the month's weather, so the loader reads it. */
   get withWeather(): boolean {
-    return this.which === 'weather' || this.which === 'cover';
+    return this.which === 'weather' || this.which === 'cover' || this.which === 'heatPump';
+  }
+
+  /** The heat pump's and the car's cards draw them, so the loader reads them. */
+  get withAppliances(): boolean {
+    return this.which === 'heatPump' || this.which === 'car';
   }
 
   /** The Indoor card and the cover draw the month's rooms, so the loader reads them. */
@@ -132,6 +150,8 @@ export class ReviewItemElement extends LitElement {
     if (this.which === 'rhythm') return this.renderRhythm(state);
     if (this.which === 'weather') return this.renderWeather(state);
     if (this.which === 'indoor') return this.renderIndoor(state);
+    if (this.which === 'heatPump') return this.renderHeatPump(state);
+    if (this.which === 'car') return this.renderCar(state);
     return this.renderPower(state);
   }
 
@@ -150,7 +170,7 @@ export class ReviewItemElement extends LitElement {
 
   // a Review glass card: its title row (badge, name, the month's figure), its sentence, its body, and the tap over it
   private card(
-    icon: 'bolt' | 'coin' | 'flow' | 'wx' | 'therm',
+    icon: 'bolt' | 'coin' | 'flow' | 'wx' | 'therm' | 'fan' | 'car',
     title: string,
     figure: unknown,
     said: string,
@@ -285,6 +305,66 @@ export class ReviewItemElement extends LitElement {
           : nothing
       }
       ${source ? html`<p class="rv-source">${source}</p>` : nothing}`,
+    );
+  }
+
+  // the heat pump: its use per degree day against last year, its electricity, heat and COP
+  private renderHeatPump(state: MonthState) {
+    const {t, fmt} = this.storeController.store;
+    const deps = this.deps;
+    const month = state.status === 'ready' ? state.month : null;
+    const read = this.loader.appliances;
+    const appliances = read.status === 'ready' ? read.appliances : null;
+    const weatherRead = this.loader.weather;
+    const weather = weatherRead.status === 'ready' ? weatherRead.weather : null;
+    const hp = appliances?.heatPump ?? null;
+    const figures = month && appliances ? heatPumpFigures(month, appliances, weather, deps) : [];
+    return this.card(
+      'fan',
+      t('review.heatPump.name'),
+      hp ? html`<span class="fig num">${kwhFigure(fmt, hp.electricity)}<small>kWh</small></span>` : null,
+      month && read.status === 'ready' && weatherRead.status === 'ready'
+        ? appliances
+          ? heatPumpHeadline(month, appliances, weather, deps)
+          : t('review.nothing')
+        : month
+          ? t('review.loading')
+          : this.waiting(state),
+      figures.length
+        ? html`<ul class="cells">
+            ${figures.map(figure => this.cell(figure))}
+          </ul>`
+        : nothing,
+    );
+  }
+
+  // the car: km driven and kWh charged at home, per 100 km, what charging cost, the month's sessions
+  private renderCar(state: MonthState) {
+    const {t, fmt} = this.storeController.store;
+    const deps = this.deps;
+    const month = state.status === 'ready' ? state.month : null;
+    const read = this.loader.appliances;
+    const appliances = read.status === 'ready' ? read.appliances : null;
+    const car = appliances?.car ?? null;
+    const hub = this.loader.applianceSources;
+    const cost = month && car ? chargingCost(month, car, hub.car?.charger?.stat ?? null, this.loader.uses) : null;
+    const figures = month && appliances ? carFigures(month, appliances, cost, deps) : [];
+    return this.card(
+      'car',
+      t('review.car.name'),
+      car?.km != null ? html`<span class="fig num">${whole(fmt, car.km)}<small>km</small></span>` : null,
+      month && read.status === 'ready'
+        ? appliances
+          ? carHeadline(appliances, deps)
+          : t('review.nothing')
+        : month
+          ? t('review.loading')
+          : this.waiting(state),
+      figures.length
+        ? html`<ul class="cells">
+            ${figures.map(figure => this.cell(figure))}
+          </ul>`
+        : nothing,
     );
   }
 

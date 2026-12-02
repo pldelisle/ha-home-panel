@@ -1,4 +1,4 @@
-// The Review tab (spec 45, Reviews 7 to 11): a bar (`<hp-header-bar>`, the page's one h1) with the period as its sub-line, a period stepper and the Month choice, then the page grid of `<hp-review-item>`s: the cover, the
+// The Review tab (spec 45, Reviews 7 to 13): a bar (`<hp-header-bar>`, the page's one h1) with the period as its sub-line, a period stepper and the Month choice, then the page grid of `<hp-review-item>`s: the cover, the
 // electricity card, the costs and where it went, each of which opens its sheet (`<hp-review-pane>`: its chart first, then every figure). The test house's recorder reaches back two years (`longRecorder`): its grid power is 1 kW with
 // a half-kW swing over the day, a tenth higher in an even year, so October 2026 used 818 kWh against 744 kWh in October 2025; every other power (the rooms', the water heater's, the charger's) is a twentieth of it. The house is priced
 // by a tariff in the settings, 10¢ a kWh and 50¢ a day. The clock is 7 November 2026, so the tab opens on October.
@@ -59,6 +59,7 @@ test.describe('the page', () => {
       'review:rhythm',
       'review:weather',
       'review:indoor',
+      'review:car',
     ]);
     const cover = itemOf(house, 'review:cover').locator('hp-hero-card');
     await expect(cover.locator('.fig')).toHaveText('October2026');
@@ -104,7 +105,7 @@ test.describe('the page', () => {
     // the hours' cards are a month's: the year leaves them out
     await expect
       .poll(() => itemKeys(house))
-      .toEqual(['review:cover', 'review:power', 'review:costs', 'review:devices', 'review:weather']);
+      .toEqual(['review:cover', 'review:power', 'review:costs', 'review:devices', 'review:weather', 'review:car']);
     await expect(itemOf(house, 'review:cover').locator('hp-hero-card .fig')).toHaveText('2026so far');
     await expect(power(house).locator('.headline')).toHaveText(
       'The house used 10% more electricity than the same days last year',
@@ -126,6 +127,28 @@ test.describe('the page', () => {
     await expect(bar(house).locator('.sub')).toHaveText('December 2025');
     await bar(house).locator('hp-range-tabs [role="tab"]', {hasText: 'Year'}).click();
     await expect(bar(house).locator('.sub')).toHaveText('2025');
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+
+  test('the car: km driven from its odometer, kWh charged at home from the charger’s power and what it cost; its sheet the km of each day', async ({
+    house,
+  }) => {
+    // the odometer reads 40 km more each day; the charger's power is a twentieth of the house's, 0.055 kW in an even year, and each hour is priced at 10¢
+    const car = itemOf(house, 'review:car');
+    await car.scrollIntoViewIfNeeded();
+    await expect(car.locator('.headline')).toHaveText('1,240 km driven, 40.9 kWh charged at home');
+    await expect(car.locator('.cell .label')).toHaveText([
+      'Driven',
+      'Charged at home',
+      'Per 100 km',
+      'Cost of charging',
+    ]);
+    await expect(car.locator('.cell .value')).toHaveText(['1,240 km', '40.9 kWh', '3.3 kWh', '$4.09']);
+    await expect(car.getByRole('region', {name: 'Car'})).toBeVisible();
+    await car.locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('h3')).toHaveText(['Distance per day', 'The month’s figures']);
     const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
     expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
   });
@@ -296,6 +319,7 @@ test.describe('a house with no price', () => {
       'review:rhythm',
       'review:weather',
       'review:indoor',
+      'review:car',
     ]);
     await expect(itemOf(house, 'review:cover').locator('hp-hero-card .chip').nth(1)).toContainText(
       'No prices: add a tariff in the settings',
@@ -389,6 +413,49 @@ test.describe('the weather against normal, from Environment Canada', () => {
   });
 });
 
+// The heat pump (Review 13): its electricity a twentieth of the house's power (40.9 kWh in October 2026, 37.2 kWh in October 2025), over the weather's degree days (341 and 310): the same per degree day
+test.describe('the heat pump against the degree days', () => {
+  test.use({
+    houseOpts: {
+      cfg: {
+        ...PRICED,
+        climate_station: STATION,
+        review: {...PRICED.review, heat_pump: {energy: 'sensor.heater_energy'}},
+      },
+      time: AFTERNOON,
+      longRecorder: true,
+    },
+  });
+
+  test('its use per degree day against last year; its sheet the days against the degree days', async ({house}) => {
+    await house.page.route(/open-meteo\.com/, r => r.abort());
+    await house.page.route(/^https:\/\/api\.weather\.gc\.ca\//, r =>
+      r.fulfill({
+        contentType: 'application/json',
+        headers: {'access-control-allow-origin': '*'},
+        body: JSON.stringify({type: 'FeatureCollection', features: ecccReply(new URL(r.request().url()))}),
+      }),
+    );
+    await open(house);
+    const hp = itemOf(house, 'review:heat-pump');
+    await hp.scrollIntoViewIfNeeded();
+    await expect(hp.locator('.headline')).toHaveText(
+      'The heat pump used about as much per degree day as October last year',
+    );
+    await expect(hp.locator('.cell .label')).toHaveText(['Used', 'Per degree day']);
+    await expect(hp.locator('.cell .value')).toHaveText(['40.9 kWh', '0.12 kWh']);
+    await expect(hp.locator('.cell').first().locator('.rv-delta')).toHaveText('+10%');
+    await hp.locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('h3')).toHaveText([
+      'Electricity per day against degree days',
+      'The month’s figures',
+    ]);
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+});
+
 test.describe('the weather with Open-Meteo turned off', () => {
   test.use({houseOpts: {cfg: {...FULL_CFG, review: {open_meteo: false}}, time: AFTERNOON, longRecorder: true}});
 
@@ -458,6 +525,7 @@ test('an admin moves the cover a place later, and the layout is saved under revi
     'review:rhythm',
     'review:weather',
     'review:indoor',
+    'review:car',
   ]);
 });
 

@@ -24,12 +24,14 @@ import {
   type ReviewPeriod,
   type ReviewSources,
 } from './core.ts';
-import {reviewYear, yearReads, yearWindow} from './year.ts';
+import {reviewYear, yearLastYearWindow, yearReads, yearWindow} from './year.ts';
+import {applianceReads, applianceSources, reviewAppliances, type ReviewAppliances} from './appliances.ts';
 import {jsonFetcher} from '../../providers/climate-archive.ts';
 import {createClimateNormals, deviceStore, type ObservedDay} from '../../providers/climate-normals.ts';
 import {createOpenMeteo} from '../../providers/open-meteo.ts';
 import {startOfDay} from '../../core/i18n/format.ts';
 import {
+  lastYearWindow,
   monthReads,
   reviewMonth,
   type MonthPeriod,
@@ -61,6 +63,9 @@ export type WeatherState = {status: 'loading'} | {status: 'ready'; weather: Mont
 /** What a month's rooms are: being read, or read (`indoor` null when the house has no room with a temperature, or the read failed). */
 export type IndoorState = {status: 'loading'} | {status: 'ready'; indoor: ReviewIndoor | null};
 
+/** What a period's heat pump and car are: being read, or read (`appliances` null when the house has neither, or the read failed). */
+export type ApplianceState = {status: 'loading'} | {status: 'ready'; appliances: ReviewAppliances | null};
+
 /** What the hub asks with: the API client (the energy dashboard's settings) and the statistics cache. */
 export interface ReviewReaders {
   api: Pick<PanelApi, 'energyPrefs'>;
@@ -83,6 +88,8 @@ export class ReviewHub {
   private readonly weathers = new Map<string, WeatherState>();
   // the months' rooms of one generation, newest asked last
   private readonly indoors = new Map<string, IndoorState>();
+  // the periods' heat pump and car of one generation, newest asked last
+  private readonly appliances = new Map<string, ApplianceState>();
   // ECCC's normals and days, and Open-Meteo: made once, over the panel's fetcher and the device's store; the house is read at each call
   private weatherProviders: {
     normals: ReturnType<typeof createClimateNormals>;
@@ -219,6 +226,58 @@ export class ReviewHub {
     void this.readIndoor(period, key, now, this.readers);
   }
 
+  /** What the period on screen's heat pump and car are now. */
+  applianceState(now: number): ApplianceState {
+    this.sync();
+    return this.appliances.get(periodKey(this.period(now))) ?? {status: 'loading'};
+  }
+
+  /** The heat pump's and the car's statistics in this house. */
+  applianceSources() {
+    const {config, hass} = this.store;
+    return applianceSources(config, hass?.states ?? {});
+  }
+
+  /** Reads the period on screen's heat pump and car if they are not read or being read under this config. */
+  loadAppliances(now: number): void {
+    this.sync();
+    const period = this.period(now);
+    const key = periodKey(period);
+    if (!this.readers || this.appliances.has(key)) return;
+    this.appliances.set(key, {status: 'loading'});
+    while (this.appliances.size > KEPT_MONTHS) this.appliances.delete(this.appliances.keys().next().value as string);
+    void this.readAppliances(period, key, now, this.readers);
+  }
+
+  private async readAppliances(period: ReviewPeriod, key: string, now: number, readers: ReviewReaders): Promise<void> {
+    const {generation, fmt} = this.store;
+    const window = period.kind === 'year' ? yearWindow(period, fmt, now) : periodWindow(period, fmt, now);
+    const before =
+      period.kind === 'year' ? yearLastYearWindow(period, window, fmt, now) : lastYearWindow(period, window, fmt, now);
+    const sources = this.applianceSources();
+    const reads = applianceReads(sources, window, before, period.kind === 'month', fmt);
+    let appliances: ReviewAppliances | null = null;
+    if (reads) {
+      try {
+        const cache = readers.cache.scoped(CACHE_SCOPE);
+        const ask = ({ids, period: p, start, end, types}: StatisticsRead) =>
+          cache.statistics(ids, p, new Date(start), types, end === null ? undefined : new Date(end));
+        const [days, lastYear, hours] = await Promise.all([
+          ask(reads.days),
+          ask(reads.lastYear),
+          reads.hours ? ask(reads.hours) : Promise.resolve(null),
+        ]);
+        appliances = reviewAppliances(sources, {days, lastYear, hours}, window, before, fmt);
+      } catch (error) {
+        // not read this time: the cards say so, and the next config asks again
+        if (!(error instanceof StaleReply)) console.error('home-panel review appliances', error);
+      }
+    }
+    if (generation !== this.store.generation) return;
+    this.appliances.set(key, {status: 'ready', appliances});
+    this.redraw();
+  }
+
   private async readIndoor(period: ReviewPeriod, key: string, now: number, readers: ReviewReaders): Promise<void> {
     const {generation, fmt} = this.store;
     const window = periodWindow(period, fmt, now);
@@ -308,6 +367,7 @@ export class ReviewHub {
     this.months.clear();
     this.weathers.clear();
     this.indoors.clear();
+    this.appliances.clear();
   }
 
   private keep(key: string, state: MonthState): void {

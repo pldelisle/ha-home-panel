@@ -271,6 +271,13 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'review.indoor', 'hp-review-pane hp-sheet .sheet');
     });
 
+    test('the Review’s Car sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'review');
+      await house.root().locator('hp-review-item[data-key="review:car"] button.tap').click();
+      await expect(house.root().locator('hp-review-pane hp-sheet .sheet')).toBeVisible();
+      await scanDialog(house, 'review.car', 'hp-review-pane hp-sheet .sheet');
+    });
+
     test('a load history sheet has no serious or critical finding', async ({house}) => {
       await openTab(house, 'energy');
       await house.root().locator('hp-energy-item[data-key="energy:load:ev"] hp-device-tile button.tap').click();
@@ -546,6 +553,17 @@ for (const lang of ['en', 'fr'] as const) {
         await house.root().locator('hp-review-item[data-key="review:costs"] button.tap').click();
         await expect(house.root().locator('hp-review-pane hp-sheet .sheet')).toBeVisible();
         await scanDialog(house, 'review.costs', 'hp-review-pane hp-sheet .sheet');
+      });
+    });
+
+    test.describe('with a heat pump', () => {
+      test.use({houseOpts: {cfg: {...FULL_CFG, review: {heat_pump: {energy: 'sensor.heater_energy'}}}, lang}});
+
+      test('the Review’s Heat pump sheet has no serious or critical finding', async ({house}) => {
+        await openTab(house, 'review');
+        await house.root().locator('hp-review-item[data-key="review:heat-pump"] button.tap').click();
+        await expect(house.root().locator('hp-review-pane hp-sheet .sheet')).toBeVisible();
+        await scanDialog(house, 'review.heatPump', 'hp-review-pane hp-sheet .sheet');
       });
     });
 

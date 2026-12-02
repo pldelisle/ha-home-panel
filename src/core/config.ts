@@ -197,13 +197,16 @@ export const panelConfig = block({
   ),
   // the Review tab (spec 45): `open_meteo: false` keeps the weather to Environment Canada and the outdoor sensor, with no outside fallback;
   // `max_hour_kwh` is the largest step a meter may count in an hour before it is a glitch; `tariff` prices a house with no cost statistics;
-  // `year_start` is the month (1 to 12) the Year view's year starts in, 9 for a heating season
+  // `year_start` is the month (1 to 12) the Year view's year starts in, 9 for a heating season; `heat_pump` names the heat pump's kWh sensors (`energy`, and
+  // `heat` for the heat it delivered); `car.charger` the charger's kWh sensor, in place of the Wallbox's power
   review: optional(
     block({
       open_meteo: optional(boolean()),
       max_hour_kwh: optional(min(number(), 0, {exclusive: true})),
       tariff: optional(tariff),
       year_start: optional(enums(YEAR_STARTS)),
+      heat_pump: optional(block({energy: oneOrList(string()), heat: optional(oneOrList(string()))})),
+      car: optional(block({charger: optional(string())})),
     }),
   ),
   // sensors pinned as figure tiles on Home or in a room (spec 31): a list of `{entity, room?, name?, icon?}`
@@ -290,7 +293,16 @@ export interface ResolvedConfig {
    * The Review's settings (spec 45): whether the weather may fall back to Open-Meteo, the glitch cap (25 kWh without one), and the tariff, null without
    * one (each optional amount of it 0 when left out, the first block 0 kWh).
    */
-  review: {openMeteo: boolean; maxHourKwh: number; tariff: ReviewTariff | null; yearStart: number};
+  review: {
+    openMeteo: boolean;
+    maxHourKwh: number;
+    tariff: ReviewTariff | null;
+    yearStart: number;
+    /** The heat pump's kWh sensors, and those of the heat it delivered; null without `review.heat_pump`. */
+    heatPump: {energy: string[]; heat: string[]} | null;
+    /** The car charger's kWh sensor; null to read the Wallbox's power. */
+    carCharger: string | null;
+  };
   /** The pinned sensors in the order the config lists them; empty without the block (spec 31). */
   pins: PinSpec[];
 }
@@ -643,6 +655,10 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
       maxHourKwh: cfg.review?.max_hour_kwh ?? DEFAULT_MAX_HOUR_KWH,
       tariff: tariffOf(cfg.review?.tariff),
       yearStart: cfg.review?.year_start ?? 1,
+      heatPump: cfg.review?.heat_pump
+        ? {energy: asList(cfg.review.heat_pump.energy), heat: asList(cfg.review.heat_pump.heat)}
+        : null,
+      carCharger: cfg.review?.car?.charger || null,
     },
     pins: asList(cfg.pins).map(p => ({
       entity: p.entity,

@@ -301,6 +301,8 @@ describe('the bar and the page', () => {
       {key: 'review:rhythm', size: 'w'},
       {key: 'review:weather', size: 'l'},
       {key: 'review:indoor', size: 'l'},
+      {key: 'review:heat-pump', size: 'w'},
+      {key: 'review:car', size: 'w'},
     ]);
   });
 });

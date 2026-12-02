@@ -637,6 +637,8 @@ describe('the review block (spec 45)', () => {
       open_meteo: true,
       tariff: {price: 0.1, first_kwh_per_day: 40, first_price: 0.08, fixed_per_day: 0.5},
       year_start: 9,
+      heat_pump: {energy: 'sensor.heat_pump_energy', heat: ['sensor.heat_pump_heat']},
+      car: {charger: 'sensor.charger_energy'},
     };
     expect(checkConfig({review})).toEqual([]);
     expect(resolveConfig({review}).review).toEqual({
@@ -644,6 +646,8 @@ describe('the review block (spec 45)', () => {
       maxHourKwh: 25,
       tariff: {price: 0.1, firstKwhPerDay: 40, firstPrice: 0.08, fixedPerDay: 0.5, fixedPerMonth: 0},
       yearStart: 9,
+      heatPump: {energy: ['sensor.heat_pump_energy'], heat: ['sensor.heat_pump_heat']},
+      carCharger: 'sensor.charger_energy',
     });
     expect(resolveConfig({review: {tariff: {price: 0.12}}}).review.tariff).toEqual({
       price: 0.12,
@@ -652,7 +656,14 @@ describe('the review block (spec 45)', () => {
       fixedPerDay: 0,
       fixedPerMonth: 0,
     });
-    expect(resolveConfig({}).review).toEqual({openMeteo: true, maxHourKwh: 25, tariff: null, yearStart: 1});
+    expect(resolveConfig({}).review).toEqual({
+      openMeteo: true,
+      maxHourKwh: 25,
+      tariff: null,
+      yearStart: 1,
+      heatPump: null,
+      carCharger: null,
+    });
   });
 
   test('a negative price, a cap of zero and a tariff with no price are refused, in French', () => {
@@ -666,6 +677,12 @@ describe('the review block (spec 45)', () => {
     const [cap] = checkConfig({review: {max_hour_kwh: 0}});
     expect(say(cap)).toBe('review.max_hour_kwh : 0 doit être plus grand que zéro.');
     expect(checkConfig({review: {tariff: {first_price: 0.08}}}).map(p => p.key)).toEqual(['config.missingKey']);
+  });
+
+  test('a heat pump with no electricity sensor is refused, in French', () => {
+    const [missing] = checkConfig({review: {heat_pump: {heat: 'sensor.heat'}}});
+    expect(missing?.key).toBe('config.missingKey');
+    expect(say(missing)).toContain('energy');
   });
 
   test('a year that starts in a month that is not 1 to 12 is refused, in French, with the months it may be', () => {

@@ -23,6 +23,11 @@ export const WEATHER_KEY = 'review:weather';
 /** Indoors: the house's median inside, the warmest and coolest room. */
 export const INDOOR_KEY = 'review:indoor';
 
+/** The heat pump: its electricity per degree day against last year, its heat and COP. */
+export const HEAT_PUMP_KEY = 'review:heat-pump';
+/** The car: km driven, kWh charged at home and per 100 km, what charging cost. */
+export const CAR_KEY = 'review:car';
+
 /** The Review's colour, its badge's and its cards'. */
 export const REVIEW_COLOR = 'var(--c-home)';
 
@@ -99,7 +104,7 @@ export function reviewBar({period, previous, next, kind}: ReviewBarInputs, deps:
 
 const item = (key: string, size: Size): Item => ({key, size});
 
-/** The items of the page with nothing saved, the same order on every shape (spec 45, "The cards"): the cover across the row, the electricity card, the costs, where it went, the day's rhythm, the weather and the rooms; a card the house has nothing for is left
+/** The items of the page with nothing saved, the same order on every shape (spec 45, "The cards"): the cover across the row, the electricity card, the costs, where it went, the day's rhythm, the weather, the rooms, the heat pump and the car; a card the house has nothing for is left
  * out. */
 export function reviewLayout(): Item[] {
   return [
@@ -110,5 +115,7 @@ export function reviewLayout(): Item[] {
     item(RHYTHM_KEY, 'w'),
     item(WEATHER_KEY, 'l'),
     item(INDOOR_KEY, 'l'),
+    item(HEAT_PUMP_KEY, 'w'),
+    item(CAR_KEY, 'w'),
   ];
 }
