@@ -1,0 +1,119 @@
+/*
+ * <hp-reorder-list>'s own rules: a list of rows on the kit's well, each a 48 px line of a handle, the words (or the owner's fields) and three 44 px buttons, and the Add button under it; a row of the owner's fields is outlined on the surface the list is on. The handle is the one place a pointer
+ * lifts a row (`touch-action: none`, so a finger drags instead of scrolling); the row in the hand is above the others and lets the pointer through, so the row under the finger gives way (the kit's drag asks what is under it).
+ */
+:host {
+  display: block;
+}
+ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 2px 4px 2px 0;
+  background: var(--card2);
+  border-radius: var(--shape-list-item);
+}
+li:first-child {
+  border-top-left-radius: var(--shape-list-group);
+  border-top-right-radius: var(--shape-list-group);
+}
+li:last-child {
+  border-bottom-left-radius: var(--shape-list-group);
+  border-bottom-right-radius: var(--shape-list-group);
+}
+li[data-lifted] {
+  position: relative;
+  z-index: 5;
+  pointer-events: none;
+  box-shadow: var(--elevation-lifted);
+}
+/* a row of the owner's fields sits on the surface the list is on, outlined, so the fields' own wells and problem lines read as they do outside a list */
+li[data-own] {
+  align-items: flex-start;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+li[data-own][data-lifted] {
+  background: var(--card);
+  box-shadow: var(--elevation-lifted);
+}
+.handle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 44px;
+  color: var(--fg2);
+  cursor: grab;
+  touch-action: none;
+}
+:host([disabled]) .handle {
+  cursor: default;
+  opacity: 0.4;
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  font-size: calc(14px * var(--tx));
+  overflow-wrap: anywhere;
+}
+/* an owner's row: its fields stack in the row's middle, a little off the row's edges */
+.own {
+  padding: 8px 0;
+}
+li button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--shape-control);
+  background: none;
+  color: var(--fg);
+  cursor: pointer;
+}
+li button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.up svg {
+  transform: rotate(-90deg);
+}
+.down svg {
+  transform: rotate(90deg);
+}
+button:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: calc(var(--focus-offset) * -1);
+}
+.add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--shape-control);
+  background: var(--card2);
+  color: var(--fg);
+  font: inherit;
+  font-size: calc(14px * var(--tx));
+  font-weight: 600;
+  cursor: pointer;
+}
+.add:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

@@ -2001,6 +2001,17 @@ export const fr: Record<MessageKey, string> = {
   'devices.battery.ok': 'Normale',
   'devices.battery.percent': '{n} %',
   'devices.battery.unavailable': 'Indisponible',
+  // le formulaire de la trousse : le sélecteur d’entité et la liste réordonnable (src/ui/entity-picker.ts, reorder-list.ts), #733
+  'form.picker.clear': 'Effacer',
+  'form.picker.none': 'Rien ne correspond',
+  'form.picker.count': '{n, plural, one {# résultat} other {# résultats}}',
+  'form.picker.more':
+    '{n, plural, one {# autre résultat. Continuez à écrire pour préciser.} other {# autres résultats. Continuez à écrire pour préciser.}}',
+  'form.list.add': 'Ajouter',
+  'form.list.drag': 'Glisser {name}',
+  'form.list.up': 'Monter {name}',
+  'form.list.down': 'Descendre {name}',
+  'form.list.remove': 'Retirer {name}',
   // House settings (spec 42, Install 7): the French of the same
   'houseSettings.section.people': 'Personnes',
   'houseSettings.section.house': 'La maison',

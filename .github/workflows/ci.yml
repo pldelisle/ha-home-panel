@@ -94,6 +94,50 @@ jobs:
         run: ruff format --check
       - if: steps.changed.outputs.python == 'true'
         run: pytest
+  # Home Assistant's hassfest (the manifest, translations and file layout against the current Home Assistant) and HACS's
+  # validation (hacs.json, the brand icon, the manifest's required keys, the repository's description, topics, issues
+  # and licence), when the integration, hacs.json or the release workflow changed, by the same git diff as the
+  # integration job; otherwise the job passes without running them. HACS validates the branch on GitHub through the API,
+  # not this checkout. Both actions are pinned by commit, but each pulls its image by tag (hassfest: latest; HACS:
+  # main), so a new Home Assistant or HACS rule can fail a pull request that changed nothing near it. On x64, which
+  # both images are built for.
+  hacs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PACKAGING_PATHS: '^(custom_components/|hacs\.json$|\.github/workflows/release\.yml$)'
+      BEFORE: ${{ github.event.before }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git fetch --no-tags origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
+            range="origin/${GITHUB_BASE_REF}...HEAD"
+          else
+            range="${BEFORE}..HEAD"
+          fi
+          # a push with no usable previous commit (a new branch, a force push) checks everything
+          if git diff --name-only --no-renames "$range" > "$RUNNER_TEMP/changed-files.txt" 2>/dev/null; then
+            if grep -Eq "$PACKAGING_PATHS" "$RUNNER_TEMP/changed-files.txt"; then
+              echo "packaging=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "Neither the integration, hacs.json nor the release workflow changed, so hassfest and HACS are skipped."
+            fi
+          else
+            echo "packaging=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changed.outputs.packaging == 'true'
+        uses: home-assistant/actions/hassfest@07f46fd2e19967768b5fd3000f91f857452b767c # 2026.11.0
+      # a pull request from a fork is validated on the fork, whose description and topics are its own
+      - if: steps.changed.outputs.packaging == 'true'
+        uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
+        with:
+          category: integration
   visual:
     needs: lint
     runs-on: ubuntu-24.04-arm
