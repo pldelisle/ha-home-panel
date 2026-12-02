@@ -97,6 +97,8 @@ async def test_a_reload_registers_the_panel_again_on_the_same_static_path(
     assert entry.state is ConfigEntryState.LOADED
     assert panel(hass) is not None
     assert served_folders(hass) == {'/home_panel_files': bundle}
+    # the unload took its own panel out before the setup looked: a reload is not a second install
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_INSTALLED_TWICE) is None
 
 
 @pytest.mark.usefixtures('bundle')

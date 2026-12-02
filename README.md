@@ -319,6 +319,8 @@ npm run build
 npm run integration:link   # replaces custom_components/home_panel/frontend/ with dist/
 ```
 
+Home Assistant serves that folder with a month's cache. A release changes the version, so browsers fetch the new entry file. A rebuild at the same version does not: hard-reload the browser after each `integration:link`, or it keeps the old entry file, which imports a `main-<hash>.js` that is no longer there.
+
 Its Python tooling is kept apart from npm: `pyproject.toml` configures ruff and pytest, and `requirements-test.txt` pins Home Assistant's custom-component test plugin (which pins Home Assistant) and ruff. The CI job `integration` runs the same three commands, only when the integration, its tests or these two files changed:
 
 ```sh

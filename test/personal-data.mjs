@@ -83,15 +83,18 @@ export function scannedFiles(root) {
 /** The files of the tree at `root` that the scan reads, as `[path, text]` pairs. */
 export const scannedTexts = root => scannedFiles(root).map(f => [f, readFileSync(join(root, f), 'utf8')]);
 
+/** The one file whose code owner, a GitHub handle that Home Assistant requires, the scan lets through. */
+export const INTEGRATION_MANIFEST = 'custom_components/home_panel/manifest.json';
+
 /** Every banned pattern found in the `[name, text]` pairs, one line each: the name, the pattern and the words around it. */
 export function bannedHits(texts, patterns = BANNED_PATTERNS) {
   const hits = [];
   for (const [name, raw] of texts) {
     // the repository's own address holds the owner's handle, and so does the integration manifest's code owner, which
-    // Home Assistant requires as a GitHub handle; both are public by nature
-    const text = raw
-      .replaceAll('pldelisle/ha-home-panel', '<repo>')
-      .replaceAll('"codeowners": ["@pldelisle"]', '"codeowners": ["<owner>"]');
+    // Home Assistant requires as a GitHub handle; both are public by nature. The code owner is exempt in that file only.
+    let text = raw.replaceAll('pldelisle/ha-home-panel', '<repo>');
+    if (name === INTEGRATION_MANIFEST)
+      text = text.replaceAll('"codeowners": ["@pldelisle"]', '"codeowners": ["<owner>"]');
     for (const re of patterns) {
       const m = text.match(re);
       if (m) hits.push(`${name}: found ${re}: …${text.slice(Math.max(0, m.index - 40), m.index + 40)}…`);
