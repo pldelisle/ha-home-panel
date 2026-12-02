@@ -1,6 +1,6 @@
 // ArrangedPane: what a page of the page grid that an admin arranges is (spec 40, edit mode), under whatever sits above its grid: Home's status view and a dashboard pane (spec 44) are two of it.
 // Pattern: template method (Gamma et al., Design Patterns) on a Lit element: the base holds the grid's edit mode (the layout the page shows, the drag, the size handle and the menu, the one-at-a-time saves of
-// `SystemDataController`, Undo's snapshots, Reset and the removal), and a page says only which `page` it is, its `defaults`, and what it draws above the grid. It was `<hp-home-pane>`'s own code until the dashboards (#788).
+// `SystemDataController`, Undo's snapshots, Reset, the removal and the library's add), and a page says only which `page` it is, its `defaults`, and what it draws above the grid. It was `<hp-home-pane>`'s own code until the dashboards (#788).
 // The layout is `resolveLayout` over the defaults and the item registry (`items.ts`, spec 40), each item is its feature's element on its own ids (ADR 0012), drawn in light DOM (ADR 0032) so the pane's parts are the grid's
 // children. While the shell says `editing` an item is lifted by the kit's `DragReorderController` and a drop is saved through `SystemDataController` under the page's key (a refusal puts the old order back and toasts); the items'
 // own taps are stopped and their content is `inert`; the shell owns the edit state and the words a screen reader hears. Each item also wears, in edit mode, one overlay of controls (`<hp-item-controls>`, a child of the grid that
@@ -11,10 +11,12 @@ import {LitElement, html, nothing, type PropertyDeclarations, type TemplateResul
 import {movedItem, removedLayout, reorderedLayout, resetPlan, type LayoutSnapshot} from '../core/arrange.ts';
 import {EditAnnounceEvent, EditBusyEvent, EditDragEvent, EditSavedEvent} from '../ui/edit-events.ts';
 import {homeColumns} from './home-defaults.ts';
-import {itemKind, itemName, type HomeItemContext} from './items.ts';
+import {itemKind, itemKnown, itemName, libraryKinds, type HomeItemContext} from './items.ts';
+import {library, type LibraryGroup} from './library.ts';
 import {pageLayout, type PageLayout} from './page-layout.ts';
 import {rejectionReason, type PanelApi} from '../core/api.ts';
 import {
+  add,
   keepingSaved,
   layoutClass,
   materialise,
@@ -125,6 +127,8 @@ export abstract class ArrangedPane extends LitElement {
   protected grabbed: string | undefined;
   // where each item stood before an action that reflows the grid (a resize, a move from the menu), and until when the slide may still start: the grid reflows on the next draw
   protected flipFrom: {boxes: Map<string, Box>; until: number} | null = null;
+  // the item the library is adding, and whether it said it has nothing to show once drawn (a card that hides itself: the smart stack, the scenes row)
+  protected adding: {key: string; empty: boolean} | undefined;
   // the layout class the page had when editing began, kept until it ends
   protected editedClass: LayoutClass | undefined;
 
@@ -159,6 +163,8 @@ export abstract class ArrangedPane extends LitElement {
     // a card is hidden until it says it has something, as the stack and the scenes row were
     empty: key => !this.filled.has(key),
     setEmpty: (key, empty) => {
+      // a card the library has just added says it has nothing: it will stay hidden, which `addItem` tells
+      if (this.adding?.key === key) this.adding.empty = empty;
       if (this.filled.has(key) === !empty) return;
       const next = new Set(this.filled);
       if (empty) next.delete(key);
@@ -427,6 +433,47 @@ export abstract class ArrangedPane extends LitElement {
     const plan = resetPlan(this.savedByClass, cls);
     if (plan === 'none') return 'none';
     return (await this.change(plan === 'remove' ? null : {items: [], hidden: []}, cls)) ? 'done' : 'failed';
+  }
+
+  /** What the library offers this page: every item the house has, by group, with those the page shows marked. Asked while the library is open, so it follows each add. */
+  libraryGroups(): LibraryGroup[] {
+    const {env} = this;
+    if (!env) return [];
+    const cls = this.layoutClass;
+    const {t, language} = this.storeController.store;
+    return library(
+      libraryKinds(env, cls),
+      itemKnown(env, cls),
+      this.layoutOf(env, cls).items,
+      key => itemName(key, env),
+      t,
+      language,
+    );
+  }
+
+  /**
+   * Puts an item of the library on the page: at the end, in its kind's default size, saved for every screen like any change (so Undo takes it back) and said ("Added Kitchen") once Home Assistant has
+   * it. An item the page shows already, or one the house does not have, is left alone. Resolves whether it was added.
+   */
+  async addItem(key: string): Promise<boolean> {
+    const {env} = this;
+    if (!env || !this.editing) return false;
+    const cls = this.layoutClass;
+    const {defaults, known, saved, items} = this.layoutOf(env, cls);
+    const rules = known(key);
+    if (!rules || items.some(item => item.key === key)) return false;
+    const layout = add(materialise(defaults, saved, keepingSaved(known, saved)), key, rules.default);
+    const adding = (this.adding = {key, empty: false});
+    const wasSaved = await this.change(layout, cls);
+    // the item is drawn by now and has said whether it has anything to show: if not, nothing appears on the page, and the household is told why
+    await this.updateComplete;
+    await Promise.resolve();
+    if (this.adding === adding) this.adding = undefined;
+    if (!wasSaved) return false;
+    const {t} = this.storeController.store;
+    const name = itemName(key, env);
+    this.dispatchEvent(new EditAnnounceEvent(t(adding.empty ? 'arrange.addedEmpty' : 'arrange.added', {name})));
+    return true;
   }
 
   /** Takes an item off the page: out of the layout, and, being one the panel composes, hidden so that it stays removed. It fades out first (not under Reduce Motion), its controls gone. */

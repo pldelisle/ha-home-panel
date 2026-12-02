@@ -1,12 +1,12 @@
 // The room rules: which rooms the house has, in what order, and how the `tab` setting names a room (ADR 0039).
 // Pattern: a pure function over the registry's descriptors (Fowler, PoEAA, Plugin): the shell asks each subject only for the areas it has tiles
 // in (`room.areas`), never what the tiles are (ADR 0017); the route is a string with a prefix, as the `tab` setting already is a string.
-// Its one memo, the collator of each locale tag, is pure: it only saves building one on every change of the house.
 // Must not: read an entity or the DOM, draw, or know which subject fills a room: the descriptors answer.
 import type {FeatureDescriptor, FeatureEnv, FeatureKey} from '../ui/feature.ts';
 import type {Names} from '../core/i18n/names.ts';
 import {roomIcon, roomShown, subjectsOf, type Room} from './room.ts';
 import {visibleTab} from './features.ts';
+import {collatorOf} from './collator.ts';
 
 export {roomIcon, subjectsOf, type Room}; // defined in room.ts, which the Home pane imports: this module imports the registry, which imports the pane
 
@@ -17,14 +17,6 @@ export type View = {kind: 'feature'; key: string} | {kind: 'room'; areaId: strin
 export type ShownView = {kind: 'feature'; key: FeatureKey} | {kind: 'room'; areaId: string};
 
 const PREFIX = 'room:';
-
-// roomList runs on every change of the house, so each locale's collator is built once
-const collators = new Map<string, Intl.Collator>();
-const collatorOf = (locale: string): Intl.Collator => {
-  let collator = collators.get(locale);
-  if (!collator) collators.set(locale, (collator = new Intl.Collator(locale)));
-  return collator;
-};
 
 /** The colour of a room's icon and header: Home's, which is the house's own and no subject's. */
 export const roomColor = (features: readonly FeatureDescriptor[]): string =>

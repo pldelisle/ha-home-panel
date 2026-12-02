@@ -44,7 +44,7 @@ import {ico} from '../ui/icons.ts';
 import {HOLD_SLOP, PressHold} from '../ui/controllers/press-hold.ts';
 import {SectionSwipe} from '../ui/controllers/section-swipe.ts';
 import {swipeTarget, type SwipeDirection} from '../ui/swipe.ts';
-import type {SheetDismissEvent, SheetRequestEvent, TabSelectEvent, ToastEvent} from '../ui/events.ts';
+import {SheetRequestEvent, type SheetDismissEvent, type TabSelectEvent, type ToastEvent} from '../ui/events.ts';
 import '../ui/dialog.ts'; // defines <hp-dialog>
 import {AppearanceController} from './appearance.ts';
 import {WallpaperController} from './wallpaper.ts';
@@ -79,12 +79,16 @@ import {STATUS_SHEET, type LiveActivitiesEvent} from '../features/live/index.ts'
 import './more-sheet.ts'; // defines <hp-more-sheet>
 import type {HideSectionEvent} from './more-sheet.ts';
 import './rooms-sheet.ts'; // defines <hp-rooms-sheet>
+import './library-sheet.ts'; // defines <hp-library-sheet>
+import type {LibraryAddEvent} from './library-sheet.ts';
+import type {LibraryGroup} from './library.ts';
+
 import '../ui/device-tile.ts'; // defines <hp-device-tile>: no pane draws it until Home does (spec 30, A6); the harness's kit page does
 import '../ui/pane-header.ts'; // defines <hp-pane-header>
 import './room-pane.ts'; // defines <hp-room-pane>
 import {parseView, roomColor, roomList, roomTab, visibleView, type Room} from './rooms.ts';
 import {SheetMediator} from './sheet-host.ts';
-import {MORE_SHEET, ROOMS_SHEET} from './sheets.ts';
+import {LIBRARY_SHEET, MORE_SHEET, ROOMS_SHEET} from './sheets.ts';
 import {ensureFonts} from '../ui/fonts.ts';
 import {registerGlassProperties} from '../ui/styles/glass-properties.ts';
 import {lens} from '../ui/lens.ts';
@@ -110,6 +114,11 @@ const PHONE = '(max-width:599px)';
 const WIDE_PX = 1500;
 // ... and it stays wide until the panel is narrower than this, so a width at the line does not flip the layout back and forth.
 const WIDE_LEAVE_PX = 1480;
+/** What the library asks of the page being edited, besides what every arranged page offers: the groups it can add from and the add itself. */
+interface LibraryPage extends ArrangedPage {
+  libraryGroups(): LibraryGroup[];
+  addItem(key: string): Promise<boolean>;
+}
 /** The sections whose page an admin may arrange (spec 40): Home, and from C11 the Lights tab. */
 const ARRANGEABLE: readonly FeatureKey[] = ['home', 'lights'];
 // The device's own appearance: dark, and less transparency. The theme follows the first on auto; the glass lens yields to the second.
@@ -177,6 +186,7 @@ export class HomePanel extends LitElement {
     liveKey: {state: true},
     attention: {state: true},
     announcement: {state: true},
+    libraryAnnouncement: {state: true},
   };
   declare hass: PanelHass | undefined;
   declare narrow: boolean;
@@ -201,6 +211,8 @@ export class HomePanel extends LitElement {
   declare private attention: number;
   /** What the polite live region says: edit mode's entry, each move, a removal, an Undo, a Reset and Done. */
   declare private announcement: string;
+  /** What the library, while it is open, last said of an add: its own region's text, which only an add writes and which is empty when the sheet opens and closes, so closing it re-reads nothing. */
+  declare private libraryAnnouncement: string;
   /** The question "Reset Home to the panel's layout?" is on screen. */
   declare private resetOpen: boolean;
   /** An Undo is being saved: Undo is off until Home Assistant has answered. */
@@ -331,6 +343,12 @@ export class HomePanel extends LitElement {
     // a detail sheet opens over the screen on a phone, and over a room view (which has no pane of the subject to open it in)
     overScreen: () => this.compact || this.room !== null,
     setTab: key => this.setTab(key),
+    // the library's edit state follows its sheet: closed by its Close button, by Escape or by anything else, edit mode is `editing` again
+    onClose: id => {
+      if (id !== LIBRARY_SHEET) return;
+      this.libraryAnnouncement = '';
+      this.edit.send('closeLibrary');
+    },
     onOrigin: origin => this.sheetOrigin.setValue(origin),
     editing: () => this.editing,
   });
@@ -445,6 +463,7 @@ export class HomePanel extends LitElement {
     this.liveKey = 0;
     this.attention = 0;
     this.announcement = '';
+    this.libraryAnnouncement = '';
     this.resetOpen = false;
     this.undoing = false;
     this.dockSaving = false;
@@ -566,6 +585,7 @@ export class HomePanel extends LitElement {
   private resetFrame(): void {
     this.sheets.forget(MORE_SHEET);
     this.sheets.forget(ROOMS_SHEET);
+    this.sheets.forget(LIBRARY_SHEET);
     this.sheets.forget(ASK_SHEET);
     this.statusOpen = false;
     this.settingsOpen = false;
@@ -675,6 +695,14 @@ export class HomePanel extends LitElement {
       : null;
   }
 
+  // The edited pane, when it can take an add from the library (Home's and a dashboard's, the `ArrangedPane`s; the Lights page's own items come with their own ticket): its groups and its add
+  private get libraryPane(): LibraryPage | null {
+    const pane = this.editedPane as Partial<LibraryPage> | null;
+    return pane && typeof pane.libraryGroups === 'function' && typeof pane.addItem === 'function'
+      ? (pane as LibraryPage)
+      : null;
+  }
+
   // A change was saved: the edit controller keeps what was saved before it for Undo. A removal is also said (the live region) and offered back on a toast.
   private readonly onEditSaved = (e: EditSavedEvent): void => {
     e.stopPropagation();
@@ -732,6 +760,11 @@ export class HomePanel extends LitElement {
 
   private readonly onEditUndo = (): void => void this.undo();
 
+  // Add asks for the library as an element asks for its sheet (ADR 0021): the event bubbles up to the frame, which opens it
+  private readonly onEditAdd = (e: Event): void => {
+    e.currentTarget?.dispatchEvent(new SheetRequestEvent(LIBRARY_SHEET));
+  };
+
   private readonly onResetAsk = (): void => {
     this.resetOpen = true;
   };
@@ -757,11 +790,19 @@ export class HomePanel extends LitElement {
     this.edit.send(e.detail.phase === 'start' ? 'dragStart' : 'drop');
   };
 
-  // the page worded a move, and the live region says it
+  // the page worded a move or an add: the live region says it, even when it is the same words as the last time. While the library is open (a modal sheet) its own region is the one heard.
   private readonly onEditAnnounce = (e: EditAnnounceEvent): void => {
     e.stopPropagation();
-    this.announcement = e.detail.message;
+    if (this.sheets.isOpen(LIBRARY_SHEET)) this.sayInLibrary(e.detail.message);
+    else this.say(e.detail.message);
   };
+
+  private sayInLibrary(message: string): void {
+    this.libraryAnnouncement = '';
+    void this.updateComplete.then(() => {
+      this.libraryAnnouncement = message;
+    });
+  }
 
   // ---- the dock in edit mode (spec 40, "The dock and custom pages") ----
 
@@ -963,6 +1004,11 @@ export class HomePanel extends LitElement {
     } else if (state === 'viewing') {
       this.announcement = t('arrange.done');
       this.resetOpen = false;
+      // the sheet goes with edit mode (three minutes, idle, a section): focus was to return to the Add button, which is gone with the bar, so it goes to the page
+      if (this.sheets.isOpen(LIBRARY_SHEET)) {
+        this.sheets.close(LIBRARY_SHEET);
+        void this.focusShownView();
+      }
     }
   }
 
@@ -1006,8 +1052,34 @@ export class HomePanel extends LitElement {
     const {id, detail} = e.detail;
     // the Status checks are a popup the shell keeps, not a sheet: a sheet opened after them leaves them open beneath it
     if (id === STATUS_SHEET) this.statusOpen = true;
+    // the library is the page's, so it opens only while the page is edited (a stale tap on Add, after Done, does nothing)
+    else if (id === LIBRARY_SHEET) this.openLibrary();
     else this.sheets.open(id, detail);
   };
+
+  // The edit bar's Add: the library sheet is over the page, and the edit state is `library` while it is open
+  private openLibrary(): void {
+    if (this.edit.state !== 'editing' || !this.libraryPane) return;
+    this.statusOpen = false;
+    this.settingsOpen = false;
+    this.libraryAnnouncement = '';
+    this.sheets.open(LIBRARY_SHEET);
+    this.edit.send('openLibrary');
+  }
+
+  // A tap in the library: the page takes the item at the end of its layout and says so (the sheet stays open)
+  private readonly onLibraryAdd = (e: LibraryAddEvent): void => {
+    e.stopPropagation();
+    void this.libraryPane?.addItem(e.detail.key);
+  };
+
+  // What the library lists: the page's own answer, asked while the sheet is open (a closed one reads nothing)
+  private get libraryGroups(): readonly LibraryGroup[] {
+    return this.sheets.isOpen(LIBRARY_SHEET) ? (this.libraryPane?.libraryGroups() ?? []) : [];
+  }
+
+  // the library's Close button, its backdrop and its swipe
+  private readonly onLibraryClose = (): void => this.sheets.close(LIBRARY_SHEET);
 
   // A pane whose detail sheet is open while another tab is shown (Home's Air tile opens Air's, on a phone, or from a room view on a tablet),
   // or one of the sheets it draws over the screen (a tile's history, opened from that detail, or a room's sheet opened from a room view),
@@ -1216,6 +1288,13 @@ export class HomePanel extends LitElement {
         .open=${this.sheets.isOpen(ROOMS_SHEET)}
         @sheet-close=${this.onRoomsClose}
       ></hp-rooms-sheet>
+      <hp-library-sheet
+        .groups=${this.libraryGroups}
+        .open=${this.sheets.isOpen(LIBRARY_SHEET)}
+        .announcement=${this.libraryAnnouncement}
+        @library-add=${this.onLibraryAdd}
+        @sheet-close=${this.onLibraryClose}
+      ></hp-library-sheet>
       <hp-more-sheet
         .features=${this.moreFeatures}
         .editing=${this.editing}
@@ -1330,10 +1409,15 @@ export class HomePanel extends LitElement {
     ></hp-dashboard-pane>`;
   }
 
-  // The edit bar floats above the dock while the page is edited: Undo, Reset this page and Done (Add comes with its ticket). A toolbar with a name, as the controls of a page being arranged are. Reset asks first, in the kit's dialog.
+  // The edit bar floats above the dock while the page is edited: Add, Undo, Reset this page and Done. A toolbar with a name, as the controls of a page being arranged are. Reset asks first, in the kit's dialog.
   private renderEditBar(): TemplateResult {
     const {t} = this.store;
     return html`<div class="editbar" role="toolbar" aria-label=${t('arrange.bar')} ?hidden=${!this.editing}>
+        ${
+          this.libraryPane
+            ? html`<button type="button" class="editbtn editadd" @click=${this.onEditAdd}>${t('arrange.add')}</button>`
+            : nothing
+        }
         ${this.renderEditAux()}
         <button
           type="button"
@@ -1678,6 +1762,9 @@ export class HomePanel extends LitElement {
     this.settingsOff = undefined;
     this.editOff?.();
     this.editOff = undefined;
+    // a panel put back on the page starts with no sheet open: the edit state went with its controller
+    this.sheets.forget(LIBRARY_SHEET);
+    this.libraryAnnouncement = '';
     clearTimeout(this.dockTimer);
     this.auxObserver?.disconnect();
     this.auxWatched = null;

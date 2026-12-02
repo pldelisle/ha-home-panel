@@ -132,3 +132,54 @@ test('60 a change of the room while a finger is on the slider leaves the slider 
   expect(brightness, callsMessage(house, 'the release sends the finger’s value, once')).toHaveLength(1);
   expect(callData(brightness[0]).brightness_pct).toBe(Number(held));
 });
+
+test('a drag on the brightness pill asks for one haptic tick for each ten it crosses, and none per pointer move', async ({
+  house,
+}) => {
+  await openOfficeSheet(house);
+  const b = await box(house, '#lsheet .lpill[data-lp="br"]');
+  const x = b.x + b.width / 2;
+  await house.page.mouse.move(x, b.y + b.height * 0.5);
+  await house.page.mouse.down();
+  await house.page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as {haptics: string[]}).haptics = seen;
+    window.addEventListener('haptic', e => seen.push((e as CustomEvent<string>).detail));
+  });
+  // from half of the pill's height to a fifth of it, in thirty small moves: the tens 40, 30 and 20
+  await house.page.mouse.move(x, b.y + b.height * 0.8, {steps: 30});
+  await house.page.mouse.up();
+  const ticks = await house.page.evaluate(() => (window as unknown as {haptics: string[]}).haptics);
+  expect(ticks, 'one tick for each of the tens it crossed').toEqual(['selection', 'selection', 'selection']);
+});
+
+test('the brightness fill is the colour of the room’s lights, and a held pill grows a little, unless Reduce Motion', async ({
+  house,
+}) => {
+  await openOfficeSheet(house);
+  const pill = house.root().locator('#lsheet .lpill[data-lp="br"]');
+  const fill = pill.locator('.lpf');
+  const tone = await house
+    .root()
+    .locator('#sh-light .panel')
+    .evaluate(panel => panel.style.getPropertyValue('--lc'));
+  expect(tone, 'the model gives the lights’ colour').toMatch(/^rgb\(/);
+  expect(await pill.evaluate(el => el.style.getPropertyValue('--pill-tone')), 'the pill is toned in it').toBe(tone);
+  await expect(pill).toHaveCSS('scale', '1');
+  const b = (await pill.boundingBox())!;
+  // the harness asks for Reduce Motion: a held pill does not grow, and nothing eases
+  await house.page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.5);
+  await house.page.mouse.down();
+  await expect(pill).toHaveClass(/drag/);
+  await expect(pill, 'Reduce Motion: no growth').toHaveCSS('scale', '1');
+  await house.page.mouse.up();
+  // with motion allowed a held pill grows to 1.02, and the fill under the finger has no transition
+  await house.page.emulateMedia({reducedMotion: 'no-preference'});
+  await expect(fill, 'at rest the fill eases over the morph duration').not.toHaveCSS('transition-duration', '0s');
+  await house.page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.5);
+  await house.page.mouse.down();
+  await expect(pill, 'held, it grows to 1.02').toHaveCSS('scale', '1.02');
+  await expect(fill, 'the fill has no transition while the finger is on it').toHaveCSS('transition-duration', '0s');
+  await house.page.mouse.up();
+  await expect(pill).toHaveCSS('scale', '1');
+});

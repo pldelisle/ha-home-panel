@@ -90,15 +90,34 @@ test('the hue and saturation sliders are the wheel’s keyboard: labelled, and a
   await openOfficeSheet(house);
   const hue = row(house).getByRole('slider', {name: 'Hue'});
   const saturation = row(house).getByRole('slider', {name: 'Saturation'});
-  await expect(hue).toHaveValue('240');
+  await expect(hue).toHaveAttribute('aria-valuenow', '240');
   await expect(hue).toHaveAttribute('aria-valuetext', '240°');
-  await expect(saturation).toHaveValue('100');
+  await expect(saturation).toHaveAttribute('aria-valuenow', '100');
   await hue.focus();
   await house.page.keyboard.press('ArrowRight');
   await expect.poll(() => lastColour(house), callsMessage(house, 'a hue key keeps the saturation')).toEqual([255, 100]);
   await saturation.focus();
   await house.page.keyboard.press('ArrowLeft');
   await expect.poll(() => lastColour(house), callsMessage(house, 'a saturation key keeps the hue')).toEqual([240, 90]);
+});
+
+test('the hue and saturation sliders are the kit’s <hp-slider>, each over a rail that is its whole scale', async ({
+  house,
+}) => {
+  await free(house);
+  await openOfficeSheet(house);
+  await expect(row(house).locator('input[type="range"]'), 'no native range is left in the row').toHaveCount(0);
+  const sliders = row(house).locator('hp-slider');
+  await expect(sliders).toHaveCount(2);
+  const rail = (n: number) => sliders.nth(n).locator('.sl-track');
+  await expect(rail(0), 'the hue rail runs through every hue').toHaveCSS(
+    'background-image',
+    /linear-gradient.*rgb\(255, 0, 0\)/,
+  );
+  await expect(rail(1), 'the saturation rail runs from white to the hue shown (blue)').toHaveCSS(
+    'background-image',
+    /linear-gradient\(90deg, rgb\(255, 255, 255\), rgb\(0, 0, 255\)\)/,
+  );
 });
 
 test('a hue key in a room that shows a white starts from full saturation, not from white again', async ({house}) => {
@@ -108,7 +127,7 @@ test('a hue key in a room that shows a white starts from full saturation, not fr
   });
   await openOfficeSheet(house);
   const hue = row(house).getByRole('slider', {name: 'Hue'});
-  await expect(hue).toHaveValue('0');
+  await expect(hue).toHaveAttribute('aria-valuenow', '0');
   await hue.focus();
   await house.page.keyboard.press('ArrowRight');
   await expect

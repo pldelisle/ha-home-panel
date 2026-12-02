@@ -318,6 +318,20 @@ test.describe('edit mode', () => {
     expect(saves(house)).toEqual([]);
   });
 
+  test('Add opens the library, and an item added goes at the end and is saved under the subject’s key', async ({
+    house,
+  }) => {
+    await open(house);
+    await edit(house);
+    await toolbar(house).getByRole('button', {name: 'Add'}).click();
+    const library = house.root().locator('hp-library-sheet');
+    await expect(library.getByRole('dialog', {name: 'Add to this page'})).toBeVisible();
+    await library.locator('.arow[data-key="scene:scene.dinner"]').click();
+    await expect.poll(() => keys(house)).toEqual([...DEFAULT, 'scene:scene.dinner']);
+    expect(savedOrder(house)).toEqual([...DEFAULT, 'scene:scene.dinner']);
+    expect(lastSave(house).layouts?.home).toBeUndefined();
+  });
+
   test.describe('as someone who is not an admin', () => {
     test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, dash: true, admin: false}});
 

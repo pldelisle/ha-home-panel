@@ -137,7 +137,6 @@
   --shape-list-group: 16px;
   --shape-control-sm: 14px;
   --shape-segment: 12px;
-  --shape-focus: 8px;
   /* the one draggable object of a control (spec 43): the knob of a switch, a slider and the dial, a 28 px rounded square */
   --shape-knob: 12px;
   /* the square an icon sits on, from the stat tile's wide one down to a row's */
@@ -447,7 +446,6 @@
   --shape-list-group: var(--shape-large);
   --shape-control-sm: var(--shape-small);
   --shape-segment: var(--shape-small);
-  --shape-focus: var(--shape-small);
   /* the square an icon sits on: the big ones near a circle, the small ones a rounded square */
   --shape-icon-xl: var(--shape-large-increased);
   --shape-icon-lg: var(--shape-large-increased);

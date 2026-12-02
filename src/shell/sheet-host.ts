@@ -39,6 +39,8 @@ export interface SheetMediatorOptions {
   /** Whether a detail sheet opens over the screen, whatever tab is shown (the phone, or a room view: ADR 0039), as the shell has it now. */
   overScreen: () => boolean;
   setTab: (key: FeatureKey) => void;
+  /** The sheet that was open is closed, whoever closed it (its Close button, Escape, another sheet opening): the owner of a state that follows the sheet (the library's edit state) hears it. */
+  onClose?: (id: SheetId) => void;
   /** Where the sheet that is opening grew out of, as it is measured now: the shell hands it to the sheets below it (a context). Undefined: opened from nowhere. */
   onOrigin: (origin: SheetOrigin | undefined) => void;
   /** Whether the page is being arranged (edit mode, #694): a tap then lifts a tile, so no sheet grows out of the tile last tapped. */
@@ -205,9 +207,11 @@ export class SheetMediator implements SheetHost, ReactiveController {
   };
 
   private closeCurrent(): void {
-    if (this.current === null) return;
+    const id = this.current;
+    if (id === null) return;
     this.current = null;
     this.host.requestUpdate();
     this.lastFocus?.focus?.();
+    this.options.onClose?.(id);
   }
 }
