@@ -2,13 +2,14 @@
   display: contents;
 }
 :host([compact]) .tabs {
-  width: 100%;
+  width: var(--hp-range-width, 100%);
 }
 /* on a phone the pill is a segmented control: the segments share its width equally (HIG, Segmented controls), so five fit a 393 pt screen without scrolling */
 :host([compact]) .tab {
-  flex: 1 1 0;
+  flex: var(--hp-range-tab-flex, 1 1 0);
   min-width: 0;
-  padding-inline: 6px;
-  overflow: hidden;
+  padding-inline: var(--hp-range-tab-inline, 6px);
+  /* a tab as wide as its words (the bar's) has nothing to cut, and a clip would cut its target's reach too */
+  overflow: var(--hp-range-tab-overflow, hidden);
   text-overflow: ellipsis;
 }

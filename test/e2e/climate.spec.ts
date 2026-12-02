@@ -47,6 +47,36 @@ const tile = (house: House, id: string) =>
 // the thing that opens a room's, the heat pump's or the house's sheet
 const item = tile;
 const tileFigures = (house: House) => detail(house).locator('.tile .v');
+// The bar's layout (docs/design.md "Dashboards", the slim bar): its height, the middle line of each part, whether the chips' row scrolls, and how tall a range tab is as a target:
+// the tallest run of points over the tab, from 6 px above its drawn box to 6 px below, that land on the tab (its target reaches into the pill's padding).
+const barLayout = (house: House) =>
+  bar(house).evaluate(host => {
+    const mid = (el: Element | null | undefined) => {
+      const r = el!.getBoundingClientRect();
+      return Math.round(r.top + r.height / 2);
+    };
+    const root = host.shadowRoot!;
+    const tabs = host.querySelector('hp-range-tabs')!;
+    const tab = tabs.shadowRoot!.querySelector('.tab')!;
+    const t = tab.getBoundingClientRect();
+    let target = 0;
+    for (let y = Math.floor(t.top) - 6; y <= t.bottom + 6; y++) {
+      const hit = tabs.shadowRoot!.elementFromPoint(t.left + t.width / 2, y);
+      if (hit === tab) target++;
+    }
+    const box = root.querySelector('.chipbox')!;
+    return {
+      height: Math.round(host.getBoundingClientRect().height),
+      name: mid(root.querySelector('h1')),
+      chips: [...root.querySelectorAll('.chip')].map(mid),
+      pill: mid(host.querySelector('hp-live-pill')!.shadowRoot!.querySelector('button')),
+      range: mid(tab),
+      gear: mid(host.querySelector('#gear')),
+      scrolls: box.scrollWidth > box.clientWidth,
+      tabTarget: target,
+      tabDrawn: Math.round(t.height),
+    };
+  });
 
 const ORDER = [
   'climate:house',
@@ -80,6 +110,19 @@ test.describe('the page, on a tablet', () => {
     // the list of rooms and the column of the detail are gone
     await expect(pane(house).locator('hp-climate-list')).toHaveCount(0);
     await expect(detail(house)).toHaveCount(0);
+  });
+
+  test('the bar is one slim row: the name, every chip, the live pill, the range and Settings on one line, 64 px high at most, and a range tab is a 44 px target', async ({
+    house,
+  }) => {
+    const l = await barLayout(house);
+    expect(l.height).toBeLessThanOrEqual(64);
+    for (const y of [...l.chips, l.pill, l.range, l.gear]) expect(Math.abs(y - l.name)).toBeLessThanOrEqual(2);
+    expect(l.chips).toHaveLength(3);
+    // at a tablet's width everything fits: nothing is cut
+    expect(l.scrolls).toBe(false);
+    expect(l.tabDrawn).toBeLessThan(44);
+    expect(l.tabTarget).toBeGreaterThanOrEqual(44);
   });
 
   test('the tiles say what the list said: a room’s setpoint, its reading and its power, and the house’s figures', async ({
@@ -290,6 +333,21 @@ test.describe('on a phone', () => {
     await expect(tileHost(house, 'office').locator('.kind')).toHaveText('20.4° now · Holding 21°');
     await expect(tile(house, 'bedroom')).toHaveAccessibleName('Bedroom, 21°');
     await expect(sheet(house)).toHaveCount(0);
+  });
+
+  test('the bar is two rows: the name with the menu and Settings, then the chips, which scroll, beside the range', async ({
+    house,
+  }) => {
+    const l = await barLayout(house);
+    expect(l.height).toBeLessThanOrEqual(120);
+    expect(Math.abs(l.gear - l.name)).toBeLessThanOrEqual(2);
+    expect(Math.abs(l.chips[0] - l.range)).toBeLessThanOrEqual(2);
+    expect(l.range).toBeGreaterThan(l.name + 30);
+    // the chips never wrap: the row scrolls sideways, and the first chip is in view
+    expect(new Set(l.chips).size).toBe(1);
+    expect(l.scrolls).toBe(true);
+    await expect(bar(house).locator('.chip').first()).toBeInViewport();
+    expect(l.tabTarget).toBeGreaterThanOrEqual(44);
   });
 
   test('a tap on each kind of item opens its sheet, and the history sheets open on a chart', async ({house}) => {
