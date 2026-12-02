@@ -8,6 +8,7 @@
 import type {PinSpec, ResolvedConfig} from '../../core/config.ts';
 import type {PanelHass} from '../../core/hass.ts';
 import type {Names} from '../../core/i18n/names.ts';
+import type {Item} from '../../core/layout.ts';
 import {lastOf} from '../../core/memo.ts';
 import {isHidden, registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
@@ -17,8 +18,9 @@ import {fansInArea, readFans, type FanInputs} from '../../devices/fans.ts';
 import {humidifierIds, humidifiersInArea, readHumidifiers, type HumidifierInputs} from '../../devices/humidifiers.ts';
 import {lockIds, readLocks} from '../../devices/locks.ts';
 import {readSwitches, switchIds, switchesInArea, type SwitchInputs} from '../../devices/switches.ts';
-import {pinAreas, pinSpecOf, readPins, type PinInputs} from '../../devices/pins.ts';
+import {pinAreas, pinsInArea, pinSpecOf, readPins, type PinInputs} from '../../devices/pins.ts';
 import {deviceIds, readDevices, type DeviceReads} from '../../devices/reads.ts';
+import {overview, type OverviewGroup} from '../../devices/overview.ts';
 import {readTimers, timersInArea, type TimerInputs} from '../../devices/timers.ts';
 import {readVacuums, vacuumIds, vacuumsInArea, type VacuumInputs} from '../../devices/vacuums.ts';
 import {readValves, valvesInArea, type ValveInputs} from '../../devices/valves.ts';
@@ -167,23 +169,22 @@ export const homePins = ({hass, config}: Reads): string[] => [
 /** The pin a `sensor:` item draws: the config's for that sensor (its name and its icon), else a plain one with the house's name and the sensor's own icon. */
 export const pinOf = ({config}: Reads, id: string): PinSpec => pinSpecOf(config.pins, id);
 
+const paneIdsOf = lastOf((hass: PanelHass, config: ResolvedConfig, names: Names): readonly string[] => [
+  ...new Set([
+    ...countedOf(hass, config).map(({id}) => id),
+    ...lockIds(readLocks(hass, config, names)),
+    ...switchIds(readSwitches(hass, config, names)),
+    ...vacuumIds(readVacuums(hass, config, names)),
+    ...humidifierIds(readHumidifiers(hass, config, names)),
+  ]),
+]);
+
 /**
  * The ids the Devices pane listens to: every counted entity, and the ones its tiles read beside it (a plug's power sensor, a lock's and a vacuum's battery,
- * a humidifier's room humidity), so a figure on a tile follows the house as it does in a room view.
+ * a humidifier's room humidity), so a figure on a tile follows the house as it does in a room view. The same list for the same house.
  */
-export const devicesPaneIds = (store: Reads): string[] => {
-  const {hass, config, names} = store;
-  if (!hass) return [];
-  return [
-    ...new Set([
-      ...devicesCounted(store).map(({id}) => id),
-      ...lockIds(readLocks(hass, config, names)),
-      ...switchIds(readSwitches(hass, config, names)),
-      ...vacuumIds(readVacuums(hass, config, names)),
-      ...humidifierIds(readHumidifiers(hass, config, names)),
-    ]),
-  ];
-};
+export const devicesPaneIds = ({hass, config, names}: Reads): readonly string[] =>
+  hass ? paneIdsOf(hass, config, names) : NONE;
 
 /**
  * Whether some device has no other home: one the subject places in a room, with no area to place it in. The tab shows only then (spec 31): a locked door, an alarm, a leak sensor,
@@ -200,3 +201,51 @@ export const devicesHomeless = (store: Reads): boolean =>
     ...devicesValves(store),
     ...devicesTimers(store),
   ].some(device => device.areaId === null);
+
+/**
+ * The items of a room view's Devices part (spec 40, C12), in the order the part draws them: the covers, the switches, the fans, the vacuums, the humidifiers, the water heaters, the valves and the timers of the area as `device:` items,
+ * then the sensors pinned to it as `sensor:` items; each small.
+ */
+export const devicesRoomItems = (store: Reads, areaId: string): Item[] => [
+  ...[
+    ...roomCovers(store, areaId),
+    ...roomSwitches(store, areaId),
+    ...roomFans(store, areaId),
+    ...roomVacuums(store, areaId),
+    ...roomHumidifiers(store, areaId),
+    ...roomWaterHeaters(store, areaId),
+    ...roomValves(store, areaId),
+    ...roomTimers(store, areaId),
+  ].map(({id}) => ({key: `device:${id}`, size: 's' as const})),
+  ...pinsInArea(devicesPins(store), areaId).map(({id}) => ({key: `sensor:${id}`, size: 's' as const})),
+];
+
+type Language = Pick<PanelStore, 't' | 'language'>;
+
+// the collators of the languages the panel has been in, so that a language is one function and the memo below sees the same one
+const collators = new Map<string, (a: string, b: string) => number>();
+const collatorOf = (language: string) => {
+  let compare = collators.get(language);
+  if (!compare) collators.set(language, (compare = new Intl.Collator(language).compare));
+  return compare;
+};
+
+const overviewOf = lastOf(
+  (
+    counted: readonly CountedEntity[],
+    names: Names,
+    t: PanelStore['t'],
+    compare: (a: string, b: string) => number,
+  ): readonly OverviewGroup[] => overview(counted, id => names.name(id), t('devices.noRoom'), compare),
+);
+
+/** The Devices pane's groups (spec 31): the rooms by name and last the devices with no room, the kinds of each in the table's order. The same groups for the same house, which the pane draws its sections from and the page lists its items from. */
+export const devicesOverview = (store: Reads & Language): readonly OverviewGroup[] =>
+  overviewOf(devicesCounted(store), store.names, store.t, collatorOf(store.language));
+
+const pageItemsOf = lastOf((groups: readonly OverviewGroup[]): Item[] =>
+  groups.flatMap(group => group.kinds.flatMap(({ids}) => ids.map(id => ({key: `device:${id}`, size: 's' as const})))),
+);
+
+/** The Devices page with nothing saved (spec 40, C12): every counted device as a `device:` item, by room (by name, the devices with no room last) and then by kind, as the pane lists them; each small. The same list for the same house. */
+export const devicesPageItems = (store: Reads & Language): readonly Item[] => pageItemsOf(devicesOverview(store));

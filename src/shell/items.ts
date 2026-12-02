@@ -15,6 +15,7 @@ import type {LibraryKind} from './library.ts';
 import './glance-tile.ts'; // defines <hp-glance-tile>
 import type {RoomCardView} from './room-card-view.ts';
 import {roomIcon} from './room.ts';
+import {blocksOf, partKey, partSubject} from './room-parts.ts';
 import '../features/devices/index.ts'; // defines <hp-devices-home>, Home's device tiles (spec 31: the calendar, the to-do lists, the batteries and the pinned sensors)
 import '../features/media/index.ts'; // defines <hp-scene-tiles>
 import '../features/people/index.ts'; // defines <hp-who-card>
@@ -196,6 +197,23 @@ const KINDS: readonly HomeKind[] = [
       </div>`,
   },
   {
+    // a room view's subject that lists no items of its own is one block of the room (spec 40, C12): its part, which the room view draws under a heading until a layout is saved; known in a room view only
+    prefix: 'card:part.',
+    group: 'cards',
+    sizes: ['row'],
+    default: 'row',
+    keys: env => (env.room === null ? [] : blocksOf(env.features, env, env.room).map(f => partKey(f.key))),
+    known: (key, env) => partOf(key, env) !== undefined,
+    name: (key, env) => {
+      const feature = partOf(key, env);
+      return feature ? env.store.t(feature.title) : key;
+    },
+    template: (key, size, env) =>
+      html`<div class="hpart" data-key=${key} data-size=${size} data-fit>
+        ${env.room === null ? nothing : partOf(key, env)?.room?.part(env, env.room)}
+      </div>`,
+  },
+  {
     prefix: 'room:',
     group: 'rooms',
     sizes: ['w', 'l', 'row'],
@@ -219,6 +237,10 @@ const KINDS: readonly HomeKind[] = [
     },
   },
 ];
+
+// the subject a part key names, when the room view shown has it as a block
+const partOf = (key: string, env: FeatureEnv) =>
+  env.room === null ? undefined : blocksOf(env.features, env, env.room).find(f => f.key === partSubject(key));
 
 // the tile's reader says null where the house has nothing for it; that does not depend on the history
 function glanceKnown(key: string, env: FeatureEnv, cls: LayoutClass): boolean {

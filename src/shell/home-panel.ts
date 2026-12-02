@@ -1,6 +1,6 @@
 // <home-panel>, the one element Home Assistant mounts: it owns the store, the API client, the settings and the optimistic values, provides them through context and draws the frame from the registry in its one shadow root.
 // Pattern: composition root (Seemann, Dependency Injection Principles, Practices, and Patterns); humble object (Meszaros, xUnit Test Patterns): it forwards `hass`, `panel` and `narrow` and decides nothing the registry and the store decide.
-// A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). Edit mode (spec 40, #694) is its to own, for Home and the Lights tab: the state and its three minutes (`EditMode`), the hold that enters it (`PressHold`), the edit bar and the one live region. On a tablet the dock may sit on the side (`appearance.dock`, ADR 0048): the shell then tells the tablist it is vertical and measures the panel's left edge and the named column's width for the page. It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state, which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
+// A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). Edit mode (spec 40, #694) is its to own, for Home, the Lights tab, the dashboards and a room view: the state and its three minutes (`EditMode`), the hold that enters it (`PressHold`), the edit bar and the one live region. On a tablet the dock may sit on the side (`appearance.dock`, ADR 0048): the shell then tells the tablist it is vertical and measures the panel's left edge and the named column's width for the page. It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state, which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
 // Must not: decide what the store and the models decide. The legacy panel it hosted as its guest is gone (#277, ADR 0035).
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
@@ -14,7 +14,6 @@ import {isWebKit} from '../core/blur.ts';
 import {resolveConfig} from '../core/config.ts';
 import type {PanelHass} from '../core/hass.ts';
 import {browserDefaults} from '../core/i18n/browser.ts';
-import type {MessageKey} from '../core/i18n/en.ts';
 import {ENGLISH_TAG, panelLocale} from '../core/i18n/locale.ts';
 import {createSettings, type KeyValueStorage} from '../core/settings.ts';
 import {deviceDesign, type DeviceHint} from '../core/device-design.ts';
@@ -68,7 +67,15 @@ import {
 import {FRAME_CSS} from './frame-styles.ts';
 import './idle-screen.ts'; // defines <hp-idle-screen>
 import {EditMode, type EditState} from './edit-mode.ts';
-import type {ArrangedPage, EditAnnounceEvent, EditBusyEvent, EditDragEvent, EditSavedEvent} from '../ui/edit-events.ts';
+import type {
+  ArrangedPage,
+  EditAnnounceEvent,
+  EditBusyEvent,
+  EditDragEvent,
+  EditSavedEvent,
+  SystemDataEvent,
+} from '../ui/edit-events.ts';
+import type {PanelSystemData} from '../core/ha.ts';
 import {IdleTimer, type IdleState} from './idle-timer.ts';
 import {headerStyles, type AskToggleEvent, type SettingsToggleEvent} from './header.ts'; // defines <hp-header>
 import './dashboard-pane.ts'; // defines <hp-dashboard-pane>
@@ -86,6 +93,8 @@ import type {LibraryGroup} from './library.ts';
 import '../ui/device-tile.ts'; // defines <hp-device-tile>: no pane draws it until Home does (spec 30, A6); the harness's kit page does
 import '../ui/pane-header.ts'; // defines <hp-pane-header>
 import './room-pane.ts'; // defines <hp-room-pane>
+import './room-page.ts'; // defines <hp-room-page>, the room view's page grid (spec 40, C12)
+import './subject-page.ts'; // defines <hp-subject-page>, the page grid of a subject arranged under its own header (the Devices pane)
 import {parseView, roomColor, roomList, roomTab, visibleView, type Room} from './rooms.ts';
 import {SheetMediator} from './sheet-host.ts';
 import {LIBRARY_SHEET, MORE_SHEET, ROOMS_SHEET} from './sheets.ts';
@@ -121,6 +130,9 @@ interface LibraryPage extends ArrangedPage {
 }
 /** The sections whose page an admin may arrange (spec 40): Home, and from C11 the Lights tab. */
 const ARRANGEABLE: readonly FeatureKey[] = ['home', 'lights'];
+
+/** A view that can be arranged, by what holds its page: a room's page, a dashboard pane, a subject's page under its own header, or the pane of Home or Lights. */
+type EditedView = {kind: 'room'; areaId: string} | {kind: 'dashboard' | 'subject' | 'own'; feature: FeatureDescriptor};
 // The device's own appearance: dark, and less transparency. The theme follows the first on auto; the glass lens yields to the second.
 const DARK = '(prefers-color-scheme: dark)';
 const REDUCED_TRANSPARENCY = '(prefers-reduced-transparency: reduce)';
@@ -364,8 +376,8 @@ export class HomePanel extends LitElement {
   private drawnFor: string | undefined;
   private settingsOff: (() => void) | undefined;
   private editOff: (() => void) | undefined;
-  // the section whose page edit mode was entered on: leaving it, for another section or a room, ends edit mode
-  private editedSection: FeatureKey | null = null;
+  // the view whose page edit mode was entered on (a section's key, or a room's `room:<area_id>`): leaving it, for another section or room, ends edit mode
+  private editedView: string | null = null;
   private statusOff: (() => void) | undefined;
   private availabilityOff: (() => void) | undefined;
   // which tabs this house shows, asked of the descriptors when the answer may have changed (the store told us)
@@ -426,14 +438,23 @@ export class HomePanel extends LitElement {
     return feature?.dashboard ? feature : undefined;
   }
 
-  /** The page is Home, Lights or a dashboard pane, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
+  /**
+   * What kind of page a view is, as far as arranging it goes (one lookup for the three questions: may it be arranged, what is it called, which element holds it): a room view, a subject drawn as a dashboard (spec 44), a subject whose
+   * pane is arranged under its own header (spec 40, C12: the Devices pane), Home or Lights, which are their own panes; null for a page that cannot be arranged. `view` is a section's key or a room's `tab`.
+   */
+  private kindOfView(view: string | null): EditedView | null {
+    if (view === null) return null;
+    const parsed = parseView(view);
+    if (parsed.kind === 'room') return {kind: 'room', areaId: parsed.areaId};
+    const feature = FEATURES.find(f => f.key === view);
+    if (feature?.dashboard) return {kind: 'dashboard', feature};
+    if (feature?.arranged) return {kind: 'subject', feature};
+    return feature && ARRANGEABLE.includes(feature.key) ? {kind: 'own', feature} : null;
+  }
+
+  /** The page is Home, Lights, a dashboard pane, a room view or an arranged subject's pane, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
   private get arrangeable(): boolean {
-    return (
-      this.answered &&
-      this.store.isAdmin &&
-      this.section !== null &&
-      (ARRANGEABLE.includes(this.section) || this.dashboard !== undefined)
-    );
+    return this.answered && this.store.isAdmin && this.kindOfView(this.viewId) !== null;
   }
 
   /** A hold may enter edit mode now: an arrangeable page is on screen with no sheet over it and the clock is not showing. */
@@ -684,23 +705,26 @@ export class HomePanel extends LitElement {
     void this.focusShownView();
   };
 
-  // The title of the page being edited, which the Reset question names.
-  private editedPage(): MessageKey {
-    const key = this.editedSection;
-    return key === 'lights'
-      ? 'lights.title'
-      : (FEATURES.find(f => f.key === key && f.dashboard)?.title ?? 'home.title');
+  // The title of the page being edited, which the Reset question names: a room's is its name.
+  private editedPage(): string {
+    const edited = this.kindOfView(this.editedView);
+    if (edited?.kind === 'room') return this.rooms.find(r => r.areaId === edited.areaId)?.name ?? edited.areaId;
+    return this.store.t(edited?.feature.title ?? 'home.title');
   }
 
-  // The pane of the page being edited (Home's, the Lights tab's or a dashboard's), which saves what edit mode changes and takes back what Undo gives; it draws in this root's light DOM.
+  // The pane of the page being edited (Home's, the Lights tab's, a dashboard's, an arranged subject's or the room view's), which saves what edit mode changes and takes back what Undo gives; it draws in this root's light DOM.
   private get editedPane(): ArrangedPage | null {
-    const key = this.editedSection;
-    if (!key) return null;
-    const dashboard = FEATURES.some(f => f.key === key && f.dashboard);
-    if (!dashboard && !ARRANGEABLE.includes(key)) return null;
-    const pane = this.renderRoot.querySelector<HTMLElement & Partial<ArrangedPage>>(
-      dashboard ? `#pane-${key} > hp-dashboard-pane` : `hp-${key}-pane`,
-    );
+    const edited = this.kindOfView(this.editedView);
+    if (!edited) return null;
+    const selector =
+      edited.kind === 'room'
+        ? '#pane-room hp-room-page'
+        : edited.kind === 'subject'
+          ? `#pane-${edited.feature.key} hp-subject-page`
+          : edited.kind === 'dashboard'
+            ? `#pane-${edited.feature.key} > hp-dashboard-pane`
+            : `hp-${edited.feature.key}-pane`;
+    const pane = this.renderRoot.querySelector<HTMLElement & Partial<ArrangedPage>>(selector);
     return pane && typeof pane.restore === 'function' && typeof pane.resetPage === 'function'
       ? (pane as ArrangedPage)
       : null;
@@ -1048,7 +1072,7 @@ export class HomePanel extends LitElement {
   private onEditChange(state: EditState, before: EditState): void {
     const {t} = this.store;
     if (before === 'viewing') {
-      this.editedSection = this.section;
+      this.editedView = this.viewId;
       this.settingsOpen = false;
       this.statusOpen = false;
       this.announcement = t('arrange.editMode');
@@ -1258,7 +1282,7 @@ export class HomePanel extends LitElement {
     const was = this.room;
     this.room = view.kind === 'room' ? view.areaId : null;
     // another section, or a room, ends edit mode: only the page that was entered is arranged (nothing is discarded)
-    if (this.edit.editing && this.section !== this.editedSection) this.edit.send('leave');
+    if (this.edit.editing && this.viewId !== this.editedView) this.edit.send('leave');
     // a room that went away with a sheet open over it (its area was deleted) takes the sheet with it, as leaving the room by a tab does
     this.closeSheetsOver(was, this.room === was);
     // Another tab shows by another road than a tile of More (a card of Home, a house that stopped showing it): More closes,
@@ -1419,7 +1443,7 @@ export class HomePanel extends LitElement {
                 ?hidden=${this.section !== f.key && !this.sheetBehind(f)}
                 ${ref(el => this.scopeStatistics(f.key, el))}
               >
-                ${f.dashboard ? this.renderDashboard(f) : f.pane({...this.env, editing: this.editing && this.section === f.key})}
+                ${f.dashboard ? this.renderDashboard(f) : f.pane({...this.env, editing: this.editing && this.section === f.key}, f.arranged ? this.renderSubjectPage(f) : undefined)}
               </section>`,
           )}${this.renderRoom()}
         </div>
@@ -1450,6 +1474,19 @@ export class HomePanel extends LitElement {
         .arrange=${this.arrangeable && !this.editing}
       ></hp-header>`;
     return folded ? html`${part('chips')}${part('end')}${part('popups')}` : part();
+  }
+
+  // The page grid of a subject arranged under its own header (the Devices pane): the pane slots it under its header.
+  private renderSubjectPage(f: FeatureDescriptor): TemplateResult {
+    return html`<hp-subject-page
+      slot="grid"
+      .feature=${f}
+      .env=${this.env}
+      .seed=${this.seed}
+      .active=${this.section === f.key}
+      .editing=${this.editing && this.section === f.key}
+      @system-data=${this.onSystemData}
+    ></hp-subject-page>`;
   }
 
   // A subject drawn as a dashboard: its pane is the bar over the page grid, the header folded into the bar of the one that is on screen.
@@ -1485,7 +1522,7 @@ export class HomePanel extends LitElement {
       </div>
       <hp-dialog
         .open=${this.resetOpen}
-        .heading=${t('arrange.reset.title', {page: t(this.editedPage())})}
+        .heading=${t('arrange.reset.title', {page: this.editedPage()})}
         .line=${t('arrange.reset.line')}
         .confirmLabel=${t('arrange.reset.confirm')}
         .cancelLabel=${t('arrange.reset.cancel')}
@@ -1529,6 +1566,16 @@ export class HomePanel extends LitElement {
     </div>`;
   }
 
+  // What the shell has read of the house's system data, for a page it builds: undefined until it has read it.
+  private get seed(): PanelSystemData | null | undefined {
+    return this.dockData.settled ? this.dockData.value : undefined;
+  }
+
+  // A page says what it holds of the house's system data (what it read, or saved): the shell keeps it, so that the next page opens settled from what the house has.
+  private readonly onSystemData = (e: SystemDataEvent): void => {
+    this.dockData.adopt(e.detail.value);
+  };
+
   // The room view (ADR 0039): one pane for every room, drawn only while a room shows, so a hidden room listens to nothing. It is named by the room.
   private renderRoom(): TemplateResult {
     const room = this.rooms.find(r => r.areaId === this.room);
@@ -1543,12 +1590,17 @@ export class HomePanel extends LitElement {
     >
       ${
         room
-          ? html`<hp-room-pane
-              .areaId=${room.areaId}
-              .name=${room.name}
-              .features=${FEATURES}
-              .env=${this.env}
-            ></hp-room-pane>`
+          ? html`<hp-room-pane .areaId=${room.areaId} .name=${room.name} .features=${FEATURES} .env=${this.env}>
+              <hp-room-page
+                slot="grid"
+                .areaId=${room.areaId}
+                .env=${this.env}
+                .seed=${this.seed}
+                .active=${true}
+                .editing=${this.editing}
+                @system-data=${this.onSystemData}
+              ></hp-room-page>
+            </hp-room-pane>`
           : nothing
       }
     </section>`;

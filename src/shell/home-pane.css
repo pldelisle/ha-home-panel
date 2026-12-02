@@ -1,17 +1,30 @@
 /*
  * The Home pane's own rules (ADR 0032): <hp-home-pane> draws in light DOM, so these join the shell's root after the legacy sheet.
- * `<hp-dashboard-pane>` (dashboard-pane.ts) is drawn by the same rules: its grid is `.hdash` where Home's is `#hhome`. The host lays out nothing: the configuration card is an item of the `.pane-home` column (tabs.css), then comes `<hp-page-grid>` (#hhome), whose children are the items
+ * `<hp-dashboard-pane>` (dashboard-pane.ts) is drawn by the same rules: its grid is `.hdash` where Home's is `#hhome`, and so is a room view's page (`<hp-room-page>`, room-page.ts, slotted into the room pane). The host lays out nothing: the configuration card is an item of the `.pane-home` column (tabs.css), then comes `<hp-page-grid>` (#hhome), whose children are the items
  * of the item registry (items.ts): the weather card, Who's home, the smart stack, the six tiles, the Security card, the scenes row and the room cards, placed in equal
  * columns by their `data-size` (spec 40). A card whose height is its content's carries `data-fit`. Moved from tabs.css and phone.css by the Home move (#268); the tile's and
  * the weather card's own rules are in their `*.element.css`.
  */
 hp-home-pane,
-hp-dashboard-pane {
+hp-dashboard-pane,
+hp-room-page,
+hp-subject-page {
   display: contents;
 }
 /* the grid's gap is the status view's 16 px (the kit's default is 12); a dashboard pane's grid (`.hdash`, dashboard-pane.ts) is laid out the same */
 :is(#hhome, .hdash) {
   --page-gap: 16px;
+}
+/* A unit of a page's items (a linked pair of lights in a room view, room-page.ts) is one wide block of the grid, which holds its items side by side: each fills its half of the block's height, as the Lights page's pair does */
+:is(#hhome, .hdash) > .hunit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--page-gap);
+  border-radius: var(--shape-tile);
+}
+:is(#hhome, .hdash) > .hunit > * {
+  min-width: 0;
+  height: 100%;
 }
 /* A dashboard pane (spec 44) is the `.pane-dash` column: its header bar, then the page grid. The bar carries the shell's header row at its end, and its popups (the Status checks, the settings) hang from the bar's foot, so the
    bar is their containing block and stands over the cards below it as the header did (`z-index`, as `.head.bar` in header.css). */

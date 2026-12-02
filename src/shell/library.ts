@@ -35,7 +35,8 @@ export interface LibraryEntry {
 
 /** A group of the library, headed by `label`. */
 export interface LibraryGroup {
-  group: ItemGroup;
+  /** The kind's group, or `room`: the room's own items, which a room view's library lists first under the room's name. */
+  group: ItemGroup | 'room';
   label: string;
   entries: LibraryEntry[];
 }

@@ -9,12 +9,13 @@
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, type PropertyDeclarations, type TemplateResult} from 'lit';
 import {movedItem, removedLayout, reorderedLayout, resetPlan, type LayoutSnapshot} from '../core/arrange.ts';
-import {EditAnnounceEvent, EditBusyEvent, EditDragEvent, EditSavedEvent} from '../ui/edit-events.ts';
+import {EditAnnounceEvent, EditBusyEvent, EditDragEvent, EditSavedEvent, SystemDataEvent} from '../ui/edit-events.ts';
 import {homeColumns} from './home-defaults.ts';
 import {itemKind, itemKnown, itemName, libraryKinds, type HomeItemContext} from './items.ts';
 import {library, type LibraryGroup} from './library.ts';
 import {pageLayout, type PageLayout} from './page-layout.ts';
 import {rejectionReason, type PanelApi} from '../core/api.ts';
+import type {PanelSystemData} from '../core/ha.ts';
 import {
   add,
   keepingSaved,
@@ -62,6 +63,7 @@ export abstract class ArrangedPane extends LitElement {
     active: {type: Boolean, reflect: true},
     editing: {type: Boolean, reflect: true},
     env: {attribute: false},
+    seed: {attribute: false},
     filled: {state: true},
     leaving: {state: true},
   };
@@ -71,6 +73,11 @@ export abstract class ArrangedPane extends LitElement {
   declare editing: boolean;
   /** What a descriptor may read, from the shell. */
   declare env: FeatureEnv | undefined;
+  /**
+   * What the shell already has of the house's system data, once it has read it (null: the house has none saved; undefined: not read yet). A page built after that opens settled from it, and draws what the house saved in its first
+   * frame; its own read still follows and replaces it if the house says otherwise.
+   */
+  declare seed: PanelSystemData | null | undefined;
   /** The keys of the cards (the stack, the scenes row) that said they have something: a card that has not is hidden, as the legacy panel hid it. */
   declare protected filled: ReadonlySet<string>;
   /** The items fading out on their way to being removed: their controls are gone, and a second press on one does nothing. */
@@ -85,6 +92,14 @@ export abstract class ArrangedPane extends LitElement {
   /** The class of the page grid, which the shared rules of edit mode (home-pane.css) name beside the grid's id. */
   protected get gridClass(): string {
     return '';
+  }
+  /**
+   * The items of a page that are one block, each as its keys, the first's first (a linked pair of lights): the grid draws a unit as one child, which a drag lifts, a key moves, the menu removes and a screen reader names whole.
+   * None by default.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the arguments are the override's
+  protected units(_env: FeatureEnv, _cls: LayoutClass): string[][] {
+    return [];
   }
   /** The keys of children of the grid that are no item (a title the page draws between its items): never lifted, never given a control. None by default. */
   protected get fixedKeys(): readonly string[] {
@@ -129,6 +144,8 @@ export abstract class ArrangedPane extends LitElement {
   protected flipFrom: {boxes: Map<string, Box>; until: number} | null = null;
   // the item the library is adding, and whether it said it has nothing to show once drawn (a card that hides itself: the smart stack, the scenes row)
   protected adding: {key: string; empty: boolean} | undefined;
+  // the system data last told to the shell
+  protected announced: PanelSystemData | null | undefined;
   // the layout class the page had when editing began, kept until it ends
   protected editedClass: LayoutClass | undefined;
 
@@ -137,6 +154,7 @@ export abstract class ArrangedPane extends LitElement {
     this.active = false;
     this.editing = false;
     this.env = undefined;
+    this.seed = undefined;
     this.filled = new Set();
     this.leaving = new Set();
   }
@@ -150,6 +168,8 @@ export abstract class ArrangedPane extends LitElement {
   }
 
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
+    // what the shell has read of the house's system data settles the page before its own read answers
+    if (changed.has('seed') && this.seed !== undefined && !this.systemData.settled) this.systemData.adopt(this.seed);
     // the class is taken as editing begins and let go as it ends, when it is read again
     if (changed.has('editing')) this.editedClass = undefined;
     if (changed.has('editing') && this.editing) this.editedClass = this.layoutClass;
@@ -186,7 +206,21 @@ export abstract class ArrangedPane extends LitElement {
 
   // What the page shows: its defaults, with the house's saved layout on top of them.
   protected layoutOf(env: FeatureEnv, cls: LayoutClass): PageLayout {
-    return pageLayout(this.defaults(env, cls), this.savedByClass, env, cls);
+    return pageLayout(this.defaults(env, cls), this.savedByClass, env, cls, this.units(env, cls));
+  }
+
+  /** The keys of the items a unit draws with its first (a linked pair's second): they are no child of the grid, and no control of their own. */
+  protected followers(units: readonly (readonly string[])[]): Set<string> {
+    return new Set(units.flatMap(unit => unit.slice(1)));
+  }
+
+  /** What an item is called, and a unit by all its items (`lights.pairName`: "Island and Sink"). */
+  protected nameOf(key: string, env: FeatureEnv, units: readonly (readonly string[])[]): string {
+    const unit = units.find(u => u[0] === key);
+    const name = (k: string) => itemName(k, env);
+    return unit && unit.length > 1
+      ? this.storeController.store.t('lights.pairName', {first: name(unit[0]), second: name(unit[1])})
+      : name(key);
   }
 
   /** The page grid with its items, its controls and the pointer and key handlers of edit mode: what the page draws below whatever it puts above it. */
@@ -211,7 +245,12 @@ export abstract class ArrangedPane extends LitElement {
 
   /** The grid's children in the grid's order (a drag's while one is under way). */
   protected arranged(env: FeatureEnv): Item[] {
-    return this.reorder.arrange(this.layoutOf(env, this.layoutClass).items, item => item.key);
+    const {items, units} = this.layoutOf(env, this.layoutClass);
+    const followers = this.followers(units);
+    return this.reorder.arrange(
+      items.filter(item => !followers.has(item.key)),
+      item => item.key,
+    );
   }
 
   // ---- edit mode ----
@@ -240,9 +279,9 @@ export abstract class ArrangedPane extends LitElement {
     const hidden = new Set(
       [...this.querySelectorAll(`${this.gridSelector} > [data-key][hidden]`)].map(el => el.getAttribute('data-key')),
     );
-    return this.layoutOf(env, this.layoutClass)
-      .items.map(item => item.key)
-      .filter(key => !hidden.has(key));
+    const {items, units} = this.layoutOf(env, this.layoutClass);
+    const followers = this.followers(units);
+    return items.map(item => item.key).filter(key => !hidden.has(key) && !followers.has(key));
   }
 
   // The kit's drag asks its host's render root for the element under the pointer; this pane draws in the light DOM, so its root is the shell's shadow root it sits in.
@@ -256,13 +295,14 @@ export abstract class ArrangedPane extends LitElement {
     // a drop that lands after edit mode ended (a Done, an idle or a section change while a finger was down) is not saved and not said: the page is no longer being arranged
     if (!env || !this.editing) return;
     const cls = this.layoutClass;
-    const {defaults, known, saved} = this.layoutOf(env, cls);
+    const {defaults, known, saved, units} = this.layoutOf(env, cls);
     const shown = this.shownKeys();
     const layout = reorderedLayout(
       materialise(defaults, saved, keepingSaved(known, saved)),
       shown,
       order,
       this.grabbed,
+      units,
     );
     const moved = movedItem(shown, order, this.grabbed);
     if (!layout || !moved) return;
@@ -270,7 +310,9 @@ export abstract class ArrangedPane extends LitElement {
     const {t} = this.storeController.store;
     const position = order.indexOf(moved.key) + 1;
     this.dispatchEvent(
-      new EditAnnounceEvent(t('arrange.moved', {name: itemName(moved.key, env), position, total: order.length})),
+      new EditAnnounceEvent(
+        t('arrange.moved', {name: this.nameOf(moved.key, env, units), position, total: order.length}),
+      ),
     );
   }
 
@@ -279,19 +321,25 @@ export abstract class ArrangedPane extends LitElement {
   // The overlay's items: each one of the layout, with its names, its size and the sizes its kind allows. Which of them are drawn, and so whether one can go earlier or later, the overlay sees for itself.
   protected controlsOf(env: FeatureEnv): ItemControl[] {
     const {t} = this.storeController.store;
-    return this.layoutOf(env, this.layoutClass).items.map(item => {
-      const name = itemName(item.key, env);
-      return {
-        key: item.key,
-        menuLabel: t('arrange.itemMenu', {name}),
-        resizeLabel: t('arrange.resize', {name, size: t(`arrange.size.${item.size}`)}),
-        size: item.size,
-        sizes: itemKind(item.key, env)?.sizes ?? [item.size],
-        canRemove: true,
-        removeLabel: t('arrange.remove', {name}),
-        leaving: this.leaving.has(item.key),
-      };
-    });
+    const {items, units} = this.layoutOf(env, this.layoutClass);
+    const followers = this.followers(units);
+    return items
+      .filter(item => !followers.has(item.key))
+      .map(item => {
+        const name = this.nameOf(item.key, env, units);
+        // a unit is one wide block of its small items, and has no other size
+        const whole = units.some(unit => unit[0] === item.key);
+        return {
+          key: item.key,
+          menuLabel: t('arrange.itemMenu', {name}),
+          resizeLabel: t('arrange.resize', {name, size: t(`arrange.size.${whole ? 'w' : item.size}`)}),
+          size: whole ? ('w' as const) : item.size,
+          sizes: whole ? ['w' as const] : (itemKind(item.key, env)?.sizes ?? [item.size]),
+          canRemove: true,
+          removeLabel: t('arrange.remove', {name}),
+          leaving: this.leaving.has(item.key),
+        };
+      });
   }
 
   protected get controlLabels(): ItemControlLabels {
@@ -324,10 +372,11 @@ export abstract class ArrangedPane extends LitElement {
     const {env} = this;
     if (!env || !this.editing) return;
     const cls = this.layoutClass;
-    const {defaults, known, saved, items} = this.layoutOf(env, cls);
+    const {defaults, known, saved, items, units} = this.layoutOf(env, cls);
     const kind = itemKind(key, env);
     const current = items.find(item => item.key === key);
-    if (!kind || !current) return;
+    // a unit has the one size
+    if (!kind || !current || units.some(unit => unit.includes(key))) return;
     const size = to && kind.sizes.includes(to) ? to : nextSize(kind.sizes, current.size);
     if (size === current.size) return;
     this.rememberPlaces();
@@ -496,9 +545,9 @@ export abstract class ArrangedPane extends LitElement {
       // edit mode ended during the fade (Done, a section, the idle clock): the item stays
       if (!this.editing) return;
       const cls = this.layoutClass;
-      const {defaults, known, saved} = this.layoutOf(env, cls);
+      const {defaults, known, saved, units} = this.layoutOf(env, cls);
       const order = this.shownKeys();
-      const layout = removedLayout(materialise(defaults, saved, keepingSaved(known, saved)), key, defaults);
+      const layout = removedLayout(materialise(defaults, saved, keepingSaved(known, saved)), key, defaults, units);
       // focus was on the item or its controls, which are gone: it goes to the item that takes the place
       const at = order.indexOf(key);
       const next = order[at + 1] ?? order[at - 1];
@@ -562,6 +611,8 @@ export abstract class ArrangedPane extends LitElement {
     const grid = this.querySelector(this.gridSelector);
     const {env} = this;
     if (!grid || !env) return;
+    // the names of the units are asked only while the page is edited, which is when they are given
+    const units = this.editing ? this.layoutOf(env, this.layoutClass).units : [];
     for (const unit of grid.children) {
       if (!(unit instanceof HTMLElement)) continue;
       const key = this.unitKey(unit);
@@ -569,7 +620,7 @@ export abstract class ArrangedPane extends LitElement {
       if (on) {
         unit.tabIndex = 0;
         unit.setAttribute('role', 'group');
-        unit.setAttribute('aria-label', itemName(key, env));
+        unit.setAttribute('aria-label', this.nameOf(key, env, units));
         unit.toggleAttribute('data-lifted', this.reorder.lifted === key);
         this.marked.add(unit);
       } else if (this.marked.delete(unit)) {
@@ -611,5 +662,11 @@ export abstract class ArrangedPane extends LitElement {
   protected override updated(): void {
     this.markUnits();
     this.slide();
+    // the shell keeps what this page holds of the house's system data, for the next page it builds
+    const {settled, value} = this.systemData;
+    if (settled && value !== this.announced) {
+      this.announced = value;
+      this.dispatchEvent(new SystemDataEvent(value));
+    }
   }
 }
