@@ -3,6 +3,7 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `SheetView`, events up (Lit docs, Events). It draws the kit's
 // sheet chrome (sheet.css) itself rather than <hp-sheet>, whose badge and ✕ cannot be the legacy power button and Done (README, the sheet).
 // Under Liquid Glass it comes and goes as <hp-sheet> does (ui/sheet-motion.ts): it grows out of its tile and, once the pane has it `leaving`, goes back into it and says `sheet-left`.
+// While it is on screen its focus stays inside and goes back to the tile on close, as <hp-sheet>'s does (ui/controllers/focus-containment.ts).
 // Must not: send a call or save a link (the pane does), read the store, hold a string the household reads, or close itself (it asks).
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
@@ -18,6 +19,7 @@ import sheetOwn from './light-sheet.element.css?inline';
 import rowsCss from './sheet-rows.css?inline';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {Exit} from '../../ui/controllers/exit.ts';
+import {FocusContainment} from '../../ui/controllers/focus-containment.ts';
 import {SwipeToClose} from '../../ui/controllers/swipe-to-close.ts';
 import {sheetOriginContext} from '../../ui/contexts.ts';
 import {SheetDismissEvent} from '../../ui/events.ts';
@@ -81,6 +83,8 @@ export class LightSheet extends LitElement {
   ];
 
   private readonly appearance = new AppearanceConsumer(this);
+  // the page behind is inert while the sheet is on screen (it draws nothing without a view, and is on its way out when `leaving`)
+  private readonly containment = new FocusContainment(this, {active: () => this.view !== undefined && !this.leaving});
   // on a phone, dragged down by its grabber or its title to close, as the legacy sheet was; a press on a control is the control's
   private readonly swipe = new SwipeToClose(this, {
     enabled: () => this.appearance.value?.compact === true,
@@ -165,6 +169,7 @@ export class LightSheet extends LitElement {
           class="panel hp-glass${v.power.on ? ' on' : ''}"
           role="dialog"
           aria-modal="true"
+          @keydown=${this.containment.onKeydown}
           aria-labelledby="lshh"
           style=${styleMap({'--lc': tint})}
           @pointerdown=${this.swipe.onPointerDown}

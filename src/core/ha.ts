@@ -4,8 +4,11 @@
 // Must not: import at runtime (a type import is erased), hold any value, or grow a field the panel does not read.
 import type {LayoutClass, SavedLayout} from './layout.ts';
 
-/** The recorder's statistics periods: the length of one bucket of a statistic. */
+/** The recorder's statistics periods of a fixed length: the length of one bucket of a statistic. */
 export type StatisticsPeriod = '5minute' | 'hour' | 'day';
+
+/** The recorder's calendar periods, whose buckets differ in length (a week starts on Monday, a month on its 1st, in the house's zone); the Review reads them (spec 45). */
+export type CalendarPeriod = 'week' | 'month';
 
 /** One bucket of a statistic (`recorder/statistics_during_period`); times are milliseconds since the epoch. */
 export interface StatisticRow {
@@ -117,3 +120,31 @@ export interface AiTaskField {
 
 /** The shape asked of an AI Task's reply, keyed by field name; the names stay the wire's. */
 export type AiTaskStructure = Record<string, AiTaskField>;
+
+/** A source's power sensor(s) in the energy dashboard: one signed sensor (positive is importing, producing or discharging; `inverted` when the house's sensor counts the other way), or one per direction. */
+export type PowerRate =
+  {kind: 'signed'; stat: string; inverted: boolean} | {kind: 'split'; from: string | null; to: string | null};
+
+/** A metered flow of the energy dashboard: its energy (or volume) statistic, its cost statistic (or compensation, for an export) and a fixed price when one is set. */
+export interface MeterSource {
+  stat: string;
+  cost: string | null;
+  price: number | null;
+}
+
+/** The energy dashboard's settings (`energy/get_prefs`), as the Review reads them (spec 45); `NO_ENERGY_SOURCES` when the dashboard was never set up. */
+export interface EnergySources {
+  grid: {imports: MeterSource[]; exports: MeterSource[]; power: PowerRate[]};
+  solar: {stat: string; name: string | null; power: PowerRate | null}[];
+  batteries: {
+    name: string | null;
+    charge: string[];
+    discharge: string[];
+    soc: string | null;
+    power: PowerRate | null;
+  }[];
+  water: MeterSource[];
+  gas: MeterSource[];
+  /** The individual devices; `parent` is the device whose statistic already includes this one's. */
+  devices: {stat: string; name: string | null; parent: string | null}[];
+}
