@@ -243,9 +243,24 @@ const overviewOf = lastOf(
 export const devicesOverview = (store: Reads & Language): readonly OverviewGroup[] =>
   overviewOf(devicesCounted(store), store.names, store.t, collatorOf(store.language));
 
-const pageItemsOf = lastOf((groups: readonly OverviewGroup[]): Item[] =>
-  groups.flatMap(group => group.kinds.flatMap(({ids}) => ids.map(id => ({key: `device:${id}`, size: 's' as const})))),
+/** The prefix of a room's heading item on the Devices page (`devices.room:<area_id>`), and what stands for the group of devices with no room (an area id has no hyphen). */
+export const ROOM_HEADING = 'devices.room:';
+const NO_ROOM_ID = '-';
+const headingKeyOf = (areaId: string | null): string => `${ROOM_HEADING}${areaId ?? NO_ROOM_ID}`;
+
+const dashboardItemsOf = lastOf((groups: readonly OverviewGroup[]): Item[] =>
+  groups.flatMap(group => [
+    {key: headingKeyOf(group.areaId), size: 'row' as const},
+    ...group.kinds.flatMap(({ids}) => ids.map(id => ({key: `device:${id}`, size: 's' as const}))),
+  ]),
 );
 
-/** The Devices page with nothing saved (spec 40, C12): every counted device as a `device:` item, by room (by name, the devices with no room last) and then by kind, as the pane lists them; each small. The same list for the same house. */
-export const devicesPageItems = (store: Reads & Language): readonly Item[] => pageItemsOf(devicesOverview(store));
+/** The Devices dashboard with nothing saved (spec 44): for each room (by name, the devices with no room last) its heading as a row, then its devices as small `device:` items by kind, as the pane listed them. The same list for the same house. */
+export const devicesDashboardItems = (store: Reads & Language): readonly Item[] =>
+  dashboardItemsOf(devicesOverview(store));
+
+/** The group a room heading item names, or undefined when the house has no devices in that room (a heading with nothing under it is not known). */
+export const roomOfHeading = (store: Reads & Language, key: string): OverviewGroup | undefined => {
+  const id = key.slice(ROOM_HEADING.length);
+  return devicesOverview(store).find(group => (group.areaId ?? NO_ROOM_ID) === id);
+};
