@@ -13,6 +13,7 @@ import {step, type ReviewPeriod} from './core.ts';
 import {
   reviewHubFor,
   type ApplianceState,
+  type FigureState,
   type MonthState,
   type IndoorState,
   type ReviewHub,
@@ -31,6 +32,8 @@ export type ReviewLoaderHost = ReactiveControllerHost &
     readonly withIndoor?: boolean;
     /** The host draws the heat pump or the car (their cards and sheets), so they are read too. */
     readonly withAppliances?: boolean;
+    /** The host draws one of the household's own figures, so they are read too. */
+    readonly withFigures?: boolean;
   };
 
 export class ReviewLoader implements ReactiveController {
@@ -67,6 +70,7 @@ export class ReviewLoader implements ReactiveController {
     if (this.host.withWeather) this.hub.loadWeather(now);
     if (this.host.withIndoor) this.hub.loadIndoor(now);
     if (this.host.withAppliances) this.hub.loadAppliances(now);
+    if (this.host.withFigures) this.hub.loadFigures(now);
   }
 
   hostDisconnected(): void {
@@ -96,6 +100,11 @@ export class ReviewLoader implements ReactiveController {
   /** The period on screen's heat pump and car: read only for a host that asks for them (`withAppliances`). */
   get appliances(): ApplianceState {
     return this.hub.applianceState(Date.now());
+  }
+
+  /** The period on screen's own figures: read only for a host that asks for them (`withFigures`). */
+  get figures(): FigureState {
+    return this.hub.figureState(Date.now());
   }
 
   /** The heat pump's and the car's statistics in this house. */

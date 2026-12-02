@@ -2182,6 +2182,34 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.review.gas_use.help':
     'Eau chaude seulement pour une maison dont le gaz chauffe l’eau et sert à cuisiner, mais ne chauffe pas la maison\u00a0: la carte gaz du Bilan le compte alors en entier comme eau chaude et cuisson. Sans réglage, la carte sépare le chauffage du reste selon les degrés-jours du mois.',
   'houseSettings.review.gas_use.option.hot_water_only': 'Eau chaude et cuisson seulement',
+  'houseSettings.review.figures.label': 'Vos propres chiffres',
+  'houseSettings.review.figures.help':
+    'Des chiffres à vous dans le Bilan, chacun une carte\u00a0: un capteur avec des statistiques à long terme et une façon de le résumer sur le mois. Sans réglage, le Bilan n’en a aucun.',
+  'houseSettings.review.figures.item.name.label': 'Nom',
+  'houseSettings.review.figures.item.name.help':
+    'Le nom de la carte, comme Cycles de sécheuse\u00a0; chaque chiffre en a besoin.',
+  'houseSettings.review.figures.item.statistic.label': 'Capteur',
+  'houseSettings.review.figures.item.statistic.help':
+    'Le capteur à résumer\u00a0; seul un capteur avec des statistiques à long terme (une classe d’état) en a.',
+  'houseSettings.review.figures.item.how.label': 'Comment',
+  'houseSettings.review.figures.item.how.help':
+    'Comment le mois est résumé\u00a0: son total, sa moyenne, son maximum ou son minimum, les heures ou les jours au-dessus d’un seuil, ou le nombre de fois qu’il l’a dépassé.',
+  'houseSettings.review.figures.item.how.option.total': 'Total',
+  'houseSettings.review.figures.item.how.option.mean': 'Moyenne',
+  'houseSettings.review.figures.item.how.option.max': 'Maximum',
+  'houseSettings.review.figures.item.how.option.min': 'Minimum',
+  'houseSettings.review.figures.item.how.option.hours_above': 'Heures au-dessus',
+  'houseSettings.review.figures.item.how.option.days_above': 'Jours au-dessus',
+  'houseSettings.review.figures.item.how.option.runs': 'Fois au-dessus',
+  'houseSettings.review.figures.item.threshold.label': 'Seuil',
+  'houseSettings.review.figures.item.threshold.help':
+    'Dans l’unité du capteur, pour les heures, les jours et les fois au-dessus\u00a0; ceux-là en ont besoin.',
+  'houseSettings.review.figures.item.gap_minutes.label': 'Écart entre deux fois',
+  'houseSettings.review.figures.item.gap_minutes.help':
+    'Pour les fois au-dessus\u00a0: combien de temps le capteur doit rester sous le seuil avant de compter de nouveau. Par défaut, 30\u00a0minutes.',
+  'houseSettings.review.figures.item.icon.label': 'Icône',
+  'houseSettings.review.figures.item.icon.help':
+    'Une des icônes du panneau, comme drop, bolt ou fan. Sans valeur, la carte prend celle du Bilan.',
   'houseSettings.review.year_start.label': 'Premier mois de l’année',
   'houseSettings.review.year_start.help':
     'Le mois où commence l’année du Bilan, de 1 à 12\u00a0: 9 montre une saison de chauffage de septembre à août. Par défaut 1, janvier.',
@@ -2600,6 +2628,16 @@ export const fr: Record<MessageKey, string> = {
   'review.fig.gasCost': 'Gaz',
   'review.fig.gasBase': 'Eau chaude et cuisson par jour',
   'review.fig.gasFit': 'Ajustement (R²)',
+  'review.figure.headline':
+    '{direction, select, more {{value}, {diff} de plus {than}} less {{value}, {diff} de moins {than}} same {{value}, à peu près pareil {as}} other {{value}}}',
+  'review.figure.noStatistics': 'Aucune statistique pour ce capteur',
+  'review.figure.nothing': '{kind, select, year {Rien n’a été lu cette année} other {Rien n’a été lu ce mois-ci}}',
+  'review.figure.hours': '{n, plural, one {# heure} other {# heures}}',
+  'review.figure.times': '{n, plural, one {# fois} other {# fois}}',
+  'review.figure.how':
+    '{how, select, total {Total} mean {Moyenne} max {Maximum} min {Minimum} hours_above {Heures au-dessus de {threshold}} days_above {Jours au-dessus de {threshold}} other {Fois au-dessus de {threshold}}}',
+  'review.figure.topDay': 'Jour le plus haut',
+  'review.figure.chart': 'Chaque jour',
   'review.dayCount': '{n, plural, one {#\u00a0jour} other {#\u00a0jours}}',
   'review.col.start': 'Début',
   'review.col.length': 'Durée',

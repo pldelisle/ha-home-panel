@@ -17,6 +17,7 @@ import {
   RHYTHM_KEY,
   SOLAR_KEY,
   BATTERY_KEY,
+  FIGURE_PREFIX,
   GAS_KEY,
   WATER_KEY,
   WEATHER_KEY,
@@ -99,6 +100,12 @@ export function hasWaterMeter(env: Pick<FeatureEnv, 'store'>): boolean {
 export function hasGasMeter(env: Pick<FeatureEnv, 'store'>): boolean {
   return hasReview(env) && reviewHubFor(env.store).sources().gas.length > 0;
 }
+
+/** A figure's place in `review.figures`, from its key; past any list's end for a key that is not one. */
+export const figureIndex = (key: string): number => {
+  const n = Number(key.slice(FIGURE_PREFIX.length));
+  return key.startsWith(FIGURE_PREFIX) && Number.isInteger(n) && n >= 0 ? n : Number.MAX_SAFE_INTEGER;
+};
 
 /**
  * A card read hour by hour (the day's rhythm, the rooms) is a month's: a year's days say nothing of an hour, so the Year leaves it out (a saved layout keeps its place).
@@ -239,6 +246,26 @@ export const gasKind = single(
   true,
 );
 
+/** The household's own figures (`review.figures`): one `s` card each, keyed by its place in the list. */
+export const figureKind: ItemKind = {
+  prefix: FIGURE_PREFIX,
+  group: 'cards',
+  sizes: ['s', 'w', 'l'],
+  default: 's',
+  keys: env => (hasReview(env) ? env.store.config.review.figures.map((_, i) => `${FIGURE_PREFIX}${i}`) : []),
+  known: (key, env) => hasReview(env) && figureIndex(key) < env.store.config.review.figures.length,
+  name: (key, env) => env.store.config.review.figures[figureIndex(key)]?.name ?? '',
+  template: (itemKey: string, size: Size, _env: FeatureEnv, ctx: ItemContext) =>
+    html`<hp-review-item
+      data-key=${itemKey}
+      data-size=${size}
+      data-fit
+      .which=${'figure'}
+      .index=${figureIndex(itemKey)}
+      .active=${ctx.active}
+    ></hp-review-item>`,
+};
+
 /** Every kind the Review contributes, in the order the library and a layout meet them. */
 export const reviewKinds: readonly ItemKind[] = [
   coverKind,
@@ -254,4 +281,5 @@ export const reviewKinds: readonly ItemKind[] = [
   batteryKind,
   waterKind,
   gasKind,
+  figureKind,
 ];

@@ -12,7 +12,7 @@ import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {SheetRequestEvent} from '../../ui/events.ts';
 import '../../ui/chart-card.ts'; // defines <hp-chart-card>
 import '../../ui/hero-card.ts'; // defines <hp-hero-card>
-import {ico} from '../../ui/icons.ts';
+import {ico, ICONS, type IconName} from '../../ui/icons.ts';
 import {common, glass} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import type {MonthState} from './hub.ts';
@@ -29,6 +29,7 @@ import {
   CAR_SHEET,
   COSTS_SHEET,
   DEVICES_SHEET,
+  FIGURE_SHEET,
   GAS_SHEET,
   HEAT_PUMP_SHEET,
   INDOOR_SHEET,
@@ -39,6 +40,7 @@ import {
   WEATHER_SHEET,
 } from './sheets.ts';
 import {carFigures, carHeadline, chargingCost, heatPumpFigures, heatPumpHeadline} from './appliance-words.ts';
+import {figureHeadline, valueWords} from './figure-words.ts';
 import {batteryFigures, batteryHeadline, batteryTotals, solarFigures, solarHeadline} from './storage-words.ts';
 import {
   amountOf,
@@ -78,7 +80,8 @@ export type ReviewPart =
   | 'solar'
   | 'battery'
   | 'water'
-  | 'gas';
+  | 'gas'
+  | 'figure';
 
 // the sheet each card asks for; the cover opens the electricity sheet until the About sheet (Review 18)
 const SHEET: Record<ReviewPart, string> = {
@@ -95,15 +98,19 @@ const SHEET: Record<ReviewPart, string> = {
   battery: BATTERY_SHEET,
   water: WATER_SHEET,
   gas: GAS_SHEET,
+  figure: FIGURE_SHEET,
 };
 
 export class ReviewItemElement extends LitElement {
   static override properties = {
     which: {},
+    index: {type: Number},
     active: {type: Boolean},
   };
   /** Which card this cell is. */
   declare which: ReviewPart;
+  /** A household's own figure: its place in `review.figures`. */
+  declare index: number;
   /** The page is on screen: a hidden one asks for no month. */
   declare active: boolean;
 
@@ -117,6 +124,7 @@ export class ReviewItemElement extends LitElement {
   constructor() {
     super();
     this.which = 'cover';
+    this.index = 0;
     this.active = false;
   }
 
@@ -139,6 +147,11 @@ export class ReviewItemElement extends LitElement {
   /** The heat pump's and the car's cards draw them, so the loader reads them. */
   get withAppliances(): boolean {
     return this.which === 'heatPump' || this.which === 'car';
+  }
+
+  /** A household's own figure draws them, so the loader reads them. */
+  get withFigures(): boolean {
+    return this.which === 'figure';
   }
 
   /** The Indoor card and the cover draw the month's rooms, so the loader reads them. */
@@ -175,7 +188,7 @@ export class ReviewItemElement extends LitElement {
   }
 
   private open(): void {
-    this.dispatchEvent(new SheetRequestEvent(SHEET[this.which], {sel: this.which}));
+    this.dispatchEvent(new SheetRequestEvent(SHEET[this.which], {sel: this.which, index: this.index}));
   }
 
   protected override render() {
@@ -193,6 +206,7 @@ export class ReviewItemElement extends LitElement {
     if (this.which === 'battery') return this.renderBattery(state);
     if (this.which === 'water') return this.renderWater(state);
     if (this.which === 'gas') return this.renderGas(state);
+    if (this.which === 'figure') return this.renderFigure(state);
     return this.renderPower(state);
   }
 
@@ -210,13 +224,7 @@ export class ReviewItemElement extends LitElement {
   }
 
   // a Review glass card: its title row (badge, name, the month's figure), its sentence, its body, and the tap over it
-  private card(
-    icon: 'bolt' | 'coin' | 'flow' | 'wx' | 'therm' | 'fan' | 'car' | 'lsun' | 'batt' | 'drop' | 'lflame',
-    title: string,
-    figure: unknown,
-    said: string,
-    body: unknown,
-  ) {
+  private card(icon: IconName, title: string, figure: unknown, said: string, body: unknown) {
     const {t} = this.storeController.store;
     return html`<section class="rv-card hp-glass" aria-label=${title}>
       <div class="rv-head" aria-hidden="true">
@@ -450,6 +458,31 @@ export class ReviewItemElement extends LitElement {
             ${figures.map(figure => this.cell(figure))}
           </ul>`
         : nothing,
+    );
+  }
+
+  // a household's own figure: its value as the figure, its sentence against last year (or that the sensor keeps no statistics)
+  private renderFigure(state: MonthState) {
+    const {t, config} = this.storeController.store;
+    const deps = this.deps;
+    const spec = config.review.figures[this.index];
+    const month = state.status === 'ready' ? state.month : null;
+    const read = this.loader.figures;
+    const fig = read.status === 'ready' ? (read.figures?.[this.index] ?? null) : null;
+    const icon: IconName = spec?.icon && spec.icon in ICONS ? (spec.icon as IconName) : 'calcheck';
+    const value = fig?.now?.value ?? null;
+    return this.card(
+      icon,
+      spec?.name ?? '',
+      fig && value !== null ? html`<span class="fig num">${valueWords(fig, value, deps)}</span>` : null,
+      month && read.status === 'ready'
+        ? fig
+          ? figureHeadline(month, fig, deps)
+          : t('review.figure.nothing', {kind: month.period.kind})
+        : month
+          ? t('review.loading')
+          : this.waiting(state),
+      nothing,
     );
   }
 

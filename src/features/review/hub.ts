@@ -1,9 +1,9 @@
 // ReviewHub: what the Review page's bar, cards and sheets share (spec 45, Reviews 7 and 10): the period on screen, the energy dashboard's settings read once for each config, and the months' documents and weather read and kept.
 // Pattern: a mediator (Gamma et al., Design Patterns) with a registry of its subscribers, one for each panel store (`reviewHubFor`: a store never changes for a given tree, ADR 0018), as the Automations page's hub
 // and Energy's range hub are. It asks the recorder through the panel's statistics cache (scoped `review`, ADR 0028) only while a card is on screen, keeps the last six months' documents of a config in memory,
-// reads a month's weather (Review 6's chain: ECCC over the panel's fetcher, Open-Meteo where `review.open_meteo` allows, the outdoor sensor's days through the cache) only for a card that draws it,
+// reads a month's weather (Review 6's chain: ECCC over the panel's fetcher, Open-Meteo where `review.open_meteo` allows, the outdoor sensor's days through the cache) only for a card that draws it, and likewise the rooms, the heat pump and the car, and the household's own figures (Review 16),
 // drops a reply that arrives for a config or a period no longer asked, and tells its cards to draw again and the bar to be asked again (`BarChangeEvent`) when a document arrives or the period moves.
-// Must not: draw, word anything, call Home Assistant but through the API client and the cache, fetch but through the weather providers, read an entity but through `reviewSources`, or import another feature or the shell (ADR 0017).
+// Must not: draw, word anything, call Home Assistant but through the API client and the cache, fetch but through the weather providers, read an entity but through `reviewSources` and the other sources' resolvers, or import another feature or the shell (ADR 0017).
 import type {ReactiveControllerHost} from 'lit';
 import {rejectionReason, StaleReply, type PanelApi} from '../../core/api.ts';
 import type {EnergySources} from '../../core/ha.ts';
@@ -26,6 +26,7 @@ import {
 } from './core.ts';
 import {reviewYear, yearLastYearWindow, yearReads, yearWindow} from './year.ts';
 import {applianceReads, applianceSources, reviewAppliances, type ReviewAppliances} from './appliances.ts';
+import {figureReads, figureSources, reviewFigures, type ReviewFigure} from './figures.ts';
 import {jsonFetcher} from '../../providers/climate-archive.ts';
 import {createClimateNormals, deviceStore, type ObservedDay} from '../../providers/climate-normals.ts';
 import {createOpenMeteo} from '../../providers/open-meteo.ts';
@@ -66,6 +67,9 @@ export type IndoorState = {status: 'loading'} | {status: 'ready'; indoor: Review
 /** What a period's heat pump and car are: being read, or read (`appliances` null when the house has neither, or the read failed). */
 export type ApplianceState = {status: 'loading'} | {status: 'ready'; appliances: ReviewAppliances | null};
 
+/** What a period's own figures are: being read, or read (`figures` empty when the house has none; null when the read failed). */
+export type FigureState = {status: 'loading'} | {status: 'ready'; figures: ReviewFigure[] | null};
+
 /** What the hub asks with: the API client (the energy dashboard's settings) and the statistics cache. */
 export interface ReviewReaders {
   api: Pick<PanelApi, 'energyPrefs'>;
@@ -90,6 +94,8 @@ export class ReviewHub {
   private readonly indoors = new Map<string, IndoorState>();
   // the periods' heat pump and car of one generation, newest asked last
   private readonly appliances = new Map<string, ApplianceState>();
+  // the periods' own figures of one generation, newest asked last
+  private readonly figures = new Map<string, FigureState>();
   // ECCC's normals and days, and Open-Meteo: made once, over the panel's fetcher and the device's store; the house is read at each call
   private weatherProviders: {
     normals: ReturnType<typeof createClimateNormals>;
@@ -278,6 +284,53 @@ export class ReviewHub {
     this.redraw();
   }
 
+  /** What the period on screen's own figures are now. */
+  figureState(now: number): FigureState {
+    this.sync();
+    return this.figures.get(periodKey(this.period(now))) ?? {status: 'loading'};
+  }
+
+  /** The household's own figures in this house (`review.figures`). */
+  figureSources() {
+    const {config, hass} = this.store;
+    return figureSources(config, hass?.states ?? {});
+  }
+
+  /** Reads the period on screen's own figures if they are not read or being read under this config. */
+  loadFigures(now: number): void {
+    this.sync();
+    const period = this.period(now);
+    const key = periodKey(period);
+    if (!this.readers || this.figures.has(key)) return;
+    this.figures.set(key, {status: 'loading'});
+    while (this.figures.size > KEPT_MONTHS) this.figures.delete(this.figures.keys().next().value as string);
+    void this.readFigures(period, key, now, this.readers);
+  }
+
+  private async readFigures(period: ReviewPeriod, key: string, now: number, readers: ReviewReaders): Promise<void> {
+    const {generation, fmt} = this.store;
+    const window = period.kind === 'year' ? yearWindow(period, fmt, now) : periodWindow(period, fmt, now);
+    const before =
+      period.kind === 'year' ? yearLastYearWindow(period, window, fmt, now) : lastYearWindow(period, window, fmt, now);
+    const sources = this.figureSources();
+    const reads = figureReads(sources, window, before);
+    let figures: ReviewFigure[] | null = [];
+    try {
+      const cache = readers.cache.scoped(CACHE_SCOPE);
+      const ask = ({ids, period: p, start, end, types}: StatisticsRead) =>
+        cache.statistics(ids, p, new Date(start), types, end === null ? undefined : new Date(end));
+      const [own, lastYear] = reads ? await Promise.all([ask(reads.now), ask(reads.lastYear)]) : [{}, {}];
+      figures = reviewFigures(sources, {now: own, lastYear}, window, before, fmt);
+    } catch (error) {
+      // not read this time: the cards say so, and the next config asks again
+      if (!(error instanceof StaleReply)) console.error('home-panel review figures', error);
+      figures = null;
+    }
+    if (generation !== this.store.generation) return;
+    this.figures.set(key, {status: 'ready', figures});
+    this.redraw();
+  }
+
   private async readIndoor(period: ReviewPeriod, key: string, now: number, readers: ReviewReaders): Promise<void> {
     const {generation, fmt} = this.store;
     const window = periodWindow(period, fmt, now);
@@ -368,6 +421,7 @@ export class ReviewHub {
     this.weathers.clear();
     this.indoors.clear();
     this.appliances.clear();
+    this.figures.clear();
   }
 
   private keep(key: string, state: MonthState): void {

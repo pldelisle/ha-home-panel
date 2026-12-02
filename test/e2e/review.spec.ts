@@ -521,6 +521,44 @@ test.describe('an energy dashboard with solar panels, a battery, water and gas',
   });
 });
 
+// Review 16: the household's own figures, on the invented panels' power (3 kW at noon, so above 2 kW once a day) and the battery's charge, and a sensor that keeps no statistics
+const FIGURES = [
+  {name: 'Sunny spells', statistic: 'sensor.review_solar_power', how: 'runs', threshold: 2, icon: 'lsun'},
+  {name: 'Battery charge', statistic: 'sensor.review_battery_soc', how: 'mean'},
+  {name: 'Office CO₂', statistic: 'sensor.office_purifier_co2', how: 'max'},
+];
+test.describe('the household’s own figures', () => {
+  test.use({
+    houseOpts: {
+      cfg: {...PRICED, review: {...PRICED.review, figures: FIGURES}},
+      time: AFTERNOON,
+      longRecorder: true,
+      energyPrefs: SOLAR_BATTERY_PREFS,
+    },
+  });
+
+  test('each figure is a card with its sentence, and opens its sheet', async ({house}) => {
+    await open(house);
+    const runs = itemOf(house, 'review:figure:0');
+    await runs.scrollIntoViewIfNeeded();
+    await expect(runs.locator('.name')).toHaveText('Sunny spells');
+    await expect(runs.locator('.headline')).toHaveText('31 times, about the same as October last year');
+    const mean = itemOf(house, 'review:figure:1');
+    await expect(mean.locator('.fig')).toHaveText('48.8');
+    await expect(itemOf(house, 'review:figure:2').locator('.headline')).toHaveText('No statistics for this sensor');
+    await runs.locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('h3')).toHaveText(['Each day', 'The month’s figures']);
+    await expect(sheet(house).locator('tr[data-figure="value"] th')).toHaveText('Times above 2');
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+    await house.page.keyboard.press('Escape');
+    await expect(sheet(house)).toHaveCount(0);
+    await mean.locator('button.tap').click();
+    await expect(sheet(house).locator('tr[data-figure="value"] th')).toHaveText('Mean');
+  });
+});
+
 test.describe('the weather with Open-Meteo turned off', () => {
   test.use({houseOpts: {cfg: {...FULL_CFG, review: {open_meteo: false}}, time: AFTERNOON, longRecorder: true}});
 

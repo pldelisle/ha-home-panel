@@ -640,6 +640,10 @@ describe('the review block (spec 45)', () => {
       heat_pump: {energy: 'sensor.heat_pump_energy', heat: ['sensor.heat_pump_heat']},
       car: {charger: 'sensor.charger_energy'},
       gas_use: 'hot_water_only',
+      figures: [
+        {name: 'Dryer runs', statistic: 'sensor.dryer_power', how: 'runs', threshold: 100, gap_minutes: 10},
+        {name: 'Basement', statistic: 'sensor.basement_humidity', how: 'mean', icon: 'hum'},
+      ],
     };
     expect(checkConfig({review})).toEqual([]);
     expect(resolveConfig({review}).review).toEqual({
@@ -650,6 +654,17 @@ describe('the review block (spec 45)', () => {
       heatPump: {energy: ['sensor.heat_pump_energy'], heat: ['sensor.heat_pump_heat']},
       carCharger: 'sensor.charger_energy',
       gasHotWaterOnly: true,
+      figures: [
+        {name: 'Dryer runs', statistic: 'sensor.dryer_power', how: 'runs', threshold: 100, gapMinutes: 10, icon: null},
+        {
+          name: 'Basement',
+          statistic: 'sensor.basement_humidity',
+          how: 'mean',
+          threshold: null,
+          gapMinutes: 30,
+          icon: 'hum',
+        },
+      ],
     });
     expect(resolveConfig({review: {tariff: {price: 0.12}}}).review.tariff).toEqual({
       price: 0.12,
@@ -666,8 +681,30 @@ describe('the review block (spec 45)', () => {
       heatPump: null,
       carCharger: null,
       gasHotWaterOnly: false,
+      figures: [],
     });
     expect(checkConfig({review: {gas_use: 'heating'}})).toHaveLength(1);
+  });
+
+  test('a figure with a way that is not one, or counting above no threshold, is refused, in French and English', () => {
+    const en = (problem: Parameters<typeof say>[0]) =>
+      createMessages({language: 'en', tag: 'en'}).t(problem.key, problem.values);
+    const [how] = checkConfig({review: {figures: [{name: 'A', statistic: 'sensor.a', how: 'median'}]}});
+    expect(en(how)).toBe(
+      'review.figures[0].how: median is not one of total, mean, max, min, hours_above, days_above, runs.',
+    );
+    const [threshold] = checkConfig({review: {figures: [{name: 'A', statistic: 'sensor.a', how: 'runs'}]}});
+    expect(en(threshold)).toBe('review.figures[0]: threshold is required.');
+    expect(say(threshold)).toBe('review.figures[0] : threshold est obligatoire.');
+    // one figure, not in a list
+    expect(checkConfig({review: {figures: {name: 'A', statistic: 'sensor.a', how: 'days_above'}}})[0]?.path).toBe(
+      'review.figures',
+    );
+    // the resolver leaves it out rather than count above nothing
+    expect(
+      resolveConfig({review: {figures: {name: 'A', statistic: 'sensor.a', how: 'hours_above'}}}).review.figures,
+    ).toEqual([]);
+    expect(checkConfig({review: {figures: [{name: 'A', statistic: 'sensor.a', how: 'max'}, 'x']}})).toHaveLength(1);
   });
 
   test('a negative price, a cap of zero and a tariff with no price are refused, in French', () => {
