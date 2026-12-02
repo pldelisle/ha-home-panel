@@ -1,0 +1,21 @@
+/*
+ * <hp-car-trend>'s own rules: its `:host`, the place the chart's card holds while the recorder answers, and the sentences under the heading. The card and the chart are the kit's.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+.trend h3 {
+  margin: 0 0 8px;
+}
+.held {
+  border-radius: var(--shape-well);
+  background: var(--card2);
+  opacity: 0.5;
+}
+.trend .note,
+.trend .cap {
+  margin: 8px 0 0;
+  font-size: calc(12.5px * var(--tx));
+  color: var(--fg2);
+}

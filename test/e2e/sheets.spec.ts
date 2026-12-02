@@ -190,21 +190,19 @@ test('a toast asked for from an element shows, and a sticky one stays until it i
   await expect(toast).toContainText('It did not work');
 });
 
-test('the shape changing from a tablet to a phone keeps the Car detail inline in the tab, under the phone’s header, and back', async ({
-  house,
-}) => {
-  // Car's detail is an element's (#252): inline in the tab on a tablet and, since the Car rework, on a phone too (its sheet is the Home tile's); Energy's version is the fixme below, until #333
+test('the shape changing from a tablet to a phone keeps the Car page, its sheet closed, and back', async ({house}) => {
+  // Car is a dashboard (spec 44): the same items on both shapes, and its sheets are drawn only while open
   tabletOnly();
   await house.tab('car');
-  const detail = house.root().locator('#pane-car hp-car-detail');
-  await expect(detail).toBeVisible();
+  const hero = house.root().locator('#pane-car hp-car-item[data-key="car:hero"]');
+  await expect(hero).toBeVisible();
   await house.page.setViewportSize(VIEWPORTS.phone);
-  await expect(detail).toHaveCount(1);
-  await expect(detail).toBeVisible();
+  await expect(hero).toHaveCount(1);
+  await expect(hero).toBeVisible();
   await expect(house.root().locator('#pane-car hp-car-pane hp-sheet.detail .sheet')).toBeHidden();
   await house.page.setViewportSize(VIEWPORTS.tablet);
-  await expect(detail).toBeVisible();
-  await expect(detail.locator('hp-pane-header [slot="sub"]')).not.toBeEmpty();
+  await expect(hero).toBeVisible();
+  await expect(house.root().locator('#pane-car hp-header-bar').getByRole('heading', {level: 1})).toHaveText('Car');
 });
 
 test('a phone sheet that is open when the screen becomes a tablet closes, and Escape then does nothing', async ({
@@ -321,6 +319,7 @@ test('on a phone a sheet opened from a tab covers the screen, its backdrop from 
   for (const [tab, target] of [
     ['climate', 'hp-device-tile[data-key="bedroom"] button.tap'],
     ['lights', '.lcell[data-lsheet="kitchen"] .tap'],
+    ['car', 'hp-car-item[data-key="car:lock"] button.tap'],
   ] as const) {
     await house.tab(tab);
     const pane = house.root().locator(`#pane-${tab}`);

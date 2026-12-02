@@ -90,7 +90,7 @@ const SURFACES: Surface[] = [
     name: 'the Car tab',
     open: async h => {
       await h.tab('car');
-      await expect(h.root().locator('#pane-car hp-car-detail')).toBeVisible();
+      await expect(h.root().locator('#pane-car hp-car-item[data-key="car:hero"]')).toBeVisible();
     },
     scope: h => h.root().locator('#pane-car'),
   },

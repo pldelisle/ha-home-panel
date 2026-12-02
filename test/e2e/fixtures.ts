@@ -327,7 +327,11 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
       root,
       clock: page.clock,
       tab: async name => {
-        await root().locator(`[data-tab="${name}"]`).first().click();
+        // a phone's bar holds four tabs; More holds the rest, as the household reaches them
+        if (page.viewportSize()!.width < 600 && !PHONE_TABS.includes(name)) {
+          await root().locator('#moretab').click();
+          await root().locator(`#morelist hp-stat-tile[key="${name}"] button`).click();
+        } else await root().locator(`[data-tab="${name}"]`).first().click();
         await expect(root().locator(`#pane-${name}`)).toBeVisible();
       },
       setState: (id, patch) => page.evaluate(([id, patch]) => window.house.setState(id, patch), [id, patch] as const),

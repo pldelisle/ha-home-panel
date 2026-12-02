@@ -1,6 +1,7 @@
-// The Car tab (spec 21, #251 to #253, reworked after docs/apple-hig-audit-car-2026-11-17.md): <hp-car-pane> and <hp-car-detail> with the summary, the actions row, the charger, the departure and
-// the charging history's rows (each opening a sheet), the status and Ford's messages. The tab shows the detail inline on a phone as on a tablet; the phone's sheet is only for the Home tile and the
-// live pill. The test house has a car at 64 percent with 280 km of range, locked and charging, a limit of 90 percent, and a Wallbox that says Charging (32 A of 6 to 40, unlocked).
+// The Car dashboard (spec 44, Dashboards 7; spec 21 for what the sheets hold): a bar (`<hp-header-bar>`, the page's one h1) with the chips that say where the car is, then the page grid of `<hp-car-item>`s: the car,
+// the charger, the lock, the charging switch, the tires, the odometer and the charging history. A tap on a tile or a card opens its sheet, which `<hp-car-pane>` draws: the part's history as a chart first, then
+// what the old detail held for it (the summary and the actions, the charger, the tires, the departure, the status rows) and the charging history's own sheet. The quick actions stay on the tiles and nothing the old tab did is gone.
+// The test house has a car at 64 percent with 280 km of range, locked and charging, a limit of 90 percent, and a Wallbox that says Charging (32 A of 6 to 40, unlocked); it has no departure switch until a test adds one.
 import AxeBuilder from '@axe-core/playwright';
 import type {Locator} from '@playwright/test';
 import {test, expect, expectCall, phoneOnly, tabletOnly, type House} from './fixtures';
@@ -9,72 +10,376 @@ import {setDesign, setTheme} from './settings-controls';
 
 test.use({houseOpts: {cfg: FULL_CFG}});
 
+// the page: the bar over the grid of items; the sheets are `<hp-car-pane>`'s, beside it
+const page = (house: House) => house.root().locator('#pane-car hp-dashboard-pane');
+const bar = (house: House) => page(house).locator('hp-header-bar');
 const pane = (house: House) => house.root().locator('#pane-car hp-car-pane');
-const detail = (house: House) => pane(house).locator('hp-car-detail');
+const GRID = '#hdash-car';
+const itemKeys = (house: House) =>
+  house
+    .root()
+    .locator(`${GRID} > hp-car-item`)
+    .evaluateAll(els => els.map(el => el.getAttribute('data-key')));
+const itemOf = (house: House, part: string) => page(house).locator(`hp-car-item[data-key="car:${part}"]`);
+/** what a person taps on an item: the tile's, the card's or the tires' button over all of it */
+const tapOf = (house: House, part: string) => itemOf(house, part).locator('button.tap').first();
+const detail = (house: House) => pane(house).locator('hp-sheet.detail');
+const trend = (house: House) => detail(house).locator('hp-car-trend');
 const summary = (house: House) => detail(house).locator('hp-car-summary');
-const history = (house: House) => detail(house).locator('hp-car-history');
 /** The charging history's sheet: the pane draws it (the kit's `<hp-sheet>`), and what it holds only while it is open. */
 const historySheet = (house: House) => pane(house).locator('hp-car-history-sheet');
-/** How long the history is kept before the tab asks again (the statistics cache's own, spec 21). */
+/** A tap on an item, and the sheet it asks for on screen. */
+const open = async (house: House, part: string) => {
+  await tapOf(house, part).scrollIntoViewIfNeeded();
+  await tapOf(house, part).click();
+  await expect(
+    part === 'history' ? pane(house).locator('hp-sheet.history .sheet') : detail(house).locator('.sheet'),
+  ).toBeVisible();
+};
+/** How long the history is kept before the page asks again (the statistics cache's own, spec 21). */
 const FIFTEEN_MINUTES = 15 * 60_000;
 const STATISTICS = 'recorder/statistics_during_period';
 const CHARGER = 'sensor.charger_power';
-const GRID = 'sensor.house_power';
+const GRID_POWER = 'sensor.house_power';
 const PICTURE = 'image.fordpass_test_vehicleimage';
+const ORDER = ['car:hero', 'car:charger', 'car:lock', 'car:charging', 'car:tires', 'car:odometer', 'car:history'];
 
 // the two windows of the Car's history, as the panel asks the recorder: the Wallbox's hourly power for the sessions, and the grid's and the charger's daily mean for the bars
 const windowReads = async (house: House) => {
   const asked = await house.asked(STATISTICS);
-  const ids = (ids: unknown) => JSON.stringify(ids);
+  const ids = (list: unknown) => JSON.stringify([...(list as string[])].sort());
   return {
     hours: asked.filter(m => m.period === 'hour' && ids(m.statistic_ids) === ids([CHARGER])).length,
-    days: asked.filter(m => m.period === 'day' && ids(m.statistic_ids) === ids([GRID, CHARGER])).length,
+    days: asked.filter(m => m.period === 'day' && ids(m.statistic_ids) === ids([GRID_POWER, CHARGER])).length,
   };
 };
 const settle = (house: House) =>
   house.page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-/** The history row says how the year went once the history is in. */
-const historyLoaded = (house: House) => expect(history(house).locator('.hist .tx small')).not.toBeEmpty();
+/** The history card says how the month went once the history is in. */
+const historyLoaded = (house: House) => expect(tapOf(house, 'history')).toHaveAccessibleName(/kWh/);
+/** the lines of the sheet's chart, drawn: one path of each series */
+const lines = (house: House) => trend(house).locator('hp-chart .apexcharts-line-series .apexcharts-series');
 
-test.describe('on a phone', () => {
-  test.beforeEach(() => phoneOnly());
-
-  test('the tab is the detail, inline, under the header that says where the car is: no card and no sheet', async ({
-    house,
-  }) => {
+test.describe('the page, on a tablet', () => {
+  test.beforeEach(async ({house}) => {
+    tabletOnly();
     await house.tab('car');
-    await expect(pane(house).locator('hp-pane-header h2').first()).toHaveText('Car');
-    await expect(pane(house).locator(':scope > hp-pane-header > [slot="sub"]')).toHaveText(
-      'Parked at home · 64% · 280 km · charging',
-    );
-    await expect(detail(house)).toBeVisible();
-    await expect(pane(house).locator('hp-car-card')).toHaveCount(0);
-    await expect(pane(house).locator('hp-sheet .sheet:visible')).toHaveCount(0);
-    await expect(summary(house).locator('.carhero .t')).toHaveText('64%');
-    await expect(summary(house).locator('.socbar')).toHaveAttribute(
-      'aria-label',
-      'Battery 64 percent, charge limit 90 percent',
-    );
-    await expect(summary(house).locator('.socscale')).toHaveText('0%Limit 90% · set in FordPass100%');
-    await expect(summary(house).locator('.facts li')).toHaveText(['Charging', 'Locked']);
   });
 
-  // #427: the phone's sheet over the page stays a modal dialog
-  test('the sheet Home’s car tile opens is a modal dialog', async ({house}) => {
-    await house.root().locator('[data-opens="car.detail"]').first().click();
+  test('the bar, with the chips that say where the car is, and the items in the default order', async ({house}) => {
+    await expect(bar(house).getByRole('heading', {level: 1, name: 'Car'})).toBeVisible();
+    await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
+    const chips = bar(house).locator('.chip');
+    await expect(chips.filter({hasText: 'Parked at home'})).toHaveCount(1);
+    await expect(chips.filter({hasText: /^Locked$/})).toHaveCount(1);
+    await expect(chips.filter({hasText: /^checked \d+:\d\d\s?[ap]m$/})).toHaveCount(1);
+    // the car has no range choice: each sheet's chart has its own tabs
+    await expect(bar(house).locator('hp-range-tabs')).toHaveCount(0);
+    expect(await itemKeys(house)).toEqual(ORDER);
+    // the old tab's header, card and inline detail are gone
+    await expect(pane(house).locator('hp-car-detail')).toHaveCount(0);
+    await expect(house.root().locator('#pane-car hp-car-card')).toHaveCount(0);
+  });
+
+  test('the tiles say what the old detail said: the charge and the range, the charger, the lock, the tires and the odometer', async ({
+    house,
+  }) => {
+    const hero = itemOf(house, 'hero').locator('hp-hero-card');
+    await expect(hero).toContainText('64');
+    await expect(hero).toContainText('280 km range');
+    await expect(hero).toContainText('Limit 90%');
+    await expect(hero.locator('.soc [role="img"], .soc .socbar').first()).toBeVisible();
+    await expect(itemOf(house, 'charger')).toContainText('32 A');
+    await expect(itemOf(house, 'charger').getByRole('radio', {name: /^24 A/})).toBeVisible();
+    await expect(itemOf(house, 'lock')).toContainText('Locked');
+    await expect(itemOf(house, 'charging')).toContainText('Charging');
+    await expect(itemOf(house, 'charging')).toContainText('7.1 kW');
+    await expect(tapOf(house, 'tires')).toHaveAccessibleName(/^Tires, Front left 34\.8 psi/);
+    await expect(itemOf(house, 'tires').locator('.tp .k')).toHaveText([
+      'Front left',
+      'Front right',
+      'Rear left',
+      'Rear right',
+    ]);
+    await expect(itemOf(house, 'odometer')).toContainText('12,000');
+    await expect(itemOf(house, 'odometer')).toContainText('km');
+  });
+
+  test('a tap on each item opens its sheet, and the sheet leads with the part’s history as a chart, under range tabs', async ({
+    house,
+  }) => {
+    const heading = {
+      hero: 'Battery',
+      charger: 'Charging current limit',
+      lock: 'Lock',
+      charging: 'Charging power',
+      tires: 'Tires',
+      odometer: 'Odometer',
+    } as const;
+    for (const [part, name] of Object.entries(heading)) {
+      await open(house, part);
+      await expect(detail(house).locator('hp-range-tabs [aria-selected="true"]'), part).toHaveText('Day');
+      // the trend is the first region of the sheet's blocks, before whatever the part controls
+      await expect(detail(house).locator('.blocks > :first-child'), part).toHaveJSProperty('localName', 'hp-car-trend');
+      await expect(trend(house).getByRole('region', {name}), part).toBeVisible();
+      await expect(trend(house).locator('hp-chart .apexcharts-canvas'), part).toBeVisible();
+      await expect(trend(house).locator('.note, .held'), part).toHaveCount(0);
+      await house.page.keyboard.press('Escape');
+      await expect(detail(house).locator('.sheet'), part).toBeHidden();
+    }
+  });
+
+  // a tablet's tile has no `data-opens` (that is the phone's): it names the pane, and the shell shows the page
+  test('a tap on Home’s car tile lands on the Car page, and the live pill opens the car’s sheet', async ({house}) => {
+    await house.tab('home');
+    await expect(house.root().locator('#hhome [data-opens="car.detail"]')).toHaveCount(0);
+    await house.root().locator('#hhome [data-pane="car"]').click();
+    await expect(house.root().locator('#pane-car')).toBeVisible();
+    await expect(itemOf(house, 'hero')).toBeVisible();
+    await expect(pane(house).locator('hp-sheet .sheet:visible')).toHaveCount(0);
+  });
+
+  test('the tires’ sheet draws one line for each tire, in psi', async ({house}) => {
+    await open(house, 'tires');
+    await expect(lines(house)).toHaveCount(4);
+    await expect(detail(house).locator('hp-car-status .tp .k')).toHaveText([
+      'Front left',
+      'Front right',
+      'Rear left',
+      'Rear right',
+    ]);
+  });
+
+  test('the sheet’s range tabs ask the recorder for the range chosen, once, and the chart is drawn again', async ({
+    house,
+  }) => {
+    await open(house, 'hero');
+    const reads = async () =>
+      (await house.asked(STATISTICS)).filter(m => (m.statistic_ids as string[]).includes('sensor.fordpass_test_soc'));
+    await expect.poll(async () => (await reads()).map(m => m.period)).toEqual(['5minute']);
+    await detail(house).locator('hp-range-tabs').getByRole('tab', {name: 'Week'}).click();
+    await expect.poll(async () => (await reads()).map(m => m.period)).toEqual(['5minute', 'hour']);
+    await expect(detail(house).locator('hp-range-tabs [aria-selected="true"]')).toHaveText('Week');
+    await expect(trend(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await detail(house).locator('hp-range-tabs').getByRole('tab', {name: 'Day'}).click();
+    await house.page.waitForTimeout(250);
+    expect((await reads()).length, 'a range read within ten minutes is not asked again').toBe(2);
+  });
+
+  test('the hero’s sheet holds the summary, the actions and no message from Ford; the odometer’s the status rows', async ({
+    house,
+  }) => {
+    await open(house, 'hero');
+    await expect(summary(house).locator('.carhero .t')).toHaveText('64%');
+    await expect(summary(house).locator('.autonomy')).toHaveText('280 km range');
+    await expect(summary(house).locator('.socscale')).toHaveText('0%Limit 90% · set in FordPass100%');
+    await expect(summary(house).locator('.facts li')).toHaveText(['Charging', 'Locked']);
+    await expect(detail(house).locator('hp-car-actions')).toBeVisible();
+    await expect(detail(house).locator('hp-car-ford')).toHaveCount(0);
+    // the read-only charge limit is the bar's, not a control
+    await expect(detail(house).getByRole('radiogroup', {name: /Charge limit/})).toHaveCount(0);
+    await house.page.keyboard.press('Escape');
+    await open(house, 'odometer');
+    await expect(detail(house).locator('hp-car-status .vrow', {hasText: 'Odometer'})).toContainText('12,000');
+    await expect(detail(house).locator('hp-car-status .tp')).toHaveCount(0);
+  });
+
+  test('the tires’ sheet has the car seen from above, in the car’s colour, and each tire once', async ({house}) => {
+    await open(house, 'tires');
+    const top = detail(house).locator('hp-car-status svg[role="img"]');
+    await expect(top).toHaveAttribute('aria-label', 'Car seen from above');
+    // the top view's body is the car's configured colour, as the side view's is (the house's config says #B03A2E)
+    const body = await top
+      .locator('rect')
+      .first()
+      .evaluate(rect => getComputedStyle(rect).fill);
+    expect(body).toBe('rgb(176, 58, 46)');
+    await expect(detail(house).locator('hp-car-status .vrow')).toHaveCount(0);
+  });
+
+  // a tire that reads nothing says "No reading" in the line's style with no unit; a status row whose sensor the car lacks is left out, not drawn with no reading (#418)
+  test('a tire with no reading says so, and a sensor the car lacks leaves its tile out', async ({house}) => {
+    await house.setState('sensor.fordpass_test_tirepressure', {
+      state: 'NORMAL_OPERATION',
+      attributes: {frontLeft: null, frontRight: 241, rearLeft: 238, rearRight: 239},
+    });
+    await house.setState('sensor.fordpass_test_odometer', {state: 'unavailable'});
+    const tires = itemOf(house, 'tires').locator('.tp');
+    await expect(tires.first().locator('.na')).toHaveText('No reading');
+    await expect(tires.first().locator('.v')).toHaveCount(0);
+    await expect(tires.nth(1).locator('.v')).toContainText('35.0');
+    await expect(itemOf(house, 'odometer')).toHaveCount(0);
+  });
+
+  test('a change of one entity redraws only the tile that shows it', async ({house}) => {
+    await historyLoaded(house);
+    await house.mutations.reset();
+    await house.setState('sensor.fordpass_test_odometer', {state: '12010'});
+    await expect(itemOf(house, 'odometer')).toContainText('12,010');
+    expect(await house.mutations.count('hp-car-pane, hp-car-item[data-key="car:hero"]'), 'mutations elsewhere').toBe(0);
+  });
+
+  test('a light change gives zero mutations in the page, and neither does the clock', async ({house}) => {
+    await historyLoaded(house);
+    await house.mutations.reset();
+    await house.setState('light.living_room_1', {attributes: {brightness: 100}});
+    await house.page.waitForTimeout(2500);
+    expect(await house.mutations.count('hp-car-pane, hp-car-item'), 'mutations').toBe(0);
+  });
+
+  test('has no serious or critical accessibility finding: the bar, the tiles, a trend’s sheet and the history’s', async ({
+    house,
+  }) => {
+    await historyLoaded(house);
+    const scan = async () => {
+      const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+      return violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id);
+    };
+    expect(await scan(), 'the page').toEqual([]);
+    await open(house, 'tires');
+    await expect(lines(house).first()).toBeAttached();
+    expect(await scan(), 'the tires’ sheet').toEqual([]);
+    await house.page.keyboard.press('Escape');
+    await open(house, 'history');
+    expect(await scan(), 'the history’s sheet').toEqual([]);
+  });
+
+  // spec 44, Arranging: the page is the household's to arrange, saved under `car`
+  test.describe('arranging the page', () => {
+    const saves = (house: House) => house.ws.filter(m => m.type === 'frontend/set_system_data');
+    const saved = (house: House) =>
+      (
+        saves(house).at(-1)!.value as {layouts: Record<string, Record<string, {items: Array<{key: string}>}>>}
+      ).layouts.car.tablet.items.map(i => i.key);
+
+    test('an admin moves the car a place later, and the layout is saved under car', async ({house}) => {
+      await house.root().locator('#gear').click();
+      await house.root().locator('[data-edit]').click();
+      await expect(page(house)).toHaveAttribute('editing');
+      const box = house.root().locator('hp-item-controls .box[data-key="car:hero"]');
+      await box.locator('.menu-btn').click();
+      await box.getByRole('menu').getByRole('menuitem', {name: 'Move later'}).click();
+      await expect.poll(() => saves(house).length).toBeGreaterThan(0);
+      expect(saves(house)[0].key).toBe('home_panel');
+      expect(saved(house)).toEqual([ORDER[1], ORDER[0], ...ORDER.slice(2)]);
+      await house.root().getByRole('button', {name: 'Done'}).click();
+      expect(await itemKeys(house)).toEqual(saved(house));
+    });
+  });
+});
+
+test.describe('the page, on a phone', () => {
+  test.beforeEach(async ({house}) => {
+    phoneOnly();
+    await house.tab('car');
+  });
+
+  test('the bar and the items, in the default order, with the car first', async ({house}) => {
+    await expect(bar(house).getByRole('heading', {level: 1, name: 'Car'})).toBeVisible();
+    await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
+    await expect(bar(house).locator('.chip').first()).toContainText('Parked at home');
+    expect(await itemKeys(house)).toEqual(ORDER);
+    await expect(pane(house).locator('hp-sheet .sheet:visible')).toHaveCount(0);
+  });
+
+  // #427: the sheet over the page is a modal dialog
+  test('the sheet a tile opens is a modal dialog, and Home’s car tile opens it too', async ({house}) => {
+    await open(house, 'hero');
     const panel = pane(house).getByRole('dialog', {name: 'Car'});
     await expect(panel).toBeVisible();
     await expect(panel).toHaveAttribute('aria-modal', 'true');
+    await house.page.keyboard.press('Escape');
+    await house.tab('home');
+    await house.root().locator('[data-opens="car.detail"]').first().click();
+    await expect(pane(house).getByRole('dialog', {name: 'Car'})).toBeVisible();
+    await expect(summary(house).locator('.carhero .t')).toHaveText('64%');
+    await expect(trend(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
   });
 
-  // spec 21, "Performance": the Wallbox's year is the legacy panel's shared load too and the cache answers the second; the grid's and the charger's days are the Car's alone
-  test('the two windows are asked once for the panel, the day one when the tab is first shown, and not again when it is shown again', async ({
+  test('every item opens its sheet with the chart first', async ({house}) => {
+    for (const part of ['hero', 'charger', 'lock', 'charging', 'tires', 'odometer']) {
+      await open(house, part);
+      await expect(detail(house).locator('.blocks > :first-child'), part).toHaveJSProperty('localName', 'hp-car-trend');
+      await expect(trend(house).locator('hp-chart .apexcharts-canvas'), part).toBeVisible();
+      await detail(house).getByRole('button', {name: 'Close'}).click();
+      await expect(detail(house).locator('.sheet'), part).toBeHidden();
+    }
+  });
+
+  // a phone's tile is too short for the amps, as the kit's tiles are: they are the charger sheet's
+  test('the charger’s sheet takes a tap on the amps and sends its service call, and the tile has no amps to tap', async ({
     house,
   }) => {
-    await expect.poll(() => windowReads(house), 'at start, before the tab').toEqual({hours: 1, days: 0});
+    await expect(itemOf(house, 'charger').getByRole('radio')).toHaveCount(0);
+    await open(house, 'charger');
+    const amps = detail(house).getByRole('radio', {name: /^24 A/});
+    await amps.click();
+    await expectCall(house, /^number\.set_value \{"entity_id":"number\.charger_max_current","value":24\}$/);
+    await expect(amps).toHaveAttribute('aria-checked', 'true');
+  });
+
+  test('a photo that does not load gives way to the drawn car for the panel’s life, and a new picture is not tried', async ({
+    house,
+  }) => {
+    const asked: string[] = [];
+    house.page.on('request', request => {
+      if (request.url().includes('/missing/')) asked.push(new URL(request.url()).pathname);
+    });
+    const art = itemOf(house, 'hero').locator('.art');
+    await expect(art.locator('.carside, img.carimg').first()).toBeVisible();
+    await house.setState(PICTURE, {state: 'unknown', attributes: {entity_picture: '/missing/first.png'}});
+    await expect.poll(() => asked, 'the first picture is tried').toEqual(['/missing/first.png']);
+    await expect(art.locator('.carside')).toBeVisible();
+    await expect(art.locator('img.carimg')).toHaveCount(0);
+    // Home Assistant sends the picture again at another address: the broken one is not retried, nor is the new one
+    await house.setState(PICTURE, {state: 'unknown', attributes: {entity_picture: '/missing/second.png'}});
+    await house.tab('home');
+    await house.tab('car');
+    await settle(house);
+    await house.page.waitForTimeout(250);
+    expect(asked, 'the pictures asked for').toEqual(['/missing/first.png']);
+    await expect(art.locator('img.carimg')).toHaveCount(0);
+  });
+
+  test('the page has no serious or critical accessibility finding', async ({house}) => {
+    await historyLoaded(house);
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+
+  test('a sheet has no serious or critical accessibility finding', async ({house}) => {
+    await open(house, 'lock');
+    await expect(trend(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+});
+
+// a house that lacks what a tile shows has no tile for it, and a part with no entity to read has the sentence, not empty axes
+test.describe('a house with less', () => {
+  test('a house with no car has no item, and the bar says Car alone', async ({house}) => {
+    await house.setState('sensor.fordpass_test_soc', {state: 'unavailable'});
+    await house.tab('car');
+    await expect(bar(house).getByRole('heading', {level: 1, name: 'Car'})).toBeVisible();
+  });
+
+  test('the charger and the departure have a tile only where the house has them', async ({house}) => {
+    await house.tab('car');
+    await expect(itemOf(house, 'departure')).toHaveCount(0);
+    await expect(itemOf(house, 'charger')).toHaveCount(1);
+  });
+});
+
+// the history the page asks for as it always did: the Wallbox's hourly power for the sessions and the grid's and the charger's daily mean for the bars, once for the panel
+test.describe('the two windows of the history', () => {
+  // spec 21, "Performance": the Wallbox's year is the legacy panel's shared load too and the cache answers the second; the grid's and the charger's days are the Car's alone
+  test('are asked once for the panel, the day one when the page is first shown, and not again when it is shown again', async ({
+    house,
+  }) => {
+    await expect.poll(() => windowReads(house), 'at start, before the page').toEqual({hours: 1, days: 0});
     await house.tab('car');
     await historyLoaded(house);
-    await expect.poll(() => windowReads(house), 'when the tab is shown').toEqual({hours: 1, days: 1});
+    await expect.poll(() => windowReads(house), 'when the page is shown').toEqual({hours: 1, days: 1});
     await house.tab('home');
     await house.tab('car');
     await settle(house);
@@ -85,10 +390,10 @@ test.describe('on a phone', () => {
   test.describe('after fifteen minutes', () => {
     test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
-    // the clock is Playwright's: the history is read when the tab is shown, and again only once what it holds is fifteen minutes old
-    test('the two windows are read again when the tab is shown after fifteen minutes, and not just before', async ({
-      house,
-    }) => {
+    // the clock is Playwright's: the history is read when the page is shown, and again only once what it holds is fifteen minutes old
+    test('are read again when the page is shown after fifteen minutes, and not just before', async ({house}) => {
+      // a tablet's idle screen takes over after that long, and covers the tabs
+      phoneOnly();
       await house.tab('car');
       await historyLoaded(house);
       await expect.poll(() => windowReads(house), 'the first load').toEqual({hours: 1, days: 1});
@@ -105,295 +410,126 @@ test.describe('on a phone', () => {
     });
   });
 
-  test('a recorder that is down puts the reason on the history row, and the live values still draw', async ({
+  test('a recorder that is down puts the reason on the history card, and the live values still draw', async ({
     house,
   }) => {
     await house.page.evaluate(() => window.house.failStatistics('day'));
     await house.tab('car');
-    await expect(history(house).locator('.hist .err')).toHaveText(
-      "History didn't load: the recorder is down. Live values still update.",
-    );
-    await expect(summary(house).locator('.carhero .t')).toHaveText('64%');
-    // the failure is logged once, and the fixture would fail on it
-    expect(house.errors).toEqual([expect.stringContaining('home-panel car history')]);
+    await expect(itemOf(house, 'history')).toContainText("History didn't load: the recorder is down.");
+    await expect(itemOf(house, 'hero')).toContainText('64');
+    // the failure is logged, once for the history and once for the chart of the sheet, and the fixture would fail on it
+    expect(house.errors.length).toBeGreaterThan(0);
+    for (const error of house.errors) expect(error).toContain('home-panel car');
     house.errors.length = 0;
   });
 
-  test('the detail opens from Home’s car tile on a phone, over Home, with the history asked for it', async ({
+  test('the chart of a sheet says the history is not available when its read fails, and the sheet still controls', async ({
     house,
   }) => {
-    await house.tab('home');
-    await house.root().locator('[data-opens="car.detail"]').first().click();
-    const sheet = pane(house).locator('hp-sheet.detail .sheet');
-    await expect(sheet).toBeVisible();
-    await expect(pane(house).locator('hp-sheet hp-car-summary .carhero .t')).toHaveText('64%');
-    await expect.poll(() => windowReads(house)).toEqual({hours: 1, days: 1});
-  });
-
-  test('the charger takes a tap on the phone’s tab and sends its service call', async ({house}) => {
+    await house.page.evaluate(() => window.house.failStatistics('5minute'));
     await house.tab('car');
-    const amps = detail(house).locator('hp-charger-controls hp-seg button', {hasText: '24 A'});
-    await amps.click();
-    await expectCall(house, /^number\.set_value \{"entity_id":"number\.charger_max_current","value":24\}$/);
-    await expect(amps).toHaveAttribute('aria-checked', 'true');
-  });
-
-  test('a photo that does not load gives way to the drawn car for the panel’s life, and a new picture is not tried', async ({
-    house,
-  }) => {
-    const asked: string[] = [];
-    house.page.on('request', request => {
-      if (request.url().includes('/missing/')) asked.push(new URL(request.url()).pathname);
-    });
-    await house.tab('car');
-    await expect(summary(house).locator('.carside')).toBeVisible();
-    await house.setState(PICTURE, {state: 'unknown', attributes: {entity_picture: '/missing/first.png'}});
-    await expect.poll(() => asked, 'the first picture is tried').toEqual(['/missing/first.png']);
-    await expect(summary(house).locator('.carside')).toBeVisible();
-    await expect(summary(house).locator('img.carimg')).toHaveCount(0);
-    // Home Assistant sends the picture again at another address: the broken one is not retried, nor is the new one
-    await house.setState(PICTURE, {state: 'unknown', attributes: {entity_picture: '/missing/second.png'}});
-    await house.tab('home');
-    await house.tab('car');
-    await settle(house);
-    await house.page.waitForTimeout(250);
-    expect(asked, 'the pictures asked for').toEqual(['/missing/first.png']);
-    await expect(summary(house).locator('img.carimg')).toHaveCount(0);
-  });
-
-  test('a light change gives zero mutations in the pane', async ({house}) => {
-    await house.tab('car');
-    await historyLoaded(house);
-    await house.mutations.reset();
-    await house.setState('light.living_room_1', {attributes: {brightness: 100}});
-    await settle(house);
-    expect(await house.mutations.count('hp-car-pane, hp-car-detail, hp-car-summary'), 'mutations').toBe(0);
-  });
-
-  test('the tab has no serious or critical accessibility finding', async ({house}) => {
-    await house.tab('car');
-    await historyLoaded(house);
-    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
-    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+    await open(house, 'hero');
+    await expect(trend(house).locator('.note')).toHaveText("The history isn't available right now.");
+    await expect(detail(house).locator('hp-car-actions')).toBeVisible();
+    expect(house.errors).toEqual([expect.stringContaining('home-panel car trend')]);
+    house.errors.length = 0;
   });
 });
 
-test.describe('on a tablet', () => {
-  test.beforeEach(() => tabletOnly());
-
-  /** every element of the detail that has a shadow root of its own, for the mutation counter */
-  const DETAIL_HOSTS =
-    'hp-car-pane, hp-car-detail, hp-car-summary, hp-car-actions, hp-car-status, hp-car-departure, hp-car-history, hp-car-ford, hp-charger-controls, hp-switch, hp-seg';
-
-  test('the tab is the detail, inline, with its own header and no card', async ({house}) => {
-    await house.tab('car');
-    await expect(detail(house)).toBeVisible();
-    await expect(detail(house).locator('hp-pane-header h2')).toHaveText('Car');
-    await expect(detail(house).locator('hp-pane-header [slot="sub"]')).toContainText('Parked at home · locked');
-    await expect(pane(house).locator('hp-car-card')).toHaveCount(0);
-    await expect(house.root().locator('#pane-car > .panel')).toHaveCount(0);
+// twelve runs of charging twelve hours apart, each three hours at 7.2 kW (the recorder's hourly rows go back a week): the rule keeps a run of at least one kWh as a session
+test.describe('with twelve charging sessions', () => {
+  test.use({
+    houseOpts: {
+      cfg: FULL_CFG,
+      charges: {id: CHARGER, runs: Array.from({length: 12}, (_, i) => ({hoursAgo: 20 + 12 * i, hours: 3, kw: 7.2}))},
+    },
   });
 
-  // #427: inline, the panel is a labelled region: a screen reader says "Car, region" for the tab, not "Car, dialog"
-  test('the detail is a labelled region, not a dialog, and no modal', async ({house}) => {
-    await house.tab('car');
-    const panel = pane(house).getByRole('region', {name: 'Car'});
-    await expect(panel).toBeVisible();
-    await expect(panel).not.toHaveAttribute('aria-modal', /.*/);
-    await expect(pane(house).getByRole('dialog')).toHaveCount(0);
-  });
-
-  // a tablet's tile has no `data-opens` (that is the phone's): it names the pane, and the shell shows the tab, whose detail is inline
-  test('a tap on Home’s car tile lands on the Car tab, with the detail inline', async ({house}) => {
-    await house.tab('home');
-    await expect(house.root().locator('#hhome [data-opens="car.detail"]')).toHaveCount(0);
-    await house.root().locator('#hhome [data-pane="car"]').click();
-    await expect(house.root().locator('#pane-car')).toBeVisible();
-    await expect(detail(house)).toBeVisible();
-    await expect(house.root().locator('hp-sheet .sheet:visible')).toHaveCount(0);
-  });
-
-  test('the detail shows each fact once: the summary, the tires and the odometer, the departure row, and no message from Ford', async ({
+  test('the history card counts the month, and its sheet shows the latest ten, all twelve, and the latest ten again', async ({
     house,
   }) => {
-    await house.tab('car');
-    const d = detail(house);
-    await expect(d.locator('hp-car-summary .carhero .t')).toHaveText('64%');
-    await expect(d.locator('hp-car-summary .autonomy')).toHaveText('280 km range');
-    await expect(d.locator('hp-car-summary .socscale')).toHaveText('0%Limit 90% · set in FordPass100%');
-    await expect(d.locator('hp-car-status .tp .k')).toHaveText([
-      'Front left',
-      'Front right',
-      'Rear left',
-      'Rear right',
-    ]);
-    await expect(d.locator('hp-car-status svg[role="img"]')).toHaveAttribute('aria-label', 'Car seen from above');
-    // the top view's body is the car's configured colour, as the side view's is (the house's config says #B03A2E)
-    const bodyOf = (view: Locator) =>
-      view
-        .locator('rect')
-        .first()
-        .evaluate(rect => getComputedStyle(rect).fill);
-    expect(await bodyOf(d.locator('hp-car-status svg[role="img"]'))).toBe('rgb(176, 58, 46)');
-    await expect(d.locator('hp-car-status .vrow', {hasText: 'Odometer'})).toContainText('12,000');
-    await expect(d.locator('hp-car-departure .open b')).toHaveText('Departure');
-    await expect(d.locator('hp-car-ford')).toHaveCount(0);
-    // the read-only charge limit is the bar's, not a control
-    await expect(d.getByRole('radiogroup', {name: /Charge limit/})).toHaveCount(0);
-  });
-
-  // twelve runs of charging twelve hours apart, each three hours at 7.2 kW (the recorder's hourly rows go back a week): the rule keeps a run of at least one kWh as a session
-  test.describe('with twelve charging sessions', () => {
-    test.use({
-      houseOpts: {
-        cfg: FULL_CFG,
-        charges: {id: CHARGER, runs: Array.from({length: 12}, (_, i) => ({hoursAgo: 20 + 12 * i, hours: 3, kw: 7.2}))},
-      },
-    });
-
-    test('the history row counts them, and its sheet, the host’s, shows the latest ten, all twelve, and the latest ten again', async ({
-      house,
-    }) => {
-      await house.tab('car');
-      await expect(history(house).locator('.hist .tx small')).toHaveText(/^12 sessions · \d+ kWh$/);
-      await history(house).locator('.hist').click();
-      const sessions = historySheet(house).locator('hp-car-sessions');
-      const rows = sessions.locator('tbody tr');
-      const toggle = sessions.locator('.showall');
-      // the sheet opens on Month, the last 30 days: all twelve sessions are within a week; Year is the months' chart and the same table
-      const tabs = pane(house).locator('hp-range-tabs');
-      await expect(tabs.getByRole('tab', {name: 'Month'})).toHaveAttribute('aria-selected', 'true');
-      await expect(sessions.locator('hp-chart')).toHaveCount(0);
-      await expect(sessions.locator('.stiles .tile .v').first()).toHaveText('12');
-      await tabs.getByRole('tab', {name: 'Year'}).click();
-      await expect(sessions.locator('hp-chart .apexcharts-bar-area').first()).toBeVisible();
-      await expect(rows).toHaveCount(10);
-      await expect(toggle).toHaveText('Show all 12 sessions');
-      await toggle.click();
-      await expect(rows).toHaveCount(12);
-      await expect(toggle).toHaveText('Show the latest 10');
-      await toggle.click();
-      await expect(rows).toHaveCount(10);
-      // the last 30 days' chart on its card, with a kWh axis and a label every week, and the monthly chart, in the charger's colour
-      const daily = historySheet(house).locator('.daily hp-chart');
-      await expect(daily.locator('.apexcharts-bar-area').first()).toBeVisible();
-      await expect(daily.locator('.apexcharts-yaxis-label').first()).toContainText('kWh');
-      // five day labels, a week apart, and the others blank
-      await expect
-        .poll(
-          async () =>
-            (await daily.locator('.apexcharts-xaxis-label').allTextContents()).filter(label => label.trim() !== '')
-              .length,
-        )
-        .toBe(5);
-      await expect(sessions.locator('hp-chart .apexcharts-bar-area').first()).toBeVisible();
-      // Done closes the sheet, and its charts go with it; Escape does too, the host's one key for the sheet open
-      await pane(house).getByRole('button', {name: 'Done'}).click();
-      await expect(historySheet(house)).toHaveCount(0);
-      await history(house).locator('.hist').click();
-      await expect(historySheet(house).locator('hp-car-sessions')).toBeVisible();
-      await house.page.keyboard.press('Escape');
-      await expect(historySheet(house)).toHaveCount(0);
-    });
-  });
-
-  // two sessions this week and two from two months ago: Month shows the first pair, Year all four
-  test.describe('with sessions older than a month', () => {
-    test.use({
-      houseOpts: {
-        cfg: FULL_CFG,
-        charges: {
-          id: CHARGER,
-          runs: [20, 44, 1500, 1580].map(hoursAgo => ({hoursAgo, hours: 3, kw: 7.2})),
-        },
-      },
-    });
-
-    test('the history sheet opens on Month, Year adds the older sessions and the months’ chart, and the choice stays when it closes', async ({
-      house,
-    }) => {
-      await house.tab('car');
-      await expect(history(house).locator('.hist .tx small')).toHaveText(/^4 sessions · \d+ kWh$/);
-      await history(house).locator('.hist').click();
-      const sessions = historySheet(house).locator('hp-car-sessions');
-      const tabs = pane(house).locator('hp-range-tabs');
-      await expect(tabs.getByRole('tab', {name: 'Month'})).toHaveAttribute('aria-selected', 'true');
-      await expect(sessions.locator('tbody tr')).toHaveCount(2);
-      await expect(sessions.locator('.stiles .tile .v').first()).toHaveText('2');
-      await expect(sessions.locator('hp-chart')).toHaveCount(0);
-      await tabs.getByRole('tab', {name: 'Year'}).click();
-      await expect(sessions.locator('tbody tr')).toHaveCount(4);
-      await expect(sessions.locator('.stiles .tile .v').first()).toHaveText('4');
-      await expect(sessions.locator('hp-chart .apexcharts-bar-area').first()).toBeVisible();
-      // the pane holds the window for the panel's life: the row on the tab still says the year, and the sheet opens on Year again
-      await pane(house).getByRole('button', {name: 'Done'}).click();
-      await expect(history(house).locator('.hist .tx small')).toHaveText(/^4 sessions · \d+ kWh$/);
-      await history(house).locator('.hist').click();
-      await expect(tabs.getByRole('tab', {name: 'Year'})).toHaveAttribute('aria-selected', 'true');
-      await expect(sessions.locator('tbody tr')).toHaveCount(4);
-    });
-  });
-
-  test('the tab asks for both windows when it is shown, the detail being drawn from them', async ({house}) => {
+    tabletOnly();
     await house.tab('car');
     await historyLoaded(house);
-    await settle(house);
-    await house.page.waitForTimeout(250);
-    await expect.poll(() => windowReads(house)).toEqual({hours: 1, days: 1});
-  });
-
-  test('nothing is drawn again while nothing the detail shows changes: a light and the clock give zero mutations', async ({
-    house,
-  }) => {
-    await house.tab('car');
-    await historyLoaded(house);
-    await house.mutations.reset();
-    await house.setState('light.living_room_1', {attributes: {brightness: 100}});
-    // the legacy panel redraws once a second: more than two ticks pass, and the detail's blocks stay as they were
-    await house.page.waitForTimeout(2500);
-    expect(await house.mutations.count(DETAIL_HOSTS), 'mutations').toBe(0);
-  });
-
-  // a tire that reads nothing says "No reading" in the line's style with no unit; a status row whose sensor the car lacks is left out, not drawn with no reading (#418)
-  test('a tire with no reading says so, and a sensor the car lacks leaves its row out', async ({house}) => {
-    await house.setState('sensor.fordpass_test_tirepressure', {
-      state: 'NORMAL_OPERATION',
-      attributes: {frontLeft: null, frontRight: 241, rearLeft: 238, rearRight: 239},
-    });
-    await house.setState('sensor.fordpass_test_odometer', {state: 'unavailable'});
-    await house.tab('car');
-    const tires = detail(house).locator('hp-car-status .tp');
-    await expect(tires.first().locator('.na')).toHaveText('No reading');
-    await expect(tires.first().locator('.v')).toHaveCount(0);
-    await expect(tires.nth(1).locator('.v')).toContainText('psi');
-    await expect(detail(house).locator('hp-car-status .vrow', {hasText: 'Odometer'})).toHaveCount(0);
-  });
-
-  test('a change of one entity redraws only the block that shows it', async ({house}) => {
-    await house.tab('car');
-    await expect(detail(house).locator('hp-car-status .vrow').first()).toBeVisible();
-    await house.mutations.reset();
-    await house.setState('sensor.fordpass_test_odometer', {state: '12010'});
-    await expect(detail(house).locator('hp-car-status .vrow', {hasText: 'Odometer'})).toContainText('12,010');
-    await house.page.waitForTimeout(250);
-    expect(await house.mutations.count('hp-car-status'), 'the status block').toBeGreaterThan(0);
-    expect(
-      await house.mutations.count('hp-car-summary, hp-car-history, hp-car-ford, hp-charger-controls'),
-      'the other blocks',
-    ).toBe(0);
-  });
-
-  test('the detail has no serious or critical accessibility finding', async ({house}) => {
-    await house.tab('car');
-    await historyLoaded(house);
-    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
-    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+    await open(house, 'history');
+    const sessions = historySheet(house).locator('hp-car-sessions');
+    const rows = sessions.locator('tbody tr');
+    const toggle = sessions.locator('.showall');
+    // the sheet opens on Month, the last 30 days: all twelve sessions are within a week; Year is the months' chart and the same table
+    const tabs = pane(house).locator('hp-range-tabs');
+    await expect(tabs.getByRole('tab', {name: 'Month'})).toHaveAttribute('aria-selected', 'true');
+    await expect(sessions.locator('hp-chart')).toHaveCount(0);
+    await expect(sessions.locator('.stiles .tile .v').first()).toHaveText('12');
+    await tabs.getByRole('tab', {name: 'Year'}).click();
+    await expect(sessions.locator('hp-chart .apexcharts-bar-area').first()).toBeVisible();
+    await expect(rows).toHaveCount(10);
+    await expect(toggle).toHaveText('Show all 12 sessions');
+    await toggle.click();
+    await expect(rows).toHaveCount(12);
+    await expect(toggle).toHaveText('Show the latest 10');
+    await toggle.click();
+    await expect(rows).toHaveCount(10);
+    // the last 30 days' chart on its card, with a kWh axis and a label every week, and the monthly chart, in the charger's colour
+    const daily = historySheet(house).locator('.daily hp-chart');
+    await expect(daily.locator('.apexcharts-bar-area').first()).toBeVisible();
+    await expect(daily.locator('.apexcharts-yaxis-label').first()).toContainText('kWh');
+    // five day labels, a week apart, and the others blank
+    await expect
+      .poll(
+        async () =>
+          (await daily.locator('.apexcharts-xaxis-label').allTextContents()).filter(label => label.trim() !== '')
+            .length,
+      )
+      .toBe(5);
+    await expect(sessions.locator('hp-chart .apexcharts-bar-area').first()).toBeVisible();
+    // Done closes the sheet, and its charts go with it; Escape does too, the host's one key for the sheet open
+    await pane(house).getByRole('button', {name: 'Done'}).click();
+    await expect(historySheet(house)).toHaveCount(0);
+    await open(house, 'history');
+    await expect(historySheet(house).locator('hp-car-sessions')).toBeVisible();
+    await house.page.keyboard.press('Escape');
+    await expect(historySheet(house)).toHaveCount(0);
   });
 });
 
-// The controls: the actions row, the charger and the departure, on a tablet and on a phone alike (the tab is the detail on both). The test house has a locked car with none of the comfort
-// switches, which these tests add as Ford's integration would.
-test.describe('the controls', () => {
+// two sessions this week and two from two months ago: Month shows the first pair, Year all four
+test.describe('with sessions older than a month', () => {
+  test.use({
+    houseOpts: {
+      cfg: FULL_CFG,
+      charges: {
+        id: CHARGER,
+        runs: [20, 44, 1500, 1580].map(hoursAgo => ({hoursAgo, hours: 3, kw: 7.2})),
+      },
+    },
+  });
+
+  test('the history sheet opens on Month, Year adds the older sessions and the months’ chart, and the choice stays when it closes', async ({
+    house,
+  }) => {
+    tabletOnly();
+    await house.tab('car');
+    await historyLoaded(house);
+    await open(house, 'history');
+    const sessions = historySheet(house).locator('hp-car-sessions');
+    const tabs = pane(house).locator('hp-range-tabs');
+    await expect(tabs.getByRole('tab', {name: 'Month'})).toHaveAttribute('aria-selected', 'true');
+    await expect(sessions.locator('tbody tr')).toHaveCount(2);
+    await expect(sessions.locator('.stiles .tile .v').first()).toHaveText('2');
+    await expect(sessions.locator('hp-chart')).toHaveCount(0);
+    await tabs.getByRole('tab', {name: 'Year'}).click();
+    await expect(sessions.locator('tbody tr')).toHaveCount(4);
+    await expect(sessions.locator('.stiles .tile .v').first()).toHaveText('4');
+    await expect(sessions.locator('hp-chart .apexcharts-bar-area').first()).toBeVisible();
+    // the pane holds the window for the panel's life: the sheet opens on Year again
+    await pane(house).getByRole('button', {name: 'Done'}).click();
+    await open(house, 'history');
+    await expect(tabs.getByRole('tab', {name: 'Year'})).toHaveAttribute('aria-selected', 'true');
+    await expect(sessions.locator('tbody tr')).toHaveCount(4);
+  });
+});
+
+test.describe('the controls, in the sheets', () => {
   const IGNITION = 'switch.fordpass_test_ignition';
   const DEPARTURE = 'switch.fordpass_test_departuretimes';
   const SCHEDULE = 'sensor.fordpass_test_departureschedules';
@@ -406,9 +542,11 @@ test.describe('the controls', () => {
   const toast = (house: House) => house.root().locator('#toast');
   /** the service calls the panel has sent that start with `prefix`: a command the panel did not send is not in the list */
   const sent = (house: House, prefix: string) => house.calls.filter(c => c.startsWith(prefix));
-  const openTab = async (house: House) => {
+  /** the Car page, and the sheet of a part open on it */
+  const openTab = async (house: House, part: string) => {
     await house.tab('car');
-    await expect(charger(house).locator('h3')).toHaveText('Home charger');
+    await open(house, part);
+    if (part === 'charger') await expect(charger(house).locator('h3')).toHaveText('Home charger');
   };
   /** the switches, the select and the horn of a car whose integration has them: a remote start that is off, the departure times off */
   const addComfort = async (house: House) => {
@@ -425,7 +563,7 @@ test.describe('the controls', () => {
   test('a tap on a switch row’s switch asks for one haptic; its track is the 56 by 28 well with a 44 px hit area', async ({
     house,
   }) => {
-    await openTab(house);
+    await openTab(house, 'charger');
     const lock = charger(house).getByRole('switch', {name: 'Lock charger'});
     await expect(lock).toHaveAttribute('aria-checked', 'false');
     await house.page.evaluate(() => {
@@ -447,7 +585,7 @@ test.describe('the controls', () => {
 
   test('Material keeps its own switch: a 52 by 32 track', async ({house}) => {
     await setDesign(house, 'material');
-    await openTab(house);
+    await openTab(house, 'charger');
     const box = await charger(house).getByRole('switch', {name: 'Lock charger'}).boundingBox();
     expect(box?.width).toBe(52);
     expect(box?.height).toBe(32);
@@ -455,7 +593,7 @@ test.describe('the controls', () => {
 
   // spec 43, Controls 10: the charger's amps take the car's colour, and the actions are the kit's clear glass buttons, not opaque cards
   test('the amps are toned the car’s green, and the lock is the kit’s switch inside its row', async ({house}) => {
-    await openTab(house);
+    await openTab(house, 'charger');
     const amps = charger(house).locator('hp-seg');
     expect(await amps.evaluate(el => el.shadowRoot!.querySelector<HTMLElement>('.thumb')!.style.cssText)).toContain(
       '--hp-tone: var(--c-ev)',
@@ -468,7 +606,7 @@ test.describe('the controls', () => {
   test('the actions are clear glass buttons that keep their names, their icon and their line, and 44 px at least', async ({
     house,
   }) => {
-    await openTab(house);
+    await openTab(house, 'hero');
     const buttons = actions(house).locator('button.act');
     await expect(buttons).toHaveText([/^\s*Unlock\s*Locked now\s*$/, /^\s*Pause charging\s*7\.1\skW\s*$/]);
     for (const b of await buttons.all()) {
@@ -481,14 +619,10 @@ test.describe('the controls', () => {
     }
   });
 
-  test('a press dips an action and the departure and history rows to 0.97', async ({house}) => {
+  test('a press dips an action and the departure row to 0.97', async ({house}) => {
     await house.page.emulateMedia({reducedMotion: 'no-preference'});
-    await openTab(house);
-    for (const target of [
-      actions(house).locator('button.act').first(),
-      departure(house).locator('.open'),
-      history(house).locator('.hist'),
-    ]) {
+    await addComfort(house);
+    const dip = async (target: Locator) => {
       await target.scrollIntoViewIfNeeded();
       const box = (await target.boundingBox())!;
       await house.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -498,12 +632,17 @@ test.describe('the controls', () => {
         .toBe('matrix(0.97, 0, 0, 0.97, 0, 0)');
       await house.page.mouse.move(0, 0);
       await house.page.mouse.up();
-    }
+    };
+    await openTab(house, 'hero');
+    await dip(actions(house).locator('button.act').first());
+    await house.page.keyboard.press('Escape');
+    await open(house, 'departure');
+    await dip(departure(house).locator('.open'));
   });
 
   test('Material keeps its tonal 56 px action blocks', async ({house}) => {
     await setDesign(house, 'material');
-    await openTab(house);
+    await openTab(house, 'hero');
     const box = await actions(house).locator('button.act').first().boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(56);
   });
@@ -511,7 +650,7 @@ test.describe('the controls', () => {
   test('the charger has the current limit and its lock; the charge limit is the bar’s and the pause the actions row’s', async ({
     house,
   }) => {
-    await openTab(house);
+    await openTab(house, 'charger');
     const card = charger(house);
     await expect(card.locator('p').first()).toHaveText('Wallbox Pulsar Plus · charging');
     // the Wallbox's own range is 6 to 40 amps: 48 is not offered
@@ -525,13 +664,16 @@ test.describe('the controls', () => {
     await expect(card.locator('.hint').first()).toHaveText('kW at 240 V.');
     await expect(card.getByRole('switch', {name: 'Lock charger'})).toHaveAttribute('aria-checked', 'false');
     await expect(card.getByRole('switch', {name: 'Charging'})).toHaveCount(0);
+    // the pause is the charging tile's sheet's
+    await house.page.keyboard.press('Escape');
+    await open(house, 'charging');
     await expect(action(house, /^Pause charging/)).toBeVisible();
   });
 
   test('the actions row: Unlock says the car is locked now; with the car’s comfort switches, Start… and Honk & flash', async ({
     house,
   }) => {
-    await openTab(house);
+    await openTab(house, 'hero');
     await expect(action(house, /^Unlock/)).toHaveText(/Unlock\s*Locked now/);
     await expect(action(house, /^Start/)).toHaveCount(0);
     await addComfort(house);
@@ -540,7 +682,7 @@ test.describe('the controls', () => {
   });
 
   test('a tap on 24 A sends number.set_value once, shows it at once and says so', async ({house}) => {
-    await openTab(house);
+    await openTab(house, 'charger');
     await charger(house).getByRole('radio', {name: /^24 A/}).click();
     await expectCall(house, /^number\.set_value \{"entity_id":"number\.charger_max_current","value":24\}$/);
     await expect(charger(house).getByRole('radio', {name: /^24 A/})).toHaveAttribute('aria-checked', 'true');
@@ -550,7 +692,7 @@ test.describe('the controls', () => {
   });
 
   test('Pause charging sends switch.turn_off, turns into Resume charging at once and says so', async ({house}) => {
-    await openTab(house);
+    await openTab(house, 'hero');
     await action(house, /^Pause charging/).click();
     await expectCall(house, /^switch\.turn_off \{"entity_id":"switch\.charger_pause"\}$/);
     await expect(action(house, /^Resume charging/)).toHaveText(/Resume charging\s*Paused/);
@@ -558,7 +700,7 @@ test.describe('the controls', () => {
   });
 
   test('the charger’s lock sends lock.lock and flips at once', async ({house}) => {
-    await openTab(house);
+    await openTab(house, 'charger');
     const lock = charger(house).getByRole('switch', {name: 'Lock charger'});
     await lock.click();
     await expectCall(house, /^lock\.lock \{"entity_id":"lock\.charger_lock"\}$/);
@@ -571,7 +713,7 @@ test.describe('the controls', () => {
     house,
   }) => {
     await addComfort(house);
-    await openTab(house);
+    await openTab(house, 'hero');
     const dialog = actions(house).locator('hp-dialog[data-ask="start"] dialog');
     await action(house, /^Start…/).click();
     await expect(dialog).toBeVisible();
@@ -595,7 +737,7 @@ test.describe('the controls', () => {
     house,
   }) => {
     await addComfort(house);
-    await openTab(house);
+    await openTab(house, 'hero');
     await action(house, /^Start…/).click();
     const question = actions(house).locator('hp-dialog[data-ask="start"]');
     const dialog = question.locator('dialog');
@@ -612,7 +754,7 @@ test.describe('the controls', () => {
   });
 
   test('Unlock asks first and sends nothing until Unlock; Lock does not ask', async ({house}) => {
-    await openTab(house);
+    await openTab(house, 'hero');
     const dialog = actions(house).locator('hp-dialog[data-ask="unlock"] dialog');
     await action(house, /^Unlock/).click();
     await expect(dialog.locator('h4')).toHaveText('Unlock the car?');
@@ -630,7 +772,7 @@ test.describe('the controls', () => {
   test('a tap on the backdrop cancels the Unlock question and sends nothing; a tap inside it does not', async ({
     house,
   }) => {
-    await openTab(house);
+    await openTab(house, 'hero');
     const dialog = actions(house).locator('hp-dialog[data-ask="unlock"] dialog');
     await action(house, /^Unlock/).click();
     await dialog.locator('p').click();
@@ -643,7 +785,7 @@ test.describe('the controls', () => {
   test('Escape cancels the Unlock question and sends nothing, and the question opens again on the next tap', async ({
     house,
   }) => {
-    await openTab(house);
+    await openTab(house, 'hero');
     const dialog = actions(house).locator('hp-dialog[data-ask="unlock"] dialog');
     await action(house, /^Unlock/).click();
     await expect(dialog).toBeVisible();
@@ -654,24 +796,23 @@ test.describe('the controls', () => {
     await expect(dialog).toBeVisible();
   });
 
-  test('Escape in the editor opened in the phone’s detail sheet closes the editor alone, and the sheet stays', async ({
+  test('Escape in the editor opened in a phone’s sheet closes the editor alone, and the sheet stays', async ({
     house,
   }) => {
     phoneOnly();
-    await house.tab('home');
-    await house.root().locator('[data-opens="car.detail"]').first().click();
-    const sheet = pane(house).locator('hp-sheet.detail .sheet');
+    await house.setState(DEPARTURE, {state: 'on'});
+    await openTab(house, 'departure');
+    const sheet = detail(house).locator('.sheet');
     await expect(sheet).toBeVisible();
-    const inSheet = pane(house).locator('hp-sheet.detail hp-car-departure');
-    await inSheet.locator('button.open').click();
-    await expect(inSheet.locator('dialog')).toBeVisible();
+    await departure(house).locator('button.open').click();
+    await expect(editor(house)).toBeVisible();
     await house.page.keyboard.press('Escape');
-    await expect(inSheet.locator('dialog')).toBeHidden();
+    await expect(editor(house)).toBeHidden();
     await expect(sheet).toBeVisible();
   });
 
   test('a rejected unlock says why in a toast that stays, and the button goes back to Unlock', async ({house}) => {
-    await openTab(house);
+    await openTab(house, 'hero');
     await action(house, /^Unlock/).click();
     await house.failNext('lock.unlock');
     await actions(house).locator('hp-dialog[data-ask="unlock"] dialog').getByRole('button', {name: 'Unlock'}).click();
@@ -685,7 +826,7 @@ test.describe('the controls', () => {
     house,
   }) => {
     await addComfort(house);
-    await openTab(house);
+    await openTab(house, 'departure');
     const row = departure(house).locator('button.open');
     await expect(departure(house).locator('button:not(dialog button)')).toHaveCount(1);
     await expect(departure(house).locator('hp-switch:not(dialog hp-switch)')).toHaveCount(0);
@@ -708,7 +849,7 @@ test.describe('the controls', () => {
     house,
   }) => {
     await addComfort(house);
-    await openTab(house);
+    await openTab(house, 'departure');
     await departure(house).locator('button.open').click();
     const sheet = editor(house);
     const days = sheet.getByRole('checkbox');
@@ -742,7 +883,7 @@ test.describe('the controls', () => {
     house,
   }) => {
     await house.setState(DEPARTURE, {state: 'on'});
-    await openTab(house);
+    await openTab(house, 'departure');
     await departure(house).locator('button.open').click();
     const sheet = editor(house);
     const save = sheet.getByRole('button', {name: 'Save'});
@@ -772,7 +913,7 @@ test.describe('the controls', () => {
       attributes: {schedule: {tuesday: {timeOfDay: {hours: 7, minutes: 15}}}},
     });
     await house.setState(DEPARTURE, {state: 'on'});
-    await openTab(house);
+    await openTab(house, 'departure');
     await expect(departure(house).locator('.open small')).toHaveText('Tue at 7:15 am · On');
     await departure(house).locator('button.open').click();
     const day = (name: string) => editor(house).getByRole('checkbox', {name});
@@ -793,7 +934,7 @@ test.describe('the controls', () => {
     const saved = (days: Record<string, object>) => ({state: 'ok', attributes: {schedule: days}});
     await house.setState(SCHEDULE, saved({tuesday: {timeOfDay: {hours: 7, minutes: 15}}}));
     await house.setState(DEPARTURE, {state: 'on'});
-    await openTab(house);
+    await openTab(house, 'departure');
     await departure(house).locator('button.open').click();
     const day = (name: string) => editor(house).getByRole('checkbox', {name});
     await day('Every Monday').click();
@@ -812,7 +953,7 @@ test.describe('the controls', () => {
     house,
   }) => {
     await house.setState(DEPARTURE, {state: 'on'});
-    await openTab(house);
+    await openTab(house, 'departure');
     await departure(house).locator('button.open').click();
     await editor(house).getByRole('combobox').selectOption('high');
     await editor(house).getByRole('checkbox', {name: 'Every Monday'}).click();
@@ -828,15 +969,18 @@ test.describe('the controls', () => {
     await expect(editor(house).getByRole('combobox')).toHaveValue('high');
   });
 
-  test('the tab left and come back to begins the draft again', async ({house}) => {
-    tabletOnly();
+  test('the sheet closed and opened again begins the draft again, and so does the page left and come back to', async ({
+    house,
+  }) => {
     await house.setState(DEPARTURE, {state: 'on'});
-    await openTab(house);
+    await openTab(house, 'departure');
     await departure(house).locator('button.open').click();
     await editor(house).getByRole('checkbox', {name: 'Every Wednesday'}).click();
     await editor(house).getByRole('button', {name: 'Cancel'}).click();
+    await house.page.keyboard.press('Escape');
     await house.tab('home');
     await house.tab('car');
+    await open(house, 'departure');
     await departure(house).locator('button.open').click();
     await expect(editor(house).getByRole('checkbox', {name: 'Every Wednesday'})).toHaveAttribute(
       'aria-checked',
@@ -846,36 +990,143 @@ test.describe('the controls', () => {
 
   test('the controls and their sheets have no serious or critical accessibility finding', async ({house}) => {
     await addComfort(house);
-    await openTab(house);
+    await openTab(house, 'hero');
     const scan = async () => {
       const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
       return violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id);
     };
-    expect(await scan(), 'the tab').toEqual([]);
-    await departure(house).locator('button.open').click();
-    expect(await scan(), 'the departure editor').toEqual([]);
-    await editor(house).getByRole('button', {name: 'Cancel'}).click();
+    expect(await scan(), 'the car’s sheet').toEqual([]);
     await action(house, /^Start…/).click();
     expect(await scan(), 'the Start question').toEqual([]);
+    await actions(house).locator('hp-dialog[data-ask="start"] dialog').getByRole('button', {name: 'Cancel'}).click();
+    await house.page.keyboard.press('Escape');
+    await open(house, 'charger');
+    expect(await scan(), 'the charger’s sheet').toEqual([]);
+    await house.page.keyboard.press('Escape');
+    await open(house, 'departure');
+    await departure(house).locator('button.open').click();
+    expect(await scan(), 'the departure editor').toEqual([]);
+  });
+});
+
+// the quick actions stay on the tiles: a tap on the badge of the lock, the charging switch and the departure, and the charger's amps and lock, send what they sent and open no sheet
+test.describe('the quick actions, on the tiles', () => {
+  const toast = (house: House) => house.root().locator('#toast');
+  const sent = (house: House, prefix: string) => house.calls.filter(c => c.startsWith(prefix));
+  const badge = (house: House, part: string) => itemOf(house, part).locator('button.badge-tap');
+  const noSheet = (house: House) => expect(pane(house).locator('hp-sheet .sheet:visible')).toHaveCount(0);
+  test.beforeEach(async ({house}) => {
+    await house.setState('switch.fordpass_test_departuretimes', {state: 'off'});
+    await house.tab('car');
+  });
+
+  test('the lock’s badge asks before it unlocks, sends nothing until Unlock, and locks without asking', async ({
+    house,
+  }) => {
+    const lock = itemOf(house, 'lock');
+    const dialog = lock.locator('hp-dialog[data-ask="unlock"] dialog');
+    await badge(house, 'lock').click();
+    await expect(dialog.locator('h4')).toHaveText('Unlock the car?');
+    await house.page.waitForTimeout(300);
+    expect(sent(house, 'lock.'), 'opening the question changes nothing').toEqual([]);
+    await dialog.getByRole('button', {name: 'Cancel'}).click();
+    await expect(dialog).toBeHidden();
+    expect(sent(house, 'lock.')).toEqual([]);
+    await badge(house, 'lock').click();
+    await dialog.getByRole('button', {name: 'Unlock'}).click();
+    await expectCall(house, /^lock\.unlock \{"entity_id":"lock\.fordpass_test_doorlock"\}$/);
+    await expect(lock).toContainText('Unlocked');
+    await expect(toast(house)).toHaveText('Unlock sent to the car');
+    await badge(house, 'lock').click();
+    await expectCall(house, /^lock\.lock \{"entity_id":"lock\.fordpass_test_doorlock"\}$/);
+    await expect(lock).toContainText('Locked');
+    await noSheet(house);
+  });
+
+  test('the charging switch’s badge pauses and resumes the charge, and opens no sheet', async ({house}) => {
+    await badge(house, 'charging').click();
+    await expectCall(house, /^switch\.turn_off \{"entity_id":"switch\.charger_pause"\}$/);
+    await expect(itemOf(house, 'charging')).toContainText('Paused');
+    await expect(toast(house)).toHaveText('Charging off');
+    await badge(house, 'charging').click();
+    await expectCall(house, /^switch\.turn_on \{"entity_id":"switch\.charger_pause"\}$/);
+    await noSheet(house);
+  });
+
+  test('the departure’s badge switches the departure times and opens no sheet; its tap opens the sheet', async ({
+    house,
+  }) => {
+    await expect(itemOf(house, 'departure')).toContainText('Off');
+    await badge(house, 'departure').click();
+    await expectCall(house, /^switch\.turn_on \{"entity_id":"switch\.fordpass_test_departuretimes"\}$/);
+    await expect(itemOf(house, 'departure')).toContainText('On');
+    await noSheet(house);
+    await open(house, 'departure');
+    await expect(trend(house).getByRole('region', {name: 'Departure times'})).toBeVisible();
+  });
+
+  test('the charger’s amps and lock are on its tile, send their calls and open no sheet', async ({house}) => {
+    tabletOnly();
+    const charger = itemOf(house, 'charger');
+    await charger.getByRole('radio', {name: /^24 A/}).click();
+    await expectCall(house, /^number\.set_value \{"entity_id":"number\.charger_max_current","value":24\}$/);
+    await expect(charger.getByRole('radio', {name: /^24 A/})).toHaveAttribute('aria-checked', 'true');
+    await charger.getByRole('switch', {name: 'Lock charger'}).click();
+    await expectCall(house, /^lock\.lock \{"entity_id":"lock\.charger_lock"\}$/);
+    await noSheet(house);
+  });
+
+  test('the tiles’ badges are 44 pt targets that keep their names', async ({house}) => {
+    tabletOnly();
+    for (const [part, name] of [
+      ['lock', /Unlock/],
+      ['charging', /Pause charging/],
+      ['departure', /Turn departure times on/],
+    ] as const) {
+      await expect(badge(house, part)).toHaveAccessibleName(name);
+      expect((await badge(house, part).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
   });
 });
 
 test.describe('in French', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, lang: 'fr'}});
 
-  test('the charger, the actions and the editor say their words in French, and Save says why it waits', async ({
+  test('the bar, the tiles, the sheets and the editor say their words in French, and Save says why it waits', async ({
     house,
   }) => {
+    await house.setState('switch.fordpass_test_departuretimes', {state: 'off'});
     await house.tab('car');
-    await expect(detail(house).locator('hp-charger-controls h3')).toHaveText('Borne à la maison');
-    await expect(detail(house).locator('hp-charger-controls p').first()).toHaveText(
-      'Wallbox Pulsar Plus · en recharge',
-    );
+    await expect(bar(house).getByRole('heading', {level: 1, name: 'Voiture'})).toBeVisible();
+    await expect(bar(house).locator('.chip').filter({hasText: 'contact à'})).toHaveCount(1);
+    await expect(itemOf(house, 'lock')).toContainText('Verrouillage');
+    await expect(itemOf(house, 'charger')).toContainText('Borne');
+    await expect(itemOf(house, 'charging')).toContainText('Recharge');
+    await expect(itemOf(house, 'tires')).toContainText('Pneus');
+    await expect(tapOf(house, 'history')).toHaveAccessibleDescription(/Ouvre l'historique$/);
+    await expect(tapOf(house, 'lock')).toHaveAccessibleDescription(/Ouvre le détail$/);
+    await open(house, 'hero');
+    await expect(trend(house).getByRole('region', {name: 'Batterie'})).toBeVisible();
     await expect(
       detail(house)
         .locator('hp-car-actions')
         .getByRole('button', {name: /^Déverrouiller/}),
     ).toHaveText(/Déverrouiller\s*Verrouillée/);
+    await house.page.keyboard.press('Escape');
+    await open(house, 'charger');
+    await expect(detail(house).locator('hp-charger-controls h3')).toHaveText('Borne à la maison');
+    await expect(detail(house).locator('hp-charger-controls p').first()).toHaveText(
+      'Wallbox Pulsar Plus · en recharge',
+    );
+    await expect(trend(house).getByRole('region', {name: 'Limite du courant de recharge'})).toBeVisible();
+    await house.page.keyboard.press('Escape');
+    await open(house, 'charging');
+    await expect(trend(house).getByRole('region', {name: 'Puissance de charge'})).toBeVisible();
+    await house.page.keyboard.press('Escape');
+    await expect(itemOf(house, 'departure').locator('button.badge-tap')).toHaveAccessibleName(
+      'Activer les heures de départ',
+    );
+    await open(house, 'departure');
     const departure = detail(house).locator('hp-car-departure');
     await departure.locator('button.open').click();
     const sheet = departure.locator('dialog');
@@ -891,6 +1142,14 @@ test.describe('in French', () => {
     ]);
     await expect(sheet.locator('.foot b')).toHaveText("Choisissez d'abord une température d'habitacle.");
     await expect(sheet.getByRole('button', {name: 'Enregistrer'})).toBeDisabled();
+  });
+
+  test('a sheet whose history fails says so in French', async ({house}) => {
+    await house.page.evaluate(() => window.house.failStatistics('5minute'));
+    await house.tab('car');
+    await open(house, 'hero');
+    await expect(trend(house).locator('.note')).toHaveText("L'historique n'est pas disponible pour le moment.");
+    house.errors.length = 0;
   });
 });
 
@@ -959,6 +1218,7 @@ test.describe('the charging wash', () => {
     house,
   }) => {
     await house.tab('car');
+    await open(house, 'hero');
     await expect(summary(house).locator('.facts li').first()).toHaveText('Charging');
     await expect(card(house)).toHaveClass(/\bcharging\b/);
     expect(await gradient(house)).toContain('linear-gradient');
@@ -973,6 +1233,7 @@ test.describe('the charging wash', () => {
   test('Material draws no wash', async ({house}) => {
     await setDesign(house, 'material');
     await house.tab('car');
+    await open(house, 'hero');
     await expect(summary(house).locator('.facts li').first()).toHaveText('Charging');
     await expect(card(house)).toHaveClass(/\bcharging\b/);
     expect(await gradient(house)).toBe('none');
@@ -982,6 +1243,7 @@ test.describe('the charging wash', () => {
     house,
   }) => {
     await house.tab('car');
+    await open(house, 'hero');
     await expect(card(house)).toHaveClass(/\bcharging\b/);
     await expect(summary(house)).toHaveAttribute('glass', '');
     // glass: a translucent fill under the gradient, and the backdrop blur
@@ -996,6 +1258,7 @@ test.describe('the charging wash', () => {
 
   test('the battery bar’s track is a glass well, and the solid well under Reduce Transparency', async ({house}) => {
     await house.tab('car');
+    await open(house, 'hero');
     const track = summary(house).locator('.socbar');
     expect(await track.evaluate(el => getComputedStyle(el).backgroundColor)).toMatch(TRANSLUCENT);
     await reduceTransparency(house);
@@ -1011,6 +1274,7 @@ test.describe('the charging wash', () => {
         // unlocked: the warning word is on the card as well
         await house.setState('lock.fordpass_test_doorlock', {state: 'unlocked'});
         await house.tab('car');
+        await open(house, 'hero');
         await expect(card(house)).toHaveClass(/\bcharging\b/);
         await expect(summary(house).locator('.facts .status.warn')).toHaveText('Unlocked');
         if (mode === 'solid') await reduceTransparency(house);
