@@ -2,6 +2,7 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns) composing <hp-pane-header>, with slots for what varies (Lit docs, Shadow DOM:
 // Slots); properties down (`open`, `inline`, `fullScreen`, `origin`), events up (`sheet-close`), the drag to close a controller (Lit docs, Reactive Controllers), how it comes and goes under Liquid Glass sheet-motion.ts's (FLIP from `origin`); the host reflects `has-actions`
 // while its owner slots an action, for the phone's heading padding. A sheet that opts in with `full-screen` fills a tablet's screen as the phone's does, under Liquid Glass only.
+// While it is open over the page its focus stays inside (what is behind it is inert, Tab and Shift+Tab wrap) and goes back to the opener on close (controllers/focus-containment.ts).
 // Must not: know which sheet is open or listen for Escape (the sheet host does, ADR 0021), fetch anything, or choose `inline` itself.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, type PropertyValues, unsafeCSS} from 'lit';
@@ -9,6 +10,7 @@ import {ifDefined} from 'lit/directives/if-defined.js';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
 import {sheetOriginContext} from './contexts.ts';
 import {Exit} from './controllers/exit.ts';
+import {FocusContainment} from './controllers/focus-containment.ts';
 import {canDrag, SwipeToClose} from './controllers/swipe-to-close.ts';
 import {ico, type IconName} from './icons.ts';
 import {enterSheet, leaveSheet, settled} from './sheet-motion.ts';
@@ -72,6 +74,8 @@ export class HpSheet extends LitElement {
   static override styles = [common, motion, sheet, unsafeCSS(forShadow(sheetOwn))];
 
   private readonly appearance = new AppearanceConsumer(this);
+  // a modal sheet over the page holds the focus: the page behind it is inert for as long as it is open, and the focus goes back to the opener when it closes; an inline sheet is a region of its pane
+  private readonly containment = new FocusContainment(this, {active: () => this.open && !this.inline});
   // on a phone, and on a tablet for a sheet that fills the screen, dragged down by its grabber or its header to close; a press on a control is the control's
   private readonly swipe = new SwipeToClose(this, {
     enabled: () =>
@@ -151,6 +155,7 @@ export class HpSheet extends LitElement {
         role=${this.inline ? 'region' : 'dialog'}
         aria-modal=${ifDefined(this.inline ? undefined : 'true')}
         aria-label=${this.label || this.heading}
+        @keydown=${this.containment.onKeydown}
         @pointerdown=${this.swipe.onPointerDown}
         @pointermove=${this.swipe.onPointerMove}
         @pointerup=${this.swipe.onPointerEnd}
