@@ -51,3 +51,8 @@
 .figures td:first-of-type {
   font-weight: 700;
 }
+/* the Where it went table: a device's children indented under it */
+.uses tr[data-depth='1'] th {
+  padding-inline-start: 22px;
+  font-weight: 500;
+}

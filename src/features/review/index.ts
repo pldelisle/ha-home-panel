@@ -9,10 +9,13 @@ import {REVIEW_COLOR, reviewBar, reviewLayout} from './dashboard.ts';
 import {reviewHubFor} from './hub.ts';
 import {hasReview, reviewKinds} from './kinds.ts';
 import './review-pane.ts'; // defines <hp-review-pane>
-import {POWER_SHEET} from './sheets.ts';
+import {COSTS_SHEET, DEVICES_SHEET, POWER_SHEET} from './sheets.ts';
 
-// the dashboard's sheets: the electricity sheet, open over whichever tab is shown
-const sheets = (env: FeatureEnv) => html`<hp-review-pane .powerOpen=${env.sheetOpen(POWER_SHEET)}></hp-review-pane>`;
+const SHEETS = [POWER_SHEET, COSTS_SHEET, DEVICES_SHEET] as const;
+
+// the dashboard's sheets: the electricity, Costs and Where it went sheets, open over whichever tab is shown
+const sheets = (env: FeatureEnv) =>
+  html`<hp-review-pane .sheet=${SHEETS.find(sheet => env.sheetOpen(sheet)) ?? null}></hp-review-pane>`;
 
 export const reviewFeature: FeatureDescriptor = {
   key: 'review',
@@ -21,7 +24,7 @@ export const reviewFeature: FeatureDescriptor = {
   color: REVIEW_COLOR,
   phoneBar: false,
   available: env => hasReview(env),
-  overSheets: [POWER_SHEET],
+  overSheets: [...SHEETS],
   items: reviewKinds,
   dashboard: {
     header: ({store}) => {

@@ -140,7 +140,10 @@ describe('a month with last year', () => {
     if (!month) throw new Error('no month');
     expect(powerHeadline(month, EN)).toBe('The house used 13% more electricity than October last year');
     expect(powerHeadline(month, FR)).toBe('La maison a consommé 13 % plus d’électricité qu’en octobre l’an dernier');
-    expect(coverFigures(month, EN)).toEqual([{icon: 'bolt', text: '837 kWh used'}]);
+    expect(coverFigures(month, EN)).toEqual([
+      {icon: 'bolt', text: '837 kWh used'},
+      {icon: 'coin', text: 'No prices: add a tariff in the settings'},
+    ]);
     const [used, imported, base] = powerFigures(month, EN);
     expect(used).toMatchObject({
       label: 'Used',
@@ -267,10 +270,12 @@ describe('the bar and the page', () => {
     expect(reviewBar({period: OCTOBER}, {...FR, now: NOW}).heading).toBe('Bilan');
   });
 
-  test('the default page: the cover across the row, then the electricity card', () => {
+  test('the default page: the cover across the row, the electricity card, the costs and where it went', () => {
     expect(reviewLayout()).toEqual([
       {key: 'review:cover', size: 'row'},
       {key: 'review:power', size: 'l'},
+      {key: 'review:costs', size: 'w'},
+      {key: 'review:devices', size: 'l'},
     ]);
   });
 });

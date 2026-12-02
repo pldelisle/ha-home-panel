@@ -12,6 +12,10 @@ import {firstDay, periodWindow, type ReviewPeriod} from './core.ts';
 export const COVER_KEY = 'review:cover';
 /** The electricity card: its sentence, the 13-month strip, used, from the grid and the base load. */
 export const POWER_KEY = 'review:power';
+/** The Costs card: what the month's energy cost against last year, the price of a kWh and where the prices come from. */
+export const COSTS_KEY = 'review:costs';
+/** Where it went: the top uses as bars and everything else. */
+export const DEVICES_KEY = 'review:devices';
 
 /** The Review's colour, its badge's and its cards'. */
 export const REVIEW_COLOR = 'var(--c-home)';
@@ -72,7 +76,7 @@ export function reviewBar({period, previous, next}: ReviewBarInputs, deps: Revie
 
 const item = (key: string, size: Size): Item => ({key, size});
 
-/** The items of the page with nothing saved, the same order on every shape (spec 45, "The cards"): the cover across the row, then the electricity card. */
+/** The items of the page with nothing saved, the same order on every shape (spec 45, "The cards"): the cover across the row, the electricity card, the costs and where it went; a card the house has nothing for is left out. */
 export function reviewLayout(): Item[] {
-  return [item(COVER_KEY, 'row'), item(POWER_KEY, 'l')];
+  return [item(COVER_KEY, 'row'), item(POWER_KEY, 'l'), item(COSTS_KEY, 'w'), item(DEVICES_KEY, 'l')];
 }
