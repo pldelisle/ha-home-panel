@@ -17,7 +17,6 @@ const energyTile = (house: House) =>
 const lightSheet = (house: House) => house.root().locator('#sh-light');
 // Energy's detail is an element's sheet (#240): its panel (the ARIA dialog) is in the page only while the sheet is open
 const energySheet = (house: House) => house.root().getByRole('dialog', {name: 'Home energy'});
-const energyRegion = (house: House) => house.root().getByRole('region', {name: 'Home energy'});
 const moreSheet = (house: House) => house.root().locator('hp-more-sheet .sheet');
 const officeTile = (house: House) => house.root().locator(`${OFFICE_ROW}:visible`);
 
@@ -82,24 +81,24 @@ test('Done hands focus back to the tile as well', async ({house}) => {
   expect(await focused(house)).toMatch(/^button\.tap$/);
 });
 
-test('on a tablet the energy tile shows the Energy pane with its panel inline, and opens no sheet over the page', async ({
+test('on a tablet the energy tile shows the Energy page, which has no panel inline, and opens no sheet over it', async ({
   house,
 }) => {
   tabletOnly();
   await energyTile(house).click();
   await expect(house.root().locator('#pane-energy')).toBeVisible();
-  await expect(house.root().locator('hp-energy-pane hp-sheet')).toHaveCount(0); // a tablet draws no sheet for it
-  const panel = house.root().locator('#pane-energy hp-energy-detail');
-  await expect(panel).toBeVisible();
-  await expect(energyRegion(house)).not.toHaveAttribute('aria-modal', /.*/);
-  await expect(panel.locator('hp-pane-header [slot="sub"]')).not.toBeEmpty(); // the detail was drawn, inline
+  await expect(house.root().locator('#pane-energy hp-header-bar')).toBeVisible();
+  await expect(house.root().locator('hp-energy-pane hp-sheet[open]')).toHaveCount(0);
+  await expect(house.root().locator('hp-energy-detail')).toHaveCount(0); // the history is in a sheet, drawn only while it is open
 });
 
-test('on a tablet a sheet asked for from an element shows its pane inline instead', async ({house}) => {
+test('on a tablet a sheet asked for from an element opens over the page, as on a phone', async ({house}) => {
   tabletOnly();
   await dispatch(house, 'sheet-request', {id: 'energy.detail', detail: null});
-  await expect(house.root().locator('#pane-energy')).toBeVisible();
-  await expect(house.root().locator('#pane-energy hp-energy-detail')).toBeVisible();
+  await expect(energySheet(house)).toBeVisible();
+  await expect(energySheet(house)).toHaveAttribute('aria-modal', 'true');
+  await house.page.keyboard.press('Escape');
+  await expect(energySheet(house)).toBeHidden();
 });
 
 test('on a phone the energy tile opens a sheet over the page, and Escape closes it and gives the tile its focus back', async ({
@@ -190,27 +189,25 @@ test('a toast asked for from an element shows, and a sticky one stays until it i
   await expect(toast).toContainText('It did not work');
 });
 
-test('the shape changing from a tablet to a phone keeps the Car detail inline in the tab, under the phone’s header, and back', async ({
-  house,
-}) => {
-  // Car's detail is an element's (#252): inline in the tab on a tablet and, since the Car rework, on a phone too (its sheet is the Home tile's); Energy's version is the fixme below, until #333
+test('the shape changing from a tablet to a phone keeps the Car page, its sheet closed, and back', async ({house}) => {
+  // Car is a dashboard (spec 44): the same items on both shapes, and its sheets are drawn only while open
   tabletOnly();
   await house.tab('car');
-  const detail = house.root().locator('#pane-car hp-car-detail');
-  await expect(detail).toBeVisible();
+  const hero = house.root().locator('#pane-car hp-car-item[data-key="car:hero"]');
+  await expect(hero).toBeVisible();
   await house.page.setViewportSize(VIEWPORTS.phone);
-  await expect(detail).toHaveCount(1);
-  await expect(detail).toBeVisible();
+  await expect(hero).toHaveCount(1);
+  await expect(hero).toBeVisible();
   await expect(house.root().locator('#pane-car hp-car-pane hp-sheet.detail .sheet')).toBeHidden();
   await house.page.setViewportSize(VIEWPORTS.tablet);
-  await expect(detail).toBeVisible();
-  await expect(detail.locator('hp-pane-header [slot="sub"]')).not.toBeEmpty();
+  await expect(hero).toBeVisible();
+  await expect(house.root().locator('#pane-car hp-header-bar').getByRole('heading', {level: 1})).toHaveText('Car');
 });
 
 test('a phone sheet that is open when the screen becomes a tablet closes, and Escape then does nothing', async ({
   house,
 }) => {
-  // a light sheet: Energy's sheet holds charts, which throw NaN as the window changes under them (#333); the Energy version is the fixme below
+  // a light sheet: Energy's sheet holds charts, which throw NaN as the window changes under them (#333)
   phoneOnly();
   await house.tab('lights');
   await officeTile(house).click();
@@ -219,30 +216,6 @@ test('a phone sheet that is open when the screen becomes a tablet closes, and Es
   await expect(lightSheet(house)).toBeHidden();
   await house.page.keyboard.press('Escape');
   await expect(house.root().locator('#pane-lights')).toBeVisible();
-});
-
-// Energy's detail, the element version of the two tests above: blocked by #333 (the library redraws a chart its pane has just removed and throws NaN)
-test.fixme('Energy’s detail: a phone sheet open when the screen becomes a tablet closes, and the tablet shows it inline (#333)', async ({
-  house,
-}) => {
-  phoneOnly();
-  await energyTile(house).click();
-  await expect(energySheet(house)).toBeVisible();
-  await house.page.setViewportSize(VIEWPORTS.tablet);
-  await expect(energySheet(house)).toBeHidden();
-});
-
-test.fixme('Energy’s detail moves from inline in the pane to the sheet when the screen becomes a phone, and back (#333)', async ({
-  house,
-}) => {
-  tabletOnly();
-  await house.tab('energy');
-  const detail = house.root().locator('#pane-energy hp-energy-detail');
-  await expect(detail).toBeVisible();
-  await house.page.setViewportSize(VIEWPORTS.phone);
-  await expect(detail).toHaveCount(0);
-  await house.page.setViewportSize(VIEWPORTS.tablet);
-  await expect(detail).toBeVisible();
 });
 
 test('a sheet that is open when the panel is moved in the page still closes on Escape', async ({house}) => {
@@ -321,6 +294,7 @@ test('on a phone a sheet opened from a tab covers the screen, its backdrop from 
   for (const [tab, target] of [
     ['climate', 'hp-device-tile[data-key="bedroom"] button.tap'],
     ['lights', '.lcell[data-lsheet="kitchen"] .tap'],
+    ['car', 'hp-car-item[data-key="car:lock"] button.tap'],
   ] as const) {
     await house.tab(tab);
     const pane = house.root().locator(`#pane-${tab}`);

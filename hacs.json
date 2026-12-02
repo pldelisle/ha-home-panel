@@ -1,0 +1,8 @@
+{
+  "name": "Home panel",
+  "zip_release": true,
+  "filename": "home-panel-integration.zip",
+  "hide_default_branch": true,
+  "homeassistant": "2025.8.0",
+  "render_readme": true
+}

@@ -152,7 +152,7 @@ test.describe('entering', () => {
     await house.root().locator('#gear').click();
     await house.root().getByRole('button', {name: 'Done'}).click();
     // Lights is arranged the same way (its own spec); a page that is composed has none
-    await house.tab('car');
+    await house.tab('cams');
     await house.root().locator('#gear').click();
     await expect(house.root().locator('[data-edit]')).toHaveCount(0);
   });

@@ -44,7 +44,7 @@ const rememberedCar = test.extend({
   },
 });
 
-// the title each pane but Home's opens with (Home's is the header's greeting, #426), in the order of the rail: `<hp-pane-header>`'s heading, from the catalog (the Car's is the car's name, and the catalog's "Car" where it has none)
+// the title each pane but Home's opens with (Home's is the header's greeting, #426), in the order of the rail: `<hp-pane-header>`'s heading, from the catalog (the Car's bar names the page "Car" and has the car's own name under it)
 const TITLES = {
   en: {
     lights: 'Lights',
@@ -74,11 +74,15 @@ const headings = (lang: keyof typeof TITLES) => async (house: House) => {
   await eachShownTab(house, async (tab, pane) => {
     // Home has no header of its own: the greeting is its one title
     if (tab === 'home') return await expect(pane.locator('hp-pane-header')).toHaveCount(0);
-    // a tablet's Energy pane draws no header of its own: the one in the pane is the detail's, titled Home energy
-    if (tab === 'energy' && !isPhone(house))
-      return await expect(pane.locator('hp-energy-detail hp-pane-header h2')).toHaveCount(1);
-    // Climate, Lights, Media and Weather are dashboards (spec 44): no pane header, the bar's name is the page's one h1
-    if (tab === 'climate' || tab === 'lights' || tab === 'media' || tab === 'weather') {
+    // Climate, Lights, Energy, Car, Media and Weather are dashboards (spec 44): no pane header, the bar's name is the page's one h1
+    if (
+      tab === 'climate' ||
+      tab === 'lights' ||
+      tab === 'energy' ||
+      tab === 'car' ||
+      tab === 'media' ||
+      tab === 'weather'
+    ) {
       await expect(pane.locator('hp-pane-header')).toHaveCount(0);
       return await expect(pane.getByRole('heading', {level: 1})).toHaveText(TITLES[lang][tab]);
     }
@@ -127,8 +131,9 @@ test.describe('full house', () => {
     tabletOnly();
     await expect(house.root()).toContainText('Alex');
     await house.tab('energy');
-    await expect(house.root().locator('hp-water-card')).toBeVisible();
-    await expect(house.root().locator('hp-hilo-card')).toHaveCount(0);
+    // the water heater is a tile of the page, which opens its card in a sheet; the house has no Hilo, so it has no tile
+    await expect(house.root().locator('hp-energy-item[data-key="energy:load:wh"] hp-device-tile')).toBeVisible();
+    await expect(house.root().locator('hp-energy-item[data-key="energy:grid"]')).toHaveCount(0);
     await shown(house.root().locator('#rail [data-tab="car"]')).toBe(true);
   });
 
@@ -224,13 +229,17 @@ test.describe('full house', () => {
   }) => {
     await headings('en')(house);
     await eachShownTab(house, async (tab, pane) => {
-      // a tablet's Air pane has the header of its detail too, with the summary under it; Energy's has only its detail's; the Climate,
-      // Lights, Media and Weather dashboards have none (the bar is the heading, and its sheets are drawn only while open); a Car pane has two on both shapes, its own on a phone (the detail is inline there too) or its detail's on a
-      // tablet, and its charging history's sheet's, closed
+      // a tablet's Air pane has the header of its detail too, with the summary under it; the Climate, Lights, Energy, Car, Media and Weather
+      // dashboards have none (the bar is the heading, and their sheets are drawn only while open)
       const headers =
-        (tab === 'air' && !isPhone(house)) || tab === 'car'
+        tab === 'air' && !isPhone(house)
           ? 2
-          : tab === 'climate' || tab === 'lights' || tab === 'media' || tab === 'weather'
+          : tab === 'climate' ||
+              tab === 'lights' ||
+              tab === 'energy' ||
+              tab === 'car' ||
+              tab === 'media' ||
+              tab === 'weather'
             ? 0
             : 1;
       if (tab === 'home') return; // Home's one title is the greeting
@@ -252,19 +261,21 @@ test.describe('full house', () => {
   test('54 the Car heading is the catalog\'s "Car" where neither the config nor Ford names the car', async ({
     house,
   }) => {
-    phoneOnly(); // the summary header, which only the phone shows, is where the car is named
     await house.tab('car');
-    await expect(house.root().locator('#pane-car hp-pane-header h2').first()).toHaveText('Car');
+    const bar = house.root().locator('#pane-car hp-header-bar');
+    await expect(bar.getByRole('heading', {level: 1})).toHaveText('Car');
+    await expect(bar.locator('.sub')).toHaveCount(0);
   });
 });
 
 test.describe('a named car', () => {
   test.use({houseOpts: {cfg: {...FULL_CFG, car: {...FULL_CFG.car, name: 'Roadster'}}}});
 
-  test('55 the Car heading is the name the config gives the car', async ({house}) => {
-    phoneOnly();
+  test('55 the Car bar has the name the config gives the car under it', async ({house}) => {
     await house.tab('car');
-    await expect(house.root().locator('#pane-car hp-pane-header h2').first()).toHaveText('Roadster');
+    const bar = house.root().locator('#pane-car hp-header-bar');
+    await expect(bar.getByRole('heading', {level: 1})).toHaveText('Car');
+    await expect(bar.locator('.sub')).toHaveText('Roadster');
   });
 });
 
@@ -296,11 +307,11 @@ test.describe('bare house', () => {
       await house.setState('light.living_room_1', {attributes: {brightness: 100}});
       await expect(house.root().locator('#hhome [data-pane="lights"]')).toContainText('39%');
       if (test.info().project.name === 'phone') {
-        // Energy is under More on a phone; its pane draws the detail and a tile for what the house has, and the bare house has no tile
+        // Energy is under More on a phone; its page draws an item for what the house has, and the bare house has none
         await house.root().locator('#moretab').click();
         await house.root().locator('#morelist hp-stat-tile[key="energy"] button').click();
         await expect(house.root().locator('#pane-energy')).toBeVisible();
-        await expect(house.root().locator('hp-energy-detail')).toBeVisible();
+        await expect(house.root().locator('#pane-energy hp-header-bar')).toBeVisible();
       }
       const shown = await house.page.evaluate(() => (window as unknown as {lackingShown: string[]}).lackingShown);
       expect([...new Set(shown)], 'shown at the end of a task').toEqual([]);

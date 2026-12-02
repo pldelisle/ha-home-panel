@@ -242,14 +242,13 @@ test.describe('on a tablet', () => {
     await expect(sheet.getByRole('dialog'), 'the sheet stays open').toBeVisible();
   });
 
-  test('the inline detail is no modal: it makes nothing inert and the page stays reachable', async ({house}) => {
+  test('the Energy page is no modal: it makes nothing inert and the page stays reachable', async ({house}) => {
     await root(house)
       .locator('#hhome')
       .getByRole('button', {name: /^Energy/})
       .click();
-    await expect(root(house).locator('#pane-energy hp-energy-detail')).toBeVisible();
+    await expect(root(house).locator('#pane-energy hp-header-bar')).toBeVisible(); // a tablet shows the page; its history is a sheet, open only when asked for
     expect(await inertCount(house)).toBe(0);
-    await expect(root(house).getByRole('region', {name: 'Home energy'})).toBeVisible();
   });
 
   test('a tile added behind an open sheet is inert too', async ({house}) => {

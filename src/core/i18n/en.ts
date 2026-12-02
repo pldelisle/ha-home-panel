@@ -845,6 +845,21 @@ export const en = {
   'energy.donut.overMeter': 'Devices report more than the meter today.',
   'energy.donut.total': 'kWh',
   'energy.donut.percent': '{n}%',
+  // the page's bar, its hero, its chart card and its tiles (spec 44, Dashboards 6)
+  'energy.rightNow': 'Right now',
+  'energy.rightNow.sub': 'Home power',
+  'energy.chip.grid': 'Grid {power}',
+  'energy.chip.heating': 'Heating {power}',
+  'energy.chip.rate': '{rate} ¢/kWh · {tier}',
+  'energy.history.hint': 'Opens the history',
+  'energy.hilo.hint': 'Opens the rate and the challenge',
+  'energy.water.hint': 'Opens the water heater',
+  'energy.used': 'Energy used',
+  'energy.period.today': 'since midnight',
+  'energy.tile.waterLine': '{temperature} · {state}',
+  'energy.tile.restLine': 'Everything else',
+  'energy.load.now': 'Drawing {power} now',
+  'energy.load.sum': '{kwh} kWh {period}',
   // the Climate list's items, the house, each room and the heat pump (src/features/climate/items.ts); the heat pump's maker is the
   // device's, so `{brand}` is a name; its action is Home Assistant's own word, worded here for the eight the legacy layer translated: three actions and the modes that stand in for a missing one
   'climate.wholeHouse': 'Whole house',
@@ -1220,6 +1235,18 @@ export const en = {
   'car.departureSwitchedOn': 'Departure times on',
   'car.departureSwitchedOff': 'Departure times off',
   'car.scheduleSaved': 'Departure schedule saved: {when}',
+  // the page's bar, tiles and sheets (spec 44, Dashboards 7)
+  'car.chip.checked': 'checked {time}',
+  'car.item.charger': 'Charger',
+  'car.item.lock': 'Lock',
+  'car.item.charging': 'Charging',
+  'car.item.tires': 'Tires',
+  'car.hint.history': 'Opens the history',
+  'car.hint.details': 'Opens the details',
+  'car.trend.power': 'Charging power',
+  'car.trend.failed': "The history isn't available right now.",
+  'car.departure.turnOn': 'Turn departure times on',
+  'car.departure.turnOff': 'Turn departure times off',
   // the header's Status checks (src/features/live/checks.ts): each check's title and line, and the phrase it says when all is well
   'live.alarmTriggered': 'Alarm triggered: {name}',
   'live.alarmTriggeredLine': 'Check the house, then disarm it from Security.',
@@ -2034,6 +2061,17 @@ export const en = {
   'devices.battery.ok': 'Normal',
   'devices.battery.percent': '{n}%',
   'devices.battery.unavailable': 'Unavailable',
+  // the kit's form: the entity picker and the reorderable list (src/ui/entity-picker.ts, reorder-list.ts), #733
+  'form.picker.clear': 'Clear',
+  'form.picker.none': 'Nothing matches',
+  'form.picker.count': '{n, plural, one {# match} other {# matches}}',
+  'form.picker.more':
+    '{n, plural, one {# more match. Keep typing to narrow it down.} other {# more matches. Keep typing to narrow them down.}}',
+  'form.list.add': 'Add',
+  'form.list.drag': 'Drag {name}',
+  'form.list.up': 'Move {name} up',
+  'form.list.down': 'Move {name} down',
+  'form.list.remove': 'Remove {name}',
   // House settings (spec 42, Install 7): the label and help of every option of the config, by its place in it (src/core/config-fields.ts)
   'houseSettings.section.people': 'People',
   'houseSettings.section.house': 'The house',

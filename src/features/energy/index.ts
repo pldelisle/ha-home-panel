@@ -1,14 +1,29 @@
 // energyFeature: the descriptor of the Energy subject, which the registry lists and the shell draws the rail, the pane and the More word from.
-// Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data and one `pane` template, and its element is linked by
-// importing this module. The pane binds its detail's sheet and the two cards' to the sheet host's answers, which the descriptor's `env` gives it (ADR 0021).
-// The More word is `moreWord` (glance.ts), the legacy panel's rule (#277); the tab is always shown.
-// It re-exports `glance` and `waterGlance`, the Home pane's two tile readers (glance.ts, #267), and the ids they subscribe to (#268).
-// Must not: draw or hold state, import another feature, or read an entity itself.
+// Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data, and its elements are linked by importing this module. Energy is a dashboard (spec 44, ADR 0047): `dashboard` is the bar (`energyBar`), the default layout
+// (`energyLayout`) and the sheets (`<hp-energy-pane>`: the history, the water heater's card, Hilo's and a load's, ADR 0021), and its `items` are the kinds the page is made of (kinds.ts); the shell draws the bar and the page grid, so `pane` is only the sheets again.
+// All four sheets are over the screen on every shape (`overSheets`, no `detailSheet`: a tablet no longer shows the detail in its page); Home's Energy and Water heater tiles ask for the history's and the water heater's, over Home or over the page.
+// The More word is `moreWord` (glance.ts), the legacy panel's rule (#277); the tab is always shown. It re-exports `glance` and `waterGlance`, the Home pane's two tile readers (glance.ts, #267), and the ids they subscribe to (#268).
+// Must not: draw or hold state, import another feature, or read an entity beyond what `energyOf` reads.
 import {html} from 'lit';
 import './energy-pane.ts'; // defines <hp-energy-pane>
-import {DETAIL_SHEET, HILO_SHEET, WATER_SHEET} from './sheets.ts';
-import type {FeatureDescriptor} from '../../ui/feature.ts';
+import {energyBar, energyLayout} from './dashboard.ts';
+import {energyIds} from './ids.ts';
+import {energyOf} from './inputs.ts';
+import {energyKinds} from './kinds.ts';
+import {DETAIL_SHEET, HILO_SHEET, LOAD_SHEET, WATER_SHEET} from './sheets.ts';
+import type {FeatureDescriptor, FeatureEnv} from '../../ui/feature.ts';
 import {moreWord} from './glance.ts';
+
+// the dashboard's sheets: the history, the water heater's card, Hilo's and a load's history
+const sheets = (env: FeatureEnv) =>
+  html`<hp-energy-pane
+    .detailOpen=${env.sheetOpen(DETAIL_SHEET)}
+    .detail=${env.sheetDetail(DETAIL_SHEET)}
+    .waterOpen=${env.sheetOpen(WATER_SHEET)}
+    .hiloOpen=${env.sheetOpen(HILO_SHEET)}
+    .loadOpen=${env.sheetOpen(LOAD_SHEET)}
+    .loadDetail=${env.sheetDetail(LOAD_SHEET)}
+  ></hp-energy-pane>`;
 
 export const energyFeature: FeatureDescriptor = {
   key: 'energy',
@@ -16,17 +31,27 @@ export const energyFeature: FeatureDescriptor = {
   icon: 'bolt',
   color: 'var(--c-grid)',
   phoneBar: false,
-  // the legacy word ("3.24 kW now"), not the pane's sub-line ("Grid supplying 3.24 kW · ...")
+  // the legacy word ("3.24 kW now"), not the page's sub-line
   summary: ({store}) => moreWord(store),
-  detailSheet: DETAIL_SHEET,
-  // the water heater's and Hilo's sheets open from the pane's tiles and from Home's Water heater tile, over any tab: the pane stays behind them
-  overSheets: [WATER_SHEET, HILO_SHEET],
-  pane: env =>
-    html`<hp-energy-pane
-      .detailOpen=${env.sheetOpen(DETAIL_SHEET)}
-      .waterOpen=${env.sheetOpen(WATER_SHEET)}
-      .hiloOpen=${env.sheetOpen(HILO_SHEET)}
-    ></hp-energy-pane>`,
+  // the sheets are over the screen whichever page asked for them: the dashboard's tile, Home's Energy tile, Home's Water heater tile
+  overSheets: [DETAIL_SHEET, WATER_SHEET, HILO_SHEET, LOAD_SHEET],
+  items: energyKinds,
+  dashboard: {
+    header: ({store}) => {
+      const inputs = energyOf(store);
+      // before Home Assistant has answered the bar is the page's name alone
+      return inputs
+        ? energyBar(inputs, store)
+        : {icon: 'bolt', color: 'var(--c-grid)', heading: store.t('energy.title'), chips: []};
+    },
+    defaultLayout: (_cls, {store}) => {
+      const inputs = energyOf(store);
+      return inputs ? energyLayout(inputs) : [];
+    },
+    ids: energyIds,
+    sheets,
+  },
+  pane: sheets,
 };
 export {glance, waterGlance, type GlanceDeps} from './glance.ts';
 export {energyIds} from './ids.ts';

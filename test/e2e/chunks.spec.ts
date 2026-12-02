@@ -151,8 +151,10 @@ test.describe('lazy chunks', () => {
       await r.continue();
     });
     await house.tab('energy');
+    // the page's chart card draws no library chart; its sheet does, and its tabs are tapped while the chunk is still on its way
+    await house.root().locator('hp-energy-item[data-key="energy:today"] hp-chart-card button.tap').click();
     // the fixture fails the test on the page error a chart drawn without the library would throw
-    await house.root().locator('hp-energy-detail hp-range-tabs').getByRole('tab', {name: 'Week'}).click();
+    await house.root().locator('hp-energy-pane hp-sheet[open] hp-range-tabs').getByRole('tab', {name: 'Week'}).click();
     release();
     await expect(house.root().locator('#pane-energy .apexcharts-canvas').first()).toBeVisible();
   });

@@ -51,6 +51,17 @@ Browser support: Safari and iOS 26, and current Chrome, Edge and Firefox; the Ja
 
 Home Assistant caches files under `/local/` for 31 days. After each update, change the `?v=` number and restart.
 
+### Or install from HACS
+
+The panel also installs as a Home Assistant integration through [HACS](https://hacs.xyz), which then offers each release as an update. It needs Home Assistant 2025.8 or later.
+
+1. In HACS, open the menu, choose **Custom repositories**, add `https://github.com/pldelisle/ha-home-panel` with the type **Integration**, then download **Home panel**.
+2. Restart Home Assistant.
+3. In Settings > Devices & services, choose **Add integration** and pick **Home panel**. The panel shows up in the sidebar; its title and icon are the integration's options.
+
+There is no `?v=` to edit: the integration puts its version on the panel's address, so a browser loads the new version after an update and a restart.
+Use one install or the other, not both. If the `panel_custom:` block above is still in `configuration.yaml`, the integration does not replace it and Settings > Repairs says which block to delete.
+
 ### Update from Home Assistant
 
 Home Assistant can install a release itself, so you don't copy files into `<config>` from another machine.
@@ -321,12 +332,16 @@ npm run integration:link   # replaces custom_components/home_panel/frontend/ wit
 
 Home Assistant serves that folder with a month's cache. A release changes the version, so browsers fetch the new entry file. A rebuild at the same version does not: hard-reload the browser after each `integration:link`, or it keeps the old entry file, which imports a `main-<hash>.js` that is no longer there.
 
+Each release attaches it beside `home-panel.zip` as `home-panel-integration.zip`, the name `hacs.json` gives: the folder's files at the root of the zip with `dist/` in `frontend/`, built in the same run as the other zip. `scripts/sync-version.mjs` writes the release's version into `manifest.json`, and a unit test fails when the two disagree. Its icon is in `brand/` (`icon.png`, 256 px, and `icon@2x.png`, 512 px), which Home Assistant reads from the integration's own folder from 2026.3; older versions show a generic icon in Settings. Home Assistant uses the icon where it wants a logo, so there is no separate logo file.
+
 Its Python tooling is kept apart from npm: `pyproject.toml` configures ruff and pytest, and `requirements-test.txt` pins Home Assistant's custom-component test plugin (which pins Home Assistant) and ruff. The CI job `integration` runs the same three commands, only when the integration, its tests or these two files changed:
 
 ```sh
 python3.13 -m venv .venv && .venv/bin/pip install -r requirements-test.txt
 .venv/bin/ruff check && .venv/bin/ruff format --check && .venv/bin/pytest
 ```
+
+The CI job `hacs` runs Home Assistant's hassfest and HACS's validation when the integration, `hacs.json` or the release workflow changed.
 
 ## Credits
 

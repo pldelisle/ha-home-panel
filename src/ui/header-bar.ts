@@ -3,9 +3,11 @@
 // The `popups` slot is outside the glass, drawn after it: what hangs from the bar (the shell's popups) is the host's, a layout container, so it sits under the bar and blurs the page behind it; slotted in the bar's own glass it would blur nothing, a backdrop filter being a root.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) with a slot (Lit docs, Shadow DOM: Slots) over the glass recipe (ADR 0042): `icon`, `color`, `heading`, `sub` and `chips` down, whatever sits at the end (range tabs, a pill, the clock, Settings) slotted by the page.
 // Slim: one row of 60 to 64 px on a tablet, the chips one row that scrolls sideways and never wraps; under 720 px of width two rows, the name with the end, then the chips with the range (a container query; docs/design.md "Dashboards").
+// A chips' row that scrolls is a tab stop of its own (WCAG 2.1.1): its figures take no focus, and a slotted button after them scrolls them out of view when it is focused, so the arrow keys must be able to bring them back.
 // Its name is the page's one `h1` (ADR 0047): a pane that draws a bar is a page with no other, so the shell's own hidden `h1` (header.ts) is to give way on such a pane.
 // Must not: word a string (the page passes it worded), know the page it heads or the house, decide where it sits (the page draws it above the grid), or be an item of the grid: it takes no part in edit mode.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
+import {ifDefined} from 'lit/directives/if-defined.js';
 import {styleMap} from 'lit/directives/style-map.js';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
 import {cardParts, chipsView, type Chip} from './card-parts.ts';
@@ -39,6 +41,10 @@ export class HpHeaderBar extends LitElement {
   private chipped = false;
   // and whether the page slotted a range choice
   private ranged = false;
+  // and whether the chips' row is wider than its box, so it scrolls and takes focus to be scrolled with the keys
+  private scrolls = false;
+  // watches the chips' box and what is in it, since a chip's figure or a slotted chip can widen the row without a render of the bar
+  private readonly sizes = new ResizeObserver(() => this.measure());
 
   // The host is a block and an inline-size container: the bar is as tall as its content, so its parts give way by the width it is given.
   static override styles = [common, glass, cardParts, unsafeCSS(forShadow(headerBarOwn))];
@@ -62,12 +68,43 @@ export class HpHeaderBar extends LitElement {
   };
 
   private readonly onChips = (e: Event): void => {
-    const chipped = (e.target as HTMLSlotElement).assignedElements().length > 0;
+    const assigned = (e.target as HTMLSlotElement).assignedElements();
+    for (const el of assigned) this.sizes.observe(el);
+    const chipped = assigned.length > 0;
     if (chipped !== this.chipped) {
       this.chipped = chipped;
       this.requestUpdate();
     }
   };
+
+  private measure(): void {
+    const box = this.renderRoot.querySelector<HTMLElement>('.chipbox');
+    const scrolls = !!box && box.scrollWidth > box.clientWidth + 1;
+    if (scrolls !== this.scrolls) {
+      this.scrolls = scrolls;
+      this.requestUpdate();
+    }
+  }
+
+  // an observed element is measured when it is first observed, so this is the first measure too
+  private watch(): void {
+    for (const el of this.renderRoot.querySelectorAll('.chipbox, .chiprow')) this.sizes.observe(el);
+  }
+
+  protected override updated(): void {
+    this.watch();
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    // back in the page after it left it (its observer was let go): an element that is not new is not rendered again
+    if (this.hasUpdated) this.watch();
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.sizes.disconnect();
+  }
 
   private readonly onRange = (e: Event): void => {
     const ranged = (e.target as HTMLSlotElement).assignedElements().length > 0;
@@ -84,7 +121,11 @@ export class HpHeaderBar extends LitElement {
           <h1>${this.heading}</h1>
           ${this.sub ? html`<p class="sub">${this.sub}</p>` : nothing}
         </div>
-        <div class="chipbox" ?hidden=${!this.chips.length && !this.chipped}>
+        <div
+          class="chipbox"
+          ?hidden=${!this.chips.length && !this.chipped}
+          tabindex=${ifDefined(this.scrolls ? 0 : undefined)}
+        >
           ${chipsView(this.chips)}<slot name="chips" @slotchange=${this.onChips}></slot>
         </div>
         <div class="range" ?hidden=${!this.ranged}><slot name="range" @slotchange=${this.onRange}></slot></div>
