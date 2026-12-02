@@ -25,6 +25,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint . && depcruise src --config .dependency-cruiser.cjs",
     "arch:graph": "node scripts/arch-graph.mjs",
+    "integration:link": "node scripts/integration-link.mjs",
     "changeset": "changeset",
     "version-packages": "changeset version && node scripts/sync-version.mjs && prettier --write package.json README.md examples/configuration.yaml",
     "licenses": "node scripts/licenses.mjs",
