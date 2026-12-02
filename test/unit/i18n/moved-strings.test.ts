@@ -78,7 +78,14 @@ const ofMove = (prefix: string, except: string[]) =>
 // did not (the room view's Back button, `room.back`, #511, is the shell's: src/shell/room-pane.ts; Climate's heating bars' names, #626; the Status
 // checks of the house's own monitoring and the alarm's (spec 31), which came after the move and were never the legacy layer's; the speaker's state words and the camera's Live mark, A12)
 describe.each([
-  ['weather', 'weather.', ['src/features/weather/', 'src/providers/', 'src/core/i18n/'], []],
+  [
+    'weather',
+    'weather.',
+    ['src/features/weather/', 'src/providers/', 'src/core/i18n/'],
+    [],
+    // the page's bar and the hints of its cards (spec 44, Dashboards 10)
+    ['weather.chip.noAlerts', 'weather.chip.alerts', 'weather.hero.hint', 'weather.sun.hint', 'weather.radar.hint'],
+  ],
   [
     'media',
     'media.',
