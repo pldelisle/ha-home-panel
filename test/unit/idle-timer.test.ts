@@ -19,6 +19,7 @@ const sleepNow: IdleEvent = {type: 'sleepNow'};
 const phone: IdleEvent = {type: 'compactChanged', compact: true};
 const tablet: IdleEvent = {type: 'compactChanged', compact: false};
 const wakeDone: IdleEvent = {type: 'wakeDone'};
+const presence: IdleEvent = {type: 'presence'};
 
 const step = (state: IdleState, timer: IdleStep['timer']): IdleStep => ({state, timer});
 
@@ -51,6 +52,37 @@ describe('nextIdle: every cell of the table (spec 14 and the module header)', ()
 
   test.each(rows)('%s + %s (compact %s)', (state, _name, event, compact, expected) => {
     expect(nextIdle(state, event, {compact})).toEqual(expected);
+  });
+});
+
+describe('nextIdle: presence and the night window (spec 41)', () => {
+  // [state, compact, night, expected]: the presence column of the table, with and without night
+  const rows: Array<[IdleState, boolean, boolean, IdleStep]> = [
+    ['active', false, false, step('active', 'start')],
+    ['active', false, true, step('active', 'start')],
+    ['active', true, false, step('active', 'stop')],
+    ['active', true, true, step('active', 'stop')],
+    ['idle', false, false, step('waking', 'wake')],
+    ['idle', false, true, step('idle', null)],
+    ['idle', true, false, step('waking', 'wake')],
+    ['idle', true, true, step('idle', null)],
+    ['waking', false, false, step('waking', null)],
+    ['waking', false, true, step('waking', null)],
+  ];
+
+  test.each(rows)('%s + presence (compact %s, night %s)', (state, compact, night, expected) => {
+    expect(nextIdle(state, presence, {compact, night})).toEqual(expected);
+  });
+
+  test.each<[IdleState, IdleEvent, IdleStep]>([
+    ['idle', touch, step('waking', 'wake')],
+    ['idle', tablet, step('waking', 'wake')],
+    ['active', touch, step('active', 'start')],
+    ['active', timeout, step('idle', 'stop')],
+    ['waking', wakeDone, step('active', 'start')],
+  ])('at night every other cell is as by day: %s + %j', (state, event, expected) => {
+    expect(nextIdle(state, event, {compact: false, night: true})).toEqual(nextIdle(state, event, {compact: false}));
+    expect(nextIdle(state, event, {compact: false, night: true})).toEqual(expected);
   });
 });
 
@@ -94,7 +126,7 @@ afterEach(() => {
   else Reflect.deleteProperty(globalThis, 'window');
 });
 
-function setup(initial: {compact?: boolean; ready?: boolean} = {}) {
+function setup(initial: {compact?: boolean; ready?: boolean; delay?: number | null; night?: boolean} = {}) {
   const c = clock();
   const root = new EventTarget();
   const scroll = new EventTarget();
@@ -107,10 +139,16 @@ function setup(initial: {compact?: boolean; ready?: boolean} = {}) {
     requestUpdate: () => {},
     updateComplete: Promise.resolve(true),
   };
-  const env = {compact: initial.compact ?? false, ready: initial.ready ?? true};
+  const env = {
+    compact: initial.compact ?? false,
+    ready: initial.ready ?? true,
+    delay: initial.delay === undefined ? 5 : initial.delay,
+    night: initial.night ?? false,
+  };
   const changes: IdleState[] = [];
   const timer = new IdleTimer(host, {
-    delayMs: 5 * MIN,
+    delayMinutes: () => env.delay,
+    night: () => env.night,
     wakeMs: 400,
     compact: () => env.compact,
     ready: () => env.ready,
@@ -350,7 +388,7 @@ describe('IdleTimer', () => {
         updateComplete: Promise.resolve(true),
       };
       const controller = new IdleTimer(host, {
-        delayMs: 300_000,
+        delayMinutes: () => 5,
         wakeMs: 400,
         compact: () => false,
         ready: () => true,
@@ -363,5 +401,102 @@ describe('IdleTimer', () => {
       globalThis.clearTimeout = clear;
     }
     expect(calls).toEqual(['set 300000', 'clear 7', 'set 300000']);
+  });
+});
+
+describe('IdleTimer: Sleep after, presence and the night window (spec 41)', () => {
+  test.each([1, 2, 5, 10, 30])('a tablet sleeps after %i minutes', minutes => {
+    const t = setup({delay: minutes});
+    t.connect();
+    t.c.advance(minutes * MIN - 1);
+    expect(t.state()).toBe('active');
+    t.c.advance(1);
+    expect(t.state()).toBe('idle');
+  });
+
+  test('never: the timer is not armed, and Sleep now still puts the screen to sleep', () => {
+    const t = setup({delay: null});
+    t.connect();
+    expect(t.c.waiting).toBe(0);
+    t.c.advance(24 * 60 * MIN);
+    expect(t.state()).toBe('active');
+    t.root.dispatchEvent(new Event('pointerdown'));
+    expect(t.c.waiting).toBe(0);
+    t.timer.sleepNow();
+    expect(t.state()).toBe('idle');
+  });
+
+  test('a new delay re-arms an active screen at once', () => {
+    const t = setup({delay: 5});
+    t.connect();
+    t.c.advance(4 * MIN);
+    t.env.delay = 1;
+    t.timer.delayChanged();
+    t.c.advance(MIN - 1);
+    expect(t.state()).toBe('active');
+    t.c.advance(1);
+    expect(t.state()).toBe('idle');
+  });
+
+  test('a delay changed to never stops the timer; changed while asleep, it leaves the screen asleep', () => {
+    const t = setup({delay: 5});
+    t.connect();
+    t.env.delay = null;
+    t.timer.delayChanged();
+    expect(t.c.waiting).toBe(0);
+    t.timer.sleepNow();
+    t.env.delay = 2;
+    t.timer.delayChanged();
+    expect(t.state()).toBe('idle');
+  });
+
+  test('presence keeps an active screen awake: the timer starts over', () => {
+    const t = setup({delay: 5});
+    t.connect();
+    t.c.advance(4 * MIN);
+    t.timer.presence();
+    t.c.advance(4 * MIN);
+    expect(t.state()).toBe('active');
+    t.c.advance(MIN);
+    expect(t.state()).toBe('idle');
+  });
+
+  test('presence wakes a sleeping screen by day, not at night; a touch wakes it at night', () => {
+    const t = setup({delay: 5});
+    t.connect();
+    t.c.advance(5 * MIN);
+    t.timer.presence();
+    expect(t.state()).toBe('waking');
+    t.c.advance(400);
+    t.env.night = true;
+    t.c.advance(5 * MIN);
+    expect(t.state()).toBe('idle');
+    t.timer.presence();
+    expect(t.state()).toBe('idle');
+    t.root.dispatchEvent(new Event('pointerdown'));
+    expect(t.state()).toBe('waking');
+  });
+
+  test('without a night function there is no night', () => {
+    const host: IdleHost = {
+      renderRoot: new EventTarget(),
+      addController: () => {},
+      removeController: () => {},
+      requestUpdate: () => {},
+      updateComplete: Promise.resolve(true),
+    };
+    const changes: IdleState[] = [];
+    const c = clock();
+    const timer = new IdleTimer(host, {
+      delayMinutes: () => 5,
+      wakeMs: 400,
+      compact: () => false,
+      ready: () => true,
+      onChange: s => changes.push(s),
+      timers: c.timers,
+    });
+    timer.sleepNow();
+    timer.presence();
+    expect(changes).toEqual(['idle', 'waking']);
   });
 });
