@@ -40,6 +40,13 @@ test('a tab request may name a room view instead, by its area id', () => {
   expect([e.bubbles, e.composed]).toEqual([true, true]);
 });
 
+test('a tab request may name a custom page instead, by its id', () => {
+  const e = new TabSelectEvent({page: '3f2a9c1e'});
+  expect(e.detail).toEqual({page: '3f2a9c1e'});
+  expect(e.detail).not.toHaveProperty('key');
+  expect([e.bubbles, e.composed]).toEqual([true, true]);
+});
+
 test('a toast bubbles and is composed, and is not sticky unless it says so', () => {
   const e = new ToastEvent('Saved');
   expect(e.type).toBe('toast');

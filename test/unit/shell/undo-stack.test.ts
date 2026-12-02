@@ -33,4 +33,15 @@ describe('UndoStack', () => {
     expect(stack.size).toBe(0);
     expect(stack.peek()).toBeUndefined();
   });
+
+  test('drop takes out the entries a test names, in any place, and keeps the order of the rest', () => {
+    const stack = new UndoStack<number>();
+    for (const n of [1, 2, 3, 4, 5, 6]) stack.push(n);
+    expect(stack.drop(n => n % 2 === 0)).toBe(true);
+    expect(stack.drop(n => n > 100)).toBe(false);
+    expect(stack.size).toBe(3);
+    expect(stack.pop()).toBe(5);
+    expect(stack.pop()).toBe(3);
+    expect(stack.pop()).toBe(1);
+  });
 });
