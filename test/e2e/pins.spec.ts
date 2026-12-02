@@ -9,7 +9,8 @@ import {openRoom} from './rooms-nav';
 
 test.use({houseOpts: {cfg: PINS_CFG, time: AFTERNOON, frozen: true}});
 
-const home = (house: House) => house.root().locator('hp-devices-home hp-pin-tiles');
+// the pins of Home are items of the page (spec 40): one `sensor:<entity_id>` item each, the figure tile with no heading
+const home = (house: House) => house.root().locator('#hhome > hp-pin-tiles');
 const room = (house: House) => house.root().locator('#pane-room hp-pin-tiles');
 const tile = (where: ReturnType<typeof home>, id: string) => where.locator(`hp-device-tile[data-entity="${id}"]`);
 const state = (where: ReturnType<typeof home>, id: string) => tile(where, id).locator('.state .now:not(.was)');
@@ -27,8 +28,10 @@ test.describe('on Home', () => {
     house,
   }) => {
     await house.tab('home');
-    await expect(home(house).locator('h2')).toHaveText('Pinned sensors');
+    await expect(home(house)).toHaveCount(2);
+    await expect(home(house).locator('h2')).toHaveCount(0);
     await expect(home(house).locator('hp-device-tile')).toHaveCount(2);
+    await expect(home(house).first()).toHaveAttribute('data-key', 'sensor:sensor.house_power');
     await expect(tile(home(house), 'sensor.house_power').locator('.name')).toHaveText('Grid');
     await expect(state(home(house), 'sensor.house_power')).toHaveText('3,240 W');
     await expect(tile(home(house), 'sensor.house_power').locator('svg.spark path.line')).toHaveCount(1);
@@ -79,7 +82,6 @@ test.describe('on Home', () => {
   test('the section is in French, with the unit after a thin space', async ({house}) => {
     await house.setLanguage('fr');
     await house.tab('home');
-    await expect(home(house).locator('h2')).toHaveText('Capteurs épinglés');
     await expect(state(home(house), 'sensor.house_power')).toHaveText('3 240 W');
     await expect(tile(home(house), 'sensor.house_power').locator('svg.spark')).toHaveAttribute(
       'aria-label',
@@ -120,8 +122,8 @@ test.describe('in a room', () => {
 test.describe('a house with no pin', () => {
   test.use({houseOpts: {cfg: {people: ['Alex']}, time: AFTERNOON, frozen: true}});
 
-  test('has no pinned section on Home', async ({house}) => {
+  test('has no pinned tile on Home', async ({house}) => {
     await house.tab('home');
-    await expect(house.root().locator('hp-devices-home hp-pin-tiles')).toBeHidden();
+    await expect(home(house)).toHaveCount(0);
   });
 });

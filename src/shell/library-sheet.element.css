@@ -72,6 +72,48 @@
 .group .arow {
   min-height: 56px;
 }
+/* a room's heading inside a group split by room (Devices): quieter than the group's */
+.roomhead {
+  margin: 14px 4px 8px;
+  color: var(--fg2);
+  font: 600 calc(13px * var(--tx)) var(--f-body);
+  letter-spacing: 0.02em;
+}
+.roomhead:first-child {
+  margin-top: 0;
+}
+/* a long group's heading is a button that opens it: the name, how many it holds and a chevron that turns down while it is open */
+.grouphead .fold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.grouphead .fold:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+.grouphead .count {
+  font-weight: 500;
+  color: var(--fg3);
+}
+.grouphead .fold svg {
+  margin-left: auto;
+  flex: none;
+}
+.grouphead .fold[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
 /* the line is in the page from the start, so that a screen reader hears it when it fills; empty, it takes no room */
 .none:empty {
   margin: 0;

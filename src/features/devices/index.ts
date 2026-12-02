@@ -1,7 +1,8 @@
 // devicesFeature: the descriptor of the Devices subject (spec 31): today a room part (a room's blinds and the other covers no subject places,
-// its plugs and helpers, its fans, its vacuums, its humidifiers, its water heaters, its valves, its timers, the sensors pinned to it), the device sheets it draws over the screen (the agenda's is asked for by Home's calendar tile) and the Home part (`<hp-devices-home>`: the calendar tile, the to-do lists' tiles and the pinned sensors); its tab and its pane (every counted entity by room, then by kind, with a group for the devices with no room), which `devices.hide` and `devices.show` shape through the one rule of what counts (spec 31, B16).
+// its plugs and helpers, its fans, its vacuums, its humidifiers, its water heaters, its valves, its timers, the sensors pinned to it), the device sheets it draws over the screen (the agenda's is asked for by Home's calendar tile) and the Home part (`<hp-devices-home>`: the calendar tile, the to-do lists' tiles and the batteries'); its tab and its pane (every counted entity by room, then by kind, with a group for the devices with no room), which `devices.hide` and `devices.show` shape through the one rule of what counts (spec 31, B16).
 // Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data. `available` is true only while some device has no other home (no area, so no
 // room view shows it): otherwise the shell draws no tab, no dock button and no More row, and the bare house never has one; `room.shown` keeps its rooms anyway (src/ui/feature.ts).
+// Its `items` are the `device:` and `sensor:` kinds of the arrangeable pages (spec 40): any counted device as its kind's tile, any sensor as a figure, and the config's pins as Home's default items.
 // Must not: draw or hold state, import another feature, or read an entity other than through the device layer.
 import {html} from 'lit';
 import {
@@ -16,12 +17,14 @@ import {
   VALVE_SHEET,
   WATER_HEATER_SHEET,
 } from './sheets.ts';
+import {deviceKind} from './device-kind.ts';
 import {devicesAreas, devicesHomeless} from './inputs.ts';
+import {sensorKind} from './sensor-kind.ts';
 import './devices-pane.ts'; // defines <hp-devices-pane>
 import './devices-home.ts'; // defines <hp-devices-home>, which Home's pane places
 import './devices-room.ts'; // defines <hp-devices-room>
 import '../../devices/todo-tiles.ts'; // defines <hp-todo-tiles>, the to-do lists' tiles Home places (spec 31, B13)
-import '../../devices/pin-tiles.ts'; // defines <hp-pin-tiles>, the pinned sensors, which <hp-devices-home> and a room's Devices part draw
+import '../../devices/pin-tiles.ts'; // defines <hp-pin-tiles>, the pinned sensors, which a room's Devices part and the sensor items of a page draw
 import {entityIdOf} from '../../devices/sheets.ts';
 import type {FeatureDescriptor} from '../../ui/feature.ts';
 
@@ -58,6 +61,8 @@ export const devicesFeature: FeatureDescriptor = {
       .todoId=${env.sheetOpen(TODO_SHEET) ? entityIdOf(env.sheetDetail(TODO_SHEET)) : undefined}
       .batteries=${env.sheetOpen(BATTERY_SHEET)}
     ></hp-devices-pane>`,
+  // the items of the arrangeable pages (spec 40): any counted device as its kind's tile, and any sensor as a figure
+  items: [deviceKind, sensorKind],
   room: {
     shown: () => true,
     areas: ({store}) => devicesAreas(store),

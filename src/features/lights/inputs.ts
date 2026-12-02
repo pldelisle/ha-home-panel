@@ -4,8 +4,11 @@
 // page from this feature's own rules (`order.ts`, `layout.ts`), so the feature names no integration. The system data is what the pane read; null before it has.
 // Must not: word anything a person reads, read the clock, or touch the DOM or `hass`.
 import type {ResolvedConfig} from '../../core/config.ts';
-import type {HassEntities, Registries} from '../../core/hass.ts';
+import type {HassEntities, PanelHass, Registries} from '../../core/hass.ts';
+import {lastOf} from '../../core/memo.ts';
+import type {PanelStore} from '../../core/store.ts';
 import type {Names} from '../../core/i18n/names.ts';
+import {registriesOf} from '../../core/registry.ts';
 import {attributeOf, isAvailable} from '../../core/states.ts';
 import {adaptiveSwitch, alMode, type AlMode} from '../../providers/adaptive-lighting.ts';
 import {lightAreas, type LightArea} from '../../providers/light-areas.ts';
@@ -117,3 +120,21 @@ export function readLights(
       : null,
   };
 }
+
+const tilesOf = lastOf(
+  (hass: PanelHass, names: Names, config: ResolvedConfig): LightTile[] =>
+    readLights(hass.states, registriesOf(hass), names, config, null, 'tablet').tiles,
+);
+
+/**
+ * The tiles of the house as the library and a `light:` item read them: in the default order, a linked pair as the config links it (the links saved in the system data are the pane's to read, so a pair picked in a sheet
+ * is not told here), the same list for the same house, empty before the house has been heard.
+ */
+export const houseLightTiles = ({hass, names, config}: Pick<PanelStore, 'hass' | 'names' | 'config'>): LightTile[] =>
+  hass ? tilesOf(hass, names, config) : [];
+
+/** One tile by its key, or undefined; the Other tile (no area, an empty key) is no item. */
+export const lightTileOf = (
+  store: Pick<PanelStore, 'hass' | 'names' | 'config'>,
+  key: string,
+): LightTile | undefined => (key === '' ? undefined : houseLightTiles(store).find(tile => tile.key === key));

@@ -1,13 +1,13 @@
 // homeDefaults: today's Home as a list of items (spec 40, "Home's default layout"), for a tablet, a phone and a wide screen, with only the items this house has, and sizes that leave no hole in the grid.
 // Pattern: a pure function over the item registry's `known` (Bernhardt, functional core); it is the `defaults` argument of `resolveLayout` (`src/core/layout.ts`). The grid flows by row and never packs
 // (ADR 0045), so a hole is what the default has to avoid: the tiles are small ones, and the last of them wide where a row would end short; the room cards pair up, and an odd count starts with a large one.
-// The order is the status view's: on a tablet the weather hero, Who's home, the smart stack, the tiles, the Rooms row (where the rooms are chips), the Security card, the device tiles, the scenes row and the room cards; on a
+// The order is the status view's: on a tablet the weather hero, Who's home, the smart stack, the tiles, the Rooms row (where the rooms are chips), the Security card, the device tiles, the pinned sensors (the config's, one small tile each), the scenes row and the room cards; on a
 // phone the scenes row comes first, there is no smart stack, and the cards take the full row.
 // Must not: touch the DOM, read an entity but through the registry, or know how the items are drawn.
 import {columnsFor, type Item, type LayoutClass, type Size} from '../core/layout.ts';
 import type {FeatureEnv} from '../ui/feature.ts';
 import {GLANCE_SOURCES} from './home-tiles.ts';
-import {itemKnown} from './items.ts';
+import {itemKnown, onHomeKeys} from './items.ts';
 
 /** How many columns a layout class has: the pane's grid (4 on a tablet, 2 on a phone, 6 on a wide screen). */
 export const homeColumns = (cls: LayoutClass): number => columnsFor(cls);
@@ -88,6 +88,10 @@ export function homeDefaults(env: FeatureEnv, cls: LayoutClass, absent: Readonly
   const lead = phone ? [] : cls === 'wide' ? (stackAbsent ? [2, 4] : [4]) : stackAbsent ? [2] : [];
   const tiles = tileSizes(glanceKeys.length, columns, lead);
   const glances = glanceKeys.map((key, i): Item => ({key, size: tiles[i]}));
+  // what the config chose for Home (a pinned sensor) comes after the device tiles, as small tiles that fill their rows, as the glance tiles do
+  const chosenKeys = onHomeKeys(env, cls).filter(has);
+  const chosenSizes = tileSizes(chosenKeys.length, columns);
+  const chosen = chosenKeys.map((key, i): Item => ({key, size: chosenSizes[i]}));
   const rooms = env.roomCards && !phone ? env.rooms.map(r => `room:${r.areaId}`) : [];
   const sizes = roomSizes(rooms.length, columns);
   const roomItems = rooms.map((key, i): Item => ({key, size: sizes[i]}));
@@ -100,6 +104,7 @@ export function homeDefaults(env: FeatureEnv, cls: LayoutClass, absent: Readonly
         card('rooms', 'row'),
         card('security', 'row'),
         card('devices', 'row'),
+        ...chosen,
       ]
     : [
         card('weather', 'l'),
@@ -109,6 +114,7 @@ export function homeDefaults(env: FeatureEnv, cls: LayoutClass, absent: Readonly
         card('rooms', 'row'),
         card('security', 'row'),
         card('devices', 'row'),
+        ...chosen,
         card('scenes', 'row'),
         ...roomItems,
       ];

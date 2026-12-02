@@ -3,69 +3,27 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `overview`, the pure grouping, and the device layer's readers (ADR 0025's shared reads); the descriptor binds the open sheet's device to it (ADR 0021), and it mounts that sheet.
 // Paused with `active`, as Security's pane is: a hidden pane listens to no entity and draws nothing but an open sheet.
 // Must not: read an entity but through the device layer, word a tile (the kinds' models do), or open or close a sheet itself.
-import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
+import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {devicesCounted, devicesPaneIds} from './inputs.ts';
-import {readAlarms, type AlarmInputs} from '../../devices/alarms.ts';
-import {readBatteries, type BatteryInputs} from '../../devices/batteries.ts';
-import {readCalendars, type CalendarInputs} from '../../devices/calendars.ts';
-import {familyOf, readCovers, type CoverInputs} from '../../devices/covers.ts';
-import {readFans, type FanInputs} from '../../devices/fans.ts';
-import {readHumidifiers, type HumidifierInputs} from '../../devices/humidifiers.ts';
-import {readLeaks, type LeakInputs} from '../../devices/leaks.ts';
-import {readLocks, type LockInputs} from '../../devices/locks.ts';
-import {only, overview, type OverviewGroup, type OverviewKind} from '../../devices/overview.ts';
-import {readSwitches, type SwitchInputs} from '../../devices/switches.ts';
-import {readTimers, type TimerInputs} from '../../devices/timers.ts';
-import {readTodos, type TodoInputs} from '../../devices/todos.ts';
-import {readVacuums, type VacuumInputs} from '../../devices/vacuums.ts';
-import {readValves, type ValveInputs} from '../../devices/valves.ts';
-import {readWaterHeaters, type WaterHeaterInputs} from '../../devices/water-heaters.ts';
-import '../../devices/alarm-tiles.ts'; // defines <hp-alarm-tiles>
+import {overview, type OverviewGroup} from '../../devices/overview.ts';
+import {readDevices, type DeviceReads} from '../../devices/reads.ts';
+import {renderKind} from './kind-tiles.ts';
 import '../../devices/battery-sheet.ts'; // defines <hp-battery-sheet>
 import '../../devices/calendar-sheet.ts'; // defines <hp-calendar-sheet>
 import '../../devices/cover-sheet.ts'; // defines <hp-cover-sheet>
-import '../../devices/cover-tiles.ts'; // defines <hp-cover-tiles>
 import '../../devices/fan-sheet.ts'; // defines <hp-fan-sheet>
-import '../../devices/fan-tiles.ts'; // defines <hp-fan-tiles>
 import '../../devices/humidifier-sheet.ts'; // defines <hp-humidifier-sheet>
-import '../../devices/humidifier-tiles.ts'; // defines <hp-humidifier-tiles>
-import '../../devices/leak-tiles.ts'; // defines <hp-leak-tiles>
-import '../../devices/listed-tiles.ts'; // defines <hp-listed-tiles>
-import '../../devices/lock-tiles.ts'; // defines <hp-lock-tiles>
-import '../../devices/switch-tiles.ts'; // defines <hp-switch-tiles>
 import '../../devices/timer-sheet.ts'; // defines <hp-timer-sheet>
-import '../../devices/timer-tiles.ts'; // defines <hp-timer-tiles>
 import '../../devices/todo-sheet.ts'; // defines <hp-todo-sheet>
 import '../../devices/vacuum-sheet.ts'; // defines <hp-vacuum-sheet>
-import '../../devices/vacuum-tiles.ts'; // defines <hp-vacuum-tiles>
 import '../../devices/valve-sheet.ts'; // defines <hp-valve-sheet>
-import '../../devices/valve-tiles.ts'; // defines <hp-valve-tiles>
 import '../../devices/water-heater-sheet.ts'; // defines <hp-water-heater-sheet>
-import '../../devices/water-heater-tiles.ts'; // defines <hp-water-heater-tiles>
 import paneOwn from './devices-pane.element.css?inline';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import '../../ui/pane-header.ts'; // defines <hp-pane-header>
-
-/** Everything the pane lists, read once by kind and cut to a group's ids when it is drawn. */
-interface Read {
-  locks: LockInputs[];
-  covers: CoverInputs[];
-  switches: SwitchInputs[];
-  fans: FanInputs[];
-  vacuums: VacuumInputs[];
-  alarms: AlarmInputs[];
-  humidifiers: HumidifierInputs[];
-  waterHeaters: WaterHeaterInputs[];
-  valves: ValveInputs[];
-  timers: TimerInputs[];
-  batteries: BatteryInputs[];
-  leaks: LeakInputs[];
-  calendars: CalendarInputs[];
-  todos: TodoInputs[];
-}
 
 export class DevicesPane extends LitElement {
   static override properties = {
@@ -110,7 +68,7 @@ export class DevicesPane extends LitElement {
   private readonly storeController = new StoreController(this, {ids: store => devicesPaneIds(store)});
   private groups: OverviewGroup[] = [];
   private total = 0;
-  private read: Read | undefined;
+  private read: DeviceReads | undefined;
 
   constructor() {
     super();
@@ -140,22 +98,7 @@ export class DevicesPane extends LitElement {
     const counted = devicesCounted(store);
     this.total = counted.length;
     this.groups = overview(counted, id => names.name(id), t('devices.noRoom'), new Intl.Collator(language).compare);
-    this.read = {
-      locks: readLocks(hass, config, names),
-      covers: readCovers(hass, config, names),
-      switches: readSwitches(hass, config, names),
-      fans: readFans(hass, config, names),
-      vacuums: readVacuums(hass, config, names),
-      alarms: readAlarms(hass, config, names),
-      humidifiers: readHumidifiers(hass, config, names),
-      waterHeaters: readWaterHeaters(hass, config, names),
-      valves: readValves(hass, config, names),
-      timers: readTimers(hass, config, names),
-      batteries: readBatteries(hass, config, names),
-      leaks: readLeaks(hass, config, names),
-      calendars: readCalendars(hass, config, names),
-      todos: readTodos(hass, config, names),
-    };
+    this.read = readDevices(hass, config, names);
   }
 
   // a sheet exists only while the sheet host has it open, so a closed one listens to nothing
@@ -173,48 +116,6 @@ export class DevicesPane extends LitElement {
     return nothing;
   }
 
-  /** One kind's tiles in one group: the element of the kind, handed the entities the group names. */
-  private renderKind({kind, ids}: OverviewKind, read: Read): TemplateResult {
-    const {t} = this.storeController.store;
-    switch (kind) {
-      case 'lock':
-        return html`<hp-lock-tiles .locks=${only(read.locks, ids)}></hp-lock-tiles>`;
-      case 'cover': {
-        const covers = only(read.covers, ids);
-        const gated = covers.filter(cover => familyOf(cover.deviceClass) === 'gated');
-        return html`<hp-cover-tiles
-            .covers=${covers.filter(cover => !gated.includes(cover))}
-            .heading=${t('devices.cover.heading')}
-          ></hp-cover-tiles>
-          <hp-cover-tiles .covers=${gated} .heading=${t('devices.cover.garageHeading')}></hp-cover-tiles>`;
-      }
-      case 'switch':
-        return html`<hp-switch-tiles .switches=${only(read.switches, ids)}></hp-switch-tiles>`;
-      case 'fan':
-        return html`<hp-fan-tiles .fans=${only(read.fans, ids)}></hp-fan-tiles>`;
-      case 'vacuum':
-        return html`<hp-vacuum-tiles .vacuums=${only(read.vacuums, ids)}></hp-vacuum-tiles>`;
-      case 'alarm':
-        return html`<hp-alarm-tiles .alarms=${only(read.alarms, ids)}></hp-alarm-tiles>`;
-      case 'humidifier':
-        return html`<hp-humidifier-tiles .humidifiers=${only(read.humidifiers, ids)}></hp-humidifier-tiles>`;
-      case 'waterHeater':
-        return html`<hp-water-heater-tiles .heaters=${only(read.waterHeaters, ids)}></hp-water-heater-tiles>`;
-      case 'valve':
-        return html`<hp-valve-tiles .valves=${only(read.valves, ids)}></hp-valve-tiles>`;
-      case 'timer':
-        return html`<hp-timer-tiles .timers=${only(read.timers, ids)}></hp-timer-tiles>`;
-      case 'leak':
-        return html`<hp-leak-tiles .leaks=${only(read.leaks, ids)}></hp-leak-tiles>`;
-      case 'calendar':
-        return html`<hp-listed-tiles .calendars=${only(read.calendars, ids)}></hp-listed-tiles>`;
-      case 'todo':
-        return html`<hp-listed-tiles .todos=${only(read.todos, ids)}></hp-listed-tiles>`;
-      case 'battery':
-        return html`<hp-listed-tiles .batteries=${only(read.batteries, ids)}></hp-listed-tiles>`;
-    }
-  }
-
   protected override render() {
     // not the tab on screen (a sheet is over another tab or a room): the pane is behind it and draws nothing but it, so the tab stays
     if (!this.active || !this.read) return this.renderSheets();
@@ -227,7 +128,7 @@ export class DevicesPane extends LitElement {
         (group, i) =>
           html`<section class="room" aria-labelledby="room-${i}" data-room=${group.areaId ?? ''}>
             <h2 class="roomhead" id="room-${i}">${group.name}</h2>
-            ${group.kinds.map(kind => this.renderKind(kind, read))}
+            ${group.kinds.map(({kind, ids}) => renderKind(kind, ids, read, t))}
           </section>`,
       )}${this.renderSheets()}`;
   }
