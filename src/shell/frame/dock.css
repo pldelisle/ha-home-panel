@@ -175,30 +175,37 @@
    too short for every section scrolls the column, Home first. Only a tablet under Liquid Glass has it: the phone and Material draw the bottom bar or the rail whatever is stored. */
 /* the tokens of the side layouts (the defaults are tokens.css's): `--dock-end` is where the column ends, `--dock-clear-l` what every pane leaves on its left, `--dock-clear` is then only the page's own air under it,
    and `--dock-rise` is how far a toast and the edit bar rise from the bottom edge: clear of it, there being no dock under them */
+.app.dks,
+.app.dkn {
+  --dock-clear-l: calc(var(--dock-end) + var(--dock-side-air));
+  --dock-clear: calc(var(--dock-end-air) + env(safe-area-inset-bottom, 0px));
+  --dock-rise: calc(var(--dock-bottom) + env(safe-area-inset-bottom, 0px));
+}
 .app.dks {
   --dock-end: calc(max(var(--dock-side-edge), env(safe-area-inset-left, 0px)) + var(--dock-side-w));
-  --dock-clear-l: calc(var(--dock-end) + var(--dock-side-air));
-  --dock-clear: calc(40px + env(safe-area-inset-bottom, 0px));
-  --dock-rise: calc(var(--dock-bottom) + env(safe-area-inset-bottom, 0px));
 }
 .app.dkn {
   --dock-end: calc(
     max(var(--dock-side-edge), env(safe-area-inset-left, 0px)) +
       clamp(var(--dock-side-w-labels-min), var(--dock-w, var(--dock-side-w-labels-min)), var(--dock-side-w-labels-max))
   );
-  --dock-clear-l: calc(var(--dock-end) + var(--dock-side-air));
-  --dock-clear: calc(40px + env(safe-area-inset-bottom, 0px));
-  --dock-rise: calc(var(--dock-bottom) + env(safe-area-inset-bottom, 0px));
 }
+/* the page begins beside the column (its own 16 px gutter beyond the air), and is centred where the screen has room to spare, as the bottom dock's page is: a left margin of the column's room, or of what centring gives, whichever is more */
 .app.tabsv.dks .wrap,
 .app.tabsv.dkn .wrap {
-  padding-left: var(--dock-clear-l);
+  padding-left: 16px;
+  margin-left: max(calc(var(--dock-clear-l) - 16px), calc((100% - var(--tablet-max)) / 2));
+  margin-right: auto;
+}
+.app.wide.tabsv.dks .wrap,
+.app.wide.tabsv.dkn .wrap {
+  margin-left: max(calc(var(--dock-clear-l) - 16px), calc((100% - var(--wide-max)) / 2));
 }
 .app.tabsv.dks .rail,
 .app.tabsv.dkn .rail {
   top: calc(var(--dock-bottom) + env(safe-area-inset-top, 0px));
   bottom: calc(var(--dock-bottom) + env(safe-area-inset-bottom, 0px));
-  left: max(var(--dock-side-edge), env(safe-area-inset-left, 0px));
+  left: max(calc(var(--panel-left) + var(--dock-side-edge)), env(safe-area-inset-left, 0px));
   right: auto;
   flex-direction: column;
   align-items: stretch;
@@ -261,6 +268,10 @@
 }
 .app.tabsv.dkn .rail .rtabs .rtab[aria-selected='true'] {
   font-weight: 700;
+}
+/* in edit mode the row keeps clear of its badge: the badge's 28 px, its 10 px from the row's end and a gap, so the longest name ends before it */
+.app.tabsv.dkn .rail .rtabs .rtab[data-unit] {
+  padding-right: calc(10px + 28px + 6px);
 }
 /* in edit mode the remove badge sits at the row's far end, where the icon is not (home-pane.css puts it at the top left of a round button) */
 .app.tabsv.dkn .rail .rtabs .rtab .dockrm {

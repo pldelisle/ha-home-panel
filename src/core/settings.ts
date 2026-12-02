@@ -7,7 +7,7 @@
 
 import {parseBlur} from './blur.ts';
 import {parseSeed} from './seeds.ts';
-import {parseDock, type Dock} from './settings-choices.ts';
+import {parseDock, type Dock} from './dock.ts';
 
 /** The slice of the browser's Storage that the settings use; the element passes localStorage. */
 export interface KeyValueStorage {

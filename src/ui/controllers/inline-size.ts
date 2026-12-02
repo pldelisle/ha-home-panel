@@ -9,6 +9,8 @@ import type {ReactiveController, ReactiveControllerHost} from 'lit';
 export class InlineSizeController implements ReactiveController {
   private observer: ResizeObserver | undefined;
   private matched = false;
+  // no answer has been given since the host connected: the first one is the entering line's, not the leaving one's, with the room the caller gives up
+  private decided = false;
   private width = 0;
   private inset = 0;
 
@@ -22,19 +24,20 @@ export class InlineSizeController implements ReactiveController {
 
   /** Whether the host is wide: at least `enterPx` since it was narrow, and not yet under `leavePx` since; false before the host is connected. */
   get atLeast(): boolean {
-    return this.matched;
+    return this.isAtLeast(this.inset);
   }
 
   /** Whether the pane is wide when `inset` pixels of the host's width are taken by something beside it, at the width last measured; the room is kept for the next resize. Tells nobody: the caller is drawing. */
   isAtLeast(inset: number): boolean {
     this.inset = inset;
     this.matched = this.decide();
+    this.decided = true;
     return this.matched;
   }
 
   private decide(): boolean {
     const room = this.width - this.inset;
-    return this.matched ? room >= this.leavePx : room >= this.enterPx;
+    return this.decided && this.matched ? room >= this.leavePx : room >= this.enterPx;
   }
 
   private readonly onResize = (entries: ResizeObserverEntry[]): void => {
@@ -44,6 +47,7 @@ export class InlineSizeController implements ReactiveController {
 
   private update(width: number): void {
     this.width = width;
+    if (!this.decided) return; // nothing was asked yet: the first `isAtLeast` answers, with the room it gives up
     const next = this.decide();
     if (next === this.matched) return;
     this.matched = next;
@@ -53,7 +57,8 @@ export class InlineSizeController implements ReactiveController {
   hostConnected(): void {
     // measured at once, so the first draw is right; the observer then tells of every later change
     this.width = this.host.getBoundingClientRect().width;
-    this.matched = this.width - this.inset >= this.enterPx;
+    this.matched = false;
+    this.decided = false;
     if (typeof ResizeObserver === 'undefined') return;
     this.observer = new ResizeObserver(this.onResize);
     this.observer.observe(this.host);

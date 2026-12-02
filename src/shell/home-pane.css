@@ -303,15 +303,15 @@ hp-home-pane {
 .editbar {
   position: fixed;
   z-index: 13;
-  /* centred in the room the page has: the whole screen, or what the side dock leaves of it (`--dock-clear-l`, nothing at the bottom) */
-  left: calc(50% + var(--dock-clear-l) / 2);
+  /* centred in the room the page has: the whole screen, or what the side dock leaves of it (`--panel-left` and `--dock-clear-l`, nothing at the bottom) */
+  left: calc(50% + (var(--panel-left) + var(--dock-clear-l)) / 2);
   bottom: var(--dock-rise);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
   /* Undo, Reset this page and Done: on a phone they fit one row in English and wrap in French rather than leave the screen */
-  max-width: calc(100% - var(--dock-clear-l) - 24px);
+  max-width: calc(100% - var(--panel-left) - var(--dock-clear-l) - 24px);
   padding: 6px;
   border-radius: var(--shape-pill);
   background: var(--card);
@@ -454,7 +454,7 @@ hp-home-pane {
   align-items: center;
   gap: 8px;
   width: max-content;
-  max-width: calc(100vw - var(--dock-clear-l) - 24px);
+  max-width: calc(100vw - var(--panel-left) - var(--dock-clear-l) - 24px);
   transform: translateX(-50%);
 }
 .edithint {

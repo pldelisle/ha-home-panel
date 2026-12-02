@@ -12,13 +12,12 @@
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, type PropertyValues} from 'lit';
 import {BLURS} from '../core/blur.ts';
+import {DOCKS, parseDock} from '../core/dock.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
 import type {PanelSettings} from '../core/settings.ts';
 import {
-  DOCKS,
   TEXT_STEPS,
   appearanceAfterAuto,
-  parseDock,
   stepOfText,
   textAfterAuto,
   textAtStep,

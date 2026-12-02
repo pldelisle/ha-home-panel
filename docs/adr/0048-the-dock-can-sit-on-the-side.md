@@ -15,11 +15,12 @@ Status: accepted (2026-12-01); amends [0043](0043-a-dock-replaces-the-sidebar-un
 - **A phone always keeps its bottom bar, and Material keeps its rail.** The choice is drawn in the settings only on a tablet under Liquid Glass; a phone draws the bottom bar whatever is stored, so the stored choice comes back on a tablet. The swipe between sections is unchanged.
 - **The page keeps clear of it on the left, not at the bottom,** and the bottom scroll edge is not drawn. A column too tall for the screen scrolls; Home stays first.
 - **Edit mode follows the axis.** The dock's buttons stay arrangeable, by the drag and by the arrow keys; the edit bar stays at the bottom of the screen, centred in the room the column leaves.
-- **The wide layout measures the pane.** Entering it takes the column's width (and its edge and air) from the panel's width, and the two lines, 1500 and 1480 px, still hold.
+- **The wide layout measures the pane.** Entering it takes the column's width (and its edge and air) from the panel's width, and the two lines, 1500 and 1480 px, still hold; the first answer after the panel connects is the entering line's, with the column taken off.
+- **The column belongs to the panel, not the window.** Home Assistant's own sidebar may be beside the panel, so the column sits at the panel's left edge, measured by the shell (`--panel-left`), and the edit bar and a toast centre in the room the column leaves of the panel.
 
 ## Consequences
 
-- The dock tokens gain the column's widths and gaps (`--dock-side-w`, `--dock-side-w-labels-min` and `-max`, `--dock-side-edge`, `--dock-side-air`, `--dock-label-gap`) and two for the page (`--dock-clear-l`, `--dock-rise`); `--dock-clear` is the bottom's alone.
+- The dock tokens gain the column's widths and gaps (`--dock-side-w`, `--dock-side-w-labels-min` and `-max`, `--dock-side-edge`, `--dock-side-air`, `--dock-label-gap`) and for the page `--dock-clear-l`, `--dock-rise`, `--dock-end-air` and `--panel-left`; `--dock-clear` is the bottom's alone.
 - The wide layout's measure needs the column's width, and the named column's is as wide as its longest name: it is measured on the screen for the page's inset and counted at its widest (`--dock-side-w-labels-max`) for the line of 1500 px, so that the line does not move with a language.
 - Baselines for both side layouts (tablet, light and dark, English and French) are recorded once, at 3.0.0.
 - Not decided here: a dock on the right or at the top, and a choice per person rather than per screen (spec 41).

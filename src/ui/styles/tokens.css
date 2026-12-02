@@ -787,6 +787,10 @@
   --dock-side-air: 24px;
   --dock-label-gap: calc(12px * var(--dock-scale));
   --dock-clear-l: 0px;
+  /* the panel's distance from the window's left edge, when Home Assistant's own sidebar is beside it: the shell measures it for the side layouts only (the dock is fixed to the window) */
+  --panel-left: 0px;
+  /* what the page leaves under its content when the dock is on the side: its own air */
+  --dock-end-air: 40px;
   /* how far above the bottom edge a toast and the edit bar rise: over the bottom dock, or clear of the edge when the dock is on the side */
   --dock-rise: calc(var(--dock-bottom) + var(--dock-h) + 12px + env(safe-area-inset-bottom, 0px));
 }

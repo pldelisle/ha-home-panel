@@ -62,6 +62,25 @@ describe('InlineSizeController', () => {
     expect(size.isAtLeast(108)).toBe(false);
   });
 
+  test('the first answer after connecting is about the pane: 1600 px with a room of 108 given up is not wide', () => {
+    const {size} = make(1600);
+    expect(size.isAtLeast(108)).toBe(false); // 1492 is under the 1500 that enters, though 1480 would have kept it
+    resize(1590); // and the answer was never wide, so the leaving line does not apply
+    expect(size.isAtLeast(108)).toBe(false);
+  });
+
+  test('a resize before anything was asked changes nothing: the first question answers for the width then', () => {
+    const {host, size} = make(1400);
+    resize(1700);
+    expect(host.updates).toBe(0);
+    expect(size.isAtLeast(108)).toBe(true);
+  });
+
+  test('a connection that finds the host wide, with nothing given up, is wide at once', () => {
+    const {size} = make(1600);
+    expect(size.atLeast).toBe(true);
+  });
+
   test('taking the dock away or putting it back is heard at once, without a new width', () => {
     const {size} = make(1400);
     resize(1560);

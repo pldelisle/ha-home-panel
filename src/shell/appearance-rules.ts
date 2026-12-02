@@ -3,7 +3,8 @@
 // the probe; these decide. They are the legacy class's `applyTheme`, `applyGlass` and `applyText` with the reads taken out.
 // Must not: read a setting, a media query, the store or the DOM, or return anything but plain values.
 
-import {TEXT_SCALES, type Dock} from '../core/settings-choices.ts';
+import type {Dock} from '../core/dock.ts';
+import {TEXT_SCALES} from '../core/settings-choices.ts';
 
 /** The wallpapers the Glass setting offers besides None; `sky` is picked from the time of day and the weather. */
 const WALLPAPERS: readonly string[] = ['dawn', 'lake', 'meadow', 'ember', 'aurora', 'sand', 'sky'];
@@ -67,11 +68,11 @@ export function textScale(text: string, probePx: number): number {
   return Math.min(MAX_AUTO_SCALE, Math.max(1, (probePx || BODY_PX) / BODY_PX));
 }
 
-// The side dock's sizes as tokens.css writes them (`--dock-side-w`, `--dock-side-w-labels-max`, `--dock-left`, the 24 px of air): the dock's scale is the text size up to one and a half times.
+// The side dock's sizes as tokens.css writes them (`--dock-side-w`, `--dock-side-w-labels-max`, `--dock-side-edge`, `--dock-side-air`): the dock's scale is the text size up to one and a half times.
 // A test reads the tokens and holds these to them.
 const SIDE_W = 64;
 const SIDE_LABELS_MAX = 264;
-const DOCK_LEFT = 20;
+const DOCK_EDGE = 20;
 const DOCK_AIR = 24;
 const MAX_DOCK_SCALE = 1.5;
 
@@ -95,5 +96,5 @@ export function dockChoosable(design: string, compact: boolean): boolean {
 export function dockInset(layout: Dock, scale: number): number {
   if (layout === 'bottom') return 0;
   const column = layout === 'side' ? SIDE_W : SIDE_LABELS_MAX;
-  return column * Math.min(scale, MAX_DOCK_SCALE) + DOCK_LEFT + DOCK_AIR;
+  return column * Math.min(scale, MAX_DOCK_SCALE) + DOCK_EDGE + DOCK_AIR;
 }

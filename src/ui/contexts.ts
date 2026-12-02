@@ -12,7 +12,7 @@ import type {Blur} from '../core/blur.ts';
 import type {ForecastEntry} from '../core/ha.ts';
 import type {SeedId} from '../core/seeds.ts';
 import type {PanelSettings} from '../core/settings.ts';
-import type {Dock} from '../core/settings-choices.ts';
+import type {Dock} from '../core/dock.ts';
 import type {StatisticsCache} from '../core/statistics-cache.ts';
 import type {PanelStore} from '../core/store.ts';
 import type {OverlayStore} from './overlay-store.ts';

@@ -287,6 +287,9 @@ export class HomePanel extends LitElement {
   // the named side dock is as wide as its longest name (between two widths of tokens.css), which the page keeps clear of: its width is measured (`--dock-w`)
   private railObserver: ResizeObserver | undefined;
   private railWatched: Element | null = null;
+  // the side dock is fixed to the screen, but the panel is not at the screen's left edge when Home Assistant's own sidebar is beside it: the panel's left edge is measured (`--panel-left`) when it moves with the window or the sidebar
+  private panelObserver: ResizeObserver | undefined;
+  private readonly onWindowResize = (): void => this.setPanelLeft();
   // the dock is held unseen until the house's dock has been read, at most this long, so the default order does not flash before the saved one
   private dockWaited = false;
   private dockTimer: ReturnType<typeof setTimeout> | undefined;
@@ -882,6 +885,27 @@ export class HomePanel extends LitElement {
     this.railWatched = rail;
     if (rail) this.railObserver.observe(rail);
     this.setRailWidth();
+  }
+
+  // The panel's distance from the window's left edge goes to a custom property of the frame, which the column, the edit bar and a toast read; only the side layouts have it (the bottom dock stays centred on the window as it was).
+  private watchPanel(): void {
+    const side = this.sideDock;
+    if (side === (this.panelObserver !== undefined)) return;
+    if (side && typeof ResizeObserver !== 'undefined') {
+      this.panelObserver = new ResizeObserver(() => this.setPanelLeft());
+      this.panelObserver.observe(this);
+    } else {
+      this.panelObserver?.disconnect();
+      this.panelObserver = undefined;
+    }
+    this.setPanelLeft();
+  }
+
+  private setPanelLeft(): void {
+    const app = this.renderRoot.querySelector<HTMLElement>('#app');
+    if (this.sideDock)
+      app?.style.setProperty('--panel-left', `${Math.max(0, Math.round(this.getBoundingClientRect().left))}px`);
+    else app?.style.removeProperty('--panel-left');
   }
 
   private setRailWidth(): void {
@@ -1537,7 +1561,7 @@ export class HomePanel extends LitElement {
       from,
       e.key,
       // the bottom dock lies on one line and leaves Up and Down to the page; the side dock is a column that takes all four arrows
-      this.sideDock ? 'horizontal' : this.docked ? 'sideways' : this.compact ? 'horizontal' : 'vertical',
+      this.sideDock ? 'all-arrows' : this.docked ? 'sideways' : this.compact ? 'all-arrows' : 'vertical',
     );
     if (to === null) return;
     e.preventDefault();
@@ -1603,6 +1627,7 @@ export class HomePanel extends LitElement {
   protected override updated(changed: PropertyValues<this>): void {
     this.watchAux();
     this.watchRail();
+    this.watchPanel();
     if (!this.answered) return;
     for (const key of changed.keys()) {
       if (key === 'hass' && this.hass) {
@@ -1651,6 +1676,7 @@ export class HomePanel extends LitElement {
   // connection is a reconnect.
   override connectedCallback(): void {
     super.connectedCallback();
+    window.addEventListener('resize', this.onWindowResize);
     if (this.hasUpdated) this.connectFrame();
   }
 
@@ -1669,6 +1695,9 @@ export class HomePanel extends LitElement {
     this.auxWatched = null;
     this.railObserver?.disconnect();
     this.railWatched = null;
+    this.panelObserver?.disconnect();
+    this.panelObserver = undefined;
+    window.removeEventListener('resize', this.onWindowResize);
     // the toast goes with the panel: no timer runs for a panel off the page
     clearTimeout(this.toastTimer);
     this.toastTimer = undefined;

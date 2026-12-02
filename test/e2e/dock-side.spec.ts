@@ -419,6 +419,131 @@ for (const dock of ['side', 'side-labels']) {
   }
 }
 
+test.describe('the names in French, in edit mode', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true, dock: 'side-labels', lang: 'fr'}});
+
+  test('the remove badge leaves the whole of every name clear, the longest included', async ({house}) => {
+    tabletOnly();
+    await house.root().locator('#gear').click();
+    await house.root().locator('[data-edit]').click();
+    await expect(house.root().locator('.editbar')).toBeVisible();
+    const rows = await tabs(house).evaluateAll(els =>
+      els
+        .filter(el => el.hasAttribute('data-unit'))
+        .map(el => {
+          const label = el.querySelector('span')!;
+          const text = document.createRange();
+          text.selectNodeContents(label);
+          const t = text.getBoundingClientRect();
+          const b = el.querySelector('.dockrm')!.getBoundingClientRect();
+          return {
+            name: label.textContent,
+            textRight: t.right,
+            badgeLeft: b.left,
+            clipped: label.scrollWidth > label.clientWidth,
+          };
+        }),
+    );
+    expect(rows.map(r => r.name)).toContain('Automatisations');
+    for (const row of rows) {
+      expect(row.textRight, row.name ?? '').toBeLessThanOrEqual(row.badgeLeft);
+      expect(row.clipped, row.name ?? '').toBe(false);
+    }
+  });
+});
+
+test.describe('beside Home Assistant’s sidebar', () => {
+  // the panel does not start at the window's left edge when Home Assistant's own sidebar is open (256 px) or collapsed (56 px)
+  const offset = (house: House, px: number) =>
+    house.page.evaluate(margin => {
+      (document.querySelector('home-panel') as HTMLElement).style.marginLeft = `${margin}px`;
+    }, px);
+  const scene = (house: House) =>
+    house.root().locator('#hscenes hp-scene-tiles').getByRole('button').filter({hasText: 'Movie night'});
+
+  for (const dock of ['side', 'side-labels']) {
+    test.describe(dock, () => {
+      test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true, dock}});
+
+      test('the column is at the panel’s left edge, not the window’s, and the page is clear of it', async ({house}) => {
+        tabletOnly();
+        for (const margin of [256, 56, 0]) {
+          await offset(house, margin);
+          await expect.poll(async () => (await box(house, '#rail')).left).toBe(margin + 20);
+          const p = await box(house, '#rail');
+          expect((await box(house, '#pane-home')).left).toBeGreaterThanOrEqual(p.right + 24);
+        }
+      });
+
+      test('follows a change of the window’s width, which moves nothing of the panel’s left', async ({house}) => {
+        tabletOnly();
+        await offset(house, 256);
+        await house.page.setViewportSize({width: 1100, height: 820});
+        await expect.poll(async () => (await box(house, '#rail')).left).toBe(276);
+      });
+
+      test('the edit bar is centred in the room the column leaves of the panel', async ({house}) => {
+        tabletOnly();
+        await offset(house, 256);
+        await edit(house);
+        const p = await box(house, '#rail');
+        expect(p.left).toBe(276);
+        const bar = await box(house, '.editbar');
+        const width = house.page.viewportSize()!.width;
+        expect(bar.left).toBeGreaterThan(p.right);
+        expect(Math.abs((bar.left + bar.right) / 2 - (p.right + 24 + width) / 2)).toBeLessThanOrEqual(2);
+      });
+
+      test('a toast is centred in the same room and never covers the column', async ({house}) => {
+        tabletOnly();
+        await offset(house, 256);
+        await scene(house).click();
+        const toast = house.root().locator('hp-toast #toast');
+        await expect(toast).toBeVisible();
+        const p = await box(house, '#rail');
+        const t = await toast.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return {left: r.left, right: r.right};
+        });
+        const width = house.page.viewportSize()!.width;
+        expect(t.left).toBeGreaterThan(p.right);
+        expect(Math.abs((t.left + t.right) / 2 - (p.right + 24 + width) / 2)).toBeLessThanOrEqual(2);
+      });
+    });
+  }
+
+  test.describe('the bottom dock', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
+
+    test('is where it was: the dock’s place does not follow the panel', async ({house}) => {
+      tabletOnly();
+      const before = await box(house, '#rail');
+      await offset(house, 256);
+      await expect.poll(async () => (await box(house, '#pane-home')).left).toBeGreaterThan(256);
+      const after = await box(house, '#rail');
+      expect(after.left).toBe(before.left);
+      await expect(app(house)).toHaveCSS('--panel-left', '0px');
+    });
+  });
+});
+
+test.describe('a very wide screen', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true, dock: 'side'}});
+
+  test('keeps the page centred where there is room beside the column, and clear of it where there is not', async ({
+    house,
+  }) => {
+    tabletOnly();
+    await house.page.setViewportSize({width: 2600, height: 900});
+    const pane = await box(house, '#pane-home');
+    const p = await box(house, '#rail');
+    expect(Math.abs(pane.left - (2600 - pane.right))).toBeLessThanOrEqual(1);
+    expect(pane.left).toBeGreaterThan(p.right);
+    await house.page.setViewportSize({width: 1500, height: 900});
+    expect((await box(house, '#pane-home')).left).toBeGreaterThanOrEqual((await box(house, '#rail')).right + 24);
+  });
+});
+
 test.describe('the phone', () => {
   for (const dock of ['side', 'side-labels']) {
     test.describe(dock, () => {
@@ -500,6 +625,14 @@ test.describe('the wide layout measures the pane', () => {
       await panelWidth(house, 1580);
       await expect.poll(() => wide(house)).toBe(false);
       await panelWidth(house, 1600);
+      expect(await wide(house)).toBe(false);
+    });
+
+    test('a panel that loads at 1600 px is not wide: the first answer is about the pane', async ({house}) => {
+      tabletOnly();
+      await house.page.setViewportSize(VIEWPORTS.wide);
+      await house.page.reload();
+      await expect(rail(house)).toBeVisible();
       expect(await wide(house)).toBe(false);
     });
   });

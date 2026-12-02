@@ -29,6 +29,14 @@ describe('the side dock tokens', () => {
     expect(token('--dock-side-w-labels-max')).toContain('var(--dock-scale)');
   });
 
+  test('the dock scale stops at one and a half times the text size, as dockInset counts it', () => {
+    const cap = Number(token('--dock-scale').match(/min\(var\(--tx, 1\), (\d+(?:\.\d+)?)\)/)?.[1]);
+    expect(cap).toBe(1.5);
+    expect(dockInset('side', 10)).toBe(
+      px(token('--dock-h')) * cap + px(token('--dock-side-edge')) + px(token('--dock-side-air')),
+    );
+  });
+
   test('dockInset is the column, the gap at the edge and the air beside it', () => {
     const edge = px(token('--dock-side-edge'));
     const air = px(token('--dock-side-air'));
