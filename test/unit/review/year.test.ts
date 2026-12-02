@@ -10,7 +10,7 @@ import {periodKey, reviewEnergy, reviewSources, type HourlyReply} from '../../..
 import {monthName} from '../../../src/features/review/dashboard.ts';
 import {meanAsEnergy} from '../../../src/features/review/meter.ts';
 import {MONTHS_FROM} from '../../../src/features/review/model.ts';
-import {normalOver} from '../../../src/features/review/weather.ts';
+import {loadMonthWeather, normalOver, type WeatherSources} from '../../../src/features/review/weather.ts';
 import {powerFigures, powerHeadline, stripView} from '../../../src/features/review/words.ts';
 import {reviewYear, yearReads, yearWindow, type YearPeriod} from '../../../src/features/review/year.ts';
 import type {MonthNormal} from '../../../src/providers/climate-normals.ts';
@@ -172,6 +172,11 @@ describe('a year', () => {
     expect(monthName(SEASON, FR)).toBe('sept. 2025 – août 2026');
   });
 
+  test('without last year’s days, nothing is compared', () => {
+    const year = reviewYear(SOURCES, Y2025, {...replies(Y2025), lastYear: {}, monthly: {}}, DEPS);
+    expect([year?.lastYear, year?.compare.used.direction, year?.strip[0]?.before]).toEqual([null, null, null]);
+  });
+
   test('a house with no source has no year', () => {
     const none = {...SOURCES, origin: null};
     expect(reviewYear(none, Y2025, replies(Y2025), DEPS)).toBeNull();
@@ -228,4 +233,38 @@ test('a year’s normal: a temperature the months’ mean by their days, an amou
   expect(normal.degreeDays).toBeCloseTo(100 + (100 * 10) / 28);
   expect(normal.sunHours).toBeNull();
   expect(normalOver(normals, []).temp).toBeNull();
+});
+
+test('a year’s weather is read through the same chain, its normal the months’ its days cover, from ECCC or Open-Meteo', async () => {
+  const normals: MonthNormal[] = Array.from({length: 12}, (_, i) => ({
+    temp: i,
+    high: null,
+    low: null,
+    precip: 10,
+    degreeDays: 10,
+    sunHours: null,
+  }));
+  const dayList = ['2026-01-01', '2026-02-01'];
+  const observed = dayList.map(day => ({day, mean: 1, min: 0, max: 2, precip: 1}));
+  const sources: WeatherSources = {
+    ecccDays: () => Promise.resolve({station: 'TEST', days: observed}),
+    ecccNormals: () =>
+      Promise.resolve({station: 'TEST', climateId: '7000001', firstYear: 1981, lastYear: 2010, months: normals}),
+    openMeteo: null,
+    sensorDays: () => Promise.resolve(null),
+  };
+  const eccc = await loadMonthWeather(sources, null, dayList, dayList);
+  expect(eccc.month?.normal?.normal.temp).toBeCloseTo(0.5);
+  const om = await loadMonthWeather(
+    {
+      ...sources,
+      ecccNormals: () => Promise.resolve(null),
+      openMeteo: {days: () => Promise.resolve([]), normals: () => Promise.resolve(normals)},
+    },
+    null,
+    dayList,
+    dayList,
+  );
+  expect(om.month?.normal).toMatchObject({source: 'open-meteo'});
+  expect(om.month?.normal?.normal.precip).toBeCloseTo(10 / 31 + 10 / 28);
 });

@@ -2445,7 +2445,8 @@ export const en = {
     '{against, select, lastYear {than {month} last year} year {than last year} sameDays {than the same days last year} other {than the 12-month average}}',
   'review.as':
     '{against, select, lastYear {as {month} last year} year {as last year} sameDays {as the same days last year} other {as the 12-month average}}',
-  'review.ref': '{against, select, lastYear {{month}} year {{month}} sameDays {The same days of {month}} other {12-month average}}',
+  'review.ref':
+    '{against, select, lastYear {{month}} year {{month}} sameDays {The same days of {month}} other {12-month average}}',
   'review.change':
     '{direction, select, more {{pct}% more {than}} less {{pct}% less {than}} other {about the same {as}}}',
   'review.delta': '{direction, select, more {+{pct}%} less {−{pct}%} other {≈}}',
