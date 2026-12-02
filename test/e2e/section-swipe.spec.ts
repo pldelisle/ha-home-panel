@@ -32,9 +32,9 @@ const touchDrag = async (house: House, x: number, y: number, dx: number, dy = 0)
   await cdp.detach();
 };
 
-/** a swipe starting on the pane's ground: its header's empty end, or on Home, which has none, the pane's edge */
+/** a swipe starting on the pane's ground: its header's empty end, or on a page with no pane header (Home, and the dashboards with a bar: a closed sheet's own header is not on screen), the pane's edge */
 const swipe = async (house: House, key: string, dx: number, dy = 0) => {
-  const header = house.root().locator(`#pane-${key} hp-pane-header`).first();
+  const header = house.root().locator(`#pane-${key} hp-pane-header:visible`).first();
   if (await header.count()) {
     const box = (await header.boundingBox())!;
     // the header's title is at its start: the swipe starts at its middle, and goes the way it asks

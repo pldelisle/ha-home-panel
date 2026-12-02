@@ -1,4 +1,4 @@
-// BodyPage: an arranged page that sits under a pane's own header, in the pane's `grid` slot (spec 40, ticket C12): a room view's (`<hp-room-page>`) and a subject's, such as the Devices pane's (`<hp-subject-page>`).
+// BodyPage: an arranged page that sits under a pane's own header, in the pane's `grid` slot (spec 40, ticket C12): a room view's (`<hp-room-page>`).
 // Pattern: template method (Gamma et al., Design Patterns) on `RegistryPane` (registry-pane.ts): a page says which `page` it is and what it `compose`s (and which `units` of those items are one block), and this base draws the grid of the
 // items of the registry (the layout is `resolveLayout` over the defaults and the item registry, saved under the page's key, ADR 0046) and tells the pane it is slotted into what to draw below its header, with `page-layout`:
 // `pending` until the house's layout has answered (so the pane's own sections do not flash before the grid; a page the shell seeds with what it has read is settled from its first frame), `grid` when a layout was saved or the page is edited,

@@ -89,11 +89,14 @@ describe('the Devices part of a room', () => {
 });
 
 describe('the Devices page with nothing saved', () => {
-  const defaults = devicesFeature.arranged!.defaults(envOf(FULL_CFG), 'tablet');
+  // a dashboard (spec 44, Dashboards 12): a room's row, then its devices; the devices are what the page lists by room
+  const all = devicesFeature.dashboard!.defaultLayout('tablet', envOf(FULL_CFG));
+  const defaults = all.filter(item => item.key.startsWith('device:'));
 
-  test('lists every counted device once, as a small device item', () => {
-    expect(defaults.every(item => item.size === 's' && item.key.startsWith('device:'))).toBe(true);
+  test('lists every counted device once, as a small device item, and each room as a row of its own', () => {
+    expect(defaults.every(item => item.size === 's')).toBe(true);
     expect(new Set(keys(defaults)).size).toBe(defaults.length);
+    expect(all.filter(item => !item.key.startsWith('device:')).every(item => item.size === 'row')).toBe(true);
   });
 
   test('is by room (the rooms by name, the devices with no room last), then by kind in the table’s order', () => {

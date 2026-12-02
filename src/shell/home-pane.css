@@ -8,8 +8,7 @@
 hp-home-pane,
 hp-dashboard-pane,
 hp-custom-page,
-hp-room-page,
-hp-subject-page {
+hp-room-page {
   display: contents;
 }
 /* the grid's gap is the status view's 16 px (the kit's default is 12); a dashboard pane's grid (`.hdash`, dashboard-pane.ts) is laid out the same */

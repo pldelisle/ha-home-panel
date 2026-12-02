@@ -13,8 +13,9 @@ const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
 const DEFAULT = ['dash.hero', 'dash.lamp', 'dash.fan', 'dash.chart', 'dash.scenes', 'dash.history'];
 const GRID = '#hdash-dash';
 
-const pane = (house: House) => house.root().locator('hp-dashboard-pane');
-const bar = (house: House) => house.root().locator('hp-dashboard-pane hp-header-bar');
+// the test subject's own pane: the house's real dashboards (Automations, Devices) are panes of the page too
+const pane = (house: House) => house.root().locator('#pane-dash hp-dashboard-pane');
+const bar = (house: House) => house.root().locator('#pane-dash hp-dashboard-pane hp-header-bar');
 const toolbar = (house: House) => house.root().getByRole('toolbar', {name: 'Edit this page'});
 
 /** the page asks for the dashboard's tab, as a card of another page does; the dock holds it on a tablet */

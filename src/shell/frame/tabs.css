@@ -92,6 +92,10 @@
   display: contents;
   animation: none;
 }
+/* a dashboard pane behind another tab's sheet draws neither its bar nor its grid (so no second `h1` is in the page): its sheets are all that is shown */
+.pane-dash.behind :is(hp-header-bar, hp-page-grid) {
+  display: none;
+}
 /* the detail panels keep their sheet header, without the close button; a pane's own header is <hp-pane-header> (pane-header.css),
    which these rules no longer reach */
 .pane .ph {

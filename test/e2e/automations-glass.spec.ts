@@ -162,7 +162,7 @@ test.describe('on WebKit, on a phone', () => {
     await openAuto(house);
     await expect(app(house)).toHaveAttribute('data-blur', 'light');
     expect(await blurred(house)).toEqual([]);
-    const pane = house.root().locator('hp-automations-pane');
+    const pane = house.root().locator('#pane-auto');
     await pane.locator('.aurow[data-au="front_door_light"]').click();
     await expect(pane.locator('hp-sheet .sheet')).toBeVisible();
     await expect(pane.locator('hp-sheet hp-flow-card .augraph svg')).toBeVisible({timeout: 10_000});
@@ -178,7 +178,7 @@ test.describe('the flow in a phone’s sheet', () => {
   test('draws no glass of its own inside the sheet', async ({house}) => {
     phoneOnly();
     await openAuto(house);
-    const pane = house.root().locator('hp-automations-pane');
+    const pane = house.root().locator('#pane-auto');
     await pane.locator('.aurow[data-au="front_door_light"]').click();
     const card = pane.locator('hp-sheet hp-flow-card .auc.ausel');
     await expect(card).toBeVisible();

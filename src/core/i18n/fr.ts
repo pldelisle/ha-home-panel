@@ -1438,6 +1438,7 @@ export const fr: Record<MessageKey, string> = {
   'automations.chip.off': 'Éteint',
   'automations.chip.running': 'en cours',
   'automations.chip.never': 'jamais',
+  'automations.chip.next': 'Prochaine à {time}',
   'automations.flow.noLibrary':
     'La bibliothèque qui dessine les parcours n’a pas été chargée : le dossier chunks manque à côté de home-panel.js, ou la connexion a été coupée. Rechargez la page pour réessayer.',
   'automations.flow.failed': 'Ce parcours n’a pas pu être dessiné.',

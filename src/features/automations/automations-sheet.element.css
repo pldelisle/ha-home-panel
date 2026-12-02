@@ -1,0 +1,6 @@
+/*
+ * <hp-automations-sheet>'s own rule: it has no box of its own; the sheet it holds is fixed over the screen.
+ */
+:host {
+  display: contents;
+}
