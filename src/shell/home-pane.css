@@ -310,14 +310,15 @@ hp-dashboard-pane > hp-header-bar {
 .editbar {
   position: fixed;
   z-index: 13;
-  left: 50%;
-  bottom: calc(var(--dock-bottom) + var(--dock-h) + 12px + env(safe-area-inset-bottom, 0px));
+  /* centred in the room the page has: the whole screen, or what the side dock leaves of it (`--panel-left` and `--dock-clear-l`, nothing at the bottom) */
+  left: calc(50% + (var(--panel-left) + var(--dock-clear-l)) / 2);
+  bottom: var(--dock-rise);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
   /* Add, Undo, Reset this page and Done: they wrap onto a further row rather than leave the screen (a phone's tighter padding, below, keeps them to one in English) */
-  max-width: calc(100% - 24px);
+  max-width: calc(100% - var(--panel-left) - var(--dock-clear-l) - 24px);
   padding: 6px;
   border-radius: var(--shape-pill);
   background: var(--card);
@@ -472,7 +473,7 @@ hp-dashboard-pane > hp-header-bar {
   align-items: center;
   gap: 8px;
   width: max-content;
-  max-width: calc(100vw - 24px);
+  max-width: calc(100vw - var(--panel-left) - var(--dock-clear-l) - 24px);
   transform: translateX(-50%);
 }
 .edithint {

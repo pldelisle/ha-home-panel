@@ -1,4 +1,4 @@
-// <hp-settings-popup>: the Control Center popup behind the gear (appearance, text size, Sleep now, design, glass or colour), in its own shadow root.
+// <hp-settings-popup>: the Control Center popup behind the gear (appearance and where the dock sits, text size, Sleep now, design, glass or colour), in its own shadow root.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the settings module, an observer of it (Gamma et al.); a choice is a
 // `settings.set` and the shell's AppearanceController applies it; "Sleep now" and, on the phone, Done go up as events (Lit docs, Events).
 // It is macOS's Control Center (HIG, Toggles): a module's round icon toggles it in one tap, its label opens a submenu inside the popup, with a back chevron;
@@ -12,6 +12,7 @@
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, type PropertyValues} from 'lit';
 import {BLURS} from '../core/blur.ts';
+import {DOCKS, parseDock} from '../core/dock.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
 import type {PanelSettings} from '../core/settings.ts';
 import {
@@ -34,6 +35,7 @@ import '../ui/slider.ts'; // defines <hp-slider>
 import type {SwitchChangeDetail} from '../ui/switch.ts';
 import '../ui/switch.ts'; // defines <hp-switch>
 import {common, settings} from '../ui/styles/index.ts';
+import {dockChoosable} from './appearance-rules.ts';
 
 // the text-size slider ticks at each step, and the transparency slider under a finger every ten percent and at each end
 const TEXT_STEP_MARKERS = TEXT_STEPS.map((_, index) => index);
@@ -67,6 +69,13 @@ const BLUR_NAMES: Record<(typeof BLURS)[number], MessageKey> = {
   live: 'settings.blur.live',
   light: 'settings.blur.light',
   off: 'settings.blur.off',
+};
+
+// the places the dock may sit, in the order the Navigation group lists them: the value the settings keep and the message that names it
+const DOCK_NAMES: Record<(typeof DOCKS)[number], MessageKey> = {
+  bottom: 'settings.dock.bottom',
+  side: 'settings.dock.side',
+  'side-labels': 'settings.dock.sideLabels',
 };
 
 // the seeds, in the order the popup lists them, and the message that names each: the wallpapers' names, and House's own
@@ -256,8 +265,26 @@ export class SettingsPopup extends LitElement {
     </div>`;
   }
 
+  // Auto, and on a tablet under Liquid Glass the Navigation group: where the dock sits (a phone keeps its bar, Material its rail, so neither draws the choice)
   private appearanceBody() {
-    return this.autoRow(this.settingsNow().theme === 'auto', this.onAutoTheme);
+    const {theme, design, dock} = this.settingsNow();
+    const compact = this.appearance.value?.compact === true;
+    return html`${this.autoRow(theme === 'auto', this.onAutoTheme)}${dockChoosable(design, compact) ? this.dockGroup(dock) : nothing}`;
+  }
+
+  // At the bottom, on the side, or on the side with names: a check on the one chosen, as the Design and Blur submenus
+  private dockGroup(dock: string) {
+    const {t} = this.store.store;
+    return html`<div class="ccv"><b>${t('settings.dock.title')}</b></div>
+      <div class="ccm wide list" role="group" aria-label=${t('settings.dock.title')}>
+        ${DOCKS.map(
+          value =>
+            html`<button type="button" class="ccopt" aria-pressed=${value === dock} data-dock-set=${value}>
+              <span>${t(DOCK_NAMES[value])}</span
+              ><span class="cck">${value === dock ? ico('check', 20) : nothing}</span>
+            </button>`,
+        )}
+      </div>`;
   }
 
   // a stepped slider like macOS's: one step per text size above Auto, its end labels, and Auto beneath, which dims it and takes it out of play
@@ -476,6 +503,11 @@ export class SettingsPopup extends LitElement {
     if (design !== undefined) {
       source.set('design', design);
       this.go('modules', 'design');
+      return;
+    }
+    const dock = target.closest<HTMLElement>('[data-dock-set]')?.dataset.dockSet;
+    if (dock !== undefined) {
+      source.set('dock', parseDock(dock));
       return;
     }
     const blur = target.closest<HTMLElement>('[data-blur-set]')?.dataset.blurSet;

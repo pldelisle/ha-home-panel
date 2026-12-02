@@ -1,4 +1,4 @@
-// The per-browser settings (theme, text size, wallpaper, glass level, blur, last tab, design) behind a storage parameter.
+// The per-browser settings (theme, text size, wallpaper, glass level, blur, last tab, design, where the dock sits) behind a storage parameter.
 // Pattern: a Storage-like parameter (accept dependencies, don't create them: Ousterhout, A Philosophy of Software
 // Design); parse at the edge, so a bad value becomes the default (King, Parse, don't validate).
 // Observer (Gamma et al., Design Patterns): `subscribe` tells a listener after each write, so what reads a setting need not poll.
@@ -7,6 +7,7 @@
 
 import {parseBlur} from './blur.ts';
 import {parseSeed} from './seeds.ts';
+import {parseDock, type Dock} from './dock.ts';
 
 /** The slice of the browser's Storage that the settings use; the element passes localStorage. */
 export interface KeyValueStorage {
@@ -30,6 +31,8 @@ export interface Settings {
   seed: string;
   /** How the glass is blurred: `live` (the default), `light` (a pre-blurred copy of the wallpaper) or `off` (solid); anything else parses to `live` (`core/blur.ts`). */
   blur: string;
+  /** Where the dock sits on this screen: `bottom` (the default), `side` (icons, at the left edge) or `side-labels` (icons and names); anything else parses to `bottom`. Apple's, and not the phone's, which keeps its bar. */
+  dock: Dock;
 }
 
 export interface PanelSettings {
@@ -49,6 +52,7 @@ const KEYS: Record<keyof Settings, string> = {
   design: 'home-panel-design',
   seed: 'home-panel-seed',
   blur: 'home-panel-blur',
+  dock: 'home-panel-dock',
 };
 // `home-panel-sidebar` (`collapsed` or `open`, 2.x) is retired by ADR 0043: both values mean the dock, so there is nothing to carry over, and the key is neither read nor
 // changed. A value left in the browser is harmless, and a return to 2.x finds the choice it made.
@@ -95,6 +99,7 @@ export function createSettings(storage: KeyValueStorage, defaults: SettingsDefau
       design: design(),
       seed: parseSeed(read('seed')),
       blur: parseBlur(read('blur')),
+      dock: parseDock(read('dock')),
     }),
 
     set(key, value) {

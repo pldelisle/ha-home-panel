@@ -94,6 +94,8 @@ export type HouseOpts = {
   theme?: 'light' | 'dark' | 'auto';
   /** the design language (`home-panel-design`), set before the page loads; the panel's default is Apple */
   design?: 'apple' | 'material';
+  /** where the dock sits (`home-panel-dock`: `bottom`, `side` or `side-labels`), set before the page loads; the panel's default is the bottom */
+  dock?: string;
   /** under Material, the seed (`home-panel-seed`: `house`, `dawn`, `lake`, `meadow`, ...), set before the page loads; the panel's default is House */
   seed?: string;
   /** the device's own appearance (`prefers-color-scheme`), set before the page loads; the browser's default is light */
@@ -203,7 +205,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
       chunks: Chunk[] = [],
       fonts: House['fonts'] = [];
     await page.addInitScript(
-      ([cfg, sysdata, automations, theme, charges, design, seed, aiTask]) => {
+      ([cfg, sysdata, automations, theme, charges, design, seed, aiTask, dock]) => {
         window.PANEL_CFG = cfg;
         window.SYSDATA = sysdata;
         window.AUTOMATIONS = automations;
@@ -213,6 +215,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
           localStorage.setItem('home-panel-theme', theme);
           if (design) localStorage.setItem('home-panel-design', design);
           if (seed) localStorage.setItem('home-panel-seed', seed);
+          if (dock) localStorage.setItem('home-panel-dock', dock);
         } catch {
           // storage is blocked: the panel keeps its default theme
         }
@@ -226,6 +229,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         o.design ?? null,
         o.seed ?? null,
         o.aiTask ?? null,
+        o.dock ?? null,
       ] as const,
     );
     // a Google Fonts request fails the test; it is also aborted, so that a run never depends on the internet
