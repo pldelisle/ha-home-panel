@@ -1,7 +1,7 @@
 /*
  * <hp-car-item>'s own rules (spec 44): its host, a block that is a cell of the page grid (the grid gives it its height and its columns), the kit's tiles and cards filling the cell, the car's picture and battery bar in the hero card,
- * the charger's controls in its tile, and the tires' card. The tiles and cards size their own type and spacing from the room they are given (they are size containers); a `row` card names a height of its own from the grid's width.
- * The anatomy and the glass of the tiles and cards are the kit's; this file sets their place and the two things the kit does not know, the tires and the charger's controls.
+ * the charger's controls in its tile, the tires' card and the map's. The tiles and cards size their own type and spacing from the room they are given (they are size containers); a `row` card names a height of its own from the grid's width.
+ * The anatomy and the glass of the tiles and cards are the kit's; this file sets their place and the three things the kit does not know, the tires, the map and the charger's controls.
  */
 :host {
   display: block;
@@ -64,8 +64,9 @@ hp-chart-card {
   flex: 1;
   min-width: 0;
 }
-/* ---- the tires: a glass card, the four pressures round the car seen from above ---- */
-.tires {
+/* ---- the tires and the map: glass cards of the Car's own, the four pressures round the car seen from above, and where the car is parked ---- */
+.tires,
+.mapcard {
   position: relative;
   container-type: size;
   display: flex;
@@ -81,17 +82,20 @@ hp-chart-card {
   overflow: hidden;
   touch-action: manipulation;
 }
-:host([glass]) .tires {
+:host([glass]) .tires,
+:host([glass]) .mapcard {
   border-radius: var(--glass-radius-card, var(--shape-card));
 }
-.tires .head {
+.tires .head,
+.mapcard .head {
   flex: none;
   display: flex;
   align-items: center;
   gap: calc(var(--tile-pad, 6.5) * 0.8cqmin);
   min-width: 0;
 }
-.tires .badge {
+.tires .badge,
+.mapcard .badge {
   flex: none;
   display: grid;
   place-items: center;
@@ -100,11 +104,13 @@ hp-chart-card {
   border-radius: var(--shape-tile-badge);
   background: color-mix(in srgb, var(--c-ev) 22%, transparent);
 }
-.tires .badge svg {
+.tires .badge svg,
+.mapcard .badge svg {
   width: 52%;
   height: 52%;
 }
-.tires .name {
+.tires .name,
+.mapcard .name {
   font-weight: 800;
   font-size: min(
     max(calc(var(--tile-name-min, 13px) * var(--tx, 1)), calc(var(--tile-name, 7.5) * 1cqmin * var(--tx, 1))),
@@ -167,7 +173,8 @@ hp-chart-card {
   color: var(--warn);
 }
 /* the card is a button laid over it, as the kit's cards are */
-.tires .tap {
+.tires .tap,
+.mapcard .tap {
   position: absolute;
   inset: 0;
   z-index: 2;
@@ -180,7 +187,8 @@ hp-chart-card {
   font: inherit;
   cursor: pointer;
 }
-.tires .tap:focus-visible {
+.tires .tap:focus-visible,
+.mapcard .tap:focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: calc(-1 * var(--focus-width));
 }
@@ -198,24 +206,45 @@ hp-chart-card {
     grid-template-columns: 1fr 1fr;
   }
 }
-:host([design='material']) .tires {
+:host([design='material']) .tires,
+:host([design='material']) .mapcard {
   background: var(--card);
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-:host([design='material']) .tires .badge {
+:host([design='material']) .tires .badge,
+:host([design='material']) .mapcard .badge {
   background: var(--control);
   color: var(--on-control);
 }
-:host([design='material']) .tires .name {
+:host([design='material']) .tires .name,
+:host([design='material']) .mapcard .name {
   font-weight: 500;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .tires {
+  .tires,
+  .mapcard {
     transition: transform var(--motion-press-ms) var(--motion-standard);
   }
-  .tires:has(.tap:active) {
+  .tires:has(.tap:active),
+  .mapcard:has(.tap:active) {
     transform: scale(var(--press-scale-tile));
   }
+}
+/* the map card: its name and where the car is in the head, the frontend's map filling the rest */
+.mapcard .where {
+  margin-left: auto;
+  min-width: 0;
+  color: var(--fg2);
+  font-weight: 600;
+  font-size: calc(12.5px * var(--tx, 1));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mapcard hp-car-map,
+.mapcard .mapheld {
+  flex: 1;
+  min-height: 0;
 }

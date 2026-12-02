@@ -342,7 +342,7 @@ for (const lang of ['en', 'fr'] as const) {
       await openTab(house, 'cams');
       await house
         .root()
-        .locator('#pane-cams hp-sensor-card')
+        .locator('#pane-cams #hdash-cams > [data-key="door:binary_sensor.front_door"]')
         .getByRole('button', {name: /^Front door/})
         .click();
       await expect(house.root().locator('hp-sensor-history .sevents li').first()).toBeVisible();
@@ -353,18 +353,27 @@ for (const lang of ['en', 'fr'] as const) {
       await openTab(house, 'cams');
       await house
         .root()
-        .locator('#pane-cams hp-lock-tiles hp-device-tile[data-entity="lock.front_door"] button.details')
+        .locator('#pane-cams #hdash-cams > [data-key="lock:lock.front_door"] hp-device-tile button.tap')
         .click();
       await scanDialog(house, 'security.lock', 'hp-lock-sheet hp-sheet .sheet');
     });
 
     test('a cover’s sheet has no serious or critical finding', async ({house}) => {
+      await openRoom(house, 'bedroom');
+      await house
+        .root()
+        .locator('#pane-room hp-cover-tiles hp-device-tile[data-entity="cover.bedroom_blind"] button.details')
+        .click();
+      await scanDialog(house, 'devices.cover', 'hp-cover-sheet hp-sheet .sheet');
+    });
+
+    test('the garage door’s sheet has no serious or critical finding', async ({house}) => {
       await openTab(house, 'cams');
       await house
         .root()
-        .locator('#pane-cams hp-cover-tiles hp-device-tile[data-entity="cover.garage_door"] button.details')
+        .locator('#pane-cams #hdash-cams > [data-key="garage:cover.garage_door"] hp-device-tile button.tap')
         .click();
-      await scanDialog(house, 'devices.cover', 'hp-cover-sheet hp-sheet .sheet');
+      await scanDialog(house, 'security.garage', 'hp-cover-sheet hp-sheet .sheet');
     });
 
     test('a fan’s sheet has no serious or critical finding', async ({house}) => {
@@ -443,13 +452,17 @@ for (const lang of ['en', 'fr'] as const) {
       await openTab(house, 'cams');
       await house
         .root()
-        .locator('#pane-cams hp-alarm-tiles hp-device-tile[data-entity="alarm_control_panel.house_alarm"] button.tap')
+        .locator(
+          '#pane-cams #hdash-cams > [data-key="alarm:alarm_control_panel.house_alarm"] hp-device-tile button.tap',
+        )
         .click();
       await scanDialog(house, 'security.alarm', 'hp-alarm-sheet hp-sheet .sheet');
       // the question with its keypad, over the sheet: arming this alarm wants the code
       await house
         .root()
-        .locator('#pane-cams hp-alarm-tiles hp-device-tile[data-entity="alarm_control_panel.house_alarm"] button.tap')
+        .locator(
+          '#pane-cams #hdash-cams > [data-key="alarm:alarm_control_panel.house_alarm"] hp-device-tile button.tap',
+        )
         .click();
       await house.root().locator('hp-alarm-sheet [data-action="home"]').click();
       await expect(house.root().locator('hp-alarm-sheet hp-dialog[data-ask="alarm"] .keypad')).toBeVisible();

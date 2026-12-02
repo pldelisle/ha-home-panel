@@ -391,9 +391,9 @@ test.describe('French', () => {
   test('43 the Security pane reads in French, with no English word and no colon', async ({house}) => {
     tabletOnly();
     await house.tab('cams');
-    await expect(house.root().locator('hp-security-pane [slot="sub"]')).toHaveText(
-      'Aucune caméra · toutes les portes fermées · mouvement en cours',
-    );
+    const chips = house.root().locator('#pane-cams hp-header-bar .chiprow .chip');
+    await expect(chips.first()).toHaveText('Tout est fermé');
+    await expect(chips.last()).toHaveText('Mouvement en cours');
   });
 
   test('56 every pane opens with its title in French, from the catalog', async ({house}) => {
