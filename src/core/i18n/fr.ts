@@ -1970,4 +1970,321 @@ export const fr: Record<MessageKey, string> = {
   'devices.battery.ok': 'Normale',
   'devices.battery.percent': '{n} %',
   'devices.battery.unavailable': 'Indisponible',
+  // House settings (spec 42, Install 7): the French of the same
+  'houseSettings.section.people': 'Personnes',
+  'houseSettings.section.house': 'La maison',
+  'houseSettings.section.rooms': 'Pièces',
+  'houseSettings.section.entities': 'Capteurs et appareils',
+  'houseSettings.section.scenes': 'Scènes et modes',
+  'houseSettings.section.lights': 'Lumières',
+  'houseSettings.section.devices': 'Appareils',
+  'houseSettings.section.stack': 'La pile intelligente',
+  'houseSettings.section.names': 'Noms',
+  'houseSettings.section.ask': 'Interroger',
+  'houseSettings.section.climate_station': 'Station climatologique',
+  'houseSettings.section.pins': 'Capteurs épinglés',
+  'houseSettings.group.weather': 'Météo',
+  'houseSettings.group.sun': 'Soleil',
+  'houseSettings.group.energy': 'Énergie',
+  'houseSettings.group.waterHeater': 'Chauffe-eau',
+  'houseSettings.group.charger': 'Borne de recharge',
+  'houseSettings.group.hilo': 'Hilo',
+  'houseSettings.group.hydroQuebec': 'Hydro-Québec',
+  'houseSettings.group.heatPump': 'Thermopompe',
+  'houseSettings.group.house': 'La maison',
+  'houseSettings.group.monitoring': 'Surveillance',
+  'houseSettings.wallpaper.option.house': 'Maison',
+  'houseSettings.wallpaper.option.none': 'Aucun',
+  'houseSettings.people.label': 'Personnes',
+  'houseSettings.people.help':
+    'Les prénoms affichés dans « Qui est là ». Sans valeur, toutes les entités personne sont affichées.',
+  'houseSettings.people.item.label': 'Prénom',
+  'houseSettings.people.item.help': "Le prénom d'une personne.",
+  'houseSettings.house_image.day.label': 'Image de la maison, jour',
+  'houseSettings.house_image.day.help':
+    "L'image de la maison sur la carte météo, une adresse ou un fichier sous /local. Sans valeur, il n'y a pas d'image.",
+  'houseSettings.house_image.night.label': 'Image de la maison, nuit',
+  'houseSettings.house_image.night.help': "L'image de la maison la nuit. Sans valeur, l'image du jour est utilisée.",
+  'houseSettings.wallpaper.label': "Fond d'écran",
+  'houseSettings.wallpaper.help':
+    "Maison place l'image de la maison derrière chaque surface; Aucun la garde seulement sur la carte météo. Par défaut : Maison.",
+  'houseSettings.car.name.label': "Nom de l'auto",
+  'houseSettings.car.name.help': "Le nom de l'auto. Sans valeur, le nom du véhicule dans FordPass est utilisé.",
+  'houseSettings.car.color.label': "Couleur de l'auto",
+  'houseSettings.car.color.help':
+    "La couleur de la carrosserie du dessin affiché quand FordPass n'a pas de photo. Sans valeur, le dessin est bleu.",
+  'houseSettings.car.battery_kwh.label': 'Taille de la batterie',
+  'houseSettings.car.battery_kwh.help':
+    "La capacité utilisable de la batterie, pour le temps avant la charge complète quand FordPass n'en donne pas. Sans valeur, aucun temps n'est estimé.",
+  'houseSettings.rooms.label': 'Pièces',
+  'houseSettings.rooms.help':
+    "Les pièces de l'onglet Climat, dans cet ordre. Sans valeur, chaque thermostat sauf la thermopompe est une pièce.",
+  'houseSettings.rooms.item.climate.label': 'Thermostat',
+  'houseSettings.rooms.item.climate.help': 'Le thermostat de la pièce; chaque pièce en a besoin.',
+  'houseSettings.rooms.item.name.label': 'Nom',
+  'houseSettings.rooms.item.name.help': 'Le nom de la pièce. Sans valeur, le nom du thermostat est utilisé.',
+  'houseSettings.rooms.item.icon.label': 'Icône',
+  'houseSettings.rooms.item.icon.help':
+    "L'icône de la pièce. Sans valeur, une icône est choisie d'après le nom de la pièce.",
+  'houseSettings.rooms.item.key.label': 'Clé',
+  'houseSettings.rooms.item.key.help': 'Un mot court qui désigne la pièce. Sans valeur, il vient du nom du thermostat.',
+  'houseSettings.rooms.item.image.label': 'Image',
+  'houseSettings.rooms.item.image.help':
+    "Une image pour la carte de la pièce, d'environ 600 pixels de large. Sans valeur, l'image de la zone de la pièce dans Home Assistant est utilisée.",
+  'houseSettings.rooms.item.temperature.label': 'Capteur de température',
+  'houseSettings.rooms.item.temperature.help':
+    'Le capteur qui garde la température de la pièce. Sans valeur, le nom du thermostat suivi de _temperature.',
+  'houseSettings.rooms.item.target.label': 'Capteur de consigne',
+  'houseSettings.rooms.item.target.help':
+    'Le capteur qui garde la consigne de la pièce. Sans valeur, le nom du thermostat suivi de _target_temperature.',
+  'houseSettings.rooms.item.power.label': 'Capteur de puissance de chauffage',
+  'houseSettings.rooms.item.power.help':
+    'Le capteur qui garde la puissance de chauffage de la pièce. Sans valeur, le nom du thermostat suivi de _power.',
+  'houseSettings.scenes.label': 'Scènes',
+  'houseSettings.scenes.help': 'Les tuiles de scènes dans cet ordre; les autres suivent en ordre alphabétique.',
+  'houseSettings.modes.label': 'Modes',
+  'houseSettings.modes.help':
+    "Des booléens d'entrée affichés comme tuiles de routine, allumées ou éteintes, à côté des scènes. Sans valeur, il n'y en a aucune.",
+  'houseSettings.adaptive_lighting_areas.label': 'Adaptive Lighting',
+  'houseSettings.adaptive_lighting_areas.help':
+    "Pour une zone dont le panneau ne peut pas associer les lumières par le nom, l'interrupteur Adaptive Lighting qui lui correspond. Sans valeur, chaque zone est associée par son nom.",
+  'houseSettings.split_light_areas.label': 'Zones séparées',
+  'houseSettings.split_light_areas.help':
+    "Les zones dont chaque groupe de lumières, et chaque lumière hors groupe, a sa propre carte au lieu d'une seule pour la zone. Sans valeur, chaque zone a une seule carte.",
+  'houseSettings.split_light_areas.item.label': 'Zone',
+  'houseSettings.split_light_areas.item.help': "L'identifiant d'une zone de Home Assistant.",
+  'houseSettings.light_links.label': 'Lumières liées',
+  'houseSettings.light_links.help':
+    'Des paires de cartes de lumières qui bougent ensemble : un interrupteur ou une glissière agit sur les deux. Sans valeur, chaque carte bouge seule.',
+  'houseSettings.light_links.item.lights.label': 'Cartes',
+  'houseSettings.light_links.item.lights.help':
+    'Les deux cartes de la paire, chacune un identifiant de zone ou une entité de lumière; un lien a besoin des deux.',
+  'houseSettings.light_links.item.lights.item.label': 'Carte',
+  'houseSettings.light_links.item.lights.item.help': 'Un identifiant de zone ou une entité de lumière.',
+  'houseSettings.light_links.item.switch.label': 'Interrupteur de liaison',
+  'houseSettings.light_links.item.switch.help':
+    "Un booléen d'entrée qui lie et délie la paire depuis le panneau. Sans valeur, la paire reste liée.",
+  'houseSettings.devices.hide.label': 'Masquer',
+  'houseSettings.devices.hide.help':
+    "Des identifiants d'entités ou des motifs, comme fan.*, retirés de chaque pièce, d'Accueil, de Sécurité et de l'onglet Appareils. Sans valeur, rien n'est masqué.",
+  'houseSettings.devices.hide.item.label': 'Entité ou motif',
+  'houseSettings.devices.hide.item.help': "Un identifiant d'entité, ou un motif avec * qui en désigne plusieurs.",
+  'houseSettings.devices.show.label': 'Afficher',
+  'houseSettings.devices.show.help':
+    "Des entités que la règle par défaut laisse de côté, comme une entrée sans zone; elles l'emportent sur Masquer. Sans valeur, aucune n'est ajoutée.",
+  'houseSettings.devices.battery_low.label': 'Pile faible',
+  'houseSettings.devices.battery_low.help':
+    'Une pile à ce pourcentage ou en dessous est faible. La valeur par défaut est 20.',
+  'houseSettings.names.label': 'Noms',
+  'houseSettings.names.help':
+    "Un nom par langue pour un nom de Home Assistant, un identifiant d'entité, de zone ou d'appareil; il l'emporte sur les mots de pièces intégrés. Sans valeur, les noms de Home Assistant sont utilisés.",
+  'houseSettings.climate_station.label': 'Station climatologique',
+  'houseSettings.climate_station.help':
+    "La station climatologique d'Environnement Canada dont le passé remplit les graphiques de la météo avant la première donnée de l'enregistreur : son identifiant climatologique, ou aucune pour s'en passer. Sans valeur, la station horaire active la plus proche, à moins de 40 km, est utilisée.",
+  'houseSettings.pins.label': 'Capteurs épinglés',
+  'houseSettings.pins.help':
+    "Des capteurs épinglés comme tuiles de chiffres sur Accueil ou dans une pièce. Sans valeur, aucun n'est épinglé.",
+  'houseSettings.pins.item.entity.label': 'Capteur',
+  'houseSettings.pins.item.entity.help': 'Le capteur à épingler; chaque épingle en a besoin.',
+  'houseSettings.pins.item.room.label': 'Pièce',
+  'houseSettings.pins.item.room.help':
+    "L'identifiant de la zone de la pièce où la tuile s'affiche. Sans valeur, elle s'affiche sur Accueil.",
+  'houseSettings.pins.item.name.label': 'Nom',
+  'houseSettings.pins.item.name.help': 'Le nom de la tuile. Sans valeur, le nom du capteur est utilisé.',
+  'houseSettings.pins.item.icon.label': 'Icône',
+  'houseSettings.pins.item.icon.help':
+    'Une des icônes du panneau, comme therm, hum, drop ou bolt. Sans valeur, la classe du capteur en choisit une.',
+  'houseSettings.ask.entity.label': 'Entité AI Task',
+  'houseSettings.ask.entity.help':
+    "L'entité AI Task qui planifie les questions de la feuille Interroger. Sans ce bloc, il n'y a pas de bouton.",
+  'houseSettings.ask.exclude.label': 'Exclues',
+  'houseSettings.ask.exclude.help': "Des entités gardées hors de ce qu'on dit au modèle. Sans valeur, aucune.",
+  'houseSettings.ask.cheat_sheet.label': 'Aide-mémoire',
+  'houseSettings.ask.cheat_sheet.help':
+    "L'adresse de votre propre page de questions à poser, ouverte par une icône dans l'en-tête de la feuille. Elle commence par https://. Sans valeur, il n'y a pas d'icône.",
+  'houseSettings.idle_stack.enabled.label': 'Pile intelligente',
+  'houseSettings.idle_stack.enabled.help': "Désactivez-la pour garder l'horloge seule. Par défaut, elle est activée.",
+  'houseSettings.idle_stack.sunrise_lights_off.label': 'Lumières éteintes au lever du soleil',
+  'houseSettings.idle_stack.sunrise_lights_off.help':
+    'Activez-le si cette maison éteint toutes les lumières au lever du soleil, pour que la carte du lever le dise. Par défaut, il est désactivé.',
+  'houseSettings.idle_stack.reminders.label': 'Rappels',
+  'houseSettings.idle_stack.reminders.help':
+    "Une carte à côté de l'horloge, un certain nombre de minutes avant chaque heure. Sans valeur, il n'y en a aucun.",
+  'houseSettings.idle_stack.reminders.item.at.label': 'Heure',
+  'houseSettings.idle_stack.reminders.item.at.help': "L'heure du rappel, comme 20:00; chaque rappel en a besoin.",
+  'houseSettings.idle_stack.reminders.item.title.label': 'Titre',
+  'houseSettings.idle_stack.reminders.item.title.help': 'Le titre de la carte. Par défaut : Reminder.',
+  'houseSettings.idle_stack.reminders.item.text.label': 'Texte',
+  'houseSettings.idle_stack.reminders.item.text.help': "Une ligne sous le titre. Sans valeur, il n'y en a pas.",
+  'houseSettings.idle_stack.reminders.item.lead.label': 'Minutes avant',
+  'houseSettings.idle_stack.reminders.item.lead.help':
+    "Combien de temps avant l'heure la carte s'affiche. La valeur par défaut est 30.",
+  'houseSettings.entities.weather.label': 'Météo',
+  'houseSettings.entities.weather.help': "L'entité météo. Sans valeur, la première entité météo est utilisée.",
+  'houseSettings.entities.condition.label': 'Conditions',
+  'houseSettings.entities.condition.help':
+    "Les conditions actuelles. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.outdoor_temperature.label': 'Température extérieure',
+  'houseSettings.entities.outdoor_temperature.help':
+    "La température dehors. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.high.label': 'Maximum',
+  'houseSettings.entities.high.help':
+    "Le maximum du jour. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.low.label': 'Minimum',
+  'houseSettings.entities.low.help':
+    "Le minimum de la nuit. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.normal_high.label': 'Maximum normal',
+  'houseSettings.entities.normal_high.help':
+    "Le maximum normal pour la date. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.normal_low.label': 'Minimum normal',
+  'houseSettings.entities.normal_low.help':
+    "Le minimum normal pour la date. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.wind.label': 'Vitesse du vent',
+  'houseSettings.entities.wind.help':
+    "La vitesse du vent. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.wind_direction.label': 'Direction du vent',
+  'houseSettings.entities.wind_direction.help':
+    "La direction du vent sur la boussole. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.humidity.label': 'Humidité',
+  'houseSettings.entities.humidity.help':
+    "L'humidité dehors. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.uv.label': 'Indice UV',
+  'houseSettings.entities.uv.help': "L'indice UV. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.aqhi.label': "Qualité de l'air",
+  'houseSettings.entities.aqhi.help':
+    "La cote air santé. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.warnings.label': 'Avertissements',
+  'houseSettings.entities.warnings.help':
+    "Le capteur qui garde les avertissements météo. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.dew.label': 'Point de rosée',
+  'houseSettings.entities.dew.help':
+    "Le point de rosée. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.pres.label': 'Pression',
+  'houseSettings.entities.pres.help':
+    "La pression barométrique. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.tend.label': 'Tendance de la pression',
+  'houseSettings.entities.tend.help':
+    "Si la pression monte, baisse ou reste stable. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.gust.label': 'Rafales',
+  'houseSettings.entities.gust.help':
+    "La rafale la plus forte. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.chill.label': 'Refroidissement éolien',
+  'houseSettings.entities.chill.help':
+    "Le refroidissement éolien. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.humidex.label': 'Humidex',
+  'houseSettings.entities.humidex.help':
+    "L'humidex. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.vis.label': 'Visibilité',
+  'houseSettings.entities.vis.help':
+    "La distance de visibilité. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.pop.label': 'Probabilité de précipitations',
+  'houseSettings.entities.pop.help':
+    "La probabilité de précipitations. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.summary.label': 'Résumé',
+  'houseSettings.entities.summary.help':
+    "La phrase de résumé des prévisions. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.obs.label': "Heure d'observation",
+  'houseSettings.entities.obs.help':
+    "Le moment de la dernière observation météo. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.bearing.label': 'Cap du vent',
+  'houseSettings.entities.bearing.help':
+    "La direction du vent en degrés. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.watches.label': 'Veilles',
+  'houseSettings.entities.watches.help':
+    "Le capteur qui garde les veilles météo. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.advisories.label': 'Avis',
+  'houseSettings.entities.advisories.help':
+    "Le capteur qui garde les avis météo. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.statements.label': 'Bulletins',
+  'houseSettings.entities.statements.help':
+    "Le capteur qui garde les bulletins météo. Sans valeur, le capteur est trouvé d'après le nom de l'entité météo.",
+  'houseSettings.entities.sun.label': 'Soleil',
+  'houseSettings.entities.sun.help': "L'entité du soleil. La valeur par défaut est sun.sun.",
+  'houseSettings.entities.sun_setting.label': 'Prochain coucher',
+  'houseSettings.entities.sun_setting.help':
+    'Le capteur du prochain coucher du soleil. La valeur par défaut est sensor.sun_next_setting.',
+  'houseSettings.entities.sun_rising.label': 'Prochain lever',
+  'houseSettings.entities.sun_rising.help':
+    'Le capteur du prochain lever du soleil. La valeur par défaut est sensor.sun_next_rising.',
+  'houseSettings.entities.sun_dawn.label': 'Prochaine aube',
+  'houseSettings.entities.sun_dawn.help':
+    'Le capteur de la prochaine aube. La valeur par défaut est sensor.sun_next_dawn.',
+  'houseSettings.entities.grid_power.label': 'Puissance du réseau',
+  'houseSettings.entities.grid_power.help':
+    'Le compteur de puissance de toute la maison. Sans valeur, ce qui en a besoin reste masqué.',
+  'houseSettings.entities.grid_power_live.label': 'Puissance du réseau en direct',
+  'houseSettings.entities.grid_power_live.help':
+    "Le réseau pour le flux en direct, quand le compteur donne des échantillons d'une minute et les thermostats une moyenne. Sans valeur, la puissance du réseau est utilisée.",
+  'houseSettings.entities.energy_total.label': 'Énergie totale',
+  'houseSettings.entities.energy_total.help':
+    "Le total d'énergie de toute la maison. La valeur par défaut est sensor.hilo_energy_total.",
+  'houseSettings.entities.water_heater_power.label': 'Puissance du chauffe-eau',
+  'houseSettings.entities.water_heater_power.help':
+    'La puissance du chauffe-eau. Sans valeur, ce qui en a besoin reste masqué.',
+  'houseSettings.entities.water_heater_temperature.label': 'Température du chauffe-eau',
+  'houseSettings.entities.water_heater_temperature.help':
+    'La température du chauffe-eau. Sans valeur, ce qui en a besoin reste masqué.',
+  'houseSettings.entities.water_heater_energy.label': 'Énergie du chauffe-eau',
+  'houseSettings.entities.water_heater_energy.help':
+    "L'énergie du chauffe-eau. Sans valeur, ce qui en a besoin reste masqué.",
+  'houseSettings.entities.ev_charger_power.label': 'Puissance de la borne',
+  'houseSettings.entities.ev_charger_power.help':
+    'La puissance de la borne de recharge. Sans valeur, ce qui en a besoin reste masqué.',
+  'houseSettings.entities.ev_charger_status.label': 'État de la borne',
+  'houseSettings.entities.ev_charger_status.help':
+    "L'état de la borne de recharge. Sans valeur, ce qui en a besoin reste masqué.",
+  'houseSettings.entities.ev_charger_current.label': 'Courant de la borne',
+  'houseSettings.entities.ev_charger_current.help':
+    'Le nombre qui règle le courant maximal de la borne de recharge. Sans valeur, ce qui en a besoin reste masqué.',
+  'houseSettings.entities.ev_charger_pause.label': 'Pause de la borne',
+  'houseSettings.entities.ev_charger_pause.help':
+    "L'interrupteur qui met la borne de recharge en pause et la reprend. Sans valeur, ce qui en a besoin reste masqué.",
+  'houseSettings.entities.ev_charger_lock.label': 'Verrou de la borne',
+  'houseSettings.entities.ev_charger_lock.help':
+    'Le verrou de la borne de recharge. Sans valeur, ce qui en a besoin reste masqué.',
+  'houseSettings.entities.ev_charger_price.label': 'Prix à la borne',
+  'houseSettings.entities.ev_charger_price.help':
+    "Le prix de l'énergie à la borne de recharge. Sans valeur, ce qui en a besoin reste masqué.",
+  'houseSettings.entities.hilo_rate.label': 'Tarif',
+  'houseSettings.entities.hilo_rate.help':
+    'Le tarif actuel. La valeur par défaut est sensor.hilo_gateway_hilo_rate_current.',
+  'houseSettings.entities.hilo_rate_low.label': 'Tarif bas',
+  'houseSettings.entities.hilo_rate_low.help':
+    'Le tarif bas. La valeur par défaut est sensor.hilo_gateway_hilo_rate_low.',
+  'houseSettings.entities.hilo_rate_medium.label': 'Tarif moyen',
+  'houseSettings.entities.hilo_rate_medium.help':
+    'Le tarif moyen. La valeur par défaut est sensor.hilo_gateway_hilo_rate_medium.',
+  'houseSettings.entities.hilo_rate_reward.label': 'Tarif de récompense',
+  'houseSettings.entities.hilo_rate_reward.help':
+    'Le tarif de récompense. La valeur par défaut est sensor.hilo_gateway_hilo_rate_reward_rate.',
+  'houseSettings.entities.hilo_challenge.label': 'Défi',
+  'houseSettings.entities.hilo_challenge.help':
+    'Le défi en cours. La valeur par défaut est sensor.hilo_gateway_defi_hilo.',
+  'houseSettings.entities.hilo_rewards.label': 'Récompenses',
+  'houseSettings.entities.hilo_rewards.help':
+    'Les récompenses gagnées. La valeur par défaut est sensor.hilo_gateway_recompenses_hilo.',
+  'houseSettings.entities.hilo_gateway.label': 'Passerelle',
+  'houseSettings.entities.hilo_gateway.help':
+    'Le capteur de la passerelle. Sans valeur, sensor.hilo_gateway, ou sa copie _2, est trouvé.',
+  'houseSettings.entities.hydro_quebec_balance.label': 'Solde',
+  'houseSettings.entities.hydro_quebec_balance.help':
+    'Le solde du compte. Sans valeur, ce qui en a besoin reste masqué.',
+  'houseSettings.entities.hydro_quebec_peak.label': 'Pointe critique',
+  'houseSettings.entities.hydro_quebec_peak.help':
+    'Actif pendant une pointe critique. Sans valeur, ce qui en a besoin reste masqué.',
+  'houseSettings.entities.hydro_quebec_upcoming_peak.label': 'Pointe critique à venir',
+  'houseSettings.entities.hydro_quebec_upcoming_peak.help':
+    'Actif quand une pointe critique approche. Sans valeur, ce qui en a besoin reste masqué.',
+  'houseSettings.entities.heat_pump.label': 'Thermopompe',
+  'houseSettings.entities.heat_pump.help':
+    'Une thermopompe ou un climatiseur affiché à côté des pièces. Sans valeur, ce qui en a besoin reste masqué.',
+  'houseSettings.entities.away_mode.label': 'Mode absent',
+  'houseSettings.entities.away_mode.help':
+    "Un booléen d'entrée allumé pendant que la maison est en mode absent; l'horloge affiche alors une carte. Sans valeur, ce qui en a besoin reste masqué.",
+  'houseSettings.entities.infra_alerts.label': "Alertes d'infrastructure",
+  'houseSettings.entities.infra_alerts.help':
+    "Le capteur des alertes que Prometheus déclenche, affiché dans les vérifications d'état. La valeur par défaut est sensor.infra_alerts.",
+  'houseSettings.entities.security_digest.label': 'Résumé de sécurité',
+  'houseSettings.entities.security_digest.help':
+    "Le capteur du résumé de sécurité de la nuit, dont l'état est ok, watch ou act. La valeur par défaut est sensor.security_digest.",
 };
