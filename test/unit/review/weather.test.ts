@@ -337,14 +337,15 @@ describe('the month', () => {
   });
 
   test('Open-Meteo fills only what ECCC lacks: the normal beside ECCC’s days, or the days beside ECCC’s normal', async () => {
-    const normalOnly = sources({ecccNormals: () => Promise.resolve(null)});
-    const a = await loadReviewWeather(normalOnly, 10, OCT);
+    const omDays = vi.fn(() => Promise.resolve(days(7)));
+    const omNormals = vi.fn(() => Promise.resolve(Array.from({length: 12}, () => NORMAL)));
+    const om = {days: omDays, normals: omNormals};
+    const a = await loadReviewWeather(sources({ecccNormals: () => Promise.resolve(null), openMeteo: om}), 10, OCT);
     expect(a).toMatchObject({source: 'eccc', mean: 8, normal: {source: 'open-meteo'}});
-    expect(normalOnly.openMeteo?.days).not.toHaveBeenCalled();
-    const daysOnly = sources({ecccDays: () => Promise.resolve(null)});
-    const b = await loadReviewWeather(daysOnly, 10, OCT);
+    expect(omDays).not.toHaveBeenCalled();
+    const b = await loadReviewWeather(sources({ecccDays: () => Promise.resolve(null), openMeteo: om}), 10, OCT);
     expect(b).toMatchObject({source: 'open-meteo', mean: 7, normal: {source: 'eccc'}});
-    expect(daysOnly.openMeteo?.normals).not.toHaveBeenCalled();
+    expect(omNormals).toHaveBeenCalledTimes(1);
     // Open-Meteo has too few days and no normals: the outdoor sensor's days, and no normal
     const thin = sources({
       ecccDays: () => Promise.resolve(null),
