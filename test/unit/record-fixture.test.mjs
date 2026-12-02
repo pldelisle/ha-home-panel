@@ -929,6 +929,12 @@ describe('the personal-data scan over a fixture folder', () => {
     expect(bannedHits([['a', 'github.com/pldelisle/ha-home-panel']])).toEqual([]);
     expect(bannedHits([['a', `${BANNED_TOWN} near pldelisle/ha-home-panel`]])).toHaveLength(1);
   });
+
+  test("the integration manifest's code owner is not a hit, the same handle elsewhere is", () => {
+    expect(bannedHits([['manifest.json', '{"codeowners": ["@pldelisle"]}']])).toEqual([]);
+    // two pieces, so that this file holds the handle only in the exempt form above
+    expect(bannedHits([['a', 'written by @pldel' + 'isle']])).toHaveLength(1);
+  });
 });
 
 describe('the recorded statistics spans', () => {

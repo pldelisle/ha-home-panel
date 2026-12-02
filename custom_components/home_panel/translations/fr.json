@@ -1,0 +1,34 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Home panel",
+        "description": "Ajoute Home panel à la barre latérale. Son titre et son icône se changent ensuite dans les options de cette intégration."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Home panel est déjà ajouté. On ne peut l'ajouter qu'une fois."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Barre latérale",
+        "data": {
+          "sidebar_title": "Titre",
+          "sidebar_icon": "Icône"
+        },
+        "data_description": {
+          "sidebar_title": "Le nom du panneau dans la barre latérale.",
+          "sidebar_icon": "L'icône à côté, par exemple mdi:home-analytics."
+        }
+      }
+    }
+  },
+  "issues": {
+    "installed_twice": {
+      "title": "Home panel est installé deux fois",
+      "description": "Home panel est installé deux fois. Supprimez le bloc `panel_custom:` de home-panel dans configuration.yaml et redémarrez Home Assistant."
+    }
+  }
+}

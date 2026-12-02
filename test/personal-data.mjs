@@ -87,8 +87,11 @@ export const scannedTexts = root => scannedFiles(root).map(f => [f, readFileSync
 export function bannedHits(texts, patterns = BANNED_PATTERNS) {
   const hits = [];
   for (const [name, raw] of texts) {
-    // the repository's own address holds the owner's handle; it is public by nature
-    const text = raw.replaceAll('pldelisle/ha-home-panel', '<repo>');
+    // the repository's own address holds the owner's handle, and so does the integration manifest's code owner, which
+    // Home Assistant requires as a GitHub handle; both are public by nature
+    const text = raw
+      .replaceAll('pldelisle/ha-home-panel', '<repo>')
+      .replaceAll('"codeowners": ["@pldelisle"]', '"codeowners": ["<owner>"]');
     for (const re of patterns) {
       const m = text.match(re);
       if (m) hits.push(`${name}: found ${re}: …${text.slice(Math.max(0, m.index - 40), m.index + 40)}…`);
