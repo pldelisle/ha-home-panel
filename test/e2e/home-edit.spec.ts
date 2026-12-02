@@ -485,7 +485,7 @@ test.describe('sizes and the menu', () => {
     await expect.poll(() => sizeOf(house, 'card:weather')).toBe(start);
   });
 
-  test('the controls stand over their item: the handle at its bottom right, the menu button at its top right', async ({
+  test('the controls stand over their item: the handle at its bottom right, the menu button straddling its top right corner', async ({
     house,
   }) => {
     await house.tab('home');
@@ -497,7 +497,8 @@ test.describe('sizes and the menu', () => {
       return {
         handle:
           Math.abs(h.x + h.width - (item.x + item.width)) < 4 && Math.abs(h.y + h.height - (item.y + item.height)) < 4,
-        menu: Math.abs(m.x + m.width - (item.x + item.width)) < 4 && Math.abs(m.y - item.y) < 4,
+        // the menu button's 44px target straddles the corner: 12px past the item's right edge and its top
+        menu: Math.abs(m.x + m.width - (item.x + item.width + 12)) < 4 && Math.abs(m.y - (item.y - 12)) < 4,
         target: h.width >= 44 && m.width >= 44,
       };
     };

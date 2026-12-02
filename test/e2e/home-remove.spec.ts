@@ -68,9 +68,10 @@ test.describe('the remove badge', () => {
     const box = (await target.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
-    // the target is at the item's top left corner, the menu button's at its top right
-    expect(Math.abs(box.x - item.x)).toBeLessThanOrEqual(3);
-    expect(Math.abs(box.y - item.y)).toBeLessThanOrEqual(3);
+    // the target straddles the item's top left corner, 12px past it (its 32px disc 6px out), the menu button's the top right: the discs do not cover the first letters of a title. The disc stays on the screen
+    expect(Math.abs(box.x - (item.x - 12))).toBeLessThanOrEqual(3);
+    expect(Math.abs(box.y - (item.y - 12))).toBeLessThanOrEqual(3);
+    expect(box.x + 6, 'the disc is on the screen').toBeGreaterThanOrEqual(0);
     await house.root().getByRole('button', {name: 'Done'}).click();
     await expect(house.root().locator('hp-item-controls')).toHaveCount(0);
   });
