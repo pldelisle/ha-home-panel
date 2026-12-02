@@ -192,17 +192,17 @@ for (const lang of ['en', 'fr'] as const) {
     });
 
     test('the Energy detail sheet has no serious or critical finding', async ({house}) => {
-      phoneOnly(); // on a tablet the detail is the Energy tab, which every shown tab covers
-      await house.tab('home'); // the sheet is Home's Energy tile's: the tab draws the detail inline
-      await house.root().locator('#hhome [data-opens="energy.detail"]').click();
-      // the sheet opens on Now, the live flow alone: Today is the range that draws the charts the scan should cover
-      await house
-        .root()
-        .locator('hp-energy-pane hp-sheet:has(hp-energy-detail) hp-range-tabs')
-        .getByRole('tab', {name: /^(Today|Jour)$/})
-        .click();
+      await openTab(house, 'energy');
+      await house.root().locator('hp-energy-item[data-key="energy:today"] hp-chart-card button.tap').click();
       await expect(house.root().locator('hp-energy-detail .inner > hp-chart .apexcharts-canvas')).toBeVisible();
       await scanDialog(house, 'energy.detail', 'hp-energy-pane hp-sheet:has(hp-energy-detail) .sheet');
+    });
+
+    test('a load history sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'energy');
+      await house.root().locator('hp-energy-item[data-key="energy:load:ev"] hp-device-tile button.tap').click();
+      await expect(house.root().locator('hp-energy-load hp-chart .apexcharts-canvas')).toBeVisible();
+      await scanDialog(house, 'energy.load', 'hp-energy-pane hp-sheet:has(hp-energy-load) .sheet');
     });
 
     test('the Car detail sheet has no serious or critical finding', async ({house}) => {
@@ -288,20 +288,18 @@ for (const lang of ['en', 'fr'] as const) {
     });
 
     test('the Water heater sheet has no serious or critical finding', async ({house}) => {
-      phoneOnly(); // the tiles that open the Energy cards are the phone's
-      await house.tab('home');
-      await house.root().locator('#hhome [data-opens="energy.water"]').click();
+      await openTab(house, 'energy');
+      await house.root().locator('hp-energy-item[data-key="energy:load:wh"] hp-device-tile button.tap').click();
       await expect(house.root().locator('hp-water-card')).toBeVisible();
       await scanDialog(house, 'energy.water', 'hp-energy-pane hp-sheet[data-key="water"] .sheet');
     });
 
     test('the Hilo sheet has no serious or critical finding', async ({house}) => {
-      phoneOnly(); // the tiles that open the Energy cards are the phone's
       // the test house has no Hilo: its rate sensor appears the way Home Assistant adds any entity
       await house.setState('sensor.hilo_gateway_hilo_rate_low', {state: '0.0732'});
       await house.setState('sensor.hilo_gateway_hilo_rate_current', {state: '0.0732'});
       await openTab(house, 'energy');
-      await house.root().locator('hp-energy-pane hp-stat-tile[key="hilo"] button').click();
+      await house.root().locator('hp-energy-item[data-key="energy:grid"] hp-device-tile button.tap').click();
       await expect(house.root().locator('hp-hilo-card')).toBeVisible();
       await scanDialog(house, 'energy.hilo', 'hp-energy-pane hp-sheet[data-key="hilo"] .sheet');
     });

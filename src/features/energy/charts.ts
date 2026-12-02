@@ -228,3 +228,16 @@ export function donutOptions(parts: readonly DonutPart[], {fmt, t, tokens}: Omit
     tooltip: {y: {formatter: (value: number) => `${fmt.fixed(value, 1)} ${KWH}`}},
   };
 }
+
+/** The options of one load's chart: the main chart's bars for the range, with only that use's series (the one colour, no stack to read). `names` are the four uses' words, in the order of `GROUPS`. */
+export function loadChartOptions(
+  main: MainRows,
+  use: (typeof GROUPS)[number],
+  names: readonly string[],
+  deps: ChartDeps,
+): ChartOptions {
+  const options = mainChartOptions(main, names, deps);
+  const index = GROUPS.indexOf(use);
+  const {series, colors} = options as {series: unknown[]; colors: string[]};
+  return {...options, series: [series[index]], colors: [colors[index]]};
+}

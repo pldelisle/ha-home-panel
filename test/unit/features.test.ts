@@ -235,15 +235,20 @@ describe('the Energy descriptor', () => {
     return {store, sheetOpen: (id: string) => id === open, sheetDetail: () => undefined, attention: 0};
   };
 
-  test("is the registry's own and always shown, and binds its pane to the sheet host's answers: the detail's `open`, then the water heater's and Hilo's", () => {
+  test("is the registry's own and always shown, has no detail sheet, and binds its pane to the sheet host's answers: the history's `open`, then the water heater's, Hilo's and a load's", () => {
     expect(FEATURES.find(f => f.key === 'energy')).toBe(energyFeature);
     expect(energyFeature.available).toBeUndefined();
-    expect(energyFeature.detailSheet).toBe('energy.detail');
-    expect(energyFeature.overSheets).toEqual(['energy.water', 'energy.hilo']);
-    expect(energyFeature.pane(env()).values).toEqual([false, false, false]);
-    expect(energyFeature.pane(env('energy.detail')).values).toEqual([true, false, false]);
-    expect(energyFeature.pane(env('energy.water')).values).toEqual([false, true, false]);
-    expect(energyFeature.pane(env('energy.hilo')).values).toEqual([false, false, true]);
+    expect(energyFeature.detailSheet).toBeUndefined();
+    expect(energyFeature.overSheets).toEqual(['energy.detail', 'energy.water', 'energy.hilo', 'energy.load']);
+    const flags = (open: string | null) => {
+      const values = energyFeature.pane(env(open)).values;
+      return [values[0], values[2], values[3], values[4]];
+    };
+    expect(flags(null)).toEqual([false, false, false, false]);
+    expect(flags('energy.detail')).toEqual([true, false, false, false]);
+    expect(flags('energy.water')).toEqual([false, true, false, false]);
+    expect(flags('energy.hilo')).toEqual([false, false, true, false]);
+    expect(flags('energy.load')).toEqual([false, false, false, true]);
   });
 
   // the More sheet's baselines read the legacy word ("3.24 kW now"), not the pane's sub-line; watts under a kilowatt

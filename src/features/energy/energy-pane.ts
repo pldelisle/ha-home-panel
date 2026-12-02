@@ -1,79 +1,97 @@
-// <hp-energy-pane>: the Energy tab: on a phone the header with the summary, the range and the detail inline, then two tiles that open the water heater's and
-// Hilo's cards in sheets (the detail's own sheet is Home's tile's); on a tablet the detail inline (the header and the tiles are not shown there) and the two cards after it. It keeps the one range, which every card of the detail follows.
-// Pattern: humble object (Meszaros, xUnit Test Patterns) over a view model: `energyModel` runs in `willUpdate` and the template places what it returns;
-// a store controller on `energyIds` (ADR 0012), paused while no part of the pane is on screen, and `EnergyHistory`, which loads the history when the pane is shown (ADR 0028).
-// Must not: read an entity itself (`readEnergy` does), hold a string the household reads, call the API (the history controller asks the cache), or open a sheet (it asks).
+// <hp-energy-pane>: the sheets of the Energy dashboard (spec 44), the only thing of the old pane that stays: the history's detail (the main chart, the Sankey and the donut, with the range tabs in the sheet's header), the water heater's card, Hilo's card and a load's own history.
+// The page itself is the shell's: a header bar and the page grid of `<hp-energy-item>`s; a tile or a card asks for a sheet, which this element, drawn after the grid by the descriptor's `dashboard.sheets`, answers (ADR 0021). It keeps the selection the load's sheet
+// was asked for; the range is the page's one (`SharedRange`), which the chart card's chips choose and the sheets' own tabs choose too.
+// Pattern: humble object (Meszaros, xUnit Test Patterns) over a view model: `energyModel` runs in `willUpdate` and the template places what it returns; a store controller on `energyIds` (ADR 0012), paused while no sheet is open, and `EnergyHistory`, which loads
+// the history while a sheet is on screen (ADR 0028). A sheet exists only while open, so a closed sheet holds no chart. The sheets open over any tab: Home's Energy and Water heater tiles ask for the detail and the water heater's card.
+// Must not: draw the page or a tile (the shell and `<hp-energy-item>` do), read an entity itself (`readEnergy` does), hold a string the household reads, call the API (the history controller asks the cache), or open a sheet (it asks).
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
 import './energy-detail.ts'; // defines <hp-energy-detail>
-import {isEnergyRange, type EnergyRange} from './charts.ts';
+import {isEnergyRange} from './charts.ts';
 import {detailIcon} from './energy-detail.ts';
+import './energy-load.ts'; // defines <hp-energy-load>
 import './hilo-card.ts'; // defines <hp-hilo-card>
 import './water-card.ts'; // defines <hp-water-card>
+import {loadOf, type LoadId} from './dashboard.ts';
 import paneOwn from './energy-pane.element.css?inline';
 import {energyIds} from './ids.ts';
 import {readEnergy} from './inputs.ts';
 import {EnergyHistory, type EnergyHistoryHost} from './loader.ts';
+import {loadView} from './load-view.ts';
 import {energyModel, type EnergyViewModel} from './model.ts';
-import {DETAIL_SHEET, HILO_SHEET, WATER_SHEET} from './sheets.ts';
+import {SharedRange} from './range.ts';
+import {DETAIL_SHEET, HILO_SHEET, LOAD_SHEET, WATER_SHEET} from './sheets.ts';
+import {loadIcon} from './loads.ts';
 import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {statisticsCacheContext} from '../../ui/contexts.ts';
-import {SheetDismissEvent, SheetRequestEvent} from '../../ui/events.ts';
-import '../../ui/pane-header.ts'; // defines <hp-pane-header>
+import {SheetDismissEvent} from '../../ui/events.ts';
 import '../../ui/range-tabs.ts'; // defines <hp-range-tabs>
 import type {RangeChangeDetail} from '../../ui/range-tabs.ts';
 import '../../ui/sheet.ts'; // defines <hp-sheet>
-import '../../ui/stat-tile.ts'; // defines <hp-stat-tile>
-import type {TileOpenDetail} from '../../ui/stat-tile.ts';
 import {common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import type {IconName} from '../../ui/icons.ts';
 
-/** The phone's two tiles: the sheet each opens, the icon and the badge's colour (the legacy card sheet's). */
+/** The two cards' sheets: the sheet each opens, the icon and the badge's colour (the legacy card sheet's). */
 const SECTIONS = {
-  water: {sheet: WATER_SHEET, icon: 'drop', color: 'var(--c-wh)', tone: 'wide'},
-  hilo: {sheet: HILO_SHEET, icon: 'bolt', color: 'var(--c-grid)', tone: 'wide grid'},
-} as const satisfies Record<string, {sheet: string; icon: IconName; color: string; tone: string}>;
+  water: {sheet: WATER_SHEET, icon: 'drop', color: 'var(--c-wh)'},
+  hilo: {sheet: HILO_SHEET, icon: 'bolt', color: 'var(--c-grid)'},
+} as const satisfies Record<string, {sheet: string; icon: IconName; color: string}>;
 type SectionKey = keyof typeof SECTIONS;
-/** A tile's or a sheet's key names one of the two sections (a stale tile of Home may name another). */
+/** A sheet's key names one of the two sections (a stale tile of Home may name another). */
 const isSection = (key: string | undefined): key is SectionKey => key !== undefined && Object.hasOwn(SECTIONS, key);
+
+/** What a sheet was asked to show: the load a tile chose; nothing from Home's tiles. */
+const selectionOf = (detail: unknown): string | undefined =>
+  typeof detail === 'object' && detail !== null && 'sel' in detail && typeof detail.sel === 'string'
+    ? detail.sel
+    : undefined;
 
 export class EnergyPane extends LitElement {
   static override properties = {
-    active: {type: Boolean, reflect: true},
     detailOpen: {type: Boolean},
+    detail: {attribute: false},
     waterOpen: {type: Boolean},
     hiloOpen: {type: Boolean},
+    loadOpen: {type: Boolean},
+    loadDetail: {attribute: false},
   };
-  /** Set by the shell: this pane is the tab on screen. A hidden pane listens to no entity and asks for no history. */
-  declare active: boolean;
-  /** Bound by the registry's template to the sheet host's `isOpen('energy.detail')`: the phone's detail sheet is on screen. */
+  /** Bound by the descriptor to the sheet host's `isOpen('energy.detail')`: the history's sheet is on screen. */
   declare detailOpen: boolean;
-  /** Bound by the registry's template to the sheet host's `isOpen('energy.water')`: the phone's water heater sheet is on screen. */
+  /** Bound by the descriptor to what the open detail sheet was asked to show: `{sel}` from a tile, nothing from Home's. */
+  declare detail: unknown;
+  /** Bound by the descriptor to the sheet host's `isOpen('energy.water')`: the water heater's sheet is on screen. */
   declare waterOpen: boolean;
-  /** Bound by the registry's template to the sheet host's `isOpen('energy.hilo')`: the phone's Hilo sheet is on screen. */
+  /** Bound by the descriptor to the sheet host's `isOpen('energy.hilo')`: the Hilo sheet is on screen. */
   declare hiloOpen: boolean;
+  /** Bound by the descriptor to the sheet host's `isOpen('energy.load')`: a load's sheet is on screen. */
+  declare loadOpen: boolean;
+  /** Bound by the descriptor to what the open load sheet was asked to show: `{sel}`, the load a tile names. */
+  declare loadDetail: unknown;
 
-  // The element's own rules, its `:host`, the header's place, the cards' grid and the tiles' column, are in energy-pane.element.css.
+  // The element's own rules, its `:host`, are in energy-pane.element.css.
   static override styles = [common, unsafeCSS(forShadow(paneOwn))];
 
   private readonly storeController = new StoreController(this, {ids: store => energyIds(store)});
   private readonly appearance = new AppearanceConsumer(this);
+  // after the store controller: it reads the store the controller resolved
+  private readonly range = new SharedRange(this, () => this.storeController.store);
   private cache: StatisticsCache | undefined;
   private readonly history: EnergyHistory;
   private view: EnergyViewModel | undefined;
-  /** What the detail last showed, kept for the panel's life and handed to each opening, as the legacy sheet kept its own. */
-  private range: EnergyRange = 'now';
+  private loadSheet: ReturnType<typeof loadView> | undefined;
 
   constructor() {
     super();
-    this.active = false;
     this.detailOpen = false;
+    this.detail = undefined;
     this.waterOpen = false;
     this.hiloOpen = false;
-    // the panel's one cache is the shell's (ADR 0028): the card and the legacy history ask it, so each window is read once; the
+    this.loadOpen = false;
+    this.loadDetail = undefined;
+    // the panel's one cache is the shell's (ADR 0028): the page's chart card and the legacy history ask it, so each window is read once; the
     // consumer is made before the controller, so the cache is there when the controller's first update asks
     new ContextConsumer(this, {
       context: statisticsCacheContext,
@@ -82,8 +100,7 @@ export class EnergyPane extends LitElement {
         this.cache = cache;
       },
     });
-    // The history is wanted while any part of the pane is on screen: the tab, or a sheet over another tab (Home's Water heater tile
-    // opens its card), so the controller's host says `active` for that, and the rest is the pane's own.
+    // The history is wanted while a sheet is on screen: the controller's host says `active` for that, and the rest is the pane's own.
     const shown = (): boolean => this.shown;
     const settled = (): Promise<boolean> => this.updateComplete;
     const host: EnergyHistoryHost = {
@@ -104,105 +121,50 @@ export class EnergyPane extends LitElement {
     });
   }
 
-  /** One of the pane's sheets is on screen over the page. */
-  private get sheetOpen(): boolean {
-    return this.detailOpen || this.waterOpen || this.hiloOpen;
+  /** One of the pane's sheets is on screen. */
+  private get shown(): boolean {
+    return this.detailOpen || this.waterOpen || this.hiloOpen || this.loadOpen;
   }
 
-  /** The pane is on screen: it is the tab, or a sheet of its own is open over the page (a stack card or a tile of Home asks for it). */
-  private get shown(): boolean {
-    return this.active || this.sheetOpen;
+  /** The load the open load sheet was asked for. */
+  private get load(): LoadId | undefined {
+    const sel = selectionOf(this.loadDetail);
+    return sel === undefined ? undefined : loadOf(`energy:load:${sel}`);
   }
 
   // The pause and the resume sit in willUpdate: a resume asks for an update, and one asked for here is this one.
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has('active') || changed.has('detailOpen') || changed.has('waterOpen') || changed.has('hiloOpen')) {
+    if (changed.has('detailOpen') || changed.has('waterOpen') || changed.has('hiloOpen') || changed.has('loadOpen')) {
       if (this.shown) this.storeController.resume();
       else this.storeController.pause();
     }
+    // a tile asked for the history: it opens on a range that draws a chart (Now is the live flow alone), the tabs say the rest; Home's tile opens on the range the page holds
+    if (
+      changed.has('detailOpen') &&
+      this.detailOpen &&
+      selectionOf(this.detail) !== undefined &&
+      this.range.value === 'now'
+    )
+      this.range.set('today');
     if (!this.shown) return;
     const {store} = this.storeController;
     const {hass} = store;
     if (!hass) return;
-    this.view = energyModel(readEnergy(hass.states, store.config, store.names), this.history.data, {
-      now: Date.now(),
-      t: store.t,
-      fmt: store.fmt,
-      names: store.names,
-      language: store.language,
-      error: this.history.error,
-      range: this.range,
-    });
+    const inputs = readEnergy(hass.states, store.config, store.names);
+    const deps = {now: Date.now(), t: store.t, fmt: store.fmt, names: store.names, language: store.language};
+    this.view = energyModel(inputs, this.history.data, {...deps, error: this.history.error, range: this.range.value});
+    const load = this.load;
+    this.loadSheet =
+      this.loadOpen && load ? loadView(inputs, this.history.data, load, this.range.value, deps) : undefined;
   }
 
   protected override render() {
     const view = this.view;
-    const compact = this.appearance.value?.compact === true;
-    // a sheet over another tab (Home's tile asks for the detail's, a tile of Home or the stack for a card's): the pane is behind it and
-    // draws nothing but it, so the tab stays
-    if (compact && !this.active) {
-      return view && this.sheetOpen ? html`${this.renderDetailSheet(view)}${this.renderSheets(view)}` : nothing;
-    }
-    // On a phone the tab is the header, the range and the detail inline, then the two tiles that open the cards in sheets; the detail's own
-    // sheet is Home's. On a tablet the pane is the detail's place, and the two cards after it: the header and the tiles are the phone's, and
-    // the header is not drawn, so its sub-line costs nothing.
-    return compact ? (view ? this.renderPhone(view) : nothing) : this.renderTablet(view);
+    if (!view || !this.shown) return nothing;
+    return html`${this.renderDetailSheet(view)}${this.renderSheets(view)}${this.renderLoadSheet()}`;
   }
 
-  // the phone's tab: the header with the summary, the range, the detail, the two tiles and their sheets
-  private renderPhone(view: EnergyViewModel) {
-    const {t} = this.storeController.store;
-    return html`<hp-pane-header .icon=${'bolt'} .color=${'var(--c-grid)'} .heading=${t('energy.title')}>
-        <div slot="sub">${view.summary}</div>
-      </hp-pane-header>
-      <hp-range-tabs .ranges=${view.detail.ranges} .value=${this.range} @range-change=${this.onRange}></hp-range-tabs>
-      ${this.renderDetail(view)}${this.renderTiles(view)}${this.renderSheets(view)}`;
-  }
-
-  // The detail is drawn while the pane is the tab, so leaving the tab drops its charts. The cards are drawn while the pane is the tab, and only
-  // for the sections the house has; with neither the grid is not drawn.
-  private renderTablet(view: EnergyViewModel | undefined) {
-    const cards = view !== undefined && this.active && (view.water.present || view.hilo.present);
-    return html`${view !== undefined && this.active ? this.renderDetail(view) : nothing}${
-      cards
-        ? html`<div class="eside">
-            ${view.water.present ? html`<hp-water-card .view=${view.water}></hp-water-card>` : nothing}
-            ${view.hilo.present ? html`<hp-hilo-card .view=${view.hilo}></hp-hilo-card>` : nothing}
-          </div>`
-        : nothing
-    }`;
-  }
-
-  // the phone's two tiles, for the sections the house has: each opens its card in a sheet
-  private renderTiles({tiles}: EnergyViewModel) {
-    return html`<div class="etiles" @tile-open=${this.onTile}>
-      ${tiles.map(({key, label, sub, value, unit, missing, on}) => {
-        const section = SECTIONS[key];
-        return html`<hp-stat-tile
-          .key=${key}
-          .icon=${section.icon}
-          .label=${label}
-          .sub=${sub}
-          .value=${value}
-          .unit=${unit}
-          .missing=${missing ?? false}
-          .tone=${on ? `${section.tone} on` : section.tone}
-        ></hp-stat-tile>`;
-      })}
-    </div>`;
-  }
-
-  // the detail: the history's charts, the Sankey and the totals, from the model, and the range the pane keeps
-  private renderDetail({detail}: EnergyViewModel) {
-    return html`<hp-energy-detail
-      .view=${detail}
-      .history=${this.history.data}
-      .range=${this.range}
-      @range-chosen=${this.onRange}
-    ></hp-energy-detail>`;
-  }
-
-  // The phone's detail in a sheet: it exists only while open, so a closed sheet holds no chart.
+  // The history's detail in a sheet: it exists only while open, so a closed sheet holds no chart. The tabs are in the sheet's header, and the chart is its first block.
   private renderDetailSheet(view: EnergyViewModel) {
     const {t} = this.storeController.store;
     const {detail} = view;
@@ -221,10 +183,15 @@ export class EnergyPane extends LitElement {
               <hp-range-tabs
                 slot="tabs"
                 .ranges=${detail.ranges}
-                .value=${this.range}
+                .value=${this.range.value}
                 @range-change=${this.onRange}
               ></hp-range-tabs>
-              ${this.renderDetail(view)}`
+              <hp-energy-detail
+                .inSheet=${true}
+                .view=${detail}
+                .history=${this.history.data}
+                .range=${this.range.value}
+              ></hp-energy-detail>`
           : nothing
       }
     </hp-sheet>`;
@@ -262,6 +229,31 @@ export class EnergyPane extends LitElement {
     }`;
   }
 
+  // a load's own history: the name and what it draws now in the header, the tabs of the history's ranges, and the chart of that one use
+  private renderLoadSheet() {
+    const load = this.load;
+    const view = this.loadSheet;
+    if (!this.loadOpen || !load || !view) return nothing;
+    const {t} = this.storeController.store;
+    return html`<hp-sheet
+      .open=${true}
+      .icon=${loadIcon(load)}
+      .color=${'var(--c-grid)'}
+      .heading=${view.name}
+      .closeLabel=${t('energy.close')}
+      @sheet-close=${this.dismissLoad}
+    >
+      <div slot="sub">${view.sub}</div>
+      <hp-range-tabs
+        slot="tabs"
+        .ranges=${view.ranges}
+        .value=${view.range}
+        @range-change=${this.onRange}
+      ></hp-range-tabs>
+      <hp-energy-load .load=${load} .view=${view} .history=${this.history.data}></hp-energy-load>
+    </hp-sheet>`;
+  }
+
   // a sheet asked for a section this house does not have (a stale tile of Home) has nothing to show: the host is asked to close it
   protected override updated(): void {
     const view = this.view;
@@ -278,26 +270,23 @@ export class EnergyPane extends LitElement {
     this.dispatchEvent(new SheetDismissEvent(DETAIL_SHEET));
   };
 
-  // the sheet header's tabs and the tablet header's (the detail's `range-chosen`) both tell here; the detail gets the choice back
-  private readonly onRange = (e: CustomEvent<RangeChangeDetail<string>>): void => {
+  // the load sheet's Close button, its backdrop and its swipe
+  private readonly dismissLoad = (e: Event): void => {
     e.stopPropagation();
-    if (!isEnergyRange(e.detail.range)) return;
-    this.range = e.detail.range;
-    this.requestUpdate();
+    this.dispatchEvent(new SheetDismissEvent(LOAD_SHEET));
   };
 
-  // a sheet's Close button, its backdrop and its swipe: the host closes it, the pane only says so; the sheet's `data-key` names its section
+  // the sheets' tabs: the page's one range, which the chart card's chips follow; the choice goes to the shared range
+  private readonly onRange = (e: CustomEvent<RangeChangeDetail<string>>): void => {
+    e.stopPropagation();
+    if (isEnergyRange(e.detail.range)) this.range.set(e.detail.range);
+  };
+
+  // a section sheet's Close button, its backdrop and its swipe: the host closes it, the pane only says so; the sheet's `data-key` names its section
   private readonly dismiss = (e: Event): void => {
     e.stopPropagation();
     const key = (e.currentTarget as HTMLElement).dataset.key;
     if (isSection(key)) this.dispatchEvent(new SheetDismissEvent(SECTIONS[key].sheet));
-  };
-
-  // the tile's event stops here: what it asks for is a sheet, which is the shell's to open
-  private readonly onTile = (e: CustomEvent<TileOpenDetail>): void => {
-    e.stopPropagation();
-    const {key} = e.detail;
-    if (isSection(key)) this.dispatchEvent(new SheetRequestEvent(SECTIONS[key].sheet));
   };
 }
 

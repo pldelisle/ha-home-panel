@@ -52,6 +52,7 @@ export class EnergyDetail extends LitElement {
     view: {attribute: false},
     history: {attribute: false},
     range: {},
+    inSheet: {type: Boolean, attribute: 'in-sheet'},
   };
   /** The pane's view model of the detail: the words, the Sankey's geometry, and the donut's table. */
   declare view: EnergyDetailView | undefined;
@@ -59,6 +60,8 @@ export class EnergyDetail extends LitElement {
   declare history: EnergyHistoryData | null;
   /** The range chosen, which the three cards follow: the pane keeps it for the panel's life and passes it in, as the legacy sheet kept its own. */
   declare range: EnergyRange;
+  /** Drawn in a sheet, which has the heading and the range tabs in its header and is the region: the detail draws neither on any shape (the page is a dashboard, and the detail is its sheet). */
+  declare inSheet: boolean;
 
   // The kit's wells, tabs and legend, and the element's own rules last (energy-detail.element.css).
   static override styles = [common, inner, rangeStyles, chart, unsafeCSS(forShadow(detailOwn))];
@@ -72,6 +75,7 @@ export class EnergyDetail extends LitElement {
     this.view = undefined;
     this.history = null;
     this.range = 'now';
+    this.inSheet = false;
   }
 
   // The options are rebuilt only when what they are made of changed: new history, another range, the theme, the language or the shape. A power
@@ -118,15 +122,16 @@ export class EnergyDetail extends LitElement {
   protected override render() {
     const {view} = this;
     if (!view) return nothing;
-    const compact = this.appearance.value?.compact === true;
+    // a phone's pane or a sheet has the header and the tabs of its own; a bare detail on a tablet draws them
+    const bare = this.appearance.value?.compact === true || this.inSheet;
     // `willUpdate` has made the options of this history; before it arrives there are none
     const built = this.history ? this.built : undefined;
     return html`<div
         class="blocks"
-        role=${ifDefined(compact ? undefined : 'region')}
-        aria-label=${ifDefined(compact ? undefined : view.title)}
+        role=${ifDefined(bare ? undefined : 'region')}
+        aria-label=${ifDefined(bare ? undefined : view.title)}
       >
-        ${compact ? nothing : this.renderHeader(view)}
+        ${bare ? nothing : this.renderHeader(view)}
         ${view.error === null ? nothing : html`<p class="histnote">${view.error}</p>`}
         ${view.live ? nothing : this.renderMain(view, built)} ${this.renderSankey(view)}
         ${view.live ? nothing : this.renderDonut(view, built)}

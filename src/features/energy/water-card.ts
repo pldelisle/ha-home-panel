@@ -1,4 +1,4 @@
-// <hp-water-card>: the water heater's card: the tank's temperature and whether it heats, the last 24 hours as a small chart, its legend and the cycles line.
+// <hp-water-card>: the water heater's card: the tank's temperature and whether it heats, the last 24 hours as a small chart, its legend and the cycles line; in a sheet (`framed`) the chart leads and the tank's figure follows (spec 44: a tap shows the history first).
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `water` view, placing the pure geometry of `waterChartGeometry` with `svg`
 // templates (the pure-geometry style of spec 19) and its texts as HTML over them, which keep their size when the card's width changes; on a tablet beside the detail, on a phone inside the sheet its tile opens (`framed`).
 // Must not: read an entity or the clock, compute a position or a word (the model does), or open anything (the sheet is its pane's).
@@ -42,25 +42,27 @@ export class WaterCard extends LitElement {
     if (!view) return nothing;
     const {temperature, state} = view;
     // the inner box carries the glass: see <hp-hilo-card>
+    const hero = html`<div class="hero">
+      ${figureCell(temperature)}
+      <span class=${state.heating ? 'status ok' : 'status'}><i aria-hidden="true"></i>${state.text}</span>
+    </div>`;
+    const history = html`${view.chart ? this.renderChart(view.chart) : nothing}
+    ${
+      view.legend.length
+        ? html`<div class="whleg">
+            ${repeat(
+              view.legend,
+              item => item.kind,
+              item => html`<span><i class=${item.kind}></i>${item.label}</span>`,
+            )}
+          </div>`
+        : nothing
+    }
+    ${view.line === null ? nothing : html`<div class="muted whline">${view.line}</div>`}`;
+    // in a sheet the card leads with the last 24 hours (the page's tiles open history first, spec 44), then the tank and its state
     return html`<div class="ebox">
         <div class="etop"><span class="elbl">${view.title}</span><span class="eright">${view.name}</span></div>
-        <div class="hero">
-          ${figureCell(temperature)}
-          <span class=${state.heating ? 'status ok' : 'status'}><i aria-hidden="true"></i>${state.text}</span>
-        </div>
-        ${view.chart ? this.renderChart(view.chart) : nothing}
-        ${
-          view.legend.length
-            ? html`<div class="whleg">
-                ${repeat(
-                  view.legend,
-                  item => item.kind,
-                  item => html`<span><i class=${item.kind}></i>${item.label}</span>`,
-                )}
-              </div>`
-            : nothing
-        }
-        ${view.line === null ? nothing : html`<div class="muted whline">${view.line}</div>`}
+        ${this.framed ? html`${history}${hero}` : html`${hero}${history}`}
       </div>
       ${lens}`;
   }
