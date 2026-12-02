@@ -1,5 +1,6 @@
 /*
- * <hp-tv-box>'s own rules: the name, status and app beside the power button (<hp-tv-power>, which draws its own), and the four buttons.
+ * <hp-tv-box>'s own rules: the name, status and app beside the power button (<hp-tv-power>, which draws its own), and the four keys, the kit's `.btn-clear.key` (button.css, spec 43, Controls 10): only their height and
+ * the muted key's colour are written here.
  * Moved from the legacy `.mtvhead` and `.mtvctl` rules (tabs.css, glass.css, motion.css), which #218 deleted with the phone's card
  * sheet, and read here as `.tvhead` and `.tvkeys`; the hidden Home card's `.tvbox` and `.tvctl` went with #219. The legacy grey
  * `.mtvscreen` box, which only repeated the app's name, is gone: the app is the `.now` line under the status.
@@ -40,38 +41,21 @@
 }
 .tvkeys button {
   min-height: 72px;
-  border: 0;
-  border-radius: var(--shape-control);
-  background: var(--ctl-bg);
-  box-shadow: var(--ctl-edge);
-  font: 600 calc(16px * var(--tx)) var(--f-body);
-  color: var(--fg);
-  cursor: pointer;
-  display: grid;
-  place-items: center;
+  font-size: calc(16px * var(--tx));
 }
+/* Mute while it holds: the warn colour over the key's glass (`--key-base`, the clear button's own fill, so Reduce Transparency keeps it opaque) */
 .tvkeys button[aria-pressed='true'] {
+  --key-base: var(--card);
   color: var(--t-warn);
-  background: color-mix(in srgb, var(--warn) 16%, var(--card));
+  background: color-mix(in srgb, var(--warn) 16%, var(--key-base));
 }
-.tvkeys button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+:host([glass]) .tvkeys button[aria-pressed='true'] {
+  --key-base: color-mix(in srgb, var(--card) 60%, transparent);
+  background: color-mix(in srgb, var(--warn) 18%, var(--key-base));
 }
-.tvkeys button:active {
-  transform: scale(var(--press-scale-cell));
-}
-.app.gl .tvkeys button[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--warn) 18%, var(--ctl-bg));
-}
-@media (prefers-reduced-motion: no-preference) {
-  .tvkeys button {
-    transition:
-      transform var(--motion-press-ms) var(--motion-standard),
-      border-radius var(--motion-press-ms) var(--motion-standard),
-      background-color var(--motion-fade-ms) var(--motion-fade),
-      box-shadow var(--motion-fade-ms) var(--motion-fade),
-      color var(--motion-fade-ms) var(--motion-fade);
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :host([glass]) .tvkeys button[aria-pressed='true'] {
+    --key-base: var(--card);
   }
 }
 /* The Material design's remote keys (ADR 0037, #484): the Button component's icon buttons, tonal (`control` / `on-control`), 48px tall, a pill at rest that

@@ -31,6 +31,7 @@ import {lateHeatPumpStart, RANGE_WORDS, selectedKwh, selectedSeries, type Climat
 import type {HeatPumpTarget, RoomTarget} from './commands.ts';
 import {K} from './keys.ts';
 import {roomPicture, type HeaterPictures} from './tile-model.ts';
+import {climateTone, type ClimateTone} from './tone.ts';
 
 /** What the detail shows: `house`, `hp` or a room's key. A key that names nothing the house has shows the house. */
 export type ClimateSelection = string;
@@ -189,6 +190,8 @@ export type ControlsView =
   | {
       kind: 'hp';
       offline?: false;
+      /** The colour the unit's controls wear: its mode's, or what it is doing while it is automatic. */
+      tone: ClimateTone;
       /** The unit's entity, which the commands name. */
       id: string;
       /** The mode as shown, a held one included. */
@@ -210,6 +213,8 @@ export type ControlsView =
   | {
       kind: 'room';
       offline?: false;
+      /** The colour the thermostat's controls wear (the quick setpoint that is on). */
+      tone: ClimateTone;
       /** The thermostat's entity and the room's name, which the commands and their toasts name. */
       id: string;
       name: string;
@@ -239,6 +244,8 @@ export type SetpointTarget = ({kind: 'hp'} & HeatPumpTarget) | ({kind: 'room'} &
 export interface DialView {
   /** The setpoint can be moved: the thermostat is on. */
   editable: boolean;
+  /** The colour of the arc, the knob's glow and the figure; null where there is no arc to colour (off, or a setpoint not known). */
+  tone: ClimateTone | null;
   /** The one a drag or a key sets; null when `editable` is false. */
   target: SetpointTarget | null;
   lo: number;
@@ -309,7 +316,7 @@ interface Head {
   /** The setpoint the gauge marks; the house has none. */
   mark: number | null;
   /** The dial's scale and setpoint: a number, `null` for off, `undefined` for not loaded (the house's). */
-  dial: Bounded<number | null | undefined> & {editable: boolean; target: SetpointTarget | null};
+  dial: Bounded<number | null | undefined> & {editable: boolean; target: SetpointTarget | null; tone: ClimateTone};
   tiles: DetailTile[];
   note: string | null;
   controls: ControlsView;
@@ -410,6 +417,7 @@ function heatPumpControls(hp: HeatPumpInputs, deps: ClimateModelDeps): ControlsV
   const off = mode === 'off';
   return {
     kind: 'hp',
+    tone: climateTone(mode, hp.action),
     id: hp.id,
     mode,
     modes: hp.modes.map(value => ({value, label: settingLabel(value, deps), checked: value === mode})),
@@ -448,12 +456,17 @@ function louvers(
   };
 }
 
+/** A thermostat's tone: its mode's, and while it is automatic what it is doing (it heats when its action says so or its room draws power). */
+const roomTone = (room: RoomPower): ClimateTone =>
+  climateTone(room.mode, room.cooling ? 'cooling' : room.heating ? 'heating' : null);
+
 function roomControls(room: RoomPower, deps: ClimateModelDeps): ControlsView {
   const {overlay, fmt, t} = deps;
   if (!room.available) return {kind: 'room', offline: true};
   const value = overlay(K.sp(room.climate), room.setpoint) ?? room.minTemp;
   return {
     kind: 'room',
+    tone: roomTone(room),
     id: room.climate,
     name: roomName(room, deps),
     setpoint: {value, lo: room.minTemp, hi: room.maxTemp, off: value <= OFF_AT_OR_BELOW},
@@ -543,7 +556,7 @@ function houseHead(
     pill: {text: house.sub, tone: house.tone},
     temperature: averageTemperature(rooms),
     mark: null,
-    dial: {value: undefined, lo: FROST_GUARD, hi: DEFAULT_MAX_TEMP, editable: false, target: null},
+    dial: {value: undefined, lo: FROST_GUARD, hi: DEFAULT_MAX_TEMP, editable: false, target: null, tone: 'heat'},
     tiles: [
       named(warmest, 'climate.warmest'),
       named(coolest, 'climate.coolest'),
@@ -599,6 +612,7 @@ function heatPumpHead(
       hi: hp.maxTemp,
       editable: !idle,
       target: idle ? null : {kind: 'hp', id: hp.id},
+      tone: climateTone(mode, hp.action),
     },
     tiles: [
       rangeTile(deps, range, figures),
@@ -641,6 +655,7 @@ function roomHead(room: RoomPower, deps: ClimateModelDeps, range: Range, figures
       hi: room.maxTemp,
       editable: room.available,
       target: room.available ? {kind: 'room', id: room.climate, name: roomName(room, deps)} : null,
+      tone: roomTone(room),
     },
     tiles: [
       rangeTile(deps, range, figures),
@@ -671,11 +686,12 @@ function dialValueText({shown, off}: DialGeometry, {t, fmt}: ClimateModelDeps): 
 
 function dialView(head: Head, outside: number | null, deps: ClimateModelDeps): DialView {
   const {t, fmt} = deps;
-  const {value: sp, lo, hi, editable, target} = head.dial;
+  const {value: sp, lo, hi, editable, target, tone} = head.dial;
   const geometry = dialGeometry(head.temperature, sp, lo, hi);
   const reading = head.temperature;
   return {
     editable,
+    tone: geometry.shown === null || geometry.off ? null : tone,
     target,
     lo,
     hi,

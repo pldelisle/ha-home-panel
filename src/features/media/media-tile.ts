@@ -3,6 +3,7 @@
 // Pattern: humble object (Meszaros) over the model's `MediaTileView`; a tap on the tile asks the shell for its controls' sheet by a `SheetRequestEvent` (ADR 0021), a slide of the
 // finger or an arrow key sets a speaker's volume (the level the pod's slider sets: one overlay key, one `volume_set` once the hand rests, `debounce(450)`, ADR 0023), and a tap on
 // its control, a sibling of the tile's own tap and never inside it, holds the value it asks for and runs the feature's command (ADR 0023).
+// Both controls are the kit's `.btn-tint.round` in the Media wash's hue (round-button.css, spec 43, Controls 10).
 // The tile keeps a press on a slotted node out of its slide, a custom element's (<hp-tv-power>) included, so neither control starts one.
 // Must not: read an entity or the store's state (the pane hands it `tile`), word a string, style the tile, send a level per step, or open the sheet from its control.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
@@ -12,6 +13,7 @@ import type {MediaControlView, MediaTileView} from './model.ts';
 import {CONTROLS_SHEET} from './sheets.ts';
 import {mediaTileModel} from './tile-model.ts';
 import tileOwn from './media-tile.element.css?inline';
+import toneCss from './round-button.css?inline';
 import './tv-power.ts'; // defines <hp-tv-power>
 import {debounce} from '../../core/timing.ts';
 import {CommandRunner} from '../../ui/commands.ts';
@@ -22,7 +24,7 @@ import '../../ui/device-tile.ts'; // defines <hp-device-tile>
 import type {LevelDetail} from '../../ui/device-tile.ts';
 import {SheetRequestEvent} from '../../ui/events.ts';
 import {ico} from '../../ui/icons.ts';
-import {common} from '../../ui/styles/index.ts';
+import {button, common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
 /** How long the tile waits for the slide or the keys to stop before it sends the volume: the pod's own wait. */
@@ -36,7 +38,7 @@ export class MediaTile extends LitElement {
   declare tile: MediaTileView | undefined;
 
   // The element's own rules, its `:host`, the tile's place and its play button, are in media-tile.element.css.
-  static override styles = [common, unsafeCSS(forShadow(tileOwn))];
+  static override styles = [common, button, unsafeCSS(forShadow(toneCss)), unsafeCSS(forShadow(tileOwn))];
 
   // the catalog for the runner's toasts, and no entity: `ids` is empty, so no state change reaches the tile
   private readonly storeController = new StoreController(this, {ids: () => []});
@@ -100,7 +102,7 @@ export class MediaTile extends LitElement {
       : html`<button
           slot="aside"
           type="button"
-          class=${classMap({play: true, on: control.playing})}
+          class=${classMap({play: true, 'btn-tint': true, round: true, 'media-tone': true, on: control.playing})}
           aria-label=${control.label}
           ?disabled=${control.disabled}
           @click=${this.onPlay}

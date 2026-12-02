@@ -1,8 +1,10 @@
 // dialGeometry, dialValueFromPointer and dialValueFromKey: the phone's thermostat dial as geometry, and the pointer's and the keys' way back to a setpoint.
 // Pattern: pure geometry (a layout returns numbers and path data, the element places them with `svg` templates), as `flowLayout`
 // and `waterChart` do for Energy; the legacy `dial()`, `dialValue()` and arrow keys copied number for number, constants included.
+// `dialHaptic` says which tick a move of the knob earns (the detent rule of `src/ui/detent.ts`, kept pure so it is tested in Node).
 // Must not: import Lit or the DOM, read state or the clock, or hold a word or a formatted number (the model words "Off" and the figures from `off` and `shown`).
 import {OFF_AT_OR_BELOW} from '../../providers/power.ts';
+import {detent} from '../../ui/detent.ts';
 import {nextSetpoint, SETPOINT_STEP} from './commands.ts';
 
 /** The dial's drawing, in the legacy constants: a 270 degree track opening downwards, 55 ticks and every sixth one long. */
@@ -129,4 +131,19 @@ export function dialValueFromKey(key: string, value: number, lo: number, hi: num
   if (delta === undefined) return null;
   const next = nextSetpoint(value, delta, lo, hi);
   return next <= OFF_AT_OR_BELOW ? lo : next;
+}
+
+/**
+ * The tick a drag of the knob from `from` to `to` earns: `light` on arriving at the lowest or the highest setpoint, `selection` on crossing or arriving at any other step (`step` is half a degree unless the
+ * entity says another), and null for a move inside a step or none. One tick per boundary, whatever the number of pointer events, as the sliders' (`detent`).
+ */
+export function dialHaptic(
+  from: number,
+  to: number,
+  lo: number,
+  hi: number,
+  step = SETPOINT_STEP,
+): 'selection' | 'light' | null {
+  if (!detent(from, to, {min: lo, max: hi, step})) return null;
+  return to <= lo || to >= hi ? 'light' : 'selection';
 }

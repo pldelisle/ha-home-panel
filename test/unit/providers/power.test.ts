@@ -161,6 +161,13 @@ describe('a room', () => {
     expect(read([])).toMatchObject({minTemp: 5, maxTemp: 30});
   });
 
+  test('a thermostat’s mode is its state, and null while it is unavailable or missing', () => {
+    expect(read([thermostat('den', 'heat_cool')]).mode).toBe('heat_cool');
+    expect(read([thermostat('den', 'cool')]).mode).toBe('cool');
+    expect(read([thermostat('den', 'unavailable')]).mode).toBeNull();
+    expect(read([]).mode).toBeNull();
+  });
+
   test('a thermostat that offers cool or heat_cool drives a central system; one that only heats is a heater of the room', () => {
     const central = (attributes: Record<string, unknown>) => read([thermostat('den', 'heat', attributes)]).central;
     expect(central({hvac_modes: ['off', 'heat', 'cool']})).toBe(true);

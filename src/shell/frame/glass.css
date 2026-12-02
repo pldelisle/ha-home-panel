@@ -2,7 +2,7 @@
    .gl on .app = glass on (Status popup: Glass None / Dawn / Lake / Meadow, localStorage home-panel-glass), data-wp = the wallpaper.
    Material = a thin fill + the backdrop blurred and saturated + a light rim; the lens (Chromium only) is the shell's `mc` class and the `#glass-distortion` filter (src/ui/lens.ts). ---- */
 /* thin glass: the header's round buttons (the header's chips draw their own; the dock is dock.css's) */
-.app.gl .head button.icon {
+.app.gl :is(.head, .hfold) button.icon {
   background: var(--hp-frost-fill, var(--g-fill));
   border: 0;
   -webkit-backdrop-filter: var(--g-bd);
@@ -139,7 +139,7 @@
 }
 /* Reduce Transparency: the navigation layer turns back into near-solid surfaces (the content layer's tokens change in the kit's glass.css) */
 @media (prefers-reduced-transparency: reduce) {
-  .app.gl .head button.icon,
+  .app.gl :is(.head, .hfold) button.icon,
   .app.gl .pop {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;

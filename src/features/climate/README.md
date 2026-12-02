@@ -22,7 +22,8 @@ src/features/climate/
   commands.ts              nextSetpoint, clampSetpoint, quickSetpoint, ALL_ROOMS and the seven commands as `Command` data: setRoomTemperature, setAllRooms, hpMode, hpTemperature, hpFan, hpPreset, hpSwing
   sender.ts                ControlSender: shows a value at once and sends its command now, or once the asking stops (1,100 ms); the waits go with the host
   model.ts                 climateModel(inputs, history, sel, deps): the summary, the items, the phone's tiles and the detail's head, dial or gauge, tiles, note and controls
-  dial-geometry.ts         dialGeometry(t, sp, lo, hi, size): the track, arc, ticks, dot and knob; dialValueFromPointer(rect, x, y, lo, hi) and dialValueFromKey(key, value, lo, hi)
+  dial-geometry.ts         dialGeometry(t, sp, lo, hi, size): the track, arc, ticks, dot and knob; dialValueFromPointer(rect, x, y, lo, hi) and dialValueFromKey(key, value, lo, hi); dialHaptic(from, to, lo, hi, step): the tick a drag earns
+  tone.ts                  climateTone(mode, action): heat, cool or both, the colour the dial and the controls wear (cooling is blue)
   gauge-geometry.ts        gaugeGeometry(t, sp): positions on the 14 to 30 scale and which caption goes under it
   glance.ts                glance(store): the Home pane's Climate tile (the mean temperature, the rooms heating, the heat pump), #267
   index.ts                 climateFeature: the descriptor, `available` from hasClimate, the pane's template

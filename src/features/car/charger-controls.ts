@@ -1,7 +1,7 @@
 // <hp-charger-controls>: the Car detail's charger card: the Wallbox's current limit as a radio group and its lock switch while it answers, one line saying it is unavailable while it does not
 // (the charge limit is the summary's bar, the pause the actions row's: docs/apple-hig-audit-car-2026-11-17.md).
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `chargerControls`, the model's pure view of the inputs and the held values: a tap holds the value it asks for in the panel's overlay and runs a `Command`
-// through the kit's `CommandRunner` (ADR 0023), at once and once; `<hp-seg>` and `<hp-switch-row>` are the kit's controls, and the card's own rules are in charger-controls.element.css.
+// through the kit's `CommandRunner` (ADR 0023), at once and once; `<hp-seg>` (toned `--c-ev`, the car's colour) and `<hp-switch-row>` are the kit's controls, and the card's own rules are in charger-controls.element.css.
 // Must not: read an entity or the clock (the inputs and the model did), build a command by hand (commands.ts does), word a string, or keep a value of the charger (the overlay does).
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {setAmps, toggleChargerLock} from './commands.ts';
@@ -82,6 +82,7 @@ export class ChargerControls extends LitElement {
           .options=${power.options}
           .value=${power.chosen}
           .disabled=${power.disabled}
+          .tone=${'var(--c-ev)'}
           @change=${(e: CustomEvent<SegChangeDetail>) => this.onAmps(power.id, Number(e.detail.value))}
         ></hp-seg>
         <div class="hint">${power.hint}</div>

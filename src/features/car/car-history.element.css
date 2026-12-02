@@ -20,6 +20,15 @@
   text-align: left;
   cursor: pointer;
 }
+/* a press dips the row like every press of the panel (`--press-scale-cell`, 0.97; none under Reduce Motion, where the token is 1) */
+@media (prefers-reduced-motion: no-preference) {
+  .hist {
+    transition: transform var(--motion-press-ms) var(--motion-standard);
+  }
+}
+.hist:active {
+  transform: scale(var(--press-scale-cell));
+}
 .hist > svg {
   flex: none;
   color: var(--fg2);
