@@ -1136,8 +1136,32 @@ test.describe('the dial’s knob and arc, on a phone', () => {
     await expect(arc(house)).toHaveCount(0);
   });
 
+  // the owner's ask: the heat pump's drawn air is blue while it cools, on its tile, as the dial is in its sheet
+  const air = (house: House) => tileHost(house, 'hp').locator('.obj .lg');
+  test('the heat pump’s tile blows blue air while it cools, and warm air while it heats', async ({house}) => {
+    phoneOnly();
+    await house.setState('climate.heat_pump', UNIT);
+    await house.tab('climate');
+    await expect(tileHost(house, 'hp')).toHaveAttribute('data-hp-tone', 'cool');
+    await expect(air(house)).toHaveCSS('stroke', COOL);
+    await expect(air(house)).toHaveCSS('opacity', '1');
+    await house.setState('climate.heat_pump', {
+      state: 'heat',
+      attributes: {...UNIT.attributes, hvac_action: 'heating'},
+    });
+    await expect(air(house)).toHaveCSS('stroke', HEAT);
+  });
+
   test.describe('in the dark theme', () => {
     test.use({houseOpts: {cfg: WITH_PUMP, theme: 'dark'}});
+
+    test('the heat pump’s tile blows the lighter blue while it cools', async ({house}) => {
+      phoneOnly();
+      await house.setState('climate.heat_pump', UNIT);
+      await house.tab('climate');
+      await expect(air(house)).toHaveCSS('stroke', 'rgb(92, 158, 232)');
+      await expect(air(house)).toHaveCSS('opacity', '1');
+    });
 
     test('cool is a lighter blue, and its figure holds 4.5:1', async ({house}) => {
       await house.setState('climate.heat_pump', UNIT);

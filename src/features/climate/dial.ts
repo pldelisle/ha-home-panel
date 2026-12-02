@@ -76,7 +76,7 @@ export class Dial extends LitElement {
   private fresh = true;
   /** The value the finger last asked for while a drag is on; null when none is. */
   private dragging: number | null = null;
-  // the design only, as a class on the dial (`mat`): Material keeps the legacy arc and knob. The host takes no `design` attribute, so the element's older Material-only rules stay as they were
+  // the design only, as a class on the dial (`mat`): Material keeps the legacy arc and knob. The host takes no `design` attribute (no AppearanceConsumer), so a Material dial draws as it always has
   private readonly appearance = new ContextConsumer(this, {context: appearanceContext, subscribe: true});
 
   constructor() {
