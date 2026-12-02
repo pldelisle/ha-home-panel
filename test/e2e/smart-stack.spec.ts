@@ -13,19 +13,16 @@ test.describe('tablet', () => {
   test.beforeEach(tabletOnly);
   test.use({houseOpts: {cfg: FULL_CFG, time: NIGHT}});
 
-  test('16 the Home column shows the stack without growing taller than the tiles beside it', async ({house}) => {
+  test('16 the Home grid shows the stack one unit high and two columns wide', async ({house}) => {
     const stack = house.root().locator('#hstk');
     await expect(stack).toBeVisible();
     expect(['car', 'music']).toContain(await cardKey(house, '#hstk'));
     await expect(stack.locator('.sdots i')).toHaveCount(2);
-    const [card, tiles] = await Promise.all([
-      house.root().locator('#hleft').boundingBox(),
-      house.root().locator('.hright').boundingBox(),
-    ]);
-    expect(
-      card!.height,
-      'the weather, Who’s home and the stack are no taller than the tiles and Security beside them',
-    ).toBeLessThanOrEqual(tiles!.height + 1);
+    // the stack is one unit of the grid high, a fourth of its width less the gaps (spec 40: a `w` is 2 x 1), however much its cards say
+    const [stackBox, gridBox] = await Promise.all([stack.boundingBox(), house.root().locator('#hhome').boundingBox()]);
+    const unit = (gridBox!.width - 3 * 16) / 4;
+    expect(Math.abs(stackBox!.height - unit), 'the stack is one grid unit high').toBeLessThanOrEqual(1);
+    expect(stackBox!.width, 'and two columns wide').toBeCloseTo(2 * unit + 16, 0);
   });
 
   test('17 a tap on the Home card opens what it is about', async ({house}) => {

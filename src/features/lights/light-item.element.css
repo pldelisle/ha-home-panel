@@ -1,0 +1,12 @@
+/*
+ * <hp-light-item>'s own rules: its host, a block that is a cell of the page grid (the grid gives it its height), and the Lights tile filling it: the tile keeps no aspect ratio of its own here, as the cell is its size and the device tile inside scales its type from it.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+hp-light-tile {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}

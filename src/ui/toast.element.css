@@ -8,8 +8,9 @@
 }
 .toast {
   position: fixed;
-  left: 50%;
-  bottom: max(20px, env(safe-area-inset-bottom, 0px));
+  /* centred in the room the page has: the screen, or what the side dock leaves of it (`--panel-left`, `--dock-clear-l`; nothing at the bottom) */
+  left: calc(50% + (var(--panel-left, 0px) + var(--dock-clear-l, 0px)) / 2);
+  bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + var(--toast-lift, 0px));
   transform: translateX(-50%);
   z-index: 40;
   background: var(--fg);
@@ -18,7 +19,7 @@
   border-radius: var(--shape-snackbar);
   font-size: calc(13px * var(--tx));
   width: max-content;
-  max-width: calc(100% - 32px);
+  max-width: calc(100% - var(--panel-left, 0px) - var(--dock-clear-l, 0px) - 32px);
   box-shadow: var(--elevation-3);
 }
 .toast[hidden] {
@@ -50,6 +51,24 @@
   cursor: pointer;
   flex: none;
 }
+/* a done toast that offers an action (Undo): the message, then the action as a text button beside it, a 44px target (the tap is the toast's whole point, and it is here for six seconds) */
+.toast .tact {
+  margin: -6px -8px -6px 12px;
+  border: 0;
+  border-radius: var(--shape-icon);
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-weight: 700;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.toast .tact:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
 /* dense glass, as the Status popup's: a confirmation fills and blurs more, and is a capsule */
 .app.gl .toast:not(.err) {
   background: var(--hp-frost-dense, var(--g-dense));
@@ -62,9 +81,9 @@
   padding: 12px 18px;
   font-weight: 600;
 }
-/* the dock floats at the bottom (ADR 0043, dock.css): a toast sits above it, whatever the screen and whether glass is on */
+/* the dock floats at the bottom (ADR 0043, dock.css): a toast sits above it, whatever the screen and whether glass is on; with the dock on the side (ADR 0048) `--dock-rise` is only the clear of the edge */
 .app:not([data-design='material']) .toast {
-  bottom: calc(var(--dock-bottom) + var(--dock-h) + 12px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--dock-rise) + var(--toast-lift, 0px));
 }
 /* Reduce Transparency: the glass turns back into a near-solid card */
 @media (prefers-reduced-transparency: reduce) {
@@ -87,7 +106,7 @@
   box-sizing: border-box;
   max-width: min(420px, calc(100% - 32px));
   /* clear of the phone's navigation bar when there is one (--nav-bar-h, tokens.css; 0 elsewhere) */
-  bottom: calc(var(--nav-bar-h, 0px) + env(safe-area-inset-bottom, 0px) + 16px);
+  bottom: calc(var(--nav-bar-h, 0px) + env(safe-area-inset-bottom, 0px) + 16px + var(--toast-lift, 0px));
 }
 :host([design='material']) .toast.err {
   gap: 8px;
@@ -110,6 +129,13 @@
   height: 40px;
   min-height: 0;
   padding: 0 12px;
+  border-radius: var(--shape-pill);
+}
+:host([design='material']) .toast .tact {
+  color: var(--md-inverse-primary);
+  font: var(--type-label-large);
+  letter-spacing: var(--track-label-large);
+  text-decoration: none;
   border-radius: var(--shape-pill);
 }
 /* it rises on the toast's motion role (the spatial-default spring): the individual `translate` property, as `transform` already centres it */

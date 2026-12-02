@@ -337,6 +337,44 @@ describe('the test house, on the tablet', () => {
   });
 });
 
+describe('the test house, in a tablet’s full-screen sheet', () => {
+  test('the dial replaces the big number, the gauge and the heatmap, as on the phone, while the chart keeps the tablet’s', () => {
+    const {detail} = modelOf(fullHouse, 'bedroom', {dial: true});
+    expect(detail).toMatchObject({temperature: null, outside: null, gauge: null, heatmap: null});
+    expect(detail.dial).toMatchObject({editable: true, lo: 5, hi: 30, value: 21, big: '21.0°', label: 'Setpoint'});
+  });
+
+  test('the dial moves by the thermostat’s own step, half a degree when it names none', () => {
+    const attrs = {temperature: 20, min_temp: 7, max_temp: 28};
+    const dial = (extra: Record<string, unknown>) =>
+      roomOf([thermostat('den', 'heat', {...attrs, ...extra})], {dial: true}).detail.dial;
+    expect(dial({target_temp_step: 1})).toMatchObject({step: 1, lo: 7, hi: 28, value: 20});
+    expect(dial({})).toMatchObject({step: 0.5});
+  });
+
+  test('the heat pump’s dial is its target, on its own step', () => {
+    const attrs = {
+      temperature: 22,
+      min_temp: 17,
+      max_temp: 28,
+      hvac_modes: ['off', 'heat', 'cool'],
+      target_temp_step: 1,
+    };
+    const {detail} = pumpOf(['climate.pump', 'heat', attrs, {platform: 'climate', device_id: 'd'}, {id: 'd'}], {
+      dial: true,
+    });
+    expect(detail.dial).toMatchObject({editable: true, lo: 17, hi: 28, value: 22, step: 1, target: {kind: 'hp'}});
+    expect(detail.gauge).toBeNull();
+  });
+
+  test('without it the tablet keeps its number and its gauge, and no dial', () => {
+    const {detail} = modelOf(fullHouse, 'bedroom');
+    expect(detail.dial).toBeNull();
+    expect(detail.temperature).not.toBeNull();
+    expect(detail.gauge).not.toBeNull();
+  });
+});
+
 describe('the test house, on the phone', () => {
   test('the dial replaces the big number and the gauge: the setpoint, the dot at the reading, the caption with the outside', () => {
     const {detail} = modelOf(fullHouse, 'bedroom', {compact: true});
@@ -433,6 +471,50 @@ describe('a held value', () => {
     );
     expect(held.setpoint.off).toBe(true);
     expect(held.quick.some(q => q.pressed)).toBe(false);
+  });
+});
+
+describe('a room’s Picture row', () => {
+  const den = (attributes: Record<string, unknown> = {}) => [
+    thermostat('den', 'heat', {temperature: 20, ...attributes}),
+  ];
+  const picture = (extra: Parameters<typeof modelOf>[2]) => room(roomOf(den(), extra).detail.controls).picture;
+
+  test('an admin sees the four pictures, the house’s choice pressed, a baseboard while it has none', () => {
+    const asked = picture({admin: true});
+    expect(asked?.key).toBe('den');
+    expect(asked?.label).toBe('Picture');
+    expect(asked?.options).toEqual([
+      {value: 'baseboard', label: 'Baseboard', checked: true},
+      {value: 'convector', label: 'Convector', checked: false},
+      {value: 'radiator', label: 'Radiator', checked: false},
+      {value: 'thermostat', label: 'Thermostat', checked: false},
+    ]);
+    expect(
+      picture({admin: true, pictures: {den: 'radiator'}})
+        ?.options.filter(o => o.checked)
+        .map(o => o.value),
+    ).toEqual(['radiator']);
+    expect(picture({admin: true, pictures: {other: 'convector'}})?.options.find(o => o.checked)?.value).toBe(
+      'baseboard',
+    );
+  });
+
+  test('a person who is not an admin has no row, nor has a room that drives a central system, nor one that cannot be reached', () => {
+    expect(picture({})).toBeNull();
+    expect(picture({admin: false, pictures: {den: 'convector'}})).toBeNull();
+    expect(room(roomOf(den({hvac_modes: ['off', 'heat', 'cool']}), {admin: true}).detail.controls).picture).toBeNull();
+    expect(roomOf([thermostat('den', 'unavailable')], {admin: true}).detail.controls).toEqual({
+      kind: 'room',
+      offline: true,
+    });
+  });
+
+  test('in French: the words are the catalog’s', () => {
+    expect(picture({admin: true, language: 'fr'})).toMatchObject({
+      label: 'Image',
+      options: [{label: 'Plinthe'}, {label: 'Convecteur'}, {label: 'Radiateur'}, {label: 'Thermostat'}],
+    });
   });
 });
 
@@ -793,5 +875,37 @@ describe('the recorded house', () => {
         }
       }
     }
+  });
+});
+
+describe('the tone of the dial and the controls', () => {
+  test('a heating room is heat, and the dial’s arc has it; off has none', () => {
+    const heating = roomOf([thermostat('den', 'heat', {hvac_action: 'heating', temperature: 21})], {compact: true});
+    expect(heating.detail.dial).toMatchObject({tone: 'heat'});
+    expect(room(heating.detail.controls).tone).toBe('heat');
+    const off = roomOf([thermostat('den', 'heat', {temperature: 5})], {compact: true});
+    expect(off.detail.dial).toMatchObject({tone: null});
+    const unknown = roomOf([thermostat('den', 'heat', {})], {compact: true});
+    expect(unknown.detail.dial?.tone).toBeNull();
+  });
+
+  test('a thermostat in cool mode is cool even while it idles, and an automatic one follows what it does', () => {
+    const cool = roomOf([thermostat('den', 'cool', {hvac_action: 'idle', temperature: 24})], {compact: true});
+    expect(cool.detail.dial).toMatchObject({tone: 'cool'});
+    expect(room(cool.detail.controls).tone).toBe('cool');
+    const auto = (action: string) =>
+      room(roomOf([thermostat('den', 'heat_cool', {hvac_action: action, temperature: 22})]).detail.controls).tone;
+    expect(auto('cooling')).toBe('cool');
+    expect(auto('heating')).toBe('heat');
+    expect(auto('idle')).toBe('both');
+  });
+
+  test('the heat pump’s tone is its mode’s, a held mode included', () => {
+    const attrs = {hvac_action: 'heating', temperature: 22, current_temperature: 19.5, min_temp: 16, max_temp: 30};
+    expect(hp(pumpOf(pump('heat', attrs)).detail.controls).tone).toBe('heat');
+    expect(hp(pumpOf(pump('cool', {...attrs, hvac_action: 'cooling'})).detail.controls).tone).toBe('cool');
+    const held = pumpOf(pump('heat', attrs), {overlay: holding({[K.hp.mode('climate.pump')]: 'cool'}), compact: true});
+    expect(hp(held.detail.controls).tone).toBe('cool');
+    expect(held.detail.dial).toMatchObject({tone: 'cool'});
   });
 });

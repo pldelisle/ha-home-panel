@@ -58,6 +58,26 @@ test('a step carries the next value, kept in the bounds and at the step’s deci
   expect(await heard(house)).toEqual([100, 90]);
 });
 
+test('a tap asks for one selection haptic, and a disabled button asks for none', async ({house}) => {
+  await open(house);
+  await house.setState(FAN, {attributes: {preset_mode: 'Manual', percentage: 90}});
+  await expect(stepper(house).locator('.sv b')).toHaveText('90%');
+  await house.page.evaluate(() => {
+    const kinds: string[] = [];
+    (window as unknown as {felt: string[]}).felt = kinds;
+    window.addEventListener('haptic', e => kinds.push(String((e as CustomEvent).detail)));
+  });
+  const felt = () => house.page.evaluate(() => (window as unknown as {felt: string[]}).felt);
+  await stepper(house).getByRole('button', {name: 'Faster'}).click();
+  expect(await felt()).toEqual(['selection']);
+  await stepper(house).getByRole('button', {name: 'Slower'}).click();
+  expect(await felt()).toEqual(['selection', 'selection']);
+  await house.setState(FAN, {attributes: {preset_mode: 'Manual', percentage: 100}});
+  await expect(stepper(house).getByRole('button', {name: 'Faster'})).toBeDisabled();
+  await stepper(house).getByRole('button', {name: 'Faster'}).click({force: true});
+  expect(await felt(), 'a disabled button is not a step').toEqual(['selection', 'selection']);
+});
+
 test('axe finds nothing serious in it', async ({house}) => {
   await open(house);
   const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();

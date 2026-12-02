@@ -12,3 +12,80 @@
   font: var(--type-title-small);
   letter-spacing: var(--track-title-small);
 }
+/* In edit mode each section of the list is a cell with a remove badge at its top left (a button here; the dock's own badge is a pointer's affordance only, its tablist holding no buttons). The cell stretches its tile as a grid item does. */
+.morecell {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.morerm {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.morerm::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: var(--crit-fill);
+  box-shadow:
+    0 0 0 2px var(--card),
+    var(--elevation-2);
+}
+.morerm svg {
+  position: relative;
+}
+.morerm:focus-visible {
+  outline: none;
+}
+.morerm:focus-visible::before {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+/* a custom page's cell also has its menu (Rename, Delete) at the top right: the same 44px target, a neutral disc as the item controls' menu button is */
+.moremenu {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.moremenu::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--elevation-2);
+}
+.moremenu svg {
+  position: relative;
+}
+.moremenu:focus-visible {
+  outline: none;
+}
+.moremenu:focus-visible::before {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}

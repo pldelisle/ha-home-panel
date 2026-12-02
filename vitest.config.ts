@@ -15,7 +15,7 @@ export default defineConfig({
       include: [
         'src/core/**/*.ts',
         'src/providers/**/*.ts',
-        'src/features/*/{ids,inputs,model,tiles,history,scenes,commands,colour,flow-layout,water-chart,charts,sankey-layout,schedule,checks,order,state,al-strip-layout,traces,sentences,timeline-layout,graph,mermaid-def,activities,done,cards,rotation,card-cache,glance,catalog,period,plan,instructions,evaluate}.ts', // the pure files; the elements are proven by the harness
+        'src/features/*/{ids,inputs,model,tiles,history,scenes,commands,colour,flow-layout,water-chart,charts,sankey-layout,schedule,checks,order,layout,state,al-strip-layout,traces,sentences,timeline-layout,graph,mermaid-def,activities,done,cards,rotation,card-cache,glance,catalog,period,plan,instructions,evaluate}.ts', // the pure files; the elements are proven by the harness
         'src/features/stack/loader.ts', // the same, for the smart stack's Energy-today filler
         'src/features/ask/loader.ts', // the Ask sheet's controller over the AI Task and the statistics cache, tested with a fake API client, cache and host; the sheet that mounts it is proven by the harness
         'src/features/live/loader.ts', // a controller over the statistics cache through the kit's WindowedHistory, tested with a fake cache, store and host
@@ -24,8 +24,8 @@ export default defineConfig({
         'src/features/car/loader.ts', // a controller over the statistics cache, tested with a fake cache, store and host; the pane that mounts it is proven by the harness
         'src/features/climate/sender.ts', // a controller over the overlay and the runner, tested with fakes and a fake clock; its two elements are proven by the harness
         'src/devices/calendar-agenda.ts', // a controller over the API client, tested with a fake client, store and host; the sheet that mounts it is proven by the harness
-        'src/devices/{locks,covers,switches,fans,vacuums,todos,calendars,leaks,batteries,pins,pin-history,alarms,timers,humidifiers,water-heaters,valves,overview}.ts', // the device layer's pure models (spec 31); its elements are proven by the harness
-        'src/ui/{ranges,seg-keys,steps,thin-axis,toast-schedule,tile-slide,device-tile-view,object-keys}.ts', // the kit's pure files; its elements are proven by the harness
+        'src/devices/{locks,covers,switches,fans,vacuums,todos,calendars,leaks,batteries,pins,pin-history,alarms,timers,humidifiers,water-heaters,valves,overview,reads}.ts', // the device layer's pure models (spec 31); its elements are proven by the harness
+        'src/ui/{ranges,seg-keys,steps,thin-axis,toast-schedule,tile-slide,device-tile-view,object-keys,detent,haptics}.ts', // the kit's pure files; its elements are proven by the harness
         'src/ui/commands.ts', // the command layer: the runner, the store and its controller are tested with fakes (ADR 0023)
         'src/ui/overlay-store.ts',
         'src/ui/controllers/{optimistic,armed,windowed-history,system-data}.ts',
@@ -33,6 +33,11 @@ export default defineConfig({
         'src/ui/styles/glass-properties.ts',
         'src/shell/features.ts',
         'src/shell/ask-watch.ts', // the Ask button's watch of the AI Task entity, a controller tested with a fake store and host
+        'src/shell/room-parts.ts', // a room view's items, its subjects' blocks and its library's first group, pure functions over the descriptors
+        'src/shell/library.ts', // what the library lists and how its search narrows it, a pure function over the registry's keys
+        'src/shell/edit-mode.ts', // edit mode's transition table and its controller; the host is a stub, no element is mounted
+        'src/features/media/scene-item.ts', // the scene kind of the item registry: its rules and its template, tested with a store over a house; the tile it draws is proven by the harness
+        'src/features/{devices/device-kind,devices/sensor-kind,devices/room-heading-kind,automations/kinds,lights/light-kind,security/camera-kind}.ts', // the device, sensor, light and camera kinds of the item registry (spec 40, C10), a room's heading on the Devices page and the Automations cards (spec 44, Dashboards 12): the same, each over a house
         'src/shell/sheets.ts', // the ids of the shell's own sheet and popup, constants only
         'src/shell/home-line.ts', // the line under the greeting and the Home heading, a pure model
         'src/shell/home-tiles.ts', // the table of the six glance tiles: ids and readers, no element
@@ -75,7 +80,7 @@ export default defineConfig({
         'src/features/car/loader.ts': {statements: 100},
         'src/features/climate/sender.ts': {statements: 100},
         'src/devices/calendar-agenda.ts': {statements: 100},
-        'src/devices/{locks,covers,switches,fans,vacuums,humidifiers,water-heaters,valves,alarms,timers,todos,calendars,leaks,batteries,pins,pin-history,overview}.ts':
+        'src/devices/{locks,covers,switches,fans,vacuums,humidifiers,water-heaters,valves,alarms,timers,todos,calendars,leaks,batteries,pins,pin-history,overview,reads}.ts':
           {
             statements: 100,
           },
@@ -98,6 +103,14 @@ export default defineConfig({
         'src/shell/drift.ts': {statements: 100},
         'src/shell/features.ts': {statements: 100},
         'src/shell/ask-watch.ts': {statements: 100},
+        'src/shell/library.ts': {statements: 100, branches: 100},
+        'src/shell/room-parts.ts': {statements: 100, branches: 100},
+        'src/shell/edit-mode.ts': {statements: 100},
+        'src/features/media/scene-item.ts': {statements: 100},
+        'src/features/{devices/device-kind,devices/sensor-kind,devices/room-heading-kind,automations/kinds,lights/light-kind,security/camera-kind}.ts':
+          {
+            statements: 100,
+          },
         'src/shell/sheets.ts': {statements: 100, branches: 100},
         'src/shell/home-line.ts': {statements: 100},
         'src/shell/home-tiles.ts': {statements: 100},

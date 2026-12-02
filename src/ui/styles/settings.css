@@ -33,6 +33,10 @@ button.ccm {
 .ccm.textsize {
   grid-column: 1/-1;
 }
+/* "Edit this page" (admin only): a full-width pill of its own, the Text size row's shape */
+.ccm.editpage {
+  grid-column: 1/-1;
+}
 .app.cp .ccm.appearance {
   grid-column: 1/-1;
 }
@@ -445,117 +449,17 @@ span.cclb {
 .app.gl .gcrow {
   display: flex;
 }
-.gtrange {
-  flex: 1;
-  height: 44px;
-  margin: 0;
-  -webkit-appearance: none;
-  appearance: none;
-  background: transparent;
-  cursor: pointer;
-  --p: 50%;
-}
-.gtrange::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: var(--shape-bar);
-  background: linear-gradient(90deg, var(--c-home) 0, var(--c-home) var(--p), var(--ring) var(--p));
-}
-.gtrange::-moz-range-track {
-  height: 6px;
-  border-radius: var(--shape-bar);
-  background: var(--ring);
-}
-.gtrange::-moz-range-progress {
-  height: 6px;
-  border-radius: var(--shape-bar);
-  background: var(--c-home);
-}
-.gtrange::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  margin-top: -11px;
-  background: #fff;
-  box-shadow:
-    var(--elevation-thumb-soft),
-    0 0 0 0.5px rgba(0, 0, 0, 0.08);
-}
-.gtrange::-moz-range-thumb {
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: var(--elevation-thumb-soft);
-}
-.gtrange:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: var(--focus-offset);
-  border-radius: var(--shape-pill);
-}
-/* the Text size slider (macOS's accessibility slider): a rail under the range with a tick at each step, the range's own track drawn clear so the ticks
-   show through; the thumb is the range's. `--p` is the thumb's place, `--rail` the rail and `--fill` what is behind the thumb */
+/* the Text size slider: the kit's <hp-slider> with a marker at each step (its look is slider.element.css's, Material's included), the step names' end labels under it */
 .ccm.steps {
   padding: 14px 16px 10px;
 }
-.stepbox {
-  position: relative;
-  display: flex;
-  height: 44px;
-  --thumb: 28px;
-  --track: 8px;
-  --rail: var(--ring);
-  --fill: var(--ring);
-  --tick: var(--fg3);
+.stepslider {
+  margin-bottom: 4px;
 }
-.stepbox::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: var(--track);
-  transform: translateY(-50%);
-  border-radius: var(--shape-pill);
-  background: linear-gradient(90deg, var(--fill) 0 var(--p), var(--rail) var(--p));
-}
-.ticks {
-  position: absolute;
-  inset: 0 calc(var(--thumb) / 2);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  pointer-events: none;
-}
-.ticks i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--tick);
-}
-.stepbox .gtrange {
-  position: relative;
-  width: 100%;
-  margin: 0;
-}
-.stepbox .gtrange::-webkit-slider-runnable-track {
-  height: var(--track);
-  background: transparent;
-}
-.stepbox .gtrange::-moz-range-track,
-.stepbox .gtrange::-moz-range-progress {
-  height: var(--track);
-  background: transparent;
-}
-.stepbox .gtrange::-webkit-slider-thumb {
-  margin-top: calc((var(--track) - 28px) / 2);
-}
-.steps[data-off='true'] .stepbox {
-  opacity: 0.4;
-}
-.steps .gtrange:disabled {
-  cursor: default;
+/* the Transparency slider takes what the two labels leave of the row */
+.gtrow hp-slider {
+  flex: 1;
+  min-width: 0;
 }
 .stepends {
   display: flex;
@@ -586,12 +490,14 @@ span.cclb {
   box-shadow: var(--seg-thumb-edge);
 }
 .app:not([data-design='material']) .ccm.sq .ccic,
-.app:not([data-design='material']) .ccm.textsize .ccic {
+.app:not([data-design='material']) .ccm.textsize .ccic,
+.app:not([data-design='material']) .ccm.editpage .ccic {
   color: var(--fg);
 }
 .app:not([data-design='material']) .ccm .cclb:active,
 .app:not([data-design='material']) .ccm.sq:active,
-.app:not([data-design='material']) .ccm.textsize:active {
+.app:not([data-design='material']) .ccm.textsize:active,
+.app:not([data-design='material']) .ccm.editpage:active {
   transform: scale(var(--press-scale));
 }
 .app:not([data-design='material']) .ccback {
@@ -606,11 +512,6 @@ span.cclb {
 }
 .app.gl:not([data-design='material']) .ccopt[aria-pressed='true'] {
   background: var(--g-sel);
-}
-.app:not([data-design='material']) .stepbox {
-  --track: 10px;
-  --rail: color-mix(in srgb, var(--fg) 14%, transparent);
-  --fill: var(--rail);
 }
 @media (prefers-reduced-motion: no-preference) {
   .ccm,
@@ -680,32 +581,6 @@ span.cclb {
 }
 .app[data-design='material'] .cck {
   color: inherit;
-}
-/* the slider in Material's look: a thick `primary` active track, a `secondary-container` rest, a 4 px handle, the stops as dots */
-.app[data-design='material'] .stepbox {
-  --thumb: 4px;
-  --track: 16px;
-  --rail: var(--md-secondary-container);
-  --fill: var(--md-primary);
-  --tick: var(--md-on-secondary-container);
-}
-.app[data-design='material'] .ticks i.on {
-  background: var(--md-on-primary);
-}
-.app[data-design='material'] .stepbox .gtrange::-webkit-slider-thumb {
-  width: 4px;
-  height: 44px;
-  margin-top: calc((var(--track) - 44px) / 2);
-  border-radius: var(--shape-pill);
-  background: var(--md-primary);
-  box-shadow: none;
-}
-.app[data-design='material'] .stepbox .gtrange::-moz-range-thumb {
-  width: 4px;
-  height: 44px;
-  border-radius: var(--shape-pill);
-  background: var(--md-primary);
-  box-shadow: none;
 }
 /* Material's type roles: see tokens.css. */
 .app[data-design='material'] .ccm b,

@@ -1,8 +1,9 @@
 // <hp-climate-pane>: the Climate tab: on a phone the header with the summary, a grid of tiles and the detail's sheet (which a room view's tile opens over the room, on a tablet too); on a tablet the header with the range tabs, the list
 // beside the selected item's detail, and the heatmap under them. It keeps the selection and the range the person chose; the chart's colours (the line, the heating area, the setpoint) are read from the page's tokens when one is built.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over a view model: `climateModel` runs in `willUpdate` and the template places what it returns; a store
-// controller on `climateIds` (ADR 0012), paused while no part of the pane is on screen, and `ClimateHistory`, which loads the range shown (ADR 0028). The held values the model reads are the panel's overlay (ADR 0023).
-// Must not: read an entity itself (`readClimate` does), hold a string the household reads, call the API (the history controller asks the cache), send a command (the detail's controls do), or open the sheet (a tile asks).
+// controller on `climateIds` (ADR 0012), paused while no part of the pane is on screen, and `ClimateHistory`, which loads the range shown (ADR 0028). The held values the model reads are the panel's overlay (ADR 0023);
+// the heater pictures the house chose are read and an admin's choice saved through `SystemDataController`.
+// Must not: read an entity itself (`readClimate` does), hold a string the household reads, call the API but through its controllers (the history controller asks the cache), send a command (the detail's controls do), or open the sheet (a tile asks).
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
@@ -22,15 +23,19 @@ import {ClimateHistory} from './loader.ts';
 import type {ClimateHistoryData} from './history.ts';
 import {climateModel, type ClimateSelection, type ClimateViewModel, type HeatmapBlock} from './model.ts';
 import {DETAIL_SHEET} from './sheets.ts';
+import {rejectionReason, type PanelApi} from '../../core/api.ts';
 import {registriesOf} from '../../core/registry.ts';
+import {SYSTEM_DATA_KEY, withPicture} from '../../core/system-data.ts';
+import type {PictureChange} from './climate-controls.ts';
 import type {RoomPower} from '../../providers/power.ts';
 import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import '../../ui/chart.ts'; // defines <hp-chart>
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {OptimisticController} from '../../ui/controllers/optimistic.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
-import {statisticsCacheContext} from '../../ui/contexts.ts';
-import {SheetDismissEvent, SheetRequestEvent} from '../../ui/events.ts';
+import {apiContext, statisticsCacheContext} from '../../ui/contexts.ts';
+import {SystemDataController} from '../../ui/controllers/system-data.ts';
+import {SheetDismissEvent, SheetRequestEvent, ToastEvent} from '../../ui/events.ts';
 import type {Overlay} from '../../ui/overlay-store.ts';
 import '../../ui/pane-header.ts'; // defines <hp-pane-header>
 import '../../ui/range-tabs.ts'; // defines <hp-range-tabs>
@@ -79,6 +84,20 @@ export class ClimatePane extends LitElement {
   private readonly optimistic = new OptimisticController(this);
   private readonly overlay: Overlay = (key, current) => this.optimistic.read(key, current);
   private readonly charts = new ClimateCharts();
+  private api: PanelApi | undefined;
+  // the api arrives with the connection; the pictures the house chose are read once the pane has both
+  private readonly apiConsumer = new ContextConsumer(this, {
+    context: apiContext,
+    subscribe: false,
+    callback: api => {
+      this.api = api;
+    },
+  });
+  private readonly systemData = new SystemDataController(
+    this,
+    () => (this.api ? {api: this.api, store: this.storeController.store} : null),
+    SYSTEM_DATA_KEY,
+  );
   private view: ClimateViewModel | undefined;
   /** The options of the charts the view's range has the history for: null before the load. */
   private drawn: ClimateOptions | null = null;
@@ -91,6 +110,18 @@ export class ClimatePane extends LitElement {
   private get compact(): boolean {
     return this.appearance.value?.compact === true;
   }
+
+  /** Liquid Glass: the sheet that is not Material's. */
+  private get glass(): boolean {
+    const design = this.appearance.value?.design;
+    return design !== undefined && design !== 'material';
+  }
+
+  /** The detail is a sheet over the screen under Liquid Glass: it fills the screen and has the dial, on a tablet as on the phone. Material's tablet sheet keeps its panel, its gauge and its stepper. */
+  private get fullScreen(): boolean {
+    return this.asSheet && this.glass;
+  }
+
   constructor() {
     super();
     this.active = false;
@@ -148,7 +179,10 @@ export class ClimatePane extends LitElement {
       names: store.names,
       language: store.language,
       overlay: this.overlay,
+      admin: store.isAdmin,
+      pictures: this.systemData.parsed.pictures,
       compact,
+      dial: this.fullScreen,
       range,
       historyFailed: this.history.failed(range, store.generation),
     }));
@@ -213,7 +247,7 @@ export class ClimatePane extends LitElement {
       ${repeat(
         tiles,
         ({id}) => id,
-        tile => climateTile(tile, tile.wide),
+        tile => climateTile(tile, tile.wide, this.systemData.parsed.pictures),
       )}
     </div>`;
   }
@@ -261,6 +295,7 @@ export class ClimatePane extends LitElement {
       .selection=${view.selection}
       .chart=${this.drawn?.chart ?? null}
       @select=${this.onSelect}
+      @picture-change=${this.onPicture}
     ></hp-climate-detail>`;
   }
 
@@ -269,6 +304,7 @@ export class ClimatePane extends LitElement {
     const {t} = this.storeController.store;
     return html`<hp-sheet
       .open=${this.detailOpen}
+      .fullScreen=${this.glass}
       .icon=${'therm'}
       .color=${'var(--c-home)'}
       .heading=${t('climate.homeClimate')}
@@ -311,6 +347,21 @@ export class ClimatePane extends LitElement {
     e.stopPropagation();
     this.range = e.detail.range;
     this.requestUpdate();
+  };
+
+  // an admin's tap on the Picture row: shown here at once, then merged into what the house has now (a choice another screen made meanwhile stays) and
+  // saved for every screen; a refusal puts the old one back and says why
+  private readonly onPicture = (e: CustomEvent<PictureChange>): void => {
+    e.stopPropagation();
+    const {key, picture} = e.detail;
+    const {t} = this.storeController.store;
+    this.systemData
+      .set(fresh => withPicture(fresh, key, picture))
+      .then(
+        () => void this.dispatchEvent(new ToastEvent(t('climate.pictureSaved'))),
+        (error: unknown) =>
+          void this.dispatchEvent(new ToastEvent(t('climate.pictureNotSaved', {reason: rejectionReason(error)}), true)),
+      );
   };
 
   // a tile's tap: the sheet opens on that room, which the pane remembers as the one shown

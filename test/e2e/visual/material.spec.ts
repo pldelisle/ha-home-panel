@@ -303,7 +303,7 @@ for (const theme of ['light', 'dark'] as const) {
       houseOpts: {cfg: FULL_CFG, theme, design: 'material', time: AFTERNOON, frozen: true},
     });
 
-    test('Lights: All off is the one large primary-container button, Arrange is tonal', async ({house}) => {
+    test('Lights: All off is the one large primary-container button', async ({house}) => {
       await house.tab('lights');
       const pane = house.root().locator('hp-lights-pane');
       const alloff = pane.locator('.lbtn[data-l="alloff"]');
@@ -313,9 +313,6 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await style(alloff, 'color')).toBe(await role(house, '--md-on-primary-container'));
       expect(await style(alloff, 'border-top-left-radius')).toBe('16px');
       expect(await style(alloff, 'box-shadow')).not.toBe('none');
-      const arrange = pane.locator('#ledit');
-      expect(await style(arrange, 'height')).toBe('40px');
-      expect(await style(arrange, 'background-color')).toBe(await role(house, '--control'));
       await settled(house);
       await expect(house.page).toHaveScreenshot(`material-lights-tablet-${theme}-en.png`, SHOT);
     });

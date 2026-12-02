@@ -25,6 +25,9 @@ export const ICONS = {
   warn: svg`<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3"/>`,
   sunup: svg`<path d="M12 3v4.5M9.5 5.5 12 3l2.5 2.5M4.9 11.4l1.6 1.6M19.1 11.4l-1.6 1.6M3 19h18M7 19a5 5 0 0 1 10 0"/>`,
   wind: svg`<path d="M4 17c2-6 14-6 16 0M7 13l-1-3M12 12V8M17 13l1-3"/>`,
+  minus: svg`<path d="M6.5 12h11" stroke-width="3"/>`,
+  // the dock's + button in edit mode (a page of the house's own)
+  plus: svg`<path d="M12 5.5v13M5.5 12h13" stroke-width="2.6"/>`,
   check: svg`<path d="m5 12.5 4.5 4.5L19 7.5" stroke-width="2.6"/>`,
   drop: svg`<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>`,
   clock: svg`<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`,
@@ -68,6 +71,10 @@ export const ICONS = {
   ask: svg`<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6l-4.5 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M9.5 9.2a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.7-.9 1.3M12 14.6h.01"/>`,
   cheatsheet: svg`<path d="M6 3h8l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5M8 12h8M8 15.5h8M8 19h5"/>`,
   lflame: svg`<path d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8a7 7 0 0 0 7 7z"/>`,
+  // an item's menu button (edit mode): three dots
+  dots: svg`<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>`,
+  // an item's size handle (edit mode): two arrows apart along the diagonal
+  resize: svg`<path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/>`,
 } satisfies Record<string, SVGTemplateResult>;
 
 export type IconName = keyof typeof ICONS;
@@ -75,6 +82,45 @@ export type IconName = keyof typeof ICONS;
 /** An icon of `size` pixels, hidden from assistive technology: the button or heading that holds it carries the name. */
 export const ico = (name: IconName, size = 20) =>
   svg`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+
+/**
+ * The icons an admin can give a custom page, in the order of the editor's grid: the first is the one a new page starts with. Rooms and things of the house, then the weather and the hours, and none of the
+ * controls the panel draws for itself (a check mark, a chevron, the grid of More).
+ */
+export const PAGE_ICONS = [
+  'sofa',
+  'desk',
+  'bed',
+  'bath',
+  'dinner',
+  'door',
+  'tv',
+  'spk',
+  'bulb',
+  'therm',
+  'fan',
+  'drop',
+  'wx',
+  'sun',
+  'moon',
+  'bolt',
+  'car',
+  'cam',
+  'shield',
+  'lock',
+  'walk',
+  'cal',
+  'clock',
+  'palette',
+] as const satisfies readonly IconName[];
+
+export type PageIconName = (typeof PAGE_ICONS)[number];
+
+/** The icon a new page starts with, and the one a page is drawn with when its saved name is not in the grid (a newer panel's, or text of another kind). */
+export const DEFAULT_PAGE_ICON: PageIconName = PAGE_ICONS[0];
+
+/** The grid's icon a saved name stands for: itself when the grid offers it, else the default. */
+export const pageIcon = (saved: string): PageIconName => PAGE_ICONS.find(name => name === saved) ?? DEFAULT_PAGE_ICON;
 
 // ---------- weather ----------
 

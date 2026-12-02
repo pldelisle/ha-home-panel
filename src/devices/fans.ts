@@ -132,14 +132,19 @@ export function fanTile(fan: FanInputs, overlay: Overlay, t: Translate): FanTile
   };
 }
 
+/** Where a fan's speed slider ticks: at the fan's own steps when they are coarser than a tenth of the scale would be (a three-speed fan's 33), else every ten percent, as any level does. */
+export function speedDetents(fan: FanInputs): number {
+  return fan.step > 1 ? fan.step : 10;
+}
+
 export interface FanSheet {
   heading: string;
   state: string;
   /** The on-off switch. */
   on: boolean;
   enabled: boolean;
-  /** The speed slider, when the fan sets a speed. */
-  speed: {label: string; value: number; step: number} | null;
+  /** The speed slider, when the fan sets a speed: `step` is the fan's own, and `detents` where the slider ticks under a finger. */
+  speed: {label: string; value: number; step: number; detents: number} | null;
   /** The presets, when the fan has some; none chosen reads Normal. */
   presets: {label: string; value: string | null; options: {value: string; label: string}[]} | null;
   oscillate: {label: string; line: string; on: boolean} | null;
@@ -160,7 +165,12 @@ export function fanSheet(fan: FanInputs, overlay: Overlay, t: Translate): FanShe
     on,
     enabled: fan.available,
     speed: fan.can.speed
-      ? {label: t('devices.fan.speed'), value: Math.round(on ? (now.percentage ?? 0) : 0), step: fan.step}
+      ? {
+          label: t('devices.fan.speed'),
+          value: Math.round(on ? (now.percentage ?? 0) : 0),
+          step: fan.step,
+          detents: speedDetents(fan),
+        }
       : null,
     presets:
       fan.can.preset && fan.presets.length

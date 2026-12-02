@@ -7,6 +7,8 @@ import {
   devicesHomeless,
   devicesPaneIds,
   devicesFans,
+  devicesOverview,
+  devicesDashboardItems,
   devicesPins,
   devicesHumidifiers,
   devicesSwitches,
@@ -22,6 +24,7 @@ import {
   roomTimers,
   roomVacuums,
   roomValves,
+  roomOfHeading,
   roomWaterHeaters,
 } from '../../../../src/features/devices/inputs.ts';
 import {calendarTile, readToday} from '../../../../src/devices/calendars.ts';
@@ -101,6 +104,43 @@ describe('the Devices pane’s list', () => {
 
   test('has no device without another home in the test house', () => {
     expect(devicesHomeless(store)).toBe(false);
+  });
+
+  test('is grouped once for the house as it is: the pane and the page’s items read the same groups, and the same items', () => {
+    const groups = devicesOverview(store);
+    expect(devicesOverview(store)).toBe(groups);
+    expect(groups.at(-1)).toEqual(expect.objectContaining({areaId: null, name: 'No room'}));
+  });
+
+  test('the dashboard lists each room under its own row, then its devices by kind, small, the room with none last: the same list for the same house', () => {
+    const items = devicesDashboardItems(store);
+    expect(devicesDashboardItems(store)).toBe(items);
+    expect(items.map(item => item.key)).toEqual(
+      devicesOverview(store).flatMap(group => [
+        `devices.room:${group.areaId ?? '-'}`,
+        ...group.kinds.flatMap(({ids}) => ids.map(id => `device:${id}`)),
+      ]),
+    );
+    expect(items.filter(item => item.key.startsWith('devices.room:')).every(item => item.size === 'row')).toBe(true);
+    expect(items.filter(item => item.key.startsWith('device:')).every(item => item.size === 's')).toBe(true);
+    expect(items.at(-1)?.key.startsWith('device:')).toBe(true);
+    expect(items.find(item => item.key === 'devices.room:-')).toBeDefined();
+  });
+
+  test('a heading names its room, and is not known for a room with no devices', () => {
+    expect(roomOfHeading(store, 'devices.room:kitchen')?.name).toBe('Kitchen');
+    expect(roomOfHeading(store, 'devices.room:-')?.name).toBe('No room');
+    expect(roomOfHeading(store, 'devices.room:attic')).toBeUndefined();
+  });
+
+  test('is told of nothing but the counted devices and what their tiles read: the ids are the same list for the same house', () => {
+    expect(devicesPaneIds(store)).toBe(devicesPaneIds(store));
+  });
+
+  test('is empty before the house has been heard', () => {
+    const unheard = {hass: null, config: store.config, names: store.names, t: store.t, language: store.language};
+    expect(devicesOverview(unheard)).toEqual([]);
+    expect(devicesDashboardItems(unheard)).toEqual([]);
   });
 });
 

@@ -21,6 +21,9 @@
       //   &french_areas=1  the areas (and the thermostats named after them) carry French names, Salon for Living room, as a
       //                French-speaking household gives them in Home Assistant; the panel reads them in the language of the profile (#134)
       //   &kit=1       the device tile's kit page over the panel (kit.mjs), for a look by hand and for device-tile.spec.ts
+      //   &kit=grid    the page grid's kit page (kit.mjs, mountGridKit): twelve boxes of mixed sizes at 2, 4 and 6 columns, for page-grid.spec.ts
+      //   &kit=dash    the dashboard kit's page (kit.mjs, mountDashKit): the header bar and the chart, hero, group and row cards at s, w, l and row, for dashboard-kit.spec.ts
+      //   &dash=1      a harness-only subject, `dash`, that declares a dashboard (dash-feature.mjs): the shell draws its header bar and page grid, for dashboard-pane.spec.ts
       //   &two=1       a second panel, window.panel2, in the same page and fed the same hass, with the full house limited to two
       //                rooms and one person (spec 10: each panel shows its own house)
       // window.PANEL_CFG (set before the page loads) becomes the panel's config, as panel_custom's `config:` would.
@@ -102,9 +105,16 @@
         // message is the house's to answer (the registries, the recorder), the way fakeHass.fromHouse answers it in Vitest
         callWS: async m =>
           m.type === 'frontend/get_system_data'
-            ? {value: (window.SYSDATA || {})[m.key] ?? null}
+            ? // window.SYSDATA_DELAY (ms, set by a test once the panel is up) holds each read back, as a slow connection does
+              (window.SYSDATA_DELAY && (await new Promise(resolve => setTimeout(resolve, window.SYSDATA_DELAY))),
+              {value: (window.SYSDATA || {})[m.key] ?? null})
             : m.type === 'frontend/set_system_data'
-              ? (console.log('WS', JSON.stringify(m)), ((window.SYSDATA = window.SYSDATA || {})[m.key] = m.value), null)
+              ? (console.log('WS', JSON.stringify(m)),
+                // a save the pattern names (`failNext('set_system_data')`) is refused once, as Home Assistant's socket refuses one, and stores nothing
+                failingCall !== null && m.type.includes(failingCall)
+                  ? ((failingCall = null),
+                    Promise.reject({code: 'unknown_error', message: 'the save failed on purpose'}))
+                  : (((window.SYSDATA = window.SYSDATA || {})[m.key] = m.value), null))
               : (asked.push(m),
                   m.type === 'recorder/statistics_during_period' && (failing === 'all' || m.period === failing))
                 ? Promise.reject(new Error('the recorder is down'))
@@ -188,7 +198,7 @@
         emptyStatistics(on) {
           empty = on;
         },
-        // the next service call whose `domain.service` contains the pattern rejects once, then calls work again (null: cancels it)
+        // the next service call whose `domain.service` contains the pattern rejects once, then calls work again (null: cancels it); `'set_system_data'` refuses the next save of the system data
         failNext(pattern) {
           failingCall = pattern;
         },
@@ -206,6 +216,12 @@
               [id]: {...prev, ...patch, attributes: {...prev.attributes, ...(patch.attributes || {})}},
             },
           };
+          for (const p of panels) p.hass = hass;
+        },
+        // an entity is removed from Home Assistant (a device taken out of the house): a new states object without it, inside a new hass object
+        removeState(id) {
+          const {[id]: gone, ...states} = hass.states;
+          hass = {...hass, states};
           for (const p of panels) p.hass = hass;
         },
         // an entity is registered in Home Assistant (its entity registry row): a new entities registry inside a new hass object, which every later setState keeps
@@ -236,6 +252,9 @@
       };
       // ?kit=1 draws the kit page (kit.mjs) over the panel: every size, tone, state and object of <hp-device-tile>
       if (params.get('kit') === '1') await (await import('/kit.mjs')).mountKit(el);
+      if (params.get('kit') === 'grid') await (await import('/kit.mjs')).mountGridKit(el);
+      if (params.get('kit') === 'dash') await (await import('/kit.mjs')).mountDashKit(el);
+      if (params.get('dash') === '1') await (await import('/dash-feature.mjs')).mountDashFeature(el);
     </script>
   </body>
 </html>

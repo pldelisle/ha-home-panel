@@ -89,7 +89,30 @@ describe.each([
   ['security', 'security.', ['src/features/security/'], [], ['security.live']],
   ['air', 'air.', ['src/features/air/', 'src/providers/'], []],
   ['energy', 'energy.', ['src/features/energy/', 'src/providers/'], ['common.noReading']],
-  ['climate', 'climate.', ['src/features/climate/'], [], ['climate.chart.heating', 'climate.chart.heatingTime']],
+  [
+    'climate',
+    'climate.',
+    ['src/features/climate/'],
+    [],
+    [
+      'climate.chart.heating',
+      'climate.chart.heatingTime',
+      // the heater pictures' Picture row came after the move (#802)
+      'climate.picture',
+      'climate.pictureLabel',
+      'climate.picture.baseboard',
+      'climate.picture.convector',
+      'climate.picture.radiator',
+      'climate.picture.thermostat',
+      'climate.pictureSaved',
+      'climate.pictureNotSaved',
+      // the tile that is the setpoint, and the sheet's target slider (spec 43, Controls 13)
+      'climate.tile.line',
+      'climate.tile.setpointOf',
+      'climate.targetIs',
+      'climate.targetOff',
+    ],
+  ],
   ['car', 'car.', ['src/features/car/', 'src/providers/'], []],
   [
     'live',
@@ -112,7 +135,8 @@ describe.each([
       'live.leakWetLine',
     ],
   ],
-  ['automations', 'automations.', ['src/features/automations/'], []],
+  // the bar's Next chip (spec 44, Dashboards 12) is a new word of the redesign, not a moved one: the catalogs' own test covers its French
+  ['automations', 'automations.', ['src/features/automations/'], [], ['automations.chip.next']],
   // the colour row of the room's sheet (spec 31, B15) is new words, not moved ones: the catalogs' own test covers their French
   [
     'lights',
@@ -151,7 +175,14 @@ describe.each([
   ],
   ['chart', 'chart.', ['src/ui/'], []],
   ['ranges', 'range.', ['src/ui/'], []],
-  ['settings', 'settings.', ['src/shell/'], []],
+  // the Navigation choice (spec 40, C18) is new words, not moved ones: the catalogs' own test covers their French
+  [
+    'settings',
+    'settings.',
+    ['src/shell/'],
+    [],
+    ['settings.dock.title', 'settings.dock.bottom', 'settings.dock.side', 'settings.dock.sideLabels'],
+  ],
   ['rooms', 'room.', ['src/core/i18n/'], [], ['room.back']],
 ])('the %s move', (move, prefix, folders, extra, except = []) => {
   const moved = read(move);

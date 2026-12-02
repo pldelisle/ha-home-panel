@@ -1,11 +1,16 @@
-// <hp-climate-controls>: what a person sets in the Climate detail: the heat pump's mode, target, fan, preset and louvers; the house's "set every room" with its two buttons, which ask in a dialog before they change every room; a room's setpoint and quick buttons.
+// <hp-climate-controls>: what a person sets in the Climate detail: the heat pump's mode, target, fan, preset and louvers; the house's "set every room" with its two buttons, which ask in a dialog before they change every room; a room's setpoint and quick buttons, and for an admin its Picture row.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `ControlsView`: it switches on `kind` and computes nothing but the next setpoint (commands.ts). A tap shows its value at once in the panel's overlay and runs a
 // `Command` through the kit's `CommandRunner` (ADR 0023), through `ControlSender`: a setpoint waits 1,100 ms for the taps to stop, a mode goes now. The two questions are the kit's `<hp-dialog>` (ADR 0036), opened by `asking`;
 // `<hp-seg>` and `<hp-stepper>` are the kit's controls.
-// Must not: read an entity or the store's states (the view has what it needs), build a command by hand (commands.ts does), word a question (the model does), send a setpoint per tap, send "all rooms" before its dialog's button, or keep a thermostat's value (the overlay does).
+// Under Liquid Glass (spec 43, Controls 9) the groups are toned by the unit's mode (`tone`: heat orange, cool blue, none for an automatic unit that is idle), a choice of four or fewer louver positions is a group too (more stay a select),
+// "Set all" is `.btn-tint` in heat's tone, "All off" and the room's quick buttons are `.btn-clear` (the one that is on is `.btn-tint`), and a setpoint's figure takes the tone's ink; Material keeps its controls.
+// Beside the stepper the glass kit gives a room's setpoint and the heat pump's target a slider (spec 43, Controls 13): `<hp-slider>` toned by the unit, the temperature it reads now marked on its scale, a tick at each step, labelled "Target · 21°".
+// Must not: read an entity or the store's states (the view has what it needs), build a command by hand (commands.ts does), word a question (the model does), send a setpoint per tap, send "all rooms" before its dialog's button, keep a thermostat's value (the overlay does), or save a picture (it says `picture-change`; the pane saves).
 import {LitElement, html, nothing, unsafeCSS, type TemplateResult} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import {DASH} from '../../core/figures.ts';
+import type {HeaterPicture} from '../../core/ha.ts';
+import {isHeaterPicture} from '../../core/system-data.ts';
 import {FROST_GUARD} from '../../providers/power.ts';
 import controlsOwn from './climate-controls.element.css?inline';
 import {
@@ -25,7 +30,9 @@ import {
 } from './commands.ts';
 import {temperature, temperatureFigure} from '../../core/i18n/format.ts';
 import {ControlSender} from './sender.ts';
-import type {AskView, ControlOption, ControlsView} from './model.ts';
+import type {ClimateTone} from './tone.ts';
+import type {AskView, Bounded, ControlOption, ControlsView, PictureView} from './model.ts';
+import type {Command} from '../../core/commands.ts';
 import {CommandRunner} from '../../ui/commands.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {OptimisticController} from '../../ui/controllers/optimistic.ts';
@@ -33,10 +40,19 @@ import {StoreController} from '../../ui/controllers/store-controller.ts';
 import '../../ui/dialog.ts'; // defines <hp-dialog>
 import '../../ui/seg.ts'; // defines <hp-seg>
 import type {SegChangeDetail, SegOption} from '../../ui/seg.ts';
+import '../../ui/slider.ts'; // defines <hp-slider>
+import type {SliderDetail} from '../../ui/slider.ts';
 import '../../ui/stepper.ts'; // defines <hp-stepper>
 import type {StepDetail} from '../../ui/stepper.ts';
 import {button, common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
+import {SEG_TONE} from './seg-tone.ts';
+
+/** What a tap on the Picture row says upward (`picture-change`, bubbling and composed): the room's item key and the picture chosen for it; the pane saves it. */
+export interface PictureChange {
+  key: string;
+  picture: HeaterPicture;
+}
 
 type Hp = Extract<ControlsView, {kind: 'hp'; offline?: false}>;
 type House = Extract<ControlsView, {kind: 'house'}>;
@@ -45,6 +61,8 @@ type Room = Extract<ControlsView, {kind: 'room'; offline?: false}>;
 /** The two buttons of "all rooms": each asks first, in a dialog of its own. */
 type AllKey = 'allset' | 'alloff';
 
+/** A louver choice of at most this many positions is a group of buttons; a unit with more keeps the select, so the controls do not grow. */
+const LOUVER_GROUP_MAX = 4;
 const segOptions = (options: readonly ControlOption[]): SegOption[] =>
   options.map(({value, label}) => ({value, label}));
 /** The word an option says its value with (the toast says it in lower case), or the value itself for one the unit offers that the options lack. */
@@ -55,11 +73,14 @@ const chosen = (options: readonly ControlOption[]): string | undefined => option
 export class ClimateControls extends LitElement {
   static override properties = {
     view: {attribute: false},
+    dial: {type: Boolean, reflect: true},
     allSetpoint: {state: true},
     asking: {state: true},
   };
   /** The model's controls for what the detail shows; the element draws it and changes nothing in it. */
   declare view: ControlsView | undefined;
+  /** The detail above has the dial (the phone's, and a tablet's full-screen sheet), which sets a room's setpoint and the heat pump's target: their steppers and sliders are not drawn here. */
+  declare dial: boolean;
   /** The "set every room" stepper's value: the element's own state, until the person moves it. */
   declare allSetpoint: number;
   /** The question on screen, if any: the dialog that is open. */
@@ -81,13 +102,15 @@ export class ClimateControls extends LitElement {
   constructor() {
     super();
     this.view = undefined;
+    this.dial = false;
     this.allSetpoint = ALL_ROOMS.start;
     this.asking = null;
   }
 
-  /** The phone's detail has the dial, which sets a room's setpoint and the heat pump's target: their steppers are not drawn there. */
-  private get compact(): boolean {
-    return this.appearance.value?.compact === true;
+  /** Liquid Glass: the target has a slider beside its stepper (`renderTarget`); Material keeps its stepper alone. */
+  private get glass(): boolean {
+    const design = this.appearance.value?.design;
+    return design !== undefined && design !== 'material';
   }
 
   protected override render() {
@@ -108,29 +131,41 @@ export class ClimateControls extends LitElement {
 
   private renderHeatPump(hp: Hp) {
     const {t, fmt} = this.storeController.store;
-    const {mode, modes, target, fan, preset, swing, swingHorizontal} = hp;
+    const {mode, modes, target, fan, preset, swing, swingHorizontal, tone} = hp;
     return html`<div class="clbl">${t('climate.mode')}</div>
-      ${this.renderGroup(t('climate.hpModeLabel'), modes, (value, word) => this.sender.now(hpMode(hp, value, word), value))}
+      ${this.renderGroup(t('climate.hpModeLabel'), modes, (value, word) => this.sender.now(hpMode(hp, value, word), value), tone)}
       ${
         target
           ? html`<div class="crow">
               ${
-                this.compact
+                this.dial
                   ? nothing
-                  : html`<hp-stepper
-                      aria-label=${t('climate.target')}
-                      .label=${t('climate.target')}
-                      .value=${target.value ?? 0}
-                      .min=${target.lo}
-                      .max=${target.hi}
-                      .step=${SETPOINT_STEP}
-                      .valueText=${target.value === null ? DASH : temperature(fmt, target.value)}
-                      .decrementLabel=${t('climate.lowerTarget')}
-                      .incrementLabel=${t('climate.raiseTarget')}
-                      .disabled=${target.value === null}
-                      @step-change=${(e: CustomEvent<StepDetail>) =>
-                        this.sender.later(hpTemperature(hp, e.detail.value, fmt), e.detail.value)}
-                    ></hp-stepper>`
+                  : html`${
+                        this.glass && target.value !== null
+                          ? this.renderTarget(
+                              hp,
+                              t('climate.target'),
+                              target,
+                              tone,
+                              value => hpTemperature(hp, value, fmt),
+                              false,
+                            )
+                          : nothing
+                      }<hp-stepper
+                        data-tone=${tone}
+                        aria-label=${t('climate.target')}
+                        .label=${t('climate.target')}
+                        .value=${target.value ?? 0}
+                        .min=${target.lo}
+                        .max=${target.hi}
+                        .step=${hp.step}
+                        .valueText=${target.value === null ? DASH : temperature(fmt, target.value)}
+                        .decrementLabel=${t('climate.lowerTarget')}
+                        .incrementLabel=${t('climate.raiseTarget')}
+                        .disabled=${target.value === null}
+                        @step-change=${(e: CustomEvent<StepDetail>) =>
+                          this.sender.later(hpTemperature(hp, e.detail.value, fmt), e.detail.value)}
+                      ></hp-stepper>`
               }
             </div>`
           : nothing
@@ -141,14 +176,17 @@ export class ClimateControls extends LitElement {
           : html`${
               fan
                 ? html`<div class="clbl">${t('climate.fan')}</div>
-                    ${this.renderGroup(t('climate.fanSpeed'), fan, (value, word) => this.sender.now(hpFan(hp, value, word), value))}`
+                    ${this.renderGroup(t('climate.fanSpeed'), fan, (value, word) => this.sender.now(hpFan(hp, value, word), value), tone)}`
                 : nothing
             }
             ${
               preset
                 ? html`<div class="clbl">${t('climate.preset')}</div>
-                    ${this.renderGroup(t('climate.preset'), preset, (value, word) =>
-                      this.sender.now(hpPreset(hp, value, word), value),
+                    ${this.renderGroup(
+                      t('climate.preset'),
+                      preset,
+                      (value, word) => this.sender.now(hpPreset(hp, value, word), value),
+                      tone,
                     )}`
                 : nothing
             }
@@ -156,14 +194,57 @@ export class ClimateControls extends LitElement {
       }`;
   }
 
+  // The target as the glass kit draws it (spec 43, Controls 13): a slider labelled "Target · 21°" in the unit's tone, the temperature the unit reads now marked on its scale, a tick at each of its steps.
+  // The stepper stays beside it: one tap is one step, where the slider is the hand's. Sliding shows the value at once, and one call follows once the hand rests (`ControlSender`); at or below the frost guard a thermostat says Off, as its tile and its dial do.
+  private renderTarget(
+    unit: Hp | Room,
+    name: string,
+    {value, lo, hi}: Bounded<number | null>,
+    tone: ClimateTone,
+    command: (value: number) => Command,
+    off: boolean,
+  ): TemplateResult {
+    const {t, fmt} = this.storeController.store;
+    const now = unit.now;
+    const text = off ? t('climate.off') : temperature(fmt, value);
+    const color = off ? undefined : tone === 'both' ? 'var(--tile-glow-cool),var(--tile-glow-heat)' : SEG_TONE[tone];
+    return html`<div class="ctarget">
+      <div class="clbl">${off ? t('climate.targetOff') : t('climate.targetIs', {n: fmt.number(value ?? lo, 2)})}</div>
+      <hp-slider
+        .label=${name}
+        .valueText=${text}
+        .value=${value ?? lo}
+        .min=${lo}
+        .max=${hi}
+        .step=${unit.step}
+        .tone=${color}
+        .markers=${now !== null && now >= lo && now <= hi ? [now] : undefined}
+        .detents=${'step'}
+        @slider-input=${(e: CustomEvent<SliderDetail>) => this.onTarget(e, command, false)}
+        @slider-change=${(e: CustomEvent<SliderDetail>) => this.onTarget(e, command, true)}
+      ></hp-slider>
+    </div>`;
+  }
+
+  // the slider's value is a number for one knob; shown now, and sent once the hand rests
+  private onTarget(e: CustomEvent<SliderDetail>, command: (value: number) => Command, rested: boolean): void {
+    e.stopPropagation();
+    const {value} = e.detail;
+    if (typeof value !== 'number') return;
+    if (rested) this.sender.later(command(value), value);
+    else this.sender.show(command(value), value);
+  }
+
   // a radio group of the heat pump's: a tap says the value and the word its toast uses
   private renderGroup(
     label: string,
     options: readonly ControlOption[],
     choose: (value: string, word: string) => void,
+    tone?: ClimateTone,
   ): TemplateResult {
     return html`<hp-seg
       .label=${label}
+      .tone=${tone && SEG_TONE[tone]}
       .moreLabel=${this.storeController.store.t('common.moreModes')}
       .selectedText=${(mode: string) => this.storeController.store.t('common.modeSelected', {mode})}
       .options=${segOptions(options)}
@@ -179,23 +260,35 @@ export class ClimateControls extends LitElement {
   private renderSwing(hp: Hp, swing: readonly ControlOption[]) {
     const {t} = this.storeController.store;
     return html`<div class="clbl">${t('climate.louvers')}</div>
-      <select
-        class="csel"
-        aria-label=${t('climate.louverPosition')}
-        @change=${(e: Event) => {
-          const {value} = e.target as HTMLSelectElement;
-          this.sender.now(hpSwing(hp, value, wordOf(swing, value)), value);
-        }}
-      >
-        ${repeat(
-          swing,
-          ({value}) => value,
-          ({value, label, checked}) => html`<option value=${value} ?selected=${checked}>${label}</option>`,
-        )}
-      </select>`;
+      ${this.renderPositions(t('climate.louverPosition'), swing, (value, word) => this.sender.now(hpSwing(hp, value, word), value), hp.tone)}`;
   }
 
-  // the louvers of a unit that sets each direction on its own: two selects side by side, up and down then side to side, each with its word above it
+  // a few positions are a group of buttons in the mode's tone, as the fan's and the preset's; many are a select, so a unit with a long list does not grow the controls, and Material keeps its select
+  private renderPositions(
+    label: string,
+    options: readonly ControlOption[],
+    send: (value: string, word: string) => void,
+    tone: ClimateTone,
+  ): TemplateResult {
+    if (this.appearance.value?.design !== 'material' && options.length <= LOUVER_GROUP_MAX)
+      return this.renderGroup(label, options, send, tone);
+    return html`<select
+      class="csel"
+      aria-label=${label}
+      @change=${(e: Event) => {
+        const {value} = e.target as HTMLSelectElement;
+        send(value, wordOf(options, value));
+      }}
+    >
+      ${repeat(
+        options,
+        ({value}) => value,
+        ({value, label: words, checked}) => html`<option value=${value} ?selected=${checked}>${words}</option>`,
+      )}
+    </select>`;
+  }
+
+  // the louvers of a unit that sets each direction on its own: one choice per direction, up and down then side to side, each with its word above it
   private renderLouvers(hp: Hp, vertical: readonly ControlOption[] | null, horizontal: readonly ControlOption[]) {
     const {t} = this.storeController.store;
     const column = (
@@ -204,23 +297,10 @@ export class ClimateControls extends LitElement {
       options: readonly ControlOption[],
       send: (value: string, word: string) => void,
     ) =>
-      html`<label class="cdir">
+      html`<div class="cdir">
         <span>${word}</span>
-        <select
-          class="csel"
-          aria-label=${label}
-          @change=${(e: Event) => {
-            const {value} = e.target as HTMLSelectElement;
-            send(value, wordOf(options, value));
-          }}
-        >
-          ${repeat(
-            options,
-            ({value}) => value,
-            ({value, label: words, checked}) => html`<option value=${value} ?selected=${checked}>${words}</option>`,
-          )}
-        </select>
-      </label>`;
+        ${this.renderPositions(label, options, send, hp.tone)}
+      </div>`;
     return html`<div class="clbl">${t('climate.louvers')}</div>
       <div class="cdirs">
         ${
@@ -257,6 +337,7 @@ export class ClimateControls extends LitElement {
     return html`<div class="clbl">${t('climate.allRooms')}</div>
       <div class="crow">
         <hp-stepper
+          data-tone="heat"
           aria-label=${t('climate.setEveryRoomTo')}
           .label=${t('climate.setEveryRoomTo')}
           .value=${value}
@@ -268,10 +349,10 @@ export class ClimateControls extends LitElement {
           .incrementLabel=${t('climate.raiseAll')}
           @step-change=${this.onAllStep}
         ></hp-stepper>
-        <button type="button" class="abtn" @click=${() => (this.asking = 'allset')}>
+        <button type="button" class="btn-tint all-set" @click=${() => (this.asking = 'allset')}>
           ${t('climate.setAllTo', {n: degrees})}
         </button>
-        <button type="button" class="abtn" @click=${() => (this.asking = 'alloff')}>${t('climate.allOff')}</button>
+        <button type="button" class="btn-clear" @click=${() => (this.asking = 'alloff')}>${t('climate.allOff')}</button>
       </div>
       <p class="chint">${t('climate.frostGuardHint')}</p>
       ${dialog('allset', asks.set(value))} ${dialog('alloff', asks.off)}`;
@@ -296,45 +377,75 @@ export class ClimateControls extends LitElement {
 
   private renderRoom(room: Room) {
     const {t, fmt} = this.storeController.store;
-    const {setpoint, quick} = room;
+    const {setpoint, quick, tone} = room;
     return html`<div class="crow">
-      ${
-        this.compact
-          ? nothing
-          : html`<hp-stepper
-              aria-label=${t('climate.dial.setpoint')}
-              .label=${t('climate.dial.setpoint')}
-              .value=${setpoint.value}
-              .min=${setpoint.lo}
-              .max=${setpoint.hi}
-              .step=${SETPOINT_STEP}
-              .valueText=${setpoint.off ? t('climate.off') : temperature(fmt, setpoint.value)}
-              .decrementLabel=${t('climate.lowerSetpoint')}
-              .incrementLabel=${t('climate.raiseSetpoint')}
-              @step-change=${(e: CustomEvent<StepDetail>) => this.onRoomStep(room, e.detail.value)}
-            ></hp-stepper>`
-      }
-      <div class="quick">
-        ${repeat(
-          quick,
-          ({label}) => label,
-          ({value, label, pressed}) =>
-            html`<button
-              type="button"
-              aria-pressed=${pressed ? 'true' : 'false'}
-              @click=${() => this.askRoom(room, quickSetpoint(value, setpoint.lo, setpoint.hi))}
-            >
-              ${label}
-            </button>`,
-        )}
+        ${
+          this.dial
+            ? nothing
+            : html`${
+                  this.glass
+                    ? this.renderTarget(
+                        room,
+                        t('climate.dial.setpoint'),
+                        setpoint,
+                        tone,
+                        value => setRoomTemperature(room, value, fmt),
+                        setpoint.off,
+                      )
+                    : nothing
+                }<hp-stepper
+                  data-tone=${setpoint.off ? nothing : tone}
+                  aria-label=${t('climate.dial.setpoint')}
+                  .label=${t('climate.dial.setpoint')}
+                  .value=${setpoint.value}
+                  .min=${setpoint.lo}
+                  .max=${setpoint.hi}
+                  .step=${room.step}
+                  .valueText=${setpoint.off ? t('climate.off') : temperature(fmt, setpoint.value)}
+                  .decrementLabel=${t('climate.lowerSetpoint')}
+                  .incrementLabel=${t('climate.raiseSetpoint')}
+                  @step-change=${(e: CustomEvent<StepDetail>) => this.onRoomStep(room, e.detail.value)}
+                ></hp-stepper>`
+        }
+        <div class="quick" data-tone=${tone}>
+          ${repeat(
+            quick,
+            ({label}) => label,
+            ({value, label, pressed}) =>
+              html`<button
+                type="button"
+                class=${pressed ? 'btn-tint' : 'btn-clear'}
+                aria-pressed=${pressed ? 'true' : 'false'}
+                @click=${() => this.askRoom(room, quickSetpoint(value, setpoint.lo, setpoint.hi))}
+              >
+                ${label}
+              </button>`,
+          )}
+        </div>
       </div>
-    </div>`;
+      ${room.picture ? this.renderPicture(room.picture) : nothing}`;
+  }
+
+  // an admin's row: which heater the room's tile draws, for every screen of the house; the pane saves the tap
+  private renderPicture({key, label, options}: PictureView) {
+    const {t} = this.storeController.store;
+    return html`<div class="clbl">${label}</div>
+      ${this.renderGroup(t('climate.pictureLabel'), options, value => {
+        if (isHeaterPicture(value))
+          this.dispatchEvent(
+            new CustomEvent<PictureChange>('picture-change', {
+              detail: {key, picture: value},
+              bubbles: true,
+              composed: true,
+            }),
+          );
+      })}`;
   }
 
   // the stepper says which way a tap went (it keeps its value between the ends by itself); `nextSetpoint` knows the frost guard
   private onRoomStep(room: Room, asked: number): void {
     const {value, lo, hi} = room.setpoint;
-    this.askRoom(room, nextSetpoint(value, asked > value ? SETPOINT_STEP : -SETPOINT_STEP, lo, hi));
+    this.askRoom(room, nextSetpoint(value, asked > value ? room.step : -room.step, lo, hi, room.step));
   }
 
   // shown now, sent once the taps stop: five taps on `+` are one call at the last value

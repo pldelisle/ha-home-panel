@@ -2,6 +2,8 @@
 // the clock, and the two popups the shell keeps open or shut (the Status checks under the pill, the settings under the gear).
 // Pattern: a humble composition (Meszaros, xUnit Test Patterns), the composition root's child, drawn in light DOM (ADR 0033) so the legacy
 // `.head` rules still lay out its row, as the Home pane is (ADR 0032); its own rules are header.css. It replaced the guest's header (#269).
+// On a dashboard pane (spec 44) the shell draws it `folded`, three times: the `chips` sit with the bar's own (the weather and peak chips but those the bar already says, `covers`, the live pill, Ask), the `end` is the bar's last column (the sidebar button, the gear and the clock) and the `popups` hang from the bar's foot; no greeting and
+// no hidden h1, so the bar's name is the page's one h1 (ADR 0047). One element draws a part each, so a popup's id and the gear's are each in the page once.
 // The Ask button, when the shell says the house has the Ask sheet (`ask`), sits after the chips and only sends `ask-toggle`: the sheet is the shell's to open (the feature's code loads on the first tap).
 // Its accessible names (the gear, the settings popup, the Status checks, the Ask button) are catalog messages. Must not: decide whether a popup is open (the shell does, from the events the gear, the pill and the popups send up), or read an entity.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
@@ -16,6 +18,7 @@ import '../features/people/index.ts'; // defines <hp-who-avatars>
 import '../features/weather/index.ts'; // defines <hp-weather-chip>
 import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
+import type {ShellChip} from '../ui/feature.ts';
 import {ico} from '../ui/icons.ts';
 
 /** The header's rules, joined after the legacy sheet in the shell's root, where the header draws (ADR 0033). */
@@ -47,6 +50,9 @@ export class Header extends LitElement {
     historyAnsweredAt: {attribute: false},
     tab: {type: String},
     attention: {type: Number},
+    arrange: {type: Boolean},
+    folded: {type: String, reflect: true},
+    covers: {attribute: false},
   };
   /** The Status checks are open under the pill. */
   declare statusOpen: boolean;
@@ -68,6 +74,16 @@ export class Header extends LitElement {
   declare tab: string;
   /** How many Status checks need attention: the greeting's line says it. */
   declare attention: number;
+  /** An admin is on a page that can be arranged: the settings popup offers "Edit this page". */
+  declare arrange: boolean;
+  /**
+   * The header is drawn inside a dashboard pane's bar (spec 44), not as the row above the panes, in three parts, each slotted into `<hp-header-bar>`: `chips` (the weather chip, the peak chip, the live pill, Ask: with the bar's own chips),
+   * `end` (the sidebar button, the gear and the clock: the bar's last column) and `popups` (outside the bar's glass so that they blur the page and not the bar: the Status checks and the settings, hanging from the bar's foot).
+   * No greeting. Absent means the row above the panes.
+   */
+  declare folded: 'chips' | 'end' | 'popups' | undefined;
+  /** The chips of the shell's header that the bar's own chips already give (`HeaderBarView.covers`): a folded header leaves them out. */
+  declare covers: readonly ShellChip[];
 
   // the catalog's words only: the header reads no entity
   private readonly storeController = new StoreController(this, {ids: () => []});
@@ -85,6 +101,9 @@ export class Header extends LitElement {
     this.historyAnsweredAt = () => null;
     this.tab = 'home';
     this.attention = 0;
+    this.arrange = false;
+    this.folded = undefined;
+    this.covers = [];
   }
 
   protected override createRenderRoot(): HTMLElement {
@@ -118,55 +137,69 @@ export class Header extends LitElement {
     </div>`;
   }
 
+  // the sidebar button: drawn by a narrow screen only (the legacy `.narrow .menu` rules)
+  private renderMenu() {
+    return html`<button
+      class="icon menu"
+      id="menu"
+      type="button"
+      aria-label="Open the sidebar"
+      @click=${this.openSidebar}
+    >
+      ${ico('menu')}
+    </button>`;
+  }
+
   // The weather chip is drawn anew whenever the pill changes, as the legacy header redrew it: the pill moves the chips, and Chromium
-  // keeps a moved glass chip's old sub-pixel raster where a new one is drawn fresh.
-  protected override render() {
+  // keeps a moved glass chip's old sub-pixel raster where a new one is drawn fresh. A folded header leaves out the chips the bar already says.
+  private renderChips() {
     const {t} = this.storeController.store;
-    return html`<header class="head${this.tab === 'home' ? '' : ' slim'}${this.bar ? ' bar' : ''}">
-      <button class="icon menu" id="menu" type="button" aria-label="Open the sidebar" @click=${this.openSidebar}>
-        ${ico('menu')}
-      </button>
-      <hp-greeting class="hello" id="hello" .attention=${this.attention} ?hidden=${this.tab !== 'home'}></hp-greeting>
-      ${this.tab === 'home' ? nothing : html`<h1 class="sr">${t('header.panel')}</h1>`}
-      ${
-        this.bar
-          ? html`${this.renderPeople()}
-              <div class="hcaps"><hp-header-capsules></hp-header-capsules></div>`
+    const weather = !this.covers.includes('weather');
+    const peak = !this.covers.includes('peak');
+    return html`<div id="chips">
+      ${weather ? keyed(this.liveKey, html`<hp-weather-chip .slim=${this.live}></hp-weather-chip>`) : nothing}${
+        peak ? html`<hp-peak-chip></hp-peak-chip> ` : nothing
+      }<hp-live-pill .open=${this.statusOpen}></hp-live-pill>${
+        this.ask
+          ? html`<button
+              class="icon"
+              id="ask"
+              type="button"
+              aria-label=${t('ask.button')}
+              aria-haspopup="dialog"
+              aria-expanded=${this.askOpen}
+              @click=${this.toggleAsk}
+            >
+              ${ico('ask', 20)}
+            </button>`
           : nothing
       }
-      <div class="chips">
-        <div id="chips">
-          ${keyed(this.liveKey, html`<hp-weather-chip .slim=${this.live}></hp-weather-chip>`)}<hp-peak-chip
-          ></hp-peak-chip> <hp-live-pill .open=${this.statusOpen}></hp-live-pill>${
-            this.ask
-              ? html`<button
-                  class="icon"
-                  id="ask"
-                  type="button"
-                  aria-label=${t('ask.button')}
-                  aria-haspopup="dialog"
-                  aria-expanded=${this.askOpen}
-                  @click=${this.toggleAsk}
-                >
-                  ${ico('ask', 20)}
-                </button>`
-              : nothing
-          }
-        </div>
-        <button
-          class="icon"
-          id="gear"
-          type="button"
-          aria-label=${t('settings.title')}
-          aria-haspopup="dialog"
-          aria-expanded=${this.settingsOpen}
-          @click=${this.toggleSettings}
-        >
-          ${ico('gear', 20)}
-        </button>
-      </div>
-      <hp-clock-line class="clock" id="clock" .answeredAt=${this.historyAnsweredAt}></hp-clock-line>
-      <hp-status-popup
+    </div>`;
+  }
+
+  private renderGear() {
+    const {t} = this.storeController.store;
+    return html`<button
+      class="icon"
+      id="gear"
+      type="button"
+      aria-label=${t('settings.title')}
+      aria-haspopup="dialog"
+      aria-expanded=${this.settingsOpen}
+      @click=${this.toggleSettings}
+    >
+      ${ico('gear', 20)}
+    </button>`;
+  }
+
+  private renderClock() {
+    return html`<hp-clock-line class="clock" id="clock" .answeredAt=${this.historyAnsweredAt}></hp-clock-line>`;
+  }
+
+  // the Status checks under the pill and the settings under the gear: they hang from the header's row, or, folded, from the bar
+  private renderPopups() {
+    const {t} = this.storeController.store;
+    return html`<hp-status-popup
         class="pop"
         id="attpop"
         role="dialog"
@@ -178,9 +211,31 @@ export class Header extends LitElement {
         <hp-settings-popup
           .version=${__VERSION__}
           .statistics=${this.historyAt !== null}
+          .arrangeable=${this.arrange}
           .open=${this.settingsOpen}
         ></hp-settings-popup>
-      </div>
+      </div>`;
+  }
+
+  protected override render() {
+    const {t} = this.storeController.store;
+    // folded into a dashboard's bar: no greeting, no people, no heading (the bar's name is the page's one `h1`, ADR 0047)
+    if (this.folded === 'popups') return this.renderPopups();
+    if (this.folded === 'chips') return html`<div class="hfold">${this.renderChips()}</div>`;
+    if (this.folded === 'end')
+      return html`<div class="hfold">${this.renderMenu()}${this.renderGear()}${this.renderClock()}</div>`;
+    return html`<header class="head${this.tab === 'home' ? '' : ' slim'}${this.bar ? ' bar' : ''}">
+      ${this.renderMenu()}
+      <hp-greeting class="hello" id="hello" .attention=${this.attention} ?hidden=${this.tab !== 'home'}></hp-greeting>
+      ${this.tab === 'home' ? nothing : html`<h1 class="sr">${t('header.panel')}</h1>`}
+      ${
+        this.bar
+          ? html`${this.renderPeople()}
+              <div class="hcaps"><hp-header-capsules></hp-header-capsules></div>`
+          : nothing
+      }
+      <div class="chips">${this.renderChips()}${this.renderGear()}</div>
+      ${this.renderClock()}${this.renderPopups()}
     </header>`;
   }
 }

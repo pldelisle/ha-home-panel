@@ -1,8 +1,10 @@
 // The Media tab (spec 16): <hp-media-pane> on the tablet, its television box and speaker pods, what a tap sends and shows at once,
 // and what the pane costs; on the phone its tiles, what their controls send, and the sheet a tile opens; the Home tab's scenes row.
 // Test titles that start with a number are the checks of docs/specs/01-playwright-test.md.
+import AxeBuilder from '@axe-core/playwright';
 import {test, expect, expectCall, phoneOnly, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
+import {setDesign} from './settings-controls';
 
 test.use({houseOpts: {cfg: FULL_CFG}});
 
@@ -34,7 +36,7 @@ test.describe('the tablet', () => {
     await house.tab('media');
     const up = pod(house).getByRole('button', {name: 'Volume up'});
     for (let i = 0; i < 5; i++) await up.click();
-    await expect(slider(house)).toHaveValue('60');
+    await expect(slider(house)).toHaveAttribute('aria-valuenow', '60');
     await expect(pod(house).locator('.vv')).toHaveText('60%');
     await expectCall(
       house,
@@ -43,19 +45,148 @@ test.describe('the tablet', () => {
     expect(calls(house, 'media_player.volume_set'), 'one call for the burst').toHaveLength(1);
   });
 
-  test("dragging a speaker's volume slider shows each level and sends one volume_set when the finger rests", async ({
+  // the slider's own box: the rail the pointer is read along, where a knob's centre is for a level (the rail keeps 14 px free at each end)
+  const rail = async (house: House) => (await pod(house).locator('hp-slider .sl-rail').boundingBox())!;
+  const atLevel = async (house: House, percent: number) => {
+    const box = await rail(house);
+    return {x: box.x + 14 + (percent / 100) * (box.width - 28), y: box.y + box.height / 2};
+  };
+  // a hand's drag, from where the knob is to a level, in a dozen moves
+  const dragTo = async (house: House, from: number, to: number) => {
+    const start = await atLevel(house, from);
+    const end = await atLevel(house, to);
+    await house.page.mouse.move(start.x, start.y);
+    await house.page.mouse.down();
+    await house.page.mouse.move(end.x, end.y, {steps: 12});
+    await house.page.mouse.up();
+  };
+  const volumeCall = (level: string) =>
+    new RegExp(
+      `^media_player\\.volume_set \\{"entity_id":"media_player\\.living_room_speaker","volume_level":${level}\\}$`,
+    );
+
+  test("dragging a speaker's volume slider shows the level and sends one volume_set when the finger rests", async ({
     house,
   }) => {
     await house.tab('media');
-    await expect(slider(house)).toHaveValue('35');
-    await slider(house).fill('50');
-    await slider(house).fill('72');
+    await expect(slider(house)).toHaveAttribute('aria-valuenow', '35');
+    await dragTo(house, 35, 72);
+    await expect(slider(house)).toHaveAttribute('aria-valuenow', '72');
+    await expect(slider(house)).toHaveAttribute('aria-valuetext', '72%');
     await expect(pod(house).locator('.vv')).toHaveText('72%');
-    await expectCall(
-      house,
-      /^media_player\.volume_set \{"entity_id":"media_player\.living_room_speaker","volume_level":0\.72\}$/,
-    );
+    await expectCall(house, volumeCall('0\\.72'));
     expect(calls(house, 'media_player.volume_set'), 'one call for the drag').toHaveLength(1);
+  });
+
+  test('a press on the rail moves the knob there and sends that level once', async ({house}) => {
+    await house.tab('media');
+    const to = await atLevel(house, 80);
+    await house.page.mouse.click(to.x, to.y);
+    await expect(slider(house)).toHaveAttribute('aria-valuenow', '80');
+    await expect(pod(house).locator('.vv')).toHaveText('80%');
+    await expectCall(house, volumeCall('0\\.8'));
+    expect(calls(house, 'media_player.volume_set'), 'one call for the press').toHaveLength(1);
+  });
+
+  test('a press on the knob itself does not move it, and sends nothing', async ({house}) => {
+    await house.tab('media');
+    const knob = (await slider(house).boundingBox())!;
+    // 8 px off the knob's centre, still on the knob
+    await house.page.mouse.click(knob.x + knob.width / 2 + 8, knob.y + knob.height / 2);
+    await expect(slider(house)).toHaveAttribute('aria-valuenow', '35');
+    await house.page.waitForTimeout(600);
+    expect(calls(house, 'media_player.volume_set'), 'nothing changed, nothing sent').toHaveLength(0);
+  });
+
+  test("the keys set a speaker's volume: a step, ten steps and the ends, each shown at once and one volume_set after", async ({
+    house,
+  }) => {
+    await house.tab('media');
+    await slider(house).focus();
+    await house.page.keyboard.press('ArrowRight');
+    await house.page.keyboard.press('ArrowRight');
+    await house.page.keyboard.press('ArrowLeft');
+    await expect(slider(house)).toHaveAttribute('aria-valuenow', '36');
+    await house.page.keyboard.press('PageUp');
+    await expect(slider(house)).toHaveAttribute('aria-valuenow', '46');
+    await expect(pod(house).locator('.vv')).toHaveText('46%');
+    await house.page.keyboard.press('End');
+    await expect(slider(house)).toHaveAttribute('aria-valuenow', '100');
+    await house.page.keyboard.press('Home');
+    await expect(slider(house)).toHaveAttribute('aria-valuenow', '0');
+    await house.page.keyboard.press('ArrowRight');
+    await expectCall(house, volumeCall('0\\.01'));
+    expect(calls(house, 'media_player.volume_set'), 'one call for the burst').toHaveLength(1);
+  });
+
+  test('a drag from 0 to 35% asks for three haptic ticks, one for each ten it crosses, and none per pointer move', async ({
+    house,
+  }) => {
+    await house.tab('media');
+    await slider(house).focus();
+    await house.page.keyboard.press('Home');
+    await expect(slider(house)).toHaveAttribute('aria-valuenow', '0');
+    await expectCall(house, volumeCall('0'));
+    await house.page.evaluate(() => {
+      const seen: string[] = [];
+      (window as unknown as {haptics: string[]}).haptics = seen;
+      window.addEventListener('haptic', e => seen.push((e as CustomEvent<string>).detail));
+    });
+    await dragTo(house, 0, 35);
+    await expect(slider(house)).toHaveAttribute('aria-valuenow', '35');
+    const ticks = await house.page.evaluate(() => (window as unknown as {haptics: string[]}).haptics);
+    expect(ticks, 'the tens 10, 20 and 30').toEqual(['selection', 'selection', 'selection']);
+  });
+
+  test('the slider is a named slider with its ends and the level as text, and axe finds nothing serious in the pod', async ({
+    house,
+  }) => {
+    await house.tab('media');
+    await expect(slider(house)).toHaveAttribute('aria-valuemin', '0');
+    await expect(slider(house)).toHaveAttribute('aria-valuemax', '100');
+    await expect(slider(house)).toHaveAttribute('aria-valuetext', '35%');
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    const ours = violations
+      .filter(v => v.impact === 'serious' || v.impact === 'critical')
+      .flatMap(v => v.nodes.map(n => `${v.id}: ${JSON.stringify(n.target)}`));
+    expect(ours).toEqual([]);
+  });
+
+  test('a range of two knobs names each one, and the keys keep the low knob a step below the high one', async ({
+    house,
+  }) => {
+    // the element the pod draws, on its own as a range, beside the panel
+    await house.tab('media');
+    await house.page.evaluate(() => {
+      const range = document.createElement('hp-slider') as HTMLElement & Record<string, unknown>;
+      range.value = [20, 60];
+      range.label = ['Lowest', 'Highest'];
+      range.valueText = ['20 degrees', '60 degrees'];
+      document.body.append(range);
+    });
+    const low = house.page.getByRole('slider', {name: 'Lowest', exact: true});
+    const high = house.page.getByRole('slider', {name: 'Highest', exact: true});
+    await expect(low).toHaveAttribute('aria-valuetext', '20 degrees');
+    // outside the panel's frame the control tokens are not declared: the sizes fall back, so the knobs are still 28 px
+    const box = (await low.boundingBox())!;
+    expect([box.width, box.height]).toEqual([28, 28]);
+    await expect(high).toHaveAttribute('aria-valuenow', '60');
+    await low.press('End');
+    await expect(low).toHaveAttribute('aria-valuenow', '59');
+    await high.press('Home');
+    await expect(high).toHaveAttribute('aria-valuenow', '60');
+  });
+
+  test('under Reduce Transparency the fill is the opaque tone, not a wash that fades over the well', async ({
+    house,
+  }) => {
+    const cdp = await house.page.context().newCDPSession(house.page);
+    await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
+    await house.tab('media');
+    const fill = pod(house).locator('hp-slider .sl-fill');
+    await expect(fill).toHaveCSS('background-image', 'none');
+    await expect(fill).toHaveCSS('background-color', /^rgb\(\d+, \d+, \d+\)$/);
+    await cdp.detach();
   });
 
   test('the slider has the − and + buttons at its ends, and the TV card has no grey placeholder', async ({house}) => {
@@ -68,7 +199,66 @@ test.describe('the tablet', () => {
     await expect(box.getByRole('button', {name: 'Play or pause', exact: true})).toBeVisible();
     await expect(pane(house).getByText(/no slider/)).toHaveCount(0);
     await pod(house).getByRole('button', {name: 'Volume down'}).click();
-    await expect(slider(house)).toHaveValue('30');
+    await expect(slider(house)).toHaveAttribute('aria-valuenow', '30');
+  });
+
+  // spec 43, Controls 10: the television's keys are clear glass, its power and the speaker's play are tinted in the Media hue, the − and + are clear round buttons
+  test('the keys are clear glass keys, the power and play tinted round buttons, and the − and + clear round ones, each keeping its name', async ({
+    house,
+  }) => {
+    await house.tab('media');
+    const box = house.root().locator('#pane-media hp-tv-box');
+    const keys = box.locator('.tvkeys button');
+    await expect(keys).toHaveCount(4);
+    for (const key of await keys.all()) await expect(key).toHaveClass(/\bbtn-clear\b.*\bkey\b|\bkey\b.*\bbtn-clear\b/);
+    await expect(box.getByRole('button', {name: 'Mute', exact: true})).toBeVisible();
+    await expect(power(house)).toHaveClass(/\bbtn-tint\b/);
+    await expect(power(house)).toHaveClass(/\bround\b/);
+    const play = pod(house).getByRole('button', {name: 'Pause', exact: true});
+    await expect(play).toHaveClass(/\bbtn-tint\b/);
+    await expect(play).toHaveClass(/\bround\b/);
+    for (const name of ['Volume down', 'Volume up']) {
+      const step = pod(house).getByRole('button', {name});
+      await expect(step).toHaveClass(/\bbtn-clear\b/);
+      await expect(step).toHaveClass(/\bround\b/);
+      expect((await step.boundingBox())!.width).toBe(44);
+    }
+    // the tint is the Media wash's hue at full strength while the set is on, and the same hue at 45 % once it is off
+    const tone = () => power(house).evaluate(el => getComputedStyle(el).getPropertyValue('--btn-tone').trim());
+    expect(await tone()).toMatch(/^#[0-9a-f]{6}$/i);
+    await power(house).click();
+    await expect(power(house)).toHaveAttribute('aria-pressed', 'false');
+    expect(await tone()).toContain('45%');
+  });
+
+  test('a press dips a key and the power button to 0.97', async ({house}) => {
+    await house.page.emulateMedia({reducedMotion: 'no-preference'});
+    await house.tab('media');
+    for (const target of [
+      house.root().locator('#pane-media hp-tv-box .tvkeys button').nth(1),
+      power(house),
+      pod(house).getByRole('button', {name: 'Volume up'}),
+    ]) {
+      const at = (await target.boundingBox())!;
+      await house.page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+      await house.page.mouse.down();
+      await expect
+        .poll(() => target.evaluate(el => getComputedStyle(el).transform))
+        .toBe('matrix(0.97, 0, 0, 0.97, 0, 0)');
+      await house.page.mouse.move(0, 0);
+      await house.page.mouse.up();
+    }
+  });
+
+  test('Material keeps its own remote keys and round buttons: 48 px keys, a rounded square play button', async ({
+    house,
+  }) => {
+    await setDesign(house, 'material');
+    await house.tab('media');
+    const key = house.root().locator('#pane-media hp-tv-box .tvkeys button').first();
+    expect((await key.boundingBox())!.height).toBe(48);
+    const step = pod(house).getByRole('button', {name: 'Volume up'});
+    expect(await step.evaluate(el => getComputedStyle(el).borderRadius)).not.toBe('50%');
   });
 
   test("the television's play button says Pause while it plays and Play while it is paused", async ({house}) => {
@@ -109,7 +299,10 @@ test.describe('the tablet', () => {
     });
     await house.page.waitForTimeout(900);
     expect(calls(house, 'media_player.volume_set')).toEqual([]);
-    await expect(slider(house), 'the level Home Assistant reports, not the one never sent').toHaveValue('35');
+    await expect(slider(house), 'the level Home Assistant reports, not the one never sent').toHaveAttribute(
+      'aria-valuenow',
+      '35',
+    );
   });
 
   test('play on a paused speaker shows the pause button at once and sends media_play', async ({house}) => {
@@ -173,7 +366,7 @@ test.describe('the tablet', () => {
     // it only if it draws again. A thermostat change must not make it draw: the pane listens to the Media ids alone.
     test('a thermostat change draws nothing in the pane, its box or its pods', async ({house}) => {
       await house.tab('media');
-      await expect(slider(house)).toHaveValue('35');
+      await expect(slider(house)).toHaveAttribute('aria-valuenow', '35');
       await house.page.evaluate(id => {
         (window as unknown as {hass: {states: Record<string, {state: string}>}}).hass.states[id].state = 'idle';
       }, SPEAKER);
@@ -218,6 +411,20 @@ test.describe('the phone', () => {
     await expect(panel(house, 'Speakers')).toBeVisible();
     await expect(sheet(house).locator('hp-speaker-pod')).toHaveCount(1);
     await expect(sheet(house).getByText('1 speaker playing', {exact: true})).toBeVisible();
+  });
+
+  test("the tile's power and play buttons are the tinted round buttons of the Media hue, 44 px, and keep their names", async ({
+    house,
+  }) => {
+    for (const button of [
+      tile(house, 'Samsung TV').getByRole('button', {name: 'Turn the TV off'}),
+      tile(house, 'Living room').getByRole('button', {name: 'Pause', exact: true}),
+    ]) {
+      await expect(button).toHaveClass(/\bbtn-tint\b/);
+      await expect(button).toHaveClass(/\bround\b/);
+      const box = (await button.boundingBox())!;
+      expect([box.width, box.height]).toEqual([44, 44]);
+    }
   });
 
   test("the power button on the television's tile turns it off at once, and opens nothing", async ({house}) => {
@@ -330,6 +537,67 @@ test.describe('the phone', () => {
   test('draws a tile per player, and leaves the box and the pods to the sheets', async ({house}) => {
     await expect(pane(house).locator('hp-media-tile')).toHaveCount(2);
     await expect(pane(house).locator('hp-tv-box, hp-speaker-pod')).toHaveCount(0);
+  });
+
+  // the speakers' sheet holds <hp-slider>; a finger on it sends real touch events (CDP, as a device sends them), which the browser may take as a pan
+  test.describe('with a finger on the sheet’s volume slider', () => {
+    test.use({hasTouch: true});
+
+    const sheetSlider = (house: House) => sheet(house).getByRole('slider', {name: 'Living room volume'});
+    const touchDrag = async (house: House, x: number, y: number, dx: number, dy: number) => {
+      const cdp = await house.page.context().newCDPSession(house.page);
+      const send = (type: string, px?: number, py?: number) =>
+        cdp.send('Input.dispatchTouchEvent', {type, touchPoints: px === undefined ? [] : [{x: px, y: py!}]});
+      await send('touchStart', x, y);
+      for (let i = 1; i <= 12; i++) await send('touchMove', x + (dx * i) / 12, y + (dy * i) / 12);
+      await send('touchEnd');
+      await cdp.detach();
+    };
+
+    test.beforeEach(async ({house}) => {
+      await tile(house, 'Living room')
+        .getByRole('button', {name: /Living room/})
+        .press('Enter');
+      await expect(sheetSlider(house)).toHaveAttribute('aria-valuenow', '35');
+      // a sheet taller than the screen, so a vertical move has somewhere to scroll
+      await sheet(house).evaluate(el => {
+        const tall = document.createElement('div');
+        tall.style.height = '1200px';
+        el.append(tall);
+      });
+    });
+
+    test('a vertical move that starts on the rail scrolls the sheet, and the volume stays where it was', async ({
+      house,
+    }) => {
+      const scroller = sheet(house).locator('.panel');
+      expect(await scroller.evaluate(el => el.scrollTop)).toBe(0);
+      const rail = (await sheet(house).locator('hp-slider .sl-rail').boundingBox())!;
+      // a finger that goes up 200 px, with a few pixels of drift to the side
+      await touchDrag(house, rail.x + rail.width * 0.8, rail.y + rail.height / 2, 6, -200);
+      await expect.poll(() => scroller.evaluate(el => el.scrollTop)).toBeGreaterThan(50);
+      await expect(sheetSlider(house)).toHaveAttribute('aria-valuenow', '35');
+      await house.page.waitForTimeout(600);
+      expect(calls(house, 'media_player.volume_set'), 'a scroll sets nothing').toHaveLength(0);
+    });
+
+    test('a sideways move on the rail slides the knob and sends one volume_set', async ({house}) => {
+      const rail = (await sheet(house).locator('hp-slider .sl-rail').boundingBox())!;
+      const y = rail.y + rail.height / 2;
+      await touchDrag(house, rail.x + 14 + 0.35 * (rail.width - 28), y, 0.4 * (rail.width - 28), 0);
+      await expect(sheetSlider(house)).toHaveAttribute('aria-valuenow', '75');
+      expect(
+        await sheet(house)
+          .locator('.panel')
+          .evaluate(el => el.scrollTop),
+        'no scroll',
+      ).toBe(0);
+      await expectCall(
+        house,
+        /^media_player\.volume_set \{"entity_id":"media_player\.living_room_speaker","volume_level":0\.75\}$/,
+      );
+      expect(calls(house, 'media_player.volume_set'), 'one call for the slide').toHaveLength(1);
+    });
   });
 });
 

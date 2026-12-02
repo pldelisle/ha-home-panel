@@ -4,8 +4,11 @@
 // Lives in the kit so a feature can type its descriptor without importing the shell (ADR 0017); the registry is the shell's.
 // Must not: hold state, import a feature or the shell's elements, or draw: `pane` only returns a template.
 import type {TemplateResult} from 'lit';
+import type {PanelSystemData} from '../core/ha.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
+import type {Item as LayoutItem, KindRules, LayoutClass, Size} from '../core/layout.ts';
 import type {PanelStore} from '../core/store.ts';
+import type {Chip} from './card-parts.ts';
 import type {IconName} from './icons.ts';
 
 /** The subjects of the panel, in rail order: the ten tabs, and Devices, which has a room part and a tab only while some device has no room (spec 31). */
@@ -27,6 +30,51 @@ export interface FeatureEnv {
   readonly roomCards: boolean;
   /** The subjects of the panel, in registry order: Home's room cards ask each for its chip and its capsule for a room (spec 30, A6). */
   readonly features: readonly FeatureDescriptor[];
+  /** Edit mode is on (spec 40): the page, if it is arrangeable, takes no taps of its own and lets its items be dragged. Absent for a panel that has no edit mode. */
+  readonly editing?: boolean;
+  /**
+   * The house's system data as the page that draws the descriptor's items has read it (null: it has none): what a subject needs to list its items in the order the house arranged elsewhere, as Lights lists a room's
+   * tiles in the order of the Lights page. Absent where no page has read it.
+   */
+  readonly systemData?: PanelSystemData | null;
+}
+
+/** What every item's template is given by the page that draws it: its shape, whether it is on screen and what a card says upward (a card with nothing to show hides its item). */
+export interface ItemContext {
+  /** The phone's shape. */
+  compact: boolean;
+  /** The page is on screen. */
+  active: boolean;
+  /** Whether the card at this key said it has nothing: its item is hidden, as the legacy panel hid it. */
+  empty(key: string): boolean;
+  setEmpty(key: string, empty: boolean): void;
+}
+
+/** Where the library lists a kind of item (spec 40, "The library"). */
+export type ItemGroup = 'cards' | 'rooms' | 'scenes' | 'cameras' | 'devices' | 'sensors';
+
+/**
+ * A kind of item an arrangeable page can hold (spec 40, "The item registry and the page grid"): the sizes it allows, the one it takes by default, whether the house has it, its
+ * name and its template. The shell's own kinds (`card:*`) are in the shell; a feature contributes its kinds through its descriptor's `items` (the shell asks, ADR 0017).
+ * `Ctx` is what a page adds to the base context for its own kinds.
+ */
+export interface ItemKind<Ctx extends ItemContext = ItemContext> extends KindRules {
+  /** The key of the kind: the whole key (`card:weather`), or a prefix ending in `:` or `.` (`room:`, `card:glance.`) that a longer key follows. */
+  prefix: string;
+  /** The library's group for it. */
+  group: ItemGroup;
+  /** Every key of this kind the house has, for the library. */
+  keys(env: FeatureEnv, cls: LayoutClass): string[];
+  /** Whether the house has the item, for a layout class (a phone has no smart stack, a house with no car no Car tile). */
+  known(key: string, env: FeatureEnv, cls: LayoutClass): boolean;
+  /** The item's name, for the library and a screen reader. */
+  name(key: string, env: FeatureEnv): string;
+  /** The keys of this kind that Home draws as a part of its own, not as items of its layout: what the config pins (a pinned sensor, under its heading). The library shows them as on the page, and they cannot be added a second time. Absent for a kind that has none. */
+  onHome?(env: FeatureEnv, cls: LayoutClass): string[];
+  /** The area the item sits in, or null: the library lists Devices by room and says a sensor's room under its name. Absent for a kind that has no area (a card, a scene). */
+  area?(key: string, env: FeatureEnv): string | null;
+  /** The item as the page grid's child: one element carrying `data-key` and `data-size`. */
+  template(key: string, size: Size, env: FeatureEnv, ctx: Ctx): TemplateResult;
 }
 
 /** What a room card's capsule says and which kind of thing it is about (the shell draws the icon): "2 lights on", "Blinds closed", "Heating to 21°". */
@@ -41,6 +89,16 @@ export interface RoomPart {
   areas(env: FeatureEnv): readonly string[];
   /** Its tiles for one area; its element asks for the feature's own sheets as the pane does. */
   part(env: FeatureEnv, areaId: string): TemplateResult;
+  /**
+   * The items of this subject's tiles in one room (spec 40, C12), by key and default size, in the order the part draws them: the keys of this feature's `items` (`light:<key>`, `device:<entity_id>`), so that an admin
+   * arranges each tile. Absent means the part is one block, which the room's page places as a whole (`card:part.<key>`, the shell's own kind); the part is what draws it either way until a layout is saved.
+   */
+  items?(env: FeatureEnv, areaId: string, cls: LayoutClass): readonly LayoutItem[];
+  /**
+   * The items of `items` that are one unit in this room, each as its keys, the first's first (a linked pair of Lights, which the Lights page moves, sizes and removes as one block): the room's page draws a unit
+   * as one wide block, and moves, removes and names it whole. Absent means every item stands alone.
+   */
+  units?(env: FeatureEnv, areaId: string, cls: LayoutClass): readonly (readonly string[])[];
   /** Whether the room part shows; absent means it follows the tab's `available`. Devices draws its rooms before it has a tab (spec 31). */
   shown?(env: FeatureEnv): boolean;
   /** A short reading for the room's header ("21°", "45 %"), or null; Climate fills it, the Air ticket will. */
@@ -50,6 +108,59 @@ export interface RoomPart {
    * asked once for all the cards of a render, so a subject reads the house once and not once for each room. Lights and Climate fill it.
    */
   capsules?(env: FeatureEnv, areaIds: readonly string[]): ReadonlyMap<string, RoomCapsuleFact>;
+}
+
+/** What a chip of the shell's header row says, which a bar's own chips may already say (`HeaderBarView.covers`). */
+export type ShellChip = 'weather' | 'peak';
+
+/**
+ * The properties of the header bar a dashboard pane opens with (`<hp-header-bar>`, spec 44): the page's badge, its name (the page's `h1`, already in the panel's language), an optional
+ * short sub-line and the chips on the right. The clock, Settings and the rest of the shell's header row take the bar's end slot; the shell does that, not the feature.
+ */
+export interface HeaderBarView {
+  /** The badge's icon. */
+  icon: IconName;
+  /** A colour token for the badge, such as `var(--m-blue)`. */
+  color: string;
+  /** The page's name, worded. */
+  heading: string;
+  /** An optional short line under the name. */
+  sub?: string;
+  /** The chips at the right, in order. */
+  chips: readonly Chip[];
+  /**
+   * The shell's header chips that these chips already give, which the shell then leaves out of the bar's end: `weather` for the weather chip, `peak` for the peak-rate chip. Absent means
+   * none, so the bar carries both beside the clock and Settings (the live pill and the Ask button always stay: they are not chips of a subject).
+   */
+  covers?: readonly ShellChip[];
+}
+
+/**
+ * A subject drawn as a dashboard (spec 44, ADR 0047): a header bar over a page of items. The shell draws the bar from `header` (and again when a card says what the bar reads has changed: `BarChangeEvent`), then the page grid with the layout
+ * `resolveLayout(saved[<feature key>] ?? defaultLayout(cls), known, cls)`, the items' templates coming from the feature's own `items`; edit mode works on it as on Home, and a save is
+ * kept under the feature's key. The bar is not an item: an admin cannot move or remove it.
+ */
+export interface Dashboard {
+  /** The bar's properties, asked on every change of the house the page reads. */
+  header(env: FeatureEnv): HeaderBarView;
+  /**
+   * The items the page shows with nothing saved, in order, for a class: the keys of this feature's `items` (or of the shell's), with the sizes that leave no hole in the grid. An item the house
+   * does not have is left out by the kind's `known`, so a default may list it. Phone, tablet and wide take the same order. A subject whose items are the house's own things (the Devices page: one tile for each device) reads
+   * the house through `env`; one whose items are fixed cards ignores it.
+   */
+  defaultLayout(cls: LayoutClass, env: FeatureEnv): LayoutItem[];
+  /** The entity ids the page's own draw (the bar and the order of its items) depends on, so that it is told of nothing else (ADR 0012). Absent means every change. */
+  ids?(store: PanelStore): readonly string[];
+  /**
+   * The element sheets this subject's items open over the screen (the Devices pane's cover sheet, the Automations flow's sheet), drawn after the grid whether this is the pane on screen or another is
+   * (`overSheets`): a sheet exists only while the sheet host has it open. Absent means none.
+   */
+  sheets?(env: FeatureEnv): TemplateResult;
+  /**
+   * Draw the bar and the grid only while this is the tab on screen (the Devices page: a tile for every device in the house, whose questions and sheets would otherwise exist twice with the room views'). Its `sheets` are
+   * drawn all the same. Absent means always drawn, as Home's and the cards' are.
+   */
+  shownOnly?: boolean;
 }
 
 export interface FeatureDescriptor {
@@ -82,6 +193,10 @@ export interface FeatureDescriptor {
   overSheets?: readonly string[];
   /** This subject's part of a room view (ADR 0039); absent means it has none. */
   room?: RoomPart;
+  /** The kinds of item this subject contributes to the pages that can be arranged; absent means none. */
+  items?: readonly ItemKind[];
+  /** The pane as a dashboard (spec 44): when present the shell draws the bar and the page grid, and `pane` is not drawn; absent means the pane is drawn as it is, until its ticket. */
+  dashboard?: Dashboard;
   /** The pane's content: a feature's element. */
   pane: (env: FeatureEnv) => TemplateResult;
 }

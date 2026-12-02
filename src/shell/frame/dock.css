@@ -2,8 +2,10 @@
    Every design but Material (`.dk` on `.app`) draws its navigation as a floating pill of round, icon-only buttons at the bottom of the screen, centred on a
    tablet and across the screen on a phone. It is the rail's own `<nav>` and tablist, drawn differently: `role="tab"`, one tab stop, the arrow keys and `aria-controls`
    are the shell's. A button's name is its text, which is clipped to nothing here and read by a screen reader, and its tooltip (`title`); the open one has the selection
-   fill, the one blue on its icon and a soft glow. The tablet's dock shows every section the house has, and scrolls sideways past eight buttons; the phone's shows the
-   four sections of the bar and More. Material keeps its rail and its bar (tabs.css, phone.css). The sizes are the dock tokens of tokens.css.
+   fill, the one blue on its icon and a soft glow. The tablet's dock shows every section the house has, as wide as the screen allows, and scrolls sideways only on a
+   screen too narrow for all of them; the phone's shows the four sections of the bar and More. A band of the wallpaper under it (`.wrap::after`) fades out what
+   scrolls behind it, so no text runs into the pill (the scroll edge). Material keeps its rail and its bar (tabs.css, phone.css). The sizes are the dock tokens of tokens.css.
+   A tablet may put the dock on the side instead (`.dks`, `.dkn`, ADR 0048): the rules for that are the last block of this file.
    The pill is the recipe's surface (src/ui/styles/glass.css): a fill over one live blur, the rim and the lift; Light and Off take the fill the content layer does
    (`--hp-frost-card`, `--glass-fill`, `--glass-blur`), so nothing here blurs under them, and the buttons inside blur nothing. With glass off it is the solid card. */
 .app.tabsv.dk .wrap {
@@ -32,7 +34,7 @@
   justify-content: center;
   gap: 0;
   width: max-content;
-  max-width: min(var(--dock-max), calc(100% - 2 * var(--dock-side)));
+  max-width: calc(100% - 2 * var(--dock-side));
   height: var(--dock-h);
   margin: 0 auto;
   padding: 0;
@@ -43,7 +45,35 @@
   backdrop-filter: none;
   box-shadow: var(--shadow);
 }
-/* the tablist is the strip the buttons sit in, and the part that scrolls past eight; the pill clips what a button's glow spreads past it */
+/* the scroll edge: a band from the bottom of the screen to a little over the pill, the wallpaper's base colour fading up to nothing, with the recipe's blur where
+   the glass blurs live, so what scrolls under the dock dissolves before it reaches the pill instead of running into it. It catches no touch, it is under the pill
+   (12) and over the page, and a sheet, a toast and the idle clock are over both. Light, Off and Reduce Transparency blur nothing here, as they blur nothing elsewhere. */
+.app.tabsv.dk .wrap::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 11;
+  height: var(--dock-edge);
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--wbase, var(--bg)) 90%, transparent) 0%,
+    color-mix(in srgb, var(--wbase, var(--bg)) 60%, transparent) 50%,
+    transparent 100%
+  );
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  -webkit-mask-image: linear-gradient(to top, #000 50%, transparent);
+  mask-image: linear-gradient(to top, #000 50%, transparent);
+}
+/* glass off: the solid page, no blur */
+.app.tabsv.dk:not(.gl) .wrap::after {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* the tablist is the strip the buttons sit in, and the part that scrolls on a narrow screen; the pill clips what a button's glow spreads past it */
 .app.tabsv.dk .rail .rtabs {
   display: flex;
   flex: 0 1 auto;
@@ -138,6 +168,126 @@
 /* a press tightens a button: the icon alone (motion.css), not the pill */
 .app.tabsv.dk .rail .rtabs .rtab:active:not([aria-selected='true']) {
   background: var(--g-inset);
+}
+/* ---- On the side (ADR 0048): `.dks` icons only, `.dkn` icons and names, on `.app` beside `.dk`; the same nav and tablist, drawn as a column. ----
+   A vertical glass pill at the left edge, centred on the screen's height and clear of the safe area; its buttons are the dock's round ones, and the named column makes each an
+   icon and the section's name in a row as high as a button. The page keeps clear of it on the left (`--dock-clear-l`), not at the bottom, and the scroll edge is not drawn. A screen
+   too short for every section scrolls the column, Home first. Only a tablet under Liquid Glass has it: the phone and Material draw the bottom bar or the rail whatever is stored. */
+/* the tokens of the side layouts (the defaults are tokens.css's): `--dock-end` is where the column ends, `--dock-clear-l` what every pane leaves on its left, `--dock-clear` is then only the page's own air under it,
+   and `--dock-rise` is how far a toast and the edit bar rise from the bottom edge: clear of it, there being no dock under them */
+.app.dks,
+.app.dkn {
+  --dock-clear-l: calc(var(--dock-end) + var(--dock-side-air));
+  --dock-clear: calc(var(--dock-end-air) + env(safe-area-inset-bottom, 0px));
+  --dock-rise: calc(var(--dock-bottom) + env(safe-area-inset-bottom, 0px));
+}
+.app.dks {
+  --dock-end: calc(max(var(--dock-side-edge), env(safe-area-inset-left, 0px)) + var(--dock-side-w));
+}
+.app.dkn {
+  --dock-end: calc(
+    max(var(--dock-side-edge), env(safe-area-inset-left, 0px)) +
+      clamp(var(--dock-side-w-labels-min), var(--dock-w, var(--dock-side-w-labels-min)), var(--dock-side-w-labels-max))
+  );
+}
+/* the page begins beside the column (its own 16 px gutter beyond the air), and is centred where the screen has room to spare, as the bottom dock's page is: a left margin of the column's room, or of what centring gives, whichever is more */
+.app.tabsv.dks .wrap,
+.app.tabsv.dkn .wrap {
+  padding-left: 16px;
+  margin-left: max(calc(var(--dock-clear-l) - 16px), calc((100% - var(--tablet-max)) / 2));
+  margin-right: auto;
+}
+.app.wide.tabsv.dks .wrap,
+.app.wide.tabsv.dkn .wrap {
+  margin-left: max(calc(var(--dock-clear-l) - 16px), calc((100% - var(--wide-max)) / 2));
+}
+.app.tabsv.dks .rail,
+.app.tabsv.dkn .rail {
+  top: calc(var(--dock-bottom) + env(safe-area-inset-top, 0px));
+  bottom: calc(var(--dock-bottom) + env(safe-area-inset-bottom, 0px));
+  left: max(calc(var(--panel-left) + var(--dock-side-edge)), env(safe-area-inset-left, 0px));
+  right: auto;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  width: var(--dock-side-w);
+  max-width: none;
+  height: fit-content;
+  max-height: calc(100% - 2 * var(--dock-bottom) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  margin: auto 0;
+  border-radius: var(--dock-side-w);
+}
+.app.tabsv.dkn .rail {
+  width: max-content;
+  min-width: var(--dock-side-w-labels-min);
+  max-width: var(--dock-side-w-labels-max);
+  border-radius: calc(var(--dock-btn) / 2 + var(--dock-pad));
+}
+.app.tabsv.dks .wrap::after,
+.app.tabsv.dkn .wrap::after {
+  content: none;
+}
+.app.tabsv.dks .rail .rtabs,
+.app.tabsv.dkn .rail .rtabs {
+  flex-direction: column;
+  align-items: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-x: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-inline: 0;
+  scroll-padding-block: var(--dock-pad);
+}
+.app.tabsv.dkn .rail .rtabs {
+  align-items: stretch;
+}
+/* a row of the named column: the icon where the icon column has it, then the name, which ends in an ellipsis when it is too long (the tooltip says it whole) */
+.app.tabsv.dkn .rail .rtabs .rtab {
+  flex-direction: row;
+  align-items: center;
+  width: auto;
+  min-width: var(--dock-btn);
+  justify-content: flex-start;
+  gap: var(--dock-label-gap);
+  padding: 0 calc(var(--dock-btn) / 2) 0 calc((var(--dock-btn) - var(--dock-icon)) / 2);
+  border-radius: var(--shape-pill);
+  font: 600 calc(15px * var(--tx)) var(--f-body);
+  text-align: start;
+}
+.app.tabsv.dkn .rail .rtabs .rtab span {
+  position: static;
+  flex: 1 1 auto;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  clip-path: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app.tabsv.dkn .rail .rtabs .rtab[aria-selected='true'] {
+  font-weight: 700;
+}
+/* in edit mode the row keeps clear of its badge: the badge's 28 px, its 10 px from the row's end and a gap, so the longest name ends before it */
+.app.tabsv.dkn .rail .rtabs .rtab[data-unit] {
+  padding-right: calc(10px + 28px + 6px);
+}
+/* in edit mode the remove badge sits at the row's far end, where the icon is not (home-pane.css puts it at the top left of a round button) */
+.app.tabsv.dkn .rail .rtabs .rtab .dockrm {
+  top: 50%;
+  right: 10px;
+  left: auto;
+  margin-top: -14px;
+}
+/* a custom page's row also has its menu badge, 6 px before the remove badge; the row keeps clear of both */
+.app.tabsv.dkn .rail .rtabs .rtab[data-unit]:has(.dockmenu) {
+  padding-right: calc(10px + 28px + 6px + 28px + 6px);
+}
+.app.tabsv.dkn .rail .rtabs .rtab .dockmenu {
+  top: 50%;
+  right: calc(10px + 28px + 6px);
+  margin-top: -14px;
 }
 /* up to the phone's width the page is one column, as it was */
 @media (max-width: 720px) {

@@ -2,7 +2,9 @@
 // and a wash that shows the state or the level, with the slots `controls` and `aside`. It is a button when a tap acts and a slider when a slide sets a level.
 // Pattern: humble object (Meszaros, xUnit Test Patterns; Feathers, The Humble Dialog Box) over the pure `tileView` and `tile-slide`: it draws what they
 // return, forwards pointer positions and keys to them, and tells its owner by `tile-tap`, `level-input` and `level-change` (Lit docs, Events); the owner holds
-// the model and the level (a controlled component). The object set is one lazy chunk (ADR 0041), asked for the first time a tile has an object to draw.
+// the model and the level (a controlled component). The object set is one lazy chunk (ADR 0041, object-set.ts), asked for the first time a tile has an object to draw.
+// It feels like glass (spec 43, Controls 11): a press dips the tile to `--press-scale-tile` (not once a slide has begun, and not in edit mode, where the wobble is spec 40's: a hold that enters it lets the tile up), the slide ticks once when it arms
+// and at each tenth of the level and both ends (`slideDetent`, `haptic`), the fill follows the finger with no transition and eases `--motion-morph-ms` when the level changes from outside.
 // Must not: send a command, hold the level past a slide, know what a device is (a subject's provider and model do), or be styled by a feature (it passes a model).
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
@@ -15,11 +17,13 @@ import type {Translate} from '../core/i18n/messages.ts';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
 import {storeContext} from './contexts.ts';
 import {tileView, type Tone} from './device-tile-view.ts';
+import {haptic} from './haptics.ts';
 import {ico, type IconName} from './icons.ts';
 import type {ObjectKey} from './object-keys.ts';
+import {loadDrawings, loadedDrawings} from './object-set.ts';
 import {common, glass} from './styles/index.ts';
 import {forShadow} from './styles/host.ts';
-import {levelByKey, move, press, release, type Gesture} from './tile-slide.ts';
+import {levelByKey, move, press, release, slideDetent, snapLevel, type Gesture} from './tile-slide.ts';
 import tileOwn from './device-tile.element.css?inline';
 
 /** What the tile says when its level moves: the level now, 0 to 1. `level-input` is every step of a slide or a key; `level-change` is the one a hand ends on. */
@@ -28,21 +32,6 @@ export interface LevelDetail {
 }
 
 const IDLE: Gesture = {phase: 'idle'};
-
-// the object set is fetched once, the first time any tile has an object; every later tile draws it at once
-type Drawings = Readonly<Record<ObjectKey, string>>;
-let drawings: Drawings | undefined;
-let loading: Promise<void> | undefined;
-const loadDrawings = (): Promise<void> =>
-  (loading ??= import('./objects/objects.ts').then(
-    set => {
-      drawings = set.DRAWINGS;
-    },
-    (error: unknown) => {
-      loading = undefined;
-      throw error;
-    },
-  ));
 
 // the words a tile says before the store's catalog reaches it: the English catalog's own, which has no placeholder
 const english: Translate = key => en[key];
@@ -68,6 +57,9 @@ export class HpDeviceTile extends LitElement {
     line: {},
     chevron: {type: Boolean},
     counting: {type: Boolean},
+    target: {type: Boolean},
+    glow: {type: Boolean},
+    slideStep: {type: Number},
   };
   /** The small line over the name ("Door", "Lights · 4 bulbs"), already in the panel's language; the object's own word when left out. */
   declare kind: string | undefined;
@@ -106,6 +98,12 @@ export class HpDeviceTile extends LitElement {
   declare chevron: boolean;
   /** The state is a count that changes by itself each second (a timer's): a new one replaces the old with no fade, so the digits do not flicker. */
   declare counting: boolean;
+  /** The level is a target (a thermostat's setpoint): the fill is the tone's gradient and the figure wears its ink while the tile is on. */
+  declare target: boolean;
+  /** The drawing dims while the tile is not on and glows in the tone while it is lit. */
+  declare glow: boolean;
+  /** The level is on a grid of this fraction of the whole: a slide and the keys snap to it, and the slide ticks at each step. */
+  declare slideStep: number | undefined;
 
   // The host is a size container, a square when its layout gives it no height (device-tile.element.css); the shell's appearance reaches it as host attributes.
   static override styles = [common, glass, unsafeCSS(forShadow(tileOwn))];
@@ -116,6 +114,12 @@ export class HpDeviceTile extends LitElement {
   private dragLevel: number | undefined;
   // the press moved past the slop: the click that follows is no tap
   private noTap = false;
+  // the level a slide last ticked at, so the next move says whether it crossed a tenth
+  private felt = 0;
+  // a finger is down on the tile and has not yet become a slide: the tile is dipped
+  private pressing = false;
+  // while it is dipped: hears the page enter edit mode (`data-arranging` on a grid the tile sits in)
+  private arranging: MutationObserver | undefined;
   // lets go of a slide's level when the owner never sends one
   private settling: ReturnType<typeof setTimeout> | undefined;
   // the state a new one replaces, drawn fading out beside it
@@ -145,6 +149,8 @@ export class HpDeviceTile extends LitElement {
     this.chevron = false;
     this.summary = false;
     this.counting = false;
+    this.target = false;
+    this.glow = false;
   }
 
   private get words(): Translate {
@@ -172,6 +178,9 @@ export class HpDeviceTile extends LitElement {
         summary: this.summary,
         line: this.line,
         chevron: this.chevron,
+        target: this.target,
+        glow: this.glow,
+        slideStep: this.slideStep,
       },
       this.words,
     );
@@ -186,7 +195,7 @@ export class HpDeviceTile extends LitElement {
     // a level the owner has set is the truth again; until then the one a slide ended on stays, so the fill does not snap back
     if (changed.has('level') && this.gesture.phase !== 'sliding') this.settle();
     // a tile whose drawing cannot be fetched stays without its object (the rest of it is complete) and asks again on its next update
-    if (this.object && !drawings)
+    if (this.object && !loadedDrawings())
       loadDrawings().then(
         () => this.requestUpdate(),
         () => undefined,
@@ -205,6 +214,7 @@ export class HpDeviceTile extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     clearTimeout(this.settling);
+    this.lift();
   }
 
   private reduceMotion(): boolean {
@@ -215,10 +225,11 @@ export class HpDeviceTile extends LitElement {
     const v = this.view();
     const group = !this.acts && !v.slidable;
     const percent = v.percent;
+    const drawings = loadedDrawings();
     return html`<div
-      class="dt hp-glass ${v.lit ? 'lit' : ''} ${v.washed && !v.lit ? 'washed' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${v.summary ? 'sum' : ''} ${
+      class="dt hp-glass ${v.lit ? 'lit' : ''} ${v.washed && !v.lit ? 'washed' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${v.summary ? 'sum' : ''} ${v.target ? 'tgt' : ''} ${v.glow ? 'og' : ''} ${
         this.gesture.phase === 'sliding' ? 'sliding' : ''
-      }"
+      } ${this.pressing ? 'pressing' : ''}"
       role=${ifDefined(group ? ('group' as const) : undefined)}
       aria-label=${group ? v.label : nothing}
       aria-description=${group && v.kind ? v.kind : nothing}
@@ -233,7 +244,7 @@ export class HpDeviceTile extends LitElement {
           : nothing
       }
       <div class="dt-head">
-        <span class="badge" aria-hidden="true">${ico(v.icon, 22)}</span>
+        <span class="badge" part="badge" aria-hidden="true">${ico(v.icon, 22)}</span>
         ${v.summary ? html`<span class="who" aria-hidden="true"><span class="name">${v.name}</span></span>` : nothing}
         <span class="aside"
           ><slot name="aside"></slot>${v.chevron ? html`<span class="chev" aria-hidden="true">›</span>` : nothing}</span
@@ -316,6 +327,31 @@ export class HpDeviceTile extends LitElement {
     this.noTap = false;
     this.settle();
     this.gesture = press(e.clientX, e.clientY, v.level ?? 0);
+    // the dip is the press of a tile that acts or slides; a page's items are inert while it is arranged, and this is the guard if one is ever reached (the wobble is spec 40's).
+    // The walk up the shadow roots is once a press, a score of nodes.
+    this.lift();
+    const chain = composedAncestors(this);
+    this.pressing = !chain.some(n => n.hasAttribute(ARRANGING));
+    if (this.pressing) {
+      // the lift is heard on the window as well: a hold that enters edit mode makes the tile inert, and the pointer's end would not reach it
+      window.addEventListener('pointerup', this.lift, true);
+      window.addEventListener('pointercancel', this.lift, true);
+      // and the hold that enters edit mode lets the tile up at once, so the wobble starts from a tile at its size (only while the finger is down: the observer goes with the lift)
+      this.arranging = new MutationObserver(this.lift);
+      for (const n of chain) this.arranging.observe(n, {attributes: true, attributeFilter: [ARRANGING]});
+      this.requestUpdate();
+    }
+  };
+
+  // the finger is up, wherever, or the press is no press any more: the tile comes back up
+  private readonly lift = (): void => {
+    window.removeEventListener('pointerup', this.lift, true);
+    window.removeEventListener('pointercancel', this.lift, true);
+    this.arranging?.disconnect();
+    this.arranging = undefined;
+    if (!this.pressing) return;
+    this.pressing = false;
+    this.requestUpdate();
   };
 
   private readonly onMove = (e: PointerEvent): void => {
@@ -323,18 +359,29 @@ export class HpDeviceTile extends LitElement {
     const before = this.gesture.phase;
     const m = move(this.gesture, e.clientX, e.clientY, this.clientWidth);
     this.gesture = m.gesture;
-    if (m.tapCancelled) this.noTap = true;
+    if (m.tapCancelled) {
+      this.noTap = true;
+      // a press that has moved past the slop is no press any more: the tile comes back up, whether it slides, the page scrolls or nobody may set the level
+      this.lift();
+    }
     if (m.gesture.phase !== 'sliding') return;
     // a slide that nobody may set is only a cancelled tap
     if (!this.view().slidable) return;
     if (before === 'pressed') {
       // the finger stays on the tile wherever it goes, and the page keeps its vertical scroll (touch-action)
       (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      // the slide arms: one tick, and the slide's ticks count from where it started
+      this.felt = m.level ?? 0;
+      haptic('selection');
       this.requestUpdate();
     }
-    if (m.level !== undefined && m.level !== this.dragLevel) {
-      this.dragLevel = m.level;
-      this.emit('level-input', m.level);
+    // a level on a grid (a setpoint) is shown and said on the grid: the finger moves between steps, the tile and its owner do not
+    const level = m.level === undefined ? undefined : snapLevel(m.level, this.view().slideStep);
+    if (level !== undefined && level !== this.dragLevel) {
+      if (slideDetent(this.felt, level, this.view().slideStep)) haptic('selection');
+      this.felt = level;
+      this.dragLevel = level;
+      this.emit('level-input', level);
       this.requestUpdate();
     }
   };
@@ -342,6 +389,7 @@ export class HpDeviceTile extends LitElement {
   private readonly onUp = (): void => {
     const done = release(this.gesture);
     this.gesture = IDLE;
+    this.lift();
     const level = this.dragLevel;
     if (done.change && level !== undefined) {
       this.emit('level-change', level);
@@ -366,7 +414,7 @@ export class HpDeviceTile extends LitElement {
   private readonly onKey = (e: KeyboardEvent): void => {
     const v = this.view();
     if (!v.slidable || e.altKey || e.ctrlKey || e.metaKey) return;
-    const next = levelByKey(v.level ?? 0, e.key);
+    const next = levelByKey(v.level ?? 0, e.key, v.slideStep);
     if (next === null) return;
     e.preventDefault();
     this.emit('level-input', next);
@@ -376,6 +424,17 @@ export class HpDeviceTile extends LitElement {
   private emit(name: 'level-input' | 'level-change', level: number): void {
     this.dispatchEvent(new CustomEvent<LevelDetail>(name, {bubbles: true, composed: true, detail: {level}}));
   }
+}
+
+/** What an arranged page's grid wears while it is being arranged (Home, a dashboard, the Lights tab; spec 40). */
+const ARRANGING = 'data-arranging';
+
+/** The tile and the elements that hold it, up through the shadow roots to the document's: where a grid being arranged would be. */
+function composedAncestors(el: Element): Element[] {
+  const chain: Element[] = [];
+  for (let n: Node | null = el; n; n = n.parentNode instanceof ShadowRoot ? n.parentNode.host : n.parentNode)
+    if (n instanceof Element) chain.push(n);
+  return chain;
 }
 
 declare global {

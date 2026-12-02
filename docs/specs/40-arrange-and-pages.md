@@ -1,6 +1,6 @@
 # Spec 40: Arrange and custom pages. Hold to edit, drag to order, a size per tile, hide and add, a page of your own in the dock, a wide layout and a swipe between sections
 
-Parent: [glasshome-parity-plan-2026-11-30.md](../glasshome-parity-plan-2026-11-30.md), phase 3. Issue: #688.
+Parent: [v3-parity-plan-2026-11-30.md](../v3-parity-plan-2026-11-30.md), phase 3. Issue: #688.
 Recipe: [23 Lights](23-lights.md) for Arrange as it is today (the drag controller, the order in Home Assistant's system data), [ADR 0039](../adr/0039-room-views.md) for room views, [ADR 0044](../adr/0044-one-device-tile.md) for the tile that is arranged.
 Depends on: Home in the new look and the dock of [30 Design refresh](30-design-refresh.md) (its tickets A6, A7 and A8) for the tickets that draw; the device kinds of [31 Every kind of device](31-device-tiles.md) (its B4 and B16) for the library's full choice. The pure tickets depend on nothing.
 Blocks: [41 Make it yours and the wall tablet](41-yours-and-wall-tablet.md) (a person's own layout, a tablet's start page) and [42 Install and settings on screen](42-install-and-settings.md) (nothing in this spec is a YAML option, so that spec has nothing of it to edit).
@@ -12,7 +12,7 @@ The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be read as in RF
 
 **The household.** The panel decides where everything goes. Home shows the same blocks in the same order in every house; a room view lists its tiles by subject; the dock lists the sections in the registry's order. A household that never opens Air cannot take it out of the dock, one that wants the front door's lock on Home cannot put it there, and a wall tablet in the kitchen shows the same Home as the one in the hall. Only the Lights tab can be reordered, by an admin, through a button.
 
-**The owner.** GlassHome's answer is a blank canvas and an editor. The owner approved a sketch of an edit mode (tiles that wobble, a library to add from) and asked that Home keep today's status view. So the panel must stay composed by default and become arrangeable on top of that, not instead of it.
+**The owner.** The reference dashboard's answer is a blank canvas and an editor. The owner approved a sketch of an edit mode (tiles that wobble, a library to add from) and asked that Home keep today's status view. So the panel must stay composed by default and become arrangeable on top of that, not instead of it.
 
 **The maintainer.** The order of the Lights tab is one key of Home Assistant's system data and one controller. There is no model for "what is on a page": Home's blocks are placed by its pane's stylesheet, a room view by the registry's order. Arranging anything else today means a second and a third copy of what Lights does.
 
@@ -89,8 +89,8 @@ The maintainer:
   2. append, in default order, every default item that is neither in `saved.items` nor in `saved.hidden`;
   3. with no saved layout, the result is `defaults`.
      It never throws and never returns a key twice.
-- `wide` falls back to the saved `tablet` layout when it has none of its own; `phone` never falls back to another class.
-- The edits are pure functions too, each returning a new saved layout: `move(layout, key, beforeKey)`, `resize(layout, key, size)`, `remove(layout, key, isDefault)`, `add(layout, key, size)`, `reset()`. Undo is a stack of saved layouts kept by the edit controller, not a set of inverse operations.
+- `wide` falls back to the saved `tablet` layout when it has none of its own, with its order and its hidden keys but, for an item that is one of the wide defaults, the size the wide defaults give it (the tablet's sizes fill four columns, not six); an item that is not a default keeps its saved size, and the first edit on a wide screen saves those wide sizes. `phone` never falls back to another class.
+- The edits are pure functions too, each returning a new saved layout: `move(layout, key, beforeKey)`, `resize(layout, key, size)`, `remove(layout, key, isDefault)`, `add(layout, key, size)` and `materialise(defaults, saved, known)`, the saved layout an edit starts from. Reset is not a pure edit: it removes the page's class key from `layouts` (C8). Undo is a stack of saved layouts kept by the edit controller, not a set of inverse operations.
 - Linked rooms (spec 23) stay one unit: `move` moves a linked pair together, as `order.ts` does today. The link list stays where it is.
 
 ### What is saved, and the migration
@@ -103,10 +103,10 @@ The maintainer:
 ### The item registry and the page grid
 
 - **The item registry** (shell) maps a key's prefix to a kind: its allowed sizes, its default size, the areas or entities it needs to be `known`, its name for the library and a function returning its template. A feature contributes kinds through its descriptor (a new optional `items` part beside `room`, ADR 0017's rule: the shell asks, a feature never imports the shell). `card:*` kinds are the shell's own.
-- Allowed sizes: a device tile `s`, `w`, `l`; a light tile `s`, `w`; a room card `w`, `l`; a scene `s`; a camera `w`, `l`; a sensor figure `s`, `w`; the weather hero `l`, `row`; Who's home `w`, `row`; the smart stack `w`, `l`; the Security card `l`, `row`; a glance tile `s`, `w`; the scenes row `row` only.
-- **`<hp-page-grid>`** in the UI kit draws a list of `{key, size, template}` into a CSS grid of 2, 4 or 6 equal columns, with `grid-auto-flow: row` (never `dense`), each item spanning by its size and clamped to the columns there are (a `l` on a phone is 2 × 2; a `w` is the full width). Rows are sized from the column width so that an `s` is square. It knows nothing of subjects, edit mode's storage or the house.
+- Allowed sizes: a device tile `s`, `w`, `l`; a light tile `s`, `w`; a room card `w`, `l`, and `row` for a house with one room, so that its only card leaves no hole; a scene `s`; a camera `w`, `l`; a sensor figure `s`, `w`; the weather hero `l`, `row`; Who's home `w`, `row`; the smart stack `w`, `l`; the Security card `l`, `row`; a glance tile `s`, `w`; the scenes row `row` only.
+- **`<hp-page-grid>`** in the UI kit lays its slotted children, each with a `data-size` and a `data-key`, in a CSS grid of 2, 4 or 6 equal columns, with `grid-auto-flow: row` (never `dense`), each item spanning by its size and clamped to the columns there are (a `l` on a phone is 2 × 2; a `w` is the full width). Rows are sized from the column width so that an `s` is square, unless the item is marked `data-fit` (a card whose height is its content's, such as the weather hero or Security). It knows nothing of subjects, edit mode's storage or the house.
 - Each item is a size container already (the device tile scales from `cqmin`, spec 30), so no item needs a second stylesheet per size; a card kind that cannot draw a size simply does not allow it.
-- **Home's default layout is today's status view**, written as a list: on a tablet the weather hero (`l`), Who's home (`w`), the smart stack (`w`), the six glance tiles (`s`), the Security card (`l`), the scenes row (`row`), the room cards (`w`); on a phone the same in one flow with the phone's sizes. The Home baselines MUST NOT change when Home moves onto the grid with no saved layout; where a pixel must move, the ticket says which and why.
+- **Home's default layout is today's status view**, written as a list: on a tablet the weather hero (`l`), Who's home (`w`), the smart stack (`w`), the six glance tiles (`s`), the Security card (`l`), the scenes row (`row`), the room cards (`w`); on a phone the same in one flow with the phone's sizes. **Decided by the owner on 2026-12-01 (C5):** Home may shift slightly when it moves onto the grid. It keeps the same cards in the same order, but its tiles snap to the grid's equal columns and gap; there is no second, pixel-exact drawing path. The Home baselines therefore move with C5, the pull request names which screens and why, and they are re-recorded with 3.0.0, not by C5. A card whose height is its content's (the weather hero, Who's home, Security, the glance tiles) is marked `data-fit`.
 - A room view's default is its tiles in the registry's order (ADR 0039), without the subject headings once a layout is saved; with none saved the headings stay as today. The Devices pane's default is by room and then by kind.
 
 ### Edit mode
@@ -114,30 +114,33 @@ The maintainer:
 - **Entering.** A hold of 800 ms without moving more than the tile's tap slop (10 px), by an admin, on an arrangeable page: on a tile, a card or the page's ground. The hold is the kit's press-and-hold controller (the one spec 36 adds for Ask about; this spec builds it if it is not there yet, with the same interface: press and hold, right click and the menu key). Where a tile already has a hold menu, the menu gains a last item, **Edit this page**. The Settings popup gains **Edit this page** for admins as the route that needs no hold. A non-admin's hold does nothing here.
 - **The hold and the slide.** A device tile's sideways slide starts at 10 px of movement, which cancels the hold; a hold that completes cancels the tap and the slide. iOS's callout and text selection are turned off on tiles (`-webkit-touch-callout: none`, `user-select: none`) and the context menu is prevented on a completed hold.
 - **In edit mode** the page's items take no taps of their own (a tile's action is inert, `inert` on its content), wobble by a small rotation (none under Reduce Motion: a dashed outline), and each draws three controls over itself: a remove badge at the top left, a size handle at the bottom right (a tap cycles the allowed sizes; hidden when there is one), and a menu button holding Move earlier, Move later, the sizes by name and Remove.
-- **The edit bar** floats above the dock: Add (opens the library), Undo (disabled when the stack is empty), Reset this page (asks with `<hp-dialog>`) and Done. On Home in edit mode the dock itself is arrangeable (below).
+- **The edit bar** floats above the dock: Add (opens the library), Undo (disabled when the stack is empty), Reset this page (asks with `<hp-dialog>`) and Done. Reset decides what to write from what the page shows now (`pickSaved`), not from the class's own key: a page that already shows the panel's layout writes nothing and says nothing; a class with a layout of its own loses the key (never an empty list); a `wide` screen that shows the tablet's layout (it has none of its own) saves an empty layout of its own, which resolves to the panel's page, so the tablet's is left alone. Undo's entries name a page and a class, so that edits of another page (the dock, C11) can join the same stack, and the saves of the page go to Home Assistant one at a time, in order. On Home in edit mode the dock itself is arrangeable (below).
 - **Dragging** is the kit's `DragReorderController`, which already lifts a unit, lets the others give way, scrolls near the edges and moves by arrow keys. It gains nothing but a second user; the page hands it the keys and takes `onReorder`. A drop saves.
 - **Leaving.** Done, Escape, a change of section, the panel going idle, or three minutes without a touch. Leaving never discards: everything was saved as it was made.
-- **Announcements** go through one polite live region owned by the edit controller: entering, each move with the item's name and position, each resize, each removal with "Undo available", leaving.
+- **Announcements** go through one polite live region owned by the edit controller: entering, each move with the item's name and position, each resize, each removal with "Undo available", leaving. While the library is open (a modal sheet, so a region outside it is not heard) an add is said by the sheet's own polite region, which is empty when the sheet opens and closes, so that closing it re-reads nothing; an add of a card that hides itself for having nothing to show (the smart stack, the scenes row) says "added, but it has nothing to show yet, so it stays hidden".
 - The edit state is a pure transition table (`viewing`, `editing`, `dragging`, `library`), as the idle timer's is, in a controller the shell owns; the page element is a humble object.
 
 ### The library
 
 - An `<hp-sheet>` asked for with a `SheetRequestEvent` (ADR 0021). Groups in order: Cards, Rooms, Devices (by room), Scenes, Cameras, Sensors. A search field filters by display name. An item already on the page is shown with a check mark and is not offered again.
-- Its content is a pure function `library(known, layout, names) → groups`, from the item registry and the entity-kinds provider (spec 31). Sensors lists every `sensor` and `binary_sensor` that is not hidden, disabled, diagnostic or configuration, with its room.
-- A tap adds the item at the end of the page in its default size, announces it, and leaves the sheet open for the next.
-- A `sensor:` item is the figure tile of spec 31's pins. A pin written in the config (`pins:`) is a default item of its page; one added here lives only in the layout.
+- Its content is a pure function `library(kinds, known, layout, names, t, locale) → groups` (the shell's `src/shell/library.ts`: `kinds` are the registry's keys by group, `known` its rules, `layout` the items the page shows, `names` the display name of a key, `t` the words, `locale` the collation), from the item registry and the entity-kinds provider (spec 31); each entry is `{key, name, detail, onPage}`, `detail` being the size the item is added at, and a group with no entry is left out. Sensors lists every `sensor` and `binary_sensor` that is not hidden, disabled, diagnostic or configuration, with its room.
+- A tap adds the item at the end of the page in its default size, announces it, and leaves the sheet open for the next; the add is a change like any other, so it is saved for the house and Undo takes it back. The edit state is `library` while the sheet is open and returns to `editing` when it closes. A `scene:<entity_id>` item is the tile of Home's scenes row for one scene, size `s` only, known while the scene is not hidden (a disabled entity has no state).
+- A `sensor:` item is the figure tile of spec 31's pins. A pin written in the config (`pins:`, no room) stays where it is on Home, under the "Pinned sensors" heading drawn by the Devices part; the library shows its sensor as already on Home (the check mark) and does not offer it a second time. A sensor added here is an item of its own and lives only in the layout.
 
 ### The dock and custom pages
 
 - The dock's order and hidden list are `dock` in the system data; `dockRows(features, pages, dock) → rows` (pure, shell) replaces the registry's order for the dock, the phone's four and its More sheet. Home is always first and cannot be hidden. On the phone the first four shown are the bar and the rest go under More, so the order also chooses the bar.
 - In edit mode the dock's buttons are draggable with the same controller, each with a remove badge, and a **+** button at its end adds a page. A hidden section's tab is not reachable; if the `tab` setting names one, the shell shows Home (the `visibleTab` rule).
+- Changes of the dock (a move, a hiding, a return) join the same Undo stack as the layouts' changes; Undo saves the dock as it was before the change, whole.
+- **Where the dock sits** (C18, [ADR 0048](../adr/0048-the-dock-can-sit-on-the-side.md)): the `dock` setting of the browser (`home-panel-dock`, per screen, like the theme) has three layouts. **Bottom** is the pill of ADR 0043 and the default. **Side** is a vertical pill of the same round icon buttons at the left edge, centred on the height, clear of the safe area; the page keeps clear of it on the left and not at the bottom, and a column too tall for the screen scrolls with Home first. **Side with names** is a floating column of rows, each an icon and the section's name (a custom page shows its own), as wide as the longest name between two widths, a long name ending in an ellipsis with its tooltip. Names are drawn only there. On the side the tablist is `aria-orientation="vertical"`, Up and Down move focus (Left and Right still do), Home and End go to the ends, and there is one tab stop. Edit mode arranges the column along its axis, the edit bar stays at the bottom centred in the room the column leaves, and a sheet covers it as it covers the bottom dock. A phone always draws the bottom bar and Material its rail, whatever is stored; the choice is drawn in the settings (Appearance, "Navigation": "At the bottom", "On the side", "On the side, with names") only on a tablet under Liquid Glass. The wide layout takes the column's width from the panel's before it compares with 1500 px, and the hysteresis holds.
+- On a phone the More sheet's tiles also carry the remove badge in edit mode (and Delete), so a section under More is hidden without first being brought into the bar. Dragging tiles within More is not part of this spec: the order is chosen by dragging the bar's buttons, or on a tablet.
 - A **custom page** is `{id, name, icon}` in `pages` and a layout under `page:<id>`. The id is a short random string made once, never the name. Its dock button shows its icon, and its name is the accessible name and the pane header's title. Name: 1 to 24 characters, trimmed. Icon: one of the kit's icons, chosen from a grid. The same dialog renames it; Delete asks first and removes the page and its layouts in one save.
 - A custom page's default layout is empty; an empty page shows one line and an Add button to admins, and the line alone to others.
 - The `tab` setting holds `page:<id>` for a custom page, as it holds `room:<area_id>` for a room.
 
 ### The wide layout and the swipe
 
-- `wide` is a third value of the shell's shape beside compact and not: from 1500 px of inline size, by the `MediaQueryController`, and exposed on the appearance. Panes that are not arrangeable get no new layout here; their content is centred at the tablet's maximum width.
+- `wide` is a third value of the shell's shape beside compact and not: from 1500 px of the panel's own inline size (not the window's: Home Assistant's sidebar takes room from it), measured by a `ResizeObserver` on the panel and not by a media query, and exposed on the appearance. It is left only below 1480 px, so a width at the line does not flip the layout. The layout class is fixed while a page is edited and read again when editing ends. Panes that are not arrangeable get no new layout here; their content is centred at the tablet's maximum width.
 - The swipe: on a phone, a pointer that moves more than 60 px sideways and less than 30 px vertically, starting on the page's ground or on an item that takes no sideways gesture, shows the next or previous dock row with a slide (none under Reduce Motion). It does not start on a device tile that slides, a chart, a slider, a sideways scroller or inside a sheet, and not in edit mode. The rule is a pure function beside `tile-slide.ts`.
 
 ### Strings
@@ -146,27 +149,28 @@ The maintainer:
 
 ### The moves
 
-The issues are #689 to #705, in the order of the table. C1 to C4 can start today; C5 waits for Home in the new look (spec 30's A6 and A7).
+The issues are #689 to #705, in the order of the table (C18, asked for on 2026-12-01, is #815). C1 to C4 can start today; C5 waits for Home in the new look (spec 30's A6 and A7).
 
-| Ticket | What it delivers                                                                                                                           | Blocked by     | Visible |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------- | ------- |
-| C1     | The two ADRs and the glossary words (Page, Item, Size, Layout, Library, Edit mode; Arrange redefined)                                      | None           | No      |
-| C2     | The layout model: keys, sizes, `resolveLayout` and the five edits, with table tests                                                        | None           | No      |
-| C3     | The saved shape: `layouts`, `dock` and `pages` in the system data, parsed at the edge, and the `light_order` migration                     | C2             | No      |
-| C4     | `<hp-page-grid>` in the kit, on a kit page of the harness in the three classes                                                             | None           | No      |
-| C5     | Prefactor: Home's blocks become items of the item registry and Home is drawn by the page grid from its default layout; no baseline changes | C2, C4, A6, A7 | No      |
-| C6     | The tracer: edit mode on Home. Hold or the Settings entry, wobble, drag to reorder, Done, saved for the house, the three-minute end        | C1, C3, C5     | Yes     |
-| C7     | Sizes: the handle, the menu's Move earlier and Move later, the announcements                                                               | C6             | Yes     |
-| C8     | Remove, Undo and Reset this page                                                                                                           | C6             | Yes     |
-| C9     | The library: Cards, Rooms and Scenes, and adding to Home                                                                                   | C8             | Yes     |
-| C10    | The library's Devices, Cameras and Sensors groups                                                                                          | C9, B4, B16    | Yes     |
-| C11    | Lights joins: its Arrange button becomes edit mode, its order reads and writes the layout, linked rooms move as one                        | C7, C3         | Yes     |
-| C12    | Room views and the Devices pane join                                                                                                       | C10            | Yes     |
-| C13    | The dock: its order, hiding a section, the phone's bar from the order                                                                      | C6, A8         | Yes     |
-| C14    | Custom pages: add, name, icon, rename, delete, the empty page                                                                              | C10, C13       | Yes     |
-| C15    | The wide layout                                                                                                                            | C6             | Yes     |
-| C16    | The swipe between sections on a phone                                                                                                      | A8             | Yes     |
-| C17    | The README's "Arrange" section, the configuration reference and a last pass with a screen reader and a keyboard                            | C11 to C16     | No      |
+| Ticket | What it delivers                                                                                                                                                   | Blocked by     | Visible |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- | ------- |
+| C1     | The two ADRs and the glossary words (Page, Item, Size, Layout, Library, Edit mode; Arrange redefined)                                                              | None           | No      |
+| C2     | The layout model: keys, sizes, `resolveLayout` and the five edits, with table tests                                                                                | None           | No      |
+| C3     | The saved shape: `layouts`, `dock` and `pages` in the system data, parsed at the edge, and the `light_order` migration                                             | C2             | No      |
+| C4     | `<hp-page-grid>` in the kit, on a kit page of the harness in the three classes                                                                                     | None           | No      |
+| C5     | Prefactor: Home's blocks become items of the item registry and Home is drawn by the page grid from its default layout; Home may shift slightly (owner, 2026-12-01) | C2, C4, A6, A7 | No      |
+| C6     | The tracer: edit mode on Home. Hold or the Settings entry, wobble, drag to reorder, Done, saved for the house, the three-minute end                                | C1, C3, C5     | Yes     |
+| C7     | Sizes: the handle, the menu's Move earlier and Move later, the announcements                                                                                       | C6             | Yes     |
+| C8     | Remove, Undo and Reset this page                                                                                                                                   | C6             | Yes     |
+| C9     | The library: Cards, Rooms and Scenes, and adding to Home                                                                                                           | C8             | Yes     |
+| C10    | The library's Devices, Cameras and Sensors groups                                                                                                                  | C9, B4, B16    | Yes     |
+| C11    | Lights joins: its Arrange button becomes edit mode, its order reads and writes the layout, linked rooms move as one                                                | C7, C3         | Yes     |
+| C12    | Room views and the Devices pane join                                                                                                                               | C10            | Yes     |
+| C13    | The dock: its order, hiding a section, the phone's bar from the order                                                                                              | C6, A8         | Yes     |
+| C14    | Custom pages: add, name, icon, rename, delete, the empty page                                                                                                      | C10, C13       | Yes     |
+| C15    | The wide layout                                                                                                                                                    | C6             | Yes     |
+| C16    | The swipe between sections on a phone                                                                                                                              | A8             | Yes     |
+| C17    | The README's "Arrange" section, the configuration reference and a last pass with a screen reader and a keyboard                                                    | C11 to C16     | No      |
+| C18    | The dock's place: at the bottom or on the side, with or without names                                                                                              | C13, C15       | Yes     |
 
 C7, C8, C13, C15 and C16 are independent of one another once C6 has landed.
 
@@ -179,7 +183,7 @@ A good test here reads what the household sees or what the house saved, never ho
 - **Edit mode is tested through the `hass` seam** in Playwright: the harness already logs system-data writes, so a test drags a tile with pointer events and reads the layout the panel saved, then reloads with that value and reads the order drawn. Prior art: `test/e2e/lights-arrange.spec.ts`, which C11 keeps green.
 - **The hold** is tested with the page's clock: no edit mode at 700 ms, edit mode at 800 ms, none after 11 px of movement, none for a non-admin, and a slide on a light tile still dims.
 - **Without a drag**: a test per menu action and one with the arrow keys; axe on the page in edit mode and on the library.
-- **Baselines**: Home in edit mode and the library, tablet and phone, light and dark, both designs; a custom page; the dock in edit mode; Home at 1600 px. C5 changes none.
+- **Baselines**: Home in edit mode and the library, tablet and phone, light and dark, both designs; a custom page; the dock in edit mode; Home at 1600 px. C5 moves Home's (the owner accepted it on 2026-12-01) and records none: 3.0.0 does.
 - **Reduce Motion**: one baseline of edit mode with the outline.
 - **French**: the moved-strings test covers the new keys.
 - No new seam: the two the panel has (the `hass` seam and pure functions, ADR 0005) are enough.
@@ -189,7 +193,7 @@ A good test here reads what the household sees or what the house saved, never ho
 - A free grid, overlapping tiles, and a layout per orientation.
 - Arranging inside the composed panes (Climate, Energy, Car, Air, Media, Weather, Security, Automations) beyond hiding their section from the dock.
 - A person's own layout, a start page per device and a per-user dock: spec 41.
-- A movable header, a second dock, folders of pages.
+- A movable header, a second dock, a dock on the right or at the top, folders of pages.
 - Lovelace cards as items (plan phase 6), a widget store, per-item settings beyond the size.
 - A layout chosen by YAML. Nothing here is a config option.
 - Swipe on a tablet, and swiping between rooms.

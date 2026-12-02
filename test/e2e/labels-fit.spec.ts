@@ -83,7 +83,7 @@ test.describe('phone', () => {
     await house.tab('home');
     const sizes = await house
       .root()
-      .locator('#htiles hp-device-tile .state .now')
+      .locator('#hhome hp-glance-tile hp-device-tile .state .now')
       .evaluateAll(es => es.map(e => Math.round(parseFloat(getComputedStyle(e).fontSize))));
     expect(sizes).toHaveLength(6);
     expect(new Set(sizes)).toEqual(new Set([24]));
@@ -94,7 +94,7 @@ test.describe('tablet', () => {
   test.beforeEach(tabletOnly);
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 
-  test('the Lights tile keeps its colour temperature; the Home tile values are one size, about 33 px (the dock leaves the tiles the whole width the sidebar took)', async ({
+  test('the Lights tile keeps its colour temperature; the Home tile values are one size, about 37 px (the tiles are a column of the page grid’s four, wider than the three the right column had)', async ({
     house,
   }) => {
     await house.tab('lights');
@@ -102,10 +102,10 @@ test.describe('tablet', () => {
     await house.tab('home');
     const sizes = await house
       .root()
-      .locator('#htiles hp-device-tile .state .now')
+      .locator('#hhome hp-glance-tile hp-device-tile .state .now')
       .evaluateAll(es => es.map(e => Math.round(parseFloat(getComputedStyle(e).fontSize))));
     expect(sizes).toHaveLength(6);
-    expect(new Set(sizes)).toEqual(new Set([33]));
+    expect(new Set(sizes)).toEqual(new Set([37]));
   });
 });
 

@@ -1,7 +1,8 @@
 // The panel's own types for what Home Assistant answers: the replies of the API client, one per message it sends.
 // Pattern: anti-corruption layer in type form (Evans, Domain-Driven Design); each type is what the panel reads, not Home
 // Assistant's whole schema, and the client fills it at the edge (times in milliseconds, history in camelCase).
-// Must not: import at runtime, hold any value, or grow a field the panel does not read.
+// Must not: import at runtime (a type import is erased), hold any value, or grow a field the panel does not read.
+import type {LayoutClass, SavedLayout} from './layout.ts';
 
 /** The recorder's statistics periods: the length of one bucket of a statistic. */
 export type StatisticsPeriod = '5minute' | 'hour' | 'day';
@@ -29,10 +30,21 @@ export interface HistoryPoint {
   attributes?: Record<string, unknown>;
 }
 
+/** What a room's heater can be drawn as: the four pictures an admin chooses among (a name of the panel's drawn objects, which `src/ui/object-keys.ts` holds). */
+export type HeaterPicture = 'baseboard' | 'convector' | 'radiator' | 'thermostat';
+
 /** The panel's value in Home Assistant's frontend system data (key `home_panel`). */
 export interface PanelSystemData {
   light_order?: string[] | null;
   light_links?: string[][];
+  /** The saved layout of each page (`home`, `lights`, `room:<area>`, `page:<id>`) by class. Read by `parseSystemData`. */
+  layouts?: Record<string, Partial<Record<LayoutClass, SavedLayout>>>;
+  /** The dock's order and the sections hidden from it. */
+  dock?: {order: string[]; hidden: string[]};
+  /** The house's custom pages, up to eight. */
+  pages?: {id: string; name: string; icon: string}[];
+  /** The picture each room's heater is drawn as, by the Climate item's key, chosen by an admin and the same on every screen. Read by `parseSystemData`. */
+  pictures?: Record<string, HeaterPicture>;
 }
 
 /** One run in the list of automation traces (`trace/list`). */

@@ -1,7 +1,7 @@
 /*
  * The grid of the Climate tiles, adopted by `<hp-climate-pane>` (the phone) and `<hp-climate-room>` (a room view) through `forShadow`: two across, one column at
  * the Larger text size, so nothing is cut. Moved out of climate-pane.element.css so a room view draws the same tracks.
- * The tiles are `<hp-device-tile>`s (spec 30, A10): each is a square the grid gives its column's width, and the house's is a wide one across the top. Only the
+ * The tiles are `<hp-climate-tile>`s over the kit's `<hp-device-tile>` (spec 30, A10; spec 43, Controls 13): each is a square the grid gives its column's width, and the house's is a wide one across the top. Only the
  * tile's place in the grid is set here; its look is the kit's (ADR 0044).
  * A selector the feature writes is written nowhere else (ADR 0019).
  */
@@ -18,6 +18,6 @@
   grid-template-columns: 1fr;
 }
 /* one column, so a square would be a screen tall: a wide tile each */
-:host([large-text]) .ctiles2 > hp-device-tile {
+:host([large-text]) .ctiles2 > hp-climate-tile {
   aspect-ratio: 2;
 }

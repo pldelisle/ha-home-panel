@@ -1,8 +1,9 @@
-// The appearance rules as pure functions: dark or light, which wallpaper (none under Material), how dense the glass, how large the text.
+// The appearance rules as pure functions: dark or light, which wallpaper (none under Material), how dense the glass, how large the text, where the dock sits and what it takes from the page.
 // Pattern: functional core (Bernhardt, Boundaries): the controller gathers the settings, the media queries, the sun and
 // the probe; these decide. They are the legacy class's `applyTheme`, `applyGlass` and `applyText` with the reads taken out.
 // Must not: read a setting, a media query, the store or the DOM, or return anything but plain values.
 
+import type {Dock} from '../core/dock.ts';
 import {TEXT_SCALES} from '../core/settings-choices.ts';
 
 /** The wallpapers the Glass setting offers besides None; `sky` is picked from the time of day and the weather. */
@@ -65,4 +66,35 @@ export function textScale(text: string, probePx: number): number {
   if (fixed !== undefined) return fixed;
   if (text !== 'auto') return 1;
   return Math.min(MAX_AUTO_SCALE, Math.max(1, (probePx || BODY_PX) / BODY_PX));
+}
+
+// The side dock's sizes as tokens.css writes them (`--dock-side-w`, `--dock-side-w-labels-max`, `--dock-side-edge`, `--dock-side-air`): the dock's scale is the text size up to one and a half times.
+// A test reads the tokens and holds these to them.
+const SIDE_W = 64;
+const SIDE_LABELS_MAX = 264;
+const DOCK_EDGE = 20;
+const DOCK_AIR = 24;
+const MAX_DOCK_SCALE = 1.5;
+
+/**
+ * Where the dock is drawn: the place the setting names, on a tablet under Liquid Glass; at the bottom otherwise. A phone always keeps its bottom bar (the stored choice stays for a
+ * tablet), and Material keeps its rail and bar. The side is the left edge only (ADR 0048).
+ */
+export function dockLayout(dock: Dock, design: string, compact: boolean): Dock {
+  return dockChoosable(design, compact) ? dock : 'bottom';
+}
+
+/** Whether the Navigation choice is the person's to make here: on a tablet under Liquid Glass; Material keeps its rail and bar, and a phone its bar. */
+export function dockChoosable(design: string, compact: boolean): boolean {
+  return design !== 'material' && !compact;
+}
+
+/**
+ * What the side dock takes from the page's width on the left, in pixels: its column (the named one at its widest, so the answer does not move with a language), the gap at the
+ * edge and the air beside it; nothing for the bottom dock. The safe area is not counted. The wide layout subtracts it, so it measures the pane and not the window.
+ */
+export function dockInset(layout: Dock, scale: number): number {
+  if (layout === 'bottom') return 0;
+  const column = layout === 'side' ? SIDE_W : SIDE_LABELS_MAX;
+  return column * Math.min(scale, MAX_DOCK_SCALE) + DOCK_EDGE + DOCK_AIR;
 }

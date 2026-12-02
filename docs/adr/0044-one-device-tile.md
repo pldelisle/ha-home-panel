@@ -22,7 +22,7 @@ A device is drawn today by whichever subject owns it: the light tile, the phone'
 - A new kind of device is a provider, a model and a set of strings. It adds no stylesheet.
 - A subject that wants something the tile cannot show must change the kit for everyone, or use a slot. That friction is intended.
 - The light tile's own gestures and its linked-pair layout have to fit the tile's `level` and slots; the Lights ticket of spec 30 is where that is proven.
-- The object drawings are the panel's own, one lazy chunk, in one style. GlassHome's pictures are not used.
+- The object drawings are the panel's own, one lazy chunk, in one style. No third-party pictures are used.
 
 ## Read
 

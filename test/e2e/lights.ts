@@ -18,6 +18,14 @@ export const OFFICE_TILE = '#pane-lights .lcell[data-lsheet="office"]';
 /** the Office tile's tap button, in the device tile: the keyboard's stop that opens the sheet (the bulb and the slider are its other stops) */
 export const OFFICE_ROW = `${OFFICE_TILE} .tap`;
 
+/** edit mode on the Lights tab, entered as a person does it without a hold: a right click on the first tile (the page waits for the pane to say it is edited) */
+export const editLights = async (house: House) => {
+  await house.tab('lights');
+  const tile = (await house.root().locator('#pane-lights .lcell:visible').first().boundingBox())!;
+  await house.page.mouse.click(tile.x + tile.width / 2, tile.y + tile.height / 2, {button: 'right'});
+  await expect(house.root().locator('hp-lights-pane')).toHaveAttribute('editing');
+};
+
 /** taps the middle of the Office tile (its bulb is at the top right) on the Lights tab and waits for the light sheet */
 export const openOfficeSheet = async (house: House) => {
   await house.tab('lights');

@@ -1,8 +1,7 @@
 /*
  * <hp-volume-control>'s own rules: the slider with its − and + and the level, drawn once for the speaker's pod and the phone's tile.
- * The volume is a native range input drawn with the level in `--v`: the track fills up to the thumb. The row takes the whole line of the
- * flex box that holds it, under the room and the play button; `--vol-well` is the colour of the − and + and of the track's rest, which
- * the box that holds the row sets when its own colour is the default's.
+ * The volume is the kit's <hp-slider> (its look is slider.element.css's). The − and + are the kit's `.btn-clear.round`
+ * (button.css, spec 43, Controls 10). The row takes the whole line of the flex box that holds it, under the room and the play button.
  */
 /* no box of its own: the row is an item of its host's flex line */
 :host {
@@ -20,17 +19,7 @@
   flex: none;
   width: 44px;
   height: 44px;
-  border-radius: var(--shape-control-sm);
-  border: 0;
-  background: var(--vol-well, var(--card));
-  color: var(--fg);
   font: 600 calc(22px * var(--tx)) var(--f-body);
-  cursor: pointer;
-  box-shadow: var(--shadow);
-}
-.vol .step:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 .vol .vv {
   flex: none;
@@ -38,50 +27,23 @@
   text-align: end;
   font-size: calc(16px * var(--tx));
 }
-.vol input {
+.vol hp-slider {
   flex: 1;
   min-width: 0;
-  height: 44px;
-  margin: 0;
-  background: transparent;
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
 }
-.vol input::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: var(--shape-bar);
-  background: linear-gradient(to right, var(--c-home) var(--v), var(--vol-well, var(--card)) var(--v));
+/* Material keeps the − and + it had: a 44 px rounded square on `--card` (the kit's clear button is Material's tonal one) */
+:host([design='material']) .vol .step {
+  border-radius: var(--shape-control-sm);
+  padding: 0;
+  min-height: 44px;
+  background: var(--card);
+  color: var(--fg);
+  box-shadow: var(--shadow);
+  font: 600 calc(22px * var(--tx)) var(--f-body);
+  letter-spacing: normal;
 }
-.vol input::-moz-range-track {
-  height: 6px;
-  border-radius: var(--shape-bar);
-  background: linear-gradient(to right, var(--c-home) var(--v), var(--vol-well, var(--card)) var(--v));
-}
-.vol input::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 28px;
-  height: 28px;
-  margin-top: -11px;
-  border: 0;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: var(--elevation-thumb);
-}
-.vol input::-moz-range-thumb {
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: var(--elevation-thumb);
-}
-.vol input:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: var(--focus-offset);
-  border-radius: var(--shape-focus);
-}
-.app.gl .vol .step {
-  background: var(--g-sel);
-  border-color: transparent;
+:host([design='material']) .vol .step:disabled {
+  background: var(--card);
+  color: var(--fg);
+  opacity: 0.4;
 }

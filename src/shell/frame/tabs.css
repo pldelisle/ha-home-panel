@@ -92,6 +92,10 @@
   display: contents;
   animation: none;
 }
+/* a dashboard pane behind another tab's sheet draws neither its bar nor its grid (so no second `h1` is in the page): its sheets are all that is shown */
+.pane-dash.behind :is(hp-header-bar, hp-page-grid) {
+  display: none;
+}
 /* the detail panels keep their sheet header, without the close button; a pane's own header is <hp-pane-header> (pane-header.css),
    which these rules no longer reach */
 .pane .ph {
@@ -145,18 +149,13 @@
   color: var(--nav-sel-fg);
   background: var(--nav-sel-bg);
 }
-/* Home pane: weather and house left, six tiles and two cards right */
-.pane-home {
+/* Home pane: the configuration card, then the page grid of the items (home-pane.css); a dashboard pane (spec 44): its header bar, then the page grid */
+.pane-home,
+.pane-dash {
   display: grid;
-  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
-  align-items: stretch;
-}
-/* the status view's left column under Liquid Glass on a tablet is up to 400 px (the sketch's boards 16 and 17); under 1000 px the pane is one column, as it was */
-@media (min-width: 1001px) {
-  .app.gl:not(.cp) .pane-home {
-    grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
-  }
+  align-items: start;
 }
 .hbot {
   display: grid;
@@ -247,7 +246,6 @@
 @media (max-width: 1000px) {
   .pane-media,
   .pane-cams,
-  .pane-home,
   .hbot {
     grid-template-columns: 1fr;
   }
@@ -448,4 +446,29 @@
   box-shadow:
     0 0 0 2px var(--tile-glow-bad),
     0 0 18px var(--tile-glow-bad);
+}
+
+/* the phone's swipe between sections (spec 40): the browser keeps the vertical pan and the pinch, so a sideways move reaches the panes' pointer events
+   instead of being taken as a pan, which would cancel it. A sideways scroller inside is its own scroll container and keeps its own pan. */
+.app.cp .panes {
+  touch-action: pan-y pinch-zoom;
+}
+/* The wide layout (spec 40): the page grows to the wide width, Home's grid takes it (six columns); every other pane keeps the tablet's width, centred. The page is the wrap less its
+   padding (16 px a side), and under Material less the rail and the gap that follow it. */
+.app.wide .wrap {
+  max-width: var(--wide-max);
+}
+.app.wide .pane:not(.pane-home):not(.pane-dash) {
+  max-width: calc(var(--tablet-max) - 32px);
+  margin-inline: auto;
+}
+/* the header over another pane is as wide as the pane, so their edges line up */
+.app.wide .head.slim {
+  width: 100%;
+  max-width: calc(var(--tablet-max) - 32px);
+  margin-inline: auto;
+}
+.app.wide:not(.dk) .pane:not(.pane-home):not(.pane-dash),
+.app.wide:not(.dk) .head.slim {
+  max-width: calc(var(--tablet-max) - var(--nav-rail-w) - 40px);
 }

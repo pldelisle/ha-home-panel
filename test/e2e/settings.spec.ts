@@ -65,7 +65,7 @@ test('lists the eight glasses as swatches in the Glass module, in order, each sa
   await expect(glasses).toHaveText(['None', 'Dawn', 'Lake', 'Meadow', 'Ember', 'Aurora', 'Sand', 'Sky']);
   await expect(glasses.nth(1)).toBeChecked(); // Dawn is the default
   await expect(glasses.nth(2)).not.toBeChecked();
-  await expect(popup(house).getByRole('slider', {name: 'Transparency'})).toHaveValue('50');
+  await expect(popup(house).getByRole('slider', {name: 'Transparency'})).toHaveAttribute('aria-valuenow', '50');
 });
 
 test('the modules: Appearance and Text size pills, the Sleep now and Design buttons, and the Glass module, each with a name', async ({
@@ -93,9 +93,10 @@ test('a choice is kept, applied and shown by the popup', async ({house}) => {
   await expect(lake).toBeChecked();
   await expect(popup(house).locator('[data-gl="dawn"]')).not.toBeChecked();
   const range = popup(house).getByRole('slider', {name: 'Transparency'});
-  await range.fill('100');
+  await range.focus();
+  await house.page.keyboard.press('End');
   expect(await stored(house, 'home-panel-glass-t')).toBe('100');
-  await expect(range).toHaveAttribute('style', /--p:\s*100%/); // the filled part of the track follows the value
+  await expect(range).toHaveAttribute('aria-valuenow', '100');
 });
 
 const darkIcon = (house: House) => popup(house).locator('[data-toggle-theme]');
@@ -146,7 +147,7 @@ test('the Text size slider: a step per size above Auto, the arrow keys move a st
   await expect(autoSwitch(house)).toHaveAttribute('aria-checked', 'true'); // Auto is the default
   await expect(slider).toBeDisabled();
   await expect(popup(house).locator('.stepends')).toHaveText('SmallerMaximum');
-  await expect(popup(house).locator('.ticks i')).toHaveCount(4);
+  await expect(popup(house).locator('hp-slider.stepslider .mark')).toHaveCount(4); // a marker at each step
   await autoSwitch(house).click();
   await expect(slider).toBeEnabled();
   expect(await stored(house, 'home-panel-text')).toBe('normal'); // the step nearest the scale Auto gave: no jump

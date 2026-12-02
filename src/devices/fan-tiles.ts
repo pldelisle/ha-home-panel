@@ -16,7 +16,7 @@ import {StoreController} from '../ui/controllers/store-controller.ts';
 import type {LevelDetail} from '../ui/device-tile.ts';
 import {SheetRequestEvent} from '../ui/events.ts';
 import {ico} from '../ui/icons.ts';
-import {common} from '../ui/styles/index.ts';
+import {button, common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 import '../ui/device-tile.ts'; // defines <hp-device-tile>
 
@@ -25,7 +25,7 @@ export class FanTiles extends LitElement {
   /** The fans to draw, read by the owner. */
   declare fans: readonly FanInputs[];
 
-  static override styles = [common, unsafeCSS(forShadow(tilesCss)), unsafeCSS(forShadow(own))];
+  static override styles = [common, button, unsafeCSS(forShadow(tilesCss)), unsafeCSS(forShadow(own))];
 
   // the catalog only: the owner hands the fans down on every change it hears
   private readonly storeController = new StoreController(this, {ids: () => []});
@@ -66,7 +66,7 @@ export class FanTiles extends LitElement {
               ><button
                 slot="aside"
                 type="button"
-                class="details"
+                class="details btn-clear round"
                 aria-label=${t('devices.details', {name: fan.name})}
                 @click=${() => this.dispatchEvent(new SheetRequestEvent(FAN_SHEET, {id: fan.id}))}
               >

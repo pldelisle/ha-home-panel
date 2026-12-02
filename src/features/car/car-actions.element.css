@@ -1,6 +1,7 @@
 /*
- * <hp-car-actions>' own rules: the row of action buttons. Each is a control (docs/design.md: raised on `--ctl-bg` with `--ctl-edge`), its icon beside its name and the line that says how things
- * stand; on a phone the icon sits above the words. The dialogs are the kit's `<hp-dialog>`; the rows slotted into the Start one are dialog.css.
+ * <hp-car-actions>' own rules: the row of action buttons. Each is the kit's `.btn-clear.key` (button.css: the glass, the rim, the press and the focus ring; spec 43, Controls 10), so only the
+ * layout inside it is written here: the icon beside its name and the line that says how things stand, and on a phone the icon above the words. The dialogs are the kit's `<hp-dialog>`;
+ * the rows slotted into the Start one are dialog.css.
  */
 :host {
   display: block;
@@ -12,21 +13,10 @@
   gap: 10px;
 }
 .act {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   gap: 10px;
   min-height: 56px;
   padding: 8px 12px;
-  border: 0;
-  border-radius: var(--shape-control);
-  background: var(--ctl-bg);
-  box-shadow: var(--ctl-edge);
-  font: inherit;
-  font-weight: 600;
   font-size: calc(14px * var(--tx));
-  color: var(--fg);
-  cursor: pointer;
   text-align: left;
 }
 .act svg {
@@ -43,22 +33,6 @@
   font-size: calc(12px * var(--tx));
   color: var(--fg2);
 }
-.act:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: var(--focus-offset);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .act {
-    transition:
-      transform var(--motion-press-ms) var(--motion-standard),
-      border-radius var(--motion-press-ms) var(--motion-standard),
-      background-color var(--motion-fade-ms) var(--motion-fade),
-      box-shadow var(--motion-fade-ms) var(--motion-fade);
-  }
-}
-.act:active {
-  transform: scale(var(--press-scale));
-}
 :host([compact]) .act {
   flex-direction: column;
   gap: 4px;
@@ -69,10 +43,14 @@
 :host([compact]) .act .tx {
   align-items: center;
 }
-/* Material's type roles: see tokens.css. */
+/* Material keeps its action blocks as they were: tonal, 56 px tall (button.css makes the kit's buttons 40 px), the type roles of tokens.css */
 :host([design='material']) .act {
-  font: var(--type-label-large);
-  letter-spacing: var(--track-label-large);
+  min-height: 56px;
+  padding: 8px 12px;
+  color: var(--fg);
+}
+:host([design='material'][compact]) .act {
+  min-height: 68px;
 }
 :host([design='material']) .act small {
   font: var(--type-body-small);

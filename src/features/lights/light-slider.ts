@@ -2,6 +2,8 @@
 // Pattern: controlled component over a humble object (Meszaros, xUnit Test Patterns): it draws the model's `SliderView`, paints the value
 // under the finger itself while a pointer is captured (the legacy `lpVal` and `lpPaint`), and says `slider-change` once, on release or per arrow
 // key; `drag-start` and `drag-end` let the pane hold its store meanwhile, so an update cannot move the pill under the finger.
+// Under Liquid Glass (spec 43, Controls 7) the pill is a `sink` well, the brightness fill the glass recipe in the light's `tone`, and a held pill asks for a haptic tick at each
+// tenth of its scale it crosses and at both ends (`hapticOnDetent`, by ../../ui/detent.ts), never once per pointer event.
 // Must not: send a service call, read the store or an entity, or word a value itself (the pane's `word` does).
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
@@ -9,8 +11,9 @@ import {styleMap} from 'lit/directives/style-map.js';
 import type {SliderView} from './model.ts';
 import sliderOwn from './light-slider.element.css?inline';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
+import {hapticOnDetent} from '../../ui/haptics.ts';
 import {ico} from '../../ui/icons.ts';
-import {common} from '../../ui/styles/index.ts';
+import {common, glass} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
 /** The two pills: brightness in percent, colour temperature in kelvin. */
@@ -37,12 +40,16 @@ const KEYS: Readonly<Record<string, number>> = {ArrowUp: 1, ArrowRight: 1, Arrow
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/** A tick at each tenth of a pill's scale (and at both ends): brightness every 10 %, colour every tenth of its kelvin range. */
+const TENTHS = 10;
+
 export class LightSlider extends LitElement {
   static override properties = {
     kind: {},
     slider: {attribute: false},
     off: {type: Boolean},
     night: {type: Boolean},
+    tone: {},
     gradient: {attribute: false},
     word: {attribute: false},
     live: {state: true},
@@ -54,6 +61,8 @@ export class LightSlider extends LitElement {
   declare off: boolean;
   /** The colour pill: Night is on, so the pill shows the Night look. */
   declare night: boolean;
+  /** The brightness fill's colour as a CSS colour: what the lights show (the light model's), else the warm light wash. */
+  declare tone: string | undefined;
   declare gradient: Gradient | undefined;
   /** The big value under the pill for a value painted under the finger, in the panel's language. */
   declare word: (value: number) => string;
@@ -64,7 +73,7 @@ export class LightSlider extends LitElement {
 
   // `display: contents`: the pill and its value are a column of the sheet's row.
   // The element's own rules, its `:host` and what only its tree has, are in light-slider.element.css.
-  static override styles = [common, unsafeCSS(forShadow(sliderOwn))];
+  static override styles = [common, glass, unsafeCSS(forShadow(sliderOwn))];
 
   constructor() {
     super();
@@ -74,6 +83,7 @@ export class LightSlider extends LitElement {
     this.slider = undefined;
     this.off = false;
     this.night = false;
+    this.tone = undefined;
     this.gradient = undefined;
     this.word = String;
     this.live = null;
@@ -96,7 +106,7 @@ export class LightSlider extends LitElement {
     const look = br ? ((painted ? value === 0 : this.off) ? ' off' : '') : !painted && this.night ? ' night' : '';
     return html`<div class="lpc">
       <div
-        class="lpill ${br ? 'lbr' : 'lct'}${look}${this.dragging ? ' drag' : ''}"
+        class="lpill sink ${br ? 'lbr' : 'lct'}${look}${this.dragging ? ' drag' : ''}"
         data-lp=${this.kind}
         role="slider"
         tabindex="0"
@@ -108,6 +118,7 @@ export class LightSlider extends LitElement {
         aria-disabled=${ifDefined(s.disabled ? 'true' : undefined)}
         style=${styleMap({
           '--v': fill,
+          '--pill-tone': br ? this.tone || undefined : undefined,
           '--warm': this.gradient?.warm,
           '--mid': this.gradient?.mid,
           '--cool': this.gradient?.cool,
@@ -121,9 +132,9 @@ export class LightSlider extends LitElement {
       >
         ${
           br
-            ? html`<span class="lpf"></span><span class="lpmx">${ico('lsun', 20)}</span
+            ? html`<span class="lpf sink"></span><span class="lpmx">${ico('lsun', 20)}</span
                 ><span class="lpmn">${ico('bulb', 28)}</span>`
-            : html`<span class="lphd"></span><span class="lpmx">${ico('lsnow', 18)}</span
+            : html`<span class="lpt"></span><span class="lphd"></span><span class="lpmx">${ico('lsnow', 18)}</span
                 ><span class="lpmn">${ico('lflame', 18)}</span
                 ><span class="lpnl">${this.night ? s.text : nothing}</span>`
         }
@@ -142,6 +153,19 @@ export class LightSlider extends LitElement {
       : Math.round((s.min + f * (s.max - s.min)) / KELVIN_STEP) * KELVIN_STEP;
   }
 
+  /** Paints `next` under the finger or by a key, and asks for one tick when it crossed a tenth of the scale or reached an end. */
+  private paint(next: number): void {
+    const s = this.slider;
+    if (s) {
+      const range =
+        this.kind === 'br'
+          ? {min: 0, max: 100, step: TENTHS}
+          : {min: s.min, max: s.max, step: (s.max - s.min) / TENTHS};
+      hapticOnDetent(this.live ?? s.value, next, range);
+    }
+    this.live = next;
+  }
+
   private readonly onDown = (e: PointerEvent): void => {
     if (!this.slider || this.slider.disabled || e.button > 0) return;
     e.preventDefault();
@@ -154,13 +178,13 @@ export class LightSlider extends LitElement {
       // a pointer that is already gone: its up or cancel follows
     }
     this.dispatchEvent(new Event('drag-start', {bubbles: true, composed: true}));
-    this.live = this.valueAt(pill, e.clientY);
+    this.paint(this.valueAt(pill, e.clientY));
   };
 
   private readonly onMove = (e: PointerEvent): void => {
     if (e.pointerId !== this.pointer) return;
     e.preventDefault();
-    this.live = this.valueAt(e.currentTarget as HTMLElement, e.clientY);
+    this.paint(this.valueAt(e.currentTarget as HTMLElement, e.clientY));
   };
 
   // a release sends the value under the finger (a tap is a press and a release at one point); a cancel, or a capture lost, sends nothing
@@ -179,8 +203,8 @@ export class LightSlider extends LitElement {
     if (!s || s.disabled || !dir) return;
     e.preventDefault();
     const value = clamp((this.live ?? s.value) + dir * KEY_STEP[this.kind], s.min, s.max);
-    this.live = this.kind === 'br' ? value : Math.round(value / KELVIN_STEP) * KELVIN_STEP;
-    this.dispatchEvent(new SliderChangeEvent(this.kind, this.live));
+    this.paint(this.kind === 'br' ? value : Math.round(value / KELVIN_STEP) * KELVIN_STEP);
+    this.dispatchEvent(new SliderChangeEvent(this.kind, this.live!));
   };
 }
 

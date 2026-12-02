@@ -2,8 +2,10 @@
 // "Linked with", whose row pushes the list of rooms (<hp-link-picker>) in the body's place.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `SheetView`, events up (Lit docs, Events). It draws the kit's
 // sheet chrome (sheet.css) itself rather than <hp-sheet>, whose badge and ✕ cannot be the legacy power button and Done (README, the sheet).
+// Under Liquid Glass it comes and goes as <hp-sheet> does (ui/sheet-motion.ts): it grows out of its tile and, once the pane has it `leaving`, goes back into it and says `sheet-left`.
 // Must not: send a call or save a link (the pane does), read the store, hold a string the household reads, or close itself (it asks).
-import {LitElement, html, nothing, unsafeCSS} from 'lit';
+import {ContextConsumer} from '@lit/context';
+import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
 import {styleMap} from 'lit/directives/style-map.js';
 import {AreaToggleEvent} from './light-tile.ts';
@@ -15,11 +17,15 @@ import './link-picker.ts'; // defines <hp-link-picker>
 import sheetOwn from './light-sheet.element.css?inline';
 import rowsCss from './sheet-rows.css?inline';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
+import {Exit} from '../../ui/controllers/exit.ts';
 import {SwipeToClose} from '../../ui/controllers/swipe-to-close.ts';
+import {sheetOriginContext} from '../../ui/contexts.ts';
 import {SheetDismissEvent} from '../../ui/events.ts';
 import {ico} from '../../ui/icons.ts';
 import {lens} from '../../ui/lens.ts';
-import {common, glass, motion, sheet} from '../../ui/styles/index.ts';
+import type {SheetOrigin} from '../../ui/sheet-flip.ts';
+import {enterSheet, leaveSheet, settled} from '../../ui/sheet-motion.ts';
+import {button, common, glass, motion, sheet} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import '../../ui/switch.ts'; // defines <hp-switch>
 
@@ -49,6 +55,8 @@ export class LightSheet extends LitElement {
     words: {attribute: false},
     doneLabel: {},
     picking: {state: true},
+    leaving: {type: Boolean},
+    dragged: {state: true},
   };
   declare view: SheetView | undefined;
   declare words: SliderWords | undefined;
@@ -56,6 +64,10 @@ export class LightSheet extends LitElement {
   declare doneLabel: string;
   /** "Linked with" was tapped: the list of rooms is in the body's place until Back or a pick. */
   declare private picking: boolean;
+  /** Closed, and still drawn while it goes back into its tile: the pane sets it, and takes the sheet away on `sheet-left`. */
+  declare leaving: boolean;
+  /** It was dragged off under the finger (a phone): only the scrim fades on the way out (sheet.css, `.dragged`). */
+  declare private dragged: boolean;
 
   // the kit's chrome and keyframes, the feature's grouped rows, then the element's own rules (light-sheet.element.css)
   static override styles = [
@@ -63,6 +75,7 @@ export class LightSheet extends LitElement {
     motion,
     sheet,
     glass,
+    button,
     unsafeCSS(forShadow(rowsCss)),
     unsafeCSS(forShadow(sheetOwn)),
   ];
@@ -71,7 +84,10 @@ export class LightSheet extends LitElement {
   // on a phone, dragged down by its grabber or its title to close, as the legacy sheet was; a press on a control is the control's
   private readonly swipe = new SwipeToClose(this, {
     enabled: () => this.appearance.value?.compact === true,
-    close: () => this.dismiss(),
+    close: () => {
+      this.dragged = true; // it has slid off under the finger: no second slide on the way out
+      this.dismiss();
+    },
     handle: '.grab, .ph > .grow',
   });
 
@@ -81,18 +97,70 @@ export class LightSheet extends LitElement {
     this.words = undefined;
     this.doneLabel = '';
     this.picking = false;
+    this.leaving = false;
+    this.dragged = false;
+  }
+
+  // where the room's tile was when the sheet host opened this: a tablet's sheet grows out of it, and goes back into it as it is at close
+  private readonly origin = new ContextConsumer(this, {context: sheetOriginContext, subscribe: true});
+  private openedFrom: SheetOrigin | undefined;
+  // the leave, as <hp-sheet>'s: played once the sheet is drawn leaving, and waited for; Material's sheet goes at once, as it always did
+  private readonly exit = new Exit({
+    animated: () => this.getAttribute('design') !== 'material',
+    target: () => this.renderRoot.querySelector<HTMLElement>('.sheet'),
+    mark: () => {}, // `leaving` is the pane's, and draws the look
+    drawn: async () => {
+      await this.updateComplete;
+      const sheet = this.renderRoot.querySelector<HTMLElement>('.sheet');
+      const panel = this.renderRoot.querySelector<HTMLElement>('.panel');
+      if (sheet && panel)
+        leaveSheet({sheet, panel}, {origin: this.openedFrom, compact: this.compact(), dragged: this.dragged});
+    },
+  });
+
+  private compact(): boolean {
+    return this.appearance.value?.compact === true;
   }
 
   // Done takes focus as the sheet opens, as the legacy sheet's Close did, so a keyboard is inside the sheet at once
   protected override firstUpdated(): void {
     this.renderRoot.querySelector<HTMLElement>('.ldone')?.focus();
+    void this.grow();
+  }
+
+  // the pane closed it: it goes back into its tile, then says so; opened again meanwhile (the pane keeps the element), it grows again
+  protected override updated(changed: PropertyValues<this>): void {
+    if (!changed.has('leaving')) return;
+    if (this.leaving)
+      void this.exit.run(() => {
+        if (this.leaving) this.dispatchEvent(new Event('sheet-left'));
+      });
+    else if (changed.get('leaving') === true) {
+      this.dragged = false;
+      void this.grow();
+    }
+  }
+
+  // once the sliders and rows inside have drawn, so that the box it grows from is the one it ends in
+  private async grow(): Promise<void> {
+    this.openedFrom = this.origin.value;
+    await settled();
+    const sheet = this.renderRoot.querySelector<HTMLElement>('.sheet');
+    const panel = this.renderRoot.querySelector<HTMLElement>('.panel');
+    if (sheet && panel && this.getAttribute('design') !== 'material')
+      enterSheet({sheet, panel}, {origin: this.openedFrom, compact: this.compact()});
   }
 
   protected override render() {
     const v = this.view;
     if (!v) return nothing;
     const tint = v.power.tint || 'var(--warn)';
-    return html`<div class="sheet" id="sh-light" @click=${this.onBackdrop}>
+    return html`<div
+        class="sheet${this.leaving ? ' leaving' : ''}${this.dragged ? ' dragged' : ''}"
+        id="sh-light"
+        ?inert=${this.leaving}
+        @click=${this.onBackdrop}
+      >
         <div
           class="panel hp-glass${v.power.on ? ' on' : ''}"
           role="dialog"
@@ -108,7 +176,7 @@ export class LightSheet extends LitElement {
           <div class="ph">
             <button
               type="button"
-              class="lpwr"
+              class="lpwr round ${v.power.on ? 'btn-tint' : 'btn-clear'}"
               id="lshpwr"
               role="switch"
               aria-checked=${v.power.on ? 'true' : 'false'}
@@ -116,7 +184,7 @@ export class LightSheet extends LitElement {
               data-l="area"
               data-a=${v.key}
               ?disabled=${!v.power.available}
-              style=${styleMap({'--lc': tint})}
+              style=${styleMap({'--lc': tint, '--btn-tone': tint})}
               @click=${this.onPower}
             >
               ${ico('lpow', 24)}
@@ -125,7 +193,14 @@ export class LightSheet extends LitElement {
               <h2 id="lshh">${v.title}</h2>
               <div class="sub" id="lshsub">${v.sub}</div>
             </div>
-            <button class="close ldone" type="button" @click=${this.dismiss}>${this.doneLabel}</button>
+            <button
+              class="close ldone btn-tint"
+              type="button"
+              style=${styleMap({'--btn-tone': tint})}
+              @click=${this.dismiss}
+            >
+              ${this.doneLabel}
+            </button>
           </div>
           <div class="lsbody" id="lsheet">
             ${
@@ -146,6 +221,7 @@ export class LightSheet extends LitElement {
           .kind=${'br'}
           .slider=${v.brightness}
           .off=${v.brightness.off}
+          .tone=${v.power.tint}
           .word=${words?.br ?? String}
         ></hp-light-slider
         >${

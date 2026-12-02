@@ -1,27 +1,53 @@
 /*
  * The Home pane's own rules (ADR 0032): <hp-home-pane> draws in light DOM, so these join the shell's root after the legacy sheet.
- * The host lays out nothing, so the parts (the four, and the to-do lists' tiles) are items of the `.pane-home` grid (tabs.css) as the legacy hosts were;
- * then the left column (the weather card, Who's home, the smart stack), the right column of tiles and the Security card, the configuration card and the scenes row.
- * Moved from tabs.css and phone.css by the Home move (#268); the tile's and the weather card's own rules are in their `*.element.css`.
+ * `<hp-dashboard-pane>` (dashboard-pane.ts) is drawn by the same rules: its grid is `.hdash` where Home's is `#hhome`, and so is a room view's page (`<hp-room-page>`, room-page.ts, slotted into the room pane). The host lays out nothing: the configuration card is an item of the `.pane-home` column (tabs.css), then comes `<hp-page-grid>` (#hhome), whose children are the items
+ * of the item registry (items.ts): the weather card, Who's home, the smart stack, the six tiles, the Security card, the scenes row and the room cards, placed in equal
+ * columns by their `data-size` (spec 40). A card whose height is its content's carries `data-fit`. Moved from tabs.css and phone.css by the Home move (#268); the tile's and
+ * the weather card's own rules are in their `*.element.css`.
  */
-hp-home-pane {
+hp-home-pane,
+hp-dashboard-pane,
+hp-custom-page,
+hp-room-page {
   display: contents;
 }
-/* the left column: one card per subject (the weather, Who's home, the stack), each its own box; on a phone the column's box goes
-   and its cards are items of the pane, as the tiles' column is */
-.hleft {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+/* the grid's gap is the status view's 16 px (the kit's default is 12); a dashboard pane's grid (`.hdash`, dashboard-pane.ts) is laid out the same */
+:is(#hhome, .hdash) {
+  --page-gap: 16px;
+}
+/* A unit of a page's items (a linked pair of lights in a room view, room-page.ts) is one wide block of the grid, which holds its items side by side: each fills its half of the block's height, as the Lights page's pair does */
+:is(#hhome, .hdash) > .hunit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--page-gap);
+  border-radius: var(--shape-tile);
+}
+:is(#hhome, .hdash) > .hunit > * {
   min-width: 0;
+  height: 100%;
+}
+/* A dashboard pane (spec 44) is the `.pane-dash` column: its header bar, then the page grid. The bar carries the shell's header row at its end, and its popups (the Status checks, the settings) hang from the bar's foot, so the
+   bar is their containing block and stands over the cards below it as the header did (`z-index`, as `.head.bar` in header.css). */
+hp-dashboard-pane > hp-header-bar {
+  position: relative;
+  z-index: 20;
+}
+/* a glance tile is as tall as its own box (glance-tile.element.css: 164 px, a phone's less), not a square of the grid: the tile's figure scales from its height, and a taller box would
+   wrap the words it holds; the tile fills the item */
+.hgi {
+  display: flex;
+}
+.hgi > hp-glance-tile {
+  flex: 1;
 }
 .hwx {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* the card is as tall as the rows it spans, so the house sits at its foot beside the smart stack */
+  align-self: stretch;
 }
-/* The status view's left column is up to 400 px (the sketch's boards 16 and 17; it was 340, `.pane-home` in tabs.css), and under Liquid Glass the weather
-   card is a hero, on a tablet and on a phone: the sky behind the sun line, the figure (92 px on a tablet, a phone's own size in weather-card.element.css) and the
+/* Under Liquid Glass the weather card is a hero, on a tablet and on a phone: the sky behind the sun line, the figure (92 px on a tablet, a phone's own size in weather-card.element.css) and the
    house at the foot of the card (spec 30 tickets A6 and A7). The sky is opaque, so the card keeps the recipe's rim and lift and draws no blur, and its texts take
    the sky's ink (tokens.css, --hero-*). */
 .app.gl .hwx {
@@ -34,36 +60,19 @@ hp-home-pane {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-/* smart stack (2.9.0), a card of its own: it takes whatever height the tiles beside it leave under the weather and Who's home, never more,
-   so the row never grows for it (size containment); on a short card the footer line goes and the big numbers shrink */
+/* smart stack (2.9.0), a card of its own: the grid gives it a height (a unit of the grid), never more, so the row never grows for it (size containment); on a short card the footer line goes and the big numbers shrink */
 .hstk {
-  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-height: 150px;
   container-type: size;
 }
 .hstk[hidden] {
   display: none;
 }
-@media (max-width: 1000px) {
-  .hstk {
-    flex: none;
-    height: 220px;
-  }
-}
-.hright {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-  grid-template-rows: auto 1fr;
-  align-content: start;
-}
 /* the configuration card (spec 13): an ordinary card with an amber edge, the colour the attention glow uses, across the pane's
    top; the host stays hidden and empty while the config is clean */
 .cfgerrh {
-  grid-column: 1/-1;
   min-width: 0;
 }
 .cfgerr {
@@ -117,7 +126,6 @@ hp-home-pane {
   font-size: calc(13px * var(--tx));
 }
 .hscenes {
-  grid-column: 1/-1;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
@@ -126,15 +134,7 @@ hp-home-pane {
 .hscenes[hidden] {
   display: none;
 }
-/* The Rooms section (spec 30 ticket A6): under the scenes row, across both columns, one room card for each room; the grid is the pane's and `<hp-room-cards>`
-   draws its cards straight into it */
-.hrc {
-  grid-column: 1/-1;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
+/* The Rooms title (spec 30 ticket A6): ahead of the room cards, across the grid */
 .hrc-title {
   margin: 4px 4px 0;
   font-family: var(--f-num);
@@ -142,52 +142,16 @@ hp-home-pane {
   font-size: calc(20px * var(--tx));
   letter-spacing: -0.01em;
 }
-.hrc-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 16px;
-}
-hp-room-cards {
-  display: contents;
-}
-.htiles {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-/* on a narrow tablet the right column is about 540 px: three tiles to a row would be 150 px each, too narrow for a name, a figure and a line, so they go two across */
-@media (max-width: 1100px) {
-  .app.gl:not(.cp) .htiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-/* the card's box is <hp-security-card>'s; its container takes no box of its own */
-#hsec {
-  display: contents;
-}
-/* the phone: the weather card shows the Weather tab, the six tiles go two across, the Security card follows, the scenes row comes first */
+/* the phone: the weather card shows the Weather tab, the six tiles go two across (the grid's), the Security card follows, the scenes row comes first (the defaults' order) */
 .app.tabsv.cp .hwx {
   cursor: pointer;
 }
-.app.tabsv.cp .hright,
-.app.tabsv.cp .hleft {
-  display: contents;
-}
-.app.tabsv.cp .htiles {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-/* at the Larger text size the two-column tiles go to one column, so nothing is cut */
-.app.tabsv.cp.txl .htiles {
-  grid-template-columns: 1fr;
+/* at the Larger text size the tiles take a row each, as they did, so nothing is cut: a style of the item, the grid's own columns are the same */
+.app.tabsv.cp.txl .hgi {
+  grid-column: 1 / -1;
 }
 /* the scenes come first, one row that scrolls sideways; the pane has no title of its own, the header's greeting is Home's (#426) */
-/* the configuration card stays the first thing on the Home tab: -2 only because the scenes row below is -1 (change both together) */
-.app.tabsv.cp .cfgerrh {
-  order: -2;
-}
 .app.tabsv.cp .hscenes {
-  order: -1; /* first of the pane's own content; the configuration card above is -2 to sit before it */
   display: flex;
   gap: 10px;
   margin: 0 -16px;
@@ -231,9 +195,6 @@ hp-room-cards {
 /* The Rooms row (ADR 0039, #511), where the rooms are not cards (the phone, Material): a row of chips that scrolls sideways, right under the six tiles (in the
    right column on a tablet, across the pane on the phone, where the column is `display: contents`). The chip is the kit's assist chip (list.css, with
    the Material design's) as a button; under Material its hit area is 48px, as the 32px chip is only what is drawn. */
-.hright.hrooms-on {
-  grid-template-rows: auto auto 1fr;
-}
 .hrooms {
   display: flex;
   gap: 8px;
@@ -296,4 +257,344 @@ hp-room-cards {
 .app.tabsv.cp[data-design='material'] .hrooms {
   margin: -8px -16px;
   padding: 8px 16px;
+}
+/* ---- Edit mode (spec 40, ticket C6): hold, drag to reorder, Done. ----
+   The grid's items are `#hhome > [data-key]` (a dashboard pane's grid is `.hdash`, the rules are the same); the Rooms title (`heading:rooms`) is a child of the grid but no item, so it neither wobbles nor lifts. iOS's callout and text selection are off on the items, always:
+   a hold of 800 ms would otherwise open the callout first. In edit mode the items' content is `inert` (home-pane.ts), they wobble (two alternating phases, `rotate` so the drag's own `transform` is left alone) and
+   a finger on one drags it, so the browser does not take the gesture for a scroll. Under Reduce Motion nothing moves: the items take a dashed outline. */
+/* until the house's layout has arrived (at most half a second) the grid is laid out but not seen, so the default order does not flash before the saved one */
+:is(#hhome, .hdash)[data-unsettled] {
+  visibility: hidden;
+}
+:is(#hhome, .hdash) > [data-key] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+:is(#hhome, .hdash)[data-arranging] > [data-key]:not([data-key='heading:rooms']) {
+  touch-action: none;
+  cursor: grab;
+}
+:is(#hhome, .hdash)[data-arranging] > [data-key]:not([data-key='heading:rooms']):focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+/* on a phone the items run the width of the screen and a finger on one drags it, so there would be nowhere to scroll from: in edit mode the grid is pulled 12px in from each side, and that gutter (with the gaps
+   between the items) is not an item, so a finger there scrolls the page as it always does */
+.app.cp.editing :is(#hhome, .hdash)[data-arranging] {
+  margin-inline: 12px;
+}
+/* the one in the hand: above the others and lifted, it does not wobble, and it lets the pointer through, so the item under the finger is the one that gives way (the kit's drag asks what is under it) */
+:is(#hhome, .hdash)[data-arranging] > [data-lifted] {
+  z-index: 5;
+  pointer-events: none;
+  cursor: grabbing;
+  box-shadow: var(--elevation-lifted);
+  opacity: 0.96;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(#hhome, .hdash)[data-arranging] > [data-key]:not([data-key='heading:rooms'], [data-lifted]) {
+    animation: hp-wobble-a 0.28s ease-in-out infinite alternate;
+  }
+  :is(#hhome, .hdash)[data-arranging] > [data-key]:not([data-key='heading:rooms'], [data-lifted]):nth-child(even) {
+    animation-name: hp-wobble-b;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#hhome, .hdash)[data-arranging] > [data-key]:not([data-key='heading:rooms'], [data-lifted]) {
+    outline: 2px dashed var(--fg2);
+    outline-offset: -2px;
+  }
+  :is(#hhome, .hdash)[data-arranging] > [data-key]:not([data-key='heading:rooms'], [data-lifted]):focus-visible,
+  :is(#hhome, .hdash)[data-arranging] > [data-lifted] {
+    outline: var(--focus-width) solid var(--focus-color);
+    outline-offset: -2px;
+  }
+}
+/* an item on its way out fades (not under Reduce Motion, where it goes at once) */
+@media (prefers-reduced-motion: no-preference) {
+  :is(#hhome, .hdash)[data-arranging] > [data-key][data-leaving][data-leaving] {
+    opacity: 0;
+    transition: opacity 0.18s ease-out;
+    animation: none;
+  }
+}
+/* the edit bar floats above the dock (the dock's own tokens say where), or above Material's bar on a phone and at the foot of its screen on a tablet; the page leaves room under its last row */
+.editbar {
+  position: fixed;
+  z-index: 13;
+  /* centred in the room the page has: the whole screen, or what the side dock leaves of it (`--panel-left` and `--dock-clear-l`, nothing at the bottom) */
+  left: calc(50% + (var(--panel-left) + var(--dock-clear-l)) / 2);
+  bottom: var(--dock-rise);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  /* Add, Undo, Reset this page and Done: they wrap onto a further row rather than leave the screen (a phone's tighter padding, below, keeps them to one in English). Without `width: max-content` a fixed box at `left: 50%`
+     is shrunk to the half of the screen that is left of it, and a phone's bar wrapped into three rows (the keyboard pass of #705) */
+  width: max-content;
+  max-width: calc(100% - var(--panel-left) - var(--dock-clear-l) - 24px);
+  padding: 6px;
+  border-radius: var(--shape-pill);
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+  transform: translateX(-50%);
+}
+.editbar[hidden] {
+  display: none;
+}
+.app:not(.dk) .editbar {
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+.app:not(.dk).cp .editbar {
+  bottom: calc(var(--nav-bar-h) + 12px + env(safe-area-inset-bottom, 0px));
+}
+.editdone {
+  min-height: 44px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: var(--shape-pill);
+  background: var(--nav-sel-bg);
+  color: var(--nav-sel-fg);
+  font: inherit;
+  font-weight: 600;
+  font-size: calc(16px * var(--tx));
+  cursor: pointer;
+}
+/* Undo and Reset this page: plain beside Done, the same 44 px target; Undo is dimmed and takes no tap while there is nothing to take back */
+.editbtn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--shape-pill);
+  background: var(--card2);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  font-size: calc(16px * var(--tx));
+  cursor: pointer;
+}
+/* on a phone Add, Undo, Reset this page and Done share one row in English; French wraps (see the bar's `flex-wrap` above) */
+.app.cp .editbar {
+  gap: 6px;
+}
+.app.cp .editbtn {
+  padding: 0 12px;
+}
+.app.cp .editdone {
+  padding: 0 16px;
+}
+.editbtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.editbtn:focus-visible,
+.editdone:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+/* a toast (a removal's Undo, a refused save) rises above the bar instead of over Done: the toast adds this to its own bottom (toast.element.css). The bar's height is measured (`--editbar-h`), since a phone's bar wraps into two rows */
+.app.editing {
+  --toast-lift: calc(var(--editbar-h, 56px) + 16px + var(--edithidden-h, 0px));
+}
+.app.editing .pane-home,
+.app.editing .pane-lights,
+.app.editing .pane-dash {
+  padding-bottom: calc(var(--dock-clear) + var(--editbar-h, 56px) + 4px + var(--edithidden-h, 0px));
+}
+.app:not(.dk).editing .pane-home,
+.app:not(.dk).editing .pane-lights,
+.app:not(.dk).editing .pane-dash {
+  padding-bottom: calc(40px + var(--editbar-h, 56px) + var(--edithidden-h, 0px));
+}
+/* ---- The dock in edit mode (spec 40, ticket C13). ----
+   In edit mode the dock's buttons that can move (every section but Home, the bar's own on a phone: `[data-unit]`) wobble, each draws a remove badge at its top left (`.dockrm`, the remove badge of `<hp-item-controls>` in the dock's size, a pointer's way: it is hidden from
+   assistive technology, which hides a section with the Delete key) and a finger on one drags it, so the browser does not take the gesture for a scroll. Under Reduce Motion nothing moves: the buttons take a dashed outline.
+   Home does not wobble: it is first and fixed. The lifted button lets the pointer through, so the one under the finger is the one that gives way (the kit's drag asks what is under it). */
+.rtab[data-unit] {
+  position: relative;
+  touch-action: none;
+  cursor: grab;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.rtab[data-unit][data-lifted] {
+  z-index: 5;
+  pointer-events: none;
+  cursor: grabbing;
+  box-shadow: var(--elevation-lifted);
+}
+.rtab .dockmenu {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--fg);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--elevation-2);
+  cursor: pointer;
+}
+.rtab .dockrm {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--crit-fill);
+  color: #fff;
+  box-shadow:
+    0 0 0 2px var(--card),
+    var(--elevation-2);
+  cursor: pointer;
+}
+/* Material's rail runs to the screen's left edge, where a badge 5px out of its button was cut off by the window */
+.app[data-design='material']:not(.cp) .rtab .dockrm {
+  left: 4px;
+}
+@keyframes hp-wobble-dock-a {
+  from {
+    rotate: -2.5deg;
+  }
+  to {
+    rotate: 2.5deg;
+  }
+}
+@keyframes hp-wobble-dock-b {
+  from {
+    rotate: 2.5deg;
+  }
+  to {
+    rotate: -2.5deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rtab[data-unit]:not([data-lifted]) {
+    animation: hp-wobble-dock-a 0.28s ease-in-out infinite alternate;
+  }
+  .rtab[data-unit]:not([data-lifted]):nth-child(even) {
+    animation-name: hp-wobble-dock-b;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rtab[data-unit]:not([data-lifted]) {
+    outline: 2px dashed var(--fg2);
+    outline-offset: -2px;
+  }
+}
+.rtab[data-unit]:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+/* what floats above the edit bar's buttons, out of the bar's flow so the bar keeps its shape: the keys' hint while a dock button has focus, and the sections the dock hides, a button for each that shows its section again.
+   Its height is measured (`--edithidden-h`): the page pads its end by it and a toast rises by it. */
+.editaux {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - var(--panel-left) - var(--dock-clear-l) - 24px);
+  transform: translateX(-50%);
+}
+.edithint {
+  padding: 6px 12px;
+  border-radius: var(--shape-pill);
+  background: var(--card);
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx));
+  font-weight: 600;
+  text-align: center;
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+}
+.edithidden {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 8px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border-radius: var(--shape-card);
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+}
+/* a `tab` setting that names a custom page waits for the house's dock, which says whether the page is there (at most half a second): Home is not shown for a moment and the page after it */
+.panes[data-pending] {
+  visibility: hidden;
+}
+/* an empty custom page: one line and, to an admin, the Add button that begins edit mode with the library open */
+.pageempty {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 48px 16px;
+  color: var(--fg2);
+  text-align: center;
+}
+.pageempty p {
+  margin: 0;
+  font-size: calc(15px * var(--tx));
+}
+.pageempty .pageadd {
+  min-height: 44px;
+  padding: 0 22px;
+}
+/* until the house's dock has been read (at most half a second) the dock is laid out but not seen, so the default order does not flash before the saved one */
+.rtabs[data-unsettled] {
+  visibility: hidden;
+}
+.edithidden-h {
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx));
+  font-weight: 600;
+}
+.edithidden-show {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--shape-pill);
+  background: var(--g-inset);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  font-size: calc(14px * var(--tx));
+  cursor: pointer;
+}
+.edithidden-show:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+/* Sizes and the menu (spec 40, ticket C7): the item controls are one overlay over the whole grid, in the grid's own box, which the grid's `::slotted` rules would otherwise size as an item; it takes no
+   pointer itself (the items under it stay draggable), and stands above the wobbling items, which each make a stacking context, and below the one in the hand (it steps aside while an item is lifted) */
+:is(#hhome, .hdash) {
+  position: relative;
+}
+:is(#hhome, .hdash) > hp-item-controls {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  z-index: 6;
+  pointer-events: none;
 }

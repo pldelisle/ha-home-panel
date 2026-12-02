@@ -1,0 +1,63 @@
+/*
+ * <hp-group-tile>'s look (spec 44, ADR 0047): the device tile (ADR 0044) filling its host, with one button laid over the tile's badge.
+ * The host is a size container like the tile's, so `cqmin` here is the same length as the tile's own: the badge button takes the tile's padding and the tile's badge size
+ * (`--tile-pad`, `--tile-badge` and their floors, tokens.css, with their values as fallbacks so a bare tile outside `.app` keeps its button), and covers exactly the badge. It is above the tile's tap (z 2) so a press on the badge is the badge's and
+ * never starts the tile's tap or slide. The count line, the object, the fill and the glass are the tile's; the group gives up its parts as the tile does (controls under 230 px of
+ * height, the object under 180 px of width, the kind line under 130 px of height), and the badge button goes with the tile when it is unavailable.
+ */
+:host {
+  display: block;
+  position: relative;
+  aspect-ratio: 1;
+  min-width: 0;
+  container-type: size;
+  border-radius: var(--shape-tile);
+}
+:host([compact]) {
+  border-radius: var(--shape-tile-compact);
+}
+hp-device-tile {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+}
+.badge-tap {
+  position: absolute;
+  z-index: 5;
+  top: max(var(--tile-pad-min, 10px), calc(var(--tile-pad, 6.5) * 1cqmin));
+  left: max(var(--tile-pad-min, 10px), calc(var(--tile-pad, 6.5) * 1cqmin));
+  width: max(var(--tile-badge-min, 36px), calc(var(--tile-badge, 21) * 1cqmin));
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--shape-tile-badge);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+/* the badge is 36 px on a small tile: a press reaches 44 px around its middle (inside the tile's padding), while the focus ring stays on the badge */
+.badge-tap::before {
+  content: '';
+  position: absolute;
+  inset: min(0px, calc((100% - 44px) / 2));
+}
+.badge-tap:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+/* a press dips the tile's own badge (its `badge` part), the one a hand sees: the button over it is transparent. Material's badge keeps its own colour transition and does not dip */
+@media (prefers-reduced-motion: no-preference) {
+  :host(:not([design='material'])) hp-device-tile::part(badge) {
+    transition: transform var(--motion-press-ms) var(--motion-standard);
+  }
+  :host(:not([design='material'])) .badge-tap:active + hp-device-tile::part(badge) {
+    transform: scale(var(--press-scale-icon));
+  }
+}
+/* a `row` tile is as tall as its content in the grid (`height: auto`, page-grid.element.css) and a size container has no content height, so it names one: an intrinsic
+   height from the grid's width (`cqw` reads the grid, the nearest container above the host) that `height: auto` takes, a wide strip. Not `height`: the grid's
+   `::slotted` rule would win over this root's own (CSS Scoping, the outer tree's normal rules first). */
+:host([data-size='row']) {
+  contain-intrinsic-block-size: max(120px, 14cqw);
+}

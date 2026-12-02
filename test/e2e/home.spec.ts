@@ -5,12 +5,12 @@ import AxeBuilder from '@axe-core/playwright';
 import {test, expect, phoneOnly, tabletOnly, type House} from './fixtures';
 import {FULL_CFG} from './houses';
 
-const tiles = (house: House) => house.root().locator('#htiles hp-glance-tile');
+const tiles = (house: House) => house.root().locator('#hhome hp-glance-tile');
 // a tile is the kit's device tile in summary mode (ADR 0044): its name, its figure and its one button
 const tile = (house: House, key: string) =>
-  house.root().locator(`#htiles hp-glance-tile[data-key="${key}"] hp-device-tile .tap`);
+  house.root().locator(`#hhome hp-glance-tile[data-key="${key}"] hp-device-tile .tap`);
 const figure = (house: House, key: string) =>
-  house.root().locator(`#htiles hp-glance-tile[data-key="${key}"] hp-device-tile .state .now:not(.was)`);
+  house.root().locator(`#hhome hp-glance-tile[data-key="${key}"] hp-device-tile .state .now:not(.was)`);
 // the house with every subject, so all six tiles show
 test.use({houseOpts: {cfg: FULL_CFG}});
 
@@ -55,14 +55,14 @@ test.describe('the tiles', () => {
 
 test('a tile is named without the "›" read aloud', async ({house}) => {
   await house.tab('home');
-  await expect(house.root().locator('#htiles hp-glance-tile[data-key="lights"] hp-device-tile .chev')).toHaveAttribute(
+  await expect(house.root().locator('#hhome hp-glance-tile[data-key="lights"] hp-device-tile .chev')).toHaveAttribute(
     'aria-hidden',
     'true',
   );
   await expect(
     house
       .root()
-      .locator('#htiles')
+      .locator('#hhome')
       .getByRole('button', {name: /^Lights\W*4 on/}),
   ).toBeVisible();
 });
@@ -71,7 +71,7 @@ test('a tile’s chevron is a plain trailing "›" in the tertiary colour, with 
   await house.tab('home');
   const chevron = await house
     .root()
-    .locator('#htiles hp-glance-tile[data-key="lights"] hp-device-tile .chev')
+    .locator('#hhome hp-glance-tile[data-key="lights"] hp-device-tile .chev')
     .evaluate(el => {
       const probe = document.createElement('span');
       probe.style.color = 'var(--fg3)';
@@ -136,7 +136,7 @@ test.describe('on a tablet', () => {
     ).toHaveCount(0);
     await expect(house.root().locator('#pane-home #hwho.card hp-who-card')).toBeAttached();
     await expect(house.root().locator('#pane-home #hstk hp-smart-stack[mode="home"]')).toBeAttached();
-    await expect(house.root().locator('#pane-home .hright #hsec hp-security-card .seccard')).toBeVisible();
+    await expect(house.root().locator('#pane-home #hsec hp-security-card .seccard')).toBeVisible();
     await expect(house.root().locator('#pane-home #hscenes hp-scene-tiles')).toBeAttached();
     await expect(house.root().locator('#pane-home #hscenes')).toBeVisible();
   });

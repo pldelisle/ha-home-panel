@@ -7,6 +7,8 @@ const OBJECTS = [
   'ceilingLight',
   'thermostat',
   'radiator',
+  'baseboard',
+  'convector',
   'heatPump',
   'blind',
   'garage',
@@ -280,5 +282,332 @@ export async function mountKit(panel) {
   app.append(kit);
   // the tiles draw as soon as the object set arrives
   await Promise.all([...kit.querySelectorAll('hp-device-tile')].map(t => t.updateComplete));
+  return kit;
+}
+
+// The page grid's kit page (spec 40 ticket C4): <hp-page-grid> at 2, 4 and 6 columns with the same twelve boxes of mixed sizes, each a plain box that
+// says its key and size, and one `plain` grid whose owner brings its own roles. `harness.html?kit=grid` mounts it; the grid has no words of its own.
+const GRID_BOXES = [
+  ['s1', 's'],
+  ['s2', 's'],
+  ['w1', 'w'],
+  ['l1', 'l'],
+  ['s3', 's'],
+  ['s4', 's'],
+  ['row1', 'row'],
+  ['w2', 'w'],
+  ['s5', 's'],
+  ['s6', 's'],
+  ['w3', 'w'],
+  ['s7', 's'],
+];
+
+const GRID_STYLE = `
+#kit .pg > div { display: flex; align-items: center; justify-content: center; border-radius: 12px; background: var(--card); color: var(--fg); font-size: 12px; overflow: hidden; }
+#kit .pg > [data-size="row"] { padding: 14px 0; }
+`;
+
+function gridBox([key, size]) {
+  const box = document.createElement('div');
+  box.dataset.key = key;
+  box.dataset.size = size;
+  box.textContent = `${key} · ${size}`;
+  return box;
+}
+
+/** Draws the page grid's kit page over `panel`'s frame and returns its element. */
+export async function mountGridKit(panel) {
+  await panel.updateComplete;
+  await customElements.whenDefined('hp-page-grid');
+  const app = panel.shadowRoot.querySelector('.app');
+  const kit = document.createElement('div');
+  kit.id = 'kit';
+  const style = document.createElement('style');
+  style.textContent = STYLE + GRID_STYLE;
+  kit.append(style);
+  for (const columns of [2, 4, 6]) {
+    const h = document.createElement('h2');
+    h.textContent = `${columns} columns`;
+    const grid = document.createElement('hp-page-grid');
+    grid.className = 'pg';
+    grid.columns = columns;
+    // one width for the three, so a baseline's size is the same whatever the viewport
+    grid.style.width = '720px';
+    grid.append(...GRID_BOXES.map(gridBox));
+    kit.append(h, grid);
+  }
+  // children that are not plain boxes: one with an aspect ratio of its own (as the device tile has), at `w` and `row`, and cards of the height of their content
+  const odd = document.createElement('hp-page-grid');
+  odd.className = 'pg';
+  odd.dataset.extra = 'odd';
+  odd.columns = 4;
+  odd.style.width = '720px';
+  for (const [key, size, extra] of [
+    ['ar-s', 's', 'aspect-ratio: 1'],
+    ['ar-w', 'w', 'aspect-ratio: 1'],
+    ['ar-row', 'row', 'aspect-ratio: 1; min-height: 40px'],
+    ['fit-l', 'l', ''],
+    ['fit-w', 'w', ''],
+    ['after', 's', ''],
+  ]) {
+    const box = gridBox([key, size]);
+    // the aspect ratio is the child's own, from its own shadow root's `:host`, as <hp-device-tile>'s is
+    if (extra) {
+      const root = box.attachShadow({mode: 'open'});
+      const rule = document.createElement('style');
+      rule.textContent = `:host { display: block; ${extra} }`;
+      root.append(rule, document.createElement('slot'));
+    }
+    if (key.startsWith('fit')) {
+      box.dataset.fit = '';
+      box.style.cssText = `display: block; padding: ${key === 'fit-l' ? 60 : 20}px 8px; height: auto`;
+    }
+    odd.append(box);
+  }
+  // children with a role of their own: the grid is not a list
+  const buttons = document.createElement('hp-page-grid');
+  buttons.dataset.extra = 'buttons';
+  buttons.columns = 2;
+  buttons.style.width = '240px';
+  for (const key of ['b1', 'b2']) {
+    const box = gridBox([key, 's']);
+    box.setAttribute('role', 'button');
+    buttons.append(box);
+  }
+  const oddHeading = document.createElement('h2');
+  oddHeading.textContent = 'Odd children';
+  kit.append(oddHeading, odd, buttons);
+  const h = document.createElement('h2');
+  h.textContent = 'Plain';
+  const plain = document.createElement('hp-page-grid');
+  plain.dataset.extra = 'plain';
+  plain.className = 'pg';
+  plain.setAttribute('plain', '');
+  plain.columns = 2;
+  plain.style.width = '240px';
+  plain.append(...GRID_BOXES.slice(0, 2).map(gridBox));
+  kit.append(h, plain);
+  app.append(kit);
+  await Promise.all([...kit.querySelectorAll('hp-page-grid')].map(g => g.updateComplete));
+  return kit;
+}
+
+// The dashboard kit's page (spec 44, Dashboards 2): <hp-header-bar>, <hp-chart-card>, <hp-hero-card>, <hp-group-tile> and <hp-row-card>, each at `s`, `w`, `l` and `row` in a four-column
+// <hp-page-grid> 720 px wide (so a box is the same size whatever the viewport), and the bar at a tablet's, a narrow column's and a phone's width. `harness.html?kit=dash` mounts it.
+// `window.kit.events` records what they say, in order: `card-open`, `range-change`, `pill-tap`, `badge-tap`, `tile-tap`, `level-change`. The words are the page's own English.
+const HOUR = 3_600_000;
+// a made-up day of readings, one every 30 minutes up to the half hour before the page's now, so a run draws the same whatever the time of day
+const DAY_END = Math.floor(Date.now() / (HOUR / 2)) * (HOUR / 2);
+const readings = (base, swing, shift = 0) =>
+  Array.from({length: 49}, (_, i) => ({
+    t: DAY_END - (48 - i) * (HOUR / 2),
+    v: base + swing * Math.sin(((i + shift) / 48) * 2 * Math.PI),
+  }));
+// an own picture: a made-up sky of a gradient and a sun, as a data URI
+const PHOTO = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb2e5"/><stop offset="1" stop-color="#f3d9a4"/></linearGradient></defs><rect width="400" height="300" fill="url(#a)"/><circle cx="310" cy="90" r="38" fill="#fff6d6"/></svg>',
+)}`;
+const DASH_STYLE = `
+#kit .pg { width: 720px; margin-bottom: 8px; }
+#kit .bars { display: flex; flex-direction: column; gap: 12px; }
+#kit .bars hp-header-bar { width: 720px; }
+#kit .bars hp-header-bar.phone { width: 360px; }
+#kit .bars hp-header-bar.narrow { width: 480px; }
+#kit .pill-btn { height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--card2); color: var(--fg); font: inherit; font-weight: 700; }
+`;
+const SIZES = ['s', 'w', 'l', 'row'];
+
+function dashBox(el, kind, size) {
+  el.dataset.size = size;
+  el.dataset.kit = `${kind}-${size}`;
+  return el;
+}
+
+function dashGrid(kit, id, title) {
+  const h = document.createElement('h2');
+  h.textContent = title;
+  const grid = document.createElement('hp-page-grid');
+  grid.className = 'pg';
+  grid.columns = 4;
+  grid.dataset.kit = id;
+  kit.append(h, grid);
+  return grid;
+}
+
+/** Draws the dashboard kit page over `panel`'s frame and returns its element. */
+export async function mountDashKit(panel) {
+  await panel.updateComplete;
+  for (const tag of ['hp-header-bar', 'hp-chart-card', 'hp-hero-card', 'hp-group-tile', 'hp-row-card', 'hp-page-grid'])
+    await customElements.whenDefined(tag);
+  const app = panel.shadowRoot.querySelector('.app');
+  const kit = document.createElement('div');
+  kit.id = 'kit';
+  const style = document.createElement('style');
+  style.textContent = STYLE + DASH_STYLE;
+  kit.append(style);
+  window.kit = {events: []};
+  for (const type of ['card-open', 'range-change', 'pill-tap', 'badge-tap', 'tile-tap', 'level-change'])
+    kit.addEventListener(type, e =>
+      window.kit.events.push({
+        type,
+        id: e.target.id,
+        index: e.detail?.index,
+        range: e.detail?.range,
+        level: e.detail?.level,
+      }),
+    );
+
+  // the header bar, at a tablet's width, a narrow column's and a phone's
+  const heading = document.createElement('h2');
+  heading.textContent = 'Header bar';
+  const bars = document.createElement('div');
+  bars.className = 'bars';
+  bars.dataset.kit = 'bars';
+  for (const [id, cls] of [
+    ['tablet', ''],
+    ['narrow', 'narrow'],
+    ['phone', 'phone'],
+  ]) {
+    const bar = document.createElement('hp-header-bar');
+    bar.id = `bar-${id}`;
+    bar.className = cls;
+    Object.assign(bar, {
+      icon: 'therm',
+      color: 'var(--m-orange, #d9822b)',
+      heading: 'Climate',
+      sub: 'Warmest in the office',
+      chips: [
+        {icon: 'therm', text: '20.6°', label: 'Inside 20.6 degrees'},
+        {icon: 'wx', text: '4.2°', label: 'Outside 4.2 degrees'},
+        {icon: 'bolt', text: '2 heating'},
+      ],
+    });
+    // the end slot: what the shell passes, here a pill
+    const pill = document.createElement('button');
+    pill.slot = 'end';
+    pill.className = 'pill-btn';
+    pill.textContent = 'All off';
+    bar.append(pill);
+    bars.append(bar);
+  }
+  // a bar with nothing at its end and no chips
+  const bare = document.createElement('hp-header-bar');
+  bare.id = 'bar-bare';
+  Object.assign(bare, {icon: 'house', heading: 'Devices'});
+  bars.append(bare);
+  kit.append(heading, bars);
+
+  // the chart card
+  const charts = dashGrid(kit, 'chart', 'Chart card');
+  for (const size of SIZES) {
+    const card = document.createElement('hp-chart-card');
+    card.id = `chart-${size}`;
+    Object.assign(card, {
+      icon: 'therm',
+      tone: 'heat',
+      name: 'Temperature',
+      figure: '19.0',
+      unit: '°C',
+      sub: 'Last 24 hours',
+      hint: 'Opens the history',
+      points: readings(19, 3),
+      second: readings(4, 5, 10),
+      ranges: [
+        {range: 'day', label: 'Day'},
+        {range: 'week', label: 'Week'},
+        {range: 'month', label: 'Month'},
+      ],
+      range: 'day',
+      formatValue: v => `${Math.round(v)}°`,
+      // the large one says its curve in the owner's words; the others fall back to their labelled values
+      summary: size === 'l' ? 'Low 16° overnight, high 22° in the afternoon' : undefined,
+    });
+    charts.append(dashBox(card, 'chart', size));
+  }
+
+  // the hero card: an object, then a photograph
+  const heroes = dashGrid(kit, 'hero', 'Hero card');
+  for (const size of SIZES) {
+    const card = document.createElement('hp-hero-card');
+    card.id = `hero-${size}`;
+    Object.assign(card, {
+      icon: 'bolt',
+      tone: 'energy',
+      name: 'Right now',
+      figure: '3.2',
+      unit: 'kW',
+      sub: 'The house is using more than usual',
+      hint: 'Opens the history',
+      picture: 'plug',
+      chips: [
+        {icon: 'bolt', text: '1.1 kW', label: 'Grid 1.1 kilowatts'},
+        {icon: 'therm', text: '0.9 kW', label: 'Heating 0.9 kilowatts'},
+      ],
+    });
+    heroes.append(dashBox(card, 'hero', size));
+  }
+  for (const size of ['w', 'row']) {
+    const card = document.createElement('hp-hero-card');
+    card.id = `photo-${size}`;
+    Object.assign(card, {
+      icon: 'wx',
+      name: 'Weather',
+      figure: '4',
+      unit: '°C',
+      sub: 'Mainly sunny',
+      hint: 'Opens the forecast',
+      photo: PHOTO,
+      chips: [{icon: 'wind', text: '12 km/h'}],
+    });
+    heroes.append(dashBox(card, 'photo', size));
+  }
+
+  // the group tile, in the four sizes the grid has
+  const groups = dashGrid(kit, 'group', 'Group tile');
+  for (const size of SIZES) {
+    const tile = document.createElement('hp-group-tile');
+    tile.id = `group-${size}`;
+    Object.assign(tile, {
+      kind: 'Lights · 3 bulbs',
+      name: 'Living room',
+      state: '64 %',
+      count: '2 of 3 on',
+      tone: 'light',
+      active: true,
+      level: 0.64,
+      object: 'lamp',
+      acts: true,
+      slide: true,
+      slideLabel: 'Living room brightness',
+      badgeLabel: 'Living room lights, members',
+    });
+    groups.append(dashBox(tile, 'group', size));
+  }
+
+  // the row card: a short row of pills, and a long one that scrolls
+  const rows = dashGrid(kit, 'row', 'Row card');
+  const scenes = ['Morning', 'Movie night', 'Dinner', 'Reading', 'Away', 'Good night', 'Party', 'Cleaning', 'Guests'];
+  const few = document.createElement('hp-row-card');
+  few.id = 'row-few';
+  Object.assign(few, {
+    heading: 'Scenes',
+    pills: [
+      {label: 'Morning', icon: 'sun', active: true},
+      {label: 'Movie night', icon: 'tv', active: false},
+      {label: 'Good night', icon: 'moon', active: false},
+    ],
+  });
+  rows.append(dashBox(few, 'row', 'row'));
+  const many = document.createElement('hp-row-card');
+  many.id = 'row-many';
+  Object.assign(many, {heading: 'Scenes', pills: scenes.map(label => ({label}))});
+  rows.append(dashBox(many, 'row-many', 'w'));
+
+  app.append(kit);
+  await Promise.all(
+    [
+      ...kit.querySelectorAll('hp-header-bar, hp-chart-card, hp-hero-card, hp-group-tile, hp-row-card, hp-page-grid'),
+    ].map(e => e.updateComplete),
+  );
   return kit;
 }

@@ -12,7 +12,7 @@ test.use({houseOpts: {cfg: FULL_CFG}});
 const energyTile = (house: House) =>
   house
     .root()
-    .locator('#htiles')
+    .locator('#hhome')
     .getByRole('button', {name: /^Energy/});
 const lightSheet = (house: House) => house.root().locator('#sh-light');
 // Energy's detail is an element's sheet (#240): its panel (the ARIA dialog) is in the page only while the sheet is open
@@ -68,7 +68,7 @@ test('Enter on a tile opens the light sheet, Close takes focus, and Escape hands
   await focusOfficeTile(house);
   await house.page.keyboard.press('Enter');
   await expect(lightSheet(house)).toBeVisible();
-  expect(await focused(house)).toBe('button.close.ldone');
+  expect(await focused(house)).toMatch(/^button\.close\.ldone\b/); // Done, whatever glass button class it wears
   await house.page.keyboard.press('Escape');
   await expect(lightSheet(house)).toBeHidden();
   expect(await focused(house)).toMatch(/^button\.tap$/);

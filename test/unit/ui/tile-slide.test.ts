@@ -1,7 +1,16 @@
 // The device tile's gestures: a press that becomes a tap, a sideways slide that sets a level, or a vertical move the page keeps,
 // and the keys of its slider. The element only forwards pointer positions and keys to these.
 import {describe, expect, test} from 'vitest';
-import {levelByKey, move, press, release, TAP_SLOP, type Gesture} from '../../../src/ui/tile-slide.ts';
+import {
+  levelByKey,
+  move,
+  press,
+  release,
+  slideDetent,
+  snapLevel,
+  TAP_SLOP,
+  type Gesture,
+} from '../../../src/ui/tile-slide.ts';
 
 const W = 200; // the tile's width in pixels
 
@@ -89,5 +98,66 @@ describe('the slider’s keys', () => {
   test('a key that is not the slider’s is left alone', () => {
     expect(levelByKey(0.4, 'Enter')).toBeNull();
     expect(levelByKey(0.4, 'Tab')).toBeNull();
+  });
+});
+
+describe('the slide ticks at every tenth and at both ends', () => {
+  test.each([
+    [0.41, 0.49, false], // inside one tenth
+    [0.49, 0.51, true], // across 50 %
+    [0.51, 0.49, true], // and back
+    [0.4, 0.45, false], // arriving at no boundary
+    [0.3, 0.6, true], // a fast move is one tick, not three: the element asks once a move
+    [0.95, 1, true], // the top end
+    [0.05, 0, true], // the bottom end
+    [1, 1, false], // held at the end
+    [0, 0, false],
+    [0.1 + 0.2, 0.3, false], // float error never crosses a boundary
+    [0.29, 0.3, true], // arriving on a tenth counts
+  ])('from %s to %s: %s', (from, to, ticks) => {
+    expect(slideDetent(from, to)).toBe(ticks);
+  });
+  test('a level slid past an end is held at it first, so a finger beyond the tile ticks once', () => {
+    expect(slideDetent(0.98, 1.4)).toBe(true);
+    expect(slideDetent(1, 1.4)).toBe(false);
+  });
+});
+
+describe('a level on a grid: a thermostat’s setpoint between its ends', () => {
+  // 5 to 30 degrees by half a degree: fifty steps, a step is 0.02 of the whole
+  const step = 0.5 / 25;
+
+  test('a level snaps to the nearest step, kept in 0 to 1, and a step that is no grid only keeps the level in range', () => {
+    expect(snapLevel(0.5, step)).toBe(0.5);
+    expect(snapLevel(0.511, step)).toBe(0.52);
+    expect(snapLevel(0.509, step)).toBe(0.5);
+    expect(snapLevel(0.504, step)).toBe(0.5);
+    expect(snapLevel(1.3, step)).toBe(1);
+    expect(snapLevel(-0.2, step)).toBe(0);
+    expect(snapLevel(0.37, undefined)).toBe(0.37);
+    expect(snapLevel(0.37, 0)).toBe(0.37);
+    expect(snapLevel(1.4)).toBe(1);
+  });
+
+  test('the slide ticks at each step, not each tenth', () => {
+    expect(slideDetent(0.5, 0.52, step)).toBe(true);
+    expect(slideDetent(0.52, 0.5, step)).toBe(true);
+    expect(slideDetent(0.5, 0.5, step)).toBe(false);
+    // inside one step nothing crosses; a tenth's boundary is no tick for a tile on a grid
+    expect(slideDetent(0.501, 0.509, step)).toBe(false);
+    expect(slideDetent(0.5, 0.52)).toBe(false);
+    expect(slideDetent(0.98, 1, step)).toBe(true);
+  });
+
+  test('an arrow moves one step and a page key five, and stays on the grid', () => {
+    expect(levelByKey(0.5, 'ArrowRight', step)).toBe(0.52);
+    expect(levelByKey(0.5, 'ArrowDown', step)).toBe(0.48);
+    expect(levelByKey(0.5, 'PageUp', step)).toBe(0.6);
+    expect(levelByKey(0.5, 'PageDown', step)).toBe(0.4);
+    expect(levelByKey(0.99, 'ArrowUp', step)).toBe(1);
+    expect(levelByKey(0.01, 'ArrowLeft', step)).toBe(0);
+    expect(levelByKey(0.5, 'Home', step)).toBe(0);
+    expect(levelByKey(0.5, 'End', step)).toBe(1);
+    expect(levelByKey(0.5, 'a', step)).toBeNull();
   });
 });

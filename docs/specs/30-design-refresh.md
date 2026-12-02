@@ -1,7 +1,7 @@
 # Spec 30: Design refresh. One tile anatomy, glass in the content layer, a wallpaper from the house, a dock; the v3 look from the approved sketches
 
-Parent: [glasshome-parity-plan-2026-11-30.md](../glasshome-parity-plan-2026-11-30.md), phase 4's look and the table in "What the second pass changed". Issue: #640.
-Recipe: the UI kit and tokens (`src/ui/`, `src/ui/styles/tokens.css`), [design.md](../design.md), and [glasshome-what-to-borrow-2026-11-30.md](../glasshome-what-to-borrow-2026-11-30.md) items 1 to 4.
+Parent: [v3-parity-plan-2026-11-30.md](../v3-parity-plan-2026-11-30.md), phase 4's look and the table in "What the second pass changed". Issue: #640.
+Recipe: the UI kit and tokens (`src/ui/`, `src/ui/styles/tokens.css`), [design.md](../design.md), and [reference-what-to-borrow-2026-11-30.md](../reference-what-to-borrow-2026-11-30.md) items 1 to 4.
 Depends on: nothing.
 Blocks: the visible tickets of [31 Every kind of device](31-device-tiles.md), which draw with this spec's device tile.
 Ships as: the pull requests of "The moves", one per ticket, as minor releases of 2.x; the release that completes the Home pane is 3.0.0.
@@ -10,9 +10,9 @@ The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be read as in RF
 
 ## Problem Statement
 
-**The household.** The panel is correct and readable, and it does not look finished. Beside a dashboard such as GlassHome's it reads as a set of cards: every subject draws its tiles its own way, a tile says what it is with an icon alone, a room is a word, and the wallpaper is decoration behind opaque boxes.
+**The household.** The panel is correct and readable, and it does not look finished. Beside the reference dashboard it reads as a set of cards: every subject draws its tiles its own way, a tile says what it is with an icon alone, a room is a word, and the wallpaper is decoration behind opaque boxes.
 
-**The owner.** The owner approved, on 2026-11-30, a set of fifteen sketches (the "Home panel: GlassHome-quality sketches" canvas, second pass) and asked that the design system follow each step. The sketches change four things that the current rules forbid or do not describe:
+**The owner.** The owner approved, on 2026-11-30, a set of fifteen sketches (the v3 sketches canvas, second pass) and asked that the design system follow each step. The sketches change four things that the current rules forbid or do not describe:
 
 - Tiles and cards are translucent glass over the wallpaper. `design.md` ("Two layers") keeps glass out of the content layer.
 - Every device tile has one anatomy, with a picture of the object.
@@ -79,7 +79,7 @@ The owner:
 15. As the owner, I want the design system's document and its published copy changed in the same pull request as the code, so that they never describe an older panel.
 16. As the owner, I want each pull request to say which screens changed, so that I can review by looking.
 17. As the owner, I want to name a photograph per room in the config, and to have Home Assistant's own area pictures used without any setting.
-18. As the owner, I want a credit to GlassHome in the README for the ideas taken from its open code.
+18. As the owner, I want any code copied from another project to carry that project's licence notice.
 
 The maintainer:
 
@@ -97,7 +97,7 @@ The maintainer:
 
 ### The glass recipe
 
-- One stylesheet in the UI kit, `src/ui/styles/glass.css`, replaces the content-layer part of `src/shell/frame/glass.css`. Its header credits GlassHome's `ui` (MIT) for the rim, the wash and the non-inheriting knobs; the rules are written for the panel's tokens, not copied.
+- One stylesheet in the UI kit, `src/ui/styles/glass.css`, replaces the content-layer part of `src/shell/frame/glass.css`. The rules are written for the panel's tokens; no third-party code is copied.
 - The knobs are registered with `@property` and `inherits: false`: `--hp-tone` (a colour, transparent by default), `--hp-wash` (a percentage), `--hp-rim` (0 to 1), `--hp-lift` (0 to 1). A child that needs the tone reads `--hp-surface-tone`, an ordinary inheriting mirror the surface sets.
 - Values start from the sketches and are listed in "Values from the approved sketches" below. `tokens.css` holds them; no element hard-codes one.
 - **Tones** are the subjects' existing colours plus `ok`, `warn` and `bad`. A tile's wash is 0 at rest and its tone's when `active` or `attention` is set; colour never carries a state alone (the state word is always there).
@@ -151,7 +151,7 @@ A wash is a fill from the left sized to `level` when the tile has one, and a 135
 
 - Drawings ship as inline SVG symbols in one lazy chunk, each in two tints (light and dark surface), drawn in one style: three-quarter view, soft shading, no outlines, no brand shapes. The first set is the nineteen kinds listed in the Solution.
 - A subject maps a device to an object by domain and device class; the config MAY override it per entity (`objects: {cover.garage: garage}`).
-- The drawings are the panel's own. GlassHome's pictures are not used.
+- The drawings are the panel's own. No third-party pictures are used.
 
 ### Rooms and pictures
 

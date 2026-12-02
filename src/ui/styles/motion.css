@@ -29,3 +29,26 @@
     opacity: 0;
   }
 }
+/* Edit mode's wobble (spec 40): two phases a half turn apart, so neighbours never swing together. The rule that names them is home-pane.css's; `rotate` is its own property, so a drag's `transform` is not overridden. */
+@keyframes hp-wobble-a {
+  from {
+    rotate: -0.5deg;
+  }
+  to {
+    rotate: 0.5deg;
+  }
+}
+@keyframes hp-wobble-b {
+  from {
+    rotate: 0.5deg;
+  }
+  to {
+    rotate: -0.5deg;
+  }
+}
+/* A phone's sheet slides up from below its own edge (Liquid Glass, spec 43): the whole of it, so a tall sheet is not seen to start half way. */
+@keyframes sheet-slide {
+  from {
+    transform: translateY(100%);
+  }
+}

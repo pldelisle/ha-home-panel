@@ -1,0 +1,169 @@
+/*
+ * <hp-item-controls>'s look (spec 40, C7): over each item of an arranged page, a size handle at the bottom right and a menu button at the top right, each a 44px target with a 32px disc on the card colour
+ * (a rim and the popup's shadow, so it reads over any card, the glass ones and the sky of the weather hero), and the menu they open. The element stands over its parent, which the owner's rules set
+ * (`position: absolute; inset: 0`, home-pane.css); each `.box` is placed over its item in pixels by the element, and takes no pointer itself, so what is under it stays draggable.
+ * The menu is a popover (top layer, `position: fixed`; the element sets `top` and `right` in viewport pixels when it opens): 44px entries in the body type, a check on the size now, a disabled entry muted.
+ */
+:host {
+  display: block;
+  pointer-events: none;
+}
+:host([hidden]) {
+  display: none;
+}
+.layer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: opacity 120ms ease-out;
+}
+/* while the items slide to their places the controls would trail them: they are gone for the slide and fade back in after it */
+:host([sliding]) .layer {
+  opacity: 0;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .layer {
+    transition: none;
+  }
+}
+.box {
+  position: absolute;
+  pointer-events: none;
+}
+.btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-appearance: none;
+  appearance: none;
+  /* the disc is the `::after` (behind the icon, inside the button's own stacking context): Material's state layer is the `::before` of every button (common.css) and beat a `::before` disc with its opacity of 0, so Material drew no disc at all (the keyboard pass of #705) */
+  isolation: isolate;
+  border-radius: 50%;
+}
+.btn::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 6px;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--elevation-2);
+}
+.btn svg {
+  position: relative;
+}
+.btn:focus-visible {
+  outline: none;
+}
+.btn:focus-visible::after {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+/* the two discs at the top straddle the item's corners, 6px out and 26px in (a 44px target 12px past the edge puts a 32px disc's centre 10px inside), so that they cover the first letters of a title
+   the least: two neighbours' discs, 6px out each, only touch across the smallest gap (12px, Lights'), and a phone's gutter (12px) has room for one (the keyboard pass of #705) */
+.menu-btn {
+  top: -12px;
+  right: -12px;
+}
+/* the remove badge (#696): at the item's top left, the same 44px target, its disc a red one with a white minus (the card colour's ring keeps it clear on a photograph) */
+.badge {
+  top: -12px;
+  left: -12px;
+  color: #fff;
+}
+.badge::after {
+  background: var(--crit-fill);
+  box-shadow:
+    0 0 0 2px var(--card),
+    var(--elevation-2);
+}
+.handle {
+  right: 0;
+  bottom: 0;
+}
+.itemmenu {
+  /* the host takes no pointer, and that is inherited: the menu is the one thing over it that does */
+  pointer-events: auto;
+  inset: auto;
+  margin: 0;
+  padding: 6px;
+  border: 0;
+  min-width: 200px;
+  max-width: calc(100vw - 16px);
+  overflow: hidden;
+  background: var(--card);
+  color: var(--fg);
+  border-radius: var(--shape-menu);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--pop-shadow);
+}
+.itemmenu:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+.itemmenu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: var(--shape-menu);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: calc(15px * var(--tx));
+  text-align: start;
+  cursor: pointer;
+}
+.itemmenu button b {
+  font-weight: 600;
+  font-size: inherit;
+  color: inherit;
+  white-space: nowrap;
+}
+.itemmenu .mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+}
+.itemmenu button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.itemmenu button:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: -2px;
+}
+.itemmenu button:not(:disabled):hover {
+  background: var(--card2);
+}
+/* Material's menu: surface-container on elevation-2 in the design system's corner, the chosen size on secondary-container */
+:host([design='material']) .itemmenu {
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+  box-shadow: var(--elevation-2);
+}
+:host([design='material']) .itemmenu button[aria-checked='true'] {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+@media (prefers-contrast: more) {
+  .btn::after {
+    box-shadow: 0 0 0 2px var(--fg);
+  }
+}

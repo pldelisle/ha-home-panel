@@ -1,7 +1,6 @@
 /*
- * <hp-light-tile>'s own rules: the room's place in the grid (a size for the device tile to fill), the bulb in the tile's aside slot, the grip Arrange shows in its
- * place, and the colour of the room's lights that the cell hands the device tile through its tokens. The anatomy, the wash and the glass are the kit's
- * (`<hp-device-tile>`, ADR 0044); no rule here selects into it but its size. The host is the grid item of the pane's rows.
+ * <hp-light-tile>'s own rules: the room's place in the grid (a size for the device tile to fill), the bulb in the tile's aside slot, and the colour of the room's lights that the cell hands the device tile through its tokens. The anatomy, the wash and the glass are the kit's
+ * (`<hp-device-tile>`, ADR 0044); no rule here selects into it but its size. The host fills the pane's block (`.lunit`, the page grid's item), or half of a pair's.
  */
 :host {
   display: block;
@@ -9,7 +8,9 @@
   min-width: 0;
   /* a landscape tile: the kit's tile is a square until its layout gives it a height, and a room's name, kind line and state want a little less than that */
   aspect-ratio: 1.3;
-  border-radius: var(--shape-tile); /* the tile's, so a lifted tile's shadow and Arrange's outline follow its corners */
+  border-radius: var(
+    --shape-tile
+  ); /* the tile's, so a lifted tile's shadow and edit mode's outline follow its corners */
 }
 :host([compact]) {
   aspect-ratio: 1.1;
@@ -40,53 +41,25 @@
   height: 100%;
   aspect-ratio: auto;
 }
-/* the bulb: a round switch in the tile's aside slot, above its tap (the kit lets a press there be the owner's); lit in the colour of the room's lights */
+/* the bulb: a round switch in the tile's aside slot, above its tap (the kit lets a press there be the owner's); the kit's glass button (button.css, spec 43): clear while the room is off,
+   tinted in the colour of the room's lights while it is on */
 .lbulb {
+  --btn-tone: var(--lc, var(--warn));
   width: var(--bulb);
   height: var(--bulb);
-  border-radius: 50%;
-  border: 0;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  font: inherit;
   color: var(--tile-off-sub);
-  background: color-mix(in srgb, var(--fg) 9%, transparent);
   -webkit-tap-highlight-color: transparent;
 }
-.lcell.on .lbulb {
-  color: #3a2410;
-  background: var(--lc, var(--warn));
-  box-shadow: 0 0 14px color-mix(in srgb, var(--lc, var(--warn)) 70%, transparent);
+/* the kit's `.round` sets a 44 px minimum; the bulb keeps its own size, 40 px on a phone (its tile is the target there) */
+.lbulb.round {
+  min-width: var(--bulb);
+  min-height: var(--bulb);
 }
-.lbulb:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: var(--focus-offset);
+.lcell.on .lbulb {
+  color: var(--fg);
 }
 .lbulb:disabled {
   opacity: 0.5;
-  cursor: default;
-}
-/* while arranging the grip takes the bulb's place: the tile is dragged, not switched */
-.lgrip {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: var(--bulb);
-  color: var(--fg3);
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .lbulb {
-    transition:
-      transform var(--motion-press-ms) var(--motion-standard),
-      background-color var(--motion-fade-ms) var(--motion-fade),
-      box-shadow var(--motion-fade-ms) var(--motion-fade);
-  }
-  .lbulb:active {
-    transform: scale(var(--press-scale));
-  }
 }
 /* The Material design's bulb (ADR 0037, #484): a quiet square of the content's colour; a room that is on turns it a `primary` square, so one glance shows what is
    lit. The light's own colour and its glow are the Apple look's and are not drawn. The tile's container is the kit's. */
@@ -95,6 +68,7 @@
   border-radius: var(--shape-tile);
 }
 :host([design='material']) .lbulb {
+  padding: 0;
   border-radius: var(--shape-icon-lg);
   background: color-mix(in srgb, currentColor 12%, transparent);
   color: inherit;

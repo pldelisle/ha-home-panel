@@ -3,7 +3,7 @@
 // the step waited for). Pattern: a mount module for a third-party library (spec 17's shape), the legacy `auDraw()` and `auDecorate()`.
 // Mermaid's configuration is global, so every render is queued and initializes again when its theme is not the last one's (two panels).
 // Must not: word anything (the failure lines are the caller's), read Home Assistant, or keep a box after `destroy()`.
-import {mixHex} from './mermaid-def.ts';
+import {mixHex, type FlowTokens} from './mermaid-def.ts';
 
 type Mermaid = (typeof import('mermaid/dist/mermaid.core.mjs'))['default'];
 
@@ -31,6 +31,22 @@ let renderCount = 0;
 const svgs = new Map<string, string>();
 
 const SVG = 'http://www.w3.org/2000/svg';
+
+/** The colours a flow's definition is written in (`toMermaid`), read from the element the flow sits in: the page's cards and the flow's sheet ask for them before they build the definition. */
+export function flowTokensOf(el: Element): FlowTokens {
+  const style = getComputedStyle(el);
+  const css = (name: string) => style.getPropertyValue(`--${name}`).trim() || '#888';
+  return {
+    ok: css('ok'),
+    crit: css('crit'),
+    warn: css('warn'),
+    card: css('card'),
+    ring: css('ring'),
+    fg: css('fg'),
+    fg3: css('fg3'),
+    line: css('line'),
+  };
+}
 
 /** The theme's tokens a flow is initialized with, read from the box (they inherit from the frame into a shadow root). */
 function themeOf(box: Element) {

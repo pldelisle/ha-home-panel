@@ -30,19 +30,25 @@ export interface HeatPumpTarget {
   id: string;
 }
 
-/** A setpoint as a thermostat takes it: on the half degrees, kept in its own range. */
-export const clampSetpoint = (value: number, lo: number, hi: number): number =>
-  Math.min(hi, Math.max(lo, Math.round(value / SETPOINT_STEP) * SETPOINT_STEP));
+/** A setpoint as a thermostat takes it: on its grid (the half degrees unless the unit says its own `step`), kept in its own range. */
+export const clampSetpoint = (value: number, lo: number, hi: number, step: number = SETPOINT_STEP): number =>
+  Math.min(hi, Math.max(lo, Math.round(Math.round(value / step) * step * 1e6) / 1e6));
 
 /**
  * The setpoint a step of `delta` from `current` asks for. Below 5.5 going down is `lo`, the thermostat off; from off, up is 15 (a thermostat does not
- * climb in halves from the frost guard); anything else is `current + delta`; all of it on the half degrees and in `lo` to `hi`.
+ * climb in halves from the frost guard); anything else is `current + delta`; all of it on the unit's grid (the half degrees by default) and in `lo` to `hi`.
  */
-export function nextSetpoint(current: number, delta: number, lo: number, hi: number): number {
+export function nextSetpoint(
+  current: number,
+  delta: number,
+  lo: number,
+  hi: number,
+  step: number = SETPOINT_STEP,
+): number {
   let value = current + delta;
   if (value < OFF_AT_OR_BELOW && delta < 0) value = lo;
   if (current <= OFF_AT_OR_BELOW && delta > 0) value = WAKE_SETPOINT;
-  return clampSetpoint(value, lo, hi);
+  return clampSetpoint(value, lo, hi, step);
 }
 
 /** The quick button's setpoint: its degrees, or the frost guard for Off, kept in the thermostat's range. */

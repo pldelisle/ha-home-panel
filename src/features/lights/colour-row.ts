@@ -1,7 +1,8 @@
 // <hp-colour-row>: the colour row of a room's sheet: eight swatches (a radio group) and a wheel with its hue and saturation sliders, or, while Adaptive
 // Lighting adapts the colour, the line that says why and the switch that stops it.
 // Pattern: controlled component over a humble object (Meszaros, xUnit Test Patterns): it draws the model's `ColourRowView` and says `colour-pick` or `colour-stop`
-// (Lit docs, Events); the swatches' keys are the radio group's (`seg-keys.ts`, as `<hp-seg>` has them), the wheel is for a finger and the two sliders are its keyboard's way.
+// (Lit docs, Events); the swatches' keys are the radio group's (`seg-keys.ts`, as `<hp-seg>` has them), the wheel is for a finger and the two sliders are its keyboard's way:
+// two `<hp-slider>`s (spec 43, Controls 7) whose whole rail is the scale they set, a hue's colours and a saturation's white to the colour (`--slider-track`).
 // Must not: send a service call, read the store or an entity, word a string (the view holds every word), or hold the colour (the house does, the view carries it).
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {styleMap} from 'lit/directives/style-map.js';
@@ -14,6 +15,8 @@ import {ico} from '../../ui/icons.ts';
 import {moveTo, tabStop} from '../../ui/seg-keys.ts';
 import {common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
+import '../../ui/slider.ts'; // defines <hp-slider>
+import type {SliderDetail} from '../../ui/slider.ts';
 import type {SwitchChangeDetail} from '../../ui/switch.ts';
 import '../../ui/switch.ts'; // defines <hp-switch>
 
@@ -40,6 +43,9 @@ const SATURATION_STEP = 10;
 
 /** The saturation a hue key starts from when the lights show a white, and the hue a saturation key does: a hue is only seen at full colour. */
 const WHITE_START: Hs = [0, 100];
+
+/** The hue slider's rail: every hue, round the wheel from red to red. */
+const HUE_TRACK = `linear-gradient(90deg, ${[0, 60, 120, 180, 240, 300, 360].map(h => `hsl(${h} 100% 50%)`).join(', ')})`;
 
 export class ColourRow extends LitElement {
   static override properties = {
@@ -163,22 +169,25 @@ export class ColourRow extends LitElement {
     </div>`;
   }
 
-  // a slider: its label over a native range input, which has the keyboard (arrows, Home, End, Page keys) and the screen reader's value
+  // a slider: its label over an <hp-slider>, which has the keyboard (arrows, Home, End, Page keys) and the screen reader's value; the hue's rail is every hue, the saturation's runs from white to the hue shown
   private renderSlider(kind: 'hue' | 'saturation', s: WheelSlider, disabled: boolean, axis: 0 | 1) {
     const value = this.live ? this.live[axis] : s.value;
-    return html`<label class="cslide" data-slider=${kind}
-      ><span class="cl">${s.label}</span
-      ><input
-        type="range"
-        min="0"
-        max=${s.max}
-        step=${axis === 0 ? HUE_STEP : SATURATION_STEP}
-        aria-valuetext=${this.live ? nothing : s.text}
-        .value=${String(value)}
+    const hue = this.live?.[0] ?? (this.view?.kind === 'pick' ? this.view.wheel.hue.value : 0);
+    const track = axis === 0 ? HUE_TRACK : `linear-gradient(90deg, #fff, ${rgbOfHs([hue, 100])})`;
+    return html`<div class="cslide" data-slider=${kind}>
+      <span class="cl" aria-hidden="true">${s.label}</span
+      ><hp-slider
+        .label=${s.label}
+        .min=${0}
+        .max=${s.max}
+        .step=${axis === 0 ? HUE_STEP : SATURATION_STEP}
+        .value=${value}
+        .valueText=${this.live ? undefined : s.text}
         ?disabled=${disabled}
-        style=${styleMap({'--v': `${(value / s.max) * 100}%`})}
-        @change=${(e: Event) => this.onSlider(e, axis)}
-    /></label>`;
+        style=${styleMap({'--slider-track': track})}
+        @slider-change=${(e: CustomEvent<SliderDetail>) => this.onSlider(e, axis)}
+      ></hp-slider>
+    </div>`;
   }
 
   private pick(hs: Hs, kelvin?: number): void {
@@ -187,8 +196,9 @@ export class ColourRow extends LitElement {
 
   // a slider's release or arrow key: that axis changes, the other stays where the lights are; a room showing a white starts from full saturation
   // for a hue key (a hue of no saturation is the white again) and from hue 0 for a saturation key
-  private onSlider(e: Event, axis: 0 | 1): void {
-    const value = Number((e.target as HTMLInputElement).value);
+  private onSlider(e: CustomEvent<SliderDetail>, axis: 0 | 1): void {
+    e.stopPropagation();
+    const value = Number(e.detail.value);
     const view = this.view;
     const [hue, saturation] = (view?.kind === 'pick' && view.wheel.hs) || WHITE_START;
     this.pick(axis === 0 ? [value, saturation] : [hue, value]);

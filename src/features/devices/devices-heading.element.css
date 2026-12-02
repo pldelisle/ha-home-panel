@@ -1,0 +1,13 @@
+/*
+ * <hp-devices-heading>'s own rules: its host, a row of the page grid, and the room's name over the tiles that follow, as the Devices pane's sections wrote it.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+h2 {
+  margin: 8px 0 0;
+  font-size: calc(19px * var(--tx));
+  font-weight: 700;
+  color: var(--fg);
+}

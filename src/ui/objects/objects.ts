@@ -1,10 +1,10 @@
-// The device tile's object set: the nineteen drawings of spec 30 as the inner markup of a 96 by 96 inline SVG, the one lazy chunk of the tile.
+// The device tile's object set: the twenty-one drawings of spec 30 and the heating tiles as the inner markup of a 96 by 96 inline SVG, the one lazy chunk of the tile.
 // Pattern: a lazy chunk of static data (ADR 0041, vite.config.ts `LAZY_SOURCES`): the tile asks for it with one `import()` when it first draws an
 // object, and the browser keeps it. One style, three-quarter view and soft shading, no outlines: a thing is its light face, its shaded side and its top,
 // and a ground shadow. A part has a class, never a colour: `.h .b .s .d .k` step from the lightest face to the darkest detail, `.gl` is glass and
 // `.g` the part that lights (a lamp's bulb, a screen) with the tile's tone; the tile's own stylesheet gives each class its two tints, for a light and a dark surface.
 // Must not: import anything (a chunk of the panel's own code that imports the panel file is counted by test/unit/dist.test.mjs, and this one needs nothing),
-// carry a colour or a brand's shape, or be read from outside the tile. The drawings are the panel's own; GlassHome's pictures are not used (ADR 0044).
+// carry a colour or a brand's shape, or be read from outside the tile. The drawings are the panel's own; no third-party pictures are used (ADR 0044).
 import type {ObjectKey} from '../object-keys.ts';
 
 // the ground shadow every object stands on
@@ -47,17 +47,17 @@ export const DRAWINGS: Readonly<Record<ObjectKey, string>> = {
       '<ellipse class="g" cx="48" cy="62" rx="24" ry="4.2"/>',
     '<ellipse class="sh" cx="48" cy="88" rx="22" ry="3.4"/>',
   ),
-  // a round wall thermostat: the disc with its thickness, a dark face, the set point as an arc that lights
+  // a square smart thermostat on its wall plate: the plate with its edge, a round dark glass face, the set temperature lit
   thermostat: draw(
-    '<circle class="d" cx="51" cy="50" r="33"/>' +
-      '<circle class="b" cx="46" cy="45" r="33"/>' +
-      '<circle class="s" cx="46" cy="45" r="27"/>' +
-      '<circle class="k" cx="46" cy="45" r="23"/>' +
-      '<path class="lg" d="M31 61A21 21 0 1 1 61 61"/>' +
-      '' +
-      '<circle class="g" cx="46" cy="45" r="3.4"/>' +
-      '<path class="h" opacity=".5" d="M24 28C30 19 40 14 50 13 40 17 31 24 27 33Z"/>',
-    '<ellipse class="sh" cx="50" cy="90" rx="26" ry="3.2"/>',
+    '<path class="d" d="M74 22 79 18V74L74 79Z"/>' +
+      '<path class="s" d="M17 22 22 18H79L74 22Z"/>' +
+      '<rect class="b" x="17" y="22" width="57" height="57" rx="7"/>' +
+      '<circle class="s" cx="45.5" cy="50.5" r="24.5"/>' +
+      '<circle class="k" cx="45.5" cy="50.5" r="22.5"/>' +
+      '<path class="h" opacity=".14" d="M27 37A22.5 22.5 0 0 1 62 33L30 66A22.5 22.5 0 0 1 27 37Z"/>' +
+      '<path class="lg" style="stroke-width:2.4" d="M35 45.5A3.6 3.6 0 1 1 41 48.5L35 56H42.5M47.5 45.5A3.6 3.6 0 1 1 53.5 48.5L47.5 56H55"/>' +
+      '<rect class="g" opacity=".7" x="41" y="61" width="9" height="1.8" rx=".9"/>',
+    '<ellipse class="sh" cx="50" cy="90" rx="24" ry="3"/>',
   ),
   // a panel radiator on its wall pipes: six fins under a top grille, heat rising off it when it is on
   radiator: draw(
@@ -74,19 +74,41 @@ export const DRAWINGS: Readonly<Record<ObjectKey, string>> = {
       '<rect class="k" x="72" y="76" width="5" height="8" rx="1.5"/>' +
       '<path class="lg on" d="M30 15C27 11 33 8 30 4M48 15C45 11 51 8 48 4M66 15C63 11 69 8 66 4"/>',
   ),
-  // an outdoor heat pump: a box with its fan behind a grille, the side and the top showing
+  // an electric baseboard along the floor: a long low case, its top slot, the thermostat knob at one end, heat rising off it when it is on
+  baseboard: draw(
+    '<path class="s" d="M6 58 11 53H91L86 58Z"/>' +
+      '<path class="d" d="M86 58 91 53V75L86 80Z"/>' +
+      '<rect class="b" x="6" y="58" width="80" height="22" rx="2"/>' +
+      '<path class="k" d="M12 55.4H84L82.6 56.8H10.6Z"/>' +
+      '<path class="h" opacity=".55" d="M8 60H84V62H8Z"/>' +
+      '<rect class="s" x="73" y="65" width="9" height="9" rx="2"/>' +
+      '<circle class="k" cx="77.5" cy="69.5" r="2.6"/>' +
+      '<path class="lg on" d="M26 46C23 42 29 39 26 35M46 46C43 42 49 39 46 35M66 46C63 42 69 39 66 35"/>',
+    '<ellipse class="sh" cx="48" cy="86" rx="42" ry="3.4"/>',
+  ),
+  // a wall convector: a tall flat panel, the louvres of its outlet across the top, a small light at its foot, heat rising off it when it is on
+  convector: draw(
+    '<path class="s" d="M14 30 20 25H86L80 30Z"/>' +
+      '<path class="d" d="M80 30 86 25V71L80 76Z"/>' +
+      '<rect class="b" x="14" y="30" width="66" height="46" rx="3"/>' +
+      '<rect class="s" x="19" y="34" width="56" height="15" rx="2"/>' +
+      '<path class="lk" d="M22 37.5H72M22 41.5H72M22 45.5H72"/>' +
+      '<path class="h" opacity=".5" d="M19 52H75V54H19Z"/>' +
+      '<circle class="g" cx="72" cy="70" r="1.9"/>' +
+      '<path class="lg on" d="M30 20C27 16 33 13 30 9M47 20C44 16 50 13 47 9M64 20C61 16 67 13 64 9"/>',
+    '<ellipse class="sh" cx="50" cy="88" rx="30" ry="3"/>',
+  ),
+  // a heat pump's indoor unit high on the wall: a long rounded case, the outlet and its flap underneath, a small display, warm air blowing down when it is on
   heatPump: draw(
-    '<path class="s" d="M80 24 90 17V66L80 76Z"/>' +
-      '<path class="h" d="M14 24 24 17H90L80 24Z"/>' +
-      '<rect class="b" x="14" y="24" width="66" height="52" rx="3"/>' +
-      '<circle class="k" cx="47" cy="50" r="21"/>' +
-      '<path class="d" d="M47 50 47 32A18 18 0 0 1 62.6 41ZM47 50 62.6 59A18 18 0 0 1 47 68ZM47 50 31.4 59A18 18 0 0 1 31.4 41Z"/>' +
-      '<circle class="s" cx="47" cy="50" r="4"/>' +
-      '<circle class="lk" cx="47" cy="50" r="12"/>' +
-      '<circle class="lk" cx="47" cy="50" r="19"/>' +
-      '<rect class="g" x="66" y="66" width="8" height="3.4" rx="1.7"/>' +
-      '<rect class="k" x="20" y="76" width="8" height="5" rx="1.5"/>' +
-      '<rect class="k" x="66" y="76" width="8" height="5" rx="1.5"/>',
+    '<path class="s" d="M8 30 14 24H90L84 30Z"/>' +
+      '<path class="d" d="M84 30 90 24V48L84 56Z"/>' +
+      '<path class="b" d="M8 34A4 4 0 0 1 12 30H80A4 4 0 0 1 84 34V52A4 4 0 0 1 80 56H12A4 4 0 0 1 8 52Z"/>' +
+      '<path class="h" opacity=".55" d="M12 32H80V34H12Z"/>' +
+      '<rect class="k" x="14" y="51" width="64" height="5" rx="2"/>' +
+      '<path class="s" d="M15 56H77L74 61H18Z"/>' +
+      '<rect class="g" x="64" y="38" width="9" height="3.2" rx="1.6"/>' +
+      '<path class="lg on" d="M28 66C25 70 31 73 28 77M46 66C43 70 49 73 46 77M64 66C61 70 67 73 64 77"/>',
+    '<ellipse class="sh" cx="48" cy="90" rx="24" ry="2.6"/>',
   ),
   // a window with its roller blind part way down: the headrail, the slats and the bar
   blind: draw(
