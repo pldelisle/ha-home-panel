@@ -1,0 +1,140 @@
+// The Review's item kinds (spec 45, spec 40 "The item registry"): the cover, the electricity card, the costs, where it went, the day's rhythm, the weather and the rooms, each a kind the Review page's grid can hold.
+// Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); one element, `<hp-review-item>`, draws them, told which by `which`.
+// A kind is known while the house has an electricity source (`reviewHubFor(store).sources()`), as the tab is; the costs while it has a price (cost statistics or `review.tariff`), where it went while it has a use.
+// Must not: read the recorder, draw (the element does), or import the shell or another feature.
+import {html} from 'lit';
+import type {Size} from '../../core/layout.ts';
+import type {FeatureEnv, ItemContext, ItemKind} from '../../ui/feature.ts';
+import {COSTS_KEY, COVER_KEY, DEVICES_KEY, INDOOR_KEY, POWER_KEY, RHYTHM_KEY, WEATHER_KEY} from './dashboard.ts';
+import {reviewHubFor} from './hub.ts';
+import './review-item.ts'; // defines <hp-review-item>
+import type {ReviewPart} from './review-item.ts';
+
+/**
+ * Whether the house has anything to review: the energy dashboard's grid, or a meter or grid power of the panel's config that the house has (the config names a default meter every house is given). Until the first states arrive
+ * the tab is shown, as Climate's is.
+ */
+export function hasReview({store}: Pick<FeatureEnv, 'store'>): boolean {
+  if (!store.hass) return true;
+  const sources = reviewHubFor(store).sources();
+  if (sources.origin === 'energy-dashboard') return true;
+  const {states} = store.hass;
+  return sources.origin === 'panel-config' && sources.imports.some(source => source.stat in states);
+}
+
+/** Whether the month can have a cost: the energy dashboard prices the grid, or the settings hold a tariff. A house with neither has no Costs card (its cover says so once). */
+export function hasCosts(env: Pick<FeatureEnv, 'store'>): boolean {
+  if (!hasReview(env)) return false;
+  const {store} = env;
+  if (store.config.review.tariff) return true;
+  return reviewHubFor(store)
+    .sources()
+    .imports.some(source => source.cost !== null);
+}
+
+/** Whether the house measures a use: a device of the energy dashboard, or a room's, the water heater's or the charger's power the house has. */
+export function hasUses(env: Pick<FeatureEnv, 'store'>): boolean {
+  if (!hasReview(env)) return false;
+  const {store} = env;
+  const {uses} = reviewHubFor(store).sources();
+  const states = store.hass?.states;
+  return uses.some(use => !states || use.stats.some(stat => stat in states));
+}
+
+/** Whether the house has a place to read the weather for: a station or a location for ECCC (or Open-Meteo), or an outdoor sensor. */
+export function hasWeather(env: Pick<FeatureEnv, 'store'>): boolean {
+  if (!hasReview(env)) return false;
+  const {config, hass} = env.store;
+  if (config.entities.outT || typeof config.climateStation === 'string') return true;
+  const placed = hass?.config.latitude != null && hass.config.longitude != null;
+  return placed && (config.climateStation !== false || config.review.openMeteo);
+}
+
+/** Whether the house has a room with a temperature the Review can read. */
+export function hasIndoor(env: Pick<FeatureEnv, 'store'>): boolean {
+  return hasReview(env) && env.store.config.rooms.some(room => !!room.temp);
+}
+
+const single = (
+  key: string,
+  part: ReviewPart,
+  spec: Pick<ItemKind, 'sizes' | 'default'>,
+  name: (env: FeatureEnv) => string,
+  shown: (env: FeatureEnv) => boolean = hasReview,
+  // a card whose height is its content's (a list, not a strip that fills the cell), so a phone's short `w` never cuts it
+  fit = false,
+): ItemKind => ({
+  prefix: key,
+  group: 'cards',
+  ...spec,
+  keys: env => (shown(env) ? [key] : []),
+  known: (_key, env) => shown(env),
+  name: (_key, env) => name(env),
+  template: (itemKey: string, size: Size, _env: FeatureEnv, ctx: ItemContext) =>
+    html`<hp-review-item
+      data-key=${itemKey}
+      data-size=${size}
+      ?data-fit=${fit}
+      .which=${part}
+      .active=${ctx.active}
+    ></hp-review-item>`,
+});
+
+export const coverKind = single(COVER_KEY, 'cover', {sizes: ['w', 'l', 'row'], default: 'row'}, env =>
+  env.store.t('review.title'),
+);
+
+export const powerKind = single(POWER_KEY, 'power', {sizes: ['w', 'l', 'row'], default: 'l'}, env =>
+  env.store.t('review.power.name'),
+);
+
+export const costsKind = single(
+  COSTS_KEY,
+  'costs',
+  {sizes: ['w', 'l', 'row'], default: 'w'},
+  env => env.store.t('review.costs.name'),
+  hasCosts,
+  true,
+);
+
+export const devicesKind = single(
+  DEVICES_KEY,
+  'devices',
+  {sizes: ['w', 'l', 'row'], default: 'l'},
+  env => env.store.t('review.devices.name'),
+  hasUses,
+  true,
+);
+
+export const rhythmKind = single(RHYTHM_KEY, 'rhythm', {sizes: ['w', 'l', 'row'], default: 'w'}, env =>
+  env.store.t('review.rhythm.name'),
+);
+
+export const weatherKind = single(
+  WEATHER_KEY,
+  'weather',
+  {sizes: ['w', 'l', 'row'], default: 'l'},
+  env => env.store.t('review.weather.name'),
+  hasWeather,
+  true,
+);
+
+export const indoorKind = single(
+  INDOOR_KEY,
+  'indoor',
+  {sizes: ['w', 'l', 'row'], default: 'l'},
+  env => env.store.t('review.indoor.name'),
+  hasIndoor,
+  true,
+);
+
+/** Every kind the Review contributes, in the order the library and a layout meet them. */
+export const reviewKinds: readonly ItemKind[] = [
+  coverKind,
+  powerKind,
+  costsKind,
+  devicesKind,
+  rhythmKind,
+  weatherKind,
+  indoorKind,
+];

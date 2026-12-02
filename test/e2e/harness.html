@@ -49,7 +49,55 @@
         automations: full ? (window.AUTOMATIONS ?? blueprint.automations) : blueprint.automations,
       });
       // window.CHARGES (set before the page loads) is one charger's hours of charging: its hourly rows say 0 kW outside each run and the run's power inside it, in place of the made-up curve
+      // window.LONG_RECORDER (set before the page loads): a recorder that reaches back two years. An hourly read with an end is answered over its whole window, a `month` read by calendar month (each
+      // starting at noon UTC on the 1st, a day no American zone moves); the house's power is 1 kW and a half-kW swing over the day, a tenth higher in an even year, so a month and the same month last year differ
+      // (every other power a twentieth of it)
+      const longStatistics = m => {
+        const HOUR = 36e5,
+          house = t =>
+            (1 + 0.5 * Math.sin(((new Date(t).getUTCHours() - 6) / 24) * 2 * Math.PI)) *
+            (new Date(t).getUTCFullYear() % 2 ? 1 : 1.1),
+          from = Date.parse(m.start_time),
+          to = m.end_time ? Date.parse(m.end_time) : now,
+          out = {};
+        for (const id of m.statistic_ids) {
+          if (!read.states[id]) continue;
+          // the house's power is the curve; every other power (a room's, the water heater's, the charger's) a twentieth of it, so the uses add to less than the house. A room's comfort swings over the day around
+          // its state: a temperature a degree either way, a humidity flat, CO₂ up to 80 % above it (so a room at 640 ppm spends some hours above 1000)
+          const unit = read.states[id].attributes.unit_of_measurement,
+            base = Number(read.states[id].state),
+            swing = t => Math.sin(((new Date(t).getUTCHours() - 6) / 24) * 2 * Math.PI),
+            comfort = {'°C': t => base + swing(t), '%': () => base, ppm: t => base * (1 + 0.8 * swing(t))}[unit];
+          const kw = comfort ?? (t => house(t) * (id === 'sensor.house_power' ? 1 : 0.05));
+          const rows = [];
+          if (m.period === 'month') {
+            const first = new Date(Math.max(from, now - 730 * 864e5));
+            for (let y = first.getUTCFullYear(), mo = first.getUTCMonth(); Date.UTC(y, mo, 1, 12) < to; mo++) {
+              const start = Date.UTC(y, mo, 1, 12),
+                end = Date.UTC(y, mo + 1, 1, 12);
+              let sum = 0;
+              for (let t = start; t < Math.min(end, now); t += HOUR) sum += kw(t);
+              const hours = (Math.min(end, now) - start) / HOUR;
+              rows.push({start, end, mean: sum / hours, min: 0, max: 0, change: sum, sum: 0});
+            }
+          } else {
+            let sum = 0;
+            for (let t = Math.floor(from / HOUR) * HOUR; t < to; t += HOUR) {
+              sum += kw(t);
+              rows.push({start: t, end: t + HOUR, mean: kw(t), min: kw(t) - 0.2, max: kw(t) + 0.2, change: kw(t), sum});
+            }
+          }
+          out[id] = rows;
+        }
+        return out;
+      };
       const answer = m => {
+        if (
+          window.LONG_RECORDER &&
+          m.type === 'recorder/statistics_during_period' &&
+          (m.period === 'month' || (m.period === 'hour' && m.end_time))
+        )
+          return longStatistics(m);
         const reply = read.ws(m),
           {id, runs} = window.CHARGES ?? {};
         if (m.type === 'recorder/statistics_during_period' && m.period === 'hour' && reply[id]) {

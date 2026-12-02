@@ -24,7 +24,7 @@ import {roomList} from '../../src/shell/rooms.ts';
 import {FR_MAP} from '../../src/i18n/fr.js';
 
 describe('the registry', () => {
-  test('lists the eleven subjects in rail order: the ten tabs, and Devices after Media, which has a tab only for a device with no room', () => {
+  test('lists the twelve subjects in rail order: the eleven tabs, and Devices after Media, which has a tab only for a device with no room', () => {
     expect(FEATURES.map(f => f.key)).toEqual([
       'home',
       'lights',
@@ -32,6 +32,7 @@ describe('the registry', () => {
       'weather',
       'car',
       'energy',
+      'review',
       'air',
       'media',
       'devices',
@@ -52,6 +53,7 @@ describe('the registry', () => {
       'var(--m-blue)',
       'var(--c-ev)',
       'var(--c-grid)',
+      'var(--c-home)',
       'var(--ok)',
       'var(--c-home)',
       'var(--m-blue)',
@@ -65,8 +67,10 @@ describe('the registry', () => {
   // read the same
   test('reads the rail in French as the rewrite map did', () => {
     const labels: [keyof typeof en, string][] = [
-      // Devices has no rail label yet (spec 31, B16): the map never knew it
-      ...FEATURES.filter(f => f.key !== 'devices').map(f => [f.title, en[f.title]] as [keyof typeof en, string]),
+      // Devices has no rail label yet (spec 31, B16) and the Review came after the map (spec 45): the map never knew them
+      ...FEATURES.filter(f => f.key !== 'devices' && f.key !== 'review').map(
+        f => [f.title, en[f.title]] as [keyof typeof en, string],
+      ),
     ];
     // the More sheet's Close button, which the sheet draws from the catalog (its title, line and the bar's More left the map
     // after a byte comparison; the French baseline of the sheet holds them)
@@ -80,7 +84,16 @@ describe('the registry', () => {
   });
 
   test('lists under More the subjects the phone bar does not hold (Devices is hidden there by its `available`)', () => {
-    expect(UNDER_MORE.map(f => f.key)).toEqual(['weather', 'energy', 'air', 'media', 'devices', 'cams', 'auto']);
+    expect(UNDER_MORE.map(f => f.key)).toEqual([
+      'weather',
+      'energy',
+      'review',
+      'air',
+      'media',
+      'devices',
+      'cams',
+      'auto',
+    ]);
   });
 });
 

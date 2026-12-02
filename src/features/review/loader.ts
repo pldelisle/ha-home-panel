@@ -1,0 +1,96 @@
+// ReviewLoader: the controller a Review card or sheet adds to read the month on screen: it joins the page's hub (`reviewHubFor`), hands it the API client and the statistics cache it found by context, and asks it
+// for the month while its host is shown (and the month before, for a host that draws it beside: the Rhythm sheet), so the hub reads the recorder only while some card is on screen (ADR 0012, 0028). The host draws again
+// when a month arrives or the period moves (the hub tells it).
+// Pattern: a Lit reactive controller (Lit docs, Reactive controllers) over a mediator (hub.ts); the contexts are consumed once (`subscribe: false`), as Energy's cards consume the cache.
+// Must not: call the API client or the cache itself (the hub does), draw or word anything, or keep a month (the hub keeps six).
+import {ContextConsumer} from '@lit/context';
+import type {ReactiveController, ReactiveControllerHost} from 'lit';
+import type {PanelApi} from '../../core/api.ts';
+import type {StatisticsCache} from '../../core/statistics-cache.ts';
+import type {PanelStore} from '../../core/store.ts';
+import {apiContext, statisticsCacheContext} from '../../ui/contexts.ts';
+import {step} from './core.ts';
+import {reviewHubFor, type MonthState, type IndoorState, type ReviewHub, type WeatherState} from './hub.ts';
+import type {MonthPeriod} from './model.ts';
+
+/** What the controller needs of its host: Lit's, an element to consume contexts from, and whether it is shown. */
+export type ReviewLoaderHost = ReactiveControllerHost &
+  HTMLElement & {
+    readonly shown: boolean;
+    /** The host draws the month before beside the month on screen (the Rhythm sheet), so it is read too. */
+    readonly withPrevious?: boolean;
+    /** The host draws the month's weather (the Weather card and sheet, the cover), so it is read too. */
+    readonly withWeather?: boolean;
+    /** The host draws the month's rooms (the Indoor card and sheet, the cover), so they are read too. */
+    readonly withIndoor?: boolean;
+  };
+
+export class ReviewLoader implements ReactiveController {
+  private api: PanelApi | undefined;
+  private cache: StatisticsCache | undefined;
+
+  constructor(
+    private readonly host: ReviewLoaderHost,
+    private readonly store: () => PanelStore,
+  ) {
+    new ContextConsumer(host, {context: apiContext, subscribe: false, callback: api => (this.api = api)});
+    new ContextConsumer(host, {
+      context: statisticsCacheContext,
+      subscribe: false,
+      callback: cache => (this.cache = cache),
+    });
+    host.addController(this);
+  }
+
+  private get hub(): ReviewHub {
+    return reviewHubFor(this.store());
+  }
+
+  hostConnected(): void {
+    this.hub.join(this.host);
+  }
+
+  hostUpdate(): void {
+    if (!this.host.shown) return;
+    if (this.api && this.cache) this.hub.setReaders({api: this.api, cache: this.cache});
+    const now = Date.now();
+    this.hub.load(now);
+    if (this.host.withPrevious) this.hub.load(now, this.previousPeriod);
+    if (this.host.withWeather) this.hub.loadWeather(now);
+    if (this.host.withIndoor) this.hub.loadIndoor(now);
+  }
+
+  hostDisconnected(): void {
+    this.hub.leave(this.host);
+  }
+
+  /** The month on screen. */
+  get period(): MonthPeriod {
+    return this.hub.period(Date.now());
+  }
+
+  /** What the month on screen is now: being read, read or failed. */
+  get state(): MonthState {
+    return this.hub.state(Date.now());
+  }
+
+  /** The month before the one on screen. */
+  get previousPeriod(): MonthPeriod {
+    return step(this.period, -1) as MonthPeriod;
+  }
+
+  /** The month on screen's weather: read only for a host that asks for it (`withWeather`). */
+  get weather(): WeatherState {
+    return this.hub.weatherState(Date.now());
+  }
+
+  /** The month on screen's rooms: read only for a host that asks for them (`withIndoor`). */
+  get indoor(): IndoorState {
+    return this.hub.indoorState(Date.now());
+  }
+
+  /** What the month before the one on screen is: read only for a host that asks for it (`withPrevious`). */
+  get previous(): MonthState {
+    return this.hub.state(Date.now(), this.previousPeriod);
+  }
+}

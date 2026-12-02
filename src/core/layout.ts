@@ -7,7 +7,7 @@
  * The subjects whose pane is a dashboard (spec 44, ADR 0047): a page of the page grid saved under the subject's own key. `lights` and `devices` are pages of their own
  * and are in `PageId` beside them. A subject added to `FeatureKey` (`src/ui/feature.ts`) is added here too; `src/shell/dashboard-pane.ts` checks it at compile time.
  */
-export type SubjectPageId = 'climate' | 'weather' | 'car' | 'energy' | 'air' | 'media' | 'cams' | 'auto';
+export type SubjectPageId = 'climate' | 'weather' | 'car' | 'energy' | 'review' | 'air' | 'media' | 'cams' | 'auto';
 
 /** A page: `home`, a subject (`lights`, `devices`, `climate`, `car`, ...), a room by its area id (`room:<area_id>`), or a custom page by its id (`page:<id>`, the custom pages' own namespace). */
 export type PageId = 'home' | 'lights' | 'devices' | SubjectPageId | `room:${string}` | `page:${string}`;
