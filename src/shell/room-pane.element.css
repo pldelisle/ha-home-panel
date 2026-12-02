@@ -1,15 +1,16 @@
 /*
  * <hp-room-pane>'s own rules: the pane's column, the bar and the phone's way back. The bar is the kit's (`<hp-header-bar>`, header-bar.element.css), with the room's picture behind a scrim when it has one;
  * it carries the shell's header row at its end, and its popups (the Status checks, the settings) hang from its foot, so it is their containing block and stands over the page below it as the header did
- * (`z-index`, as a dashboard pane's bar does, home-pane.css). The page grid is slotted `grid`, laid out by home-pane.css.
+ * (`z-index`, as a dashboard pane's bar does, home-pane.css, but under a sheet). The page grid is slotted `grid`, laid out by home-pane.css.
  */
 :host {
   display: block;
   min-width: 0;
 }
+/* one below a sheet (sheet.css, 20): the room's sheets are drawn by the subjects' panes, which come before this one in the page, so at the same level the bar would be drawn over their scrim; it is still over the cards below it */
 hp-header-bar {
   position: relative;
-  z-index: 20;
+  z-index: 19;
   margin-bottom: 16px;
 }
 /* the phone's way back to Home: a text button with a chevron, above the bar, in the blue text tint (Material's primary: the section's blue is 4.36:1 on its surface, #705) */

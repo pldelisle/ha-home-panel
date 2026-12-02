@@ -42,6 +42,10 @@
   font-size: calc(13px * var(--tx));
   font-weight: 600;
 }
+/* on light glass the grey label goes dark, as the header's grey lines do: a sheet's glass lets a bright tile behind it through (a room's blue fan tile under a fan's Mode), and the grey falls under 4.5:1 there */
+.app.gl:not([data-theme='dark']) .dslide {
+  color: var(--fg);
+}
 .dslide span {
   display: flex;
   justify-content: space-between;

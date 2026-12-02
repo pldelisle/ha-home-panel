@@ -1,7 +1,7 @@
 // The Media item kinds (spec 44, spec 40, "The item registry"): a card for each speaker, the television's card and a room's Scenes row (`scenes.room:<area_id>`, Dashboards 13), each as a kind a page of the page grid can hold.
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); one element, `<hp-media-item>`, draws them all, told which by `which` and, for a
 // speaker, `sel`. A kind is known while the house has what it shows: a house with no speaker has no speaker cards, one with no television no television card. The speakers and the television are the
-// library's Devices, by the room they sit in. The page's Scenes row is the shell's `card:scenes`, which Home draws too, so the library lists one Scenes card for the house (a room's own row is known only while a scene sits in that room) (the one-scene tile `scene:<entity_id>`, which Home's row and a custom page draw, is `scene-item.ts`'s).
+// library's Devices, by the room they sit in. The page's Scenes row is the shell's `card:scenes`, which Home draws too, so the library lists one Scenes card for the house (a room's own row is offered in that room's library only, and known while a scene sits in it) (the one-scene tile `scene:<entity_id>`, which Home's row and a custom page draw, is `scene-item.ts`'s).
 // Must not: read an entity but through `inputs.ts`, draw (the element does), send a command, or import the shell or another feature.
 import {html} from 'lit';
 import type {Size} from '../../core/layout.ts';
@@ -78,9 +78,12 @@ export const roomScenesKind: ItemKind = {
   group: 'scenes',
   sizes: ['row'],
   default: 'row',
-  keys: ({store}) => {
+  // offered in its own room's library only (a room's row is that room's; Home and the other pages have the house's `card:scenes`)
+  keys: ({store, room}) => {
     const {hass} = store;
-    return hass ? sceneAreas(hass.states, registriesOf(hass)).map(roomScenesKey) : [];
+    return hass && room !== null && sceneAreas(hass.states, registriesOf(hass)).includes(room)
+      ? [roomScenesKey(room)]
+      : [];
   },
   known: (key, {store}) => {
     const {hass} = store;

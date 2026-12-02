@@ -140,8 +140,19 @@ describe('the kinds', () => {
         expect(kind.name(key, env), key).not.toBe('');
       }
     }
-    const all = mediaKinds.flatMap(kind => kind.keys(env, 'tablet'));
-    expect(all).toEqual(['speaker:media_player.living_room_speaker', 'media:tv', 'scenes.room:living_room']);
+    // a room's Scenes row is offered in its own room only
+    expect(mediaKinds.flatMap(kind => kind.keys(env, 'tablet'))).toEqual([
+      'speaker:media_player.living_room_speaker',
+      'media:tv',
+    ]);
+    const inRoom = {...env, room: 'living_room'} as FeatureEnv;
+    for (const kind of mediaKinds)
+      for (const key of kind.keys(inRoom, 'tablet')) expect(kind.known(key, inRoom, 'tablet'), key).toBe(true);
+    expect(mediaKinds.flatMap(kind => kind.keys(inRoom, 'tablet'))).toEqual([
+      'speaker:media_player.living_room_speaker',
+      'media:tv',
+      'scenes.room:living_room',
+    ]);
   });
 
   test('a house with no player and no scene has none of them', () => {
@@ -239,16 +250,18 @@ describe('a room of the Media dashboard (spec 44, "A room")', () => {
     expect(mediaFeature.room!.items!(none, 'den', 'tablet')).toEqual([]);
   });
 
-  test('the Scenes row of a room is known while a shown scene sits in it, named by the room, and listed with it', () => {
+  test('the Scenes row of a room is known while a shown scene sits in it, named by the room, and listed in that room only', () => {
     const {env, store} = envOf(houseOf([dinner, hidden]));
     const kind = mediaKinds.find(candidate => candidate.prefix === 'scenes.room:')!;
-    expect(kind.keys(env, 'tablet')).toEqual(['scenes.room:den']);
+    expect(kind.keys(env, 'tablet')).toEqual([]);
+    expect(kind.keys({...env, room: 'den'}, 'tablet')).toEqual(['scenes.room:den']);
+    expect(kind.keys({...env, room: 'attic'}, 'tablet')).toEqual([]);
     expect(kind.known('scenes.room:den', env, 'tablet')).toBe(true);
     expect(kind.known('scenes.room:attic', env, 'tablet')).toBe(false);
     expect(kind.area!('scenes.room:den', env)).toBe('den');
     expect(kind.name('scenes.room:den', env)).toBe(store.t('media.roomScenes', {name: store.names.name('den')}));
     const before = {...env, store: {...env.store, hass: null}} as unknown as FeatureEnv;
-    expect(kind.keys(before, 'tablet')).toEqual([]);
+    expect(kind.keys({...before, room: 'den'}, 'tablet')).toEqual([]);
     expect(kind.known('scenes.room:den', before, 'tablet')).toBe(false);
   });
 });
