@@ -98,7 +98,8 @@ export class DashboardPane extends RegistryPane {
   }
 
   protected defaults(env: FeatureEnv, cls: LayoutClass): Item[] {
-    return this.feature ? dashboardDefaults(this.feature, env, cls) : [];
+    // the defaults may read what the house saved (an old order, a link): the page's own read of the system data, once for every item
+    return this.feature ? dashboardDefaults(this.feature, {...env, systemData: this.systemData.parsed}, cls) : [];
   }
 
   protected override render() {
@@ -113,7 +114,7 @@ export class DashboardPane extends RegistryPane {
         .heading=${bar.heading}
         .sub=${bar.sub}
         .chips=${bar.chips}
-        >${
+        >${bar.pills ?? nothing}${
           bar.ranges
             ? html`<hp-range-tabs
                 slot="range"

@@ -48,6 +48,11 @@ export interface ItemContext {
   active: boolean;
   /** The pictures an admin chose for the rooms' heaters, by the room's key, as the page has read them with its layout; absent where the page has read none. Climate's thermostat tiles draw them, so a page of a dozen tiles reads the house's system data once. */
   pictures?: Readonly<Record<string, HeaterPicture>>;
+  /**
+   * The house's system data as the page has read it (its saved links, pictures and old orders), where the page reads it: the dashboards do, Home and the room views do not. An item that must act on a saved value that
+   * a read of the config alone cannot give (a pair of rooms linked in a sheet) takes it from here; the page reads it once for every item.
+   */
+  systemData?: PanelSystemData | null;
   /** Whether the card at this key said it has nothing: its item is hidden, as the legacy panel hid it. */
   empty(key: string): boolean;
   setEmpty(key: string, empty: boolean): void;
@@ -141,6 +146,11 @@ export interface HeaderBarView {
    * none, so the bar carries both beside the clock and Settings (the live pill and the Ask button always stay: they are not chips of a subject).
    */
   covers?: readonly ShellChip[];
+  /**
+   * What the subject draws in the bar beside its chips that is no figure, as a template of its own element (the Lights bar's "All off" pill): the shell slots it in the bar's `chips` slot, so the element carries `slot="chips"`.
+   * The element reads and sends what it needs itself; absent means none.
+   */
+  pills?: TemplateResult;
 }
 
 /**

@@ -40,6 +40,8 @@ export interface CurveLayout {
   /** The x of each dotted hour mark, left to right. */
   marks: number[];
   labels: CurveLabel[];
+  /** Where `options.now` falls on the line, when it is within the readings' span: its x and the line's y there; null otherwise. */
+  now: {x: number; y: number} | null;
   /** There is nothing to draw: fewer than two readings in the first series. */
   empty: boolean;
 }
@@ -55,6 +57,8 @@ export interface CurveOptions {
    * A series on a scale of its own, from nothing to its highest reading, drawn low in the box under the curves (the heating power under a temperature). It follows the time span of the first two series; the readings outside it are not drawn.
    */
   under?: readonly CurvePoint[];
+  /** A moment (epoch milliseconds) to mark on the line: the layout says where it falls (`now`), when it is within the first series' span. */
+  now?: number;
 }
 
 /** The share of the box's height that the `under` series' highest reading reaches. */
@@ -110,6 +114,14 @@ export function markStep(span: number, max: number): number {
 
 const round = (n: number): number => Math.round(n * 10) / 10;
 
+/** The reading at `t` on the straight line between the two readings around it (`t` within the span of `points`, which are in time order). */
+function valueAt(points: readonly CurvePoint[], t: number): number {
+  const after = points.findIndex(p => p.t >= t);
+  if (after <= 0) return points[Math.max(0, after)].v;
+  const [a, b] = [points[after - 1], points[after]];
+  return a.v + ((b.v - a.v) * (t - a.t)) / (b.t - a.t);
+}
+
 /** The points that are right of the one before: two readings a few seconds apart land on one x of a box, and a spline has no slope across no width. */
 const rightward = (points: readonly SplinePoint[]): SplinePoint[] =>
   points.filter((p, i) => i === 0 || p[0] > points[i - 1][0]);
@@ -130,6 +142,7 @@ export function curveLayout(
     under: {line: '', area: ''},
     marks: [],
     labels: [],
+    now: null,
     empty: true,
   };
   if (main.length < 2) return empty;
@@ -163,9 +176,11 @@ export function curveLayout(
     const frac = px / box.width;
     return {x: px, y: y(p.v), t: p.t, v: p.v, align: frac < 0.1 ? 'start' : frac > 0.9 ? 'end' : 'middle'};
   });
+  const mark = options.now !== undefined && options.now >= main[0].t && options.now <= main[main.length - 1].t;
   return {
     line,
     area,
+    now: mark ? {x: x(options.now!), y: y(valueAt(main, options.now!))} : null,
     second: other.length > 1 ? monotonePath(rightward(other.map(at))) : '',
     under: underLine
       ? {

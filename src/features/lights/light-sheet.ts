@@ -2,7 +2,8 @@
 // "Linked with", whose row pushes the list of rooms (<hp-link-picker>) in the body's place.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `SheetView`, events up (Lit docs, Events). It draws the kit's
 // sheet chrome (sheet.css) itself rather than <hp-sheet>, whose badge and ✕ cannot be the legacy power button and Done (README, the sheet).
-// Under Liquid Glass it comes and goes as <hp-sheet> does (ui/sheet-motion.ts): it grows out of its tile and, once the pane has it `leaving`, goes back into it and says `sheet-left`.
+// A control sheet (spec 44): under Liquid Glass it fills the screen on a tablet as on a phone (`.full`, as `<hp-sheet full-screen>`), the pills first and, below them, the room's history in the `history` slot, and it is dragged down to close;
+// Material's keeps its narrow panel. Under Liquid Glass it comes and goes as <hp-sheet> does (ui/sheet-motion.ts): it grows out of its tile and, once the pane has it `leaving`, goes back into it and says `sheet-left`.
 // Must not: send a call or save a link (the pane does), read the store, hold a string the household reads, or close itself (it asks).
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
@@ -18,7 +19,7 @@ import sheetOwn from './light-sheet.element.css?inline';
 import rowsCss from './sheet-rows.css?inline';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {Exit} from '../../ui/controllers/exit.ts';
-import {SwipeToClose} from '../../ui/controllers/swipe-to-close.ts';
+import {canDrag, SwipeToClose} from '../../ui/controllers/swipe-to-close.ts';
 import {sheetOriginContext} from '../../ui/contexts.ts';
 import {SheetDismissEvent} from '../../ui/events.ts';
 import {ico} from '../../ui/icons.ts';
@@ -83,7 +84,8 @@ export class LightSheet extends LitElement {
   private readonly appearance = new AppearanceConsumer(this);
   // on a phone, dragged down by its grabber or its title to close, as the legacy sheet was; a press on a control is the control's
   private readonly swipe = new SwipeToClose(this, {
-    enabled: () => this.appearance.value?.compact === true,
+    enabled: () =>
+      canDrag({compact: this.compact(), fullScreen: this.fullScreen, material: this.isMaterial(), inline: false}),
     close: () => {
       this.dragged = true; // it has slid off under the finger: no second slide on the way out
       this.dismiss();
@@ -122,6 +124,15 @@ export class LightSheet extends LitElement {
     return this.appearance.value?.compact === true;
   }
 
+  private isMaterial(): boolean {
+    return this.getAttribute('design') === 'material';
+  }
+
+  /** The sheet fills the screen on a tablet too: every design but Material's, whose narrow panel stays. */
+  private get fullScreen(): boolean {
+    return !this.isMaterial();
+  }
+
   // Done takes focus as the sheet opens, as the legacy sheet's Close did, so a keyboard is inside the sheet at once
   protected override firstUpdated(): void {
     this.renderRoot.querySelector<HTMLElement>('.ldone')?.focus();
@@ -156,7 +167,7 @@ export class LightSheet extends LitElement {
     if (!v) return nothing;
     const tint = v.power.tint || 'var(--warn)';
     return html`<div
-        class="sheet${this.leaving ? ' leaving' : ''}${this.dragged ? ' dragged' : ''}"
+        class="sheet${this.leaving ? ' leaving' : ''}${this.dragged ? ' dragged' : ''}${this.fullScreen ? ' full' : ''}"
         id="sh-light"
         ?inert=${this.leaving}
         @click=${this.onBackdrop}
@@ -208,6 +219,7 @@ export class LightSheet extends LitElement {
                 ? html`<hp-link-picker .picker=${v.picker} @picker-back=${this.onBack}></hp-link-picker>`
                 : this.renderBody(v)
             }
+            <slot name="history" ?hidden=${this.picking}></slot>
           </div>
         </div>
       </div>

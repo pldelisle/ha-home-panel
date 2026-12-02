@@ -1578,6 +1578,16 @@ export const fr: Record<MessageKey, string> = {
   'lights.roomUnlinked': 'Pièce déliée',
   // the Lights pane's save (#260); the link's refusal stays English with the French colon, as the rewrite layer leaves it
   'lights.linkNotSaved': "Couldn't save the link\u00a0: {reason}",
+  'lights.chip.adaptiveAll': 'Adaptatif partout',
+  'lights.chip.adaptiveSome': 'Adaptatif dans {on} sur {total}',
+  'lights.chip.adaptiveNone': 'Adaptatif désactivé',
+  'lights.adaptiveLighting': 'Éclairage adaptatif',
+  'lights.card.onEverywhere': 'Actif partout',
+  'lights.card.onIn': 'Actif dans {on} sur {total}',
+  'lights.history.hint': 'Ouvre l’historique',
+  'lights.history.title': 'Temps allumé',
+  'lights.history.series': 'Part du temps allumé',
+  'lights.history.failed': 'L’historique n’a pas pu être chargé.',
   // Who's home's words, from the rewrite layer's entries; the hint is English on purpose, as the layer leaves it (French is a visible change)
   'people.whosHome': 'Qui est à la maison',
   'people.home': 'à la maison',

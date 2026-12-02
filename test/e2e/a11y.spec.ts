@@ -184,6 +184,21 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'lights.room', '#sh-light', 'colour row');
     });
 
+    // the Lights history sheets are over the dashboard on every shape: a lamp's tile opens its history, the Adaptive Lighting card the day's curve
+    test('the Lights lamp history has no serious or critical finding', async ({house}) => {
+      await house.tab('lights');
+      await house.root().locator('#hdash-lights > [data-key="lamp:light.kitchen_island"] hp-device-tile .tap').click();
+      await expect(house.root().locator('hp-lights-pane hp-chart .apexcharts-canvas').first()).toBeVisible();
+      await scanDialog(house, 'lights.history', 'hp-lights-pane hp-sheet .sheet', 'a lamp');
+    });
+
+    test('the Lights Adaptive Lighting history has no serious or critical finding', async ({house}) => {
+      await house.tab('lights');
+      await house.root().locator('#hdash-lights > [data-key="lights:al"] hp-chart-card button.tap').click();
+      await expect(house.root().locator('hp-lights-pane hp-chart .apexcharts-canvas').first()).toBeVisible();
+      await scanDialog(house, 'lights.history', 'hp-lights-pane hp-sheet .sheet', 'the day’s curve');
+    });
+
     test('a weather tile history has no serious or critical finding', async ({house}) => {
       await openTab(house, 'weather');
       await house.root().locator('#pane-weather button[data-wx="wind"]').click();

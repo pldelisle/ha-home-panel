@@ -1617,6 +1617,17 @@ export const en = {
   'lights.roomUnlinked': 'Room unlinked',
   // the Lights pane's saves (#260): the room sheet's link, said once Home Assistant accepts or refuses it
   'lights.linkNotSaved': "Couldn't save the link: {reason}",
+  // the dashboard's bar, its Adaptive Lighting card and its history (spec 44, Dashboards 5)
+  'lights.chip.adaptiveAll': 'Adaptive everywhere',
+  'lights.chip.adaptiveSome': 'Adaptive in {on} of {total}',
+  'lights.chip.adaptiveNone': 'Adaptive off',
+  'lights.adaptiveLighting': 'Adaptive Lighting',
+  'lights.card.onEverywhere': 'On everywhere',
+  'lights.card.onIn': 'On in {on} of {total}',
+  'lights.history.hint': 'Opens the history',
+  'lights.history.title': 'Time on',
+  'lights.history.series': 'Share of the time on',
+  'lights.history.failed': "The history didn't load.",
   // Who's home (src/features/people, #264): the header's chips and the Home card's label, each person's state, and the card's hint
   'people.whosHome': "Who's home",
   'people.home': 'home',

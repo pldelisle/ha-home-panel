@@ -12,8 +12,8 @@ const kind = lightsFeature.items![0];
 const env = envOf(storeOf(fullHouse, FULL_CFG));
 
 describe('the light kind', () => {
-  test('is a tile of the Lights page, small or wide, small to begin with, in the library’s Devices group', () => {
-    expect(kind).toMatchObject({prefix: 'light:', group: 'devices', sizes: ['s', 'w'], default: 's'});
+  test('is a tile of the Lights page, small, wide or large, small to begin with, in the library’s Devices group', () => {
+    expect(kind).toMatchObject({prefix: 'light:', group: 'devices', sizes: ['s', 'w', 'l'], default: 's'});
   });
 
   test('lists the tiles of the Lights page by their key: an area’s, or a split area’s group', () => {
@@ -56,7 +56,7 @@ describe('the light kind', () => {
   test('draws the tile’s own element, keyed and sized for the page grid, handed the tile and whether the page is on screen', () => {
     const drawn = kind.template('light:kitchen', 'w', env, {active: true} as never);
     expect(drawn.strings.join('')).toContain('<hp-light-item');
-    expect(drawn.values).toEqual(['light:kitchen', 'w', 'kitchen', true]);
+    expect(drawn.values).toEqual(['light:kitchen', 'w', 'kitchen', true, undefined]);
   });
 
   test('has no tile before the house has answered, and in a house with no light', () => {

@@ -150,10 +150,10 @@ interface LibraryPage extends ArrangedPage {
   libraryGroups(): LibraryGroup[];
   addItem(key: string): Promise<boolean>;
 }
-/** The sections whose page an admin may arrange (spec 40): Home, and from C11 the Lights tab. */
-const ARRANGEABLE: readonly FeatureKey[] = ['home', 'lights'];
+/** The sections whose own pane an admin may arrange (spec 40): Home's; the subjects drawn as dashboards are arranged as dashboards (spec 44). */
+const ARRANGEABLE: readonly FeatureKey[] = ['home'];
 
-/** A view that can be arranged, by what holds its page: a custom page, a room's page, a dashboard pane, or the pane of Home or Lights. */
+/** A view that can be arranged, by what holds its page: a custom page, a room's page, a dashboard pane, or the pane of Home. */
 type EditedView =
   {kind: 'page'; id: string} | {kind: 'room'; areaId: string} | {kind: 'dashboard' | 'own'; feature: FeatureDescriptor};
 // The device's own appearance: dark, and less transparency. The theme follows the first on auto; the glass lens yields to the second.
@@ -492,7 +492,7 @@ export class HomePanel extends LitElement {
     return feature && ARRANGEABLE.includes(feature.key) ? {kind: 'own', feature} : null;
   }
 
-  /** The page is Home, Lights, a dashboard pane, a room view or a custom page, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
+  /** The page is Home, a dashboard pane, a room view or a custom page, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
   private get arrangeable(): boolean {
     return this.answered && this.store.isAdmin && this.kindOfView(this.viewId) !== null;
   }

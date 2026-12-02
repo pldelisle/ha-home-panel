@@ -153,12 +153,11 @@ test('a drag on the brightness pill asks for one haptic tick for each ten it cro
   expect(ticks, 'one tick for each of the tens it crossed').toEqual(['selection', 'selection', 'selection']);
 });
 
-test('the brightness fill is the colour of the room’s lights, and a held pill grows a little, unless Reduce Motion', async ({
+test('the brightness fill is the colour of the room’s lights, and a held pill does not grow under Reduce Motion', async ({
   house,
 }) => {
   await openOfficeSheet(house);
   const pill = house.root().locator('#lsheet .lpill[data-lp="br"]');
-  const fill = pill.locator('.lpf');
   const tone = await house
     .root()
     .locator('#sh-light .panel')
@@ -173,13 +172,32 @@ test('the brightness fill is the colour of the room’s lights, and a held pill 
   await expect(pill).toHaveClass(/drag/);
   await expect(pill, 'Reduce Motion: no growth').toHaveCSS('scale', '1');
   await house.page.mouse.up();
-  // with motion allowed a held pill grows to 1.02, and the fill under the finger has no transition
-  await house.page.emulateMedia({reducedMotion: 'no-preference'});
-  await expect(fill, 'at rest the fill eases over the morph duration').not.toHaveCSS('transition-duration', '0s');
-  await house.page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.5);
-  await house.page.mouse.down();
-  await expect(pill, 'held, it grows to 1.02').toHaveCSS('scale', '1.02');
-  await expect(fill, 'the fill has no transition while the finger is on it').toHaveCSS('transition-duration', '0s');
-  await house.page.mouse.up();
-  await expect(pill).toHaveCSS('scale', '1');
+});
+
+// with motion allowed a held pill grows to 1.02, and the fill under the finger has no transition
+test.describe('with motion allowed', () => {
+  test.use({reducedMotion: 'no-preference'});
+
+  test('a held pill grows a little, and the fill under the finger has no transition', async ({house}) => {
+    await openOfficeSheet(house);
+    const pill = house.root().locator('#lsheet .lpill[data-lp="br"]');
+    const fill = pill.locator('.lpf');
+    await expect(fill, 'at rest the fill eases over the morph duration').not.toHaveCSS('transition-duration', '0s');
+    // the sheet grows out of its tile with motion allowed: the pill is where it ends once nothing is running on the panel
+    await expect
+      .poll(() =>
+        house
+          .root()
+          .locator('#sh-light')
+          .evaluate(el => el.getAnimations({subtree: true}).length),
+      )
+      .toBe(0);
+    const b = (await pill.boundingBox())!;
+    await house.page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.5);
+    await house.page.mouse.down();
+    await expect(pill, 'held, it grows to 1.02').toHaveCSS('scale', '1.02');
+    await expect(fill, 'the fill has no transition while the finger is on it').toHaveCSS('transition-duration', '0s');
+    await house.page.mouse.up();
+    await expect(pill).toHaveCSS('scale', '1');
+  });
 });

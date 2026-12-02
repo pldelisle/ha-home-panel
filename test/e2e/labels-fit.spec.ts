@@ -72,7 +72,8 @@ test.describe('phone', () => {
     const name = house.root().locator('.lcell .name:visible', {hasText: 'Living room'});
     await expect(name).toBeVisible();
     // the name is not cut, on one line or two
-    expect(await name.evaluate(e => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1)).toBe(true);
+    // (the large tile's name is a line of its own: a pixel or two of descender under the line's box is not a cut)
+    expect(await name.evaluate(e => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 3)).toBe(true);
     const kind = house.root().locator('.lcell.on .kind:visible').first();
     await expect(kind).toContainText('2 of 3 on');
     await expect(kind).not.toContainText('K');
