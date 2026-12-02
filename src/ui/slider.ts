@@ -4,6 +4,8 @@
 // `slider-input` and `slider-change` (Lit docs, Events). The pointer is captured on the rail (Pointer Events), a press on a knob keeps where it was grabbed, and a first move that goes
 // up or down before one that goes sideways lets the page have the gesture (the axis rule of `tile-slide.ts`). A haptic is asked for by `hapticOnDetent`, once per detent crossed.
 // It keeps the value it shows, as a range input does, and takes the owner's `value` back whenever the owner sets one.
+// A slider whose whole rail is a scale (a hue, a saturation) sets the CSS custom property `--slider-track` on the element to a background (a gradient): the rail then shows it in place of the
+// fill, which keeps its place under it, and the knob is the only mark of the value (the colour row's two sliders).
 // Must not: send a command, hold a level for a device, word a string (its owner gives `label` and `valueText`), or ask for a haptic once per pointer event.
 import {LitElement, html, unsafeCSS, type PropertyValues} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
@@ -146,6 +148,7 @@ export class HpSlider extends LitElement {
           class="sl-fill sink ${two ? 'range' : ''} ${tones.length > 1 ? 'two-tone' : ''}"
           style=${styleMap({...vars, '--hp-wash': '90%', '--hp-rim': '0'})}
         ></div>
+        <div class="sl-track"></div>
       </div>
       ${(this.markers ?? []).map(
         marker => html`<i class="mark" style=${styleMap({'--f': String(fractionOf(marker, range))})}></i>`,

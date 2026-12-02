@@ -60,6 +60,13 @@
     color-mix(in srgb, var(--tone-b) var(--hp-wash), transparent)
   );
 }
+/* a rail that is a scale in itself: the owner sets `--slider-track` (a gradient) on the element and it covers the fill; with none set the layer paints nothing */
+.sl-track {
+  position: absolute;
+  inset: 0;
+  background: var(--slider-track, none);
+  pointer-events: none;
+}
 .mark {
   position: absolute;
   top: calc((var(--kh) - 12px) / 2);

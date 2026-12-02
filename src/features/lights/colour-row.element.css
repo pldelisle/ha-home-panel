@@ -1,6 +1,6 @@
 /*
- * <hp-colour-row>'s own rules: the row's box in the sheet's column, the eight round swatches, the wheel with its dot, and the two sliders that are its
- * keyboard's way. The grouped rows (.lgrp, .lgr, .lgi) are the feature's (sheet-rows.css); the line that says why the row is hidden is one of them.
+ * <hp-colour-row>'s own rules: the row's box in the sheet's column, the eight round swatches, the wheel with its dot, and the label of the two sliders that are its
+ * keyboard's way (<hp-slider> draws them, over a rail that is the whole scale). The grouped rows (.lgrp, .lgr, .lgi) are the feature's (sheet-rows.css); the line that says why the row is hidden is one of them.
  */
 :host {
   display: block;
@@ -127,52 +127,11 @@
   font-size: calc(13px * var(--tx));
   color: var(--fg2);
 }
-.cslide input {
-  width: 100%;
-  min-width: 0;
-  height: 44px;
-  margin: 0;
-  background: transparent;
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
+/* <hp-slider> draws its own rail, knob, focus ring and disabled look (src/ui/slider.element.css); the margins make the row 44 tall, a finger's target */
+.cslide hp-slider {
+  margin-block: 8px;
 }
-.cslide input::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: var(--shape-track-lg);
-  background: linear-gradient(to right, var(--c-home) var(--v), var(--card) var(--v));
-  box-shadow: inset 0 0 0 1px var(--ring);
-}
-.cslide input::-moz-range-track {
-  height: 6px;
-  border-radius: var(--shape-track-lg);
-  background: linear-gradient(to right, var(--c-home) var(--v), var(--card) var(--v));
-  box-shadow: inset 0 0 0 1px var(--ring);
-}
-.cslide input::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 28px;
-  height: 28px;
-  margin-top: -11px;
-  border: 0;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: var(--elevation-thumb);
-}
-.cslide input::-moz-range-thumb {
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: var(--elevation-thumb);
-}
-.cslide input:focus-visible {
-  outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: var(--focus-offset);
-  border-radius: var(--shape-focus);
-}
-.cslide input:disabled {
-  opacity: 0.45;
-  cursor: default;
+/* Material's slider rail is 44 tall already */
+:host([design='material']) .cslide hp-slider {
+  margin-block: 0;
 }
