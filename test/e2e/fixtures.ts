@@ -11,6 +11,8 @@ declare global {
   interface Window {
     PANEL_CFG: object | null;
     SYSDATA: object | null;
+    /** the signed-in person's frontend user data, by key (spec 41) */
+    USERDATA: object | null;
     /** milliseconds each read of the system data waits before it is answered: a test sets it once the panel is up, to see a page before the reply */
     SYSDATA_DELAY?: number;
     AUTOMATIONS: object[] | null;
@@ -45,7 +47,7 @@ declare global {
        * the next `callService` whose `domain.service` contains the pattern (`'media_player.turn_on'`, `'light.'`) rejects once with
        * `{code: 'unknown_error', message: 'the service call failed on purpose'}`, as Home Assistant's socket does; the rejected call is
        * not recorded in `House.calls`, and the call after it works again (null: cancels a pattern that has not matched yet); `'set_system_data'`
-       * refuses the next write of the system data instead (it is listed in `House.ws`, and nothing is stored)
+       * refuses the next write of the system data instead, and `'set_user_data'` the next write of the person's user data (it is listed in `House.ws`, and nothing is stored)
        */
       failNext(pattern: string | null): void;
       /** the messages of this `type` the panel has sent with `callWS` */
@@ -115,6 +117,8 @@ export type HouseOpts = {
   frozen?: boolean;
   /** the frontend's system data to start from, e.g. {home_panel: {light_order: [...]}} */
   sysdata?: object;
+  /** the signed-in person's frontend user data to start from, e.g. {home_panel: {look: {theme: 'dark'}}} */
+  userdata?: object;
   /** the full house's automations ({entity_id, config} each), in place of the `automations` of test/houses/full.mjs */
   automations?: object[];
   /** a daily forecast for today and the next five days, which the weather subscription delivers (spec 11, day names) */
@@ -136,7 +140,7 @@ export type House = {
   page: Page;
   /** service calls the panel made: "domain.service {json}" */
   calls: string[];
-  /** frontend/set_system_data messages the panel sent */
+  /** frontend/set_system_data and frontend/set_user_data messages the panel sent (and the subscriptions it opened) */
   ws: Array<{type: string; key: string; value: unknown}>;
   /** page errors and console errors; the fixture asserts this is empty after the test */
   errors: string[];
@@ -210,9 +214,10 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
       chunks: Chunk[] = [],
       fonts: House['fonts'] = [];
     await page.addInitScript(
-      ([cfg, sysdata, automations, theme, charges, design, seed, aiTask, dock]) => {
+      ([cfg, sysdata, automations, theme, charges, design, seed, aiTask, dock, userdata]) => {
         window.PANEL_CFG = cfg;
         window.SYSDATA = sysdata;
+        window.USERDATA = userdata;
         window.AUTOMATIONS = automations;
         window.CHARGES = charges;
         window.AI_TASK = aiTask;
@@ -235,6 +240,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         o.seed ?? null,
         o.aiTask ?? null,
         o.dock ?? null,
+        o.userdata ?? null,
       ] as const,
     );
     // a Google Fonts request fails the test; it is also aborted, so that a run never depends on the internet
