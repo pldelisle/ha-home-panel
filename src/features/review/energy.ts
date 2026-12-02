@@ -253,10 +253,14 @@ export function reviewEnergy({sources, window, reply, config, zone, slot = 'hour
     const out = without(solo.readAll(battery.discharge, 'sum', false), skipped);
     const into = without(solo.readAll(battery.charge, 'sum', false), skipped);
     let value: number | null = null;
-    if (price.hourly) {
+    const hourly = price.hourly;
+    if (hourly) {
+      // the cost statistics price only the hours the house bought in; an hour the battery covered on its own is worth the period's price of a kWh bought
+      const average = importedTotal > 0 && price.cost.bought !== null ? price.cost.bought / importedTotal : 0;
+      const at = (hour: number) => hourly.get(hour) ?? average;
       value = 0;
-      for (const [hour, kwh] of out) value += kwh * (price.hourly.get(hour) ?? 0);
-      for (const [hour, kwh] of into) value -= kwh * (price.hourly.get(hour) ?? 0);
+      for (const [hour, kwh] of out) value += kwh * at(hour);
+      for (const [hour, kwh] of into) value -= kwh * at(hour);
     }
     return {charged: sumOf(into.values()), discharged: sumOf(out.values()), value};
   });

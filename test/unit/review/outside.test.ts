@@ -162,6 +162,41 @@ describe('the sheet', () => {
   });
 });
 
+describe('the edges', () => {
+  test('warmer than normal; a running month against the same days; the sheet with no normal and no last year', () => {
+    const warm = weatherOf({...FROM_ECCC, normal: {...NORMAL, temp: 5}});
+    expect(weatherHeadline(MONTH, warm, EN)).toBe('2.0° warmer than normal');
+    const sofar = {...MONTH, window: {...MONTH.window, sofar: true}};
+    const plain = weatherOf(null);
+    expect(weatherFigures(sofar, plain, EN)[0]?.ref).toBe('The same days of October 2025');
+    // as warm as last year: about the same
+    const same: MonthWeather = {...plain, lastYear: plain.month};
+    expect(weatherFigures(MONTH, same, EN)[0]?.delta).toBe('≈');
+    const lone = weatherOf(null, false);
+    expect(weatherSheetFigures(MONTH, lone, EN).map(f => [f.key, f.delta, f.refValue])).toEqual([
+      ['mean', '', ''],
+      ['degreeDays', '', ''],
+      ['precip', '', ''],
+      ['lowest', '', ''],
+      ['highest', '', ''],
+    ]);
+  });
+
+  test('a hundred millimetres and more are written whole; a day with no precipitation is drawn at zero', () => {
+    const wet = reviewWeather(
+      {source: 'eccc', station: 'TEST CDA', days: DAYS.map(day => ({day, mean: 7, min: 5, max: 10, precip: 4}))},
+      null,
+      DAYS,
+    );
+    expect(weatherFigures(MONTH, {month: wet, lastYear: null}, EN).at(-1)?.value).toBe('124 mm');
+    const dry = {...wet, days: wet.days.map(row => ({...row, precip: null}))};
+    const rain = precipOptions(dry, {...EN, tokens: TOKENS, compact: false});
+    expect((rain.series as {data: number[]}[])[0]?.data[0]).toBe(0);
+    expect((rain.stroke as {width: number}).width).toBe(2);
+    expect((rain.yaxis as {labels: {formatter: (v: number) => string}}).labels.formatter(2.5)).toBe('2.5 mm');
+  });
+});
+
 test('the month and last year’s same days are read through the same chain; a running month compares as many days', async () => {
   const asked: string[] = [];
   const sources: WeatherSources = {

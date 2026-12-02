@@ -11,6 +11,7 @@ import {
   storageIds,
   type HourlyReply,
   type PeriodWindow,
+  type ReviewEnergy,
   type ReviewSources,
 } from '../../../src/features/review/core.ts';
 import {monthReads, type ReviewMonth} from '../../../src/features/review/model.ts';
@@ -18,12 +19,16 @@ import {
   batteryFigures,
   batteryHeadline,
   batteryName,
+  batteryOptions,
   batterySheetFigures,
   batteryTotals,
   oneBatteryFigures,
   solarFigures,
   solarHeadline,
+  solarOptions,
 } from '../../../src/features/review/storage-words.ts';
+import type {ReviewTokens} from '../../../src/features/review/charts.ts';
+import type {MonthWeather} from '../../../src/features/review/weather.ts';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -241,6 +246,36 @@ describe('the reads and the meters', () => {
     expect(energy.daily[0]).toMatchObject({charged: 2, battery: 1.8, solar: 0});
     expect(energy.storage!.solar).toBeNull();
   });
+
+  test('an hour the battery covers with nothing bought is worth the period’s price of a kWh bought', () => {
+    // 1 kWh bought each hour at 0.10, but none at 18:00, when the battery gives 1.8 kWh; it takes 2 kWh at 03:00
+    const meter = (kwh: (h: number) => number): StatisticRow[] => {
+      let sum = 0;
+      return hourly(START - 3 * HOUR, 51, (_at, h) => ({sum: (sum += kwh(h))}));
+    };
+    const sources: ReviewSources = {
+      ...NONE_EXTRA,
+      origin: 'energy-dashboard',
+      imports: [{stat: 'sensor.grid_in', cost: 'sensor.grid_cost', kind: 'sum'}],
+      solar: [],
+      solarPower: [],
+      batteries: [{name: null, charge: ['sensor.a_in'], discharge: ['sensor.a_out'], soc: null, power: null}],
+    };
+    const energy = reviewEnergy({
+      sources,
+      window: WINDOW,
+      reply: {
+        'sensor.grid_in': meter(h => (h === 18 ? 0 : 1)),
+        'sensor.grid_cost': meter(h => (h === 18 ? 0 : 0.1)),
+        'sensor.a_in': meter(h => (h === 3 ? 2 : 0)),
+        'sensor.a_out': meter(h => (h === 18 ? 1.8 : 0)),
+      },
+      config: {maxHourKwh: 25, tariff: null},
+      zone: ZONE,
+    });
+    // a day: 1.8 × 0.10 − 2 × 0.10 = −0.02, not 0 − 0.20
+    expect(energy.storage!.batteries[0].value).toBeCloseTo(-0.04);
+  });
 });
 
 describe('the words', () => {
@@ -326,5 +361,158 @@ describe('the words', () => {
       'peakCharge',
       'peakDischarge',
     ]);
+  });
+});
+
+describe('the edges', () => {
+  test('a split sensor with means only, a missing direction; a state of charge read by its means', () => {
+    const storage = reviewStorage({
+      sources: {
+        solar: [],
+        solarPower: [],
+        batteries: [
+          {name: null, charge: [], discharge: [], soc: 'sensor.s', power: {kind: 'split', from: 'sensor.f', to: null}},
+        ],
+      },
+      reply: {
+        'sensor.f': hourly(START, 2, () => ({mean: 1.5})),
+        // no reading before the period: it counts from its first hour
+        'sensor.s': hourly(START, 3, (_at, h) => ({mean: [40, 70, 100][h]})),
+      },
+      window: WINDOW,
+      zone: ZONE,
+      slot: 'hour',
+      energy: {solar: null, exported: 0},
+      batteries: [],
+    })!;
+    expect(storage.batteries[0]).toMatchObject({
+      peakDischargeKw: 1.5,
+      peakChargeKw: null,
+      cycles: 0.6,
+      fullDays: 1,
+      efficiency: null,
+    });
+    const none = reviewStorage({
+      sources: {
+        solar: [],
+        solarPower: [],
+        batteries: [{name: null, charge: [], discharge: [], soc: 'sensor.s', power: null}],
+      },
+      reply: {},
+      window: WINDOW,
+      zone: ZONE,
+      slot: 'hour',
+      energy: {solar: null, exported: 0},
+      batteries: [],
+    })!;
+    expect(none.batteries[0]).toMatchObject({cycles: null, fullDays: null, peakChargeKw: null, peakDischargeKw: null});
+  });
+});
+
+const TOKENS: ReviewTokens = {
+  grid: '#111',
+  solar: '#222',
+  battery: '#333',
+  returned: '#444',
+  card: '#fff',
+  accent: '#555',
+};
+
+describe('the words’ edges and the charts', () => {
+  const empty = {
+    period: {kind: 'month', year: 2026, month: 10},
+    window: {sofar: false, days: []},
+    energy: {storage: null},
+    lastYear: null,
+  } as unknown as ReviewMonth;
+  const quiet = {
+    ...empty,
+    energy: {
+      storage: {
+        solar: {produced: 0, usedAtHome: null, peakKw: null},
+        batteries: [
+          {
+            name: null,
+            charged: 0.2,
+            discharged: 0.1,
+            efficiency: null,
+            cycles: null,
+            fullDays: null,
+            peakChargeKw: null,
+            peakDischargeKw: null,
+            value: -0.93,
+          },
+          {
+            name: 'B',
+            charged: 1,
+            discharged: 1,
+            efficiency: 1,
+            cycles: null,
+            fullDays: null,
+            peakChargeKw: null,
+            peakDischargeKw: null,
+            value: 0.5,
+          },
+        ],
+      },
+    },
+  } as unknown as ReviewMonth;
+
+  test('nothing to say: no panels, no battery', () => {
+    expect(solarFigures(empty, null, EN)).toEqual([]);
+    expect(batteryFigures(empty, EN)).toEqual([]);
+    expect(solarHeadline(empty, EN)).toBe('The panels made 0.0 kWh');
+    expect(batteryHeadline(empty, FR)).toBe('La batterie a rendu 0,0\u00a0kWh');
+  });
+
+  test('panels that made nothing; a loss written with its sign; the sunshine against normal where it is measured', () => {
+    expect(solarFigures(quiet, null, EN).map(f => f.key)).toEqual(['produced']);
+    const sunny = {
+      month: {sunHours: 150, normal: {normal: {sunHours: 120}}, days: []},
+      lastYear: null,
+    } as unknown as MonthWeather;
+    expect(solarFigures(quiet, sunny, EN).map(f => [f.key, f.value])).toEqual([
+      ['produced', '0.0 kWh'],
+      ['sun', '150 h'],
+    ]);
+    expect(oneBatteryFigures(quiet, quiet.energy.storage!.batteries[0], EN).map(f => [f.key, f.value])).toEqual([
+      ['charged', '0.2 kWh'],
+      ['discharged', '0.1 kWh'],
+      ['worth', '−$0.93'],
+    ]);
+    expect(batteryFigures(quiet, EN).map(f => [f.key, f.value])).toEqual([
+      ['charged', '1.2 kWh'],
+      ['discharged', '1.1 kWh'],
+      ['efficiency', '92%'],
+      ['worth', '−$0.43'],
+    ]);
+    expect(batteryHeadline(quiet, EN)).toBe('The batteries gave back 1.1 kWh, 92% of what they took');
+    expect(batteryTotals([])).toEqual({charged: 0, discharged: 0, efficiency: null, value: null});
+  });
+
+  test('the Solar sheet’s days as bars; the Battery sheet’s taken and given side by side', () => {
+    const energy = {
+      daily: [
+        {day: '2026-10-01', solar: 12.34, charged: 3, battery: 2.7},
+        {day: '2026-10-02', solar: 0, charged: 0, battery: 0},
+      ],
+    } as unknown as ReviewEnergy;
+    for (const compact of [false, true]) {
+      const deps = {...EN, tokens: TOKENS, compact};
+      const solar = solarOptions(energy, deps);
+      expect((solar.series as {data: number[]}[])[0]?.data).toEqual([12.3, 0]);
+      expect(solar.colors).toEqual(['#222']);
+      expect((solar.yaxis as {labels: {formatter: (v: number) => string}}).labels.formatter(12)).toBe('12 kWh');
+      expect((solar.tooltip as {y: {formatter: (v: number) => string}}).y.formatter(12.34)).toBe('12.3 kWh');
+      expect((solar.stroke as {width: number}).width).toBe(compact ? 1 : 2);
+      const battery = batteryOptions(energy, deps);
+      expect((battery.series as {data: number[]}[]).map(one => one.data)).toEqual([
+        [3, 0],
+        [2.7, 0],
+      ]);
+      expect((battery.yaxis as {labels: {formatter: (v: number) => string}}).labels.formatter(3)).toBe('3 kWh');
+      expect((battery.tooltip as {y: {formatter: (v: number) => string}}).y.formatter(2.7)).toBe('2.7 kWh');
+      expect((battery.stroke as {width: number}).width).toBe(compact ? 1 : 2);
+    }
   });
 });
