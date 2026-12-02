@@ -31,6 +31,13 @@ const DEFAULTS = {
   seed: 'house',
   blur: 'live',
   dock: 'bottom',
+  sleepAfter: '5',
+  asleep: 'clock',
+  nightFrom: '',
+  nightTo: '',
+  wakeOn: [],
+  openOn: 'last',
+  kiosk: 'off',
 };
 
 describe('reading', () => {
@@ -57,6 +64,13 @@ describe('reading', () => {
       'home-panel-seed': 'meadow',
       'home-panel-blur': 'light',
       'home-panel-dock': 'side-labels',
+      'home-panel-sleep-after': '1',
+      'home-panel-asleep': 'black',
+      'home-panel-night-from': '22:00',
+      'home-panel-night-to': '06:30',
+      'home-panel-wake-on': '["binary_sensor.hall_motion"]',
+      'home-panel-open-on': 'room:kitchen',
+      'home-panel-kiosk': 'on',
     });
     expect(createSettings(storage).get()).toEqual({
       theme: 'dark',
@@ -69,7 +83,46 @@ describe('reading', () => {
       seed: 'meadow',
       blur: 'light',
       dock: 'side-labels',
+      sleepAfter: '1',
+      asleep: 'black',
+      nightFrom: '22:00',
+      nightTo: '06:30',
+      wakeOn: ['binary_sensor.hall_motion'],
+      openOn: 'room:kitchen',
+      kiosk: 'on',
     });
+  });
+
+  test("This screen's keys: a bad value is today's behaviour", () => {
+    const {storage} = mapStorage({
+      'home-panel-sleep-after': '3',
+      'home-panel-asleep': 'off',
+      'home-panel-night-from': '25:00',
+      'home-panel-night-to': '7',
+      'home-panel-wake-on': 'binary_sensor.hall_motion',
+      'home-panel-open-on': 'Not a key!',
+      'home-panel-kiosk': 'yes',
+    });
+    const s = createSettings(storage).get();
+    expect([s.sleepAfter, s.asleep, s.nightFrom, s.nightTo, s.wakeOn, s.openOn, s.kiosk]).toEqual([
+      '5',
+      'clock',
+      '',
+      '',
+      [],
+      'last',
+      'off',
+    ]);
+  });
+
+  test('wakeOn is written as JSON and read back as the list', () => {
+    const {map, storage} = mapStorage();
+    const settings = createSettings(storage);
+    settings.set('wakeOn', ['binary_sensor.a', 'binary_sensor.b']);
+    expect(map.get('home-panel-wake-on')).toBe('["binary_sensor.a","binary_sensor.b"]');
+    expect(settings.get().wakeOn).toEqual(['binary_sensor.a', 'binary_sensor.b']);
+    settings.set('sleepAfter', 'never');
+    expect(map.get('home-panel-sleep-after')).toBe('never');
   });
 
   test('the seed is house unless the stored value names one of the seven', () => {
@@ -187,6 +240,7 @@ describe('writing', () => {
       'home-panel-tab': 'energy',
     });
     expect(settings.get()).toEqual({
+      ...DEFAULTS,
       theme: 'dark',
       text: 'small',
       glass: 'noon',
