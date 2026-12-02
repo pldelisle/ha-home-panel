@@ -29,6 +29,14 @@ export class UndoStack<T> {
     return this.entries.pop();
   }
 
+  /** Takes out every entry `test` says yes to, wherever it stands; the rest keep their order. Whether any went. */
+  drop(test: (entry: T) => boolean): boolean {
+    const kept = this.entries.filter(entry => !test(entry));
+    const dropped = kept.length < this.entries.length;
+    this.entries = kept;
+    return dropped;
+  }
+
   clear(): void {
     this.entries = [];
   }

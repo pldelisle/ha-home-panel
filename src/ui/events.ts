@@ -27,15 +27,15 @@ export class SheetDismissEvent extends CustomEvent<{id: string}> {
   }
 }
 
-/** What to show: a section, or a room view by its area (ADR 0039); a request names one and never both. */
-export type TabSelectDetail = {key: FeatureKey} | {room: string};
+/** What to show: a section, a room view by its area (ADR 0039) or a custom page by its id (spec 40); a request names one and never more. */
+export type TabSelectDetail = {key: FeatureKey} | {room: string} | {page: string};
 
 /**
  * An element asks the shell for a tab: a tile of the More sheet, the Home card's header. The shell's frame hears it from anywhere inside
  * it (ADR 0026), closes the More sheet if it is open and shows the tab.
  */
 export class TabSelectEvent extends CustomEvent<TabSelectDetail> {
-  constructor(target: FeatureKey | {room: string}) {
+  constructor(target: FeatureKey | {room: string} | {page: string}) {
     super('tab-select', {bubbles: true, composed: true, detail: typeof target === 'string' ? {key: target} : target});
   }
 }

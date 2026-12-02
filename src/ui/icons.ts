@@ -26,6 +26,8 @@ export const ICONS = {
   sunup: svg`<path d="M12 3v4.5M9.5 5.5 12 3l2.5 2.5M4.9 11.4l1.6 1.6M19.1 11.4l-1.6 1.6M3 19h18M7 19a5 5 0 0 1 10 0"/>`,
   wind: svg`<path d="M4 17c2-6 14-6 16 0M7 13l-1-3M12 12V8M17 13l1-3"/>`,
   minus: svg`<path d="M6.5 12h11" stroke-width="3"/>`,
+  // the dock's + button in edit mode (a page of the house's own)
+  plus: svg`<path d="M12 5.5v13M5.5 12h13" stroke-width="2.6"/>`,
   check: svg`<path d="m5 12.5 4.5 4.5L19 7.5" stroke-width="2.6"/>`,
   drop: svg`<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>`,
   clock: svg`<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`,
@@ -80,6 +82,45 @@ export type IconName = keyof typeof ICONS;
 /** An icon of `size` pixels, hidden from assistive technology: the button or heading that holds it carries the name. */
 export const ico = (name: IconName, size = 20) =>
   svg`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+
+/**
+ * The icons an admin can give a custom page, in the order of the editor's grid: the first is the one a new page starts with. Rooms and things of the house, then the weather and the hours, and none of the
+ * controls the panel draws for itself (a check mark, a chevron, the grid of More).
+ */
+export const PAGE_ICONS = [
+  'sofa',
+  'desk',
+  'bed',
+  'bath',
+  'dinner',
+  'door',
+  'tv',
+  'spk',
+  'bulb',
+  'therm',
+  'fan',
+  'drop',
+  'wx',
+  'sun',
+  'moon',
+  'bolt',
+  'car',
+  'cam',
+  'shield',
+  'lock',
+  'walk',
+  'cal',
+  'clock',
+  'palette',
+] as const satisfies readonly IconName[];
+
+export type PageIconName = (typeof PAGE_ICONS)[number];
+
+/** The icon a new page starts with, and the one a page is drawn with when its saved name is not in the grid (a newer panel's, or text of another kind). */
+export const DEFAULT_PAGE_ICON: PageIconName = PAGE_ICONS[0];
+
+/** The grid's icon a saved name stands for: itself when the grid offers it, else the default. */
+export const pageIcon = (saved: string): PageIconName => PAGE_ICONS.find(name => name === saved) ?? DEFAULT_PAGE_ICON;
 
 // ---------- weather ----------
 
