@@ -1,4 +1,4 @@
-// What a tap on a Control Center module asks of the settings: the next appearance, the text size a step names, and what an Auto switch writes.
+// What a tap on a Control Center module asks of the settings: the next appearance, the text size a step names and what an Auto switch writes.
 // Pattern: functional core (Bernhardt, Boundaries): the popup reads the settings and the theme in force, these decide; macOS's Control Center rule is
 // the model: a module's round icon toggles it in one tap, its Auto switch hands the choice back to the device (HIG, Toggles).
 // Must not: read a setting, the DOM or a media query, or return a value the settings do not already keep (`light`, `dark`, `auto`, a text size).
