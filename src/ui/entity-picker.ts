@@ -1,6 +1,7 @@
 // <hp-entity-picker>: the kit's entity picker: a text box that filters a list of entities as you type, and a button that empties it.
 // Pattern: controlled component over a humble object (Meszaros, xUnit Test Patterns), after the WAI-ARIA Authoring Practices' "Editable Combobox With List Autocomplete": a `combobox` input with
-// `aria-autocomplete="list"`, a `listbox` of `option`s, the active one named by `aria-activedescendant` (the focus never leaves the box), and Down, Up, Alt+Down, Enter and Escape as the pattern has them;
+// `aria-autocomplete="list"`, a `listbox` of `option`s, the active one named by `aria-activedescendant` (the focus never leaves the box), and Down, Up, Alt+Down, Alt+Up, Enter, Escape (which clears
+// the box when the list is shut), Home and End as the pattern has them;
 // `entity-picker-keys.ts` decides what a key does and which options a word leaves, `picker-options.ts` is how the owner prepares them. `options`, `value` and `label` down, one `change` up
 // (`detail.value` is the entity id, `''` for Clear); the owner holds the value and sets it back, and the box shows the chosen entity's name, or its id when the options do not list it.
 // At most fifty rows are drawn, with a line saying how many more match. The row says the display name, then the room and the id, and a search finds any of the three.
@@ -194,20 +195,18 @@ export class HpEntityPicker extends LitElement {
       this.active = -1;
       return;
     }
-    const effect = keyEffect(e.key, e.altKey, {open: this.open, active: this.active, count: rows.length});
-    if (!effect) {
-      // Escape with the list shut puts back the chosen entity's name over whatever was typed
-      if (e.key === 'Escape' && this.typing) {
-        this.typing = false;
-        this.text = this.nameOf(this.value);
-      }
-      return;
-    }
-    e.preventDefault();
-    // an Escape that closes the list is not the sheet's or the dialog's
+    const empty = this.text === '' && this.value === '';
+    const effect = keyEffect(e.key, e.altKey, {open: this.open, active: this.active, count: rows.length, empty});
+    if (!effect) return;
+    if (!effect.native) e.preventDefault();
+    // an Escape that closes the list or clears the box is not the sheet's or the dialog's
     if (e.key === 'Escape') e.stopPropagation();
     if (effect.accept) {
       this.accept(rows[this.active]);
+      return;
+    }
+    if (effect.clear) {
+      this.onClear();
       return;
     }
     this.open = effect.open;

@@ -613,8 +613,8 @@ export async function mountDashKit(panel) {
 }
 
 // ---- the form kit (spec 42, Install 8): `?kit=form`, mountFormKit ----
-// <hp-config-form> with every field kind empty, filled and with a problem, a read-only form, <hp-entity-picker> closed and open, and <hp-reorder-list>. Each form is held by this page the way House settings will
-// hold a draft: a `field-change` sets the value and hands the section back, so what a spec types or moves is what it then reads. `window.kit.events` records what the elements say, in order.
+// <hp-config-form> with every field kind (a list of values and a list of blocks among them) empty, filled and with a problem, a read-only form, <hp-entity-picker> closed and open, and <hp-reorder-list>. Each form is held by this page the way House settings will
+// hold a draft: a `field-change` sets the value at its path in a draft and hands the section back, rebuilt from it, so what a spec types or moves is what it then reads. `window.kit.events` records what the elements say, in order.
 const FORM_STYLE = `
 #kit .forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-items: start; }
 #kit .formbox { padding: 16px; border-radius: var(--shape-card); background: var(--card); }
@@ -644,42 +644,112 @@ const CHOICES = [
 ];
 const MANY = [...CHOICES, {value: 'a', label: 'Dawn'}, {value: 'b', label: 'Dusk'}];
 
-/** the fields of one form: `state` is empty, filled or problem */
-function formFields(state) {
-  const f = state === 'filled' || state === 'problem';
-  const bad = state === 'problem';
-  const field = (kind, key, label, value, extra = {}) => ({
-    path: ['kit', key],
-    kind,
+/** the draft of one form: `state` is empty, filled or problem; a key it lacks is an option left to its default */
+function formDraft(state) {
+  if (state === 'empty') return {};
+  return {
+    text: 'Garden',
+    number: 90,
+    yesno: true,
+    choice: 'day',
+    many: 'b',
+    time: '06:30',
+    url: 'https://example.com/feed',
+    color: '#3a7bd5',
+    entity: 'light.office_3',
+    entities: ['light.office_3', 'light.kitchen_1', 'light.living_room_2'],
+    people: ['Alex', 'Sam'],
+    pins: [
+      {entity: 'sensor.hall_temperature', name: 'Hall'},
+      {entity: 'light.cafe_bar', name: 'Bar'},
+    ],
+  };
+}
+
+// the descriptors of the kit's form, in the shape #732's `formModel` gives each field (`field` is the descriptor, `path` where the value sits)
+const KIT_FIELDS = [
+  ['text', 'Name', {kind: 'text'}],
+  ['number', 'Idle time', {kind: 'number', unit: 'seconds', min: 0, max: 600, step: 1}],
+  ['yesno', 'Show the clock', {kind: 'yesno'}],
+  ['choice', 'Look', {kind: 'choice'}, CHOICES],
+  ['many', 'Time of day', {kind: 'choice'}, MANY],
+  ['time', 'Wake up', {kind: 'time'}],
+  ['url', 'Web address', {kind: 'url'}],
+  ['color', 'Accent', {kind: 'color'}],
+  ['entity', 'Light', {kind: 'entity', domains: ['light']}],
+  ['entities', 'Lights to dim', {kind: 'entities', domains: ['light']}],
+];
+const PERSON = {kind: 'text'};
+const PIN_KEYS = [
+  ['entity', 'Pinned entity', {kind: 'entity', domains: ['sensor', 'light']}],
+  ['name', 'Pin title', {kind: 'text'}],
+];
+
+/** a section of the kit's form from its draft, as formModel draws one: a subject of single fields, then one of lists (of values, and of blocks) */
+function formSection(title, draft, bad) {
+  const field = (path, label, descriptor, value, extra = {}) => ({
+    field: descriptor,
+    path,
     label,
     help: `Help for ${label.toLowerCase()}.`,
     value,
-    problems: bad ? [`${label} is not right.`] : [],
+    problems: bad ? [{path, text: `${label} is not right.`}] : [],
     ...extra,
   });
-  return [
-    field('text', 'text', 'Name', f ? 'Garden' : ''),
-    field('number', 'number', 'Idle time', f ? 90 : null, {unit: 'seconds', min: 0, max: 600, step: 1}),
-    field('yesno', 'yesno', 'Show the clock', f),
-    field('choice', 'choice', 'Look', f ? 'day' : '', {options: CHOICES}),
-    field('choice', 'many', 'Time of day', f ? 'b' : '', {options: MANY}),
-    field('time', 'time', 'Wake up', f ? '06:30' : ''),
-    field('url', 'url', 'Web address', f ? 'https://example.com/feed' : ''),
-    field('color', 'color', 'Accent', f ? '#3a7bd5' : ''),
-    field('entity', 'entity', 'Light', f ? 'light.office_3' : '', {domains: ['light']}),
-    field(
-      'entities',
-      'entities',
-      'Lights to dim',
-      f ? ['light.office_3', 'light.kitchen_1', 'light.living_room_2'] : [],
-      {
-        domains: ['light'],
-      },
-    ),
+  const single = KIT_FIELDS.map(([key, label, descriptor, options]) =>
+    field(`kit.${key}`, label, descriptor, draft[key], options ? {options} : {}),
+  );
+  const people = draft.people ?? [];
+  const pins = draft.pins ?? [];
+  const pinProblem = index => ({path: `kit.pins[${index}].entity`, text: 'Pinned entity is not right.'});
+  const lists = [
+    field('kit.people', 'People', {kind: 'list', of: PERSON}, draft.people, {
+      problems: [],
+      items: people.map((name, index) => ({
+        index,
+        path: `kit.people[${index}]`,
+        fields: [field(`kit.people[${index}]`, 'Person', PERSON, name, {problems: []})],
+      })),
+    }),
+    // with a problem, the list has one of its own and one at each element's entity, which the element says itself
+    field('kit.pins', 'Pins', {kind: 'list', of: PIN_KEYS.map(([, , descriptor]) => descriptor)}, draft.pins, {
+      problems: bad
+        ? [{path: 'kit.pins', text: 'Pins is not right.'}, ...pins.map((_, index) => pinProblem(index))]
+        : [],
+      items: pins.map((pin, index) => ({
+        index,
+        path: `kit.pins[${index}]`,
+        fields: PIN_KEYS.map(([key, label, descriptor]) =>
+          field(`kit.pins[${index}].${key}`, label, descriptor, pin[key], {
+            problems: bad && key === 'entity' ? [pinProblem(index)] : [],
+          }),
+        ),
+      })),
+    }),
   ];
+  return {
+    id: 'kit',
+    title,
+    groups: [
+      {id: null, title: null, fields: single},
+      {id: 'lists', title: 'Lists', fields: lists},
+    ],
+  };
 }
 
-const keyOf = path => (Array.isArray(path) ? path.join('.') : path);
+/** the draft with `value` at `path` (`kit.pins[1].name`), copying what is on the way, as the core's `setAt` does */
+function putAt(draft, path, value) {
+  const segments = [...path.replace(/^kit\./, '').matchAll(/([^.[\]]+)|\[(\d+)\]/g)].map(m =>
+    m[2] === undefined ? m[1] : Number(m[2]),
+  );
+  const put = (node, [head, ...rest]) => {
+    if (head === undefined) return value;
+    const copy = Array.isArray(node) ? [...node] : {...node};
+    copy[head] = put(node?.[head], rest);
+    return copy;
+  };
+  return put(draft, segments);
+}
 
 function formBox(id, title, state, readonly = false) {
   const box = document.createElement('div');
@@ -691,16 +761,12 @@ function formBox(id, title, state, readonly = false) {
   form.id = id;
   form.readonly = readonly;
   form.entityOptions = ({domains}) => FORM_ENTITIES.filter(o => domains.includes(o.id.split('.')[0]));
-  let section = {id: 'kit', label: title, fields: formFields(state)};
-  form.section = section;
+  let draft = formDraft(state);
+  form.section = formSection(title, draft, state === 'problem');
   form.addEventListener('field-change', e => {
     window.kit.events.push({type: 'field-change', id, path: e.detail.path, value: e.detail.value});
-    const key = keyOf(e.detail.path);
-    section = {
-      ...section,
-      fields: section.fields.map(f => (keyOf(f.path) === key ? {...f, value: e.detail.value} : f)),
-    };
-    form.section = section;
+    draft = putAt(draft, e.detail.path, e.detail.value);
+    form.section = formSection(title, draft, state === 'problem');
   });
   box.append(h, form);
   return box;

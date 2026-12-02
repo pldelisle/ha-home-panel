@@ -5,7 +5,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type {Locator} from '@playwright/test';
 import {test, expect, type House} from './fixtures';
 
-type KitEvent = {type: string; id?: string; path?: string[]; value?: unknown; key?: string; from?: number; to?: number};
+type KitEvent = {type: string; id?: string; path?: string; value?: unknown; key?: string; from?: number; to?: number};
 
 async function openFormKit(house: House): Promise<Locator> {
   const url = new URL(house.page.url());
@@ -51,7 +51,7 @@ test.describe('the entity picker, by keyboard alone', () => {
     await expect(box).toHaveAccessibleDescription('The light to dim.');
   });
 
-  test('Down and Up move through the options and wrap, Alt+Down opens without moving, Escape closes, Enter chooses once', async ({
+  test('Down and Up move through the options and wrap, Alt+Down opens without moving, Alt+Up and Escape close, Enter chooses once', async ({
     house,
   }) => {
     const kit = await openFormKit(house);
@@ -73,7 +73,15 @@ test.describe('the entity picker, by keyboard alone', () => {
     await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
     await house.page.keyboard.press('ArrowUp');
     await expect(options.first()).toHaveAttribute('aria-selected', 'true');
+    // Alt+Up closes without choosing
     await forget(house);
+    await house.page.keyboard.press('Alt+ArrowUp');
+    await expect(box).toHaveAttribute('aria-expanded', 'false');
+    await expect(box).not.toHaveAttribute('aria-activedescendant');
+    expect(await heard(house)).toEqual([]);
+    // Down opens again on the first, the next goes to the second, and Enter chooses it
+    await house.page.keyboard.press('ArrowDown');
+    await expect(options.first()).toHaveAttribute('aria-selected', 'true');
     await house.page.keyboard.press('ArrowDown');
     await house.page.keyboard.press('Enter');
     await expect(box).toHaveAttribute('aria-expanded', 'false');
@@ -122,7 +130,7 @@ test.describe('the entity picker, by keyboard alone', () => {
     await expect(picker.getByText(/more match/)).toHaveCount(0);
   });
 
-  test('Escape closes the list and the next one puts the chosen name back; Tab leaves with the list shut', async ({
+  test('Escape closes the list and, with the list shut, clears the box with one change; Tab leaves with the list shut', async ({
     house,
   }) => {
     const kit = await openFormKit(house);
@@ -132,18 +140,22 @@ test.describe('the entity picker, by keyboard alone', () => {
     await box.focus();
     await house.page.keyboard.type('x');
     await expect(box).toHaveValue('Lamp 3x');
+    await forget(house);
     await house.page.keyboard.press('Escape');
     await expect(box).toHaveAttribute('aria-expanded', 'false');
     await expect(box).toHaveValue('Lamp 3x');
+    expect(await heard(house)).toEqual([]);
     await house.page.keyboard.press('Escape');
-    await expect(box).toHaveValue('Lamp 3');
+    await expect(box).toHaveValue('');
+    await expect(box).toBeFocused();
+    expect(await heard(house)).toEqual([{type: 'pick', id: 'picker-open', value: ''}]);
     await house.page.keyboard.press('ArrowDown');
     await expect(box).toHaveAttribute('aria-expanded', 'true');
     await house.page.keyboard.press('Tab');
     await expect(box).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('Home and End are the text box’s own: they move the insertion point and leave the list as it is', async ({
+  test('Home and End are the text box’s own: they move the insertion point and take the visual focus back to the box', async ({
     house,
   }) => {
     const kit = await openFormKit(house);
@@ -155,6 +167,9 @@ test.describe('the entity picker, by keyboard alone', () => {
     const active = picker.locator('[role="option"][aria-selected="true"]');
     await expect(active).toHaveCount(1);
     await house.page.keyboard.press('Home');
+    await expect(active).toHaveCount(0);
+    await expect(box).not.toHaveAttribute('aria-activedescendant');
+    await expect(box).toHaveAttribute('aria-expanded', 'true');
     await house.page.keyboard.type('x');
     await expect(box).toHaveValue('xlamp');
     await house.page.keyboard.press('End');
@@ -299,8 +314,8 @@ test.describe('the fields', () => {
     await form.getByRole('radio', {name: 'Night'}).click();
     await form.getByRole('combobox', {name: 'Time of day'}).selectOption('a');
     expect(await heard(house)).toEqual([
-      {type: 'field-change', id: 'form-filled', path: ['kit', 'choice'], value: 'night'},
-      {type: 'field-change', id: 'form-filled', path: ['kit', 'many'], value: 'a'},
+      {type: 'field-change', id: 'form-filled', path: 'kit.choice', value: 'night'},
+      {type: 'field-change', id: 'form-filled', path: 'kit.many', value: 'a'},
     ]);
   });
 
@@ -319,9 +334,9 @@ test.describe('the fields', () => {
     await form.getByRole('spinbutton', {name: 'Idle time'}).fill('');
     const said = await heard(house);
     expect(said.every(e => e.type === 'field-change' && e.id === 'form-empty')).toBe(true);
-    const last = (key: string) => said.filter(e => e.path?.[1] === key).at(-1)?.value;
+    const last = (key: string) => said.filter(e => e.path === `kit.${key}`).at(-1)?.value;
     expect(last('text')).toBe('Hall');
-    expect(said.filter(e => e.path?.[1] === 'number').map(e => e.value)).toContain(12.5);
+    expect(said.filter(e => e.path === 'kit.number').map(e => e.value)).toContain(12.5);
     expect(last('number')).toBeNull();
     expect(last('yesno')).toBe(true);
     expect(last('time')).toBe('07:15');
@@ -359,7 +374,7 @@ test.describe('the fields', () => {
     await form.getByRole('button', {name: 'Move Lamp 1 up'}).click();
     await form.getByRole('button', {name: 'Remove Lamp 2'}).click();
     // Add opens a picker with the focus in it, of the lights not in the list yet
-    await form.getByRole('button', {name: 'Add'}).click();
+    await form.getByRole('group', {name: 'Lights to dim'}).getByRole('button', {name: 'Add'}).click();
     const adder = form.locator('hp-entity-picker.adder');
     await expect(adder.getByRole('combobox')).toBeFocused();
     await house.page.keyboard.type('kitchen lamp 1');
@@ -369,26 +384,98 @@ test.describe('the fields', () => {
     await house.page.keyboard.press('ArrowDown');
     await house.page.keyboard.press('Enter');
     expect(await heard(house)).toEqual([
-      {type: 'field-change', id: 'form-filled', path: ['kit', 'entity'], value: 'light.office_9'},
+      {type: 'field-change', id: 'form-filled', path: 'kit.entity', value: 'light.office_9'},
       {
         type: 'field-change',
         id: 'form-filled',
-        path: ['kit', 'entities'],
+        path: 'kit.entities',
         value: ['light.kitchen_1', 'light.office_3', 'light.living_room_2'],
       },
       {
         type: 'field-change',
         id: 'form-filled',
-        path: ['kit', 'entities'],
+        path: 'kit.entities',
         value: ['light.kitchen_1', 'light.office_3'],
       },
       {
         type: 'field-change',
         id: 'form-filled',
-        path: ['kit', 'entities'],
+        path: 'kit.entities',
         value: ['light.kitchen_1', 'light.office_3', 'light.cafe_bar'],
       },
     ]);
+  });
+
+  test('a list of values draws each element’s field in its row; a move, a remove and an add say the whole list at its path', async ({
+    house,
+  }) => {
+    const kit = await openFormKit(house);
+    const form = kit.locator('#form-filled');
+    const people = form.getByRole('group', {name: 'People'});
+    await expect(people.getByRole('listitem')).toHaveCount(2);
+    await forget(house);
+    await people.getByRole('textbox', {name: 'Person'}).first().fill('Alexis');
+    await expect(people.getByRole('textbox', {name: 'Person'}).first()).toHaveValue('Alexis');
+    await people.getByRole('button', {name: 'Move Alexis down'}).press('Enter');
+    await expect(people.getByRole('textbox', {name: 'Person'}).nth(1)).toHaveValue('Alexis');
+    // the focus follows the row to its new place, on its twin at the end
+    await expect(people.getByRole('button', {name: 'Move Alexis up'})).toBeFocused();
+    await people.getByRole('button', {name: 'Remove Sam'}).click();
+    await people.getByRole('button', {name: 'Add'}).click();
+    await expect(people.getByRole('textbox', {name: 'Person'})).toHaveCount(2);
+    expect(await heard(house)).toEqual([
+      {type: 'field-change', id: 'form-filled', path: 'kit.people[0]', value: 'Alexis'},
+      {type: 'field-change', id: 'form-filled', path: 'kit.people', value: ['Sam', 'Alexis']},
+      {type: 'field-change', id: 'form-filled', path: 'kit.people', value: ['Alexis']},
+      {type: 'field-change', id: 'form-filled', path: 'kit.people', value: ['Alexis', '']},
+    ]);
+  });
+
+  test('a list of blocks draws each element’s fields in its row, each saying its own path; Add says an empty block', async ({
+    house,
+  }) => {
+    const kit = await openFormKit(house);
+    const form = kit.locator('#form-filled');
+    const pins = form.getByRole('group', {name: 'Pins'});
+    await expect(pins.getByRole('listitem')).toHaveCount(2);
+    await expect(pins.getByRole('textbox', {name: 'Pin title'})).toHaveCount(2);
+    await expect(pins.getByRole('combobox', {name: 'Pinned entity'}).first()).toHaveValue('Hall temperature');
+    await forget(house);
+    await pins.getByRole('textbox', {name: 'Pin title'}).nth(1).fill('Café');
+    await pins.getByRole('button', {name: 'Move Café up'}).click();
+    await expect(pins.getByRole('textbox', {name: 'Pin title'}).first()).toHaveValue('Café');
+    await pins.getByRole('button', {name: 'Add'}).click();
+    await expect(pins.getByRole('listitem')).toHaveCount(3);
+    await pins.getByRole('textbox', {name: 'Pin title'}).nth(2).fill('Hall again');
+    expect(await heard(house)).toEqual([
+      {type: 'field-change', id: 'form-filled', path: 'kit.pins[1].name', value: 'Café'},
+      {
+        type: 'field-change',
+        id: 'form-filled',
+        path: 'kit.pins',
+        value: [
+          {entity: 'light.cafe_bar', name: 'Café'},
+          {entity: 'sensor.hall_temperature', name: 'Hall'},
+        ],
+      },
+      {
+        type: 'field-change',
+        id: 'form-filled',
+        path: 'kit.pins',
+        value: [{entity: 'light.cafe_bar', name: 'Café'}, {entity: 'sensor.hall_temperature', name: 'Hall'}, {}],
+      },
+      {type: 'field-change', id: 'form-filled', path: 'kit.pins[2].name', value: 'Hall again'},
+    ]);
+  });
+
+  test('a list says its own problems once, and leaves its elements’ to their fields', async ({house}) => {
+    const kit = await openFormKit(house);
+    const pins = kit.locator('#form-problem').getByRole('group', {name: 'Pins'});
+    await expect(pins).toHaveAccessibleDescription('Help for pins. Pins is not right.');
+    await expect(pins.getByRole('combobox', {name: 'Pinned entity'}).first()).toHaveAttribute('aria-invalid', 'true');
+    await expect(pins.getByRole('combobox', {name: 'Pinned entity'}).first()).toHaveAccessibleDescription(
+      /Pinned entity is not right\./,
+    );
   });
 
   test('a read-only form draws every field disabled', async ({house}) => {

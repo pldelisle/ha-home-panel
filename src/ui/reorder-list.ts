@@ -1,6 +1,7 @@
 // <hp-reorder-list>: the kit's list an admin reorders: a row for each item with a drag handle, Move up, Move down and Remove, and an Add button at the end.
 // Pattern: controlled component over a humble object (Meszaros, xUnit Test Patterns), with the kit's `DragReorderController` for the drag (ADR 0019): `items` down; `move`, `remove` and `add` up. The handle takes the
 // pointer and nothing else does, so the buttons keep their taps; the buttons are the way for a keyboard and a screen reader, who get the same `move`. After a button moves a row the focus stays on that button.
+// A row can show its owner's content instead of its words (`own`, a slot named by the row's key), as a form's list of blocks does with each element's fields.
 // Must not: hold the items (its owner does, and sets `items` back after each event), know what a row stands for, or draw the field that Add opens.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
@@ -12,10 +13,11 @@ import reorderOwn from './reorder-list.element.css?inline';
 import {common} from './styles/index.ts';
 import {forShadow} from './styles/host.ts';
 
-/** One row: the key the owner knows it by and the words it shows. */
+/** One row: the key the owner knows it by and the words it shows; an `own` row shows instead what its owner puts in the slot named by its key (a form's fields), and its words still name its buttons. */
 export interface ReorderItem {
   key: string;
   label: string;
+  own?: boolean;
 }
 
 /** A row was moved, by a button or a drag, to the place `to` (an index among the items as they will be). */
@@ -52,7 +54,7 @@ export class HpReorderList extends LitElement {
 
   private readonly storeController = new StoreController(this, {ids: () => []});
   private dragKey: string | null = null;
-  private pressed: {key: string; control: Control} | null = null;
+  private pressed: {to: number; control: Control} | null = null;
   private readonly drag = new DragReorderController(this, {
     enabled: () => !this.disabled,
     keys: () => this.items.map(i => i.key),
@@ -73,12 +75,13 @@ export class HpReorderList extends LitElement {
     new AppearanceConsumer(this);
   }
 
-  // after a button moved a row, the focus goes back to that button (to its twin at an end of the list, where it is now disabled)
+  // after a button moved a row, the focus goes back to that button in the row's new place (to its twin at an end of the list, where it is now disabled); the place, not the key, finds it,
+  // since an owner that keys its rows by their index gives the moved row a new key
   protected override updated(): void {
     const pressed = this.pressed;
     if (!pressed) return;
     this.pressed = null;
-    const row = [...this.renderRoot.querySelectorAll<HTMLElement>('li')].find(li => li.dataset.key === pressed.key);
+    const row = this.renderRoot.querySelectorAll<HTMLElement>('li')[pressed.to];
     const wanted = row?.querySelector<HTMLButtonElement>(`[data-control="${pressed.control}"]`);
     const twin = row?.querySelector<HTMLButtonElement>(`[data-control="${pressed.control === 'up' ? 'down' : 'up'}"]`);
     (wanted && !wanted.disabled ? wanted : twin)?.focus();
@@ -102,11 +105,15 @@ export class HpReorderList extends LitElement {
           item => {
             const index = this.items.findIndex(i => i.key === item.key);
             const name = item.label;
-            return html`<li data-key=${item.key} ?data-lifted=${this.drag.lifted === item.key}>
+            return html`<li
+              data-key=${item.key}
+              ?data-lifted=${this.drag.lifted === item.key}
+              ?data-own=${item.own === true}
+            >
               <span class="handle" aria-hidden="${this.disabled}" title=${t('form.list.drag', {name})}
                 >${ico('grip', 20)}</span
               >
-              <span class="name">${name}</span>
+              ${item.own ? html`<div class="name own"><slot name=${item.key}></slot></div>` : html`<span class="name">${name}</span>`}
               <button
                 type="button"
                 class="up"
@@ -164,7 +171,7 @@ export class HpReorderList extends LitElement {
     const keys = this.items.map(i => i.key);
     const next = moveBy(keys, key, step);
     if (!next) return;
-    this.pressed = {key, control};
+    this.pressed = {to: next.indexOf(key), control};
     this.emitMove(key, next.indexOf(key));
   }
 

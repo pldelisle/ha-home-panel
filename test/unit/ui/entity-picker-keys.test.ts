@@ -84,12 +84,26 @@ describe('keyEffect', () => {
     expect(keyEffect('Enter', false, {...shut, active: 2})).toBeNull();
   });
 
-  test('Escape closes an open list and is not the picker’s when it is shut', () => {
-    expect(keyEffect('Escape', false, open(2))).toEqual({open: false, active: -1, accept: false});
-    expect(keyEffect('Escape', false, shut)).toBeNull();
+  test('Alt+Up closes an open list without accepting, and is not the picker’s when it is shut', () => {
+    expect(keyEffect('ArrowUp', true, open(2))).toEqual({open: false, active: -1, accept: false});
+    expect(keyEffect('ArrowUp', true, shut)).toBeNull();
   });
 
-  test('Home, End and the letters are the text box’s own', () => {
-    for (const key of ['Home', 'End', 'a', 'Backspace', 'ArrowLeft']) expect(keyEffect(key, false, open(1))).toBeNull();
+  test('Escape closes an open list; with the list shut it clears the box, and an empty box leaves it to the sheet', () => {
+    expect(keyEffect('Escape', false, open(2))).toEqual({open: false, active: -1, accept: false});
+    expect(keyEffect('Escape', false, shut)).toEqual({open: false, active: -1, accept: false, clear: true});
+    expect(keyEffect('Escape', false, {...shut, empty: true})).toBeNull();
+  });
+
+  test('Home, End, Left and Right are the text box’s own, and take the visual focus back from an active option', () => {
+    for (const key of ['Home', 'End', 'ArrowLeft', 'ArrowRight']) {
+      expect(keyEffect(key, false, open(1))).toEqual({open: true, active: -1, accept: false, native: true});
+      expect(keyEffect(key, false, open(-1))).toBeNull();
+      expect(keyEffect(key, false, shut)).toBeNull();
+    }
+  });
+
+  test('the letters are the text box’s own', () => {
+    for (const key of ['a', 'Backspace', 'Delete']) expect(keyEffect(key, false, open(1))).toBeNull();
   });
 });
