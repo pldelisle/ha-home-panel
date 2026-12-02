@@ -1,4 +1,4 @@
-// The sensor history sheet's rules (segments, stripBars, axisLabels, periodStats, axisTicks, durationText, eventRows, statTiles, sheetTexts), as pure
+// The history sheet's rules (segments, isOn, stripBars, axisLabels, periodStats, axisTicks, durationText, eventRows, statTiles, sheetTexts), as pure
 // functions over literal points.
 import {describe, expect, test} from 'vitest';
 import {
@@ -7,6 +7,7 @@ import {
   axisTicks,
   durationText,
   eventRows,
+  isOn,
   periodStats,
   segments,
   sheetTexts,
@@ -49,6 +50,51 @@ describe('segments', () => {
   test('no point, or no on, is no segment', () => {
     expect(segments([], T0, NOW)).toEqual([]);
     expect(segments([point('off', T0), point('unknown', T0 + HOUR)], T0, NOW)).toEqual([]);
+  });
+});
+
+describe('isOn', () => {
+  test.each([
+    ['door', 'on', true],
+    ['door', 'off', false],
+    ['motion', 'on', true],
+    ['leak', 'on', true],
+    ['leak', 'unavailable', false],
+    ['lock', 'unlocked', true],
+    ['lock', 'unlocking', true],
+    ['lock', 'open', true],
+    ['lock', 'opening', true],
+    ['lock', 'jammed', true],
+    ['lock', 'locked', false],
+    ['lock', 'locking', false],
+    ['lock', 'unavailable', false],
+    ['garage', 'open', true],
+    ['garage', 'opening', true],
+    ['garage', 'closing', true],
+    ['garage', 'closed', false],
+    ['garage', 'unavailable', false],
+    ['alarm', 'armed_away', true],
+    ['alarm', 'armed_night', true],
+    ['alarm', 'arming', true],
+    ['alarm', 'pending', true],
+    ['alarm', 'triggered', true],
+    ['alarm', 'disarmed', false],
+    ['alarm', 'disarming', false],
+    ['alarm', 'unknown', false],
+  ] as const)('%s is %s: %s', (kind, state, on) => {
+    expect(isOn(kind, state)).toBe(on);
+  });
+
+  test('segments takes the kind’s rule: a lock’s unlocked periods, a garage door’s open ones', () => {
+    const lock = [
+      point('locked', T0),
+      point('unlocked', T0 + HOUR),
+      point('jammed', T0 + 2 * HOUR),
+      point('locked', T0 + 3 * HOUR),
+    ];
+    expect(segments(lock, T0, NOW, state => isOn('lock', state))).toEqual([seg(T0 + HOUR, T0 + 3 * HOUR)]);
+    const garage = [point('closed', T0), point('open', NOW - 5 * MIN)];
+    expect(segments(garage, T0, NOW, state => isOn('garage', state))).toEqual([seg(NOW - 5 * MIN, NOW, true)]);
   });
 });
 
@@ -142,6 +188,16 @@ describe('eventRows', () => {
     expect(rows.map(r => r.text)).toEqual(['Motion now', 'Motion for 40 s']);
   });
 
+  test.each([
+    ['leak', 'Leak now', 'Leak for 3 min'],
+    ['lock', 'Still unlocked', 'Unlocked for 3 min'],
+    ['garage', 'Still open', 'Open for 3 min'],
+    ['alarm', 'Still armed', 'Armed for 3 min'],
+  ] as const)('a %s words its rows its own way', (kind, live, lasted) => {
+    const rows = eventRows([seg(T0 + HOUR, T0 + HOUR + 3 * MIN), seg(NOW - MIN, NOW, true)], kind, 'day', fmt, t);
+    expect(rows.map(r => r.text)).toEqual([live, lasted]);
+  });
+
   test('the day gives the time, the week the date and the time', () => {
     const one = [seg(NOW - HOUR, NOW - 30 * MIN)];
     const day = eventRows(one, 'door', 'day', fmt, t)[0].when;
@@ -184,6 +240,16 @@ describe('statTiles', () => {
     ]);
   });
 
+  test.each([
+    ['leak', ['Leaks', 'Total leaking']],
+    ['lock', ['Times unlocked', 'Total unlocked']],
+    ['garage', ['Times opened', 'Total open']],
+    ['alarm', ['Times armed', 'Total armed']],
+  ] as const)('a %s words its first two tiles its own way', (kind, labels) => {
+    const tiles = statTiles(periodStats([seg(NOW - HOUR, NOW - 30 * MIN)], NOW), kind, NOW, fmt, t);
+    expect(tiles.slice(0, 2).map(tile => tile.label)).toEqual(labels);
+  });
+
   test('without a period the figures say "No reading"', () => {
     expect(statTiles(periodStats([], NOW), 'door', NOW, fmt, t).map(tile => tile.value)).toEqual([
       '0',
@@ -212,6 +278,16 @@ describe('sheetTexts', () => {
       heading: 'Front door, dernières 24 heures',
       empty: 'Pas ouverte sur la période',
     });
+  });
+
+  test.each([
+    ['leak', 'Leak sensor', 'Leak periods', 'No leak in this period', 'Détecteur de fuite'],
+    ['lock', 'Lock', 'Unlocked periods', 'Not unlocked in this period', 'Serrure'],
+    ['garage', 'Garage door', 'Open periods', 'Not opened in this period', 'Porte de garage'],
+    ['alarm', 'Alarm', 'Armed periods', 'Not armed in this period', 'Alarme'],
+  ] as const)('a %s, in English and in French', (kind, name, strip, empty, french) => {
+    expect(sheetTexts(kind, 'X', 'last 24 hours', words().t)).toMatchObject({kind: name, strip, empty});
+    expect(sheetTexts(kind, 'X', 'dernières 24 heures', words('fr').t).kind).toBe(french);
   });
 
   test('a motion sensor', () => {

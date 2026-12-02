@@ -528,6 +528,12 @@ export const en = {
   'weather.detail.pressureNote': 'In kPa. A steady fall often means weather is on the way.',
   'weather.detail.season': 'Season so far',
   'weather.detail.historyFailed': 'History is not available right now.',
+  // the page's bar, its cards and the sheets they open (spec 44, Dashboards 10)
+  'weather.chip.noAlerts': 'No alerts',
+  'weather.chip.alerts': '{n, plural, one {# alert} other {# alerts}}',
+  'weather.hero.hint': 'Opens the last 7 days and the forecast',
+  'weather.sun.hint': 'Opens the sun’s day',
+  'weather.radar.hint': 'Opens the radar larger',
   // where the part of a chart before Home Assistant's own history comes from (src/providers/climate-archive.ts)
   'archive.source': 'Before {date}: ECCC, {station}',
   'weather.series.temperature': 'Temperature',
@@ -632,6 +638,35 @@ export const en = {
   'security.duration.seconds': '{n} s',
   'security.duration.minutes': '{n} min',
   'security.duration.hours': '{n} h {m} min',
+  // the dashboard (src/features/security/dashboard.ts): the bar's chip, the Last motion card, the tiles' quick actions and what a tap does
+  'security.chip.allClosed': 'All closed',
+  'security.lastMotionCard': 'Last motion',
+  'security.history.hint': 'Opens the history',
+  'security.quick.lock': 'Lock {name}',
+  'security.quick.unlock': 'Unlock {name}',
+  'security.quick.open': 'Open {name}',
+  'security.quick.close': 'Close {name}',
+  'security.quick.stop': 'Stop {name}',
+  // the history of a leak sensor, a lock, a garage door and an alarm (history.ts): the same sheet as a door's, in each one's own words
+  'security.garage': 'Garage door',
+  'security.wetNow': 'Leak now',
+  'security.wetFor': 'Leak for {d}',
+  'security.timesWet': 'Leaks',
+  'security.totalWet': 'Total leaking',
+  'security.wetPeriods': 'Leak periods',
+  'security.notWetInPeriod': 'No leak in this period',
+  'security.stillUnlocked': 'Still unlocked',
+  'security.unlockedFor': 'Unlocked for {d}',
+  'security.timesUnlocked': 'Times unlocked',
+  'security.totalUnlocked': 'Total unlocked',
+  'security.unlockedPeriods': 'Unlocked periods',
+  'security.notUnlockedInPeriod': 'Not unlocked in this period',
+  'security.stillArmed': 'Still armed',
+  'security.armedFor': 'Armed for {d}',
+  'security.timesArmed': 'Times armed',
+  'security.totalArmed': 'Total armed',
+  'security.armedPeriods': 'Armed periods',
+  'security.notArmedInPeriod': 'Not armed in this period',
   // Air (src/features/air): the card, the detail, the charts and the purifier commands
   // the card and the sub-line
   'air.quality': 'Air quality',
@@ -725,6 +760,9 @@ export const en = {
   'air.aqhiSeries': 'AQHI (Environment Canada)',
   'air.axis.aqi': 'US AQI',
   'air.axis.aqhi': 'AQHI',
+  // the dashboard's bar and library (spec 44, Dashboards 9): the chip for the air outside, and a reading's name with its room's
+  'air.chip.outside': 'Outside {level}',
+  'air.metricItem': '{room} {metric}',
   // Energy (src/features/energy): the card, the flow, the water heater and Hilo cards, and the phone's tiles
   // the card, its top line and the sub-line
   'energy.card.title': 'Home energy',
@@ -1229,6 +1267,22 @@ export const en = {
   'car.departureSwitchedOn': 'Departure times on',
   'car.departureSwitchedOff': 'Departure times off',
   'car.scheduleSaved': 'Departure schedule saved: {when}',
+  // the page's bar, tiles and sheets (spec 44, Dashboards 7)
+  'car.chip.checked': 'checked {time}',
+  'car.item.charger': 'Charger',
+  'car.item.lock': 'Lock',
+  'car.item.charging': 'Charging',
+  'car.item.tires': 'Tires',
+  // the map of where the car is parked: its card's name, what a screen reader hears for the map, and the line when it does not load
+  'car.item.map': 'Location',
+  'car.map.label': 'Where the car is parked, on a map',
+  'car.map.unavailable': 'Map unavailable',
+  'car.hint.history': 'Opens the history',
+  'car.hint.details': 'Opens the details',
+  'car.trend.power': 'Charging power',
+  'car.trend.failed': "The history isn't available right now.",
+  'car.departure.turnOn': 'Turn departure times on',
+  'car.departure.turnOff': 'Turn departure times off',
   // the header's Status checks (src/features/live/checks.ts): each check's title and line, and the phrase it says when all is well
   'live.alarmTriggered': 'Alarm triggered: {name}',
   'live.alarmTriggeredLine': 'Check the house, then disarm it from Security.',

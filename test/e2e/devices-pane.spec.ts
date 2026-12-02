@@ -150,7 +150,7 @@ test.describe('the page', () => {
     // Security's garage door asks for the cover's sheet, which the Devices subject draws behind the tab shown
     await house
       .root()
-      .locator('#pane-cams hp-cover-tiles hp-device-tile[data-entity="cover.garage_door"] button.details')
+      .locator('#pane-cams #hdash-cams > [data-key="garage:cover.garage_door"] hp-device-tile button.tap')
       .click();
     await expect(house.root().locator('hp-cover-sheet hp-sheet .sheet')).toBeVisible();
     await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);

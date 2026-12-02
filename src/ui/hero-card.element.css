@@ -179,6 +179,16 @@
 .toned .obj .on {
   opacity: 1;
 }
+/* ---- the owner's own picture and line (the `art` slot and the default slot): the picture fills the card behind the text and is placed by its owner, the line sits under the sub-line ---- */
+.art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.extra {
+  display: contents;
+}
 /* ---- a photograph: the backdrop, under a scrim; the text keeps to the left of it ---- */
 .photo {
   position: absolute;
@@ -240,8 +250,14 @@
     display: none;
   }
 }
+@container (height < 190px) {
+  .extra ::slotted(*) {
+    display: none;
+  }
+}
 @container (width < 180px) {
-  .obj {
+  .obj,
+  .art {
     display: none;
   }
   .main,

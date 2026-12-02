@@ -1,6 +1,6 @@
 # Security
 
-What the Security tab computes and draws ([spec 17](../../../docs/specs/17-security.md)): the cameras, the door and motion sensors, two sheets and the Home card. This folder holds the pure half and, since #224, #225 and #226, the pane, its two cards, the two sheets and the Home card (`<hp-security-pane>`, `<hp-camera-card>`, `<hp-sensor-card>`, `<hp-camera-sheet>`, `<hp-sensor-history>`, `<hp-security-card>`, each with its `.element.css`, and `mountCameraStream`): the rules that find the cameras and the sensors (in `src/providers/`, because the live pill, the stack and the Home pane read them too, [ADR 0025](../../../docs/adr/0025-shared-reads-live-in-providers.md)), `readSecurity` that composes them, `securityIds` that lists what the pane reads, and the model, the history sheet's rules and the glow rule that word and compute everything the elements place, pinned in Vitest (#222, #223). A tap on a camera or a sensor is a `SheetRequestEvent` the sheet host answers; the pane draws the sheet that is open, and the legacy stack opens the same sheets through the host until #266. The Home card is placed by the shell's Home pane ([ADR 0024](../../../docs/adr/0024-home-card-bridge.md), [ADR 0026](../../../docs/adr/0026-bridged-card-draws-its-own-box.md)); the move ended with #227.
+What the Security tab computes and draws ([spec 17](../../../docs/specs/17-security.md); since Dashboards 11, [#796](https://github.com/pldelisle/ha-home-panel/issues/796), a dashboard, see "The page" below): the cameras, the door and motion sensors, the sheets and the Home card. This folder holds the pure half and, since #224, #225 and #226, the pane, its two cards, the two sheets and the Home card (`<hp-security-pane>`, `<hp-camera-card>`, `<hp-sensor-card>`, `<hp-camera-sheet>`, `<hp-sensor-history>`, `<hp-security-card>`, each with its `.element.css`, and `mountCameraStream`): the rules that find the cameras and the sensors (in `src/providers/`, because the live pill, the stack and the Home pane read them too, [ADR 0025](../../../docs/adr/0025-shared-reads-live-in-providers.md)), `readSecurity` that composes them, `securityIds` that lists what the pane reads, and the model, the history sheet's rules and the glow rule that word and compute everything the elements place, pinned in Vitest (#222, #223). A tap on a camera or a sensor is a `SheetRequestEvent` the sheet host answers; the pane draws the sheet that is open, and the legacy stack opens the same sheets through the host until #266. The Home card is placed by the shell's Home pane ([ADR 0024](../../../docs/adr/0024-home-card-bridge.md), [ADR 0026](../../../docs/adr/0026-bridged-card-draws-its-own-box.md)); the move ended with #227.
 
 ## The folder
 
@@ -18,17 +18,24 @@ src/features/security/
   model.ts                 securityModel(inputs, deps): SecurityViewModel (the camera tiles, the sensor rows, the summary lines, the Home card's)
   history.ts               segments, stripBars, axisLabels, periodStats, axisTicks, durationText, eventRows, statTiles, sheetTexts: the history sheet's rules
   activity.ts              activeOf(sensors), newlyActive(prev, next): string[] (the glow rule), pure
-  sheets.ts                CAMERA_SHEET, HISTORY_SHEET, entityIdOf(detail)
-  security-pane.ts         <hp-security-pane>
+  sheets.ts                CAMERA_SHEET, HISTORY_SHEET, GARAGE_SHEET, entityIdOf(detail)
+  dashboard.ts             securityBar(house, {t}), securityLayout(house), the keys' prefixes: the page's pure half (spec 44)
+  kinds.ts                 the item kinds: alarm, lock, garage, leak, door, motion, Last motion, no cameras
+  security-item.ts         <hp-security-item>: one element that draws every kind as a device tile or card, with the lock's and garage door's quick buttons
+  security-pane.ts         <hp-security-pane>: the page's sheets only (history, lock, alarm, garage, camera), drawn over any tab
   security-card.ts         <hp-security-card>: the Home card, placed by the shell's Home pane
   camera-card.ts           <hp-camera-card>
-  sensor-card.ts           <hp-sensor-card>: the doors and motion as device tiles (spec 30 A12)
+  sensor-card.ts           <hp-sensor-card>: the doors and motion as device tiles, now the room view's (spec 30 A12)
   sensor-tile.ts           sensorTile(row): TileModel, the row as the kit's device tile model (the open and closed washes, the word, the kind line), pure
   camera-sheet.ts          <hp-camera-sheet>
   camera-stream.ts         mountCameraStream(box, {hass, stateObj, alt, offline}): {destroy()}
-  sensor-history.ts        <hp-sensor-history>
+  sensor-history.ts        <hp-sensor-history>: the history of a door, motion, leak, lock, garage or alarm; a sheet of its own or, `bare`, the cards that lead another sheet
   *.element.css            each element's own rules, beside it
 ```
+
+## The page (Dashboards 11)
+
+The descriptor declares `dashboard: {header, defaultLayout, ids, sheets}`, and the shell draws the bar and the grid ([docs/design.md](../../../docs/design.md), "Security, as built"). `dashboard.ts` is the pure half: the bar's chips ("All closed" or the open doors, the alarm's state, a wet sensor, motion now) and the default order (the alarm, the locks, the garage door, the leak sensors, the doors, the motion sensors, a camera card each, or the card that adds them, then Last motion), each item present only while the house has its device. `<hp-security-item>` draws every kind; a tap on a tile asks the sheet host for a sheet by id, and `<hp-security-pane>` draws it: the lock's, the alarm's and the garage door's own sheets (`src/devices/`) with `<hp-sensor-history bare slot="history">` leading them, the door, motion and leak history, and the camera's live view. The quick action of a lock or a garage door is a button of the tile and asks before it unlocks or opens. Nothing here reads camera motion for the bar, the order or the Last motion card.
 
 ## The providers
 

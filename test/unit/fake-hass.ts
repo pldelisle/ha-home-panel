@@ -83,11 +83,17 @@ function build(
 }
 
 export function fakeHass(
-  init: Partial<PanelHass> & {aiTask?: AiTaskOptions; userData?: Record<string, unknown>} = {},
+  init: Partial<PanelHass> & {
+    aiTask?: AiTaskOptions;
+    userData?: Record<string, unknown>;
+    systemData?: Record<string, unknown>;
+  } = {},
 ): FakeHass {
-  const {aiTask = {replies: {}}, userData = {}, ...rest} = init;
+  const {aiTask = {replies: {}}, userData = {}, systemData, ...rest} = init;
   const calls: FakeHass['calls'] = {service: [], ws: []};
   const replies = defaultReplies();
+  // the frontend's system data to start from, by key (`home_panel`, `home_panel_config`); a key that is not there reads as nothing saved
+  if (systemData) replies.set('frontend/get_system_data', msg => ({value: systemData[String(msg.key)] ?? null}));
   // the person's user data, as Home Assistant's frontend storage answers it: `{value}` for a key, null for none; a write stores the value
   replies.set('frontend/get_user_data', msg => ({value: userData[msg.key as string] ?? null}));
   replies.set('frontend/set_user_data', msg => ((userData[msg.key as string] = msg.value), null));
