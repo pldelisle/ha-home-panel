@@ -1,5 +1,5 @@
 // reviewSources: which statistics this house's Review reads, decided once: the energy dashboard's when it has a grid import, else the panel's own meter and
-// power roles split the way the Energy tab splits them, else none (the tab is not offered). Spec 45, Review 4.
+// power roles read and split the way the Energy tab reads and splits them, else none (the tab is not offered). Spec 45, Review 4.
 // Pattern: a pure resolver over plain data (Bernhardt, functional core), with the one-source rule of docs/design.md ("One figure, one source"): the panel's
 // split is the shared provider's `flowUses` (ADR 0025), so the Review and the Energy tab cannot disagree on what a use is.
 // Must not: call Home Assistant, read the clock, word anything a person reads (an issue is a key), or import another feature or the shell (ADR 0017).
@@ -90,10 +90,11 @@ function fromPanel(
   meter: string | null,
   grid: string | null,
 ): ReviewSources {
-  const imports: ReviewSources['imports'] = meter
-    ? [{stat: meter, cost: null, kind: 'sum'}]
-    : grid
-      ? [{stat: grid, cost: null, kind: 'mean-power'}]
+  // the grid's power first: the Energy tab's month is its hourly means, and one figure has one source (docs/design.md); the meter when there is no power
+  const imports: ReviewSources['imports'] = grid
+    ? [{stat: grid, cost: null, kind: 'mean-power'}]
+    : meter
+      ? [{stat: meter, cost: null, kind: 'sum'}]
       : [];
   const uses = flowUses(config).flatMap(({key, power, energy}): ReviewUse[] => {
     if (energy) return [{key, name: null, stats: [energy], kind: 'sum', parent: null}];

@@ -96,10 +96,10 @@ describe('the energy dashboard', () => {
 });
 
 describe("the panel's own meter and power roles", () => {
-  test('a dashboard without a grid import, or none at all, gives way to the meter and the Energy tab’s uses', () => {
+  test("a dashboard without a grid import, or none at all, gives way to the grid's power and the Energy tab’s uses, as the Energy tab reads them", () => {
     const expected = {
       origin: 'panel-config',
-      imports: [{stat: 'sensor.meter', cost: null, kind: 'sum'}],
+      imports: [{stat: 'sensor.grid', cost: null, kind: 'mean-power'}],
       exports: [],
       solar: [],
       batteries: [],
@@ -134,9 +134,9 @@ describe("the panel's own meter and power roles", () => {
     expect(reviewSources(null, config, {}).gridPower).toEqual([]);
   });
 
-  test("without a meter, the grid's power is the import, read as hourly means", () => {
-    const config = resolveConfig({entities: {energy_total: null, grid_power: 'sensor.grid'}});
-    expect(reviewSources(null, config, {}).imports).toEqual([{stat: 'sensor.grid', cost: null, kind: 'mean-power'}]);
+  test("without the grid's power, the meter is the import, read as its sum", () => {
+    const config = resolveConfig({entities: {energy_total: 'sensor.meter'}});
+    expect(reviewSources(null, config, {}).imports).toEqual([{stat: 'sensor.meter', cost: null, kind: 'sum'}]);
   });
 });
 
