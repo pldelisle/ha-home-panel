@@ -457,8 +457,8 @@ for (const lang of ['en', 'fr'] as const) {
 }
 
 // Arranging a page (spec 40, ticket C17): edit mode draws what no other state has (a wobbling item that is one stop of the keyboard with its name, an overlay of buttons over each, the edit bar and the library), in
-// both designs and both languages. Each page is entered as a person who cannot hold a finger enters it, from the Settings popup, and axe reads it with the controls up. A custom page awaits #702 (its
-// state skips itself below until the panel has custom pages).
+// both designs and both languages. Each page is entered as a person who cannot hold a finger enters it, from the Settings popup, and axe reads it with the controls up. A custom page
+// (#702) has its own state below.
 /** edit mode on the page that shows, entered from the Settings popup, waiting for the edit bar */
 const arrangeThisPage = async (house: House) => {
   await house.root().locator('#gear').click();
@@ -511,11 +511,18 @@ for (const design of ['apple', 'material'] as const) {
       await house.root().locator('.editadd').click();
       await scanDialog(house, 'shell.library', 'hp-library-sheet .sheet', `${design}, dark`);
     });
+
+    // the room view's Back button and heading are drawn over a room's own surface, which is where Material's colours first failed on a phone
+    test('a room view in edit mode has no serious or critical finding', async ({house}) => {
+      await openRoom(house, 'office');
+      await arrangeThisPage(house);
+      await scan(house, `a room view in edit mode (${design}, dark)`);
+    });
   });
 }
 
-// A custom page (spec 40, ticket C14, #702) is a page of the dock the house made: edit mode draws it as any page, with the dock's + button beside it. It is written against that pull request's behaviour (a page saved in the
-// system data is a button of the dock, `.rtab[data-tab="page:<id>"]`; on a phone it is in the More sheet) and skips itself while the panel has no custom pages, so that it starts to run when #702 is merged.
+// A custom page (spec 40, ticket C14, #702) is a page of the dock the house made: edit mode draws it as any page, with the dock's + button beside it. A page saved in the system data is a button of the dock,
+// `.rtab[data-tab="page:<id>"]`; on a phone it is in the More sheet.
 for (const design of ['apple', 'material'] as const) {
   test.describe(`arranging a custom page, ${design}`, () => {
     test.use({
@@ -536,10 +543,6 @@ for (const design of ['apple', 'material'] as const) {
       const dockButton = house.root().locator('.rtab[data-tab="page:wall1"]');
       const inMore = house.root().locator('#morelist hp-stat-tile[key="page:wall1"] button');
       if (isPhone(house)) await house.root().locator('#moretab').click();
-      test.skip(
-        (await dockButton.count()) + (await inMore.count()) === 0,
-        'the panel has no custom pages yet (#702): this runs once it has',
-      );
       await (isPhone(house) ? inMore : dockButton).click();
       await expect(house.root().locator('#pane-page')).toBeVisible();
       await arrangeThisPage(house);

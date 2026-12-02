@@ -142,24 +142,32 @@ test('entering, Done and Escape put the focus on the page without scrolling it: 
   house,
 }) => {
   await expect(pane(house)).toBeVisible();
+  // the page is scrolled before each, so that a focus that scrolls to the top (or anywhere) is a change; a click that is dispatched does not scroll its target into view as a real one does
+  const at = 120;
+  const scrollTo = async () => {
+    await house.page.evaluate(y => window.scrollTo(0, y), at);
+    expect(await house.page.evaluate(() => window.scrollY), 'the page can be scrolled').toBe(at);
+  };
   const scrolled = () => house.page.evaluate(() => window.scrollY);
-  expect(await scrolled()).toBe(0);
-  await house.root().locator('#gear').click();
-  await house.root().locator('[data-edit]').click();
-  await expect(pane(house)).toHaveAttribute('editing');
-  await expect(house.root().locator('#pane-home')).toBeFocused();
-  expect(await scrolled(), 'entering').toBe(0);
+  const enter = async () => {
+    await house.root().locator('#gear').dispatchEvent('click');
+    await house.root().locator('[data-edit]').dispatchEvent('click');
+    await expect(pane(house)).toHaveAttribute('editing');
+    await expect(house.root().locator('#pane-home')).toBeFocused();
+  };
+  await scrollTo();
+  await enter();
+  expect(await scrolled(), 'entering').toBe(at);
   await house.root().getByRole('button', {name: 'Done'}).click();
   await expect(pane(house)).not.toHaveAttribute('editing');
   await expect(house.root().locator('#pane-home')).toBeFocused();
-  expect(await scrolled(), 'Done').toBe(0);
-  await house.root().locator('#gear').click();
-  await house.root().locator('[data-edit]').click();
-  await expect(pane(house)).toHaveAttribute('editing');
+  expect(await scrolled(), 'Done').toBe(at);
+  await enter();
+  await scrollTo();
   await house.page.keyboard.press('Escape');
   await expect(pane(house)).not.toHaveAttribute('editing');
   await expect(house.root().locator('#pane-home')).toBeFocused();
-  expect(await scrolled(), 'Escape').toBe(0);
+  expect(await scrolled(), 'Escape').toBe(at);
 });
 
 // With the menu button and the badge out of the Tab order, a person has to be told what an item does: a hint every item is described by, the same words shown above the bar while an item has the focus (as the dock's are),
@@ -216,5 +224,67 @@ test.describe('the item says what a key does', () => {
       await unit(house).focus();
       await expect(house.root().locator('.edithint')).toHaveText('Entrée pour le menu, flèches pour déplacer');
     });
+  });
+});
+
+// A custom page (#702) is made, renamed and deleted with no pointer: the + button is a Tab stop, the editor and the question are dialogs with a Save and a Delete a key reaches, and the menu key on the page's dock
+// button opens its menu (the same entries the badge at its corner opens). The live region says each. A phone's page is a cell of More, whose menu button the page's own spec covers, so the page's own menu is a tablet's.
+test.describe('a custom page', () => {
+  const editor = (house: House) => house.root().locator('hp-page-editor').getByRole('dialog');
+  const pageButton = (house: House) => house.root().locator('.rtab[data-tab^="page:"]');
+
+  test('is added, renamed and deleted with the keyboard, and each is said', async ({house}) => {
+    const add = house.root().locator('#addtab');
+    await house.root().locator('#gear').click();
+    await house.root().locator('[data-edit]').click();
+    await expect(add).toBeVisible();
+
+    // the + button follows the last button of the dock in the Tab order
+    await house.root().locator('.rtab[data-unit]:visible').last().focus();
+    await house.page.keyboard.press('Tab');
+    await expect(add).toBeFocused();
+    await house.page.keyboard.press('Enter');
+    await expect(editor(house)).toBeVisible();
+    const name = house.root().locator('hp-page-editor').getByLabel('Name');
+    await name.focus();
+    await house.page.keyboard.type('Den');
+    const save = editor(house).getByRole('button', {name: 'Save'});
+    await tabTo(house, save, 40);
+    await house.page.keyboard.press('Enter');
+    await expect(libraryDialog(house)).toBeVisible();
+    // said in the library's own region: the sheet is open over the page, and the frame's is behind it
+    await expect(house.root().locator('hp-library-sheet [role="status"][aria-live]')).toHaveText('Page added: Den');
+    await house.page.keyboard.press('Escape');
+    await expect(libraryDialog(house)).toBeHidden();
+
+    // the phone reaches its pages in the More sheet, so what follows is a tablet's
+    if (cls() === 'phone') return;
+    // the menu key on the page's button
+    await pageButton(house).focus();
+    await house.page.keyboard.press('ContextMenu');
+    const menu = house.root().locator('hp-page-menu').getByRole('menu', {name: 'Options for Den'});
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('menuitem').first()).toBeFocused();
+    await house.page.keyboard.press('Enter');
+    await expect(editor(house)).toBeVisible();
+    await name.focus();
+    await house.page.keyboard.press('Control+a');
+    await house.page.keyboard.type('Study');
+    await tabTo(house, save, 40);
+    await house.page.keyboard.press('Enter');
+    await expect(live(house)).toHaveText('Page renamed: Study');
+    await expect(pageButton(house)).toBeFocused();
+
+    // Delete is asked first, and the question's own buttons are reached with Tab
+    await house.page.keyboard.press('ContextMenu');
+    await expect(house.root().locator('hp-page-menu').getByRole('menu', {name: 'Options for Study'})).toBeVisible();
+    await house.page.keyboard.press('ArrowDown');
+    await house.page.keyboard.press('Enter');
+    const ask = house.root().getByRole('dialog', {name: 'Delete Study?'});
+    await expect(ask).toBeVisible();
+    await tabTo(house, ask.getByRole('button', {name: 'Delete'}), 6);
+    await house.page.keyboard.press('Enter');
+    await expect(live(house)).toHaveText('Page deleted: Study');
+    await expect(pageButton(house)).toHaveCount(0);
   });
 });
