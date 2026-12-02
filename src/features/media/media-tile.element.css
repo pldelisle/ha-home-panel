@@ -7,6 +7,15 @@
   display: block;
   min-width: 0;
 }
+/* a tile that is a cell of a dashboard's grid fills the cell the grid gave it */
+:host([fill]) {
+  height: 100%;
+}
+:host([fill]) hp-device-tile {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
 /* the power button sits level with a speaker's play button */
 hp-tv-power {
   --power-size: 44px;

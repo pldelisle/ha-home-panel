@@ -1,0 +1,242 @@
+/*
+ * <hp-media-card>'s own rules (spec 44, docs/design.md "Dashboards"): a speaker's card as a cell of the page grid. The host is a size container named `mc`, so every size is a number of `cqmin` from tokens.css (the tile's, with a
+ * pixel floor) and what does not fit goes in this order as the card shrinks: the skip keys (under 420 px of width or 200 px of height), the volume (under 120 px of height), the track's artist line (under 110 px of height).
+ * A wide short card (a `w`) is the disc and the words at the left, play at the right and the volume across the foot; a tall one (an `l`, over 300 px of height) stacks the disc, the words, the keys and the volume in a column.
+ * The surface is the glass recipe's (`class="hp-glass"` on `.mc`); a card whose speaker plays takes the Media wash. The card's tap is a button laid over all of it, and the controls sit above it. Material draws a tonal container, no blur, no rim.
+ */
+:host {
+  display: block;
+  position: relative;
+  min-width: 0;
+  container: mc / size;
+  border-radius: var(--shape-card);
+}
+.mc {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'disc txt play'
+    'vol vol vol';
+  align-items: center;
+  gap: calc(var(--tile-pad, 6.5) * 0.7cqmin) calc(var(--tile-pad, 6.5) * 1.1cqmin);
+  padding: max(var(--tile-pad-min, 10px), calc(var(--tile-pad, 6.5) * 1cqmin));
+  border-radius: inherit;
+  color: var(--fg);
+  font-family: var(--f-body);
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mc.on {
+  --hp-tone: var(--tile-wash-media);
+  --hp-wash: 100%;
+}
+/* ---- the card's tap: a button laid over the card; what is above it takes its own taps ---- */
+.tap {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.tap:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: -2px;
+}
+.transport,
+.volwrap {
+  position: relative;
+  z-index: 2;
+}
+.txt {
+  pointer-events: none;
+}
+/* ---- the disc: the artwork as a circle, with a spindle hole over it; a speaker with no artwork has its drawing on a plain disc ---- */
+.disc {
+  grid-area: disc;
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: min(100%, 36cqw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--tile-glow-media) 18%, transparent);
+  color: var(--fg2);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 12%, transparent);
+  pointer-events: none;
+}
+.disc img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.disc.art::after {
+  content: '';
+  position: absolute;
+  inset: 41%;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 14%, transparent);
+}
+@keyframes disc-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .on .disc.art img {
+    animation: disc-turn 28s linear infinite;
+  }
+}
+/* ---- the words: the room, the track and its artist ---- */
+.txt {
+  grid-area: txt;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.room {
+  color: var(--fg2);
+  font-weight: 600;
+  font-size: min(
+    max(calc(var(--tile-kind-min, 11px) * var(--tx, 1)), calc(var(--tile-kind, 5.75) * 1cqmin * var(--tx, 1))),
+    calc(14px * var(--tx, 1))
+  );
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.title {
+  font-weight: 800;
+  font-size: min(
+    max(calc(var(--tile-name-min, 13px) * var(--tx, 1)), calc(var(--tile-name, 7.5) * 1.15cqmin * var(--tx, 1))),
+    calc(22px * var(--tx, 1))
+  );
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sub {
+  color: var(--fg2);
+  font-weight: 500;
+  font-size: min(
+    max(calc(var(--tile-kind-min, 11px) * var(--tx, 1)), calc(var(--tile-kind, 5.75) * 1cqmin * var(--tx, 1))),
+    calc(14px * var(--tx, 1))
+  );
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* ---- the transport: play, with the skip keys beside it where there is room ---- */
+.transport {
+  grid-area: play;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.skip {
+  display: none;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.play {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  -webkit-tap-highlight-color: transparent;
+}
+.volwrap {
+  grid-area: vol;
+  display: flex;
+  min-width: 0;
+}
+/* ---- what drops out, as the card shrinks ---- */
+@container mc (min-width: 420px) and (min-height: 200px) {
+  .skip {
+    display: inline-grid;
+  }
+}
+@container mc (max-height: 120px) {
+  .volwrap {
+    display: none;
+  }
+  .mc {
+    grid-template-areas: 'disc txt play';
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+@container mc (max-height: 110px) {
+  .sub {
+    display: none;
+  }
+}
+/* ---- a tall card: the disc over the words, the keys and the volume, in a column ---- */
+@container mc (min-height: 300px) {
+  .mc {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      'disc'
+      'txt'
+      'play'
+      'vol';
+    justify-items: center;
+    text-align: center;
+  }
+  .disc {
+    height: min(100%, 100cqw - 2 * var(--tile-pad-min, 10px));
+  }
+  .txt {
+    align-items: center;
+    width: 100%;
+  }
+  .transport {
+    gap: 16px;
+  }
+  .skip {
+    display: inline-grid;
+  }
+  .volwrap {
+    width: 100%;
+  }
+}
+/* Material keeps the icon buttons it had: a pill that tightens its corners under a finger (common.css), tonal at rest and primary while the speaker plays; the card is a tonal container */
+:host([design='material']) .mc {
+  background: var(--card);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:host([design='material']) .play,
+:host([design='material']) .skip {
+  border-radius: var(--shape-pill);
+  padding: 0;
+  background: var(--control);
+  color: var(--on-control);
+  box-shadow: none;
+}
+:host([design='material']) .play.on {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+:host([design='material']) .title {
+  font-weight: 500;
+}

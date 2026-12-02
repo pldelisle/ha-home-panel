@@ -43,6 +43,38 @@
   min-height: 72px;
   font-size: calc(16px * var(--tx));
 }
+/*
+ * The box as a card of the page grid (`fill`, spec 44): it fills its cell and is a size container named `tv`, and what the box says is a number of that room: the keys are a share of its height between 44 and 72 px, the name
+ * scales with it, and the app's line goes under 150 px of height. The card's tap is a button laid over the cell by its item, so what is not a control lets a tap through; the controls take their own.
+ */
+:host([fill]) {
+  container: tv / size;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  height: 100%;
+  pointer-events: none;
+}
+:host([fill]) button,
+:host([fill]) hp-tv-power {
+  pointer-events: auto;
+}
+:host([fill]) .tvhead + .tvkeys {
+  margin-top: 0;
+}
+:host([fill]) .tvhead h3 {
+  font-size: min(calc(19px * var(--tx)), max(calc(14px * var(--tx)), 7.5cqh));
+}
+:host([fill]) .tvkeys button {
+  min-height: 0;
+  height: clamp(44px, 30cqh, 72px);
+}
+@container tv (max-height: 120px) {
+  :host([fill]) .tvhead p.now {
+    display: none;
+  }
+}
 /* Mute while it holds: the warn colour over the key's glass (`--key-base`, the clear button's own fill, so Reduce Transparency keeps it opaque) */
 .tvkeys button[aria-pressed='true'] {
   --key-base: var(--card);
