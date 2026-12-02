@@ -297,8 +297,9 @@ function rhythmOf(used: Hours, zone: Pick<Formatters, 'dayParts'>): Pick<ReviewE
   }
   const byHourOfDay = sums.map((sum, h) => (counts[h] > 0 ? sum / counts[h] : null));
   let busiestHour: number | null = null;
+  let busiest = -Infinity;
   byHourOfDay.forEach((kw, h) => {
-    if (kw !== null && (busiestHour === null || kw > (byHourOfDay[busiestHour] ?? 0))) busiestHour = h;
+    if (kw !== null && kw > busiest) [busiest, busiestHour] = [kw, h];
   });
   return {byHourOfDay, busiestHour};
 }
@@ -384,7 +385,7 @@ function fromTariff(
     if (kwhOf.has(day)) kwhOf.set(day, (kwhOf.get(day) ?? 0) + kwh);
   }
   const monthShare = window.sofar && window.days.length > 0 ? window.days.length / daysInMonth(window.days[0]) : 1;
-  const monthlyPerDay = window.days.length > 0 ? (tariff.fixedPerMonth * monthShare) / window.days.length : 0;
+  const monthlyPerDay = (tariff.fixedPerMonth * monthShare) / Math.max(1, window.days.length);
   const dayPrice = new Map<string, number>();
   const daily = new Map<string, number>();
   let bought = 0;

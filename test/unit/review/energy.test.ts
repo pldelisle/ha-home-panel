@@ -297,9 +297,38 @@ test("an hour outside the window's days is left out of the daily rows, not given
     sources: reviewSources(null, PANEL, {}),
     window,
     reply: PANEL_REPLY,
-    config: REVIEW(),
+    config: REVIEW(TARIFF),
     zone: ZONE,
   });
   expect(energy.daily.map(row => row.day)).toEqual(NOVEMBER.days.slice(1));
   expect(energy.used).toBeCloseTo(810);
+  // the tariff prices the days it has; the uses' hours of the other day go at the plain price
+  expect(energy.cost.bought).toBeCloseTo(29 * 27 * 0.08);
+  expect(energy.uses[0].cost).toBeCloseTo(29 * 12 * 0.08 + 12 * 0.1);
+});
+
+test('cost statistics with nothing sold: no compensation, the total is what was bought; a day with no reading costs nothing', () => {
+  const prefs = readEnergyPrefs({
+    energy_sources: [
+      {
+        type: 'grid',
+        flow_from: [{stat_energy_from: 'sensor.meter_in', stat_cost: 'sensor.meter_in_cost'}],
+        flow_to: [],
+      },
+    ],
+  });
+  const firstDay = NOVEMBER.start + 24 * HOUR;
+  const energy = reviewEnergy({
+    sources: reviewSources(prefs, PANEL, {}),
+    window: NOVEMBER,
+    reply: {
+      'sensor.meter_in': meter(() => 1).filter(row => row.start >= firstDay - HOUR),
+      'sensor.meter_in_cost': meter(() => 0.1).filter(row => row.start >= firstDay - HOUR),
+    },
+    config: REVIEW(),
+    zone: ZONE,
+  });
+  expect(energy.cost).toMatchObject({sold: null, source: 'statistics'});
+  expect(energy.cost.total).toBeCloseTo(29 * 24 * 0.1);
+  expect(energy.daily[0].cost).toBe(0);
 });
