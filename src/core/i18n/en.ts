@@ -760,6 +760,9 @@ export const en = {
   'air.aqhiSeries': 'AQHI (Environment Canada)',
   'air.axis.aqi': 'US AQI',
   'air.axis.aqhi': 'AQHI',
+  // the dashboard's bar and library (spec 44, Dashboards 9): the chip for the air outside, and a reading's name with its room's
+  'air.chip.outside': 'Outside {level}',
+  'air.metricItem': '{room} {metric}',
   // Energy (src/features/energy): the card, the flow, the water heater and Hilo cards, and the phone's tiles
   // the card, its top line and the sub-line
   'energy.card.title': 'Home energy',

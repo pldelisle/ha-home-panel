@@ -74,19 +74,21 @@ const headings = (lang: keyof typeof TITLES) => async (house: House) => {
   await eachShownTab(house, async (tab, pane) => {
     // Home has no header of its own: the greeting is its one title
     if (tab === 'home') return await expect(pane.locator('hp-pane-header')).toHaveCount(0);
-    // Climate, Lights, Energy, Car, Media and Weather are dashboards (spec 44): no pane header, the bar's name is the page's one h1
+    // Climate, Lights, Energy, Car, Media, Air, Weather and Security are dashboards (spec 44): no pane header, the bar's name is the page's one h1
     if (
       tab === 'climate' ||
       tab === 'lights' ||
       tab === 'energy' ||
       tab === 'car' ||
       tab === 'media' ||
-      tab === 'weather'
+      tab === 'air' ||
+      tab === 'weather' ||
+      tab === 'cams'
     ) {
       await expect(pane.locator('hp-pane-header')).toHaveCount(0);
       return await expect(pane.getByRole('heading', {level: 1})).toHaveText(TITLES[lang][tab]);
     }
-    // the pane's own header is the first; on a tablet the Air detail draws one of its own after it, and the Car pane's only is its detail's
+    // any other pane's own header is the first
     await expect(pane.locator('hp-pane-header h2').first(), tab).toHaveText(
       TITLES[lang][tab as keyof (typeof TITLES)['en']],
     );
@@ -229,19 +231,19 @@ test.describe('full house', () => {
   }) => {
     await headings('en')(house);
     await eachShownTab(house, async (tab, pane) => {
-      // a tablet's Air pane has the header of its detail too, with the summary under it; the Climate, Lights, Energy, Car, Media and Weather
-      // dashboards have none (the bar is the heading, and their sheets are drawn only while open)
+      // the Climate, Lights, Energy, Car, Media, Air, Weather and Security dashboards have none (the bar is the heading, and their sheets are drawn only
+      // while open)
       const headers =
-        tab === 'air' && !isPhone(house)
-          ? 2
-          : tab === 'climate' ||
-              tab === 'lights' ||
-              tab === 'energy' ||
-              tab === 'car' ||
-              tab === 'media' ||
-              tab === 'weather'
-            ? 0
-            : 1;
+        tab === 'climate' ||
+        tab === 'lights' ||
+        tab === 'energy' ||
+        tab === 'car' ||
+        tab === 'media' ||
+        tab === 'air' ||
+        tab === 'weather' ||
+        tab === 'cams'
+          ? 0
+          : 1;
       if (tab === 'home') return; // Home's one title is the greeting
       await expect(pane.locator('hp-pane-header > [slot="sub"]'), tab).toHaveCount(headers);
     });

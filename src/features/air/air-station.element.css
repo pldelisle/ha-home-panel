@@ -1,0 +1,16 @@
+/*
+ * <hp-air-station>'s own rules: its card on a phone and the pollen tiles' grid, moved from <hp-air-detail>'s `:host([compact]) .inner` and `.pollen` rules (the station's block was the detail's before it became an element of its own).
+ * The card, the state line and the tiles are the kit's and the feature's (`.inner`, `.aqsum`, `.tiles`).
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+:host([compact]) .inner {
+  padding: 14px;
+  border-radius: var(--shape-card-compact);
+}
+.pollen {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 10px;
+}

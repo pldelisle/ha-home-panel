@@ -1,6 +1,6 @@
 // The sliding thumb of <hp-seg> and <hp-range-tabs> (spec 43, Controls 3): the track is a well, the chosen option is one raised thumb that sits over it on the first paint and
-// slides to a new choice, with one `selection` haptic for a change the person makes. The Air tab has both controls: the purifier's mode group in the room's card (Automagic, Manual)
-// and the Day, Week and Month tabs in its header.
+// slides to a new choice, with one `selection` haptic for a change the person makes. The Air page has both controls: the purifier's mode group on the room's card (Automagic, Manual)
+// and the Day, Week and Month tabs in the sheet the outside card opens.
 import type {Locator} from '@playwright/test';
 import {test, expect, phoneOnly, type House} from './fixtures';
 import {FULL_CFG} from './houses';
@@ -8,20 +8,21 @@ import {FULL_CFG} from './houses';
 test.use({houseOpts: {cfg: FULL_CFG}});
 
 const pane = (house: House) => house.root().locator('#pane-air hp-air-pane');
-const modes = (house: House) => pane(house).locator('hp-air-detail hp-air-room hp-seg').first();
-// on a phone the pane's header holds the tabs; on a tablet the detail's own does (the pane's is not shown)
-const tabs = (house: House) =>
-  pane(house)
-    .locator('hp-range-tabs')
-    .filter({has: house.page.locator('[role="tab"]:visible')})
-    .first();
+const modes = (house: House) => house.root().locator('#pane-air hp-air-item hp-air-controls hp-seg').first();
+// the range tabs are the outside sheet's: a tap on the outside card opens it
+const tabs = async (house: House) => {
+  await house.root().locator('#pane-air hp-air-item[data-key="air:outside"] button.tap').click();
+  const range = pane(house).locator('hp-air-outside hp-range-tabs');
+  await expect(range.locator('[role="tab"]').first()).toBeVisible();
+  return range;
+};
 
 const openTab = async (house: House) => {
   if (house.page.viewportSize()!.width < 700) {
     await house.root().locator('#moretab').click();
     await house.root().locator('#morelist hp-stat-tile[key="air"] button').click();
   } else await house.tab('air');
-  await expect(pane(house).locator('hp-air-detail')).toBeVisible();
+  await expect(modes(house)).toBeVisible();
 };
 
 // where the thumb of a group is, and where its chosen option is, both in the page's pixels
@@ -62,7 +63,7 @@ test.describe('under Liquid Glass', () => {
 
   test('the thumb is placed over the chosen option on the first paint, with no transition', async ({house}) => {
     await sits(modes(house), 'button[aria-checked="true"]');
-    await sits(tabs(house), 'button[aria-selected="true"]');
+    await sits(await tabs(house), 'button[aria-selected="true"]');
     const running = await modes(house).evaluate(h => h.shadowRoot!.querySelector('.thumb')!.getAnimations().length);
     expect(running).toBe(0);
   });
@@ -140,7 +141,7 @@ test.describe('under Liquid Glass', () => {
     await group.getByRole('radio', {name: 'Manual'}).click();
     await sits(group, 'button[aria-checked="true"]');
     await expect.poll(ended).toBeGreaterThan(0);
-    const range = tabs(house);
+    const range = await tabs(house);
     await watch(range, 'button[aria-selected="true"]');
     await range.locator('[role="tab"]', {hasText: 'Month'}).click();
     await sits(range, 'button[aria-selected="true"]');
@@ -189,7 +190,7 @@ test.describe('under Liquid Glass', () => {
     house,
   }) => {
     await haptics(house);
-    const group = tabs(house);
+    const group = await tabs(house);
     await group.locator('[role="tab"]', {hasText: 'Week'}).click();
     await expect(group.locator('[aria-selected="true"]')).toHaveText('Week');
     await sits(group, 'button[aria-selected="true"]');
@@ -264,7 +265,7 @@ test('the phone keeps the thumb over the chosen tab when the pill takes the head
   phoneOnly();
   await house.page.emulateMedia({reducedMotion: 'no-preference'});
   await openTab(house);
-  await sits(tabs(house), 'button[aria-selected="true"]');
+  await sits(await tabs(house), 'button[aria-selected="true"]');
 });
 
 // The chosen words over a toned thumb keep 4.5:1 against the wash's strongest end (the tone at 55% over the thumb), in both themes and for the panel's tones: the car's

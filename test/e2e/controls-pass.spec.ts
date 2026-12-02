@@ -98,7 +98,7 @@ const SURFACES: Surface[] = [
     name: 'the Air tab',
     open: async h => {
       await h.tab('air');
-      await expect(h.root().locator('#pane-air hp-air-room hp-seg').first()).toBeVisible();
+      await expect(h.root().locator('#pane-air hp-air-controls hp-seg').first()).toBeVisible();
     },
     scope: h => h.root().locator('#pane-air'),
   },
