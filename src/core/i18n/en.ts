@@ -2023,6 +2023,7 @@ export const en = {
   'houseSettings.section.names': 'Names',
   'houseSettings.section.ask': 'Ask',
   'houseSettings.section.climate_station': 'Climate station',
+  'houseSettings.section.review': 'Review',
   'houseSettings.section.pins': 'Pinned sensors',
   'houseSettings.group.weather': 'Weather',
   'houseSettings.group.sun': 'Sun',
@@ -2120,6 +2121,9 @@ export const en = {
   'houseSettings.climate_station.label': 'Climate station',
   'houseSettings.climate_station.help':
     "The Environment Canada climate station whose past fills the Weather charts before the recorder's first row: its climate identifier, or none to turn that off. Left out, the nearest active hourly station within 40 km is used.",
+  'houseSettings.review.open_meteo.label': 'Weather outside Canada',
+  'houseSettings.review.open_meteo.help':
+    "Where no Environment Canada station answers, the Review reads the month's weather and its normal from Open-Meteo, sent only the house's location rounded to about 10 km. Off: the outdoor sensor, with no normal. The default is on.",
   'houseSettings.pins.label': 'Pinned sensors',
   'houseSettings.pins.help': 'Sensors pinned as figure tiles on Home or in a room. Left out, none is pinned.',
   'houseSettings.pins.item.entity.label': 'Sensor',
