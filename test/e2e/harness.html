@@ -62,8 +62,13 @@
           out = {};
         for (const id of m.statistic_ids) {
           if (!read.states[id]) continue;
-          // the house's power is the curve; every other sensor (a room's, the water heater's, the charger's) a twentieth of it, so the uses add to less than the house
-          const kw = t => house(t) * (id === 'sensor.house_power' ? 1 : 0.05);
+          // the house's power is the curve; every other power (a room's, the water heater's, the charger's) a twentieth of it, so the uses add to less than the house. A room's comfort swings over the day around
+          // its state: a temperature a degree either way, a humidity flat, CO₂ up to 80 % above it (so a room at 640 ppm spends some hours above 1000)
+          const unit = read.states[id].attributes.unit_of_measurement,
+            base = Number(read.states[id].state),
+            swing = t => Math.sin(((new Date(t).getUTCHours() - 6) / 24) * 2 * Math.PI),
+            comfort = {'°C': t => base + swing(t), '%': () => base, ppm: t => base * (1 + 0.8 * swing(t))}[unit];
+          const kw = comfort ?? (t => house(t) * (id === 'sensor.house_power' ? 1 : 0.05));
           const rows = [];
           if (m.period === 'month') {
             const first = new Date(Math.max(from, now - 730 * 864e5));

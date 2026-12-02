@@ -1,4 +1,4 @@
-// <hp-review-item>: one card of the Review page (spec 45, Reviews 7 and 8): the cover (the month's name large, "How the house did" and its key figures), the electricity card (its sentence, the 13-month strip and three figures with
+// <hp-review-item>: one card of the Review page (spec 45, Reviews 7 to 11): the cover (the month's name large, "How the house did" and its key figures), the electricity card (its sentence, the 13-month strip and three figures with
 // their comparisons), the costs (its sentence, the total, the price of a kWh, the cost per day and where the prices come from) or where it went (the top uses as bars and everything else), as the page grid's cell. A tap asks
 // the sheet host for the card's sheet (ADR 0021), which `<hp-review-pane>` draws.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the words (words.ts) of the month's document, which the page's hub reads (`ReviewLoader`, only while the page is on screen); the cover is the kit's `<hp-hero-card>`, the
@@ -22,7 +22,9 @@ import itemOwn from './review-item.element.css?inline';
 import {costsFigures, costsHeadline, costsSource} from './costs.ts';
 import {meanPower, RHYTHM_DAY, rhythmHeadline, rhythmPoints, rhythmSummary} from './rhythm.ts';
 import {outsideChip, tempWords, weatherFigures, weatherHeadline, weatherSource} from './outside.ts';
-import {COSTS_SHEET, DEVICES_SHEET, POWER_SHEET, RHYTHM_SHEET, WEATHER_SHEET} from './sheets.ts';
+import {indoorFigures, indoorHeadline, insideChip, type InsideDeps} from './inside.ts';
+import {COSTS_SHEET, DEVICES_SHEET, INDOOR_SHEET, POWER_SHEET, RHYTHM_SHEET, WEATHER_SHEET} from './sheets.ts';
+import {roomName} from '../../core/i18n/room-name.ts';
 import {whereView, type UseBar} from './uses.ts';
 import {
   cash,
@@ -37,7 +39,7 @@ import {
 } from './words.ts';
 
 /** Which card of the Review an element is. */
-export type ReviewPart = 'cover' | 'power' | 'costs' | 'devices' | 'rhythm' | 'weather';
+export type ReviewPart = 'cover' | 'power' | 'costs' | 'devices' | 'rhythm' | 'weather' | 'indoor';
 
 // the sheet each card asks for; the cover opens the electricity sheet until the About sheet (Review 18)
 const SHEET: Record<ReviewPart, string> = {
@@ -47,6 +49,7 @@ const SHEET: Record<ReviewPart, string> = {
   devices: DEVICES_SHEET,
   rhythm: RHYTHM_SHEET,
   weather: WEATHER_SHEET,
+  indoor: INDOOR_SHEET,
 };
 
 export class ReviewItemElement extends LitElement {
@@ -82,6 +85,28 @@ export class ReviewItemElement extends LitElement {
     return this.which === 'weather' || this.which === 'cover';
   }
 
+  /** The Indoor card and the cover draw the month's rooms, so the loader reads them. */
+  get withIndoor(): boolean {
+    return this.which === 'indoor' || this.which === 'cover';
+  }
+
+  // the indoor words' needs: the catalog, the formatters and the panel's room-name rule over the thermostat's name
+  private get insideDeps(): InsideDeps {
+    const {names, t, language, hass} = this.storeController.store;
+    return {
+      ...this.deps,
+      name: room =>
+        roomName(
+          {
+            key: room.key,
+            configuredName: room.configuredName,
+            thermostatName: String(hass?.states[room.climate]?.attributes.friendly_name ?? ''),
+          },
+          {names, t, language},
+        ),
+    };
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has('active')) {
       if (this.active) this.storeController.resume();
@@ -105,6 +130,7 @@ export class ReviewItemElement extends LitElement {
     if (this.which === 'devices') return this.renderDevices(state);
     if (this.which === 'rhythm') return this.renderRhythm(state);
     if (this.which === 'weather') return this.renderWeather(state);
+    if (this.which === 'indoor') return this.renderIndoor(state);
     return this.renderPower(state);
   }
 
@@ -122,7 +148,13 @@ export class ReviewItemElement extends LitElement {
   }
 
   // a Review glass card: its title row (badge, name, the month's figure), its sentence, its body, and the tap over it
-  private card(icon: 'bolt' | 'coin' | 'flow' | 'wx', title: string, figure: unknown, said: string, body: unknown) {
+  private card(
+    icon: 'bolt' | 'coin' | 'flow' | 'wx' | 'therm',
+    title: string,
+    figure: unknown,
+    said: string,
+    body: unknown,
+  ) {
     const {t} = this.storeController.store;
     return html`<section class="rv-card hp-glass" aria-label=${title}>
       <div class="rv-head" aria-hidden="true">
@@ -220,7 +252,13 @@ export class ReviewItemElement extends LitElement {
   private coverChips(month: ReviewMonth) {
     const weather = this.loader.weather;
     const outside = outsideChip(weather.status === 'ready' ? weather.weather : null, this.deps);
-    return [...coverFigures(month, this.deps), ...(outside ? [{icon: 'therm' as const, text: outside}] : [])];
+    const rooms = this.loader.indoor;
+    const inside = insideChip(rooms.status === 'ready' ? rooms.indoor : null, this.deps);
+    return [
+      ...coverFigures(month, this.deps),
+      ...(outside ? [{icon: 'wx' as const, text: outside}] : []),
+      ...(inside ? [{icon: 'house' as const, text: inside}] : []),
+    ];
   }
 
   // the weather: the month outside against its normal, its degree days and precipitation, then where they come from
@@ -246,6 +284,29 @@ export class ReviewItemElement extends LitElement {
           : nothing
       }
       ${source ? html`<p class="rv-source">${source}</p>` : nothing}`,
+    );
+  }
+
+  // indoors: the house's median inside with its warmest and coolest room, the humidity
+  private renderIndoor(state: MonthState) {
+    const {t} = this.storeController.store;
+    const deps = this.insideDeps;
+    const month = state.status === 'ready' ? state.month : null;
+    const read = this.loader.indoor;
+    const indoor = read.status === 'ready' ? read.indoor : null;
+    const figures = month && indoor ? indoorFigures(month, indoor, deps) : [];
+    const said =
+      read.status === 'ready' ? indoorHeadline(indoor, deps) : month ? t('review.loading') : this.waiting(state);
+    return this.card(
+      'therm',
+      t('review.indoor.name'),
+      indoor?.median == null ? null : html`<span class="fig num">${tempWords(indoor.median, deps)}</span>`,
+      said,
+      figures.length
+        ? html`<ul class="cells">
+            ${figures.map(figure => this.cell(figure))}
+          </ul>`
+        : nothing,
     );
   }
 

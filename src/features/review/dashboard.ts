@@ -20,6 +20,8 @@ export const DEVICES_KEY = 'review:devices';
 export const RHYTHM_KEY = 'review:rhythm';
 /** The weather against normal: the month outside, its degree days and precipitation. */
 export const WEATHER_KEY = 'review:weather';
+/** Indoors: the house's median inside, the warmest and coolest room. */
+export const INDOOR_KEY = 'review:indoor';
 
 /** The Review's colour, its badge's and its cards'. */
 export const REVIEW_COLOR = 'var(--c-home)';
@@ -80,7 +82,7 @@ export function reviewBar({period, previous, next}: ReviewBarInputs, deps: Revie
 
 const item = (key: string, size: Size): Item => ({key, size});
 
-/** The items of the page with nothing saved, the same order on every shape (spec 45, "The cards"): the cover across the row, the electricity card, the costs, where it went, the day's rhythm and the weather; a card the house has nothing for is left
+/** The items of the page with nothing saved, the same order on every shape (spec 45, "The cards"): the cover across the row, the electricity card, the costs, where it went, the day's rhythm, the weather and the rooms; a card the house has nothing for is left
  * out. */
 export function reviewLayout(): Item[] {
   return [
@@ -90,5 +92,6 @@ export function reviewLayout(): Item[] {
     item(DEVICES_KEY, 'l'),
     item(RHYTHM_KEY, 'w'),
     item(WEATHER_KEY, 'l'),
+    item(INDOOR_KEY, 'l'),
   ];
 }
