@@ -10,6 +10,7 @@ import {
   define,
   enums,
   literal,
+  min,
   nullable,
   number,
   object,
@@ -136,6 +137,18 @@ const pin = block({
 });
 
 // what `wallpaper:` may say: the house picture (the default), or none of it
+/** An amount of money or energy: zero or more. */
+const amount = () => min(number(), 0);
+
+/** The Review's own price when the energy dashboard has no cost statistics (spec 45): a price per kWh, an optional first block per day, fixed amounts. */
+const tariff = block({
+  price: amount(),
+  first_kwh_per_day: optional(amount()),
+  first_price: optional(amount()),
+  fixed_per_day: optional(amount()),
+  fixed_per_month: optional(amount()),
+});
+
 export const WALLPAPERS = ['house', 'none'] as const;
 
 /** The `config:` block under `panel_custom:`, as a person writes it; every key is optional. */
@@ -180,8 +193,15 @@ export const panelConfig = block({
       battery_low: optional(number()),
     }),
   ),
-  // the Review tab (spec 45): `open_meteo: false` keeps the weather to Environment Canada and the outdoor sensor, with no outside fallback
-  review: optional(block({open_meteo: optional(boolean())})),
+  // the Review tab (spec 45): `open_meteo: false` keeps the weather to Environment Canada and the outdoor sensor, with no outside fallback;
+  // `max_hour_kwh` is the largest step a meter may count in an hour before it is a glitch; `tariff` prices a house with no cost statistics
+  review: optional(
+    block({
+      open_meteo: optional(boolean()),
+      max_hour_kwh: optional(min(number(), 0, {exclusive: true})),
+      tariff: optional(tariff),
+    }),
+  ),
   // sensors pinned as figure tiles on Home or in a room (spec 31): a list of `{entity, room?, name?, icon?}`
   pins: optional(oneOrList(pin)),
   // a name per language, for the name Home Assistant gives (the exact name), an entity id, an area id or a device id
@@ -262,7 +282,11 @@ export interface ResolvedConfig {
   /** The device tiles' `hide` (entity ids or globs) and `show` (entity ids), both empty without the block, and the percent a battery is low at, 20 without one (spec 31). */
   devices: {hide: string[]; show: string[]; batteryLow: number};
   /** The Review tab's settings (spec 45): whether Open-Meteo may stand in where Environment Canada has nothing (default yes). */
-  review: {openMeteo: boolean};
+  /**
+   * The Review's settings (spec 45): whether the weather may fall back to Open-Meteo, the glitch cap (25 kWh without one), and the tariff, null without
+   * one (each optional amount of it 0 when left out, the first block 0 kWh).
+   */
+  review: {openMeteo: boolean; maxHourKwh: number; tariff: ReviewTariff | null};
   /** The pinned sensors in the order the config lists them; empty without the block (spec 31). */
   pins: PinSpec[];
 }
@@ -370,6 +394,10 @@ function problemOf(failure: Failure): ProblemAt {
   if (failure.refinement === 'pattern' && pathOf(at) === 'ask.cheat_sheet')
     return problemAt(at, 'config.askCheatSheetNotHttps', {got: String(value)});
   if (failure.refinement === 'pattern') return problemAt(at, 'config.notATime', {got: String(value)});
+  if (failure.refinement === 'min' && typeof value === 'number')
+    return problemAt(at, pathOf(at) === 'review.max_hour_kwh' ? 'config.notAboveZero' : 'config.belowZero', {
+      got: String(value),
+    });
   if (failure.type === 'enums' && (typeof value === 'string' || typeof value === 'number'))
     return problemAt(at, 'config.notOneOf', {
       got: String(value),
@@ -485,6 +513,29 @@ function roomSpec(r: Infer<typeof room>, states: ConfigStates): RoomSpec {
   };
 }
 
+/** A meter step above this in one hour is a glitch, without `review.max_hour_kwh` (spec 45). */
+export const DEFAULT_MAX_HOUR_KWH = 25;
+
+/** The `review.tariff` block resolved: every amount a number. */
+export interface ReviewTariff {
+  price: number;
+  firstKwhPerDay: number;
+  firstPrice: number;
+  fixedPerDay: number;
+  fixedPerMonth: number;
+}
+
+const tariffOf = (written: Infer<typeof tariff> | undefined): ReviewTariff | null =>
+  written
+    ? {
+        price: written.price,
+        firstKwhPerDay: written.first_kwh_per_day ?? 0,
+        firstPrice: written.first_price ?? written.price,
+        fixedPerDay: written.fixed_per_day ?? 0,
+        fixedPerMonth: written.fixed_per_month ?? 0,
+      }
+    : null;
+
 /** The percent a battery is low at: the config's `devices.battery_low` when it is a percent from 1 to 99, else the default 20 (spec 31). */
 const DEFAULT_BATTERY_LOW = 20;
 const batteryLowOf = (percent: number | undefined): number =>
@@ -578,7 +629,11 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
       show: asList(cfg.devices?.show),
       batteryLow: batteryLowOf(cfg.devices?.battery_low),
     },
-    review: {openMeteo: cfg.review?.open_meteo !== false},
+    review: {
+      openMeteo: cfg.review?.open_meteo !== false,
+      maxHourKwh: cfg.review?.max_hour_kwh ?? DEFAULT_MAX_HOUR_KWH,
+      tariff: tariffOf(cfg.review?.tariff),
+    },
     pins: asList(cfg.pins).map(p => ({
       entity: p.entity,
       room: p.room?.trim() || null,
