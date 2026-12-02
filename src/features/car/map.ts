@@ -82,7 +82,8 @@ export async function loadMap(env: MapEnv): Promise<void> {
   if (env.registry.get(MAP_TAG)) return;
   if (typeof env.loadCardHelpers !== 'function') throw new Error('Home Assistant’s card helpers are not on this page');
   const helpers = await env.loadCardHelpers();
-  helpers.createCardElement({type: 'map', entities: []});
+  // a config the card accepts (it refuses one with no entities), so the frontend builds the card and not its error card; the card is never attached, nor given a hass
+  helpers.createCardElement({type: 'map', entities: [HOME_ZONE]});
   await within(env.registry.whenDefined(MAP_TAG), MAP_WAIT_MS, env);
 }
 

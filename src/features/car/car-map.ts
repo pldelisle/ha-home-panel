@@ -47,6 +47,12 @@ export class CarMap extends LitElement {
     this.label = '';
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    // back on the page after a move (a layout edit puts the cell elsewhere): the map went with the disconnect, so a new one is made
+    if (this.hasUpdated && !this.mount) this.requestUpdate();
+  }
+
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.mount?.destroy();

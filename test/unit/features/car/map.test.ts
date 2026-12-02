@@ -100,7 +100,7 @@ describe('loadMap', () => {
   test('else a map card is made through the helpers, and the load waits for the element', async () => {
     const {env, cards} = page();
     await loadMap(env);
-    expect(cards).toEqual([{type: 'map', entities: []}]);
+    expect(cards).toEqual([{type: 'map', entities: ['zone.home']}]);
   });
 
   test('a page with no helpers, helpers that fail, or a frontend that never defines the element within the wait, rejects', async () => {

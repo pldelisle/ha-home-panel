@@ -491,7 +491,9 @@ export class CarItemElement extends LitElement {
       ${
         // the map is made only while the page is on screen: a hidden page holds none and asks the frontend for nothing
         this.active
-          ? html`<hp-car-map
+          ? // inert: the frontend's zoom buttons and attribution links are neither heard nor reached by Tab, and the card's own button takes the tap
+            html`<hp-car-map
+              inert
               aria-hidden="true"
               .hass=${store.hass}
               .trackerId=${ref.id('device_tracker', 'tracker')}
