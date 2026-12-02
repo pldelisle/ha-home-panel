@@ -170,6 +170,8 @@ export const panelConfig = block({
       battery_low: optional(number()),
     }),
   ),
+  // the Review tab (spec 45): `open_meteo: false` keeps the weather to Environment Canada and the outdoor sensor, with no outside fallback
+  review: optional(block({open_meteo: optional(boolean())})),
   // sensors pinned as figure tiles on Home or in a room (spec 31): a list of `{entity, room?, name?, icon?}`
   pins: optional(oneOrList(pin)),
   // a name per language, for the name Home Assistant gives (the exact name), an entity id, an area id or a device id
@@ -249,6 +251,8 @@ export interface ResolvedConfig {
   climateStation: string | false | null;
   /** The device tiles' `hide` (entity ids or globs) and `show` (entity ids), both empty without the block, and the percent a battery is low at, 20 without one (spec 31). */
   devices: {hide: string[]; show: string[]; batteryLow: number};
+  /** The Review tab's settings (spec 45): whether Open-Meteo may stand in where Environment Canada has nothing (default yes). */
+  review: {openMeteo: boolean};
   /** The pinned sensors in the order the config lists them; empty without the block (spec 31). */
   pins: PinSpec[];
 }
@@ -564,6 +568,7 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
       show: asList(cfg.devices?.show),
       batteryLow: batteryLowOf(cfg.devices?.battery_low),
     },
+    review: {openMeteo: cfg.review?.open_meteo !== false},
     pins: asList(cfg.pins).map(p => ({
       entity: p.entity,
       room: p.room?.trim() || null,
