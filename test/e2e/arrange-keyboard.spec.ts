@@ -34,22 +34,25 @@ const keys = async (house: House) => (await items(house)).map(i => i.key);
 
 const isFocused = (target: Locator) => target.evaluate(el => el.matches(':focus'));
 
-/** Tab until `target` has the focus, at most `max` presses: how many it took, or a failure that says where the focus ended */
+/** Tab until `target` has the focus, at most `max` presses: how many it took, or a failure that says each stop the focus made */
 const tabTo = async (house: House, target: Locator, max = MAX_TABS) => {
+  const where = () =>
+    house.page.evaluate(() => {
+      let a: Element | null = document.activeElement;
+      let last = '';
+      while (a) {
+        last = `${a.tagName.toLowerCase()}${a.id ? `#${a.id}` : ''} ${a.getAttribute('aria-label') ?? (a.textContent ?? '').trim().slice(0, 30)}`;
+        a = (a as unknown as {shadowRoot?: ShadowRoot}).shadowRoot?.activeElement ?? null;
+      }
+      return last;
+    });
+  const stops: string[] = [];
   for (let presses = 1; presses <= max; presses++) {
     await house.page.keyboard.press('Tab');
     if (await isFocused(target)) return presses;
+    stops.push(await where());
   }
-  const where = await house.page.evaluate(() => {
-    let a: Element | null = document.activeElement;
-    let last = '';
-    while (a) {
-      last = `${a.tagName.toLowerCase()}${a.id ? `#${a.id}` : ''} ${a.getAttribute('aria-label') ?? (a.textContent ?? '').trim().slice(0, 30)}`;
-      a = (a as unknown as {shadowRoot?: ShadowRoot}).shadowRoot?.activeElement ?? null;
-    }
-    return last;
-  });
-  throw new Error(`${max} Tab presses did not reach ${String(target)}; the focus is on ${where}`);
+  throw new Error(`${max} Tab presses did not reach ${String(target)}; the focus went to: ${stops.join(' | ')}`);
 };
 
 const saves = (house: House) => house.ws.filter(m => m.type === 'frontend/set_system_data');
@@ -65,9 +68,9 @@ test('enter from the Settings popup, move with the arrows, resize from the menu,
   await expect(pane(house)).toBeVisible();
   const before = await keys(house);
 
-  // Settings is two Tabs from the top of the page, and the popup's last entry is "Edit this page"
+  // The walk starts at Settings, whatever the header holds before it (the live pill, while an activity runs); that Tab reaches Settings, and that Tab leaves the pill, are the test that follows
   const gear = house.root().locator('#gear');
-  await tabTo(house, gear);
+  await gear.focus();
   await house.page.keyboard.press('Enter');
   const entry = house.root().locator('[data-edit]');
   await expect(entry).toBeVisible();
@@ -136,6 +139,20 @@ test('enter from the Settings popup, move with the arrows, resize from the menu,
   await expect(bar(house)).toBeHidden();
   // the focus was on a button of the bar, which is gone: it goes to the page, as Done and entering put it there, and not to the top of the document
   await expect(house.root().locator('#pane-home')).toBeFocused();
+});
+
+// Settings is the stop after the header's chips: Shift+Tab from the Home tab, which follows it, and a Tab from the live pill, which a house with an activity draws before it
+test('Settings is a stop of Tab, after the live pill and before the dock', async ({house}) => {
+  await expect(pane(house)).toBeVisible();
+  const gear = house.root().locator('#gear');
+  await house.root().locator('#tab-home').focus();
+  await house.page.keyboard.press('Shift+Tab');
+  await expect(gear).toBeFocused();
+  const pill = house.root().locator('hp-live-pill button');
+  await expect(pill).toBeVisible();
+  await pill.focus();
+  await house.page.keyboard.press('Tab');
+  await expect(gear).toBeFocused();
 });
 
 test('entering, Done and Escape put the focus on the page without scrolling it: the header and the item the person looked at stay where they were', async ({
@@ -277,8 +294,12 @@ test.describe('a custom page', () => {
 
     // Delete is asked first, and the question's own buttons are reached with Tab
     await house.page.keyboard.press('ContextMenu');
-    await expect(house.root().locator('hp-page-menu').getByRole('menu', {name: 'Options for Study'})).toBeVisible();
+    const studyMenu = house.root().locator('hp-page-menu').getByRole('menu', {name: 'Options for Study'});
+    await expect(studyMenu).toBeVisible();
+    // each key waits for the focus to be where the one before left it: an arrow pressed before the menu has given its first entry the focus is lost
+    await expect(studyMenu.getByRole('menuitem').first()).toBeFocused();
     await house.page.keyboard.press('ArrowDown');
+    await expect(studyMenu.getByRole('menuitem', {name: 'Delete'})).toBeFocused();
     await house.page.keyboard.press('Enter');
     const ask = house.root().getByRole('dialog', {name: 'Delete Study?'});
     await expect(ask).toBeVisible();
