@@ -65,6 +65,8 @@ export function withArchive(
     notice: (ids, period, start, end) => notices.get(readKey(ids, period, start, end)) ?? null,
     async statistics(ids, period, start, types, end) {
       const recorded = await api.statistics(ids, period, start, types, end);
+      // the archive keeps buckets of a fixed length only: a week or a month is the recorder's alone
+      if (period === 'week' || period === 'month') return recorded;
       const keys = keysOf();
       const limit = (end ?? new Date(now())).getTime();
       const asked = [...new Set(ids)].flatMap(id => {
