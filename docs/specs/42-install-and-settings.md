@@ -77,7 +77,7 @@ The maintainer:
 
 ## Implementation Decisions
 
-### The decisions this spec records (four ADRs)
+### The decisions this spec records (four ADRs, 0053 to 0056)
 
 - **ADR: the panel ships as a HACS integration.** Supersedes ADR 0007, whose condition (another house) the owner met on 2026-11-30. The integration registers the panel and serves the bundle and does nothing else. The zip install stays supported.
 - **ADR: saved options live in the frontend system data; one source at a time.** Not in the integration's storage: the panel already reads and writes system data (admins write, everyone reads), so on-screen settings work for a zip install too, the integration stays without a WebSocket API of its own, and the option schema stays in one language. It records the source rule and why there is no merge.
