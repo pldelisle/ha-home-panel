@@ -10,6 +10,7 @@ import {
   dailyChanges,
   dailyPowerWindow,
   dayKeys,
+  FLOW_GROUPS,
   flowIds,
   flowParts,
   hourlyFlow,
@@ -54,8 +55,8 @@ export interface DailyRow {
   rooms: number[];
 }
 
-/** The four uses a day splits into, in the order of `groupTotals`. */
-export const GROUPS = ['heat', 'wh', 'ev', 'rest'] as const;
+/** The four uses a day splits into, in the order of `groupTotals`: the shared provider's, so the Review splits the same way. */
+export const GROUPS = FLOW_GROUPS;
 
 /** The months' totals by use. */
 export type MonthSplit = Record<(typeof GROUPS)[number], number>;
