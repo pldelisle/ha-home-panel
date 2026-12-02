@@ -287,6 +287,8 @@ export const fr: Record<MessageKey, string> = {
   'config.notOneOf': '{path} : {got} ne fait pas partie de {options}.',
   'config.notAPair': '{path} : un lien doit relier exactement deux cartes.',
   'config.notATime': "{path} : {got} n'est pas une heure comme 20:00.",
+  'config.belowZero': '{path} : {got} est sous zéro.',
+  'config.notAboveZero': '{path} : {got} doit être plus grand que zéro.',
   'config.missingKey': '{path} : {missing} est obligatoire.',
   'config.askCheatSheetNotHttps': "{path} : {got} n'est pas une adresse https. Elle commence par https://.",
   'config.askNotAiTask': "{path} : {got} n'est pas une entité AI Task. Son identifiant commence par ai_task.",

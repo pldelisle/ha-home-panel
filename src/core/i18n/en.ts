@@ -310,6 +310,8 @@ export const en = {
   'config.notOneOf': '{path}: {got} is not one of {options}.',
   'config.notAPair': '{path}: a link needs exactly two cards.',
   'config.notATime': '{path}: {got} is not a time like 20:00.',
+  'config.belowZero': '{path}: {got} is below zero.',
+  'config.notAboveZero': '{path}: {got} must be more than zero.',
   'config.missingKey': '{path}: {missing} is required.',
   'config.askCheatSheetNotHttps': '{path}: {got} is not an https address. It starts with https://.',
   'config.askNotAiTask': '{path}: {got} is not an AI Task entity. Its id starts with ai_task.',
