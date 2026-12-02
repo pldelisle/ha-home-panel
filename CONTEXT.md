@@ -78,7 +78,23 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Status checks** — The list of things that need attention, opened from the attention pill or from the live-activity pill's popup. Avoid: status block (removed from the Home card).
 
-**Settings popup** — The popup behind the gear in the header: the theme (Dark or Light, and Auto), the design (Liquid Glass or Material), Sleep now, the text size, the glass and its transparency (Apple's only), and the version. Each choice is written to the browser's settings, and the shell applies it; with spec 41 a choice of the Look goes to its Scope's owner instead, the popup gains This screen and, for an admin, People, and it stays reachable in Kiosk mode. Avoid: settings sheet (a sheet is a detail view of a tile), settings dialog.
+**Settings popup** — The popup behind the gear in the header: the theme (Dark or Light, and Auto), the design (Liquid Glass or Material), Sleep now, the text size, the glass and its transparency (Apple's only), and the version; for an admin it also opens House settings. Each choice is written to the browser's settings, and the shell applies it; with spec 41 a choice of the Look goes to its Scope's owner instead, the popup gains This screen and, for an admin, People, and it stays reachable in Kiosk mode. Avoid: settings sheet (a sheet is a detail view of a tile), settings dialog.
+
+**House settings** — The full-height sheet, opened from the Settings popup by an admin, where every option of the config is edited on screen in sections (People, The house, Rooms, Sensors and devices by subject, Scenes and modes, Lights, Devices, The smart stack, Names, and one per optional block); a banner names the Source, Save applies at once and Cancel discards (spec 42). Avoid: config editor, options page.
+
+**Source** — Where the options in force come from: saved (the Saved options), YAML (the `panel_custom:` block's `config:`) or none; one at a time, never a mix (ADR 0054). Import, Copy as YAML and Return to YAML move between them.
+
+**Saved options** — The config an admin saved in House settings, kept in Home Assistant's frontend system data under `home_panel_config` as `{version, config}` (ADR 0054). Avoid: stored config, settings (the browser's own choices are the Settings popup's).
+
+**Field descriptor** — One row of the table in `src/core/config-fields.ts` that says how one option is edited: its path, section, kind, label and help (ADR 0055). A test fails when an option of the schema has none.
+
+**Welcome sheet** — The sheet the first admin of a fresh install sees once per house: what the panel found by itself and what it has no source for, each missing line opening House settings at its field.
+
+**Tour** — A short sequence of coach marks over the real panel that shows the gestures, once per person, skippable and replayable from Settings.
+
+**What's new** — The sheet shown once per person after an update, with the changelog's own sentences for the releases since the version that person last saw.
+
+**Diagnostics** — The text Copy diagnostics gives for a bug report: versions, install kind, browser, screen, look, the subjects shown and the config's problems, with no name, entity id, address or option value in it.
 
 **Smart stack** — The cards that follow the moment (a door left open, the car charging overnight, tomorrow's weather), taking turns every 20 seconds with dots for how many there are; it sits beside the idle clock and fills the Home card on a tablet. Red cards stay alone and amber cards come first.
 
@@ -154,6 +170,8 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Bridge package** — The example Home Assistant package of `rest` sensors (`examples/packages/home-health.yaml`) that queries Prometheus for the health rules and the network's series, so that the panel reads them as sensors and never calls Prometheus. Avoid: integration (the panel's adapters are providers).
 
+**Integration** — The `home_panel` custom integration in `custom_components/home_panel/`, installed from HACS, which registers the panel in the sidebar and serves its bundle and does nothing else (ADR 0053). It is the only thing the panel calls an integration; the Bridge package and the panel's adapters of other integrations' entities are not (those are Providers). Avoid: add-on, plugin.
+
 **Watched devices** — The devices named under `network.watch` in the panel's config, which the Network tab lists with whether each is online and its link speed. Avoid: favourites.
 
 ## The code, as the programme names it
@@ -206,7 +224,7 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Harness** — `test/e2e/harness.html`, the test's side of the seam: it reads the test house (`test/houses/`) into a `hass`, hands it to `<home-panel>` as Home Assistant does, offers `window.house` helpers (set a state, advance time) and logs service calls and system-data writes to the console. The panel exposes no test-only methods.
 
-**Seam** — A place where behaviour can be changed without editing the code (Feathers). The panel has two for tests: the `hass` seam and pure functions. Avoid: boundary.
+**Seam** — A place where behaviour can be changed without editing the code (Feathers). The panel has two for tests: the `hass` seam and pure functions; a third, a real Home Assistant, is crossed only nightly (ADR 0056). Avoid: boundary.
 
 **Adapter** — What stands behind a port: at the API client, `hass` is the production adapter and the fake `hass` of the unit tests and the harness is the second.
 
