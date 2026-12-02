@@ -1,4 +1,4 @@
-// <hp-car-item>: one item of the Car dashboard (spec 44): the car's hero card, the charger, the lock, the charging switch, the tires, the departure, the odometer or the charging history, as the page grid's cell.
+// <hp-car-item>: one item of the Car dashboard (spec 44): the car's hero card, the charger, the lock, the charging switch, the map of where it is parked, the tires, the departure, the odometer or the charging history, as the page grid's cell.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model: the words and shapes are `carModel`'s and `carActions`', `chargerControls`' and `departureControls`' (the same pure views the old pane's blocks were drawn from), placed
 // with the kit's cards and tiles (`<hp-hero-card>`, `<hp-group-tile>` and `<hp-device-tile>`, `<hp-chart-card>`) and spec 43's controls (`<hp-seg>`, `<hp-switch>`). A store controller on `carIds` (ADR 0012), only while the page is on screen;
 // the history card loads the Car's two windows through the panel's cache (`CarHistory`, ADR 0028). A tap on a tile or card asks the sheet host for its sheet (ADR 0021), which `<hp-car-pane>` draws: the part's trend first, then its controls
@@ -35,13 +35,14 @@ import '../../ui/switch.ts'; // defines <hp-switch>
 import type {SwitchChangeDetail} from '../../ui/switch.ts';
 import {carArt, carTop} from './car-art.ts';
 import itemOwn from './car-item.element.css?inline';
+import './car-map.ts'; // defines <hp-car-map>
 import {lockCar, setAmps, toggleChargerLock, toggleDeparture, togglePause, unlockCar} from './commands.ts';
 import {carActions, chargerControls, departureControls, type ActionsView, type ChargerView} from './controls.ts';
 import {partOf, type CarPart} from './dashboard.ts';
 import {carIds} from './ids.ts';
 import {carOf, type CarFeatureInputs} from './inputs.ts';
 import {CarHistory, type CarHistoryHost} from './loader.ts';
-import {carModel, type CarViewModel, type Fact} from './model.ts';
+import {carModel, whereOf, type CarViewModel, type Fact} from './model.ts';
 import {redraft} from './schedule.ts';
 import {socBar} from './soc-bar.ts';
 import socBarCss from './soc-bar.css?inline';
@@ -189,6 +190,8 @@ export class CarItemElement extends LitElement {
         return this.renderLock(inputs);
       case 'charging':
         return this.renderCharging(inputs);
+      case 'map':
+        return this.renderMap(inputs);
       case 'tires':
         return this.renderTires(view);
       case 'departure':
@@ -208,7 +211,8 @@ export class CarItemElement extends LitElement {
   private open(): void {
     const part = partOf(`car:${this.which}`);
     if (this.which === 'history') this.dispatchEvent(new SheetRequestEvent(HISTORY_SHEET));
-    else this.dispatchEvent(new SheetRequestEvent(DETAIL_SHEET, {sel: part}));
+    // the map is where the car is: it opens the car's own sheet, which holds the map too
+    else this.dispatchEvent(new SheetRequestEvent(DETAIL_SHEET, {sel: part === 'map' ? 'hero' : part}));
   }
 
   private readonly onOpen = (e: Event): void => {
@@ -467,6 +471,44 @@ export class CarItemElement extends LitElement {
       },
       null,
     );
+  }
+
+  // ---------- the map ----------
+
+  // where the car is parked: the frontend's map with the car's marker (and the house's zone), under the card's own tap, which opens the car's sheet
+  private renderMap({car, ref}: CarFeatureInputs) {
+    if (!car?.position || !ref) return nothing;
+    const {store} = this.storeController;
+    const {t} = store;
+    const title = t('car.item.map');
+    const where = whereOf(car, t);
+    return html`<section class="mapcard hp-glass" data-size=${this.size}>
+      <div class="head">
+        <span class="badge" aria-hidden="true">${ico('pin', 22)}</span
+        ><span class="name" aria-hidden="true">${title}</span
+        >${where ? html`<span class="where" aria-hidden="true">${where}</span>` : nothing}
+      </div>
+      ${
+        // the map is made only while the page is on screen: a hidden page holds none and asks the frontend for nothing
+        this.active
+          ? html`<hp-car-map
+              aria-hidden="true"
+              .hass=${store.hass}
+              .trackerId=${ref.id('device_tracker', 'tracker')}
+              .dark=${this.appearance.value?.theme === 'dark'}
+              .failed=${t('car.map.unavailable')}
+              .label=${t('car.map.label')}
+            ></hp-car-map>`
+          : html`<div class="mapheld"></div>`
+      }
+      <button
+        type="button"
+        class="tap"
+        aria-label=${[title, where].filter(Boolean).join(', ')}
+        aria-description=${t('car.hint.details')}
+        @click=${this.onOpen}
+      ></button>
+    </section>`;
   }
 
   // ---------- the tires ----------

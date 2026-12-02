@@ -14,8 +14,8 @@ import {mergeOptions, timeAxis, tooltipDate, type ChartOptions} from '../../ui/c
 import {bucketMiddle, RANGES, type Range} from '../../ui/ranges.ts';
 import type {CarPart} from './dashboard.ts';
 
-/** The parts of the page whose sheet leads with a trend: every one but the charging history, whose sheet is its own chart of the days. */
-export type TrendPart = Exclude<CarPart, 'history'>;
+/** The parts of the page whose sheet leads with a trend: every one but the charging history, whose sheet is its own chart of the days, and the map, which opens the car's sheet. */
+export type TrendPart = Exclude<CarPart, 'history' | 'map'>;
 
 /** What a trend's values are, which says how a figure and an axis are written. */
 export type TrendKind = 'percent' | 'kilowatts' | 'kilometres' | 'amps' | 'psi' | 'lock' | 'switch';

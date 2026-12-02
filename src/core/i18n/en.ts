@@ -1235,6 +1235,10 @@ export const en = {
   'car.item.lock': 'Lock',
   'car.item.charging': 'Charging',
   'car.item.tires': 'Tires',
+  // the map of where the car is parked: its card's name, what a screen reader hears for the map, and the line when it does not load
+  'car.item.map': 'Location',
+  'car.map.label': 'Where the car is parked, on a map',
+  'car.map.unavailable': 'Map unavailable',
   'car.hint.history': 'Opens the history',
   'car.hint.details': 'Opens the details',
   'car.trend.power': 'Charging power',
