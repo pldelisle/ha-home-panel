@@ -24,8 +24,8 @@ export interface ApplianceSources {
   car: {
     /** The car's odometer, in km; null when the house has a charger and no car. */
     odometer: string | null;
-    /** The charger: a kWh meter (`sum`), or a power in kW (`mean-power`); null without one. */
-    charger: {stat: string; kind: 'sum' | 'mean-power'} | null;
+    /** The charger: a kWh meter (`sum`), or a power in kW (`mean-power`), and the Wallbox's power its sessions are read from (null without one); null without a charger. */
+    charger: {stat: string; kind: 'sum' | 'mean-power'; power: string | null} | null;
   } | null;
 }
 
@@ -37,10 +37,11 @@ export function applianceSources(
   const car = findCar(states);
   const odometer = car ? car.id('sensor', 'odometer') : null;
   const evP = config.entities.evP;
+  const power = evP && evP in states ? evP : null;
   const charger = config.review.carCharger
-    ? {stat: config.review.carCharger, kind: 'sum' as const}
-    : evP && evP in states
-      ? {stat: evP, kind: 'mean-power' as const}
+    ? {stat: config.review.carCharger, kind: 'sum' as const, power}
+    : power
+      ? {stat: power, kind: 'mean-power' as const, power}
       : null;
   const known = odometer && odometer in states ? odometer : null;
   return {
@@ -53,7 +54,7 @@ export function applianceSources(
 export interface ApplianceReads {
   days: StatisticsRead;
   lastYear: StatisticsRead;
-  /** The charger's power by the hour, for its sessions: a month's only (a year has too many), and only for a charger read by its power. */
+  /** The charger's power by the hour, for its sessions: a month's only (a year has too many), whether its kWh come from a meter or from that power. */
   hours: StatisticsRead | null;
 }
 
@@ -86,8 +87,8 @@ export function applianceReads(
     days: days(window),
     lastYear: days(lastYear),
     hours:
-      month && charger?.kind === 'mean-power'
-        ? {ids: [charger.stat], period: 'hour', start: window.start, end: window.end, types: ['mean', 'max']}
+      month && charger?.power
+        ? {ids: [charger.power], period: 'hour', start: window.start, end: window.end, types: ['mean', 'max']}
         : null,
   };
 }
@@ -216,7 +217,7 @@ function periodOf(
             ? odometer(reply, car.odometer, window, zone)
             : {km: null, daily: window.days.map(day => ({day, km: null}))}),
           kwh: car.charger ? charged(reply, car.charger, window) : null,
-          sessions: hours && car.charger ? chargingSessions(hours[car.charger.stat] ?? []) : [],
+          sessions: hours && car.charger?.power ? chargingSessions(hours[car.charger.power] ?? []) : [],
         }
       : null,
   };

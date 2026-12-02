@@ -84,7 +84,7 @@ describe('the card', () => {
       ['degreeDays', '341', '+14%'],
       ['precip', '62.0 mm', '−23%'],
     ]);
-    expect(weatherFigures(MONTH, weather, EN)[0]?.spoken).toBe('Average outside, 7.0°, −1.4° than normal');
+    expect(weatherFigures(MONTH, weather, EN)[0]?.spoken).toBe('Average outside, 7.0°, 1.4° colder than normal');
   });
 
   test('the source line names the station and the normals’ years', () => {

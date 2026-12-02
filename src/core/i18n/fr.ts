@@ -2652,6 +2652,8 @@ export const fr: Record<MessageKey, string> = {
     '{origin, select, energyDashboard {L’électricité vient de votre tableau de bord Énergie} panelConfig {L’électricité vient des réglages du panneau\u00a0: la puissance du réseau et celle de chaque usage} other {Aucune source d’électricité}}',
   'review.about.prices':
     '{source, select, statistics {Les prix viennent de votre tableau de bord Énergie} tariff {Les prix viennent du tarif des réglages} other {Aucun prix\u00a0: le bilan n’a pas de coût}}',
+  'review.about.figures':
+    'Vos propres chiffres, à partir des capteurs qui gardent des statistiques à long terme\u00a0: un capteur sans classe d’état n’en a pas',
   'review.about.summary': 'Le résumé est écrit par votre entité AI Task à partir des chiffres',
   'review.about.issue':
     '{issue, select, noGrid {Le tableau de bord Énergie n’a pas de réseau\u00a0: aucun bilan possible} noPrice {Le réseau n’a pas de prix\u00a0: ajoutez-en un dans le tableau de bord Énergie ou un tarif dans les réglages} solarWithoutPower {Les panneaux solaires n’ont pas de capteur de puissance\u00a0: pas de puissance maximale} batteryWithoutSoc {La batterie n’a pas de niveau de charge\u00a0: ni cycles ni jours pleins} other {Un réglage manque}}',

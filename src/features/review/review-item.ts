@@ -1,5 +1,5 @@
-// <hp-review-item>: one card of the Review page (spec 45, Reviews 7 to 11): the cover (the month's name large, "How the house did" and its key figures), the electricity card (its sentence, the 13-month strip and three figures with
-// their comparisons), the costs (its sentence, the total, the price of a kWh, the cost per day and where the prices come from) or where it went (the top uses as bars and everything else), as the page grid's cell. A tap asks
+// <hp-review-item>: one card of the Review page (spec 45, Reviews 7 to 18): the cover (the month's name large, "How the house did" and its key figures), the AI summary, or one of the topic
+// cards (electricity, costs, where it went, rhythm, weather, indoors, heat pump, car, solar, battery, water, gas, the household's own figures), as the page grid's cell. A tap asks
 // the sheet host for the card's sheet (ADR 0021), which `<hp-review-pane>` draws.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the words (words.ts) of the month's document, which the page's hub reads (`ReviewLoader`, only while the page is on screen); the cover is the kit's `<hp-hero-card>`, the
 // electricity card a glass card of the feature's own (a sentence, a strip of bars and figure cells, which the kit's chart card has no place for), drawn on the glass recipe as Energy's flow card is.

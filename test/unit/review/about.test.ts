@@ -69,6 +69,7 @@ const INPUTS: AboutInputs = {
   maxHourKwh: 25,
   openMeteo: true,
   summary: true,
+  figures: false,
 };
 
 describe('About this review', () => {
@@ -84,6 +85,9 @@ describe('About this review', () => {
       EN,
     );
     expect(bare.sources).toEqual(['Electricity from your energy dashboard', 'Prices from the tariff in the settings']);
+    expect(aboutView({...INPUTS, weather: null, summary: false, figures: true}, EN).sources.at(-1)).toBe(
+      'Your own figures, from sensors that keep long-term statistics: a sensor with no state class has none',
+    );
     const none = {...MONTH, energy: {...MONTH.energy, cost: {...MONTH.energy.cost, source: null}}};
     expect(aboutView({...INPUTS, month: none, sources: {origin: null, issues: []}}, EN).sources.slice(0, 2)).toEqual([
       'No electricity source',

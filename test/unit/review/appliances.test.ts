@@ -55,7 +55,10 @@ const STATES = {
 const HP = {energy: ['sensor.hp_a', 'sensor.hp_b'], heat: ['sensor.hp_heat']};
 const SOURCES: ApplianceSources = {
   heatPump: HP,
-  car: {odometer: 'sensor.fordpass_testcar_odometer', charger: {stat: 'sensor.charger_power', kind: 'mean-power'}},
+  car: {
+    odometer: 'sensor.fordpass_testcar_odometer',
+    charger: {stat: 'sensor.charger_power', kind: 'mean-power', power: 'sensor.charger_power'},
+  },
 };
 
 const OCT = Date.UTC(2026, 9, 1);
@@ -73,13 +76,21 @@ describe('the sources and the reads', () => {
     });
     expect(applianceSources(withPower, STATES)).toEqual({
       heatPump: {energy: ['sensor.hp_a'], heat: []},
-      car: {odometer: 'sensor.fordpass_testcar_odometer', charger: {stat: 'sensor.charger_power', kind: 'mean-power'}},
+      car: {
+        odometer: 'sensor.fordpass_testcar_odometer',
+        charger: {stat: 'sensor.charger_power', kind: 'mean-power', power: 'sensor.charger_power'},
+      },
     });
     const withMeter = resolveConfig({
       entities: {ev_charger_power: 'sensor.charger_power'},
       review: {car: {charger: 'sensor.charger_energy'}},
     });
-    expect(applianceSources(withMeter, STATES).car?.charger).toEqual({stat: 'sensor.charger_energy', kind: 'sum'});
+    // a metered charger's sessions are still read from the Wallbox's power
+    expect(applianceSources(withMeter, STATES).car?.charger).toEqual({
+      stat: 'sensor.charger_energy',
+      kind: 'sum',
+      power: 'sensor.charger_power',
+    });
     expect(applianceSources(withMeter, STATES).heatPump).toBeNull();
   });
 
@@ -90,7 +101,7 @@ describe('the sources and the reads', () => {
     const chargerOnly = resolveConfig({review: {car: {charger: 'sensor.charger_energy'}}});
     expect(applianceSources(chargerOnly, {}).car).toEqual({
       odometer: null,
-      charger: {stat: 'sensor.charger_energy', kind: 'sum'},
+      charger: {stat: 'sensor.charger_energy', kind: 'sum', power: null},
     });
   });
 
@@ -112,8 +123,16 @@ describe('the sources and the reads', () => {
       types: ['mean', 'max'],
     });
     expect(applianceReads(SOURCES, WINDOW, LAST, false, FMT)!.hours).toBeNull();
-    const metered: ApplianceSources = {heatPump: null, car: {odometer: null, charger: {stat: 'sensor.m', kind: 'sum'}}};
+    const metered: ApplianceSources = {
+      heatPump: null,
+      car: {odometer: null, charger: {stat: 'sensor.m', kind: 'sum', power: null}},
+    };
     expect(applianceReads(metered, WINDOW, LAST, true, FMT)!.hours).toBeNull();
+    const meteredWithPower: ApplianceSources = {
+      heatPump: null,
+      car: {odometer: null, charger: {stat: 'sensor.m', kind: 'sum', power: 'sensor.p'}},
+    };
+    expect(applianceReads(meteredWithPower, WINDOW, LAST, true, FMT)!.hours?.ids).toEqual(['sensor.p']);
   });
 });
 
@@ -199,7 +218,7 @@ describe('the period', () => {
 
   test('a metered charger adds its changes; a car that drove under 10 km has no kWh per 100 km', () => {
     const metered = reviewAppliances(
-      {heatPump: null, car: {odometer: 'sensor.o', charger: {stat: 'sensor.m', kind: 'sum'}}},
+      {heatPump: null, car: {odometer: 'sensor.o', charger: {stat: 'sensor.m', kind: 'sum', power: null}}},
       {
         days: {
           'sensor.o': [row(OCT - DAY, {max: 100}), row(OCT, {max: 108})],
@@ -304,7 +323,10 @@ describe('the words', () => {
 
 describe('the edges', () => {
   test('a charger and no car: no km, its kWh from a meter that has no change for a day; nothing last year, nothing compared', () => {
-    const sources: ApplianceSources = {heatPump: null, car: {odometer: null, charger: {stat: 'sensor.m', kind: 'sum'}}};
+    const sources: ApplianceSources = {
+      heatPump: null,
+      car: {odometer: null, charger: {stat: 'sensor.m', kind: 'sum', power: null}},
+    };
     const appliances = reviewAppliances(
       sources,
       {days: {'sensor.m': [row(OCT, {change: 6}), row(OCT + DAY, {})]}, lastYear: {}, hours: null},
@@ -322,7 +344,7 @@ describe('the edges', () => {
   test('a power with no mean that hour adds nothing; a heat pump with no heat meter has no COP', () => {
     const sources: ApplianceSources = {
       heatPump: {energy: ['sensor.hp'], heat: []},
-      car: {odometer: null, charger: {stat: 'sensor.p', kind: 'mean-power'}},
+      car: {odometer: null, charger: {stat: 'sensor.p', kind: 'mean-power', power: 'sensor.p'}},
     };
     const appliances = reviewAppliances(
       sources,

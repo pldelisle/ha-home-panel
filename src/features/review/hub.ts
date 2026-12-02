@@ -1,9 +1,9 @@
-// ReviewHub: what the Review page's bar, cards and sheets share (spec 45, Reviews 7 and 10): the period on screen, the energy dashboard's settings read once for each config, and the months' documents and weather read and kept.
+// ReviewHub: what the Review page's bar, cards and sheets share (spec 45, Reviews 7 to 18): the period on screen, the energy dashboard's settings read once for each config, and the months' documents and weather read and kept.
 // Pattern: a mediator (Gamma et al., Design Patterns) with a registry of its subscribers, one for each panel store (`reviewHubFor`: a store never changes for a given tree, ADR 0018), as the Automations page's hub
 // and Energy's range hub are. It asks the recorder through the panel's statistics cache (scoped `review`, ADR 0028) only while a card is on screen, keeps the last six months' documents of a config in memory,
 // reads a month's weather (Review 6's chain: ECCC over the panel's fetcher, Open-Meteo where `review.open_meteo` allows, the outdoor sensor's days through the cache) only for a card that draws it, and likewise the rooms, the heat pump and the car, and the household's own figures (Review 16),
 // drops a reply that arrives for a config or a period no longer asked, and tells its cards to draw again and the bar to be asked again (`BarChangeEvent`) when a document arrives or the period moves.
-// It asks the AI Task for the summary of a period's observations when a person asks (Review 17), thirty seconds at most, shows a text only when its numbers pass the check, and keeps an admin's in the house's system data.
+// It asks the AI Task for the summary of a period's observations when a person asks (Review 17), thirty seconds at most, shows a text only when its numbers pass the check, and keeps an admin's in the house's system data; it also says whether the dock's "new" dot shows (Review 18).
 // Must not: draw, word anything (the observations come worded from the card), call Home Assistant but through the API client and the cache, fetch but through the weather providers, read an entity but through `reviewSources` and the other sources' resolvers, or import another feature or the shell (ADR 0017).
 import type {ReactiveControllerHost} from 'lit';
 import {Cancelled, rejectionReason, StaleReply, type PanelApi} from '../../core/api.ts';

@@ -480,6 +480,7 @@ export class ReviewPane extends LitElement {
           maxHourKwh: config.review.maxHourKwh,
           openMeteo: config.review.openMeteo && placed,
           summary: this.loader.summaryEntity !== null,
+          figures: config.review.figures.length > 0,
         },
         this.insideDeps,
       );

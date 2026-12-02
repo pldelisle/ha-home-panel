@@ -22,6 +22,8 @@ export interface AboutInputs {
   openMeteo: boolean;
   /** The summary's AI Task is set (`review.summary.entity` or `ask.entity`). */
   summary: boolean;
+  /** The household has figures of its own (`review.figures`). */
+  figures: boolean;
 }
 
 /** The sheet's three lists. */
@@ -41,7 +43,7 @@ const selector = (key: string): string => key.replace(/-(\w)/g, (_, letter: stri
 
 /** Where the figures come from, what was left out (or that nothing was), and what leaves the house. */
 export function aboutView(inputs: AboutInputs, deps: AboutDeps): AboutView {
-  const {month, sources, weather, indoor, maxHourKwh, openMeteo, summary} = inputs;
+  const {month, sources, weather, indoor, maxHourKwh, openMeteo, summary, figures} = inputs;
   const {t, fmt} = deps;
   const {energy} = month;
   const where = weather ? weatherSource(weather, deps) : '';
@@ -73,6 +75,7 @@ export function aboutView(inputs: AboutInputs, deps: AboutDeps): AboutView {
       t('review.about.origin', {origin: selector(sources.origin ?? 'none')}),
       t('review.about.prices', {source: energy.cost.source ?? 'none'}),
       ...(where ? [where] : []),
+      ...(figures ? [t('review.about.figures')] : []),
       ...(summary ? [t('review.about.summary')] : []),
     ],
     leftOut: leftOut.length ? leftOut : [t('review.about.nothingLeftOut')],

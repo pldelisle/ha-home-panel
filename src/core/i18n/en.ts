@@ -2679,6 +2679,8 @@ export const en = {
     '{origin, select, energyDashboard {Electricity from your energy dashboard} panelConfig {Electricity from the panel’s settings: the grid’s power and the power of each use} other {No electricity source}}',
   'review.about.prices':
     '{source, select, statistics {Prices from your energy dashboard} tariff {Prices from the tariff in the settings} other {No prices: the review has no cost}}',
+  'review.about.figures':
+    'Your own figures, from sensors that keep long-term statistics: a sensor with no state class has none',
   'review.about.summary': 'The summary is written by your AI Task from the figures',
   'review.about.issue':
     '{issue, select, noGrid {The energy dashboard has no grid: nothing to review} noPrice {The grid has no price: add one in the energy dashboard or a tariff in the settings} solarWithoutPower {The solar panels have no power sensor: no highest power} batteryWithoutSoc {The battery has no charge level: no cycles and no full days} other {A setting is missing}}',
