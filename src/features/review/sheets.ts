@@ -13,3 +13,6 @@ export const DEVICES_SHEET = 'review.devices';
 
 /** The Rhythm sheet: the month's hours beside the month before's, then the busiest hour and the highest hours of import and export. */
 export const RHYTHM_SHEET = 'review.rhythm';
+
+/** The Weather sheet: the daily mean in its band beside the normal, the precipitation per day, every figure against the normal, and where they come from. */
+export const WEATHER_SHEET = 'review.weather';

@@ -1,7 +1,8 @@
-// <hp-review-pane>: the sheets of the Review page (spec 45, Reviews 7 to 9), each its chart first and then every figure in a table:
+// <hp-review-pane>: the sheets of the Review page (spec 45, Reviews 7 to 10), each its chart first and then every figure in a table:
 // - the electricity sheet: the use per day as stacked bars (from the grid, solar used directly, from the battery; returned under the axis), then the month's figures with what each is compared with and the change;
 // - the Costs sheet: the cost per day, then bought, sold, the fixed costs, the total, the price of a kWh and the cost per day;
 // - the Where it went sheet: the uses as horizontal bars, then every use ranked with its energy, share, cost and change, a device's children indented under it.
+// - the Weather sheet: the daily mean in its low-to-high band beside the normal, the precipitation per day, every figure against the normal, and the source line;
 // - the Rhythm sheet: the month's average power by hour of day beside the month before's, dashed (the hours in a table for a screen reader), then the busiest hour and the highest hours of import and export.
 // The page itself is the shell's (a header bar and the page grid of `<hp-review-item>`s); a card asks for a sheet, which this element, drawn after the grid by the descriptor's `dashboard.sheets`, answers (ADR 0021).
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the month's document and its words; a chart's options are data (charts.ts) built in `willUpdate` once per sheet, month, theme and language, the colours resolved from the
@@ -26,12 +27,21 @@ import {ReviewLoader} from './loader.ts';
 import type {ReviewMonth} from './model.ts';
 import paneOwn from './review-pane.element.css?inline';
 import {rhythmFigures, rhythmHeadline, rhythmOptions} from './rhythm.ts';
-import {COSTS_SHEET, DEVICES_SHEET, POWER_SHEET, RHYTHM_SHEET} from './sheets.ts';
+import {precipOptions, temperatureOptions, weatherHeadline, weatherSheetFigures, weatherSource} from './outside.ts';
+import {COSTS_SHEET, DEVICES_SHEET, POWER_SHEET, RHYTHM_SHEET, WEATHER_SHEET} from './sheets.ts';
+import type {MonthWeather} from './weather.ts';
 import {useRows, whereView} from './uses.ts';
 import {powerHeadline, powerSheetFigures, type FigureView, type WordDeps} from './words.ts';
 
 /** A sheet the pane draws. */
-type ReviewSheet = typeof POWER_SHEET | typeof COSTS_SHEET | typeof DEVICES_SHEET | typeof RHYTHM_SHEET;
+type ReviewSheet =
+  typeof POWER_SHEET | typeof COSTS_SHEET | typeof DEVICES_SHEET | typeof RHYTHM_SHEET | typeof WEATHER_SHEET;
+
+/** What a sheet's chart may read beside the month: the month before (Rhythm), the month's weather (Weather). */
+interface Beside {
+  before: ReviewMonth | null;
+  weather: MonthWeather | null;
+}
 
 // each sheet's badge, title, chart and the chart's heading
 const SHEETS: Record<
@@ -40,7 +50,9 @@ const SHEETS: Record<
     icon: IconName;
     title: MessageKey;
     chart: MessageKey;
-    options: (month: ReviewMonth, deps: ReviewChartDeps, before: ReviewMonth | null) => ChartOptions;
+    options: (month: ReviewMonth, deps: ReviewChartDeps, beside: Beside) => ChartOptions | null;
+    /** A second chart under the first (the Weather's precipitation). */
+    second?: {chart: MessageKey; options: (deps: ReviewChartDeps, beside: Beside) => ChartOptions | null};
   }
 > = {
   [POWER_SHEET]: {icon: 'bolt', title: 'review.power.name', chart: 'review.perDay', options: dailyOptions},
@@ -50,7 +62,18 @@ const SHEETS: Record<
     icon: 'clock',
     title: 'review.rhythm.name',
     chart: 'review.rhythm.chart',
-    options: (month, deps, before) => rhythmOptions(month, before, deps),
+    options: (month, deps, {before}) => rhythmOptions(month, before, deps),
+  },
+  [WEATHER_SHEET]: {
+    icon: 'wx',
+    title: 'review.weather.name',
+    chart: 'review.weather.chart',
+    options: (_month, deps, {weather}) => (weather?.month ? temperatureOptions(weather.month, deps) : null),
+    second: {
+      chart: 'review.weather.precipChart',
+      options: (deps, {weather}) =>
+        weather?.month && weather.month.precip !== null ? precipOptions(weather.month, deps) : null,
+    },
   },
 };
 
@@ -67,7 +90,9 @@ export class ReviewPane extends LitElement {
   private readonly appearance = new AppearanceConsumer(this);
   private readonly loader = new ReviewLoader(this, () => this.storeController.store);
   // the open sheet's chart options, built once for a sheet, a month, a theme and a language
-  private built: {month: ReviewMonth; before: ReviewMonth | null; base: string; options: ChartOptions} | undefined;
+  private built:
+    | (Beside & {month: ReviewMonth; base: string; options: ChartOptions | null; second: ChartOptions | null})
+    | undefined;
 
   constructor() {
     super();
@@ -82,6 +107,18 @@ export class ReviewPane extends LitElement {
   /** The Rhythm sheet draws the month before beside the month on screen, so the loader reads it too. */
   get withPrevious(): boolean {
     return this.sheet === RHYTHM_SHEET;
+  }
+
+  /** The Weather sheet draws the month's weather, so the loader reads it. */
+  get withWeather(): boolean {
+    return this.sheet === WEATHER_SHEET;
+  }
+
+  // the month's weather, once read, for the Weather sheet
+  private get weatherNow(): MonthWeather | null {
+    if (!this.withWeather) return null;
+    const state = this.loader.weather;
+    return state.status === 'ready' ? state.weather : null;
   }
 
   // the month before, once read, for the Rhythm sheet; null for any other sheet or before it arrives
@@ -108,7 +145,9 @@ export class ReviewPane extends LitElement {
     const compact = this.appearance.value?.compact === true;
     const base = `${this.sheet}/${this.appearance.value?.theme ?? 'light'}/${store.language}/${compact}`;
     const before = this.monthBefore;
-    if (this.built?.month === month && this.built.before === before && this.built.base === base) return;
+    const weather = this.weatherNow;
+    const b = this.built;
+    if (b?.month === month && b.before === before && b.weather === weather && b.base === base) return;
     const style = getComputedStyle(this);
     const token = (name: string) => style.getPropertyValue(name).trim();
     const tokens: ReviewTokens = {
@@ -120,11 +159,16 @@ export class ReviewPane extends LitElement {
       accent: token('--c-home'),
     };
     const {currency} = this.deps;
+    const deps = {fmt: store.fmt, t: store.t, tokens, compact, currency};
+    const beside = {before, weather};
+    const own = SHEETS[this.sheet];
     this.built = {
       month,
       before,
+      weather,
       base,
-      options: SHEETS[this.sheet].options(month, {fmt: store.fmt, t: store.t, tokens, compact, currency}, before),
+      options: own.options(month, deps, beside),
+      second: own.second ? own.second.options(deps, beside) : null,
     };
   }
 
@@ -152,11 +196,25 @@ export class ReviewPane extends LitElement {
   private renderSheet(sheet: ReviewSheet, month: ReviewMonth) {
     const deps = this.deps;
     const {t} = deps;
-    const label = t(SHEETS[sheet].chart);
-    const chart = html`<section class="block" aria-label=${label}>
-      <h3>${label}</h3>
-      ${this.built ? html`<hp-chart .options=${this.built.options} .height=${240} .label=${label}></hp-chart>` : nothing}
-    </section>`;
+    const block = (key: MessageKey, options: ChartOptions | null | undefined) => {
+      const label = t(key);
+      return options
+        ? html`<section class="block" aria-label=${label}>
+            <h3>${label}</h3>
+            <hp-chart .options=${options} .height=${240} .label=${label}></hp-chart>
+          </section>`
+        : nothing;
+    };
+    const chart = block(SHEETS[sheet].chart, this.built?.options);
+    if (sheet === WEATHER_SHEET) {
+      const weather = this.weatherNow;
+      const second = SHEETS[WEATHER_SHEET].second;
+      if (!weather) return html`<p class="rv-note">${t('review.loading')}</p>`;
+      return html`<p class="headline">${weatherHeadline(month, weather, deps)}</p>
+        ${chart} ${second ? block(second.chart, this.built?.second) : nothing}
+        ${this.figureTable(weatherSheetFigures(month, weather, deps))}
+        <p class="rv-note">${weatherSource(weather, deps)}</p>`;
+    }
     if (sheet === RHYTHM_SHEET)
       return html`<p class="headline">${rhythmHeadline(month, deps)}</p>
         ${chart} ${this.hourTable(month)} ${this.figureTable(rhythmFigures(month, deps), false)}`;

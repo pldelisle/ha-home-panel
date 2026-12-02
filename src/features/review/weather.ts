@@ -144,3 +144,26 @@ export async function loadReviewWeather(
   if (!observed) return null;
   return reviewWeather(observed, normal, days);
 }
+
+/** A month's weather on the Review: the month's own, and the same days last year's (for its degree days), each null when no source answers. */
+export interface MonthWeather {
+  month: ReviewWeather | null;
+  lastYear: ReviewWeather | null;
+}
+
+/**
+ * The weather of `month` (1 to 12) over `days`, and of the same days a year earlier (`lastYearDays`: the whole month, or as many of its first days as `days` has
+ * while the month runs), read through the same chain.
+ */
+export async function loadMonthWeather(
+  sources: WeatherSources,
+  month: number,
+  days: readonly string[],
+  lastYearDays: readonly string[],
+): Promise<MonthWeather> {
+  const [now, before] = await Promise.all([
+    loadReviewWeather(sources, month, days),
+    loadReviewWeather(sources, month, lastYearDays.slice(0, days.length)),
+  ]);
+  return {month: now, lastYear: before};
+}

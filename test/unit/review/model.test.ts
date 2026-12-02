@@ -277,6 +277,7 @@ describe('the bar and the page', () => {
       {key: 'review:costs', size: 'w'},
       {key: 'review:devices', size: 'l'},
       {key: 'review:rhythm', size: 'w'},
+      {key: 'review:weather', size: 'l'},
     ]);
   });
 });

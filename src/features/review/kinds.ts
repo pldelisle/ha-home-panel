@@ -1,11 +1,11 @@
-// The Review's item kinds (spec 45, spec 40 "The item registry"): the cover, the electricity card, the costs, where it went and the day's rhythm, each a kind the Review page's grid can hold.
+// The Review's item kinds (spec 45, spec 40 "The item registry"): the cover, the electricity card, the costs, where it went, the day's rhythm and the weather, each a kind the Review page's grid can hold.
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); one element, `<hp-review-item>`, draws them, told which by `which`.
 // A kind is known while the house has an electricity source (`reviewHubFor(store).sources()`), as the tab is; the costs while it has a price (cost statistics or `review.tariff`), where it went while it has a use.
 // Must not: read the recorder, draw (the element does), or import the shell or another feature.
 import {html} from 'lit';
 import type {Size} from '../../core/layout.ts';
 import type {FeatureEnv, ItemContext, ItemKind} from '../../ui/feature.ts';
-import {COSTS_KEY, COVER_KEY, DEVICES_KEY, POWER_KEY, RHYTHM_KEY} from './dashboard.ts';
+import {COSTS_KEY, COVER_KEY, DEVICES_KEY, POWER_KEY, RHYTHM_KEY, WEATHER_KEY} from './dashboard.ts';
 import {reviewHubFor} from './hub.ts';
 import './review-item.ts'; // defines <hp-review-item>
 import type {ReviewPart} from './review-item.ts';
@@ -39,6 +39,15 @@ export function hasUses(env: Pick<FeatureEnv, 'store'>): boolean {
   const {uses} = reviewHubFor(store).sources();
   const states = store.hass?.states;
   return uses.some(use => !states || use.stats.some(stat => stat in states));
+}
+
+/** Whether the house has a place to read the weather for: a station or a location for ECCC (or Open-Meteo), or an outdoor sensor. */
+export function hasWeather(env: Pick<FeatureEnv, 'store'>): boolean {
+  if (!hasReview(env)) return false;
+  const {config, hass} = env.store;
+  if (config.entities.outT || typeof config.climateStation === 'string') return true;
+  const placed = hass?.config.latitude != null && hass.config.longitude != null;
+  return placed && (config.climateStation !== false || config.review.openMeteo);
 }
 
 const single = (
@@ -96,5 +105,14 @@ export const rhythmKind = single(RHYTHM_KEY, 'rhythm', {sizes: ['w', 'l', 'row']
   env.store.t('review.rhythm.name'),
 );
 
+export const weatherKind = single(
+  WEATHER_KEY,
+  'weather',
+  {sizes: ['w', 'l', 'row'], default: 'l'},
+  env => env.store.t('review.weather.name'),
+  hasWeather,
+  true,
+);
+
 /** Every kind the Review contributes, in the order the library and a layout meet them. */
-export const reviewKinds: readonly ItemKind[] = [coverKind, powerKind, costsKind, devicesKind, rhythmKind];
+export const reviewKinds: readonly ItemKind[] = [coverKind, powerKind, costsKind, devicesKind, rhythmKind, weatherKind];

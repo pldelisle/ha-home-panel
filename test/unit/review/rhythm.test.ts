@@ -96,7 +96,12 @@ describe('the card', () => {
   test('a month with no hour read says so and draws nothing', () => {
     const empty: ReviewMonth = {
       ...OCTOBER,
-      energy: {...OCTOBER.energy, byHourOfDay: Array.from({length: 24}, () => null), busiestHour: null, peakImport: null},
+      energy: {
+        ...OCTOBER.energy,
+        byHourOfDay: Array.from({length: 24}, () => null),
+        busiestHour: null,
+        peakImport: null,
+      },
     };
     expect(rhythmPoints(empty)).toEqual([]);
     expect(meanPower(empty)).toBeNull();

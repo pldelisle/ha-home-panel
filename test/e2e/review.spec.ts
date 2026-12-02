@@ -55,6 +55,7 @@ test.describe('the page', () => {
       'review:costs',
       'review:devices',
       'review:rhythm',
+      'review:weather',
     ]);
     const cover = itemOf(house, 'review:cover').locator('hp-hero-card');
     await expect(cover.locator('.fig')).toHaveText('October2026');
@@ -203,10 +204,119 @@ test.describe('a house with no price', () => {
   test('has no costs card, and its cover says so once', async ({house}) => {
     await open(house);
     await expect(power(house).locator('.strip')).toBeVisible();
-    expect(await itemKeys(house)).toEqual(['review:cover', 'review:power', 'review:devices', 'review:rhythm']);
+    expect(await itemKeys(house)).toEqual([
+      'review:cover',
+      'review:power',
+      'review:devices',
+      'review:rhythm',
+      'review:weather',
+    ]);
     await expect(itemOf(house, 'review:cover').locator('hp-hero-card .chip').nth(1)).toContainText(
       'No prices: add a tariff in the settings',
     );
+  });
+});
+
+// The weather (Review 10): a Canadian house with a station in its config, whose days and normals ECCC answers (an invented station; every request is answered here, never the internet): October 2026 at 7 °C a day
+// (5 to 10), 2 mm a day; October 2025 at 8 °C; the station's October normal 8.4 °C, 300 degree days and 80 mm over 1981–2010. Open-Meteo is never asked.
+const STATION = '7000001';
+const NORMALS: Record<number, number> = {1: 8.4, 5: 13, 8: 3.8, 32: 300, 56: 80};
+const ecccReply = (url: URL) => {
+  const collection = /collections\/([^/]+)\/items/.exec(url.pathname)?.[1];
+  const feature = (properties: Record<string, unknown>) => ({
+    type: 'Feature',
+    geometry: {type: 'Point', coordinates: [-75.7, 45.4]},
+    properties,
+  });
+  if (collection === 'climate-stations')
+    return [feature({CLIMATE_IDENTIFIER: STATION, STATION_NAME: 'TEST STATION', HAS_DAILY_DATA: 'Y'})];
+  if (collection === 'climate-normals')
+    return Object.entries(NORMALS).flatMap(([id, value]) =>
+      Array.from({length: 12}, (_, m) =>
+        feature({
+          NORMAL_ID: Number(id),
+          MONTH: m + 1,
+          VALUE: value,
+          STATION_NAME: 'TEST STATION',
+          PERIOD_BEGIN: 1981,
+          PERIOD_END: 2010,
+        }),
+      ),
+    );
+  if (collection === 'climate-daily') {
+    const [first, last] = (url.searchParams.get('datetime') ?? '/').split('/');
+    const mean = first.startsWith('2025') ? 8 : 7;
+    const days: unknown[] = [];
+    for (let at = Date.parse(`${first}T12:00:00Z`); at <= Date.parse(`${last}T12:00:00Z`); at += 864e5)
+      days.push(
+        feature({
+          LOCAL_DATE: `${new Date(at).toISOString().slice(0, 10)} 00:00:00`,
+          MEAN_TEMPERATURE: mean,
+          MIN_TEMPERATURE: mean - 2,
+          MAX_TEMPERATURE: mean + 3,
+          TOTAL_PRECIPITATION: 2,
+        }),
+      );
+    return days;
+  }
+  return [];
+};
+
+test.describe('the weather against normal, from Environment Canada', () => {
+  test.use({houseOpts: {cfg: {...PRICED, climate_station: STATION}, time: AFTERNOON, longRecorder: true}});
+
+  test('the card, its sheet with the station named, the cover’s outside; Open-Meteo never asked', async ({house}) => {
+    const openMeteo: string[] = [];
+    await house.page.route(/open-meteo\.com/, r => {
+      openMeteo.push(r.request().url());
+      return r.abort();
+    });
+    await house.page.route(/^https:\/\/api\.weather\.gc\.ca\//, r =>
+      r.fulfill({
+        contentType: 'application/json',
+        headers: {'access-control-allow-origin': '*'},
+        body: JSON.stringify({type: 'FeatureCollection', features: ecccReply(new URL(r.request().url()))}),
+      }),
+    );
+    await open(house);
+    const weather = itemOf(house, 'review:weather');
+    await weather.scrollIntoViewIfNeeded();
+    await expect(weather.locator('.headline')).toHaveText('1.4° colder than normal');
+    await expect(weather.locator('.cell .label')).toHaveText(['Average outside', 'Degree days', 'Precipitation']);
+    await expect(weather.locator('.cell .value')).toHaveText(['7.0°', '341', '62.0 mm']);
+    await expect(weather.locator('.rv-source')).toHaveText('Environment Canada, TEST STATION, normal 1981–2010');
+    await expect(weather.getByRole('region', {name: 'Weather'})).toBeVisible();
+    await expect(itemOf(house, 'review:cover').locator('hp-hero-card .chip').nth(2)).toContainText(
+      '7.0° average outside',
+    );
+    await weather.locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas').first()).toBeVisible();
+    await expect(sheet(house).locator('h3')).toHaveText([
+      'Temperature per day',
+      'Precipitation per day',
+      'The month’s figures',
+    ]);
+    await expect(sheet(house).locator('tr[data-figure="degreeDaysLastYear"] td').nth(2)).toHaveText('+10%');
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+    expect(openMeteo).toEqual([]);
+  });
+});
+
+test.describe('the weather with Open-Meteo turned off', () => {
+  test.use({houseOpts: {cfg: {...FULL_CFG, review: {open_meteo: false}}, time: AFTERNOON, longRecorder: true}});
+
+  test('no station answers, and nothing is fetched from Open-Meteo', async ({house}) => {
+    const openMeteo: string[] = [];
+    await house.page.route(/open-meteo\.com/, r => {
+      openMeteo.push(r.request().url());
+      return r.abort();
+    });
+    await open(house);
+    const weather = itemOf(house, 'review:weather');
+    await weather.scrollIntoViewIfNeeded();
+    await expect(weather.locator('.headline')).not.toHaveText('Reading the month…');
+    expect(openMeteo).toEqual([]);
   });
 });
 
@@ -228,6 +338,7 @@ test('an admin moves the cover a place later, and the layout is saved under revi
     'review:costs',
     'review:devices',
     'review:rhythm',
+    'review:weather',
   ]);
 });
 

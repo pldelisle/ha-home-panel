@@ -246,5 +246,6 @@ test('the default layout holds the costs and where it went after the electricity
     ['review:costs', 'w'],
     ['review:devices', 'l'],
     ['review:rhythm', 'w'],
+    ['review:weather', 'l'],
   ]);
 });
