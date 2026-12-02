@@ -1,6 +1,7 @@
 // A modal sheet holds the keyboard (#834): while it is open Tab and Shift+Tab stay inside it and wrap, what is behind it cannot be reached, and focus goes back to what opened it.
 // Every sheet that says `aria-modal` is driven the way a keyboard drives it: the light sheet (its own chrome), the fan, the cover and the thermostat sheets (<hp-sheet> in a room view), the phone's More sheet and
 // an element's sheet over the page. The tablet's inline detail is no modal and keeps the whole page; a sheet that opens while another leaves is held by the new one alone; Material behaves as Liquid Glass does.
+// Nothing outside the panel (the host page around it) is made inert, and the toast with its action, the live region and the idle overlay stay live behind a sheet.
 import {test, expect, phoneOnly, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {OFFICE_ROW} from './lights';
@@ -187,6 +188,58 @@ test.describe('on a tablet', () => {
     await expect(root(house).locator('#pane-room')).toHaveJSProperty('inert', true);
     await expect(root(house).locator('hp-fan-sheet')).toHaveJSProperty('inert', false);
     await expect(root(house).locator('hp-fan-sheet').getByRole('dialog')).toBeVisible();
+  });
+
+  test('nothing outside the panel is touched: the host page around it (Home Assistant’s sidebar, a second panel) stays live', async ({
+    house,
+  }) => {
+    // what Home Assistant draws beside the panel, in the panel's own document
+    await house.page.evaluate(() => {
+      const frame = document.createElement('nav');
+      frame.id = 'host-frame';
+      frame.append(Object.assign(document.createElement('button'), {textContent: 'Sidebar'}));
+      document.body.prepend(frame);
+    });
+    await openRoom(house, 'bedroom');
+    await tile(house, 'fan.bedroom_ceiling_fan').locator('button.details').click();
+    await expect(root(house).locator('hp-fan-sheet').getByRole('dialog')).toBeVisible();
+    await expect(root(house).locator('#pane-room')).toHaveJSProperty('inert', true);
+    const outside = await house.page.evaluate(() =>
+      [...document.body.children].filter(el => el.hasAttribute('inert')).map(el => el.localName + '#' + el.id),
+    );
+    expect(outside, 'no node of the host page is made inert').toEqual([]);
+    await expect(house.page.locator('#host-frame button')).toHaveJSProperty('inert', false);
+    await expect(root(house).locator('.app')).toHaveJSProperty('inert', false);
+  });
+
+  test('the toast (its action too) and the live region stay live behind an open sheet', async ({house}) => {
+    await openRoom(house, 'bedroom');
+    await tile(house, 'fan.bedroom_ceiling_fan').locator('button.details').click();
+    const sheet = root(house).locator('hp-fan-sheet');
+    await expect(sheet.getByRole('dialog')).toBeVisible();
+    // a message from the sheet's own controls, with an action on it, as an Undo is
+    await sheet.evaluate(el => {
+      const from = el.shadowRoot!.querySelector('hp-sheet')!;
+      from.dispatchEvent(
+        new CustomEvent('toast', {
+          bubbles: true,
+          composed: true,
+          detail: {
+            message: 'Saved',
+            sticky: false,
+            action: {label: 'Undo', run: () => ((window as unknown as {undone: boolean}).undone = true)},
+          },
+        }),
+      );
+    });
+    const toast = root(house).locator('hp-toast');
+    await expect(toast.getByRole('button', {name: 'Undo'})).toBeVisible();
+    await expect(toast).toHaveJSProperty('inert', false);
+    await expect(root(house).locator('.app > .sr[role="status"]')).toHaveJSProperty('inert', false);
+    await expect(root(house).locator('#idle')).toHaveJSProperty('inert', false);
+    await toast.getByRole('button', {name: 'Undo'}).click();
+    await expect.poll(() => house.page.evaluate(() => (window as unknown as {undone?: boolean}).undone)).toBe(true);
+    await expect(sheet.getByRole('dialog'), 'the sheet stays open').toBeVisible();
   });
 
   test('the inline detail is no modal: it makes nothing inert and the page stays reachable', async ({house}) => {
