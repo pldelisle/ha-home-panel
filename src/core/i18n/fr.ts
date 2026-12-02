@@ -1447,15 +1447,9 @@ export const fr: Record<MessageKey, string> = {
   'automations.flow.noLibrary':
     'La bibliothèque qui dessine les parcours n’a pas été chargée : le dossier chunks manque à côté de home-panel.js, ou la connexion a été coupée. Rechargez la page pour réessayer.',
   'automations.flow.failed': 'Ce parcours n’a pas pu être dessiné.',
-  // the Lights tab (#259); the strip's and the pane's Adaptive Lighting lines and "now with", which the layer left in English, are new French
-  'lights.noLights': 'Aucune lumière trouvée',
-  'lights.noLightsHint': 'Aucune lumière trouvée.',
+  // the Lights tab (#259); the strip's Adaptive Lighting lines and "now with", which the layer left in English, are new French
   'lights.lightsOn': '{n, plural, one {# lumière allumée} other {# lumières allumées}}',
   'lights.allOff': 'Tout éteindre',
-  'lights.allLightsOff': 'Toutes les lumières éteintes',
-  'lights.alEverywhere': 'Éclairage adaptatif actif partout',
-  'lights.alSome': 'Éclairage adaptatif actif dans {on} sur {total}',
-  'lights.alNowhere': 'Éclairage adaptatif éteint partout',
   'lights.done': 'Fait',
   'lights.otherLights': 'Autres lumières',
   'lights.glance.on': '{n, plural, one {# allumée} other {# allumées}}',

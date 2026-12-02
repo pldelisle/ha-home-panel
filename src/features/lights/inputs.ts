@@ -121,12 +121,15 @@ export function adaptiveReading(tiles: readonly Pick<LightTile, 'al'>[], states:
   };
 }
 
-// what no page has read of the house's system data: the config's links alone
-const NO_DATA: PanelSystemData = {};
-
+// two answers held, one for each way of asking: a dashboard's items read with the page's system data and the registry's `keys` and `known` without it, in the same draw, and one memo of the last
+// arguments alone would read the house again at each turn
 const tilesOf = lastOf(
+  (hass: PanelHass, names: Names, config: ResolvedConfig): readonly LightTile[] =>
+    readLights(hass.states, registriesOf(hass), names, config, null, 'tablet').tiles,
+);
+const tilesWith = lastOf(
   (hass: PanelHass, names: Names, config: ResolvedConfig, data: PanelSystemData): readonly LightTile[] =>
-    readLights(hass.states, registriesOf(hass), names, config, data === NO_DATA ? null : data, 'tablet').tiles,
+    readLights(hass.states, registriesOf(hass), names, config, data, 'tablet').tiles,
 );
 
 /**
@@ -137,7 +140,7 @@ const tilesOf = lastOf(
 export const houseLightTiles = (
   {hass, names, config}: Pick<PanelStore, 'hass' | 'names' | 'config'>,
   data?: PanelSystemData | null,
-): readonly LightTile[] => (hass ? tilesOf(hass, names, config, data ?? NO_DATA) : []);
+): readonly LightTile[] => (!hass ? [] : data ? tilesWith(hass, names, config, data) : tilesOf(hass, names, config));
 
 /**
  * The tiles of the house as the Lights page keeps them for a screen: in the page's layout order, a linked pair as the system data or the config links it. A room view lists its tiles in this order, as its sections do,

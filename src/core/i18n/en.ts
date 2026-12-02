@@ -1487,15 +1487,9 @@ export const en = {
   'automations.flow.noLibrary':
     "The flow drawing library didn't load: the chunks folder is missing next to home-panel.js, or the connection dropped. Reload the page to try again.",
   'automations.flow.failed': "This flow couldn't be drawn.",
-  // the Lights tab (spec 23, #259): the card, the pane's line, a tile's line, the strip, the arrange bar, the room's sheet and its picker
-  'lights.noLights': 'No lights found',
-  'lights.noLightsHint': 'No lights found.',
+  // the Lights tab (spec 23, #259): a tile's line, the strip, the room's sheet and its picker
   'lights.lightsOn': '{n, plural, one {# light} other {# lights}} on',
   'lights.allOff': 'All off',
-  'lights.allLightsOff': 'All lights off',
-  'lights.alEverywhere': 'Adaptive Lighting on everywhere',
-  'lights.alSome': 'Adaptive Lighting on in {on} of {total}',
-  'lights.alNowhere': 'Adaptive Lighting off everywhere',
   'lights.done': 'Done',
   'lights.otherLights': 'Other lights',
   // the Home pane's Lights tile (src/features/lights/glance.ts, #267)

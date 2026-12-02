@@ -179,6 +179,11 @@ export interface Dashboard {
    * drawn all the same. Absent means always drawn, as Home's and the cards' are.
    */
   shownOnly?: boolean;
+  /**
+   * What Reset this page writes for a class, where `defaultLayout` reads an order the house saved before layouts (Lights' `light_order`, which an older panel still reads and is never removed): `remove` takes the
+   * class's layout away, `shadow` saves an empty one of its own (which resolves to the defaults, the old order no longer read), `none` writes nothing. Absent means the shell's `resetPlan` over the saved layouts.
+   */
+  resetPlan?(data: PanelSystemData, cls: LayoutClass): 'none' | 'remove' | 'shadow';
 }
 
 export interface FeatureDescriptor {

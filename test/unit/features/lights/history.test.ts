@@ -92,6 +92,15 @@ describe('the charts’ options', () => {
     const label = (options.yaxis as {labels: {formatter: (v: number | null) => string}}).labels.formatter;
     expect(label(75)).toBe('75 %');
     expect(label(null)).toBe('');
+    // the tooltip says the bucket's time and its share, as the axis does
+    const tip = options.tooltip as {
+      x: {formatter: (v: number) => string};
+      y: {formatter: (v: number | null) => string};
+    };
+    expect(tip.x.formatter(now)).toEqual(expect.any(String));
+    expect(tip.x.formatter(now).length).toBeGreaterThan(0);
+    expect(tip.y.formatter(75)).toBe(label(75));
+    expect(tip.y.formatter(null)).toBe('');
   });
 
   test('the day’s colour temperature is in kelvin, over the local day, with a line at now', () => {
@@ -106,5 +115,20 @@ describe('the charts’ options', () => {
     expect(options.yaxis).toMatchObject({min: 2000, max: 5500});
     const marks = (options.annotations as {xaxis: {x: number; label: {text: string}}[]}).xaxis;
     expect(marks.map(mark => [mark.x, mark.label.text])).toEqual([[NOW, 'Now']]);
+    // the axis and the tooltip say kelvin, a missing reading nothing, and the tooltip's time is the clock's
+    const kelvin = (options.yaxis as {labels: {formatter: (v: number | null) => string}}).labels.formatter;
+    expect(kelvin(3812.4)).toBe('3,812 K');
+    expect(kelvin(null)).toBe('');
+    const tip = options.tooltip as {
+      x: {formatter: (v: number) => string};
+      y: {formatter: (v: number | null) => string};
+    };
+    expect(tip.x.formatter(NOW)).toBe(fmt.time(NOW));
+    expect(tip.y.formatter(2000)).toBe('2,000 K');
+  });
+
+  test('with no reading the day starts now', () => {
+    const options = alChartOptions([], {minK: 2000, maxK: 5500}, {fmt, t, tokens, now: NOW});
+    expect(options.xaxis).toMatchObject({min: NOW, max: NOW + DAY_MS});
   });
 });

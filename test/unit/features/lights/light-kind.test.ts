@@ -104,4 +104,13 @@ describe('the ids a light item listens to', () => {
     expect(lightItemIds(store, '')).toEqual([]);
     expect(houseLightTiles({hass: null, names: store.names, config: store.config})).toEqual([]);
   });
+
+  test('read with the system data a page hands them, take the links saved in it, the same answer for the same data', () => {
+    const data = {light_links: [['office', 'living_room']]};
+    const tiles = houseLightTiles(store, data);
+    expect(tiles.find(tile => tile.key === 'office')?.link).toMatchObject({other: 'living_room'});
+    expect(houseLightTiles(store).find(tile => tile.key === 'office')?.link).toBeNull();
+    expect(houseLightTiles(store, data)).toBe(tiles);
+    expect(lightItemIds(store, 'office', data)).toEqual(expect.arrayContaining(['light.living_room_1']));
+  });
 });

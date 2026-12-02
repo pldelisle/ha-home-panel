@@ -87,8 +87,9 @@ export function inLayoutOrder<T extends PlacedTile>(tiles: readonly T[], items: 
 }
 
 /**
- * What Reset this page writes on the Lights page (`resetPlan` over `layouts.lights`): the old `light_order` is the page's order wherever no layout is saved, so a reset that took the layout away would bring it
- * back. Where one is saved, a layout of the class's own with nothing in it (`shadow`, which resolves to today's order by area) is written instead, and `light_order` stays as it was.
+ * What Reset this page writes on the Lights dashboard (the descriptor's `dashboard.resetPlan`; `resetPlan` over `layouts.lights`): the old `light_order` is the default order wherever no layout is saved, so a reset that
+ * took the layout away would bring it back. Where one is saved, a layout of the class's own with nothing in it (`shadow`, which resolves to the default page) is written instead, and `light_order` stays as it was
+ * (an older panel still reads it); a class that has that empty layout already shows the default, and has nothing to reset.
  */
 export function lightsResetPlan(
   data: PanelSystemData | null | undefined,
@@ -97,5 +98,11 @@ export function lightsResetPlan(
   const plan = resetPlan(data?.layouts?.lights, cls);
   const order = data?.light_order;
   const old = Array.isArray(order) && order.some(key => typeof key === 'string');
-  return old && plan !== 'shadow' ? 'shadow' : plan;
+  if (!old) return plan;
+  const own = data?.layouts?.lights?.[cls];
+  const empty = !!own && !entries(own.items).length && !entries(own.hidden).length;
+  return empty ? 'none' : 'shadow';
 }
+
+/** A saved list as an array: a value that is not one (a newer panel's, or a broken save) has nothing in it. */
+const entries = (list: unknown): readonly unknown[] => (Array.isArray(list) ? list : []);

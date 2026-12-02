@@ -480,7 +480,7 @@ export class HomePanel extends LitElement {
 
   /**
    * What kind of page a view is, as far as arranging it goes (one lookup for the questions: may it be arranged, what is it called, which element holds it): a custom page, a room view, a subject drawn as a dashboard (spec 44),
-   * Home or Lights, which are their own panes; null for a page that cannot be arranged. `view` is a section's key, a room's `tab` or a page's `page:<id>`.
+   * or Home, which is its own pane; null for a page that cannot be arranged. `view` is a section's key, a room's `tab` or a page's `page:<id>`.
    */
   private kindOfView(view: string | null): EditedView | null {
     if (view === null) return null;
@@ -800,7 +800,7 @@ export class HomePanel extends LitElement {
       : null;
   }
 
-  // The edited pane, when it can take an add from the library (Home's and a dashboard's, the `ArrangedPane`s; the Lights page's own items come with their own ticket): its groups and its add
+  // The edited pane, when it can take an add from the library (Home's and a dashboard's, the `ArrangedPane`s): its groups and its add
   private get libraryPane(): LibraryPage | null {
     const pane = this.editedPane as Partial<LibraryPage> | null;
     return pane && typeof pane.libraryGroups === 'function' && typeof pane.addItem === 'function'

@@ -233,6 +233,42 @@ test.describe('Reset this page', () => {
       await expect.poll(() => saved(house)?.hidden).toEqual(['light:kitchen']);
     });
   });
+
+  test.describe('with the order a house saved before layouts', () => {
+    test.use({
+      houseOpts: {
+        cfg: FULL_CFG,
+        time: AFTERNOON,
+        sysdata: {home_panel: {light_order: ['office', 'kitchen']}},
+      },
+    });
+
+    test('writes an empty layout of this class, so that the old order does not come back; light_order is left alone', async ({
+      house,
+    }) => {
+      await house.tab('lights');
+      await expect.poll(() => tileNames(house)).toEqual(['Office', 'Kitchen', 'Living room']);
+      await editLights(house);
+      await confirm(house);
+      await expect.poll(() => tileNames(house)).toEqual(['Kitchen', 'Living room', 'Office']);
+      expect(saved(house)).toEqual({items: [], hidden: []});
+      await expect(live(house)).toHaveText('Page reset');
+      expect((lastSave(house)!.value as {light_order?: string[]}).light_order).toEqual(['office', 'kitchen']);
+      // the page shows the default now: a second Reset has nothing to write
+      await confirm(house);
+      await house.clock.runFor(500);
+      expect(writes(house)).toHaveLength(1);
+    });
+
+    test('Undo gives the old order back', async ({house}) => {
+      await editLights(house);
+      await confirm(house);
+      await expect.poll(() => tileNames(house)).toEqual(['Kitchen', 'Living room', 'Office']);
+      await undo(house).click();
+      await expect.poll(() => tileNames(house)).toEqual(['Office', 'Kitchen', 'Living room']);
+      await expect.poll(() => saved(house)).toBeUndefined();
+    });
+  });
 });
 
 test.describe('in French', () => {

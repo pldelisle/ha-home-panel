@@ -1,10 +1,10 @@
 // <hp-light-item>: one tile of the Lights page as an item of an arrangeable page (spec 40, the `light:<key>` kind): the room's lights as `<hp-light-tile>` draws them, filling the grid's cell. The bulb switches the room, a slide dims it
 // and a tap on the tile asks for the room's sheet, which the Lights pane draws over the screen (`overSheets`), as on the Lights page and in a room view.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `houseLightTiles` and `tileView`, the Lights model's own functions, switched through the same `LightsCommands` the pane and a room view use (ADR 0023): the tiles are the house's, read once for
-// every item (`houseLightTiles`, the library's own read, with the links of the config), since a linked pair acts as one room whichever rooms its tiles sit in. A store controller on the tile's own ids and its partner's (`lightItemIds`, ADR 0012), only while the page is on screen.
+// every item (`houseLightTiles`, the library's own read, with the links of the config, and those saved in the system data where the page hands it: `systemData`, a dashboard's), since a linked pair acts as one room whichever rooms its tiles sit in. A store controller on the tile's own ids and its partner's (`lightItemIds`, ADR 0012), only while the page is on screen.
 // It draws nothing for a tile the house no longer has (the page's `known` has dropped it by then).
 // A lamp (`unitId`: one button of a room that has more than one) is the same tile with its own view (`lampView`): its bulb toggles the button, a slide dims its lights (`lampTile`), and a tap opens its history sheet (`lights.history`).
-// Must not: read an entity but through `inputs.ts`, read the system data (the pane's),  call the API but through its commands, draw a sheet, or hold a string the household reads.
+// Must not: read an entity but through `inputs.ts`, read or write the system data itself (the page hands what it read; the Lights pane writes it), call the API but through its commands, draw a sheet, or hold a string the household reads.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {houseLightTiles, lightItemIds, lightTileOf} from './inputs.ts';
 import {lampOf, lampTile, lampView} from './lamp.ts';
