@@ -1,7 +1,7 @@
 // The Review's weather (spec 45, Review 6): ECCC's normals and days, Open-Meteo as the fallback, the outdoor sensor last, and the month's summary.
 // The replies are shaped as api.weather.gc.ca and Open-Meteo answered on 2026-12-02; the stations, ids and coordinates are invented.
 import {describe, expect, test, vi} from 'vitest';
-import {createClimateNormals, type TextStore} from '../../../src/providers/climate-normals.ts';
+import {createClimateNormals, deviceStore, type TextStore} from '../../../src/providers/climate-normals.ts';
 import {coarse, createOpenMeteo} from '../../../src/providers/open-meteo.ts';
 import {loadReviewWeather, reviewWeather, type WeatherSources} from '../../../src/features/review/weather.ts';
 
@@ -152,14 +152,14 @@ describe('ECCC normals', () => {
 
   test('climate_station: false asks nothing', async () => {
     const fetch = eccc(() => ({}));
-    expect(
-      await createClimateNormals({
-        fetch,
-        now: () => NOW,
-        house: () => ({...HOUSE, station: false}),
-        store: memoryStore(),
-      }).normals(),
-    ).toBeNull();
+    const none = createClimateNormals({
+      fetch,
+      now: () => NOW,
+      house: () => ({...HOUSE, station: false}),
+      store: memoryStore(),
+    });
+    expect(await none.normals()).toBeNull();
+    expect(await none.days('2026-10-01', '2026-10-02')).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
   });
 });
@@ -331,6 +331,132 @@ describe('the month', () => {
     const none = () => Promise.resolve(null);
     expect(
       await loadReviewWeather({ecccDays: none, ecccNormals: none, openMeteo: null, sensorDays: none}, 10, OCT),
+    ).toBeNull();
+  });
+});
+
+describe('the edges of the ECCC provider', () => {
+  const empty = {type: 'FeatureCollection', features: []};
+
+  test("the device's store: localStorage when there is one; none, or one that throws, keeps nothing", () => {
+    const map = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => map.set(k, v),
+    });
+    deviceStore().set('k', 'v');
+    expect(deviceStore().get('k')).toBe('v');
+    expect(deviceStore().get('other')).toBeNull();
+    const fail = () => {
+      throw new Error('blocked');
+    };
+    vi.stubGlobal('localStorage', {getItem: fail, setItem: fail});
+    expect(() => deviceStore().set('k', 'v')).not.toThrow();
+    expect(deviceStore().get('k')).toBeNull();
+    vi.stubGlobal('localStorage', undefined);
+    expect(deviceStore().get('k')).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  test('no house: nothing is asked', async () => {
+    const fetch = eccc(() => empty);
+    const normals = createClimateNormals({fetch, now: () => NOW, house: () => null, store: memoryStore()});
+    expect(await normals.normals()).toBeNull();
+    expect(await normals.days('2026-10-01', '2026-10-02')).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test('a lookup is shared while it runs and kept once done; a failed one is forgotten and asked again', async () => {
+    let fail = true;
+    const fetch = eccc(() => {
+      if (fail) return {error: 'down'};
+      return stationNormals('7000001', 'LAKESIDE INTL A');
+    });
+    const normals = createClimateNormals({
+      fetch,
+      now: () => NOW,
+      house: () => ({...HOUSE, station: '7000001'}),
+      store: memoryStore(),
+    });
+    await expect(normals.normals()).rejects.toThrow('ECCC climate-normals');
+    fail = false;
+    const [a, b] = await Promise.all([normals.normals(), normals.normals()]);
+    expect(a).toBe(b);
+    expect(a?.station).toBe('LAKESIDE INTL A');
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test('a station listed twice, one with no place and one too far are each looked at once, or not at all', async () => {
+    const fetch = eccc(url => {
+      if (url.searchParams.has('bbox'))
+        return {
+          features: [
+            ...stationsNear(
+              ['7000001', 'LAKESIDE INTL A', 46.13, -72.99],
+              ['7000001', 'LAKESIDE INTL A', 46.13, -72.99],
+            ).features,
+            {type: 'Feature', properties: {CLIMATE_IDENTIFIER: '7000004'}},
+            ...stationsNear(['7000005', 'FAR AWAY', 48.5, -72.99]).features,
+          ],
+        };
+      return empty;
+    });
+    const normals = createClimateNormals({fetch, now: () => NOW, house: () => HOUSE, store: memoryStore()});
+    expect(await normals.normals()).toBeNull();
+    const asked = fetch.mock.calls.map(c => new URL(c[0])).filter(u => !u.searchParams.has('bbox'));
+    expect(asked.map(u => u.searchParams.get('CLIMATE_IDENTIFIER'))).toEqual(['7000001']);
+  });
+
+  test("the configured station's days, by its own name; a station ECCC does not know has none; days out of the range are left out", async () => {
+    const fetch = eccc(url => {
+      const id = url.searchParams.get('CLIMATE_IDENTIFIER');
+      if (url.pathname.endsWith('climate-stations/items'))
+        return id === '7000001' ? stationsNear(['7000001', 'LAKESIDE INTL A', 46.2, -73]) : empty;
+      return dailyRows([
+        ['2026-09-30', 1],
+        ['2026-10-01', 8],
+      ]);
+    });
+    const at = (station: string) =>
+      createClimateNormals({fetch, now: () => NOW, house: () => ({...HOUSE, station}), store: memoryStore()});
+    expect(await at('7000001').days('2026-10-01', '2026-10-01')).toEqual({
+      station: 'LAKESIDE INTL A',
+      days: [{day: '2026-10-01', mean: 8, min: 4, max: 12, precip: 2}],
+    });
+    expect(await at('7999999').days('2026-10-01', '2026-10-01')).toBeNull();
+  });
+
+  test('no house position and no station: no days, nothing asked', async () => {
+    const fetch = eccc(() => empty);
+    const normals = createClimateNormals({
+      fetch,
+      now: () => NOW,
+      house: () => ({latitude: null, longitude: null, station: null}),
+      store: memoryStore(),
+    });
+    expect(await normals.days('2026-10-01', '2026-10-02')).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('the edges of Open-Meteo and the month', () => {
+  test('a reply without its daily block fails; a value kept by something else is asked again; a row of no month is skipped', async () => {
+    const bad = createOpenMeteo({fetch: () => Promise.resolve({}), now: () => NOW, store: memoryStore()});
+    await expect(bad.days(46, -73, '2026-10-01', '2026-10-01', 'UTC')).rejects.toThrow('Open-Meteo');
+    const store = memoryStore();
+    store.set('home-panel:normals:om:v1:46,-73', '{not json');
+    const fetch = vi.fn(() =>
+      Promise.resolve({daily: {time: ['1991-01-01', 'nonsense'], temperature_2m_mean: [-10, 5]}}),
+    );
+    const normals = await createOpenMeteo({fetch, now: () => NOW, store}).normals(46, -73);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(normals[0].temp).toBe(-10);
+  });
+
+  test('a month of no days has no weather', async () => {
+    const none = () => Promise.resolve(null);
+    expect(
+      await loadReviewWeather({ecccDays: none, ecccNormals: none, openMeteo: null, sensorDays: none}, 10, []),
     ).toBeNull();
   });
 });
