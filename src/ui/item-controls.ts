@@ -4,7 +4,8 @@
 // `item-control` up; it decides nothing and saves nothing. The overlay stands over its parent, the page's grid, and finds each item among the parent's children by `data-key`; it measures their boxes
 // (`offsetLeft` and friends, which a wobble or a lift does not move) and follows them with a `ResizeObserver`, and says whether an item can move earlier or later from the order of the items it finds
 // drawn (a card with nothing to say is not one). The menu is a native popover (top layer, so no card clips it), `role="menu"`, its place, keys and focus the kit's `PopoverMenuController`
-// (`popover-menu.ts`, shared with `<hp-seg>`'s overflow menu). Tab order: the menu button, then the remove badge; the handle is out of it (`tabindex="-1"`), since the menu has every size and an item's Enter opens the menu.
+// (`popover-menu.ts`, shared with `<hp-seg>`'s overflow menu). None of the three is a stop of the Tab key (`tabindex="-1"`, still in the accessibility tree for a screen reader's own swipe and a switch): each item is one stop of the page with its name, its Enter opens the menu, which has every move, every size and Remove,
+// and a walk that stopped on a menu button and a badge for each of a dozen items would put the edit bar fifty Tab presses away (the keyboard pass of #705).
 // Must not: save or reorder anything, word anything (the owner hands every word down), know what an item is, take the pointer outside its controls (the items under it stay draggable), or stay on screen
 // while an item is lifted (the owner sets `hidden`) or slides (the owner sets `sliding`).
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
@@ -188,8 +189,14 @@ export class HpItemControls extends LitElement {
       this.restore = null;
       return;
     }
-    const target = want.target();
-    if (target && !target.matches(':focus') && this.shadowRoot?.activeElement !== target) target.focus();
+    // the focus is given back only when it was lost (the control moved in the DOM and the document has none): a person who has gone on to another control, the edit bar's Add after a resize, keeps it
+    let active: Element | null = document.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    if (active && active !== document.body && active !== document.documentElement) {
+      if (active !== want.target()) this.restore = null;
+      return;
+    }
+    want.target()?.focus();
   }
 
   private act(key: string, action: ItemAction, target: () => HTMLElement | null, size?: Size): void {
@@ -262,6 +269,7 @@ export class HpItemControls extends LitElement {
       <button
         type="button"
         class="btn menu-btn"
+        tabindex="-1"
         aria-label=${item.menuLabel}
         aria-haspopup="menu"
         aria-expanded=${open ? 'true' : 'false'}
@@ -275,6 +283,7 @@ export class HpItemControls extends LitElement {
           ? html`<button
               type="button"
               class="btn badge"
+              tabindex="-1"
               aria-label=${item.removeLabel}
               @click=${() => this.act(item.key, 'remove', () => null)}
             >

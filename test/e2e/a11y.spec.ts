@@ -465,6 +465,101 @@ for (const lang of ['en', 'fr'] as const) {
   });
 }
 
+// Arranging a page (spec 40, ticket C17): edit mode draws what no other state has (a wobbling item that is one stop of the keyboard with its name, an overlay of buttons over each, the edit bar and the library), in
+// both designs and both languages. Each page is entered as a person who cannot hold a finger enters it, from the Settings popup, and axe reads it with the controls up. A custom page
+// (#702) has its own state below.
+/** edit mode on the page that shows, entered from the Settings popup, waiting for the edit bar */
+const arrangeThisPage = async (house: House) => {
+  await house.root().locator('#gear').click();
+  await house.root().locator('[data-edit]').click();
+  await expect(house.root().locator('.editbar:not([hidden])')).toBeVisible();
+};
+
+for (const design of ['apple', 'material'] as const) {
+  for (const lang of ['en', 'fr'] as const) {
+    test.describe(`arranging a page, ${design}, ${lang}`, () => {
+      test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, lang, design}});
+
+      test('Home in edit mode has no serious or critical finding', async ({house}) => {
+        await house.tab('home');
+        await arrangeThisPage(house);
+        await scan(house, `Home in edit mode (${design})`);
+      });
+
+      test('a room view in edit mode has no serious or critical finding', async ({house}) => {
+        await openRoom(house, 'office');
+        await arrangeThisPage(house);
+        await scan(house, `a room view in edit mode (${design})`);
+      });
+
+      test('the Lights tab in edit mode has no serious or critical finding', async ({house}) => {
+        await house.tab('lights');
+        await arrangeThisPage(house);
+        await scan(house, `the Lights tab in edit mode (${design})`);
+      });
+
+      test('the library has no serious or critical finding', async ({house}) => {
+        await house.tab('home');
+        await arrangeThisPage(house);
+        await house.root().locator('.editadd').click();
+        await scanDialog(house, 'shell.library', 'hp-library-sheet .sheet', design);
+      });
+    });
+  }
+}
+
+// The controls of edit mode sit over the cards of a page, so the dark theme is a state of their own, as it is for every tab.
+for (const design of ['apple', 'material'] as const) {
+  test.describe(`arranging a page, ${design}, in the dark`, () => {
+    test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, theme: 'dark', design}});
+
+    test('Home in edit mode and the library have no serious or critical finding', async ({house}) => {
+      await house.tab('home');
+      await arrangeThisPage(house);
+      await scan(house, `Home in edit mode (${design}, dark)`);
+      await house.root().locator('.editadd').click();
+      await scanDialog(house, 'shell.library', 'hp-library-sheet .sheet', `${design}, dark`);
+    });
+
+    // the room view's Back button and heading are drawn over a room's own surface, which is where Material's colours first failed on a phone
+    test('a room view in edit mode has no serious or critical finding', async ({house}) => {
+      await openRoom(house, 'office');
+      await arrangeThisPage(house);
+      await scan(house, `a room view in edit mode (${design}, dark)`);
+    });
+  });
+}
+
+// A custom page (spec 40, ticket C14, #702) is a page of the dock the house made: edit mode draws it as any page, with the dock's + button beside it. A page saved in the system data is a button of the dock,
+// `.rtab[data-tab="page:<id>"]`; on a phone it is in the More sheet.
+for (const design of ['apple', 'material'] as const) {
+  test.describe(`arranging a custom page, ${design}`, () => {
+    test.use({
+      houseOpts: {
+        cfg: FULL_CFG,
+        time: AFTERNOON,
+        design,
+        sysdata: {
+          home_panel: {
+            pages: [{id: 'wall1', name: 'Kitchen wall', icon: 'sofa'}],
+            layouts: {'page:wall1': {tablet: {items: [{key: 'card:people', size: 'w'}], hidden: []}}},
+          },
+        },
+      },
+    });
+
+    test('a custom page in edit mode has no serious or critical finding', async ({house}) => {
+      const dockButton = house.root().locator('.rtab[data-tab="page:wall1"]');
+      const inMore = house.root().locator('#morelist hp-stat-tile[key="page:wall1"] button');
+      if (isPhone(house)) await house.root().locator('#moretab').click();
+      await (isPhone(house) ? inMore : dockButton).click();
+      await expect(house.root().locator('#pane-page')).toBeVisible();
+      await arrangeThisPage(house);
+      await scan(house, `a custom page in edit mode (${design})`);
+    });
+  });
+}
+
 // The Ask sheet is not a tab of the registry: the header's button opens it in a house with an `ask` block, which the full house has not, so it has its own describe.
 for (const lang of ['en', 'fr'] as const) {
   test.describe(`house with the Ask sheet, ${lang}`, () => {

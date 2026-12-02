@@ -336,10 +336,16 @@ export class HomePanel extends LitElement {
   });
   // a button of the dock has focus: the edit bar says which keys move and hide it
   private dockFocused = false;
+  // an item of an arranged page has focus: the edit bar says which keys open its menu and move it
+  private itemFocused = false;
+  private itemBlurTimer: ReturnType<typeof setTimeout> | undefined;
   private dockHint: MessageKey = 'arrange.dock.hint';
   // the floating row above the edit bar, watched for its height (`--edithidden-h`), so the page and a toast clear it
   private auxObserver: ResizeObserver | undefined;
+  // the edit bar, watched for its height (`--editbar-h`), so a toast rises above all of its rows
+  private barObserver: ResizeObserver | undefined;
   private auxWatched: Element | null = null;
+  private barWatched: Element | null = null;
   // the named side dock is as wide as its longest name (between two widths of tokens.css), which the page keeps clear of: its width is measured (`--dock-w`)
   private railObserver: ResizeObserver | undefined;
   private railWatched: Element | null = null;
@@ -745,7 +751,7 @@ export class HomePanel extends LitElement {
     this.settingsOpen = false;
     if (!this.arrangeable) return;
     this.edit.send('menuEdit');
-    void this.focusShownView();
+    void this.focusShownView(false);
   };
 
   // The empty page's Add: edit mode begins on this page and the library opens at once, for what it will hold
@@ -759,7 +765,7 @@ export class HomePanel extends LitElement {
   // Done: edit mode ends, and focus, which was on the button, goes to the page
   private readonly onEditDone = (): void => {
     this.edit.send('done');
-    void this.focusShownView();
+    void this.focusShownView(false);
   };
 
   // The id of the custom page whose page is being edited, or null while a section's or a room's is.
@@ -1229,6 +1235,28 @@ export class HomePanel extends LitElement {
     }
   };
 
+  // The hint follows the focus from item to item without a render: a render between the focus leaving one item and reaching the next would find the document with no focus (a control that gives a lost focus back
+  // would take it). Only a focus that has left the items (a moment after, when it has not arrived at another) takes the hint away.
+  private readonly onItemFocus = (e: FocusEvent): void => {
+    clearTimeout(this.itemBlurTimer);
+    // a pane that draws in a shadow root of its own (Lights) retargets the event to its host: the item is the first of the path
+    const target = e.composedPath()[0];
+    const on = target instanceof HTMLElement && target.matches('hp-page-grid[data-arranging] > [data-key][tabindex]');
+    if (on !== this.itemFocused) {
+      this.itemFocused = on;
+      this.requestUpdate();
+    }
+  };
+
+  private readonly onItemBlur = (): void => {
+    clearTimeout(this.itemBlurTimer);
+    this.itemBlurTimer = setTimeout(() => {
+      if (!this.itemFocused) return;
+      this.itemFocused = false;
+      this.requestUpdate();
+    });
+  };
+
   private readonly onDockBlur = (): void => {
     if (this.dockFocused) {
       this.dockFocused = false;
@@ -1246,6 +1274,25 @@ export class HomePanel extends LitElement {
     this.auxWatched = aux;
     if (aux) this.auxObserver.observe(aux);
     this.setAuxHeight();
+  }
+
+  // The edit bar's own height goes to a custom property of the frame, which a toast clears: the bar wraps into two rows on a phone (and French wraps it on a tablet's narrower panel), so it is not a fixed 56 px.
+  private watchBar(): void {
+    const bar = this.renderRoot.querySelector('.editbar');
+    if (bar === this.barWatched) return;
+    if (typeof ResizeObserver === 'undefined') return;
+    this.barObserver ??= new ResizeObserver(() => this.setBarHeight());
+    if (this.barWatched) this.barObserver.unobserve(this.barWatched);
+    this.barWatched = bar;
+    if (bar) this.barObserver.observe(bar);
+    this.setBarHeight();
+  }
+
+  private setBarHeight(): void {
+    const height = this.barWatched?.getBoundingClientRect().height ?? 0;
+    const app = this.renderRoot.querySelector<HTMLElement>('#app');
+    if (height > 0) app?.style.setProperty('--editbar-h', `${Math.ceil(height)}px`);
+    else app?.style.removeProperty('--editbar-h');
   }
 
   // The named side dock's width goes to a custom property of the frame, which the page's left inset and the edit bar's centre read; the other layouts leave it unset.
@@ -1415,14 +1462,16 @@ export class HomePanel extends LitElement {
     void this.focusShownView();
   };
 
-  // Focus goes to the room's heading, or to the pane of the section shown (a tabpanel with tabindex -1), once the frame and the room pane have drawn.
-  private async focusShownView(): Promise<void> {
+  // Focus goes to the room's heading, or to the pane of the section shown (a tabpanel with tabindex -1), once the frame and the room pane have drawn. Entering and leaving edit mode pass `scroll: false`: the person is
+  // where they were, and a page that jumps by the header's height moves what they were looking at.
+  private async focusShownView(scroll = true): Promise<void> {
     await this.updateComplete;
+    const options = {preventScroll: !scroll};
     if (this.customPage !== null) return this.renderRoot.querySelector('hp-custom-page')?.focusHeading();
-    if (this.room === null) return this.renderRoot.querySelector<HTMLElement>(`#pane-${this.visible}`)?.focus();
+    if (this.room === null) return this.renderRoot.querySelector<HTMLElement>(`#pane-${this.visible}`)?.focus(options);
     const pane = this.renderRoot.querySelector('hp-room-pane');
     await pane?.updateComplete;
-    pane?.focusHeading();
+    pane?.focusHeading(options);
   }
 
   // an element asked upward for a sheet, or for the toast; the event stops here, it is the panel's business
@@ -1762,6 +1811,8 @@ export class HomePanel extends LitElement {
           @contextmenu=${this.hold.onContextMenu}
           @keydown=${this.hold.onKeyDown}
           @click=${this.hold.onClickCapture}
+          @focusin=${this.onItemFocus}
+          @focusout=${this.onItemBlur}
         >
           ${repeat(
             FEATURES,
@@ -1852,12 +1903,13 @@ export class HomePanel extends LitElement {
       ></hp-dialog>`;
   }
 
-  // What floats above the edit bar's buttons, out of the bar's flow: the keys' hint while a dock button has focus, and the "Hidden sections" row while the dock hides some. Its height is measured (`watchAux`) so the page and a toast clear it.
+  // What floats above the edit bar's buttons, out of the bar's flow: the keys' hint while a dock button or an item has focus, and the "Hidden sections" row while the dock hides some. Its height is measured (`watchAux`) so the page and a toast clear it.
   private renderEditAux(): TemplateResult | typeof nothing {
-    if (!this.editing || (this.hiddenInDock.length === 0 && !this.dockFocused)) return nothing;
+    if (!this.editing || (this.hiddenInDock.length === 0 && !this.dockFocused && !this.itemFocused)) return nothing;
     const {t} = this.store;
     return html`<div class="editaux">
       ${this.dockFocused ? html`<span class="edithint" aria-hidden="true">${t(this.dockHint)}</span>` : nothing}
+      ${this.itemFocused ? html`<span class="edithint" aria-hidden="true">${t('arrange.itemHint')}</span>` : nothing}
       ${this.renderHiddenSections()}
     </div>`;
   }
@@ -2164,9 +2216,15 @@ export class HomePanel extends LitElement {
       isOpen: () => this.settingsOpen,
       close: () => this.closeSettingsToGear(),
     });
-    // and then edit mode, which Escape leaves once no sheet or popup is open
+    // and then edit mode, which Escape leaves once no sheet or popup is open; the focus was on an item or on the bar, both gone with it, so it goes to the page, as Done and entering put it there (not to the top of the document)
     this.editOff?.();
-    this.editOff = this.sheets.registerPopup({isOpen: () => this.editing, close: () => this.edit.send('escape')});
+    this.editOff = this.sheets.registerPopup({
+      isOpen: () => this.editing,
+      close: () => {
+        this.edit.send('escape');
+        void this.focusShownView(false);
+      },
+    });
     this.answered = true;
     this.dockWaited = false;
     clearTimeout(this.dockTimer);
@@ -2205,6 +2263,7 @@ export class HomePanel extends LitElement {
   // store is fed here: feeding it before would turn the harness's two draws into one.
   protected override updated(changed: PropertyValues<this>): void {
     this.watchAux();
+    this.watchBar();
     this.watchRail();
     this.watchPanel();
     if (!this.answered) return;
@@ -2274,7 +2333,9 @@ export class HomePanel extends LitElement {
     this.libraryAnnouncement = '';
     clearTimeout(this.dockTimer);
     this.auxObserver?.disconnect();
+    this.barObserver?.disconnect();
     this.auxWatched = null;
+    this.barWatched = null;
     this.railObserver?.disconnect();
     this.railWatched = null;
     this.panelObserver?.disconnect();

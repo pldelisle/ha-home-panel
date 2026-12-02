@@ -335,8 +335,8 @@ export class LightsPane extends LitElement {
       @pointercancel=${this.onPointerUp}
       @keydown=${this.onKeyDown}
       @keyup=${this.onKeyUp}
-      @click=${reorder.onClickCapture}
-      >${repeat(
+      @click=${this.onClick}
+      >${this.renderItemHint()}${repeat(
         units,
         unit => unit.key,
         unit => this.renderBlock(unit),
@@ -356,6 +356,7 @@ export class LightsPane extends LitElement {
       tabindex=${ifDefined(editing ? 0 : undefined)}
       role=${ifDefined(editing ? 'group' : undefined)}
       aria-label=${ifDefined(editing ? this.unitName(unit) : undefined)}
+      aria-describedby=${ifDefined(editing ? 'lights-hint' : undefined)}
     >
       ${renderUnit(unit, {editing, inert: editing})}
     </div>`;
@@ -587,6 +588,25 @@ export class LightsPane extends LitElement {
     }
     this.reorder.onKeyDown(e);
   };
+
+  // A click that stops here is the start of a drag that did not move. A click with no pointer (`detail` 0) is a screen reader's activation of the focused block, which a browse mode's Enter is: it opens the menu as Enter does.
+  private readonly onClick = {
+    handleEvent: (e: MouseEvent): void => {
+      this.reorder.onClickCapture.handleEvent(e);
+      if (e.detail !== 0 || !this.editing) return;
+      const unit = e
+        .composedPath()
+        .find((n): n is HTMLElement => n instanceof HTMLElement && n.parentElement === e.currentTarget);
+      if (unit?.dataset.key) this.renderRoot.querySelector('hp-item-controls')?.openMenu(unit.dataset.key, unit);
+    },
+    capture: true,
+  };
+
+  // The words every block is described by while the page is edited, in the tree the blocks are in; the shell shows the same words above the edit bar while a block has the focus.
+  private renderItemHint() {
+    if (!this.editing) return nothing;
+    return html`<span id="lights-hint" hidden>${this.storeController.store.t('arrange.itemHint')}</span>`;
+  }
 
   private readonly onKeyUp = (e: KeyboardEvent): void => {
     const block = e.composedPath()[0];

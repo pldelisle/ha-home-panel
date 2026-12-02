@@ -485,7 +485,7 @@ test.describe('sizes and the menu', () => {
     await expect.poll(() => sizeOf(house, 'card:weather')).toBe(start);
   });
 
-  test('the controls stand over their item: the handle at its bottom right, the menu button at its top right', async ({
+  test('the controls stand over their item: the handle at its bottom right, the menu button straddling its top right corner', async ({
     house,
   }) => {
     await house.tab('home');
@@ -497,7 +497,8 @@ test.describe('sizes and the menu', () => {
       return {
         handle:
           Math.abs(h.x + h.width - (item.x + item.width)) < 4 && Math.abs(h.y + h.height - (item.y + item.height)) < 4,
-        menu: Math.abs(m.x + m.width - (item.x + item.width)) < 4 && Math.abs(m.y - item.y) < 4,
+        // the menu button's 44px target straddles the corner: 12px past the item's right edge and its top
+        menu: Math.abs(m.x + m.width - (item.x + item.width + 12)) < 4 && Math.abs(m.y - (item.y - 12)) < 4,
         target: h.width >= 44 && m.width >= 44,
       };
     };
@@ -657,18 +658,19 @@ test.describe('sizes and the menu', () => {
     await expect(pane(house)).not.toHaveAttribute('editing');
   });
 
-  test('the menu button is the controls\u2019 one tab stop: the size handle is out of the tab order, the menu has every size', async ({
+  test('the item is the page\u2019s one stop of the keyboard: the menu button, the badge and the size handle are out of the Tab order and still named', async ({
     house,
   }) => {
     await house.tab('home');
     await enter(house);
-    await expect(handle(house, 'card:people')).toHaveAttribute('tabindex', '-1');
-    await expect(menuButton(house, 'card:people')).not.toHaveAttribute('tabindex');
-    // the menu button comes first in its item's controls
-    const order = await controls(house, 'card:people').evaluate(box =>
-      [...box.querySelectorAll('button.btn')].map(b => b.className),
-    );
-    expect(order[0]).toContain('menu-btn');
+    await expect(house.root().locator('#hhome > [data-key="card:people"]')).toHaveAttribute('tabindex', '0');
+    for (const part of ['.handle', '.menu-btn', '.badge']) {
+      await expect(controls(house, 'card:people').locator(part)).toHaveAttribute('tabindex', '-1');
+    }
+    // out of the Tab key, not out of a screen reader's reach: each is a button with its name
+    await expect(controls(house, 'card:people').getByRole('button', {name: /^Options for /})).toHaveCount(1);
+    await expect(controls(house, 'card:people').getByRole('button', {name: /^Remove /})).toHaveCount(1);
+    await expect(handle(house, 'card:people')).toHaveAccessibleName(/^Change the size of /);
   });
 
   test('the controls step aside while an item is lifted, and a drop puts them back', async ({house}) => {
