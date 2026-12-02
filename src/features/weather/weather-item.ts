@@ -95,6 +95,8 @@ export class WeatherItem extends LitElement {
     }
     // the radar is the one part that reads no model
     if (this.which === 'radar') return;
+    // a hidden page keeps what it drew: a forecast heard by context while it is hidden is read when it is shown again (the resume asks for a draw)
+    if (!this.active && this.view !== undefined && !changed.has('which') && !changed.has('sel')) return;
     const {store} = this.storeController;
     const {hass} = store;
     if (!hass) {
@@ -172,7 +174,24 @@ export class WeatherItem extends LitElement {
         e.stopPropagation();
         this.open(HISTORY_SHEET, {key: tile.key});
       }}
-    ></hp-device-tile>`;
+      >${
+        // the wind's bearing arrow, as the old pane drew it after the compass point: where the wind blows to, a drawing beside the words that say it
+        tile.arrow
+          ? html`<svg
+              slot="aside"
+              class="bearing"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              style=${`transform:rotate(${tile.arrow.bearing + 180}deg)`}
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M12 3l6 16-6-4-6 4z" fill="currentColor" />
+            </svg>`
+          : nothing
+      }</hp-device-tile
+    >`;
   }
 
   // the Sun card: the sunrise and sunset in its sub-line, the arc, and, when the card is tall enough, the three events

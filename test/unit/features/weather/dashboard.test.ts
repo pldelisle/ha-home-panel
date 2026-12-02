@@ -149,25 +149,56 @@ describe('the figure tiles', () => {
 });
 
 describe('weatherLayout', () => {
-  test('the test house: the hero, the Sun, the readings it has and the Radar', () => {
+  test('the test house: the hero, the Sun, the Radar and the readings it has', () => {
     expect(weatherLayout(inputsOf(fullHouse), {located: true})).toEqual([
       {key: HERO_KEY, size: 'row'},
       {key: SUN_KEY, size: 'w'},
-      ...ALL.map(key => ({key, size: 's'})),
       {key: RADAR_KEY, size: 'l'},
+      ...ALL.map(key => ({key, size: 's'})),
     ]);
   });
 
-  test('the bare house: the hero, the Sun, what the entity knows and the Radar', () => {
+  test('the bare house: the hero, the Sun, the Radar and what the entity knows', () => {
     expect(weatherLayout(inputsOf(bareHouse), {located: true}).map(item => item.key)).toEqual([
       HERO_KEY,
       SUN_KEY,
+      RADAR_KEY,
       'weather:figure:wind',
       'weather:figure:hum',
       'weather:figure:pres',
       'weather:figure:feels',
-      RADAR_KEY,
     ]);
+  });
+
+  // the grid flows by row and never `dense` (page-grid.element.css): each item takes the first place at or after the last one's that it fits in
+  const holes = (items: readonly {size: string}[], cols: number): number => {
+    const taken = new Set<string>();
+    const free = (r: number, c: number, w: number, h: number) => {
+      for (let dr = 0; dr < h; dr++) for (let dc = 0; dc < w; dc++) if (taken.has(`${r + dr},${c + dc}`)) return false;
+      return c + w <= cols;
+    };
+    let [row, col] = [0, 0];
+    for (const {size} of items) {
+      const [w, h] = size === 'row' ? [cols, 1] : size === 'l' ? [2, 2] : size === 'w' ? [2, 1] : [1, 1];
+      while (!free(row, col, w, h)) [row, col] = col + 1 >= cols ? [row + 1, 0] : [row, col + 1];
+      for (let dr = 0; dr < h; dr++) for (let dc = 0; dc < w; dc++) taken.add(`${row + dr},${col + dc}`);
+      col += w;
+    }
+    // an empty cell in a row before the last one an item reaches is a hole; the last row may end short
+    const last = Math.max(...[...taken].map(cell => Number(cell.split(',')[0])));
+    let count = 0;
+    for (let r = 0; r < last; r++) for (let c = 0; c < cols; c++) if (!taken.has(`${r},${c}`)) count++;
+    return count;
+  };
+
+  test.each([2, 4, 6])('leaves no hole on %i columns, whatever the count of readings', cols => {
+    for (let n = 0; n <= ALL.length; n++) {
+      const items = weatherLayout(inputsOf(fullHouse), {located: true});
+      const figures = items.filter(item => item.size === 's');
+      const page = [...items.filter(item => item.size !== 's'), ...figures.slice(0, n)];
+      // the Radar's column is filled once there are tiles enough for it: two on four columns, four on six
+      if (n >= (cols === 6 ? 4 : cols === 4 ? 2 : 0)) expect(holes(page, cols), `${n} tiles`).toBe(0);
+    }
   });
 
   test('a house with no weather has the Sun and the Radar alone, and one with no place has nothing but the weather', () => {
@@ -189,8 +220,8 @@ describe('the descriptor’s default layout, for each class', () => {
     expect(dashboardDefaults(weatherFeature, env, cls).map(item => item.key)).toEqual([
       HERO_KEY,
       SUN_KEY,
-      ...ALL,
       RADAR_KEY,
+      ...ALL,
     ]);
   });
 

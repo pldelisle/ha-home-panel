@@ -14,6 +14,12 @@ hp-weather-hero {
   width: 100%;
   height: 100%;
 }
+/* the wind's bearing arrow in the figure tile's aside: a drawing, so a press on it is the tile's */
+.bearing {
+  display: block;
+  color: var(--fg2, var(--fg));
+  pointer-events: none;
+}
 .wcard {
   position: absolute;
   inset: 0;

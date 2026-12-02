@@ -12,7 +12,7 @@ const HERO = 'weather:hero';
 const SUN = 'weather:sun';
 const RADAR = 'weather:radar';
 const FIGURES = ['wind', 'hum', 'pres', 'uv', 'aqhi', 'feels', 'normal'].map(tile => `weather:figure:${tile}`);
-const ORDER = [HERO, SUN, ...FIGURES, RADAR];
+const ORDER = [HERO, SUN, RADAR, ...FIGURES];
 // the weather entity's own reading comes first, then the outdoor sensor
 const entityId = 'weather.springfield_forecast';
 const warmer = () => ({attributes: {temperature: 9.1}});
@@ -47,7 +47,7 @@ const openWeather = async (house: House) => {
 };
 
 test.describe('the page', () => {
-  test('the bar, with its chips, and the items in the default order: the hero, the Sun, the readings and the Radar', async ({
+  test('the bar, with its chips, and the items in the default order: the hero, the Sun, the Radar and the readings', async ({
     house,
   }) => {
     await openWeather(house);
@@ -108,18 +108,18 @@ test.describe('a house with less', () => {
   test.describe('the bare house', () => {
     test.use({houseOpts: {house: 'bare'}});
 
-    test('has a weather entity and a place: the hero, the Sun, what the entity knows, and the Radar, and no tile with "No reading"', async ({
+    test('has a weather entity and a place: the hero, the Sun, the Radar and what the entity knows, and no tile with "No reading"', async ({
       house,
     }) => {
       await openWeather(house);
       expect(await itemKeys(house)).toEqual([
         HERO,
         SUN,
+        RADAR,
         'weather:figure:wind',
         'weather:figure:hum',
         'weather:figure:pres',
         'weather:figure:feels',
-        RADAR,
       ]);
       await expect(names(house)).toHaveText(['Wind', 'Humidity', 'Pressure', 'Feels like']);
       await expect(states(house)).toHaveText(['14 km/h', '71 %', '101.9 kPa', '4.2°']);
@@ -299,7 +299,7 @@ test.describe('arranging the page', () => {
     await box.getByRole('menu').getByRole('menuitem', {name: 'Move earlier'}).click();
     await expect.poll(() => saves(house).length).toBeGreaterThan(0);
     expect(saves(house)[0].key).toBe('home_panel');
-    expect(saved(house)).toEqual([SUN, HERO, ...FIGURES, RADAR]);
+    expect(saved(house)).toEqual([SUN, HERO, RADAR, ...FIGURES]);
     await house.root().getByRole('button', {name: 'Done'}).click();
     expect(await itemKeys(house)).toEqual(saved(house));
   });

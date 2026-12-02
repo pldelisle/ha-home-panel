@@ -1,7 +1,7 @@
 // weatherBar, weatherLayout and the item keys: what Weather is as a dashboard (spec 44, ADR 0047): the header bar's properties and the default items of the page, from the house's inputs.
 // Pattern: pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core), the shape Climate set (`<subject>Bar(inputs, deps): HeaderBarView`, `<subject>Layout(inputs): LayoutItem[]`): inputs in, the bar's chips and the
 // ordered keys of the page out, every word through `deps.t`, so the page is a table test in Node. The page is the weather hero (`row`: the sky, the figure, the next hours and the days), the Sun card (`w`), a figure tile for each reading the house has
-// (`s`: Wind, Humidity, Pressure, UV, Air quality, Feels like, Normal and Chance of rain or snow) and the Radar card (`l`). A house that reads no weather has neither the hero nor a tile; the Sun and the Radar need only the house's place.
+// (`s`: Wind, Humidity, Pressure, UV, Air quality, Feels like, Normal and Chance of rain or snow), the Radar card (`l`) before them. A house that reads no weather has neither the hero nor a tile; the Sun and the Radar need only the house's place.
 // Must not: import Lit or the DOM, read an entity (`readWeather` does), read the clock, word a string but through `deps.t`, or know the shell: a feature never imports it (ADR 0017).
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
@@ -121,14 +121,15 @@ const item = (key: string, size: Size): Item => ({key, size});
 
 /**
  * The items of the page with nothing saved, the same for a phone, a tablet and a wide screen (a `w` and an `l` are the phone's full width): the hero (`row`) when the house reads a weather, the Sun card (`w`) and the Radar card (`l`)
- * when the house has a place (`located`: every house does, the sun and the map are the place's), and a figure tile (`s`) for each reading the house has, between them. A house with no weather has the Sun and the Radar alone.
+ * when the house has a place (`located`: every house does, the sun and the map are the place's), then a figure tile (`s`) for each reading the house has. A house with no weather has the Sun and the Radar alone.
+ * The Radar comes before the tiles: the grid flows by row and never `dense`, so an `l` after a run of tiles would leave holes beside it wherever the count of tiles does not end a row, and before them the tiles fill the
+ * column beside it (two on a tablet's four columns, four on a wide screen's six) and then whole rows, whatever their count.
  */
 export function weatherLayout(inputs: WeatherInputs, {located}: {located: boolean}): Item[] {
   const weather = hasWeather(inputs);
   return [
     ...(weather ? [item(HERO_KEY, 'row')] : []),
-    ...(located ? [item(SUN_KEY, 'w')] : []),
+    ...(located ? [item(SUN_KEY, 'w'), item(RADAR_KEY, 'l')] : []),
     ...FIGURES.filter(tile => hasFigure(inputs, tile)).map(tile => item(figureKey(tile), 's')),
-    ...(located ? [item(RADAR_KEY, 'l')] : []),
   ];
 }

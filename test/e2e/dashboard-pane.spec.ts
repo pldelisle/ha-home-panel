@@ -4,6 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
+import {composedTab} from './composed';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, dash: true}});
 
@@ -103,14 +104,14 @@ test.describe('the page', () => {
     await expect(house.root().locator('hp-header:not([folded])')).toHaveCount(1);
     // Home's greeting is its title, and no pane has two
     await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
-    // a pane that is not a dashboard yet keeps the shell's header row (Security's is not one yet)
-    if (cls() === 'phone') {
-      await house.root().locator('#moretab').click();
-      await house.root().locator('#morelist hp-stat-tile[key="cams"] button').click();
-    } else await house.tab('cams');
-    await expect(house.root().locator('header.head.slim')).toHaveCount(1);
-    await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
-    await expect(house.root().getByRole('heading', {level: 1})).toHaveText('Home panel');
+    // a pane that is not a dashboard yet keeps the shell's header row, while one is left (composed.ts)
+    const composed = await composedTab(house);
+    if (composed !== null) {
+      await house.tab(composed);
+      await expect(house.root().locator('header.head.slim')).toHaveCount(1);
+      await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
+      await expect(house.root().getByRole('heading', {level: 1})).toHaveText('Home panel');
+    }
   });
 
   test('the clock and Settings are at the end of the bar, the weather chip is added and the peak chip left out as the bar covers it', async ({

@@ -2,6 +2,7 @@
 // layout until a `wide` one is saved, and an edit made there saves `wide` only; the panes that are not arranged keep the tablet's width, centred. The no-hole check of the default is home-grid.spec.ts's.
 import {test, expect, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG, VIEWPORTS} from './houses';
+import {composedTab} from './composed';
 
 test.beforeEach(() => tabletOnly());
 
@@ -105,8 +106,10 @@ for (const design of ['apple', 'material'] as const) {
     }) => {
       await house.tab('home');
       const home = (await grid(house).boundingBox())!;
-      await house.tab('cams');
-      const pane = house.root().locator('#pane-cams');
+      const composed = await composedTab(house);
+      test.skip(composed === null, 'every tab is a dashboard: none is drawn at the tablet’s width');
+      await house.tab(composed!);
+      const pane = house.root().locator(`#pane-${composed}`);
       const other = (await pane.boundingBox())!;
       const head = (await house.root().locator('header.head').boundingBox())!;
       expect(home.width).toBeGreaterThan(other.width);
@@ -118,9 +121,11 @@ for (const design of ['apple', 'material'] as const) {
     });
 
     test('are centred in the column the panes have', async ({house}) => {
-      await house.tab('cams');
+      const composed = await composedTab(house);
+      test.skip(composed === null, 'every tab is a dashboard: none is drawn at the tablet’s width');
+      await house.tab(composed!);
       const column = (await house.root().locator('.panes').boundingBox())!;
-      const other = (await house.root().locator('#pane-cams').boundingBox())!;
+      const other = (await house.root().locator(`#pane-${composed}`).boundingBox())!;
       expect(other.x - column.x).toBeCloseTo(column.x + column.width - (other.x + other.width), 0);
       expect(other.width).toBeLessThan(column.width);
     });

@@ -5,6 +5,7 @@ import AxeBuilder from '@axe-core/playwright';
 import {test, expect, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {callsMessage, OFFICE_TILE} from './lights';
+import {composedTab} from './composed';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
@@ -151,10 +152,13 @@ test.describe('entering', () => {
     await expect(house.root().locator('[data-edit]')).toHaveCount(0);
     await house.root().locator('#gear').click();
     await house.root().getByRole('button', {name: 'Done'}).click();
-    // Lights is arranged the same way (its own spec); a page that is composed has none
-    await house.tab('cams');
-    await house.root().locator('#gear').click();
-    await expect(house.root().locator('[data-edit]')).toHaveCount(0);
+    // Lights is arranged the same way (its own spec); a page that is composed has none, while one is left (composed.ts)
+    const composed = await composedTab(house);
+    if (composed !== null) {
+      await house.tab(composed);
+      await house.root().locator('#gear').click();
+      await expect(house.root().locator('[data-edit]')).toHaveCount(0);
+    }
   });
 
   test.describe('as someone who is not an admin', () => {
