@@ -31,7 +31,7 @@
   overflow: hidden;
 }
 .scenetile:active {
-  transform: scale(var(--press-scale-cell));
+  transform: scale(var(--press-scale-tile));
 }
 .scenetile .pic {
   grid-row: 1/3;

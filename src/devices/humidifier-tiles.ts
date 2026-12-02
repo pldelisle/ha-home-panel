@@ -16,7 +16,7 @@ import {StoreController} from '../ui/controllers/store-controller.ts';
 import type {LevelDetail} from '../ui/device-tile.ts';
 import {SheetRequestEvent} from '../ui/events.ts';
 import {ico} from '../ui/icons.ts';
-import {common} from '../ui/styles/index.ts';
+import {button, common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 import '../ui/device-tile.ts'; // defines <hp-device-tile>
 
@@ -25,7 +25,7 @@ export class HumidifierTiles extends LitElement {
   /** The humidifiers to draw, read by the owner. */
   declare humidifiers: readonly HumidifierInputs[];
 
-  static override styles = [common, unsafeCSS(forShadow(tilesCss)), unsafeCSS(forShadow(own))];
+  static override styles = [common, button, unsafeCSS(forShadow(tilesCss)), unsafeCSS(forShadow(own))];
 
   // the catalog only: the owner hands the humidifiers down on every change it hears
   private readonly storeController = new StoreController(this, {ids: () => []});
@@ -69,7 +69,7 @@ export class HumidifierTiles extends LitElement {
               ><button
                 slot="aside"
                 type="button"
-                class="details"
+                class="details btn-clear round"
                 aria-label=${t('devices.details', {name: humidifier.name})}
                 @click=${() => this.dispatchEvent(new SheetRequestEvent(HUMIDIFIER_SHEET, {id: humidifier.id}))}
               >

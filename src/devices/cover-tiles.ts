@@ -16,7 +16,7 @@ import {StoreController} from '../ui/controllers/store-controller.ts';
 import type {LevelDetail} from '../ui/device-tile.ts';
 import {SheetRequestEvent} from '../ui/events.ts';
 import {ico} from '../ui/icons.ts';
-import {common} from '../ui/styles/index.ts';
+import {button, common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 import '../ui/device-tile.ts'; // defines <hp-device-tile>
 
@@ -29,6 +29,7 @@ export class CoverTiles extends LitElement {
 
   static override styles = [
     common,
+    button,
     unsafeCSS(forShadow(askCss)),
     unsafeCSS(forShadow(tilesCss)),
     unsafeCSS(forShadow(own)),
@@ -79,7 +80,7 @@ export class CoverTiles extends LitElement {
               ><button
                 slot="aside"
                 type="button"
-                class="details"
+                class="details btn-clear round"
                 aria-label=${t('devices.details', {name: cover.name})}
                 @click=${() => this.dispatchEvent(new SheetRequestEvent(COVER_SHEET, {id: cover.id}))}
               >

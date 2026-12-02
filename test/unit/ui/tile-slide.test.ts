@@ -1,7 +1,7 @@
 // The device tile's gestures: a press that becomes a tap, a sideways slide that sets a level, or a vertical move the page keeps,
 // and the keys of its slider. The element only forwards pointer positions and keys to these.
 import {describe, expect, test} from 'vitest';
-import {levelByKey, move, press, release, TAP_SLOP, type Gesture} from '../../../src/ui/tile-slide.ts';
+import {levelByKey, move, press, release, slideDetent, TAP_SLOP, type Gesture} from '../../../src/ui/tile-slide.ts';
 
 const W = 200; // the tile's width in pixels
 
@@ -89,5 +89,27 @@ describe('the slider’s keys', () => {
   test('a key that is not the slider’s is left alone', () => {
     expect(levelByKey(0.4, 'Enter')).toBeNull();
     expect(levelByKey(0.4, 'Tab')).toBeNull();
+  });
+});
+
+describe('the slide ticks at every tenth and at both ends', () => {
+  test.each([
+    [0.41, 0.49, false], // inside one tenth
+    [0.49, 0.51, true], // across 50 %
+    [0.51, 0.49, true], // and back
+    [0.4, 0.45, false], // arriving at no boundary
+    [0.3, 0.6, true], // a fast move is one tick, not three: the element asks once a move
+    [0.95, 1, true], // the top end
+    [0.05, 0, true], // the bottom end
+    [1, 1, false], // held at the end
+    [0, 0, false],
+    [0.1 + 0.2, 0.3, false], // float error never crosses a boundary
+    [0.29, 0.3, true], // arriving on a tenth counts
+  ])('from %s to %s: %s', (from, to, ticks) => {
+    expect(slideDetent(from, to)).toBe(ticks);
+  });
+  test('a level slid past an end is held at it first, so a finger beyond the tile ticks once', () => {
+    expect(slideDetent(0.98, 1.4)).toBe(true);
+    expect(slideDetent(1, 1.4)).toBe(false);
   });
 });

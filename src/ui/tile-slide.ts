@@ -1,10 +1,18 @@
 // The device tile's gestures as pure functions: a press becomes a tap, a sideways slide that sets a level, or a vertical move the page keeps;
 // and the keys of its slider. Pattern: a state machine as a pure transition function (ADR 0005, the humble object): the element forwards pointer
 // positions and keys and draws what comes back, as the kit's `seg-keys.ts` does for a radio group; the WAI-ARIA Authoring Practices' slider keys.
-// Must not: read an element, a pointer event or the clock, send a command (the tile's owner does, from `level-change`), or know what a level stands for.
+// The slide also says when it ticks (`slideDetent`): at each tenth of the level and at both ends, by `detent` (./detent.ts); the element asks for the haptic.
+// Must not: read an element, a pointer event or the clock, send a command (the tile's owner does, from `level-change`), ask for a haptic, or know what a level stands for.
+import {detent, type DetentRange} from './detent.ts';
 
 /** How far a press may move, in either direction, before it is no longer a tap (spec 30, "Gestures"). */
 export const TAP_SLOP = 10;
+
+/** A slide's detents: every tenth of the level, and the two ends. */
+export const SLIDE_DETENTS: DetentRange = {min: 0, max: 1, step: 0.1};
+
+/** Whether a slide that moved the level from `from` to `to` crossed a tenth or reached 0 or 1, so the tile ticks once for the move. */
+export const slideDetent = (from: number, to: number): boolean => detent(from, to, SLIDE_DETENTS);
 
 /** What a finger on the tile is doing. */
 export type Gesture =

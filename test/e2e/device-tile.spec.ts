@@ -2,8 +2,11 @@
 // reader (a button, a group, a slider), the slide by pointer and by keyboard, the wash, the object set as one lazy chunk, French, Material, and axe.
 // The pure rules are test/unit/ui/device-tile-view.test.ts and tile-slide.test.ts; the baselines are visual/device-tile.spec.ts.
 import AxeBuilder from '@axe-core/playwright';
+import type {Locator} from '@playwright/test';
 import {test, expect, type House} from './fixtures';
 import {forget, heard, openKit, tile} from './device-tile';
+import {AFTERNOON, FULL_CFG} from './houses';
+import {callData, callsMessage, OFFICE_TILE} from './lights';
 
 const OBJECTS_CHUNK = /\/panel\/chunks\/objects-/;
 
@@ -500,3 +503,284 @@ for (const design of ['apple', 'material'] as const)
         ).toEqual([]);
       });
     });
+
+// Controls 11 (spec 43): the tile feels like glass. A slide arms with one tick and ticks at each tenth and at both ends; the fill follows a finger at once and glides when
+// the level changes from outside; every tappable tile dips the same 0.97 under a finger, never while a slide has begun and never in edit mode. Every spec here runs with
+// Reduce Motion unless it says otherwise.
+/** a listener on `window` for the `haptic` event, which `felt` reads back: what a hand would have felt */
+const listen = (house: House) =>
+  house.page.evaluate(() => {
+    const w = window as unknown as {felt: string[]};
+    w.felt = [];
+    window.addEventListener('haptic', e => w.felt.push(String((e as CustomEvent).detail)));
+  });
+const felt = (house: House) => house.page.evaluate(() => (window as unknown as {felt: string[]}).felt);
+
+/** where the tile is, in the viewport's pixels, scrolled into view first (the kit page scrolls) */
+const centreOf = async (target: Locator) => {
+  await target.scrollIntoViewIfNeeded();
+  const box = (await target.boundingBox())!;
+  return {x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width};
+};
+
+test.describe('it feels like glass: the slide', () => {
+  test.use({houseOpts: {cfg: FULL_CFG}});
+  const slideKit = async (house: House, dx: number, dy: number, steps = 12) => {
+    const kit = house.root().locator('#kit');
+    const at = await centreOf(tile(kit, '#slide-tile'));
+    await house.page.mouse.move(at.x, at.y);
+    await house.page.mouse.down();
+    await house.page.mouse.move(at.x + dx, at.y + dy, {steps});
+    await house.page.mouse.up();
+  };
+
+  test('a slide arms with one tick, then ticks once for each tenth it crosses, never once per pointer move', async ({
+    house,
+  }) => {
+    await openKit(house);
+    await listen(house);
+    // the tile is at 40 %: 66 px of its 220 is a slide to about 65 %, across the 50 and the 60
+    await slideKit(house, 66, 0);
+    const changes = (await heard(house)).filter(e => e.type === 'level-change');
+    expect(changes).toHaveLength(1);
+    const crossed = Math.floor(changes[0].level! * 10) - 4;
+    expect(crossed, 'two tenths').toBe(2);
+    expect(await felt(house), 'the arming tick, then the 50 and the 60').toEqual(Array(1 + crossed).fill('selection'));
+  });
+
+  test('a tap and a vertical move feel nothing: the slide never armed', async ({house}) => {
+    const kit = await openKit(house);
+    await listen(house);
+    await tile(kit, '#slide-tile').click();
+    await slideKit(house, 12, 60);
+    expect(await felt(house)).toEqual([]);
+  });
+
+  test('a slide that stays inside one tenth arms once and ticks no more', async ({house}) => {
+    await openKit(house);
+    await listen(house);
+    // 10 px to decide the slide and 8 more: 4.5 % then 3.6 % of the 220, from 40 % to about 48 %
+    await slideKit(house, 18, 0, 6);
+    expect(await felt(house)).toEqual(['selection']);
+  });
+
+  test('a slide on a light tile arms once, ticks at the tenth it crosses and sends one command', async ({house}) => {
+    await house.tab('lights');
+    await listen(house);
+    const tileBox = (await house.root().locator(`${OFFICE_TILE}:visible`).boundingBox())!;
+    const x = tileBox.x + tileBox.width * 0.5;
+    const y = tileBox.y + tileBox.height * 0.6;
+    await house.page.mouse.move(x, y);
+    await house.page.mouse.down();
+    // the Office is at 78 %: a tenth of the tile's width on from where the slide was decided is about 86 %, across the 80 alone
+    await house.page.mouse.move(x + tileBox.width * 0.12, y, {steps: 12});
+    await house.page.mouse.up();
+    await house.clock.runFor(1_100);
+    const brightness = house.calls.filter(c => /^light\.turn_on .*office_1/.test(c) && /brightness_pct/.test(c));
+    expect(brightness, callsMessage(house, 'the lift sends the level once')).toHaveLength(1);
+    const pct = Number(callData(brightness[0]).brightness_pct);
+    expect(pct).toBeGreaterThan(80);
+    expect(pct).toBeLessThan(90);
+    expect(await felt(house), 'the arming tick and the 80').toEqual(['selection', 'selection']);
+  });
+});
+
+test.describe('it feels like glass: the fill', () => {
+  test.use({reducedMotion: 'no-preference'});
+  const fillOf = (kit: Locator) => tile(kit, '#slide-tile').locator('.wash.fill');
+  // the transition the fill's width has: `none` has no width in its list, and no time
+  const timing = (fill: Locator) =>
+    fill.evaluate(el => {
+      const css = getComputedStyle(el);
+      const props = css.transitionProperty.split(', ');
+      const at = props.includes('width') ? props.indexOf('width') : props.indexOf('all');
+      return {
+        duration: at < 0 ? '0s' : css.transitionDuration.split(', ')[at],
+        ease: css.transitionTimingFunction.split(/, (?![^(]*\))/)[at],
+      };
+    });
+
+  test('it eases over the morph duration when the level changes from outside, and is fixed to the finger while sliding', async ({
+    house,
+  }) => {
+    const kit = await openKit(house);
+    const fill = fillOf(kit);
+    const tokens = await house.page.evaluate(() => {
+      const probe = document.createElement('div');
+      probe.style.cssText = 'transition: width var(--motion-morph-ms) var(--motion-standard)';
+      document.querySelector('home-panel')!.shadowRoot!.querySelector('.app')!.append(probe);
+      const css = getComputedStyle(probe);
+      const got = {duration: css.transitionDuration, ease: css.transitionTimingFunction};
+      probe.remove();
+      return got;
+    });
+    expect(await timing(fill), 'the morph duration on the standard curve').toEqual(tokens);
+    expect(tokens.duration).toBe('0.3s');
+    // from outside: the owner sets another level, and the fill is still on its way a frame later
+    const target = await tile(kit, '#slide-tile').evaluate(async el => {
+      const t = el as HTMLElement & {level: number; updateComplete: Promise<unknown>};
+      t.level = 0.9;
+      await t.updateComplete;
+      return t.getBoundingClientRect().width * 0.9;
+    });
+    const mid = (await fill.boundingBox())!.width;
+    expect(mid, 'not there yet').toBeLessThan(target - 20);
+    await expect.poll(async () => (await fill.boundingBox())!.width).toBeCloseTo(target, 0);
+    // under the finger: no transition at all
+    const at = await centreOf(tile(kit, '#slide-tile'));
+    await house.page.mouse.move(at.x, at.y);
+    await house.page.mouse.down();
+    await house.page.mouse.move(at.x - 40, at.y, {steps: 4});
+    await expect(tile(kit, '#slide-tile').locator('.dt')).toHaveClass(/sliding/);
+    expect((await timing(fill)).duration).toBe('0s');
+    await house.page.mouse.up();
+    await expect(tile(kit, '#slide-tile').locator('.dt')).not.toHaveClass(/sliding/);
+    expect((await timing(fill)).duration, 'and it eases again once the hand is up').toBe('0.3s');
+  });
+
+  test.describe('with Reduce Motion', () => {
+    test.use({reducedMotion: 'reduce'});
+    test('the fill moves at once', async ({house}) => {
+      const kit = await openKit(house);
+      expect((await timing(fillOf(kit))).duration).toBe('0s');
+    });
+  });
+});
+
+test.describe('it feels like glass: the press', () => {
+  test.use({reducedMotion: 'no-preference'});
+  const dt = (kit: Locator) => tile(kit, '#slide-tile').locator('.dt');
+  const DIPPED = /^matrix\(0\.97, 0, 0, 0\.97, 0, 0\)$/;
+
+  test('a finger down dips the tile to 0.97, a slide lets it back up, and a lift too', async ({house}) => {
+    const kit = await openKit(house);
+    const at = await centreOf(tile(kit, '#slide-tile'));
+    await expect(dt(kit)).toHaveCSS('transform', 'none');
+    await house.page.mouse.move(at.x, at.y);
+    await house.page.mouse.down();
+    await expect(dt(kit)).toHaveClass(/pressing/);
+    await expect(dt(kit)).toHaveCSS('transform', DIPPED);
+    // the slide begins: not while sliding
+    await house.page.mouse.move(at.x + 30, at.y, {steps: 4});
+    await expect(dt(kit)).not.toHaveClass(/pressing/);
+    await expect(dt(kit)).toHaveCSS('transform', 'none');
+    await house.page.mouse.up();
+    // a tap dips and comes back
+    await house.page.mouse.move(at.x, at.y);
+    await house.page.mouse.down();
+    await expect(dt(kit)).toHaveCSS('transform', DIPPED);
+    await house.page.mouse.up();
+    await expect(dt(kit)).toHaveCSS('transform', 'none');
+  });
+
+  test('a press on the owner’s control, or on a tile nobody can press, dips nothing', async ({house}) => {
+    const kit = await openKit(house);
+    const t = tile(kit, '#stepper-tile');
+    const box = await centreOf(t.getByRole('button', {name: 'Battery'}));
+    await house.page.mouse.move(box.x, box.y);
+    await house.page.mouse.down();
+    await expect(t.locator('.dt')).not.toHaveClass(/pressing/);
+    await house.page.mouse.up();
+    // a tile that cannot be reached has no press
+    const still = tile(kit, '#gone-tile');
+    const at = await centreOf(still);
+    await house.page.mouse.move(at.x, at.y);
+    await house.page.mouse.down();
+    await expect(still.locator('.dt')).not.toHaveClass(/pressing/);
+    await house.page.mouse.up();
+  });
+
+  test.describe('under Material', () => {
+    test.use({houseOpts: {design: 'material'}});
+    test('the press is the state layer’s, not a dip: the tile keeps its size', async ({house}) => {
+      const kit = await openKit(house);
+      const at = await centreOf(tile(kit, '#slide-tile'));
+      await house.page.mouse.move(at.x, at.y);
+      await house.page.mouse.down();
+      await expect(dt(kit)).toHaveClass(/pressing/);
+      await expect(dt(kit)).toHaveCSS('transform', /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+      await house.page.mouse.up();
+    });
+  });
+
+  test.describe('with Reduce Motion', () => {
+    test.use({reducedMotion: 'reduce'});
+    test('the tile does not dip', async ({house}) => {
+      const kit = await openKit(house);
+      const at = await centreOf(tile(kit, '#slide-tile'));
+      await house.page.mouse.move(at.x, at.y);
+      await house.page.mouse.down();
+      await expect(dt(kit)).toHaveClass(/pressing/);
+      await expect(dt(kit)).toHaveCSS('transform', 'none');
+      await house.page.mouse.up();
+    });
+  });
+});
+
+test.describe('it feels like glass: Home’s tiles and cards', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}, reducedMotion: 'no-preference'});
+  const DIPPED = /^matrix\(0\.97, 0, 0, 0\.97, 0, 0\)$/;
+  const glance = (house: House) => house.root().locator('#hhome hp-glance-tile hp-device-tile').first();
+  const pane = (house: House) => house.root().locator('hp-home-pane');
+  const pointer = (target: Locator, type: 'pointerdown' | 'pointerup') =>
+    target.evaluate(
+      (el, type) =>
+        el.dispatchEvent(
+          new PointerEvent(type, {bubbles: true, composed: true, button: 0, pointerType: 'touch', pointerId: 7}),
+        ),
+      type,
+    );
+
+  test('a summary tile, a room’s card and a scene pill dip the same amount', async ({house}) => {
+    await expect(glance(house)).toBeVisible();
+    // the room cards are the tablet's (a phone's rooms are a row of chips)
+    const phone = test.info().project.name === 'phone';
+    const pressed = [
+      ['a summary tile', glance(house).locator('.dt')],
+      ['a scene pill', house.root().locator('#hscenes hp-scene-tiles .scenetile').first()],
+      ...(phone ? [] : [['a room’s card', house.root().locator('#hhome hp-room-card .rc').first()] as const]),
+    ] as const;
+    expect(pressed.length).toBe(phone ? 2 : 3);
+    for (const [name, target] of pressed) {
+      const at = await centreOf(target);
+      await house.page.mouse.move(at.x, at.y);
+      await house.page.mouse.down();
+      await expect(target, `${name} dips`).toHaveCSS('transform', DIPPED);
+      // off the tile before the lift, so nothing is pressed for real
+      await house.page.mouse.move(2, 2);
+      await house.page.mouse.up();
+      await expect(target, `${name} comes back`).toHaveCSS('transform', 'none');
+    }
+  });
+
+  test('a hold still enters edit mode for an admin, and the tile is not left dipped', async ({house}) => {
+    const tileEl = glance(house);
+    const at = await centreOf(tileEl);
+    await house.page.mouse.move(at.x, at.y);
+    await house.page.mouse.down();
+    await expect(tileEl.locator('.dt')).toHaveClass(/pressing/);
+    await house.clock.runFor(900);
+    await house.page.mouse.up();
+    await expect(pane(house)).toHaveAttribute('editing');
+    await expect(tileEl.locator('.dt')).not.toHaveClass(/pressing/);
+    await expect(tileEl.locator('.dt')).toHaveCSS('transform', 'none');
+  });
+
+  test('in edit mode a press dips nothing: the wobble is the tile’s own', async ({house}) => {
+    const tileEl = glance(house);
+    // out of edit mode the same press does dip, so the guard is what holds it back
+    await pointer(tileEl.locator('.dt'), 'pointerdown');
+    await expect(tileEl.locator('.dt')).toHaveClass(/pressing/);
+    await pointer(tileEl.locator('.dt'), 'pointerup');
+    await expect(tileEl.locator('.dt')).not.toHaveClass(/pressing/);
+    const at = await centreOf(tileEl);
+    await house.page.mouse.move(at.x, at.y);
+    await house.page.mouse.down();
+    await house.clock.runFor(900);
+    await house.page.mouse.up();
+    await expect(pane(house)).toHaveAttribute('editing');
+    await pointer(tileEl.locator('.dt'), 'pointerdown');
+    await expect(tileEl.locator('.dt')).not.toHaveClass(/pressing/);
+    await expect(tileEl.locator('.dt')).toHaveCSS('transform', 'none');
+  });
+});
