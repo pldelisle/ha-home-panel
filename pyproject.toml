@@ -1,0 +1,25 @@
+# Python tooling for the Home Assistant integration in custom_components/home_panel/ only (ADR 0053): ruff and pytest
+# read their settings here. It is not a package and installs nothing; the pinned test tools are in requirements-test.txt,
+# and the CI job `integration` runs them. The panel's own tooling is npm's and knows nothing of this file.
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+# the integration and its tests; scripts/ha/ runs inside Home Assistant on its own and is not checked here
+include = ["custom_components/**/*.py", "test/home_panel/**/*.py"]
+
+[tool.ruff.format]
+quote-style = "single"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "ASYNC", "PT", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["custom_components"]
+
+[tool.pytest.ini_options]
+testpaths = ["test/home_panel"]
+# so that `custom_components.home_panel` imports from the repository root, as Home Assistant's test plugin expects
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
