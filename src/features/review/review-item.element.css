@@ -29,6 +29,9 @@ hp-hero-card {
   color: var(--fg);
   font-family: var(--f-body);
 }
+:host([data-fit]) .rv-card {
+  min-height: 0;
+}
 :host([glass]) .rv-card {
   border-radius: var(--glass-radius-card, var(--shape-card));
 }
@@ -185,4 +188,55 @@ hp-hero-card {
   .rv-card:has(.tap:active) {
     transform: scale(var(--press-scale-tile));
   }
+}
+/* the Costs card's source line, and the one note of Where it went when the devices report more than the meter */
+.rv-source {
+  margin: 0;
+  color: var(--fg2);
+  font-size: calc(12px * var(--tx, 1));
+}
+/* Where it went: a row a use, its name and its kWh and share above a bar as long as its share of the largest */
+.uses {
+  flex: none;
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.use {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: baseline;
+}
+.use-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: calc(14px * var(--tx, 1));
+}
+.use-fig {
+  color: var(--fg2);
+  font-family: var(--f-num);
+  font-weight: 700;
+  font-size: calc(12px * var(--tx, 1));
+}
+.use-bar {
+  grid-column: 1 / -1;
+  display: block;
+  height: 8px;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--c-grid) 12%, transparent);
+}
+.use-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c-grid);
+}
+.use.rest .use-bar i {
+  background: color-mix(in srgb, var(--c-grid) 40%, transparent);
 }

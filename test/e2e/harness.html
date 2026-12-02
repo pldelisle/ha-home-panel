@@ -50,10 +50,11 @@
       });
       // window.CHARGES (set before the page loads) is one charger's hours of charging: its hourly rows say 0 kW outside each run and the run's power inside it, in place of the made-up curve
       // window.LONG_RECORDER (set before the page loads): a recorder that reaches back two years. An hourly read with an end is answered over its whole window, a `month` read by calendar month (each
-      // starting at noon UTC on the 1st, a day no American zone moves); a power is 1 kW and a half-kW swing over the day, a tenth higher in an even year, so a month and the same month last year differ
+      // starting at noon UTC on the 1st, a day no American zone moves); the house's power is 1 kW and a half-kW swing over the day, a tenth higher in an even year, so a month and the same month last year differ
+      // (every other power a twentieth of it)
       const longStatistics = m => {
         const HOUR = 36e5,
-          kw = t =>
+          house = t =>
             (1 + 0.5 * Math.sin(((new Date(t).getUTCHours() - 6) / 24) * 2 * Math.PI)) *
             (new Date(t).getUTCFullYear() % 2 ? 1 : 1.1),
           from = Date.parse(m.start_time),
@@ -61,6 +62,8 @@
           out = {};
         for (const id of m.statistic_ids) {
           if (!read.states[id]) continue;
+          // the house's power is the curve; every other sensor (a room's, the water heater's, the charger's) a twentieth of it, so the uses add to less than the house
+          const kw = t => house(t) * (id === 'sensor.house_power' ? 1 : 0.05);
           const rows = [];
           if (m.period === 'month') {
             const first = new Date(Math.max(from, now - 730 * 864e5));

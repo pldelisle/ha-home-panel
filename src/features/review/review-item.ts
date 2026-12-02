@@ -1,5 +1,6 @@
-// <hp-review-item>: one card of the Review page (spec 45, Review 7): the cover (the month's name large, "How the house did" and its key figures) or the electricity card (its sentence, the 13-month strip and three figures with
-// their comparisons), as the page grid's cell. A tap asks the sheet host for the electricity sheet (ADR 0021), which `<hp-review-pane>` draws.
+// <hp-review-item>: one card of the Review page (spec 45, Reviews 7 and 8): the cover (the month's name large, "How the house did" and its key figures), the electricity card (its sentence, the 13-month strip and three figures with
+// their comparisons), the costs (its sentence, the total, the price of a kWh, the cost per day and where the prices come from) or where it went (the top uses as bars and everything else), as the page grid's cell. A tap asks
+// the sheet host for the card's sheet (ADR 0021), which `<hp-review-pane>` draws.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the words (words.ts) of the month's document, which the page's hub reads (`ReviewLoader`, only while the page is on screen); the cover is the kit's `<hp-hero-card>`, the
 // electricity card a glass card of the feature's own (a sentence, a strip of bars and figure cells, which the kit's chart card has no place for), drawn on the glass recipe as Energy's flow card is.
 // Must not: compute a figure (the document holds them), word a string the words do not, read the recorder (the hub does), or open a sheet itself (it asks).
@@ -17,11 +18,31 @@ import type {MonthState} from './hub.ts';
 import {ReviewLoader} from './loader.ts';
 import type {ReviewMonth} from './model.ts';
 import itemOwn from './review-item.element.css?inline';
-import {POWER_SHEET} from './sheets.ts';
-import {coverFigures, kwhFigure, monthParts, powerFigures, powerHeadline, stripView, type FigureView} from './words.ts';
+import {costsFigures, costsHeadline, costsSource} from './costs.ts';
+import {COSTS_SHEET, DEVICES_SHEET, POWER_SHEET} from './sheets.ts';
+import {whereView, type UseBar} from './uses.ts';
+import {
+  cash,
+  coverFigures,
+  kwhFigure,
+  monthParts,
+  powerFigures,
+  powerHeadline,
+  stripView,
+  type FigureView,
+  type WordDeps,
+} from './words.ts';
 
 /** Which card of the Review an element is. */
-export type ReviewPart = 'cover' | 'power';
+export type ReviewPart = 'cover' | 'power' | 'costs' | 'devices';
+
+// the sheet each card asks for; the cover opens the electricity sheet until the About sheet (Review 18)
+const SHEET: Record<ReviewPart, string> = {
+  cover: POWER_SHEET,
+  power: POWER_SHEET,
+  costs: COSTS_SHEET,
+  devices: DEVICES_SHEET,
+};
 
 export class ReviewItemElement extends LitElement {
   static override properties = {
@@ -63,13 +84,104 @@ export class ReviewItemElement extends LitElement {
   }
 
   private open(): void {
-    this.dispatchEvent(new SheetRequestEvent(POWER_SHEET, {sel: this.which}));
+    this.dispatchEvent(new SheetRequestEvent(SHEET[this.which], {sel: this.which}));
   }
 
   protected override render() {
     const state = this.loader.state;
     const month = state.status === 'ready' ? state.month : null;
-    return this.which === 'cover' ? this.renderCover(month) : this.renderPower(state);
+    if (this.which === 'cover') return this.renderCover(month);
+    if (this.which === 'costs') return this.renderCosts(state);
+    if (this.which === 'devices') return this.renderDevices(state);
+    return this.renderPower(state);
+  }
+
+  private get deps(): WordDeps {
+    const {t, fmt, hass} = this.storeController.store;
+    return {t, fmt, currency: hass?.config.currency ?? null};
+  }
+
+  // what a card says while its month is not there: being read, failed, or nothing read
+  private waiting(state: MonthState): string {
+    const {t} = this.storeController.store;
+    if (state.status === 'loading') return t('review.loading');
+    if (state.status === 'failed') return t('review.failed', {reason: state.reason});
+    return t('review.nothing');
+  }
+
+  // a Review glass card: its title row (badge, name, the month's figure), its sentence, its body, and the tap over it
+  private card(icon: 'bolt' | 'coin' | 'flow', title: string, figure: unknown, said: string, body: unknown) {
+    const {t} = this.storeController.store;
+    return html`<section class="rv-card hp-glass" aria-label=${title}>
+      <div class="rv-head" aria-hidden="true">
+        <span class="badge">${ico(icon, 22)}</span>
+        <span class="name">${title}</span>
+        ${figure ?? nothing}
+      </div>
+      <p class="headline">${said}</p>
+      ${body}
+      <button
+        type="button"
+        class="tap"
+        aria-label=${[title, said].join(', ')}
+        aria-description=${t('review.hint')}
+        @click=${() => this.open()}
+      ></button>
+    </section>`;
+  }
+
+  // the costs: the sentence, the total, the price of a kWh and the cost per day, then where the prices come from
+  private renderCosts(state: MonthState) {
+    const {t} = this.storeController.store;
+    const deps = this.deps;
+    const month = state.status === 'ready' ? state.month : null;
+    const total = month?.energy.cost.total ?? null;
+    const figures = month ? costsFigures(month, deps) : [];
+    const source = month ? costsSource(month, deps) : '';
+    return this.card(
+      'coin',
+      t('review.costs.name'),
+      total === null ? null : html`<span class="fig num">${cash(Math.abs(total), 'headline', deps)}</span>`,
+      month ? costsHeadline(month, deps) : this.waiting(state),
+      html`${
+        figures.length
+          ? html`<ul class="cells">
+              ${figures.map(figure => this.cell(figure))}
+            </ul>`
+          : nothing
+      }
+      ${source ? html`<p class="rv-source">${source}</p>` : nothing}`,
+    );
+  }
+
+  // where it went: the top uses as bars with their kWh and share, then everything else, or the one note when the devices report more than the meter
+  private renderDevices(state: MonthState) {
+    const {t} = this.storeController.store;
+    const month = state.status === 'ready' ? state.month : null;
+    const view = month ? whereView(month, this.deps) : null;
+    return this.card(
+      'flow',
+      t('review.devices.name'),
+      null,
+      view ? view.headline : this.waiting(state),
+      view
+        ? html`<ul class="uses">
+              ${view.bars.map(bar => this.useBar(bar, false))} ${view.rest ? this.useBar(view.rest, true) : nothing}
+            </ul>
+            ${view.overMeter ? html`<p class="rv-source">${t('review.devices.overMeter')}</p>` : nothing}`
+        : nothing,
+    );
+  }
+
+  private useBar(bar: UseBar, rest: boolean) {
+    return html`<li class=${classMap({use: true, rest})}>
+      <span class="use-name" aria-hidden="true">${bar.name}</span>
+      <span class="use-fig num" aria-hidden="true">${bar.kwh} · ${bar.share}</span>
+      <span class="use-bar" aria-hidden="true"
+        ><i style=${styleMap({width: `${Math.max(2, bar.width * 100)}%`})}></i
+      ></span>
+      <span class="sr">${bar.spoken}</span>
+    </li>`;
   }
 
   // the cover: the month's name in the display size, "How the house did", the month's key figures as the hero's chips
@@ -86,7 +198,7 @@ export class ReviewItemElement extends LitElement {
       .figure=${name}
       .unit=${year}
       .sub=${t('review.cover.sub')}
-      .chips=${month ? coverFigures(month, {t, fmt}) : []}
+      .chips=${month ? coverFigures(month, this.deps) : []}
       .hint=${t('review.cover.hint')}
       @card-open=${() => this.open()}
     ></hp-hero-card>`;

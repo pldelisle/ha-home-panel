@@ -51,7 +51,11 @@ export interface PanelHass {
   entities?: Record<string, EntityRegistryEntry>;
   devices?: Record<string, DeviceRegistryEntry>;
   areas?: Record<string, AreaRegistryEntry>;
-  config: Pick<HassConfig, 'time_zone' | 'latitude' | 'longitude'> & {country?: string | null; location_name?: string};
+  config: Pick<HassConfig, 'time_zone' | 'latitude' | 'longitude'> & {
+    country?: string | null;
+    location_name?: string;
+    currency?: string | null;
+  };
   user?: Pick<HassUser, 'name' | 'is_admin'>;
   locale?: PanelLocale;
   language?: string;

@@ -1,11 +1,11 @@
-// The Review's item kinds (spec 45, spec 40 "The item registry"): the cover and the electricity card, each a kind the Review page's grid can hold.
+// The Review's item kinds (spec 45, spec 40 "The item registry"): the cover, the electricity card, the costs and where it went, each a kind the Review page's grid can hold.
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); one element, `<hp-review-item>`, draws them, told which by `which`.
-// A kind is known while the house has an electricity source (`reviewHubFor(store).sources()`), as the tab is.
+// A kind is known while the house has an electricity source (`reviewHubFor(store).sources()`), as the tab is; the costs while it has a price (cost statistics or `review.tariff`), where it went while it has a use.
 // Must not: read the recorder, draw (the element does), or import the shell or another feature.
 import {html} from 'lit';
 import type {Size} from '../../core/layout.ts';
 import type {FeatureEnv, ItemContext, ItemKind} from '../../ui/feature.ts';
-import {COVER_KEY, POWER_KEY} from './dashboard.ts';
+import {COSTS_KEY, COVER_KEY, DEVICES_KEY, POWER_KEY} from './dashboard.ts';
 import {reviewHubFor} from './hub.ts';
 import './review-item.ts'; // defines <hp-review-item>
 import type {ReviewPart} from './review-item.ts';
@@ -22,20 +22,48 @@ export function hasReview({store}: Pick<FeatureEnv, 'store'>): boolean {
   return sources.origin === 'panel-config' && sources.imports.some(source => source.stat in states);
 }
 
+/** Whether the month can have a cost: the energy dashboard prices the grid, or the settings hold a tariff. A house with neither has no Costs card (its cover says so once). */
+export function hasCosts(env: Pick<FeatureEnv, 'store'>): boolean {
+  if (!hasReview(env)) return false;
+  const {store} = env;
+  if (store.config.review.tariff) return true;
+  return reviewHubFor(store)
+    .sources()
+    .imports.some(source => source.cost !== null);
+}
+
+/** Whether the house measures a use: a device of the energy dashboard, or a room's, the water heater's or the charger's power the house has. */
+export function hasUses(env: Pick<FeatureEnv, 'store'>): boolean {
+  if (!hasReview(env)) return false;
+  const {store} = env;
+  const {uses} = reviewHubFor(store).sources();
+  const states = store.hass?.states;
+  return uses.some(use => !states || use.stats.some(stat => stat in states));
+}
+
 const single = (
   key: string,
   part: ReviewPart,
   spec: Pick<ItemKind, 'sizes' | 'default'>,
   name: (env: FeatureEnv) => string,
+  shown: (env: FeatureEnv) => boolean = hasReview,
+  // a card whose height is its content's (a list, not a strip that fills the cell), so a phone's short `w` never cuts it
+  fit = false,
 ): ItemKind => ({
   prefix: key,
   group: 'cards',
   ...spec,
-  keys: env => (hasReview(env) ? [key] : []),
-  known: (_key, env) => hasReview(env),
+  keys: env => (shown(env) ? [key] : []),
+  known: (_key, env) => shown(env),
   name: (_key, env) => name(env),
   template: (itemKey: string, size: Size, _env: FeatureEnv, ctx: ItemContext) =>
-    html`<hp-review-item data-key=${itemKey} data-size=${size} .which=${part} .active=${ctx.active}></hp-review-item>`,
+    html`<hp-review-item
+      data-key=${itemKey}
+      data-size=${size}
+      ?data-fit=${fit}
+      .which=${part}
+      .active=${ctx.active}
+    ></hp-review-item>`,
 });
 
 export const coverKind = single(COVER_KEY, 'cover', {sizes: ['w', 'l', 'row'], default: 'row'}, env =>
@@ -46,5 +74,23 @@ export const powerKind = single(POWER_KEY, 'power', {sizes: ['w', 'l', 'row'], d
   env.store.t('review.power.name'),
 );
 
+export const costsKind = single(
+  COSTS_KEY,
+  'costs',
+  {sizes: ['w', 'l', 'row'], default: 'w'},
+  env => env.store.t('review.costs.name'),
+  hasCosts,
+  true,
+);
+
+export const devicesKind = single(
+  DEVICES_KEY,
+  'devices',
+  {sizes: ['w', 'l', 'row'], default: 'l'},
+  env => env.store.t('review.devices.name'),
+  hasUses,
+  true,
+);
+
 /** Every kind the Review contributes, in the order the library and a layout meet them. */
-export const reviewKinds: readonly ItemKind[] = [coverKind, powerKind];
+export const reviewKinds: readonly ItemKind[] = [coverKind, powerKind, costsKind, devicesKind];

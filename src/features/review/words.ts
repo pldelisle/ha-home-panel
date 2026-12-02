@@ -12,6 +12,8 @@ import type {MonthPeriod, ReviewMonth, StripBar} from './model.ts';
 export interface WordDeps {
   t: Translate;
   fmt: Formatters;
+  /** The house's currency (`hass.config.currency`); a dollar, or none known, is written `$` as the rest of the panel does. */
+  currency?: string | null;
 }
 
 /** What a figure is compared with, as the catalog's `select` names it. */
@@ -61,7 +63,7 @@ export const monthParts = (period: MonthPeriod, fmt: Formatters): [string, strin
 const monthAlone = (period: MonthPeriod, fmt: Formatters): string =>
   fmt.month(noonOf(`${period.year}-${String(period.month).padStart(2, '0')}-01`, fmt), 'long');
 
-const pctOf = (comparison: Comparison): number => Math.round(Math.abs(comparison.share ?? 0) * 100);
+export const pctOf = (comparison: Comparison): number => Math.round(Math.abs(comparison.share ?? 0) * 100);
 
 /** "+21%", "−4%", "≈", or empty. */
 function deltaWords(comparison: Comparison, t: Translate): string {
@@ -90,7 +92,7 @@ function refName(month: ReviewMonth, comparison: Comparison, {t, fmt}: WordDeps)
 }
 
 /** One figure with its comparison. */
-function figure(
+export function figure(
   key: string,
   label: string,
   value: string,
@@ -122,7 +124,7 @@ function figure(
   };
 }
 
-const NONE: Comparison = {against: null, ref: null, delta: null, share: null, direction: null};
+export const NONE: Comparison = {against: null, ref: null, delta: null, share: null, direction: null};
 
 /** The electricity card's sentence: "The house used 21% more electricity than October last year", or what it used when nothing is compared. */
 export function powerHeadline(month: ReviewMonth, deps: WordDeps): string {
@@ -286,14 +288,30 @@ export function stripView(strip: readonly StripBar[], {t, fmt}: WordDeps): Strip
   return {bars, spoken};
 }
 
-/** The cover's figures, as the hero card's chips: what the house used and, with a price, what its energy cost. */
-export function coverFigures(month: ReviewMonth, {t, fmt}: WordDeps): {icon: 'bolt' | 'cal'; text: string}[] {
+/** The currencies written with the panel's `$`: the dollars, and a house whose currency is not known. */
+const DOLLARS = new Set(['USD', 'CAD', 'AUD', 'NZD']);
+
+/** A sum of money in the house's currency: `$142` (`142 $` in French), or `142 EUR` for a currency the panel has no sign for; whole in a headline, cents in a table. */
+export function cash(amount: number, kind: 'headline' | 'cents', {t, fmt, currency}: WordDeps): string {
+  const figure = money(fmt, amount, kind);
+  return currency && !DOLLARS.has(currency)
+    ? t('review.moneyIn', {amount: figure, currency})
+    : t('review.money', {amount: figure});
+}
+
+/** The cover's figures, as the hero card's chips: what the house used and what its energy cost, or, once, that the house has no price. */
+export function coverFigures(month: ReviewMonth, deps: WordDeps): {icon: 'bolt' | 'coin'; text: string}[] {
+  const {t, fmt} = deps;
   const {energy} = month;
   const cost = energy.cost.total;
   return [
     {icon: 'bolt', text: t('review.cover.used', {kwh: kwhFigure(fmt, energy.used)})},
-    ...(cost === null
-      ? []
-      : [{icon: 'cal' as const, text: t('review.cover.cost', {amount: money(fmt, cost, 'headline')})}]),
+    {
+      icon: 'coin',
+      text:
+        cost === null
+          ? t('review.cover.noCost')
+          : t(cost < 0 ? 'review.cover.earned' : 'review.cover.cost', {amount: cash(Math.abs(cost), 'headline', deps)}),
+    },
   ];
 }
