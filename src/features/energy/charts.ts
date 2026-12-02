@@ -238,6 +238,11 @@ export function loadChartOptions(
 ): ChartOptions {
   const options = mainChartOptions(main, names, deps);
   const index = GROUPS.indexOf(use);
-  const {series, colors} = options as {series: unknown[]; colors: string[]};
-  return {...options, series: [series[index]], colors: [colors[index]]};
+  const {series, colors, yaxis} = options as {series: unknown[]; colors: string[]; yaxis: {labels?: object}};
+  const one = {...options, series: [series[index]], colors: [colors[index]]};
+  if (main.range === 'year') return one;
+  // one use's bars are short (a charger's 2.4 kWh hour): the axis' ticks fall between whole kilowatt hours, so a tick that is not whole keeps its tenth, and two ticks never read the same
+  const {fmt} = deps;
+  const formatter = (value: number) => `${Number.isInteger(value) ? whole(fmt, value) : fmt.fixed(value, 1)} ${KWH}`;
+  return {...one, yaxis: {...yaxis, labels: {...yaxis.labels, formatter}}};
 }

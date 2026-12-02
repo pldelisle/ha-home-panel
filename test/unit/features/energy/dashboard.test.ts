@@ -113,9 +113,14 @@ describe('energyLayout', () => {
     ]);
   });
 
-  test('a meter that reads unavailable is still a meter: the page keeps its hero, chart and flow, and has no rest of the home to show', () => {
+  test('a meter that reads unavailable is still a meter: the page keeps its hero, chart, flow and the rest of the home, which says it has no reading', () => {
     const down = entity('sensor.meter', 'unavailable', {unit_of_measurement: 'W'});
-    expect(keysOf(houseOf([], [down]), METER)).toEqual(['energy:now', 'energy:today', 'energy:flow']);
+    expect(keysOf(houseOf([], [down]), METER)).toEqual([
+      'energy:now',
+      'energy:today',
+      'energy:flow',
+      'energy:load:rest',
+    ]);
   });
 
   test('a house with Hilo and no meter has the Grid tile alone', () => {
@@ -154,6 +159,19 @@ describe('the loads', () => {
     const {store} = inputsOf(fullHouse, FULL_CFG);
     expect(energyOf(store)).toBe(energyOf(store));
     expect(energyOf(store)).toEqual(readEnergy(fullHouse.states, store.config, store.names));
+  });
+
+  test('another config or other names over the same hass read the house again; before Home Assistant has answered there is nothing to read', () => {
+    const {store} = inputsOf(fullHouse, FULL_CFG);
+    const {hass, config, names} = store;
+    expect(energyOf({hass: null, config, names})).toBeNull();
+    const first = energyOf({hass, config, names});
+    const otherConfig = energyOf({hass, config: {...config}, names});
+    expect(otherConfig).not.toBe(first);
+    expect(otherConfig).toEqual(first);
+    const otherNames = energyOf({hass, config, names: {...names}});
+    expect(otherNames).not.toBe(first);
+    expect(energyOf({hass, config, names})).toBe(energyOf({hass, config, names}));
   });
 
   test('every range has a sentence word of its own', () => {

@@ -52,7 +52,7 @@ describe('a load’s figure tile', () => {
       state: '2.4 kW',
     });
     const rest = loadTile('rest', inputs, {t, fmt});
-    expect(rest).toMatchObject({name: 'Rest of home', kind: 'Everything else', icon: 'house'});
+    expect(rest).toMatchObject({name: 'Rest of home', kind: 'Everything else', icon: 'house', tone: 'neutral'});
     expect(rest.state).toMatch(/^\d+(\.\d)?\u00a0k?W$/);
   });
 
@@ -166,18 +166,19 @@ describe('a load’s sheet', () => {
     });
   });
 
+  const tokens: EnergyTokens = {
+    heat: 'red',
+    wh: 'blue',
+    ev: 'green',
+    rest: 'grey',
+    card: 'white',
+    fg: 'black',
+    fg2: 'dim',
+    numberFont: 'Num',
+  };
+  const deps: ChartDeps = {t, fmt, tokens, compact: false};
+
   test('the chart has the one series of the load, in its colour', () => {
-    const tokens: EnergyTokens = {
-      heat: 'red',
-      wh: 'blue',
-      ev: 'green',
-      rest: 'grey',
-      card: 'white',
-      fg: 'black',
-      fg2: 'dim',
-      numberFont: 'Num',
-    };
-    const deps: ChartDeps = {t, fmt, tokens, compact: false};
     const rows = mainRows('week', history(), {fmt, now: NOW});
     const names = ['EV charging', 'EV charging', 'EV charging', 'EV charging'];
     const options = loadChartOptions(rows, 'ev', names, deps) as {
@@ -187,6 +188,17 @@ describe('a load’s sheet', () => {
     expect(options.colors).toEqual(['green']);
     expect(options.series).toHaveLength(1);
     expect(options.series[0].data.map(([, kwh]) => kwh)).toEqual([0, 7, 1, 1]);
+  });
+
+  test('its axis keeps a tenth on a tick that is not whole, so a short bar’s ticks never read the same; the year’s is in MWh as the main chart’s', () => {
+    const label = (range: 'today' | 'year') =>
+      (
+        loadChartOptions(mainRows(range, history(), {fmt, now: NOW}), 'ev', ['EV'], deps) as {
+          yaxis: {labels: {formatter: (v: number) => string}};
+        }
+      ).yaxis.labels.formatter;
+    expect([0, 0.6, 1, 2.4].map(label('today'))).toEqual(['0 kWh', '0.6 kWh', '1 kWh', '2.4 kWh']);
+    expect(label('year')(1500)).toBe('1.5 MWh');
   });
 });
 

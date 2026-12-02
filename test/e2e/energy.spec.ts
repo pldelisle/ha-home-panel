@@ -768,7 +768,7 @@ test.describe('Home’s tiles with no reading', () => {
   });
 });
 
-// A meter that reads nothing is still the house's meter: the page keeps its hero, its chart and its flow, which say "No reading" in the line's style, never a dash as the big figure.
+// A meter that reads nothing is still the house's meter: the page keeps its hero, its chart, its flow and the rest of the home, which say "No reading" in the line's style, never a dash as the big figure.
 test.describe('a meter that reads nothing', () => {
   test.use({houseOpts: {house: 'bare', cfg: {entities: {grid_power: 'sensor.house_power'}}}});
 
@@ -777,12 +777,14 @@ test.describe('a meter that reads nothing', () => {
   }) => {
     await house.setState('sensor.house_power', {state: 'unavailable'});
     await open(house);
-    expect(await itemKeys(house)).toEqual(['energy:now', 'energy:today', 'energy:flow']);
+    expect(await itemKeys(house)).toEqual(['energy:now', 'energy:today', 'energy:flow', 'energy:load:rest']);
     await expect(bar(house).locator('.chiprow .chip')).toHaveCount(0);
     await expect(itemOf(house, 'energy:now').locator(HERO)).toHaveAccessibleName(/^Right now, No reading/);
+    await expect(tileOf(house, 'rest').locator('.state')).toHaveText('No reading');
     await house.setState('sensor.house_power', {state: '850', attributes: {unit_of_measurement: 'W'}});
     await expect(bar(house).locator('.chiprow .chip')).toHaveText(['850 W']);
     await expect(itemOf(house, 'energy:now').locator(HERO)).toHaveAccessibleName(/^Right now, 850 W/);
+    await expect(tileOf(house, 'rest').locator('.state')).toHaveText('850 W');
   });
 });
 

@@ -28,12 +28,13 @@ export interface LoadTile {
   object: ObjectKey;
 }
 
-/** What each load is called, the badge it takes and the object it is drawn as. */
-const LOOK: Record<LoadId, {name: MessageKey; icon: IconName; object: ObjectKey}> = {
-  wh: {name: 'energy.water.title', icon: 'drop', object: 'waterHeater'},
-  ev: {name: 'energy.tile.ev', icon: 'car', object: 'charger'},
-  heat: {name: 'energy.tile.heat', icon: 'lflame', object: 'radiator'},
-  rest: {name: 'energy.flow.rest', icon: 'house', object: 'plug'},
+/** What each load is called, the badge it takes, the object it is drawn as and its tone. */
+const LOOK: Record<LoadId, {name: MessageKey; icon: IconName; object: ObjectKey; tone: Tone}> = {
+  wh: {name: 'energy.water.title', icon: 'drop', object: 'waterHeater', tone: 'energy'},
+  ev: {name: 'energy.tile.ev', icon: 'car', object: 'charger', tone: 'energy'},
+  heat: {name: 'energy.tile.heat', icon: 'lflame', object: 'radiator', tone: 'energy'},
+  // what is left of the meter is no device: it stays grey, as it is in the flow and the charts
+  rest: {name: 'energy.flow.rest', icon: 'house', object: 'plug', tone: 'neutral'},
 };
 
 /** The badge a load's tile and sheet wear. */
@@ -88,7 +89,7 @@ function kindOf(
 /** The figure tile of a load for these inputs. */
 export function loadTile(id: LoadId, inputs: EnergyInputs, deps: {t: Translate; fmt: Formatters}): LoadTile {
   const kw = loadPower(inputs, id);
-  const {name, icon, object} = LOOK[id];
+  const {name, icon, object, tone} = LOOK[id];
   return {
     id,
     name: deps.t(name),
@@ -96,7 +97,7 @@ export function loadTile(id: LoadId, inputs: EnergyInputs, deps: {t: Translate; 
     state: kw === null ? deps.t('common.noReading') : power(deps.fmt, kw * 1000),
     active: kw !== null && kw > LIVE_KW,
     icon,
-    tone: 'energy',
+    tone,
     object,
   };
 }

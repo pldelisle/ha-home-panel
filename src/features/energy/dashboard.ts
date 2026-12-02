@@ -54,7 +54,7 @@ export interface EnergyBarDeps {
   fmt: Formatters;
 }
 
-/** Whether the house has this load: the water heater's sensors, the charger, a thermostat with its room, or the meter the rest is what is left of. */
+/** Whether the house has this load: the water heater's sensors, the charger, a thermostat with its room, or the meter the rest is what is left of (whatever it reads: a meter that reads nothing for a while keeps its tile, which says so). */
 export function hasLoad(inputs: EnergyInputs, id: LoadId): boolean {
   switch (id) {
     case 'wh':
@@ -64,7 +64,7 @@ export function hasLoad(inputs: EnergyInputs, id: LoadId): boolean {
     case 'heat':
       return inputs.power.rooms.length > 0;
     case 'rest':
-      return inputs.power.rest !== null;
+      return inputs.metered;
   }
 }
 
