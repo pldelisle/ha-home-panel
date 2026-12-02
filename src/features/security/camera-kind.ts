@@ -6,8 +6,8 @@ import {html} from 'lit';
 import type {ItemKind} from '../../ui/feature.ts';
 import {cameraById, houseCameras} from './inputs.ts';
 import './camera-item.ts'; // defines <hp-camera-item>
+import {CAMERA_PREFIX as PREFIX} from './dashboard.ts';
 
-const PREFIX = 'camera:';
 const idOf = (key: string): string => key.slice(PREFIX.length);
 
 export const cameraKind: ItemKind = {

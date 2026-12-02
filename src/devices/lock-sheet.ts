@@ -1,4 +1,4 @@
-// <hp-lock-sheet>: one lock's sheet: its state, Lock and Unlock, Open the latch when the lock has one (always asked), and its battery.
+// <hp-lock-sheet>: one lock's sheet: its state, Lock and Unlock, Open the latch when the lock has one (always asked), and its battery. A page that has the lock's history slots it as `history`, which then leads the sheet and the actions follow it.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `lockSheet`, the pure view; `LockAsker` runs the commands and asks first (ADR 0023, ADR 0036).
 // It listens to its lock and its battery itself, since it is open over any tab while the pane behind it is paused (as the camera sheet does), and exists only while it is open.
 // Must not: read an entity but through `readLocks`, send an unlock or open the latch before the dialog's button, or open or close a sheet itself.
@@ -71,6 +71,7 @@ export class LockSheet extends LitElement {
         @sheet-close=${this.dismiss}
       >
         <div slot="sub">${view.state}</div>
+        <slot name="history"></slot>
         <div class="dacts">
           ${repeat(
             view.actions,

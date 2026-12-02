@@ -1,25 +1,38 @@
 // securityFeature: the descriptor of the Security subject, which the registry lists and the shell draws the rail, the pane and the More word from.
-// Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data and one `pane` template, and its element is
-// linked by importing this module. The pane binds the camera and the sensor whose sheet is open to the sheet host's answers (ADR 0021).
-// Its `room` part is the room's alarm, leak sensors, locks, garage doors, cameras and sensors (ADR 0039): each opens its sheet over the room view.
-// The More word is `securityMoreWord` over the provider's doors and motion, the legacy panel's rule (#277); the tab is always shown.
-// Its `items` are the cameras, one snapshot tile each (spec 40).
-// Must not: draw or hold state, import another feature, or read an entity other than through `readSecurity` (the camera sources and the shared door and motion provider).
+// Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data, and its elements are linked by importing this module. Security is a dashboard (spec 44, ADR 0047): `dashboard` is the bar (`securityBar`), the default layout
+// (`securityLayout`) and the sheets (`<hp-security-pane>`: a camera's live view, and the history-first sheets of a sensor, a lock, an alarm and a garage door, ADR 0021), and its `items` are the kinds the page is made of (kinds.ts) beside the camera card
+// (`camera-kind.ts`); the shell draws the bar and the page grid, so `pane` is only the sheets again. Edit mode is the shell's (a feature never imports it) and saves the layout under `cams`, the descriptor's key.
+// The sheets are over the screen on every shape (`overSheets`, no `detailSheet`), so a room view's or Home's tile opens them over the page it is on. Its `room` part is the room's alarm, leak sensors, locks, garage doors, cameras and sensors (ADR 0039).
+// The More word is `securityMoreWord` over the provider's doors and motion, the legacy panel's rule (#277); the tab is always shown. It re-exports the Home card, which the Home pane places.
+// Must not: draw or hold state, import another feature, or read an entity other than through `securityHouse` and `readSecurity` (the camera sources and the shared door and motion provider).
 import {html} from 'lit';
 import {cameraKind} from './camera-kind.ts';
-import {ALARM_SHEET, CAMERA_SHEET, HISTORY_SHEET, LOCK_SHEET, entityIdOf} from './sheets.ts';
+import {securityBar, securityLayout} from './dashboard.ts';
+import {securityIds} from './ids.ts';
+import {securityKinds} from './kinds.ts';
+import {ALARM_SHEET, CAMERA_SHEET, GARAGE_SHEET, HISTORY_SHEET, LOCK_SHEET, entityIdOf} from './sheets.ts';
 import './security-pane.ts'; // defines <hp-security-pane>
 import './security-card.ts'; // defines <hp-security-card>, which the Home pane places
 import './security-room.ts'; // defines <hp-security-room>
-import type {FeatureDescriptor} from '../../ui/feature.ts';
+import type {FeatureDescriptor, FeatureEnv} from '../../ui/feature.ts';
 import {registriesOf} from '../../core/registry.ts';
 import {doorMotionSensors} from '../../providers/door-motion.ts';
 import {securityMoreWord} from './model.ts';
-import {readSecurity, securityAreas} from './inputs.ts';
+import {readSecurity, securityAreas, securityHouse} from './inputs.ts';
 import {anyTriggered, readAlarms} from '../../devices/alarms.ts';
 import {readLeaks, wetLeaks} from '../../devices/leaks.ts';
 import {gatedCovers, readCovers} from '../../devices/covers.ts';
 import {readLocks} from '../../devices/locks.ts';
+
+// the dashboard's sheets: a camera's live view, and the history-first sheets of a sensor, a lock, an alarm and a garage door
+const sheets = (env: FeatureEnv) =>
+  html`<hp-security-pane
+    .cameraId=${env.sheetOpen(CAMERA_SHEET) ? entityIdOf(env.sheetDetail(CAMERA_SHEET)) : undefined}
+    .historyId=${env.sheetOpen(HISTORY_SHEET) ? entityIdOf(env.sheetDetail(HISTORY_SHEET)) : undefined}
+    .lockId=${env.sheetOpen(LOCK_SHEET) ? entityIdOf(env.sheetDetail(LOCK_SHEET)) : undefined}
+    .alarmId=${env.sheetOpen(ALARM_SHEET) ? entityIdOf(env.sheetDetail(ALARM_SHEET)) : undefined}
+    .garageId=${env.sheetOpen(GARAGE_SHEET) ? entityIdOf(env.sheetDetail(GARAGE_SHEET)) : undefined}
+  ></hp-security-pane>`;
 
 export const securityFeature: FeatureDescriptor = {
   key: 'cams',
@@ -39,17 +52,27 @@ export const securityFeature: FeatureDescriptor = {
     if (anyTriggered(readAlarms(hass, store.config, store.names))) return store.t('devices.alarm.navAlert');
     return wetLeaks(readLeaks(hass, store.config, store.names)).length ? store.t('devices.leak.navAlert') : null;
   },
-  // the sheets are over the screen on any tab: the pane stays in the page behind them, so the tab does not change
-  overSheets: [CAMERA_SHEET, HISTORY_SHEET, LOCK_SHEET, ALARM_SHEET],
-  pane: env =>
-    html`<hp-security-pane
-      .cameraId=${env.sheetOpen(CAMERA_SHEET) ? entityIdOf(env.sheetDetail(CAMERA_SHEET)) : undefined}
-      .historyId=${env.sheetOpen(HISTORY_SHEET) ? entityIdOf(env.sheetDetail(HISTORY_SHEET)) : undefined}
-      .lockId=${env.sheetOpen(LOCK_SHEET) ? entityIdOf(env.sheetDetail(LOCK_SHEET)) : undefined}
-      .alarmId=${env.sheetOpen(ALARM_SHEET) ? entityIdOf(env.sheetDetail(ALARM_SHEET)) : undefined}
-    ></hp-security-pane>`,
-  // a camera is an item of the arrangeable pages: its snapshot tile, wide or large (spec 40)
-  items: [cameraKind],
+  // the sheets are over the screen on any tab: the page stays behind them, so the tab does not change
+  overSheets: [CAMERA_SHEET, HISTORY_SHEET, LOCK_SHEET, ALARM_SHEET, GARAGE_SHEET],
+  // the tiles and cards of the page, and a camera's snapshot tile on Home and the room views, are items of the arrangeable pages (spec 40)
+  items: [cameraKind, ...securityKinds],
+  dashboard: {
+    header: ({store}) => {
+      const house = securityHouse(store);
+      // before Home Assistant has answered the bar is the page's name alone
+      return house
+        ? securityBar(house, store)
+        : {icon: 'shield', color: 'var(--m-purple)', heading: store.t('security.title'), chips: []};
+    },
+    defaultLayout: (_cls, {store}) => {
+      const house = securityHouse(store);
+      return house ? securityLayout(house) : [];
+    },
+    // the page changes with the cameras, the sensors, the locks, the alarm, the leak sensors and the garage doors alone: a thermostat changing draws neither the bar nor the grid
+    ids: store => securityIds(store),
+    sheets,
+  },
+  pane: sheets,
   room: {
     // the areas of the alarms, the locks, the cameras and the door and motion sensors; one with no area is in no room
     areas: ({store}) => {

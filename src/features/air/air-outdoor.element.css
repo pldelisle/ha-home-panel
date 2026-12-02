@@ -1,0 +1,30 @@
+/*
+ * <hp-air-outdoor>'s own rules: the two charts' blocks, moved from <hp-air-detail>'s `.outdoor-chart` and `.inner h4` rules, and the captions' line, which the detail's `.inner p` gave them before the charts
+ * became an element of their own (a known copy of that rule, inner.css, whose selector needs the card).
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+.outdoor-chart {
+  margin-top: 14px;
+}
+h4 {
+  margin: 0;
+  font-size: calc(14px * var(--tx));
+  font-weight: 600;
+}
+p {
+  margin: 3px 0 0;
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx));
+}
+.outdoor-chart hp-chart {
+  display: block;
+  margin-top: 6px;
+}
+/* Material's type roles: see tokens.css. */
+:host([design='material']) p {
+  font: var(--type-body-medium);
+  letter-spacing: var(--track-body-medium);
+}

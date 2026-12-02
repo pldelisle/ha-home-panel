@@ -1,4 +1,5 @@
-// <hp-cover-sheet>: one cover's sheet: its state, Open, Stop and Close, a position slider and a tilt slider, each only when the cover has it.
+// <hp-cover-sheet>: one cover's sheet: its state, Open, Stop and Close, a position slider and a tilt slider, each only when the cover has it. A page that has the cover's history slots it as `history`, which then leads the sheet and the actions follow it;
+// a page that opens it under an id of its own (`sheetId`) is the one it tells to close it.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `coverSheet`, the pure view; `CoverAsker` runs the commands and asks before a garage door opens (ADR 0023, ADR 0036).
 // The sliders are the kit's <hp-slider>, which sends on `slider-change` (a finger lifted, a key); the actions are glass buttons.
 // It listens to its cover itself, since it is open over any tab while the pane behind it is paused (as the lock's sheet does), and exists only while it is open.
@@ -25,9 +26,11 @@ import {forShadow} from '../ui/styles/host.ts';
 const COVER_DETENT = 10;
 
 export class CoverSheet extends LitElement {
-  static override properties = {coverId: {}};
+  static override properties = {coverId: {}, sheetId: {}};
   /** Which cover: the id the tile asked for, bound by the pane from the sheet host's detail. */
   declare coverId: string | undefined;
+  /** The id of the sheet this one is, which its close asks the host to close: the Devices sheet's unless the page opens the cover under its own (the Security page's garage door). */
+  declare sheetId: string;
 
   static override styles = [
     common,
@@ -51,6 +54,7 @@ export class CoverSheet extends LitElement {
     // the design and `glass` as host attributes, which the kit's glass buttons and the Material action block test (button.css, sheet.css)
     new AppearanceConsumer(this);
     this.coverId = undefined;
+    this.sheetId = COVER_SHEET;
   }
 
   private find({hass, config, names}: PanelStore): CoverInputs | undefined {
@@ -78,6 +82,7 @@ export class CoverSheet extends LitElement {
         @sheet-close=${this.dismiss}
       >
         <div slot="sub">${view.state}</div>
+        <slot name="history"></slot>
         <div class="dacts">
           ${repeat(
             view.actions,
@@ -140,7 +145,7 @@ export class CoverSheet extends LitElement {
 
   private readonly dismiss = (event?: Event): void => {
     event?.stopPropagation();
-    this.dispatchEvent(new SheetDismissEvent(COVER_SHEET));
+    this.dispatchEvent(new SheetDismissEvent(this.sheetId));
   };
 }
 

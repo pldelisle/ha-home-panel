@@ -1,0 +1,25 @@
+/* The host has no box of its own: the sheet it holds is fixed to the screen. Its blocks are one column with the sixteen pixels between them the pane's `.panel` gave (fourteen on the phone). */
+:host {
+  display: contents;
+}
+.blocks {
+  min-width: 0;
+}
+.blocks > * + * {
+  margin-top: 16px;
+}
+:host([compact]) .blocks > * + * {
+  margin-top: 14px;
+}
+:host([compact]) .inner {
+  padding: 14px;
+  border-radius: var(--shape-card-compact);
+}
+/* the sentences of the first block sit as the paragraphs of the other blocks do, with no gap above the first */
+.inner > p:first-child {
+  margin-top: 0;
+}
+/* at the Larger text size the day names, which grow with the type, get the room the rain chance and the bar give up */
+:host([compact][large-text]) .drow {
+  grid-template-columns: 116px 26px 38px 38px minmax(30px, 1fr) 38px;
+}

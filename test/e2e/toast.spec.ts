@@ -64,7 +64,11 @@ test.describe('in French', () => {
   test('a catalog toast is in French, and so is the Dismiss of a failure', async ({house}) => {
     tabletOnly();
     await house.tab('car');
-    await house.root().locator('hp-charger-controls').getByRole('switch', {name: 'Verrouiller la borne'}).click();
+    await house
+      .root()
+      .locator('#pane-car hp-car-item[data-key="car:charger"]')
+      .getByRole('switch', {name: 'Verrouiller la borne'})
+      .click();
     await expect(toast(house)).toHaveText('Borne verrouillée');
     await house.failNext('scene.turn_on');
     await house.tab('home');
