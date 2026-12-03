@@ -4,7 +4,7 @@
 // Lives in the kit so a feature can type its descriptor without importing the shell (ADR 0017); the registry is the shell's.
 // Must not: hold state, import a feature or the shell's elements, or draw: `pane` only returns a template.
 import type {TemplateResult} from 'lit';
-import type {HeaterPicture, PanelSystemData} from '../core/ha.ts';
+import type {HeaterPicture, LightType, PanelSystemData} from '../core/ha.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
 import type {Item as LayoutItem, KindRules, LayoutClass, Size} from '../core/layout.ts';
 import type {PanelStore} from '../core/store.ts';
@@ -60,6 +60,8 @@ export interface ItemContext {
   active: boolean;
   /** The pictures an admin chose for the rooms' heaters, by the room's key, as the page has read them with its layout; absent where the page has read none. Climate's thermostat tiles draw them, so a page of a dozen tiles reads the house's system data once. */
   pictures?: Readonly<Record<string, HeaterPicture>>;
+  /** The type an admin chose for each Lights tile, by its key, as the page has read it with its layout; absent where the page has read none. Lights' tiles draw it. */
+  lightTypes?: Readonly<Record<string, LightType>>;
   /**
    * The house's system data as the page has read it (its saved links, pictures and old orders), where the page reads it: the dashboards do, Home and the room views do not. An item that must act on a saved value that
    * a read of the config alone cannot give (a pair of rooms linked in a sheet) takes it from here; the page reads it once for every item.

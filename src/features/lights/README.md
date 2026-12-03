@@ -40,7 +40,8 @@ src/features/lights/
   light-tile.ts            <hp-light-tile>: one room as a use of the kit's <hp-device-tile> (A9, ADR 0044); the bulb over its corner asks the pane to switch it
                            (`area-toggle`), a slide or an arrow key to dim it (`area-level`), a tap on the tile opens its sheet
   sheets.ts                ROOM_SHEET ('lights.room') and HISTORY_SHEET ('lights.history'), the sheets' ids, and roomKeyOf(detail) and historyOf(detail): what each is asked to show
-  light-sheet.ts           <hp-light-sheet>: a room's sheet: power and Done, the two pills, Auto brightness, Auto colour and Night, the bulbs, Linked with
+  light-type.ts            lightObject, typeOf and typeMenu: what a tile is drawn as (Suspended, Recessed, Lamp, Wall lamp: an admin's choice, `light_types`, else a ceiling light for several bulbs and a lamp for one) and the Type menu of the sheet's gear
+  light-sheet.ts           <hp-light-sheet>: a room's sheet: power and Done, the two pills, Auto brightness, Auto colour and Night, the bulbs, Linked with, and an admin's gear (the kit's `<hp-gear-menu>`) with the light's Type
   light-slider.ts          <hp-light-slider>: one tall pill, a glass well with a toned fill; the finger's height is the value, sent once on release, a haptic tick at each ten
   colour-row.ts            <hp-colour-row>: the sheet's colour row: eight swatches and a wheel with hue and saturation `<hp-slider>`s, or the line that says Adaptive Lighting sets the colour
   link-picker.ts           <hp-link-picker>: the "Link with" list, None and every other room as radios, with Back

@@ -2,7 +2,7 @@
 // Liquid Glass fills the screen with the room's history below its controls, and the history sheet of a lamp (the chart first, then its power and level). The page itself is the shell's: a header
 // bar over the page grid of `<hp-light-item>`s; a tile asks for a sheet and this element, which the descriptor's `dashboard.sheets` draws after the grid, answers (ADR 0021).
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over view models: `sheetModel` and `historyView` run in `willUpdate`; a store controller on `lightIds` paused while no sheet is open (ADR 0012) and held under a slider's finger; the on-time loaded
-// through the panel's cache (`LightsHistory`, ADR 0028) over the range the page chose (`dashboardRangeContext`); the commands run by the kit's `CommandRunner` (ADR 0023). The links are the system data's `light_links`, saved here through `SystemDataController`.
+// through the panel's cache (`LightsHistory`, ADR 0028) over the range the page chose (`dashboardRangeContext`); the commands run by the kit's `CommandRunner` (ADR 0023). The links are the system data's `light_links` and the types of the lights (an admin's gear in the sheet) its `light_types`, saved here through `SystemDataController`.
 // Must not: draw the page or a tile (the shell and `<hp-light-item>` do), call the API but through its controllers, read an entity itself (`readLights` does), import the shell, hold a string the household reads, open a sheet (a tile asks), or hold the range (the dashboard pane does).
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
@@ -39,7 +39,8 @@ import type {Translate} from '../../core/i18n/messages.ts';
 import {layoutClass} from '../../core/layout.ts';
 import {registriesOf} from '../../core/registry.ts';
 import type {StatisticsCache} from '../../core/statistics-cache.ts';
-import {SYSTEM_DATA_KEY} from '../../core/system-data.ts';
+import {SYSTEM_DATA_KEY, isLightType, withLightType} from '../../core/system-data.ts';
+import type {GearPick} from '../../ui/gear-menu.ts';
 import '../../ui/chart.ts'; // defines <hp-chart>
 import {apiContext, dashboardRangeContext, statisticsCacheContext} from '../../ui/contexts.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
@@ -263,6 +264,8 @@ export class LightsPane extends LitElement {
       @sheet-left=${this.onSheetLeft}
       .words=${words}
       .doneLabel=${t('lights.done')}
+      .gearLabel=${t('settings.title')}
+      @gear-pick=${this.onType}
       @area-toggle=${this.onToggle}
       @slider-change=${this.onSlider}
       @sheet-intent=${this.onIntent}
@@ -282,7 +285,11 @@ export class LightsPane extends LitElement {
     const {t} = this.storeController.store;
     return html`<div slot="history" class="inner hist" aria-live="polite">
       <h3>${t('lights.history.title')}</h3>
-      ${this.renderTabs(t)}${this.chartPlace('room', tile.ids, `${tile.name || t('lights.otherLights')}. ${t('lights.history.title')}`)}
+      ${this.renderTabs(t)}${this.chartPlace(
+        'room',
+        tile.ids,
+        `${tile.name || t('lights.otherLights')}. ${t('lights.history.title')}`,
+      )}
     </div>`;
   }
 
@@ -499,6 +506,27 @@ export class LightsPane extends LitElement {
       this.storeController.release();
       this.requestUpdate();
     }, SETTLE_MS);
+  };
+
+  // an admin's choice in the gear's menu: shown here at once, then merged into what the house has now (a choice another screen made meanwhile stays) and saved for every screen
+  private readonly onType = (e: CustomEvent<GearPick>): void => {
+    e.stopPropagation();
+    const {key, value} = e.detail;
+    if (!isLightType(value) || !this.storeController.store.isAdmin) return;
+    const {t} = this.storeController.store;
+    const saving = this.systemData.set(fresh => withLightType(fresh, key, value));
+    // the page's tiles draw the type from their own read of the house's data: tell them what this one holds, now and once it is saved or put back
+    this.tellData();
+    saving.then(
+      () => {
+        this.tellData();
+        this.dispatchEvent(new ToastEvent(t('lights.typeSaved')));
+      },
+      (error: unknown) => {
+        this.tellData();
+        this.dispatchEvent(new ToastEvent(t('lights.typeNotSaved', {reason: rejectionReason(error)}), true));
+      },
+    );
   };
 
   /** Writes the system data, then says `done`; a refusal puts the old value back and says why, until dismissed. Never rejects. */

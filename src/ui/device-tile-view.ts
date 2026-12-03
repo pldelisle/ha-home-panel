@@ -130,6 +130,8 @@ const ICON_OF: Readonly<Record<ObjectKey, IconName>> = {
   door: 'door',
   lamp: 'bulb',
   ceilingLight: 'bulb',
+  recessed: 'bulb',
+  wallLamp: 'bulb',
   thermostat: 'therm',
   radiator: 'therm',
   baseboard: 'therm',

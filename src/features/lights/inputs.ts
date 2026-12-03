@@ -17,6 +17,7 @@ import type {LayoutClass} from '../../core/layout.ts';
 import type {RoomItem} from '../../ui/feature.ts';
 import {parseSystemData} from '../../core/system-data.ts';
 import {inLayoutOrder, lightsPage, type LightsPage} from './layout.ts';
+import type {LightTypes} from './light-type.ts';
 import {applyLinks, linkPairs, type TileLink} from './order.ts';
 import {areaState, tintOf, type AreaState} from './state.ts';
 
@@ -61,6 +62,8 @@ export interface LightsInputs {
   /** The linked pairs in force, as keys. */
   pairs: string[][];
   adaptive: AdaptiveReading | null;
+  /** The type an admin chose for each tile, by its key (`light_types`); empty where none was chosen. */
+  types?: LightTypes;
 }
 
 const reading = (states: HassEntities, id: string): SwitchReading => ({
@@ -101,7 +104,13 @@ export function readLights(
       pairTint: partner ? tintOf(lit([...tile.ids, ...partner.ids]), states) : '',
     };
   });
-  return {tiles, page, pairs, adaptive: adaptiveReading(tiles, states)};
+  return {
+    tiles,
+    page,
+    pairs,
+    adaptive: adaptiveReading(tiles, states),
+    types: parseSystemData(systemData).light_types ?? {},
+  };
 }
 
 /** The house's Adaptive Lighting from its tiles' switches (each once): how many are on; null when no tile has a switch. */

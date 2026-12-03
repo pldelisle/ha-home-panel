@@ -1,4 +1,4 @@
-// <hp-climate-controls>: what a person sets in the Climate detail: the heat pump's mode, target, fan, preset and louvers; the house's "set every room" with its two buttons, which ask in a dialog before they change every room; a room's setpoint and quick buttons; the room's Picture choice is the sheet's gear's (`<hp-climate-gear>`).
+// <hp-climate-controls>: what a person sets in the Climate detail: the heat pump's mode, target, fan, preset and louvers; the house's "set every room" with its two buttons, which ask in a dialog before they change every room; a room's setpoint and quick buttons; the room's Picture choice is the sheet's gear's (`<hp-gear-menu>`, the kit's).
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `ControlsView`: it switches on `kind` and computes nothing but the next setpoint (commands.ts). A tap shows its value at once in the panel's overlay and runs a
 // `Command` through the kit's `CommandRunner` (ADR 0023), through `ControlSender`: a setpoint waits 1,100 ms for the taps to stop, a mode goes now. The two questions are the kit's `<hp-dialog>` (ADR 0036), opened by `asking`;
 // `<hp-seg>` and `<hp-stepper>` are the kit's controls.
@@ -125,7 +125,12 @@ export class ClimateControls extends LitElement {
     const {t, fmt} = this.storeController.store;
     const {mode, modes, target, fan, preset, swing, swingHorizontal, tone} = hp;
     return html`<div class="clbl">${t('climate.mode')}</div>
-      ${this.renderGroup(t('climate.hpModeLabel'), modes, (value, word) => this.sender.now(hpMode(hp, value, word), value), tone)}
+      ${this.renderGroup(
+        t('climate.hpModeLabel'),
+        modes,
+        (value, word) => this.sender.now(hpMode(hp, value, word), value),
+        tone,
+      )}
       ${
         target
           ? html`<div class="crow">
@@ -168,7 +173,12 @@ export class ClimateControls extends LitElement {
           : html`${
               fan
                 ? html`<div class="clbl">${t('climate.fan')}</div>
-                    ${this.renderGroup(t('climate.fanSpeed'), fan, (value, word) => this.sender.now(hpFan(hp, value, word), value), tone)}`
+                    ${this.renderGroup(
+                      t('climate.fanSpeed'),
+                      fan,
+                      (value, word) => this.sender.now(hpFan(hp, value, word), value),
+                      tone,
+                    )}`
                 : nothing
             }
             ${
@@ -182,7 +192,13 @@ export class ClimateControls extends LitElement {
                     )}`
                 : nothing
             }
-            ${swingHorizontal ? this.renderLouvers(hp, swing, swingHorizontal) : swing ? this.renderSwing(hp, swing) : nothing}`
+            ${
+              swingHorizontal
+                ? this.renderLouvers(hp, swing, swingHorizontal)
+                : swing
+                  ? this.renderSwing(hp, swing)
+                  : nothing
+            }`
       }`;
   }
 
@@ -252,7 +268,12 @@ export class ClimateControls extends LitElement {
   private renderSwing(hp: Hp, swing: readonly ControlOption[]) {
     const {t} = this.storeController.store;
     return html`<div class="clbl">${t('climate.louvers')}</div>
-      ${this.renderPositions(t('climate.louverPosition'), swing, (value, word) => this.sender.now(hpSwing(hp, value, word), value), hp.tone)}`;
+      ${this.renderPositions(
+        t('climate.louverPosition'),
+        swing,
+        (value, word) => this.sender.now(hpSwing(hp, value, word), value),
+        hp.tone,
+      )}`;
   }
 
   // a few positions are a group of buttons in the mode's tone, as the fan's and the preset's; many are a select, so a unit with a long list does not grow the controls, and Material keeps its select

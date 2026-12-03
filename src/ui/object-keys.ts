@@ -1,4 +1,4 @@
-// The keys of the device tile's object set: the twenty-one things the panel draws, and the message that names each.
+// The keys of the device tile's object set: the twenty-three things the panel draws, and the message that names each.
 // Pattern: a closed vocabulary as a const tuple (TypeScript handbook, `as const`), so a drawing, a message and a model cannot disagree
 // on a name; it is its own file so the shell's bundle knows the names without the drawings, which are one lazy chunk (spec 30, ADR 0044).
 // Must not: hold a drawing, import the chunk that does, or word a string (the catalogs do).
@@ -9,6 +9,8 @@ export const OBJECT_KEYS = [
   'door',
   'lamp',
   'ceilingLight',
+  'recessed',
+  'wallLamp',
   'thermostat',
   'radiator',
   'baseboard',

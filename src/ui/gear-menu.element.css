@@ -1,7 +1,7 @@
 /*
- * <hp-climate-gear>'s own rules: the gear in a sheet's header, the kit's round glass button (`.btn-clear.round`, button.css) in the sheet's own corner circle, and the menu it opens, a native popover (top layer, `position: fixed`;
- * the kit's `PopoverMenuController` sets `top` and `right` in viewport pixels when it opens): a small caption, then 44px entries in the body type with a check on the picture now, in the item menu's look (item-controls.element.css).
- * Spec 43, Controls 14 (docs/design.md "Climate"): Liquid Glass draws the gear as the sheet's Close is drawn (the frost fill and the rim); Material keeps its tonal button (the kit's rules) and its menu on surface-container.
+ * <hp-gear-menu>'s own rules: the gear in a sheet's header, the kit's round glass button (`.btn-clear.round`, button.css) in the sheet's own corner circle, and the menu it opens, a native popover (top layer, `position: fixed`;
+ * the kit's `PopoverMenuController` sets `top` and `right` in viewport pixels when it opens): a small caption, then 44px entries in the body type with a check on the choice now, in the item menu's look (item-controls.element.css).
+ * Spec 43, Controls 14 (docs/design.md "Climate" and "Lights"): Liquid Glass draws the gear as the sheet's Close is drawn (the frost fill and the rim); Material keeps its tonal button (the kit's rules) and its menu on surface-container.
  */
 :host {
   display: inline-block;
@@ -13,14 +13,14 @@
   background: var(--hp-frost-fill, var(--g-fill));
   box-shadow: var(--g-nav-rim-s);
 }
-/* on a phone the sheet's Close is in the corner (sheet.element.css), so the gear sits clear of it, to its left, as the Ask sheet's link does */
+/* on a phone the sheet's Close is in the corner (sheet.element.css), so a gear slotted into `<hp-sheet>` (`corner`) sits clear of it, to its left, as the Ask sheet's link does */
 @media (max-width: 720px) {
-  :host {
+  :host([corner]) {
     position: absolute;
     top: 0;
     right: 52px;
   }
-  :host([design='material']) {
+  :host([corner][design='material']) {
     right: 56px;
   }
 }
