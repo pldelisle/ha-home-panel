@@ -32,6 +32,7 @@ import {
   FIGURE_SHEET,
   GAS_SHEET,
   HEAT_PUMP_SHEET,
+  SUMMARY_SHEET,
   INDOOR_SHEET,
   POWER_SHEET,
   RHYTHM_SHEET,
@@ -54,6 +55,9 @@ import {
 import {whole} from '../../core/i18n/format.ts';
 import {roomName} from '../../core/i18n/room-name.ts';
 import {whereView, type UseBar} from './uses.ts';
+import type {SummaryAsk} from './hub.ts';
+import {englishWords, observations} from './observations.ts';
+import {observationsHash} from './summary.ts';
 import {
   cash,
   coverFigures,
@@ -81,7 +85,8 @@ export type ReviewPart =
   | 'battery'
   | 'water'
   | 'gas'
-  | 'figure';
+  | 'figure'
+  | 'summary';
 
 // the sheet each card asks for; the cover opens the electricity sheet until the About sheet (Review 18)
 const SHEET: Record<ReviewPart, string> = {
@@ -99,6 +104,7 @@ const SHEET: Record<ReviewPart, string> = {
   water: WATER_SHEET,
   gas: GAS_SHEET,
   figure: FIGURE_SHEET,
+  summary: SUMMARY_SHEET,
 };
 
 export class ReviewItemElement extends LitElement {
@@ -140,13 +146,14 @@ export class ReviewItemElement extends LitElement {
       this.which === 'cover' ||
       this.which === 'heatPump' ||
       this.which === 'solar' ||
-      this.which === 'gas'
+      this.which === 'gas' ||
+      this.which === 'summary'
     );
   }
 
   /** The heat pump's and the car's cards draw them, so the loader reads them. */
   get withAppliances(): boolean {
-    return this.which === 'heatPump' || this.which === 'car';
+    return this.which === 'heatPump' || this.which === 'car' || this.which === 'summary';
   }
 
   /** A household's own figure draws them, so the loader reads them. */
@@ -156,7 +163,7 @@ export class ReviewItemElement extends LitElement {
 
   /** The Indoor card and the cover draw the month's rooms, so the loader reads them. */
   get withIndoor(): boolean {
-    return this.which === 'indoor' || this.which === 'cover';
+    return this.which === 'indoor' || this.which === 'cover' || this.which === 'summary';
   }
 
   // the indoor words' needs: the catalog, the formatters and the panel's room-name rule over the thermostat's name
@@ -207,6 +214,7 @@ export class ReviewItemElement extends LitElement {
     if (this.which === 'water') return this.renderWater(state);
     if (this.which === 'gas') return this.renderGas(state);
     if (this.which === 'figure') return this.renderFigure(state);
+    if (this.which === 'summary') return this.renderSummary(state);
     return this.renderPower(state);
   }
 
@@ -657,6 +665,70 @@ export class ReviewItemElement extends LitElement {
         aria-description=${t('review.hint')}
         @click=${() => this.open()}
       ></button>
+    </section>`;
+  }
+
+  // what the summary is asked from: the period's observations in English, their hash and the panel's language; null while a read is not in
+  private summaryAsk(): SummaryAsk | null {
+    const inputs = this.loader.observationInputs;
+    if (!inputs) return null;
+    const {hass, isFrench} = this.storeController.store;
+    const lines = observations(inputs, englishWords(hass?.config.time_zone ?? 'UTC', hass?.config.currency ?? null));
+    return {
+      key: this.loader.periodKey,
+      observations: lines,
+      hash: observationsHash(lines),
+      lang: isFrench ? 'fr' : 'en',
+    };
+  }
+
+  // the summary written by AI: "In short", the text (or what is happening), the label that says who wrote it, and Write, Write again or Cancel; the figures it is written from open in its sheet
+  private renderSummary(state: MonthState) {
+    const {t} = this.storeController.store;
+    const title = t('review.summary.name');
+    const ask = state.status === 'ready' && state.month ? this.summaryAsk() : null;
+    const summary = ask ? this.loader.summary(ask) : null;
+    const status = summary?.status ?? null;
+    const said =
+      summary === null
+        ? state.status === 'ready' && state.month
+          ? t('review.loading')
+          : this.waiting(state)
+        : summary.status === 'shown'
+          ? summary.text
+          : summary.status === 'failed'
+            ? t(summary.reason === 'timeout' ? 'review.summary.timeout' : 'review.summary.unavailable')
+            : t(`review.summary.${summary.status}`);
+    const action =
+      status === 'writing'
+        ? html`<button type="button" class="abtn" @click=${() => ask && this.loader.cancelSummary(ask.key)}>
+            ${t('review.summary.cancel')}
+          </button>`
+        : html`<button
+            type="button"
+            class="abtn primary"
+            ?disabled=${ask === null}
+            @click=${() => ask && this.loader.writeSummary(ask)}
+          >
+            ${t(status === 'shown' || status === 'rejected' || status === 'failed' ? 'review.summary.again' : 'review.summary.write')}
+          </button>`;
+    return html`<section
+      class="rv-card hp-glass rv-summary"
+      aria-label=${title}
+      aria-busy=${status === 'writing' ? 'true' : 'false'}
+    >
+      <div class="rv-head" aria-hidden="true">
+        <span class="badge">${ico('ask', 22)}</span>
+        <span class="name">${title}</span>
+      </div>
+      <div class="summary-text" aria-live="polite" data-status=${status ?? 'waiting'}>
+        ${said.split(/\n\s*\n/).map(paragraph => html`<p class="headline">${paragraph}</p>`)}
+      </div>
+      <div class="summary-foot">
+        <span class="ai-label">${t('review.summary.label')}</span>
+        <button type="button" class="abtn" @click=${() => this.open()}>${t('review.summary.figures')}</button>
+        ${action}
+      </div>
     </section>`;
   }
 

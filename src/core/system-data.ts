@@ -1,9 +1,10 @@
-// The panel's value in the frontend's system data, read at the edge: a tolerant parser, the Lights layout that `light_order` migrates to, and the writes of a layout and of a heater picture.
+// The panel's value in the frontend's system data, read at the edge: a tolerant parser, the Lights layout that `light_order` migrates to, and the writes of a layout and of a heater picture;
+// and the Review's kept summaries under their own key (spec 45, Review 17), read and written the same way.
 // Pattern: parse, don't validate (King, 2019) and tolerant reader (Fowler), with superstruct as `src/core/config.ts` does (ADR 0015); spec 40, "The layout model" and "Saving".
 // A bad leaf is dropped and the rest kept; a key this panel does not know stays as it is, for an older or newer panel on another screen that wrote it.
 // Must not: throw, mutate its argument, touch the DOM or a global, remove `light_order` (an older panel still reads it), or import outside `src/core/`.
-import {is, size, string, type, type Infer} from 'superstruct';
-import type {HeaterPicture, PanelSystemData, PanelUserData} from './ha.ts';
+import {is, number, size, string, type, type Infer} from 'superstruct';
+import type {HeaterPicture, PanelSystemData, PanelUserData, ReviewSummaryData, ReviewSummaryEntry} from './ha.ts';
 import {parseLook} from './look.ts';
 import {pickSaved, type Item, type LayoutClass, type PageId, type SavedLayout} from './layout.ts';
 
@@ -180,4 +181,33 @@ export function withPicture(
   const kept: Record<string, unknown> = isRecord(data?.pictures) ? data.pictures : {};
   // the raw entries are copied whatever they are, so a newer panel's survive; the type is only what this panel reads
   return {pictures: {...(kept as Record<string, HeaterPicture>), [key]: picture}};
+}
+
+/** The frontend system data's key that holds the Review's summaries written by AI, kept for every screen of the house (spec 45, Review 17). */
+export const REVIEW_SUMMARY_KEY = 'home_panel_review';
+
+/** How many periods' summaries are kept: the newest written. */
+export const KEPT_SUMMARIES = 36;
+
+const SummaryStruct = type({hash: string(), lang: string(), text: size(string(), 1, Infinity), at: number()});
+
+/** The kept summaries, each whole one by its period's key; a value that is not a record is none, a bad entry is dropped. */
+export function parseReviewSummaries(raw: unknown): ReviewSummaryData {
+  if (!isRecord(raw)) return {};
+  const kept: ReviewSummaryData = {};
+  for (const [key, entry] of Object.entries(raw))
+    if (is(entry, SummaryStruct)) kept[key] = {hash: entry.hash, lang: entry.lang, text: entry.text, at: entry.at};
+  return kept;
+}
+
+/**
+ * The value that keeps `entry` for the period `key`, beside the others as they were read (give it the RAW value, read just before, so another screen's are kept, and an entry
+ * of a shape this panel does not read stays as it is), the oldest it reads dropped past `KEPT_SUMMARIES`.
+ */
+export function withReviewSummary(raw: unknown, key: string, entry: ReviewSummaryEntry): ReviewSummaryData {
+  // the raw entries are copied whatever they are, so a newer panel's survive; the type is only what this panel reads
+  const all = {...(isRecord(raw) ? (raw as ReviewSummaryData) : {}), [key]: entry};
+  const read = Object.entries(parseReviewSummaries(all)).sort(([, a], [, b]) => b.at - a.at);
+  for (const [old] of read.slice(KEPT_SUMMARIES)) delete all[old];
+  return all;
 }

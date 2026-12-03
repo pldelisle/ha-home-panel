@@ -3,10 +3,12 @@
 // and Energy's range hub are. It asks the recorder through the panel's statistics cache (scoped `review`, ADR 0028) only while a card is on screen, keeps the last six months' documents of a config in memory,
 // reads a month's weather (Review 6's chain: ECCC over the panel's fetcher, Open-Meteo where `review.open_meteo` allows, the outdoor sensor's days through the cache) only for a card that draws it, and likewise the rooms, the heat pump and the car, and the household's own figures (Review 16),
 // drops a reply that arrives for a config or a period no longer asked, and tells its cards to draw again and the bar to be asked again (`BarChangeEvent`) when a document arrives or the period moves.
-// Must not: draw, word anything, call Home Assistant but through the API client and the cache, fetch but through the weather providers, read an entity but through `reviewSources` and the other sources' resolvers, or import another feature or the shell (ADR 0017).
+// It asks the AI Task for the summary of a period's observations when a person asks (Review 17), thirty seconds at most, shows a text only when its numbers pass the check, and keeps an admin's in the house's system data.
+// Must not: draw, word anything (the observations come worded from the card), call Home Assistant but through the API client and the cache, fetch but through the weather providers, read an entity but through `reviewSources` and the other sources' resolvers, or import another feature or the shell (ADR 0017).
 import type {ReactiveControllerHost} from 'lit';
-import {rejectionReason, StaleReply, type PanelApi} from '../../core/api.ts';
-import type {EnergySources} from '../../core/ha.ts';
+import {Cancelled, rejectionReason, StaleReply, type PanelApi} from '../../core/api.ts';
+import type {EnergySources, ReviewSummaryData} from '../../core/ha.ts';
+import {parseReviewSummaries, REVIEW_SUMMARY_KEY, withReviewSummary} from '../../core/system-data.ts';
 import {HISTORY_RETRY_MS, type StatisticsCache} from '../../core/statistics-cache.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {BarChangeEvent} from '../../ui/events.ts';
@@ -44,6 +46,14 @@ import {indoorRead, indoorSources, reviewIndoor, type ReviewIndoor} from './indo
 import {loadMonthWeather, type MonthWeather, type WeatherSources} from './weather.ts';
 import {milaRooms} from '../../providers/mila.ts';
 import {registriesOf} from '../../core/registry.ts';
+import {
+  checkSummary,
+  parseSummary,
+  SUMMARY_TIMEOUT_MS,
+  summaryInstructions,
+  summaryStructure,
+  uncheckedNumbers,
+} from './summary.ts';
 
 /** A card or a sheet: an element the hub tells to draw again. */
 export type Subscriber = ReactiveControllerHost & HTMLElement;
@@ -70,9 +80,28 @@ export type ApplianceState = {status: 'loading'} | {status: 'ready'; appliances:
 /** What a period's own figures are: being read, or read (`figures` empty when the house has none; null when the read failed). */
 export type FigureState = {status: 'loading'} | {status: 'ready'; figures: ReviewFigure[] | null};
 
-/** What the hub asks with: the API client (the energy dashboard's settings) and the statistics cache. */
+/**
+ * What the summary written by AI is, for the observations it is asked from: not asked, being written, shown (`kept` when it came from the house's system data or was just kept there),
+ * refused by the number check, or failed (the AI Task took too long or could not answer).
+ */
+export type SummaryState =
+  | {status: 'idle'}
+  | {status: 'writing'}
+  | {status: 'shown'; text: string; kept: boolean}
+  | {status: 'rejected'}
+  | {status: 'failed'; reason: 'timeout' | 'unavailable'};
+
+/** What a summary is asked from: the period's key, the English observations and their hash, and the language it is written in. */
+export interface SummaryAsk {
+  key: string;
+  observations: readonly string[];
+  hash: string;
+  lang: string;
+}
+
+/** What the hub asks with: the API client (the energy dashboard's settings, the AI Task and the house's system data) and the statistics cache. */
 export interface ReviewReaders {
-  api: Pick<PanelApi, 'energyPrefs'>;
+  api: Pick<PanelApi, 'energyPrefs' | 'generateData' | 'getSystemData' | 'setSystemData'>;
   cache: Pick<StatisticsCache, 'statistics' | 'scoped'>;
 }
 
@@ -96,6 +125,13 @@ export class ReviewHub {
   private readonly appliances = new Map<string, ApplianceState>();
   // the periods' own figures of one generation, newest asked last
   private readonly figures = new Map<string, FigureState>();
+  // the summaries written this session, by period, with the hash and language they were asked for; the house's kept ones once read
+  private readonly summaries = new Map<
+    string,
+    {hash: string; lang: string; state: SummaryState; abort?: AbortController}
+  >();
+  private kept: ReviewSummaryData | null = null;
+  private keptAsked = false;
   // ECCC's normals and days, and Open-Meteo: made once, over the panel's fetcher and the device's store; the house is read at each call
   private weatherProviders: {
     normals: ReturnType<typeof createClimateNormals>;
@@ -253,6 +289,126 @@ export class ReviewHub {
     this.appliances.set(key, {status: 'loading'});
     while (this.appliances.size > KEPT_MONTHS) this.appliances.delete(this.appliances.keys().next().value as string);
     void this.readAppliances(period, key, now, this.readers);
+  }
+
+  /** The AI Task that writes the summary (`review.summary.entity`, else the Ask sheet's), or null with neither. */
+  summaryEntity(): string | null {
+    return this.store.config.review.summary.entity;
+  }
+
+  /** What the summary of these observations is: written this session, else the house's kept one when it was written from the same observations in the same language, else not asked. */
+  summaryState({key, hash, lang}: SummaryAsk): SummaryState {
+    this.loadKept();
+    const mine = this.summaries.get(key);
+    if (mine && mine.hash === hash && mine.lang === lang) return mine.state;
+    const kept = this.kept?.[key];
+    if (kept && kept.hash === hash && kept.lang === lang) return {status: 'shown', text: kept.text, kept: true};
+    return {status: 'idle'};
+  }
+
+  /** Asks the AI Task for the summary of these observations, waits thirty seconds at most, and shows its text only when the number check passes; an admin's is kept for every screen. */
+  writeSummary(ask: SummaryAsk, now: number): void {
+    const entity = this.summaryEntity();
+    if (!this.readers || entity === null) return;
+    this.summaries.get(ask.key)?.abort?.abort();
+    const set = (state: SummaryState, abort?: AbortController) => {
+      this.summaries.set(ask.key, {hash: ask.hash, lang: ask.lang, state, abort});
+      this.redraw();
+    };
+    // the entity's own state says so before any call is made: nothing to wait thirty seconds for
+    if (this.store.hass?.states[entity]?.state === 'unavailable') return set({status: 'failed', reason: 'unavailable'});
+    const abort = new AbortController();
+    set({status: 'writing'}, abort);
+    void this.write(ask, entity, abort, now, this.readers, set);
+  }
+
+  /** Stops waiting for the summary being written; it is not asked any more. */
+  cancelSummary(key: string): void {
+    const mine = this.summaries.get(key);
+    if (mine?.state.status !== 'writing') return;
+    this.summaries.delete(key);
+    mine.abort?.abort();
+    this.redraw();
+  }
+
+  private async write(
+    ask: SummaryAsk,
+    entity: string,
+    abort: AbortController,
+    now: number,
+    readers: ReviewReaders,
+    set: (state: SummaryState) => void,
+  ): Promise<void> {
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      abort.abort();
+    }, SUMMARY_TIMEOUT_MS);
+    const current = () => this.summaries.get(ask.key)?.abort === abort;
+    try {
+      const instructions = summaryInstructions(
+        ask.observations,
+        ask.lang,
+        this.store.config.review.summary.instructions,
+      );
+      const reply = await readers.api.generateData(entity, instructions, summaryStructure(), {
+        signal: abort.signal,
+        taskName: 'Home panel review summary',
+      });
+      clearTimeout(timer);
+      if (!current()) return;
+      const text = parseSummary(reply);
+      if (text === null || !checkSummary(text, ask.lang, ask.observations)) {
+        // the numbers go to the console, never to the screen
+        if (text !== null)
+          console.warn(
+            'home-panel review summary: numbers not in the figures:',
+            uncheckedNumbers(text, ask.lang, ask.observations),
+          );
+        return set({status: 'rejected'});
+      }
+      const kept = this.store.isAdmin && (await this.keepSummary(ask, text, now, readers));
+      if (current()) set({status: 'shown', text, kept});
+    } catch (error) {
+      if (!current()) return;
+      if (error instanceof Cancelled && timedOut) return set({status: 'failed', reason: 'timeout'});
+      if (error instanceof StaleReply) {
+        this.summaries.delete(ask.key);
+        return this.redraw();
+      }
+      console.error('home-panel review summary', error);
+      set({status: 'failed', reason: 'unavailable'});
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // keeps an admin's summary in the house's system data, beside the others read just before; false when it could not be written
+  private async keepSummary(ask: SummaryAsk, text: string, at: number, readers: ReviewReaders): Promise<boolean> {
+    try {
+      const raw = await readers.api.getSystemData(REVIEW_SUMMARY_KEY, {stale: false});
+      const value = withReviewSummary(raw, ask.key, {hash: ask.hash, lang: ask.lang, text, at});
+      await readers.api.setSystemData(REVIEW_SUMMARY_KEY, value);
+      this.kept = parseReviewSummaries(value);
+      return true;
+    } catch (error) {
+      console.error('home-panel review summary: not kept', error);
+      return false;
+    }
+  }
+
+  // reads the house's kept summaries once; a house whose system data cannot be read has none
+  private loadKept(): void {
+    if (this.keptAsked || !this.readers) return;
+    this.keptAsked = true;
+    const {api} = this.readers;
+    void api.getSystemData(REVIEW_SUMMARY_KEY, {stale: false}).then(
+      raw => {
+        this.kept = parseReviewSummaries(raw);
+        this.redraw();
+      },
+      (error: unknown) => console.error('home-panel review summaries', error),
+    );
   }
 
   private async readAppliances(period: ReviewPeriod, key: string, now: number, readers: ReviewReaders): Promise<void> {

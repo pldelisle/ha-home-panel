@@ -21,6 +21,7 @@ import {
   POWER_SHEET,
   RHYTHM_SHEET,
   SOLAR_SHEET,
+  SUMMARY_SHEET,
   WATER_SHEET,
   WEATHER_SHEET,
 } from './sheets.ts';
@@ -39,9 +40,10 @@ const SHEETS = [
   WATER_SHEET,
   GAS_SHEET,
   FIGURE_SHEET,
+  SUMMARY_SHEET,
 ] as const;
 
-// the dashboard's sheets: the electricity, Costs, Where it went, Rhythm, Weather, Indoor, Heat pump, Car, Solar, Battery, Water and Gas sheets and a figure's, open over whichever tab is shown
+// the dashboard's sheets: the electricity, Costs, Where it went, Rhythm, Weather, Indoor, Heat pump, Car, Solar, Battery, Water and Gas sheets, a figure's and the summary's, open over whichever tab is shown
 // (a figure's sheet is told which figure by the card's request)
 const sheets = (env: FeatureEnv) => {
   const asked = env.sheetDetail(FIGURE_SHEET) as {index?: unknown} | undefined;

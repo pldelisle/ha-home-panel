@@ -4,6 +4,10 @@ import type {PanelSystemData} from '../../../src/core/ha.ts';
 import type {SavedLayout} from '../../../src/core/layout.ts';
 import {
   HEATER_PICTURES,
+  KEPT_SUMMARIES,
+  parseReviewSummaries,
+  REVIEW_SUMMARY_KEY,
+  withReviewSummary,
   lightsLayout,
   parseSystemData,
   parseUserData,
@@ -390,5 +394,43 @@ describe('parseUserData (spec 41)', () => {
       later: 1,
     });
     expect(parseUserData({layouts: 'none'})).toEqual({});
+  });
+});
+
+describe('the Review’s kept summaries (spec 45, Review 17)', () => {
+  const entry = (at: number, text = 'In short.') => ({hash: '0a1b2c3d', lang: 'en', text, at});
+
+  test.each([null, undefined, 'x', 3, []])('%j holds none', raw => {
+    expect(parseReviewSummaries(raw)).toEqual({});
+  });
+
+  test('each whole entry by its period; a bad one is dropped, the extra fields too', () => {
+    expect(
+      parseReviewSummaries({
+        '2026-10': {...entry(5), later: true},
+        '2026-09': {hash: 'x', lang: 'fr', text: '', at: 1},
+        '2026-08': {hash: 'x', lang: 'fr', text: 'Bref.'},
+        '2026-07': 'old',
+      }),
+    ).toEqual({'2026-10': entry(5)});
+  });
+
+  test('a summary is kept beside the others as they were, an entry of another shape too', () => {
+    expect(withReviewSummary({'2026-09': entry(1), x: 'newer'}, '2026-10', entry(2))).toEqual({
+      '2026-09': entry(1),
+      x: 'newer',
+      '2026-10': entry(2),
+    });
+    expect(withReviewSummary(null, '2026-10', entry(2))).toEqual({'2026-10': entry(2)});
+    expect(withReviewSummary({'2026-10': entry(1, 'Old.')}, '2026-10', entry(2))).toEqual({'2026-10': entry(2)});
+  });
+
+  test('past the most kept, the oldest go', () => {
+    const many = Object.fromEntries(Array.from({length: KEPT_SUMMARIES}, (_, i) => [`k${i}`, entry(10 + i)]));
+    const kept = withReviewSummary(many, 'new', entry(100));
+    expect(Object.keys(kept)).toHaveLength(KEPT_SUMMARIES);
+    expect(kept).not.toHaveProperty('k0');
+    expect(kept).toHaveProperty('new');
+    expect(REVIEW_SUMMARY_KEY).toBe('home_panel_review');
   });
 });

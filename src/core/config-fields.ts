@@ -296,6 +296,8 @@ export const FIELDS: readonly Field[] = [
     descriptor('review.figures[].gap_minutes', 'review', {kind: 'number', unit: 'min', min: 0, step: 5}),
     text('review.figures[].icon', 'review'),
   ]),
+  entity('review.summary.entity', 'review', ['ai_task']),
+  text('review.summary.instructions', 'review'),
   listOf('pins', 'pins', [
     entity('pins[].entity', 'pins', ['sensor']),
     text('pins[].room', 'pins'),

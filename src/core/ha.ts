@@ -60,6 +60,18 @@ export interface PanelSystemData {
   pictures?: Record<string, HeaterPicture>;
 }
 
+/** A summary of the Review written by AI and kept for every screen of the house (spec 45, Review 17): the observations' hash, the language, the text and when it was written. */
+export interface ReviewSummaryEntry {
+  hash: string;
+  lang: string;
+  text: string;
+  /** When it was written, ms since the epoch. */
+  at: number;
+}
+
+/** The Review's value in the frontend's system data (key `home_panel_review`): a kept summary for each period, by its key (`2026-10`). */
+export type ReviewSummaryData = Record<string, ReviewSummaryEntry>;
+
 /** One run in the list of automation traces (`trace/list`). */
 export interface TraceSummary {
   item_id: string;

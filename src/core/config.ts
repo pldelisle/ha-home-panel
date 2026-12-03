@@ -227,6 +227,8 @@ export const panelConfig = block({
       car: optional(block({charger: optional(string())})),
       gas_use: optional(literal('hot_water_only')),
       figures: optional(oneOrList(ownFigure)),
+      // the summary written by AI (Review 17): its AI Task entity, else the Ask sheet's, and words of the household's own added to what it is told
+      summary: optional(block({entity: optional(pattern(string(), /^ai_task\./)), instructions: optional(string())})),
     }),
   ),
   // sensors pinned as figure tiles on Home or in a room (spec 31): a list of `{entity, room?, name?, icon?}`
@@ -326,6 +328,8 @@ export interface ResolvedConfig {
     gasHotWaterOnly: boolean;
     /** The household's own figures, in the config's order; one that counts against a threshold without one is left out. */
     figures: OwnFigureSpec[];
+    /** The summary written by AI: the AI Task entity (`review.summary.entity`, else `ask.entity`; null with neither) and the household's own words for it (null without). */
+    summary: {entity: string | null; instructions: string | null};
   };
   /** The pinned sensors in the order the config lists them; empty without the block (spec 31). */
   pins: PinSpec[];
@@ -440,7 +444,7 @@ function problemOf(failure: Failure): ProblemAt {
   const branch = failure.branch as unknown[];
   if (value === undefined && isRecord(branch[branch.length - 2]))
     return problemAt(at.slice(0, -1), 'config.missingKey', {missing: String(at[at.length - 1])});
-  if (failure.refinement === 'pattern' && pathOf(at) === 'ask.entity')
+  if (failure.refinement === 'pattern' && (pathOf(at) === 'ask.entity' || pathOf(at) === 'review.summary.entity'))
     return problemAt(at, 'config.askNotAiTask', {got: String(value)});
   if (failure.refinement === 'pattern' && /^pins(\[\d+\])?\.entity$/.test(pathOf(at)))
     return problemAt(at, 'config.pinNotSensor', {got: String(value)});
@@ -726,6 +730,10 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
               },
             ],
       ),
+      summary: {
+        entity: cfg.review?.summary?.entity || cfg.ask?.entity || null,
+        instructions: cfg.review?.summary?.instructions?.trim() || null,
+      },
     },
     pins: asList(cfg.pins).map(p => ({
       entity: p.entity,

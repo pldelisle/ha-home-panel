@@ -39,6 +39,7 @@ import {
   COSTS_SHEET,
   DEVICES_SHEET,
   FIGURE_SHEET,
+  SUMMARY_SHEET,
   GAS_SHEET,
   HEAT_PUMP_SHEET,
   INDOOR_SHEET,
@@ -85,6 +86,7 @@ import {roomName} from '../../core/i18n/room-name.ts';
 import type {MonthWeather} from './weather.ts';
 import {figureHeadline, figureOptions, figureSheetFigures} from './figure-words.ts';
 import type {ReviewFigure} from './figures.ts';
+import {observations} from './observations.ts';
 import {useRows, whereView} from './uses.ts';
 import {powerHeadline, powerSheetFigures, type FigureView, type WordDeps} from './words.ts';
 
@@ -102,7 +104,8 @@ type ReviewSheet =
   | typeof BATTERY_SHEET
   | typeof WATER_SHEET
   | typeof GAS_SHEET
-  | typeof FIGURE_SHEET;
+  | typeof FIGURE_SHEET
+  | typeof SUMMARY_SHEET;
 
 /** What a sheet's chart may read beside the month: the month before (Rhythm), the month's weather (Weather, Heat pump, Gas), the heat pump and the car, and `review.gas_use`. */
 interface Beside {
@@ -195,6 +198,8 @@ const SHEETS: Record<
     chart: 'review.figure.chart',
     options: (_month, deps, {figure}) => (figure?.now ? figureOptions(figure, deps) : null),
   },
+  // no chart: the observations the summary is written from, as sentences
+  [SUMMARY_SHEET]: {icon: 'ask', title: 'review.summary.sheet', chart: 'review.summary.sheet', options: () => null},
 };
 
 // the rooms' table's columns, in order; the name sorts up, every figure down at first
@@ -255,13 +260,14 @@ export class ReviewPane extends LitElement {
       this.sheet === WEATHER_SHEET ||
       this.sheet === HEAT_PUMP_SHEET ||
       this.sheet === SOLAR_SHEET ||
-      this.sheet === GAS_SHEET
+      this.sheet === GAS_SHEET ||
+      this.sheet === SUMMARY_SHEET
     );
   }
 
   /** The Heat pump and Car sheets draw them, so the loader reads them. */
   get withAppliances(): boolean {
-    return this.sheet === HEAT_PUMP_SHEET || this.sheet === CAR_SHEET;
+    return this.sheet === HEAT_PUMP_SHEET || this.sheet === CAR_SHEET || this.sheet === SUMMARY_SHEET;
   }
 
   // the period's heat pump and car, once read, for their sheets
@@ -285,7 +291,7 @@ export class ReviewPane extends LitElement {
 
   /** The Indoors sheet draws the month's rooms, so the loader reads them. */
   get withIndoor(): boolean {
-    return this.sheet === INDOOR_SHEET;
+    return this.sheet === INDOOR_SHEET || this.sheet === SUMMARY_SHEET;
   }
 
   // the month's weather, once read, for the Weather sheet
@@ -452,6 +458,14 @@ export class ReviewPane extends LitElement {
       if (!figure) return html`<p class="rv-note">${t('review.figure.nothing', {kind: month.period.kind})}</p>`;
       return html`<p class="headline">${figureHeadline(month, figure, deps)}</p>
         ${chart} ${this.figureTable(figureSheetFigures(month, figure, deps))}`;
+    }
+    if (sheet === SUMMARY_SHEET) {
+      const inputs = this.loader.observationInputs;
+      if (!inputs) return html`<p class="rv-note">${t('review.loading')}</p>`;
+      return html`<p class="rv-note">${t('review.summary.sheetNote')}</p>
+        <ul class="observations">
+          ${observations(inputs, deps).map(line => html`<li>${line}</li>`)}
+        </ul>`;
     }
     if (sheet === WATER_SHEET)
       return html`<p class="headline">${waterHeadline(month, deps)}</p>

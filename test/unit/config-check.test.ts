@@ -644,6 +644,7 @@ describe('the review block (spec 45)', () => {
         {name: 'Dryer runs', statistic: 'sensor.dryer_power', how: 'runs', threshold: 100, gap_minutes: 10},
         {name: 'Basement', statistic: 'sensor.basement_humidity', how: 'mean', icon: 'hum'},
       ],
+      summary: {entity: 'ai_task.review_writer', instructions: '  Keep it light.  '},
     };
     expect(checkConfig({review})).toEqual([]);
     expect(resolveConfig({review}).review).toEqual({
@@ -665,6 +666,7 @@ describe('the review block (spec 45)', () => {
           icon: 'hum',
         },
       ],
+      summary: {entity: 'ai_task.review_writer', instructions: 'Keep it light.'},
     });
     expect(resolveConfig({review: {tariff: {price: 0.12}}}).review.tariff).toEqual({
       price: 0.12,
@@ -682,8 +684,24 @@ describe('the review block (spec 45)', () => {
       carCharger: null,
       gasHotWaterOnly: false,
       figures: [],
+      summary: {entity: null, instructions: null},
     });
     expect(checkConfig({review: {gas_use: 'heating'}})).toHaveLength(1);
+  });
+
+  test('the summary is written by its own AI Task, else the Ask sheet’s; one that is not an AI Task is refused, in French', () => {
+    expect(resolveConfig({ask: {entity: 'ai_task.house'}}).review.summary).toEqual({
+      entity: 'ai_task.house',
+      instructions: null,
+    });
+    expect(
+      resolveConfig({ask: {entity: 'ai_task.house'}, review: {summary: {entity: 'ai_task.writer'}}}).review.summary
+        .entity,
+    ).toBe('ai_task.writer');
+    const [problem] = checkConfig({review: {summary: {entity: 'conversation.house'}}});
+    expect(say(problem)).toBe(
+      "review.summary.entity : conversation.house n'est pas une entité AI Task. Son identifiant commence par ai_task.",
+    );
   });
 
   test('a figure with a way that is not one, or counting above no threshold, is refused, in French and English', () => {

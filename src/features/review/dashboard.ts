@@ -10,6 +10,8 @@ import {addMonths, firstDay, periodWindow, type ReviewPeriod} from './core.ts';
 
 /** The cover: the month's name, "How the house did" and its key figures. */
 export const COVER_KEY = 'review:cover';
+/** The summary written by AI: "In short", a few sentences from the figures, and Write. */
+export const SUMMARY_KEY = 'review:summary';
 /** The electricity card: its sentence, the 13-month strip, used, from the grid and the base load. */
 export const POWER_KEY = 'review:power';
 /** The Costs card: what the month's energy cost against last year, the price of a kWh and where the prices come from. */
@@ -114,11 +116,12 @@ export function reviewBar({period, previous, next, kind}: ReviewBarInputs, deps:
 
 const item = (key: string, size: Size): Item => ({key, size});
 
-/** The items of the page with nothing saved, the same order on every shape (spec 45, "The cards"): the cover across the row, the electricity card, the costs, where it went, the day's rhythm, the weather, the rooms, the heat pump, the car, the solar panels, the batteries, the water and the gas, then the household's own figures (`figures` of them); a card the house has nothing for is left
+/** The items of the page with nothing saved, the same order on every shape (spec 45, "The cards"): the cover across the row, the summary written by AI under it, the electricity card, the costs, where it went, the day's rhythm, the weather, the rooms, the heat pump, the car, the solar panels, the batteries, the water and the gas, then the household's own figures (`figures` of them); a card the house has nothing for is left
  * out. */
 export function reviewLayout(figures = 0): Item[] {
   return [
     item(COVER_KEY, 'row'),
+    item(SUMMARY_KEY, 'row'),
     item(POWER_KEY, 'l'),
     item(COSTS_KEY, 'w'),
     item(DEVICES_KEY, 'l'),
