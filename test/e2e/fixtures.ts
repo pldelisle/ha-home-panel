@@ -283,6 +283,10 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         body: JSON.stringify({type: 'FeatureCollection', features: []}),
       }),
     );
+    // and Open-Meteo, the Review's weather outside Canada (spec 45), is answered with no days, so the Review's weather card reads none
+    await page.route(/^https:\/\/(archive-)?api\.open-meteo\.com\//, r =>
+      r.fulfill({contentType: 'application/json', headers: {'access-control-allow-origin': '*'}, body: '{}'}),
+    );
     page.on('response', r => {
       if (r.request().resourceType() === 'font') fonts.push({url: r.url(), status: r.status()});
     });
