@@ -75,3 +75,28 @@ export const VIEWPORTS = {
 // the fake clock most tests start at (a Saturday afternoon, Toronto time), so greetings, the sun, "ago" texts and the day's calendar never move
 // (the unit tests start a house at the same instant: test/houses/clock.mjs holds it)
 export const AFTERNOON = REFERENCE_INSTANT;
+
+/**
+ * An energy dashboard with solar panels, a battery (the Review, spec 45 Review 14), water and gas (Review 15), in the shape `energy/get_prefs` answers: its statistics are invented (`sensor.review_*`), and the long recorder
+ * answers them with an invented house's panels and battery (harness.html, `energyCurve`).
+ */
+export const SOLAR_BATTERY_PREFS = {
+  energy_sources: [
+    {
+      type: 'grid',
+      flow_from: [{stat_energy_from: 'sensor.review_grid_in'}],
+      flow_to: [{stat_energy_to: 'sensor.review_grid_out'}],
+    },
+    {type: 'solar', stat_energy_from: 'sensor.review_solar', stat_rate: 'sensor.review_solar_power'},
+    {
+      type: 'battery',
+      stat_energy_from: 'sensor.review_battery_out',
+      stat_energy_to: 'sensor.review_battery_in',
+      stat_soc: 'sensor.review_battery_soc',
+      stat_rate: 'sensor.review_battery_power',
+    },
+    {type: 'water', stat_energy_from: 'sensor.review_water'},
+    {type: 'gas', stat_energy_from: 'sensor.review_gas'},
+  ],
+  device_consumption: [],
+};

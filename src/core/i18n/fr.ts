@@ -2174,9 +2174,56 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.review.max_hour_kwh.label': "Heure maximale d'un compteur",
   'houseSettings.review.max_hour_kwh.help':
     'Un compteur qui compte plus que ceci en une heure est lu comme une erreur et ignoré. 25 kWh par défaut.',
+  'houseSettings.review.heat_pump.energy.label': 'Électricité de la thermopompe',
+  'houseSettings.review.heat_pump.energy.help':
+    'Les capteurs d’énergie de la thermopompe, en kWh\u00a0: la carte thermopompe du Bilan les additionne et les divise par les degrés-jours du mois. Sans eux, le Bilan n’a pas de carte thermopompe.',
+  'houseSettings.review.heat_pump.heat.label': 'Chaleur fournie par la thermopompe',
+  'houseSettings.review.heat_pump.heat.help':
+    'Les capteurs de la chaleur fournie par la thermopompe, en kWh\u00a0: avec eux, la carte montre son COP, la chaleur sur l’électricité.',
+  'houseSettings.review.car.charger.label': 'Énergie de la borne',
+  'houseSettings.review.car.charger.help':
+    'Le capteur d’énergie de la borne, en kWh, pour la carte voiture du Bilan. Sans lui, le Bilan additionne la puissance de la Wallbox.',
+  'houseSettings.review.gas_use.label': 'Usage du gaz',
+  'houseSettings.review.gas_use.help':
+    'Eau chaude seulement pour une maison dont le gaz chauffe l’eau et sert à cuisiner, mais ne chauffe pas la maison\u00a0: la carte gaz du Bilan le compte alors en entier comme eau chaude et cuisson. Sans réglage, la carte sépare le chauffage du reste selon les degrés-jours du mois.',
+  'houseSettings.review.gas_use.option.hot_water_only': 'Eau chaude et cuisson seulement',
+  'houseSettings.review.summary.entity.label': 'Entité AI Task du résumé',
+  'houseSettings.review.summary.entity.help':
+    'L’entité AI Task qui écrit le court résumé du Bilan à partir de ses chiffres. Sans réglage, celle de la feuille Interroger l’écrit\u00a0; sans l’une ni l’autre, le Bilan n’a pas de résumé.',
+  'houseSettings.review.summary.instructions.label': 'Consignes du résumé',
+  'houseSettings.review.summary.instructions.help':
+    'Des mots à vous ajoutés à ce que reçoit l’entité AI Task, comme un ton à prendre. Les chiffres sont vérifiés quand même.',
+  'houseSettings.review.figures.label': 'Vos propres chiffres',
+  'houseSettings.review.figures.help':
+    'Des chiffres à vous dans le Bilan, chacun une carte\u00a0: un capteur avec des statistiques à long terme et une façon de le résumer sur le mois. Sans réglage, le Bilan n’en a aucun.',
+  'houseSettings.review.figures.item.name.label': 'Nom',
+  'houseSettings.review.figures.item.name.help':
+    'Le nom de la carte, comme Cycles de sécheuse\u00a0; chaque chiffre en a besoin.',
+  'houseSettings.review.figures.item.statistic.label': 'Capteur',
+  'houseSettings.review.figures.item.statistic.help':
+    'Le capteur à résumer\u00a0; seul un capteur avec des statistiques à long terme (une classe d’état) en a.',
+  'houseSettings.review.figures.item.how.label': 'Comment',
+  'houseSettings.review.figures.item.how.help':
+    'Comment le mois est résumé\u00a0: son total, sa moyenne, son maximum ou son minimum, les heures ou les jours au-dessus d’un seuil, ou le nombre de fois qu’il l’a dépassé.',
+  'houseSettings.review.figures.item.how.option.total': 'Total',
+  'houseSettings.review.figures.item.how.option.mean': 'Moyenne',
+  'houseSettings.review.figures.item.how.option.max': 'Maximum',
+  'houseSettings.review.figures.item.how.option.min': 'Minimum',
+  'houseSettings.review.figures.item.how.option.hours_above': 'Heures au-dessus',
+  'houseSettings.review.figures.item.how.option.days_above': 'Jours au-dessus',
+  'houseSettings.review.figures.item.how.option.runs': 'Fois au-dessus',
+  'houseSettings.review.figures.item.threshold.label': 'Seuil',
+  'houseSettings.review.figures.item.threshold.help':
+    'Dans l’unité du capteur, pour les heures, les jours et les fois au-dessus\u00a0; ceux-là en ont besoin.',
+  'houseSettings.review.figures.item.gap_minutes.label': 'Écart entre deux fois',
+  'houseSettings.review.figures.item.gap_minutes.help':
+    'Pour les fois au-dessus\u00a0: combien de temps le capteur doit rester sous le seuil avant de compter de nouveau. Par défaut, 30\u00a0minutes.',
+  'houseSettings.review.figures.item.icon.label': 'Icône',
+  'houseSettings.review.figures.item.icon.help':
+    'Une des icônes du panneau, comme drop, bolt ou fan. Sans valeur, la carte prend celle du Bilan.',
   'houseSettings.review.year_start.label': 'Premier mois de l’année',
   'houseSettings.review.year_start.help':
-    'Le mois où commence l’année du Bilan, de 1 à 12 : 9 montre une saison de chauffage de septembre à août. Par défaut 1, janvier.',
+    'Le mois où commence l’année du Bilan, de 1 à 12\u00a0: 9 montre une saison de chauffage de septembre à août. Par défaut 1, janvier.',
   'houseSettings.review.tariff.price.label': 'Prix du kWh',
   'houseSettings.review.tariff.price.help':
     "Pour une maison dont le tableau de bord Énergie n'a pas de coûts : le prix d'un kWh, dans la devise de la maison. Sans valeur, le bilan ne montre pas de coûts.",
@@ -2408,13 +2455,13 @@ export const fr: Record<MessageKey, string> = {
   'review.yearSpan': '{first} – {last}',
   'review.yearSofar': '{year}, jusqu’ici',
   'review.cover.sofar': 'jusqu’ici',
-  'review.cover.yearHint': 'Montre l’électricité de l’année',
+  'review.cover.yearHint': 'Montre d’où viennent les chiffres de l’année',
   'review.col.year': 'Cette année',
   'review.strip.year': 'Électricité consommée chaque mois, à côté de l’an dernier',
   'review.cover.sub': 'Le bilan de la maison',
   'review.cover.used': '{kwh}\u00a0kWh consommés',
   'review.cover.cost': '{amount} d’énergie',
-  'review.cover.hint': 'Affiche l’électricité du mois',
+  'review.cover.hint': 'Montre d’où viennent les chiffres du mois',
   'review.power.name': 'Électricité',
   'review.power.headline':
     '{direction, select, more {La maison a consommé {pct}\u00a0% plus d’électricité {than}} less {La maison a consommé {pct}\u00a0% moins d’électricité {than}} same {La maison a consommé à peu près autant d’électricité {as}} other {La maison a consommé {kwh}\u00a0kWh d’électricité}}',
@@ -2539,5 +2586,119 @@ export const fr: Record<MessageKey, string> = {
   'review.col.co2': 'CO₂',
   'review.col.co2High': 'Au-dessus de 1000\u00a0ppm',
   'review.cover.inside': '{temp} de moyenne à l’intérieur',
+  'review.heatPump.name': 'Thermopompe',
+  'review.heatPump.headline':
+    '{direction, select, more {La thermopompe a consommé {pct}\u00a0% de plus par degré-jour {than}} less {La thermopompe a consommé {pct}\u00a0% de moins par degré-jour {than}} same {La thermopompe a consommé à peu près autant par degré-jour {as}} other {La thermopompe a consommé {kwh}\u00a0kWh}}',
+  'review.heatPump.chart': 'Électricité par jour et degrés-jours',
+  'review.fig.perDegreeDay': 'Par degré-jour',
+  'review.fig.heat': 'Chaleur fournie',
+  'review.fig.cop': 'COP',
+  'review.car.name': 'Voiture',
+  'review.car.headline':
+    '{kind, select, both {{km}\u00a0km parcourus, {kwh}\u00a0kWh rechargés à la maison} km {{km}\u00a0km parcourus} kwh {{kwh}\u00a0kWh rechargés à la maison} other {Rien n’a été lu de la voiture}}',
+  'review.car.chart': 'Distance par jour',
+  'review.car.sessions': 'Recharges',
+  'review.fig.km': 'Parcourus',
+  'review.fig.charged': 'Rechargés à la maison',
+  'review.fig.per100': 'Aux 100\u00a0km',
+  'review.fig.chargingCost': 'Coût de la recharge',
+  'review.fig.sessions': 'Recharges',
+  'review.solar.name': 'Solaire',
+  'review.solar.headline':
+    '{kind, select, share {Les panneaux ont produit {kwh}\u00a0kWh, dont {pct}\u00a0% utilisés à la maison} other {Les panneaux ont produit {kwh}\u00a0kWh}}',
+  'review.solar.chart': 'Production par jour',
+  'review.battery.name': 'Batterie',
+  'review.battery.headline':
+    '{kind, select, share {{many, select, yes {Les batteries ont rendu {kwh}\u00a0kWh, {pct}\u00a0% de ce qu’elles ont pris} other {La batterie a rendu {kwh}\u00a0kWh, {pct}\u00a0% de ce qu’elle a pris}}} other {{many, select, yes {Les batteries ont rendu {kwh}\u00a0kWh} other {La batterie a rendu {kwh}\u00a0kWh}}}}',
+  'review.battery.chart': 'Chargé et déchargé par jour',
+  'review.battery.unnamed': 'Batterie {n}',
+  'review.fig.produced': 'Produit',
+  'review.fig.usedAtHome': 'Utilisé à la maison',
+  'review.fig.peakSolar': 'Puissance maximale',
+  'review.fig.batteryCharged': 'Chargé',
+  'review.fig.batteryDischarged': 'Déchargé',
+  'review.fig.efficiency': 'Rendement aller-retour',
+  'review.fig.cycles': 'Cycles',
+  'review.fig.fullDays': 'Jours à pleine charge',
+  'review.fig.peakCharge': 'Charge maximale',
+  'review.fig.peakDischarge': 'Décharge maximale',
+  'review.fig.worth': 'Valeur',
+  'review.water.name': 'Eau',
+  'review.water.headline':
+    '{direction, select, more {{amount} d’eau, {pct}\u00a0% de plus {than}} less {{amount} d’eau, {pct}\u00a0% de moins {than}} same {{amount} d’eau, à peu près autant {as}} other {{amount} d’eau}}',
+  'review.water.chart': 'Eau par jour',
+  'review.gas.name': 'Gaz',
+  'review.gas.headline':
+    '{direction, select, more {{amount} de gaz, {pct}\u00a0% de plus {than}} less {{amount} de gaz, {pct}\u00a0% de moins {than}} same {{amount} de gaz, à peu près autant {as}} other {{amount} de gaz}}',
+  'review.gas.chart': 'Gaz par jour et degrés-jours',
+  'review.gas.noSplit':
+    '{kind, select, year {Le chauffage et l’eau chaude ne peuvent pas être départagés cette année} other {Le chauffage et l’eau chaude ne peuvent pas être départagés ce mois-ci}}',
+  'review.gas.fitLine': 'Droite ajustée',
+  'review.fig.gasHeating': 'Chauffage',
+  'review.fig.gasHotWater': 'Eau chaude et cuisson',
+  'review.fig.gasCost': 'Gaz',
+  'review.fig.gasBase': 'Eau chaude et cuisson par jour',
+  'review.fig.gasFit': 'Ajustement (R²)',
+  'review.figure.headline':
+    '{direction, select, more {{value}, {diff} de plus {than}} less {{value}, {diff} de moins {than}} same {{value}, à peu près pareil {as}} other {{value}}}',
+  'review.figure.noStatistics': 'Aucune statistique pour ce capteur',
+  'review.figure.nothing': '{kind, select, year {Rien n’a été lu cette année} other {Rien n’a été lu ce mois-ci}}',
+  'review.figure.hours': '{n, plural, one {# heure} other {# heures}}',
+  'review.figure.times': '{n, plural, one {# fois} other {# fois}}',
+  'review.figure.how':
+    '{how, select, total {Total} mean {Moyenne} max {Maximum} min {Minimum} hours_above {Heures au-dessus de {threshold}} days_above {Jours au-dessus de {threshold}} other {Fois au-dessus de {threshold}}}',
+  'review.figure.topDay': 'Jour le plus haut',
+  'review.figure.chart': 'Chaque jour',
+  'review.about.title': 'À propos de ce bilan',
+  'review.about.sources': 'D’où viennent les chiffres',
+  'review.about.leftOut': 'Ce qui a été laissé de côté',
+  'review.about.privacy': 'Ce qui sort de la maison',
+  'review.about.origin':
+    '{origin, select, energyDashboard {L’électricité vient de votre tableau de bord Énergie} panelConfig {L’électricité vient des réglages du panneau\u00a0: la puissance du réseau et celle de chaque usage} other {Aucune source d’électricité}}',
+  'review.about.prices':
+    '{source, select, statistics {Les prix viennent de votre tableau de bord Énergie} tariff {Les prix viennent du tarif des réglages} other {Aucun prix\u00a0: le bilan n’a pas de coût}}',
+  'review.about.figures':
+    'Vos propres chiffres, à partir des capteurs qui gardent des statistiques à long terme\u00a0: un capteur sans classe d’état n’en a pas',
+  'review.about.summary': 'Le résumé est écrit par votre entité AI Task à partir des chiffres',
+  'review.about.issue':
+    '{issue, select, noGrid {Le tableau de bord Énergie n’a pas de réseau\u00a0: aucun bilan possible} noPrice {Le réseau n’a pas de prix\u00a0: ajoutez-en un dans le tableau de bord Énergie ou un tarif dans les réglages} solarWithoutPower {Les panneaux solaires n’ont pas de capteur de puissance\u00a0: pas de puissance maximale} batteryWithoutSoc {La batterie n’a pas de niveau de charge\u00a0: ni cycles ni jours pleins} other {Un réglage manque}}',
+  'review.about.partialFrom': 'L’électricité est comptée à partir du {day} {month}\u00a0: le compteur commence alors',
+  'review.about.silentRooms': 'Aucune lecture de {rooms}\u00a0: laissées de côté dans les chiffres de la maison',
+  'review.about.glitches':
+    '{n, plural, one {# heure écartée} other {# heures écartées}}\u00a0: un compteur a sauté de plus de {cap}\u00a0kWh en une heure',
+  'review.about.waterGlitches':
+    '{n, plural, one {# heure d’eau écartée} other {# heures d’eau écartées}}\u00a0: plus de {cap} en une heure',
+  'review.about.nothingLeftOut': 'Rien n’a été laissé de côté',
+  'review.about.openMeteo':
+    'Là où Environnement Canada n’a rien, Open-Meteo reçoit l’emplacement de la maison arrondi à environ 10\u00a0km pour la météo. Désactivez-le avec review.open_meteo: false.',
+  'review.about.noOpenMeteo':
+    'Aucun emplacement ne sort de la maison pour la météo\u00a0: Open-Meteo n’est pas interrogé.',
+  'review.about.aiTask':
+    'Votre entité AI Task reçoit les chiffres en phrases, avec les noms d’appareils du tableau de bord Énergie\u00a0; aucun nom de pièce ni identifiant d’entité.',
+  'review.about.local':
+    'Tout le reste est calculé sur cet écran à partir des statistiques de Home Assistant. Rien n’est conservé, sauf un résumé écrit par un administrateur.',
+  'review.new': 'Nouveau bilan',
+  'review.summary.name': 'En bref',
+  'review.summary.label': 'Écrit par l’IA à partir des chiffres ci-dessous',
+  'review.summary.idle': 'Quelques phrases sur les chiffres ci-dessous, écrites par l’IA de la maison',
+  'review.summary.figures': 'Les chiffres',
+  'review.summary.write': 'Écrire',
+  'review.summary.again': 'Réécrire',
+  'review.summary.writing': 'Écriture…',
+  'review.summary.cancel': 'Annuler',
+  'review.summary.rejected': 'Le résumé n’a pas pu être vérifié. Réessayez',
+  'review.summary.timeout': 'L’IA a pris trop de temps. Réessayez',
+  'review.summary.unavailable': 'L’IA n’a pas pu l’écrire. Réessayez',
+  'review.summary.sheet': 'Ce dont le résumé est tiré',
+  'review.summary.sheetNote':
+    'L’IA reçoit ces phrases et rien d’autre. Chaque nombre qu’elle écrit doit être l’un des leurs.',
+  'review.summary.period':
+    'Période\u00a0: {period}{sofar, select, yes { (les {days, plural, one {# premier jour} other {# premiers jours}})} other {}}.',
+  'review.summary.observation': '{topic}\u00a0: {said}{compared, select, yes { ({ref}\u00a0: {refValue})} other {}}.',
+  'review.summary.use': '{topic}\u00a0: {said}.',
+  'review.dayCount': '{n, plural, one {#\u00a0jour} other {#\u00a0jours}}',
+  'review.col.start': 'Début',
+  'review.col.length': 'Durée',
+  'review.col.peak': 'Puissance maximale',
   'review.close': 'Fermer',
 };

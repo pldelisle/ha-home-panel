@@ -33,10 +33,19 @@ export interface ReviewSources {
   imports: {stat: string; cost: string | null; kind: SourceKind}[];
   exports: {stat: string; compensation: string | null}[];
   solar: string[];
-  batteries: {name: string | null; charge: string[]; discharge: string[]; soc: string | null}[];
+  /** Each battery's meters, its state of charge (%) and its power sensor(s), the peaks' source. */
+  batteries: {
+    name: string | null;
+    charge: string[];
+    discharge: string[];
+    soc: string | null;
+    power: PowerRate | null;
+  }[];
   uses: ReviewUse[];
-  water: string[];
-  gas: string[];
+  /** The water meters and their unit (`L`, `gal`, `m³`…; null when the entity has none). */
+  water: {stat: string; unit: string | null}[];
+  /** The gas meters, their unit, their cost statistic and their fixed price per unit (the energy dashboard's). */
+  gas: {stat: string; unit: string | null; cost: string | null; price: number | null}[];
   /** The power sensors the peaks are read from. */
   gridPower: PowerRate[];
   solarPower: PowerRate[];
@@ -69,7 +78,7 @@ function fromDashboard(prefs: EnergySources, states: HassEntities): ReviewSource
     imports: prefs.grid.imports.map(({stat, cost}) => ({stat, cost, kind: 'sum'})),
     exports: prefs.grid.exports.map(({stat, cost}) => ({stat, compensation: cost})),
     solar: prefs.solar.map(panel => panel.stat),
-    batteries: prefs.batteries.map(({name, charge, discharge, soc}) => ({name, charge, discharge, soc})),
+    batteries: prefs.batteries.map(({name, charge, discharge, soc, power}) => ({name, charge, discharge, soc, power})),
     uses: prefs.devices.map(({stat, name, parent}) => ({
       key: stat,
       name: name ?? textAttributeOf(states, stat, 'friendly_name'),
@@ -77,8 +86,13 @@ function fromDashboard(prefs: EnergySources, states: HassEntities): ReviewSource
       kind: 'sum',
       parent,
     })),
-    water: prefs.water.map(source => source.stat),
-    gas: prefs.gas.map(source => source.stat),
+    water: prefs.water.map(({stat}) => ({stat, unit: textAttributeOf(states, stat, 'unit_of_measurement')})),
+    gas: prefs.gas.map(({stat, cost, price}) => ({
+      stat,
+      unit: textAttributeOf(states, stat, 'unit_of_measurement'),
+      cost,
+      price,
+    })),
     gridPower: prefs.grid.power,
     solarPower: prefs.solar.flatMap(panel => panel.power ?? []),
     issues,

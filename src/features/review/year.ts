@@ -21,8 +21,10 @@ import {
 import {
   firstMonthOf,
   hourIds,
+  monthlyGas,
   monthlyUsed,
   monthsRead,
+  periodTypes,
   whole,
   type MonthDeps,
   type MonthReads,
@@ -47,7 +49,7 @@ export function yearWindow(period: YearPeriod, zone: Zone, now: number): PeriodW
 }
 
 /** The same days a year earlier: the whole year, or as many of its first days as the year on screen has had. */
-function lastYearWindow(period: YearPeriod, window: PeriodWindow, zone: Zone, now: number): PeriodWindow {
+export function yearLastYearWindow(period: YearPeriod, window: PeriodWindow, zone: Zone, now: number): PeriodWindow {
   const full = periodWindow(sameLastYear(period), zone, now);
   const days = full.days.slice(0, window.days.length);
   const end = days.length < full.days.length ? startOfDay(full.days[days.length], zone) : full.end;
@@ -64,11 +66,11 @@ export function yearReads(sources: ReviewSources, period: YearPeriod, zone: Zone
     // the row of the day before gives the first day its starting sum
     start: startOfDay(zone.isoDay(w.start - 12 * HOUR_MS), zone),
     end: w.end,
-    types: ['sum', 'mean'],
+    types: periodTypes(sources),
   });
   return {
     hourly: days(window),
-    lastYear: days(lastYearWindow(period, window, zone, now)),
+    lastYear: days(yearLastYearWindow(period, window, zone, now)),
     monthly: monthsRead(sources),
   };
 }
@@ -86,7 +88,7 @@ export function reviewYear(
   const energy = reviewEnergy({sources, window, reply: replies.hourly, config: settings, zone, slot: 'day'});
   const lastRead = reviewEnergy({
     sources,
-    window: lastYearWindow(period, window, zone, now),
+    window: yearLastYearWindow(period, window, zone, now),
     reply: replies.lastYear,
     config: settings,
     zone,
@@ -116,5 +118,6 @@ export function reviewYear(
       baseLoad: compare(null, null, [], 'amount'),
     },
     firstMonth: firstMonthOf(sources, replies.monthly, zone),
+    utilities: {lastYear: lastRead.utilities, gasMonths: monthlyGas(sources, replies.monthly, zone)},
   };
 }

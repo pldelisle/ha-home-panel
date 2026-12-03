@@ -10,17 +10,21 @@ import type {StatisticRow} from '../../core/ha.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
 import {addHours, hourlyDeltas, meanAsEnergy, type MeterHours} from './meter.ts';
 import type {PeriodWindow} from './period.ts';
+import {reviewStorage, type ReviewStorage} from './storage.ts';
 import {countedUses, type ReviewSources, type SourceKind} from './sources.ts';
+import {reviewUtilities, type ReviewUtilities} from './utilities.ts';
 
 /** The recorder's hourly rows of the sources' statistics, from a few hours before the window. */
 export type HourlyReply = Readonly<Record<string, readonly StatisticRow[]>>;
 
-/** A day of the period, in kWh: what came from the grid, from the panels straight in, from the battery, what went back, and what the house used. */
+/** A day of the period, in kWh: what came from the grid, from the panels straight in, from the battery, what went back, and what the house used; what the panels made and the battery took. */
 export interface ReviewDay {
   day: string;
   grid: number;
   solarDirect: number;
   battery: number;
+  solar: number;
+  charged: number;
   returned: number;
   used: number;
   /** The day's energy cost with its fixed part; null without a price. */
@@ -37,13 +41,16 @@ export interface ReviewUseEnergy {
   cost: number | null;
 }
 
-/** What the period's electricity cost: from the cost statistics, from `review.tariff`, or not known. */
+/** What the period's energy cost: the electricity from the cost statistics, from `review.tariff`, or not known; the gas from its own cost statistic or price. */
 export interface ReviewCost {
   bought: number | null;
   sold: number | null;
   fixed: number | null;
+  /** The gas's cost; null without gas or without its price. */
+  gas: number | null;
+  /** The electricity's and the gas's. */
   total: number | null;
-  /** The total over the kWh bought. */
+  /** The electricity's total over the kWh bought. */
   perKwh: number | null;
   source: 'statistics' | 'tariff' | null;
 }
@@ -83,6 +90,10 @@ export interface ReviewEnergy {
   resets: number;
   /** The first hour the grid's meter has, when it starts after the window does. */
   partialFrom: number | null;
+  /** The solar panels and the batteries; null for a house with neither. */
+  storage: ReviewStorage | null;
+  /** The water and the gas the energy dashboard measures. */
+  utilities: ReviewUtilities;
 }
 
 /** What `reviewEnergy` needs beside the rows. */
@@ -242,12 +253,44 @@ export function reviewEnergy({sources, window, reply, config, zone, slot = 'hour
   const counted = new Set(countedUses(sources).map(use => use.key));
   const restRaw = usedTotal - sumOf(uses.filter(use => counted.has(use.key)).map(use => use.kwh));
 
+  // each battery on its own, through a reader of its own (the shared one has counted their glitches once already)
+  const solo = new Reader(reply, hours, reader.cap, daily);
+  const perBattery = sources.batteries.map(battery => {
+    const out = without(solo.readAll(battery.discharge, 'sum', false), skipped);
+    const into = without(solo.readAll(battery.charge, 'sum', false), skipped);
+    let value: number | null = null;
+    const hourly = price.hourly;
+    if (hourly) {
+      // the cost statistics price only the hours the house bought in; an hour the battery covered on its own is worth the period's price of a kWh bought
+      const average = importedTotal > 0 && price.cost.bought !== null ? price.cost.bought / importedTotal : 0;
+      const at = (hour: number) => hourly.get(hour) ?? average;
+      value = 0;
+      for (const [hour, kwh] of out) value += kwh * at(hour);
+      for (const [hour, kwh] of into) value -= kwh * at(hour);
+    }
+    return {charged: sumOf(into.values()), discharged: sumOf(out.values()), value};
+  });
+  const exportedTotal = sumOf(exported.values());
+  const solarTotal = sources.solar.length > 0 ? sumOf(solar.values()) : null;
+
+  const utilities = reviewUtilities({sources, reply, window, zone, slot});
+  const gasCost = utilities.gas?.cost ?? null;
+  const cost: ReviewCost =
+    gasCost === null
+      ? {...price.cost, gas: null}
+      : {
+          ...price.cost,
+          gas: gasCost,
+          total: (price.cost.total ?? 0) + gasCost,
+          source: price.cost.source ?? 'statistics',
+        };
+
   const firstImport = Math.min(...imported.keys());
   return {
     used: usedTotal,
     imported: importedTotal,
-    exported: sumOf(exported.values()),
-    solar: sources.solar.length > 0 ? sumOf(solar.values()) : null,
+    exported: exportedTotal,
+    solar: solarTotal,
     fromBattery: batteries ? sumOf(fromBattery.values()) : null,
     toBattery: batteries ? sumOf(toBattery.values()) : null,
     selfSufficiency:
@@ -271,10 +314,20 @@ export function reviewEnergy({sources, window, reply, config, zone, slot = 'hour
     uses,
     rest: Math.max(0, restRaw),
     overMeter: restRaw < 0,
-    cost: price.cost,
-    glitches: reader.glitches,
+    cost,
+    glitches: reader.glitches + (utilities.water?.glitches ?? 0),
     resets: reader.resets,
     partialFrom: imported.size > 0 && firstImport > window.start ? firstImport : null,
+    storage: reviewStorage({
+      sources,
+      reply,
+      window,
+      zone,
+      slot,
+      energy: {solar: solarTotal, exported: exportedTotal},
+      batteries: perBattery,
+    }),
+    utilities,
   };
 }
 
@@ -296,7 +349,17 @@ function dailyOf(
   const days = new Map<string, ReviewDay>(
     window.days.map(day => [
       day,
-      {day, grid: 0, solarDirect: 0, battery: 0, returned: 0, used: 0, cost: dayCost ? (dayCost.get(day) ?? 0) : null},
+      {
+        day,
+        grid: 0,
+        solarDirect: 0,
+        battery: 0,
+        solar: 0,
+        charged: 0,
+        returned: 0,
+        used: 0,
+        cost: dayCost ? (dayCost.get(day) ?? 0) : null,
+      },
     ]),
   );
   for (const hour of window.hours) {
@@ -307,6 +370,8 @@ function dailyOf(
     const used = flows.used.get(hour) ?? 0;
     row.grid += grid;
     row.battery += battery;
+    row.solar += flows.solar.get(hour) ?? 0;
+    row.charged += flows.toBattery.get(hour) ?? 0;
     row.returned += flows.exported.get(hour) ?? 0;
     row.used += used;
     if (flows.solar.size > 0) row.solarDirect += Math.max(0, used - grid - battery);
@@ -340,7 +405,7 @@ interface Price {
 }
 
 const NO_PRICE: Price = {
-  cost: {bought: null, sold: null, fixed: null, total: null, perKwh: null, source: null},
+  cost: {bought: null, sold: null, fixed: null, gas: null, total: null, perKwh: null, source: null},
   hourly: null,
   daily: null,
 };
@@ -390,6 +455,7 @@ function fromStatistics(
       bought: boughtTotal,
       sold,
       fixed: null,
+      gas: null,
       total: boughtTotal - (sold ?? 0),
       perKwh: importedTotal > 0 ? boughtTotal / importedTotal : null,
       source: 'statistics',
@@ -432,6 +498,7 @@ function fromTariff(
       bought,
       sold: null,
       fixed,
+      gas: null,
       total: bought + fixed,
       perKwh: importedTotal > 0 ? (bought + fixed) / importedTotal : null,
       source: 'tariff',

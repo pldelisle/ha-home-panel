@@ -637,6 +637,14 @@ describe('the review block (spec 45)', () => {
       open_meteo: true,
       tariff: {price: 0.1, first_kwh_per_day: 40, first_price: 0.08, fixed_per_day: 0.5},
       year_start: 9,
+      heat_pump: {energy: 'sensor.heat_pump_energy', heat: ['sensor.heat_pump_heat']},
+      car: {charger: 'sensor.charger_energy'},
+      gas_use: 'hot_water_only',
+      figures: [
+        {name: 'Dryer runs', statistic: 'sensor.dryer_power', how: 'runs', threshold: 100, gap_minutes: 10},
+        {name: 'Basement', statistic: 'sensor.basement_humidity', how: 'mean', icon: 'hum'},
+      ],
+      summary: {entity: 'ai_task.review_writer', instructions: '  Keep it light.  '},
     };
     expect(checkConfig({review})).toEqual([]);
     expect(resolveConfig({review}).review).toEqual({
@@ -644,6 +652,21 @@ describe('the review block (spec 45)', () => {
       maxHourKwh: 25,
       tariff: {price: 0.1, firstKwhPerDay: 40, firstPrice: 0.08, fixedPerDay: 0.5, fixedPerMonth: 0},
       yearStart: 9,
+      heatPump: {energy: ['sensor.heat_pump_energy'], heat: ['sensor.heat_pump_heat']},
+      carCharger: 'sensor.charger_energy',
+      gasHotWaterOnly: true,
+      figures: [
+        {name: 'Dryer runs', statistic: 'sensor.dryer_power', how: 'runs', threshold: 100, gapMinutes: 10, icon: null},
+        {
+          name: 'Basement',
+          statistic: 'sensor.basement_humidity',
+          how: 'mean',
+          threshold: null,
+          gapMinutes: 30,
+          icon: 'hum',
+        },
+      ],
+      summary: {entity: 'ai_task.review_writer', instructions: 'Keep it light.'},
     });
     expect(resolveConfig({review: {tariff: {price: 0.12}}}).review.tariff).toEqual({
       price: 0.12,
@@ -652,7 +675,54 @@ describe('the review block (spec 45)', () => {
       fixedPerDay: 0,
       fixedPerMonth: 0,
     });
-    expect(resolveConfig({}).review).toEqual({openMeteo: true, maxHourKwh: 25, tariff: null, yearStart: 1});
+    expect(resolveConfig({}).review).toEqual({
+      openMeteo: true,
+      maxHourKwh: 25,
+      tariff: null,
+      yearStart: 1,
+      heatPump: null,
+      carCharger: null,
+      gasHotWaterOnly: false,
+      figures: [],
+      summary: {entity: null, instructions: null},
+    });
+    expect(checkConfig({review: {gas_use: 'heating'}})).toHaveLength(1);
+  });
+
+  test('the summary is written by its own AI Task, else the Ask sheet’s; one that is not an AI Task is refused, in French', () => {
+    expect(resolveConfig({ask: {entity: 'ai_task.house'}}).review.summary).toEqual({
+      entity: 'ai_task.house',
+      instructions: null,
+    });
+    expect(
+      resolveConfig({ask: {entity: 'ai_task.house'}, review: {summary: {entity: 'ai_task.writer'}}}).review.summary
+        .entity,
+    ).toBe('ai_task.writer');
+    const [problem] = checkConfig({review: {summary: {entity: 'conversation.house'}}});
+    expect(say(problem)).toBe(
+      "review.summary.entity : conversation.house n'est pas une entité AI Task. Son identifiant commence par ai_task.",
+    );
+  });
+
+  test('a figure with a way that is not one, or counting above no threshold, is refused, in French and English', () => {
+    const en = (problem: Parameters<typeof say>[0]) =>
+      createMessages({language: 'en', tag: 'en'}).t(problem.key, problem.values);
+    const [how] = checkConfig({review: {figures: [{name: 'A', statistic: 'sensor.a', how: 'median'}]}});
+    expect(en(how)).toBe(
+      'review.figures[0].how: median is not one of total, mean, max, min, hours_above, days_above, runs.',
+    );
+    const [threshold] = checkConfig({review: {figures: [{name: 'A', statistic: 'sensor.a', how: 'runs'}]}});
+    expect(en(threshold)).toBe('review.figures[0]: threshold is required.');
+    expect(say(threshold)).toBe('review.figures[0] : threshold est obligatoire.');
+    // one figure, not in a list
+    expect(checkConfig({review: {figures: {name: 'A', statistic: 'sensor.a', how: 'days_above'}}})[0]?.path).toBe(
+      'review.figures',
+    );
+    // the resolver leaves it out rather than count above nothing
+    expect(
+      resolveConfig({review: {figures: {name: 'A', statistic: 'sensor.a', how: 'hours_above'}}}).review.figures,
+    ).toEqual([]);
+    expect(checkConfig({review: {figures: [{name: 'A', statistic: 'sensor.a', how: 'max'}, 'x']}})).toHaveLength(1);
   });
 
   test('a negative price, a cap of zero and a tariff with no price are refused, in French', () => {
@@ -666,6 +736,12 @@ describe('the review block (spec 45)', () => {
     const [cap] = checkConfig({review: {max_hour_kwh: 0}});
     expect(say(cap)).toBe('review.max_hour_kwh : 0 doit être plus grand que zéro.');
     expect(checkConfig({review: {tariff: {first_price: 0.08}}}).map(p => p.key)).toEqual(['config.missingKey']);
+  });
+
+  test('a heat pump with no electricity sensor is refused, in French', () => {
+    const [missing] = checkConfig({review: {heat_pump: {heat: 'sensor.heat'}}});
+    expect(missing?.key).toBe('config.missingKey');
+    expect(say(missing)).toContain('energy');
   });
 
   test('a year that starts in a month that is not 1 to 12 is refused, in French, with the months it may be', () => {

@@ -1,10 +1,10 @@
-// The Review tab (spec 45, Reviews 7 to 11): a bar (`<hp-header-bar>`, the page's one h1) with the period as its sub-line, a period stepper and the Month choice, then the page grid of `<hp-review-item>`s: the cover, the
+// The Review tab (spec 45, Reviews 7 to 13): a bar (`<hp-header-bar>`, the page's one h1) with the period as its sub-line, a period stepper and the Month choice, then the page grid of `<hp-review-item>`s: the cover, the
 // electricity card, the costs and where it went, each of which opens its sheet (`<hp-review-pane>`: its chart first, then every figure). The test house's recorder reaches back two years (`longRecorder`): its grid power is 1 kW with
 // a half-kW swing over the day, a tenth higher in an even year, so October 2026 used 818 kWh against 744 kWh in October 2025; every other power (the rooms', the water heater's, the charger's) is a twentieth of it. The house is priced
 // by a tariff in the settings, 10¢ a kWh and 50¢ a day. The clock is 7 November 2026, so the tab opens on October.
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, type House} from './fixtures';
-import {AFTERNOON, FULL_CFG} from './houses';
+import {AFTERNOON, FULL_CFG, SOLAR_BATTERY_PREFS} from './houses';
 
 const PRICED = {...FULL_CFG, review: {tariff: {price: 0.1, fixed_per_day: 0.5}}};
 test.use({houseOpts: {cfg: PRICED, time: AFTERNOON, longRecorder: true}});
@@ -59,6 +59,7 @@ test.describe('the page', () => {
       'review:rhythm',
       'review:weather',
       'review:indoor',
+      'review:car',
     ]);
     const cover = itemOf(house, 'review:cover').locator('hp-hero-card');
     await expect(cover.locator('.fig')).toHaveText('October2026');
@@ -104,7 +105,7 @@ test.describe('the page', () => {
     // the hours' cards are a month's: the year leaves them out
     await expect
       .poll(() => itemKeys(house))
-      .toEqual(['review:cover', 'review:power', 'review:costs', 'review:devices', 'review:weather']);
+      .toEqual(['review:cover', 'review:power', 'review:costs', 'review:devices', 'review:weather', 'review:car']);
     await expect(itemOf(house, 'review:cover').locator('hp-hero-card .fig')).toHaveText('2026so far');
     await expect(power(house).locator('.headline')).toHaveText(
       'The house used 10% more electricity than the same days last year',
@@ -126,6 +127,28 @@ test.describe('the page', () => {
     await expect(bar(house).locator('.sub')).toHaveText('December 2025');
     await bar(house).locator('hp-range-tabs [role="tab"]', {hasText: 'Year'}).click();
     await expect(bar(house).locator('.sub')).toHaveText('2025');
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+
+  test('the car: km driven from its odometer, kWh charged at home from the charger’s power and what it cost; its sheet the km of each day', async ({
+    house,
+  }) => {
+    // the odometer reads 40 km more each day; the charger's power is a twentieth of the house's, 0.055 kW in an even year, and each hour is priced at 10¢
+    const car = itemOf(house, 'review:car');
+    await car.scrollIntoViewIfNeeded();
+    await expect(car.locator('.headline')).toHaveText('1,240 km driven, 40.9 kWh charged at home');
+    await expect(car.locator('.cell .label')).toHaveText([
+      'Driven',
+      'Charged at home',
+      'Per 100 km',
+      'Cost of charging',
+    ]);
+    await expect(car.locator('.cell .value')).toHaveText(['1,240 km', '40.9 kWh', '3.3 kWh', '$4.09']);
+    await expect(car.getByRole('region', {name: 'Car'})).toBeVisible();
+    await car.locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('h3')).toHaveText(['Distance per day', 'The month’s figures']);
     const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
     expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
   });
@@ -296,6 +319,7 @@ test.describe('a house with no price', () => {
       'review:rhythm',
       'review:weather',
       'review:indoor',
+      'review:car',
     ]);
     await expect(itemOf(house, 'review:cover').locator('hp-hero-card .chip').nth(1)).toContainText(
       'No prices: add a tariff in the settings',
@@ -389,6 +413,281 @@ test.describe('the weather against normal, from Environment Canada', () => {
   });
 });
 
+// The heat pump (Review 13): its electricity a twentieth of the house's power (40.9 kWh in October 2026, 37.2 kWh in October 2025), over the weather's degree days (341 and 310): the same per degree day
+test.describe('the heat pump against the degree days', () => {
+  test.use({
+    houseOpts: {
+      cfg: {
+        ...PRICED,
+        climate_station: STATION,
+        review: {...PRICED.review, heat_pump: {energy: 'sensor.heater_energy'}},
+      },
+      time: AFTERNOON,
+      longRecorder: true,
+    },
+  });
+
+  test('its use per degree day against last year; its sheet the days against the degree days', async ({house}) => {
+    await house.page.route(/open-meteo\.com/, r => r.abort());
+    await house.page.route(/^https:\/\/api\.weather\.gc\.ca\//, r =>
+      r.fulfill({
+        contentType: 'application/json',
+        headers: {'access-control-allow-origin': '*'},
+        body: JSON.stringify({type: 'FeatureCollection', features: ecccReply(new URL(r.request().url()))}),
+      }),
+    );
+    await open(house);
+    const hp = itemOf(house, 'review:heat-pump');
+    await hp.scrollIntoViewIfNeeded();
+    await expect(hp.locator('.headline')).toHaveText(
+      'The heat pump used about as much per degree day as October last year',
+    );
+    await expect(hp.locator('.cell .label')).toHaveText(['Used', 'Per degree day']);
+    await expect(hp.locator('.cell .value')).toHaveText(['40.9 kWh', '0.12 kWh']);
+    await expect(hp.locator('.cell').first().locator('.rv-delta')).toHaveText('+10%');
+    await hp.locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('h3')).toHaveText([
+      'Electricity per day against degree days',
+      'The month’s figures',
+    ]);
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+});
+
+// The panels and the battery (Review 14), the water and the gas (Review 15), from an energy dashboard: panels that make 3 kW at noon and send back what is over 1 kW, a battery that takes 3 kWh a day and gives back 2.7 kWh
+test.describe('an energy dashboard with solar panels, a battery, water and gas', () => {
+  test.use({houseOpts: {cfg: PRICED, time: AFTERNOON, longRecorder: true, energyPrefs: SOLAR_BATTERY_PREFS}});
+
+  test('the Solar and Battery cards and sheets; the electricity sheet stacks them', async ({house}) => {
+    await open(house);
+    const solar = itemOf(house, 'review:solar');
+    await solar.scrollIntoViewIfNeeded();
+    await expect(solar.locator('.headline')).toHaveText('The panels made 706 kWh, 46% of it used at home');
+    await expect(solar.locator('.cell .value')).toHaveText(['706 kWh', '46%', '3.2 kW']);
+    const battery = itemOf(house, 'review:battery');
+    await battery.scrollIntoViewIfNeeded();
+    await expect(battery.locator('.headline')).toHaveText('The battery gave back 83.7 kWh, 90% of what it took');
+    await expect(battery.locator('.cell .value')).toHaveText(['93.0 kWh', '83.7 kWh', '90%', '−$0.93']);
+    await battery.locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('h3')).toHaveText(['Charged and discharged per day', 'The month’s figures']);
+    await expect(sheet(house).locator('tr[data-figure] td.num:first-of-type')).toHaveText([
+      '93.0 kWh',
+      '83.7 kWh',
+      '90%',
+      '−$0.93',
+      '24.8',
+      '31 days',
+      '1.2 kW',
+      '1.6 kW',
+    ]);
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+    // the electricity sheet stacks the panels and the battery (Review 7) and lists them
+    await house.page.keyboard.press('Escape');
+    await expect(sheet(house)).toHaveCount(0);
+    await power(house).locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    for (const key of ['exported', 'solar', 'fromBattery', 'toBattery', 'selfSufficiency'])
+      await expect(sheet(house).locator(`tr[data-figure="${key}"]`)).toBeVisible();
+  });
+
+  // Review 15: water at 20 L an hour from 06:00 to 22:00 (320 L a day), gas at 0.1 an hour whatever the weather, so no line tells heating apart
+  test('the Water and Gas cards and sheets', async ({house}) => {
+    await open(house);
+    const water = itemOf(house, 'review:water');
+    await water.scrollIntoViewIfNeeded();
+    await expect(water.locator('.headline')).toHaveText('9,920 L of water, about as much as October last year');
+    await expect(water.locator('.cell .label')).toHaveText(['Used', 'Per day']);
+    await expect(water.locator('.cell .value')).toHaveText(['9,920 L', '320 L']);
+    await water.locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('h3')).toHaveText(['Water per day', 'The month’s figures']);
+    await house.page.keyboard.press('Escape');
+    await expect(sheet(house)).toHaveCount(0);
+    const gas = itemOf(house, 'review:gas');
+    await gas.scrollIntoViewIfNeeded();
+    await expect(gas.locator('.headline')).toHaveText('74.4 of gas, about as much as October last year');
+    await expect(gas.locator('.cell .label')).toHaveText(['Used', 'Per degree day']);
+    await expect(gas.locator('.rv-source')).toHaveText("Heating and hot water can't be told apart this month");
+    await gas.locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('h3')).toHaveText(['Gas per day against degree days', 'The month’s figures']);
+    await expect(sheet(house).locator('.rv-note')).toHaveText("Heating and hot water can't be told apart this month");
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+});
+
+// Review 16: the household's own figures, on the invented panels' power (3 kW at noon, so above 2 kW once a day) and the battery's charge, and a sensor that keeps no statistics
+const FIGURES = [
+  {name: 'Sunny spells', statistic: 'sensor.review_solar_power', how: 'runs', threshold: 2, icon: 'lsun'},
+  {name: 'Battery charge', statistic: 'sensor.review_battery_soc', how: 'mean'},
+  {name: 'Office CO₂', statistic: 'sensor.office_purifier_co2', how: 'max'},
+];
+test.describe('the household’s own figures', () => {
+  test.use({
+    houseOpts: {
+      cfg: {...PRICED, review: {...PRICED.review, figures: FIGURES}},
+      time: AFTERNOON,
+      longRecorder: true,
+      energyPrefs: SOLAR_BATTERY_PREFS,
+    },
+  });
+
+  test('each figure is a card with its sentence, and opens its sheet', async ({house}) => {
+    await open(house);
+    const runs = itemOf(house, 'review:figure:0');
+    await runs.scrollIntoViewIfNeeded();
+    await expect(runs.locator('.name')).toHaveText('Sunny spells');
+    await expect(runs.locator('.headline')).toHaveText('31 times, about the same as October last year');
+    const mean = itemOf(house, 'review:figure:1');
+    await expect(mean.locator('.fig')).toHaveText('48.8');
+    await expect(itemOf(house, 'review:figure:2').locator('.headline')).toHaveText('No statistics for this sensor');
+    await runs.locator('button.tap').click();
+    await expect(sheet(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
+    await expect(sheet(house).locator('h3')).toHaveText(['Each day', 'The month’s figures']);
+    await expect(sheet(house).locator('tr[data-figure="value"] th')).toHaveText('Times above 2');
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+    await house.page.keyboard.press('Escape');
+    await expect(sheet(house)).toHaveCount(0);
+    await mean.locator('button.tap').click();
+    await expect(sheet(house).locator('tr[data-figure="value"] th')).toHaveText('Mean');
+  });
+});
+
+// the AI Task answers a text whose numbers are the month's (818 kWh, $97, October 2025), so the check passes
+const WRITER = 'ai_task.local_model';
+const SUMMARY = 'The house used 818 kWh in October, more than in October 2025.\n\nThe energy cost $97.';
+const summaryOf = (house: House) => itemOf(house, 'review:summary');
+const summaryCfg = {...PRICED, ask: {entity: WRITER}};
+const summaryOpts = {
+  cfg: summaryCfg,
+  time: AFTERNOON,
+  longRecorder: true,
+  aiTask: {replies: {'energy review': {text: SUMMARY}}},
+};
+const setReply = (house: House, reply: unknown) =>
+  house.page.evaluate(
+    reply =>
+      Object.assign((window as unknown as {AI_TASK: {replies: object}}).AI_TASK.replies, {'energy review': reply}),
+    reply,
+  );
+
+test.describe('the summary written by AI', () => {
+  test.use({houseOpts: summaryOpts});
+
+  test('Write asks the AI Task, checks its numbers, shows the text labelled as AI’s and keeps an admin’s', async ({
+    house,
+  }) => {
+    await open(house);
+    const card = summaryOf(house);
+    await expect(card.getByRole('region', {name: 'In short'})).toBeVisible();
+    // the card waits for every read its observations are made of (the month, the weather, the rooms' hours, the car), which a busy phone runner takes longer than 5 s over
+    await expect(card.locator('.summary-text')).toHaveText(/written by the house’s AI/, {timeout: 20_000});
+    await expect(card.locator('.ai-label')).toHaveText('Written by AI from the figures below');
+    await card.getByRole('button', {name: 'Write'}).click();
+    await expect(card.locator('.summary-text p')).toHaveText([
+      'The house used 818 kWh in October, more than in October 2025.',
+      'The energy cost $97.',
+    ]);
+    await expect(card.getByRole('button', {name: 'Write again'})).toBeVisible();
+    // the prompt: the figures in sentences, never an entity id or a room's name
+    const [call] = await house.generated();
+    const data = call.data as {entity_id: string; instructions: string};
+    expect(data.entity_id).toBe(WRITER);
+    expect(data.instructions).toContain('Electricity: Used, 818 kWh, 10% more than October last year');
+    expect(data.instructions).not.toMatch(/sensor\.|climate\.|ai_task\.|Office|Bedroom|Living/);
+    // kept for every screen: an admin's
+    const kept = await house.page.evaluate(
+      () => (window as unknown as {SYSDATA: Record<string, Record<string, {text: string; lang: string}>>}).SYSDATA,
+    );
+    expect(kept.home_panel_review['2026-10']).toMatchObject({text: SUMMARY, lang: 'en'});
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+
+    // another screen, or this one again: the kept text is shown without asking the AI Task
+    await house.page.addInitScript(value => {
+      (window as unknown as {SYSDATA: object}).SYSDATA = value;
+    }, kept);
+    await house.page.reload();
+    await house.root().locator('#rail').first().waitFor({state: 'attached'});
+    await open(house);
+    await expect(summaryOf(house).locator('.summary-text p').first()).toHaveText(
+      'The house used 818 kWh in October, more than in October 2025.',
+    );
+    expect(await house.generated()).toHaveLength(0);
+  });
+
+  test('a text with a number not in the figures is dropped, and Write again tries again', async ({house}) => {
+    await setReply(house, {text: 'The house used 1,234 kWh in October.'});
+    await open(house);
+    const card = summaryOf(house);
+    await card.getByRole('button', {name: 'Write'}).click();
+    await expect(card.locator('.summary-text')).toHaveText('The summary couldn’t be checked. Try again');
+    await setReply(house, {text: SUMMARY});
+    await card.getByRole('button', {name: 'Write again'}).click();
+    await expect(card.locator('.summary-text p').first()).toHaveText(
+      'The house used 818 kWh in October, more than in October 2025.',
+    );
+  });
+
+  test('Cancel stops waiting, and the card offers Write again', async ({house}) => {
+    await house.page.evaluate(() => Object.assign((window as unknown as {AI_TASK: object}).AI_TASK, {delayMs: 20_000}));
+    await open(house);
+    const card = summaryOf(house);
+    await card.getByRole('button', {name: 'Write'}).click();
+    await expect(card.locator('.summary-text')).toHaveText('Writing…');
+    await expect(card.getByRole('region', {name: 'In short'})).toHaveAttribute('aria-busy', 'true');
+    await card.getByRole('button', {name: 'Cancel'}).click();
+    await expect(card.getByRole('button', {name: 'Write', exact: true})).toBeVisible();
+    await expect(card.locator('.summary-text')).toHaveText(/written by the house’s AI/, {timeout: 20_000});
+  });
+
+  test('its sheet lists the figures it is written from', async ({house}) => {
+    await open(house);
+    await summaryOf(house).getByRole('button', {name: 'The figures'}).click();
+    await expect(sheet(house).locator('.observations li').first()).toHaveText('Period: October 2026.');
+    await expect(sheet(house).locator('.observations li').nth(1)).toHaveText(
+      'Electricity: Used, 818 kWh, 10% more than October last year (October 2025: 744 kWh).',
+    );
+  });
+});
+
+test.describe('the summary written by AI for a member', () => {
+  test.use({houseOpts: {...summaryOpts, admin: false}});
+
+  test('is shown, and not kept', async ({house}) => {
+    await open(house);
+    const card = summaryOf(house);
+    await card.getByRole('button', {name: 'Write'}).click();
+    await expect(card.locator('.summary-text p').first()).toHaveText(
+      'The house used 818 kWh in October, more than in October 2025.',
+    );
+    const kept = await house.page.evaluate(() => (window as unknown as {SYSDATA?: Record<string, unknown>}).SYSDATA);
+    expect(kept?.home_panel_review).toBeUndefined();
+  });
+});
+
+test.describe('the summary written by AI that takes too long', () => {
+  test.use({houseOpts: summaryOpts});
+
+  test('says so after thirty seconds', async ({house}) => {
+    await house.page.evaluate(() =>
+      Object.assign((window as unknown as {AI_TASK: object}).AI_TASK, {delayMs: 120_000}),
+    );
+    await open(house);
+    const card = summaryOf(house);
+    await card.getByRole('button', {name: 'Write'}).click();
+    await expect(card.locator('.summary-text')).toHaveText('Writing…');
+    await house.clock.runFor(30_001);
+    await expect(card.locator('.summary-text')).toHaveText('The AI took too long. Try again');
+  });
+});
+
 test.describe('the weather with Open-Meteo turned off', () => {
   test.use({houseOpts: {cfg: {...FULL_CFG, review: {open_meteo: false}}, time: AFTERNOON, longRecorder: true}});
 
@@ -458,6 +757,7 @@ test('an admin moves the cover a place later, and the layout is saved under revi
     'review:rhythm',
     'review:weather',
     'review:indoor',
+    'review:car',
   ]);
 });
 
@@ -467,5 +767,65 @@ test.describe('a house with no meter', () => {
   test('has no Review tab', async ({house}) => {
     await expect(house.root().locator('hp-home-pane, #pane-home').first()).toBeVisible();
     await expect(house.root().locator('[data-tab="review"]:visible')).toHaveCount(0);
+  });
+});
+
+// About this review (Review 18): the cover's sheet says where the figures come from, what was left out and what leaves the house
+test.describe('About this review', () => {
+  const lists = (house: House) => sheet(house).locator('section.block');
+
+  test('the cover opens it: its three lists, in order', async ({house}) => {
+    await open(house);
+    await itemOf(house, 'review:cover').locator('hp-hero-card button.tap').click();
+    await expect(sheet(house).getByRole('heading', {name: 'About this review'})).toBeVisible();
+    await expect(lists(house).locator('h3')).toHaveText([
+      'Where the figures come from',
+      'What was left out',
+      'What leaves the house',
+    ]);
+    await expect(lists(house).first().locator('li')).toContainText(['Prices from the tariff in the settings']);
+    await expect(lists(house).last().locator('li').last()).toHaveText(
+      'Everything else is computed on this screen from Home Assistant’s statistics. Nothing is stored but a summary an admin writes.',
+    );
+  });
+
+  test.describe('in French', () => {
+    test.use({houseOpts: {cfg: PRICED, time: AFTERNOON, longRecorder: true, lang: 'fr'}});
+
+    test('the same lists, in Québec French', async ({house}) => {
+      await open(house);
+      await itemOf(house, 'review:cover').locator('hp-hero-card button.tap').click();
+      await expect(sheet(house).getByRole('heading', {name: 'À propos de ce bilan'})).toBeVisible();
+      await expect(lists(house).first().locator('li')).toContainText(['Les prix viennent du tarif des réglages']);
+    });
+  });
+});
+
+// the "new" dot (Review 18): from the 1st to the 3rd of a month the dock's Review entry says "New review" until the tab is opened on this device
+test.describe('the "new" dot', () => {
+  // the dock's entry for the Review: its own on a tablet, More's on a phone
+  const entry = (house: House) => house.root().locator(isPhone() ? '#moretab' : '#rail [data-tab="review"]');
+
+  test.describe('on the 2nd', () => {
+    test.use({houseOpts: {cfg: PRICED, time: '2026-12-02T10:00:00-05:00', longRecorder: true}});
+
+    test('shows until the tab is opened, then stays gone after a reload', async ({house}) => {
+      await expect(entry(house)).toHaveAttribute('data-alert', '');
+      if (!isPhone()) await expect(entry(house)).toHaveAttribute('aria-label', 'Review, New review');
+      await open(house);
+      await expect(entry(house)).not.toHaveAttribute('data-alert');
+      await house.page.reload();
+      await expect(house.root().locator('#rail')).toBeVisible();
+      await expect(entry(house)).not.toHaveAttribute('data-alert');
+    });
+  });
+
+  test.describe('on the 4th', () => {
+    test.use({houseOpts: {cfg: PRICED, time: '2026-12-04T10:00:00-05:00', longRecorder: true}});
+
+    test('does not show', async ({house}) => {
+      await expect(house.root().locator('#rail')).toBeVisible();
+      await expect(entry(house)).not.toHaveAttribute('data-alert');
+    });
   });
 });

@@ -2229,6 +2229,52 @@ export const en = {
   'houseSettings.review.max_hour_kwh.label': 'Largest hour of a meter',
   'houseSettings.review.max_hour_kwh.help':
     'A meter that counts more than this in one hour is read as a glitch and skipped. The default is 25 kWh.',
+  'houseSettings.review.heat_pump.energy.label': 'Heat pump electricity',
+  'houseSettings.review.heat_pump.energy.help':
+    "The heat pump's energy sensors, in kWh: the Review's heat pump card adds them up and divides by the month's degree days. Left out, the Review has no heat pump card.",
+  'houseSettings.review.heat_pump.heat.label': 'Heat pump heat delivered',
+  'houseSettings.review.heat_pump.heat.help':
+    'The sensors of the heat the heat pump delivered, in kWh: with them the card shows its COP, the heat over the electricity.',
+  'houseSettings.review.car.charger.label': 'Car charger energy',
+  'houseSettings.review.car.charger.help':
+    "The charger's energy sensor, in kWh, for the Review's car card. Left out, the Review adds up the Wallbox's power.",
+  'houseSettings.review.gas_use.label': 'Gas use',
+  'houseSettings.review.gas_use.help':
+    "Hot water only for a house whose gas heats water and cooks but not the house: the Review's gas card then counts all of it as hot water and cooking. Left out, the card splits heating from the rest by the month's degree days.",
+  'houseSettings.review.gas_use.option.hot_water_only': 'Hot water and cooking only',
+  'houseSettings.review.summary.entity.label': 'Summary AI Task',
+  'houseSettings.review.summary.entity.help':
+    "The AI Task that writes the Review's short summary from its figures. Left out, the Ask sheet's AI Task writes it; with neither, the Review has no summary.",
+  'houseSettings.review.summary.instructions.label': 'Summary instructions',
+  'houseSettings.review.summary.instructions.help':
+    'Words of your own added to what the AI Task is told, such as a tone to write in. The figures are checked all the same.',
+  'houseSettings.review.figures.label': 'Your own figures',
+  'houseSettings.review.figures.help':
+    'Figures of your own on the Review, each a card: a sensor with long-term statistics and a way to sum it up over the month. Left out, the Review has none.',
+  'houseSettings.review.figures.item.name.label': 'Name',
+  'houseSettings.review.figures.item.name.help': "The card's name, such as Dryer runs; every figure needs one.",
+  'houseSettings.review.figures.item.statistic.label': 'Sensor',
+  'houseSettings.review.figures.item.statistic.help':
+    'The sensor to sum up; only a sensor with long-term statistics (a state class) has any.',
+  'houseSettings.review.figures.item.how.label': 'How',
+  'houseSettings.review.figures.item.how.help':
+    'How the month is summed up: its total, its mean, its highest or lowest, the hours or days above a threshold, or how many times it went above it.',
+  'houseSettings.review.figures.item.how.option.total': 'Total',
+  'houseSettings.review.figures.item.how.option.mean': 'Mean',
+  'houseSettings.review.figures.item.how.option.max': 'Highest',
+  'houseSettings.review.figures.item.how.option.min': 'Lowest',
+  'houseSettings.review.figures.item.how.option.hours_above': 'Hours above',
+  'houseSettings.review.figures.item.how.option.days_above': 'Days above',
+  'houseSettings.review.figures.item.how.option.runs': 'Times above',
+  'houseSettings.review.figures.item.threshold.label': 'Threshold',
+  'houseSettings.review.figures.item.threshold.help':
+    'In the sensor’s unit, for hours above, days above and times above; those need one.',
+  'houseSettings.review.figures.item.gap_minutes.label': 'Gap between runs',
+  'houseSettings.review.figures.item.gap_minutes.help':
+    'For times above: how long the sensor must stay below the threshold before it counts again. The default is 30 minutes.',
+  'houseSettings.review.figures.item.icon.label': 'Icon',
+  'houseSettings.review.figures.item.icon.help':
+    "One of the panel's icons, such as drop, bolt or fan. Left out, the card takes the Review's own.",
   'houseSettings.review.year_start.label': 'First month of the year',
   'houseSettings.review.year_start.help':
     'The month the Review’s Year starts in, 1 to 12: 9 shows a heating season from September to August. The default is 1, January.',
@@ -2436,13 +2482,13 @@ export const en = {
   'review.yearSpan': '{first} – {last}',
   'review.yearSofar': '{year}, so far',
   'review.cover.sofar': 'so far',
-  'review.cover.yearHint': 'Shows this year’s electricity',
+  'review.cover.yearHint': 'Shows where this year’s figures come from',
   'review.col.year': 'This year',
   'review.strip.year': 'Electricity used each month, beside last year’s',
   'review.cover.sub': 'How the house did',
   'review.cover.used': '{kwh} kWh used',
   'review.cover.cost': '{amount} of energy',
-  'review.cover.hint': 'Shows this month’s electricity',
+  'review.cover.hint': 'Shows where this month’s figures come from',
   'review.power.name': 'Electricity',
   'review.power.headline':
     '{direction, select, more {The house used {pct}% more electricity {than}} less {The house used {pct}% less electricity {than}} same {The house used about as much electricity {as}} other {The house used {kwh} kWh of electricity}}',
@@ -2567,6 +2613,119 @@ export const en = {
   'review.col.co2': 'CO₂',
   'review.col.co2High': 'Above 1000 ppm',
   'review.cover.inside': '{temp} average inside',
+  'review.heatPump.name': 'Heat pump',
+  'review.heatPump.headline':
+    '{direction, select, more {The heat pump used {pct}% more per degree day {than}} less {The heat pump used {pct}% less per degree day {than}} same {The heat pump used about as much per degree day {as}} other {The heat pump used {kwh} kWh}}',
+  'review.heatPump.chart': 'Electricity per day against degree days',
+  'review.fig.perDegreeDay': 'Per degree day',
+  'review.fig.heat': 'Heat delivered',
+  'review.fig.cop': 'COP',
+  'review.car.name': 'Car',
+  'review.car.headline':
+    '{kind, select, both {{km} km driven, {kwh} kWh charged at home} km {{km} km driven} kwh {{kwh} kWh charged at home} other {Nothing was read of the car}}',
+  'review.car.chart': 'Distance per day',
+  'review.car.sessions': 'Charging sessions',
+  'review.fig.km': 'Driven',
+  'review.fig.charged': 'Charged at home',
+  'review.fig.per100': 'Per 100 km',
+  'review.fig.chargingCost': 'Cost of charging',
+  'review.fig.sessions': 'Sessions',
+  'review.solar.name': 'Solar',
+  'review.solar.headline':
+    '{kind, select, share {The panels made {kwh} kWh, {pct}% of it used at home} other {The panels made {kwh} kWh}}',
+  'review.solar.chart': 'Production per day',
+  'review.battery.name': 'Battery',
+  'review.battery.headline':
+    '{kind, select, share {{many, select, yes {The batteries gave back {kwh} kWh, {pct}% of what they took} other {The battery gave back {kwh} kWh, {pct}% of what it took}}} other {{many, select, yes {The batteries gave back {kwh} kWh} other {The battery gave back {kwh} kWh}}}}',
+  'review.battery.chart': 'Charged and discharged per day',
+  'review.battery.unnamed': 'Battery {n}',
+  'review.fig.produced': 'Produced',
+  'review.fig.usedAtHome': 'Used at home',
+  'review.fig.peakSolar': 'Highest power',
+  'review.fig.batteryCharged': 'Charged',
+  'review.fig.batteryDischarged': 'Discharged',
+  'review.fig.efficiency': 'Round trip',
+  'review.fig.cycles': 'Cycles',
+  'review.fig.fullDays': 'Days full',
+  'review.fig.peakCharge': 'Highest charge',
+  'review.fig.peakDischarge': 'Highest discharge',
+  'review.fig.worth': 'Worth',
+  'review.water.name': 'Water',
+  'review.water.headline':
+    '{direction, select, more {{amount} of water, {pct}% more {than}} less {{amount} of water, {pct}% less {than}} same {{amount} of water, about as much {as}} other {{amount} of water}}',
+  'review.water.chart': 'Water per day',
+  'review.gas.name': 'Gas',
+  'review.gas.headline':
+    '{direction, select, more {{amount} of gas, {pct}% more {than}} less {{amount} of gas, {pct}% less {than}} same {{amount} of gas, about as much {as}} other {{amount} of gas}}',
+  'review.gas.chart': 'Gas per day against degree days',
+  'review.gas.noSplit':
+    "{kind, select, year {Heating and hot water can't be told apart this year} other {Heating and hot water can't be told apart this month}}",
+  'review.gas.fitLine': 'Fitted line',
+  'review.fig.gasHeating': 'Heating',
+  'review.fig.gasHotWater': 'Hot water and cooking',
+  'review.fig.gasCost': 'Gas',
+  'review.fig.gasBase': 'Hot water and cooking a day',
+  'review.fig.gasFit': 'Fit (R²)',
+  'review.figure.headline':
+    '{direction, select, more {{value}, {diff} higher {than}} less {{value}, {diff} lower {than}} same {{value}, about the same {as}} other {{value}}}',
+  'review.figure.noStatistics': 'No statistics for this sensor',
+  'review.figure.nothing': '{kind, select, year {Nothing was read this year} other {Nothing was read this month}}',
+  'review.figure.hours': '{n, plural, one {# hour} other {# hours}}',
+  'review.figure.times': '{n, plural, one {# time} other {# times}}',
+  'review.figure.how':
+    '{how, select, total {Total} mean {Mean} max {Highest} min {Lowest} hours_above {Hours above {threshold}} days_above {Days above {threshold}} other {Times above {threshold}}}',
+  'review.figure.topDay': 'Highest day',
+  'review.figure.chart': 'Each day',
+  'review.about.title': 'About this review',
+  'review.about.sources': 'Where the figures come from',
+  'review.about.leftOut': 'What was left out',
+  'review.about.privacy': 'What leaves the house',
+  'review.about.origin':
+    '{origin, select, energyDashboard {Electricity from your energy dashboard} panelConfig {Electricity from the panel’s settings: the grid’s power and the power of each use} other {No electricity source}}',
+  'review.about.prices':
+    '{source, select, statistics {Prices from your energy dashboard} tariff {Prices from the tariff in the settings} other {No prices: the review has no cost}}',
+  'review.about.figures':
+    'Your own figures, from sensors that keep long-term statistics: a sensor with no state class has none',
+  'review.about.summary': 'The summary is written by your AI Task from the figures',
+  'review.about.issue':
+    '{issue, select, noGrid {The energy dashboard has no grid: nothing to review} noPrice {The grid has no price: add one in the energy dashboard or a tariff in the settings} solarWithoutPower {The solar panels have no power sensor: no highest power} batteryWithoutSoc {The battery has no charge level: no cycles and no full days} other {A setting is missing}}',
+  'review.about.partialFrom': 'Electricity is counted from {day} {month}: the meter starts then',
+  'review.about.silentRooms': 'No readings from {rooms}: left out of the house’s figures',
+  'review.about.glitches':
+    '{n, plural, one {# hour skipped} other {# hours skipped}}: a meter jumped more than {cap} kWh in one hour',
+  'review.about.waterGlitches':
+    '{n, plural, one {# hour of water skipped} other {# hours of water skipped}}: more than {cap} in one hour',
+  'review.about.nothingLeftOut': 'Nothing was left out',
+  'review.about.openMeteo':
+    'Where Environment Canada has nothing, Open-Meteo is asked for the weather at the house’s location rounded to about 10 km. Turn it off with review.open_meteo: false.',
+  'review.about.noOpenMeteo': 'No location leaves the house for the weather: Open-Meteo is not asked.',
+  'review.about.aiTask':
+    'Your AI Task is sent the figures in sentences, with the energy dashboard’s device names; no room name and no entity id.',
+  'review.about.local':
+    'Everything else is computed on this screen from Home Assistant’s statistics. Nothing is stored but a summary an admin writes.',
+  'review.new': 'New review',
+  'review.summary.name': 'In short',
+  'review.summary.label': 'Written by AI from the figures below',
+  'review.summary.idle': 'A few sentences on the figures below, written by the house’s AI',
+  'review.summary.figures': 'The figures',
+  'review.summary.write': 'Write',
+  'review.summary.again': 'Write again',
+  'review.summary.writing': 'Writing…',
+  'review.summary.cancel': 'Cancel',
+  'review.summary.rejected': 'The summary couldn’t be checked. Try again',
+  'review.summary.timeout': 'The AI took too long. Try again',
+  'review.summary.unavailable': 'The AI couldn’t write it. Try again',
+  'review.summary.sheet': 'What the summary is written from',
+  'review.summary.sheetNote':
+    'The AI is given these sentences and nothing else. Every number it writes must be one of theirs.',
+  'review.summary.period':
+    'Period: {period}{sofar, select, yes { (the first {days, plural, one {# day} other {# days}})} other {}}.',
+  'review.summary.observation': '{topic}: {said}{compared, select, yes { ({ref}: {refValue})} other {}}.',
+  'review.summary.use': '{topic}: {said}.',
+  'review.dayCount': '{n, plural, one {# day} other {# days}}',
+  'review.col.start': 'Started',
+  'review.col.length': 'Length',
+  'review.col.peak': 'Highest power',
   'review.close': 'Close',
 } as const;
 

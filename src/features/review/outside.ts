@@ -130,9 +130,16 @@ function weatherFigure(
             against: month.window.sofar ? 'sameDays' : 'lastYear',
             month: monthName(sameLastYear(month.period), deps),
           });
+  // a temperature's change said with its direction ("0.8° colder than normal"), as the card's sentence says it
   const spokenChange =
     kind === 'temperature' && comparison.direction !== null
-      ? `${delta} ${thanOf(month, comparison, toNormal, deps)}`
+      ? t('review.weather.headline', {
+          direction: comparison.direction === 'more' ? 'warmer' : comparison.direction === 'less' ? 'colder' : 'same',
+          diff: tempWords(Math.abs(comparison.delta ?? 0), deps),
+          than: thanOf(month, comparison, toNormal, deps),
+          as: thanOf(month, comparison, toNormal, deps, 'as'),
+          mean: '',
+        })
       : said;
   return {
     key,
@@ -232,19 +239,24 @@ export function weatherSheetFigures(month: ReviewMonth, weather: MonthWeather, d
           true,
         )
       : null,
-    weatherFigure(
-      'sun',
-      t('review.fig.sun'),
-      month,
-      weather,
-      w => w.sunHours,
-      normal?.sunHours ?? null,
-      'amount',
-      n => t('review.hours', {n: Math.round(n)}),
-      deps,
-    ),
+    sunFigure(month, weather, deps),
   ];
   return rows.filter((figure): figure is FigureView => figure !== null);
+}
+
+/** The hours of sunshine against the normal (else last year), where the source measures them; null where it does not. The Solar card shows it too. */
+export function sunFigure(month: ReviewMonth, weather: MonthWeather, deps: WordDeps): FigureView | null {
+  return weatherFigure(
+    'sun',
+    deps.t('review.fig.sun'),
+    month,
+    weather,
+    w => w.sunHours,
+    weather.month?.normal?.normal.sunHours ?? null,
+    'amount',
+    n => deps.t('review.hours', {n: Math.round(n)}),
+    deps,
+  );
 }
 
 /** The cover's chip: the month's mean outside; null without one. */

@@ -35,7 +35,7 @@ const DASHBOARD = readEnergyPrefs({
     {type: 'solar', stat_energy_from: 'sensor.roof', stat_rate: 'sensor.roof_power'},
     {type: 'battery', stat_energy_from: 'sensor.bat_out', stat_energy_to: 'sensor.bat_in', stat_soc: 'sensor.bat_soc'},
     {type: 'water', stat_energy_from: 'sensor.water'},
-    {type: 'gas', stat_energy_from: 'sensor.gas'},
+    {type: 'gas', stat_energy_from: 'sensor.gas', stat_cost: 'sensor.gas_cost'},
   ],
   device_consumption: [
     {stat_consumption: 'sensor.kitchen', name: 'Kitchen'},
@@ -56,20 +56,24 @@ const PANEL = resolveConfig({
 
 describe('the energy dashboard', () => {
   test('its imports, exports, solar, battery, water, gas and devices, with names from the dashboard or the house', () => {
-    const sources = reviewSources(DASHBOARD, PANEL, states({'sensor.dryer': 'Dryer'}));
+    const house = states({'sensor.dryer': 'Dryer', 'sensor.water': 'Water'});
+    house['sensor.water'].attributes.unit_of_measurement = 'L';
+    const sources = reviewSources(DASHBOARD, PANEL, house);
     expect(sources).toEqual({
       origin: 'energy-dashboard',
       imports: [{stat: 'sensor.meter_in', cost: 'sensor.meter_in_cost', kind: 'sum'}],
       exports: [{stat: 'sensor.meter_out', compensation: 'sensor.meter_out_comp'}],
       solar: ['sensor.roof'],
-      batteries: [{name: null, charge: ['sensor.bat_in'], discharge: ['sensor.bat_out'], soc: 'sensor.bat_soc'}],
+      batteries: [
+        {name: null, charge: ['sensor.bat_in'], discharge: ['sensor.bat_out'], soc: 'sensor.bat_soc', power: null},
+      ],
       uses: [
         {key: 'sensor.kitchen', name: 'Kitchen', stats: ['sensor.kitchen'], kind: 'sum', parent: null},
         {key: 'sensor.oven', name: null, stats: ['sensor.oven'], kind: 'sum', parent: 'sensor.kitchen'},
         {key: 'sensor.dryer', name: 'Dryer', stats: ['sensor.dryer'], kind: 'sum', parent: null},
       ],
-      water: ['sensor.water'],
-      gas: ['sensor.gas'],
+      water: [{stat: 'sensor.water', unit: 'L'}],
+      gas: [{stat: 'sensor.gas', unit: null, cost: 'sensor.gas_cost', price: null}],
       gridPower: [{kind: 'signed', stat: 'sensor.grid_power', inverted: false}],
       solarPower: [{kind: 'signed', stat: 'sensor.roof_power', inverted: false}],
       issues: [],
