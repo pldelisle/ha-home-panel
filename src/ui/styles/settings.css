@@ -55,6 +55,64 @@ button.ccm {
 .ccm.segmod hp-seg {
   display: block;
 }
+/* Night's two ends (spec 41, D13): From and To side by side, each its word over a native time field */
+.ccm.times {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 10px 14px;
+}
+.cctime {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: calc(12px * var(--tx));
+  color: var(--fg2);
+}
+.cctime input {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--shape-well);
+  background: var(--card2);
+  color: var(--fg);
+  color-scheme: inherit;
+  font: inherit;
+  font-size: calc(15px * var(--tx));
+  font-weight: 600;
+}
+/* Wake when someone is near: a room's name over its sensors, a check box each; or the line that the house has none */
+.ccroom,
+.ccempty {
+  padding: 8px 12px 2px;
+  font-size: calc(12px * var(--tx));
+  color: var(--fg2);
+}
+.ccempty {
+  padding-bottom: 8px;
+}
+.ccchk {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--shape-well);
+  font-size: calc(15px * var(--tx));
+  font-weight: 600;
+  cursor: pointer;
+}
+.ccchk input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--c-home);
+}
+.cctime input:focus-visible,
+.ccchk:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
 /* a pill: the icon, then the title and its state */
 .ccm.pill {
   display: flex;

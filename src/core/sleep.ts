@@ -65,23 +65,46 @@ export function sleepMinutes(sleepAfter: SleepAfter): number | null {
 
 const minutesOf = (hhmm: string): number => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
+/** The wall clock in `timeZone` at `now`: the minute of the day and the second of the minute. */
+function clockIn(now: number, timeZone: string): {minute: number; second: number} {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const part = (type: string) => Number(parts.find(p => p.type === type)?.value);
+  return {minute: part('hour') * 60 + part('minute'), second: part('second')};
+}
+
+/** The night window's two ends in minutes of the day, when it is a window: both set and not the same; else none. */
+const windowOf = (nightFrom: string, nightTo: string): [number, number] | null =>
+  !nightFrom || !nightTo || nightFrom === nightTo ? null : [minutesOf(nightFrom), minutesOf(nightTo)];
+
 /**
  * Whether `now` falls in the night window, in Home Assistant's time zone: from `nightFrom` included to `nightTo` excluded, across midnight when
  * `nightFrom` is later. False when either end is empty or the two are the same.
  */
 export function inNight(nightFrom: string, nightTo: string, now: number, timeZone: string): boolean {
-  if (!nightFrom || !nightTo || nightFrom === nightTo) return false;
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(now);
-  const part = (type: string) => Number(parts.find(p => p.type === type)?.value);
-  const at = part('hour') * 60 + part('minute');
-  const from = minutesOf(nightFrom);
-  const to = minutesOf(nightTo);
+  const ends = windowOf(nightFrom, nightTo);
+  if (!ends) return false;
+  const [from, to] = ends;
+  const at = clockIn(now, timeZone).minute;
   return from < to ? at >= from && at < to : at >= from || at < to;
+}
+
+/**
+ * The milliseconds from `now` to the night window's next end, `nightFrom` or `nightTo`, in Home Assistant's time zone; null when there is no
+ * window. Always more than zero: at an end, the next is the other one, or the same a day later. A change of the clock (summer time) moves the
+ * answer by its hour; whoever waits asks again once the wait is over.
+ */
+export function untilNightEdge(nightFrom: string, nightTo: string, now: number, timeZone: string): number | null {
+  const ends = windowOf(nightFrom, nightTo);
+  if (!ends) return null;
+  const {minute, second} = clockIn(now, timeZone);
+  const into = second * 1000 + (((now % 1000) + 1000) % 1000);
+  return Math.min(...ends.map(end => ((end - minute + 1440) % 1440 || 1440) * 60_000 - into));
 }
 
 /** How an asleep screen is drawn: as chosen, and black whatever was chosen during the night window. */
@@ -118,3 +141,25 @@ export function presenceSensors(states: HassEntities, registries: Registries): P
     )
     .map(s => ({id: s.entity_id, area: areaOf(s.entity_id, registries)}));
 }
+
+/** Whether the sensor may wake a screen: it is one `presenceSensors` offers now (a sensor gone, hidden or on a camera's device may not). */
+export function mayWake(id: string, states: HassEntities, registries: Registries): boolean {
+  return presenceSensors(states, registries).some(sensor => sensor.id === id);
+}
+
+/**
+ * Wake when someone is near after a check box: `wakeOn` with `id` added at its end or taken out, and every id that is no longer one of the
+ * sensors `offered` dropped, so a sensor gone from the house leaves the list at the next write.
+ */
+export function wakeOnAfter(
+  wakeOn: readonly string[],
+  id: string,
+  checked: boolean,
+  offered: readonly string[],
+): string[] {
+  const kept = wakeOn.filter(other => other !== id && offered.includes(other));
+  return checked && offered.includes(id) ? [...kept, id] : kept;
+}
+
+/** The night window a screen gets when Night is first turned on: 22:00 to 07:00. */
+export const NIGHT_DEFAULT = {nightFrom: '22:00', nightTo: '07:00'} as const;

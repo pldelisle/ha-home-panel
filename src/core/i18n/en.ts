@@ -286,6 +286,16 @@ export const en = {
   'settings.screen.clock': 'Clock',
   'settings.screen.dim': 'Dimmed',
   'settings.screen.black': 'Black',
+  // Night (spec 41, D13): a switch, what it does, and its two native time fields
+  'settings.screen.night': 'Night',
+  'settings.screen.nightLine': 'Black, and only a touch wakes it',
+  'settings.screen.nightFrom': 'From',
+  'settings.screen.nightTo': 'To',
+  // Wake when someone is near: the house's presence sensors by room, a check box each; never a camera
+  'settings.screen.wakeOn': 'Wake when someone is near',
+  'settings.screen.noSensor': 'No motion or presence sensor was found.',
+  'settings.screen.noRoom': 'No room',
+  'settings.screen.noCamera': 'Cameras are never used.',
   'settings.text.title': 'Text size',
   'settings.text.smaller': 'Smaller',
   'settings.text.auto': 'Auto',

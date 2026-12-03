@@ -1,5 +1,6 @@
-// This screen (spec 41, D12): a tablet's own Sleep after and While asleep, chosen in the Settings popup's module of that name. The page's clock is
-// faked, so a minute passes on command. A phone never sleeps by itself, so it has no This screen and keeps Sleep now as a module.
+// This screen (spec 41, D12 and D13): a tablet's own Sleep after and While asleep, its Night and the sensors that wake it, chosen in the Settings popup's
+// module of that name. The page's clock is faked, so a minute passes on command, and `window.house` turns the test house's motion sensor on and off.
+// A phone never sleeps by itself, so it has no This screen and keeps Sleep now as a module.
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, phoneOnly, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
@@ -129,10 +130,161 @@ test.describe('on a tablet', () => {
     await tapWakesAndIsSwallowed(house);
   });
 
+  test('Night: on is 22:00 to 07:00 in two time fields, a field changes its end, and off is no night', async ({
+    house,
+  }) => {
+    await openSubmenu(house, 'screen');
+    const night = popup(house).getByRole('switch', {name: 'Night'});
+    await expect(night).toHaveAttribute('aria-checked', 'false');
+    await expect(popup(house).locator('input[type="time"]')).toHaveCount(0);
+    await night.dispatchEvent('click');
+    await expect(night).toHaveAttribute('aria-checked', 'true');
+    await expect(popup(house).getByLabel('From', {exact: true})).toHaveValue('22:00');
+    await expect(popup(house).getByLabel('To', {exact: true})).toHaveValue('07:00');
+    expect(await stored(house, 'home-panel-night-from')).toBe('22:00');
+    expect(await stored(house, 'home-panel-night-to')).toBe('07:00');
+    await popup(house).getByLabel('From', {exact: true}).fill('21:30');
+    await expect.poll(() => stored(house, 'home-panel-night-from')).toBe('21:30');
+    await night.dispatchEvent('click');
+    await expect(night).toHaveAttribute('aria-checked', 'false');
+    await expect(popup(house).locator('input[type="time"]')).toHaveCount(0);
+    expect(await stored(house, 'home-panel-night-from')).toBe('');
+    expect(await stored(house, 'home-panel-night-to')).toBe('');
+  });
+
+  test("Wake when someone is near: the house's motion sensor under its room, a check box that writes the list, and the line about cameras", async ({
+    house,
+  }) => {
+    await openSubmenu(house, 'screen');
+    const list = popup(house).getByRole('group', {name: 'Wake when someone is near'});
+    await expect(list.locator('.ccroom')).toHaveText(['Office']);
+    const box = list.getByRole('checkbox', {name: 'Hall motion'});
+    await expect(box).not.toBeChecked();
+    await box.check();
+    expect(await stored(house, 'home-panel-wake-on')).toBe('["binary_sensor.hall_motion"]');
+    await box.uncheck();
+    expect(await stored(house, 'home-panel-wake-on')).toBe('[]');
+    await expect(popup(house).getByText('Cameras are never used.')).toBeVisible();
+  });
+
+  test('a chosen sensor the house no longer has is ignored, and dropped at the next write', async ({house}) => {
+    await set(house, 'sleepAfter', '1 min');
+    await house.page.evaluate(() =>
+      localStorage.setItem('home-panel-wake-on', '["binary_sensor.gone","binary_sensor.hall_motion"]'),
+    );
+    await house.setState('binary_sensor.hall_motion', {state: 'off'});
+    await house.clock.fastForward(61_000);
+    await expect(idle(house)).toBeVisible();
+    // the sensor that is left still wakes the screen
+    await house.setState('binary_sensor.hall_motion', {state: 'on'});
+    await expect(idle(house)).toBeHidden();
+    await openSubmenu(house, 'screen');
+    const box = popup(house).getByRole('checkbox', {name: 'Hall motion'});
+    await expect(box).toBeChecked();
+    await box.uncheck();
+    await box.check();
+    expect(await stored(house, 'home-panel-wake-on')).toBe('["binary_sensor.hall_motion"]');
+  });
+
+  test('a house with no presence sensor says so', async ({house}) => {
+    await house.removeState('binary_sensor.hall_motion');
+    await openSubmenu(house, 'screen');
+    const list = popup(house).getByRole('group', {name: 'Wake when someone is near'});
+    await expect(list).toHaveText('No motion or presence sensor was found.');
+    await expect(list.getByRole('checkbox')).toHaveCount(0);
+  });
+
+  test.describe('a chosen sensor turning on', () => {
+    test.beforeEach(async ({house}) => {
+      await set(house, 'sleepAfter', '1 min');
+      await openSubmenu(house, 'screen');
+      await popup(house).getByRole('checkbox', {name: 'Hall motion'}).check();
+      await house.page.keyboard.press('Escape');
+      await house.page.keyboard.press('Escape');
+      await house.setState('binary_sensor.hall_motion', {state: 'off'});
+    });
+
+    test('wakes the sleeping screen', async ({house}) => {
+      await house.clock.fastForward(61_000);
+      await expect(idle(house)).toBeVisible();
+      await house.setState('binary_sensor.hall_motion', {state: 'on'});
+      await expect(idle(house)).toBeHidden();
+    });
+
+    test('keeps an awake screen from falling asleep: the delay starts over', async ({house}) => {
+      await house.clock.fastForward(50_000);
+      await house.setState('binary_sensor.hall_motion', {state: 'on'});
+      await house.clock.fastForward(50_000);
+      await expect(idle(house)).toBeHidden();
+      await house.clock.fastForward(11_000);
+      await expect(idle(house)).toBeVisible();
+    });
+
+    test('a change of its attributes while it stays on does nothing', async ({house}) => {
+      await house.clock.fastForward(61_000);
+      await expect(idle(house)).toBeVisible();
+      await house.setState('binary_sensor.hall_motion', {attributes: {friendly_name: 'Hall motion'}});
+      await expect(idle(house)).toBeVisible();
+    });
+
+    test.describe('in the night window', () => {
+      // the house is at 14:00 in its time zone: a window from 13:00 to 15:00 holds it
+      test.beforeEach(async ({house}) => {
+        await openSubmenu(house, 'screen');
+        await popup(house).getByRole('switch', {name: 'Night'}).dispatchEvent('click');
+        await popup(house).getByLabel('From', {exact: true}).fill('13:00');
+        await popup(house).getByLabel('To', {exact: true}).fill('15:00');
+        await expect.poll(() => stored(house, 'home-panel-night-to')).toBe('15:00');
+        await house.page.keyboard.press('Escape');
+        await house.page.keyboard.press('Escape');
+        await house.clock.fastForward(61_000);
+      });
+
+      test('the screen sleeps black, and the sensor does not wake it; a touch does', async ({house}) => {
+        await expect(idle(house)).toBeVisible();
+        await expect(idle(house)).toHaveClass(/\bblack\b/);
+        await house.setState('binary_sensor.hall_motion', {state: 'on'});
+        await house.clock.fastForward(1_000);
+        await expect(idle(house)).toBeVisible();
+        await tapWakesAndIsSwallowed(house);
+      });
+
+      test('at its end the sleeping screen turns back to its clock, and the sensor wakes it again', async ({house}) => {
+        await expect(idle(house)).toHaveClass(/\bblack\b/);
+        // 14:01 now: the window ends at 15:00
+        await house.clock.fastForward(59 * 60_000);
+        await expect(idle(house)).not.toHaveClass(/\bblack\b/);
+        await expect(idle(house).locator('#iclk')).toBeVisible();
+        await house.setState('binary_sensor.hall_motion', {state: 'on'});
+        await expect(idle(house)).toBeHidden();
+      });
+    });
+  });
+
+  test('a screen asleep on its clock turns black as the night begins', async ({house}) => {
+    await set(house, 'sleepAfter', '1 min');
+    await openSubmenu(house, 'screen');
+    await popup(house).getByRole('switch', {name: 'Night'}).dispatchEvent('click');
+    await popup(house).getByLabel('From', {exact: true}).fill('14:10');
+    await popup(house).getByLabel('To', {exact: true}).fill('15:00');
+    await expect.poll(() => stored(house, 'home-panel-night-from')).toBe('14:10');
+    await house.page.keyboard.press('Escape');
+    await house.page.keyboard.press('Escape');
+    await house.clock.fastForward(61_000);
+    await expect(idle(house).locator('#iclk')).toBeVisible();
+    await house.clock.fastForward(9 * 60_000);
+    await expect(idle(house)).toHaveClass(/\bblack\b/);
+    await expect(idle(house).locator('*')).toHaveCount(0);
+  });
+
   test('axe finds nothing serious or critical in the module or its submenu', async ({house}) => {
     await house.root().locator('#gear').click();
     for (const where of ['modules', 'submenu'] as const) {
-      if (where === 'submenu') await openSubmenu(house, 'screen');
+      if (where === 'submenu') {
+        await openSubmenu(house, 'screen');
+        await popup(house).getByRole('switch', {name: 'Night'}).dispatchEvent('click');
+        await expect(popup(house).getByLabel('From', {exact: true})).toBeVisible();
+      }
       const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
       expect(
         violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => `${v.id}: ${v.help}`),
@@ -158,6 +310,13 @@ test.describe('on a tablet', () => {
         'Assombri',
         'Noir',
       ]);
+      const night = popup(house).getByRole('switch', {name: 'Nuit'});
+      await night.dispatchEvent('click');
+      await expect(popup(house).getByLabel('De', {exact: true})).toHaveValue('22:00');
+      await expect(popup(house).getByLabel('À', {exact: true})).toHaveValue('07:00');
+      await expect(popup(house).getByText('Noir, et seul un toucher le réveille')).toBeVisible();
+      await expect(popup(house).getByRole('group', {name: 'Réveiller quand quelqu’un est proche'})).toBeVisible();
+      await expect(popup(house).getByText('Les caméras ne sont jamais utilisées.')).toBeVisible();
     });
   });
 });

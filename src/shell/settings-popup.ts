@@ -10,12 +10,27 @@
 // An admin on a page that can be arranged also gets "Edit this page" (`arrangeable`), which only asks (`edit-page`): the shell closes the popup and starts edit mode (spec 40).
 // Its two sliders are the kit's <hp-slider>, which says `slider-input` as it moves, so a setting follows the finger as the native range's `input` did.
 // This screen's two choices are the kit's <hp-seg>; a phone never sleeps by itself, so it keeps Sleep now as a module and has no This screen (spec 41, D12).
+// Under them Night, a row with the kit's <hp-switch> as Auto's, and two native time fields, and Wake when someone is near, the house's presence sensors (`presenceSensors`,
+// which leaves out a camera's) by room, a native check box each (spec 41, D13); a write of the list drops a chosen sensor the house no longer offers.
 // Must not: apply a setting, open or close itself (its container is the shell's, Done only asks), or know the idle timer.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, type PropertyValues} from 'lit';
+import {live} from 'lit/directives/live.js';
 import {BLURS} from '../core/blur.ts';
 import {DOCKS, parseDock} from '../core/dock.ts';
-import {ASLEEP, SLEEP_AFTER, parseAsleep, parseSleepAfter, type Asleep, type SleepAfter} from '../core/sleep.ts';
+import {registriesOf} from '../core/registry.ts';
+import {
+  ASLEEP,
+  NIGHT_DEFAULT,
+  SLEEP_AFTER,
+  parseAsleep,
+  parseSleepAfter,
+  parseTime,
+  presenceSensors,
+  wakeOnAfter,
+  type Asleep,
+  type SleepAfter,
+} from '../core/sleep.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
 import type {PanelSettings} from '../core/settings.ts';
 import {
@@ -299,7 +314,71 @@ export class SettingsPopup extends LitElement {
           @change=${this.onAsleep}
         ></hp-seg>
       </div>
+      ${this.nightGroup()} ${this.wakeGroup()}
       <div class="ccnote">${t('settings.screen.note')}</div>`;
+  }
+
+  // Night: a switch, and while it is on the window's two ends as native time fields
+  private nightGroup() {
+    const {t} = this.store.store;
+    const {nightFrom, nightTo} = this.settingsNow();
+    const on = nightFrom !== '' && nightTo !== '';
+    const field = (end: 'nightFrom' | 'nightTo', value: string) =>
+      html`<label class="cctime"
+        ><span>${t(`settings.screen.${end}`)}</span
+        ><input type="time" data-night=${end} .value=${live(value)} @change=${this.onNightTime}
+      /></label>`;
+    return html`<div class="ccm wide row night">
+        <span class="ccic">${ico('moon', 22)}</span>
+        <span class="ccrt"><b>${t('settings.screen.night')}</b><small>${t('settings.screen.nightLine')}</small></span>
+        <hp-switch
+          data-screen="night"
+          .checked=${on}
+          .label=${t('settings.screen.night')}
+          @change=${this.onNight}
+        ></hp-switch>
+      </div>
+      ${on ? html`<div class="ccm wide times">${field('nightFrom', nightFrom)}${field('nightTo', nightTo)}</div>` : nothing}`;
+  }
+
+  // Wake when someone is near: the house's presence sensors, by room in the order of the rooms' names (none last), a check box each; or the line that there is none
+  private wakeGroup() {
+    const {t, names, hass, language} = this.store.store;
+    const {wakeOn} = this.settingsNow();
+    const sensors = hass ? presenceSensors(hass.states, registriesOf(hass)) : [];
+    const rooms = new Map<string, string[]>();
+    for (const {id, area} of sensors) rooms.set(area, [...(rooms.get(area) ?? []), id]);
+    const byName = (a: string, b: string) => a.localeCompare(b, language);
+    const groups = [...rooms]
+      .map(([area, ids]) => ({
+        area,
+        name: area ? names.name(area) : t('settings.screen.noRoom'),
+        ids: ids.map(id => ({id, name: names.name(id)})).sort((a, b) => byName(a.name, b.name)),
+      }))
+      .sort((a, b) => (!a.area !== !b.area ? (a.area ? -1 : 1) : byName(a.name, b.name)));
+    return html`<div class="ccv"><b>${t('settings.screen.wakeOn')}</b></div>
+      <div class="ccm wide list wake" role="group" aria-label=${t('settings.screen.wakeOn')}>
+        ${
+          groups.length === 0
+            ? html`<div class="ccempty">${t('settings.screen.noSensor')}</div>`
+            : groups.map(
+                group =>
+                  html`<div class="ccroom">${group.name}</div>
+                    ${group.ids.map(
+                      ({id, name}) =>
+                        html`<label class="ccchk"
+                          ><input
+                            type="checkbox"
+                            data-wake=${id}
+                            .checked=${live(wakeOn.includes(id))}
+                            @change=${this.onWake}
+                          /><span>${name}</span></label
+                        >`,
+                    )}`,
+              )
+        }
+      </div>
+      <div class="ccv">${t('settings.screen.noCamera')}</div>`;
   }
 
   // a submenu replaces the modules inside the popup, with a back chevron and its title
@@ -546,6 +625,33 @@ export class SettingsPopup extends LitElement {
 
   private readonly onAsleep = (e: CustomEvent<SegChangeDetail>): void => {
     this.source?.set('asleep', parseAsleep(e.detail.value));
+  };
+
+  // Night on is 22:00 to 07:00, off is no window; the shell's night timer follows the settings
+  private readonly onNight = (e: CustomEvent<SwitchChangeDetail>): void => {
+    e.stopPropagation();
+    const {nightFrom, nightTo} = e.detail.checked ? NIGHT_DEFAULT : {nightFrom: '', nightTo: ''};
+    this.source?.set('nightFrom', nightFrom);
+    this.source?.set('nightTo', nightTo);
+  };
+
+  // a time field emptied is not a choice: the end stays as it was, and the field draws it back
+  private readonly onNightTime = (e: Event): void => {
+    const input = e.target as HTMLInputElement;
+    const end = input.dataset.night === 'nightTo' ? 'nightTo' : 'nightFrom';
+    const value = parseTime(input.value);
+    if (value) this.source?.set(end, value);
+    else this.requestUpdate();
+  };
+
+  // a check box: the list is written with the sensor added or taken out, and without any sensor the house no longer offers
+  private readonly onWake = (e: Event): void => {
+    const input = e.target as HTMLInputElement;
+    const {hass} = this.store.store;
+    const id = input.dataset.wake;
+    if (!this.source || !hass || !id) return;
+    const offered = presenceSensors(hass.states, registriesOf(hass)).map(sensor => sensor.id);
+    this.source.set('wakeOn', wakeOnAfter(this.source.get().wakeOn, id, input.checked, offered));
   };
 
   // the slider's position is a step; the setting is the text size the step names, so the stored values are the ones they always were

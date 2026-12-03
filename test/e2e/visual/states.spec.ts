@@ -190,6 +190,21 @@ for (const viewport of ['tablet', 'phone'] as const) {
               });
           }
 
+          // This screen with Night on, its two time fields, and the house's one motion sensor chosen to wake it (spec 41, D13), scrolled to its foot
+          if (viewport === 'tablet')
+            test('settings screen submenu, Night and Wake when someone is near', async ({house}) => {
+              await openSubmenu(house, 'screen');
+              const pop = house.root().locator('hp-settings-popup');
+              await pop.getByRole('switch', {name: 'Night'}).dispatchEvent('click');
+              await expect(pop.locator('input[data-night="nightFrom"]')).toHaveValue('22:00');
+              await pop.getByRole('checkbox', {name: 'Hall motion'}).check();
+              await pop.locator('.ccchk').last().scrollIntoViewIfNeeded();
+              await settled(house);
+              await expect(house.page).toHaveScreenshot(`settings-screen-night-${viewport}-${theme}-en.png`, {
+                mask: [house.root().locator('#setpop .ccv')],
+              });
+            });
+
           if (viewport === 'tablet') {
             // a room view (#506), opened from Home's room card: the dock's Rooms entry selected, the room's name and icon, and its Lights tiles
             test('room view', async ({house}) => {
