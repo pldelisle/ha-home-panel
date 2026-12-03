@@ -309,10 +309,23 @@ test.describe('edit mode', () => {
   test('another section ends it, and a page that is not one of the grid is not edited', async ({house}) => {
     await open(house);
     await edit(house);
+    // Weather is a dashboard too (Dashboards 10): going to it ends the edit of this page, and its own entry edits Weather, never this one
     await house.tab('weather');
     await expect(toolbar(house)).toBeHidden();
+    await expect(pane(house)).not.toHaveAttribute('editing');
     await house.root().locator('#gear').click();
-    await expect(house.root().locator('[data-edit]')).toHaveCount(0);
+    await house.root().locator('[data-edit]').click();
+    await expect(house.root().locator('#pane-weather hp-dashboard-pane')).toHaveAttribute('editing');
+    await expect(pane(house)).not.toHaveAttribute('editing');
+    await house.root().getByRole('button', {name: 'Done'}).click();
+    await expect(toolbar(house)).toBeHidden();
+    // a page that is composed has no entry, while one is left (composed.ts)
+    const composed = await composedTab(house);
+    if (composed !== null) {
+      await house.tab(composed);
+      await house.root().locator('#gear').click();
+      await expect(house.root().locator('[data-edit]')).toHaveCount(0);
+    }
   });
 
   test('Home is arranged as before, and a save of Home is under its own key', async ({house}) => {

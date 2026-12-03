@@ -105,11 +105,15 @@ test.describe('Add', () => {
 });
 
 test.describe('on the Lights page', () => {
-  // the library lists what Home can have; the Lights page's own items (its lights) come with their own ticket, so its edit bar has no Add
-  test('the edit bar has no Add, and Home’s still has', async ({house}) => {
+  // Lights is a dashboard (spec 44, Dashboards 5): its edit bar has Add as Home's has, and the library it opens is the Lights page's; Home's is still there after
+  test('the edit bar has Add, which opens the library over the Lights page, and Home’s still has', async ({house}) => {
     await editLights(house);
     await expect(bar(house).getByRole('button', {name: 'Undo'})).toBeVisible();
-    await expect(bar(house).getByRole('button', {name: 'Add'})).toHaveCount(0);
+    await openLibrary(house);
+    await expect(house.root().locator('#pane-lights hp-dashboard-pane')).toHaveAttribute('editing');
+    await expect(pane(house)).not.toHaveAttribute('editing');
+    await dialog(house).getByRole('button', {name: 'Close'}).click();
+    await expect(dialog(house)).toBeHidden();
     await house.root().getByRole('button', {name: 'Done'}).click();
     await enter(house);
     await expect(bar(house).getByRole('button', {name: 'Add'})).toBeVisible();

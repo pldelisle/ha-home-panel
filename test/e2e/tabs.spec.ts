@@ -56,6 +56,7 @@ const TITLES = {
     media: 'Media',
     cams: 'Security',
     auto: 'Automations',
+    review: 'Review',
   },
   fr: {
     lights: 'Lumières',
@@ -67,6 +68,7 @@ const TITLES = {
     media: 'Médias',
     cams: 'Sécurité',
     auto: 'Automatisations',
+    review: 'Bilan',
   },
 } as const;
 // every shown tab's pane opens with one heading, in the header's shadow root (or slotted), whatever the language
@@ -74,7 +76,7 @@ const headings = (lang: keyof typeof TITLES) => async (house: House) => {
   await eachShownTab(house, async (tab, pane) => {
     // Home has no header of its own: the greeting is its one title
     if (tab === 'home') return await expect(pane.locator('hp-pane-header')).toHaveCount(0);
-    // Climate, Lights, Energy, Car, Media, Air, Weather and Security are dashboards (spec 44): no pane header, the bar's name is the page's one h1
+    // Climate, Lights, Energy, Car, Media, Air, Weather, Security and the Review are dashboards (spec 44, spec 45): no pane header, the bar's name is the page's one h1
     if (
       tab === 'climate' ||
       tab === 'lights' ||
@@ -83,7 +85,8 @@ const headings = (lang: keyof typeof TITLES) => async (house: House) => {
       tab === 'media' ||
       tab === 'air' ||
       tab === 'weather' ||
-      tab === 'cams'
+      tab === 'cams' ||
+      tab === 'review'
     ) {
       await expect(pane.locator('hp-pane-header')).toHaveCount(0);
       return await expect(pane.getByRole('heading', {level: 1})).toHaveText(TITLES[lang][tab]);
@@ -231,7 +234,7 @@ test.describe('full house', () => {
   }) => {
     await headings('en')(house);
     await eachShownTab(house, async (tab, pane) => {
-      // the Climate, Lights, Energy, Car, Media, Air, Weather and Security dashboards have none (the bar is the heading, and their sheets are drawn only
+      // the Climate, Lights, Energy, Car, Media, Air, Weather, Security and Review dashboards have none (the bar is the heading, and their sheets are drawn only
       // while open)
       const headers =
         tab === 'climate' ||
@@ -241,7 +244,8 @@ test.describe('full house', () => {
         tab === 'media' ||
         tab === 'air' ||
         tab === 'weather' ||
-        tab === 'cams'
+        tab === 'cams' ||
+        tab === 'review'
           ? 0
           : 1;
       if (tab === 'home') return; // Home's one title is the greeting
