@@ -1826,7 +1826,6 @@ export const en = {
   // the colour row of the room's sheet (spec 31, B15)
   'lights.colourRow': 'Colour',
   'lights.colourPick': 'Pick a colour',
-  'lights.colourAdapted': 'Adaptive Lighting sets the colour. Turn off Auto colour to pick your own.',
   'lights.colourWheel': 'Colour wheel',
   'lights.hue': 'Hue',
   'lights.hueValue': '{n}°',
