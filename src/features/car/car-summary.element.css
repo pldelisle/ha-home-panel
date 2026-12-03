@@ -2,8 +2,8 @@
  * <hp-car-summary>'s own rules: its `:host`, the charge beside the picture, the picture, and the facts under the bar. The charge and the picture are the old battery block's (`.carhero`,
  * from the legacy base.css and extra.css), the bar is soc-bar.css, the shared rules of the blocks are styles.css. A fact is the kit's `.status` (status.css): its dot is green for the good news of the moment, the warning colour for
  * what needs a look, and grey for the rest; the word beside it always says it too (HIG, Color: never colour alone).
- * While the car charges the card takes the car-charging wash (spec 30, A11; ADR 0042): a 135 degree gradient of `--tile-wash-car` over the card's own fill, set through the glass recipe's knobs
- * (`--hp-tone`, `--hp-wash`) and its inheriting mirror (`--hp-surface-tone`), and drawn here until the recipe (`src/ui/styles/glass.css`, A2) paints it from the knobs. The word "Charging" is always the first fact:
+ * While the car charges the card takes the car-charging wash (spec 30, A11; ADR 0042): a 135 degree gradient of `--tile-wash-car` over the card's own fill, which the glass recipe
+ * (`src/ui/styles/glass.css`, the card's `hp-glass` class) paints from the knobs set here (`--hp-tone`, `--hp-wash`). The word "Charging" is always the first fact:
  * the colour never carries the state alone. Material draws no wash.
  */
 :host {
@@ -81,33 +81,15 @@
   letter-spacing: var(--track-body-medium);
 }
 
-/* The car-charging wash. A card has the fill of its surface under it (the card colour, the glass fill under Liquid Glass, the card colour again under Reduce Transparency).
-   This block is a stopgap: it is deleted by #642 (A2, the glass recipe), once `src/ui/styles/glass.css` paints the wash from `--hp-tone` and `--hp-wash` itself. What stays then is the
-   class, the knobs set below and the text colours, which the recipe does not know. */
+/* The car-charging wash. The card is a glass surface of the kit's recipe (`class="hp-glass"`, `src/ui/styles/glass.css`, ADR 0042) and the recipe paints the wash from the two knobs below over the
+   card's own fill (the card colour, the glass fill under Liquid Glass, the card colour again under Reduce Transparency); Material draws none. What this file keeps is the knobs and the text colours, which the recipe does not know. */
 .inner.charging {
   --hp-tone: var(--tile-wash-car);
   --hp-wash: 100%;
-  --hp-surface-tone: var(--hp-tone);
-  --charging-wash: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--hp-tone) var(--hp-wash), transparent),
-    color-mix(in srgb, var(--hp-tone) calc(var(--hp-wash) * 0.25), transparent)
-  );
   /* the secondary text and the warning word step toward the first text colour, so they hold 4.5:1 on the strongest end of the wash (the plain colours reach 3.4:1 and 3.7:1 there);
      the warning word keeps its own colour at half, which is still the warning's amber in light and its pale amber in dark */
   --charging-ink2: color-mix(in srgb, var(--fg) 75%, var(--fg2));
   --charging-warn: color-mix(in srgb, var(--fg) 50%, var(--t-warn));
-}
-:host(:not([design='material'])) .inner.charging {
-  background: var(--charging-wash), var(--card);
-}
-:host(:not([design='material'])[glass]) .inner.charging {
-  background: var(--charging-wash), var(--g-card);
-}
-@media (prefers-reduced-transparency: reduce) {
-  :host(:not([design='material'])[glass]) .inner.charging {
-    background: var(--charging-wash), var(--card);
-  }
 }
 :host(:not([design='material'])) .inner.charging :is(.autonomy, .t small, .socscale) {
   color: var(--charging-ink2);

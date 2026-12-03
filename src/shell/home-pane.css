@@ -279,6 +279,10 @@ hp-dashboard-pane > hp-header-bar {
   touch-action: none;
   cursor: grab;
 }
+/* a room's name on the Devices page is a row with no padding of its own: its remove badge (12px out of the row's corner, 28px across) would sit over the name's first letters, so the name starts past it */
+.hdash[data-arranging] > [data-key^='devices.room:'] {
+  padding-inline-start: 30px;
+}
 :is(#hhome, .hdash)[data-arranging] > [data-key]:not([data-key='heading:rooms']):focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
