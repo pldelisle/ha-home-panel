@@ -72,6 +72,19 @@ The panel also installs as a Home Assistant integration through [HACS](https://h
 There is no `?v=` to edit: the integration puts its version on the panel's address, so a browser loads the new version after an update and a restart.
 Use one install or the other, not both. If the `panel_custom:` block above is still in `configuration.yaml`, the integration does not replace it and Settings > Repairs says which block to delete.
 
+#### Try a pre-release
+
+Some versions come out first as a pre-release, such as `3.1.0-beta.1`, for those who want to try them before everyone gets them.
+A pre-release may break: it has passed the tests but has not run in a house yet. Turn it on only on a Home Assistant you can fix, and turn it off to go back to the releases.
+
+HACS offers pre-releases of this repository only where you turn them on:
+
+1. In Settings > Devices & services > HACS, open the **Home panel** device, then its **Pre-release** switch, which is disabled at first. Enable the entity (the cog, then **Enabled**), then turn the switch on.
+2. HACS now offers the newest pre-release as the update when it is newer than the latest release. Install it as any update and restart Home Assistant.
+
+To go back, turn the switch off and, in HACS, choose **Redownload** on Home panel and pick the latest release. A release is newer than its own pre-releases, so `3.1.0` is offered over `3.1.0-beta.2` once it is out, switch on or off.
+The zip install and the [updater](#update-from-home-assistant) take the latest release and never a pre-release, unless you name its tag.
+
 ### Update from Home Assistant
 
 Home Assistant can install a release itself, so you don't copy files into `<config>` from another machine.
@@ -335,6 +348,7 @@ A bot runs `npm run version-packages` on a release branch and keeps one "Release
 The release workflow (`.github/workflows/release.yml`, on every push to `main`) then builds that version, tags it `v<version>` and creates the GitHub release with the changelog section as its notes and `home-panel.zip` attached; never tag by hand.
 If the run that the Release pull request's merge starts fails, re-run that failed run; do not push another commit to `main` first, because the next push would publish that version from the later commit.
 That needs the repository setting "Allow GitHub Actions to create and approve pull requests" on, and because the Release pull request is opened with `GITHUB_TOKEN` it gets no CI checks of its own; they run on `main` after the merge.
+A pre-release is started by hand: Actions > Beta > Run workflow, with a ref (`main` by default) and a number `n`. The beta workflow (`.github/workflows/beta.yml`) runs `npm run version-packages` on its own checkout to find the version the Release pull request would make, builds and tests it as the release workflow does and publishes the pre-release `v<that version>-beta.<n>` with both zips; it commits nothing, so `main`, its version and `CHANGELOG.md` stay as they are. It refuses a number already published, and a ref whose version is already released; run it again with `n + 1` for the next beta. The version is SemVer's `3.1.0-beta.1`, which npm, Home Assistant's manifest check and HACS's version ordering all accept (`scripts/beta-version.mjs` says why not `3.1.0b1`), and HACS shows it only to those who turned on pre-releases because GitHub marks it a pre-release.
 The `changeset` CI job (`.github/workflows/changeset.yml` lists the paths it watches) fails a pull request that changes what ships without a changeset; pull requests that only change documentation, tests or CI pass without one, and the `no-changeset` label skips the job when a watched path changed without a release note (a devDependency bump, say).
 
 Renovate (`renovate.json`) opens pull requests weekly, on Monday mornings: the npm minor and patch updates in one, the GitHub Actions in another.
@@ -381,7 +395,7 @@ python3.13 -m venv .venv && .venv/bin/pip install -r requirements-test.txt
 .venv/bin/ruff check && .venv/bin/ruff format --check && .venv/bin/pytest
 ```
 
-The CI job `hacs` runs Home Assistant's hassfest and HACS's validation when the integration, `hacs.json` or the release workflow changed.
+The CI job `hacs` runs Home Assistant's hassfest and HACS's validation when the integration, `hacs.json`, the release or beta workflow or their packaging action (`.github/actions/package-release/`) changed.
 
 ## Credits
 

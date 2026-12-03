@@ -1,0 +1,68 @@
+name: Package the release
+description: >-
+  Zips dist/ as home-panel.zip and the Home Assistant integration under hacs.json's file name, from one build, and checks
+  what each zip holds. Shared by the stable (release.yml) and the beta (beta.yml) release workflows.
+# The caller has checked out the commit, run npm ci, npm run build and npm test, and set the version it releases in
+# package.json and in the integration's manifest.json. This makes the two assets in the working directory and
+# publishes nothing.
+inputs:
+  version:
+    description: The version being released; the integration's manifest must say the same.
+    required: true
+outputs:
+  filename:
+    description: The integration zip's file name, from hacs.json.
+    value: ${{ steps.integration.outputs.filename }}
+runs:
+  using: composite
+  steps:
+    - name: Zip dist/ (the files at the root of the zip)
+      shell: bash
+      run: |
+        (cd dist && zip -r ../home-panel.zip .)
+        (cd dist && find . -type f | sed 's|^\./||' | sort) > "$RUNNER_TEMP/dist.txt"
+        unzip -Z1 home-panel.zip | grep -v '/$' | sort > "$RUNNER_TEMP/zip.txt"
+        cat "$RUNNER_TEMP/zip.txt"
+        grep -qx 'home-panel.js' "$RUNNER_TEMP/zip.txt"
+        # the entry is one import of the panel file, main-[hash].js (ADR 0041), and its source map is beside it, so DevTools and stack traces on the tablet point at src/
+        grep -Eqx 'main-[A-Za-z0-9_-]+\.js' "$RUNNER_TEMP/zip.txt"
+        grep -Eqx 'main-[A-Za-z0-9_-]+\.js\.map' "$RUNNER_TEMP/zip.txt"
+        # every file the build put in dist/ (chunks/ and LICENSES.md included) is at its place in the zip
+        diff "$RUNNER_TEMP/dist.txt" "$RUNNER_TEMP/zip.txt"
+    # HACS unzips the asset into <config>/custom_components/home_panel/, so the integration's files are at the root of
+    # the zip: manifest.json, the Python, translations/, brand/ and frontend/ (dist/ whole, the .gz and .br copies
+    # included, replaced by integration:link as a zip install's folder is). The file name is hacs.json's, read here so
+    # that the two cannot drift; the manifest's version, in the checkout and in the zip, must be the one being released.
+    - name: Zip the integration (its files at the root of the zip)
+      id: integration
+      shell: bash
+      run: |
+        FILENAME=$(node -p "require('./hacs.json').filename")
+        echo "filename=$FILENAME" >> "$GITHUB_OUTPUT"
+        MANIFEST_VERSION=$(node -p "require('./custom_components/home_panel/manifest.json').version")
+        if [ "$MANIFEST_VERSION" != "$VERSION" ]; then
+          echo "::error::custom_components/home_panel/manifest.json says $MANIFEST_VERSION, package.json $VERSION." \
+            "Run node scripts/sync-version.mjs."
+          exit 1
+        fi
+        npm run integration:link
+        (cd custom_components/home_panel && zip -r "../../$FILENAME" . -x '*__pycache__*')
+        unzip -Z1 "$FILENAME" | grep -v '/$' | sort > "$RUNNER_TEMP/integration.txt"
+        cat "$RUNNER_TEMP/integration.txt"
+        grep -qx 'manifest.json' "$RUNNER_TEMP/integration.txt"
+        grep -qx '__init__.py' "$RUNNER_TEMP/integration.txt"
+        grep -qx 'brand/icon.png' "$RUNNER_TEMP/integration.txt"
+        grep -qx 'frontend/home-panel.js' "$RUNNER_TEMP/integration.txt"
+        grep -Eqx 'frontend/main-[A-Za-z0-9_-]+\.js\.(br|gz)' "$RUNNER_TEMP/integration.txt"
+        ZIPPED_VERSION=$(unzip -p "$FILENAME" manifest.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")
+        if [ "$ZIPPED_VERSION" != "$VERSION" ]; then
+          echo "::error::The manifest.json inside $FILENAME says $ZIPPED_VERSION, not $VERSION."
+          exit 1
+        fi
+        # outside frontend/, exactly the integration's committed files; inside it, exactly the build's, as in
+        # home-panel.zip
+        git ls-files custom_components/home_panel | sed 's|^custom_components/home_panel/||' | sort > "$RUNNER_TEMP/tracked.txt"
+        { sed 's|^|frontend/|' "$RUNNER_TEMP/dist.txt"; cat "$RUNNER_TEMP/tracked.txt"; } | sort > "$RUNNER_TEMP/expected.txt"
+        diff "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/integration.txt"
+      env:
+        VERSION: ${{ inputs.version }}
