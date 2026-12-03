@@ -534,6 +534,10 @@
   .obj {
     display: none;
   }
+  /* the object is not drawn, so the state has the tile's whole content width */
+  .dt.has-obj {
+    --state-room: calc(100cqw - 2 * max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin)));
+  }
 }
 @container (height < 130px) {
   .kind {
