@@ -23,6 +23,7 @@ import {
   hourIds,
   monthlyUsed,
   monthsRead,
+  periodTypes,
   whole,
   type MonthDeps,
   type MonthReads,
@@ -64,7 +65,7 @@ export function yearReads(sources: ReviewSources, period: YearPeriod, zone: Zone
     // the row of the day before gives the first day its starting sum
     start: startOfDay(zone.isoDay(w.start - 12 * HOUR_MS), zone),
     end: w.end,
-    types: ['sum', 'mean'],
+    types: periodTypes(sources),
   });
   return {
     hourly: days(window),

@@ -22,7 +22,7 @@ import {
   sendQuestion,
   withAsk,
 } from './ask';
-import {AFTERNOON, FULL_CFG, KEEP_ENGLISH_NAMES, PHONE_TABS} from './houses';
+import {AFTERNOON, FULL_CFG, KEEP_ENGLISH_NAMES, PHONE_TABS, SOLAR_BATTERY_PREFS} from './houses';
 import {openRoom} from './rooms-nav';
 import {openOfficeSheet} from './lights';
 import {backToModules, openSettings, openSubmenu} from './settings-controls';
@@ -566,6 +566,24 @@ for (const lang of ['en', 'fr'] as const) {
         await house.root().locator('hp-review-item[data-key="review:heat-pump"] button.tap').click();
         await expect(house.root().locator('hp-review-pane hp-sheet .sheet')).toBeVisible();
         await scanDialog(house, 'review.heatPump', 'hp-review-pane hp-sheet .sheet');
+      });
+    });
+
+    test.describe('with solar panels and a battery', () => {
+      test.use({houseOpts: {cfg: FULL_CFG, lang, longRecorder: true, energyPrefs: SOLAR_BATTERY_PREFS}});
+
+      test('the Review’s Solar sheet has no serious or critical finding', async ({house}) => {
+        await openTab(house, 'review');
+        await house.root().locator('hp-review-item[data-key="review:solar"] button.tap').click();
+        await expect(house.root().locator('hp-review-pane hp-sheet .sheet')).toBeVisible();
+        await scanDialog(house, 'review.solar', 'hp-review-pane hp-sheet .sheet');
+      });
+
+      test('the Review’s Battery sheet has no serious or critical finding', async ({house}) => {
+        await openTab(house, 'review');
+        await house.root().locator('hp-review-item[data-key="review:battery"] button.tap').click();
+        await expect(house.root().locator('hp-review-pane hp-sheet .sheet')).toBeVisible();
+        await scanDialog(house, 'review.battery', 'hp-review-pane hp-sheet .sheet');
       });
     });
 

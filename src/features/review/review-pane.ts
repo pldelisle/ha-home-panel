@@ -5,6 +5,7 @@
 // - the Weather sheet: the daily mean in its low-to-high band beside the normal, the precipitation per day, every figure against the normal, and the source line;
 // - the Indoors sheet: every room's median, low, high, humidity, CO₂ and hours above 1000 ppm in a table sorted by any column, with its days as small bars (a room with no row "No readings", last);
 // - the Heat pump sheet: its electricity per day as bars against the day's degree days as a line, then every figure; the Car sheet: the km of each day, the charging sessions, then every figure;
+// - the Solar sheet: the production of each day, then every figure; the Battery sheet: what the batteries took and gave each day, then every figure, a table per battery when there are several;
 // - the Rhythm sheet: the month's average power by hour of day beside the month before's, dashed (the hours in a table for a screen reader), then the busiest hour and the highest hours of import and export.
 // The page itself is the shell's (a header bar and the page grid of `<hp-review-item>`s); a card asks for a sheet, which this element, drawn after the grid by the descriptor's `dashboard.sheets`, answers (ADR 0021).
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the month's document and its words; a chart's options are data (charts.ts) built in `willUpdate` once per sheet, month, theme and language, the colours resolved from the
@@ -31,6 +32,7 @@ import paneOwn from './review-pane.element.css?inline';
 import {rhythmFigures, rhythmHeadline, rhythmOptions} from './rhythm.ts';
 import {precipOptions, temperatureOptions, weatherHeadline, weatherSheetFigures, weatherSource} from './outside.ts';
 import {
+  BATTERY_SHEET,
   CAR_SHEET,
   COSTS_SHEET,
   DEVICES_SHEET,
@@ -38,8 +40,19 @@ import {
   INDOOR_SHEET,
   POWER_SHEET,
   RHYTHM_SHEET,
+  SOLAR_SHEET,
   WEATHER_SHEET,
 } from './sheets.ts';
+import {
+  batteryHeadline,
+  batteryName,
+  batteryOptions,
+  batterySheetFigures,
+  oneBatteryFigures,
+  solarFigures,
+  solarHeadline,
+  solarOptions,
+} from './storage-words.ts';
 import {
   carFigures,
   carHeadline,
@@ -67,7 +80,9 @@ type ReviewSheet =
   | typeof WEATHER_SHEET
   | typeof INDOOR_SHEET
   | typeof HEAT_PUMP_SHEET
-  | typeof CAR_SHEET;
+  | typeof CAR_SHEET
+  | typeof SOLAR_SHEET
+  | typeof BATTERY_SHEET;
 
 /** What a sheet's chart may read beside the month: the month before (Rhythm), the month's weather (Weather, Heat pump), the heat pump and the car. */
 interface Beside {
@@ -123,6 +138,18 @@ const SHEETS: Record<
     options: (_month, deps, {appliances}) =>
       appliances?.car && appliances.car.km !== null ? kmOptions(appliances.car, deps) : null,
   },
+  [SOLAR_SHEET]: {
+    icon: 'lsun',
+    title: 'review.solar.name',
+    chart: 'review.solar.chart',
+    options: (month, deps) => (month.energy.storage?.solar ? solarOptions(month.energy, deps) : null),
+  },
+  [BATTERY_SHEET]: {
+    icon: 'batt',
+    title: 'review.battery.name',
+    chart: 'review.battery.chart',
+    options: (month, deps) => (month.energy.storage?.batteries.length ? batteryOptions(month.energy, deps) : null),
+  },
 };
 
 // the rooms' table's columns, in order; the name sorts up, every figure down at first
@@ -167,9 +194,9 @@ export class ReviewPane extends LitElement {
     return this.sheet === RHYTHM_SHEET;
   }
 
-  /** The Weather and Heat pump sheets draw the month's weather, so the loader reads it. */
+  /** The Weather, Heat pump and Solar sheets draw the month's weather, so the loader reads it. */
   get withWeather(): boolean {
-    return this.sheet === WEATHER_SHEET || this.sheet === HEAT_PUMP_SHEET;
+    return this.sheet === WEATHER_SHEET || this.sheet === HEAT_PUMP_SHEET || this.sheet === SOLAR_SHEET;
   }
 
   /** The Heat pump and Car sheets draw them, so the loader reads them. */
@@ -325,6 +352,22 @@ export class ReviewPane extends LitElement {
         ${chart} ${car && car.sessions.length ? this.sessionTable(car) : nothing}
         ${this.figureTable(carFigures(month, appliances, cost, deps))}`;
     }
+    if (sheet === SOLAR_SHEET)
+      return html`<p class="headline">${solarHeadline(month, deps)}</p>
+        ${chart} ${this.figureTable(solarFigures(month, this.weatherNow, deps))}`;
+    if (sheet === BATTERY_SHEET) {
+      const batteries = month.energy.storage?.batteries ?? [];
+      // what they did together against last year (one battery's own figures with it); several: a table each after
+      return html`<p class="headline">${batteryHeadline(month, deps)}</p>
+        ${chart} ${this.figureTable(batterySheetFigures(month, deps))}
+        ${
+          batteries.length > 1
+            ? batteries.map((battery, i) =>
+                this.figureTable(oneBatteryFigures(month, battery, deps), false, batteryName(battery, i, deps)),
+              )
+            : nothing
+        }`;
+    }
     if (sheet === RHYTHM_SHEET)
       return html`<p class="headline">${rhythmHeadline(month, deps)}</p>
         ${chart} ${this.hourTable(month)} ${this.figureTable(rhythmFigures(month, deps), false)}`;
@@ -340,11 +383,12 @@ export class ReviewPane extends LitElement {
       ${chart} ${this.figureTable(figures)}`;
   }
 
-  // the figures' table: each figure, and what it is compared with and the change unless the sheet compares nothing (`compared` false: the Rhythm's hours)
-  private figureTable(figures: readonly FigureView[], compared = true) {
+  // the figures' table: each figure, and what it is compared with and the change unless the sheet compares nothing (`compared` false: the Rhythm's hours, a battery's own); `title` names it (a battery's)
+  private figureTable(figures: readonly FigureView[], compared = true, title?: string) {
     const {t} = this.storeController.store;
-    return html`<section class="block" aria-label=${t('review.details')}>
-      <h3>${t('review.details')}</h3>
+    const heading = title ?? t('review.details');
+    return html`<section class="block" aria-label=${heading}>
+      <h3>${heading}</h3>
       <table class="figures">
         <thead>
           <tr>

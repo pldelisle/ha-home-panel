@@ -232,19 +232,24 @@ export function weatherSheetFigures(month: ReviewMonth, weather: MonthWeather, d
           true,
         )
       : null,
-    weatherFigure(
-      'sun',
-      t('review.fig.sun'),
-      month,
-      weather,
-      w => w.sunHours,
-      normal?.sunHours ?? null,
-      'amount',
-      n => t('review.hours', {n: Math.round(n)}),
-      deps,
-    ),
+    sunFigure(month, weather, deps),
   ];
   return rows.filter((figure): figure is FigureView => figure !== null);
+}
+
+/** The hours of sunshine against the normal (else last year), where the source measures them; null where it does not. The Solar card shows it too. */
+export function sunFigure(month: ReviewMonth, weather: MonthWeather, deps: WordDeps): FigureView | null {
+  return weatherFigure(
+    'sun',
+    deps.t('review.fig.sun'),
+    month,
+    weather,
+    w => w.sunHours,
+    weather.month?.normal?.normal.sunHours ?? null,
+    'amount',
+    n => deps.t('review.hours', {n: Math.round(n)}),
+    deps,
+  );
 }
 
 /** The cover's chip: the month's mean outside; null without one. */

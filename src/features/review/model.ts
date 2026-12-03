@@ -14,6 +14,7 @@ import {
   periodWindow,
   reviewEnergy,
   sameLastYear,
+  storageIds,
   type Comparison,
   type HourlyReply,
   type PeriodWindow,
@@ -105,15 +106,20 @@ export function meterIds(sources: ReviewSources): string[] {
   ]);
 }
 
-/** Every statistic a month's hours read: the meters, the prices and the uses. */
+/** Every statistic a month's hours read: the meters, the prices, the uses, and the batteries' state of charge and the power sensors. */
 export function hourIds(sources: ReviewSources): string[] {
   return unique([
     ...meterIds(sources),
     ...sources.imports.map(source => source.cost),
     ...sources.exports.map(source => source.compensation),
     ...sources.uses.flatMap(use => use.stats),
+    ...storageIds(sources),
   ]);
 }
+
+/** What a period's rows are read with: the sums and means, and the lows and highs where a battery or a panel has a sensor to read them from. */
+export const periodTypes = (sources: ReviewSources): StatisticsRead['types'] =>
+  storageIds(sources).length > 0 ? ['sum', 'mean', 'min', 'max'] : ['sum', 'mean'];
 
 /** The same window a year earlier: the whole month, or as many hours of it as the running month has had. */
 export function lastYearWindow(
@@ -142,7 +148,7 @@ export function monthReads(
     period: 'hour',
     start: w.start - HOURS_BEFORE * HOUR_MS,
     end: w.end,
-    types: ['sum', 'mean'],
+    types: periodTypes(sources),
   });
   return {
     hourly: hours(window),

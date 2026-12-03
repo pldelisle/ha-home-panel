@@ -62,7 +62,9 @@ describe('the energy dashboard', () => {
       imports: [{stat: 'sensor.meter_in', cost: 'sensor.meter_in_cost', kind: 'sum'}],
       exports: [{stat: 'sensor.meter_out', compensation: 'sensor.meter_out_comp'}],
       solar: ['sensor.roof'],
-      batteries: [{name: null, charge: ['sensor.bat_in'], discharge: ['sensor.bat_out'], soc: 'sensor.bat_soc'}],
+      batteries: [
+        {name: null, charge: ['sensor.bat_in'], discharge: ['sensor.bat_out'], soc: 'sensor.bat_soc', power: null},
+      ],
       uses: [
         {key: 'sensor.kitchen', name: 'Kitchen', stats: ['sensor.kitchen'], kind: 'sum', parent: null},
         {key: 'sensor.oven', name: null, stats: ['sensor.oven'], kind: 'sum', parent: 'sensor.kitchen'},

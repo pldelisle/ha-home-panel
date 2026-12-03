@@ -218,7 +218,7 @@ test('the months’ used electricity adds solar and the battery and takes off wh
     imports: [{stat: 'in', cost: null, kind: 'sum' as const}],
     exports: [{stat: 'out', compensation: null}],
     solar: ['sun'],
-    batteries: [{name: null, charge: ['bin'], discharge: ['bout'], soc: null}],
+    batteries: [{name: null, charge: ['bin'], discharge: ['bout'], soc: null, power: null}],
   };
   const row = (change: number): StatisticRow[] => [
     {start: Date.parse('2026-09-01T00:00:00Z'), end: Date.parse('2026-10-01T00:00:00Z'), change},
@@ -309,6 +309,8 @@ describe('the bar and the page', () => {
       {key: 'review:indoor', size: 'l'},
       {key: 'review:heat-pump', size: 'w'},
       {key: 'review:car', size: 'w'},
+      {key: 'review:solar', size: 'w'},
+      {key: 'review:battery', size: 'w'},
     ]);
   });
 });
@@ -320,7 +322,7 @@ describe('a house on the energy dashboard', () => {
     imports: [{stat: 'in', cost: 'in_cost', kind: 'sum' as const}],
     exports: [{stat: 'out', compensation: 'out_comp'}],
     solar: ['sun'],
-    batteries: [{name: null, charge: ['bin'], discharge: ['bout'], soc: null}],
+    batteries: [{name: null, charge: ['bin'], discharge: ['bout'], soc: null, power: null}],
     uses: [{key: 'oven', name: 'Oven', stats: ['oven'], kind: 'sum' as const, parent: null}],
   };
 

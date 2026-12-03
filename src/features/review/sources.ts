@@ -33,7 +33,14 @@ export interface ReviewSources {
   imports: {stat: string; cost: string | null; kind: SourceKind}[];
   exports: {stat: string; compensation: string | null}[];
   solar: string[];
-  batteries: {name: string | null; charge: string[]; discharge: string[]; soc: string | null}[];
+  /** Each battery's meters, its state of charge (%) and its power sensor(s), the peaks' source. */
+  batteries: {
+    name: string | null;
+    charge: string[];
+    discharge: string[];
+    soc: string | null;
+    power: PowerRate | null;
+  }[];
   uses: ReviewUse[];
   water: string[];
   gas: string[];
@@ -69,7 +76,7 @@ function fromDashboard(prefs: EnergySources, states: HassEntities): ReviewSource
     imports: prefs.grid.imports.map(({stat, cost}) => ({stat, cost, kind: 'sum'})),
     exports: prefs.grid.exports.map(({stat, cost}) => ({stat, compensation: cost})),
     solar: prefs.solar.map(panel => panel.stat),
-    batteries: prefs.batteries.map(({name, charge, discharge, soc}) => ({name, charge, discharge, soc})),
+    batteries: prefs.batteries.map(({name, charge, discharge, soc, power}) => ({name, charge, discharge, soc, power})),
     uses: prefs.devices.map(({stat, name, parent}) => ({
       key: stat,
       name: name ?? textAttributeOf(states, stat, 'friendly_name'),
