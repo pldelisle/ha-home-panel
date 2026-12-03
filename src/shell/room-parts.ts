@@ -1,9 +1,10 @@
-// The room view's page rules (spec 40, ticket C12): which items a room opens with, what a subject with no items of its own is on the page, when the page draws one grid and not the subjects, and the library's first group.
-// Pattern: pure functions over plain data (Bernhardt, functional core) on the descriptors' `room` parts (ADR 0039): the shell asks each subject, in registry order, for the keys of its tiles in the room (`room.items`, the
-// kinds a feature contributes, ADR 0017), and a subject that lists none is one block, `card:part.<key>`, so that a saved layout never loses the tiles of a subject that has no item kinds yet. The key is spec 40's `card:` family.
+// The room view's page rules (spec 40, ticket C12; spec 44, Dashboards 13): which items a room opens with and in what order, what a subject with no items of its own is on the page, and the library's first group.
+// Pattern: pure functions over plain data (Bernhardt, functional core) on the descriptors' `room` parts (ADR 0039): the shell asks each subject, in registry order, for its items in the room (`room.items`, the kinds a feature
+// contributes, ADR 0017), lays them out in the order of the room's slots (`ROOM_SLOTS`: the lights, the media, the thermostat, the devices, the scenes, the sensors, the chart), and a subject that lists none is one block,
+// `card:part.<key>`, after them, so that a saved layout never loses the tiles of a subject that has no item kinds yet. The key is spec 40's `card:` family.
 // Must not: touch the DOM or a global, read an entity, know what a key is drawn as, or mutate its arguments.
-import type {Item, LayoutClass, SavedLayout} from '../core/layout.ts';
-import type {FeatureDescriptor, FeatureEnv} from '../ui/feature.ts';
+import type {Item, LayoutClass} from '../core/layout.ts';
+import type {FeatureDescriptor, FeatureEnv, RoomSlot} from '../ui/feature.ts';
 import type {LibraryGroup} from './library.ts';
 import {subjectsOf} from './room.ts';
 
@@ -25,9 +26,15 @@ export const blocksOf = (
   areaId: string,
 ): FeatureDescriptor[] => subjectsOf(features, env, areaId).filter(f => !f.room?.items);
 
+/** The places of a room's dashboard, in order (spec 44, "A room"): a room opens with its lights, then its media, its thermostat, its blinds and other devices, its Scenes row, its sensors and its temperature chart. */
+export const ROOM_SLOTS: readonly RoomSlot[] = ['lights', 'media', 'climate', 'devices', 'scenes', 'sensors', 'chart'];
+
+// an item with no slot (a subject's block) comes after the slots
+const placeOf = (slot: RoomSlot | undefined): number => (slot ? ROOM_SLOTS.indexOf(slot) : ROOM_SLOTS.length);
+
 /**
- * The items a room opens with: its subjects in registry order (those with tiles in it, `subjectsOf`), each the items it lists for the room (`room.items`) or, listing none, one block as a full row. A key
- * comes once, the first place kept; a size is the subject's own (the registry's `known` clamps it to what its kind allows).
+ * The items a room opens with: what its subjects (those with tiles in it, `subjectsOf`) list for it (`room.items`), in the order of the room's slots (`ROOM_SLOTS`) and, within a slot, the registry's; a subject that lists
+ * none is one block as a full row, after them. A key comes once, the first place kept; a size is the subject's own (the registry's `known` clamps it to what its kind allows). A room with only some of the slots has only those.
  */
 export function roomItemsOf(
   features: readonly FeatureDescriptor[],
@@ -36,16 +43,17 @@ export function roomItemsOf(
   cls: LayoutClass,
 ): Item[] {
   const seen = new Set<string>();
-  const items: Item[] = [];
+  const placed: {item: Item; place: number}[] = [];
   for (const f of subjectsOf(features, env, areaId)) {
     const own = f.room?.items?.(env, areaId, cls);
-    for (const item of own ?? [{key: partKey(f.key), size: 'row' as const}]) {
+    for (const item of own ?? [{key: partKey(f.key), size: 'row' as const, slot: undefined}]) {
       if (seen.has(item.key)) continue;
       seen.add(item.key);
-      items.push({key: item.key, size: item.size});
+      placed.push({item: {key: item.key, size: item.size}, place: placeOf(item.slot)});
     }
   }
-  return items;
+  // a stable sort: the registry's order holds within a slot
+  return placed.sort((a, b) => a.place - b.place).map(({item}) => item);
 }
 
 /** The units of a room's items (`room.units`): the keys of items its subjects say are one block, as a linked pair of lights is, each unit's first key first, in registry order. */
@@ -64,13 +72,6 @@ export const roomItemKeys = (
   areaId: string,
   cls: LayoutClass,
 ): string[] => roomItemsOf(features, env, areaId, cls).map(item => item.key);
-
-/**
- * Whether the page draws one grid for what was saved: a layout with something in it (an item, or a key hidden). With none, or an empty one (what a wide screen that was reset saves, to show the panel's page),
- * the room is drawn as ADR 0039 has it, one section per subject under its heading.
- */
-export const hasLayout = (saved: SavedLayout | null): boolean =>
-  saved !== null && (saved.items.length > 0 || saved.hidden.length > 0);
 
 /**
  * The library of a room's page: the entries whose key is one of `keys` move out of their groups into a first group named by the room (`label`), in the order of `keys`; the other groups follow as they were,

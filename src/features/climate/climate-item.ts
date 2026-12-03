@@ -7,6 +7,7 @@
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {temperature, temperatureFigure} from '../../core/i18n/format.ts';
+import {registriesOf} from '../../core/registry.ts';
 import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import type {CurvePoint} from '../../ui/curve-layout.ts';
 import {dashboardRangeContext, statisticsCacheContext} from '../../ui/contexts.ts';
@@ -27,6 +28,7 @@ import {FIGURES, type FigureId} from './dashboard.ts';
 import {climateIds} from './ids.ts';
 import {climateOf} from './inputs.ts';
 import {averageTemperature, climateItems, heatingCount} from './items.ts';
+import {climateKeysIn} from './room-items.ts';
 import {ClimateHistory} from './loader.ts';
 import {selectedSeries, type ClimateHistoryData} from './history.ts';
 import {climateModel, type ClimateViewModel} from './model.ts';
@@ -34,8 +36,8 @@ import {DETAIL_SHEET, HISTORY_SHEET} from './sheets.ts';
 import type {HeaterPictures} from './tile-model.ts';
 import type {ClimateItem as Item} from './items.ts';
 
-/** Which part of Climate an element is: the whole house's card, a room's thermostat, the heat pump, the card that sets every room, one of the four figures, or the history. */
-export type ItemPart = 'house' | 'room' | 'hp' | 'all' | 'figure' | 'history';
+/** Which part of Climate an element is: the whole house's card, a room's thermostat, the heat pump, the card that sets every room, one of the four figures, the history, or a room's temperature chart. */
+export type ItemPart = 'house' | 'room' | 'hp' | 'all' | 'figure' | 'history' | 'roomchart';
 
 /** What each figure of the house is, by its place in the model's tiles: the icon and the tone the tile wears. */
 const FIGURE_LOOK: Record<FigureId, {icon: 'therm' | 'lflame' | 'bolt'; tone: Tone}> = {
@@ -60,7 +62,7 @@ export class ClimateItemElement extends LitElement {
   };
   /** Which part of Climate this cell is. */
   declare which: ItemPart;
-  /** The room's key for a thermostat; the figure's id for a figure. */
+  /** The room's key for a thermostat; the figure's id for a figure; the area for a room's chart. */
   declare sel: string;
   /** The page is on screen: a hidden one listens to no entity, asks for no history and keeps what it drew. */
   declare active: boolean;
@@ -103,12 +105,17 @@ export class ClimateItemElement extends LitElement {
 
   /** The part draws a curve or reads a figure off a range's history. */
   private get wantsHistory(): boolean {
-    return this.which === 'house' || this.which === 'history' || (this.which === 'figure' && this.sel === 'span');
+    return (
+      this.which === 'house' ||
+      this.which === 'history' ||
+      this.which === 'roomchart' ||
+      (this.which === 'figure' && this.sel === 'span')
+    );
   }
 
   /** The range the part shows: a day for the house's card, the bar's for the history and the heating figure. */
   private get shownRange(): Range {
-    return this.which === 'house' ? 'day' : (this.range.value?.value ?? 'day');
+    return this.which === 'house' || this.which === 'roomchart' ? 'day' : (this.range.value?.value ?? 'day');
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -154,6 +161,8 @@ export class ClimateItemElement extends LitElement {
         return this.renderFigure();
       case 'history':
         return this.renderHistory();
+      case 'roomchart':
+        return this.renderRoomChart();
     }
   }
 
@@ -247,6 +256,35 @@ export class ClimateItemElement extends LitElement {
       .formatValue=${this.chartFormat}
       .hint=${t('climate.history.hint')}
       @card-open=${() => this.open(HISTORY_SHEET, 'house')}
+    ></hp-chart-card>`;
+  }
+
+  // a room's temperature: its figure now, its curve through the last day with the heating under it; a tap opens the history of its thermostat (the first, where the room has several)
+  private renderRoomChart() {
+    const {store} = this.storeController;
+    const inputs = climateOf(store);
+    const {hass} = store;
+    if (!inputs || !hass) return nothing;
+    const keys = climateKeysIn(inputs, this.sel, registriesOf(hass));
+    if (!keys.length) return nothing;
+    const rooms = inputs.rooms.filter(room => keys.includes(room.key));
+    const history = this.history.data('day', store.generation);
+    const series = history ? selectedSeries(history, 'house', keys) : undefined;
+    const average = averageTemperature(rooms);
+    const {t, fmt, names} = store;
+    return html`<hp-chart-card
+      data-size=${this.size}
+      .icon=${'therm'}
+      .tone=${heatingCount(rooms) > 0 ? 'heat' : 'neutral'}
+      .name=${t('climate.roomChart.title')}
+      .figure=${average === null ? '' : temperatureFigure(fmt, average)}
+      .unit=${average === null ? undefined : '°'}
+      .sub=${names.name(this.sel)}
+      .points=${series ? curve(series.points) : []}
+      .under=${series ? series.heating.steps.map(([at, v]) => ({t: at, v})) : []}
+      .formatValue=${this.chartFormat}
+      .hint=${t('climate.history.hint')}
+      @card-open=${() => this.open(HISTORY_SHEET, keys[0])}
     ></hp-chart-card>`;
   }
 

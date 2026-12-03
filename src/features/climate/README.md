@@ -44,7 +44,7 @@ src/features/climate/
   climate-tiles.ts, .css   climateTile(item, wide): the room view's tile, an `<hp-climate-tile>` (spec 30, A10), and the grid it draws it in (the Climate page's items are `climate-item.ts`'s); tileKey(e): the room a `tile-tap` came from
   setting-words.ts         settingWord(value, t): a mode, fan speed or preset as the catalog words it, for the detail's controls and the tile's mode choice
   seg-tone.ts              SEG_TONE: the colour a group of choices wears for a tone
-  room-items.ts            climateRoomAreas, climateItemsIn, climateChip: the thermostats cut to one area, for a room view (ADR 0039)
+  room-items.ts            climateRoomAreas, climateItemsIn, climateKeysIn, climateRoomItems, climateChip: the thermostats cut to one area, for a room view (ADR 0039): its thermostat tiles and its Temperature chart card (`climate:room-chart:<area_id>`, Dashboards 13)
   climate-room.ts          <hp-climate-room>: the room view's thermostat tile; a tap asks for the detail sheet over the room
   *.element.css            each element's own rules, moved from the legacy sheet
 ```

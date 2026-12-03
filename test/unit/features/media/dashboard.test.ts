@@ -5,8 +5,11 @@ import type {LayoutClass} from '../../../../src/core/layout.ts';
 import {
   SCENES_KEY,
   TV_KEY,
+  areaOfScenesKey,
   mediaBar,
   mediaLayout,
+  mediaRoomItems,
+  roomScenesKey,
   speakerKey,
   speakerOfKey,
 } from '../../../../src/features/media/dashboard.ts';
@@ -137,8 +140,19 @@ describe('the kinds', () => {
         expect(kind.name(key, env), key).not.toBe('');
       }
     }
-    const all = mediaKinds.flatMap(kind => kind.keys(env, 'tablet'));
-    expect(all).toEqual(['speaker:media_player.living_room_speaker', 'media:tv']);
+    // a room's Scenes row is offered in its own room only
+    expect(mediaKinds.flatMap(kind => kind.keys(env, 'tablet'))).toEqual([
+      'speaker:media_player.living_room_speaker',
+      'media:tv',
+    ]);
+    const inRoom = {...env, room: 'living_room'} as FeatureEnv;
+    for (const kind of mediaKinds)
+      for (const key of kind.keys(inRoom, 'tablet')) expect(kind.known(key, inRoom, 'tablet'), key).toBe(true);
+    expect(mediaKinds.flatMap(kind => kind.keys(inRoom, 'tablet'))).toEqual([
+      'speaker:media_player.living_room_speaker',
+      'media:tv',
+      'scenes.room:living_room',
+    ]);
   });
 
   test('a house with no player and no scene has none of them', () => {
@@ -158,6 +172,7 @@ describe('the kinds', () => {
     expect(mediaKinds.map(kind => [kind.prefix, kind.group, kind.sizes, kind.default])).toEqual([
       ['speaker:', 'devices', ['s', 'w', 'l'], 'w'],
       ['media:tv', 'devices', ['s', 'w'], 'w'],
+      ['scenes.room:', 'scenes', ['row'], 'row'],
     ]);
   });
 
@@ -169,12 +184,84 @@ describe('the kinds', () => {
   });
 
   test('the descriptor lists the scene tile first, then these, so Home’s row and a custom page keep the scene tile', () => {
-    expect(mediaFeature.items?.map(kind => kind.prefix)).toEqual(['scene:', 'speaker:', 'media:tv']);
+    expect(mediaFeature.items?.map(kind => kind.prefix)).toEqual(['scene:', 'speaker:', 'media:tv', 'scenes.room:']);
   });
 
-  // the page's Scenes row is the shell's, the one Home draws: Media adds no second Scenes card to the library
+  // the page's Scenes row is the shell's, the one Home draws: Media adds no second Scenes card to the library (a room's row, `scenes.room:`, is the Scenes group's, by its room)
   test('the Scenes row is the shell’s `card:scenes`, and no kind of Media is a card', () => {
     expect(SCENES_KEY).toBe('card:scenes');
     expect(mediaKinds.filter(kind => kind.group === 'cards')).toEqual([]);
+  });
+});
+
+describe('a room of the Media dashboard (spec 44, "A room")', () => {
+  const dinner: Player = [
+    'scene.dinner',
+    'unknown',
+    {friendly_name: 'Dinner'},
+    {area_id: 'den', platform: 'homeassistant'},
+  ];
+  const hidden: Player = [
+    'scene.hidden',
+    'unknown',
+    {friendly_name: 'Hidden'},
+    {area_id: 'den', platform: 'homeassistant', hidden_by: 'user'},
+  ];
+
+  test('a card for each speaker of the area, `l` while it plays, the television’s `w`, all in the media place', () => {
+    const {inputs} = inputsOf(fullHouse);
+    expect(mediaRoomItems(inputs, 'living_room', false)).toEqual([
+      {key: speakerKey('media_player.living_room_speaker'), size: 'l', slot: 'media'},
+      {key: TV_KEY, size: 'w', slot: 'media'},
+    ]);
+    expect(mediaRoomItems(inputs, 'kitchen', false)).toEqual([]);
+  });
+
+  test('a speaker that does not play is `w`, and the room’s Scenes row follows in the scenes place', () => {
+    const {inputs} = inputsOf(houseOf([speaker('den_pod', 'idle', 'den'), dinner]));
+    expect(mediaRoomItems(inputs, 'den', true)).toEqual([
+      {key: speakerKey('media_player.den_pod'), size: 'w', slot: 'media'},
+      {key: roomScenesKey('den'), size: 'row', slot: 'scenes'},
+    ]);
+    expect(areaOfScenesKey(roomScenesKey('den'))).toBe('den');
+  });
+
+  test('the descriptor lists the room’s items, and a scene in an area makes that area a room of Media', () => {
+    const {env} = envOf(houseOf([speaker('den_pod', 'idle', 'den'), dinner, hidden], [], {den: 'Den', attic: 'Attic'}));
+    const attic: Player = [
+      'scene.attic',
+      'unknown',
+      {friendly_name: 'Attic'},
+      {area_id: 'attic', platform: 'homeassistant'},
+    ];
+    expect(mediaFeature.room!.items!(env, 'den', 'tablet').map(item => item.key)).toEqual([
+      'speaker:media_player.den_pod',
+      'scenes.room:den',
+    ]);
+    expect(mediaFeature.room!.areas(env)).toEqual(['den']);
+    const withAttic = envOf(houseOf([speaker('den_pod', 'idle', 'den'), dinner, attic]));
+    expect(mediaFeature.room!.areas(withAttic.env)).toEqual(['den', 'attic']);
+    expect(mediaFeature.room!.items!(withAttic.env, 'attic', 'phone')).toEqual([
+      {key: 'scenes.room:attic', size: 'row', slot: 'scenes'},
+    ]);
+    // before Home Assistant has answered there is nothing
+    const none = {...env, store: {...env.store, hass: null}} as unknown as FeatureEnv;
+    expect(mediaFeature.room!.areas(none)).toEqual([]);
+    expect(mediaFeature.room!.items!(none, 'den', 'tablet')).toEqual([]);
+  });
+
+  test('the Scenes row of a room is known while a shown scene sits in it, named by the room, and listed in that room only', () => {
+    const {env, store} = envOf(houseOf([dinner, hidden]));
+    const kind = mediaKinds.find(candidate => candidate.prefix === 'scenes.room:')!;
+    expect(kind.keys(env, 'tablet')).toEqual([]);
+    expect(kind.keys({...env, room: 'den'}, 'tablet')).toEqual(['scenes.room:den']);
+    expect(kind.keys({...env, room: 'attic'}, 'tablet')).toEqual([]);
+    expect(kind.known('scenes.room:den', env, 'tablet')).toBe(true);
+    expect(kind.known('scenes.room:attic', env, 'tablet')).toBe(false);
+    expect(kind.area!('scenes.room:den', env)).toBe('den');
+    expect(kind.name('scenes.room:den', env)).toBe(store.t('media.roomScenes', {name: store.names.name('den')}));
+    const before = {...env, store: {...env.store, hass: null}} as unknown as FeatureEnv;
+    expect(kind.keys({...before, room: 'den'}, 'tablet')).toEqual([]);
+    expect(kind.known('scenes.room:den', before, 'tablet')).toBe(false);
   });
 });

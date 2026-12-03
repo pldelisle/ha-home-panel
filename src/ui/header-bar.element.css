@@ -8,6 +8,8 @@
  * sideways and fades at its edges when it does not fit, beside the name. The range tabs are drawn 38 px high in a pill that brings each to a 44 px target (`--hp-range-*`, read by range.css and range-tabs.element.css).
  * It is an inline-size container and gives way by the width it is given: under 720 px (a phone, a narrow column) it is two rows, the name with the end, then the chips with the range at their right;
  * under 420 px the sub-line goes. Its height is its content's, so its sizes are the panel's type scale (`--tx`) and not `cqmin`.
+ * With a `photo` (a room's picture, spec 44, Dashboards 13) the picture is the bar's surface: it fills the bar, a flat scrim (`--room-veil`, the room card's) is held over all of it and the texts and chips are white (`--room-ink`) on the scrim,
+ * never on the picture; the bar blurs nothing and draws no glass of its own, and Material draws it the same, its tonal container being the picture.
  * Material draws a tonal container (the card colour, no blur, no rim, no wash) with the same anatomy and keeps its own range buttons.
  */
 :host {
@@ -243,4 +245,65 @@ h1 {
 :host([design='material']) h1 {
   font-weight: 500;
   letter-spacing: 0;
+}
+
+/* ---- A photo: the picture is the surface, a flat scrim over all of it, white texts on the scrim (the room card's tokens, tokens.css) ---- */
+.bar.photoed,
+:host([design='material']) .bar.photoed {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  --fg: var(--room-ink);
+  --fg2: var(--room-ink);
+  --fg3: var(--room-ink);
+  /* what the shell slots into the bar (the gear and the sidebar button, the live pill and its bubbles) draws on the card's and the glass's fills, which are near white in the light theme: on the scrim they are the room
+     card's dark capsule, so the white ink they now take holds its contrast (the popups hang outside `.bar` and keep their own fills) */
+  --card: var(--room-capsule-bg);
+  --g-card: var(--room-capsule-bg);
+  --g-fill: var(--room-capsule-bg);
+  --hp-frost-fill: var(--room-capsule-bg);
+  color: var(--room-ink);
+  background: var(--room-placeholder); /* what shows until the picture has loaded, dark enough for the white text */
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:host([design='material']) .bar.photoed {
+  box-shadow: none;
+}
+.photo {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.veil {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--room-veil);
+}
+@media (prefers-contrast: more) {
+  .veil {
+    background: var(--room-veil-strong);
+  }
+}
+.bar.photoed .badge {
+  background: var(--room-capsule-bg);
+  color: var(--room-ink);
+}
+.bar.photoed .chip {
+  background: var(--room-capsule-bg);
+  color: var(--room-ink);
+  box-shadow: none;
+}
+/* the heading takes focus when a room opens, as a landmark does: no ring on a heading that is no control */
+h1:focus {
+  outline: none;
 }

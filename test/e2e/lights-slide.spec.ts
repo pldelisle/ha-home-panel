@@ -153,7 +153,7 @@ test.describe('a room view', () => {
   test('the same tile dims its room by a slide', async ({house}) => {
     test.skip(test.info().project.name === 'phone', 'room views are reached from the tablet’s room cards');
     await openRoom(house, 'office');
-    const tile = house.root().locator('#pane-room hp-light-tile .lcell[data-lsheet="office"]');
+    const tile = house.root().locator('#pane-room hp-light-item[data-key="light:office"] hp-light-tile');
     await expect(tile.locator('.state')).toHaveText('78%');
     await slide(house, 0.12, tile);
     await expect

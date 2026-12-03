@@ -57,13 +57,13 @@ test('the garage door is in its room’s Security part, not twice', async ({hous
   await expect(room(house).locator('hp-security-room hp-cover-tiles')).toHaveCount(1);
 });
 
-test('a blind is in its room under Devices, says its position, and slides to a new one with the keys', async ({
+test('a blind is in its room among the devices, says its position, and slides to a new one with the keys', async ({
   house,
 }) => {
   await openRoom(house, 'living_room');
-  const devices = room(house).locator('.subject[data-subject="devices"]');
-  await expect(devices.locator(':scope > h3')).toHaveText('Devices');
-  const tile = tileIn(devices, 'cover.living_room_blind');
+  const item = room(house).locator('#hroom > [data-key="device:cover.living_room_blind"]');
+  await expect(item).toBeVisible();
+  const tile = tileIn(item, 'cover.living_room_blind');
   await expect(tile.locator('.state .now')).toHaveText('40% open');
   await tile.locator('[role="slider"]').focus();
   await house.page.keyboard.press('End');

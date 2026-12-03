@@ -195,7 +195,7 @@ test.describe('with a layout saved for the house', () => {
     await house.tab('home');
     await house.root().locator('hp-room-card[area-id="office"]').click();
     await expect(house.root().locator('#pane-room')).toBeVisible();
-    await expect(house.root().locator('#pane-room hp-light-tile .lcell[data-lsheet="office"]')).toBeVisible();
+    await expect(house.root().locator('#pane-room hp-light-item[data-key="light:office"] hp-light-tile')).toBeVisible();
   });
 });
 

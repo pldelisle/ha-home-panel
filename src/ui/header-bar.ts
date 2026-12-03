@@ -4,10 +4,13 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns) with a slot (Lit docs, Shadow DOM: Slots) over the glass recipe (ADR 0042): `icon`, `color`, `heading`, `sub` and `chips` down, whatever sits at the end (range tabs, a pill, the clock, Settings) slotted by the page.
 // Slim: one row of 60 to 64 px on a tablet, the chips one row that scrolls sideways and never wraps; under 720 px of width two rows, the name with the end, then the chips with the range (a container query; docs/design.md "Dashboards").
 // A chips' row that scrolls is a tab stop of its own (WCAG 2.1.1): its figures take no focus, and a slotted button after them scrolls them out of view when it is focused, so the arrow keys must be able to bring them back.
-// Its name is the page's one `h1` (ADR 0047): a pane that draws a bar is a page with no other, so the shell's own hidden `h1` (header.ts) is to give way on such a pane.
+// Its name is the page's one `h1` (ADR 0047): a pane that draws a bar is a page with no other, so the shell's own hidden `h1` (header.ts) is to give way on such a pane. The `h1` takes focus when the shell asks (`focusHeading`, WCAG 2.4.3).
+// A room's bar may have a `photo` (spec 44, Dashboards 13): the picture fills the bar as decoration (`alt=""`), a flat scrim is held over all of it, and the texts are the room's ink (white) on that scrim, never on the picture: the
+// bar blurs nothing, the picture is its surface. A picture that cannot be loaded is told upward (`photo-error`), and the owner of the bar then takes `photo` away, so the bar is the glass one again.
 // A period stepper (`period`, the Review's ‹ October 2026 ›) sits in the range's column before the range choice: two named buttons round the period's words, a button disabled where the page gives no step; a step is told upward as `bar-change`, so the page asks for its properties again.
 // Must not: word a string (the page passes it worded), know the page it heads or the house, decide where it sits (the page draws it above the grid), or be an item of the grid: it takes no part in edit mode.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
+import {classMap} from 'lit/directives/class-map.js';
 import {ifDefined} from 'lit/directives/if-defined.js';
 import {styleMap} from 'lit/directives/style-map.js';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
@@ -26,6 +29,7 @@ export class HpHeaderBar extends LitElement {
     heading: {},
     sub: {},
     chips: {attribute: false},
+    photo: {},
     period: {attribute: false},
   };
   /** The badge's icon. */
@@ -38,6 +42,8 @@ export class HpHeaderBar extends LitElement {
   declare sub: string | undefined;
   /** The chips at the right: small glass capsules, each an icon and a figure. */
   declare chips: readonly Chip[];
+  /** A picture for the bar to take, behind a scrim (a room's): its URL. Absent means the glass bar. */
+  declare photo: string | undefined;
   /** The period stepper, or undefined for a page that has none. */
   declare period: PeriodStepper | undefined;
 
@@ -63,6 +69,12 @@ export class HpHeaderBar extends LitElement {
     this.color = 'var(--fg3)';
     this.heading = '';
     this.chips = [];
+    this.photo = undefined;
+  }
+
+  /** Moves focus to the page's heading, which the shell asks for after a tap took the person to the page (WCAG 2.4.3). */
+  focusHeading(options?: FocusOptions): void {
+    this.renderRoot.querySelector<HTMLElement>('h1')?.focus(options);
   }
 
   private readonly onEnd = (e: Event): void => {
@@ -112,6 +124,11 @@ export class HpHeaderBar extends LitElement {
     this.sizes.disconnect();
   }
 
+  // the picture could not be loaded: the owner takes it away (`photo` stays what it was until it does)
+  private readonly onPhotoError = (): void => {
+    this.dispatchEvent(new CustomEvent('photo-error', {bubbles: true, composed: true}));
+  };
+
   private readonly onRange = (e: Event): void => {
     const ranged = (e.target as HTMLSlotElement).assignedElements().length > 0;
     if (ranged !== this.ranged) {
@@ -153,10 +170,22 @@ export class HpHeaderBar extends LitElement {
 
   protected override render() {
     const ranged = this.ranged || !!this.period;
-    return html`<div class=${ranged ? 'bar hp-glass ranged' : 'bar hp-glass'}>
-        <span class="badge" aria-hidden="true" style=${styleMap({'--acc': this.color})}>${ico(this.icon, 26)}</span>
+    return html`<div class=${classMap({bar: true, 'hp-glass': !this.photo, ranged, photoed: !!this.photo})}>
+        ${
+          this.photo
+            ? html`<img
+                  class="photo"
+                  src=${this.photo}
+                  alt=""
+                  decoding="async"
+                  draggable="false"
+                  @error=${this.onPhotoError}
+                />
+                <span class="veil" aria-hidden="true"></span>`
+            : nothing
+        }<span class="badge" aria-hidden="true" style=${styleMap({'--acc': this.color})}>${ico(this.icon, 26)}</span>
         <div class="who">
-          <h1>${this.heading}</h1>
+          <h1 tabindex="-1">${this.heading}</h1>
           ${this.sub ? html`<p class="sub">${this.sub}</p>` : nothing}
         </div>
         <div

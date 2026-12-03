@@ -13,7 +13,8 @@ import {registriesOf} from '../../core/registry.ts';
 import {attributeOf, isAvailable} from '../../core/states.ts';
 import {adaptiveSwitch, alMode, type AlMode} from '../../providers/adaptive-lighting.ts';
 import {lightAreas, type LightArea} from '../../providers/light-areas.ts';
-import type {Item, LayoutClass} from '../../core/layout.ts';
+import type {LayoutClass} from '../../core/layout.ts';
+import type {RoomItem} from '../../ui/feature.ts';
 import {parseSystemData} from '../../core/system-data.ts';
 import {inLayoutOrder, lightsPage, type LightsPage} from './layout.ts';
 import {applyLinks, linkPairs, type TileLink} from './order.ts';
@@ -154,18 +155,18 @@ const pageTiles = (
   hass ? readLights(hass.states, registriesOf(hass), names, config, systemData, cls).tiles : [];
 
 /**
- * The `light:` items of a room view (spec 40, C12): the tiles of the area, each small, in the order the Lights page keeps for the class (`systemData` is the house's, as the page reads it); a linked pair is side by side.
- * The Other tile has no area, so is none of them.
+ * The `light:` items of a room view (spec 40, C12; spec 44, Dashboards 13): the tiles of the area, each the room's lights as a group tile (`l`), in the order the Lights page keeps for the class (`systemData` is the house's,
+ * as the page reads it); a linked pair is side by side. The Other tile has no area, so is none of them.
  */
 export const lightRoomItems = (
   store: Pick<PanelStore, 'hass' | 'names' | 'config'>,
   areaId: string,
   systemData: unknown,
   cls: LayoutClass,
-): Item[] =>
+): RoomItem[] =>
   pageTiles(store, systemData, cls)
     .filter(tile => tile.areaId === areaId && tile.key !== '')
-    .map(tile => ({key: `light:${tile.key}`, size: 's' as const}));
+    .map(tile => ({key: `light:${tile.key}`, size: 'l' as const, slot: 'lights' as const}));
 
 /** The linked pairs of a room view, each as its two `light:` keys, the first tile's first: a pair is one block of the room's page. A pair with a tile in another room is no unit here (that tile stands alone). */
 export const lightRoomUnits = (
