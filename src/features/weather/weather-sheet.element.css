@@ -423,6 +423,9 @@ dl.next {
   row-gap: 6px;
   text-align: center;
 }
+.grid7 .week {
+  display: contents;
+}
 .grid7 .wd {
   padding-bottom: 6px;
   border-bottom: 1px solid color-mix(in srgb, var(--fg) 13%, transparent);

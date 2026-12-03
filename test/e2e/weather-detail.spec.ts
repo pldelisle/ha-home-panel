@@ -83,7 +83,8 @@ test('the Conditions card’s mode opens the sheet on the matching chart', async
   await goToWeather(house);
   const hours = itemOf(house, 'weather:hours');
   await hours.locator('.mode').nth(2).click();
-  await hours.locator('button.tap').click();
+  // a finger lands on the hours, which lie over the card's tap (so they scroll on a narrow card) and open the same sheet
+  await hours.locator('.hcols').click();
   await expect(sheet(house).locator('.chart-card[data-focus] h3')).toHaveText('Wind (km/h)');
 });
 

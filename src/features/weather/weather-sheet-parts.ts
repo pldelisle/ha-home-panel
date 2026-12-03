@@ -1,6 +1,6 @@
 // The drawings of a Weather detail sheet: the day strip, a day's chart with its scrub, the sun's curve, the moon and its ruler and calendar, from the numbers of sheet-data.ts, sun-sheet.ts and moon-sheet.ts.
 // Pattern: template functions over the views (a humble object's drawing, Meszaros): the figures, words and places are the models', these lay them out as inline svg in the panel's tokens (no art is borrowed: the moon is a disc with its lit part from `litPath`),
-// and say what a person did through the callbacks. The strip is a tablist with the arrow keys, a chart a slider the pointer and the arrow keys move through the hours.
+// and say what a person did through the callbacks. The strip is a tablist with the arrow keys (a day named by its text, not a label), a chart a slider the pointer and the arrow keys move through the hours, the moon's calendar a grid of rows (the weekdays', then the weeks').
 // Must not: compute a figure or word a string (the models do), read an entity or the clock, hold state (the sheet does), or open a sheet.
 import {html, nothing, svg, type TemplateResult} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
@@ -43,6 +43,7 @@ export function dayStripTemplate(
     event.preventDefault();
     select(to, true);
   };
+  // a day's name is its text, read but not shown (`.sr`), not an aria-label: the letter and the number it shows are not a part of "Sunday, November 29", and a label must hold what it shows
   return html`<div class="strip">
     <div class="days" role="tablist" aria-label=${words.days} @keydown=${walk}>
       ${repeat(
@@ -54,13 +55,12 @@ export function dayStripTemplate(
             role="tab"
             class="day${cell.today ? ' today' : ''}${cell.past ? ' past' : ''}"
             aria-selected=${cell.selected ? 'true' : 'false'}
-            aria-label=${cell.label}
             tabindex=${cell.selected ? '0' : '-1'}
             data-day=${cell.key}
             @click=${() => select(cell.key)}
           >
             <span class="dl" aria-hidden="true">${cell.letter}</span
-            ><span class="dn num" aria-hidden="true">${cell.number}</span>
+            ><span class="dn num" aria-hidden="true">${cell.number}</span><span class="sr">${cell.label}</span>
           </button>`,
       )}
     </div>
@@ -299,6 +299,8 @@ export function moonCalendar(
   handlers: CalendarHandlers,
 ): TemplateResult {
   const {month} = view;
+  // a grid holds rows: the weekdays' row, then a row per week (a row is `display: contents`, so the cells stay on the seven columns of `.grid7`)
+  const weeks = Array.from({length: Math.ceil(month.cells.length / 7)}, (_, i) => month.cells.slice(i * 7, i * 7 + 7));
   return html`<div class="cal">
     <div class="daynav">
       <button type="button" class="arrow" aria-label=${words.previous} @click=${() => handlers.month(-1)}>
@@ -310,20 +312,27 @@ export function moonCalendar(
       </button>
     </div>
     <div class="grid7" role="grid" aria-label=${month.title}>
-      ${month.weekdays.map(day => html`<span class="wd" role="columnheader">${day}</span>`)}
-      ${month.cells.map(cell =>
-        cell === null
-          ? html`<span class="blank" role="gridcell"></span>`
-          : html`<button
-              type="button"
-              role="gridcell"
-              class="cell${cell.today ? ' today' : ''}${cell.selected ? ' chosen' : ''}"
-              aria-label=${cell.label}
-              aria-current=${cell.today ? 'date' : nothing}
-              @click=${() => handlers.choose(cell.key)}
-            >
-              <span class="n num">${cell.day}</span>${moonDisc(cell.age, 20)}
-            </button>`,
+      <div class="week" role="row">
+        ${month.weekdays.map(day => html`<span class="wd" role="columnheader">${day}</span>`)}
+      </div>
+      ${weeks.map(
+        week =>
+          html`<div class="week" role="row">
+            ${week.map(cell =>
+              cell === null
+                ? html`<span class="blank" role="gridcell"></span>`
+                : html`<button
+                    type="button"
+                    role="gridcell"
+                    class="cell${cell.today ? ' today' : ''}${cell.selected ? ' chosen' : ''}"
+                    aria-label=${cell.label}
+                    aria-current=${cell.today ? 'date' : nothing}
+                    @click=${() => handlers.choose(cell.key)}
+                  >
+                    <span class="n num">${cell.day}</span>${moonDisc(cell.age, 20)}
+                  </button>`,
+            )}
+          </div>`,
       )}
     </div>
   </div>`;

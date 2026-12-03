@@ -352,7 +352,7 @@ export class WeatherSheet extends LitElement {
         <div class="big">
           <b class="num fig">${head.value}</b>
           ${head.secondary ? html`<span class="num sec">${head.secondary}</span>` : nothing}
-          ${head.icon ? html`<span class="wicon">${weatherIcon(head.icon.condition, 44, head.icon.day, '')}</span>` : nothing}
+          ${head.icon ? html`<span class="wicon" aria-hidden="true">${weatherIcon(head.icon.condition, 44, head.icon.day, '')}</span>` : nothing}
         </div>
         ${head.word ? html`<div class="word">${head.word}</div>` : nothing}
       </section>
