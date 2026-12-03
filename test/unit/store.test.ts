@@ -143,7 +143,7 @@ describe('change detection', () => {
     const h = house();
     store.setHass(h);
     store.subscribe(['sensor.a'], a);
-    const change = store.setHass({...h, user: {name: 'Sam Example', is_admin: false}});
+    const change = store.setHass({...h, user: {id: 'user-sam', name: 'Sam Example', is_admin: false}});
     expect(change.user).toBe(true);
     expect(a).toHaveBeenCalledTimes(1);
   });
@@ -307,7 +307,7 @@ describe('accessors', () => {
 
   test('the user, the admin flag and the time zone come from the hass', () => {
     const store = make();
-    store.setHass(fakeHass({user: {name: 'Sam Example', is_admin: false}}));
+    store.setHass(fakeHass({user: {id: 'user-sam', name: 'Sam Example', is_admin: false}}));
     expect(store.userName).toBe('Sam Example');
     expect(store.isAdmin).toBe(false);
     expect(store.timeZone).toBe('America/Toronto');

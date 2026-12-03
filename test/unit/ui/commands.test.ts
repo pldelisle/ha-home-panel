@@ -1,9 +1,9 @@
 // CommandRunner: a service call that tells the person on success, and on failure undoes only what it held and says so.
 import {describe, expect, test, vi} from 'vitest';
-import type {PanelApi} from '../../../src/core/api.ts';
+import {LookOnly, type PanelApi} from '../../../src/core/api.ts';
 import type {Command} from '../../../src/core/commands.ts';
 import {createMessages} from '../../../src/core/i18n/messages.ts';
-import {CommandRunner} from '../../../src/ui/commands.ts';
+import {CommandRunner, LOOK_ONLY_QUIET_MS} from '../../../src/ui/commands.ts';
 import {apiContext} from '../../../src/ui/contexts.ts';
 import type {ToastEvent} from '../../../src/ui/events.ts';
 import {OverlayStore} from '../../../src/ui/overlay-store.ts';
@@ -241,5 +241,53 @@ describe('CommandRunner.runAll', () => {
     expect(toasts()).toEqual([]);
     const lone = new CommandRunner(fakeHost([]), {overlay: new OverlayStore(), t: () => t});
     expect(() => lone.runAll([])).toThrow('the client arrives');
+  });
+});
+
+describe('CommandRunner, on a look-only screen (spec 41, ADR 0052)', () => {
+  /** Two runners on one client, as two elements of one panel, with a clock the test moves. */
+  function looking() {
+    let now = 1_000_000;
+    const runService = vi.fn<PanelApi['runService']>(() => Promise.reject(new LookOnly()));
+    const api = {runService} as unknown as PanelApi;
+    const store = new OverlayStore();
+    const hosts = [fakeHost([[apiContext, api]]), fakeHost([[apiContext, api]])];
+    const runners = hosts.map(host => new CommandRunner(host, {overlay: store, t: () => t, now: () => now}));
+    for (const host of hosts) host.connect();
+    return {
+      runners,
+      runService,
+      store,
+      tick: (ms: number) => (now += ms),
+      toasts: () => hosts.flatMap(host => host.events.map(e => (e as ToastEvent).detail)),
+    };
+  }
+
+  const withWake: Command = {...turnOn, fallback: {domain: 'button', service: 'press', data: {}}};
+
+  test('a refusal clears what it held at once and says the screen only looks, not sticky, and tries no fallback', async () => {
+    const {runners, runService, store, toasts} = looking();
+    store.hold('speaker:volume', 0.4);
+    await expect(runners[0].runHolding(withWake, true)).resolves.toBe(false);
+    expect(store.read('tv:on', false)).toBe(false);
+    expect(store.read('speaker:volume', 0)).toBe(0.4);
+    expect(runService).toHaveBeenCalledTimes(1);
+    expect(toasts()).toEqual([{message: 'This screen only looks', sticky: false}]);
+  });
+
+  test('three refused taps on two controls say it once; ten seconds later it is said again', async () => {
+    const {runners, toasts, tick} = looking();
+    await runners[0].run(turnOn);
+    tick(2_000);
+    await runners[1].run(turnOn);
+    tick(2_000);
+    await runners[0].run(turnOn);
+    expect(toasts()).toHaveLength(1);
+    tick(LOOK_ONLY_QUIET_MS - 4_000);
+    await runners[1].run(turnOn);
+    expect(toasts()).toEqual([
+      {message: 'This screen only looks', sticky: false},
+      {message: 'This screen only looks', sticky: false},
+    ]);
   });
 });

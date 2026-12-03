@@ -85,6 +85,11 @@ export interface Appearance {
   readonly live: boolean;
   /** Where the dock is drawn now: the Navigation setting on a tablet under Liquid Glass; `bottom` on a phone (which keeps its bar) and under Material, whatever is stored (ADR 0048). */
   readonly dock: Dock;
+  /**
+   * The screen only looks (spec 41, ADR 0052): the kit's controls that act draw themselves as wells with `aria-disabled`, and a tile that opens a sheet still opens it.
+   * The guard is the API client's; this is only how the controls look.
+   */
+  readonly lookOnly: boolean;
 }
 
 export const appearanceContext = createContext<Appearance>(Symbol('home-panel.appearance'));

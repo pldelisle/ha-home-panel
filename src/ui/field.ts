@@ -238,6 +238,7 @@ export class HpField extends LitElement {
           .value=${this.text}
           .label=${this.label}
           ?disabled=${this.disabled}
+          local
           @change=${this.onSeg}
         ></hp-seg>
       </div>
@@ -256,6 +257,7 @@ export class HpField extends LitElement {
         .label=${invalid ? `${this.label}. ${this.problems.join(' ')}` : this.label}
         .checked=${this.value === true}
         ?disabled=${this.disabled}
+        local
         @change=${this.onSwitch}
       ></hp-switch-row>
       ${invalid ? html`<p id="problem" class="problem">${this.problems.map(p => html`<span>${p}</span>`)}</p>` : nothing}

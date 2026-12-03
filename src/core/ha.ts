@@ -63,6 +63,16 @@ export interface PanelSystemData {
   pictures?: Record<string, HeaterPicture>;
   /** The kind of fixture each Lights tile is drawn as, by the tile's key, chosen by an admin and the same on every screen. Read by `parseSystemData`. */
   light_types?: Record<string, LightType>;
+  /** The Home Assistant user ids whose screens only look (spec 41, ADR 0052), named by an admin under People. Read by `parseSystemData`; an admin listed here is not look-only (`lookOnly`). */
+  look_only?: string[];
+}
+
+/** A person Home Assistant knows, as People lists them (`config/auth/list`, read by the API client): never a system user, never an inactive one. */
+export interface PanelUser {
+  id: string;
+  name: string;
+  /** In Home Assistant's administrators' group, or its owner: never look-only. */
+  admin: boolean;
 }
 
 /** A summary of the Review written by AI and kept for every screen of the house (spec 45, Review 17): the observations' hash, the language, the text and when it was written. */

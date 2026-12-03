@@ -269,6 +269,7 @@ export function readHouse(house, {now, timeZone, frenchAreas = false, automation
     'history/history_during_period': m => historyOf(now, m.entity_ids ?? []),
     camera_thumbnail: () => ({}),
     'lovelace/resources': () => [],
+    'config/auth/list': () => house.users ?? [],
     'todo/item/list': m => ({items: todoItems(house.todos?.[m.entity_id] ?? [], now, timeZone)}),
   };
   const pushes = {

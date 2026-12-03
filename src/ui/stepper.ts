@@ -3,6 +3,7 @@
 // by `step-change` (Lit docs, Events; named beside `<hp-range-tabs>`' `range-change`, since `step` is the tap size); the owner holds the value, debounces and sends. Promoted from Media's speaker pod once Air's fan
 // speed (steps of ten, minimum ten) was its second user with other bounds; the climate setpoint (spec 20) is the third.
 // Under Liquid Glass (spec 43, Controls 5) the buttons are `.btn-clear.round` and the value sits in a `sink` well between them; a step asks for one `selection` haptic.
+// On a look-only screen (the appearance's `lookOnly`, ADR 0052) the buttons are wells with `aria-disabled`; a tap still says `step-change`, and the API client refuses the command.
 // Must not: keep the value itself, debounce or send a command, or know what it stands for (a volume, a fan, a setpoint).
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
@@ -58,8 +59,6 @@ export class HpStepper extends LitElement {
 
   constructor() {
     super();
-    // `glass` comes from the shell as a host attribute the stepper's rules test
-    new AppearanceConsumer(this);
     this.value = 0;
     this.min = 0;
     this.max = 100;
@@ -67,17 +66,22 @@ export class HpStepper extends LitElement {
     this.disabled = false;
   }
 
+  // `glass` and `look-only` come from the shell as host attributes the stepper's rules test
+  private readonly appearance = new AppearanceConsumer(this);
+
   override connectedCallback(): void {
     super.connectedCallback();
     if (!this.hasAttribute('role')) this.setAttribute('role', 'group');
   }
 
   protected override render() {
+    const looks = this.appearance.value?.lookOnly ? 'true' : undefined;
     return html`<button
         type="button"
         class="step btn-clear round"
         part="button"
         aria-label=${ifDefined(this.decrementLabel)}
+        aria-disabled=${ifDefined(looks)}
         ?disabled=${this.disabled || this.value <= this.min}
         @click=${this.onDown}
       >
@@ -91,6 +95,7 @@ export class HpStepper extends LitElement {
         class="step btn-clear round"
         part="button"
         aria-label=${ifDefined(this.incrementLabel)}
+        aria-disabled=${ifDefined(looks)}
         ?disabled=${this.disabled || this.value >= this.max}
         @click=${this.onUp}
       >

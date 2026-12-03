@@ -1,7 +1,7 @@
 // The API client at the hass seam (ADR 0005, ADR 0014): hand it the fake hass, assert the exact message that left and the
 // typed value that came back from a literal wire reply. No socket is mocked; callWS is a function on an object.
 import {afterEach, describe, expect, test, vi} from 'vitest';
-import {CALENDAR_TIMEOUT_MS, Cancelled, createApi, StaleReply} from '../../src/core/api.ts';
+import {CALENDAR_TIMEOUT_MS, Cancelled, createApi, LookOnly, StaleReply} from '../../src/core/api.ts';
 import type {ForecastEntry} from '../../src/core/ha.ts';
 import {resolveConfig} from '../../src/core/config.ts';
 import {createStore} from '../../src/core/store.ts';
@@ -628,6 +628,75 @@ describe('runService', () => {
   test('lets the error of Home Assistant through', async () => {
     const {api} = setup({callService: () => Promise.reject(new Error('Service not found'))});
     await expect(api.runService('light', 'turn_on')).rejects.toThrow('Service not found');
+  });
+
+  test('on a look-only screen it rejects with a LookOnly and sends nothing (ADR 0052)', async () => {
+    const {hass, api} = setup();
+    expect(api.lookOnly).toBe(false);
+    api.lookOnly = true;
+    const refused = api.runService('light', 'turn_on', {entity_id: 'light.hall'});
+    await expect(refused).rejects.toBeInstanceOf(LookOnly);
+    await expect(refused).rejects.not.toBeInstanceOf(StaleReply);
+    expect(hass.calls.service).toEqual([]);
+
+    api.lookOnly = false;
+    await api.runService('light', 'turn_on', {entity_id: 'light.hall'});
+    expect(hass.calls.service).toEqual([{domain: 'light', service: 'turn_on', data: {entity_id: 'light.hall'}}]);
+  });
+
+  test('a look-only screen refuses before it looks for a connection', async () => {
+    const api = createApi(createStore({defaultTimeZone: 'UTC', resolve: resolveConfig}));
+    api.lookOnly = true;
+    await expect(api.runService('light', 'turn_on')).rejects.toBeInstanceOf(LookOnly);
+  });
+
+  test('a look-only screen still reads', async () => {
+    const {hass, api} = setup();
+    api.lookOnly = true;
+    await api.getSystemData('home_panel');
+    expect(hass.calls.ws).toEqual([{type: 'frontend/get_system_data', key: 'home_panel'}]);
+  });
+});
+
+describe('listUsers', () => {
+  test('sends config/auth/list and reads the people by name, without system users and inactive ones, an admin marked', async () => {
+    const {hass, api} = setup();
+    hass.replies.set('config/auth/list', () => [
+      {
+        id: 'u3',
+        name: 'Sam Example',
+        is_owner: false,
+        is_active: true,
+        system_generated: false,
+        group_ids: ['system-users'],
+      },
+      {
+        id: 'u1',
+        name: 'Alex Example',
+        is_owner: true,
+        is_active: true,
+        system_generated: false,
+        group_ids: ['system-users'],
+      },
+      {id: 'u2', name: 'Robin Example', is_active: true, system_generated: false, group_ids: ['system-admin']},
+      {id: 'u4', name: 'Supervisor', is_active: true, system_generated: true, group_ids: ['system-admin']},
+      {id: 'u5', name: 'Old Guest', is_active: false, system_generated: false, group_ids: ['system-users']},
+      {id: 'u6', name: null, username: 'kiosk', is_active: true, system_generated: false},
+      {name: 'No id'},
+    ]);
+    await expect(api.listUsers()).resolves.toEqual([
+      {id: 'u1', name: 'Alex Example', admin: true},
+      {id: 'u6', name: 'kiosk', admin: false},
+      {id: 'u2', name: 'Robin Example', admin: true},
+      {id: 'u3', name: 'Sam Example', admin: false},
+    ]);
+    expect(hass.calls.ws).toEqual([{type: 'config/auth/list'}]);
+  });
+
+  test('a reply that is no list is nobody', async () => {
+    const {hass, api} = setup();
+    hass.replies.set('config/auth/list', () => ({}));
+    await expect(api.listUsers()).resolves.toEqual([]);
   });
 });
 

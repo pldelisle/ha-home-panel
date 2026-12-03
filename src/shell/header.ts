@@ -52,6 +52,7 @@ export class Header extends LitElement {
     attention: {type: Number},
     arrange: {type: Boolean},
     admin: {type: Boolean},
+    lookOnly: {attribute: false},
     folded: {type: String, reflect: true},
     covers: {attribute: false},
   };
@@ -79,6 +80,8 @@ export class Header extends LitElement {
   declare arrange: boolean;
   /** The signed-in user is an admin: the settings popup offers "House settings" (spec 42). */
   declare admin: boolean;
+  /** The ids the house names look-only, for the settings popup's People (spec 41). */
+  declare lookOnly: readonly string[];
   /**
    * The header is drawn inside a dashboard pane's bar (spec 44), not as the row above the panes, in three parts, each slotted into `<hp-header-bar>`: `chips` (the weather chip, the peak chip, the live pill, Ask: with the bar's own chips),
    * `end` (the sidebar button, the gear and the clock: the bar's last column) and `popups` (outside the bar's glass so that they blur the page and not the bar: the Status checks and the settings, hanging from the bar's foot).
@@ -106,6 +109,7 @@ export class Header extends LitElement {
     this.attention = 0;
     this.arrange = false;
     this.admin = false;
+    this.lookOnly = [];
     this.folded = undefined;
     this.covers = [];
   }
@@ -217,6 +221,7 @@ export class Header extends LitElement {
           .statistics=${this.historyAt !== null}
           .arrangeable=${this.arrange}
           .admin=${this.admin}
+          .lookOnly=${this.lookOnly}
           .open=${this.settingsOpen}
         ></hp-settings-popup>
       </div>`;

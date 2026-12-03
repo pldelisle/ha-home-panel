@@ -2,7 +2,8 @@
 // Pattern: port and gateway (Cockburn, Hexagonal Architecture; Fowler, Patterns of Enterprise Application Architecture)
 // over an anti-corruption layer (Evans, Domain-Driven Design): the wire is read into the panel's types here and nowhere else.
 // Time fields become milliseconds and shapes are typed at the edge; field names stay the wire's (item_id, light_order).
-// Must not: let a caller parse a wire shape, cache, retry or batch, touch the DOM, or be bypassed (ESLint forbids callWS).
+// It is the one guard of look-only (ADR 0052): told by the shell that the screen only looks, `runService` refuses with a `LookOnly` and sends nothing.
+// Must not: let a caller parse a wire shape, cache, retry or batch, touch the DOM, read a global to learn it is look-only, or be bypassed (ESLint forbids callWS).
 import type {
   AgendaEvent,
   AiTaskStructure,
@@ -13,6 +14,7 @@ import type {
   HistoryPoint,
   LovelaceResource,
   PanelSystemData,
+  PanelUser,
   ReviewSummaryData,
   PanelUserData,
   SavedConfigData,
@@ -46,6 +48,14 @@ export class StaleReply extends Error {
     this.name = 'StaleReply';
     this.requested = requested;
     this.current = current;
+  }
+}
+
+/** The screen only looks (ADR 0052): the command was not sent. A sibling of `StaleReply`; the command runner says it in a toast. */
+export class LookOnly extends Error {
+  constructor() {
+    super('This screen only looks: the command was not sent');
+    this.name = 'LookOnly';
   }
 }
 
@@ -156,8 +166,18 @@ export interface PanelApi {
     structure: AiTaskStructure,
     options?: GenerateOptions,
   ): Promise<unknown>;
-  /** Calls a Home Assistant service; not named `callService`, which the lint rule keeps for hass alone. */
+  /**
+   * The people Home Assistant knows (`config/auth/list`, which only an admin may ask), by name: system users and inactive ones left out, an admin
+   * (the administrators' group, or the owner) marked so. Spec 41's People.
+   */
+  listUsers(): Promise<PanelUser[]>;
+  /**
+   * Calls a Home Assistant service; not named `callService`, which the lint rule keeps for hass alone. On a look-only screen (`lookOnly`) it rejects
+   * with a `LookOnly` and sends nothing.
+   */
   runService(domain: string, service: string, data?: Record<string, unknown>): Promise<void>;
+  /** The screen only looks: the shell sets it from the signed-in person and the house's `look_only` (`lookOnly` of core/system-data.ts); false at first. */
+  lookOnly: boolean;
 }
 
 // What Home Assistant sends, before it is read. Only this file knows these shapes.
@@ -195,6 +215,18 @@ interface WireFullPoint {
   last_changed: number | string;
 }
 type WireHistory = Record<string, (WireMinimalPoint | WireFullPoint)[]>;
+/** A user as `config/auth/list` sends one. */
+interface WireUser {
+  id?: string;
+  name?: string | null;
+  username?: string | null;
+  is_owner?: boolean;
+  is_active?: boolean;
+  system_generated?: boolean;
+  group_ids?: string[];
+}
+/** Home Assistant's administrators' group. */
+const ADMIN_GROUP = 'system-admin';
 /** An event as `calendar/event/subscribe` sends it: an all-day event's dates are `2026-12-02`, a timed one's are ISO instants. */
 interface WireCalendarEvent {
   summary?: string | null;
@@ -233,6 +265,8 @@ function readHistoryPoint(row: WireMinimalPoint | WireFullPoint): HistoryPoint {
 }
 
 export function createApi(store: PanelStore): PanelApi {
+  // the screen only looks: the shell says so, and `runService` refuses
+  let looking = false;
   const connected = (): PanelHass => {
     const hass = store.hass;
     if (!hass) throw new Error('Home Assistant is not connected yet');
@@ -472,8 +506,35 @@ export function createApi(store: PanelStore): PanelApi {
       }
     },
 
+    listUsers() {
+      return read<Wire<WireUser[]>, PanelUser[]>({type: 'config/auth/list'}, wire =>
+        (Array.isArray(wire) ? wire : [])
+          .flatMap(user =>
+            user?.id && !user.system_generated && user.is_active !== false
+              ? [
+                  {
+                    id: user.id,
+                    name: user.name || user.username || user.id,
+                    admin: Boolean(user.is_owner) || (user.group_ids ?? []).includes(ADMIN_GROUP),
+                  },
+                ]
+              : [],
+          )
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      );
+    },
+
+    // the one guard of look-only: nothing reaches Home Assistant, whatever the control that asked
     async runService(domain, service, data) {
+      if (looking) throw new LookOnly();
       await connected().callService(domain, service, data);
+    },
+
+    get lookOnly() {
+      return looking;
+    },
+    set lookOnly(on) {
+      looking = on;
     },
   };
 }

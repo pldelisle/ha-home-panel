@@ -90,7 +90,7 @@ The by-hand install and the [updater](#update-from-home-assistant) take the late
        sidebar_title: Home panel
        sidebar_icon: mdi:home-analytics
        url_path: home-panel
-       module_url: /local/home-panel/home-panel.js?v=3.0.0
+       module_url: /local/home-panel/home-panel.js?v=3.0.1
    ```
 
 4. Restart Home Assistant. The panel shows up in the sidebar.
@@ -329,6 +329,12 @@ An admin can arrange the panel: what each page shows, in which order, and how bi
 - **With a keyboard or a screen reader.** Every move has a control with no drag. Tab goes from one tile to the next, and the arrow keys move the tile that has the focus. Each tile tells you what its keys do ("Enter for the menu, arrow keys to move"), and shows it above the bar. Enter or Space, or a screen reader's activation, opens its menu (Move earlier, Move later, each size, Remove); Escape closes the menu, and Escape again leaves edit mode. A screen reader is told "Edit mode", each move ("Who's home, position 3 of 9"), each new size, each removal ("Removed, undo available"), each add and "Done", in English and in French.
 
 En français : maintenez le doigt environ une seconde sur une tuile, ou touchez Modifier cette page dans les réglages, pour déplacer, agrandir, retirer et ajouter des tuiles avec Ajouter, Défaire, Réinitialiser cette page et Terminé. Seuls les administrateurs peuvent le faire, et la disposition est celle de la maison, pour tous les écrans.
+
+## Look-only screens
+
+An admin can make a person's screens only look: Settings (the gear), **People** lists the people Home Assistant knows, each with a **Look-only** switch. On a look-only screen every switch, stepper, slider and choice that would act is drawn flat, as a well, and sends nothing; a tap that did nothing says "This screen only looks". A tile still opens its sheet, with its history. An admin is never look-only.
+
+This changes what the panel shows. It is not a lock: anyone signed in can still reach these devices through Home Assistant. Home Assistant gives every user every entity, so a house that needs real permissions needs Home Assistant's own users and groups.
 
 ## Develop
 

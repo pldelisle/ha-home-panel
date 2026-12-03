@@ -471,7 +471,7 @@ b.add('todo.chores', '2', {friendly_name: 'Chores', supported_features: 1 | 4 | 
 
 export const {states, entities, devices} = b.data;
 export {areas};
-export const {config, user, services} = bare;
+export const {config, user, users, services} = bare;
 /**
  * The calendars' events, by calendar: `day` is days from today (local), `at` the local start and `hours` the length, or
  * `allDay`. The reader turns them into what `calendar/event/subscribe` sends. None is today (see the calendar states above).
@@ -550,4 +550,4 @@ export const automations = [
     },
   },
 ];
-export const house = {states, entities, devices, areas, automations, calendars, todos, config, user, services};
+export const house = {states, entities, devices, areas, automations, calendars, todos, config, user, users, services};
