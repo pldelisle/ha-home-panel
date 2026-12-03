@@ -5,7 +5,7 @@
 // `container`: npm run test:visual:update); a difference is either fixed or approved by updating them in the same pull request.
 import {test, expect, fontsLoaded, IDLE_AFTER_MS, type House} from '../fixtures';
 import {AFTERNOON, FULL_CFG, KEEP_ENGLISH_NAMES, VIEWPORTS} from '../houses';
-import {OFFICE_TILE} from '../lights';
+import {openOfficeSheet} from '../lights';
 import {NIGHT, goIdle} from '../idle';
 import {pill, stopCharging, openFrontDoor, openPopup} from '../live';
 import {openSubmenu} from '../settings-controls';
@@ -44,10 +44,10 @@ async function openMedia(house: House) {
 const mediaTile = (house: House, name: string) =>
   house.root().locator('#pane-media').getByText(name, {exact: true}).filter({visible: true});
 
-// a tap on a tile's name, away from its switch or play button, opens its controls in a sheet
-async function openMediaSheet(house: House, tile: string, dialog: string) {
+// a tap on a tile, away from its switch or play button (its `.tap` button, named for the player), opens its sheet, titled with the player's name
+async function openMediaSheet(house: House, key: string, dialog: string) {
   await openMedia(house);
-  await mediaTile(house, tile).click();
+  await house.root().locator(`#pane-media [data-key="${key}"]:visible button.tap`).click();
   await expect(house.root().getByRole('dialog', {name: dialog})).toBeVisible();
 }
 
@@ -81,9 +81,7 @@ for (const viewport of ['tablet', 'phone'] as const) {
           test.use({houseOpts: {cfg: FULL_CFG, theme, time: AFTERNOON, frozen: true}});
 
           test('light sheet', async ({house}) => {
-            await house.tab('lights');
-            await house.root().locator(`${OFFICE_TILE}:visible .tx`).click();
-            await expect(house.root().locator('#sh-light')).toBeVisible();
+            await openOfficeSheet(house);
             // the tile's press shrink and hover were still easing back under the sheet's glass in a run under load (#118)
             await settled(house);
             await expect(house.page).toHaveScreenshot(`light-sheet-${viewport}-${theme}-en.png`);
@@ -111,12 +109,12 @@ for (const viewport of ['tablet', 'phone'] as const) {
             // what a tile opens: the television's box, or the speakers' card, in a sheet over the tab
             if (theme === 'light') {
               test('Media sheet of the television', async ({house}) => {
-                await openMediaSheet(house, 'Samsung TV', 'Samsung TV');
+                await openMediaSheet(house, 'media:tv', 'Samsung TV');
                 await expect(house.page).toHaveScreenshot(`media-sheet-tv-${viewport}-${theme}-en.png`);
               });
 
               test('Media sheet of the speakers', async ({house}) => {
-                await openMediaSheet(house, 'Living room', 'Speakers');
+                await openMediaSheet(house, 'speaker:media_player.living_room_speaker', 'Living room');
                 await expect(house.page).toHaveScreenshot(`media-sheet-speakers-${viewport}-${theme}-en.png`);
               });
             }
@@ -239,7 +237,7 @@ for (const viewport of ['tablet', 'phone'] as const) {
               test('room view with climate', async ({house}) => {
                 await openRoom(house, 'living_room');
                 await expect(
-                  house.root().locator('#pane-room hp-climate-item[data-key^="thermostat:"] hp-device-tile button'),
+                  house.root().locator('#pane-room hp-climate-item[data-key^="thermostat:"] hp-device-tile button.tap'),
                 ).toBeVisible();
                 await settled(house);
                 await expect(house.page).toHaveScreenshot(`room-view-climate-${viewport}-${theme}-en.png`);
@@ -258,10 +256,9 @@ for (const viewport of ['tablet', 'phone'] as const) {
               await openRoom(house, 'living_room');
               await house
                 .root()
-                .locator('#pane-room hp-media-tile')
-                .getByRole('button', {name: /^speaker/})
+                .locator('#pane-room #hroom > [data-key="speaker:media_player.living_room_speaker"] button.tap')
                 .click();
-              await expect(house.root().getByRole('dialog', {name: 'Speakers'})).toBeVisible();
+              await expect(house.root().getByRole('dialog', {name: 'Living room'})).toBeVisible();
               await settled(house);
               await expect(house.page).toHaveScreenshot(`room-view-media-sheet-${viewport}-${theme}-en.png`);
             });

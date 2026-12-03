@@ -50,7 +50,11 @@
 .seg button[aria-checked='true'] b {
   color: var(--fg);
 }
-/* an owner whose group sits over a ground the secondary colour does not hold 4.5:1 on (the Car's amps over the charging wash, in dark) sets `--hp-seg-word` for the unchosen words */
+/* an owner whose group sits over a ground the secondary colour does not hold 4.5:1 on (the Car's amps over the charging wash, in dark) sets `--hp-seg-word` for the unchosen words,
+   their second line (`small`, the amps' kW) with them */
+.app:not([data-design='material']) .seg button {
+  color: var(--hp-seg-word, var(--fg2));
+}
 .app:not([data-design='material']) .seg button b {
   color: var(--hp-seg-word, var(--fg2));
   font-weight: 500;

@@ -4,6 +4,7 @@
 // spec records none (the visual job stays red until 3.0.0 records them all, spec 40).
 import {test, expect, fontsLoaded, type House} from '../fixtures';
 import {AFTERNOON, FULL_CFG, VIEWPORTS} from '../houses';
+import {settled} from './settle';
 
 test.beforeEach(({house}) => fontsLoaded(house));
 
@@ -15,6 +16,8 @@ async function library(house: House) {
   await expect(house.root().locator('hp-home-pane')).toHaveAttribute('editing');
   await house.root().locator('.editadd').click();
   await expect(house.root().locator('hp-library-sheet').getByRole('dialog')).toBeVisible();
+  // visible is not at rest: the sheet still fading in let the edit page show through it on a loaded run
+  await settled(house);
 }
 
 for (const viewport of ['tablet', 'phone'] as const) {
@@ -40,6 +43,7 @@ test.describe('a search with no match', () => {
     await library(house);
     await house.root().locator('hp-library-sheet').getByRole('searchbox').fill('zzzz');
     await expect(house.root().locator('hp-library-sheet .none')).toBeVisible();
+    await settled(house);
     await expect(house.page).toHaveScreenshot('home-library-none-tablet-apple-light-en.png');
   });
 });
