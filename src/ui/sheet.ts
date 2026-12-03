@@ -2,6 +2,7 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns) composing <hp-pane-header>, with slots for what varies (Lit docs, Shadow DOM:
 // Slots); properties down (`open`, `inline`, `fullScreen`, `origin`), events up (`sheet-close`), the drag to close a controller (Lit docs, Reactive Controllers), how it comes and goes under Liquid Glass sheet-motion.ts's (FLIP from `origin`); the host reflects `has-actions`
 // while its owner slots an action, for the phone's heading padding; the actions and Close are one group, which wraps as one. A sheet that opts in with `full-screen` fills a tablet's screen as the phone's does, under Liquid Glass only.
+// A sheet whose owner holds a draft (House settings) sets `keep-draft`: its Close, backdrop and swipe only ask (`sheet-close`) and it stays, so the owner can ask first and close it by `open`.
 // While it is open over the page its focus stays inside (what is behind it is inert, Tab and Shift+Tab wrap) and goes back to the opener on close (controllers/focus-containment.ts).
 // Must not: know which sheet is open or listen for Escape (the sheet host does, ADR 0021), fetch anything, or choose `inline` itself.
 import {ContextConsumer} from '@lit/context';
@@ -25,6 +26,7 @@ export class HpSheet extends LitElement {
     open: {type: Boolean, reflect: true},
     inline: {type: Boolean, reflect: true},
     fullScreen: {type: Boolean, reflect: true, attribute: 'full-screen'},
+    keepDraft: {type: Boolean, attribute: 'keep-draft'},
     icon: {},
     color: {},
     heading: {},
@@ -45,6 +47,8 @@ export class HpSheet extends LitElement {
    * Material keeps the sheet it had, and an inline sheet has no screen to fill. The phone's sheet is full already, so it changes nothing there.
    */
   declare fullScreen: boolean;
+  /** Its owner holds a draft: Close, the backdrop and the swipe say `sheet-close` and the sheet stays; it leaves when its owner sets `open` false. */
+  declare keepDraft: boolean;
   declare icon: IconName;
   /** A colour token for the badge (`--acc`), such as `var(--c-home)`. */
   declare color: string;
@@ -131,6 +135,7 @@ export class HpSheet extends LitElement {
     this.open = false;
     this.inline = false;
     this.fullScreen = false;
+    this.keepDraft = false;
     this.icon = 'house';
     this.color = 'var(--fg3)';
     this.heading = '';
@@ -194,7 +199,13 @@ export class HpSheet extends LitElement {
   };
 
   // The event follows the leave, so an owner that takes the sheet out of its template on it does not cut it; a second ask while it leaves does nothing
+  // A sheet that keeps a draft only asks: its owner may ask the person first, and closes it by `open`, which leaves as Escape's close does.
   private readonly close = (): void => {
+    if (this.keepDraft) {
+      this.dragged = false;
+      this.dispatchEvent(new CustomEvent('sheet-close', {bubbles: true, composed: true}));
+      return;
+    }
     void this.exit.run(() => {
       this.settled = !this.inline;
       this.dispatchEvent(new CustomEvent('sheet-close', {bubbles: true, composed: true}));

@@ -7,6 +7,7 @@ import {
   checkConfig,
   checkHouse,
   panelConfig,
+  pruneConfig,
   resolveConfig,
   ROOM_ICONS,
   type PanelConfig,
@@ -748,5 +749,27 @@ describe('the review block (spec 45)', () => {
     const [month] = checkConfig({review: {year_start: 13}});
     expect(month?.key).toBe('config.notOneOf');
     expect(say(month)).toBe('review.year_start : 13 ne fait pas partie de 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12.');
+  });
+});
+
+describe('pruneConfig: what Import saves (spec 42, Install 9)', () => {
+  test('keeps what is valid and drops each thing checkConfig reports, leaving a config with no problem', () => {
+    const raw = {
+      people: ['Alex', 3, 'Sam'],
+      wallpaper: 'blue',
+      car: {name: 'Wagon', colour: '#fff'},
+      rooms: [{climate: 'climate.office', icon: 'sofaa'}, {name: 'No thermostat'}],
+      peeple: ['x'],
+    };
+    const before = structuredClone(raw);
+    const pruned = pruneConfig(raw);
+    expect(pruned).toStrictEqual({people: ['Alex', 'Sam'], car: {name: 'Wagon'}, rooms: [{climate: 'climate.office'}]});
+    expect(checkConfig(pruned)).toStrictEqual([]);
+    expect(raw).toStrictEqual(before);
+  });
+
+  test('a config that is not a block is an empty one', () => {
+    expect(pruneConfig(null)).toStrictEqual({});
+    expect(pruneConfig(['people'])).toStrictEqual({});
   });
 });

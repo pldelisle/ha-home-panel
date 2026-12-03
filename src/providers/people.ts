@@ -1,6 +1,7 @@
 // Who is home: the configured people, each home or away and since when, and the iCloud trackers behind them that stopped updating.
 // Pattern: an adapter below the features (ADR 0025): the header's chips, the Home card and the smart stack read one answer; the
 // rules copy the legacy `presence()` and the stack's "presence not updating" reading, which #266 deletes with the legacy stack.
+// House settings' People field reads `personChoices` (spec 42, Install 9): the person entities and the configured names as one list, with the same matching rule.
 // Must not: word anything a person reads (the people model does), read the DOM or `hass` itself, or reorder the config's people.
 import {fold} from '../core/fold.ts';
 import type {HassEntities, Registries} from '../core/hass.ts';
@@ -129,4 +130,32 @@ export function frozenPresence(states: HassEntities, registries: Registries, now
     .filter(id => registries.entities?.[id]?.platform === 'icloud' && isAvailable(states[id]))
     .filter(id => Math.round((now - Date.parse(states[id].last_updated)) / 60_000) >= FROZEN_MINUTES)
     .map(id => ({id, updated: states[id].last_updated}));
+}
+
+/** A row of House settings' People field: a first name, the person entity it matches (null: none does), and whether who's home shows it. */
+export interface PersonChoice {
+  name: string;
+  id: string | null;
+  shown: boolean;
+}
+
+/**
+ * The People field's rows: the configured names in their order, each with the person entity `presence` would match to it (a name that matches none is kept, so that
+ * nothing is lost), then every other person entity by its first name, not shown. With no `people` option every person entity is shown, as the resolver does.
+ */
+export function personChoices(states: HassEntities, people: readonly string[] | undefined): PersonChoice[] {
+  const entities = Object.keys(states)
+    .filter(id => id.startsWith('person.'))
+    .map(id => ({id, name: (textAttributeOf(states, id, 'friendly_name') ?? '').trim().split(/\s+/)[0] ?? ''}))
+    .filter(e => e.name !== '');
+  if (people === undefined) return entities.map(e => ({name: e.name, id: e.id, shown: true}));
+  const configured = people.map(name => ({
+    name,
+    id: entities.find(e => whoIs(e.name, [name]))?.id ?? null,
+    shown: true,
+  }));
+  const rest = entities
+    .filter(e => !configured.some(c => c.id === e.id))
+    .map(e => ({name: e.name, id: e.id, shown: false}));
+  return [...configured, ...rest];
 }

@@ -1,7 +1,7 @@
 // presence and frozenPresence: who is home and since when, and which iCloud trackers stopped. The test house's two people give
 // today's answer; literal houses give the phone-and-watch rule, the config's order and the three-hour edge. Made-up names only.
 import {describe, expect, test} from 'vitest';
-import {frozenPresence, personEntities, presence, presenceIds} from '../../../src/providers/people.ts';
+import {frozenPresence, personChoices, personEntities, presence, presenceIds} from '../../../src/providers/people.ts';
 import {registriesOf} from '../../../src/core/registry.ts';
 import {entity, type FakeHass} from '../fake-hass.ts';
 import {fullHouse, houseOf} from '../features/media/support.ts';
@@ -123,5 +123,47 @@ describe('personEntities', () => {
     const hass = houseOf([], [entity('device_tracker.a', 'home', {friendly_name: "Alex's iPhone"})]);
     expect(personEntities(hass.states, ['Alex'])).toEqual([]);
     expect(personEntities(fullHouse.states, ['Robin'])).toEqual([]);
+  });
+});
+
+describe("personChoices: House settings' People field", () => {
+  const hass = houseOf(
+    [],
+    [
+      entity('person.a', 'home', {friendly_name: 'Alex Example'}),
+      entity('person.b', 'not_home', {friendly_name: 'Sam Example'}),
+      entity('person.c', 'home', {friendly_name: 'Émile Example'}),
+      entity('person.d', 'home', {}),
+    ],
+  );
+
+  test('with no option, every person entity with a name is shown, by its first name', () => {
+    expect(personChoices(hass.states, undefined)).toEqual([
+      {name: 'Alex', id: 'person.a', shown: true},
+      {name: 'Sam', id: 'person.b', shown: true},
+      {name: 'Émile', id: 'person.c', shown: true},
+    ]);
+  });
+
+  test('the configured names first, in their order and as written, then the others not shown', () => {
+    expect(personChoices(hass.states, ['emile', 'Alex'])).toEqual([
+      {name: 'emile', id: 'person.c', shown: true},
+      {name: 'Alex', id: 'person.a', shown: true},
+      {name: 'Sam', id: 'person.b', shown: false},
+    ]);
+  });
+
+  test('a name that matches no entity is kept, with none', () => {
+    expect(personChoices(hass.states, ['Robin', 'Sam'])).toEqual([
+      {name: 'Robin', id: null, shown: true},
+      {name: 'Sam', id: 'person.b', shown: true},
+      {name: 'Alex', id: 'person.a', shown: false},
+      {name: 'Émile', id: 'person.c', shown: false},
+    ]);
+    expect(personChoices(hass.states, [])).toEqual([
+      {name: 'Alex', id: 'person.a', shown: false},
+      {name: 'Sam', id: 'person.b', shown: false},
+      {name: 'Émile', id: 'person.c', shown: false},
+    ]);
   });
 });

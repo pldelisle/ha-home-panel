@@ -1,6 +1,7 @@
 // <hp-reorder-list>: the kit's list an admin reorders: a row for each item with a drag handle, Move up, Move down and Remove, and an Add button at the end.
 // Pattern: controlled component over a humble object (Meszaros, xUnit Test Patterns), with the kit's `DragReorderController` for the drag (ADR 0019): `items` down; `move`, `remove` and `add` up. The handle takes the
 // pointer and nothing else does, so the buttons keep their taps; the buttons are the way for a keyboard and a screen reader, who get the same `move`. After a button moves a row the focus stays on that button.
+// A `fixed` list has no Remove and no Add: its rows are a set the owner keeps whole (House settings' People), and only their order changes.
 // A row can show its owner's content instead of its words (`own`, a slot named by the row's key), as a form's list of blocks does with each element's fields.
 // Must not: hold the items (its owner does, and sets `items` back after each event), know what a row stands for, or draw the field that Add opens.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
@@ -40,6 +41,7 @@ export class HpReorderList extends LitElement {
     label: {},
     addLabel: {},
     disabled: {type: Boolean, reflect: true},
+    fixed: {type: Boolean},
   };
   /** The rows, in order. */
   declare items: readonly ReorderItem[];
@@ -49,6 +51,8 @@ export class HpReorderList extends LitElement {
   declare addLabel: string;
   /** Read-only: every button is disabled and the handle takes no drag. */
   declare disabled: boolean;
+  /** No Remove and no Add: only the order changes. */
+  declare fixed: boolean;
 
   static override styles = [common, unsafeCSS(forShadow(reorderOwn))];
 
@@ -72,6 +76,7 @@ export class HpReorderList extends LitElement {
     this.label = '';
     this.addLabel = '';
     this.disabled = false;
+    this.fixed = false;
     new AppearanceConsumer(this);
   }
 
@@ -134,27 +139,36 @@ export class HpReorderList extends LitElement {
               >
                 ${ico('chev', 20)}
               </button>
-              <button
-                type="button"
-                data-control="remove"
-                aria-label=${t('form.list.remove', {name})}
-                ?disabled=${this.disabled}
-                @click=${() => this.dispatchEvent(new CustomEvent<RemoveDetail>('remove', {detail: {key: item.key}}))}
-              >
-                ${ico('minus', 20)}
-              </button>
+              ${
+                this.fixed
+                  ? nothing
+                  : html`<button
+                      type="button"
+                      data-control="remove"
+                      aria-label=${t('form.list.remove', {name})}
+                      ?disabled=${this.disabled}
+                      @click=${() =>
+                        this.dispatchEvent(new CustomEvent<RemoveDetail>('remove', {detail: {key: item.key}}))}
+                    >
+                      ${ico('minus', 20)}
+                    </button>`
+              }
             </li>`;
           },
         )}
       </ul>
-      <button
-        type="button"
-        class="add"
-        ?disabled=${this.disabled}
-        @click=${() => this.dispatchEvent(new CustomEvent('add'))}
-      >
-        ${ico('plus', 18)}<span>${this.addLabel || t('form.list.add')}</span>
-      </button>`;
+      ${
+        this.fixed
+          ? nothing
+          : html`<button
+              type="button"
+              class="add"
+              ?disabled=${this.disabled}
+              @click=${() => this.dispatchEvent(new CustomEvent('add'))}
+            >
+              ${ico('plus', 18)}<span>${this.addLabel || t('form.list.add')}</span>
+            </button>`
+      }`;
   }
 
   // only the handle starts a drag: a tap on a button is a tap

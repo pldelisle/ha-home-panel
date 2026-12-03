@@ -1,0 +1,103 @@
+/*
+ * <hp-house-settings>'s own rules: the sections as a list on the left and the chosen one on the right on a tablet, a native select over the section on a phone (`:host([compact])`); the banner naming the source on the well
+ * at the top of the section, with Import under the YAML source; the form; and the bar of Save and Cancel under it, with the line that says what the last save did. The sheet's chrome is <hp-sheet>'s.
+ */
+:host {
+  display: contents;
+}
+.hs {
+  display: grid;
+  grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+:host([compact]) .hs {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.secs ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sec {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--shape-list-item);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: calc(15px * var(--tx));
+  text-align: left;
+  cursor: pointer;
+}
+.sec[aria-current='page'] {
+  background: var(--card2);
+  font-weight: 600;
+}
+.pick {
+  display: none;
+}
+:host([compact]) .secs {
+  display: none;
+}
+:host([compact]) .pick {
+  display: block;
+}
+.secselect {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--shape-control);
+  background: var(--card);
+  color: var(--fg);
+  font: inherit;
+  /* at least 16px, or iOS zooms the page when the select takes focus */
+  font-size: max(16px, calc(16px * var(--tx)));
+}
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--shape-card);
+  background: var(--card2);
+}
+.banner p {
+  margin: 0;
+  font-weight: 600;
+}
+.imported,
+.later,
+.hsnote {
+  margin: 0;
+  font-size: calc(13px * var(--tx));
+  color: var(--fg2);
+}
+.hsnote[data-bad] {
+  color: var(--crit);
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.bar .hsnote {
+  flex: 1 1 200px;
+}

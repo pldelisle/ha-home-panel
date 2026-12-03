@@ -33,8 +33,9 @@ button.ccm {
 .ccm.textsize {
   grid-column: 1/-1;
 }
-/* "Edit this page" (admin only): a full-width pill of its own, the Text size row's shape */
-.ccm.editpage {
+/* "Edit this page" and "House settings" (admin only): a full-width pill of its own, the Text size row's shape */
+.ccm.editpage,
+.ccm.housesettings {
   grid-column: 1/-1;
 }
 .app.cp .ccm.appearance {
@@ -491,13 +492,15 @@ span.cclb {
 }
 .app:not([data-design='material']) .ccm.sq .ccic,
 .app:not([data-design='material']) .ccm.textsize .ccic,
-.app:not([data-design='material']) .ccm.editpage .ccic {
+.app:not([data-design='material']) .ccm.editpage .ccic,
+.app:not([data-design='material']) .ccm.housesettings .ccic {
   color: var(--fg);
 }
 .app:not([data-design='material']) .ccm .cclb:active,
 .app:not([data-design='material']) .ccm.sq:active,
 .app:not([data-design='material']) .ccm.textsize:active,
-.app:not([data-design='material']) .ccm.editpage:active {
+.app:not([data-design='material']) .ccm.editpage:active,
+.app:not([data-design='material']) .ccm.housesettings:active {
   transform: scale(var(--press-scale));
 }
 .app:not([data-design='material']) .ccback {

@@ -140,6 +140,14 @@ const librarySheet = async (house: House) => {
   await scanDialog(house, 'shell.library', 'hp-library-sheet .sheet');
 };
 
+/** House settings (spec 42), from the gear: its People section, with the source banner, the form and Save and Cancel */
+const houseSettingsSheet = async (house: House) => {
+  await house.root().locator('#gear').click();
+  await house.root().locator('#setpop [data-house-settings]').click();
+  await expect(house.root().locator('hp-house-settings hp-people-field')).toBeVisible();
+  await scanDialog(house, 'shell.houseSettings', 'hp-house-settings .sheet');
+};
+
 const moreSheet = async (house: House) => {
   phoneOnly();
   await house.root().locator('#moretab').click();
@@ -158,6 +166,10 @@ for (const lang of ['en', 'fr'] as const) {
 
     test('the settings popup has no serious or critical finding', async ({house}) => {
       await settingsPopup(house);
+    });
+
+    test('House settings has no serious or critical finding', async ({house}) => {
+      await houseSettingsSheet(house);
     });
 
     test('the Status checks, charging and then needing attention, have no serious or critical finding', async ({

@@ -113,6 +113,7 @@ import './page-menu.ts'; // defines <hp-page-menu>
 import type {PageSaveEvent} from './page-editor.ts';
 import type {PageMenu, PageMenuPickEvent} from './page-menu.ts';
 import type {LibraryAddEvent} from './library-sheet.ts';
+import type {HouseConfigSavedEvent, HouseSettings} from './house-settings.ts'; // the types alone: House settings is a lazy chunk, fetched when an admin first opens it
 import type {LibraryGroup} from './library.ts';
 
 import '../ui/device-tile.ts'; // defines <hp-device-tile>: no pane draws it until Home does (spec 30, A6); the harness's kit page does
@@ -121,7 +122,7 @@ import './room-pane.ts'; // defines <hp-room-pane>
 import './room-page.ts'; // defines <hp-room-page>, the room view's page grid (spec 40, C12)
 import {parseView, roomColor, roomList, roomTab, visibleView, type Room} from './rooms.ts';
 import {SheetMediator} from './sheet-host.ts';
-import {LIBRARY_SHEET, MORE_SHEET, ROOMS_SHEET} from './sheets.ts';
+import {HOUSE_SETTINGS_SHEET, LIBRARY_SHEET, MORE_SHEET, ROOMS_SHEET} from './sheets.ts';
 import {ensureFonts} from '../ui/fonts.ts';
 import {registerGlassProperties} from '../ui/styles/glass-properties.ts';
 import {lens} from '../ui/lens.ts';
@@ -220,6 +221,7 @@ export class HomePanel extends LitElement {
     settingsOpen: {state: true},
     statusOpen: {state: true},
     askLoaded: {state: true},
+    houseSettingsLoaded: {state: true},
     toastNow: {state: true},
     resetOpen: {state: true},
     undoing: {state: true},
@@ -247,6 +249,8 @@ export class HomePanel extends LitElement {
   declare private statusOpen: boolean;
   /** The Ask feature's code has been fetched (the first tap of the header's Ask button): its sheet is drawn from then on. */
   declare private askLoaded: boolean;
+  /** House settings' code has been fetched (an admin opened it once): its sheet is drawn from then on, for an admin. */
+  declare private houseSettingsLoaded: boolean;
   /** The toast showing, from the last `ToastEvent` through the pure schedule; null when none is. */
   declare private toastNow: ToastState;
   /** Counts the live pill's changes, which the header redraws its weather chip at; with `liveRunning`, whether an activity shows. */
@@ -432,6 +436,10 @@ export class HomePanel extends LitElement {
     },
     onOrigin: origin => this.sheetOrigin.setValue(origin),
     editing: () => this.editing,
+    // House settings holds a draft: Escape asks it first, and it asks the person (Discard, Keep editing) when a section has a change
+    holdsEscape: id =>
+      id === HOUSE_SETTINGS_SHEET &&
+      (this.renderRoot.querySelector<HouseSettings>('hp-house-settings')?.askBeforeClose() ?? false),
   });
   // the rail's buttons wait for the first answer about the house (`connectFrame`), so no tab shows for a frame and goes
   private answered = false;
@@ -555,6 +563,7 @@ export class HomePanel extends LitElement {
     this.settingsOpen = false;
     this.statusOpen = false;
     this.askLoaded = false;
+    this.houseSettingsLoaded = false;
     this.toastNow = null;
     this.liveKey = 0;
     this.attention = 0;
@@ -1527,6 +1536,7 @@ export class HomePanel extends LitElement {
     if (id === STATUS_SHEET) this.statusOpen = true;
     // the library is the page's, so it opens only while the page is edited (a stale tap on Add, after Done, does nothing)
     else if (id === LIBRARY_SHEET) this.openLibrary();
+    else if (id === HOUSE_SETTINGS_SHEET) this.openHouseSettings();
     else this.sheets.open(id, detail);
   };
 
@@ -1553,6 +1563,37 @@ export class HomePanel extends LitElement {
 
   // the library's Close button, its backdrop and its swipe
   private readonly onLibraryClose = (): void => this.sheets.close(LIBRARY_SHEET);
+
+  /** The signed-in user is an admin, read from the hass being drawn: the store takes a new hass only after the draw (`updated`), so a draw reading the store would be one hass behind. */
+  private get isAdminNow(): boolean {
+    return this.hass?.user?.is_admin === true;
+  }
+
+  // The settings popup's House settings (spec 42): an admin's only, whatever asks for it. The popups close; the code is a lazy chunk, fetched the first time, and the sheet is drawn once it is there
+  // (a chunk that cannot be fetched closes the sheet and says so, as Ask's does).
+  private openHouseSettings(): void {
+    if (!this.isAdminNow) return;
+    this.settingsOpen = false;
+    this.statusOpen = false;
+    this.sheets.open(HOUSE_SETTINGS_SHEET);
+    if (this.houseSettingsLoaded) return;
+    import('./house-settings.ts').then(
+      () => (this.houseSettingsLoaded = true),
+      () => {
+        this.sheets.close(HOUSE_SETTINGS_SHEET);
+        this.toastAct({type: 'show', message: this.store.t('houseSettings.loadFailed'), sticky: true});
+      },
+    );
+  }
+
+  // its Close, backdrop and swipe, once it has asked about a change: the host closes it
+  private readonly onHouseSettingsClose = (): void => this.sheets.close(HOUSE_SETTINGS_SHEET);
+
+  // House settings saved the options: this screen takes them at once, without reading the key again, and every pane follows (the store resolves from them)
+  private readonly onHouseConfigSaved = (e: HouseConfigSavedEvent): void => {
+    e.stopPropagation();
+    this.savedConfig.take(e.detail.value);
+  };
 
   // A pane whose detail sheet is open while another tab is shown (Home's Air tile opens Air's, on a phone, or from a room view on a tablet),
   // or one of the sheets it draws over the screen (a tile's history, opened from that detail, or a room's sheet opened from a room view),
@@ -1829,6 +1870,17 @@ export class HomePanel extends LitElement {
           ? html`<hp-ask-sheet .open=${this.sheets.isOpen(ASK_SHEET)} @sheet-close=${this.onAskClose}></hp-ask-sheet>`
           : nothing
       }
+      ${
+        this.houseSettingsLoaded && this.isAdminNow
+          ? html`<hp-house-settings
+              .open=${this.sheets.isOpen(HOUSE_SETTINGS_SHEET)}
+              .yaml=${this.panel?.config}
+              .saved=${this.savedConfig.value}
+              @sheet-close=${this.onHouseSettingsClose}
+              @house-config-saved=${this.onHouseConfigSaved}
+            ></hp-house-settings>`
+          : nothing
+      }
       ${this.renderIdle()}
       <span
         id="txprobe"
@@ -1916,6 +1968,7 @@ export class HomePanel extends LitElement {
         .tab=${this.customPage !== null ? 'page' : this.tab}
         .attention=${this.attention}
         .arrange=${this.arrangeable && !this.editing}
+        .admin=${this.isAdminNow}
       ></hp-header>`;
     return folded ? html`${part('chips')}${part('end')}${part('popups')}` : part();
   }

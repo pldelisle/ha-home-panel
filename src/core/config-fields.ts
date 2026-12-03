@@ -220,7 +220,8 @@ const ROOM_KEYS: Field[] = [
  * A list holds the descriptors of its elements in `of`. The completeness test (test/unit/config-fields.test.ts) fails for an option with none.
  */
 export const FIELDS: readonly Field[] = [
-  listOf('people', 'people', text('people[]', 'people')),
+  // first names matched to the person entities, which no generic kind draws: the shell maps this to the list of people with a check box each (spec 42, Install 9)
+  descriptor('people', 'people', {kind: 'custom', element: 'hp-people-field'}),
   url('house_image.day', 'house'),
   url('house_image.night', 'house'),
   descriptor('wallpaper', 'house', {
@@ -525,4 +526,24 @@ export function formModel(
     }
     return [{id, title: t(`houseSettings.section.${id}`), groups}];
   });
+}
+
+// ---------- a section's draft ----------
+
+/** Every place a section's options are at: each descriptor's path and the other spellings the config accepts for it. */
+const placesOf = (fields: readonly Field[], section: SectionId): string[] =>
+  fields.filter(f => f.section === section).flatMap(f => [f.path, ...(f.also ?? [])]);
+
+/** Whether the two drafts differ in what the section holds (read as the form reads it: a shorthand is the block it stands for). */
+export function sectionChanged(a: Draft, b: Draft, section: SectionId, fields: readonly Field[] = FIELDS): boolean {
+  return placesOf(fields, section).some(place => JSON.stringify(getAt(a, place)) !== JSON.stringify(getAt(b, place)));
+}
+
+/**
+ * `into` with the section's options as `from` has them, and everything else as `into` has it: Save takes the section's changes into the saved config, Cancel takes
+ * the saved ones back into the draft. `into` comes back as it is when the section holds the same in both. Neither draft is mutated.
+ */
+export function takeSection(into: Draft, from: Draft, section: SectionId, fields: readonly Field[] = FIELDS): Draft {
+  if (!sectionChanged(into, from, section, fields)) return into;
+  return placesOf(fields, section).reduce((draft, place) => setAt(draft, place, getAt(from, place)), into);
 }

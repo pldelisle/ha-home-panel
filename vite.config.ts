@@ -96,8 +96,10 @@ const precompress: Plugin = {
 
 // what the shared file holds: the panel's own sources, and the runtime libraries they import (not ApexCharts or Mermaid, which are lazy chunks of their own)
 const SRC = fileURLToPath(new URL('./src/', import.meta.url));
-// ...except the entries of the lazy chunks and what only they hold: ApexCharts' door, the Ask feature (its `sheets.ts` is the one file the shell imports, so it stays in the shared file) and the device tile's drawings (`src/ui/objects/`, which import nothing)
-const LAZY_SOURCES = /[\\/]src[\\/](?:core[\\/]apex-lib\.ts|features[\\/]ask[\\/](?!sheets\.ts)|ui[\\/]objects[\\/])/;
+// ...except the entries of the lazy chunks and what only they hold: ApexCharts' door, the Ask feature (its `sheets.ts` is the one file the shell imports, so it stays in the shared file), the device tile's drawings (`src/ui/objects/`, which import nothing)
+// and House settings with its People field (spec 42, Install 9), which only an admin who opens it fetches
+const LAZY_SOURCES =
+  /[\\/]src[\\/](?:core[\\/]apex-lib\.ts|features[\\/]ask[\\/](?!sheets\.ts)|ui[\\/]objects[\\/]|shell[\\/](?:house-settings|people-field)\.)/;
 const PANEL_LIBRARIES =
   /[\\/]node_modules[\\/](?:lit|lit-html|lit-element|@lit|superstruct|@formatjs|intl-messageformat|@material[\\/]material-color-utilities)[\\/]/;
 

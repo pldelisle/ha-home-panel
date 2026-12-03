@@ -26,8 +26,8 @@ const every = (fields: readonly FieldView[]): FieldView[] =>
   fields.flatMap(f => [f, ...every((f.items ?? []).flatMap(i => i.fields))]);
 
 describe('formModel’s output is the form’s view', () => {
-  // a made-up house: two people, one pin with its entity and its name
-  const draft = {people: ['Alex', 'Sam'], pins: [{entity: 'sensor.hall_temperature', name: 'Hall'}]};
+  // a made-up house: two light areas split, one pin with its entity and its name
+  const draft = {split_light_areas: ['kitchen', 'office'], pins: [{entity: 'sensor.hall_temperature', name: 'Hall'}]};
   const model: Section[] = formModel(FIELDS, draft, [], t);
   const sections: readonly FormSection[] = model;
 
@@ -39,11 +39,11 @@ describe('formModel’s output is the form’s view', () => {
   test('a list of values and a list of blocks carry their elements’ fields at the elements’ paths', () => {
     const fieldAt = (path: string): FieldView | undefined =>
       sections.flatMap(s => s.groups.flatMap(g => g.fields)).find(f => f.path === path);
-    const people = fieldAt('people');
-    expect(people?.field.kind).toBe('list');
-    expect(people?.items?.map(i => i.fields.map(f => [f.path, f.value]))).toEqual([
-      [['people[0]', 'Alex']],
-      [['people[1]', 'Sam']],
+    const areas = fieldAt('split_light_areas');
+    expect(areas?.field.kind).toBe('list');
+    expect(areas?.items?.map(i => i.fields.map(f => [f.path, f.value]))).toEqual([
+      [['split_light_areas[0]', 'kitchen']],
+      [['split_light_areas[1]', 'office']],
     ]);
     const pins = fieldAt('pins');
     expect(Array.isArray(pins?.field.of)).toBe(true);

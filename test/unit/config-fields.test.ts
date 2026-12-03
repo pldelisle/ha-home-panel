@@ -20,7 +20,9 @@ import {
   moveAt,
   removeAt,
   SECTION_IDS,
+  sectionChanged,
   setAt,
+  takeSection,
   type Draft,
   type Field,
   type FieldModel,
@@ -67,7 +69,7 @@ function schemaPaths(struct: AnyStruct = panelConfig, path = '', out = new Set<s
   return out;
 }
 
-/** Every place the descriptors cover: each descriptor, those inside a list, and the elements of a list of entities. */
+/** Every place the descriptors cover: each descriptor, those inside a list, and the elements of a list of entities (a custom field's own element covers what is under it). */
 function fieldPaths(fields: readonly Field[], out: string[] = []): string[] {
   for (const field of fields) {
     out.push(field.path);
@@ -81,8 +83,10 @@ function fieldPaths(fields: readonly Field[], out: string[] = []): string[] {
 function gaps(fields: readonly Field[]) {
   const schema = schemaPaths();
   const covered = new Set(fieldPaths(fields));
+  const customs = fields.filter(f => f.kind === 'custom').map(f => f.path);
+  const under = (p: string) => customs.some(c => p.startsWith(`${c}[`) || p.startsWith(`${c}.`));
   return {
-    missing: [...schema].filter(p => !covered.has(p)).sort(),
+    missing: [...schema].filter(p => !covered.has(p) && !under(p)).sort(),
     extra: [...covered].filter(p => !schema.has(p)).sort(),
   };
 }
@@ -259,6 +263,8 @@ describe('the descriptors', () => {
     expect(find('ask.cheat_sheet').kind).toBe('url');
     expect(find('idle_stack.enabled').kind).toBe('yesno');
     expect(find('names')).toMatchObject({kind: 'custom', element: 'hp-names-editor'});
+    // first names matched to the person entities: the shell's list of people, with a check box each
+    expect(find('people')).toMatchObject({kind: 'custom', element: 'hp-people-field'});
     // an identifier, false for none, or nothing for the nearest: no one kind holds the three
     expect(find('climate_station')).toMatchObject({kind: 'custom', element: 'hp-climate-station-field'});
   });
@@ -436,10 +442,13 @@ describe('formModel', () => {
     expect(byPath(sections, 'rooms[2].climate').value).toBe('climate.bedroom');
     expect(byPath(sections, 'rooms[2].name').value).toBeUndefined();
     // a list of values has one field for each
-    const people = byPath(sections, 'people');
-    expect(people.value).toStrictEqual(['Alex', 'Sam']);
-    expect(people.items?.map(i => i.fields[0].value)).toStrictEqual(['Alex', 'Sam']);
-    expect(people.items?.map(i => i.fields[0].path)).toStrictEqual(['people[0]', 'people[1]']);
+    const hide = byPath(sections, 'devices.hide');
+    expect(hide.value).toStrictEqual(['switch.*_led', 'fan.attic']);
+    expect(hide.items?.map(i => i.fields[0].value)).toStrictEqual(['switch.*_led', 'fan.attic']);
+    expect(hide.items?.map(i => i.fields[0].path)).toStrictEqual(['devices.hide[0]', 'devices.hide[1]']);
+    // a custom field holds the value as it is, for its own element
+    expect(byPath(sections, 'people').value).toStrictEqual(['Alex', 'Sam']);
+    expect(byPath(sections, 'people').items).toBeUndefined();
     // a list inside a list's element
     const links = byPath(sections, 'light_links');
     expect(links.items).toHaveLength(2);
@@ -463,8 +472,8 @@ describe('formModel', () => {
   });
 
   test('a lone value stands for a list of one, as the config reads it', () => {
-    const sections = formModel(FIELDS, {people: 'Alex', rooms: {climate: 'climate.office'}}, [], t);
-    expect(byPath(sections, 'people').items?.map(i => i.fields[0].value)).toStrictEqual(['Alex']);
+    const sections = formModel(FIELDS, {split_light_areas: 'kitchen', rooms: {climate: 'climate.office'}}, [], t);
+    expect(byPath(sections, 'split_light_areas').items?.map(i => i.fields[0].value)).toStrictEqual(['kitchen']);
     expect(byPath(sections, 'rooms[0].climate').value).toBe('climate.office');
   });
 
@@ -530,8 +539,8 @@ describe('formModel', () => {
       expect(rooms.items?.[0].fields.flatMap(f => f.problems.map(p => p.path))).toStrictEqual(['rooms[0].icon']);
       expect(rooms.items?.[1].fields.flatMap(f => f.problems)).toStrictEqual([]);
       expect(byPath(sections, 'idle_stack.reminders').problems).toHaveLength(1);
+      // a custom field has the problems under it, for its own element to show
       expect(byPath(sections, 'people').problems.map(p => p.path)).toStrictEqual(['people[0]']);
-      expect(byPath(sections, 'people[0]').problems).toHaveLength(1);
     });
 
     test('a field with nothing wrong shows none, and a key the schema does not have is at no field', () => {
@@ -743,5 +752,48 @@ describe('insertAt, removeAt and moveAt', () => {
     const next = insertAt(FULL, 'light_links[0].lights', 2, 'light.third');
     expect(getAt(next, 'light_links[0].lights[2]')).toBe('light.third');
     expect(getAt(FULL, 'light_links[0].lights[2]')).toBeUndefined();
+  });
+});
+
+// ---------- a section's draft (Install 9) ----------
+
+describe("a section's draft", () => {
+  const saved: Draft = {people: ['Alex', 'Sam'], car: {name: 'Wagon'}, entities: {grid: 'sensor.meter'}, peoples: 'x'};
+
+  test('a section has changed when what it holds differs, read through a shorthand and a second spelling', () => {
+    expect(sectionChanged(saved, {...saved, people: ['Alex']}, 'people')).toBe(true);
+    expect(sectionChanged(saved, {...saved, people: ['Alex']}, 'house')).toBe(false);
+    expect(sectionChanged(saved, {...saved, peoples: 'y'}, 'people')).toBe(false);
+    // the same picture written as its shorthand and as the block it stands for
+    expect(sectionChanged({house_image: '/a.webp'}, {house_image: {day: '/a.webp', night: '/a.webp'}}, 'house')).toBe(
+      false,
+    );
+    // the same sensor under its camelCase key and its snake_case one is a change of spelling, which the section shows
+    expect(sectionChanged(saved, {...saved, entities: {grid_power: 'sensor.meter'}}, 'entities')).toBe(true);
+  });
+
+  test("takeSection takes the section's options from one draft and leaves the rest as the other has it", () => {
+    const draft: Draft = {...saved, people: ['Sam'], car: {name: 'Van'}};
+    expect(takeSection(saved, draft, 'people')).toStrictEqual({...saved, people: ['Sam']});
+    // Cancel: the saved options back into the draft, the other section's change kept
+    expect(takeSection(draft, saved, 'people')).toStrictEqual({...draft, people: ['Alex', 'Sam']});
+    // an option taken away in the draft goes from the result, and a key no section has stays
+    expect(takeSection(saved, {car: {name: 'Wagon'}}, 'people')).toStrictEqual({
+      car: {name: 'Wagon'},
+      entities: {grid: 'sensor.meter'},
+      peoples: 'x',
+    });
+    // a second spelling moves with its option
+    expect(takeSection(saved, {entities: {grid_power: 'sensor.other'}}, 'entities')).toStrictEqual({
+      ...saved,
+      entities: {grid_power: 'sensor.other'},
+    });
+  });
+
+  test('takeSection gives back the same draft when the section holds the same, and mutates neither', () => {
+    const before = structuredClone(saved);
+    expect(takeSection(saved, {...saved}, 'people')).toBe(saved);
+    takeSection(saved, {people: []}, 'people');
+    expect(saved).toStrictEqual(before);
   });
 });
