@@ -152,29 +152,32 @@ export class Header extends LitElement {
 
   // The weather chip is drawn anew whenever the pill changes, as the legacy header redrew it: the pill moves the chips, and Chromium
   // keeps a moved glass chip's old sub-pixel raster where a new one is drawn fresh. A folded header leaves out the chips the bar already says.
-  private renderChips() {
-    const {t} = this.storeController.store;
+  private renderChips(withAsk: boolean) {
     const weather = !this.covers.includes('weather');
     const peak = !this.covers.includes('peak');
     return html`<div id="chips">
       ${weather ? keyed(this.liveKey, html`<hp-weather-chip .slim=${this.live}></hp-weather-chip>`) : nothing}${
         peak ? html`<hp-peak-chip></hp-peak-chip> ` : nothing
-      }<hp-live-pill .open=${this.statusOpen}></hp-live-pill>${
-        this.ask
-          ? html`<button
-              class="icon"
-              id="ask"
-              type="button"
-              aria-label=${t('ask.button')}
-              aria-haspopup="dialog"
-              aria-expanded=${this.askOpen}
-              @click=${this.toggleAsk}
-            >
-              ${ico('ask', 20)}
-            </button>`
-          : nothing
-      }
+      }<hp-live-pill .open=${this.statusOpen}></hp-live-pill>${withAsk ? this.renderAsk() : nothing}
     </div>`;
+  }
+
+  // In the header's own row the Ask button stands outside the chips, just before the gear, so that a phone can seat it beside the gear on the
+  // greeting's row (phone.css) instead of on a row of its own under the menu; a tablet's row looks the same either way. Folded, it stays with the chips.
+  private renderAsk() {
+    if (!this.ask) return nothing;
+    const {t} = this.storeController.store;
+    return html`<button
+      class="icon"
+      id="ask"
+      type="button"
+      aria-label=${t('ask.button')}
+      aria-haspopup="dialog"
+      aria-expanded=${this.askOpen}
+      @click=${this.toggleAsk}
+    >
+      ${ico('ask', 20)}
+    </button>`;
   }
 
   private renderGear() {
@@ -221,7 +224,7 @@ export class Header extends LitElement {
     const {t} = this.storeController.store;
     // folded into a dashboard's bar: no greeting, no people, no heading (the bar's name is the page's one `h1`, ADR 0047)
     if (this.folded === 'popups') return this.renderPopups();
-    if (this.folded === 'chips') return html`<div class="hfold">${this.renderChips()}</div>`;
+    if (this.folded === 'chips') return html`<div class="hfold">${this.renderChips(true)}</div>`;
     if (this.folded === 'end')
       return html`<div class="hfold">${this.renderMenu()}${this.renderGear()}${this.renderClock()}</div>`;
     return html`<header class="head${this.tab === 'home' ? '' : ' slim'}${this.bar ? ' bar' : ''}">
@@ -234,7 +237,7 @@ export class Header extends LitElement {
               <div class="hcaps"><hp-header-capsules></hp-header-capsules></div>`
           : nothing
       }
-      <div class="chips">${this.renderChips()}${this.renderGear()}</div>
+      <div class="chips">${this.renderChips(false)}${this.renderAsk()}${this.renderGear()}</div>
       ${this.renderClock()}${this.renderPopups()}
     </header>`;
   }

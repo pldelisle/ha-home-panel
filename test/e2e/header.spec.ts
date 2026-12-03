@@ -4,6 +4,7 @@ import {test, expect, tabletOnly, phoneOnly, type House} from './fixtures';
 import {FULL_CFG} from './houses';
 import {pill, stopCharging} from './live';
 import {composedTab} from './composed';
+import {ASK_CFG, withAsk} from './ask';
 
 /**
  * Opens a tab that is not a dashboard yet (composed.ts: the first left, under More on a phone) and gives its key; skips the test once every tab is a
@@ -125,6 +126,48 @@ test.describe('the greeting belongs to Home', () => {
     const title = await house.root().locator(`#pane-${key} hp-pane-header h2`).first().boundingBox();
     expect(title!.y).toBeLessThan(100);
   });
+});
+
+// a phone's Home with the Ask sheet: the Ask button sits beside the gear on the greeting's row, not on a row of its own under the menu
+test.describe('a phone with the Ask sheet', () => {
+  test.use({houseOpts: {cfg: ASK_CFG}});
+
+  test('the Ask button shares the first row with the menu, the greeting and the gear, just before the gear', async ({
+    house,
+  }) => {
+    phoneOnly();
+    await withAsk(house);
+    const menu = (await house.root().locator('#menu').boundingBox())!;
+    const hello = (await house.root().locator('#hello').boundingBox())!;
+    const ask = (await house.root().locator('#ask').boundingBox())!;
+    const gear = (await house.root().locator('#gear').boundingBox())!;
+    const mid = (b: {y: number; height: number}) => b.y + b.height / 2;
+    expect(Math.abs(mid(ask) - mid(gear))).toBeLessThan(4);
+    expect(Math.abs(mid(ask) - mid(menu))).toBeLessThan(4);
+    expect(ask.x).toBeGreaterThanOrEqual(hello.x + hello.width);
+    expect(ask.x + ask.width).toBeLessThanOrEqual(gear.x);
+    expect(gear.x + gear.width).toBeLessThanOrEqual(393);
+  });
+});
+
+// Home Assistant 2026.12 pads the panel's host by the safe area itself: the phone's frame adds only what is left of the inset, so the header
+// sits just under the status bar and not a second inset lower
+test('on a phone the header keeps its 14 px under a host that Home Assistant already padded', async ({house}) => {
+  phoneOnly();
+  const top = async () => (await house.root().locator('#menu').boundingBox())!.y;
+  const before = await top();
+  await house.page.evaluate(() => {
+    document.body.style.paddingTop = '59px';
+    window.dispatchEvent(new Event('resize'));
+  });
+  await expect
+    .poll(() =>
+      house.page.evaluate(() =>
+        getComputedStyle(document.querySelector('home-panel')!).getPropertyValue('--hp-ha-inset-top').trim(),
+      ),
+    )
+    .toBe('59px');
+  expect(await top()).toBeCloseTo(before + 59, 0);
 });
 
 // the header never moves between tabs, at the tablet's two widths and in both languages
