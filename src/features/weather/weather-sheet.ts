@@ -420,6 +420,7 @@ export class WeatherSheet extends LitElement {
                 chart.variants.length > 1
                   ? html`<hp-seg
                       class="toggle"
+                      local
                       .options=${chart.variants.map(v => ({value: v.key, label: v.label}))}
                       .value=${chosen.key}
                       .label=${chart.title}

@@ -28,6 +28,7 @@ describe('the houses load', () => {
       todos: h.todos,
       config: h.config,
       user: h.user,
+      users: h.users,
       services: h.services,
     });
     expect(ids(h).length).toBeGreaterThan(0);

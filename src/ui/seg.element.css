@@ -81,3 +81,7 @@
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: calc(var(--focus-width) * -1);
 }
+/* a look-only screen (spec 41, ADR 0052): a group that commands is the read-only one above, and its chosen thumb lies flat in the well */
+:host([look-only]) .seg[aria-disabled='true'] .thumb {
+  box-shadow: none;
+}

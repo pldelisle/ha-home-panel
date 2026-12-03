@@ -4,6 +4,7 @@
 // key; `drag-start` and `drag-end` let the pane hold its store meanwhile, so an update cannot move the pill under the finger.
 // Under Liquid Glass (spec 43, Controls 7) the pill is a `sink` well, the brightness fill the glass recipe in the light's `tone`, and a held pill asks for a haptic tick at each
 // tenth of its scale it crosses and at both ends (`hapticOnDetent`, by ../../ui/detent.ts), never once per pointer event.
+// On a look-only screen (the appearance's `lookOnly`, ADR 0052) the pill stays a well that shows the value and takes no finger or key, with `aria-disabled`, as a disabled one does.
 // Must not: send a service call, read the store or an entity, or word a value itself (the pane's `word` does).
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
@@ -77,8 +78,6 @@ export class LightSlider extends LitElement {
 
   constructor() {
     super();
-    // `compact` and `glass` come from the shell as host attributes the pill's rules test
-    new AppearanceConsumer(this);
     this.kind = 'br';
     this.slider = undefined;
     this.off = false;
@@ -88,6 +87,14 @@ export class LightSlider extends LitElement {
     this.word = String;
     this.live = null;
     this.dragging = false;
+  }
+
+  // `compact`, `glass` and `look-only` come from the shell as host attributes the pill's rules test
+  private readonly appearance = new AppearanceConsumer(this);
+
+  /** The pill takes no finger or key: the light cannot be set now, or the screen only looks. */
+  private get still(): boolean {
+    return !this.slider || this.slider.disabled || this.appearance.value?.lookOnly === true;
   }
 
   // a new view takes over from a painted value, except under the finger
@@ -106,7 +113,7 @@ export class LightSlider extends LitElement {
     const look = br ? ((painted ? value === 0 : this.off) ? ' off' : '') : !painted && this.night ? ' night' : '';
     return html`<div class="lpc">
       <div
-        class="lpill sink ${br ? 'lbr' : 'lct'}${look}${this.dragging ? ' drag' : ''}"
+        class="lpill sink ${br ? 'lbr' : 'lct'}${look}${this.dragging ? ' drag' : ''}${!s.disabled && this.still ? ' looks' : ''}"
         data-lp=${this.kind}
         role="slider"
         tabindex="0"
@@ -115,7 +122,7 @@ export class LightSlider extends LitElement {
         aria-valuemax=${s.max}
         aria-valuenow=${value}
         aria-valuetext=${painted ? text : s.valueText}
-        aria-disabled=${ifDefined(s.disabled ? 'true' : undefined)}
+        aria-disabled=${ifDefined(this.still ? 'true' : undefined)}
         style=${styleMap({
           '--v': fill,
           '--pill-tone': br ? this.tone || undefined : undefined,
@@ -167,7 +174,7 @@ export class LightSlider extends LitElement {
   }
 
   private readonly onDown = (e: PointerEvent): void => {
-    if (!this.slider || this.slider.disabled || e.button > 0) return;
+    if (this.still || e.button > 0) return;
     e.preventDefault();
     const pill = e.currentTarget as HTMLElement;
     this.pointer = e.pointerId;
@@ -200,7 +207,7 @@ export class LightSlider extends LitElement {
   private readonly onKey = (e: KeyboardEvent): void => {
     const s = this.slider;
     const dir = KEYS[e.key];
-    if (!s || s.disabled || !dir) return;
+    if (!s || this.still || !dir) return;
     e.preventDefault();
     const value = clamp((this.live ?? s.value) + dir * KEY_STEP[this.kind], s.min, s.max);
     this.paint(this.kind === 'br' ? value : Math.round(value / KELVIN_STEP) * KELVIN_STEP);

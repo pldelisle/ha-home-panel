@@ -492,7 +492,7 @@ describe.each([
   ],
   ['chart', 'chart.', ['src/ui/'], []],
   ['ranges', 'range.', ['src/ui/'], []],
-  // the Navigation choice (spec 40, C18) and the House wallpaper (3.0.1) are new words, not moved ones: the catalogs' own test covers their French
+  // the Navigation choice (spec 40, C18), People (spec 41, D15) and the House wallpaper (3.0.1) are new words, not moved ones: the catalogs' own test covers their French
   [
     'settings',
     'settings.',
@@ -503,6 +503,14 @@ describe.each([
       'settings.dock.bottom',
       'settings.dock.side',
       'settings.dock.sideLabels',
+      'settings.people.title',
+      'settings.people.lookOnly',
+      'settings.people.switch',
+      'settings.people.admin',
+      'settings.people.note',
+      'settings.people.loading',
+      'settings.people.failed',
+      'settings.people.notSaved',
       'settings.glass.house',
     ],
   ],

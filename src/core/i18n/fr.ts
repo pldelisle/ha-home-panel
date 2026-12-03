@@ -8,6 +8,7 @@ import type {MessageKey} from './en.ts';
 
 export const fr: Record<MessageKey, string> = {
   'common.failed': 'Ça n’a pas fonctionné\u00a0: {reason}',
+  'common.lookOnly': 'Cet écran ne fait qu’afficher',
   'common.dismiss': 'Fermer',
   'common.moreModes': 'Autres modes',
   'common.modeSelected': 'Sélectionné : {mode}',
@@ -283,6 +284,15 @@ export const fr: Record<MessageKey, string> = {
   'settings.dock.sideLabels': 'Sur le côté, avec les noms',
   'settings.version': 'Home panel v{version}',
   'settings.versionStatistics': 'Home panel v{version} · statistiques actualisées aux 15 minutes',
+  'settings.people.title': 'Personnes',
+  'settings.people.lookOnly': 'Affichage seulement',
+  'settings.people.switch': '{name}\u00a0: affichage seulement',
+  'settings.people.admin': 'Admin, jamais en affichage seulement',
+  'settings.people.note':
+    'Ceci change ce que le panneau affiche. Ce n’est pas un verrou\u00a0: toute personne connectée peut encore atteindre ces appareils par Home Assistant.',
+  'settings.people.loading': 'Lecture des personnes…',
+  'settings.people.failed': 'Impossible de lire les personnes\u00a0: {reason}',
+  'settings.people.notSaved': 'Impossible d’enregistrer l’affichage seulement\u00a0: {reason}',
   'config.title': 'Vérifiez la configuration du panneau',
   'config.intro':
     "{n, plural, one {Un réglage n'a pas pu être utilisé et a été ignoré} other {# réglages n'ont pas pu être utilisés et ont été ignorés}} :",

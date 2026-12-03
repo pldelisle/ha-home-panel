@@ -19,6 +19,7 @@ export class HpSwitchRow extends LitElement {
     disabled: {type: Boolean},
     label: {},
     icon: {},
+    local: {type: Boolean},
   };
   /** The row's bold line. */
   declare heading: string;
@@ -30,6 +31,8 @@ export class HpSwitchRow extends LitElement {
   declare label: string | undefined;
   /** The icon in the Material row's 40 px container; the Apple row draws none. Without one the row has no container. */
   declare icon: IconName | undefined;
+  /** The choice is the screen's own (a form's field), not a command: its switch stays a control on a look-only screen (`<hp-switch local>`). */
+  declare local: boolean;
 
   // The element's own rules, the tile and its two lines, are in switch-row.element.css.
   static override styles = [common, unsafeCSS(forShadow(switchRowOwn))];
@@ -42,6 +45,7 @@ export class HpSwitchRow extends LitElement {
     this.disabled = false;
     this.label = undefined;
     this.icon = undefined;
+    this.local = false;
     // `glass` comes from the shell as a host attribute the row's rules test
     new AppearanceConsumer(this);
   }
@@ -50,7 +54,12 @@ export class HpSwitchRow extends LitElement {
     return html`<div class="row">
       ${this.icon ? html`<span class="ic" ?data-on=${this.checked}>${ico(this.icon, 20)}</span>` : nothing}
       <div class="tx"><b>${this.heading}</b><span>${this.line}</span></div>
-      <hp-switch .checked=${this.checked} .disabled=${this.disabled} .label=${this.label}></hp-switch>
+      <hp-switch
+        .checked=${this.checked}
+        .disabled=${this.disabled}
+        .label=${this.label}
+        .local=${this.local}
+      ></hp-switch>
     </div>`;
   }
 }

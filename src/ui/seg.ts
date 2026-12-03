@@ -6,7 +6,9 @@
 // `menuitemradio`s with the rest; `seg-overflow.ts` decides the split. The radio group keeps its one tab stop and its arrows across every option (one that lands in the overflow chooses it
 // and the More button shows it), and the menu opens from More on Enter, Space or ArrowDown. Liquid Glass keeps the one row.
 // Under Liquid Glass the track is a well (`sink`) and the chosen option is one raised thumb, an element of its own that `SlidingThumb` places over the option and slides to the next one,
-// tinted by the optional `tone`; a change the person makes asks for a `selection` haptic once. Must not: keep the choice itself (its owner holds `value`), know what an option stands for, or send a command.
+// tinted by the optional `tone`; a change the person makes asks for a `selection` haptic once.
+// On a look-only screen (the appearance's `lookOnly`, ADR 0052) a group that commands takes the read-only look (`aria-disabled` on the group) and a choice is still said, for the API
+// client to refuse; a group whose choice is the screen's own (`local`: a range, a form's field) stays a control. Must not: keep the choice itself (its owner holds `value`), know what an option stands for, or send a command.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import {classMap} from 'lit/directives/class-map.js';
@@ -47,6 +49,7 @@ export class HpSeg extends LitElement {
     selectedText: {attribute: false},
     tone: {},
     disabled: {type: Boolean, reflect: true},
+    local: {type: Boolean},
     open: {state: true},
   };
   /** The options, in order. */
@@ -63,6 +66,8 @@ export class HpSeg extends LitElement {
   declare tone: string | undefined;
   /** The whole group is read-only: no option can be chosen, and the unchosen ones are muted. */
   declare disabled: boolean;
+  /** The choice is the screen's own (a range shown, a form's field), not a command: a look-only screen leaves the group a control. */
+  declare local: boolean;
   /** The overflow menu is showing (the popover's own state, mirrored for `aria-expanded`). */
   declare open: boolean;
 
@@ -98,6 +103,7 @@ export class HpSeg extends LitElement {
     this.selectedText = undefined;
     this.tone = undefined;
     this.disabled = false;
+    this.local = false;
     this.open = false;
   }
 
@@ -118,7 +124,7 @@ export class HpSeg extends LitElement {
         part="group"
         role="radiogroup"
         aria-label=${this.label ?? nothing}
-        aria-disabled=${disabled ? 'true' : 'false'}
+        aria-disabled=${disabled || (!this.local && this.appearance.value?.lookOnly) ? 'true' : 'false'}
         @keydown=${this.onKey}
       >
         <span class="thumb" aria-hidden="true" style=${tone ? `--hp-tone: ${tone}; --hp-wash: 55%` : nothing}></span>

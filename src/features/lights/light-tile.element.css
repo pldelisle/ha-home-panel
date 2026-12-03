@@ -84,3 +84,8 @@
   color: color-mix(in srgb, var(--fg) 38%, transparent);
   opacity: 1;
 }
+/* a look-only screen (ADR 0052): the bulb lies flat, a well with no rim, and the pointer is no hand */
+:host([look-only]) .lbulb {
+  box-shadow: none;
+  cursor: default;
+}

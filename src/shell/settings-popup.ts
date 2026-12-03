@@ -7,6 +7,7 @@
 // A glass is a colour, so it is a swatch with its name and a check (HIG, Color). The decisions (the next appearance, the text steps) are core/settings-choices.ts's.
 // Its words are catalog messages: the French rewrite layer cannot see inside this root (ADR 0019, ADR 0013).
 // An admin on a page that can be arranged also gets "Edit this page" (`arrangeable`), which only asks (`edit-page`): the shell closes the popup and starts edit mode (spec 40).
+// An admin also gets People (spec 41), a submenu drawn by <hp-people-settings>, whose switches go up as `look-only-change` for the shell to save (ADR 0052).
 // Its two sliders are the kit's <hp-slider>, which says `slider-input` as it moves, so a setting follows the finger as the native range's `input` did.
 // Must not: apply a setting, open or close itself (its container is the shell's, Done only asks), or know the idle timer.
 import {ContextConsumer} from '@lit/context';
@@ -36,6 +37,7 @@ import '../ui/slider.ts'; // defines <hp-slider>
 import type {SwitchChangeDetail} from '../ui/switch.ts';
 import '../ui/switch.ts'; // defines <hp-switch>
 import {common, settings} from '../ui/styles/index.ts';
+import './people-settings.ts'; // defines <hp-people-settings>
 import {cssUrl} from '../core/frost.ts';
 import {dockChoosable, houseOffered} from './appearance-rules.ts';
 
@@ -94,7 +96,7 @@ const SEED_NAMES: Record<SeedId, MessageKey> = {
 };
 
 // what the popup shows: the modules, or the submenu of one of them (`glass` is the Colour submenu under Material)
-type View = 'modules' | 'appearance' | 'text' | 'design' | 'glass';
+type View = 'modules' | 'appearance' | 'text' | 'design' | 'glass' | 'people';
 
 export class SettingsPopup extends LitElement {
   static override properties = {
@@ -102,6 +104,7 @@ export class SettingsPopup extends LitElement {
     statistics: {type: Boolean},
     open: {type: Boolean},
     arrangeable: {type: Boolean},
+    lookOnly: {attribute: false},
     view: {state: true},
   };
   /** The build's version, which the line at the foot says; the shell passes it so this file knows no build constant. */
@@ -112,6 +115,8 @@ export class SettingsPopup extends LitElement {
   declare open: boolean;
   /** An admin is on a page that can be arranged: "Edit this page" is drawn (spec 40). The shell passes it. */
   declare arrangeable: boolean;
+  /** The ids the house names look-only, for People; the shell passes them. */
+  declare lookOnly: readonly string[];
   declare private view: View;
 
   static override styles = [common, settings];
@@ -127,6 +132,7 @@ export class SettingsPopup extends LitElement {
     this.statistics = false;
     this.open = true;
     this.arrangeable = false;
+    this.lookOnly = [];
     this.view = 'modules';
     // The settings arrive by context when the popup connects, again at each reconnection; it follows them from then to its
     // disconnection, so one write, from here or from anywhere, is one render.
@@ -225,6 +231,14 @@ export class SettingsPopup extends LitElement {
             </button>`
           : nothing
       }
+      ${
+        this.store.store.isAdmin
+          ? html`<button type="button" class="ccm pill people" data-open="people">
+              <span class="ccic">${ico('walk', 22)}</span>
+              <span class="cclb"><b>${t('settings.people.title')}</b></span>
+            </button>`
+          : nothing
+      }
       <div class="ccm wide swatchmod">
         <button type="button" class="cgh" data-open="glass">
           <b>${t(material ? 'settings.seed.title' : 'settings.glass.title')}</b>${ico('chev', 18)}
@@ -243,6 +257,7 @@ export class SettingsPopup extends LitElement {
       text: 'settings.text.title',
       design: 'settings.design.title',
       glass: material ? 'settings.seed.title' : 'settings.glass.title',
+      people: 'settings.people.title',
     };
     const body =
       view === 'appearance'
@@ -251,7 +266,9 @@ export class SettingsPopup extends LitElement {
           ? this.textBody()
           : view === 'design'
             ? this.designBody(design)
-            : this.glassBody(material);
+            : view === 'people'
+              ? html`<hp-people-settings .lookOnly=${this.lookOnly}></hp-people-settings>`
+              : this.glassBody(material);
     return html`<div class="cch sub">
         <button type="button" class="ccback" data-back="1" aria-label=${t('settings.back')}>${ico('chevl', 22)}</button>
         <h2>${t(titles[view])}</h2>
@@ -265,7 +282,7 @@ export class SettingsPopup extends LitElement {
     return html`<div class="ccm wide row">
       <span class="ccic">${ico('sunauto', 22)}</span>
       <span class="ccrt"><b>${t('settings.theme.auto')}</b><small>${t('settings.theme.autoCaption')}</small></span>
-      <hp-switch .checked=${checked} .label=${t('settings.theme.auto')} @change=${onChange}></hp-switch>
+      <hp-switch local .checked=${checked} .label=${t('settings.theme.auto')} @change=${onChange}></hp-switch>
     </div>`;
   }
 
@@ -341,6 +358,7 @@ export class SettingsPopup extends LitElement {
                 <div class="gcrow">
                   <span>${t('settings.glassCards')}</span>
                   <hp-switch
+                    local
                     .checked=${cards === 'glass'}
                     .label=${t('settings.glassCards')}
                     @change=${this.onCards}

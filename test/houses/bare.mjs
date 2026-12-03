@@ -56,7 +56,53 @@ export const config = {
   location_name: 'Maple House',
 };
 /** The signed-in user (an admin; the harness's `?admin=0` turns that off). */
-export const user = {name: 'Alex Example', is_admin: true};
+export const user = {id: 'user-alex', name: 'Alex Example', is_admin: true};
+/**
+ * The people Home Assistant knows, as `config/auth/list` sends them (spec 41's People): the signed-in owner, a second admin, a member, a system user and an
+ * inactive one (the last two are not listed by the panel). All made up.
+ */
+export const users = [
+  {
+    id: 'user-alex',
+    name: 'Alex Example',
+    is_owner: true,
+    is_active: true,
+    system_generated: false,
+    group_ids: ['system-admin'],
+  },
+  {
+    id: 'user-robin',
+    name: 'Robin Example',
+    is_owner: false,
+    is_active: true,
+    system_generated: false,
+    group_ids: ['system-admin'],
+  },
+  {
+    id: 'user-sam',
+    name: 'Sam Example',
+    is_owner: false,
+    is_active: true,
+    system_generated: false,
+    group_ids: ['system-users'],
+  },
+  {
+    id: 'user-supervisor',
+    name: 'Supervisor',
+    is_owner: false,
+    is_active: true,
+    system_generated: true,
+    group_ids: ['system-admin'],
+  },
+  {
+    id: 'user-old',
+    name: 'Old Guest',
+    is_owner: false,
+    is_active: false,
+    system_generated: false,
+    group_ids: ['system-users'],
+  },
+];
 /** The services the house offers beyond Home Assistant's own. */
 export const services = {adaptive_lighting: {}};
 /** The automations the Automations tab lists: none in the bare house. */
@@ -64,4 +110,4 @@ export const automations = [];
 /** The calendars' events and the to-do lists' items: none in the bare house. */
 export const calendars = {};
 export const todos = {};
-export const house = {states, entities, devices, areas, automations, calendars, todos, config, user, services};
+export const house = {states, entities, devices, areas, automations, calendars, todos, config, user, users, services};

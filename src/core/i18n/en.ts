@@ -5,6 +5,8 @@
 export const en = {
   // what the kit says when a command fails (src/ui/commands.ts); the reason is Home Assistant's own words
   'common.failed': "Didn't work: {reason}",
+  // what the kit says when a tap did nothing on a look-only screen (src/ui/commands.ts, spec 41, ADR 0052): once every ten seconds at most
+  'common.lookOnly': 'This screen only looks',
   // the failure toast's button (src/ui/toast.ts); a tap anywhere on the toast dismisses it too
   'common.dismiss': 'Dismiss',
   // the Material button group's overflow button, when a group has more than five options (src/ui/seg.ts, #481): what a screen reader calls it
@@ -308,6 +310,18 @@ export const en = {
   'settings.dock.sideLabels': 'On the side, with names',
   'settings.version': 'Home panel v{version}',
   'settings.versionStatistics': 'Home panel v{version} · statistics refreshed every 15 minutes',
+  // People, an admin's part of the settings popup (src/shell/people-settings.ts, spec 41): Home Assistant's users, each with a Look-only switch, and why it is no lock (ADR 0052)
+  'settings.people.title': 'People',
+  'settings.people.lookOnly': 'Look-only',
+  // what a screen reader calls one person's switch
+  'settings.people.switch': '{name}: look-only',
+  // the line under an admin's name: their switch is off and cannot be turned on
+  'settings.people.admin': 'Admin, never look-only',
+  'settings.people.note':
+    'This changes what the panel shows. It is not a lock: anyone signed in can still reach these devices through Home Assistant.',
+  'settings.people.loading': 'Reading the people…',
+  'settings.people.failed': "Couldn't read the people: {reason}",
+  'settings.people.notSaved': "Couldn't save look-only: {reason}",
   // the configuration card: a title, a lead line, one message per kind of problem (src/core/config.ts), a footer;
   // wrongType's {expected} and {got} are plain words (text, number, yesno, list, block, nothing), which the message words
   'config.title': "Check the panel's configuration",
