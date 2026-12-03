@@ -5,6 +5,11 @@ on:
   pull_request:
 permissions:
   contents: read
+# A new push to a pull request cancels the run still testing its older commit, so the queue (six arm runners at a time) only holds
+# work someone needs. Each push to main keeps its own run, unchanged.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 # The lint job checks formatting and runs ESLint on a plain Node 24 runner. The test and visual jobs run on GitHub's
 # arm64 runners inside the Playwright image for the pinned version, the same image and Chromium a maintainer uses
 # locally through Docker or `container` (npm run test:visual:docker). The screenshot baselines are recorded in that
