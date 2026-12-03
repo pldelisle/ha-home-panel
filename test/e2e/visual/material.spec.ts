@@ -6,7 +6,7 @@
 import type {Locator} from '@playwright/test';
 import {test, expect, fontsLoaded, type House} from '../fixtures';
 import {AFTERNOON, FULL_CFG, KEEP_ENGLISH_NAMES, VIEWPORTS} from '../houses';
-import {OFFICE_TILE} from '../lights';
+import {openOfficeSheet} from '../lights';
 import {openFrontDoor, openPopup, stopCharging} from '../live';
 import {openSubmenu} from '../settings-controls';
 import {settled} from './settle';
@@ -177,7 +177,7 @@ for (const {viewport, theme} of [
       await house.clock.pauseAt((await house.page.evaluate(() => Date.now())) + 1000);
       await movieNight(house).click();
       await expect(house.root().locator('hp-toast #toast')).toHaveText('Movie night on');
-      await settled(house);
+      await settled(house, {paused: true});
       await expect(house.page).toHaveScreenshot(`material-snackbar-${viewport}-${theme}-en.png`);
     });
 
@@ -187,7 +187,7 @@ for (const {viewport, theme} of [
       await house.failNext('scene.turn_on');
       await movieNight(house).click();
       await expect(house.root().locator('hp-toast #toast')).toHaveClass(/\berr\b/);
-      await settled(house);
+      await settled(house, {paused: true});
       await expect(house.page).toHaveScreenshot(`material-snackbar-error-${viewport}-${theme}-en.png`);
     });
   });
@@ -289,38 +289,39 @@ for (const theme of ['light', 'dark'] as const) {
       houseOpts: {cfg: FULL_CFG, theme, design: 'material', time: AFTERNOON, frozen: true},
     });
 
-    test('Lights: All off is the one large primary-container button', async ({house}) => {
+    // since the dashboards (spec 44) All off is the Lights bar's pill, `<hp-lights-all-off>`: still the page's one primary-container button
+    test('Lights: All off is the primary-container pill of the bar', async ({house}) => {
       await house.tab('lights');
-      const pane = house.root().locator('hp-lights-pane');
-      const alloff = pane.locator('.lbtn[data-l="alloff"]');
+      const alloff = house.root().locator('#pane-lights [data-l="alloff"]:visible');
       await expect(alloff).toBeVisible();
-      expect(await style(alloff, 'height')).toBe('56px');
+      expect(await style(alloff, 'height')).toBe('40px');
       expect(await style(alloff, 'background-color')).toBe(await role(house, '--md-primary-container'));
       expect(await style(alloff, 'color')).toBe(await role(house, '--md-on-primary-container'));
       expect(await style(alloff, 'border-top-left-radius')).toBe('16px');
-      expect(await style(alloff, 'box-shadow')).not.toBe('none');
       await settled(house);
       await expect(house.page).toHaveScreenshot(`material-lights-tablet-${theme}-en.png`);
     });
 
-    test('Climate: a static tile is a well, one that opens a history a control; the stepper and the buttons are tonal', async ({
+    // a room's detail, opened from its device tile (spec 44): its figures are wells, its stepper tonal, its quick buttons 40px
+    test("Climate: a room's figures are wells, the stepper is tonal and the quick buttons are 40px", async ({
       house,
     }) => {
       await house.tab('climate');
+      await house
+        .root()
+        .locator('#hdash-climate > hp-climate-item[data-key="thermostat:bedroom"] hp-device-tile button.tap')
+        .click();
       const detail = house.root().locator('hp-climate-detail');
-      const wellTile = detail.locator('.tile:not(.tilebtn)').first();
-      const controlTile = detail.locator('.tile.tilebtn').first();
-      await expect(controlTile).toBeVisible();
+      const wellTile = detail.locator('.tile').first();
+      await expect(wellTile).toBeVisible();
       expect(await style(wellTile, 'background-color')).toBe(await role(house, '--well'));
-      expect(await style(controlTile, 'background-color')).toBe(await role(house, '--control'));
       expect(await style(wellTile, 'border-top-left-radius')).toBe('12px');
       const step = detail.locator('hp-stepper .step').first();
       expect(await style(step, 'width')).toBe('48px');
       expect(await style(step, 'border-top-left-radius')).toBe('999px');
       expect(await style(step, 'background-color')).toBe(await role(house, '--control'));
-      const setAll = detail.locator('.abtn').first();
-      expect(await style(setAll, 'height')).toBe('40px');
-      expect(await style(setAll, 'background-color')).toBe(await role(house, '--control'));
+      const quick = detail.locator('hp-climate-controls button.btn-clear:not(.step)').first();
+      expect(await style(quick, 'height')).toBe('40px');
       await settled(house);
       await expect(house.page).toHaveScreenshot(`material-climate-tablet-${theme}-en.png`);
     });
@@ -377,8 +378,12 @@ test.describe('phone, light, components', () => {
     house,
   }) => {
     await house.tab('climate');
-    const heating = house.root().locator('hp-climate-pane hp-device-tile[data-key="bedroom"] .dt');
-    const idle = house.root().locator('hp-climate-pane hp-device-tile[data-key="garage"] .dt');
+    const heating = house
+      .root()
+      .locator('#hdash-climate > hp-climate-item[data-key="thermostat:bedroom"] hp-device-tile .dt');
+    const idle = house
+      .root()
+      .locator('#hdash-climate > hp-climate-item[data-key="thermostat:garage"] hp-device-tile .dt');
     await expect(heating).toBeVisible();
     expect(await style(heating, 'background-color')).toBe(await role(house, '--md-primary-container'));
     expect(await style(heating.locator('.badge'), 'background-color')).toBe(await role(house, '--md-primary'));
@@ -408,8 +413,7 @@ for (const {viewport, theme} of [
     test('a sheet is surface-container-low over a 32% scrim; the phone has a handle, the tablet floats', async ({
       house,
     }) => {
-      await house.tab('lights');
-      await house.root().locator(`${OFFICE_TILE}:visible .tx`).click();
+      await openOfficeSheet(house);
       const sheet = house.root().locator('#sh-light');
       const panel = sheet.locator('> .panel');
       await expect(panel).toBeVisible();
@@ -450,7 +454,10 @@ for (const theme of ['light', 'dark'] as const) {
 
     test('a confirmation is surface-container-high with text buttons in primary, Cancel first', async ({house}) => {
       await house.tab('climate');
-      const controls = house.root().locator('hp-climate-detail hp-climate-controls');
+      // the card that sets every room (spec 44) holds Set all and All off
+      const controls = house
+        .root()
+        .locator('#hdash-climate > hp-climate-item[data-key="climate:all"] hp-climate-controls');
       await controls.getByRole('button', {name: 'All off'}).click();
       const dialog = controls.locator('hp-dialog[data-ask="alloff"] dialog');
       await expect(dialog).toBeVisible();
@@ -605,7 +612,10 @@ test.describe('phone, light, seven modes', () => {
       },
     });
     await house.tab('climate');
-    await house.root().locator('hp-climate-pane hp-device-tile[data-key="hp"] button').click();
+    await house
+      .root()
+      .locator('#hdash-climate > hp-climate-item[data-key="climate:hp"] hp-device-tile button.tap')
+      .click();
   });
 
   test('the group is four buttons and More, drawn chosen with the mode behind it', async ({house}) => {
