@@ -51,6 +51,8 @@ export class ForecastController implements ReactiveController {
   /** The subscription of each type that failed in this key, and when to ask for it again. */
   private failed = new Set<Kept>();
   private attempts = 0;
+  /** Counts the stops: a failure or a timer of subscriptions a stop let go of answers nothing, even when the same key comes back. */
+  private run = 0;
   private retry: ReturnType<typeof setTimeout> | undefined;
   private unwatch: (() => void) | undefined;
   private watched = '';
@@ -119,6 +121,7 @@ export class ForecastController implements ReactiveController {
     clearTimeout(this.retry);
     this.retry = undefined;
     for (const type of types) this.failed.delete(type);
+    const {run} = this;
     const ends = types.map(type =>
       api
         .subscribeForecast(id, type, forecast => {
@@ -131,7 +134,7 @@ export class ForecastController implements ReactiveController {
         .catch((error: unknown) => {
           console.warn('home-panel forecast', type, error);
           // a key that was let go of is not asked for again
-          if (this.key === key) {
+          if (this.run === run && this.key === key) {
             this.failed.add(type);
             this.later(api, id, key);
           }
@@ -167,6 +170,7 @@ export class ForecastController implements ReactiveController {
     for (const end of this.ends) void end.then(unsubscribe => unsubscribe?.());
     this.ends = [];
     this.key = '';
+    this.run++;
     this.failed.clear();
     clearTimeout(this.retry);
     this.retry = undefined;

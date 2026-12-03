@@ -66,6 +66,14 @@ describe('the Conditions card’s columns', () => {
     expect(hourColumns[2].values.wind).toBe('–');
   });
 
+  test('the wind and the amount of an entity in other units are in km/h and mm, and a dash in a unit the panel does not know', () => {
+    const hourly = hours(() => ({precipitation: 0.1, wind_speed: 10}));
+    const at = (forecastUnits: {kmh: number | null; mm: number | null}) =>
+      modelFromInputs(inputsWith({forecastUnits}), 'en', {forecast: {daily: [], hourly}}).conditions.columns[0].values;
+    expect(at({kmh: 1.609344, mm: 25.4})).toMatchObject({wind: '16', precipitation: '2.5 mm'});
+    expect(at({kmh: null, mm: null})).toMatchObject({wind: '–', precipitation: '–'});
+  });
+
   test('no hourly forecast is no columns and no mode; the French says the first column in its words', () => {
     expect(conditions([])).toEqual({columns: [], modes: []});
     expect(conditions(hours(), 'fr').columns[0].label).toBe('Maintenant');
@@ -188,6 +196,12 @@ describe('the readings’ cards', () => {
       sentence: '',
     });
     expect(cards({}).precipitation).toBeNull();
+    // an amount in inches is in millimetres; one in a unit the panel does not know leaves the chance
+    expect(cards({forecastUnits: {kmh: 1, mm: 25.4}}, [day('2026-11-07', 0.1)]).precipitation?.value).toBe('2.5 mm');
+    expect(
+      cards({forecastUnits: {kmh: 1, mm: null}, today: {hi: null, lo: null, pop: 30}}, [day('2026-11-07', 1)])
+        .precipitation?.value,
+    ).toBe('30%');
   });
 
   test('the moon is there for every house, from the cycle alone', () => {

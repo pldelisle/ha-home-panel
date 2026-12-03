@@ -240,7 +240,7 @@ export class WeatherItem extends LitElement {
           this.mode = next;
         })}
       </div>
-      ${conditions.columns.length ? hoursColumns(conditions, mode) : html`<p class="empty">${t('weather.hours.empty')}</p>`}
+      ${conditions.columns.length ? hoursColumns(conditions, mode, () => this.open(FORECAST_SHEET)) : html`<p class="empty">${t('weather.hours.empty')}</p>`}
       <button
         type="button"
         class="tap"

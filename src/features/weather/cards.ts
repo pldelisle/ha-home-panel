@@ -64,6 +64,9 @@ export function conditionsView(
   const {now, fmt, t, latitude, longitude} = deps;
   const hours = hourly.filter(entry => forecastTime(entry) > now - HOUR_MS).slice(0, CONDITION_HOURS);
   if (!hours.length) return {columns: [], modes: []};
+  // the entries' wind and precipitation are the weather entity's units; a unit the panel does not know is a dash
+  const kmh = inputs.forecastUnits?.kmh ?? 1;
+  const mmPer = inputs.forecastUnits?.mm ?? 1;
   const first = forecastTime(hours[0]);
   const last = forecastTime(hours[hours.length - 1]);
   // the sun events of today and tomorrow that fall inside the hours shown
@@ -78,7 +81,7 @@ export function conditionsView(
   const hourColumn = (entry: ForecastEntry, index: number): ConditionColumn => {
     const at = forecastTime(entry);
     const chance = entry.precipitation_probability;
-    const amount = entry.precipitation;
+    const amount = entry.precipitation == null || mmPer === null ? null : entry.precipitation * mmPer;
     return {
       key: at,
       label: index === 0 ? t('weather.hours.now') : fmt.hour(at),
@@ -93,7 +96,7 @@ export function conditionsView(
             : amount != null
               ? t('weather.precip.amount', {n: amountFigure(fmt, amount)})
               : DASH,
-        wind: entry.wind_speed == null ? DASH : whole(fmt, entry.wind_speed),
+        wind: entry.wind_speed == null || kmh === null ? DASH : whole(fmt, entry.wind_speed * kmh),
       },
     };
   };
@@ -335,8 +338,10 @@ export function precipitationCard(
   {now, fmt, t}: Pick<CardDeps, 'now' | 'fmt' | 't'>,
 ): PrecipitationCard | null {
   const today = fmt.isoDay(now);
+  // the entries' amounts are in the weather entity's unit; one the panel does not know gives none
+  const mmPer = inputs.forecastUnits?.mm ?? 1;
   const amounts = daily.flatMap(entry =>
-    entry.precipitation == null ? [] : [{at: forecastTime(entry), n: entry.precipitation}],
+    entry.precipitation == null || mmPer === null ? [] : [{at: forecastTime(entry), n: entry.precipitation * mmPer}],
   );
   const mm = (n: number) => t('weather.precip.amount', {n: amountFigure(fmt, n)});
   if (amounts.length === 0) {

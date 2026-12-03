@@ -62,6 +62,11 @@ export interface WeatherInputs {
   alerts: WeatherAlert[];
   /** The data credit the weather entity carries; the detail ticket draws it. */
   attribution: string | null;
+  /**
+   * What turns a forecast entry's wind and precipitation, which Home Assistant sends in the weather entity's own units, into the panel's km/h and mm:
+   * a factor for each, null for a unit the panel does not know. Absent means the entity's units are the panel's.
+   */
+  forecastUnits?: {kmh: number | null; mm: number | null};
   /** How this house's forecast entries fold into one row per day; absent means one row per entry (`defaultFold`). */
   foldForecast?: (entries: ForecastEntry[], isoDay: (ms: number) => string) => ForecastDay[];
 }
@@ -73,9 +78,9 @@ export interface ForecastEntry {
   templow?: number | null;
   condition?: string | null;
   precipitation_probability?: number | null;
-  /** The amount that falls in the entry's period, in the house's unit (millimetres in a metric one). */
+  /** The amount that falls in the entry's period, in the entity's unit (`forecastUnits` turns it into millimetres). */
   precipitation?: number | null;
-  /** The wind's speed in the house's unit (km/h in a metric one) and the bearing it blows from, in degrees. */
+  /** The wind's speed in the entity's unit (`forecastUnits` turns it into km/h) and the bearing it blows from, in degrees. */
   wind_speed?: number | null;
   wind_bearing?: number | string | null;
   /** A twice-daily forecast marks its night entries `false`. */
