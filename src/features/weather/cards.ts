@@ -8,7 +8,7 @@ import type {MessageKey} from '../../core/i18n/en.ts';
 import type {Messages} from '../../core/i18n/messages.ts';
 import {isDayAt, sunTimes} from '../../core/sun.ts';
 import {forecastTime, type ForecastEntry, type WeatherInputs} from '../../providers/weather-source.ts';
-import {moonPhase, type Phase} from './moon.ts';
+import {moonNow, type Phase} from './moon.ts';
 
 type Translate = Messages['t'];
 
@@ -372,7 +372,7 @@ const whenIn = (days: number, t: Translate): string =>
 
 /** The moon, from its mean cycle: no sensor needed. */
 export function moonCard({now, t, fmt}: Pick<CardDeps, 'now' | 't' | 'fmt'>): MoonCard {
-  const moon = moonPhase(now);
+  const moon = moonNow(now);
   return {
     phase: moon.phase,
     name: t(`weather.moon.${moon.phase}`),
