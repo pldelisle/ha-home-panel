@@ -11,6 +11,7 @@ import sheetCss from './sheet.css?inline';
 import own from './humidifier-sheet.element.css?inline';
 import type {PanelStore} from '../core/store.ts';
 import {humidifierCommands} from '../providers/device-commands.ts';
+import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {SheetDismissEvent} from '../ui/events.ts';
 import type {SegChangeDetail} from '../ui/seg.ts';
@@ -44,6 +45,8 @@ export class HumidifierSheet extends LitElement {
 
   constructor() {
     super();
+    // `glass`, the theme and the design as host attributes, which sheet.css's frame rules test (the darker label ink on light glass, the Material action block)
+    new AppearanceConsumer(this);
     this.humidifierId = undefined;
   }
 
