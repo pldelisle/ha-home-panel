@@ -1,4 +1,5 @@
-// <hp-settings-popup>: the Control Center popup behind the gear (appearance and where the dock sits, text size, Sleep now, design, glass or colour), in its own shadow root.
+// <hp-settings-popup>: the Control Center popup behind the gear (appearance and where the dock sits, text size, Sleep now, design, glass or colour, and on a tablet
+// This screen: Sleep now, Sleep after and While asleep, the device's own, ADR 0051), in its own shadow root.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the settings module, an observer of it (Gamma et al.); a choice is a
 // `settings.set` and the shell's AppearanceController applies it; "Sleep now" and, on the phone, Done go up as events (Lit docs, Events).
 // It is macOS's Control Center (HIG, Toggles): a module's round icon toggles it in one tap, its label opens a submenu inside the popup, with a back chevron;
@@ -8,11 +9,13 @@
 // Its words are catalog messages: the French rewrite layer cannot see inside this root (ADR 0019, ADR 0013).
 // An admin on a page that can be arranged also gets "Edit this page" (`arrangeable`), which only asks (`edit-page`): the shell closes the popup and starts edit mode (spec 40).
 // Its two sliders are the kit's <hp-slider>, which says `slider-input` as it moves, so a setting follows the finger as the native range's `input` did.
+// This screen's two choices are the kit's <hp-seg>; a phone never sleeps by itself, so it keeps Sleep now as a module and has no This screen (spec 41, D12).
 // Must not: apply a setting, open or close itself (its container is the shell's, Done only asks), or know the idle timer.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, type PropertyValues} from 'lit';
 import {BLURS} from '../core/blur.ts';
 import {DOCKS, parseDock} from '../core/dock.ts';
+import {ASLEEP, SLEEP_AFTER, parseAsleep, parseSleepAfter, type Asleep, type SleepAfter} from '../core/sleep.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
 import type {PanelSettings} from '../core/settings.ts';
 import {
@@ -30,6 +33,8 @@ import {ico} from '../ui/icons.ts';
 import {SEEDS, SEED_IDS, type SeedId} from '../core/seeds.ts';
 import {seedSwatch} from './material-scheme.ts';
 import {moveTo, tabStop} from '../ui/seg-keys.ts';
+import type {SegChangeDetail, SegOption} from '../ui/seg.ts';
+import '../ui/seg.ts'; // defines <hp-seg>
 import type {SliderDetail} from '../ui/slider.ts';
 import '../ui/slider.ts'; // defines <hp-slider>
 import type {SwitchChangeDetail} from '../ui/switch.ts';
@@ -89,8 +94,15 @@ const SEED_NAMES: Record<SeedId, MessageKey> = {
   sand: 'settings.glass.sand',
 };
 
-// what the popup shows: the modules, or the submenu of one of them (`glass` is the Colour submenu under Material)
-type View = 'modules' | 'appearance' | 'text' | 'design' | 'glass';
+// the three ways of being asleep, in the order While asleep lists them, and the message that names each
+const ASLEEP_NAMES: Record<Asleep, MessageKey> = {
+  clock: 'settings.screen.clock',
+  dim: 'settings.screen.dim',
+  black: 'settings.screen.black',
+};
+
+// what the popup shows: the modules, or the submenu of one of them (`glass` is the Colour submenu under Material, `screen` is This screen, a tablet's)
+type View = 'modules' | 'appearance' | 'text' | 'design' | 'glass' | 'screen';
 
 export class SettingsPopup extends LitElement {
   static override properties = {
@@ -187,16 +199,20 @@ export class SettingsPopup extends LitElement {
           <b>${t('settings.theme.title')}</b><small>${summary}</small>
         </button>
       </div>
-      <button
-        type="button"
-        class="ccm sq"
-        data-sleep="1"
-        aria-label=${t('settings.sleepNow')}
-        title=${t('settings.sleepNow')}
-      >
-        <span class="ccic">${ico('clock', 22)}</span
-        ><span class="ccbl" aria-hidden="true">${t('settings.sleepNow')}</span>
-      </button>
+      ${
+        phone
+          ? html`<button
+              type="button"
+              class="ccm sq"
+              data-sleep="1"
+              aria-label=${t('settings.sleepNow')}
+              title=${t('settings.sleepNow')}
+            >
+              <span class="ccic">${ico('clock', 22)}</span
+              ><span class="ccbl" aria-hidden="true">${t('settings.sleepNow')}</span>
+            </button>`
+          : nothing
+      }
       <button
         type="button"
         class="ccm sq"
@@ -226,7 +242,64 @@ export class SettingsPopup extends LitElement {
           <b>${t(material ? 'settings.seed.title' : 'settings.glass.title')}</b>${ico('chev', 18)}
         </button>
         ${this.swatchGroup(material, true)} ${material ? nothing : this.transparencyRow()}
-      </div>`;
+      </div>
+      ${phone ? nothing : this.screenModule()}`;
+  }
+
+  // This screen, a tablet's: a pill that opens its submenu, saying how soon the screen sleeps and how, and the line under it that these are the device's alone
+  private screenModule() {
+    const {t} = this.store.store;
+    const {sleepAfter, asleep} = this.settingsNow();
+    const state =
+      sleepAfter === 'never'
+        ? t('settings.screen.stateNever')
+        : t('settings.screen.state', {after: this.afterName(sleepAfter), asleep: t(ASLEEP_NAMES[asleep])});
+    return html`<button type="button" class="ccm pill screen" data-open="screen">
+        <span class="ccic">${ico('clock', 22)}</span>
+        <span class="cclb"><b>${t('settings.screen.title')}</b><small>${state}</small></span>
+      </button>
+      <div class="ccnote">${t('settings.screen.note')}</div>`;
+  }
+
+  // a delay's word: `5 min`, or Never
+  private afterName(value: SleepAfter): string {
+    const {t} = this.store.store;
+    return value === 'never' ? t('settings.screen.never') : t('settings.screen.minutes', {minutes: value});
+  }
+
+  // Sleep now, then Sleep after and While asleep, each the kit's segmented control under its name
+  private screenBody() {
+    const {t} = this.store.store;
+    const {sleepAfter, asleep} = this.settingsNow();
+    const afters: SegOption[] = SLEEP_AFTER.map(value => ({value, label: this.afterName(value)}));
+    const modes: SegOption[] = ASLEEP.map(value => ({value, label: t(ASLEEP_NAMES[value])}));
+    return html`<button type="button" class="ccm pill sleepnow" data-sleep="1">
+        <span class="ccic">${ico('clock', 22)}</span>
+        <span class="cclb"><b>${t('settings.sleepNow')}</b></span>
+      </button>
+      <div class="ccv"><b>${t('settings.screen.sleepAfter')}</b></div>
+      <div class="ccm wide segmod">
+        <hp-seg
+          data-screen="sleepAfter"
+          .options=${afters}
+          .value=${sleepAfter}
+          .label=${t('settings.screen.sleepAfter')}
+          .moreLabel=${t('settings.screen.more')}
+          .selectedText=${(after: string) => t('common.modeSelected', {mode: after})}
+          @change=${this.onSleepAfter}
+        ></hp-seg>
+      </div>
+      <div class="ccv"><b>${t('settings.screen.asleep')}</b></div>
+      <div class="ccm wide segmod">
+        <hp-seg
+          data-screen="asleep"
+          .options=${modes}
+          .value=${asleep}
+          .label=${t('settings.screen.asleep')}
+          @change=${this.onAsleep}
+        ></hp-seg>
+      </div>
+      <div class="ccnote">${t('settings.screen.note')}</div>`;
   }
 
   // a submenu replaces the modules inside the popup, with a back chevron and its title
@@ -239,6 +312,7 @@ export class SettingsPopup extends LitElement {
       text: 'settings.text.title',
       design: 'settings.design.title',
       glass: material ? 'settings.seed.title' : 'settings.glass.title',
+      screen: 'settings.screen.title',
     };
     const body =
       view === 'appearance'
@@ -247,7 +321,9 @@ export class SettingsPopup extends LitElement {
           ? this.textBody()
           : view === 'design'
             ? this.designBody(design)
-            : this.glassBody(material);
+            : view === 'screen'
+              ? this.screenBody()
+              : this.glassBody(material);
     return html`<div class="cch sub">
         <button type="button" class="ccback" data-back="1" aria-label=${t('settings.back')}>${ico('chevl', 22)}</button>
         <h2>${t(titles[view])}</h2>
@@ -461,6 +537,15 @@ export class SettingsPopup extends LitElement {
   private readonly onAutoText = (e: CustomEvent<SwitchChangeDetail>): void => {
     e.stopPropagation();
     this.source?.set('text', textAfterAuto(e.detail.checked, this.appearance.value?.textScale ?? 1));
+  };
+
+  // This screen's two choices: the setting is written, the shell's idle timer follows Sleep after at once, and the popup draws it back
+  private readonly onSleepAfter = (e: CustomEvent<SegChangeDetail>): void => {
+    this.source?.set('sleepAfter', parseSleepAfter(e.detail.value));
+  };
+
+  private readonly onAsleep = (e: CustomEvent<SegChangeDetail>): void => {
+    this.source?.set('asleep', parseAsleep(e.detail.value));
   };
 
   // the slider's position is a step; the setting is the text size the step names, so the stored values are the ones they always were

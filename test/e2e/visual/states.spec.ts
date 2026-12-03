@@ -3,7 +3,7 @@
 // phone's Media tab (which More lists, so the tabs' matrix never opens it) with the sheets its tiles open.
 // Baselines live in test/e2e/__screenshots__/visual/states.spec.ts/ and are recorded only inside the Playwright image (Docker or
 // `container`: npm run test:visual:update); a difference is either fixed or approved by updating them in the same pull request.
-import {test, expect, fontsLoaded, type House} from '../fixtures';
+import {test, expect, fontsLoaded, IDLE_AFTER_MS, type House} from '../fixtures';
 import {AFTERNOON, FULL_CFG, KEEP_ENGLISH_NAMES, VIEWPORTS} from '../houses';
 import {OFFICE_TILE} from '../lights';
 import {NIGHT, goIdle} from '../idle';
@@ -63,6 +63,18 @@ for (const viewport of ['tablet', 'phone'] as const) {
             await idleClock(house);
             await expect(house.page).toHaveScreenshot(`idle-stack-${viewport}-${theme}-en.png`);
           });
+
+          // This screen's other two ways of being asleep (spec 41, D12), a tablet's: the panel under a veil at 70%, and black
+          if (viewport === 'tablet')
+            for (const asleep of ['dim', 'black'] as const)
+              test(`asleep ${asleep}`, async ({house}) => {
+                await house.page.evaluate(mode => localStorage.setItem('home-panel-asleep', mode), asleep);
+                await house.clock.pauseAt(new Date(Date.parse(NIGHT) + 60_000));
+                await house.clock.fastForward(IDLE_AFTER_MS + 1_000);
+                await expect(house.root().locator(`#idle.${asleep}`)).toBeVisible();
+                await settled(house);
+                await expect(house.page).toHaveScreenshot(`asleep-${asleep}-${viewport}-${theme}-en.png`);
+              });
         });
 
         test.describe('full house', () => {
@@ -159,7 +171,8 @@ for (const viewport of ['tablet', 'phone'] as const) {
           // the Control Center's two submenus (#495): Appearance with its Auto switch, and Text size with its stepped slider, Auto off so the slider shows
           // as it works; the phone's in light only
           if (viewport === 'tablet' || theme === 'light') {
-            for (const menu of ['appearance', 'text'] as const)
+            // and This screen (spec 41, D12), a tablet's
+            for (const menu of ['appearance', 'text', ...(viewport === 'tablet' ? ['screen' as const] : [])] as const)
               test(`settings ${menu} submenu`, async ({house}) => {
                 await openSubmenu(house, menu);
                 if (menu === 'text') {

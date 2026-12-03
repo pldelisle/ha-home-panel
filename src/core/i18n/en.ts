@@ -271,6 +271,21 @@ export const en = {
   'settings.seed.title': 'Colour',
   'settings.seed.house': 'House',
   'settings.sleepNow': 'Sleep now',
+  // This screen (spec 41, ADR 0051): a tablet's own sleep, a module of the popup and its submenu; the line under it says these are this device's alone
+  'settings.screen.title': 'This screen',
+  'settings.screen.note': "These settings are this screen's alone.",
+  // the module's line under its title: how soon the screen sleeps and what it shows ({after} is settings.screen.minutes, {asleep} a way of being asleep)
+  'settings.screen.state': 'Sleeps after {after} · {asleep}',
+  'settings.screen.stateNever': 'Never sleeps',
+  'settings.screen.sleepAfter': 'Sleep after',
+  'settings.screen.minutes': '{minutes} min',
+  'settings.screen.never': 'Never',
+  // the More button of Sleep after under Material, whose six choices overflow
+  'settings.screen.more': 'More delays',
+  'settings.screen.asleep': 'While asleep',
+  'settings.screen.clock': 'Clock',
+  'settings.screen.dim': 'Dimmed',
+  'settings.screen.black': 'Black',
   'settings.text.title': 'Text size',
   'settings.text.smaller': 'Smaller',
   'settings.text.auto': 'Auto',

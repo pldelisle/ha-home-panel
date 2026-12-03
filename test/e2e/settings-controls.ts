@@ -3,7 +3,7 @@
 import {TEXT_STEPS} from '../../src/core/settings-choices.ts';
 import {expect, type House} from './fixtures';
 
-export type Submenu = 'appearance' | 'text' | 'design' | 'glass';
+export type Submenu = 'appearance' | 'text' | 'design' | 'glass' | 'screen';
 
 export const popup = (house: House) => house.root().locator('hp-settings-popup');
 
