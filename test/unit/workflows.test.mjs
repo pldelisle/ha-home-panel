@@ -12,6 +12,9 @@ import {readdirSync, readFileSync} from 'node:fs';
 const dir = new URL('../../.github/workflows/', import.meta.url);
 const files = readdirSync(dir).filter(f => /\.ya?ml$/.test(f));
 const read = f => readFileSync(new URL(f, dir), 'utf8');
+// the composite action that makes the two release assets, for release.yml and beta.yml
+const packaging = readFileSync(new URL('../actions/package-release/action.yml', dir), 'utf8');
+const PACKAGE_STEP = 'uses: ./.github/actions/package-release';
 
 // the value of every `uses:` line in a workflow (comment-only lines are skipped; local actions, ./, need no pin)
 const usesOf = f =>
@@ -27,31 +30,66 @@ const PINNED =
 const PERMS =
   /^permissions:[ \t]*(?:read-all|\{\s*\}|\{[^}\n]*\}|(?:[ \t]*#.*)?\n(?: {2}[\w-]+: (?:read|write|none)(?: #.*)?\n)+)/m;
 
-test('the release workflow checks the zip for the files the build makes: the entry, and the panel file with its map (ADR 0041)', () => {
-  const release = read('release.yml');
-  expect(release).toContain("grep -qx 'home-panel.js'");
+test('the packaging checks the zip for the files the build makes: the entry, and the panel file with its map (ADR 0041)', () => {
+  expect(packaging).toContain('using: composite');
+  expect(packaging).toContain("grep -qx 'home-panel.js'");
   // dist/home-panel.js is one import of dist/main-[hash].js, which holds the panel and has the map: there is no home-panel.js.map
-  expect(release).not.toContain('home-panel.js.map');
-  expect(release).toMatch(/grep -Eqx '[^']*main-[^']*\\\.js' "\$RUNNER_TEMP\/zip\.txt"/);
-  expect(release).toMatch(/grep -Eqx '[^']*main-[^']*\\\.js\\\.map' "\$RUNNER_TEMP\/zip\.txt"/);
+  expect(packaging).not.toContain('home-panel.js.map');
+  expect(packaging).toMatch(/grep -Eqx '[^']*main-[^']*\\\.js' "\$RUNNER_TEMP\/zip\.txt"/);
+  expect(packaging).toMatch(/grep -Eqx '[^']*main-[^']*\\\.js\\\.map' "\$RUNNER_TEMP\/zip\.txt"/);
 });
 
-test('the release attaches the integration beside the zip, from the same build, under the name hacs.json gives (ADR 0053)', () => {
-  const release = read('release.yml');
+test('the packaging makes the integration beside the zip, from the same build, under the name hacs.json gives (ADR 0053)', () => {
   const hacs = JSON.parse(readFileSync(new URL('../../hacs.json', import.meta.url), 'utf8'));
   expect(hacs.zip_release).toBe(true);
   expect(hacs.filename).toMatch(/\.zip$/);
   expect(hacs.filename).not.toBe('home-panel.zip');
-  expect(release).toContain(`FILENAME=$(node -p "require('./hacs.json').filename")`);
-  expect(release).toContain('npm run integration:link');
+  expect(packaging).toContain(`FILENAME=$(node -p "require('./hacs.json').filename")`);
+  expect(packaging).toContain('npm run integration:link');
   // the integration's files at the root of the zip, the compressed copies of the bundle in frontend/
-  expect(release).toContain("grep -qx 'manifest.json'");
-  expect(release).toContain("grep -qx 'frontend/home-panel.js'");
-  expect(release).toContain(String.raw`grep -Eqx 'frontend/main-[A-Za-z0-9_-]+\.js\.(br|gz)'`);
-  // one gh release create with both assets: one draft, both uploads, then the release and its tag
-  expect(release.match(/^\s+gh release create/gm)).toHaveLength(1);
-  expect(release).toMatch(/gh release create "v\$VERSION" home-panel\.zip "\$INTEGRATION"/);
-  expect(release).toContain('INTEGRATION: ${{ steps.integration.outputs.filename }}');
+  expect(packaging).toContain("grep -qx 'manifest.json'");
+  expect(packaging).toContain("grep -qx 'frontend/home-panel.js'");
+  expect(packaging).toContain(String.raw`grep -Eqx 'frontend/main-[A-Za-z0-9_-]+\.js\.(br|gz)'`);
+  // the manifest inside the zip carries the version being released, a beta's included
+  expect(packaging).toContain('unzip -p "$FILENAME" manifest.json');
+  expect(packaging).toContain('value: ${{ steps.integration.outputs.filename }}');
+});
+
+test('the release and the beta workflows package with that action and attach both assets in one gh release create', () => {
+  for (const f of ['release.yml', 'beta.yml']) {
+    const text = read(f);
+    expect(text.split(PACKAGE_STEP), f).toHaveLength(2);
+    // the step that packages is the one whose output names the integration zip
+    expect(text, f).toMatch(new RegExp(`id: integration\\n(?:.*\\n)?\\s+${PACKAGE_STEP.replaceAll('.', '\\.')}`));
+    // one gh release create with both assets: one draft, both uploads, then the release and its tag
+    expect(text.match(/^\s+gh release create/gm), f).toHaveLength(1);
+    expect(text, f).toMatch(/gh release create "(?:v\$VERSION|\$TAG)" home-panel\.zip "\$INTEGRATION"/);
+    expect(text, f).toContain('INTEGRATION: ${{ steps.integration.outputs.filename }}');
+    // and both ask scripts/tag-releases.mjs which releases a tag has, so a beta tag is never its version released
+    expect(text, f).toContain('gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases"');
+    expect(text, f).toContain('node scripts/tag-releases.mjs "$TAG"');
+  }
+});
+
+test('the beta workflow is started by hand, publishes a pre-release and changes nothing on main', () => {
+  const beta = read('beta.yml');
+  expect(beta).toMatch(/^on:\n {2}workflow_dispatch:\n/m);
+  expect(beta).not.toMatch(/^ {2}(push|pull_request|schedule|release):/m);
+  expect(beta).toMatch(/gh release create "\$TAG" [^\n]*\\\n\s+--notes-file notes\.md --prerelease --latest=false/);
+  expect(beta).toContain('VERSION=$(node scripts/beta-version.mjs "$NUMBER" "$RUNNER_TEMP/releases.json")');
+  expect(beta).toContain('run: npm run version-packages');
+  expect(beta).toContain('persist-credentials: false');
+  for (const forbidden of ['git push', 'git commit', 'git tag', 'changesets/action'])
+    expect(beta, forbidden).not.toContain(forbidden);
+  // the inputs reach a script through env only
+  expect(beta.match(/\$\{\{ inputs\.\w+ \}\}/g)).toStrictEqual([
+    '${{ inputs.ref }}',
+    '${{ inputs.number }}',
+    '${{ inputs.ref }}',
+  ]);
+  expect(beta).toMatch(/ref: \$\{\{ inputs\.ref \}\}\n/);
+  expect(beta).toMatch(/NUMBER: \$\{\{ inputs\.number \}\}\n/);
+  expect(beta).toMatch(/REF: \$\{\{ inputs\.ref \}\}\n/);
 });
 
 test('there are workflows to check', () => {

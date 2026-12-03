@@ -6,7 +6,7 @@ name: Beta
 # checkout, then scripts/beta-version.mjs puts <next>-beta.<n> in package.json, the lockfile, the integration's
 # manifest and the ?v= snippets, and renames the new CHANGELOG.md section to it. None of that is committed or pushed:
 # main, its version, its changelog and the stable release are left as they are (persist-credentials is off, and no
-# step runs git push).
+# step commits or pushes).
 #
 # Why 3.1.0-beta.2 and not 3.1.0b2: scripts/beta-version.mjs says. HACS lists a release as a pre-release because
 # GitHub's prerelease flag is set (gh release create --prerelease), and only to whoever turned on the repository's
