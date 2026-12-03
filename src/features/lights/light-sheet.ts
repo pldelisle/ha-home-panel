@@ -2,7 +2,7 @@
 // "Linked with", whose row pushes the list of rooms (<hp-link-picker>) in the body's place.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `SheetView`, events up (Lit docs, Events). It draws the kit's
 // sheet chrome (sheet.css) itself rather than <hp-sheet>, whose badge and ✕ cannot be the legacy power button and Done (README, the sheet).
-// A control sheet (spec 44): under Liquid Glass it fills the screen on a tablet as on a phone (`.full`, as `<hp-sheet full-screen>`), the pills first and, below them, the room's history in the `history` slot, and it is dragged down to close;
+// A control sheet (spec 44): under Liquid Glass it fills the screen on a tablet as on a phone (`.full`, as `<hp-sheet full-screen>`), the pills first and, below them, the room's history in the `history` slot, and it is dragged down to close. On a tablet the pills are big (light-sheet.element.css): from 960px wide they fill the height in a column of their own, in view, beside the rows, the bulbs, "Linked with" and the history (as the Climate sheet's dial does, Controls 14); narrower, they stand over the one column, which takes the sheet's width;
 // Material's keeps its narrow panel. Under Liquid Glass it comes and goes as <hp-sheet> does (ui/sheet-motion.ts): it grows out of its tile and, once the pane has it `leaving`, goes back into it and says `sheet-left`.
 // While it is on screen its focus stays inside and goes back to the tile on close, as <hp-sheet>'s does (ui/controllers/focus-containment.ts).
 // An admin's gear (`<hp-gear-menu>`, the kit's, as the Climate sheet's) sits beside Done and holds the light's Type; a choice goes up as `gear-pick`, which the pane saves.
@@ -231,7 +231,6 @@ export class LightSheet extends LitElement {
                 ? html`<hp-link-picker .picker=${v.picker} @picker-back=${this.onBack}></hp-link-picker>`
                 : this.renderBody(v)
             }
-            <slot name="history" ?hidden=${this.picking}></slot>
           </div>
         </div>
       </div>
@@ -240,29 +239,34 @@ export class LightSheet extends LitElement {
 
   private renderBody(v: SheetView) {
     const {words} = this;
-    return html`<div class="lpills">
-        <hp-light-slider
-          .kind=${'br'}
-          .slider=${v.brightness}
-          .off=${v.brightness.off}
-          .tone=${v.power.tint}
-          .word=${words?.br ?? String}
-        ></hp-light-slider
-        >${
-          v.colour
-            ? html`<hp-light-slider
-                .kind=${'ct'}
-                .slider=${v.colour}
-                .night=${v.colour.night}
-                .gradient=${v.colour}
-                .word=${words?.ct ?? String}
-              ></hp-light-slider>`
-            : nothing
-        }
+    return html`<div class="lsl">
+        <div class="lpills">
+          <hp-light-slider
+            .kind=${'br'}
+            .slider=${v.brightness}
+            .off=${v.brightness.off}
+            .tone=${v.power.tint}
+            .word=${words?.br ?? String}
+          ></hp-light-slider
+          >${
+            v.colour
+              ? html`<hp-light-slider
+                  .kind=${'ct'}
+                  .slider=${v.colour}
+                  .night=${v.colour.night}
+                  .gradient=${v.colour}
+                  .word=${words?.ct ?? String}
+                ></hp-light-slider>`
+              : nothing
+          }
+        </div>
       </div>
-      ${v.colourRow ? html`<hp-colour-row .view=${v.colourRow}></hp-colour-row>` : nothing}${
-        v.modes ? this.renderModes(v.modes) : nothing
-      }${v.bulbs ? this.renderBulbs(v.bulbs) : nothing}${v.link.show ? this.renderLink(v.link) : nothing}`;
+      <div class="lsr">
+        ${v.colourRow ? html`<hp-colour-row .view=${v.colourRow}></hp-colour-row>` : nothing}${
+          v.modes ? this.renderModes(v.modes) : nothing
+        }${v.bulbs ? this.renderBulbs(v.bulbs) : nothing}${v.link.show ? this.renderLink(v.link) : nothing}
+        <slot name="history"></slot>
+      </div>`;
   }
 
   private renderModes(modes: NonNullable<SheetView['modes']>) {
