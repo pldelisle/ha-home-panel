@@ -139,6 +139,17 @@ export const chargerStatusKey = (status: string): MessageKey | undefined => STAT
 /** The overlay key of the charging switch's held value: `wallboxCommands.pause` holds it and the Car's switch reads it. */
 export const pauseHold = overlayKey('pause');
 
+/** The last session is the current one when it ended within two hours and started at most an hour before the plug-in. */
+const SESSION_RECENT_MS = 2 * HOUR_MS;
+const SESSION_BEFORE_PLUG_MS = HOUR_MS;
+
+/** The session that started with this plug-in: the last one, when it ended within two hours and started at most an hour before the plug went in. The live pill and the Car's "This charge" both read it. */
+export function currentSession(sessions: readonly Session[], pluggedAt: number | null, now: number): Session | null {
+  const last = sessions.at(-1);
+  if (!last || last.end < now - SESSION_RECENT_MS) return null;
+  return !pluggedAt || last.start >= pluggedAt - SESSION_BEFORE_PLUG_MS ? last : null;
+}
+
 /** The price per kWh the sessions are costed at when the house set none: the legacy panel's 7 cents, which Car and the live pill share. */
 export const DEFAULT_KWH_PRICE = 0.07;
 

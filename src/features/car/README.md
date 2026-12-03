@@ -17,7 +17,7 @@ src/features/car/
   index.ts                 carFeature: the descriptor, `available` from `findCar`
   dashboard.ts             the page, pure: PARTS, carBar(inputs, {t, fmt}) (the bar and its chips), hasPart, carLayout(inputs), the keys `car:<part>`
   kinds.ts                 carKinds: one item kind for each part, known while the house has what it shows
-  car-item.ts              <hp-car-item>: draws every kind, told which by `which`: the hero card, the charger, lock, charging, departure and odometer tiles, the tires card and the history's chart card; the quick actions run here
+  car-item.ts              <hp-car-item>: draws every kind, told which by `which`: the hero card (its lock and plug icons and the charging line), the charger, this charge, the car's numbers, lock, charging, departure and odometer tiles, the tires card and the history's daily bars; the quick actions run here
   car-pane.ts              <hp-car-pane>: the sheets only: the detail sheet (`detailOpen`, `detail`, the part's trend, then its controls) and the history sheet; the store controller on `carIds`, `CarHistory`, `CarTrend`
   trend.ts                 the trends, pure: trendPlan(part, house), trendWindow, deriveTrend, trendOptions, trendValue
   trend-loader.ts          CarTrend: the part's trend for the range, through the panel's cache, kept ten minutes (a reactive controller)
@@ -43,7 +43,7 @@ src/features/car/
   keys.ts                  K: the overlay keys of the held values (the current, the locks, the ignition, the heaters, the departure switch)
   history.ts               carWindows(now, config), dailyEv, deriveCarHistory, monthlySessions, sessionsChartOptions
   loader.ts                CarHistory: the two windows through the statistics cache, kept fifteen minutes (a WindowedHistory of the kit)
-  model.ts                 carModel(inputs, history, deps): the phone's line and the detail's read-only blocks
+  model.ts                 carModel(inputs, history, deps): the phone's line and the detail's read-only blocks; chargeLine, thisCharge, smallNumbers and monthCost for the dashboard's tiles
 ```
 
 ## The car
@@ -76,7 +76,7 @@ Two texts of Ford's own are worded by the catalog, the tire pressure warning's s
 
 ## The page
 
-Car is a dashboard (spec 44, [design.md](../../../docs/design.md) "Car, as built"): the shell draws `<hp-header-bar>` from `carBar` and the page grid of `<hp-car-item>`s from `carLayout` (the car, the charger, the lock, the charging switch, the tires, the departure where the car has one, the odometer and the charging history), saved under `layouts.car`. A part the house has no devices for is left out (`hasPart`), and a house with no FordPass car has no item. `carOf(store)` reads the car once for the bar and the kinds, and keeps it until the house, the config or the names change.
+Car is a dashboard (spec 44, [design.md](../../../docs/design.md) "Car, as built"): the shell draws `<hp-header-bar>` from `carBar` and the page grid of `<hp-car-item>`s from `carLayout` (the car, the charger, this charge while the cable is in, the car's numbers, the map, the tires, the departure where the car has one and the charging history), saved under `layouts.car`. The lock, the charging switch and the odometer are still kinds a person can add from the library; a layout saved before they left the default keeps them (docs/car-dashboard-ideas-reddit-2026-12-03.md). The car's status line uses only Ford's own estimate of when the charge ends (`fordChargeEnd`), never a computed one; "This charge" is the Wallbox session that began with this plug-in (`currentSession`, the live pill's rule), costed at the charger's price. A part the house has no devices for is left out (`hasPart`), and a house with no FordPass car has no item. `carOf(store)` reads the car once for the bar and the kinds, and keeps it until the house, the config or the names change.
 
 A tile is the kit's: the hero card for the car, the group tile where there is a quick action (the lock's, the charging switch's and the departure's badge), the device tile for the charger and the odometer, a card of the Car's own for the tires and the kit's chart card for the history. The tile's tap asks the sheet host for `car.detail` with `{sel: <part>}` (the history card asks for `car.history`); the badge's tap runs the command through the kit's `CommandRunner`, with the held value in the panel's overlay, and never opens the sheet.
 

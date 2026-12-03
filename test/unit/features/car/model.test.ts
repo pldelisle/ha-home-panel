@@ -3,7 +3,15 @@
 import {describe, expect, test} from 'vitest';
 import type {CarHistoryData} from '../../../../src/features/car/history.ts';
 import {readCarFeature} from '../../../../src/features/car/inputs.ts';
-import {carModel, isHistoryWindow, type CarModelDeps} from '../../../../src/features/car/model.ts';
+import {
+  carModel,
+  chargeLine,
+  isHistoryWindow,
+  monthCost,
+  smallNumbers,
+  thisCharge,
+  type CarModelDeps,
+} from '../../../../src/features/car/model.ts';
 import {FULL_CFG} from '../../../e2e/houses.ts';
 import {entity, fakeHass, type FakeHass} from '../../fake-hass.ts';
 import {depsOf, fullHouse, houseOf, recorded, storeOf, type Language} from '../media/support.ts';
@@ -153,7 +161,7 @@ describe('the test house, in English', () => {
         {id: 'lock', text: 'Locked', tone: 'plain'},
       ],
     });
-    expect(vm.detail?.summary.soc.scale).toEqual({start: '0%', limit: 'Limit 90% · set in FordPass', end: '100%'});
+    expect(vm.detail?.summary.soc.scale).toEqual({start: '0%', limit: 'Limit 90%', end: '100%'});
     expect(vm.none).toBeNull();
     expect(vm.error).toBeNull();
   });
@@ -200,7 +208,7 @@ describe('the test house, in French', () => {
       range: "280 km d'autonomie",
       soc: {label: 'Batterie 64 pour cent, limite de charge 90 pour cent'},
     });
-    expect(vm.detail?.summary.soc.scale.limit).toBe('Limite 90 % · réglée dans FordPass');
+    expect(vm.detail?.summary.soc.scale.limit).toBe('Limite 90 %');
     expect(vm.detail?.summary.facts.map(({text}) => text)).toEqual(['Recharge', 'Verrouillée']);
     expect(vm.detail?.status.tires[0].psi).toBe('34,8');
     expect(vm.detail?.status.rows.map(({label, value}) => [label, value])).toEqual([['Odomètre', '12 000']]);
@@ -261,7 +269,7 @@ describe('a car with every sensor', () => {
       fill: 64,
       limit: 90,
       label: 'Battery 64 percent, charge limit 90 percent',
-      scale: {start: '0%', limit: 'Limit 90% · set in FordPass', end: '100%'},
+      scale: {start: '0%', limit: 'Limit 90%', end: '100%'},
     });
     expect(detail.summary.facts).toEqual([
       {id: 'plug', text: 'Charging · 7.2\u00a0kW', tone: 'ok'},
@@ -757,5 +765,65 @@ describe('the recorded house', () => {
 describe('isHistoryWindow', () => {
   test('is a window of the sheet for month and year, and no other tab', () => {
     expect(['month', 'year', 'week', 'day', ''].map(isHistoryWindow)).toEqual([true, true, false, false, false]);
+  });
+});
+
+describe("the dashboard's car tiles (the Reddit ideas, docs/car-dashboard-ideas-reddit-2026-12-03.md)", () => {
+  const NOW = at('2026-11-09T12:00:00-05:00');
+  /** The inputs and the words of a house, as the dashboard's tiles get them. */
+  const partsOf = (hass: FakeHass, language: Language = 'en') => {
+    const store = storeOf(hass, FULL_CFG);
+    return {inputs: readCarFeature(hass.states, store.config, store.names), deps: depsOf(hass, language)};
+  };
+  /** The plug sensor, plugged in at `iso`. */
+  const pluggedAt = (iso: string) => ({
+    ...car('sensor', 'elvehplug', 'CONNECTED'),
+    last_changed: new Date(at(iso)).toISOString(),
+  });
+
+  test("the status line says charging and the power, and the end only from Ford's own estimate", () => {
+    const {inputs, deps} = partsOf(carHouse());
+    const line = chargeLine(inputs, false, NOW, deps);
+    expect(line.startsWith('Charging')).toBe(true);
+    expect(line).not.toContain('around');
+    const paused = chargeLine(inputs, true, NOW, deps);
+    expect(paused).toBe('Charging paused');
+    const unplugged = partsOf(carHouse({'sensor.elvehcharging': car('sensor', 'elvehcharging', 'NOT_READY')}));
+    expect(chargeLine(unplugged.inputs, false, NOW, unplugged.deps)).toBe('');
+  });
+
+  test('"This charge" is the session since this plug-in, costed at the charger\'s price', () => {
+    const {inputs, deps} = partsOf(carHouse({'sensor.elvehplug': pluggedAt('2026-11-08T08:30:00-05:00')}));
+    const charge = thisCharge(inputs, history(), at('2026-11-08T11:00:00-05:00'), deps);
+    expect(charge?.since).toMatch(/^since /);
+    expect(charge?.kwh).toBe('+6.0 kWh');
+    expect(charge?.cost).toBeTruthy();
+    // an older session is not this plug-in's: the dash, no cost
+    const later = thisCharge(inputs, history(), at('2026-11-09T12:00:00-05:00'), deps);
+    expect(later?.kwh).toBe('–');
+    expect(later?.cost).toBe('');
+  });
+
+  test('"This charge" is nothing while the cable is out', () => {
+    const {inputs, deps} = partsOf(carHouse({'sensor.elvehplug': car('sensor', 'elvehplug', 'DISCONNECTED')}));
+    expect(thisCharge(inputs, history(), NOW, deps)).toBeNull();
+  });
+
+  test('the numbers tile has the odometer as its figure and the 12 V battery and the cabin as its line', () => {
+    const {inputs, deps} = partsOf(carHouse());
+    const numbers = smallNumbers(inputs.car, deps);
+    expect(numbers.odometer).toBe('12,345 km');
+    expect(numbers.rest.map(({value}) => value)).toEqual(['12.4 V', '21.5°']);
+    const bare = partsOf(carHouse(without('sensor.odometer', 'sensor.cabintemperature')));
+    const less = smallNumbers(bare.inputs.car, bare.deps);
+    expect(less.odometer).toBeNull();
+    expect(less.rest).toHaveLength(1);
+    expect(smallNumbers(null, deps)).toEqual({odometer: null, rest: []});
+  });
+
+  test("the history tile's cost is the last 30 days' kWh at the charger's price, and nothing until the history loads", () => {
+    const {inputs, deps} = partsOf(carHouse());
+    expect(monthCost(null, inputs.charger, deps)).toBe('');
+    expect(monthCost(history(), inputs.charger, deps)).toMatch(/^\$\d+\.\d\d$/);
   });
 });

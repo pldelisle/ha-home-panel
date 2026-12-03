@@ -1183,7 +1183,16 @@ export const en = {
   'car.glance.range': '{n} km', // the Home pane's Car tile (#267)
   'car.percent': '{n}%',
   // under the summary's bar: the panel cannot change the limit, Ford's app sets it
-  'car.limitFord': 'Limit {n}% · set in FordPass',
+  'car.limit': 'Limit {n}%',
+  'car.line.paused': 'Charging paused',
+  'car.line.atLimit': 'at {n}% around {time}',
+  'car.line.full': 'full around {time}',
+  'car.since.time': 'since {time}',
+  'car.item.session': 'This charge',
+  'car.item.numbers': 'Car numbers',
+  'car.chip.allShut': 'All shut',
+  'car.chip.cabin': 'Cabin {n}°',
+  'car.history.sub': 'last 30 days · {cost}',
   // the Charging history row on the tab
   'car.history.done': 'Done',
   'car.history.line':

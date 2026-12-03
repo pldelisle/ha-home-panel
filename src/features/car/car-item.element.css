@@ -1,7 +1,7 @@
 /*
  * <hp-car-item>'s own rules (spec 44): its host, a block that is a cell of the page grid (the grid gives it its height and its columns), the kit's tiles and cards filling the cell, the car's picture and battery bar in the hero card,
- * the charger's controls in its tile, the tires' card and the map's. The tiles and cards size their own type and spacing from the room they are given (they are size containers); a `row` card names a height of its own from the grid's width.
- * The anatomy and the glass of the tiles and cards are the kit's; this file sets their place and the three things the kit does not know, the tires, the map and the charger's controls.
+ * the charger's controls in its tile, the tires' card, the map's and the line over the battery bar. The tiles and cards size their own type and spacing from the room they are given (they are size containers); a `row` card names a height of its own from the grid's width.
+ * The anatomy and the glass of the tiles and cards are the kit's; this file sets their place and the things the kit does not know, the tires, the map and the charger's controls.
  */
 :host {
   display: block;
@@ -197,6 +197,19 @@ hp-chart-card {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: calc(-1 * var(--focus-width));
 }
+/* the hero's line over the battery bar: what the charge is doing, its power and Ford's own time for the limit */
+.soc .line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 -4px;
+  font-weight: 600;
+  font-size: calc(14px * var(--tx, 1));
+  line-height: 1.25;
+}
+.soc .line svg {
+  flex: none;
+}
 /* a short card gives up the pressures' status words, then the car's drawing */
 @container (height < 170px) {
   .tpms .tp .s {
@@ -252,4 +265,23 @@ hp-chart-card {
 .mapcard .mapheld {
   flex: 1;
   min-height: 0;
+}
+/* the hero's chips (the lock, the plug, the doors and windows, the cabin): two lines at most beside the car; on a phone, where the car takes half the card, one line of icons alone,
+   the Ultra Vehicle Card's status row (docs/car-dashboard-ideas-reddit-2026-12-03.md); the words stay in the card's own label for a screen reader */
+hp-hero-card::part(chips) {
+  max-height: calc(2 * 32px * var(--tx, 1) + 8px);
+  overflow: hidden;
+}
+@media (max-width: 600px) {
+  hp-hero-card::part(chips) {
+    flex-wrap: nowrap;
+    max-height: none;
+    gap: 6px;
+  }
+  hp-hero-card::part(chip) {
+    padding: 0 9px;
+  }
+  hp-hero-card::part(chip-text) {
+    display: none;
+  }
 }

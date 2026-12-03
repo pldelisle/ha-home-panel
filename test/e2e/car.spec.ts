@@ -1,5 +1,6 @@
-// The Car dashboard (spec 44, Dashboards 7; spec 21 for what the sheets hold): a bar (`<hp-header-bar>`, the page's one h1) with the chips that say where the car is, then the page grid of `<hp-car-item>`s: the car,
-// the charger, the lock, the charging switch, where the car is parked on a map, the tires, the odometer and the charging history. A tap on a tile or a card opens its sheet, which `<hp-car-pane>` draws: the part's history as a chart first, then
+// The Car dashboard (spec 44, Dashboards 7; spec 21 for what the sheets hold): a bar (`<hp-header-bar>`, the page's one h1) with the chips that say where the car is, then the page grid of `<hp-car-item>`s: by default the car (its status
+// icons and charging line), the charger, this charge, the car's numbers, where the car is parked on a map, the tires and the charging history as daily bars (docs/car-dashboard-ideas-reddit-2026-12-03.md). Most tests are on a house that
+// saved the earlier layout, which kept the lock, the charging switch and the odometer as tiles (`KEPT`): a saved layout keeps its tiles, and they are still kinds. A tap on a tile or a card opens its sheet, which `<hp-car-pane>` draws: the part's history as a chart first, then
 // what the old detail held for it (the summary and the actions, the charger, the tires, the departure, the status rows) and the charging history's own sheet. The quick actions stay on the tiles and nothing the old tab did is gone.
 // The test house has a car at 64 percent with 280 km of range, parked at home (its tracker's coordinates near the house's), locked and charging, a limit of 90 percent, and a Wallbox that says Charging (32 A of 6 to 40, unlocked); it has no departure switch until a test adds one.
 import AxeBuilder from '@axe-core/playwright';
@@ -8,7 +9,32 @@ import {test, expect, expectCall, phoneOnly, tabletOnly, type House} from './fix
 import {AFTERNOON, FULL_CFG} from './houses';
 import {setDesign, setTheme} from './settings-controls';
 
-test.use({houseOpts: {cfg: FULL_CFG}});
+/** The default page, with nothing saved. */
+const ORDER = ['car:hero', 'car:charger', 'car:session', 'car:numbers', 'car:map', 'car:tires', 'car:history'];
+/** A layout saved before the default changed: every tile but the departure (the test house has no departure switch until a test adds one). */
+const KEPT_ORDER = [
+  'car:hero',
+  'car:charger',
+  'car:session',
+  'car:numbers',
+  'car:lock',
+  'car:charging',
+  'car:map',
+  'car:tires',
+  'car:odometer',
+  'car:history',
+];
+const SIZE: Record<string, string> = {
+  'car:hero': 'l',
+  'car:charger': 'w',
+  'car:map': 'w',
+  'car:tires': 'w',
+  'car:history': 'w',
+};
+const keptClass = {items: KEPT_ORDER.map(key => ({key, size: SIZE[key] ?? 's'})), hidden: []};
+const KEPT = {home_panel: {layouts: {car: {tablet: keptClass, phone: keptClass}}}};
+
+test.use({houseOpts: {cfg: FULL_CFG, sysdata: KEPT}});
 
 // the page: the bar over the grid of items; the sheets are `<hp-car-pane>`'s, beside it
 const page = (house: House) => house.root().locator('#pane-car hp-dashboard-pane');
@@ -42,17 +68,6 @@ const STATISTICS = 'recorder/statistics_during_period';
 const CHARGER = 'sensor.charger_power';
 const GRID_POWER = 'sensor.house_power';
 const PICTURE = 'image.fordpass_test_vehicleimage';
-const ORDER = [
-  'car:hero',
-  'car:charger',
-  'car:lock',
-  'car:charging',
-  'car:map',
-  'car:tires',
-  'car:odometer',
-  'car:history',
-];
-
 // the two windows of the Car's history, as the panel asks the recorder: the Wallbox's hourly power for the sessions, and the grid's and the charger's daily mean for the bars
 const windowReads = async (house: House) => {
   const asked = await house.asked(STATISTICS);
@@ -75,7 +90,7 @@ test.describe('the page, on a tablet', () => {
     await house.tab('car');
   });
 
-  test('the bar, with the chips that say where the car is, and the items in the default order', async ({house}) => {
+  test('the bar, with the chips that say where the car is, and the items in the saved order', async ({house}) => {
     await expect(bar(house).getByRole('heading', {level: 1, name: 'Car'})).toBeVisible();
     await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
     const chips = bar(house).locator('.chip');
@@ -84,7 +99,7 @@ test.describe('the page, on a tablet', () => {
     await expect(chips.filter({hasText: /^checked \d+:\d\d\s?[ap]m$/})).toHaveCount(1);
     // the car has no range choice: each sheet's chart has its own tabs
     await expect(bar(house).locator('hp-range-tabs')).toHaveCount(0);
-    expect(await itemKeys(house)).toEqual(ORDER);
+    expect(await itemKeys(house)).toEqual(KEPT_ORDER);
     // the old tab's header, card and inline detail are gone
     await expect(pane(house).locator('hp-car-detail')).toHaveCount(0);
     await expect(house.root().locator('#pane-car hp-car-card')).toHaveCount(0);
@@ -183,7 +198,7 @@ test.describe('the page, on a tablet', () => {
     await open(house, 'hero');
     await expect(summary(house).locator('.carhero .t')).toHaveText('64%');
     await expect(summary(house).locator('.autonomy')).toHaveText('280 km range');
-    await expect(summary(house).locator('.socscale')).toHaveText('0%Limit 90% · set in FordPass100%');
+    await expect(summary(house).locator('.socscale')).toHaveText('0%Limit 90%100%');
     await expect(summary(house).locator('.facts li')).toHaveText(['Charging', 'Locked']);
     await expect(detail(house).locator('hp-car-actions')).toBeVisible();
     await expect(detail(house).locator('hp-car-ford')).toHaveCount(0);
@@ -272,7 +287,7 @@ test.describe('the page, on a tablet', () => {
       await box.getByRole('menu').getByRole('menuitem', {name: 'Move later'}).click();
       await expect.poll(() => saves(house).length).toBeGreaterThan(0);
       expect(saves(house)[0].key).toBe('home_panel');
-      expect(saved(house)).toEqual([ORDER[1], ORDER[0], ...ORDER.slice(2)]);
+      expect(saved(house)).toEqual([KEPT_ORDER[1], KEPT_ORDER[0], ...KEPT_ORDER.slice(2)]);
       await house.root().getByRole('button', {name: 'Done'}).click();
       expect(await itemKeys(house)).toEqual(saved(house));
     });
@@ -285,11 +300,11 @@ test.describe('the page, on a phone', () => {
     await house.tab('car');
   });
 
-  test('the bar and the items, in the default order, with the car first', async ({house}) => {
+  test('the bar and the items, in the saved order, with the car first', async ({house}) => {
     await expect(bar(house).getByRole('heading', {level: 1, name: 'Car'})).toBeVisible();
     await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
     await expect(bar(house).locator('.chip').first()).toContainText('Parked at home');
-    expect(await itemKeys(house)).toEqual(ORDER);
+    expect(await itemKeys(house)).toEqual(KEPT_ORDER);
     await expect(pane(house).locator('hp-sheet .sheet:visible')).toHaveCount(0);
   });
 
@@ -473,7 +488,7 @@ test.describe('the map', () => {
   });
 
   test.describe('dark', () => {
-    test.use({houseOpts: {cfg: FULL_CFG, theme: 'dark'}});
+    test.use({houseOpts: {cfg: FULL_CFG, sysdata: KEPT, theme: 'dark'}});
 
     test('the map is dark with the panel', async ({house}) => {
       await house.page.evaluate(MAP_STAND_IN);
@@ -484,7 +499,7 @@ test.describe('the map', () => {
   });
 
   test.describe('in French', () => {
-    test.use({houseOpts: {cfg: FULL_CFG, lang: 'fr'}});
+    test.use({houseOpts: {cfg: FULL_CFG, sysdata: KEPT, lang: 'fr'}});
 
     test('the card, the sheet and the failure are in French', async ({house}) => {
       await house.tab('car');
@@ -519,7 +534,7 @@ test.describe('the two windows of the history', () => {
   });
 
   test.describe('after fifteen minutes', () => {
-    test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
+    test.use({houseOpts: {cfg: FULL_CFG, sysdata: KEPT, time: AFTERNOON}});
 
     // the clock is Playwright's: the history is read when the page is shown, and again only once what it holds is fifteen minutes old
     test('are read again when the page is shown after fifteen minutes, and not just before', async ({house}) => {
@@ -572,6 +587,7 @@ test.describe('with twelve charging sessions', () => {
   test.use({
     houseOpts: {
       cfg: FULL_CFG,
+      sysdata: KEPT,
       charges: {id: CHARGER, runs: Array.from({length: 12}, (_, i) => ({hoursAgo: 20 + 12 * i, hours: 3, kw: 7.2}))},
     },
   });
@@ -628,6 +644,7 @@ test.describe('with sessions older than a month', () => {
   test.use({
     houseOpts: {
       cfg: FULL_CFG,
+      sysdata: KEPT,
       charges: {
         id: CHARGER,
         runs: [20, 44, 1500, 1580].map(hoursAgo => ({hoursAgo, hours: 3, kw: 7.2})),
@@ -1223,7 +1240,7 @@ test.describe('the quick actions, on the tiles', () => {
 });
 
 test.describe('in French', () => {
-  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, lang: 'fr'}});
+  test.use({houseOpts: {cfg: FULL_CFG, sysdata: KEPT, time: AFTERNOON, lang: 'fr'}});
 
   test('the bar, the tiles, the sheets and the editor say their words in French, and Save says why it waits', async ({
     house,
@@ -1418,4 +1435,42 @@ test.describe('the charging wash', () => {
       });
     }
   }
+});
+
+// the ideas from Reddit's car dashboards (docs/car-dashboard-ideas-reddit-2026-12-03.md): the lock and the charging as icons on the car, a line of what the charge is doing, this charge while the cable is in,
+// the odometer, the 12 V battery and the cabin together, and the charging history as daily bars with the month's cost
+test.describe('with nothing saved', () => {
+  test.use({houseOpts: {cfg: FULL_CFG}});
+
+  test('the page is the car, the charger, this charge, the car’s numbers, the map, the tires and the history', async ({
+    house,
+  }) => {
+    await house.tab('car');
+    expect(await itemKeys(house)).toEqual(ORDER);
+  });
+
+  test('the car says locked and charging with icons, and its line says what the charge is doing', async ({house}) => {
+    tabletOnly();
+    await house.tab('car');
+    const hero = itemOf(house, 'hero').locator('hp-hero-card');
+    await expect(hero.locator('.chip').filter({hasText: 'Locked'})).toHaveCount(1);
+    await expect(hero.locator('.chip').filter({hasText: 'Charging'})).toHaveCount(1);
+    await expect(hero.locator('.soc .line')).toContainText('Charging');
+    await expect(hero.locator('.soc .line')).toContainText('7.1 kW');
+  });
+
+  test('this charge, the car’s numbers and the history say what they hold', async ({house}) => {
+    tabletOnly();
+    await house.tab('car');
+    await expect(itemOf(house, 'session')).toContainText('This charge');
+    await expect(itemOf(house, 'numbers')).toContainText('12,000');
+    await historyLoaded(house);
+    await expect(itemOf(house, 'history')).toContainText(/last 30 days · \$\d+\.\d\d/);
+  });
+
+  test('the cable out, this charge is gone', async ({house}) => {
+    await house.tab('car');
+    await house.setState('sensor.fordpass_test_elvehplug', {state: 'DISCONNECTED'});
+    await expect(itemOf(house, 'session')).toHaveCount(0);
+  });
 });
