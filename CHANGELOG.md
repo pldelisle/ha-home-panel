@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.1
+
+- The car's map shows when the panel is the first page opened, as on a phone. Home Assistant before 2026.12 gives the panel what it needs to draw its map only once a dashboard was opened, so the Location card said "Map unavailable" until then; the panel now has Home Assistant load the dashboards' part itself.
+- Light sheet: while Adaptive Lighting sets a room's colour, the sheet no longer shows a second "Colour" row that repeated the Auto colour row and its switch; the swatches and the wheel still appear once Auto colour is off. On a phone the admin's gear in the sheet's header now sits between the title and Done instead of under Done, so both can be tapped. The light-sheet screenshot baselines (phone and tablet, light and dark) change: the office's sheet loses that row, and on the phone the gear moves up from a row of its own to beside Done.
+- The Glass wallpaper setting works again when the config has a house picture: choosing Dawn, Lake or any other wallpaper now replaces the house picture, and a new House swatch puts the picture back. A browser that never chose keeps the house picture, as before.
+
 ## 3.0.0
 
 - Version 3 is a new look for the whole panel: frosted glass over a wallpaper made from your own house picture, with a tile for every device, a card for every room on a tablet, and a dock to move around. What the panel reads and says has not changed, in English or in French; how it looks and how you get from one screen to the next has.
