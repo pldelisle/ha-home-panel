@@ -327,6 +327,7 @@ export class SettingsPopup extends LitElement {
       <div class="ccv"><b>${t('settings.screen.sleepAfter')}</b></div>
       <div class="ccm wide segmod">
         <hp-seg
+          local
           data-screen="sleepAfter"
           .options=${afters}
           .value=${sleepAfter}
@@ -339,6 +340,7 @@ export class SettingsPopup extends LitElement {
       <div class="ccv"><b>${t('settings.screen.asleep')}</b></div>
       <div class="ccm wide segmod">
         <hp-seg
+          local
           data-screen="asleep"
           .options=${modes}
           .value=${asleep}
@@ -364,6 +366,7 @@ export class SettingsPopup extends LitElement {
         <span class="ccic">${ico('moon', 22)}</span>
         <span class="ccrt"><b>${t('settings.screen.night')}</b><small>${t('settings.screen.nightLine')}</small></span>
         <hp-switch
+          local
           data-screen="night"
           .checked=${on}
           .label=${t('settings.screen.night')}
@@ -449,6 +452,7 @@ export class SettingsPopup extends LitElement {
         <span class="ccic">${ico('tv', 22)}</span>
         <span class="ccrt"><b>${t('settings.screen.kiosk')}</b><small>${t('settings.screen.kioskLine')}</small></span>
         <hp-switch
+          local
           data-screen="kiosk"
           .checked=${on}
           .label=${t('settings.screen.kiosk')}
@@ -487,9 +491,9 @@ export class SettingsPopup extends LitElement {
             ? this.designBody(design)
             : view === 'screen'
               ? this.screenBody()
-            : view === 'people'
-              ? html`<hp-people-settings .lookOnly=${this.lookOnly}></hp-people-settings>`
-              : this.glassBody(material);
+              : view === 'people'
+                ? html`<hp-people-settings .lookOnly=${this.lookOnly}></hp-people-settings>`
+                : this.glassBody(material);
     return html`<div class="cch sub">
         <button type="button" class="ccback" data-back="1" aria-label=${t('settings.back')}>${ico('chevl', 22)}</button>
         <h2>${t(titles[view])}</h2>
