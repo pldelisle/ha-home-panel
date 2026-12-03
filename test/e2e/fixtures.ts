@@ -283,6 +283,9 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         body: JSON.stringify({type: 'FeatureCollection', features: []}),
       }),
     );
+    // and the Review's weather falls back on Open-Meteo's archive (the house's place, rounded): the harness answers it with an error, so the Review
+    // reads the outdoor sensor and a run never waits on a real download (a test that wants Open-Meteo routes it itself, after this)
+    await page.route(/^https:\/\/[a-z-]+\.open-meteo\.com\//, r => r.abort());
     page.on('response', r => {
       if (r.request().resourceType() === 'font') fonts.push({url: r.url(), status: r.status()});
     });
