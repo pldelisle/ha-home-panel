@@ -76,7 +76,7 @@ jobs:
     name: e2e (mac)
     needs: lint
     if: ${{ vars.MAC_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: [self-hosted, macOS, ARM64, home-panel]
+    runs-on: home-panel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -220,7 +220,7 @@ jobs:
     name: visual (mac)
     needs: lint
     if: ${{ vars.MAC_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: [self-hosted, macOS, ARM64, home-panel]
+    runs-on: home-panel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
