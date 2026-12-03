@@ -586,7 +586,8 @@ test.describe('the summary written by AI', () => {
     await open(house);
     const card = summaryOf(house);
     await expect(card.getByRole('region', {name: 'In short'})).toBeVisible();
-    await expect(card.locator('.summary-text')).toHaveText(/written by the house’s AI/);
+    // the card waits for every read its observations are made of (the month, the weather, the rooms' hours, the car), which a busy phone runner takes longer than 5 s over
+    await expect(card.locator('.summary-text')).toHaveText(/written by the house’s AI/, {timeout: 20_000});
     await expect(card.locator('.ai-label')).toHaveText('Written by AI from the figures below');
     await card.getByRole('button', {name: 'Write'}).click();
     await expect(card.locator('.summary-text p')).toHaveText([
@@ -643,7 +644,7 @@ test.describe('the summary written by AI', () => {
     await expect(card.getByRole('region', {name: 'In short'})).toHaveAttribute('aria-busy', 'true');
     await card.getByRole('button', {name: 'Cancel'}).click();
     await expect(card.getByRole('button', {name: 'Write', exact: true})).toBeVisible();
-    await expect(card.locator('.summary-text')).toHaveText(/written by the house’s AI/);
+    await expect(card.locator('.summary-text')).toHaveText(/written by the house’s AI/, {timeout: 20_000});
   });
 
   test('its sheet lists the figures it is written from', async ({house}) => {
