@@ -3,6 +3,9 @@
 //   - `home-panel.js?v=<semver>` in README.md and examples/configuration.yaml, so the install snippet names the
 //     version to download
 //   - the root version in package-lock.json, which Changesets leaves behind
+//   - "version" in custom_components/home_panel/manifest.json, the integration's (ADR 0053): HACS and Home Assistant
+//     read it, and the integration puts it on the entry module's URL; test/unit/sync-version.test.mjs fails when it
+//     and package.json disagree
 //   - CHANGELOG.md: drops the "### Minor Changes" sub-headings and the blank lines between bullets, so the new entry
 //     has the shape of the older ones, `## x.y.z` then `- ` bullets. .changeset/changelog.cjs writes the bullets in
 //     that shape; the two files agree on it.
@@ -49,6 +52,21 @@ export function syncLockfile(text, version) {
   return JSON.stringify(lock, null, 2) + '\n';
 }
 
+/** The integration's manifest, relative to the project root. */
+export const MANIFEST = 'custom_components/home_panel/manifest.json';
+
+// the manifest's top-level "version" line as Prettier writes it (two spaces in); only its value is replaced, so the
+// rest of the file keeps its layout
+const MANIFEST_VERSION = /^( {2}"version": ")[^"]*(")/m;
+
+/** Sets "version" in the text of the integration's manifest.json, leaving the rest of the text as it is. */
+export function syncManifest(text, version) {
+  const after = text.replace(MANIFEST_VERSION, `$1${version}$2`);
+  // a manifest laid out another way, or with no version, fails the Release pull request rather than ship a stale one
+  if (JSON.parse(after).version !== version) throw new Error(`could not set "version" in ${MANIFEST}`);
+  return after;
+}
+
 function rewrite(root, file, fn) {
   const path = join(root, file);
   const before = readFileSync(path, 'utf8');
@@ -72,6 +90,11 @@ export function syncVersion(root) {
     report(
       'package-lock.json',
       rewrite(root, 'package-lock.json', t => syncLockfile(t, version)),
+      version,
+    ),
+    report(
+      MANIFEST,
+      rewrite(root, MANIFEST, t => syncManifest(t, version)),
       version,
     ),
     report('CHANGELOG.md', rewrite(root, 'CHANGELOG.md', cleanChangelog), 'tidied'),

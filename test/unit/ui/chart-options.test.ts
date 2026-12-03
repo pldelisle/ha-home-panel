@@ -64,6 +64,11 @@ describe('baseOptions', () => {
     expect(light.tooltip).toEqual({theme: 'light'});
     expect(light.chart.animations).toEqual({enabled: true});
   });
+
+  test("leaves a new width to the element: the library's own resize listeners are off (#333)", () => {
+    const options = baseOptions(200, deps) as {chart: ChartOptions};
+    expect(options.chart).toMatchObject({redrawOnWindowResize: false, redrawOnParentResize: false});
+  });
 });
 
 const houseFmt = (language: 'en' | 'fr') =>

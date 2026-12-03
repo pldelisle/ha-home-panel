@@ -11,6 +11,16 @@ to users whose Home Assistant profile is in French.
 | ------------------------------------------- | -------------------------------------------- |
 | ![Home tab on a phone](docs/phone-home.png) | ![Climate tab](docs/tablet-climate-dark.png) |
 
+Every page is a dashboard: a bar with what matters at a glance, then cards and tiles you can arrange. Here they are on a tablet in the light theme, on a tablet in the dark theme, and on a phone in the dark theme (two columns).
+
+![Energy on a tablet, light theme](docs/images/dashboards-2026-12/readme-tablet-light.png)
+
+![Lights on a tablet, dark theme](docs/images/dashboards-2026-12/readme-tablet-dark.png)
+
+![Climate, Lights and Media on a phone, dark theme](docs/images/dashboards-2026-12/readme-phone-dark.png)
+
+Each page before and after the change, tablet and phone, is in [`docs/images/dashboards-2026-12/`](docs/images/dashboards-2026-12/).
+
 It's mostly for monitoring. You can control lights, scenes, thermostats, media players, the EV charger and a FordPass car.
 
 ## What it uses
@@ -50,6 +60,17 @@ Browser support: Safari and iOS 26, and current Chrome, Edge and Firefox; the Ja
 4. Restart Home Assistant. The panel shows up in the sidebar.
 
 Home Assistant caches files under `/local/` for 31 days. After each update, change the `?v=` number and restart.
+
+### Or install from HACS
+
+The panel also installs as a Home Assistant integration through [HACS](https://hacs.xyz), which then offers each release as an update. It needs Home Assistant 2025.8 or later.
+
+1. In HACS, open the menu, choose **Custom repositories**, add `https://github.com/pldelisle/ha-home-panel` with the type **Integration**, then download **Home panel**.
+2. Restart Home Assistant.
+3. In Settings > Devices & services, choose **Add integration** and pick **Home panel**. The panel shows up in the sidebar; its title and icon are the integration's options.
+
+There is no `?v=` to edit: the integration puts its version on the panel's address, so a browser loads the new version after an update and a restart.
+Use one install or the other, not both. If the `panel_custom:` block above is still in `configuration.yaml`, the integration does not replace it and Settings > Repairs says which block to delete.
 
 ### Update from Home Assistant
 
@@ -212,6 +233,36 @@ It needs an AI Task entity: an integration that exposes a model (a local one, if
 
 What leaves the panel for the AI Task entity is the question you typed, today's date and weekday, and the names and kinds of the sensors the panel already shows (the catalog, at most 60). No reading, no state and no entity id of your house is sent. The model answers with a plan (which sensor, which period) and writes no sentence: the panel reads the history from Home Assistant's recorder, computes every figure itself and writes the answer in its own language. This first version answers how a temperature or a power reading varied over a day, a week or a month; other questions get a message that the panel cannot look that up yet.
 
+### The Review
+
+The Review tab looks back on a month or a year of the house: the electricity used and what it cost, where it went, the rhythm of a day, the weather outside and the rooms inside, the heat pump, the car, solar, the battery, water and gas when the house has them, and figures of your own. Every figure is computed on the screen from Home Assistant's statistics. It reads the energy dashboard when you have one, else the panel's `grid_power` and the power of each use. The cover opens **About this review**, which says where the figures come from, what was left out and why (a setting that is missing, a meter that starts after the month began, a room with no readings, an hour a meter jumped), and what leaves the house. From the 1st to the 3rd of a month the tab's button says "New review" until the tab is opened on that screen.
+
+| The Review on a tablet                    | About this review on a phone                      |
+| ----------------------------------------- | ------------------------------------------------- |
+| ![The Review tab](docs/review-tablet.png) | ![About this review](docs/review-about-phone.png) |
+
+```yaml
+      review:
+        open_meteo: true # false: no weather from Open-Meteo where Environment Canada has nothing
+        max_hour_kwh: 25 # an hour a meter jumps by more than this is skipped
+        year_start: 1 # the month a year starts in (9 for a school year)
+        tariff: # prices when the energy dashboard has none
+          price: 0.1 # a kWh, after the first ones
+          first_kwh_per_day: 40
+          first_price: 0.07
+          fixed_per_day: 0.5
+        heat_pump: {energy: sensor.heat_pump_energy, heat: sensor.heat_pump_heat}
+        car: {charger: sensor.charger_energy}
+        gas_use: hot_water_only
+        figures: # figures of your own, from any statistic
+          - {name: Shower runs, statistic: sensor.shower_flow, how: runs, threshold: 2, gap_minutes: 10, icon: drop}
+        summary: # a few sentences written by an AI Task from the figures; the Ask sheet's entity when none is named
+          entity: ai_task.local_model
+          instructions: Mention the car first.
+```
+
+`how` is one of `total`, `mean`, `max`, `min`, `hours_above`, `days_above` and `runs`. What leaves the house: the house's location rounded to about 10 km, to Open-Meteo, only when Environment Canada has no station near and `open_meteo` is not false; and the figures in sentences, to your AI Task, only when one is set. A summary an admin writes is kept in Home Assistant's system data (under `home_panel_review`) so the other screens show it.
+
 ## Arrange
 
 An admin can arrange the panel: what each page shows, in which order, and how big. Nothing has a Save button and nothing is written in YAML.
@@ -309,6 +360,30 @@ No library is committed as a file. `LICENSES.md` at the root lists every product
 The source map points a stack trace or the browser's DevTools back at the files in `src/`; it ships in the release zip next to the panel file, `main-[hash].js`.
 The test houses in `test/houses/` are made up. Keep real names, addresses and entity IDs out of the repository:
 `npm test` fails if it finds some of them in any committed file.
+
+### The Home Assistant integration
+
+`custom_components/home_panel/` is a Home Assistant integration (ADR 0053) that puts the panel in the sidebar when it is added from Settings > Devices & services, and takes it out when it is removed. It serves its own `frontend/` folder, a copy of `dist/` that is never committed, at `/home_panel_files/` and registers the panel with `?v=` set to its manifest's version.
+It needs Home Assistant 2025.8 or later (the oldest with every call it makes: the options flow reloads it through `OptionsFlowWithReload`, new in 2025.8).
+To run a checkout as the integration, build and copy the bundle, then copy or mount `custom_components/home_panel/` into Home Assistant's `custom_components/` folder and restart:
+
+```sh
+npm run build
+npm run integration:link   # replaces custom_components/home_panel/frontend/ with dist/
+```
+
+Home Assistant serves that folder with a month's cache. A release changes the version, so browsers fetch the new entry file. A rebuild at the same version does not: hard-reload the browser after each `integration:link`, or it keeps the old entry file, which imports a `main-<hash>.js` that is no longer there.
+
+Each release attaches it beside `home-panel.zip` as `home-panel-integration.zip`, the name `hacs.json` gives: the folder's files at the root of the zip with `dist/` in `frontend/`, built in the same run as the other zip. `scripts/sync-version.mjs` writes the release's version into `manifest.json`, and a unit test fails when the two disagree. Its icon is in `brand/` (`icon.png`, 256 px, and `icon@2x.png`, 512 px), which Home Assistant reads from the integration's own folder from 2026.3; older versions show a generic icon in Settings. Home Assistant uses the icon where it wants a logo, so there is no separate logo file.
+
+Its Python tooling is kept apart from npm: `pyproject.toml` configures ruff and pytest, and `requirements-test.txt` pins Home Assistant's custom-component test plugin (which pins Home Assistant) and ruff. The CI job `integration` runs the same three commands, only when the integration, its tests or these two files changed:
+
+```sh
+python3.13 -m venv .venv && .venv/bin/pip install -r requirements-test.txt
+.venv/bin/ruff check && .venv/bin/ruff format --check && .venv/bin/pytest
+```
+
+The CI job `hacs` runs Home Assistant's hassfest and HACS's validation when the integration, `hacs.json` or the release workflow changed.
 
 ## Credits
 

@@ -1,21 +1,20 @@
-// lightsModel and sheetModel from the test house, in English and French: what the pane's line, the card, the tiles, the strip and a room's
+// tileView and sheetModel from the test house, in English and French: what the tiles and a room's
 // sheet say, on, off, unavailable, linked, with and without Adaptive Lighting, for an admin and for anyone else.
 import {describe, expect, test} from 'vitest';
 import type {HassEntities} from '../../../../src/core/hass.ts';
 import {readLights} from '../../../../src/features/lights/inputs.ts';
 import {
   lightRoomAreas,
-  lightsModel,
   roomUnits,
   sheetModel,
+  tileView,
   type LightsDeps,
 } from '../../../../src/features/lights/model.ts';
 import {FULL_CFG, LINK_CFG} from '../../../e2e/houses.ts';
 import {entity} from '../../fake-hass.ts';
-import {depsOf, fullHouse, houseOf, NOW, readingOf, storeOf, type Language} from '../media/support.ts';
+import {depsOf, fullHouse, houseOf, readingOf, storeOf, type Language} from '../media/support.ts';
 
 type House = typeof fullHouse;
-const SUN = {rise: NOW - 6 * 36e5, noon: NOW, set: NOW + 5 * 36e5};
 
 /** The test house with some states replaced: `[id, state, attributes]`, the attributes merged over the house's. */
 const withStates = (...changes: [string, string, Record<string, unknown>?][]): House => {
@@ -30,19 +29,19 @@ const inputsOf = (house: House = fullHouse, config: unknown = FULL_CFG, systemDa
   return readLights(states, registries, names, store.config, systemData, 'tablet');
 };
 const deps = (language: Language = 'en', extra: Partial<LightsDeps> = {}): LightsDeps => {
-  const {t, fmt} = depsOf(fullHouse, language);
-  return {t, fmt, now: NOW, sun: SUN, compact: false, editing: false, isAdmin: true, ...extra};
+  const {t} = depsOf(fullHouse, language);
+  return {t, compact: false, editing: false, isAdmin: true, ...extra};
 };
+/** The tiles' views, as the dashboard's items word them. */
+const viewOf = (inputs: ReturnType<typeof inputsOf>, d: LightsDeps) => ({
+  tiles: inputs.tiles.map(tile => tileView(tile, inputs.tiles, d)),
+});
 // what a tile says besides its name: the line over it and the large state, as the device tile draws them
-const subs = (view: ReturnType<typeof lightsModel>) => view.tiles.map(tile => [tile.name, tile.kind, tile.state]);
+const subs = (view: ReturnType<typeof viewOf>) => view.tiles.map(tile => [tile.name, tile.kind, tile.state]);
 
-describe('lightsModel', () => {
-  test('the test house in English: the line, the card and the tiles', () => {
-    const view = lightsModel(inputsOf(), deps());
-    expect(view.summary).toBe('4 lights on · Adaptive Lighting on everywhere');
-    expect(view.card).toEqual({title: 'Lights', right: '4 lights on', empty: false});
-    expect(view.emptyHint).toBeNull();
-    expect(view.allOff).toEqual({show: true, count: 4, label: 'All off'});
+describe('tileView', () => {
+  test('the test house in English: the tiles', () => {
+    const view = viewOf(inputsOf(), deps());
     expect(subs(view)).toEqual([
       ['Kitchen', 'Lights · 2 of 3 on · 3000 K', '59%'],
       ['Living room', 'Lights · 1 bulb · 2700 K', '71%'],
@@ -63,50 +62,23 @@ describe('lightsModel', () => {
       pair: null,
       pairTint: '',
     });
-    // the page is the tiles in the default order, each its own small block
-    expect(view.units.map(u => [u.key, u.size, u.tiles.length])).toEqual([
-      ['kitchen', 's', 1],
-      ['living_room', 's', 1],
-      ['office', 's', 1],
-    ]);
   });
 
-  test('in French: the catalog’s words, the layer’s spaces, and the Adaptive Lighting line in French', () => {
-    const view = lightsModel(inputsOf(), deps('fr'));
-    expect(view.summary).toBe('4 lumières allumées · Éclairage adaptatif actif partout');
+  test('in French: the catalog’s words and the layer’s spaces', () => {
+    const view = viewOf(inputsOf(), deps('fr'));
     expect(subs(view)).toEqual([
       ['Kitchen', 'Lumières · 2 sur 3 allumées · 3000 K', '59 %'],
       ['Living room', 'Lumières · 1 ampoule · 2700 K', '71 %'],
       ['Office', 'Lumières · 1 ampoule · Auto', '78 %'],
     ]);
-    expect(view.strip?.right).toEqual({now: 'Maintenant', kelvin: '3800 K', state: 'actif partout'});
   });
 
-  test('a phone’s tile leaves out the colour temperature, and its strip the marks’ names', () => {
-    const view = lightsModel(inputsOf(), deps('en', {compact: true}));
+  test('a phone’s tile leaves out the colour temperature', () => {
+    const view = viewOf(inputsOf(), deps('en', {compact: true}));
     expect(subs(view)[1]).toEqual(['Living room', 'Lights · 1 bulb', '71%']);
-    expect(view.strip?.marks.map(m => m.text)).toEqual(['8:00 am', '2:00 pm', '7:00 pm']);
   });
 
-  test('the strip: the sun’s marks, the live kelvin of a lit switch, else the curve’s; some on, none on', () => {
-    expect(lightsModel(inputsOf(), deps()).strip).toMatchObject({
-      title: 'Adaptive Lighting today',
-      right: {now: 'Now', kelvin: '3800 K', state: 'on everywhere'},
-      now: '58.33%',
-      marks: [
-        {at: '33.33%', text: 'Sunrise 8:00 am'},
-        {at: '58.33%', text: 'Noon 2:00 pm'},
-        {at: '79.17%', text: 'Sunset 7:00 pm'},
-      ],
-    });
-    const curve = withStates(['switch.adaptive_lighting_office', 'on', {color_temp_kelvin: null}]);
-    expect(lightsModel(inputsOf(curve), deps()).strip?.right.kelvin).toBe('5500 K');
-    const off = withStates(['switch.adaptive_lighting_office', 'off']);
-    expect(lightsModel(inputsOf(off), deps()).strip?.right).toEqual({now: null, kelvin: null, state: 'Off everywhere'});
-    expect(lightsModel(inputsOf(off), deps()).summary).toBe('4 lights on · Adaptive Lighting off everywhere');
-  });
-
-  test('two switches, one on: the line and the strip say how many', () => {
+  test('two switches, one on: the tile of the room with the lit one says Auto', () => {
     const house = houseOf(
       [
         ['light.a', 'on', {brightness: 255}, {area_id: 'den'}],
@@ -117,9 +89,7 @@ describe('lightsModel', () => {
       [],
       {den: 'Den', attic: 'Attic'},
     );
-    const view = lightsModel(inputsOf(house, {}), deps());
-    expect(view.summary).toBe('1 light on · Adaptive Lighting on in 1 of 2');
-    expect(view.strip?.right).toEqual({now: 'Now', kelvin: '5500 K', state: 'on in 1 of 2'});
+    const view = viewOf(inputsOf(house, {}), deps());
     expect(subs(view)).toEqual([
       ['Attic', 'Lights · 1 bulb', 'Off'],
       ['Den', 'Lights · 1 bulb · Auto', '100%'],
@@ -131,7 +101,7 @@ describe('lightsModel', () => {
     ]);
   });
 
-  test('all off, unavailable, a light with no area, no Adaptive Lighting: no strip, the Other tile named', () => {
+  test('all off, unavailable, a light with no area, no Adaptive Lighting: the Other tile named', () => {
     const house = houseOf(
       [
         ['light.a', 'off', {}, {}],
@@ -140,20 +110,14 @@ describe('lightsModel', () => {
       [],
       {den: 'Den'},
     );
-    const view = lightsModel(inputsOf(house, {}), deps('en', {isAdmin: false}));
-    expect(view.summary).toBe('All lights off');
-    expect(view.card.right).toBe('All off');
-    expect(view.allOff.show).toBe(false);
-    expect(view.strip).toBeNull();
+    const view = viewOf(inputsOf(house, {}), deps('en', {isAdmin: false}));
     expect(subs(view)).toEqual([
       ['Den', 'Lights · 1 bulb', 'Unavailable'],
       ['Other lights', 'Lights · 1 bulb', 'Off'],
     ]);
     expect(view.tiles.map(t => t.available)).toEqual([false, true]);
-    const fr = lightsModel(inputsOf(house, {}), deps('fr', {isAdmin: false}));
-    expect([fr.summary, fr.card.right, ...subs(fr).flat()]).toEqual([
-      'Toutes les lumières éteintes',
-      'Tout éteindre',
+    const fr = viewOf(inputsOf(house, {}), deps('fr', {isAdmin: false}));
+    expect(subs(fr).flat()).toEqual([
       'Den',
       'Lumières · 1 ampoule',
       'Indisponible',
@@ -163,17 +127,12 @@ describe('lightsModel', () => {
     ]);
   });
 
-  test('a house with no light: the card and the phone say so', () => {
-    const view = lightsModel(inputsOf(houseOf([]), {}), deps());
-    expect(view.card).toEqual({title: 'Lights', right: 'No lights found', empty: true});
-    expect(view.emptyHint).toBe('No lights found.');
-    expect(view.tiles).toEqual([]);
-    expect(view.units).toEqual([]);
-    expect(lightsModel(inputsOf(houseOf([]), {}), deps('fr')).emptyHint).toBe('Aucune lumière trouvée.');
+  test('a house with no light has no tile', () => {
+    expect(viewOf(inputsOf(houseOf([]), {}), deps()).tiles).toEqual([]);
   });
 
-  test('linked rooms: each tile names its partner, the pair block’s place and colour; a pair is one wide block', () => {
-    const view = lightsModel(inputsOf(fullHouse, LINK_CFG), deps());
+  test('linked rooms: each tile names its partner, its place in a pair and the pair’s colour', () => {
+    const view = viewOf(inputsOf(fullHouse, LINK_CFG), deps());
     expect(view.tiles.map(t => [t.name, t.linkedWith, t.pair, !!t.pairTint])).toEqual([
       ['Island', 'Sink', 'first', true],
       ['Sink', 'Island', 'second', false],
@@ -182,37 +141,13 @@ describe('lightsModel', () => {
     ]);
     expect(view.tiles[0].kind).toBe('Lights · 2 bulbs · 3000 K · Linked with Sink');
     // a phone's line is half as wide: it says who the room is linked with in place of the bulbs and the mode
-    const phone = lightsModel(inputsOf(fullHouse, LINK_CFG), deps('en', {compact: true}));
+    const phone = viewOf(inputsOf(fullHouse, LINK_CFG), deps('en', {compact: true}));
     expect(phone.tiles.map(t => t.kind)).toEqual([
       'Lights · Linked with Sink',
       'Lights · Linked with Island',
       'Lights · Linked with Living room',
       'Lights · Linked with Office',
     ]);
-    expect(view.units.map(u => [u.key, u.size, u.tiles.map(t => t.key)])).toEqual([
-      ['light.kitchen_island', 'w', ['light.kitchen_island', 'light.kitchen_sink']],
-      ['office', 'w', ['office', 'living_room']],
-    ]);
-  });
-
-  test('the page shows what the layout keeps, in its order and sizes; a tile it hides leaves its partner alone, and the tiles stay', () => {
-    const layouts = {
-      lights: {
-        tablet: {
-          items: [
-            {key: 'light:light.kitchen_sink', size: 'w'},
-            {key: 'light:office', size: 'w'},
-          ],
-          hidden: ['light:light.kitchen_island'],
-        },
-      },
-    };
-    const view = lightsModel(inputsOf(fullHouse, LINK_CFG, {layouts}), deps());
-    expect(view.units.map(u => [u.key, u.size, u.tiles.map(t => t.pair)])).toEqual([
-      ['light.kitchen_sink', 'w', [null]],
-      ['office', 'w', ['first', 'second']],
-    ]);
-    expect(view.tiles).toHaveLength(4);
   });
 });
 
@@ -272,6 +207,16 @@ describe('sheetModel', () => {
       },
       bulbs: null,
       link: {show: true, enabled: true, label: 'Linked with', desc: 'Moves together with another room', value: 'None'},
+      type: {
+        key: 'office',
+        label: 'Type',
+        options: [
+          {value: 'suspended', label: 'Suspended', checked: false},
+          {value: 'recessed', label: 'Recessed', checked: false},
+          {value: 'lamp', label: 'Lamp', checked: true},
+          {value: 'wall', label: 'Wall lamp', checked: false},
+        ],
+      },
     });
     expect(sheet.picker.title).toBe('Link with');
     expect(sheet.picker.options.map(o => [o.key, o.name, o.sub, o.checked])).toEqual([
@@ -517,7 +462,8 @@ describe('the Lights part of a room view', () => {
     const inputs = inputsOf();
     expect(room(inputs, 'office')).toEqual([[['Office', null]]]);
     const view = roomUnits(inputs, 'office', deps())[0].tiles[0];
-    expect(view).toEqual(lightsModel(inputs, deps()).tiles.find(tile => tile.key === 'office'));
+    const office = inputs.tiles.find(tile => tile.key === 'office')!;
+    expect(view).toEqual(tileView(office, inputs.tiles, deps()));
     expect(room(inputs, 'attic')).toEqual([]);
   });
 
@@ -539,5 +485,58 @@ describe('the Lights part of a room view', () => {
     const alone = roomUnits(linked, 'office', deps())[0].tiles[0];
     expect(alone.linkedWith).toBe('Living room');
     expect(alone.pairTint).toBe('');
+  });
+});
+
+describe('the type of a light (the gear in the room’s sheet)', () => {
+  const typed = (types: Record<string, string>) => inputsOf(fullHouse, FULL_CFG, {light_types: types});
+  const objects = (inputs: ReturnType<typeof inputsOf>) =>
+    inputs.tiles.map(tile => [tile.key, tileView(tile, inputs.tiles, {...deps(), types: inputs.types}).object]);
+
+  test('with no choice a room of several bulbs is a ceiling light and a room of one a lamp, as it always was', () => {
+    expect(objects(inputsOf())).toEqual([
+      ['kitchen', 'ceilingLight'],
+      ['living_room', 'lamp'],
+      ['office', 'lamp'],
+    ]);
+  });
+
+  test('a saved type is what the tile draws, by the tile’s key; a bad one is the default', () => {
+    expect(objects(typed({kitchen: 'recessed', office: 'wall', living_room: 'nonsense'}))).toEqual([
+      ['kitchen', 'recessed'],
+      ['living_room', 'lamp'],
+      ['office', 'wallLamp'],
+    ]);
+    expect(objects(typed({kitchen: 'lamp', living_room: 'suspended'}))).toEqual([
+      ['kitchen', 'lamp'],
+      ['living_room', 'ceilingLight'],
+      ['office', 'lamp'],
+    ]);
+  });
+
+  test('a room view draws the saved type too', () => {
+    const inputs = typed({kitchen: 'recessed'});
+    const kitchen = inputs.tiles.find(tile => tile.key === 'kitchen')!;
+    const units = roomUnits(inputs, kitchen.areaId!, {t: deps().t, compact: false});
+    expect(units.flatMap(unit => unit.tiles.map(tile => tile.object))).toContain('recessed');
+  });
+
+  test('the sheet offers the four types with the one in force checked, in both languages, to an admin only', () => {
+    const sheet = sheetModel('kitchen', typed({kitchen: 'wall'}), deps())!;
+    expect(sheet.type?.options.map(o => [o.value, o.label, o.checked])).toEqual([
+      ['suspended', 'Suspended', false],
+      ['recessed', 'Recessed', false],
+      ['lamp', 'Lamp', false],
+      ['wall', 'Wall lamp', true],
+    ]);
+    const french = sheetModel('kitchen', typed({}), deps('fr'))!;
+    expect(french.type?.label).toBe('Type');
+    expect(french.type?.options.map(o => [o.label, o.checked])).toEqual([
+      ['Suspendu', true],
+      ['Encastré', false],
+      ['Lampe', false],
+      ['Applique murale', false],
+    ]);
+    expect(sheetModel('kitchen', typed({}), deps('en', {isAdmin: false}))!.type).toBeNull();
   });
 });

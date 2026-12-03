@@ -51,6 +51,8 @@ export default defineConfig(
       'test-results/',
       '.claude/', // agent worktrees hold their own copies of the repository
       'graphify-out/',
+      'custom_components/home_panel/frontend/', // a copy of dist/, made by npm run integration:link
+      '.venv/', // the integration's Python tooling, as the README's Develop section installs it
     ],
   },
   js.configs.recommended,

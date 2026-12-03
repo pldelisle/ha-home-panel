@@ -1,0 +1,197 @@
+/*
+ * <hp-weather-item>'s own rules (spec 44, docs/design.md "Weather, as built"): the host is the grid's cell, the hero fills it, and the Sun card and the Radar card are glass cards drawn here.
+ * A card is a size container that scales with its cell and gives up what does not fit, as the kit's cards do: the Sun card's three events under 200 px of height, the Radar's frame at the size the HACS card gives it.
+ * Material draws the tonal container of the design: no wash, no rim, no blur.
+ */
+:host {
+  display: block;
+  position: relative;
+  min-width: 0;
+}
+hp-weather-hero {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.wcard {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: max(var(--tile-pad-min, 10px), 14px);
+  border-radius: var(--shape-card);
+  color: var(--fg);
+  font-family: var(--f-body);
+  touch-action: manipulation;
+  container-type: size;
+}
+:host([design='material']) .wcard {
+  background: var(--card);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.chead {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+button.chead {
+  cursor: pointer;
+  min-height: 44px;
+}
+button.chead:focus-visible,
+.tap:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+.badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  aspect-ratio: 1;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--m-amber) 22%, transparent);
+  color: var(--fg);
+}
+.radar .badge {
+  background: color-mix(in srgb, var(--m-blue) 22%, transparent);
+}
+.badge svg {
+  width: 52%;
+  height: 52%;
+}
+.who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.name {
+  font-weight: 800;
+  font-size: calc(16px * var(--tx, 1));
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sub {
+  color: var(--fg2);
+  font-weight: 600;
+  font-size: calc(13px * var(--tx, 1));
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chev {
+  flex: none;
+  color: var(--fg2);
+}
+/* ---- the Sun card ---- */
+.arc {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+.arc svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 340px;
+}
+.events {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+.events li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.events .k {
+  color: var(--fg2);
+  font-size: calc(12px * var(--tx, 1));
+  font-weight: 600;
+}
+.events b {
+  font-size: calc(17px * var(--tx, 1));
+}
+.events small {
+  color: var(--fg2);
+  font-size: calc(11px * var(--tx, 1));
+  line-height: 1.2;
+}
+@container (max-height: 219px) {
+  .events {
+    display: none;
+  }
+}
+@container (max-height: 139px) {
+  .arc {
+    display: none;
+  }
+}
+/* ---- the Radar card: the map is the HACS card's, which keeps the card's drags and taps; it fills what the title row leaves ---- */
+.radar {
+  padding-bottom: 0;
+}
+.rbox {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  margin: 0 calc(-1 * max(var(--tile-pad-min, 10px), 14px));
+  overflow: hidden;
+  border-radius: 0 0 var(--shape-card) var(--shape-card);
+}
+/* the map's frame and its note are radar-map.css's */
+/* ---- what a hand does: the Sun card is one button ---- */
+.tap {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wcard.sun {
+    transition: transform var(--motion-press-ms) var(--motion-standard);
+  }
+  .wcard.sun:has(.tap:active) {
+    transform: scale(var(--press-scale-tile));
+  }
+}

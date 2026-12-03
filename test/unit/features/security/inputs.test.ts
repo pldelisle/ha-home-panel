@@ -2,12 +2,13 @@
 // subscribe to. The test house has sensors and no camera; literal cameras give the rest; the recorded house is read when the
 // owner has one (#170).
 import {describe, expect, test} from 'vitest';
-import {readSecurity, securityAreas, securityInArea} from '../../../../src/features/security/inputs.ts';
+import {readSecurity, securityAreas, securityHouse, securityInArea} from '../../../../src/features/security/inputs.ts';
 import {securityIds} from '../../../../src/features/security/ids.ts';
 import {createStore} from '../../../../src/core/store.ts';
 import {resolveConfig} from '../../../../src/core/config.ts';
 import type {CameraInputs} from '../../../../src/providers/camera-source.ts';
 import {fakeHass} from '../../fake-hass.ts';
+import {FULL_CFG} from '../../../e2e/houses.ts';
 import {fullHouse, houseOf, readingOf, recorded, storeOf, type Player} from '../media/support.ts';
 
 const PROTECT = {platform: 'unifiprotect'};
@@ -162,5 +163,30 @@ describe('a room view’s cut', () => {
     expect(garden.cameras.map(c => c.id)).toEqual(['camera.yard']);
     expect(garden.sensors.map(s => s.id)).toEqual(['binary_sensor.hall']);
     expect(securityInArea(inputs, registries, 'cellar')).toEqual({cameras: [], sensors: []});
+  });
+});
+
+describe('securityHouse', () => {
+  test('the page’s reading of the test house: the alarm, the locks, the garage door, the leak sensors, the door and the motion sensor, and no camera', () => {
+    const house = securityHouse(storeOf(fullHouse, FULL_CFG))!;
+    expect(house.alarms.map(a => a.id)).toEqual(['alarm_control_panel.house_alarm']);
+    expect(house.locks.map(l => l.id)).toEqual(['lock.front_door', 'lock.back_door']);
+    expect(house.garages.map(g => g.id)).toEqual(['cover.garage_door']);
+    expect(house.leaks.map(l => l.id)).toEqual(['binary_sensor.kitchen_sink_leak', 'binary_sensor.utility_leak']);
+    expect(house.doors.map(d => d.id)).toEqual(['binary_sensor.front_door']);
+    expect(house.motions.map(m => m.id)).toEqual(['binary_sensor.hall_motion']);
+    expect(house.cameras).toEqual([]);
+  });
+
+  test('a blind is not a garage door; the cameras are the sources’', () => {
+    const house = securityHouse(storeOf(houseOf(HOUSE), {}))!;
+    expect(house.garages).toEqual([]);
+    expect(house.cameras.map(c => c.id)).toEqual(['camera.porch_high']);
+  });
+
+  test('is kept for as long as the house sends the same objects, and is none before it has answered', () => {
+    const store = storeOf(fullHouse, FULL_CFG);
+    expect(securityHouse(store)).toBe(securityHouse(store));
+    expect(securityHouse({hass: null, config: store.config, names: store.names})).toBeNull();
   });
 });

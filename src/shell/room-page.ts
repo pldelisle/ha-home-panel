@@ -1,6 +1,6 @@
-// <hp-room-page>: the page grid of a room view (spec 40, ticket C12): the room's items in the saved order and sizes, with no subject headings, once an admin has arranged the room; and the grid edit mode works on, from the room's default items.
-// Pattern: a `BodyPage` (body-page.ts) on page `room:<area_id>`, slotted into `<hp-room-pane>` (`grid`), which draws the header, the readings and, while this page says `sections`, the subjects under their headings as ADR 0039 has it. The default items are
-// `roomDefaults`: the descriptors' `room.items` in registry order, and one block `card:part.<subject>` for a subject that lists none; saved under `layouts["room:<area_id>"]` (ADR 0046).
+// <hp-room-page>: the page grid of a room view (spec 40, ticket C12): the room's items in the saved order and sizes, with no subject headings, from the room's default items until an admin has arranged it, and the grid edit mode works on.
+// Pattern: a `BodyPage` (body-page.ts) on page `room:<area_id>`, slotted into `<hp-room-pane>` (`grid`), which draws the room's bar, the readings and the Back button of a phone. The default items are
+// `roomDefaults`: the descriptors' `room.items` in the order of `ROOM_SLOTS`, and one block `card:part.<subject>` for a subject that lists none; saved under `layouts["room:<area_id>"]` (ADR 0046).
 // The library lists the room's own items first, under the room's name: what its subjects list for it, and every item of the library whose kind says it sits in this area.
 // Must not: draw the room's header (it is not an item and does not move), know a subject (the descriptors and the registry do), read an entity, or word anything the catalog does not.
 import type {Item, LayoutClass, PageId} from '../core/layout.ts';

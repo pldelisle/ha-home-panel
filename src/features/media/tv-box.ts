@@ -20,9 +20,12 @@ import {forShadow} from '../../ui/styles/host.ts';
 export class TvBox extends LitElement {
   static override properties = {
     tv: {attribute: false},
+    fill: {type: Boolean, reflect: true},
   };
   /** The television as the pane's model says it, held values included. */
   declare tv: TvView | undefined;
+  /** The box is a card of the page grid (spec 44): it fills its cell and is a size container, so its keys and its words scale by the room they are given, and a tap on what is not a control is the card's. In a sheet it keeps its own height. */
+  declare fill: boolean;
 
   // The element's own rules, its `:host` and what only its tree has, are in tv-box.element.css.
   static override styles = [common, button, unsafeCSS(forShadow(boxOwn))];
@@ -37,6 +40,7 @@ export class TvBox extends LitElement {
 
   constructor() {
     super();
+    this.fill = false;
     // `glass` comes from the shell as a host attribute the box's rules test
     new AppearanceConsumer(this);
   }
@@ -47,7 +51,7 @@ export class TvBox extends LitElement {
     const {volumeDown, volumeUp, mute, playPause} = tv.controls;
     return html`<div class="tvhead">
         <div class="tx">
-          <h3>${tv.name}</h3>
+          <h2>${tv.name}</h2>
           <p>${tv.status}</p>
           ${tv.nowOn ? html`<p class="now">${tv.nowOn}</p>` : nothing}
         </div>

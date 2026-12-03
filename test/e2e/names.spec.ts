@@ -3,7 +3,7 @@
 // names a French-speaking household gives them, and the English panel reads them as `Living room`.
 import {test, expect, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
-import {tileNames} from './lights';
+import {roomNames as tileNames} from './lights';
 
 const NAMES_CFG = {...FULL_CFG, names: {'Living room': {fr: 'Salon'}}};
 const OVERRIDES_CFG = {...FULL_CFG, names: {'Living room': {fr: 'Salon'}, Office: {fr: 'Atelier'}}};
@@ -101,12 +101,17 @@ test.describe('a name set for a device the house did not rename', () => {
   // the hall sensor's device has only the name its integration gave it, and the house names it by its id
   test.use({houseOpts: {cfg: {...FULL_CFG, names: {s2: {fr: 'Away'}}}, lang: 'fr'}});
 
-  test('the Doors and motion card keeps the name the house gave, not the one the French layer has for it', async ({
+  test('the door and motion tiles keep the name the house gave, not the one the French layer has for it', async ({
     house,
   }) => {
     test.skip(isPhone(), 'the Cameras tab is on the tablet');
     await house.tab('cams');
-    await expect(house.root().locator('hp-sensor-card hp-device-tile .name')).toHaveText(['Front door', 'Away']);
+    await expect(
+      house
+        .root()
+        .locator('#pane-cams #hdash-cams > [data-key^="door:"], #pane-cams #hdash-cams > [data-key^="motion:"]')
+        .locator('hp-device-tile .name'),
+    ).toHaveText(['Front door', 'Away']);
   });
 });
 
@@ -117,6 +122,6 @@ test.describe('an area with no name of its own', () => {
     test.skip(isPhone(), 'the speakers are on the tablet');
     await house.setAreaName('living_room', '');
     await house.tab('media');
-    await expect(house.root().locator('#pane-media hp-speaker-pod h3')).toHaveText(['Living room speaker']);
+    await expect(house.root().locator('#pane-media hp-media-card .room')).toHaveText(['Living room speaker']);
   });
 });

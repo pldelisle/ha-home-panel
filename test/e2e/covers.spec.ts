@@ -12,7 +12,8 @@ test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 test.beforeEach(() => tabletOnly());
 
 const GARAGE = 'cover.garage_door';
-const security = (house: House) => house.root().locator('#pane-cams hp-security-pane hp-cover-tiles');
+const security = (house: House) =>
+  house.root().locator(`#pane-cams hp-dashboard-pane #hdash-cams > [data-key="garage:${GARAGE}"]`);
 const room = (house: House) => house.root().locator('#pane-room');
 const tileIn = (scope: ReturnType<House['root']>, id: string) => scope.locator(`hp-device-tile[data-entity="${id}"]`);
 const sent = (house: House) => house.calls.filter(c => c.startsWith('cover.'));
@@ -22,10 +23,9 @@ test('the garage door is on the Security tab, and opening it asks first and send
   house,
 }) => {
   await house.tab('cams');
-  await expect(security(house).locator('h3')).toHaveText('Garage doors and gates');
-  const tile = tileIn(security(house), GARAGE);
+  const tile = security(house).locator('hp-device-tile');
   await expect(tile.locator('.state .now')).toHaveText('Closed');
-  await tile.locator('button.tap').click();
+  await security(house).getByRole('button', {name: 'Open Garage door'}).click();
   const dialog = security(house).locator('hp-dialog[data-ask="cover"] dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('h4')).toHaveText('Open Garage door?');
@@ -41,13 +41,13 @@ test('the garage door is on the Security tab, and opening it asks first and send
 test('an open garage door closes at once, with no question; a moving one stops', async ({house}) => {
   await house.setState(GARAGE, {state: 'open'});
   await house.tab('cams');
-  const tile = tileIn(security(house), GARAGE);
-  await tile.locator('button.tap').click();
+  const tile = security(house).locator('hp-device-tile');
+  await security(house).getByRole('button', {name: 'Close Garage door'}).click();
   await expectCall(house, /^cover\.close_cover \{"entity_id":"cover\.garage_door"\}$/);
   await expect(security(house).locator('hp-dialog[data-ask="cover"] dialog')).toBeHidden();
   await house.setState(GARAGE, {state: 'closing'});
   await expect(tile.locator('.state .now')).toHaveText('Closing');
-  await tile.locator('button.tap').click();
+  await security(house).getByRole('button', {name: 'Stop Garage door'}).click();
   await expectCall(house, /^cover\.stop_cover \{"entity_id":"cover\.garage_door"\}$/);
 });
 
@@ -57,13 +57,13 @@ test('the garage door is in its room’s Security part, not twice', async ({hous
   await expect(room(house).locator('hp-security-room hp-cover-tiles')).toHaveCount(1);
 });
 
-test('a blind is in its room under Devices, says its position, and slides to a new one with the keys', async ({
+test('a blind is in its room among the devices, says its position, and slides to a new one with the keys', async ({
   house,
 }) => {
   await openRoom(house, 'living_room');
-  const devices = room(house).locator('.subject[data-subject="devices"]');
-  await expect(devices.locator(':scope > h3')).toHaveText('Devices');
-  const tile = tileIn(devices, 'cover.living_room_blind');
+  const item = room(house).locator('#hroom > [data-key="device:cover.living_room_blind"]');
+  await expect(item).toBeVisible();
+  const tile = tileIn(item, 'cover.living_room_blind');
   await expect(tile.locator('.state .now')).toHaveText('40% open');
   await tile.locator('[role="slider"]').focus();
   await house.page.keyboard.press('End');
@@ -96,7 +96,7 @@ test('a blind’s sheet has Open, Stop, Close, the position and the tilt; the ro
 
 test('the garage door’s sheet has no slider, and its Open asks', async ({house}) => {
   await house.tab('cams');
-  await tileIn(security(house), GARAGE).locator('button.details').click();
+  await security(house).locator('hp-device-tile').locator('button.tap').click();
   await expect(sheet(house).locator('[data-action]')).toHaveText(['Open', 'Stop', 'Close']);
   await expect(sheet(house).locator('[data-slider]')).toHaveCount(0);
   await sheet(house).locator('[data-action="open"]').click();
@@ -112,7 +112,7 @@ test('a garage door that sets a position asks before its slider opens it, and th
     attributes: {device_class: 'garage', current_position: 0, supported_features: 1 | 2 | 4 | 8},
   });
   await house.tab('cams');
-  await tileIn(security(house), GARAGE).locator('button.details').click();
+  await security(house).locator('hp-device-tile').locator('button.tap').click();
   const slider = sheet(house).getByRole('slider', {name: 'Position'});
   const rail = sheet(house).locator('[data-slider="position"] hp-slider');
   await pressRailAt(house.page, rail, 50);

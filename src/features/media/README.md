@@ -1,6 +1,6 @@
 # Media
 
-What the Media tab computes and draws ([spec 16](../../../docs/specs/16-media.md)). This folder holds the pure half, the rules that find the television and the speakers, the model every Media element draws, the scenes row and the commands, pinned in Vitest against the test house, and the pane: `<hp-media-pane>` with `<hp-tv-box>` and one `<hp-speaker-pod>` per speaker on a tablet, and one `<hp-media-tile>` per player on a phone, whose tap opens the card in a sheet; and the Home tab's scenes row, `<hp-scene-tiles>`, which the Home pane composes (#268). The hidden Home TV card was deleted, not moved (#219).
+What the Media page computes and draws ([spec 16](../../../docs/specs/16-media.md), then [spec 44](../../../docs/specs/44-dashboards.md) for the page). This folder holds the pure half, the rules that find the television and the speakers, the model every Media element draws, the bar and the default items of the dashboard, the history of when a player was active, the scenes row and the commands, pinned in Vitest against the test house, and the elements: the page is `<hp-dashboard-pane>`'s (a bar over a grid), whose items are `<hp-media-item>`s, a `<hp-media-card>` for each speaker, the television's card (`<hp-tv-box>`), and the shell's Scenes row (`card:scenes`, the Home tab's `<hp-scene-tiles>`), and `<hp-media-pane>` draws only the sheets a tap opens, the history first and then the controls (`<hp-tv-box>` or `<hp-speaker-pod>`); and the Home tab's scenes row, `<hp-scene-tiles>`, which the Home pane composes (#268). The hidden Home TV card was deleted, not moved (#219).
 
 ## The folder
 
@@ -12,22 +12,28 @@ src/providers/
   media-players.ts         speakers(states, registries, names, tvId): Speaker[] (generic rules, pure; a provider since #264)
 src/features/media/
   README.md
-  index.ts                 mediaFeature: the registry's descriptor, the pane's template and the More sheet's line (mediaBrief)
+  index.ts                 mediaFeature: the registry's descriptor (its `dashboard`, its item kinds and its sheets) and the More sheet's line (mediaBrief)
+  dashboard.ts             mediaBar(inputs, {t}): HeaderBarView, mediaLayout(inputs, scenes): Item[], mediaRoomItems(inputs, areaId, scenes): the speakers, the television and the Scenes row of a room (`scenes.room:<area_id>`); the item keys; pure, table-tested
+  kinds.ts                 mediaKinds: the speaker, the television and a room's Scenes row as item kinds of the registry (the house's Scenes row is the shell's `card:scenes`)
+  media-item.ts            <hp-media-item>: one item of the page (a speaker or the television), a card or, in a small cell, a tile; media-item.element.css
+  media-card.ts            <hp-media-card>: a speaker's glass card (the disc, the track, previous, play, next, the volume); media-card.element.css
+  history.ts               activityOf(points, active, start, now), activityOptions: when a player played or was on, as steps and a chart's options; pure
+  loader.ts                MediaHistory: a controller that reads a player's states through the panel's one cache for the sheet's range
   ids.ts                   mediaIds(store): the TV, its wake button, the speakers, the scenes and the modes
   inputs.ts                TV_SOURCES, findTv, readMedia(states, registries, names, sources): MediaInputs
   model.ts                 mediaModel(inputs, {t, names, overlay}): MediaViewModel (summary, tv, speakers, speakersLine, tiles, labels); mediaBrief
-  scenes.ts                sceneTiles(states, registries, config, overlay, deps): SceneTileView[]; sceneIcon
+  scenes.ts                sceneTiles(states, registries, config, overlay, deps): SceneTileView[]; sceneIcon; roomSceneIds, sceneAreas: the scenes of one room, for its dashboard's Scenes row
   commands.ts              tvPower, tvVolume, tvMute, tvPlayPause, speakerPlayPause, speakerSkip, speakerVolume, runScene, setMode; K, SCENE_RAN_MS
   sheets.ts                CONTROLS_SHEET ('media.controls'), the sheet a phone's tile asks for, and controlsKeyOf, the reader of its detail
-  media-pane.ts            <hp-media-pane>: the header; the two cards on a tablet, the tiles and the sheet on a phone; media-pane.element.css
+  media-pane.ts            <hp-media-pane>: the sheets of a speaker and of the television (history, then controls); media-pane.element.css
   media-room.ts            <hp-media-room>: a room view's part, the area's tiles; media-room.element.css
-  media-tile.ts            <hp-media-tile>: a player on the phone and in a room as a device tile, its power or play button in the tile's controls and a speaker's volume as its level; media-tile.element.css
+  media-tile.ts            <hp-media-tile>: a player in a room, and in a small cell of the page, as a device tile, its power or play button in the tile's controls and a speaker's volume as its level; media-tile.element.css
   tile-model.ts            mediaTileModel(tile): TileModel, the tile of the Media list as the kit's device tile model (the media tone, the word, the level a slide sets), pure
   tv-box.ts                <hp-tv-box>: the name, status and app beside the power button, and the four buttons; tv-box.element.css
-  speaker-pod.ts           <hp-speaker-pod>: the cover, the track, the volume control and play; speaker-pod.element.css
-  volume-control.ts        <hp-volume-control>: a speaker's volume slider with its − and +, drawn in the pod (the phone's tile drew it too until spec 30 A12, where the tile's slide sets the same level); volume-control.element.css
+  speaker-pod.ts           <hp-speaker-pod>: the cover, the track, the volume control and play, the controls of a speaker's sheet; speaker-pod.element.css
+  volume-control.ts        <hp-volume-control>: a speaker's volume slider with its − and +, drawn in the card and in the pod (a tile's slide sets the same level, spec 30 A12); volume-control.element.css
   round-button.css         .media-tone: the Media wash's hue on the kit's `.btn-tint.round` (the TV's power, a speaker's play), adopted by tv-power, speaker-pod and media-tile
-  scene-tiles.ts           <hp-scene-tiles>: the Home scenes row, placed by the shell's Home pane; scene-tiles.element.css
+  scene-tiles.ts           <hp-scene-tiles>: the Home scenes row, placed by the shell's Home pane, and a room's (`area`); scene-tiles.element.css
 src/core/
   registry.ts              areaOf, isHidden, nameOwner, entitiesByDevice: the registry rules the store, the providers and the features share
   timing.ts                debounce(fn, ms, timers?): the volume's 450 ms, with injected timers and a cancel
@@ -76,6 +82,14 @@ Each command is a pure function returning the kit's `Command`: the service, the 
 `<hp-scene-tiles>` is the Home tab's scenes row, the Home-card bridge's one use (ADR 0024): `build()` writes its tag into `#hscenes` once per draw, and nothing else. It runs `sceneTiles` in `willUpdate` with its `OptimisticController`'s `read` and a clock it reads there; a scene's tap holds `K.ran` for `SCENE_RAN_MS` and runs `runScene`, a mode's holds `K.on` and runs `setMode`, and a failure releases that hold alone. Its host is `display: contents`, so each tile is an item of the guest's `.hscenes` grid; it says `hp-empty` when it has nothing, and the guest hides the row as the legacy `renderScenes` did. It listens to `mediaIds` and draws again each minute while connected, so a "Last 5 min ago" line keeps time where the legacy panel redrew the row at every change of the house.
 
 Each element's rules are its own `<element>.element.css`, under selectors of their own (`.mcard`, `.tvhead`, `.power`, `.tvkeys`, `.player`, `.play`, `.scenetile`; the volume slider's are the volume control's own, `.vol`), because one selector is written in one file. The legacy `.mtvhead`, `.mtvscreen`, `.mtvctl`, `.pods`, `.pod` and `.mtiles` rules they came from were deleted with the phone's card sheet (#218); `.card` and `.hint` stay in the legacy sheet for the other panes (the card sheet's `#cardhost > .card` went with the water and Hilo tiles' move, #239), and `.stepper` for the climate and Air controls; the last `.pp` rules went with #218 too. The scenes row's `.ptile`, `.ptile.scene` and `.hscenes .ptile` rules went with #220 and the hidden card's `.tvbox` and `.tvctl` with #219; `.hscenes` stays as the Home-card bridge's host until the Home move. The tile draws the kit's `.stile` rules (`src/ui/styles/stat-tile.css`), its play button's press included.
+
+## The page (spec 44, Dashboards 8)
+
+`mediaBar` and `mediaLayout` are pure and say the whole page: the bar's chips ("TV on", "1 playing"; "No TV or speakers found." for a house with neither) and, in the house's order, a `speaker:<id>` item for each speaker (`l` while it plays, `w` otherwise), `media:tv` (`w`) and the shell's `card:scenes` (`row`, the Home tab's row, so the library has one Scenes card), each only when the house has it. The descriptor's `dashboard.ids` is `mediaIds`, so the page and each item listen to the Media entities alone (a thermostat change draws nothing in an item, `media.spec.ts`).
+
+`<hp-media-item>` runs `mediaModel` in `willUpdate` and draws the part it is told: a speaker is a `<hp-media-card>`, or the device tile when its cell is `s`; the television is the box in a glass card, or its device tile when `s`. Every card's tap is a button laid over it that asks the sheet host for `media.controls` with the player's key, and the controls above it (play, skip, power, the keys, the volume) are siblings of that button, so a quick action never opens the sheet.
+
+`<hp-media-pane>` is now only the sheets: it draws `<hp-sheet>` while `controlsKey` is set, with the history first (the step chart of `activityOf` over the range, from `MediaHistory`, which asks the panel's statistics cache for the player's states on the hour and again after a minute when the read failed) and the controls under it. The sheet's tabs are Day, Week and Month; the dashboard's range, when it has one, is followed. A player that Home Assistant no longer lists closes its sheet. The descriptor's `overSheets` is unchanged, so a room view opens the same sheet.
 
 ## The new surfaces (spec 30, A12)
 

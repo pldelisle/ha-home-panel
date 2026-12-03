@@ -210,3 +210,27 @@ describe('readings that land on one x', () => {
     }
   });
 });
+
+describe('the moment marked on the line', () => {
+  test('is where `now` falls: its x across the box, and the line’s height there', () => {
+    const l = curveLayout(day, undefined, BOX, {now: 12 * HOUR});
+    expect(l.now!.x).toBeCloseTo(BOX.width / 2, 5);
+    expect(l.now!.y).toBeGreaterThan(0);
+    expect(l.now!.y).toBeLessThan(BOX.height);
+  });
+
+  test('between two readings it is on the straight line between them', () => {
+    const at = curveLayout(day, undefined, BOX, {now: 12 * HOUR + HOUR / 2}).now!;
+    const [before, after] = [12, 13].map(h => curveLayout(day, undefined, BOX, {now: h * HOUR}).now!);
+    expect(at.y).toBeCloseTo((before.y + after.y) / 2, 5);
+  });
+
+  test('the ends of the span are marked, and a moment outside it, or none given, is not', () => {
+    expect(curveLayout(day, undefined, BOX, {now: 0}).now?.x).toBe(0);
+    expect(curveLayout(day, undefined, BOX, {now: 24 * HOUR}).now?.x).toBe(BOX.width);
+    expect(curveLayout(day, undefined, BOX, {now: 25 * HOUR}).now).toBeNull();
+    expect(curveLayout(day, undefined, BOX, {now: -1}).now).toBeNull();
+    expect(curveLayout(day, undefined, BOX).now).toBeNull();
+    expect(curveLayout([], undefined, BOX, {now: 0}).now).toBeNull();
+  });
+});

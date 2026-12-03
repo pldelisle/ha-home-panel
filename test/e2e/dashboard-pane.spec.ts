@@ -4,6 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
+import {composedTab} from './composed';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, dash: true}});
 
@@ -103,10 +104,14 @@ test.describe('the page', () => {
     await expect(house.root().locator('hp-header:not([folded])')).toHaveCount(1);
     // Home's greeting is its title, and no pane has two
     await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
-    await house.tab('lights');
-    await expect(house.root().locator('header.head.slim')).toHaveCount(1);
-    await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
-    await expect(house.root().getByRole('heading', {level: 1})).toHaveText('Home panel');
+    // a pane that is not a dashboard yet keeps the shell's header row, while one is left (composed.ts)
+    const composed = await composedTab(house);
+    if (composed !== null) {
+      await house.tab(composed);
+      await expect(house.root().locator('header.head.slim')).toHaveCount(1);
+      await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
+      await expect(house.root().getByRole('heading', {level: 1})).toHaveText('Home panel');
+    }
   });
 
   test('the clock and Settings are at the end of the bar, the weather chip is added and the peak chip left out as the bar covers it', async ({
@@ -304,10 +309,23 @@ test.describe('edit mode', () => {
   test('another section ends it, and a page that is not one of the grid is not edited', async ({house}) => {
     await open(house);
     await edit(house);
-    await house.tab('car');
+    // Weather is a dashboard too (Dashboards 10): going to it ends the edit of this page, and its own entry edits Weather, never this one
+    await house.tab('weather');
     await expect(toolbar(house)).toBeHidden();
+    await expect(pane(house)).not.toHaveAttribute('editing');
     await house.root().locator('#gear').click();
-    await expect(house.root().locator('[data-edit]')).toHaveCount(0);
+    await house.root().locator('[data-edit]').click();
+    await expect(house.root().locator('#pane-weather hp-dashboard-pane')).toHaveAttribute('editing');
+    await expect(pane(house)).not.toHaveAttribute('editing');
+    await house.root().getByRole('button', {name: 'Done'}).click();
+    await expect(toolbar(house)).toBeHidden();
+    // a page that is composed has no entry, while one is left (composed.ts)
+    const composed = await composedTab(house);
+    if (composed !== null) {
+      await house.tab(composed);
+      await house.root().locator('#gear').click();
+      await expect(house.root().locator('[data-edit]')).toHaveCount(0);
+    }
   });
 
   test('Home is arranged as before, and a save of Home is under its own key', async ({house}) => {

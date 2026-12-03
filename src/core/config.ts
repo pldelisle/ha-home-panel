@@ -10,6 +10,7 @@ import {
   define,
   enums,
   literal,
+  min,
   nullable,
   number,
   object,
@@ -41,14 +42,17 @@ export const isRecord = (v: unknown): v is Record<string, unknown> => isObject(v
 // `any` is how superstruct itself types "a struct of anything"; Struct<T> is invariant in T, so no narrower type holds them
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyStruct = Struct<any, any>;
-type Picker = (value: unknown) => AnyStruct;
+type Picker = ((value: unknown) => AnyStruct) & {branches?: readonly [AnyStruct, AnyStruct]};
 
 /**
  * One of two structs, chosen by what the value is. superstruct's `union` tries every struct and reports all of their
  * failures, which says nothing about the one the person meant; here a failure belongs to the shape the value had.
  */
 function either<A, B>(isFirst: (value: unknown) => boolean, first: Struct<A, unknown>, second: Struct<B, unknown>) {
-  const pick: Picker = value => (isFirst(value) ? first : second);
+  // the two structs ride on the picker, which `optional` and `nullable` copy as the schema, so a walk of the schema finds them
+  const pick: Picker = Object.assign((value: unknown) => (isFirst(value) ? first : second), {
+    branches: [first, second] as const,
+  });
   return new Struct<A | B, Picker>({
     type: 'either',
     schema: pick,
@@ -63,6 +67,13 @@ function either<A, B>(isFirst: (value: unknown) => boolean, first: Struct<A, unk
     },
   });
 }
+
+/**
+ * The two structs an `either` chooses between (a wrapper such as `optional` keeps them), or undefined for any other struct. A walk of the
+ * schema reads the shapes a setting may have from here, since the picker alone only answers for a value.
+ */
+export const branchesOf = (struct: AnyStruct): readonly AnyStruct[] | undefined =>
+  typeof struct.schema === 'function' ? (struct.schema as Picker).branches : undefined;
 
 /** What is not a block of settings fails with this one name, the same wherever a block is expected. */
 const notABlock = define<never>('object', () => false);
@@ -126,7 +137,37 @@ const pin = block({
 });
 
 // what `wallpaper:` may say: the house picture (the default), or none of it
-const WALLPAPERS = ['house', 'none'] as const;
+/** An amount of money or energy: zero or more. */
+const amount = () => min(number(), 0);
+
+/** The Review's own price when the energy dashboard has no cost statistics (spec 45): a price per kWh, an optional first block per day, fixed amounts. */
+const tariff = block({
+  price: amount(),
+  first_kwh_per_day: optional(amount()),
+  first_price: optional(amount()),
+  fixed_per_day: optional(amount()),
+  fixed_per_month: optional(amount()),
+});
+
+export const WALLPAPERS = ['house', 'none'] as const;
+/** The months the Review's year may start in (`review.year_start`). */
+export const YEAR_STARTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
+
+/** How a household's own figure sums its statistic up (spec 45, Review 16); the last three need a `threshold`. */
+export const FIGURE_HOWS = ['total', 'mean', 'max', 'min', 'hours_above', 'days_above', 'runs'] as const;
+export type FigureHow = (typeof FIGURE_HOWS)[number];
+/** The ways that count against a threshold. */
+export const THRESHOLD_HOWS: readonly FigureHow[] = ['hours_above', 'days_above', 'runs'];
+
+/** One of the household's own figures: a name, a statistic and a way to sum it up. */
+const ownFigure = block({
+  name: string(),
+  statistic: string(),
+  how: enums(FIGURE_HOWS),
+  threshold: optional(number()),
+  gap_minutes: optional(min(number(), 0)),
+  icon: optional(string()),
+});
 
 /** The `config:` block under `panel_custom:`, as a person writes it; every key is optional. */
 export const panelConfig = block({
@@ -168,6 +209,26 @@ export const panelConfig = block({
       hide: optional(oneOrList(string())),
       show: optional(oneOrList(string())),
       battery_low: optional(number()),
+    }),
+  ),
+  // the Review tab (spec 45): `open_meteo: false` keeps the weather to Environment Canada and the outdoor sensor, with no outside fallback;
+  // `max_hour_kwh` is the largest step a meter may count in an hour before it is a glitch; `tariff` prices a house with no cost statistics;
+  // `year_start` is the month (1 to 12) the Year view's year starts in, 9 for a heating season; `heat_pump` names the heat pump's kWh sensors (`energy`, and
+  // `heat` for the heat it delivered); `car.charger` the charger's kWh sensor, in place of the Wallbox's power; `gas_use: hot_water_only` for a house whose
+  // gas only heats water and cooks (no gas heating), so the gas split is not fitted; `figures` the household's own figures, each a card (`how`: total, mean,
+  // max, min, or hours_above, days_above or runs a `threshold`, a run being a block of hours above it after at least `gap_minutes`, 30 by default, below)
+  review: optional(
+    block({
+      open_meteo: optional(boolean()),
+      max_hour_kwh: optional(min(number(), 0, {exclusive: true})),
+      tariff: optional(tariff),
+      year_start: optional(enums(YEAR_STARTS)),
+      heat_pump: optional(block({energy: oneOrList(string()), heat: optional(oneOrList(string()))})),
+      car: optional(block({charger: optional(string())})),
+      gas_use: optional(literal('hot_water_only')),
+      figures: optional(oneOrList(ownFigure)),
+      // the summary written by AI (Review 17): its AI Task entity, else the Ask sheet's, and words of the household's own added to what it is told
+      summary: optional(block({entity: optional(pattern(string(), /^ai_task\./)), instructions: optional(string())})),
     }),
   ),
   // sensors pinned as figure tiles on Home or in a room (spec 31): a list of `{entity, room?, name?, icon?}`
@@ -249,9 +310,43 @@ export interface ResolvedConfig {
   climateStation: string | false | null;
   /** The device tiles' `hide` (entity ids or globs) and `show` (entity ids), both empty without the block, and the percent a battery is low at, 20 without one (spec 31). */
   devices: {hide: string[]; show: string[]; batteryLow: number};
+  /** The Review tab's settings (spec 45): whether Open-Meteo may stand in where Environment Canada has nothing (default yes). */
+  /**
+   * The Review's settings (spec 45): whether the weather may fall back to Open-Meteo, the glitch cap (25 kWh without one), and the tariff, null without
+   * one (each optional amount of it 0 when left out, the first block 0 kWh).
+   */
+  review: {
+    openMeteo: boolean;
+    maxHourKwh: number;
+    tariff: ReviewTariff | null;
+    yearStart: number;
+    /** The heat pump's kWh sensors, and those of the heat it delivered; null without `review.heat_pump`. */
+    heatPump: {energy: string[]; heat: string[]} | null;
+    /** The car charger's kWh sensor; null to read the Wallbox's power. */
+    carCharger: string | null;
+    /** `review.gas_use: hot_water_only`: all the gas is hot water and cooking. */
+    gasHotWaterOnly: boolean;
+    /** The household's own figures, in the config's order; one that counts against a threshold without one is left out. */
+    figures: OwnFigureSpec[];
+    /** The summary written by AI: the AI Task entity (`review.summary.entity`, else `ask.entity`; null with neither) and the household's own words for it (null without). */
+    summary: {entity: string | null; instructions: string | null};
+  };
   /** The pinned sensors in the order the config lists them; empty without the block (spec 31). */
   pins: PinSpec[];
 }
+/** One of the household's own figures (`review.figures`). */
+export interface OwnFigureSpec {
+  name: string;
+  statistic: string;
+  how: FigureHow;
+  /** The threshold `hours_above`, `days_above` and `runs` count against; null for the others. */
+  threshold: number | null;
+  /** How long the statistic must stay below the threshold between two runs, in minutes (30 by default). */
+  gapMinutes: number;
+  /** The kit's icon to draw; null for the default. A name the kit does not draw falls back the same way. */
+  icon: string | null;
+}
+
 /** What resolveConfig reads of hass.states: each entity's attributes (the friendly name). */
 export type ConfigStates = Record<string, {attributes: Record<string, unknown>}>;
 
@@ -349,17 +444,28 @@ function problemOf(failure: Failure): ProblemAt {
   const branch = failure.branch as unknown[];
   if (value === undefined && isRecord(branch[branch.length - 2]))
     return problemAt(at.slice(0, -1), 'config.missingKey', {missing: String(at[at.length - 1])});
-  if (failure.refinement === 'pattern' && pathOf(at) === 'ask.entity')
+  if (failure.refinement === 'pattern' && (pathOf(at) === 'ask.entity' || pathOf(at) === 'review.summary.entity'))
     return problemAt(at, 'config.askNotAiTask', {got: String(value)});
   if (failure.refinement === 'pattern' && /^pins(\[\d+\])?\.entity$/.test(pathOf(at)))
     return problemAt(at, 'config.pinNotSensor', {got: String(value)});
   if (failure.refinement === 'pattern' && pathOf(at) === 'ask.cheat_sheet')
     return problemAt(at, 'config.askCheatSheetNotHttps', {got: String(value)});
   if (failure.refinement === 'pattern') return problemAt(at, 'config.notATime', {got: String(value)});
+  if (failure.refinement === 'min' && typeof value === 'number')
+    return problemAt(at, pathOf(at) === 'review.max_hour_kwh' ? 'config.notAboveZero' : 'config.belowZero', {
+      got: String(value),
+    });
   if (failure.type === 'enums' && (typeof value === 'string' || typeof value === 'number'))
     return problemAt(at, 'config.notOneOf', {
       got: String(value),
-      options: pathOf(at) === 'wallpaper' ? WALLPAPERS.join(', ') : ROOM_ICONS.join(', '),
+      options:
+        pathOf(at) === 'wallpaper'
+          ? WALLPAPERS.join(', ')
+          : pathOf(at) === 'review.year_start'
+            ? YEAR_STARTS.join(', ')
+            : /^review\.figures(\[\d+\])?\.how$/.test(pathOf(at))
+              ? FIGURE_HOWS.join(', ')
+              : ROOM_ICONS.join(', '),
     });
   if (failure.type === 'enums') return problemAt(at, 'config.wrongType', {expected: 'text', got: kindOf(value)});
   if (failure.type === 'pair') return problemAt(at, 'config.notAPair');
@@ -370,6 +476,17 @@ function problemOf(failure: Failure): ProblemAt {
 function findProblems(raw: Record<string, unknown>): ProblemAt[] {
   const [error] = validate(raw, panelConfig);
   const problems = (error?.failures() ?? []).map(problemOf);
+  // a figure that counts against a threshold needs one
+  const figures = isRecord(raw.review) ? raw.review.figures : undefined;
+  const listed = Array.isArray(figures) ? figures : figures === undefined ? [] : [figures];
+  listed.forEach((figure, i) => {
+    if (isRecord(figure) && THRESHOLD_HOWS.some(how => how === figure.how) && figure.threshold === undefined)
+      problems.push(
+        problemAt(Array.isArray(figures) ? ['review', 'figures', i] : ['review', 'figures'], 'config.missingKey', {
+          missing: 'threshold',
+        }),
+      );
+  });
   // the entity keys are a list of names, not a schema: both spellings are accepted, nothing else
   if (isRecord(raw.entities))
     for (const key of Object.keys(raw.entities))
@@ -471,6 +588,31 @@ function roomSpec(r: Infer<typeof room>, states: ConfigStates): RoomSpec {
   };
 }
 
+/** A meter step above this in one hour is a glitch, without `review.max_hour_kwh` (spec 45). */
+export const DEFAULT_MAX_HOUR_KWH = 25;
+/** How long a statistic must stay below its threshold between two runs of a household's own figure, in minutes, when `gap_minutes` is left out. */
+export const DEFAULT_GAP_MINUTES = 30;
+
+/** The `review.tariff` block resolved: every amount a number. */
+export interface ReviewTariff {
+  price: number;
+  firstKwhPerDay: number;
+  firstPrice: number;
+  fixedPerDay: number;
+  fixedPerMonth: number;
+}
+
+const tariffOf = (written: Infer<typeof tariff> | undefined): ReviewTariff | null =>
+  written
+    ? {
+        price: written.price,
+        firstKwhPerDay: written.first_kwh_per_day ?? 0,
+        firstPrice: written.first_price ?? written.price,
+        fixedPerDay: written.fixed_per_day ?? 0,
+        fixedPerMonth: written.fixed_per_month ?? 0,
+      }
+    : null;
+
 /** The percent a battery is low at: the config's `devices.battery_low` when it is a percent from 1 to 99, else the default 20 (spec 31). */
 const DEFAULT_BATTERY_LOW = 20;
 const batteryLowOf = (percent: number | undefined): number =>
@@ -563,6 +705,35 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
       hide: asList(cfg.devices?.hide),
       show: asList(cfg.devices?.show),
       batteryLow: batteryLowOf(cfg.devices?.battery_low),
+    },
+    review: {
+      openMeteo: cfg.review?.open_meteo !== false,
+      maxHourKwh: cfg.review?.max_hour_kwh ?? DEFAULT_MAX_HOUR_KWH,
+      tariff: tariffOf(cfg.review?.tariff),
+      yearStart: cfg.review?.year_start ?? 1,
+      heatPump: cfg.review?.heat_pump
+        ? {energy: asList(cfg.review.heat_pump.energy), heat: asList(cfg.review.heat_pump.heat)}
+        : null,
+      carCharger: cfg.review?.car?.charger || null,
+      gasHotWaterOnly: cfg.review?.gas_use === 'hot_water_only',
+      figures: asList(cfg.review?.figures).flatMap((f): OwnFigureSpec[] =>
+        THRESHOLD_HOWS.includes(f.how) && f.threshold === undefined
+          ? []
+          : [
+              {
+                name: f.name,
+                statistic: f.statistic,
+                how: f.how,
+                threshold: f.threshold ?? null,
+                gapMinutes: f.gap_minutes ?? DEFAULT_GAP_MINUTES,
+                icon: f.icon?.trim() || null,
+              },
+            ],
+      ),
+      summary: {
+        entity: cfg.review?.summary?.entity || cfg.ask?.entity || null,
+        instructions: cfg.review?.summary?.instructions?.trim() || null,
+      },
     },
     pins: asList(cfg.pins).map(p => ({
       entity: p.entity,

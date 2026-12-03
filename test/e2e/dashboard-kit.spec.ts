@@ -49,17 +49,26 @@ test.describe('the header bar', () => {
     await expect(kit.locator('#bar-bare').getByRole('heading', {level: 1, name: 'Devices'})).toBeVisible();
   });
 
-  test('the chips sit at the right on a tablet and wrap under the name on a phone', async ({house}) => {
+  test('the chips sit at the right of the name on one row on a tablet, and under it on a phone', async ({house}) => {
     const kit = await openDashKit(house);
     const where = (bar: string) =>
       kit.locator(bar).evaluate(el => {
         const root = el.shadowRoot!;
         const h = root.querySelector('h1')!.getBoundingClientRect();
         const c = root.querySelector('.chiprow')!.getBoundingClientRect();
-        return {chipsRight: c.left >= h.right - 1, chipsBelow: c.top >= h.bottom - 1};
+        const chips = [...root.querySelectorAll('.chip')].map(chip => chip.getBoundingClientRect().top);
+        return {
+          chipsRight: c.left >= h.right - 1,
+          chipsBelow: c.top >= h.bottom - 1,
+          oneRow: chips.every(top => Math.abs(top - chips[0]) < 1),
+          height: Math.round(el.getBoundingClientRect().height),
+        };
       });
-    expect(await where('#bar-tablet')).toEqual({chipsRight: true, chipsBelow: false});
-    expect(await where('#bar-phone')).toMatchObject({chipsBelow: true});
+    const tablet = await where('#bar-tablet');
+    expect(tablet).toMatchObject({chipsRight: true, chipsBelow: false, oneRow: true});
+    // one row: a 44 px target and the bar's padding (a phone's larger type scale makes the name and its sub-line taller than that)
+    if (test.info().project.name === 'tablet') expect(tablet.height).toBeLessThanOrEqual(64);
+    expect(await where('#bar-phone')).toMatchObject({chipsBelow: true, oneRow: true});
   });
 
   test('the sub-line goes under 420 px of width and the name stays', async ({house}) => {

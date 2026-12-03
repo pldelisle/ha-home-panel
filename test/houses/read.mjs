@@ -146,7 +146,10 @@ function statisticsOf(states, now, ids, period) {
  * in the last eight hours, whatever the window asked (3 min, 40 s and 1 h 5 min, the last ended 48 min ago), each beginning at seven
  * minutes past an hour so that a time shows its minutes. A thermostat or heat pump (`climate.`) has two readings with their
  * attributes, five days ago and two hours ago (the recorder keeps about ten days of state history, so a month's line starts late);
- * every other id has none.
+ * the Car's own (spec 44, Dashboards 7): a door lock (`lock.`) was locked, unlocked and locked again, a switch (`switch.`) off then on,
+ * a number (`number.`) 16 then 32, and the tire pressure sensor (`sensor.` and `_tirepressure`) four readings in kPa;
+ * a light (`light.`) was off, then on for the five hours from seven to two hours ago, then off (so a day's chart of its on-time has a block in it);
+ * a media player has two hours of play (the television: on) in the last eight, the second still going; every other id has none.
  */
 function historyOf(now, ids) {
   const MIN = 6e4,
@@ -165,9 +168,37 @@ function historyOf(now, ids) {
     {s: 'heat', a: {current_temperature: 19, temperature: 22}, lu: (now - 120 * HOUR) / 1000},
     {s: 'heat', a: {current_temperature: 20.5, temperature: 22}, lu: (now - 2 * HOUR) / 1000},
   ];
-  return Object.fromEntries(
-    ids.flatMap(id => (id.startsWith('binary_sensor.') ? [[id, rows]] : id.startsWith('climate.') ? [[id, unit]] : [])),
-  );
+  const at = (hours, s, a) => ({s, ...(a ? {a} : {}), lu: (now - hours * HOUR) / 1000});
+  const lock = [at(30, 'locked'), at(9, 'unlocked'), at(8.5, 'locked')];
+  const toggle = [at(30, 'off'), at(6, 'on')];
+  const amps = [at(30, '16'), at(5, '32')];
+  const tires = [
+    at(30, 'NORMAL_OPERATION', {frontLeft: 238, frontRight: 240, rearLeft: 236, rearRight: 237}),
+    at(4, 'NORMAL_OPERATION', {frontLeft: 240, frontRight: 241, rearLeft: 238, rearRight: 239}),
+  ];
+  const lamp = [at(30, 'off'), at(7, 'on'), at(2, 'off')];
+  const player = (on, off) => [at(30, off), at(7, on), at(5, off), at(2, on)];
+  const own = id =>
+    id.startsWith('binary_sensor.')
+      ? rows
+      : id.startsWith('climate.')
+        ? unit
+        : id.startsWith('light.')
+          ? lamp
+          : id.startsWith('media_player.')
+            ? /_tv$/.test(id)
+              ? player('on', 'off')
+              : player('playing', 'idle')
+            : id.startsWith('lock.')
+              ? lock
+              : id.startsWith('switch.')
+                ? toggle
+                : id.startsWith('number.')
+                  ? amps
+                  : id.startsWith('sensor.') && id.endsWith('_tirepressure')
+                    ? tires
+                    : null;
+  return Object.fromEntries(ids.flatMap(id => (own(id) ? [[id, own(id)]] : [])));
 }
 
 /** The start of the local day `day` days after `now`'s (a day of a change of offset is 23 or 25 hours, so each day is found anew). */

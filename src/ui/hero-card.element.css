@@ -29,7 +29,11 @@
   display: grid;
   grid-template-rows: auto 1fr auto;
   row-gap: calc(var(--tile-pad, 6.5) * 0.6cqmin);
-  padding: max(var(--tile-pad-min, 10px), calc(var(--tile-pad, 6.5) * 1cqmin));
+  --hr-pad: max(var(--tile-pad-min, 10px), calc(var(--tile-pad, 6.5) * 1cqmin));
+  /* the width the figure may take: the share of the card's content the text keeps to (52 %, 62 % over a photograph, all of it with no picture), which `.fig` divides by its length */
+  --fig-share: 0.52;
+  --fig-room: calc((100cqw - 2 * var(--hr-pad)) * var(--fig-share));
+  padding: var(--hr-pad);
   border-radius: inherit;
   color: var(--fg);
   font-family: var(--f-body);
@@ -83,9 +87,16 @@
 .fig {
   font-family: var(--f-num);
   font-weight: 800;
+  /* the size of the card's own scale, held to the room the figure has: a word of eight letters on a phone's card is smaller than a number, and never wider than its column */
   font-size: max(
-    calc(var(--tile-state-min, 22px) * 1.4 * var(--tx, 1)),
-    calc(var(--tile-state, 15) * 2.2cqmin * var(--tx, 1))
+    calc(14px * var(--tx, 1)),
+    min(
+      max(
+        calc(var(--tile-state-min, 22px) * 1.4 * var(--tx, 1)),
+        calc(var(--tile-state, 15) * 2.2cqmin * var(--tx, 1))
+      ),
+      calc(var(--fig-room) / (var(--fig-len, 3) * 0.62))
+    )
   );
   line-height: 1;
   letter-spacing: -0.04em;
@@ -179,6 +190,16 @@
 .toned .obj .on {
   opacity: 1;
 }
+/* ---- the owner's own picture and line (the `art` slot and the default slot): the picture fills the card behind the text and is placed by its owner, the line sits under the sub-line ---- */
+.art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.extra {
+  display: contents;
+}
 /* ---- a photograph: the backdrop, under a scrim; the text keeps to the left of it ---- */
 .photo {
   position: absolute;
@@ -211,9 +232,20 @@
 .has-photo .hr-head {
   max-width: 62%;
 }
+/* a card with no picture at all gives its text the whole width */
+.hr-card.open {
+  --fig-share: 1;
+}
+.hr-card.open .main,
+.hr-card.open .chiprow {
+  max-width: 100%;
+}
+.hr-card.has-photo {
+  --fig-share: 0.62;
+}
 /* with an object at the right the text keeps clear of it: the picture takes up to 45 % of the width, a photograph is a backdrop and the text may run to 62 % */
-.hr-card:not(.has-photo) .main,
-.hr-card:not(.has-photo) .chiprow {
+.hr-card:not(.has-photo, .open) .main,
+.hr-card:not(.has-photo, .open) .chiprow {
   max-width: 52%;
 }
 /* ---- what the card is to a hand ---- */
@@ -240,8 +272,17 @@
     display: none;
   }
 }
+@container (height < 190px) {
+  .extra ::slotted(*) {
+    display: none;
+  }
+}
 @container (width < 180px) {
-  .obj {
+  .hr-card.hr-card {
+    --fig-share: 1;
+  }
+  .obj,
+  .art {
     display: none;
   }
   .main,

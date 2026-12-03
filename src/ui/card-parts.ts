@@ -18,19 +18,19 @@ export interface Chip {
 /** The rules the parts need: adopt it after `common` and `glass` in the element's own root. */
 export const cardParts = unsafeCSS(forShadow(partsOwn));
 
-/** One chip, as a list item. A chip with a `label` is read by it and the drawn text is hidden from the tree, so its words are not read twice. */
+/** One chip, as a list item (the `chip` part, its words the `chip-text` part, so an owner may show the icon alone). A chip with a `label` is read by it and the drawn text is hidden from the tree, so its words are not read twice. */
 export const chipView = (chip: Chip): TemplateResult =>
-  html`<span class="chip hp-glass-well" role="listitem"
+  html`<span class="chip hp-glass-well" part="chip" role="listitem"
     >${ico(chip.icon, 16)}${
       chip.label
-        ? html`<span aria-hidden="true">${chip.text}</span><span class="vh">${chip.label}</span>`
-        : html`<span>${chip.text}</span>`
+        ? html`<span part="chip-text" aria-hidden="true">${chip.text}</span><span class="vh">${chip.label}</span>`
+        : html`<span part="chip-text">${chip.text}</span>`
     }</span
   >`;
 
-/** The chips as a list, or nothing when there are none. */
+/** The chips as a list, or nothing when there are none; the row is the `chips` part, which an owner may lay out on one line. */
 export const chipsView = (chips: readonly Chip[] | undefined): TemplateResult | typeof nothing =>
-  chips?.length ? html`<div class="chiprow" role="list">${chips.map(chipView)}</div>` : nothing;
+  chips?.length ? html`<div class="chiprow" part="chips" role="list">${chips.map(chipView)}</div>` : nothing;
 
 /**
  * The custom properties a tone gives a card: `--tone` is the opaque colour (a curve, a badge), `--hp-tone` and `--hp-wash` the glass recipe's knobs for the 135 degree wash.

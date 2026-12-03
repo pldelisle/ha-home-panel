@@ -10,3 +10,7 @@ hp-light-tile {
   height: 100%;
   aspect-ratio: auto;
 }
+/* a large tile's type scales from its width (the tile is as high as it is wide), so the line over the name, which says how many bulbs are on, their mode and their colour temperature, is set a little smaller than a small tile's to stay whole in French */
+:host([data-size='l']) {
+  --tile-kind: 5.1;
+}

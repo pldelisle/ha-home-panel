@@ -4,17 +4,29 @@
 // Lives in the kit so a feature can type its descriptor without importing the shell (ADR 0017); the registry is the shell's.
 // Must not: hold state, import a feature or the shell's elements, or draw: `pane` only returns a template.
 import type {TemplateResult} from 'lit';
-import type {HeaterPicture, PanelSystemData} from '../core/ha.ts';
+import type {HeaterPicture, LightType, PanelSystemData} from '../core/ha.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
 import type {Item as LayoutItem, KindRules, LayoutClass, Size} from '../core/layout.ts';
 import type {PanelStore} from '../core/store.ts';
 import type {Chip} from './card-parts.ts';
 import type {RangeTab} from './range-tabs.ts';
+import type {Range} from './ranges.ts';
 import type {IconName} from './icons.ts';
 
-/** The subjects of the panel, in rail order: the ten tabs, and Devices, which has a room part and a tab only while some device has no room (spec 31). */
+/** The subjects of the panel, in rail order: the eleven tabs, and Devices, which has a room part and a tab only while some device has no room (spec 31). */
 export type FeatureKey =
-  'home' | 'lights' | 'climate' | 'weather' | 'car' | 'energy' | 'air' | 'media' | 'devices' | 'cams' | 'auto';
+  | 'home'
+  | 'lights'
+  | 'climate'
+  | 'weather'
+  | 'car'
+  | 'energy'
+  | 'review'
+  | 'air'
+  | 'media'
+  | 'devices'
+  | 'cams'
+  | 'auto';
 
 /** What a descriptor may read: this panel's store and the sheet host's answers. */
 export interface FeatureEnv {
@@ -48,6 +60,13 @@ export interface ItemContext {
   active: boolean;
   /** The pictures an admin chose for the rooms' heaters, by the room's key, as the page has read them with its layout; absent where the page has read none. Climate's thermostat tiles draw them, so a page of a dozen tiles reads the house's system data once. */
   pictures?: Readonly<Record<string, HeaterPicture>>;
+  /** The type an admin chose for each Lights tile, by its key, as the page has read it with its layout; absent where the page has read none. Lights' tiles draw it. */
+  lightTypes?: Readonly<Record<string, LightType>>;
+  /**
+   * The house's system data as the page has read it (its saved links, pictures and old orders), where the page reads it: the dashboards do, Home and the room views do not. An item that must act on a saved value that
+   * a read of the config alone cannot give (a pair of rooms linked in a sheet) takes it from here; the page reads it once for every item.
+   */
+  systemData?: PanelSystemData | null;
   /** Whether the card at this key said it has nothing: its item is hidden, as the legacy panel hid it. */
   empty(key: string): boolean;
   setEmpty(key: string, empty: boolean): void;
@@ -86,6 +105,17 @@ export interface RoomCapsuleFact {
   label: string;
 }
 
+/**
+ * What a room's dashboard is made of, in the order it is laid out (spec 44, "A room"): the room's lights as a group tile, its media, its thermostat, its blinds and other devices, its Scenes row, its sensors and its temperature
+ * chart. A subject says which of them an item is, so that the room opens in this order whichever subject lists it; an item with none (a block of a subject that lists no items) comes after them.
+ */
+export type RoomSlot = 'lights' | 'media' | 'climate' | 'devices' | 'scenes' | 'sensors' | 'chart';
+
+/** An item of a room's default layout: its key and size, and the place it takes among the room's items (`RoomSlot`). */
+export interface RoomItem extends LayoutItem {
+  slot?: RoomSlot;
+}
+
 /** A subject's part of a room view (ADR 0039): which areas it has tiles in, and its tiles for one of them. */
 export interface RoomPart {
   /** The areas this subject has a tile in, by area id: asked on every change, as `available` is. */
@@ -93,10 +123,10 @@ export interface RoomPart {
   /** Its tiles for one area; its element asks for the feature's own sheets as the pane does. */
   part(env: FeatureEnv, areaId: string): TemplateResult;
   /**
-   * The items of this subject's tiles in one room (spec 40, C12), by key and default size, in the order the part draws them: the keys of this feature's `items` (`light:<key>`, `device:<entity_id>`), so that an admin
-   * arranges each tile. Absent means the part is one block, which the room's page places as a whole (`card:part.<key>`, the shell's own kind); the part is what draws it either way until a layout is saved.
+   * The items of this subject's tiles in one room (spec 40, C12), by key and default size, each with the `slot` that places it among the room's other items (spec 44, "A room"): the keys of this feature's `items` (`light:<key>`, `device:<entity_id>`), so that an admin
+   * arranges each tile. Absent means the part is one block, which the room's page places as a whole at the end (`card:part.<key>`, the shell's own kind, which draws `part`).
    */
-  items?(env: FeatureEnv, areaId: string, cls: LayoutClass): readonly LayoutItem[];
+  items?(env: FeatureEnv, areaId: string, cls: LayoutClass): readonly RoomItem[];
   /**
    * The items of `items` that are one unit in this room, each as its keys, the first's first (a linked pair of Lights, which the Lights page moves, sizes and removes as one block): the room's page draws a unit
    * as one wide block, and moves, removes and names it whole. Absent means every item stands alone.
@@ -107,10 +137,24 @@ export interface RoomPart {
   /** A short reading for the room's header ("21°", "45 %"), or null; Climate fills it, the Air ticket will. */
   chip?(env: FeatureEnv, areaId: string): string | null;
   /**
+   * The same reading as a chip of the room's header bar (spec 44): its icon, the figure and the words a screen reader says for it ("Temperature 21°"), or null where the subject has none for the room. Climate gives the
+   * room's temperature and Air its humidity.
+   */
+  reading?(env: FeatureEnv, areaId: string): Chip | null;
+  /**
    * The capsule of each room's card ("2 lights on", "Heating to 21°") for the areas asked, as a map by area id with no entry for an area the subject has nothing to say about;
    * asked once for all the cards of a render, so a subject reads the house once and not once for each room. Lights and Climate fill it.
    */
   capsules?(env: FeatureEnv, areaIds: readonly string[]): ReadonlyMap<string, RoomCapsuleFact>;
+}
+
+/** The header bar's period stepper (`HeaderBarView.period`): the period's words, the steps either way and the buttons' names. */
+export interface PeriodStepper {
+  label: string;
+  previous?: () => void;
+  next?: () => void;
+  previousLabel: string;
+  nextLabel: string;
 }
 
 /** What a chip of the shell's header row says, which a bar's own chips may already say (`HeaderBarView.covers`). */
@@ -137,10 +181,27 @@ export interface HeaderBarView {
    */
   ranges?: readonly RangeTab[];
   /**
+   * The range the subject holds itself, shown chosen in `ranges` in place of the pane's own (the Review's Month or Year, which its period stepper and its cards read): a tab tapped then goes to `onRange` and not to the
+   * pane's context. Absent means the pane holds the range (`dashboardRangeContext`).
+   */
+  range?: Range;
+  /** What a tab tapped chooses when the subject holds the range (`range`). */
+  onRange?: (range: Range) => void;
+  /**
+   * A period stepper beside the range choice (the Review's ‹ October 2026 ›): the period's words, and the step to the previous and the next one, each absent at an end (its button is then disabled); the buttons'
+   * names are worded by the subject ("Previous month"). The bar asks the page for its properties again after a step (`bar-change`).
+   */
+  period?: PeriodStepper;
+  /**
    * The shell's header chips that these chips already give, which the shell then leaves out of the bar's end: `weather` for the weather chip, `peak` for the peak-rate chip. Absent means
    * none, so the bar carries both beside the clock and Settings (the live pill and the Ask button always stay: they are not chips of a subject).
    */
   covers?: readonly ShellChip[];
+  /**
+   * What the subject draws in the bar beside its chips that is no figure, as a template of its own element (the Lights bar's "All off" pill): the shell slots it in the bar's `chips` slot, so the element carries `slot="chips"`.
+   * The element reads and sends what it needs itself; absent means none.
+   */
+  pills?: TemplateResult;
 }
 
 /**
@@ -169,6 +230,11 @@ export interface Dashboard {
    * drawn all the same. Absent means always drawn, as Home's and the cards' are.
    */
   shownOnly?: boolean;
+  /**
+   * What Reset this page writes for a class, where `defaultLayout` reads an order the house saved before layouts (Lights' `light_order`, which an older panel still reads and is never removed): `remove` takes the
+   * class's layout away, `shadow` saves an empty one of its own (which resolves to the defaults, the old order no longer read), `none` writes nothing. Absent means the shell's `resetPlan` over the saved layouts.
+   */
+  resetPlan?(data: PanelSystemData, cls: LayoutClass): 'none' | 'remove' | 'shadow';
 }
 
 export interface FeatureDescriptor {

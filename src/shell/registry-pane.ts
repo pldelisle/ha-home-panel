@@ -31,6 +31,8 @@ export abstract class RegistryPane extends ArrangedPane {
       compact: this.compact,
       active: this.active,
       pictures: this.systemData.parsed.pictures,
+      lightTypes: this.systemData.parsed.light_types,
+      systemData: this.systemData.parsed,
     });
     const {units} = this.layoutOf(env, this.layoutClass);
     const draw = (key: string) => itemKind(key, env)!.template(key, 's', env, ctx);

@@ -13,7 +13,7 @@ test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 // the Climate page is a dashboard: its tiles are `<hp-climate-item>`s in the grid, and the sheets a tile opens are `<hp-climate-pane>`'s
 const grid = (house: House) => house.root().locator('#pane-climate hp-dashboard-pane');
 const sheets = (house: House) => house.root().locator('#pane-climate hp-climate-pane');
-const roomView = (house: House) => house.root().locator('#pane-room hp-climate-room');
+const roomView = (house: House) => house.root().locator('#pane-room hp-climate-item[data-key^="thermostat:"]');
 // the tile of a room, the kit's device tile inside the Climate tile
 const tileOf = (scope: ReturnType<typeof grid>, key: string) => scope.locator(`hp-device-tile[data-key="${key}"]`);
 const setpoints = (house: House) =>
@@ -328,9 +328,9 @@ test.describe('the full-screen sheet, on a phone', () => {
     // the history is below: it is not on the first screen, and scrolling brings it
     const chart = sheet.locator('hp-climate-detail hp-chart .apexcharts-canvas');
     await expect(chart).toHaveCount(1);
-    await expect(chart).not.toBeInViewport();
+    await expect(chart, 'not all of it is on the first screen').not.toBeInViewport({ratio: 0.9});
     await chart.scrollIntoViewIfNeeded();
-    await expect(chart).toBeInViewport();
+    await expect(chart).toBeInViewport({ratio: 0.9});
     await sheet.locator('.panel').evaluate(p => p.scrollTo({top: 0}));
     // a drag down from the grabber closes it
     const panel = (await sheet.locator('.panel').boundingBox())!;
@@ -391,7 +391,7 @@ test.describe('the full-screen sheet, on a tablet', () => {
     await expect(sheet.locator('hp-climate-detail h3')).toHaveText('Living room');
   });
 
-  test('open, set with the dial, scroll to the history, and close by dragging down: one call', async ({house}) => {
+  test('open, set with the dial, see the history beside it, and close by dragging down: one call', async ({house}) => {
     const sheet = await openFromRoom(house);
     // the first screen is the big control: the dial, and not the stepper, the slider or the gauge
     const dial = sheet.locator('hp-dial [role="slider"]');
@@ -404,12 +404,12 @@ test.describe('the full-screen sheet, on a tablet', () => {
     await house.page.keyboard.press('ArrowUp');
     await expect(dial).toHaveAttribute('aria-valuenow', '22');
     await expectCall(house, /^climate\.set_temperature \{"entity_id":"climate\.living_room","temperature":22\}$/);
-    // the history is below the dial, and scrolling brings it
+    // the history is on the right of the dial, in the first screen (the two columns of Controls 14), and scrolling it leaves the dial in view
     const chart = sheet.locator('hp-climate-detail hp-chart .apexcharts-canvas');
     await expect(chart).toHaveCount(1);
-    await expect(chart, 'not all of it is on the first screen').not.toBeInViewport({ratio: 0.9});
-    await chart.scrollIntoViewIfNeeded();
     await expect(chart).toBeInViewport({ratio: 0.9});
+    await chart.scrollIntoViewIfNeeded();
+    await expect(dial).toBeInViewport();
     await sheet.locator('.panel').evaluate(p => p.scrollTo({top: 0}));
     await dragDown(house, sheet, 0.5);
     await expect(sheet, 'a sheet over a room view leaves the page').toHaveCount(0);

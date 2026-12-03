@@ -5,12 +5,14 @@
 
 /** A camera's live view, over the screen on every tab: its request says which camera (`{id}`). */
 export const CAMERA_SHEET = 'security.camera';
-/** A sensor's history, over the screen on every tab: its request says which sensor (`{id}`). */
+/** A history sheet: a door sensor's, a motion sensor's or a leak sensor's, over the screen on every tab: its request says which sensor (`{id}`). */
 export const HISTORY_SHEET = 'security.history';
+/** A garage door's or a gate's sheet (its history, then Open, Stop and Close), drawn by this pane over the screen on every tab: its request says which cover (`{id}`). The Devices sheet of the same cover is the Devices pane's. */
+export const GARAGE_SHEET = 'security.garage';
 /** A lock's and an alarm's sheet, drawn by this pane: the device layer names it, since its tiles ask for it wherever they are placed. */
 export {ALARM_SHEET, LOCK_SHEET} from '../../devices/sheets.ts';
 
-/** The id of the camera, sensor or lock a sheet is asked to show, or undefined for any other detail: the descriptor binds it to the pane. */
+/** The id of the camera, sensor, lock or cover a sheet is asked to show, or undefined for any other detail: the descriptor binds it to the pane. */
 export const entityIdOf = (detail: unknown): string | undefined => {
   const id = (detail as {id?: unknown} | null | undefined)?.id;
   return typeof id === 'string' ? id : undefined;

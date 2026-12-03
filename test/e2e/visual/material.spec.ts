@@ -9,31 +9,15 @@ import {AFTERNOON, FULL_CFG, KEEP_ENGLISH_NAMES, VIEWPORTS} from '../houses';
 import {OFFICE_TILE} from '../lights';
 import {openFrontDoor, openPopup, stopCharging} from '../live';
 import {openSubmenu} from '../settings-controls';
+import {settled} from './settle';
 
 // every screenshot shows the bundled Manrope, never the fallback it swaps from (font-display: swap)
 test.beforeEach(({house}) => fontsLoaded(house));
 
-// before a shot the pointer leaves for the page's corner (a tap leaves it over whatever the closing sheet uncovers, a navigation item
-// on the phone, whose hover layer then shows in one run and not the next) and every finite animation, in every shadow root, ends (the
-// navigation pill and the state layers spring after a tap); an infinite one (a live dot's pulse) is left to the screenshot's own pause
-// Material shots allow four stray pixels (Apple's stay at zero, playwright.config.ts). The pixel that strayed beside the tablet rail (#485)
-// was the greeting's subpixel fringe, left in a tile that Chromium repainted only in part on the switch to another tab; header.css now
-// clips it. Chromium's partial repaint still leaves a pixel or two now and then elsewhere (the Status popup's shadow, a line of text in
-// Climate, about 1 run in 30). Four pixels out of about a million cannot hide a changed control.
-const SHOT = {maxDiffPixels: 4};
-
-const settled = async (house: House) => {
-  await house.page.mouse.move(0, 0);
-  await house.page.evaluate(() => {
-    const roots: (Document | ShadowRoot)[] = [document];
-    for (let i = 0; i < roots.length; i++)
-      for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
-    const running = roots
-      .flatMap(r => r.getAnimations())
-      .filter(a => a.effect?.getComputedTiming().endTime !== Infinity);
-    return Promise.all(running.map(a => a.finished.catch(() => undefined)));
-  });
-};
+// before a shot the page is at rest: `settled` (./settle.ts) moves the pointer away and waits for every finite animation, in every shadow root
+// Material shots are exact, like Apple's (playwright.config.ts). The one or two stray pixels they used to allow came from Chromium's
+// partial raster, a tile repainted only in part keeping stale pixels; the visual project now launches with --disable-partial-raster
+// (#505, ADR 0004).
 
 const SHOTS = [
   {viewport: 'tablet', theme: 'light'},
@@ -54,7 +38,7 @@ for (const {viewport, theme} of SHOTS) {
       await expect(house.root().locator('.app')).toHaveAttribute('data-design', 'material');
       await expect(house.root().locator('.app')).not.toHaveClass(/\bgl\b/);
       await settled(house);
-      await expect(house.page).toHaveScreenshot(`material-home-${viewport}-${theme}-en.png`, SHOT);
+      await expect(house.page).toHaveScreenshot(`material-home-${viewport}-${theme}-en.png`);
     });
   });
 }
@@ -76,7 +60,6 @@ for (const theme of ['light', 'dark'] as const) {
       // the footer prints the release, which every release changes: masked, a version bump leaves the baseline alone
       await settled(house);
       await expect(house.page).toHaveScreenshot(`material-settings-tablet-${theme}-en.png`, {
-        ...SHOT,
         mask: [house.root().locator('#setpop .ccv')],
       });
     });
@@ -99,7 +82,6 @@ test.describe('tablet, light, settings submenus', () => {
       }
       await settled(house);
       await expect(house.page).toHaveScreenshot(`material-settings-${menu}-tablet-light-en.png`, {
-        ...SHOT,
         mask: [house.root().locator('#setpop .ccv')],
       });
     });
@@ -114,7 +96,7 @@ test.describe('tablet, light, Meadow', () => {
   test('Home in Material with the Meadow seed', async ({house}) => {
     await house.tab('home');
     await settled(house);
-    await expect(house.page).toHaveScreenshot('material-home-tablet-light-meadow-en.png', SHOT);
+    await expect(house.page).toHaveScreenshot('material-home-tablet-light-meadow-en.png');
   });
 });
 
@@ -135,15 +117,16 @@ for (const {viewport, theme} of SHOTS) {
       } else {
         await house.tab('air');
       }
-      const pane = house.root().locator('#pane-air hp-air-pane');
-      // the range tabs: in the pane's header on a phone, in the detail on a tablet
-      await expect(pane.locator('hp-range-tabs [role="tab"]').first()).toBeVisible();
-      await expect(pane.locator('hp-air-room').getByRole('radio', {name: 'Automagic'})).toHaveAttribute(
+      const pane = house.root().locator('#pane-air');
+      // the mode group is on the room's card; the range tabs are in the sheet the outside card opens
+      await expect(pane.locator('hp-air-controls').getByRole('radio', {name: 'Automagic'})).toHaveAttribute(
         'aria-checked',
         'true',
       );
+      await pane.locator('hp-air-item[data-key="air:outside"] button.tap').click();
+      await expect(pane.locator('hp-air-outside hp-range-tabs [role="tab"]').first()).toBeVisible();
       await settled(house);
-      await expect(house.page).toHaveScreenshot(`material-button-group-${viewport}-${theme}-en.png`, SHOT);
+      await expect(house.page).toHaveScreenshot(`material-button-group-${viewport}-${theme}-en.png`);
     });
   });
 }
@@ -166,9 +149,10 @@ test.describe('button group, phone, light, French', () => {
     await house.root().locator('#moretab').click();
     await house.root().locator('#morelist hp-stat-tile[key="air"] button').click();
     await expect(house.root().locator('#pane-air')).toBeVisible();
-    await expect(house.root().locator('#pane-air hp-range-tabs [role="tab"]').first()).toBeVisible();
+    await house.root().locator('#pane-air hp-air-item[data-key="air:outside"] button.tap').click();
+    await expect(house.root().locator('#pane-air hp-air-outside hp-range-tabs [role="tab"]').first()).toBeVisible();
     await settled(house);
-    await expect(house.page).toHaveScreenshot('material-button-group-phone-light-fr.png', SHOT);
+    await expect(house.page).toHaveScreenshot('material-button-group-phone-light-fr.png');
   });
 });
 
@@ -194,7 +178,7 @@ for (const {viewport, theme} of [
       await movieNight(house).click();
       await expect(house.root().locator('hp-toast #toast')).toHaveText('Movie night on');
       await settled(house);
-      await expect(house.page).toHaveScreenshot(`material-snackbar-${viewport}-${theme}-en.png`, SHOT);
+      await expect(house.page).toHaveScreenshot(`material-snackbar-${viewport}-${theme}-en.png`);
     });
 
     test('a failure in Material', async ({house}) => {
@@ -204,12 +188,12 @@ for (const {viewport, theme} of [
       await movieNight(house).click();
       await expect(house.root().locator('hp-toast #toast')).toHaveClass(/\berr\b/);
       await settled(house);
-      await expect(house.page).toHaveScreenshot(`material-snackbar-error-${viewport}-${theme}-en.png`, SHOT);
+      await expect(house.page).toHaveScreenshot(`material-snackbar-error-${viewport}-${theme}-en.png`);
     });
   });
 }
 
-// The Material switch and switch row (#464): the Car's charger card holds a switch row (the lock), shown off and then on (the owner holds the tap's value
+// The Material switch and switch row (#464): the Car's charger sheet holds a switch row (the lock), shown off and then on (the owner holds the tap's value
 // at once) on the tablet in light and dark and on the phone in light. Element shots, so the history's chart and the car's picture stay out of them.
 for (const {viewport, theme} of SHOTS) {
   test.describe(`${viewport}, ${theme}, switches`, () => {
@@ -220,18 +204,20 @@ for (const {viewport, theme} of SHOTS) {
 
     test('the switch row in Material, off and on', async ({house}) => {
       await house.tab('car');
-      const charger = house.root().locator('#pane-car hp-charger-controls');
+      // the charger's sheet holds the controls card whole (a phone's tile is too short for them)
+      await house.root().locator('#pane-car hp-car-item[data-key="car:charger"] button.tap').click();
+      const charger = house.root().locator('#pane-car hp-car-pane hp-charger-controls');
       await expect(charger.locator('h3')).toHaveText('Home charger');
       // the row's 40 px icon container is the Material anatomy
       await expect(charger.locator('hp-switch-row .ic')).toBeVisible();
       const lock = charger.getByRole('switch', {name: 'Lock charger'});
       await expect(lock).toHaveAttribute('aria-checked', 'false');
-      await expect(charger).toHaveScreenshot(`material-switch-off-${viewport}-${theme}-en.png`, SHOT);
+      await expect(charger).toHaveScreenshot(`material-switch-off-${viewport}-${theme}-en.png`);
       await lock.click();
       await expect(lock).toHaveAttribute('aria-checked', 'true');
       // the handle's spring has settled
       await lock.evaluate(button => Promise.all(button.getAnimations({subtree: true}).map(a => a.finished)));
-      await expect(charger).toHaveScreenshot(`material-switch-on-${viewport}-${theme}-en.png`, SHOT);
+      await expect(charger).toHaveScreenshot(`material-switch-on-${viewport}-${theme}-en.png`);
     });
   });
 }
@@ -248,7 +234,7 @@ for (const theme of ['light', 'dark'] as const) {
     test('Rail in Material', async ({house}) => {
       await house.tab('lights');
       await settled(house);
-      await expect(house.page).toHaveScreenshot(`material-rail-tablet-${theme}-en.png`, SHOT);
+      await expect(house.page).toHaveScreenshot(`material-rail-tablet-${theme}-en.png`);
     });
   });
 
@@ -261,7 +247,7 @@ for (const theme of ['light', 'dark'] as const) {
     test('Bar in Material', async ({house}) => {
       await house.tab('lights');
       await settled(house);
-      await expect(house.page).toHaveScreenshot(`material-bar-phone-${theme}-en.png`, SHOT);
+      await expect(house.page).toHaveScreenshot(`material-bar-phone-${theme}-en.png`);
     });
   });
 }
@@ -275,7 +261,7 @@ test.describe('tablet, light, French navigation', () => {
   test('Rail in Material in French', async ({house}) => {
     await house.tab('auto');
     await settled(house);
-    await expect(house.page).toHaveScreenshot('material-rail-tablet-light-fr.png', SHOT);
+    await expect(house.page).toHaveScreenshot('material-rail-tablet-light-fr.png');
   });
 });
 
@@ -314,7 +300,7 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await style(alloff, 'border-top-left-radius')).toBe('16px');
       expect(await style(alloff, 'box-shadow')).not.toBe('none');
       await settled(house);
-      await expect(house.page).toHaveScreenshot(`material-lights-tablet-${theme}-en.png`, SHOT);
+      await expect(house.page).toHaveScreenshot(`material-lights-tablet-${theme}-en.png`);
     });
 
     test('Climate: a static tile is a well, one that opens a history a control; the stepper and the buttons are tonal', async ({
@@ -336,7 +322,7 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await style(setAll, 'height')).toBe('40px');
       expect(await style(setAll, 'background-color')).toBe(await role(house, '--control'));
       await settled(house);
-      await expect(house.page).toHaveScreenshot(`material-climate-tablet-${theme}-en.png`, SHOT);
+      await expect(house.page).toHaveScreenshot(`material-climate-tablet-${theme}-en.png`);
     });
   });
 }
@@ -377,7 +363,7 @@ test.describe('tablet, light, status rows', () => {
     expect(await style(icon, 'background-color')).toBe(await role(house, '--warn-container'));
     expect(await style(icon, 'width')).toBe('40px');
     await settled(house);
-    await expect(house.page).toHaveScreenshot('material-status-tablet-light-en.png', SHOT);
+    await expect(house.page).toHaveScreenshot('material-status-tablet-light-en.png');
   });
 });
 
@@ -399,7 +385,7 @@ test.describe('phone, light, components', () => {
     expect(await style(idle, 'background-color')).toBe(await role(house, '--card'));
     expect(await style(idle.locator('.badge'), 'background-color')).toBe(await role(house, '--control'));
     await settled(house);
-    await expect(house.page).toHaveScreenshot('material-climate-phone-light-en.png', SHOT);
+    await expect(house.page).toHaveScreenshot('material-climate-phone-light-en.png');
   });
 });
 
@@ -450,7 +436,7 @@ for (const {viewport, theme} of [
         expect(box.width).toBeLessThanOrEqual(640);
         expect(VIEWPORTS.tablet.height - (box.y + box.height)).toBe(24);
       }
-      await expect(house.page).toHaveScreenshot(`material-sheet-${viewport}-${theme}-en.png`, SHOT);
+      await expect(house.page).toHaveScreenshot(`material-sheet-${viewport}-${theme}-en.png`);
     });
   });
 }
@@ -484,7 +470,7 @@ for (const theme of ['light', 'dark'] as const) {
       }
       await expect(cancel).toHaveText('Cancel');
       await expect(action).toHaveText('Turn off');
-      await expect(house.page).toHaveScreenshot(`material-dialog-tablet-${theme}-en.png`, SHOT);
+      await expect(house.page).toHaveScreenshot(`material-dialog-tablet-${theme}-en.png`);
       // it fades out and then closes (and says so): Cancel, however it leaves, closes it for good
       await cancel.click();
       await expect(dialog).toBeHidden();
@@ -520,7 +506,7 @@ test.describe('tablet, light, remote keys', () => {
     await settled(house);
     expect(await style(mute, 'background-color')).toBe(await role(house, '--md-primary'));
     expect(await style(mute, 'color')).toBe(await role(house, '--md-on-primary'));
-    await expect(house.page).toHaveScreenshot('material-media-tablet-light-en.png', SHOT);
+    await expect(house.page).toHaveScreenshot('material-media-tablet-light-en.png');
     // a finger on a key tightens its corners to the large shape
     const volume = box.getByRole('button', {name: 'Vol +, volume up', exact: true});
     await volume.hover();
@@ -565,7 +551,7 @@ test.describe('phone, light, room tiles', () => {
     // an off room's bulb is a quiet square of the tile's own ink
     expect(await style(dark.locator('.lbulb'), 'color')).toBe(await style(dark.locator('.dt'), 'color'));
     expect(await style(dark.locator('.lbulb'), 'background-color')).toMatch(/0\.12\)$/);
-    await expect(house.page).toHaveScreenshot('material-lights-phone-light-en.png', SHOT);
+    await expect(house.page).toHaveScreenshot('material-lights-phone-light-en.png');
   });
 });
 
@@ -630,7 +616,7 @@ test.describe('phone, light, seven modes', () => {
     expect(await style(more, 'background-color')).toBe(await role(house, '--md-primary'));
     expect(await style(more, 'border-top-right-radius')).toBe('999px');
     await settled(house);
-    await expect(house.page).toHaveScreenshot('material-button-group-overflow-phone-light-en.png', SHOT);
+    await expect(house.page).toHaveScreenshot('material-button-group-overflow-phone-light-en.png');
   });
 
   test('its menu is a surface-container with the chosen mode checked', async ({house}) => {
@@ -646,6 +632,6 @@ test.describe('phone, light, seven modes', () => {
     await expect(chosen).toHaveText('Auto');
     expect(await style(chosen, 'background-color')).toBe(await role(house, '--md-secondary-container'));
     await settled(house);
-    await expect(house.page).toHaveScreenshot('material-button-group-overflow-menu-phone-light-en.png', SHOT);
+    await expect(house.page).toHaveScreenshot('material-button-group-overflow-menu-phone-light-en.png');
   });
 });

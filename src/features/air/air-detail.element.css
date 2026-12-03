@@ -1,7 +1,6 @@
 /*
- * <hp-air-detail>'s own rules: the column of its blocks, the rooms' grid, the pollen tiles and the outdoor charts' blocks. Moved from the legacy
- * `.aqrooms` rule (extra.css), which this move deleted; the station's state line is the feature's `.aqsum` (styles.css),
- * shared with the card, and the inner cards and the tiles are the kit's (`.inner`, `.tiles`).
+ * <hp-air-detail>'s own rules: the column of its blocks and the rooms' grid. Moved from the legacy `.aqrooms` rule (extra.css), which this move deleted;
+ * the station's card (`<hp-air-station>`) and the outdoor charts (`<hp-air-outdoor>`) have their own rules, and the inner card is the kit's.
  */
 :host {
   display: block;
@@ -9,9 +8,6 @@
 }
 .blocks {
   min-width: 0;
-}
-[slot='icon'] {
-  display: contents;
 }
 .blocks > * + * {
   margin-top: 16px;
@@ -32,20 +28,4 @@
   .aqrooms {
     grid-template-columns: 1fr;
   }
-}
-.pollen {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-top: 10px;
-}
-.outdoor-chart {
-  margin-top: 14px;
-}
-.inner h4 {
-  margin: 0;
-  font-size: calc(14px * var(--tx));
-  font-weight: 600;
-}
-.outdoor-chart hp-chart {
-  display: block;
-  margin-top: 6px;
 }

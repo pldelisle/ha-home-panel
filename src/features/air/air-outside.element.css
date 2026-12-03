@@ -1,0 +1,17 @@
+/*
+ * <hp-air-outside>'s own rules: the host is a block with nothing of its own, the sheet it holds is fixed to the screen. The legacy sheet's rule for the inner card on a phone (`.app.cp .sheet .inner`)
+ * is written here by hand, a known copy, as air-history.element.css has it: the card is this element's child and not the sheet's, so the kit's rule cannot reach it. The sheet's cards are one gap apart.
+ */
+:host {
+  display: contents;
+}
+:host([compact]) .inner {
+  padding: 14px;
+  border-radius: var(--shape-card-compact);
+}
+.inner + hp-air-station {
+  margin-top: 16px;
+}
+:host([compact]) .inner + hp-air-station {
+  margin-top: 14px;
+}

@@ -20,8 +20,8 @@
 }
 .lpill {
   position: relative;
-  width: 112px;
-  height: min(290px, 38vh);
+  width: var(--lpill-w, 112px);
+  height: var(--lpill-h, min(290px, 38vh));
   min-height: 200px;
   border-radius: var(--shape-slider);
   overflow: hidden;
@@ -118,7 +118,7 @@
 }
 .lpv b {
   display: block;
-  font-size: calc(22px * var(--tx, 1));
+  font-size: calc(var(--lpv-size, 22px) * var(--tx, 1));
   font-weight: 600;
   letter-spacing: -0.02em;
 }

@@ -1,0 +1,285 @@
+/*
+ * <hp-review-item>'s look (spec 45, docs/design.md "Review"): its host, a cell of the page grid; the cover, the kit's hero card filling the cell; and the Review's glass card: a title row (badge, name, the month's figure),
+ * the card's one sentence, the strip of thirteen months (the month on screen in the card's colour, the others faint, a month with no reading an empty slot; a year's twelve, each beside last year's, lighter), and the figure cells with their comparisons.
+ * The surface is the glass recipe's (`class="hp-glass"`), the tap a button over the whole card as Energy's flow card's is. Material draws a tonal container, no blur, no rim.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+.rv-wrap {
+  height: 100%;
+}
+hp-chart-card {
+  height: 100%;
+}
+hp-hero-card {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+:host([data-size='row']) hp-hero-card {
+  height: max(230px, 22cqw);
+}
+.rv-card {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  overflow: hidden;
+  border-radius: var(--shape-card);
+  color: var(--fg);
+  font-family: var(--f-body);
+}
+:host([data-fit]) .rv-card {
+  min-height: 0;
+}
+:host([glass]) .rv-card {
+  border-radius: var(--glass-radius-card, var(--shape-card));
+}
+.rv-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  aspect-ratio: 1;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--c-grid) 22%, transparent);
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 800;
+  font-size: calc(17px * var(--tx, 1));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fig {
+  flex: none;
+  font-family: var(--f-num);
+  font-weight: 800;
+  font-size: calc(30px * var(--tx, 1));
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.fig small {
+  margin-left: 0.15em;
+  color: var(--fg2);
+  font-size: 0.5em;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.rv-headline {
+  margin: 0;
+  font-weight: 600;
+  font-size: calc(16px * var(--tx, 1));
+  line-height: 1.3;
+}
+/* thirteen bars, the month's own in the grid's colour, each with its month's short name under it */
+.strip {
+  flex: 1;
+  min-height: 70px;
+  max-height: 180px;
+  display: grid;
+  grid-template-columns: repeat(var(--n, 13), minmax(0, 1fr));
+  align-items: end;
+  gap: 4px;
+}
+.bar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  height: 100%;
+  gap: 4px;
+}
+/* a bar's column: its month alone, or (a year's strip) last year's same month beside it, lighter */
+.pair {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+.pair i {
+  flex: 1;
+}
+.bar i.before {
+  background: color-mix(in srgb, var(--c-grid) 22%, transparent);
+}
+.bar i {
+  display: block;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--c-grid) 35%, transparent);
+}
+.bar.current i:not(.before) {
+  background: var(--c-grid);
+}
+.bar.unknown i:not(.before) {
+  height: 0;
+}
+.bar small {
+  color: var(--fg2);
+  font-size: calc(10px * var(--tx, 1));
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.bar.current small {
+  color: var(--fg);
+  font-weight: 700;
+}
+.cells {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.label {
+  color: var(--fg2);
+  font-weight: 600;
+  font-size: calc(12px * var(--tx, 1));
+}
+.value {
+  font-family: var(--f-num);
+  font-weight: 800;
+  font-size: calc(18px * var(--tx, 1));
+}
+.rv-delta {
+  color: var(--fg2);
+  font-weight: 700;
+  font-size: calc(12px * var(--tx, 1));
+}
+.tap {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.tap:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+:host([design='material']) .rv-card {
+  background: var(--card);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:host([design='material']) .badge {
+  background: var(--control);
+  color: var(--on-control);
+}
+:host([design='material']) .name {
+  font-weight: 500;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rv-card {
+    transition: transform var(--motion-press-ms) var(--motion-standard);
+  }
+  .rv-card:has(.tap:active) {
+    transform: scale(var(--press-scale-tile));
+  }
+}
+/* the Costs card's source line, and the one note of Where it went when the devices report more than the meter */
+.rv-source {
+  margin: 0;
+  color: var(--fg2);
+  font-size: calc(12px * var(--tx, 1));
+}
+/* Where it went: a row a use, its name and its kWh and share above a bar as long as its share of the largest */
+.uses {
+  flex: none;
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.use {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: baseline;
+}
+.use-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: calc(14px * var(--tx, 1));
+}
+.use-fig {
+  color: var(--fg2);
+  font-family: var(--f-num);
+  font-weight: 700;
+  font-size: calc(12px * var(--tx, 1));
+}
+.use-bar {
+  grid-column: 1 / -1;
+  display: block;
+  height: 8px;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--c-grid) 12%, transparent);
+}
+.use-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c-grid);
+}
+.use.rest .use-bar i {
+  background: color-mix(in srgb, var(--c-grid) 40%, transparent);
+}
+
+/* the summary written by AI: its paragraphs, then the label that says who wrote it beside the figures it is written from and Write; the text is the person's to read, so it is not clipped */
+.rv-summary .summary-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rv-summary .summary-text[data-status='writing'],
+.rv-summary .summary-text[data-status='idle'],
+.rv-summary .summary-text[data-status='waiting'] {
+  color: var(--fg2);
+}
+.summary-foot {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ai-label {
+  flex: 1 1 12em;
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx, 1));
+}

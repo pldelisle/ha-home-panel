@@ -327,7 +327,7 @@ test.describe('the dock’s Rooms entry', () => {
     await sheet.locator('.arow[data-room="office"]').click();
     await expect(house.root().locator('#pane-room')).toBeVisible();
     await expect(house.root().locator('#pane-room')).toHaveAccessibleName('Office');
-    await expect(house.root().locator('#pane-room hp-pane-header h2')).toHaveText('Office');
+    await expect(house.root().locator('#pane-room hp-header-bar h1')).toHaveText('Office');
     await expect(sheet.locator('.sheet')).toBeHidden();
     // the Rooms entry is the selected one while a room shows, and no section is
     await expect(entry).toHaveAttribute('aria-selected', 'true');
@@ -365,7 +365,7 @@ test.describe('the dock’s Rooms entry', () => {
     tabletOnly();
     await house.tab('climate');
     await openRoom(house, 'living_room');
-    await expect(house.root().locator('#pane-room hp-pane-header h2')).toHaveText('Living room');
+    await expect(house.root().locator('#pane-room hp-header-bar h1')).toHaveText('Living room');
   });
 
   test('is not on the phone, whose More sheet lists the rooms', async ({house}) => {

@@ -9,7 +9,7 @@ import type {Messages} from '../../core/i18n/messages.ts';
 import {CommandRunner} from '../../ui/commands.ts';
 import {OptimisticController} from '../../ui/controllers/optimistic.ts';
 import {hasManualControlService} from '../../providers/adaptive-lighting.ts';
-import {pairOf, setBrightness, toggleArea, type CommandTile, type LightServices} from './commands.ts';
+import {pairOf, setBrightness, toggleArea, toggleOne, type CommandTile, type LightServices} from './commands.ts';
 
 /** What the house's Home Assistant can do for a room's commands (`hass.services`, which may not have arrived yet). */
 export const lightServices = (services: Parameters<typeof hasManualControlService>[0]): LightServices => ({
@@ -46,5 +46,15 @@ export class LightsCommands {
   ): Promise<boolean> {
     const tile = tiles.find(t => t.key === key);
     return tile ? this.runner.runAll(setBrightness(pairOf(tile, tiles), percent, services)) : Promise.resolve(true);
+  }
+
+  /** A lamp's bulb: the button (a light group, or a loose light) is toggled on its own. */
+  toggleLamp(id: string): Promise<boolean> {
+    return this.runner.runAll(toggleOne(id));
+  }
+
+  /** A slide on a lamp ended, or its slider was released: the lamp's lights are set to `percent` by hand, which takes the room off Auto for them alone (`lampTile`). */
+  dimLamp(lamp: CommandTile, percent: number, services: LightServices): Promise<boolean> {
+    return this.runner.runAll(setBrightness([lamp], percent, services));
   }
 }

@@ -11,10 +11,16 @@ declare global {
   interface Window {
     PANEL_CFG: object | null;
     SYSDATA: object | null;
+    /** the signed-in person's frontend user data, by key (spec 41) */
+    USERDATA: object | null;
     /** milliseconds each read of the system data waits before it is answered: a test sets it once the panel is up, to see a page before the reply */
     SYSDATA_DELAY?: number;
     AUTOMATIONS: object[] | null;
     CHARGES: HouseOpts['charges'] | null;
+    /** the recorder reaches back two years (`houseOpts.longRecorder`) */
+    LONG_RECORDER: boolean;
+    /** what `energy/get_prefs` answers (`houseOpts.energyPrefs`) */
+    ENERGY_PREFS: object | null;
     AI_TASK: HouseOpts['aiTask'] | null;
     /** the harness-only subject that declares a dashboard (`houseOpts.dash`, test/e2e/dash-feature.mjs) */
     dashFeature: {
@@ -45,7 +51,7 @@ declare global {
        * the next `callService` whose `domain.service` contains the pattern (`'media_player.turn_on'`, `'light.'`) rejects once with
        * `{code: 'unknown_error', message: 'the service call failed on purpose'}`, as Home Assistant's socket does; the rejected call is
        * not recorded in `House.calls`, and the call after it works again (null: cancels a pattern that has not matched yet); `'set_system_data'`
-       * refuses the next write of the system data instead (it is listed in `House.ws`, and nothing is stored)
+       * refuses the next write of the system data instead, and `'set_user_data'` the next write of the person's user data (it is listed in `House.ws`, and nothing is stored)
        */
       failNext(pattern: string | null): void;
       /** the messages of this `type` the panel has sent with `callWS` */
@@ -115,10 +121,16 @@ export type HouseOpts = {
   frozen?: boolean;
   /** the frontend's system data to start from, e.g. {home_panel: {light_order: [...]}} */
   sysdata?: object;
+  /** milliseconds every read of the system data waits before it is answered, from the first one: a slow connection (the saved config's read is the first thing the panel asks) */
+  sysdataDelay?: number;
+  /** the signed-in person's frontend user data to start from, e.g. {home_panel: {look: {theme: 'dark'}}} */
+  userdata?: object;
   /** the full house's automations ({entity_id, config} each), in place of the `automations` of test/houses/full.mjs */
   automations?: object[];
   /** a daily forecast for today and the next five days, which the weather subscription delivers (spec 11, day names) */
   forecast?: boolean;
+  /** Home Assistant refuses the first N forecast subscriptions, as a weather entity that is not ready does at start-up (`&refuse_forecast=N`) */
+  refuseForecast?: number;
   /** a harness-only subject that declares a dashboard joins the panel (`dash-feature.mjs`, spec 44): its tab is `dash` and `window.dashFeature` is the test's side of it */
   dash?: boolean;
   /** a second panel on the same page (`page.locator('home-panel').nth(1)`), with two rooms and one person (spec 10) */
@@ -130,13 +142,23 @@ export type HouseOpts = {
   aiTask?: {replies: Record<string, unknown>; delayMs?: number; fail?: boolean};
   /** one charger's hours of charging, for the recorder's hourly rows of that sensor: 0 kW outside each run, the run's power inside it (`hoursAgo` is when it began) */
   charges?: {id: string; runs: Array<{hoursAgo: number; hours: number; kw: number}>};
+  /**
+   * the recorder reaches back two years, as a house that has had it that long (the Review, spec 45): an hourly read with an end is answered hour by hour over its whole window, and a `month` read by calendar month,
+   * each power a curve of the hour of the day that is a tenth higher in an even year than in an odd one
+   */
+  longRecorder?: boolean;
+  /**
+   * the energy dashboard's settings `energy/get_prefs` answers, as Home Assistant sends them; the long recorder then answers the `sensor.review_*` statistics they name with an invented
+   * house's panels and battery (harness.html, `energyCurve`)
+   */
+  energyPrefs?: object;
 };
 
 export type House = {
   page: Page;
   /** service calls the panel made: "domain.service {json}" */
   calls: string[];
-  /** frontend/set_system_data messages the panel sent */
+  /** frontend/set_system_data and frontend/set_user_data messages the panel sent (and the subscriptions it opened) */
   ws: Array<{type: string; key: string; value: unknown}>;
   /** page errors and console errors; the fixture asserts this is empty after the test */
   errors: string[];
@@ -210,11 +232,29 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
       chunks: Chunk[] = [],
       fonts: House['fonts'] = [];
     await page.addInitScript(
-      ([cfg, sysdata, automations, theme, charges, design, seed, aiTask, dock]) => {
+      ([
+        cfg,
+        sysdata,
+        automations,
+        theme,
+        charges,
+        design,
+        seed,
+        aiTask,
+        dock,
+        userdata,
+        longRecorder,
+        sysdataDelay,
+        energyPrefs,
+      ]) => {
         window.PANEL_CFG = cfg;
         window.SYSDATA = sysdata;
+        if (sysdataDelay) window.SYSDATA_DELAY = sysdataDelay;
+        window.USERDATA = userdata;
         window.AUTOMATIONS = automations;
         window.CHARGES = charges;
+        window.LONG_RECORDER = longRecorder;
+        window.ENERGY_PREFS = energyPrefs;
         window.AI_TASK = aiTask;
         try {
           localStorage.setItem('home-panel-theme', theme);
@@ -235,6 +275,10 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         o.seed ?? null,
         o.aiTask ?? null,
         o.dock ?? null,
+        o.userdata ?? null,
+        o.longRecorder ?? false,
+        o.sysdataDelay ?? 0,
+        o.energyPrefs ?? null,
       ] as const,
     );
     // a Google Fonts request fails the test; it is also aborted, so that a run never depends on the internet
@@ -250,6 +294,10 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         headers: {'access-control-allow-origin': '*'},
         body: JSON.stringify({type: 'FeatureCollection', features: []}),
       }),
+    );
+    // and Open-Meteo, the Review's weather outside Canada (spec 45), is answered with no days, so the Review's weather card reads none
+    await page.route(/^https:\/\/(archive-)?api\.open-meteo\.com\//, r =>
+      r.fulfill({contentType: 'application/json', headers: {'access-control-allow-origin': '*'}, body: '{}'}),
     );
     page.on('response', r => {
       if (r.request().resourceType() === 'font') fonts.push({url: r.url(), status: r.status()});
@@ -308,7 +356,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
     if (o.time) await page.clock.install({time: new Date(o.time)});
     if (o.time && o.frozen) await page.clock.setFixedTime(new Date(o.time));
     await page.goto(
-      `/?house=${o.house}&lang=${o.lang}&admin=${o.admin ? 1 : 0}${o.frenchAreas ? '&french_areas=1' : ''}${o.two ? '&two=1' : ''}${o.dash ? '&dash=1' : ''}${o.forecast ? '&forecast=1' : ''}`,
+      `/?house=${o.house}&lang=${o.lang}&admin=${o.admin ? 1 : 0}${o.frenchAreas ? '&french_areas=1' : ''}${o.two ? '&two=1' : ''}${o.dash ? '&dash=1' : ''}${o.forecast ? '&forecast=1' : ''}${o.refuseForecast ? `&refuse_forecast=${o.refuseForecast}` : ''}`,
     );
     const root = () => page.locator('home-panel');
     await root().locator('#rail').first().waitFor({state: 'attached'});
@@ -327,7 +375,11 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
       root,
       clock: page.clock,
       tab: async name => {
-        await root().locator(`[data-tab="${name}"]`).first().click();
+        // a phone's bar holds four tabs; More holds the rest, as the household reaches them
+        if (page.viewportSize()!.width < 600 && !PHONE_TABS.includes(name)) {
+          await root().locator('#moretab').click();
+          await root().locator(`#morelist hp-stat-tile[key="${name}"] button`).click();
+        } else await root().locator(`[data-tab="${name}"]`).first().click();
         await expect(root().locator(`#pane-${name}`)).toBeVisible();
       },
       setState: (id, patch) => page.evaluate(([id, patch]) => window.house.setState(id, patch), [id, patch] as const),

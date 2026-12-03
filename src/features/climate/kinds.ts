@@ -10,6 +10,8 @@ import type {FeatureEnv, ItemContext, ItemKind} from '../../ui/feature.ts';
 import './climate-item.ts'; // defines <hp-climate-item>
 import {
   ALL_KEY,
+  ROOM_CHART_PREFIX,
+  areaOfChartKey,
   FIGURE_PREFIX,
   FIGURES,
   HISTORY_KEY,
@@ -18,12 +20,14 @@ import {
   THERMOSTAT_PREFIX,
   figureKey,
   figureOf,
+  roomChartKey,
   roomOfKey,
   thermostatKey,
   type FigureId,
 } from './dashboard.ts';
 import {climateOf} from './inputs.ts';
 import {climateItems} from './items.ts';
+import {climateKeysIn, climateRoomAreas} from './room-items.ts';
 import type {ItemPart} from './climate-item.ts';
 
 /** The item as the grid's child: the one element, told which part of Climate it is and the room or figure it is for. */
@@ -144,6 +148,25 @@ export const thermostatKind: ItemKind = {
   template: (key, size, env, ctx) => draw('room', roomOfKey(key))(key, size, env, ctx),
 };
 
+/**
+ * `climate:room-chart:<area_id>`: the room's temperature as a chart card (`w`): its figure now and its curve over the last day, the heating under it, which a tap opens the history of (the room's thermostat). Known while a thermostat sits
+ * in the area; it is the last item of a room's dashboard (spec 44, "A room").
+ */
+export const roomChartKind: ItemKind = {
+  prefix: ROOM_CHART_PREFIX,
+  group: 'cards',
+  sizes: ['w', 'l', 'row'],
+  default: 'w',
+  keys: ({store}) => (store.hass ? climateRoomAreas(store.config, registriesOf(store.hass)).map(roomChartKey) : []),
+  known: (key, {store}) => {
+    const inputs = climateOf(store);
+    return !!store.hass && !!inputs && climateKeysIn(inputs, areaOfChartKey(key), registriesOf(store.hass)).length > 0;
+  },
+  name: (key, {store}) => store.t('climate.roomChart.name', {name: store.names.name(areaOfChartKey(key))}),
+  area: key => areaOfChartKey(key),
+  template: (key, size, env, ctx) => draw('roomchart', areaOfChartKey(key))(key, size, env, ctx),
+};
+
 /** Every kind Climate contributes, in the order the library and a layout meet them. */
 export const climateKinds: readonly ItemKind[] = [
   houseKind,
@@ -152,4 +175,5 @@ export const climateKinds: readonly ItemKind[] = [
   allKind,
   figureKind,
   historyKind,
+  roomChartKind,
 ];

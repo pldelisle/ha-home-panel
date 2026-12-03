@@ -1,5 +1,5 @@
-/* The Weather feature's own rules (spec 15, "Styles"): the detail panel's blocks (alerts, now, sun, hours, days, seasons, radar), written in
-   the frame's terms (`.app.cp`, `.app.gl`) and adopted by `<hp-weather-pane>` and `<hp-weather-detail>` through `forShadow`, where they
+/* The Weather feature's own rules (spec 15, "Styles"): the detail panel's blocks (alerts, hours, days, seasons), written in
+   the frame's terms (`.app.cp`, `.app.gl`) and adopted by `<hp-weather-forecast>` through `forShadow`, where they
    read as `:host([compact])` and `:host([glass])`: a selector the feature writes is written nowhere else (ADR 0019). */
 /* ---- the detail panel (moved from extra.css, motion.css and glass.css with <hp-weather-detail>, #158) ---- */
 .walerts {
@@ -80,23 +80,11 @@
 .walert.none span {
   font-weight: 500;
 }
-.wnow {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
 .wsum {
   margin: 12px 0 0 !important;
   font-size: calc(13.5px * var(--tx)) !important;
   line-height: 1.5;
   color: var(--fg) !important;
-}
-.sunarc {
-  display: block;
-  width: 100%;
-  max-width: 340px;
-  height: auto;
-  margin: 6px auto 8px;
 }
 .hstrip {
   display: grid;
@@ -122,7 +110,6 @@
   font-weight: 600;
   font-size: calc(12px * var(--tx));
 }
-.drow,
 .mrow {
   display: grid;
   grid-template-columns: 92px 28px minmax(0, 1fr) 40px 34px minmax(80px, 1.4fr) 34px;
@@ -134,18 +121,6 @@
 }
 #wdays {
   margin-top: 8px;
-}
-.drow:first-child {
-  border-top: 0;
-}
-.drow .dn {
-  font-weight: 600;
-}
-.drow .dc {
-  color: var(--fg2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .dp {
   color: var(--t-home);
@@ -230,13 +205,6 @@
   color: var(--fg2);
 }
 @media (max-width: 720px) {
-  .drow {
-    grid-template-columns: 92px 26px 34px 30px minmax(60px, 1fr) 30px;
-    gap: 8px;
-  }
-  .drow .dc {
-    display: none;
-  }
   .mrow {
     grid-template-columns: 60px 30px minmax(80px, 1fr) 30px;
     gap: 8px;
@@ -248,149 +216,10 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     row-gap: 10px;
   }
-  .wnow .num {
-    font-size: calc(52px * var(--tx)) !important;
-  }
 }
 @media (max-width: 720px) {
   .mrow .dn small {
     display: none;
-  }
-}
-/* radar */
-/* Weather Radar Card reads HA's theme variables; these map them onto the panel's palette */
-.radar {
-  margin-top: 12px;
-  border-radius: var(--shape-well);
-  overflow: hidden;
-  background: var(--card2);
-  font-family: var(--f-body);
-  --ha-card-background: var(--card2);
-  --card-background-color: var(--card2);
-  --secondary-background-color: var(--card2);
-  --ha-card-border-radius: 0;
-  --ha-card-border-width: 0;
-  --ha-card-box-shadow: none;
-  --primary-text-color: var(--fg);
-  --secondary-text-color: var(--fg2);
-  --primary-color: var(--c-home);
-  --divider-color: var(--line);
-}
-.radar weather-radar-card {
-  display: block;
-}
-.radar .rnote {
-  margin: 0;
-  padding: 16px;
-}
-/* the big weather icon on the Weather sheet: the sun's rays turn, clouds breathe, rain falls, snow drifts, lightning flickers, fog and wind slide */
-.wicon .wxi .rays {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: spin 48s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.wicon .wxi .cld {
-  animation: bob 5s ease-in-out infinite;
-}
-@keyframes bob {
-  50% {
-    transform: translate(1px, -0.6px);
-  }
-}
-.wicon .wxi .drp {
-  animation: fall 1.2s linear infinite;
-}
-@keyframes fall {
-  from {
-    transform: translateY(-1px);
-    opacity: 0;
-  }
-  25% {
-    opacity: 1;
-  }
-  to {
-    transform: translateY(2.4px);
-    opacity: 0;
-  }
-}
-.wicon .wxi .flk {
-  animation: snow 2.8s ease-in-out infinite;
-}
-@keyframes snow {
-  from {
-    transform: translate(0, -1px);
-    opacity: 0;
-  }
-  30% {
-    opacity: 1;
-  }
-  50% {
-    transform: translate(0.6px, 0.8px);
-  }
-  to {
-    transform: translate(-0.4px, 2.4px);
-    opacity: 0;
-  }
-}
-.wicon .wxi .bolt {
-  animation: flash 4s ease-in-out infinite;
-}
-@keyframes flash {
-  0%,
-  88%,
-  100% {
-    opacity: 1;
-  }
-  90% {
-    opacity: 0.2;
-  }
-  92% {
-    opacity: 1;
-  }
-  94% {
-    opacity: 0.3;
-  }
-}
-.wicon .wxi .fog {
-  animation: slide 6s ease-in-out infinite;
-}
-@keyframes slide {
-  50% {
-    transform: translateX(1.4px);
-  }
-}
-.wicon .wxi .wnd {
-  stroke-dasharray: 14 5;
-  animation: gust 1.6s linear infinite;
-}
-@keyframes gust {
-  to {
-    stroke-dashoffset: -19;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .wicon .wxi .rays,
-  .wicon .wxi .cld,
-  .wicon .wxi .drp,
-  .wicon .wxi .flk,
-  .wicon .wxi .bolt,
-  .wicon .wxi .fog,
-  .wicon .wxi .wnd {
-    animation: none;
-  }
-}
-.app.gl .radar {
-  background: var(--g-tile);
-  box-shadow: var(--g-edge-s);
-}
-@media (prefers-reduced-transparency: reduce) {
-  .app.gl .radar {
-    background: var(--card2);
   }
 }
 /* Material's type roles: see tokens.css. */
@@ -410,7 +239,6 @@
   font: var(--type-label-medium);
   letter-spacing: var(--track-label-medium);
 }
-:host([design='material']) .drow,
 :host([design='material']) .mrow {
   font: var(--type-body-medium);
   letter-spacing: var(--track-body-medium);

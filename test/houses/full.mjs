@@ -132,7 +132,8 @@ b.add(
 );
 b.add('input_boolean.kitchen_lights_linked', 'on', {friendly_name: 'Kitchen lights linked'});
 b.add('scene.movie_night', 'unknown', {friendly_name: 'Movie night'});
-b.add('scene.dinner', fromNow(-7200e3), {friendly_name: 'Dinner'});
+// the dinner scene sits in the living room, so that room's dashboard has a Scenes row (spec 44, Dashboards 13); the movie night is the house's
+b.add('scene.dinner', fromNow(-7200e3), {friendly_name: 'Dinner'}, {area_id: 'living_room', platform: 'homeassistant'});
 b.add('input_boolean.kids_bedtime', 'off', {friendly_name: 'Kids bedtime'});
 b.add(
   'binary_sensor.front_door',
@@ -186,7 +187,12 @@ b.add('sensor.fordpass_test_soc', 64, {batteryRange: 280});
 b.add('sensor.fordpass_test_elvehcharging', 'CHARGING', {globalAcTargetSoc: 90});
 b.add('sensor.fordpass_test_elvehplug', 'CONNECTED');
 b.add('lock.fordpass_test_doorlock', 'locked');
-b.add('device_tracker.fordpass_test_tracker', 'home');
+b.add('device_tracker.fordpass_test_tracker', 'home', {
+  latitude: 43.6503,
+  longitude: -79.3807,
+  gps_accuracy: 12,
+  source_type: 'gps',
+});
 b.add('sensor.fordpass_test_odometer', 12000);
 b.add('sensor.fordpass_test_tirepressure', 'NORMAL_OPERATION', {
   frontLeft: 240,

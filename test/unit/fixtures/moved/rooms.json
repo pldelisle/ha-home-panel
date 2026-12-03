@@ -3,7 +3,10 @@
   "messages": [
     {
       "key": "room.bedroomOf",
-      "values": {"name": "Zoé"}
+      "values": {
+        "name": "Zoé"
+      },
+      "translated": "Chambre de Zoé"
     }
   ]
 }

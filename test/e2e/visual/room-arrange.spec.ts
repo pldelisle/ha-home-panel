@@ -4,6 +4,7 @@
 import {test, expect, fontsLoaded, type House} from '../fixtures';
 import {AFTERNOON, FULL_CFG, VIEWPORTS} from '../houses';
 import {openRoom} from '../rooms-nav';
+import {settled} from './settle';
 
 test.beforeEach(({house}) => fontsLoaded(house));
 
@@ -36,10 +37,8 @@ for (const viewport of ['tablet', 'phone'] as const) {
       await house.root().locator('[data-edit]').click();
       await expect(house.root().locator('hp-room-page')).toHaveAttribute('editing');
       await expect(house.root().getByRole('toolbar', {name: 'Edit this page'})).toBeVisible();
-      await house.page.mouse.move(0, 0);
-      await expect(house.page).toHaveScreenshot(`room-arrange-edit-${viewport}-apple-light-en.png`, {
-        maxDiffPixels: 40,
-      });
+      await settled(house);
+      await expect(house.page).toHaveScreenshot(`room-arrange-edit-${viewport}-apple-light-en.png`);
     });
   });
 
@@ -51,10 +50,8 @@ for (const viewport of ['tablet', 'phone'] as const) {
     test('a room view with a saved layout', async ({house}: {house: House}) => {
       await openRoom(house, 'office');
       await expect(house.root().locator('#pane-room #hroom')).toBeVisible();
-      await house.page.mouse.move(0, 0);
-      await expect(house.page).toHaveScreenshot(`room-arrange-saved-${viewport}-apple-light-en.png`, {
-        maxDiffPixels: 40,
-      });
+      await settled(house);
+      await expect(house.page).toHaveScreenshot(`room-arrange-saved-${viewport}-apple-light-en.png`);
     });
   });
 }

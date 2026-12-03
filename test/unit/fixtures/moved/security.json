@@ -175,7 +175,8 @@
       "after": "All doors fermée"
     },
     {
-      "key": "security.noSensorsYet"
+      "key": "security.noSensorsYet",
+      "translated": "Aucun capteur de porte ou de mouvement pour l’instant."
     },
     {
       "key": "security.open"

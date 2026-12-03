@@ -30,9 +30,9 @@ const SURFACES: Surface[] = [
     name: 'the Media tab',
     open: async h => {
       await h.tab('media');
-      await expect(h.root().locator('#pane-media hp-slider [role="slider"]')).toBeVisible();
+      await expect(h.root().getByRole('slider', {name: 'Living room volume'})).toBeVisible();
     },
-    scope: h => h.root().locator('#pane-media'),
+    scope: h => h.root().locator('#hdash-media'), // the grid of cards: the bar's end holds the Settings popup, whose Transparency slider is not Media's
     sliders: [{name: 'Living room volume', text: /^\d+\s?%$/}],
   },
   {
@@ -90,7 +90,7 @@ const SURFACES: Surface[] = [
     name: 'the Car tab',
     open: async h => {
       await h.tab('car');
-      await expect(h.root().locator('#pane-car hp-car-detail')).toBeVisible();
+      await expect(h.root().locator('#pane-car hp-car-item[data-key="car:hero"]')).toBeVisible();
     },
     scope: h => h.root().locator('#pane-car'),
   },
@@ -98,7 +98,7 @@ const SURFACES: Surface[] = [
     name: 'the Air tab',
     open: async h => {
       await h.tab('air');
-      await expect(h.root().locator('#pane-air hp-air-room hp-seg').first()).toBeVisible();
+      await expect(h.root().locator('#pane-air hp-air-controls hp-seg').first()).toBeVisible();
     },
     scope: h => h.root().locator('#pane-air'),
   },
@@ -116,7 +116,7 @@ const THERMOSTAT_SHEET: Surface = {
   name: 'the thermostat sheet',
   open: async h => {
     await openRoom(h, 'living_room');
-    await room(h).locator('hp-climate-room hp-device-tile[data-key="living_room"] button.tap').click();
+    await room(h).locator('hp-climate-item[data-key="thermostat:living_room"] hp-device-tile button.tap').click();
     const sheet = h.root().locator('#pane-climate hp-climate-pane hp-sheet');
     await expect(sheet).toHaveAttribute('open', '');
     await expect(sheet.locator('hp-dial [role="slider"]')).toBeVisible();

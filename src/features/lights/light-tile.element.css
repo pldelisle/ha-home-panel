@@ -1,6 +1,6 @@
 /*
  * <hp-light-tile>'s own rules: the room's place in the grid (a size for the device tile to fill), the bulb in the tile's aside slot, and the colour of the room's lights that the cell hands the device tile through its tokens. The anatomy, the wash and the glass are the kit's
- * (`<hp-device-tile>`, ADR 0044); no rule here selects into it but its size. The host fills the pane's block (`.lunit`, the page grid's item), or half of a pair's.
+ * (`<hp-device-tile>`, ADR 0044); no rule here selects into it but its size. The host fills its item's cell in the page grid (`<hp-light-item>`), or half of a room view's pair block.
  */
 :host {
   display: block;

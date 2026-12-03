@@ -20,7 +20,7 @@ test.describe('Liquid Glass', () => {
     ]);
     await expect(house.root().locator('hp-room-card')).toHaveCount(0);
     await house.root().locator('#hrooms .hroom[data-room="office"]').click();
-    await expect(house.root().locator('#pane-room hp-pane-header h2')).toHaveText('Office');
+    await expect(house.root().locator('#pane-room hp-header-bar h1')).toHaveText('Office');
   });
 
   test('the tablet draws a card for each room and no chips row', async ({house}) => {

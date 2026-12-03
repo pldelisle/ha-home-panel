@@ -2,11 +2,15 @@
  * <hp-header-bar>'s look (spec 44, ADR 0047, docs/design.md "Dashboards"): a full-row bar on the glass recipe (`class="hp-glass"` on `.bar`, ADR 0042). Its radius is the Liquid Glass header bar's, `--glass-radius-bar`
  * (22 px, the bar of Home's header that this one stands in for), and under glass off and Material the design's own card radius, `--shape-card`.
  * From the left: the badge (an icon in a rounded square tinted with the page's colour), the name and its sub-line, the chips (the page's own, then what it slots with them), the range choice and the end slot. The grid areas are
- * `badge who chips range end`; the chips take the room the name leaves and wrap inside it.
+ * `badge who chips range end`.
  *
- * It is an inline-size container and gives way by the width it is given: under 560 px (a phone, or a narrow column) the chips wrap under the name on a row of their own,
+ * It is slim (the owner, 2026-12-02: the bar took too much of the page): one row as tall as a 44 px target and the bar's padding, 60 to 64 px on a tablet. The chips never wrap: they are one row that scrolls
+ * sideways and fades at its edges when it does not fit, beside the name; before it scrolls, the range's tabs give it their room (`tight`, a narrower padding). The range tabs are drawn 38 px high in a pill that brings each to a 44 px target (`--hp-range-*`, read by range.css and range-tabs.element.css).
+ * It is an inline-size container and gives way by the width it is given: under 720 px (a phone, a narrow column) it is two rows, the name with the end, then the chips with the range at their right;
  * under 420 px the sub-line goes. Its height is its content's, so its sizes are the panel's type scale (`--tx`) and not `cqmin`.
- * Material draws a tonal container (the card colour, no blur, no rim, no wash) with the same anatomy.
+ * With a `photo` (a room's picture, spec 44, Dashboards 13) the picture is the bar's surface: it fills the bar, a flat scrim (`--room-veil`, the room card's) is held over all of it and the texts and chips are white (`--room-ink`) on the scrim,
+ * never on the picture; the bar blurs nothing and draws no glass of its own, and Material draws it the same, its tonal container being the picture.
+ * Material draws a tonal container (the card colour, no blur, no rim, no wash) with the same anatomy and keeps its own range buttons.
  */
 :host {
   display: block;
@@ -18,12 +22,13 @@
 }
 .bar {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  /* the name keeps its own width; the chips take what is left and scroll in it */
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   grid-template-areas: 'badge who chips end';
   align-items: center;
-  column-gap: 14px;
-  row-gap: 10px;
-  padding: 12px 16px;
+  column-gap: 12px;
+  row-gap: 8px;
+  padding: 8px 12px 8px 10px;
   border-radius: inherit;
   color: var(--fg);
   font-family: var(--f-body);
@@ -32,8 +37,8 @@
   grid-area: badge;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--shape-tile-badge);
   background: color-mix(in srgb, var(--acc, var(--fg3)) 22%, transparent);
   color: var(--fg);
@@ -46,7 +51,7 @@ h1 {
   margin: 0;
   font-family: var(--f-num);
   font-weight: 800;
-  font-size: calc(24px * var(--tx, 1));
+  font-size: calc(20px * var(--tx, 1));
   line-height: 1.15;
   letter-spacing: -0.02em;
   overflow: hidden;
@@ -54,23 +59,52 @@ h1 {
   white-space: nowrap;
 }
 .sub {
-  margin: 2px 0 0;
+  margin: 1px 0 0;
   color: var(--fg2);
   font-weight: 500;
-  font-size: calc(13px * var(--tx, 1));
+  font-size: calc(12px * var(--tx, 1));
   line-height: 1.3;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* One row of chips that never wraps: when they do not fit it scrolls sideways, and its edges fade so a cut chip reads as more to come. The padding keeps a chip's ring and
+   focus ring inside the scroller (a scroller clips both ways), and the negative margin gives the height back. The spacer before the chips (`::before`, an automatic margin) puts them
+   at the right when they fit and is nothing when they do not, so the first is never out of reach (a flex end would push it out at the left). */
 .chipbox {
   grid-area: chips;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: flex-end;
   gap: 8px;
   min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding: 6px 14px 6px 6px;
+  margin-block: -6px;
+  mask-image: linear-gradient(to right, transparent, #000 6px, #000 calc(100% - 14px), transparent);
+}
+/* a row that scrolls takes focus (header-bar.ts) so the arrow keys scroll it; its ring is drawn inside its box, the fade let go while it shows so the ring is whole */
+.chipbox:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: calc(-1 * var(--focus-width));
+  border-radius: var(--shape-pill);
+  mask-image: none;
+}
+.chipbox::-webkit-scrollbar {
+  display: none;
+}
+.chipbox::before {
+  content: '';
+  margin-inline-start: auto;
+}
+.chiprow {
+  flex: none;
+  flex-wrap: nowrap;
+}
+::slotted([slot='chips']) {
+  flex: none;
 }
 /* nothing in it: the chips take no row and no gap */
 .chipbox[hidden] {
@@ -80,7 +114,7 @@ h1 {
   grid-area: end;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: flex-end;
   gap: 8px;
 }
@@ -88,63 +122,116 @@ h1 {
 .end[hidden] {
   display: none;
 }
-/* the page's range choice, between the chips and the end */
+/* the page's range choice, between the chips and the end: its tabs drawn 38 px high in a pill of 3 px, so each is a 44 px target (range.css) */
 .range {
   grid-area: range;
   display: flex;
   align-items: center;
   min-width: 0;
+  --hp-range-pad: 3px;
+  --hp-range-tab-height: 38px;
+  --hp-range-tab-block: 0px;
+  --hp-range-tab-inline: 14px;
+  --hp-range-reach: 3px;
 }
 .range[hidden] {
   display: none;
 }
-/* a bar with a range choice (`ranged`) has a column for it; one without keeps the bar it had, with no empty column or row and its gap */
+/* the chips' row is too wide for its box: the tabs give it their room (`tight`, header-bar.ts) before it scrolls, drawn as narrow as a phone's; their height, and so their 44 px target, stays */
+.bar.tight .range {
+  --hp-range-tab-inline: 8px;
+}
+/* the period stepper (the Review's ‹ October 2026 ›): a well like the range tabs', its two buttons 44 px targets round the period's words, a disabled one faded */
+.range {
+  gap: 8px;
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  flex: none;
+  border-radius: var(--shape-pill);
+  background: var(--card2);
+}
+:host([glass]) .stepper {
+  background: var(--g-tile);
+  box-shadow: var(--g-edge-s);
+}
+.step {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--shape-pill);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+.step:disabled {
+  color: var(--fg3);
+  opacity: 0.5;
+  cursor: default;
+}
+.step:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+.period {
+  min-width: 0;
+  padding-inline: 2px;
+  font-weight: 600;
+  font-size: calc(14px * var(--tx, 1));
+  white-space: nowrap;
+}
+/* a bar with a range choice (`ranged`) has a column for it; one without keeps the bar it had, with no empty column and its gap */
 .bar.ranged {
-  /* the name keeps a width of its own before the chips, the range and the end take what they ask: they wrap or go under it, and the heading is never left an ellipsis */
-  grid-template-columns: auto minmax(8rem, 1fr) auto auto auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
   grid-template-areas: 'badge who chips range end';
 }
 
-/* ---- container queries: the chips wrap under the name, then the sub-line goes ---- */
-@container (width < 560px) {
+/* ---- container queries: two rows under 720 px, then the sub-line goes ---- */
+@container (width < 720px) {
   .bar {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
       'badge who end'
       'chips chips chips';
+    padding: 8px 10px;
+    column-gap: 10px;
   }
+  /* the chips scroll at the left of the second row, the range at its right under the end, its tabs as wide as their words */
   .bar.ranged {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     grid-template-areas:
-      'badge who end'
-      'chips chips chips'
-      'range range range';
+      'badge who who end'
+      'chips chips range range';
   }
   .chipbox {
-    justify-content: flex-start;
+    padding-inline-start: 0;
+    mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
   }
-  /* the range tabs take the bar's full width on a row of their own */
-  .range {
-    display: block;
-  }
-  .range[hidden] {
+  .chipbox::before {
     display: none;
   }
+  .range {
+    justify-content: flex-end;
+    --hp-range-width: auto;
+    --hp-range-tab-flex: none;
+    --hp-range-tab-overflow: visible;
+    --hp-range-tab-inline: 8px;
+  }
   .badge {
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
   }
   h1 {
-    font-size: calc(21px * var(--tx, 1));
+    font-size: calc(19px * var(--tx, 1));
   }
 }
 @container (width < 420px) {
   .sub {
     display: none;
-  }
-  .bar {
-    padding: 10px 12px;
-    column-gap: 10px;
   }
 }
 
@@ -162,4 +249,65 @@ h1 {
 :host([design='material']) h1 {
   font-weight: 500;
   letter-spacing: 0;
+}
+
+/* ---- A photo: the picture is the surface, a flat scrim over all of it, white texts on the scrim (the room card's tokens, tokens.css) ---- */
+.bar.photoed,
+:host([design='material']) .bar.photoed {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  --fg: var(--room-ink);
+  --fg2: var(--room-ink);
+  --fg3: var(--room-ink);
+  /* what the shell slots into the bar (the gear and the sidebar button, the live pill and its bubbles) draws on the card's and the glass's fills, which are near white in the light theme: on the scrim they are the room
+     card's dark capsule, so the white ink they now take holds its contrast (the popups hang outside `.bar` and keep their own fills) */
+  --card: var(--room-capsule-bg);
+  --g-card: var(--room-capsule-bg);
+  --g-fill: var(--room-capsule-bg);
+  --hp-frost-fill: var(--room-capsule-bg);
+  color: var(--room-ink);
+  background: var(--room-placeholder); /* what shows until the picture has loaded, dark enough for the white text */
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:host([design='material']) .bar.photoed {
+  box-shadow: none;
+}
+.photo {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.veil {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--room-veil);
+}
+@media (prefers-contrast: more) {
+  .veil {
+    background: var(--room-veil-strong);
+  }
+}
+.bar.photoed .badge {
+  background: var(--room-capsule-bg);
+  color: var(--room-ink);
+}
+.bar.photoed .chip {
+  background: var(--room-capsule-bg);
+  color: var(--room-ink);
+  box-shadow: none;
+}
+/* the heading takes focus when a room opens, as a landmark does: no ring on a heading that is no control */
+h1:focus {
+  outline: none;
 }

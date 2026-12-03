@@ -12,8 +12,8 @@ const kind = lightsFeature.items![0];
 const env = envOf(storeOf(fullHouse, FULL_CFG));
 
 describe('the light kind', () => {
-  test('is a tile of the Lights page, small or wide, small to begin with, in the library’s Devices group', () => {
-    expect(kind).toMatchObject({prefix: 'light:', group: 'devices', sizes: ['s', 'w'], default: 's'});
+  test('is a tile of the Lights page, small, wide or large, small to begin with, in the library’s Devices group', () => {
+    expect(kind).toMatchObject({prefix: 'light:', group: 'devices', sizes: ['s', 'w', 'l'], default: 's'});
   });
 
   test('lists the tiles of the Lights page by their key: an area’s, or a split area’s group', () => {
@@ -56,7 +56,7 @@ describe('the light kind', () => {
   test('draws the tile’s own element, keyed and sized for the page grid, handed the tile and whether the page is on screen', () => {
     const drawn = kind.template('light:kitchen', 'w', env, {active: true} as never);
     expect(drawn.strings.join('')).toContain('<hp-light-item');
-    expect(drawn.values).toEqual(['light:kitchen', 'w', 'kitchen', true]);
+    expect(drawn.values).toEqual(['light:kitchen', 'w', 'kitchen', true, undefined, undefined]);
   });
 
   test('has no tile before the house has answered, and in a house with no light', () => {
@@ -103,5 +103,14 @@ describe('the ids a light item listens to', () => {
     expect(lightItemIds(store, 'attic')).toEqual([]);
     expect(lightItemIds(store, '')).toEqual([]);
     expect(houseLightTiles({hass: null, names: store.names, config: store.config})).toEqual([]);
+  });
+
+  test('read with the system data a page hands them, take the links saved in it, the same answer for the same data', () => {
+    const data = {light_links: [['office', 'living_room']]};
+    const tiles = houseLightTiles(store, data);
+    expect(tiles.find(tile => tile.key === 'office')?.link).toMatchObject({other: 'living_room'});
+    expect(houseLightTiles(store).find(tile => tile.key === 'office')?.link).toBeNull();
+    expect(houseLightTiles(store, data)).toBe(tiles);
+    expect(lightItemIds(store, 'office', data)).toEqual(expect.arrayContaining(['light.living_room_1']));
   });
 });

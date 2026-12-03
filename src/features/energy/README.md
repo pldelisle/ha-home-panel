@@ -1,6 +1,6 @@
 # Energy
 
-What the Energy tab computes and draws ([spec 19](../../../docs/specs/19-energy.md)): the live power flow, the water heater, Hilo and the history behind them. This folder holds the pure half, since #237 and #238: the history's slices and its on-demand loader, `readEnergy` that composes the readers, `energyIds` that lists what the pane reads, `energyModel` that words the detail, the two cards and the phone's tiles, and the two drawings as geometry; and, since #239, the elements that place them, and, since #240, the detail: the charts, the Sankey and the donut. The shared reads are in `src/providers/`, because the header, the live pill and Climate read them too ([ADR 0025](../../../docs/adr/0025-shared-reads-live-in-providers.md)).
+What the Energy dashboard computes and draws ([spec 19](../../../docs/specs/19-energy.md) for the history, [spec 44](../../../docs/specs/44-every-pane-a-dashboard.md) for the page; since Dashboards 6 the tab is a header bar over a page grid, and the history, the two cards and each load's history are sheets): the live power flow, the water heater, Hilo and the history behind them. This folder holds the pure half, since #237 and #238: the history's slices and its on-demand loader, `readEnergy` that composes the readers, `energyIds` that lists what the pane reads, `energyModel` that words the detail, the two cards and the phone's tiles, and the two drawings as geometry; and, since #239, the elements that place them, and, since #240, the detail: the charts, the Sankey and the donut. The shared reads are in `src/providers/`, because the header, the live pill and Climate read them too ([ADR 0025](../../../docs/adr/0025-shared-reads-live-in-providers.md)).
 
 ## The folder
 
@@ -8,7 +8,7 @@ What the Energy tab computes and draws ([spec 19](../../../docs/specs/19-energy.
 src/providers/
   power.ts                 powerNow(states, config): PowerNow; roomPower(states, room): the live flow every reader shares
   hilo.ts                  hiloRates, hiloChallenge, hiloRewards, hiloPresent: the tier rule and the challenge
-  hydro-quebec.ts          hydroQuebec(states, config): the balance and the peak flags
+  hydro-quebec.ts          hydroQuebec(states, config): the balance, the peak flags and the period's bill (projected and so far)
   wallbox.ts               wallbox(states, config): the charger's power, status and presence
   power-history.ts         powerWindows, hourlyFlow, meterTotals, waterDay: the slices other readers share, pure over statistics rows (ADR 0028)
 src/features/energy/
@@ -23,9 +23,20 @@ src/features/energy/
   history.ts               windows and slices only Energy reads: dailyTotals, groupTotals, roomTotals, monthlyTotals, waterCycles, waterDaily
   loader.ts                EnergyHistory: a reactive controller that loads the windows through the statistics cache when its host is shown
   glance.ts                glance(store, deps), waterGlance(store, deps): the Home pane's Energy and Water heater tiles, from the loaded history, #267
-  index.ts                 energyFeature: the descriptor the registry lists, with the two sheets the pane binds
-  sheets.ts                the ids of the sheets: the detail's, the water heater's and Hilo's
-  energy-pane.ts           <hp-energy-pane>: the header, the range, the detail and the tiles on a phone; the detail and the two cards on a tablet; the one range
+  index.ts                 energyFeature: the descriptor the registry lists: the dashboard (bar, default layout, sheets), the item kinds and the four sheets over the screen
+  sheets.ts                the ids of the sheets: the history's, the water heater's, Hilo's and a load's
+  dashboard.ts             energyBar(inputs, deps): the bar's chips; energyLayout(inputs): the default items; the item keys, hasLoad, hasPower, PERIOD_WORDS
+  kinds.ts                 the item kinds: Right now, Grid, Today, Where the power goes, the four loads, Always on and Bill estimate, each known only while the house has what it shows
+  loads.ts                 loadTile(id, inputs, deps): a load's tile (Water heater, EV charging, Room heating, Rest of home) as plain data
+  curve.ts                 energyCurve(range, history, deps): the points and the kWh the chart card draws for a range
+  price.ts                 pricedToday(hours, tariff), alwaysOn(flow, tariff, deps): today's cost by load and the lower-price block under `review.tariff`, and the lowest overnight draw
+  cost-view.ts             todayBars, hourAxis, tierMeter, loadCostLine, alwaysOnTile, billTile: today's stacked bars, the block's line, a load's cost and the two figure tiles as plain data
+  load-view.ts             loadView(inputs, history, id, range, deps): a load's sheet (range tabs, title, caption, notice)
+  range.ts                 EnergyRangeHub and SharedRange: the one range the chart card and the sheets share, per store
+  house-drawing.ts         HOUSE_DRAWING: the hero's picture of a house, as the svg markup <hp-hero-card drawing> draws
+  energy-item.ts           <hp-energy-item>: draws every item of the page, told which by `which` and `sel`
+  energy-load.ts           <hp-energy-load>: a load's sheet body, one use's chart over the range
+  energy-pane.ts           <hp-energy-pane>: only the sheets now (the history, the water heater's and Hilo's cards, a load's history); the range tabs are the sheet header's
   energy-detail.ts         <hp-energy-detail>: the main chart, the Sankey and the donut, each for the one range
   sankey.ts                <hp-sankey>: the Sankey's ribbons, bars and labels, placed from sankeyLayout
   power-flow.ts            <hp-power-flow>: the five rings and four lines, placed with svg templates from flowLayout
@@ -54,10 +65,16 @@ The flow, the water heater's chart and the Sankey are **pure geometry**: a layou
 
 `EnergyHistory` asks the statistics cache for Energy's windows when its host is shown and not before ([ADR 0028](../../../docs/adr/0028-history-on-demand-one-cache.md)); `history.ts` derives the slices from the replies, and `energyModel` reads them: today's meter, the 30-day groups, the water heater's last 24 hours and its daily totals. Until they arrive the tiles read dashes, as the legacy panel's did.
 
-The pane mounts `EnergyHistory` over the panel's statistics cache and wants it while the tab, or one of its sheets, is on screen; nothing is asked while it is hidden. The Home pane and the stack ask the same cache for the power windows when they are shown (`HomeHistory`, the stack's history), so the hourly week, the meter and the water heater's day are read once for the panel and the pane finds them there; the year of daily power is Energy's alone, and is asked when the pane first connects and not at start. Opening the tab again within the fifteen minutes reads none.
+The chart card and the pane mount `EnergyHistory` over the panel's statistics cache; the card wants it while it is on screen and the pane while one of its sheets is open; nothing is asked while it is hidden. The Home pane and the stack ask the same cache for the power windows when they are shown (`HomeHistory`, the stack's history), so the hourly week, the meter and the water heater's day are read once for the panel and the pane finds them there; the year of daily power is Energy's alone, and is asked when the pane first connects and not at start. Opening the tab again within the fifteen minutes reads none.
 
 ## The elements
 
-`<hp-energy-pane>` is the humble object of ADR 0005: `willUpdate` reads the inputs, `energyModel` words them, and the template places what comes back. On a phone it draws the header, the range tabs, the detail inline and a `<hp-stat-tile>` for the water heater and for Hilo, each asking for its own sheet (`energy.water`, `energy.hilo`), where the card is drawn `framed` and only while the sheet is open. On a tablet the pane draws no header and no tiles: the detail is drawn inline while the pane is the tab, and the two cards follow it. The detail's sheet (`energy.detail`) is drawn only while the pane is behind another tab, for Home's tile. A sheet asked for a section the house lacks dismisses itself, and Home's phone tile for the water heater asks for the same sheet, the pane staying in the page behind it (`overSheets`).
+`<hp-energy-item>` draws every item of the page and is the humble object of ADR 0005 for them: the "Right now" hero (`<hp-hero-card>`, with the house's drawing and the chips Grid and Heating), Hilo's tile and each load's figure tile (`<hp-device-tile>`), today's chart card (`<hp-chart-card>`, with the range chips Now, Today, Week and Month) and the card that draws where the power goes (`<hp-power-flow>`). Only the chart card loads history, through `EnergyHistory`, when it is shown. A tap asks the sheet host for the item's sheet: the hero, the chart card and the flow card open the history (`energy.detail`, at the shared range, Today when it holds Now), the water heater its card (`energy.water`), Hilo its card (`energy.hilo`) and the other loads their own history (`energy.load`).
+
+`<hp-energy-pane>` is only the sheets, drawn after the grid whichever tab is shown: the history (`<hp-energy-detail in-sheet>` with the range tabs in the sheet's header), the water heater's and Hilo's cards, drawn `framed` and only while their sheet is open (the water heater's history, its chart, comes before its hero), and a load's history (`<hp-energy-load>`). The chart card's chips and the sheets' tabs are one choice, `SharedRange`, kept per store by `rangeHubFor`; it starts on Today, since a sheet that opens on the live flow alone would not lead with a chart, and a history sheet asked with Now's range for a tile is coerced to Today. A sheet asked for a section the house lacks dismisses itself. All four sheets are over the screen (`overSheets`, no `detailSheet`), so Home's Energy and Water heater tiles ask for the same ones, over Home or over the page; a tablet no longer has the detail inline.
 
 `<hp-power-flow>` binds attributes and text nodes of one `<svg>`: a line that keeps its power keeps its `class` and its `animation-duration` string, so the dashes do not restart on the next second's update, and a charging car's ring is drawn only while it charges. The two cards draw their box on an inner element, so the lens backdrop reaches it.
+
+## Cost, the lower-price block, Always on and Bill estimate
+
+Today's chart card draws today's hours as stacked bars by load (the heating, the water heater, the car, the rest of the home, bottom up, in `--c-heat`, `--c-wh`, `--c-ev`, `--c-rest`), and the other ranges as the curve. With a `review.tariff` it adds the day's cost to its sub-line and, for a two-block tariff such as Hydro-Québec's Rate D, a line under the bars: how much of the lower-price block today used and the price now, or when the block ran out and the price until midnight. Each hour is priced at the mean price of the meter's kWh in it, and a load's kWh at its hour's price, so the loads' costs add up to the meter's whenever the devices do; the fixed amounts are not energy and are left out (`price.ts`). A load's tile says its cost and its kWh today under its figure (its kWh alone without a tariff). Always on is the lowest hour of the rest of the home between midnight and 5 a.m. over the last week, so the heating's cycles do not count, and a year of it at the price past the block. Bill estimate reads Hydro-Québec's projected bill and bill so far (`hydro_quebec_projected_bill`, `hydro_quebec_bill`) and computes nothing; it is there only while the projection reads a number. Nothing is red or green (docs/energy-display-ideas-reddit-2026-12-02.md).

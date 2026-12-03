@@ -5,6 +5,7 @@ import AxeBuilder from '@axe-core/playwright';
 import {test, expect, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {callsMessage, OFFICE_TILE} from './lights';
+import {composedTab} from './composed';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
@@ -68,6 +69,8 @@ test.describe('entering', () => {
     house,
   }) => {
     await house.tab('home');
+    // the page's clock stands still, so only `runFor` moves it: a clock that flows goes on while the checks below run, and a slow machine reaches 800 ms in them
+    await house.clock.pauseAt((await house.page.evaluate(() => Date.now())) + 1000);
     await holdOn(house, 'card:people', 700);
     await expect(pane(house)).not.toHaveAttribute('editing');
     await expect(bar(house)).toBeHidden();
@@ -151,10 +154,13 @@ test.describe('entering', () => {
     await expect(house.root().locator('[data-edit]')).toHaveCount(0);
     await house.root().locator('#gear').click();
     await house.root().getByRole('button', {name: 'Done'}).click();
-    // Lights is arranged the same way (its own spec); a page that is composed has none
-    await house.tab('car');
-    await house.root().locator('#gear').click();
-    await expect(house.root().locator('[data-edit]')).toHaveCount(0);
+    // Lights is arranged the same way (its own spec); a page that is composed has none, while one is left (composed.ts)
+    const composed = await composedTab(house);
+    if (composed !== null) {
+      await house.tab(composed);
+      await house.root().locator('#gear').click();
+      await expect(house.root().locator('[data-edit]')).toHaveCount(0);
+    }
   });
 
   test.describe('as someone who is not an admin', () => {
@@ -177,6 +183,7 @@ test.describe('entering', () => {
   test('a slide on a light tile never enters edit mode, and still dims the room', async ({house}) => {
     await house.tab('lights');
     const tile = house.root().locator(`${OFFICE_TILE}:visible`);
+    await tile.scrollIntoViewIfNeeded();
     const box = (await tile.boundingBox())!;
     const y = box.y + box.height * 0.6;
     const x = box.x + box.width * 0.5;

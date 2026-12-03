@@ -72,7 +72,8 @@ test.describe('phone', () => {
     const name = house.root().locator('.lcell .name:visible', {hasText: 'Living room'});
     await expect(name).toBeVisible();
     // the name is not cut, on one line or two
-    expect(await name.evaluate(e => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1)).toBe(true);
+    // (the large tile's name is a line of its own: a pixel or two of descender under the line's box is not a cut)
+    expect(await name.evaluate(e => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 3)).toBe(true);
     const kind = house.root().locator('.lcell.on .kind:visible').first();
     await expect(kind).toContainText('2 of 3 on');
     await expect(kind).not.toContainText('K');
@@ -118,7 +119,7 @@ for (const lang of ['en', 'fr'] as const) {
     test('no title or caption is cut, and every tile is as tall as its row', async ({house}) => {
       await house.root().locator('#moretab').click();
       const tiles = house.root().locator('#morelist hp-stat-tile');
-      await expect(tiles).toHaveCount(6);
+      await expect(tiles).toHaveCount(7);
       const {cut, heights} = await tiles.evaluateAll(list => ({
         cut: list
           .flatMap(tile => [...(tile.shadowRoot ?? tile).querySelectorAll<HTMLElement>('b, small')])

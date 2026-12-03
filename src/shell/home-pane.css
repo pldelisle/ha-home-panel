@@ -266,6 +266,10 @@ hp-dashboard-pane > hp-header-bar {
 :is(#hhome, .hdash)[data-unsettled] {
   visibility: hidden;
 }
+/* the first draw waits for the saved config (a second and a half at most), so a house with saved options never shows the YAML ones first */
+.app[data-config-held] {
+  visibility: hidden;
+}
 :is(#hhome, .hdash) > [data-key] {
   -webkit-touch-callout: none;
   -webkit-user-select: none;

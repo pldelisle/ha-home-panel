@@ -86,13 +86,16 @@
       "key": "stack.carLow.foot"
     },
     {
-      "key": "stack.range"
+      "key": "stack.range",
+      "translated": "Autonomie"
     },
     {
-      "key": "stack.power"
+      "key": "stack.power",
+      "translated": "Puissance"
     },
     {
-      "key": "stack.limit"
+      "key": "stack.limit",
+      "translated": "Limite"
     },
     {
       "key": "stack.presence.label"
@@ -152,7 +155,8 @@
       "key": "stack.using",
       "values": {
         "power": "850 W"
-      }
+      },
+      "translated": "Consommation de 850 W en ce moment"
     },
     {
       "key": "stack.music.label"
@@ -165,7 +169,7 @@
       "values": {
         "detail": "Test tone, Living room"
       },
-      "written": "En lecture\u00a0: Test tone, Living room. Ouvre Médias"
+      "written": "En lecture : Test tone, Living room. Ouvre Médias"
     },
     {
       "key": "stack.who.arrived",

@@ -1,0 +1,293 @@
+/*
+ * <hp-car-item>'s own rules (spec 44): its host, a block that is a cell of the page grid (the grid gives it its height and its columns), the kit's tiles and cards filling the cell, the car's picture and battery bar in the hero card,
+ * the charger's controls in its tile, the tires' card, the map's and the line over the battery bar. The tiles and cards size their own type and spacing from the room they are given (they are size containers); a `row` card names a height of its own from the grid's width.
+ * The anatomy and the glass of the tiles and cards are the kit's; this file sets their place and the things the kit does not know, the tires, the map and the charger's controls.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+/* the hero holds the figure, two lines, the bar and two chips: on a phone's two columns the card is a square of 358 px, and at the kit's size for a figure the chips run out of it, so the figure is smaller there */
+@container (max-width: 480px) {
+  hp-hero-card {
+    --tile-state: 10;
+  }
+}
+hp-hero-card,
+hp-group-tile,
+hp-device-tile,
+hp-chart-card {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+:host([data-size='row']) hp-chart-card {
+  height: max(150px, 18cqw);
+}
+/* ---- the hero: the picture fills the right of the card behind the text, the bar is a line under the sub-line ---- */
+.art {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: max(var(--tile-pad-min, 10px), calc(var(--tile-pad, 6.5) * 1cqmin));
+}
+.art .carimg,
+.art .carside {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 60%;
+  max-height: 55%;
+  object-fit: contain;
+}
+.art .carside {
+  width: 60%;
+}
+.soc {
+  min-width: 0;
+}
+.soc .socbar {
+  margin-top: 6px;
+}
+:host([glass]) .soc .socbar {
+  background: var(--g-tile);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :host([glass]) .soc .socbar {
+    background: var(--card2);
+  }
+}
+/* ---- the charger's controls: the amps to choose, and its lock, which the kit's tile gives up first as it shrinks ---- */
+.ctl {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.ctl hp-seg {
+  flex: 1;
+  min-width: 0;
+}
+/* in dark the group's well is a white veil over the charger's charging wash, where the unchosen amps in the secondary colour fall under 4.5:1 over a light wallpaper
+   (wallpaper-contrast.spec.ts): they take the text colour; the chosen one keeps the thumb's own rule (seg.css) */
+:host([data-theme='dark']) .ctl hp-seg {
+  --hp-seg-word: var(--fg);
+}
+/* ---- the tires and the map: glass cards of the Car's own, the four pressures round the car seen from above, and where the car is parked ---- */
+.tires,
+.mapcard {
+  position: relative;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--tile-pad, 6.5) * 0.5cqmin);
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: max(var(--tile-pad-min, 10px), calc(var(--tile-pad, 6.5) * 1cqmin));
+  border-radius: var(--shape-card);
+  color: var(--fg);
+  font-family: var(--f-body);
+  overflow: hidden;
+  touch-action: manipulation;
+}
+:host([glass]) .tires,
+:host([glass]) .mapcard {
+  border-radius: var(--glass-radius-card, var(--shape-card));
+}
+.tires .head,
+.mapcard .head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--tile-pad, 6.5) * 0.8cqmin);
+  min-width: 0;
+}
+.tires .badge,
+.mapcard .badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: max(var(--tile-badge-min, 36px), calc(var(--tile-badge, 21) * 0.6cqmin));
+  aspect-ratio: 1;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--c-ev) 22%, transparent);
+}
+.tires .badge svg,
+.mapcard .badge svg {
+  width: 52%;
+  height: 52%;
+}
+.tires .name,
+.mapcard .name {
+  font-weight: 800;
+  font-size: min(
+    max(calc(var(--tile-name-min, 13px) * var(--tx, 1)), calc(var(--tile-name, 7.5) * 1cqmin * var(--tx, 1))),
+    calc(19px * var(--tx, 1))
+  );
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tpms {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  grid-template-rows: 1fr 1fr;
+  align-items: center;
+  gap: 0 calc(var(--tile-pad, 6.5) * 1.5cqmin);
+}
+.tpms svg {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  height: 100%;
+  width: auto;
+  max-height: 100%;
+}
+.tpms .tp {
+  min-width: 0;
+  text-align: center;
+  line-height: 1.2;
+}
+.tpms .tp .k {
+  color: var(--fg2);
+  font-weight: 600;
+  font-size: calc(11.5px * var(--tx, 1));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tpms .tp .v {
+  font-family: var(--f-num);
+  font-weight: var(--num-w);
+  font-size: min(calc(22px * var(--tx, 1)), 11cqmin);
+}
+.tpms .tp .v small {
+  margin-left: 2px;
+  color: var(--fg2);
+  font-size: 0.5em;
+}
+.tpms .tp .na {
+  color: var(--fg2);
+  font-size: calc(12px * var(--tx, 1));
+}
+.tpms .tp .s {
+  color: var(--t-ok);
+  font-weight: 600;
+  font-size: calc(11px * var(--tx, 1));
+}
+.tpms .tp .s.warn {
+  color: var(--warn);
+}
+/* the card is a button laid over it, as the kit's cards are */
+.tires .tap,
+.mapcard .tap {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.tires .tap:focus-visible,
+.mapcard .tap:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+/* the hero's line over the battery bar: what the charge is doing, its power and Ford's own time for the limit */
+.soc .line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 -4px;
+  font-weight: 600;
+  font-size: calc(14px * var(--tx, 1));
+  line-height: 1.25;
+}
+.soc .line svg {
+  flex: none;
+}
+/* a short card gives up the pressures' status words, then the car's drawing */
+@container (height < 170px) {
+  .tpms .tp .s {
+    display: none;
+  }
+}
+@container (width < 260px) {
+  .tpms svg {
+    display: none;
+  }
+  .tpms {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+:host([design='material']) .tires,
+:host([design='material']) .mapcard {
+  background: var(--card);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:host([design='material']) .tires .badge,
+:host([design='material']) .mapcard .badge {
+  background: var(--control);
+  color: var(--on-control);
+}
+:host([design='material']) .tires .name,
+:host([design='material']) .mapcard .name {
+  font-weight: 500;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tires,
+  .mapcard {
+    transition: transform var(--motion-press-ms) var(--motion-standard);
+  }
+  .tires:has(.tap:active),
+  .mapcard:has(.tap:active) {
+    transform: scale(var(--press-scale-tile));
+  }
+}
+/* the map card: its name and where the car is in the head, the frontend's map filling the rest */
+.mapcard .where {
+  margin-left: auto;
+  min-width: 0;
+  color: var(--fg2);
+  font-weight: 600;
+  font-size: calc(12.5px * var(--tx, 1));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mapcard hp-car-map,
+.mapcard .mapheld {
+  flex: 1;
+  min-height: 0;
+}
+/* the hero's chips (the lock, the plug, the doors and windows, the cabin): two lines at most beside the car; on a phone, where the car takes half the card, one line of icons alone,
+   the Ultra Vehicle Card's status row (docs/car-dashboard-ideas-reddit-2026-12-03.md); the words stay in the card's own label for a screen reader */
+hp-hero-card::part(chips) {
+  max-height: calc(2 * 32px * var(--tx, 1) + 8px);
+  overflow: hidden;
+}
+@media (max-width: 600px) {
+  hp-hero-card::part(chips) {
+    flex-wrap: nowrap;
+    max-height: none;
+    gap: 6px;
+  }
+  hp-hero-card::part(chip) {
+    padding: 0 9px;
+  }
+  hp-hero-card::part(chip-text) {
+    display: none;
+  }
+}

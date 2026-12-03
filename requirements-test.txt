@@ -1,0 +1,4 @@
+# The integration's test tools, pinned (pip install -r requirements-test.txt in a Python 3.13 virtual environment).
+# pytest-homeassistant-custom-component pins Home Assistant itself (0.13.316: Home Assistant 2026.2.3) and pytest.
+pytest-homeassistant-custom-component==0.13.316
+ruff==0.17.6

@@ -479,9 +479,14 @@ export abstract class ArrangedPane extends LitElement {
    */
   async resetPage(): Promise<'none' | 'done' | 'failed'> {
     const cls = this.layoutClass;
-    const plan = resetPlan(this.savedByClass, cls);
+    const plan = this.resetPlanFor(cls);
     if (plan === 'none') return 'none';
     return (await this.change(plan === 'remove' ? null : {items: [], hidden: []}, cls)) ? 'done' : 'failed';
+  }
+
+  /** What Reset this page writes for a class (`resetPlan` over this page's saved layouts); a page whose defaults read more of the house's saved data says so (a dashboard's `resetPlan`). */
+  protected resetPlanFor(cls: LayoutClass): 'none' | 'remove' | 'shadow' {
+    return resetPlan(this.savedByClass, cls);
   }
 
   /** What the library offers this page: every item the house has, by group, with those the page shows marked. Asked while the library is open, so it follows each add. */

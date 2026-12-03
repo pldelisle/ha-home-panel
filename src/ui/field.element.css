@@ -1,0 +1,94 @@
+/*
+ * <hp-field>'s own rules: the host is a block its owner sizes from outside; the label above the control, the control on the kit's well (44 px tall, the touch target), the unit after a number, the swatch
+ * beside a hex box, and the help and problem lines under it. A field with problems has a red edge on its box and its problem line in `--crit`, both beside the words, never alone. The switch row,
+ * the segmented control, the picker and the list are the kit's own elements and draw themselves.
+ */
+:host {
+  display: block;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.label {
+  font-weight: 600;
+  font-size: calc(13px * var(--tx));
+}
+.ctl {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: calc(15px * var(--tx));
+  color: var(--fg);
+  background: var(--card2);
+  border: 1px solid var(--line);
+  border-radius: var(--shape-control);
+}
+select.ctl {
+  appearance: auto;
+}
+.ctl:focus-visible,
+.swatch:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: 0;
+}
+.ctl:disabled,
+.swatch:disabled {
+  opacity: 0.6;
+}
+.field[data-invalid] .ctl {
+  border-color: var(--crit);
+}
+.withunit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.withunit .ctl {
+  flex: 1;
+  min-width: 0;
+}
+.unit {
+  flex: none;
+  color: var(--fg2);
+  font-size: calc(14px * var(--tx));
+}
+.colour {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.colour .ctl {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--f-mono);
+}
+.swatch {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  background: var(--card2);
+  border: 1px solid var(--line);
+  border-radius: var(--shape-control);
+  cursor: pointer;
+}
+.adder {
+  margin-top: 8px;
+}
+.help,
+.problem {
+  margin: 0;
+  font-size: calc(12px * var(--tx));
+}
+.help {
+  color: var(--fg2);
+}
+.problem {
+  color: var(--crit);
+}
+.problem span {
+  display: block;
+}

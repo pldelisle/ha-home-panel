@@ -1,7 +1,7 @@
 // sunTimes() and isDayAt(): the suncalc maths against the times a published table gives for three places, and the
 // panel's own numbers pinned so that the move out of the class changes none.
 import {describe, expect, test} from 'vitest';
-import {isDayAt, sunTimes} from '../../../src/core/sun.ts';
+import {isDayAt, sunAltitude, sunTimes} from '../../../src/core/sun.ts';
 
 // sunrise-sunset.org (NOAA's solar calculator), to the second: London 2026-06-21, Toronto 2026-11-07, Sydney 2026-12-21 (a
 // local day that starts the evening before in UTC). suncalc's constant J0 runs every time 50 to 110 seconds after NOAA's,
@@ -100,5 +100,21 @@ describe('isDayAt', () => {
     expect(isDayAt((rise as number) + 1, 43.65, -79.38, '2026-11-07')).toBe(true);
     expect(isDayAt((set as number) - 1, 43.65, -79.38, '2026-11-07')).toBe(true);
     expect(isDayAt((set as number) + 1, 43.65, -79.38, '2026-11-07')).toBe(false);
+  });
+});
+
+describe('sunAltitude', () => {
+  test('is about -0.83 degrees at the published sunrise and sunset, and the noon height at solar noon', () => {
+    const times = sunTimes(43.65, -79.38, '2026-11-07');
+    expect(Math.abs(sunAltitude(times.rise as number, 43.65, -79.38) + 0.833)).toBeLessThan(0.3);
+    expect(Math.abs(sunAltitude(times.set as number, 43.65, -79.38) + 0.833)).toBeLessThan(0.3);
+    // 90 degrees less the latitude, less the declination of early November (about -16.4)
+    expect(Math.abs(sunAltitude(times.noon, 43.65, -79.38) - (90 - 43.65 - 16.4))).toBeLessThan(0.6);
+  });
+
+  test('is below the horizon at local midnight and rises through the morning', () => {
+    const noon = sunTimes(43.65, -79.38, '2026-11-07').noon;
+    expect(sunAltitude(noon + 12 * 36e5, 43.65, -79.38)).toBeLessThan(-20);
+    expect(sunAltitude(noon - 2 * 36e5, 43.65, -79.38)).toBeLessThan(sunAltitude(noon - 36e5, 43.65, -79.38));
   });
 });

@@ -24,7 +24,7 @@ import {roomList} from '../../src/shell/rooms.ts';
 import {FR_MAP} from '../../src/i18n/fr.js';
 
 describe('the registry', () => {
-  test('lists the eleven subjects in rail order: the ten tabs, and Devices after Media, which has a tab only for a device with no room', () => {
+  test('lists the twelve subjects in rail order: the eleven tabs, and Devices after Media, which has a tab only for a device with no room', () => {
     expect(FEATURES.map(f => f.key)).toEqual([
       'home',
       'lights',
@@ -32,6 +32,7 @@ describe('the registry', () => {
       'weather',
       'car',
       'energy',
+      'review',
       'air',
       'media',
       'devices',
@@ -52,6 +53,7 @@ describe('the registry', () => {
       'var(--m-blue)',
       'var(--c-ev)',
       'var(--c-grid)',
+      'var(--c-home)',
       'var(--ok)',
       'var(--c-home)',
       'var(--m-blue)',
@@ -65,8 +67,10 @@ describe('the registry', () => {
   // read the same
   test('reads the rail in French as the rewrite map did', () => {
     const labels: [keyof typeof en, string][] = [
-      // Devices has no rail label yet (spec 31, B16): the map never knew it
-      ...FEATURES.filter(f => f.key !== 'devices').map(f => [f.title, en[f.title]] as [keyof typeof en, string]),
+      // Devices has no rail label yet (spec 31, B16) and the Review came after the map (spec 45): the map never knew them
+      ...FEATURES.filter(f => f.key !== 'devices' && f.key !== 'review').map(
+        f => [f.title, en[f.title]] as [keyof typeof en, string],
+      ),
     ];
     // the More sheet's Close button, which the sheet draws from the catalog (its title, line and the bar's More left the map
     // after a byte comparison; the French baseline of the sheet holds them)
@@ -80,7 +84,16 @@ describe('the registry', () => {
   });
 
   test('lists under More the subjects the phone bar does not hold (Devices is hidden there by its `available`)', () => {
-    expect(UNDER_MORE.map(f => f.key)).toEqual(['weather', 'energy', 'air', 'media', 'devices', 'cams', 'auto']);
+    expect(UNDER_MORE.map(f => f.key)).toEqual([
+      'weather',
+      'energy',
+      'review',
+      'air',
+      'media',
+      'devices',
+      'cams',
+      'auto',
+    ]);
   });
 });
 
@@ -119,11 +132,11 @@ describe('the Weather descriptor', () => {
   };
   const weather = FEATURES.find(f => f.key === 'weather')!;
 
-  test("is the registry's own, always shown, has no detail sheet, and binds its pane to the sheet host's answer: the tile whose history is open", () => {
+  test("is the registry's own, always shown, keeps its pane behind its two sheets, and binds the pane to the sheet host's answers: the request of the card sheet that is open, and whether the Radar is", () => {
     expect(weather).toBe(weatherFeature);
     expect(weather.available).toBeUndefined();
     expect(weather.detailSheet).toBeUndefined();
-    expect(weather.overSheets).toBeUndefined();
+    expect(weather.overSheets).toEqual(['weather.sheet', 'weather.radar']);
     const pane = (open: string | null, detail?: unknown) =>
       weather.pane({
         store: store(),
@@ -131,10 +144,14 @@ describe('the Weather descriptor', () => {
         sheetDetail: id => (id === open ? detail : undefined),
         attention: 0,
       });
-    expect(pane(null).values).toEqual([undefined]);
-    expect(pane('weather.history', {key: 'wind'}).values).toEqual(['wind']);
-    // a request that names no tile of the table opens nothing the pane could draw
-    expect(pane('weather.history', {key: 'rain'}).values).toEqual([undefined]);
+    expect(pane(null).values).toEqual([undefined, false]);
+    expect(pane('weather.sheet', {kind: 'wind', day: '2026-11-08'}).values).toEqual([
+      {kind: 'wind', day: '2026-11-08', chart: undefined},
+      false,
+    ]);
+    expect(pane('weather.radar').values).toEqual([undefined, true]);
+    // a request that names no kind of the table opens nothing the pane could draw
+    expect(pane('weather.sheet', {kind: 'rain'}).values).toEqual([undefined, false]);
   });
 
   test('says the temperature and the condition under More, and nothing before the house has been heard', () => {
@@ -189,27 +206,30 @@ describe('the Air descriptor', () => {
     };
   };
 
-  test("is the registry's own and always shown, and binds its pane to the sheet host's answers: the detail's `open`, whether a room view shows, the reading whose history is open", () => {
+  test("is the registry's own and always shown, and binds its pane to the sheet host's answers: the detail's and the outside air's `open`, and the reading whose history is open", () => {
     expect(FEATURES.find(f => f.key === 'air')).toBe(airFeature);
     expect(airFeature.available).toBeUndefined();
-    expect(airFeature.detailSheet).toBe('air.detail');
-    expect(airFeature.overSheets).toEqual(['air.history']);
+    // a dashboard: its three sheets are over the screen on every shape, and none is the tab's detail
+    expect(airFeature.detailSheet).toBeUndefined();
+    expect(airFeature.overSheets).toEqual(['air.detail', 'air.history', 'air.outside']);
+    expect(airFeature.dashboard).toBeDefined();
+    expect(airFeature.items?.map(kind => kind.prefix)).toEqual([
+      'air:room:',
+      'air:metric:',
+      'air:outside',
+      'air:pollen:',
+    ]);
     const pane = (open: string | null, detail?: unknown) =>
       airFeature.pane({...env(), sheetOpen: id => id === open, sheetDetail: id => (id === open ? detail : undefined)});
     const request = {metric: 'co2', room: 'fan.office_purifier'};
     expect(pane(null).values).toEqual([false, false, undefined]);
     expect(pane('air.detail').values).toEqual([true, false, undefined]);
-    // a room view shown makes the pane the sheet's host behind it, on a tablet too
-    expect(airFeature.pane({...env(), room: 'office'}).values).toEqual([false, true, undefined]);
+    expect(pane('air.outside').values).toEqual([false, true, undefined]);
     // the request the tile sent is handed on as it is, the same object, so the pane is not asked to draw it again
     expect(pane('air.history', request).values[2]).toBe(request);
     // a request that names no reading of the table, or no room, opens nothing the pane could draw
-    expect(pane('air.history', {metric: 'temperature', room: 'fan.office_purifier'}).values).toEqual([
-      false,
-      false,
-      undefined,
-    ]);
-    expect(pane('air.history', {metric: 'co2'}).values).toEqual([false, false, undefined]);
+    expect(pane('air.history', {metric: 'temperature', room: 'fan.office_purifier'}).values[2]).toBeUndefined();
+    expect(pane('air.history', {metric: 'co2'}).values[2]).toBeUndefined();
   });
 
   test("has a room part: the areas of its purifiers, the room's humidity for the header, and nothing before the house has been heard", () => {
@@ -235,15 +255,20 @@ describe('the Energy descriptor', () => {
     return {store, sheetOpen: (id: string) => id === open, sheetDetail: () => undefined, attention: 0};
   };
 
-  test("is the registry's own and always shown, and binds its pane to the sheet host's answers: the detail's `open`, then the water heater's and Hilo's", () => {
+  test("is the registry's own and always shown, has no detail sheet, and binds its pane to the sheet host's answers: the history's `open`, then the water heater's, Hilo's and a load's", () => {
     expect(FEATURES.find(f => f.key === 'energy')).toBe(energyFeature);
     expect(energyFeature.available).toBeUndefined();
-    expect(energyFeature.detailSheet).toBe('energy.detail');
-    expect(energyFeature.overSheets).toEqual(['energy.water', 'energy.hilo']);
-    expect(energyFeature.pane(env()).values).toEqual([false, false, false]);
-    expect(energyFeature.pane(env('energy.detail')).values).toEqual([true, false, false]);
-    expect(energyFeature.pane(env('energy.water')).values).toEqual([false, true, false]);
-    expect(energyFeature.pane(env('energy.hilo')).values).toEqual([false, false, true]);
+    expect(energyFeature.detailSheet).toBeUndefined();
+    expect(energyFeature.overSheets).toEqual(['energy.detail', 'energy.water', 'energy.hilo', 'energy.load']);
+    const flags = (open: string | null) => {
+      const values = energyFeature.pane(env(open)).values;
+      return [values[0], values[2], values[3], values[4]];
+    };
+    expect(flags(null)).toEqual([false, false, false, false]);
+    expect(flags('energy.detail')).toEqual([true, false, false, false]);
+    expect(flags('energy.water')).toEqual([false, true, false, false]);
+    expect(flags('energy.hilo')).toEqual([false, false, true, false]);
+    expect(flags('energy.load')).toEqual([false, false, false, true]);
   });
 
   // the More sheet's baselines read the legacy word ("3.24 kW now"), not the pane's sub-line; watts under a kilowatt

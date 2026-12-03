@@ -1,7 +1,8 @@
 // <hp-dashboard-pane>: a subject's pane drawn as a dashboard (spec 44, ADR 0047): its header bar (`<hp-header-bar>`) over a page grid of the items of the item registry, laid out by the feature's default layout with what the admin saved on top.
 // Pattern: a humble composition (Meszaros, xUnit Test Patterns) and a `RegistryPane` (registry-pane.ts, an `ArrangedPane`, arranged-pane.ts): the descriptor's `dashboard` says the bar (`header(env)`) and the default items (`defaultLayout(cls)`), the registry (`items.ts`)
 // says what each key is, and the page is `resolveLayout` over them, exactly as Home's is; edit mode and its saves (under the feature's own key, `layouts.<feature key>`, ADR 0046) are the base's and are Home's unchanged.
-// The pane holds the range its bar's range tabs choose (a pane whose bar has none, none) and gives it to its items and sheets as a context (`dashboardRangeContext`), so an item draws the range the bar says and a sheet's own tabs choose it too.
+// The pane holds the range its bar's range tabs choose (a pane whose bar has none, none) and gives it to its items and sheets as a context (`dashboardRangeContext`), so an item draws the range the bar says and a sheet's own tabs choose it too;
+// a subject that holds its range itself (the Review's Month or Year: `HeaderBarView.range`) has its own shown chosen and is told the tap (`onRange`). The bar's period stepper (`period`) is the bar's to draw.
 // The bar is drawn above the grid and is no item: an admin cannot move it or remove it. The shell slots its own header row's parts into the bar (the weather chip and the live pill with its chips, the clock and Settings at its end, the popups at its foot: `end`), only on the pane that is on
 // screen, so one header is in the page and one `h1` (the bar's name, ADR 0047); a pane that is not shown draws its bar with nothing at the end. Light DOM (ADR 0032), as Home's pane: the items are the grid's children, styled by home-pane.css.
 // A subject's element sheets (`dashboard.sheets`) are drawn after the grid, on the pane on screen or not: a sheet a tile opens stays over whichever tab is shown. The bar is asked again when a card says what it reads has changed (`bar-change`), and the pane
@@ -81,6 +82,13 @@ export class DashboardPane extends RegistryPane {
 
   private readonly onRange = (e: CustomEvent<RangeChangeDetail>): void => {
     e.stopPropagation();
+    // a subject that holds its range is told, and its bar asked again
+    const held = this.feature && this.env ? this.feature.dashboard?.header(this.env).onRange : undefined;
+    if (held) {
+      held(e.detail.range);
+      this.requestUpdate();
+      return;
+    }
     this.chooseRange(e.detail.range);
   };
 
@@ -97,8 +105,14 @@ export class DashboardPane extends RegistryPane {
     return 'hdash';
   }
 
+  // a subject whose defaults read an older saved order than its layout (Lights' `light_order`) says what a reset must write so that the default comes back
+  protected override resetPlanFor(cls: LayoutClass): 'none' | 'remove' | 'shadow' {
+    return this.feature?.dashboard?.resetPlan?.(this.systemData.parsed, cls) ?? super.resetPlanFor(cls);
+  }
+
   protected defaults(env: FeatureEnv, cls: LayoutClass): Item[] {
-    return this.feature ? dashboardDefaults(this.feature, env, cls) : [];
+    // the defaults may read what the house saved (an old order, a link): the page's own read of the system data, once for every item
+    return this.feature ? dashboardDefaults(this.feature, {...env, systemData: this.systemData.parsed}, cls) : [];
   }
 
   protected override render() {
@@ -113,12 +127,13 @@ export class DashboardPane extends RegistryPane {
         .heading=${bar.heading}
         .sub=${bar.sub}
         .chips=${bar.chips}
-        >${
+        .period=${bar.period}
+        >${bar.pills ?? nothing}${
           bar.ranges
             ? html`<hp-range-tabs
                 slot="range"
                 .ranges=${bar.ranges}
-                .value=${this.range}
+                .value=${bar.range ?? this.range}
                 @range-change=${this.onRange}
               ></hp-range-tabs>`
             : nothing

@@ -123,10 +123,10 @@ describe('the days, from a twice-daily forecast', () => {
     expect(twenty.days[0].pop).toBe('20%');
   });
 
-  test('the forecast keeps seven days', () => {
-    const many = Array.from({length: 10}, (_, i) => day(`2026-11-${String(8 + i).padStart(2, '0')}`, 5 + i, 'cloudy'));
+  test('the forecast keeps ten days', () => {
+    const many = Array.from({length: 12}, (_, i) => day(`2026-11-${String(8 + i).padStart(2, '0')}`, 5 + i, 'cloudy'));
     const model = inEnglish({}, {forecast: {daily: many, hourly: []}});
-    expect(model.days).toHaveLength(7);
+    expect(model.days).toHaveLength(10);
   });
 
   test('no forecast is no days, and a temperature that is not known leaves the dot off', () => {

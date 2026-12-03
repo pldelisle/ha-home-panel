@@ -9,6 +9,7 @@ import {
   carEntityIds,
   departureSchedule,
   findCar,
+  fordChargeEnd,
   readCar,
   tirePsi,
   type CarRef,
@@ -109,6 +110,24 @@ describe('the charge and the plug', () => {
     expect(read([soc({batteryRange: 280}), sensor('elveh', '250')]).range).toBe(280);
     expect(read([soc({}), sensor('elveh', '250')]).range).toBe(250);
     expect(read([soc({batteryRange: 'far'}), sensor('elveh', 'unavailable')]).range).toBeNull();
+  });
+
+  test('the position is the tracker’s latitude and longitude, with its accuracy; none without a pair of numbers on the globe', () => {
+    const at = (attributes: Record<string, unknown>) =>
+      read([entity('device_tracker.fordpass_test_tracker', 'home', attributes)]).position;
+    expect(read().position).toBeNull();
+    expect(at({latitude: 43.6503, longitude: -79.3807, gps_accuracy: 12})).toEqual({
+      latitude: 43.6503,
+      longitude: -79.3807,
+      accuracy: 12,
+    });
+    expect(at({latitude: 45.5, longitude: -73.57})).toEqual({latitude: 45.5, longitude: -73.57, accuracy: null});
+    expect(at({latitude: '45.5', longitude: -73.57})).toBeNull();
+    expect(at({latitude: 45.5})).toBeNull();
+    // no fix, and numbers off the globe
+    expect(at({latitude: 0, longitude: 0})).toBeNull();
+    expect(at({latitude: 91, longitude: 10})).toBeNull();
+    expect(at({latitude: 10, longitude: -181})).toBeNull();
   });
 
   test('locked, at home and where: each is null until Home Assistant has a value', () => {
@@ -513,5 +532,15 @@ describe('carEntityIds', () => {
     expect(ids).toContain('sensor.fordpass_test_soc');
     expect(ids).toContain('lock.fordpass_test_doorlock');
     expect(ids.every(id => /^[a-z_]+\.fordpass_test_[a-z0-9]+$/.test(id))).toBe(true);
+  });
+});
+
+describe('fordChargeEnd', () => {
+  const T = Date.parse('2026-11-09T12:00:00Z');
+  test("is Ford's first estimate still ahead, or now plus its minutes", () => {
+    expect(fordChargeEnd([{at: T - 1000}, {at: T + 5000}], T)).toBe(T + 5000);
+    expect(fordChargeEnd([{minutes: 90}], T)).toBe(T + 90 * 60_000);
+    expect(fordChargeEnd([{at: T - 1000}], T)).toBeNull();
+    expect(fordChargeEnd([], T)).toBeNull();
   });
 });

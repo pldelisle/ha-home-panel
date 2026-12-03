@@ -178,9 +178,9 @@ describe('the badge and the object', () => {
 });
 
 describe('the object set', () => {
-  test('is the twenty-one kinds of spec 30 and its heating tiles, each named in both languages', () => {
-    expect(OBJECT_KEYS).toHaveLength(21);
-    expect(new Set(OBJECT_KEYS).size).toBe(21);
+  test('is the twenty-three kinds of spec 30 and its heating tiles, each named in both languages', () => {
+    expect(OBJECT_KEYS).toHaveLength(23);
+    expect(new Set(OBJECT_KEYS).size).toBe(23);
     for (const key of OBJECT_KEYS) {
       expect(en, key).toHaveProperty([kindMessage(key)]);
       expect(fr[kindMessage(key)], key).toBeTruthy();

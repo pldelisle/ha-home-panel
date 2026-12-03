@@ -41,6 +41,8 @@ panel_custom:
         hydro_quebec_balance: sensor.hydro_quebec_balance
         hydro_quebec_peak: binary_sensor.hydro_quebec_critical_peak_in_progress
         hydro_quebec_upcoming_peak: binary_sensor.hydro_quebec_upcoming_critical_peak
+        hydro_quebec_projected_bill: sensor.hydro_quebec_current_billing_period_projected_bill
+        hydro_quebec_bill: sensor.hydro_quebec_current_billing_period_total_to_date
         away_mode: input_boolean.away # on while the house is in Away mode (a card on the idle clock)
         # the house's own monitoring in the status checks (these are the defaults): the alerts Prometheus fires, through a rest sensor,
         # and a nightly security digest whose state is ok, watch or act
@@ -101,6 +103,18 @@ panel_custom:
       #   entity: ai_task.local_model
       #   exclude: [sensor.guest_room_temperature]
       #   cheat_sheet: https://example.com/ask-cheat-sheet # your own page of what to ask: an icon in the sheet's header opens it in a new tab
+      # the Review tab (see the README): prices when the energy dashboard has none, the heat pump, the car's charger, figures of your own, the AI summary
+      # review:
+      #   open_meteo: true
+      #   max_hour_kwh: 25
+      #   year_start: 1
+      #   tariff: {price: 0.1, first_kwh_per_day: 40, first_price: 0.07, fixed_per_day: 0.5}
+      #   heat_pump: {energy: sensor.heat_pump_energy, heat: sensor.heat_pump_heat}
+      #   car: {charger: sensor.charger_energy}
+      #   gas_use: hot_water_only
+      #   figures:
+      #     - {name: Shower runs, statistic: sensor.shower_flow, how: runs, threshold: 2, gap_minutes: 10, icon: drop}
+      #   summary: {entity: ai_task.local_model, instructions: Mention the car first.}
       # the idle clock's smart stack: one card beside the clock that changes with the moment (see the README)
       idle_stack:
         enabled: true # false keeps the clock alone

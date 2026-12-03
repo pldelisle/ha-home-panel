@@ -46,6 +46,26 @@ export interface FlowIds {
 /** One hour of the flow: `[t, ev, wh, heat, rest, total]`, in kWh. */
 export type FlowRow = [t: number, ev: number, wh: number, heat: number, rest: number, total: number];
 
+/** The four uses the house's electricity splits into, in the order every reader shows them: the rooms' heating, the water heater, the charger, the rest. */
+export const FLOW_GROUPS = ['heat', 'wh', 'ev', 'rest'] as const;
+
+/** One of `FLOW_GROUPS`. */
+export type FlowGroup = (typeof FLOW_GROUPS)[number];
+
+/** A measured use (the rest is what is left of the grid): its power sensors and, when the config names one, its own energy meter. */
+export interface FlowUse {
+  key: Exclude<FlowGroup, 'rest'>;
+  power: readonly string[];
+  energy: string | null;
+}
+
+/** The measured uses in `FLOW_GROUPS` order, as the config names them: the Energy tab's split and the Review's (spec 45) read this one table. */
+export const flowUses = (config: Pick<ResolvedConfig, 'entities' | 'rooms'>): FlowUse[] => [
+  {key: 'heat', power: config.rooms.map(room => room.power), energy: null},
+  {key: 'wh', power: config.entities.whP ? [config.entities.whP] : [], energy: config.entities.whE},
+  {key: 'ev', power: config.entities.evP ? [config.entities.evP] : [], energy: null},
+];
+
 /** The sensors the flow adds up, as the config names them. */
 export const flowIds = (config: Pick<ResolvedConfig, 'entities' | 'rooms'>): FlowIds => ({
   grid: config.entities.grid,

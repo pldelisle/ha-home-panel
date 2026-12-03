@@ -15,6 +15,8 @@ export interface EntityRegistryEntry {
   name?: string | null;
   /** True when the entity is hidden in the registry; the panel does not offer a hidden entity. */
   hidden?: boolean;
+  /** Who disabled the entity (`user`, `integration`, ...); null or missing for one that is enabled. A disabled entity has no state, so the panel offers none. */
+  disabled_by?: string | null;
   /** `diagnostic` or `config` for an entity Home Assistant files under its device's settings; null or missing for a primary one. */
   entity_category?: string | null;
 }
@@ -49,7 +51,11 @@ export interface PanelHass {
   entities?: Record<string, EntityRegistryEntry>;
   devices?: Record<string, DeviceRegistryEntry>;
   areas?: Record<string, AreaRegistryEntry>;
-  config: Pick<HassConfig, 'time_zone' | 'latitude' | 'longitude'> & {country?: string | null; location_name?: string};
+  config: Pick<HassConfig, 'time_zone' | 'latitude' | 'longitude'> & {
+    country?: string | null;
+    location_name?: string;
+    currency?: string | null;
+  };
   user?: Pick<HassUser, 'name' | 'is_admin'>;
   locale?: PanelLocale;
   language?: string;

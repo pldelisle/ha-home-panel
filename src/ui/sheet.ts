@@ -1,7 +1,7 @@
 // <hp-sheet>: the kit's sheet: a backdrop, a panel with a grabber, a header (badge, heading, sub-line, tabs, actions, Close) and a body.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) composing <hp-pane-header>, with slots for what varies (Lit docs, Shadow DOM:
 // Slots); properties down (`open`, `inline`, `fullScreen`, `origin`), events up (`sheet-close`), the drag to close a controller (Lit docs, Reactive Controllers), how it comes and goes under Liquid Glass sheet-motion.ts's (FLIP from `origin`); the host reflects `has-actions`
-// while its owner slots an action, for the phone's heading padding. A sheet that opts in with `full-screen` fills a tablet's screen as the phone's does, under Liquid Glass only.
+// while its owner slots an action, for the phone's heading padding; the actions and Close are one group, which wraps as one. A sheet that opts in with `full-screen` fills a tablet's screen as the phone's does, under Liquid Glass only.
 // While it is open over the page its focus stays inside (what is behind it is inert, Tab and Shift+Tab wrap) and goes back to the opener on close (controllers/focus-containment.ts).
 // Must not: know which sheet is open or listen for Escape (the sheet host does, ADR 0021), fetch anything, or choose `inline` itself.
 import {ContextConsumer} from '@lit/context';
@@ -169,8 +169,13 @@ export class HpSheet extends LitElement {
             <slot name="sub" @slotchange=${this.onSubChange}></slot>
           </div>
           <div slot="actions" class="actions">
-            <slot name="tabs"></slot><slot name="actions" @slotchange=${this.onActionsChange}></slot>
-            <button class="icon close" type="button" aria-label=${this.closeLabel} @click=${this.close}>✕</button>
+            <slot name="tabs"></slot
+            ><span class="end"
+              ><slot name="actions" @slotchange=${this.onActionsChange}></slot
+              ><button class="icon close" type="button" aria-label=${this.closeLabel} @click=${this.close}>
+                ✕
+              </button></span
+            >
           </div>
         </hp-pane-header>
         <slot></slot>

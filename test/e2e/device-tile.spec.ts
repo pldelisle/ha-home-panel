@@ -10,7 +10,7 @@ import {callData, callsMessage, OFFICE_TILE} from './lights';
 
 const OBJECTS_CHUNK = /\/panel\/chunks\/objects-/;
 
-test('the twenty-one drawings are one lazy chunk: Home’s summary tiles fetch it once, and the kit’s tiles ask for no more', async ({
+test('the twenty-three drawings are one lazy chunk: Home’s summary tiles fetch it once, and the kit’s tiles ask for no more', async ({
   house,
 }) => {
   // the Home page's summary tiles each draw an object, so the set is asked for once there
@@ -20,10 +20,10 @@ test('the twenty-one drawings are one lazy chunk: Home’s summary tiles fetch i
     'chunks asked for on the Home page',
   ).toHaveLength(1);
   const kit = await openKit(house);
-  // the kit page is a page of its own: one more load, one more request, and the twenty-one tiles on it ask for it once between them
+  // the kit page is a page of its own: one more load, one more request, and the twenty-three tiles on it ask for it once between them
   const asked = house.chunkRequests.filter(u => OBJECTS_CHUNK.test(u));
   expect(asked, 'the object set is asked for once a page, whatever the number of tiles').toHaveLength(2);
-  await expect(kit.locator('.row[data-kit="objects"] hp-device-tile')).toHaveCount(21);
+  await expect(kit.locator('.row[data-kit="objects"] hp-device-tile')).toHaveCount(23);
   for (const t of await kit.locator('.row[data-kit="objects"] hp-device-tile').all())
     await expect(t.locator('.obj')).toBeVisible();
   expect(house.chunksWith('class="sh"')).toHaveLength(2); // the one set, once for each of the two pages
@@ -567,7 +567,10 @@ test.describe('it feels like glass: the slide', () => {
   test('a slide on a light tile arms once, ticks at the tenth it crosses and sends one command', async ({house}) => {
     await house.tab('lights');
     await listen(house);
-    const tileBox = (await house.root().locator(`${OFFICE_TILE}:visible`).boundingBox())!;
+    // the Lights page is a dashboard of larger tiles (Dashboards 5): the Office is below the fold until it is scrolled to
+    const office = house.root().locator(`${OFFICE_TILE}:visible`);
+    await office.scrollIntoViewIfNeeded();
+    const tileBox = (await office.boundingBox())!;
     const x = tileBox.x + tileBox.width * 0.5;
     const y = tileBox.y + tileBox.height * 0.6;
     await house.page.mouse.move(x, y);
