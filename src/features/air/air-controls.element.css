@@ -15,6 +15,11 @@
 .aqctl hp-seg {
   flex: 1 1 200px;
 }
+/* in dark the group's well sits over the room tile's lit wash, where the unchosen mode in the secondary colour falls under 4.5:1 over a light or a dark wallpaper
+   (wallpaper-contrast.spec.ts, 4.37:1): it takes the text colour, as the Car's amps do; the chosen one keeps the thumb's own rule (seg.css) */
+:host([data-theme='dark']) .aqctl hp-seg {
+  --hp-seg-word: var(--fg);
+}
 .aqctl .hint {
   flex: 1 1 100%;
   font-size: calc(12px * var(--tx));
