@@ -531,7 +531,7 @@ test.describe('in French, on a tablet', () => {
   test.use({houseOpts: {cfg: {...FULL_CFG, names: KEEP_ENGLISH_NAMES}, lang: 'fr'}});
   test.beforeEach(() => tabletOnly());
 
-  // starts in French, and does not switch language on the page, because of #325 (a transient `translate(NaN, 0)` from ApexCharts)
+  // starts in French; the switch on the page is the next test's
   test('the bar, the tiles and the controls are the profile’s: 1,0 where the detail used to be English', async ({
     house,
   }) => {
@@ -546,6 +546,29 @@ test.describe('in French, on a tablet', () => {
       /Ouvre l’historique/,
     );
     await expect(tileHost(house, 'air:pollen:trees').locator('.name')).toHaveText('Pollen des arbres');
+  });
+});
+
+// the outside sheet's two charts, the second of them with two axes, are drawn again for the new language with no error (#325; the fixture
+// fails on any), and so is the page under them
+test.describe('the language switched on the page, on a tablet', () => {
+  test.use({houseOpts: {cfg: FULL_CFG}});
+  test.beforeEach(() => tabletOnly());
+
+  test('the outside sheet’s charts are drawn again in French, and in English again, with no chart error', async ({
+    house,
+  }) => {
+    await house.tab('air');
+    await itemOf(house, 'air:outside').locator('button.tap').click();
+    const charts = outside(house).locator('hp-chart .apexcharts-canvas');
+    await expect(charts).toHaveCount(2);
+    await house.setLanguage('fr');
+    await expect(outside(house).locator('hp-sheet h2')).toHaveText('Extérieur');
+    await expect(charts).toHaveCount(2);
+    await house.setLanguage('en');
+    await expect(outside(house).locator('hp-sheet h2')).toHaveText('Outside');
+    await expect(charts).toHaveCount(2);
+    await house.page.waitForTimeout(400);
   });
 });
 

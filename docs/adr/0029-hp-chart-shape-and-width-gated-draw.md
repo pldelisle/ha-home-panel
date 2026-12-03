@@ -21,8 +21,16 @@ Both rules live in the element: options stay plain data and never carry an insta
 
 - A range tap on Energy that changes the kind of axis makes a new chart, with the library's draw animation, as the legacy panel's did at every tap; one of the same kind updates the bars. Neither asks the recorder for anything.
 - A chart in a closed sheet or a hidden pane costs no draw until it is shown, which also spares the work.
-- Resizing the window under a mounted chart still throws `NaN` as the pane leaves (#333); this ADR does not fix it.
+- Resizing the window under a mounted chart still threw `NaN` as the pane left (#333); the amendment below fixes it.
 - The harness proves both rules (`energy.spec.ts`, `chunks.spec.ts`); no Lit element is mounted in Node (ADR 0005).
+
+## Amendment (2026-12-03, #333, #325): the element owns every redraw for a width
+
+The `NaN` on a resize, on a pane or sheet leaving, and on a language switch came from the library's own resize listeners (`redrawOnWindowResize`, `redrawOnParentResize`): they redraw 150 ms after the event, into a place that has no width by then, or into an instance `<hp-chart>` destroyed meanwhile (`destroy` does not cancel that timer).
+
+- The base options turn both listeners off. `<hp-chart>`'s `ResizeController` is the only thing that reacts to a new width.
+- At each update, a place with no width disposes the chart (it is drawn again once the place has one, as a first draw is). A new width with the same key fits the drawing at once with an empty `updateOptions`, without the draw animation.
+- `sheets.spec.ts` closes Energy's sheet by turning a phone into a tablet, and switches language then narrows the window under it; `air.spec.ts` switches language with the outside sheet's two-axis chart open. The fixture fails on any console error.
 
 ## Read
 
