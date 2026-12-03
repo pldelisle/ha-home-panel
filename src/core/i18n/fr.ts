@@ -2169,9 +2169,18 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.review.max_hour_kwh.label': "Heure maximale d'un compteur",
   'houseSettings.review.max_hour_kwh.help':
     'Un compteur qui compte plus que ceci en une heure est lu comme une erreur et ignoré. 25 kWh par défaut.',
+  'houseSettings.review.heat_pump.energy.label': 'Électricité de la thermopompe',
+  'houseSettings.review.heat_pump.energy.help':
+    'Les capteurs d’énergie de la thermopompe, en kWh\u00a0: la carte thermopompe du Bilan les additionne et les divise par les degrés-jours du mois. Sans eux, le Bilan n’a pas de carte thermopompe.',
+  'houseSettings.review.heat_pump.heat.label': 'Chaleur fournie par la thermopompe',
+  'houseSettings.review.heat_pump.heat.help':
+    'Les capteurs de la chaleur fournie par la thermopompe, en kWh\u00a0: avec eux, la carte montre son COP, la chaleur sur l’électricité.',
+  'houseSettings.review.car.charger.label': 'Énergie de la borne',
+  'houseSettings.review.car.charger.help':
+    'Le capteur d’énergie de la borne, en kWh, pour la carte voiture du Bilan. Sans lui, le Bilan additionne la puissance de la Wallbox.',
   'houseSettings.review.year_start.label': 'Premier mois de l’année',
   'houseSettings.review.year_start.help':
-    'Le mois où commence l’année du Bilan, de 1 à 12 : 9 montre une saison de chauffage de septembre à août. Par défaut 1, janvier.',
+    'Le mois où commence l’année du Bilan, de 1 à 12\u00a0: 9 montre une saison de chauffage de septembre à août. Par défaut 1, janvier.',
   'houseSettings.review.tariff.price.label': 'Prix du kWh',
   'houseSettings.review.tariff.price.help':
     "Pour une maison dont le tableau de bord Énergie n'a pas de coûts : le prix d'un kWh, dans la devise de la maison. Sans valeur, le bilan ne montre pas de coûts.",
@@ -2534,5 +2543,25 @@ export const fr: Record<MessageKey, string> = {
   'review.col.co2': 'CO₂',
   'review.col.co2High': 'Au-dessus de 1000\u00a0ppm',
   'review.cover.inside': '{temp} de moyenne à l’intérieur',
+  'review.heatPump.name': 'Thermopompe',
+  'review.heatPump.headline':
+    '{direction, select, more {La thermopompe a consommé {pct}\u00a0% de plus par degré-jour {than}} less {La thermopompe a consommé {pct}\u00a0% de moins par degré-jour {than}} same {La thermopompe a consommé à peu près autant par degré-jour {as}} other {La thermopompe a consommé {kwh}\u00a0kWh}}',
+  'review.heatPump.chart': 'Électricité par jour et degrés-jours',
+  'review.fig.perDegreeDay': 'Par degré-jour',
+  'review.fig.heat': 'Chaleur fournie',
+  'review.fig.cop': 'COP',
+  'review.car.name': 'Voiture',
+  'review.car.headline':
+    '{kind, select, both {{km}\u00a0km parcourus, {kwh}\u00a0kWh rechargés à la maison} km {{km}\u00a0km parcourus} kwh {{kwh}\u00a0kWh rechargés à la maison} other {Rien n’a été lu de la voiture}}',
+  'review.car.chart': 'Distance par jour',
+  'review.car.sessions': 'Recharges',
+  'review.fig.km': 'Parcourus',
+  'review.fig.charged': 'Rechargés à la maison',
+  'review.fig.per100': 'Aux 100\u00a0km',
+  'review.fig.chargingCost': 'Coût de la recharge',
+  'review.fig.sessions': 'Recharges',
+  'review.col.start': 'Début',
+  'review.col.length': 'Durée',
+  'review.col.peak': 'Puissance maximale',
   'review.close': 'Fermer',
 };

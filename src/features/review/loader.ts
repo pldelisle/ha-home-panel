@@ -10,7 +10,14 @@ import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {apiContext, statisticsCacheContext} from '../../ui/contexts.ts';
 import {step, type ReviewPeriod} from './core.ts';
-import {reviewHubFor, type MonthState, type IndoorState, type ReviewHub, type WeatherState} from './hub.ts';
+import {
+  reviewHubFor,
+  type ApplianceState,
+  type MonthState,
+  type IndoorState,
+  type ReviewHub,
+  type WeatherState,
+} from './hub.ts';
 
 /** What the controller needs of its host: Lit's, an element to consume contexts from, and whether it is shown. */
 export type ReviewLoaderHost = ReactiveControllerHost &
@@ -22,6 +29,8 @@ export type ReviewLoaderHost = ReactiveControllerHost &
     readonly withWeather?: boolean;
     /** The host draws the month's rooms (the Indoor card and sheet, the cover), so they are read too. */
     readonly withIndoor?: boolean;
+    /** The host draws the heat pump or the car (their cards and sheets), so they are read too. */
+    readonly withAppliances?: boolean;
   };
 
 export class ReviewLoader implements ReactiveController {
@@ -57,6 +66,7 @@ export class ReviewLoader implements ReactiveController {
     if (this.host.withPrevious) this.hub.load(now, this.previousPeriod);
     if (this.host.withWeather) this.hub.loadWeather(now);
     if (this.host.withIndoor) this.hub.loadIndoor(now);
+    if (this.host.withAppliances) this.hub.loadAppliances(now);
   }
 
   hostDisconnected(): void {
@@ -81,6 +91,21 @@ export class ReviewLoader implements ReactiveController {
   /** The month on screen's weather: read only for a host that asks for it (`withWeather`). */
   get weather(): WeatherState {
     return this.hub.weatherState(Date.now());
+  }
+
+  /** The period on screen's heat pump and car: read only for a host that asks for them (`withAppliances`). */
+  get appliances(): ApplianceState {
+    return this.hub.applianceState(Date.now());
+  }
+
+  /** The heat pump's and the car's statistics in this house. */
+  get applianceSources() {
+    return this.hub.applianceSources();
+  }
+
+  /** The house's uses (what each is read from), which say which one is the car's charger. */
+  get uses() {
+    return this.hub.sources().uses;
   }
 
   /** The month on screen's rooms: read only for a host that asks for them (`withIndoor`). */

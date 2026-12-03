@@ -2224,6 +2224,15 @@ export const en = {
   'houseSettings.review.max_hour_kwh.label': 'Largest hour of a meter',
   'houseSettings.review.max_hour_kwh.help':
     'A meter that counts more than this in one hour is read as a glitch and skipped. The default is 25 kWh.',
+  'houseSettings.review.heat_pump.energy.label': 'Heat pump electricity',
+  'houseSettings.review.heat_pump.energy.help':
+    "The heat pump's energy sensors, in kWh: the Review's heat pump card adds them up and divides by the month's degree days. Left out, the Review has no heat pump card.",
+  'houseSettings.review.heat_pump.heat.label': 'Heat pump heat delivered',
+  'houseSettings.review.heat_pump.heat.help':
+    'The sensors of the heat the heat pump delivered, in kWh: with them the card shows its COP, the heat over the electricity.',
+  'houseSettings.review.car.charger.label': 'Car charger energy',
+  'houseSettings.review.car.charger.help':
+    "The charger's energy sensor, in kWh, for the Review's car card. Left out, the Review adds up the Wallbox's power.",
   'houseSettings.review.year_start.label': 'First month of the year',
   'houseSettings.review.year_start.help':
     'The month the Review’s Year starts in, 1 to 12: 9 shows a heating season from September to August. The default is 1, January.',
@@ -2562,6 +2571,26 @@ export const en = {
   'review.col.co2': 'CO₂',
   'review.col.co2High': 'Above 1000 ppm',
   'review.cover.inside': '{temp} average inside',
+  'review.heatPump.name': 'Heat pump',
+  'review.heatPump.headline':
+    '{direction, select, more {The heat pump used {pct}% more per degree day {than}} less {The heat pump used {pct}% less per degree day {than}} same {The heat pump used about as much per degree day {as}} other {The heat pump used {kwh} kWh}}',
+  'review.heatPump.chart': 'Electricity per day against degree days',
+  'review.fig.perDegreeDay': 'Per degree day',
+  'review.fig.heat': 'Heat delivered',
+  'review.fig.cop': 'COP',
+  'review.car.name': 'Car',
+  'review.car.headline':
+    '{kind, select, both {{km} km driven, {kwh} kWh charged at home} km {{km} km driven} kwh {{kwh} kWh charged at home} other {Nothing was read of the car}}',
+  'review.car.chart': 'Distance per day',
+  'review.car.sessions': 'Charging sessions',
+  'review.fig.km': 'Driven',
+  'review.fig.charged': 'Charged at home',
+  'review.fig.per100': 'Per 100 km',
+  'review.fig.chargingCost': 'Cost of charging',
+  'review.fig.sessions': 'Sessions',
+  'review.col.start': 'Started',
+  'review.col.length': 'Length',
+  'review.col.peak': 'Highest power',
   'review.close': 'Close',
 } as const;
 

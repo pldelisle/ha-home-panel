@@ -67,8 +67,10 @@
           const unit = read.states[id].attributes.unit_of_measurement,
             base = Number(read.states[id].state),
             swing = t => Math.sin(((new Date(t).getUTCHours() - 6) / 24) * 2 * Math.PI),
-            comfort = {'°C': t => base + swing(t), '%': () => base, ppm: t => base * (1 + 0.8 * swing(t))}[unit];
-          const kw = comfort ?? (t => house(t) * (id === 'sensor.house_power' ? 1 : 0.05));
+            comfort = {'°C': t => base + swing(t), '%': () => base, ppm: t => base * (1 + 0.8 * swing(t))}[unit],
+            // a car's odometer reads its state now and 40 km less each day before
+            odometer = id.endsWith('_odometer') ? t => base + (40 * (t - now)) / 864e5 : null;
+          const kw = odometer ?? comfort ?? (t => house(t) * (id === 'sensor.house_power' ? 1 : 0.05));
           const rows = [];
           if (m.period === 'month') {
             const first = new Date(Math.max(from, now - 730 * 864e5));
@@ -91,9 +93,11 @@
               row = null;
             for (let t = Math.floor(from / HOUR) * HOUR; t < Math.min(to, now); t += HOUR) {
               if (!row || Number(hourOf.format(t)) === 0) {
-                row = {start: t, end: t, mean: 0, min: 0, max: 0, change: 0, sum, hours: 0};
+                row = {start: t, end: t, mean: 0, min: kw(t), max: kw(t), change: 0, sum, hours: 0};
                 rows.push(row);
               }
+              row.min = Math.min(row.min, kw(t));
+              row.max = Math.max(row.max, kw(t));
               sum += kw(t);
               row.hours++;
               row.end = t + HOUR;

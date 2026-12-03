@@ -9,11 +9,29 @@ import {REVIEW_COLOR, reviewBar, reviewLayout} from './dashboard.ts';
 import {reviewHubFor} from './hub.ts';
 import {hasReview, reviewKinds} from './kinds.ts';
 import './review-pane.ts'; // defines <hp-review-pane>
-import {COSTS_SHEET, DEVICES_SHEET, INDOOR_SHEET, POWER_SHEET, RHYTHM_SHEET, WEATHER_SHEET} from './sheets.ts';
+import {
+  CAR_SHEET,
+  COSTS_SHEET,
+  DEVICES_SHEET,
+  HEAT_PUMP_SHEET,
+  INDOOR_SHEET,
+  POWER_SHEET,
+  RHYTHM_SHEET,
+  WEATHER_SHEET,
+} from './sheets.ts';
 
-const SHEETS = [POWER_SHEET, COSTS_SHEET, DEVICES_SHEET, RHYTHM_SHEET, WEATHER_SHEET, INDOOR_SHEET] as const;
+const SHEETS = [
+  POWER_SHEET,
+  COSTS_SHEET,
+  DEVICES_SHEET,
+  RHYTHM_SHEET,
+  WEATHER_SHEET,
+  INDOOR_SHEET,
+  HEAT_PUMP_SHEET,
+  CAR_SHEET,
+] as const;
 
-// the dashboard's sheets: the electricity, Costs, Where it went, Rhythm, Weather and Indoor sheets, open over whichever tab is shown
+// the dashboard's sheets: the electricity, Costs, Where it went, Rhythm, Weather, Indoor, Heat pump and Car sheets, open over whichever tab is shown
 const sheets = (env: FeatureEnv) =>
   html`<hp-review-pane .sheet=${SHEETS.find(sheet => env.sheetOpen(sheet)) ?? null}></hp-review-pane>`;
 

@@ -19,3 +19,9 @@ export const WEATHER_SHEET = 'review.weather';
 
 /** The Indoor sheet: every room in a table sortable by any column, with its daily means as small bars. */
 export const INDOOR_SHEET = 'review.indoor';
+
+/** The Heat pump sheet: its electricity per day against the day's degree days, then every figure. */
+export const HEAT_PUMP_SHEET = 'review.heatPump';
+
+/** The Car sheet: the km of each day, the charging sessions, then every figure. */
+export const CAR_SHEET = 'review.car';

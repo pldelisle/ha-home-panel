@@ -41,7 +41,7 @@ export interface StatisticsRead {
   start: number;
   /** Exclusive; null reads to now. */
   end: number | null;
-  types: ('sum' | 'mean' | 'change')[];
+  types: ('sum' | 'mean' | 'change' | 'min' | 'max')[];
 }
 
 /** What a month asks: its hours, the same hours last year, and every month of the meter for the strips and the stepper's first month. */
@@ -116,7 +116,12 @@ export function hourIds(sources: ReviewSources): string[] {
 }
 
 /** The same window a year earlier: the whole month, or as many hours of it as the running month has had. */
-function lastYearWindow(period: MonthPeriod, window: PeriodWindow, zone: MonthDeps['zone'], now: number): PeriodWindow {
+export function lastYearWindow(
+  period: MonthPeriod,
+  window: PeriodWindow,
+  zone: MonthDeps['zone'],
+  now: number,
+): PeriodWindow {
   const last = sameLastYear(period);
   const whole = periodWindow(last, zone, now);
   return window.sofar ? periodWindow(last, zone, whole.start + (window.end - window.start)) : whole;

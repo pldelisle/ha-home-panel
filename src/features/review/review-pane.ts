@@ -4,6 +4,7 @@
 // - the Where it went sheet: the uses as horizontal bars, then every use ranked with its energy, share, cost and change, a device's children indented under it.
 // - the Weather sheet: the daily mean in its low-to-high band beside the normal, the precipitation per day, every figure against the normal, and the source line;
 // - the Indoors sheet: every room's median, low, high, humidity, CO₂ and hours above 1000 ppm in a table sorted by any column, with its days as small bars (a room with no row "No readings", last);
+// - the Heat pump sheet: its electricity per day as bars against the day's degree days as a line, then every figure; the Car sheet: the km of each day, the charging sessions, then every figure;
 // - the Rhythm sheet: the month's average power by hour of day beside the month before's, dashed (the hours in a table for a screen reader), then the busiest hour and the highest hours of import and export.
 // The page itself is the shell's (a header bar and the page grid of `<hp-review-item>`s); a card asks for a sheet, which this element, drawn after the grid by the descriptor's `dashboard.sheets`, answers (ADR 0021).
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the month's document and its words; a chart's options are data (charts.ts) built in `willUpdate` once per sheet, month, theme and language, the colours resolved from the
@@ -29,7 +30,27 @@ import type {ReviewMonth} from './model.ts';
 import paneOwn from './review-pane.element.css?inline';
 import {rhythmFigures, rhythmHeadline, rhythmOptions} from './rhythm.ts';
 import {precipOptions, temperatureOptions, weatherHeadline, weatherSheetFigures, weatherSource} from './outside.ts';
-import {COSTS_SHEET, DEVICES_SHEET, INDOOR_SHEET, POWER_SHEET, RHYTHM_SHEET, WEATHER_SHEET} from './sheets.ts';
+import {
+  CAR_SHEET,
+  COSTS_SHEET,
+  DEVICES_SHEET,
+  HEAT_PUMP_SHEET,
+  INDOOR_SHEET,
+  POWER_SHEET,
+  RHYTHM_SHEET,
+  WEATHER_SHEET,
+} from './sheets.ts';
+import {
+  carFigures,
+  carHeadline,
+  chargingCost,
+  heatPumpFigures,
+  heatPumpHeadline,
+  heatPumpOptions,
+  kmOptions,
+  sessionRows,
+} from './appliance-words.ts';
+import type {CarPeriod, ReviewAppliances} from './appliances.ts';
 import {roomRows, type InsideDeps, type RoomColumn, indoorHeadline} from './inside.ts';
 import type {ReviewIndoor} from './indoor.ts';
 import {roomName} from '../../core/i18n/room-name.ts';
@@ -44,12 +65,15 @@ type ReviewSheet =
   | typeof DEVICES_SHEET
   | typeof RHYTHM_SHEET
   | typeof WEATHER_SHEET
-  | typeof INDOOR_SHEET;
+  | typeof INDOOR_SHEET
+  | typeof HEAT_PUMP_SHEET
+  | typeof CAR_SHEET;
 
-/** What a sheet's chart may read beside the month: the month before (Rhythm), the month's weather (Weather). */
+/** What a sheet's chart may read beside the month: the month before (Rhythm), the month's weather (Weather, Heat pump), the heat pump and the car. */
 interface Beside {
   before: ReviewMonth | null;
   weather: MonthWeather | null;
+  appliances: ReviewAppliances | null;
 }
 
 // each sheet's badge, title, chart and the chart's heading
@@ -85,6 +109,20 @@ const SHEETS: Record<
     },
   },
   [INDOOR_SHEET]: {icon: 'therm', title: 'review.indoor.name', chart: 'review.indoor.rooms', options: () => null},
+  [HEAT_PUMP_SHEET]: {
+    icon: 'fan',
+    title: 'review.heatPump.name',
+    chart: 'review.heatPump.chart',
+    options: (_month, deps, {appliances, weather}) =>
+      appliances?.heatPump ? heatPumpOptions(appliances.heatPump, weather, deps) : null,
+  },
+  [CAR_SHEET]: {
+    icon: 'car',
+    title: 'review.car.name',
+    chart: 'review.car.chart',
+    options: (_month, deps, {appliances}) =>
+      appliances?.car && appliances.car.km !== null ? kmOptions(appliances.car, deps) : null,
+  },
 };
 
 // the rooms' table's columns, in order; the name sorts up, every figure down at first
@@ -129,9 +167,21 @@ export class ReviewPane extends LitElement {
     return this.sheet === RHYTHM_SHEET;
   }
 
-  /** The Weather sheet draws the month's weather, so the loader reads it. */
+  /** The Weather and Heat pump sheets draw the month's weather, so the loader reads it. */
   get withWeather(): boolean {
-    return this.sheet === WEATHER_SHEET;
+    return this.sheet === WEATHER_SHEET || this.sheet === HEAT_PUMP_SHEET;
+  }
+
+  /** The Heat pump and Car sheets draw them, so the loader reads them. */
+  get withAppliances(): boolean {
+    return this.sheet === HEAT_PUMP_SHEET || this.sheet === CAR_SHEET;
+  }
+
+  // the period's heat pump and car, once read, for their sheets
+  private get appliancesNow(): ReviewAppliances | null {
+    if (!this.withAppliances) return null;
+    const state = this.loader.appliances;
+    return state.status === 'ready' ? state.appliances : null;
   }
 
   /** The Indoors sheet draws the month's rooms, so the loader reads them. */
@@ -171,8 +221,16 @@ export class ReviewPane extends LitElement {
     const base = `${this.sheet}/${this.appearance.value?.theme ?? 'light'}/${store.language}/${compact}`;
     const before = this.monthBefore;
     const weather = this.weatherNow;
+    const appliances = this.appliancesNow;
     const b = this.built;
-    if (b?.month === month && b.before === before && b.weather === weather && b.base === base) return;
+    if (
+      b?.month === month &&
+      b.before === before &&
+      b.weather === weather &&
+      b.appliances === appliances &&
+      b.base === base
+    )
+      return;
     const style = getComputedStyle(this);
     const token = (name: string) => style.getPropertyValue(name).trim();
     const tokens: ReviewTokens = {
@@ -185,12 +243,13 @@ export class ReviewPane extends LitElement {
     };
     const {currency} = this.deps;
     const deps = {fmt: store.fmt, t: store.t, tokens, compact, currency};
-    const beside = {before, weather};
+    const beside = {before, weather, appliances};
     const own = SHEETS[this.sheet];
     this.built = {
       month,
       before,
       weather,
+      appliances,
       base,
       options: own.options(month, deps, beside),
       second: own.second ? own.second.options(deps, beside) : null,
@@ -247,6 +306,24 @@ export class ReviewPane extends LitElement {
       const words = this.insideDeps;
       return html`<p class="headline">${indoorHeadline(indoor, words)}</p>
         ${indoor ? this.roomTable(indoor, words) : nothing}`;
+    }
+    if (sheet === HEAT_PUMP_SHEET || sheet === CAR_SHEET) {
+      const read = this.loader.appliances;
+      const weather = this.weatherNow;
+      if (read.status !== 'ready' || (sheet === HEAT_PUMP_SHEET && this.loader.weather.status !== 'ready'))
+        return html`<p class="rv-note">${t('review.loading')}</p>`;
+      const appliances = read.appliances;
+      if (!appliances) return html`<p class="rv-note">${t('review.nothing')}</p>`;
+      if (sheet === HEAT_PUMP_SHEET)
+        return html`<p class="headline">${heatPumpHeadline(month, appliances, weather, deps)}</p>
+          ${chart} ${this.figureTable(heatPumpFigures(month, appliances, weather, deps))}`;
+      const car = appliances.car;
+      const cost = car
+        ? chargingCost(month, car, this.loader.applianceSources.car?.charger?.stat ?? null, this.loader.uses)
+        : null;
+      return html`<p class="headline">${carHeadline(appliances, deps)}</p>
+        ${chart} ${car && car.sessions.length ? this.sessionTable(car) : nothing}
+        ${this.figureTable(carFigures(month, appliances, cost, deps))}`;
     }
     if (sheet === RHYTHM_SHEET)
       return html`<p class="headline">${rhythmHeadline(month, deps)}</p>
@@ -380,6 +457,37 @@ export class ReviewPane extends LitElement {
           </tbody>
         </table>
       </div>
+    </section>`;
+  }
+
+  // the car's charging sessions: when each began, how long it ran, its energy and its highest power
+  private sessionTable(car: CarPeriod) {
+    const deps = this.deps;
+    const {t} = deps;
+    const label = t('review.car.sessions');
+    return html`<section class="block" aria-label=${label}>
+      <h3>${label}</h3>
+      <table class="figures sessions">
+        <thead>
+          <tr>
+            <th scope="col">${t('review.col.start')}</th>
+            <th scope="col">${t('review.col.length')}</th>
+            <th scope="col">${t('review.col.kwh')}</th>
+            <th scope="col">${t('review.col.peak')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${sessionRows(car, deps).map(
+            row =>
+              html`<tr data-session=${row.key}>
+                <th scope="row">${row.when}</th>
+                <td class="num">${row.length}</td>
+                <td class="num">${row.kwh}</td>
+                <td class="num">${row.peak}</td>
+              </tr>`,
+          )}
+        </tbody>
+      </table>
     </section>`;
   }
 
