@@ -1,4 +1,4 @@
-// hydroQuebec: the balance, the two critical-peak flags and whether the sensors report, and null for a house without the integration. The test house has
+// hydroQuebec: the balance, the two critical-peak flags, the period's bill (projected and so far) and whether the sensors report, and null for a house without the integration. The test house has
 // none; literal houses give the rules; the recorded house is read when the owner has one (#170).
 import {describe, expect, test} from 'vitest';
 import {entity, fakeHass} from '../fake-hass.ts';
@@ -10,6 +10,8 @@ const CFG = {
     hydro_quebec_balance: 'sensor.balance',
     hydro_quebec_peak: 'binary_sensor.peak',
     hydro_quebec_upcoming_peak: 'binary_sensor.upcoming',
+    hydro_quebec_projected_bill: 'sensor.projected',
+    hydro_quebec_bill: 'sensor.bill',
   },
 };
 const read = (...states: ReturnType<typeof entity>[]) => {
@@ -40,6 +42,8 @@ describe('the recorded house', () => {
         'balancePresent',
         'balanceUpdated',
         'peakReporting',
+        'projectedBill',
+        'billSoFar',
       ]);
   });
 });
@@ -86,6 +90,16 @@ describe('the reading', () => {
       peakReporting: false,
     });
     expect(read(entity('binary_sensor.upcoming', 'on'))).toMatchObject({balancePresent: false, balanceUpdated: null});
+  });
+
+  test('reads the projected bill and the bill so far as numbers, and an unset or unreadable one as nothing', () => {
+    expect(read(entity('sensor.projected', '142.37'), entity('sensor.bill', '61.08'))).toMatchObject({
+      projectedBill: 142.37,
+      billSoFar: 61.08,
+      balance: null,
+    });
+    expect(read(entity('sensor.projected', 'unknown'))).toMatchObject({projectedBill: null, billSoFar: null});
+    expect(read(entity('sensor.balance', '-31.5'))).toMatchObject({projectedBill: null, billSoFar: null});
   });
 
   test('is null when none of the three is in the states', () => {

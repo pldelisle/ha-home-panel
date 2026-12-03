@@ -175,6 +175,8 @@ const ENTITY_ROWS: Record<GroupId, EntityRow[]> = {
     ['hydro_quebec_balance', SENSOR],
     ['hydro_quebec_peak', ['binary_sensor']],
     ['hydro_quebec_upcoming_peak', ['binary_sensor']],
+    ['hydro_quebec_projected_bill', SENSOR],
+    ['hydro_quebec_bill', SENSOR],
   ],
   house: [['away_mode', ['input_boolean']]],
   monitoring: [

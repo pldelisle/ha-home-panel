@@ -1,18 +1,21 @@
-// The Energy item kinds (spec 44, spec 40, "The item registry"): the "Right now" hero, Hilo's tile, today's chart card, the card that draws where the power goes and a figure tile for each load, each as a kind a page of the page grid can hold.
+// The Energy item kinds (spec 44, spec 40, "The item registry"): the "Right now" hero, Hilo's tile, today's chart card, the card that draws where the power goes, a figure tile for each load, Always on and Bill estimate, each as a kind a page of the page grid can hold.
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); one element, `<hp-energy-item>`, draws them all, told which by `which` and, for a load, `sel`.
-// A kind is known while the house has what it shows: a house with no meter and no load has none of them, one with no Hilo no Grid tile, one with no charger no EV tile. They are all Cards: a load is not a device of a room.
+// A kind is known while the house has what it shows: a house with no meter and no load has none of them, one with no Hilo no Grid tile, one with no charger no EV tile, one with no meter no Always on, one with no projected bill no Bill estimate. They are all Cards: a load is not a device of a room.
 // Must not: read an entity but through `inputs.ts` (`energyOf`), draw (the element does), send a command, or import the shell or another feature.
 import {html} from 'lit';
 import type {Size} from '../../core/layout.ts';
 import type {FeatureEnv, ItemContext, ItemKind} from '../../ui/feature.ts';
 import './energy-item.ts'; // defines <hp-energy-item>
 import {
+  ALWAYS_KEY,
+  BILL_KEY,
   FLOW_KEY,
   GRID_KEY,
   LOADS,
   LOAD_PREFIX,
   NOW_KEY,
   TODAY_KEY,
+  hasBill,
   hasLoad,
   hasPower,
   loadKey,
@@ -37,6 +40,11 @@ const draw = (which: ItemPart, sel: string) =>
 const hasEnergy = (env: FeatureEnv): boolean => {
   const inputs = energyOf(env.store);
   return inputs !== null && hasPower(inputs);
+};
+const hasMeter = (env: FeatureEnv): boolean => energyOf(env.store)?.metered === true;
+const hasHqBill = (env: FeatureEnv): boolean => {
+  const inputs = energyOf(env.store);
+  return inputs !== null && hasBill(inputs);
 };
 const hasHilo = (env: FeatureEnv): boolean => energyOf(env.store)?.hiloPresent === true;
 
@@ -73,6 +81,16 @@ export const flowKind = single(FLOW_KEY, 'flow', {sizes: ['w', 'l', 'row'], defa
   env.store.t('energy.sankey.title'),
 );
 
+/** The house's lowest overnight draw and its cost over a year, for a house with a meter. */
+export const alwaysOnKind = single(ALWAYS_KEY, 'alwaysOn', {sizes: ['s', 'w'], default: 's'}, hasMeter, env =>
+  env.store.t('energy.alwaysOn.name'),
+);
+
+/** The period's bill as Hydro-Québec's integration projects it, for a house whose integration does. */
+export const billKind = single(BILL_KEY, 'bill', {sizes: ['s', 'w'], default: 's'}, hasHqBill, env =>
+  env.store.t('energy.bill.name'),
+);
+
 /** `energy:load:<id>`: the water heater, the charger, the room heating and the rest of the home, each a small tile of its power now that opens its history. */
 export const loadKind: ItemKind = {
   prefix: LOAD_PREFIX,
@@ -96,4 +114,12 @@ export const loadKind: ItemKind = {
 };
 
 /** Every kind Energy contributes, in the order the library and a layout meet them. */
-export const energyKinds: readonly ItemKind[] = [nowKind, gridKind, todayKind, flowKind, loadKind];
+export const energyKinds: readonly ItemKind[] = [
+  nowKind,
+  gridKind,
+  todayKind,
+  flowKind,
+  loadKind,
+  alwaysOnKind,
+  billKind,
+];

@@ -895,6 +895,22 @@ export const en = {
   'energy.tile.restLine': 'Everything else',
   'energy.load.now': 'Drawing {power} now',
   'energy.load.sum': '{kwh} kWh {period}',
+  // today's cost on the chart card and the load tiles, the day's lower-price block under the chart, and the two tiles Always on and Bill estimate (docs/energy-display-ideas-reddit-2026-12-02.md, "Decided")
+  'energy.money': '${amount}',
+  'energy.used.costSub': '{period} · {cost}',
+  'energy.tier.before': '{used} of {first} kWh at the lower price today',
+  'energy.tier.beforeAside': '{price} ¢/kWh now',
+  'energy.tier.after': 'Lower-price {first} kWh used up at {time}',
+  'energy.tier.afterAside': '{price} ¢/kWh until midnight',
+  'energy.load.costLine': '{cost} today · {kwh} kWh',
+  'energy.load.kwhLine': '{kwh} kWh today',
+  'energy.alwaysOn.name': 'Always on',
+  'energy.alwaysOn.kind': 'Lowest overnight draw',
+  'energy.alwaysOn.perYear': 'About {cost} a year',
+  'energy.alwaysOn.none': 'No night yet',
+  'energy.bill.name': 'Bill estimate',
+  'energy.bill.kind': 'This billing period',
+  'energy.bill.soFar': '{cost} so far',
   // the Climate list's items, the house, each room and the heat pump (src/features/climate/items.ts); the heat pump's maker is the
   // device's, so `{brand}` is a name; its action is Home Assistant's own word, worded here for the eight the legacy layer translated: three actions and the modes that stand in for a missing one
   'climate.wholeHouse': 'Whole house',
@@ -2458,6 +2474,12 @@ export const en = {
   'houseSettings.entities.hydro_quebec_upcoming_peak.label': 'Upcoming critical peak',
   'houseSettings.entities.hydro_quebec_upcoming_peak.help':
     'On while a critical peak is coming. Left out, what needs it stays hidden.',
+  'houseSettings.entities.hydro_quebec_projected_bill.label': 'Projected bill',
+  'houseSettings.entities.hydro_quebec_projected_bill.help':
+    'What the current billing period will cost by its end. Left out, Energy has no Bill estimate tile.',
+  'houseSettings.entities.hydro_quebec_bill.label': 'Bill so far',
+  'houseSettings.entities.hydro_quebec_bill.help':
+    'What the current billing period has cost so far, under the projected bill.',
   'houseSettings.entities.heat_pump.label': 'Heat pump',
   'houseSettings.entities.heat_pump.help':
     'A heat pump or air conditioner shown beside the rooms. Left out, what needs it stays hidden.',
