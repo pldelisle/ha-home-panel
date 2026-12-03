@@ -34,7 +34,7 @@ const closeClimateSheet = async (house: House) => {
 const openWeatherSheet = async (house: House) => {
   await house.tab('weather');
   await house.root().locator('#hdash-weather > [data-key="weather:hero"] button.tap').click();
-  await expect(house.root().locator('hp-weather-forecast hp-sheet')).toHaveAttribute('open', '');
+  await expect(house.root().locator('hp-weather-sheet hp-sheet')).toHaveAttribute('open', '');
 };
 
 async function expectLibraryStyles(house: House) {
