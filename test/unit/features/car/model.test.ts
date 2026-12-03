@@ -821,6 +821,53 @@ describe("the dashboard's car tiles (the Reddit ideas, docs/car-dashboard-ideas-
     expect(smallNumbers(null, deps)).toEqual({odometer: null, rest: []});
   });
 
+  test("the status line takes the charger's power, else the car's, writes Ford's end at the limit or full, and is empty with no car", () => {
+    const {inputs, deps} = partsOf(carHouse());
+    const car = inputs.car!;
+    const end = NOW + 90 * 60_000;
+    // the formats write narrow and no-break spaces
+    const spaced = (text: string) => text.replace(/\s/g, ' ');
+    const of = (over: Partial<typeof car>, power: number | null = null) =>
+      spaced(
+        chargeLine(
+          {...inputs, car: {...car, charging: true, ...over}, charger: {...inputs.charger, power}},
+          false,
+          NOW,
+          deps,
+        ),
+      );
+    expect(of({chargeEstimates: [{at: end}], limit: 90}, 7.2)).toBe(
+      `Charging · 7.2 kW · at 90% around ${spaced(deps.fmt.time(end))}`,
+    );
+    expect(of({chargeEstimates: [{minutes: 90}], limit: null, chargingKw: null, chargePowerKw: 3.5})).toBe(
+      `Charging · 3.5 kW · full around ${spaced(deps.fmt.time(end))}`,
+    );
+    expect(of({chargeEstimates: [], chargingKw: null, chargePowerKw: null})).toBe('Charging');
+    expect(chargeLine({...inputs, car: null}, false, NOW, deps)).toBe('');
+  });
+
+  test('"This charge" without the plug\'s time has no "since", and without the charger\'s price is costed at 7 cents', () => {
+    const {inputs, deps} = partsOf(carHouse());
+    const plugged = {...inputs.car!, plugged: true, plugChangedAt: null};
+    const charge = thisCharge(
+      {...inputs, car: plugged, charger: {...inputs.charger, price: null}},
+      history(),
+      at('2026-11-08T11:00:00-05:00'),
+      deps,
+    );
+    expect(charge).toEqual({since: '', kwh: '+6.0 kWh', cost: '$0.42'});
+  });
+
+  test('the 12 V battery is its volts, else its percent, else left out', () => {
+    const {inputs, deps} = partsOf(carHouse());
+    const car = inputs.car!;
+    const twelve = (volts: number | null, percent: number | null) =>
+      smallNumbers({...car, cabin: null, battery12: {volts, percent}}, deps).rest.map(({value}) => value);
+    expect(twelve(12.6, 80)).toEqual(['12.6 V']);
+    expect(twelve(0, 80)).toEqual(['80 %']);
+    expect(twelve(null, null)).toEqual([]);
+  });
+
   test("the history tile's cost is the last 30 days' kWh at the charger's price, and nothing until the history loads", () => {
     const {inputs, deps} = partsOf(carHouse());
     expect(monthCost(null, inputs.charger, deps)).toBe('');
