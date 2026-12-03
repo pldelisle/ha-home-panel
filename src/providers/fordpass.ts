@@ -2,6 +2,7 @@
 // Pattern: an adapter below the features (ADR 0025), by convention over configuration: the car is `sensor.fordpass_<name>_soc` and every other entity is `<domain>.fordpass_<name>_<key>`;
 // the rules are those of the legacy `findCar`, `carName` and `carState` (deleted in #251), `renderCarSheetLive` and `plugStamp` (#252) and `schedText` (deleted in #269), with Ford's malformed dates guarded where the legacy `asDate` guarded them.
 // Must not: word anything a person reads (the name Ford does not give is `''`, and the model words "Car"), read the clock, the registry or the DOM, or send a command.
+import {MINUTE_MS} from '../core/figures.ts';
 import {isRecord, type ResolvedConfig} from '../core/config.ts';
 import type {HassEntities} from '../core/hass.ts';
 import type {Names} from '../core/i18n/names.ts';
@@ -356,6 +357,16 @@ function chargePowerOf(states: HassEntities, id: string): number | null {
 
 /** One of Ford's estimates of when the charge ends. */
 type ChargeEstimate = {at: number} | {minutes: number};
+
+/** When Ford itself says the charge ends: its first estimate that is ahead of `now` (a date) or a count of minutes from `now`; null when it says none. The Car's line and the live pill both read it. */
+export function fordChargeEnd(estimates: readonly ChargeEstimate[], now: number): number | null {
+  for (const estimate of estimates) {
+    if ('at' in estimate) {
+      if (estimate.at > now) return estimate.at;
+    } else return now + estimate.minutes * MINUTE_MS;
+  }
+  return null;
+}
 
 /** The attributes that may estimate the end, and the ones of those that count minutes: the legacy `liveActs`'s rule (deleted in #256). */
 const ESTIMATE_KEY = /(end|complete|full|remain)/i;

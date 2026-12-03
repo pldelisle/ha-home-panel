@@ -294,7 +294,7 @@ test('on a phone a sheet opened from a tab covers the screen, its backdrop from 
   for (const [tab, target] of [
     ['climate', 'hp-device-tile[data-key="bedroom"] button.tap'],
     ['lights', '.lcell[data-lsheet="kitchen"] .tap'],
-    ['car', 'hp-car-item[data-key="car:lock"] button.tap'],
+    ['car', 'hp-car-item[data-key="car:session"] button.tap'],
   ] as const) {
     await house.tab(tab);
     const pane = house.root().locator(`#pane-${tab}`);

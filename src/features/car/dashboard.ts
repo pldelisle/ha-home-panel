@@ -1,6 +1,6 @@
 // carBar, carLayout and the item keys: what Car is as a dashboard (spec 44, ADR 0047): the header bar's properties and the default items of the page, from the car and the charger of the house.
 // Pattern: pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core), the shape Climate's `dashboard.ts` set: `carBar(inputs, deps): HeaderBarView`, `carLayout(inputs): LayoutItem[]` and the keys
-// the item kinds (`kinds.ts`) are named by, every word through `deps.t`. The page is the car (`l`), the charger, the lock, the charging switch, the map, the tires, the departure, the odometer and the charging history; a house with no FordPass
+// the item kinds (`kinds.ts`) are named by, every word through `deps.t`. By default the page is the car (`l`), the charger, this charge, the car's numbers, the map, the tires, the departure and the charging history (the lock, the charging switch and the odometer stay kinds); a house with no FordPass
 // car has none of them, and an item whose devices the house lacks (no Wallbox, no departure switch, no tire readings, no coordinates) is left out, so the page has no empty tile.
 // Must not: import Lit or the DOM, read an entity (`readCarFeature` does), read the clock, word a string but through `deps.t`, or know the shell: a feature never imports it (ADR 0017).
 import type {Formatters} from '../../core/i18n/format.ts';
@@ -15,6 +15,8 @@ import {whereOf} from './model.ts';
 export const PARTS = [
   'hero',
   'charger',
+  'session',
+  'numbers',
   'lock',
   'charging',
   'map',
@@ -89,6 +91,13 @@ export function hasPart(part: CarPart, {car, charger}: CarFeatureInputs): boolea
       return car.departureAvailable || car.schedule !== null;
     case 'odometer':
       return car.odometer !== null;
+    case 'session':
+      // only while the cable is in, and only with the Wallbox whose hours the session is read from
+      return car.plugged && charger.present;
+    case 'numbers':
+      return (
+        car.odometer !== null || car.cabin !== null || car.battery12.volts !== null || car.battery12.percent !== null
+      );
     case 'map':
       return car.position !== null;
   }
@@ -97,6 +106,8 @@ export function hasPart(part: CarPart, {car, charger}: CarFeatureInputs): boolea
 const SIZES: Record<CarPart, Size> = {
   hero: 'l',
   charger: 'w',
+  session: 's',
+  numbers: 's',
   lock: 's',
   charging: 's',
   map: 'w',
@@ -107,10 +118,25 @@ const SIZES: Record<CarPart, Size> = {
 };
 
 /**
- * The items of the page with nothing saved, the same for a phone, a tablet and a wide screen (a `w` and an `l` are the phone's full width): the car (`l`), the charger (`w`), the lock and the charging switch (`s`), where the car is parked on a map (`w`), the tires (`w`),
- * the departure and the odometer (`s`) and the charging history (`w`). The odometer comes before the history so that the tires, the departure and the odometer fill a row of four columns and no cell is left empty; a part the house
- * has no devices for is left out, and a house with no car has none.
+ * The parts the page shows with nothing saved. The lock and the charging switch are the hero's chips and the odometer is a line of the numbers card, so the three are not drawn twice;
+ * they stay kinds the library offers.
+ */
+const DEFAULT_PARTS: readonly CarPart[] = [
+  'hero',
+  'charger',
+  'session',
+  'numbers',
+  'map',
+  'tires',
+  'departure',
+  'history',
+];
+
+/**
+ * The items of the page with nothing saved, the same for a phone, a tablet and a wide screen (a `w` and an `l` are the phone's full width): the car (`l`), the charger (`w`), this charge and the car's numbers (`s`),
+ * where the car is parked on a map (`w`), the tires (`w`), the departure (`s`) and the charging history (`w`). A part the house has no devices for is left out (this charge too, while the cable is out),
+ * and a house with no car has none.
  */
 export function carLayout(inputs: CarFeatureInputs): Item[] {
-  return PARTS.filter(part => hasPart(part, inputs)).map(part => ({key: partKey(part), size: SIZES[part]}));
+  return DEFAULT_PARTS.filter(part => hasPart(part, inputs)).map(part => ({key: partKey(part), size: SIZES[part]}));
 }

@@ -839,13 +839,6 @@
       "written": "Wallbox indisponible"
     },
     {
-      "key": "car.limitFord",
-      "values": {
-        "n": "90"
-      },
-      "written": "Limite 90 % · réglée dans FordPass"
-    },
-    {
       "key": "car.history.line",
       "values": {
         "n": 3,

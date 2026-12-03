@@ -9,6 +9,7 @@ import {
   carEntityIds,
   departureSchedule,
   findCar,
+  fordChargeEnd,
   readCar,
   tirePsi,
   type CarRef,
@@ -531,5 +532,15 @@ describe('carEntityIds', () => {
     expect(ids).toContain('sensor.fordpass_test_soc');
     expect(ids).toContain('lock.fordpass_test_doorlock');
     expect(ids.every(id => /^[a-z_]+\.fordpass_test_[a-z0-9]+$/.test(id))).toBe(true);
+  });
+});
+
+describe('fordChargeEnd', () => {
+  const T = Date.parse('2026-11-09T12:00:00Z');
+  test("is Ford's first estimate still ahead, or now plus its minutes", () => {
+    expect(fordChargeEnd([{at: T - 1000}, {at: T + 5000}], T)).toBe(T + 5000);
+    expect(fordChargeEnd([{minutes: 90}], T)).toBe(T + 90 * 60_000);
+    expect(fordChargeEnd([{at: T - 1000}], T)).toBeNull();
+    expect(fordChargeEnd([], T)).toBeNull();
   });
 });

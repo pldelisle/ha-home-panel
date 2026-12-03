@@ -1,6 +1,6 @@
-// The Car item kinds (spec 44, spec 40, "The item registry"): the car's hero card, the charger, the lock, the charging switch, the map, the tires, the departure, the odometer and the charging history, each as a kind a page of the page grid can hold.
+// The Car item kinds (spec 44, spec 40, "The item registry"): the car's hero card, the charger, this charge, the car's numbers, the lock, the charging switch, the map, the tires, the departure, the odometer and the charging history, each as a kind a page of the page grid can hold.
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); one element, `<hp-car-item>`, draws them all, told which by `which`.
-// A kind is known while the house has what it shows (`hasPart`): a house with no FordPass car has none of them, one with no Wallbox no charger or charging tile, one with no departure switch no departure tile, a tracker with no coordinates no map. All nine are Cards.
+// A kind is known while the house has what it shows (`hasPart`): a house with no FordPass car has none of them, one with no Wallbox no charger or charging tile, one with no departure switch no departure tile, a tracker with no coordinates no map, a car whose cable is out no "This charge". All eleven are Cards.
 // Must not: read an entity but through `inputs.ts` (`carOf`), draw (the element does), send a command, or import the shell or another feature.
 import {html} from 'lit';
 import type {Size} from '../../core/layout.ts';
@@ -28,6 +28,10 @@ const nameOf = (part: CarPart, env: FeatureEnv): string => {
       return carOf(env.store)?.car?.name || t('car.title');
     case 'charger':
       return t('car.item.charger');
+    case 'session':
+      return t('car.item.session');
+    case 'numbers':
+      return t('car.item.numbers');
     case 'lock':
       return t('car.item.lock');
     case 'charging':
@@ -49,6 +53,8 @@ const nameOf = (part: CarPart, env: FeatureEnv): string => {
 const RULES: Record<CarPart, Pick<ItemKind, 'sizes' | 'default'>> = {
   hero: {sizes: ['w', 'l', 'row'], default: 'l'},
   charger: {sizes: ['s', 'w'], default: 'w'},
+  session: {sizes: ['s', 'w'], default: 's'},
+  numbers: {sizes: ['s', 'w'], default: 's'},
   lock: {sizes: ['s', 'w'], default: 's'},
   charging: {sizes: ['s', 'w'], default: 's'},
   map: {sizes: ['w', 'l', 'row'], default: 'w'},

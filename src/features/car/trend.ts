@@ -46,8 +46,10 @@ export function trendPlan(part: TrendPart, {ref, entities}: TrendHouse): TrendPl
     case 'hero':
       return on('statistics', [ref?.id('sensor', 'soc') ?? null], 'percent');
     case 'charging':
+    case 'session':
       return on('statistics', [entities.evP], 'kilowatts');
     case 'odometer':
+    case 'numbers':
       return on('statistics', [ref?.id('sensor', 'odometer') ?? null], 'kilometres');
     case 'charger':
       return on('history', [entities.wbAmps], 'amps');

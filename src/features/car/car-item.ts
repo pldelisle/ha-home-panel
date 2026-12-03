@@ -7,7 +7,7 @@
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {sum} from '../../providers/power-history.ts';
-import {noonOf} from '../../core/i18n/format.ts';
+import {noonOf, temperatureFigure} from '../../core/i18n/format.ts';
 import type {Command} from '../../core/commands.ts';
 import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import {statisticsCacheContext} from '../../ui/contexts.ts';
@@ -42,7 +42,17 @@ import {partOf, type CarPart} from './dashboard.ts';
 import {carIds} from './ids.ts';
 import {carOf, type CarFeatureInputs} from './inputs.ts';
 import {CarHistory, type CarHistoryHost} from './loader.ts';
-import {carModel, whereOf, type CarViewModel, type Fact} from './model.ts';
+import {
+  carModel,
+  chargeLine,
+  monthCost,
+  smallNumbers,
+  thisCharge,
+  whereOf,
+  type CarViewModel,
+  type Fact,
+} from './model.ts';
+import {DAILY_DAYS} from './history.ts';
 import {redraft} from './schedule.ts';
 import {socBar} from './soc-bar.ts';
 import socBarCss from './soc-bar.css?inline';
@@ -58,6 +68,9 @@ const FACT_ICON: Record<Fact['id'], IconName> = {
   alarm: 'shield',
   gear: 'car',
 };
+
+/** The history card's bars: one part a day, in the car's own colour (the Energy pane's EV load colour). */
+const BAR_COLORS = ['var(--c-ev)'] as const;
 
 /** A tile's words and look, which `<hp-group-tile>` and `<hp-device-tile>` both take. */
 interface TileModel {
@@ -127,8 +140,8 @@ export class CarItemElement extends LitElement {
         this.cache = cache;
       },
     });
-    // only the charging history's card draws from the history: the others ask for none, whatever the page does
-    const wanted = (): boolean => this.active && this.which === 'history';
+    // only the charging history's card and "This charge" draw from the history: the others ask for none, whatever the page does
+    const wanted = (): boolean => this.active && (this.which === 'history' || this.which === 'session');
     const settled = (): Promise<boolean> => this.updateComplete;
     const host: CarHistoryHost = {
       addController: controller => this.addController(controller),
@@ -167,7 +180,7 @@ export class CarItemElement extends LitElement {
     }
     const {t, fmt} = store;
     // the card's figures are the model's own: its summary, its status and its history row, from the history the page's card loaded
-    this.view = carModel(this.inputs, this.which === 'history' ? this.history.data : null, {
+    this.view = carModel(this.inputs, this.which === 'history' || this.which === 'session' ? this.history.data : null, {
       t,
       fmt,
       allSessions: false,
@@ -186,6 +199,10 @@ export class CarItemElement extends LitElement {
         return this.renderHero(view);
       case 'charger':
         return this.renderCharger(inputs);
+      case 'session':
+        return this.renderSession(inputs);
+      case 'numbers':
+        return this.renderNumbers(inputs);
       case 'lock':
         return this.renderLock(inputs);
       case 'charging':
@@ -239,19 +256,38 @@ export class CarItemElement extends LitElement {
 
   // ---------- the hero ----------
 
-  // the car: Ford's photograph (the drawn car where there is none or it did not load), the charge and the range, the limit's bar, and the plug, the lock and anything that needs a look as chips
+  // the car: Ford's photograph (the drawn car where there is none or it did not load), the charge and the range, the line of what the charge is doing over the limit's bar, and the lock, the plug,
+  // the doors, the windows and the cabin as chips (with anything else that needs a look), so the lock and the charging switch need no tile of their own (docs/car-dashboard-ideas-reddit-2026-12-03.md)
   private renderHero({detail, summary}: CarViewModel) {
-    if (!detail) return nothing;
+    if (!detail || !this.inputs) return nothing;
     const {summary: block} = detail;
-    const {t} = this.storeController.store;
-    const locked = this.inputs?.car?.locked;
+    const {t, fmt} = this.storeController.store;
+    const car = this.inputs.car;
+    const locked = car?.locked;
+    // the doors and the windows are one chip while all is shut, and each its own (in the warning tone's words) when one is open
+    const shut = block.facts.filter(fact => fact.id === 'doors' || fact.id === 'windows' || fact.id === 'hood');
+    const allShut = shut.length > 0 && shut.every(fact => fact.tone !== 'warn');
+    const shown = (fact: Fact): boolean =>
+      fact.id === 'plug' || fact.id === 'lock' || (fact.tone === 'warn' && !(allShut && shut.includes(fact)));
+    const order: Fact['id'][] = ['lock', 'plug', 'doors', 'windows', 'hood', 'alarm', 'gear'];
     const chips: Chip[] = block.facts
-      .filter(fact => fact.id === 'plug' || fact.id === 'lock' || fact.tone === 'warn')
+      .filter(shown)
+      .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
       .map(fact => ({
         icon: fact.id === 'lock' ? (locked ? 'lock' : 'unlock') : FACT_ICON[fact.id],
-        text: fact.text,
+        // the plug's power is the line's, over the bar: the chip says only what the cable is doing
+        text:
+          fact.id === 'plug'
+            ? t(car?.charging ? 'car.plug.charging' : car?.plugged ? 'car.plug.pluggedIn' : 'car.plug.unplugged')
+            : fact.text,
       }));
-    const limit = block.soc.scale.limit;
+    if (allShut) chips.splice(2, 0, {icon: 'door', text: t('car.chip.allShut')});
+    if (car?.cabin !== null && car?.cabin !== undefined) {
+      const degrees = `${temperatureFigure(fmt, car.cabin)}°`;
+      chips.push({icon: 'therm', text: degrees, label: t('car.chip.cabin', {n: temperatureFigure(fmt, car.cabin)})});
+    }
+    const paused = this.actions?.pause?.paused ?? false;
+    const line = chargeLine(this.inputs, paused, Date.now(), {t, fmt});
     return html`<hp-hero-card
       data-size=${this.size}
       .icon=${'car'}
@@ -259,13 +295,16 @@ export class CarItemElement extends LitElement {
       .name=${summary.title}
       .figure=${block.charge}
       .unit=${'%'}
-      .sub=${[block.range, limit].filter(Boolean).join(' · ')}
+      .sub=${block.range}
       .chips=${chips}
       .hint=${t('car.hint.details')}
       @card-open=${this.onOpen}
     >
       <div slot="art" class="art">${carArt(block, this.imageFailed, this.onImageError)}</div>
-      <div class="soc">${socBar(block.soc)}</div>
+      <div class="soc">
+        ${line ? html`<p class="line">${ico(paused ? 'pause' : 'bolt', 15)}<span>${line}</span></p>` : nothing}
+        ${socBar(block.soc)}
+      </div>
     </hp-hero-card>`;
   }
 
@@ -366,6 +405,41 @@ export class CarItemElement extends LitElement {
       },
       null,
       controls,
+    );
+  }
+
+  // this charge, while the cable is in: the kWh the charger delivered since the plug went in, what they cost, and since when; a tap opens the charging's sheet
+  private renderSession(inputs: CarFeatureInputs) {
+    const {t, fmt} = this.storeController.store;
+    const charge = thisCharge(inputs, this.history.data, Date.now(), {t, fmt});
+    if (!charge) return nothing;
+    return this.tile(
+      {
+        name: t('car.item.session'),
+        kind: [charge.since, charge.cost].filter(Boolean).join(' · ') || undefined,
+        state: charge.kwh,
+        icon: 'bolt',
+        tone: 'car',
+        active: inputs.car?.charging ?? false,
+      },
+      null,
+    );
+  }
+
+  // the car's small numbers in one tile: the odometer as the figure, the 12 V battery and the cabin on the line over its name (a tile's own anatomy, which every size keeps)
+  private renderNumbers({car}: CarFeatureInputs) {
+    const {t, fmt} = this.storeController.store;
+    const {odometer, rest} = smallNumbers(car, {t, fmt});
+    if (!odometer && !rest.length) return nothing;
+    return this.tile(
+      {
+        name: odometer ? t('car.odometer') : t('car.item.numbers'),
+        kind: rest.map(({label, value}) => `${label} ${value}`).join(' · ') || undefined,
+        state: odometer ?? '',
+        icon: 'car',
+        tone: 'neutral',
+      },
+      null,
     );
   }
 
@@ -553,14 +627,15 @@ export class CarItemElement extends LitElement {
 
   // ---------- the history ----------
 
-  // the last 30 days of charging as the chart card's curve, the kWh of each day; a tap opens the sessions
+  // the last 30 days of charging as one bar a day in the car's colour (a charge is a day's event, not a curve), the kWh of each day, and what they cost under the name; a tap opens the sessions
   private renderHistory({detail, error}: CarViewModel) {
-    if (!detail) return nothing;
+    if (!detail || !this.inputs) return nothing;
     const {store} = this.storeController;
     const {t, fmt} = store;
     const days = this.history.data?.daily ?? [];
     const points: CurvePoint[] = days.map(({day, ev}) => ({t: noonOf(day, fmt), v: ev}));
     const total = sum(days.map(({ev}) => ev));
+    const cost = monthCost(this.history.data, this.inputs.charger, {t, fmt});
     return html`<hp-chart-card
       data-size=${this.size}
       .icon=${'clock'}
@@ -568,8 +643,11 @@ export class CarItemElement extends LitElement {
       .name=${t('car.sessions.title')}
       .figure=${days.length ? fmt.integer(total) : ''}
       .unit=${days.length ? 'kWh' : undefined}
-      .sub=${error ?? t('range.month.label')}
+      .sub=${error ?? (cost ? t('car.history.sub', {cost}) : t('range.month.label'))}
       .points=${points}
+      .bars=${days.length ? days.map(({ev}) => ({parts: [ev]})) : undefined}
+      .barColors=${BAR_COLORS}
+      .slots=${DAILY_DAYS}
       .formatValue=${(v: number) => `${fmt.fixed(v, 1)} kWh`}
       .hint=${t('car.hint.history')}
       @card-open=${this.onOpen}

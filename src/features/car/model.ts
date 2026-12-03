@@ -16,9 +16,9 @@ import {
   type Formatters,
 } from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
-import type {CarInputs, FordMessage, LastPlug} from '../../providers/fordpass.ts';
+import {fordChargeEnd, type CarInputs, type FordMessage, type LastPlug} from '../../providers/fordpass.ts';
 import {sum} from '../../providers/power-history.ts';
-import {DEFAULT_KWH_PRICE, type Session, type WallboxInputs} from '../../providers/wallbox.ts';
+import {currentSession, DEFAULT_KWH_PRICE, type Session, type WallboxInputs} from '../../providers/wallbox.ts';
 import {DAILY_DAYS, monthlySessions, type CarHistoryData, type MonthlySessions} from './history.ts';
 import type {CarFeatureInputs} from './inputs.ts';
 import type {RangeTab} from '../../ui/range-tabs.ts';
@@ -300,7 +300,7 @@ function socBar(car: CarInputs, {t, fmt}: CarModelDeps): SocBar {
     label: limit === null ? t('car.socLabel', {n: charge}) : t('car.socLabelLimit', {n: charge, limit: named}),
     scale: {
       start: t('car.percent', {n: fmt.integer(0)}),
-      limit: limit === null ? '' : t('car.limitFord', {n: named}),
+      limit: limit === null ? '' : t('car.limit', {n: named}),
       end: t('car.percent', {n: fmt.integer(100)}),
     },
   };
@@ -681,4 +681,93 @@ export function carModel(inputs: CarFeatureInputs, history: CarHistoryData | nul
     none: null,
     error,
   };
+}
+
+/**
+ * The hero's line over the battery bar while the car charges: "Charging · 7.1 kW · at 90% around 2:40 am". The power is the charger's, else Ford's; the time is only Ford's own estimate
+ * (`fordChargeEnd`), never one worked out here, and the line says no time when Ford gives none. Paused is "Charging paused"; a car that is not charging has no line (`''`).
+ * `now` is the caller's clock: the model reads none.
+ */
+export function chargeLine(
+  {car, charger}: CarFeatureInputs,
+  paused: boolean,
+  now: number,
+  {t, fmt}: Pick<CarModelDeps, 't' | 'fmt'>,
+): string {
+  if (!car) return '';
+  if (paused && car.plugged) return t('car.line.paused');
+  if (!car.charging) return '';
+  const kw = charger.power ?? car.chargingKw ?? car.chargePowerKw;
+  const end = fordChargeEnd(car.chargeEstimates, now);
+  const at =
+    end === null
+      ? ''
+      : car.limit
+        ? t('car.line.atLimit', {n: fmt.number(car.limit), time: fmt.time(end)})
+        : t('car.line.full', {time: fmt.time(end)});
+  return joined(t('car.plug.charging'), kw ? power(fmt, kw * 1000) : '', at);
+}
+
+/** "This charge": since when the cable is in, the kWh the charger delivered since, and what they cost at the charger's price. */
+export interface ThisCharge {
+  /** "since 9:12 pm", or `''` when the plug's time is not known. */
+  since: string;
+  /** "+18.4 kWh", or the dash until a session shows in the charger's hours. */
+  kwh: string;
+  /** "$1.29", or `''` with no session. */
+  cost: string;
+}
+
+/**
+ * The current charge while the cable is in: the session that started with this plug-in (`currentSession`, the live pill's rule) from the loaded history, costed at the charger's price
+ * (the default where the house set none). Null when the car is not plugged in. `now` is the caller's clock.
+ */
+export function thisCharge(
+  {car, charger}: CarFeatureInputs,
+  history: CarHistoryData | null,
+  now: number,
+  {t, fmt}: Pick<CarModelDeps, 't' | 'fmt'>,
+): ThisCharge | null {
+  if (!car?.plugged) return null;
+  const session = currentSession(history?.sessions ?? [], car.plugChangedAt, now);
+  const price = charger.price ?? DEFAULT_KWH_PRICE;
+  return {
+    since: car.plugChangedAt === null ? '' : t('car.since.time', {time: fmt.time(car.plugChangedAt)}),
+    kwh: session ? `+${fmt.fixed(session.kwh, 1)} ${UNIT.kwh}` : DASH,
+    cost: session ? t('car.money', {amount: money(fmt, session.kwh * price, 'cents')}) : '',
+  };
+}
+
+/** The small numbers the Car's numbers tile shows: the odometer as its figure ("12,000 km"), and the 12 V battery and the cabin as its line, each left out while the car says nothing for it. */
+export function smallNumbers(
+  car: CarInputs | null,
+  {t, fmt}: Pick<CarModelDeps, 't' | 'fmt'>,
+): {odometer: string | null; rest: {label: string; value: string}[]} {
+  if (!car) return {odometer: null, rest: []};
+  const volts = car.battery12.volts;
+  const twelve =
+    volts !== null && volts > 0
+      ? `${fmt.fixed(volts, 1)} ${UNIT.volts}`
+      : car.battery12.percent === null
+        ? null
+        : `${fmt.integer(car.battery12.percent)} ${UNIT.percent}`;
+  const rows: [string, string | null][] = [
+    [t('car.status.battery12'), twelve],
+    [t('car.battery.cabin'), car.cabin === null ? null : `${temperatureFigure(fmt, car.cabin)}${UNIT.degrees}`],
+  ];
+  return {
+    odometer: car.odometer === null ? null : `${whole(fmt, car.odometer)} ${UNIT.km}`,
+    rest: rows.flatMap(([label, value]) => (value === null ? [] : [{label, value}])),
+  };
+}
+
+/** What the last 30 days of charging cost at the charger's price, "$78.47"; `''` until the history loads. */
+export function monthCost(
+  history: CarHistoryData | null,
+  charger: WallboxInputs,
+  {t, fmt}: Pick<CarModelDeps, 't' | 'fmt'>,
+): string {
+  if (!history) return '';
+  const kwh = sum(history.daily.slice(-DAILY_DAYS).map(({ev}) => ev));
+  return t('car.money', {amount: money(fmt, kwh * (charger.price ?? DEFAULT_KWH_PRICE), 'cents')});
 }

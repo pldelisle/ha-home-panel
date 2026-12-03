@@ -247,7 +247,10 @@ export class CarPane extends LitElement {
       case 'lock':
         return t('car.item.lock');
       case 'charging':
+      case 'session':
         return t('car.trend.power');
+      case 'numbers':
+        return t('car.odometer');
       case 'tires':
         return t('car.item.tires');
       case 'departure':
@@ -272,6 +275,7 @@ export class CarPane extends LitElement {
         return html`<hp-charger-controls .inputs=${this.inputs}></hp-charger-controls>`;
       case 'lock':
       case 'charging':
+      case 'session':
         return actions;
       case 'tires':
         return html`<hp-car-status .view=${detail.status} .only=${'tires'}></hp-car-status>`;
@@ -280,6 +284,7 @@ export class CarPane extends LitElement {
           <div class="list"><hp-car-departure .inputs=${this.inputs}></hp-car-departure></div>
         </div>`;
       case 'odometer':
+      case 'numbers':
         return html`<hp-car-status .view=${detail.status} .only=${'rows'}></hp-car-status
           >${error ? html`<p class="hline">${error}</p>` : nothing}`;
     }

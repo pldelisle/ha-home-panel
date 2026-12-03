@@ -6,7 +6,10 @@ import {DASH, MINUTE_MS} from '../../core/figures.ts';
 import {money, percent, power, temperature, temperatureFigure, type Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {Point} from '../../providers/power-history.ts';
-import {DEFAULT_KWH_PRICE, pauseHold, type Session} from '../../providers/wallbox.ts';
+import {fordChargeEnd} from '../../providers/fordpass.ts';
+import {currentSession, DEFAULT_KWH_PRICE, pauseHold, type Session} from '../../providers/wallbox.ts';
+
+export {currentSession};
 import type {Overlay} from '../../ui/overlay-store.ts';
 import type {LiveInputs} from './inputs.ts';
 
@@ -125,9 +128,6 @@ const ALMOST_DONE_MS = 3 * MINUTE_MS;
 /** The rate is said per ten minutes, and from 0.05 degrees on. */
 const RATE_PER_MS = 10 * MINUTE_MS;
 const RATE_SHOWN_FROM = 0.05;
-/** The last session is the current one when it ended within two hours and started at most an hour before the plug-in. */
-const SESSION_RECENT_MS = 2 * 60 * MINUTE_MS;
-const SESSION_BEFORE_PLUG_MS = 60 * MINUTE_MS;
 /** A card's meta line: the pieces that apply, joined by a middle dot. */
 function metaLine(pieces: readonly (Rich | false)[]): Rich {
   return pieces
@@ -246,11 +246,8 @@ export function chargingPaused({car, wallbox}: LiveInputs, overlay: Overlay): bo
 export function chargeEta(inputs: LiveInputs, power: number | null): number | null {
   const {car, now, carBatteryKwh} = inputs;
   if (!car) return null;
-  for (const estimate of car.chargeEstimates) {
-    if ('at' in estimate) {
-      if (estimate.at > now) return estimate.at;
-    } else return now + estimate.minutes * MINUTE_MS;
-  }
+  const ford = fordChargeEnd(car.chargeEstimates, now);
+  if (ford !== null) return ford;
   const limit = car.limit || 100;
   if (
     car.charging &&
@@ -262,13 +259,6 @@ export function chargeEta(inputs: LiveInputs, power: number | null): number | nu
   )
     return now + (((limit - car.soc) / 100) * carBatteryKwh * 60 * MINUTE_MS) / power;
   return null;
-}
-
-/** The session that started with this plug-in: the last one, when it ended within two hours and started at most an hour before the plug went in. */
-export function currentSession(sessions: readonly Session[], pluggedAt: number | null, now: number): Session | null {
-  const last = sessions.at(-1);
-  if (!last || last.end < now - SESSION_RECENT_MS) return null;
-  return !pluggedAt || last.start >= pluggedAt - SESSION_BEFORE_PLUG_MS ? last : null;
 }
 
 /** The car while Ford says it charges, or while it is plugged in with the Wallbox paused below its limit; null otherwise. */

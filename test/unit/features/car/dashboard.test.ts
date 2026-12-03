@@ -41,18 +41,31 @@ describe('carBar', () => {
 });
 
 describe('carLayout', () => {
-  test('the test house: the car, the charger, the lock, the charging switch, the map, the tires, the odometer and the history', () => {
+  test('the test house: the car, the charger, this charge, the car’s numbers, the map, the tires and the history; the lock, the charging switch and the odometer are not drawn twice', () => {
     const {store} = envOf(fullHouse);
     expect(carLayout(carOf(store)!)).toEqual([
       {key: 'car:hero', size: 'l'},
       {key: 'car:charger', size: 'w'},
-      {key: 'car:lock', size: 's'},
-      {key: 'car:charging', size: 's'},
+      {key: 'car:session', size: 's'},
+      {key: 'car:numbers', size: 's'},
       {key: 'car:map', size: 'w'},
       {key: 'car:tires', size: 'w'},
-      {key: 'car:odometer', size: 's'},
       {key: 'car:history', size: 'w'},
     ]);
+  });
+
+  test('this charge is there only while the cable is in, and only with a Wallbox', () => {
+    const {store} = envOf(fullHouse);
+    const inputs = carOf(store)!;
+    expect(hasPart('session', inputs)).toBe(true);
+    expect(hasPart('session', {...inputs, car: {...inputs.car!, plugged: false}})).toBe(false);
+    expect(hasPart('session', {...inputs, charger: {...inputs.charger, present: false}})).toBe(false);
+  });
+
+  test('the lock, the charging switch and the odometer stay kinds a person can add back', () => {
+    const {store} = envOf(fullHouse);
+    const inputs = carOf(store)!;
+    for (const part of ['lock', 'charging', 'odometer'] as const) expect(hasPart(part, inputs), part).toBe(true);
   });
 
   test('a car whose tracker gives no coordinates has no map', () => {
@@ -100,7 +113,8 @@ describe('the kinds', () => {
     }
     const all = carKinds.flatMap(kind => kind.keys(env));
     expect(new Set(all).size).toBe(all.length);
-    expect(all).toHaveLength(carLayout(carOf(store)!).length);
+    // the page's items, and the three it leaves to the library: the lock, the charging switch and the odometer
+    expect(all).toHaveLength(carLayout(carOf(store)!).length + 3);
   });
 
   test('a house with no car has none of them', () => {
