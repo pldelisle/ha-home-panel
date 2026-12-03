@@ -1,5 +1,5 @@
 // tileView, roomUnits and sheetModel: a room's tile and a room's sheet as the Lights elements place them, from the inputs.
-// Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler): it words every message through `deps.t` and and takes the screen and who is looking as `deps`. Each rule is the legacy panel's (`renderLights`,
+// Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler): it words every message through `deps.t` and takes the screen and who is looking as `deps`. Each rule is the legacy panel's (`renderLights`,
 // `lightSub`, `renderAlBar`, `renderLightSheet`, `lightPicker`), whose copies went with #260 and #262.
 // Must not: import the DOM, Lit or the shell, read the clock or `hass`, or hold text the household reads (a catalog key says it).
 import {kelvinRGB} from '../../core/color.ts';
@@ -11,7 +11,7 @@ import type {LightsInputs, LightTile, SwitchReading} from './inputs.ts';
 
 export interface LightsDeps {
   t: Translate;
-  /** The phone's layout: a tile's line leaves out the colour temperature, */
+  /** The phone's layout: a tile's line leaves out the colour temperature. */
   compact: boolean;
   /** Only an admin may arrange the tiles or link rooms (Home Assistant refuses anyone else's system-data write). */
   isAdmin: boolean;

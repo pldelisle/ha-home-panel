@@ -76,7 +76,7 @@ describe('litSeries', () => {
 
 describe('the charts’ options', () => {
   const {fmt} = depsOf(fullHouse, 'en');
-  const tokens = {light: '#fa0', now: '#888'};
+  const tokens = {light: '#fa0'};
 
   test('the on-time is an area of percents, from nothing to everything, in the light’s colour', () => {
     const options = litChartOptions('Island', [[now, 50]], 'day', {fmt, tokens, now});

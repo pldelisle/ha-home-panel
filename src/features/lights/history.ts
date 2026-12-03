@@ -1,11 +1,10 @@
 // litSeries and litChartOptions: the history a Lights sheet leads with, as pure functions: how much of a range a room's or a lamp's lights were on.
 // Pattern: functional core (Bernhardt, Boundaries) under `LightsHistory` (loader.ts) and `<hp-lights-pane>`: the recorder's state history (`history/history_during_period`, minimal, no attributes: a light's on-time needs only when it
 // turned on and off) is cut into buckets of the range, each the mean share of the lights that were on for the time of the bucket, as a percent; the options are ApexCharts' own (ADR 0022), built from the panel's axis, tooltip and formats like Climate's.
-// Must not: call the cache (the loader does), read the DOM or the clock (`now` is given), or hold a string the household reads (`t` words each).
+// Must not: call the cache (the loader does), read the DOM or the clock (`now` is given), or hold a string the household reads (the caller words the series' name).
 import {DAY_MS, HOUR_MS} from '../../core/figures.ts';
 import type {HistoryPoint} from '../../core/ha.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
-import type {Translate} from '../../core/i18n/messages.ts';
 import type {ChartOptions} from '../../ui/chart-options.ts';
 import {timeAxis, tooltipDate} from '../../ui/chart-options.ts';
 import {RANGES, type Range} from '../../ui/ranges.ts';
@@ -58,12 +57,10 @@ export function litSeries(
 /** The page's colours a chart is made with, read from its custom properties when a chart is built. */
 export interface LightsTokens {
   light: string;
-  now: string;
 }
 
 export interface LightsChartDeps {
   fmt: Formatters;
-  t: Translate;
   tokens: LightsTokens;
   now: number;
 }

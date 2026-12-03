@@ -354,7 +354,7 @@ export class LightsPane extends LitElement {
 
   private tokens(): LightsTokens {
     const style = getComputedStyle(this);
-    return {light: style.getPropertyValue('--warn').trim(), now: style.getPropertyValue('--fg2').trim()};
+    return {light: style.getPropertyValue('--warn').trim()};
   }
 
   /** The chart of what the lights were doing over the range, or the word that stands in its place while it loads, when it failed or when nothing was recorded. */
