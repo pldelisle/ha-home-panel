@@ -804,6 +804,8 @@ test.describe('full house, dark', () => {
   test.use({houseOpts: {cfg: FULL_CFG, theme: 'dark'}});
 
   test('no serious or critical finding on any shown tab, in the dark', async ({house}) => {
+    // a scan of every tab, the Review's year of statistics among them, outgrows one test's 30 s on a busy runner
+    test.slow();
     await everyTab(house);
   });
 });
@@ -814,6 +816,8 @@ test.describe('full house, More Contrast', () => {
       test.use({houseOpts: {cfg: FULL_CFG, theme}});
 
       test('no serious or critical finding on any shown tab, with More Contrast', async ({house}) => {
+        // a scan of every tab, the Review's year of statistics among them, outgrows one test's 30 s on a busy runner
+        test.slow();
         await house.page.emulateMedia({contrast: 'more'});
         await everyTab(house);
       });
