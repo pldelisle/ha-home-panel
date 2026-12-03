@@ -1,0 +1,173 @@
+/*
+ * <hp-rooms-editor>'s own rules: drawn as the kit's fields are (its label above, its help and problem lines under it, as people-field.element.css draws its own), with a room in each row of the kit's reorderable
+ * list: the thermostat, the grid of icons (native radio buttons hidden but for their ring, as page-editor.element.css draws a page's icons, so the browser gives the group its arrow keys and its one tab stop),
+ * the picture with its preview, the disclosure of the other keys and the link to Names. The rooms found by the panel, before any is arranged, are greyed.
+ */
+:host {
+  display: block;
+}
+.rooms {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.label,
+.icons legend {
+  font-weight: 600;
+  font-size: calc(13px * var(--tx));
+}
+.room {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 6px 0 10px;
+}
+.icons {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.icons legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+}
+.ic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--shape-well);
+  background: var(--ctl-bg);
+  box-shadow: var(--ctl-edge);
+  color: var(--fg2);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+/* "Guess from the name" holds words, so it takes the row's width */
+.ic.guess {
+  grid-column: 1 / -1;
+  padding: 0 12px;
+  font-size: calc(13px * var(--tx));
+}
+.ic input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ic span {
+  display: grid;
+  pointer-events: none;
+}
+.ic:has(input:checked) {
+  background: var(--nav-sel-bg);
+  color: var(--nav-sel-fg);
+}
+.ic:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+.ic:has(input:disabled) {
+  cursor: default;
+  opacity: 0.6;
+}
+@media (hover: hover) {
+  .ic:not(:has(input:checked)):not(:has(input:disabled)):hover {
+    color: var(--fg);
+  }
+}
+.picture {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.preview {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--shape-well);
+  background: var(--ctl-bg);
+}
+.more summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 12px 0;
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx));
+  font-weight: 600;
+  cursor: pointer;
+}
+.more[open] > hp-field + hp-field,
+.more[open] > summary + hp-field {
+  margin-top: 12px;
+}
+.link {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: calc(13px * var(--tx));
+  text-decoration: underline;
+  cursor: pointer;
+}
+.link:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+.found {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg2);
+  opacity: 0.7;
+}
+.found li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.glyph {
+  display: grid;
+}
+.adder {
+  display: block;
+  margin-top: 8px;
+}
+#rooms-arrange {
+  align-self: flex-start;
+}
+.none,
+.foundnote,
+.help,
+.problem {
+  margin: 0;
+  font-size: calc(12px * var(--tx));
+}
+.none,
+.foundnote,
+.help {
+  color: var(--fg2);
+}
+.problem {
+  color: var(--crit);
+}
+.problem span {
+  display: block;
+}

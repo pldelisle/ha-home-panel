@@ -7,6 +7,7 @@ import {
   checkConfig,
   DEFAULT_ENTITIES,
   ENTITY_ALIAS,
+  FIGURE_HOWS,
   panelConfig,
   ROOM_ICONS,
   WALLPAPERS,
@@ -97,9 +98,17 @@ describe('completeness', () => {
   });
 
   test('the walk names the path of an option with no descriptor and of a descriptor with no option', () => {
-    const without = FIELDS.filter(f => f.path !== 'car.name' && f.path !== 'rooms');
+    const without = FIELDS.filter(f => f.path !== 'car.name' && f.path !== 'pins');
     expect(gaps(without).missing).toStrictEqual([
       'car.name',
+      'pins',
+      'pins[].entity',
+      'pins[].icon',
+      'pins[].name',
+      'pins[].room',
+    ]);
+    // the rooms editor covers every key of a room
+    expect(gaps(FIELDS.filter(f => f.path !== 'rooms')).missing).toStrictEqual([
       'rooms',
       'rooms[].climate',
       'rooms[].icon',
@@ -205,9 +214,9 @@ describe('the descriptors', () => {
 
   test('a choice takes its options from the schema, not from a copy', () => {
     const wallpaper = find('wallpaper');
-    const icon = find('rooms[].icon');
+    const how = find('review.figures[].how');
     expect(wallpaper.kind === 'choice' && wallpaper.options).toBe(WALLPAPERS);
-    expect(icon.kind === 'choice' && icon.options).toBe(ROOM_ICONS);
+    expect(how.kind === 'choice' && how.options).toBe(FIGURE_HOWS);
     // and the schema accepts exactly these
     expect(checkConfig({wallpaper: 'none', rooms: [{climate: 'climate.a', icon: ROOM_ICONS[0]}]})).toStrictEqual([]);
     expect(checkConfig({wallpaper: 'blue'})).toHaveLength(1);
@@ -230,8 +239,7 @@ describe('the descriptors', () => {
     ['entities.hydro_quebec_peak', ['binary_sensor'], undefined],
     ['entities.away_mode', ['input_boolean'], undefined],
     ['entities.hilo_rate', ['sensor'], undefined],
-    ['rooms[].climate', ['climate'], undefined],
-    ['rooms[].power', ['sensor'], ['power']],
+    ['review.figures[].statistic', ['sensor'], undefined],
     ['pins[].entity', ['sensor'], undefined],
     ['ask.entity', ['ai_task'], undefined],
     ['scenes', ['scene'], undefined],
@@ -263,6 +271,8 @@ describe('the descriptors', () => {
     expect(find('ask.cheat_sheet').kind).toBe('url');
     expect(find('idle_stack.enabled').kind).toBe('yesno');
     expect(find('names')).toMatchObject({kind: 'custom', element: 'hp-names-editor'});
+    // a room is its thermostat alone or a block, put in order by dragging: the shell's rooms editor (Install 11)
+    expect(find('rooms')).toMatchObject({kind: 'custom', element: 'hp-rooms-editor'});
     // first names matched to the person entities: the shell's list of people, with a check box each
     expect(find('people')).toMatchObject({kind: 'custom', element: 'hp-people-field'});
     // an identifier, false for none, or nothing for the nearest: no one kind holds the three
@@ -416,31 +426,27 @@ describe('formModel', () => {
       {value: 'house', label: 'House'},
       {value: 'none', label: 'None'},
     ]);
-    expect(byPath(sections, 'rooms[0].icon').options).toStrictEqual(ROOM_ICONS.map(value => ({value, label: value})));
+    // a choice with no words says its options as they are
+    const bare = {...FIELDS.find(f => f.path === 'wallpaper'), words: undefined} as Field;
+    expect(byPath(formModel([bare], FULL, [], t), 'wallpaper').options).toStrictEqual(
+      WALLPAPERS.map(value => ({value, label: value})),
+    );
     expect(byPath(sections, 'car.name').options).toBeUndefined();
   });
 
   test("a list has an element for each of the draft and a block's keys are under the element's own place", () => {
     const sections = formModel(FIELDS, FULL, [], t);
-    const rooms = byPath(sections, 'rooms');
-    expect(rooms.items?.map(i => i.path)).toStrictEqual(['rooms[0]', 'rooms[1]', 'rooms[2]']);
-    expect(rooms.items?.[0].fields.map(f => f.path)).toStrictEqual([
-      'rooms[0].climate',
-      'rooms[0].name',
-      'rooms[0].icon',
-      'rooms[0].key',
-      'rooms[0].image',
-      'rooms[0].temperature',
-      'rooms[0].target',
-      'rooms[0].power',
+    const pins = byPath(sections, 'pins');
+    expect(pins.items?.map(i => i.path)).toStrictEqual(['pins[0]', 'pins[1]']);
+    expect(pins.items?.[0].fields.map(f => f.path)).toStrictEqual([
+      'pins[0].entity',
+      'pins[0].room',
+      'pins[0].name',
+      'pins[0].icon',
     ]);
-    expect(byPath(sections, 'rooms[1].temperature').value).toBe('sensor.office_temperature');
-    expect(byPath(sections, 'rooms[1].name').value).toBeUndefined();
-    expect(byPath(sections, 'rooms[0].icon').value).toBe('sofa');
-    expect(byPath(sections, 'rooms[0].climate').label).toBe('Thermostat');
-    // a room written as its thermostat alone is read as the block it stands for
-    expect(byPath(sections, 'rooms[2].climate').value).toBe('climate.bedroom');
-    expect(byPath(sections, 'rooms[2].name').value).toBeUndefined();
+    expect(byPath(sections, 'pins[0].room').value).toBe('office');
+    expect(byPath(sections, 'pins[1].name').value).toBeUndefined();
+    expect(byPath(sections, 'pins[0].entity').label).toBe('Sensor');
     // a list of values has one field for each
     const hide = byPath(sections, 'devices.hide');
     expect(hide.value).toStrictEqual(['switch.*_led', 'fan.attic']);
@@ -449,6 +455,8 @@ describe('formModel', () => {
     // a custom field holds the value as it is, for its own element
     expect(byPath(sections, 'people').value).toStrictEqual(['Alex', 'Sam']);
     expect(byPath(sections, 'people').items).toBeUndefined();
+    expect(byPath(sections, 'rooms').value).toStrictEqual(FULL.rooms);
+    expect(byPath(sections, 'rooms').items).toBeUndefined();
     // a list inside a list's element
     const links = byPath(sections, 'light_links');
     expect(links.items).toHaveLength(2);
@@ -468,13 +476,13 @@ describe('formModel', () => {
     expect(byPath(sections, 'scenes')).toMatchObject({value: ['scene.dinner', 'scene.movie_night']});
     expect(byPath(sections, 'scenes').items).toBeUndefined();
     // a list with nothing in the draft has no element
-    expect(byPath(formModel(FIELDS, {}, [], t), 'rooms').items).toStrictEqual([]);
+    expect(byPath(formModel(FIELDS, {}, [], t), 'pins').items).toStrictEqual([]);
   });
 
   test('a lone value stands for a list of one, as the config reads it', () => {
-    const sections = formModel(FIELDS, {split_light_areas: 'kitchen', rooms: {climate: 'climate.office'}}, [], t);
+    const sections = formModel(FIELDS, {split_light_areas: 'kitchen', pins: {entity: 'sensor.office_co2'}}, [], t);
     expect(byPath(sections, 'split_light_areas').items?.map(i => i.fields[0].value)).toStrictEqual(['kitchen']);
-    expect(byPath(sections, 'rooms[0].climate').value).toBe('climate.office');
+    expect(byPath(sections, 'pins[0].entity').value).toBe('sensor.office_co2');
   });
 
   test('an entity key spelled the camelCase way is read at its field', () => {
@@ -490,6 +498,7 @@ describe('formModel', () => {
       car: {battery_kwh: 'big', colour: '#fff'},
       entities: {grid_powr: 'sensor.a', sun_setting: 5},
       rooms: [{climate: 'climate.office', icon: 'sofaa'}, {name: 'No thermostat'}],
+      pins: [{entity: 'sensor.a', icon: 3}, {name: 'No sensor'}],
       idle_stack: {reminders: [{at: '8pm'}]},
       people: [3],
     };
@@ -504,6 +513,8 @@ describe('formModel', () => {
         'entities.sun_setting',
         'idle_stack.reminders[0].at',
         'people[0]',
+        'pins[0].icon',
+        'pins[1]',
         'rooms[0].icon',
         'rooms[1]',
         'wallpaper',
@@ -525,7 +536,7 @@ describe('formModel', () => {
       expect(byPath(sections, 'idle_stack.reminders[0].at').problems[0].text).toBe(
         'idle_stack.reminders[0].at: 8pm is not a time like 20:00.',
       );
-      expect(byPath(sections, 'rooms[0].icon').problems).toHaveLength(1);
+      expect(byPath(sections, 'pins[0].icon').problems).toHaveLength(1);
       // the words are the language's
       const inFrench = formModel(FIELDS, broken, problems, french.t);
       expect(byPath(inFrench, 'wallpaper').problems[0].text).toBe(
@@ -534,13 +545,14 @@ describe('formModel', () => {
     });
 
     test("a list shows the problems under it, and an element's field only its own", () => {
-      const rooms = byPath(sections, 'rooms');
-      expect(rooms.problems.map(p => p.path)).toStrictEqual(['rooms[0].icon', 'rooms[1]']);
-      expect(rooms.items?.[0].fields.flatMap(f => f.problems.map(p => p.path))).toStrictEqual(['rooms[0].icon']);
-      expect(rooms.items?.[1].fields.flatMap(f => f.problems)).toStrictEqual([]);
+      const pins = byPath(sections, 'pins');
+      expect(pins.problems.map(p => p.path)).toStrictEqual(['pins[0].icon', 'pins[1]']);
+      expect(pins.items?.[0].fields.flatMap(f => f.problems.map(p => p.path))).toStrictEqual(['pins[0].icon']);
+      expect(pins.items?.[1].fields.flatMap(f => f.problems)).toStrictEqual([]);
       expect(byPath(sections, 'idle_stack.reminders').problems).toHaveLength(1);
       // a custom field has the problems under it, for its own element to show
       expect(byPath(sections, 'people').problems.map(p => p.path)).toStrictEqual(['people[0]']);
+      expect(byPath(sections, 'rooms').problems.map(p => p.path)).toStrictEqual(['rooms[0].icon', 'rooms[1]']);
     });
 
     test('a field with nothing wrong shows none, and a key the schema does not have is at no field', () => {
@@ -674,7 +686,7 @@ describe('setAt', () => {
     expect(getAt(next, 'rooms[1].name')).toBe('Study');
     expect(getAt(next, 'entities.grid_power')).toBeUndefined();
     expect(checkConfig(next)).toStrictEqual([]);
-    expect(byPath(formModel(FIELDS, next, [], t), 'rooms[1].name').value).toBe('Study');
+    expect(byPath(formModel(FIELDS, next, [], t), 'rooms').value).toStrictEqual(next.rooms);
   });
 });
 
