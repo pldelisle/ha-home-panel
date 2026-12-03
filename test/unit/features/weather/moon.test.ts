@@ -35,6 +35,9 @@ describe('moonPhase', () => {
     const old = moonPhase(start + 27 * 864e5);
     expect(old.daysToNew).toBe(3);
     expect(old.daysToFull).toBe(18);
+    // an hour after the full and the new moon: the event is today's, not a lunation away
+    expect(moonPhase(start + (SYNODIC_DAYS / 2) * 864e5 + 36e5).daysToFull).toBe(0);
+    expect(moonPhase(start + 36e5).daysToNew).toBe(0);
   });
 
   test('the age stays inside a lunation, before the reference date too', () => {

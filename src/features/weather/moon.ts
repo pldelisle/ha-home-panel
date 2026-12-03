@@ -34,6 +34,8 @@ export interface MoonPhase {
 }
 
 const wrap = (days: number): number => ((days % SYNODIC_DAYS) + SYNODIC_DAYS) % SYNODIC_DAYS;
+/** Whole days to an event `days` ahead: one that passed less than half a day ago (29.5 days ahead and more) is today's, not 30 days away. */
+const daysTo = (days: number): number => Math.round(days) % 30;
 
 /** The moon at `at`, in milliseconds. */
 export function moonPhase(at: number): MoonPhase {
@@ -45,8 +47,8 @@ export function moonPhase(at: number): MoonPhase {
     phase,
     age,
     illumination: (1 - Math.cos(2 * Math.PI * fraction)) / 2,
-    daysToFull: Math.round(wrap(SYNODIC_DAYS / 2 - age)),
-    daysToNew: Math.round(wrap(SYNODIC_DAYS - age)),
+    daysToFull: daysTo(wrap(SYNODIC_DAYS / 2 - age)),
+    daysToNew: daysTo(wrap(SYNODIC_DAYS - age)),
   };
 }
 
