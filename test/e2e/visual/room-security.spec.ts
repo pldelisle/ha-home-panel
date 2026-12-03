@@ -5,6 +5,7 @@ import {test, expect, fontsLoaded} from '../fixtures';
 import {AFTERNOON, FULL_CFG, VIEWPORTS} from '../houses';
 import {addPorchCamera} from '../room-camera';
 import {openRoom} from '../rooms-nav';
+import {settled} from './settle';
 
 test.beforeEach(({house}) => fontsLoaded(house));
 
@@ -15,12 +16,10 @@ test.describe('a room with security, tablet, light', () => {
     await addPorchCamera(house, 'living_room');
     await openRoom(house, 'living_room');
     await expect(house.root().locator('#pane-room hp-camera-card .cam')).toBeVisible();
-    await house.page.mouse.move(0, 0);
+    await settled(house);
     // the snapshot is a Home Assistant proxy URL the harness never serves: masked, as it is wherever a camera is on screen
-    // 40 pixels allowed, as for the other tablet room views (states.spec.ts, #521): they flake in CI at the glass sidebar's bottom corners
     await expect(house.page).toHaveScreenshot('room-view-security-tablet-light-en.png', {
       mask: [house.root().locator('#pane-room hp-camera-card .cam img')],
-      maxDiffPixels: 40,
     });
   });
 });

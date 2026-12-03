@@ -9,29 +9,15 @@ import {AFTERNOON, FULL_CFG, KEEP_ENGLISH_NAMES, VIEWPORTS} from '../houses';
 import {OFFICE_TILE} from '../lights';
 import {openFrontDoor, openPopup, stopCharging} from '../live';
 import {openSubmenu} from '../settings-controls';
+import {settled} from './settle';
 
 // every screenshot shows the bundled Manrope, never the fallback it swaps from (font-display: swap)
 test.beforeEach(({house}) => fontsLoaded(house));
 
-// before a shot the pointer leaves for the page's corner (a tap leaves it over whatever the closing sheet uncovers, a navigation item
-// on the phone, whose hover layer then shows in one run and not the next) and every finite animation, in every shadow root, ends (the
-// navigation pill and the state layers spring after a tap); an infinite one (a live dot's pulse) is left to the screenshot's own pause
+// before a shot the page is at rest: `settled` (./settle.ts) moves the pointer away and waits for every finite animation, in every shadow root
 // Material shots are exact, like Apple's (playwright.config.ts). The one or two stray pixels they used to allow came from Chromium's
 // partial raster, a tile repainted only in part keeping stale pixels; the visual project now launches with --disable-partial-raster
 // (#505, ADR 0004).
-
-const settled = async (house: House) => {
-  await house.page.mouse.move(0, 0);
-  await house.page.evaluate(() => {
-    const roots: (Document | ShadowRoot)[] = [document];
-    for (let i = 0; i < roots.length; i++)
-      for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
-    const running = roots
-      .flatMap(r => r.getAnimations())
-      .filter(a => a.effect?.getComputedTiming().endTime !== Infinity);
-    return Promise.all(running.map(a => a.finished.catch(() => undefined)));
-  });
-};
 
 const SHOTS = [
   {viewport: 'tablet', theme: 'light'},

@@ -10,13 +10,13 @@ import {NIGHT, goIdle} from '../idle';
 import {pill, stopCharging, openFrontDoor, openPopup} from '../live';
 import {openSubmenu} from '../settings-controls';
 import {openRoom} from '../rooms-nav';
+import {settled} from './settle';
 
 // every screenshot shows the bundled Manrope, never the fallback it swaps from (font-display: swap)
 test.beforeEach(({house}) => fontsLoaded(house));
 
-// The tablet room views flake in CI by 3 to 31 pixels at the glass dock's and the sidebar's bottom corners, a different shot each run, while a local run of
-// the same image is stable (#521). Until that is found, these shots allow 40 pixels out of about a million: too few to hide a changed tile or row.
-const ROOM_SHOT = {maxDiffPixels: 40};
+// Every shot is exact (ADR 0004). The room views' and the light sheet's flakes (#521, #553, #118) were the page still settling under the
+// glass, or Chromium's partial raster (#505): `settled` waits for the page to be at rest, and the visual project runs without partial raster.
 
 // The idle clock draws two things that differ between runs, and neither is a tolerance question:
 // - the time: it reads "now", so Date cannot be frozen (`frozen` would show 11:30 pm after five minutes). The test stops the clock
@@ -72,6 +72,8 @@ for (const viewport of ['tablet', 'phone'] as const) {
             await house.tab('lights');
             await house.root().locator(`${OFFICE_TILE}:visible .tx`).click();
             await expect(house.root().locator('#sh-light')).toBeVisible();
+            // the tile's press shrink and hover were still easing back under the sheet's glass in a run under load (#118)
+            await settled(house);
             await expect(house.page).toHaveScreenshot(`light-sheet-${viewport}-${theme}-en.png`);
           });
 
@@ -168,7 +170,7 @@ for (const viewport of ['tablet', 'phone'] as const) {
                     .dispatchEvent('click');
                   await expect(house.root().locator('hp-settings-popup').getByRole('slider')).toBeEnabled();
                 }
-                await house.page.mouse.move(0, 0);
+                await settled(house);
                 await expect(house.page).toHaveScreenshot(`settings-${menu}-${viewport}-${theme}-en.png`, {
                   mask: [house.root().locator('#setpop .ccv')],
                 });
@@ -180,8 +182,8 @@ for (const viewport of ['tablet', 'phone'] as const) {
             test('room view', async ({house}) => {
               await openRoom(house, 'living_room');
               await expect(house.root().locator('#pane-room hp-light-tile')).toBeVisible();
-              await house.page.mouse.move(0, 0);
-              await expect(house.page).toHaveScreenshot(`room-view-${viewport}-${theme}-en.png`, ROOM_SHOT);
+              await settled(house);
+              await expect(house.page).toHaveScreenshot(`room-view-${viewport}-${theme}-en.png`);
             });
 
             // a room with a thermostat (#507): the Lights tiles and the Climate section's tile, with the room's temperature in the header
@@ -191,16 +193,16 @@ for (const viewport of ['tablet', 'phone'] as const) {
                 await expect(
                   house.root().locator('#pane-room hp-climate-item[data-key^="thermostat:"] hp-device-tile button'),
                 ).toBeVisible();
-                await house.page.mouse.move(0, 0);
-                await expect(house.page).toHaveScreenshot(`room-view-climate-${viewport}-${theme}-en.png`, ROOM_SHOT);
+                await settled(house);
+                await expect(house.page).toHaveScreenshot(`room-view-climate-${viewport}-${theme}-en.png`);
               });
 
             // a room with a purifier (#508): the Air card under the lights, and the room's humidity in its header
             test('room view with air', async ({house}) => {
               await openRoom(house, 'office');
               await expect(house.root().locator('#pane-room hp-air-room')).toBeVisible();
-              await house.page.mouse.move(0, 0);
-              await expect(house.page).toHaveScreenshot(`room-view-air-${viewport}-${theme}-en.png`, ROOM_SHOT);
+              await settled(house);
+              await expect(house.page).toHaveScreenshot(`room-view-air-${viewport}-${theme}-en.png`);
             });
 
             // the Media part of a room view (#509): the speakers' controls over the room, whose own view stays behind the sheet
@@ -212,8 +214,8 @@ for (const viewport of ['tablet', 'phone'] as const) {
                 .getByRole('button', {name: /^speaker/})
                 .click();
               await expect(house.root().getByRole('dialog', {name: 'Speakers'})).toBeVisible();
-              await house.page.mouse.move(0, 0);
-              await expect(house.page).toHaveScreenshot(`room-view-media-sheet-${viewport}-${theme}-en.png`, ROOM_SHOT);
+              await settled(house);
+              await expect(house.page).toHaveScreenshot(`room-view-media-sheet-${viewport}-${theme}-en.png`);
             });
 
             test('settings popup', async ({house}) => {
@@ -354,7 +356,7 @@ for (const theme of ['light', 'dark'] as const) {
     test('Home Rooms row', async ({house}) => {
       await house.tab('home');
       await house.root().locator('#hrooms').scrollIntoViewIfNeeded();
-      await house.page.mouse.move(0, 0);
+      await settled(house);
       await expect(house.root().locator('#hrooms .hroom')).toHaveCount(5);
       await expect(house.page).toHaveScreenshot(`home-rooms-row-phone-${theme}-en.png`);
     });
@@ -363,7 +365,7 @@ for (const theme of ['light', 'dark'] as const) {
       await house.tab('home');
       await house.root().locator('#hrooms .hroom', {hasText: 'Living room'}).click();
       await expect(house.root().locator('#pane-room hp-light-tile')).toBeVisible();
-      await house.page.mouse.move(0, 0);
+      await settled(house);
       await expect(house.page).toHaveScreenshot(`room-view-phone-back-${theme}-en.png`);
     });
   });
@@ -378,7 +380,7 @@ test.describe('room view under Material, tablet, light', () => {
     await house.tab('home');
     await house.root().locator('#hrooms .hroom', {hasText: 'Living room'}).click();
     await expect(house.root().locator('#pane-room hp-light-tile')).toBeVisible();
-    await house.page.mouse.move(0, 0);
-    await expect(house.page).toHaveScreenshot('room-view-material-tablet-light-en.png', {maxDiffPixels: 4});
+    await settled(house);
+    await expect(house.page).toHaveScreenshot('room-view-material-tablet-light-en.png');
   });
 });
