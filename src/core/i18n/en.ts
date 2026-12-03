@@ -1696,6 +1696,13 @@ export const en = {
   'lights.roomsLinked': 'Rooms linked',
   'lights.roomUnlinked': 'Room unlinked',
   // the Lights pane's saves (#260): the room sheet's link, said once Home Assistant accepts or refuses it
+  'lights.type': 'Type',
+  'lights.type.suspended': 'Suspended',
+  'lights.type.recessed': 'Recessed',
+  'lights.type.lamp': 'Lamp',
+  'lights.type.wall': 'Wall lamp',
+  'lights.typeSaved': 'Type saved',
+  'lights.typeNotSaved': "Couldn't save the type: {reason}",
   'lights.linkNotSaved': "Couldn't save the link: {reason}",
   // the dashboard's bar, its Adaptive Lighting card and its history (spec 44, Dashboards 5)
   'lights.chip.adaptiveAll': 'Adaptive everywhere',
@@ -1866,6 +1873,8 @@ export const en = {
   'ui.tile.kind.door': 'Door',
   'ui.tile.kind.lamp': 'Lamp',
   'ui.tile.kind.ceilingLight': 'Ceiling light',
+  'ui.tile.kind.recessed': 'Recessed light',
+  'ui.tile.kind.wallLamp': 'Wall lamp',
   'ui.tile.kind.thermostat': 'Thermostat',
   'ui.tile.kind.radiator': 'Radiator',
   'ui.tile.kind.baseboard': 'Electric baseboard',

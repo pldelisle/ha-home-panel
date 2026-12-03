@@ -231,6 +231,16 @@ describe('sheetModel', () => {
       },
       bulbs: null,
       link: {show: true, enabled: true, label: 'Linked with', desc: 'Moves together with another room', value: 'None'},
+      type: {
+        key: 'office',
+        label: 'Type',
+        options: [
+          {value: 'suspended', label: 'Suspended', checked: false},
+          {value: 'recessed', label: 'Recessed', checked: false},
+          {value: 'lamp', label: 'Lamp', checked: true},
+          {value: 'wall', label: 'Wall lamp', checked: false},
+        ],
+      },
     });
     expect(sheet.picker.title).toBe('Link with');
     expect(sheet.picker.options.map(o => [o.key, o.name, o.sub, o.checked])).toEqual([
@@ -499,5 +509,58 @@ describe('the Lights part of a room view', () => {
     const alone = roomUnits(linked, 'office', deps())[0].tiles[0];
     expect(alone.linkedWith).toBe('Living room');
     expect(alone.pairTint).toBe('');
+  });
+});
+
+describe('the type of a light (the gear in the room’s sheet)', () => {
+  const typed = (types: Record<string, string>) => inputsOf(fullHouse, FULL_CFG, {light_types: types});
+  const objects = (inputs: ReturnType<typeof inputsOf>) =>
+    inputs.tiles.map(tile => [tile.key, tileView(tile, inputs.tiles, {...deps(), types: inputs.types}).object]);
+
+  test('with no choice a room of several bulbs is a ceiling light and a room of one a lamp, as it always was', () => {
+    expect(objects(inputsOf())).toEqual([
+      ['kitchen', 'ceilingLight'],
+      ['living_room', 'lamp'],
+      ['office', 'lamp'],
+    ]);
+  });
+
+  test('a saved type is what the tile draws, by the tile’s key; a bad one is the default', () => {
+    expect(objects(typed({kitchen: 'recessed', office: 'wall', living_room: 'nonsense'}))).toEqual([
+      ['kitchen', 'recessed'],
+      ['living_room', 'lamp'],
+      ['office', 'wallLamp'],
+    ]);
+    expect(objects(typed({kitchen: 'lamp', living_room: 'suspended'}))).toEqual([
+      ['kitchen', 'lamp'],
+      ['living_room', 'ceilingLight'],
+      ['office', 'lamp'],
+    ]);
+  });
+
+  test('a room view draws the saved type too', () => {
+    const inputs = typed({kitchen: 'recessed'});
+    const kitchen = inputs.tiles.find(tile => tile.key === 'kitchen')!;
+    const units = roomUnits(inputs, kitchen.areaId!, {t: deps().t, compact: false});
+    expect(units.flatMap(unit => unit.tiles.map(tile => tile.object))).toContain('recessed');
+  });
+
+  test('the sheet offers the four types with the one in force checked, in both languages, to an admin only', () => {
+    const sheet = sheetModel('kitchen', typed({kitchen: 'wall'}), deps())!;
+    expect(sheet.type?.options.map(o => [o.value, o.label, o.checked])).toEqual([
+      ['suspended', 'Suspended', false],
+      ['recessed', 'Recessed', false],
+      ['lamp', 'Lamp', false],
+      ['wall', 'Wall lamp', true],
+    ]);
+    const french = sheetModel('kitchen', typed({}), deps('fr'))!;
+    expect(french.type?.label).toBe('Type');
+    expect(french.type?.options.map(o => [o.label, o.checked])).toEqual([
+      ['Suspendu', true],
+      ['Encastré', false],
+      ['Lampe', false],
+      ['Applique murale', false],
+    ]);
+    expect(sheetModel('kitchen', typed({}), deps('en', {isAdmin: false}))!.type).toBeNull();
   });
 });

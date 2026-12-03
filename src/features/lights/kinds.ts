@@ -30,6 +30,7 @@ export const otherKind: ItemKind = {
       .tileKey=${''}
       .active=${ctx.active}
       .systemData=${ctx.systemData}
+      .lightTypes=${ctx.lightTypes}
     ></hp-light-item>`,
 };
 

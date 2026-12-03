@@ -5,6 +5,8 @@ const OBJECTS = [
   'door',
   'lamp',
   'ceilingLight',
+  'recessed',
+  'wallLamp',
   'thermostat',
   'radiator',
   'baseboard',

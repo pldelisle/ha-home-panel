@@ -14,6 +14,8 @@ import type {CurvePoint} from '../../ui/curve-layout.ts';
 import {alDayPoints} from './al-curve.ts';
 import {alStripLayout} from './al-strip-layout.ts';
 import {sameColour, SWATCHES, WARM_WHITE_SPREAD_K, type Hs, type SwatchKey} from './colour.ts';
+import {lightObject, typeMenu, type LightTypes} from './light-type.ts';
+import type {GearMenu} from '../../ui/gear-menu.ts';
 import type {AdaptiveReading, LightsInputs, LightTile, SwitchReading} from './inputs.ts';
 
 export interface LightsDeps {
@@ -40,7 +42,7 @@ export interface TileView {
   state: string;
   /** The brightness, 0 to 1: the wash's fill, which a slide sets. 0 while the room is off. */
   level: number;
-  /** The drawing: a ceiling light for a room of several bulbs, else a lamp. */
+  /** The drawing: the type an admin chose, else a ceiling light for a room of several bulbs and a lamp for one. */
   object: ObjectKey;
   /** The bulb's accessible name. */
   bulbLabel: string;
@@ -132,7 +134,7 @@ const partnerOf = (tile: LightTile, tiles: readonly LightTile[]) =>
 export function tileView(
   tile: LightTile,
   tiles: readonly LightTile[],
-  deps: Pick<LightsDeps, 't' | 'compact'>,
+  deps: Pick<LightsDeps, 't' | 'compact'> & {types?: LightTypes},
 ): TileView {
   const {t} = deps;
   const partner = partnerOf(tile, tiles);
@@ -144,7 +146,7 @@ export function tileView(
     kind: tileKind(tile, t, deps.compact, linkedWith),
     state: tileState(tile, t),
     level: tile.state.any ? tile.state.br / 100 : 0,
-    object: tile.ids.length > 1 ? 'ceilingLight' : 'lamp',
+    object: lightObject(deps.types, tile.key, tile.ids.length),
     bulbLabel: t('lights.areaLights', {name}),
     on: tile.state.any,
     available: tile.state.avail,
@@ -175,7 +177,7 @@ export const unitsOf = (tiles: TileView[]): Unit[] =>
 export function roomUnits(inputs: LightsInputs, areaId: string, deps: Pick<LightsDeps, 't' | 'compact'>): Unit[] {
   const inRoom = inputs.tiles.filter(tile => tile.areaId === areaId);
   const views = inRoom.map(tile => {
-    const view = tileView(tile, inputs.tiles, deps);
+    const view = tileView(tile, inputs.tiles, {...deps, types: inputs.types});
     // a pair block needs both tiles here: otherwise the tile stands as any other
     return inRoom.some(o => o.key === tile.link?.other) ? view : {...view, pair: null, pairTint: ''};
   });
@@ -314,6 +316,8 @@ export interface SheetView {
   modes: {brightness: SheetSwitchView; colour: SheetSwitchView; night: SheetSwitchView | null} | null;
   bulbs: {label: string; chips: (SwitchReading & {label: string})[]} | null;
   link: {show: boolean; enabled: boolean; label: string; desc: string; value: string};
+  /** The Type choice behind the sheet's gear: only for an admin, who alone can save it; null for anyone else. */
+  type: GearMenu | null;
   picker: {
     title: string;
     back: string;
@@ -456,6 +460,7 @@ export function sheetModel(
       desc: deps.isAdmin ? t('lights.linkedDesc') : t('lights.adminOnly'),
       value: partner ? nameOf(partner, t) : t('lights.none'),
     },
+    type: deps.isAdmin ? typeMenu(key, tile.ids.length, inputs.types, t) : null,
     picker: {
       title: t('lights.linkWith'),
       back: name,

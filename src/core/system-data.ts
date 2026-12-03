@@ -1,10 +1,17 @@
-// The panel's value in the frontend's system data, read at the edge: a tolerant parser, the Lights layout that `light_order` migrates to, and the writes of a layout and of a heater picture;
+// The panel's value in the frontend's system data, read at the edge: a tolerant parser, the Lights layout that `light_order` migrates to, and the writes of a layout, of a heater picture and of a light's type;
 // and the Review's kept summaries under their own key (spec 45, Review 17), read and written the same way.
 // Pattern: parse, don't validate (King, 2019) and tolerant reader (Fowler), with superstruct as `src/core/config.ts` does (ADR 0015); spec 40, "The layout model" and "Saving".
 // A bad leaf is dropped and the rest kept; a key this panel does not know stays as it is, for an older or newer panel on another screen that wrote it.
 // Must not: throw, mutate its argument, touch the DOM or a global, remove `light_order` (an older panel still reads it), or import outside `src/core/`.
 import {is, number, size, string, type, type Infer} from 'superstruct';
-import type {HeaterPicture, PanelSystemData, PanelUserData, ReviewSummaryData, ReviewSummaryEntry} from './ha.ts';
+import type {
+  HeaterPicture,
+  LightType,
+  PanelSystemData,
+  PanelUserData,
+  ReviewSummaryData,
+  ReviewSummaryEntry,
+} from './ha.ts';
 import {parseLook} from './look.ts';
 import {pickSaved, type Item, type LayoutClass, type PageId, type SavedLayout} from './layout.ts';
 
@@ -14,6 +21,12 @@ export const HEATER_PICTURES: readonly HeaterPicture[] = ['baseboard', 'convecto
 /** The value is one of the four heater pictures. */
 export const isHeaterPicture = (value: unknown): value is HeaterPicture =>
   HEATER_PICTURES.some(known => known === value);
+
+/** The kinds of fixture an admin can give a light, in the order the Type menu offers them. */
+export const LIGHT_TYPES: readonly LightType[] = ['suspended', 'recessed', 'lamp', 'wall'];
+
+/** The value is one of the four light types. */
+export const isLightType = (value: unknown): value is LightType => LIGHT_TYPES.some(known => known === value);
 
 /** The frontend system data's key that holds the panel's value, for every screen of the house (ADR 0046): the order and links of Lights, the layouts, the dock, the pages and the heater pictures. */
 export const SYSTEM_DATA_KEY = 'home_panel';
@@ -59,6 +72,14 @@ function parseDock(raw: unknown): NonNullable<PanelSystemData['dock']> | null {
   return isRecord(raw) ? {order: strings(raw.order), hidden: strings(raw.hidden)} : null;
 }
 
+/** The entries of `light_types` whose value is one of the four light types; null when it is not a record. */
+function parseLightTypes(raw: unknown): Record<string, LightType> | null {
+  if (!isRecord(raw)) return null;
+  const types: Record<string, LightType> = {};
+  for (const [key, value] of Object.entries(raw)) if (isLightType(value)) types[key] = value;
+  return types;
+}
+
 /** The entries of `pictures` whose value is one of the four heater pictures; null when it is not a record. */
 function parsePictures(raw: unknown): Record<string, HeaterPicture> | null {
   if (!isRecord(raw)) return null;
@@ -85,7 +106,7 @@ function parsePages(raw: unknown): PageEntry[] | null {
 /** What Home Assistant answered for the panel's key, as the panel reads it. A value that is not a record is an empty one; it never throws. */
 export function parseSystemData(raw: unknown): PanelSystemData {
   if (!isRecord(raw)) return {};
-  const {layouts, dock, pages, pictures, ...rest} = raw;
+  const {layouts, dock, pages, pictures, light_types: lightTypes, ...rest} = raw;
   const data: PanelSystemData = {...rest};
   const parsedLayouts = parseLayouts(layouts);
   if (parsedLayouts) data.layouts = parsedLayouts;
@@ -95,6 +116,8 @@ export function parseSystemData(raw: unknown): PanelSystemData {
   if (parsedPages) data.pages = parsedPages;
   const parsedPictures = parsePictures(pictures);
   if (parsedPictures) data.pictures = parsedPictures;
+  const parsedLightTypes = parseLightTypes(lightTypes);
+  if (parsedLightTypes) data.light_types = parsedLightTypes;
   return data;
 }
 
@@ -181,6 +204,20 @@ export function withPicture(
   const kept: Record<string, unknown> = isRecord(data?.pictures) ? data.pictures : {};
   // the raw entries are copied whatever they are, so a newer panel's survive; the type is only what this panel reads
   return {pictures: {...(kept as Record<string, HeaterPicture>), [key]: picture}};
+}
+
+/**
+ * The patch that saves the type of one light, to give to `SystemDataController.set` (it merges one level deep, so the whole `light_types` is here).
+ * Give it the RAW value, the fresh one `SystemDataController.set((fresh) => …)` reads before it writes: the entries of the other lights, a newer panel's
+ * and another screen's included, are copied as they are. It names nothing else.
+ */
+export function withLightType(
+  data: PanelSystemData | null | undefined,
+  key: string,
+  type: LightType,
+): Pick<PanelSystemData, 'light_types'> {
+  const kept: Record<string, unknown> = isRecord(data?.light_types) ? data.light_types : {};
+  return {light_types: {...(kept as Record<string, LightType>), [key]: type}};
 }
 
 /** The frontend system data's key that holds the Review's summaries written by AI, kept for every screen of the house (spec 45, Review 17). */

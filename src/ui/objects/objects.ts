@@ -1,4 +1,4 @@
-// The device tile's object set: the twenty-one drawings of spec 30 and the heating tiles as the inner markup of a 96 by 96 inline SVG, the one lazy chunk of the tile.
+// The device tile's object set: the twenty-three drawings of spec 30 and the heating tiles as the inner markup of a 96 by 96 inline SVG, the one lazy chunk of the tile.
 // Pattern: a lazy chunk of static data (ADR 0041, vite.config.ts `LAZY_SOURCES`): the tile asks for it with one `import()` when it first draws an
 // object, and the browser keeps it. One style, three-quarter view and soft shading, no outlines: a thing is its light face, its shaded side and its top,
 // and a ground shadow. A part has a class, never a colour: `.h .b .s .d .k` step from the lightest face to the darkest detail, `.gl` is glass and
@@ -46,6 +46,29 @@ export const DRAWINGS: Readonly<Record<ObjectKey, string>> = {
       '<ellipse class="d" cx="48" cy="62" rx="30" ry="6"/>' +
       '<ellipse class="g" cx="48" cy="62" rx="24" ry="4.2"/>',
     '<ellipse class="sh" cx="48" cy="88" rx="22" ry="3.4"/>',
+  ),
+  // a recessed downlight: a thin ceiling line, a shallow can sunk in it with its trim, the lit lens, and the light falling in a cone below
+  recessed: draw(
+    '<path class="g" opacity=".28" d="M38 28H58L80 80H16Z"/>' +
+      '<path class="g" opacity=".22" d="M42 28H54L66 62H30Z"/>' +
+      '<rect class="k" x="6" y="12" width="84" height="3" rx="1.5"/>' +
+      '<path class="s" d="M36 15H60L58 24H38Z"/>' +
+      '<path class="b" d="M36 15H48V24H38Z"/>' +
+      '<ellipse class="d" cx="48" cy="25" rx="14" ry="3.2"/>' +
+      '<ellipse class="g" cx="48" cy="25.6" rx="10.5" ry="2.2"/>',
+    '<ellipse class="sh" cx="48" cy="88" rx="26" ry="3.6"/>',
+  ),
+  // a wall lamp: a slim upright plate (about 1 to 4.5) over a narrower back box, the light fanning out of its top and bottom ends in two soft cones; the fixture alone, no wall
+  wallLamp: draw(
+    '<path class="g" opacity=".3" d="M41 18H55L70 3H26Z"/>' +
+      '<path class="g" opacity=".3" d="M41 78H55L70 93H26Z"/>' +
+      '<rect class="d" x="43" y="20" width="10" height="56" rx="2"/>' +
+      '<rect class="s" x="41" y="18" width="14" height="60" rx="2.5"/>' +
+      '<rect class="b" x="41" y="18" width="8" height="60" rx="2.5"/>' +
+      '<rect class="h" opacity=".5" x="43" y="23" width="2" height="50" rx="1"/>' +
+      '<rect class="g" x="42" y="17" width="12" height="2.4" rx="1.2"/>' +
+      '<rect class="g" x="42" y="76.6" width="12" height="2.4" rx="1.2"/>',
+    '',
   ),
   // a square smart thermostat on its wall plate: the plate with its edge, a round dark glass face, the set temperature lit
   thermostat: draw(

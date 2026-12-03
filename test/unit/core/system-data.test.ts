@@ -14,6 +14,8 @@ import {
   withLayout,
   withoutLayout,
   withPicture,
+  withLightType,
+  LIGHT_TYPES,
 } from '../../../src/core/system-data.ts';
 import {OBJECT_KEYS} from '../../../src/ui/object-keys.ts';
 
@@ -432,5 +434,41 @@ describe('the Review’s kept summaries (spec 45, Review 17)', () => {
     expect(kept).not.toHaveProperty('k0');
     expect(kept).toHaveProperty('new');
     expect(REVIEW_SUMMARY_KEY).toBe('home_panel_review');
+  });
+});
+
+describe('light types', () => {
+  test('the four types a light can have are kept, by tile key; anything else is dropped', () => {
+    const types = {kitchen: 'suspended', den: 'recessed', office: 'lamp', hall: 'wall'};
+    expect(parseSystemData({light_types: {...types}}).light_types).toEqual(types);
+    expect(parseSystemData({light_types: {kitchen: 'suspended', a: 'baseboard', b: 4, c: null}}).light_types).toEqual({
+      kitchen: 'suspended',
+    });
+  });
+
+  test.each([null, 'lamp', 4, ['lamp']])('%j is no light types at all', light_types => {
+    expect(parseSystemData({light_types}).light_types).toBeUndefined();
+  });
+
+  test('every type is a drawn object, once the types are mapped', () => {
+    expect(LIGHT_TYPES).toHaveLength(4);
+    for (const object of ['ceilingLight', 'recessed', 'lamp', 'wallLamp']) expect(OBJECT_KEYS).toContain(object);
+  });
+
+  test('withLightType saves one tile’s type and copies the others, a newer panel’s and unknown keys as they are', () => {
+    expect(withLightType({light_types: {kitchen: 'lamp'}}, 'office', 'wall')).toEqual({
+      light_types: {kitchen: 'lamp', office: 'wall'},
+    });
+    expect(withLightType({light_types: {kitchen: 'lamp'}}, 'kitchen', 'recessed')).toEqual({
+      light_types: {kitchen: 'recessed'},
+    });
+    const raw = {light_types: {kitchen: 'lamp', loft: 'chandelier'}, light_order: ['a']} as unknown as PanelSystemData;
+    expect(withLightType(raw, 'kitchen', 'suspended')).toEqual({
+      light_types: {kitchen: 'suspended', loft: 'chandelier'},
+    });
+    expect(withLightType(null, 'kitchen', 'lamp')).toEqual({light_types: {kitchen: 'lamp'}});
+    expect(withLightType({light_types: 'x'} as unknown as PanelSystemData, 'kitchen', 'lamp')).toEqual({
+      light_types: {kitchen: 'lamp'},
+    });
   });
 });

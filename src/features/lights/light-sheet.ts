@@ -5,7 +5,8 @@
 // A control sheet (spec 44): under Liquid Glass it fills the screen on a tablet as on a phone (`.full`, as `<hp-sheet full-screen>`), the pills first and, below them, the room's history in the `history` slot, and it is dragged down to close;
 // Material's keeps its narrow panel. Under Liquid Glass it comes and goes as <hp-sheet> does (ui/sheet-motion.ts): it grows out of its tile and, once the pane has it `leaving`, goes back into it and says `sheet-left`.
 // While it is on screen its focus stays inside and goes back to the tile on close, as <hp-sheet>'s does (ui/controllers/focus-containment.ts).
-// Must not: send a call or save a link (the pane does), read the store, hold a string the household reads, or close itself (it asks).
+// An admin's gear (`<hp-gear-menu>`, the kit's, as the Climate sheet's) sits beside Done and holds the light's Type; a choice goes up as `gear-pick`, which the pane saves.
+// Must not: send a call or save a link or a type (the pane does), read the store, hold a string the household reads, or close itself (it asks).
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
@@ -14,6 +15,7 @@ import {AreaToggleEvent} from './light-tile.ts';
 import type {SheetView} from './model.ts';
 import {ROOM_SHEET} from './sheets.ts';
 import './colour-row.ts'; // defines <hp-colour-row>
+import '../../ui/gear-menu.ts'; // defines <hp-gear-menu>
 import './light-slider.ts'; // defines <hp-light-slider>
 import './link-picker.ts'; // defines <hp-link-picker>
 import sheetOwn from './light-sheet.element.css?inline';
@@ -57,6 +59,7 @@ export class LightSheet extends LitElement {
     view: {attribute: false},
     words: {attribute: false},
     doneLabel: {},
+    gearLabel: {},
     picking: {state: true},
     leaving: {type: Boolean},
     dragged: {state: true},
@@ -65,6 +68,8 @@ export class LightSheet extends LitElement {
   declare words: SliderWords | undefined;
   /** Done's label, in the panel's language. */
   declare doneLabel: string;
+  /** The gear's accessible name, in the panel's language ("Settings"). */
+  declare gearLabel: string;
   /** "Linked with" was tapped: the list of rooms is in the body's place until Back or a pick. */
   declare private picking: boolean;
   /** Closed, and still drawn while it goes back into its tile: the pane sets it, and takes the sheet away on `sheet-left`. */
@@ -102,6 +107,7 @@ export class LightSheet extends LitElement {
     this.view = undefined;
     this.words = undefined;
     this.doneLabel = '';
+    this.gearLabel = '';
     this.picking = false;
     this.leaving = false;
     this.dragged = false;
@@ -209,6 +215,7 @@ export class LightSheet extends LitElement {
               <h2 id="lshh">${v.title}</h2>
               <div class="sub" id="lshsub">${v.sub}</div>
             </div>
+            <hp-gear-menu .menu=${v.type} .label=${this.gearLabel}></hp-gear-menu>
             <button
               class="close ldone btn-tint"
               type="button"

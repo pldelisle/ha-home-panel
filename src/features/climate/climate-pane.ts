@@ -23,9 +23,9 @@ import {climateModel, type ClimateSelection, type ClimateViewModel, type Heatmap
 import {DETAIL_SHEET, HISTORY_SHEET} from './sheets.ts';
 import {rejectionReason, type PanelApi} from '../../core/api.ts';
 import {registriesOf} from '../../core/registry.ts';
-import {SYSTEM_DATA_KEY, withPicture} from '../../core/system-data.ts';
-import './climate-gear.ts'; // defines <hp-climate-gear>
-import type {PictureChange} from './climate-gear.ts';
+import {SYSTEM_DATA_KEY, isHeaterPicture, withPicture} from '../../core/system-data.ts';
+import '../../ui/gear-menu.ts'; // defines <hp-gear-menu>
+import type {GearPick} from '../../ui/gear-menu.ts';
 import type {RoomPower} from '../../providers/power.ts';
 import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import '../../ui/chart.ts'; // defines <hp-chart>
@@ -270,12 +270,13 @@ export class ClimatePane extends LitElement {
     const {controls} = detail;
     const picture = controls.kind === 'room' && !controls.offline ? controls.picture : null;
     return picture
-      ? html`<hp-climate-gear
+      ? html`<hp-gear-menu
           slot="actions"
-          .picture=${picture}
+          corner
+          .menu=${picture}
           .label=${t('settings.title')}
-          @picture-change=${this.onPicture}
-        ></hp-climate-gear>`
+          @gear-pick=${this.onPicture}
+        ></hp-gear-menu>`
       : nothing;
   }
 
@@ -351,9 +352,10 @@ export class ClimatePane extends LitElement {
 
   // an admin's choice in the gear's menu: shown here at once, then merged into what the house has now (a choice another screen made meanwhile stays) and
   // saved for every screen; a refusal puts the old one back and says why
-  private readonly onPicture = (e: CustomEvent<PictureChange>): void => {
+  private readonly onPicture = (e: CustomEvent<GearPick>): void => {
     e.stopPropagation();
-    const {key, picture} = e.detail;
+    const {key, value: picture} = e.detail;
+    if (!isHeaterPicture(picture)) return;
     const {t} = this.storeController.store;
     const saving = this.systemData.set(fresh => withPicture(fresh, key, picture));
     // the page's tiles draw the picture from their own read of the house's data: tell them what this one holds, now and once it is saved or put back

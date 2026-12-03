@@ -48,6 +48,11 @@
 .lpwr[aria-checked='true'] {
   color: var(--fg);
 }
+/* the admin's gear (`<hp-gear-menu>`, the kit's) between the title and Done, a round glass button of the same 44px as Done */
+#sh-light .ph hp-gear-menu {
+  flex: none;
+  margin-inline-end: 8px;
+}
 #sh-light .ldone {
   min-width: 64px;
   height: 44px;
