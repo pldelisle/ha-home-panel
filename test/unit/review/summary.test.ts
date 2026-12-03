@@ -113,7 +113,7 @@ describe('the observations', () => {
     expect(lines[0]).toBe('Period: October 2026.');
     expect(lines).toContain('Electricity: Used, 818 kWh, 10% more than October last year (October 2025: 744 kWh).');
     expect(lines).toContain('Energy cost: Total, $97, 8% more than October last year (October 2025: $90).');
-    expect(lines).toContain('Weather: Average outside, 6.3°, −0.8° than normal (Normal: 7.1°).');
+    expect(lines).toContain('Weather: Average outside, 6.3°, 0.8° colder than normal (Normal: 7.1°).');
     expect(lines).toContain('Indoors: Median inside, 21.4°.');
     expect(lines).toContain('Indoors: Humidity, 38%.');
     expect(lines.some(l => l.startsWith('Heat pump: '))).toBe(true);

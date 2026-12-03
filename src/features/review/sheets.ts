@@ -2,7 +2,7 @@
 // Pattern: a named constant for the `<owner>.<name>` id of ADR 0021, so a sheet is asked for by a name the compiler checks.
 // Must not: hold anything but the ids.
 
-/** The electricity sheet: the use per day, then every figure with its comparison (the electricity card and the cover ask for it). */
+/** The electricity sheet: the use per day, then every figure with its comparison. */
 export const POWER_SHEET = 'review.power';
 
 /** The Costs sheet: the cost per day, then bought, sold, the fixed costs, the total and the price of a kWh. */
@@ -43,3 +43,6 @@ export const FIGURE_SHEET = 'review.figure';
 
 /** The summary's sheet: the observations the summary is written from, in the panel's language. */
 export const SUMMARY_SHEET = 'review.summary';
+
+/** About this review, the cover's sheet: where the figures come from, what was left out and why, and what leaves the house. */
+export const ABOUT_SHEET = 'review.about';

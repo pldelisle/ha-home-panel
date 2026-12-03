@@ -34,6 +34,7 @@ import paneOwn from './review-pane.element.css?inline';
 import {rhythmFigures, rhythmHeadline, rhythmOptions} from './rhythm.ts';
 import {precipOptions, temperatureOptions, weatherHeadline, weatherSheetFigures, weatherSource} from './outside.ts';
 import {
+  ABOUT_SHEET,
   BATTERY_SHEET,
   CAR_SHEET,
   COSTS_SHEET,
@@ -86,6 +87,7 @@ import {roomName} from '../../core/i18n/room-name.ts';
 import type {MonthWeather} from './weather.ts';
 import {figureHeadline, figureOptions, figureSheetFigures} from './figure-words.ts';
 import type {ReviewFigure} from './figures.ts';
+import {aboutView} from './about.ts';
 import {observations} from './observations.ts';
 import {useRows, whereView} from './uses.ts';
 import {powerHeadline, powerSheetFigures, type FigureView, type WordDeps} from './words.ts';
@@ -105,7 +107,8 @@ type ReviewSheet =
   | typeof WATER_SHEET
   | typeof GAS_SHEET
   | typeof FIGURE_SHEET
-  | typeof SUMMARY_SHEET;
+  | typeof SUMMARY_SHEET
+  | typeof ABOUT_SHEET;
 
 /** What a sheet's chart may read beside the month: the month before (Rhythm), the month's weather (Weather, Heat pump, Gas), the heat pump and the car, and `review.gas_use`. */
 interface Beside {
@@ -200,6 +203,8 @@ const SHEETS: Record<
   },
   // no chart: the observations the summary is written from, as sentences
   [SUMMARY_SHEET]: {icon: 'ask', title: 'review.summary.sheet', chart: 'review.summary.sheet', options: () => null},
+  // no chart: where the figures come from, what was left out, what leaves the house
+  [ABOUT_SHEET]: {icon: 'calcheck', title: 'review.about.title', chart: 'review.about.title', options: () => null},
 };
 
 // the rooms' table's columns, in order; the name sorts up, every figure down at first
@@ -261,7 +266,8 @@ export class ReviewPane extends LitElement {
       this.sheet === HEAT_PUMP_SHEET ||
       this.sheet === SOLAR_SHEET ||
       this.sheet === GAS_SHEET ||
-      this.sheet === SUMMARY_SHEET
+      this.sheet === SUMMARY_SHEET ||
+      this.sheet === ABOUT_SHEET
     );
   }
 
@@ -291,7 +297,7 @@ export class ReviewPane extends LitElement {
 
   /** The Indoors sheet draws the month's rooms, so the loader reads them. */
   get withIndoor(): boolean {
-    return this.sheet === INDOOR_SHEET || this.sheet === SUMMARY_SHEET;
+    return this.sheet === INDOOR_SHEET || this.sheet === SUMMARY_SHEET || this.sheet === ABOUT_SHEET;
   }
 
   // the month's weather, once read, for the Weather sheet
@@ -458,6 +464,37 @@ export class ReviewPane extends LitElement {
       if (!figure) return html`<p class="rv-note">${t('review.figure.nothing', {kind: month.period.kind})}</p>`;
       return html`<p class="headline">${figureHeadline(month, figure, deps)}</p>
         ${chart} ${this.figureTable(figureSheetFigures(month, figure, deps))}`;
+    }
+    if (sheet === ABOUT_SHEET) {
+      const [weather, indoor] = [this.loader.weather, this.loader.indoor];
+      if (weather.status !== 'ready' || indoor.status !== 'ready')
+        return html`<p class="rv-note">${t('review.loading')}</p>`;
+      const {config, hass} = this.storeController.store;
+      const placed = hass?.config.latitude != null && hass.config.longitude != null;
+      const view = aboutView(
+        {
+          month,
+          sources: this.loader.sources,
+          weather: weather.weather,
+          indoor: indoor.indoor,
+          maxHourKwh: config.review.maxHourKwh,
+          openMeteo: config.review.openMeteo && placed,
+          summary: this.loader.summaryEntity !== null,
+          figures: config.review.figures.length > 0,
+        },
+        this.insideDeps,
+      );
+      const list = (key: MessageKey, lines: string[]) => {
+        const label = t(key);
+        return html`<section class="block" aria-label=${label}>
+          <h3>${label}</h3>
+          <ul class="observations">
+            ${lines.map(line => html`<li>${line}</li>`)}
+          </ul>
+        </section>`;
+      };
+      return html`${list('review.about.sources', view.sources)} ${list('review.about.leftOut', view.leftOut)}
+      ${list('review.about.privacy', view.privacy)}`;
     }
     if (sheet === SUMMARY_SHEET) {
       const inputs = this.loader.observationInputs;

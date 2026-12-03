@@ -1,9 +1,9 @@
-// ReviewHub: what the Review page's bar, cards and sheets share (spec 45, Reviews 7 and 10): the period on screen, the energy dashboard's settings read once for each config, and the months' documents and weather read and kept.
+// ReviewHub: what the Review page's bar, cards and sheets share (spec 45, Reviews 7 to 18): the period on screen, the energy dashboard's settings read once for each config, and the months' documents and weather read and kept.
 // Pattern: a mediator (Gamma et al., Design Patterns) with a registry of its subscribers, one for each panel store (`reviewHubFor`: a store never changes for a given tree, ADR 0018), as the Automations page's hub
 // and Energy's range hub are. It asks the recorder through the panel's statistics cache (scoped `review`, ADR 0028) only while a card is on screen, keeps the last six months' documents of a config in memory,
 // reads a month's weather (Review 6's chain: ECCC over the panel's fetcher, Open-Meteo where `review.open_meteo` allows, the outdoor sensor's days through the cache) only for a card that draws it, and likewise the rooms, the heat pump and the car, and the household's own figures (Review 16),
 // drops a reply that arrives for a config or a period no longer asked, and tells its cards to draw again and the bar to be asked again (`BarChangeEvent`) when a document arrives or the period moves.
-// It asks the AI Task for the summary of a period's observations when a person asks (Review 17), thirty seconds at most, shows a text only when its numbers pass the check, and keeps an admin's in the house's system data.
+// It asks the AI Task for the summary of a period's observations when a person asks (Review 17), thirty seconds at most, shows a text only when its numbers pass the check, and keeps an admin's in the house's system data; it also says whether the dock's "new" dot shows (Review 18).
 // Must not: draw, word anything (the observations come worded from the card), call Home Assistant but through the API client and the cache, fetch but through the weather providers, read an entity but through `reviewSources` and the other sources' resolvers, or import another feature or the shell (ADR 0017).
 import type {ReactiveControllerHost} from 'lit';
 import {Cancelled, rejectionReason, StaleReply, type PanelApi} from '../../core/api.ts';
@@ -43,6 +43,7 @@ import {
   type StatisticsRead,
 } from './model.ts';
 import {indoorRead, indoorSources, reviewIndoor, type ReviewIndoor} from './indoor.ts';
+import {isNewReview, seenStore} from './seen.ts';
 import {loadMonthWeather, type MonthWeather, type WeatherSources} from './weather.ts';
 import {milaRooms} from '../../providers/mila.ts';
 import {registriesOf} from '../../core/registry.ts';
@@ -138,7 +139,25 @@ export class ReviewHub {
     openMeteo: ReturnType<typeof createOpenMeteo>;
   } | null = null;
 
+  // the device's memory of the month the tab was last opened in, for the "new" dot
+  private readonly seen = seenStore();
+  private seenMonth: string | null = null;
+
   constructor(private readonly store: PanelStore) {}
+
+  /** Whether the tab's entry says "New review": the 1st to the 3rd of a month, until the tab is opened once on this device. */
+  isNew(now: number): boolean {
+    return isNewReview(this.store.fmt.isoDay(now), this.seen.get());
+  }
+
+  /** The tab is on screen: this month's review has been seen on this device (written once a month); true when that is new, so the dock's dot is asked again. */
+  markSeen(now: number): boolean {
+    const month = this.store.fmt.isoDay(now).slice(0, 7);
+    if (this.seenMonth === month) return false;
+    this.seenMonth = month;
+    this.seen.set(month);
+    return true;
+  }
 
   /** The period on screen: the one chosen, else the last complete month; a year starts in `review.year_start`, even one chosen before it changed. */
   period(now: number): ReviewPeriod {

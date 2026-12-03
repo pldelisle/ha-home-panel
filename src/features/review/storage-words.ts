@@ -38,7 +38,7 @@ export function batteryTotals(batteries: readonly BatteryPeriod[]): {
   return {
     charged,
     discharged,
-    efficiency: charged >= MIN_CHARGED_KWH ? discharged / charged : null,
+    efficiency: charged > MIN_CHARGED_KWH ? discharged / charged : null,
     value: values.length > 0 && values.every(v => v !== null) ? values.reduce<number>((a, b) => a + (b ?? 0), 0) : null,
   };
 }

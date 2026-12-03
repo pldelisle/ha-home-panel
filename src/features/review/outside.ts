@@ -130,9 +130,16 @@ function weatherFigure(
             against: month.window.sofar ? 'sameDays' : 'lastYear',
             month: monthName(sameLastYear(month.period), deps),
           });
+  // a temperature's change said with its direction ("0.8° colder than normal"), as the card's sentence says it
   const spokenChange =
     kind === 'temperature' && comparison.direction !== null
-      ? `${delta} ${thanOf(month, comparison, toNormal, deps)}`
+      ? t('review.weather.headline', {
+          direction: comparison.direction === 'more' ? 'warmer' : comparison.direction === 'less' ? 'colder' : 'same',
+          diff: tempWords(Math.abs(comparison.delta ?? 0), deps),
+          than: thanOf(month, comparison, toNormal, deps),
+          as: thanOf(month, comparison, toNormal, deps, 'as'),
+          mean: '',
+        })
       : said;
   return {
     key,

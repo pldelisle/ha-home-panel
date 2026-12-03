@@ -2477,13 +2477,13 @@ export const en = {
   'review.yearSpan': '{first} – {last}',
   'review.yearSofar': '{year}, so far',
   'review.cover.sofar': 'so far',
-  'review.cover.yearHint': 'Shows this year’s electricity',
+  'review.cover.yearHint': 'Shows where this year’s figures come from',
   'review.col.year': 'This year',
   'review.strip.year': 'Electricity used each month, beside last year’s',
   'review.cover.sub': 'How the house did',
   'review.cover.used': '{kwh} kWh used',
   'review.cover.cost': '{amount} of energy',
-  'review.cover.hint': 'Shows this month’s electricity',
+  'review.cover.hint': 'Shows where this month’s figures come from',
   'review.power.name': 'Electricity',
   'review.power.headline':
     '{direction, select, more {The house used {pct}% more electricity {than}} less {The house used {pct}% less electricity {than}} same {The house used about as much electricity {as}} other {The house used {kwh} kWh of electricity}}',
@@ -2671,6 +2671,34 @@ export const en = {
     '{how, select, total {Total} mean {Mean} max {Highest} min {Lowest} hours_above {Hours above {threshold}} days_above {Days above {threshold}} other {Times above {threshold}}}',
   'review.figure.topDay': 'Highest day',
   'review.figure.chart': 'Each day',
+  'review.about.title': 'About this review',
+  'review.about.sources': 'Where the figures come from',
+  'review.about.leftOut': 'What was left out',
+  'review.about.privacy': 'What leaves the house',
+  'review.about.origin':
+    '{origin, select, energyDashboard {Electricity from your energy dashboard} panelConfig {Electricity from the panel’s settings: the grid’s power and the power of each use} other {No electricity source}}',
+  'review.about.prices':
+    '{source, select, statistics {Prices from your energy dashboard} tariff {Prices from the tariff in the settings} other {No prices: the review has no cost}}',
+  'review.about.figures':
+    'Your own figures, from sensors that keep long-term statistics: a sensor with no state class has none',
+  'review.about.summary': 'The summary is written by your AI Task from the figures',
+  'review.about.issue':
+    '{issue, select, noGrid {The energy dashboard has no grid: nothing to review} noPrice {The grid has no price: add one in the energy dashboard or a tariff in the settings} solarWithoutPower {The solar panels have no power sensor: no highest power} batteryWithoutSoc {The battery has no charge level: no cycles and no full days} other {A setting is missing}}',
+  'review.about.partialFrom': 'Electricity is counted from {day} {month}: the meter starts then',
+  'review.about.silentRooms': 'No readings from {rooms}: left out of the house’s figures',
+  'review.about.glitches':
+    '{n, plural, one {# hour skipped} other {# hours skipped}}: a meter jumped more than {cap} kWh in one hour',
+  'review.about.waterGlitches':
+    '{n, plural, one {# hour of water skipped} other {# hours of water skipped}}: more than {cap} in one hour',
+  'review.about.nothingLeftOut': 'Nothing was left out',
+  'review.about.openMeteo':
+    'Where Environment Canada has nothing, Open-Meteo is asked for the weather at the house’s location rounded to about 10 km. Turn it off with review.open_meteo: false.',
+  'review.about.noOpenMeteo': 'No location leaves the house for the weather: Open-Meteo is not asked.',
+  'review.about.aiTask':
+    'Your AI Task is sent the figures in sentences, with the energy dashboard’s device names; no room name and no entity id.',
+  'review.about.local':
+    'Everything else is computed on this screen from Home Assistant’s statistics. Nothing is stored but a summary an admin writes.',
+  'review.new': 'New review',
   'review.summary.name': 'In short',
   'review.summary.label': 'Written by AI from the figures below',
   'review.summary.idle': 'A few sentences on the figures below, written by the house’s AI',

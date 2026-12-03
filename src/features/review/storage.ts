@@ -31,7 +31,7 @@ export interface BatteryPeriod {
   name: string | null;
   charged: number;
   discharged: number;
-  /** What it gave over what it took; null under `MIN_CHARGED_KWH` taken. */
+  /** What it gave over what it took; null until more than `MIN_CHARGED_KWH` was taken. */
   efficiency: number | null;
   /** The rises of its state of charge, a hundred points a cycle; null without one, or for a year. */
   cycles: number | null;
@@ -160,7 +160,7 @@ export function reviewStorage({
         name: battery.name,
         charged,
         discharged,
-        efficiency: charged >= MIN_CHARGED_KWH ? discharged / charged : null,
+        efficiency: charged > MIN_CHARGED_KWH ? discharged / charged : null,
         cycles: battery.soc && slot === 'hour' ? cyclesOf(reply, battery.soc, window) : null,
         fullDays: battery.soc ? fullDaysOf(reply, battery.soc, window, zone) : null,
         peakChargeKw: peaks.into,

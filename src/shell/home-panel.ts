@@ -1569,6 +1569,12 @@ export class HomePanel extends LitElement {
 
   // The live pill counts what runs and what needs attention: the header's weather chip slims while an activity shows, drawn anew at each
   // change (`liveKey`), and the Home pane's heading says the count.
+  // a tab's alert read more than the states (the Review's "new" dot): the descriptors are asked again, as on a change of state
+  private readonly onAlertChange = (e: Event): void => {
+    e.stopPropagation();
+    this.onAvailability();
+  };
+
   private readonly onLiveActivities = (e: LiveActivitiesEvent): void => {
     e.stopPropagation();
     this.liveRunning = e.detail.count > 0;
@@ -1759,6 +1765,7 @@ export class HomePanel extends LitElement {
       @toast=${this.onToast}
       @weather-forecast=${this.onForecast}
       @live-activities=${this.onLiveActivities}
+      @alert-change=${this.onAlertChange}
       @settings-toggle=${this.toggleSettings}
       @ask-toggle=${this.onAskToggle}
       @sleep-now=${this.onSleepNow}
