@@ -39,6 +39,7 @@ import '../ui/sheet.ts'; // defines <hp-sheet>
 import {button, common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 import ownCss from './house-settings.element.css?inline';
+import {lightDeviceField} from './light-device-fields.ts';
 import './people-field.ts'; // defines <hp-people-field>
 
 /** The sheet saved the options (Import, or Save): `value` is what the key holds now, which the shell takes without reading it again. */
@@ -285,7 +286,10 @@ export class HouseSettings extends LitElement {
     const states = this.store.store.hass?.states ?? {};
     return customFields(section).map(f => {
       if (f.field.kind !== 'custom' || f.field.element !== 'hp-people-field')
-        return html`<p slot=${f.path} class="later">${f.label}: ${t('houseSettings.later')}</p>`;
+        return (
+          lightDeviceField(f, this.store.store, readonly) ??
+          html`<p slot=${f.path} class="later">${f.label}: ${t('houseSettings.later')}</p>`
+        );
       const value = getAt(this.draft, 'people');
       const people = value === undefined ? undefined : asList(value).map(String);
       return html`<hp-people-field

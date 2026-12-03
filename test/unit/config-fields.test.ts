@@ -236,7 +236,6 @@ describe('the descriptors', () => {
     ['ask.entity', ['ai_task'], undefined],
     ['scenes', ['scene'], undefined],
     ['modes', ['input_boolean'], undefined],
-    ['light_links[].switch', ['input_boolean'], undefined],
   ])('%s is picked among %j, narrowed to %j', (path, domains, deviceClasses) => {
     const f = find(path);
     expect('domains' in f && f.domains).toStrictEqual(domains);
@@ -251,13 +250,19 @@ describe('the descriptors', () => {
   test('each section is there, in order, with the optional blocks last', () => {
     const sections = [...new Set(FIELDS.map(f => f.section))];
     expect(sections).toStrictEqual([...SECTION_IDS]);
-    expect(SECTION_IDS.slice(-4)).toStrictEqual(['ask', 'climate_station', 'review', 'pins']);
+    expect(SECTION_IDS.slice(-3)).toStrictEqual(['ask', 'climate_station', 'review']);
+    // the pinned sensors are devices' (spec 31), so they sit in the Devices section beside Hide, Show and the battery threshold
+    expect(FIELDS.filter(f => f.section === 'devices').map(f => f.path)).toStrictEqual([
+      'devices.hide',
+      'devices.show',
+      'devices.battery_low',
+      'pins',
+    ]);
   });
 
   test('the number fields say their unit and limits, a pair of lights is exactly two, and a time is a time', () => {
     expect(find('devices.battery_low')).toMatchObject({kind: 'number', unit: '%', min: 1, max: 99});
     expect(find('car.battery_kwh')).toMatchObject({kind: 'number', unit: 'kWh'});
-    expect(find('light_links[].lights')).toMatchObject({kind: 'list', min: 2, max: 2});
     expect(find('idle_stack.reminders[].at').kind).toBe('time');
     expect(find('car.color').kind).toBe('color');
     expect(find('ask.cheat_sheet').kind).toBe('url');
@@ -267,6 +272,12 @@ describe('the descriptors', () => {
     expect(find('people')).toMatchObject({kind: 'custom', element: 'hp-people-field'});
     // an identifier, false for none, or nothing for the nearest: no one kind holds the three
     expect(find('climate_station')).toMatchObject({kind: 'custom', element: 'hp-climate-station-field'});
+    // Lights and Devices (Install 12): an area to its switch, a check list of the areas with lights, the light links shown read-only, and lists of ids or globs
+    expect(find('adaptive_lighting_areas')).toMatchObject({kind: 'custom', element: 'hp-adaptive-lighting-field'});
+    expect(find('split_light_areas')).toMatchObject({kind: 'custom', element: 'hp-split-areas-field'});
+    expect(find('light_links')).toMatchObject({kind: 'custom', element: 'hp-light-links-field'});
+    expect(find('devices.hide')).toMatchObject({kind: 'custom', element: 'hp-device-list-field'});
+    expect(find('devices.show')).toMatchObject({kind: 'custom', element: 'hp-device-list-field'});
   });
 });
 
@@ -316,6 +327,28 @@ const FULL: Draft = {
   },
 };
 
+/** A field of the lists below: its words are any that exist, since the model's tests of them read values and places, not words. */
+const listed = (path: string, section: Field['section'], spec: Record<string, unknown>): Field =>
+  ({path, section, label: 'houseSettings.light_links.label', help: 'houseSettings.light_links.help', ...spec}) as Field;
+
+/** Lists the model must read that the table no longer has: a list of values, and a list inside a list's element (the light links, which the editor shows read-only since Install 12). */
+const LISTS: Field[] = [
+  listed('devices.hide', 'devices', {kind: 'list', of: listed('devices.hide[]', 'devices', {kind: 'text'})}),
+  listed('split_light_areas', 'lights', {kind: 'list', of: listed('split_light_areas[]', 'lights', {kind: 'text'})}),
+  listed('light_links', 'lights', {
+    kind: 'list',
+    of: [
+      listed('light_links[].lights', 'lights', {
+        kind: 'list',
+        min: 2,
+        max: 2,
+        of: listed('light_links[].lights[]', 'lights', {kind: 'text'}),
+      }),
+      listed('light_links[].switch', 'lights', {kind: 'entity', domains: ['input_boolean']}),
+    ],
+  }),
+];
+
 const english = createMessages({language: 'en', tag: 'en-CA'});
 const french = createMessages({language: 'fr', tag: 'fr-CA'});
 const t = english.t;
@@ -358,7 +391,6 @@ describe('formModel', () => {
       'Ask',
       'Climate station',
       'Review',
-      'Pinned sensors',
     ]);
     const entities = sections.find(s => s.id === 'entities')!;
     expect(entities.groups.map(g => g.id)).toStrictEqual([...GROUP_IDS]);
@@ -441,15 +473,26 @@ describe('formModel', () => {
     // a room written as its thermostat alone is read as the block it stands for
     expect(byPath(sections, 'rooms[2].climate').value).toBe('climate.bedroom');
     expect(byPath(sections, 'rooms[2].name').value).toBeUndefined();
-    // a list of values has one field for each
+    // a custom field holds the value as it is, for its own element
+    expect(byPath(sections, 'people').value).toStrictEqual(['Alex', 'Sam']);
+    expect(byPath(sections, 'people').items).toBeUndefined();
+    expect(byPath(sections, 'devices.hide').value).toStrictEqual(['switch.*_led', 'fan.attic']);
+    expect(byPath(sections, 'devices.hide').items).toBeUndefined();
+    expect(byPath(sections, 'idle_stack.reminders[0].lead').value).toBe(30);
+    // a list of entities is one field holding the list
+    expect(byPath(sections, 'scenes')).toMatchObject({value: ['scene.dinner', 'scene.movie_night']});
+    expect(byPath(sections, 'scenes').items).toBeUndefined();
+    // a list with nothing in the draft has no element
+    expect(byPath(formModel(FIELDS, {}, [], t), 'rooms').items).toStrictEqual([]);
+  });
+
+  test("a list of values has one field for each, and a list inside a list's element is read by its place", () => {
+    // the table draws these options with the shell's own elements since Install 12, so the generic lists they once were are written here
+    const sections = formModel(LISTS, FULL, [], t);
     const hide = byPath(sections, 'devices.hide');
     expect(hide.value).toStrictEqual(['switch.*_led', 'fan.attic']);
     expect(hide.items?.map(i => i.fields[0].value)).toStrictEqual(['switch.*_led', 'fan.attic']);
     expect(hide.items?.map(i => i.fields[0].path)).toStrictEqual(['devices.hide[0]', 'devices.hide[1]']);
-    // a custom field holds the value as it is, for its own element
-    expect(byPath(sections, 'people').value).toStrictEqual(['Alex', 'Sam']);
-    expect(byPath(sections, 'people').items).toBeUndefined();
-    // a list inside a list's element
     const links = byPath(sections, 'light_links');
     expect(links.items).toHaveLength(2);
     expect(byPath(sections, 'light_links[0].lights').items?.map(i => i.fields[0].value)).toStrictEqual([
@@ -463,17 +506,15 @@ describe('formModel', () => {
       'hallway',
     ]);
     expect(byPath(sections, 'light_links[1].switch').value).toBeUndefined();
-    expect(byPath(sections, 'idle_stack.reminders[0].lead').value).toBe(30);
-    // a list of entities is one field holding the list
-    expect(byPath(sections, 'scenes')).toMatchObject({value: ['scene.dinner', 'scene.movie_night']});
-    expect(byPath(sections, 'scenes').items).toBeUndefined();
-    // a list with nothing in the draft has no element
-    expect(byPath(formModel(FIELDS, {}, [], t), 'rooms').items).toStrictEqual([]);
   });
 
   test('a lone value stands for a list of one, as the config reads it', () => {
-    const sections = formModel(FIELDS, {split_light_areas: 'kitchen', rooms: {climate: 'climate.office'}}, [], t);
-    expect(byPath(sections, 'split_light_areas').items?.map(i => i.fields[0].value)).toStrictEqual(['kitchen']);
+    const sections = formModel(FIELDS, {rooms: {climate: 'climate.office'}}, [], t);
+    expect(
+      byPath(formModel(LISTS, {split_light_areas: 'kitchen'}, [], t), 'split_light_areas').items?.map(
+        i => i.fields[0].value,
+      ),
+    ).toStrictEqual(['kitchen']);
     expect(byPath(sections, 'rooms[0].climate').value).toBe('climate.office');
   });
 

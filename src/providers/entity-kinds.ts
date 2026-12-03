@@ -117,7 +117,7 @@ export function claimedIds(
 }
 
 /** A `hide` entry as a test: an entity id, or a glob whose `*` stands for any run of characters. */
-function matcher(pattern: string): (id: string) => boolean {
+export function matcher(pattern: string): (id: string) => boolean {
   if (!pattern.includes('*')) return id => id === pattern;
   const re = new RegExp(
     '^' +
@@ -185,3 +185,20 @@ export function entityKinds(
   }
   return out;
 }
+
+/**
+ * Every entity `devices.hide` and `devices.show` choose among (spec 42, Install 12): an entity of a kind that no other subject reads, whatever the default rule
+ * and the config's lists say, in the order of the states. Another subject's claim is left out because neither list reaches it.
+ */
+export function deviceCandidates(
+  states: HassEntities,
+  registries: Registries,
+  config: ResolvedConfig,
+  claims: readonly Claim[] = CLAIMS,
+): string[] {
+  const claimed = claimedIds(states, registries, config, claims);
+  return Object.keys(states).filter(id => kindOf(id, states) !== null && !claimed.has(id));
+}
+
+/** How many of `ids` a `hide` entry matches: one id, or as many as its glob does. */
+export const matchCount = (pattern: string, ids: readonly string[]): number => ids.filter(matcher(pattern)).length;

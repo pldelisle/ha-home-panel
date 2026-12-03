@@ -1,0 +1,75 @@
+/*
+ * <hp-device-list-field>'s own rules: drawn as the kit's fields are (its label above, its help and problem lines under it); each entry's row says its name over its id or its count, and Add opens
+ * the picker and, for Hide, the glob box with its button beside it and its count under it.
+ */
+:host {
+  display: block;
+}
+.devices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.label {
+  font-weight: 600;
+  font-size: calc(13px * var(--tx));
+}
+.entry {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.entry b,
+.entry small {
+  overflow-wrap: anywhere;
+}
+.entry small {
+  color: var(--fg2);
+  font-size: calc(12px * var(--tx));
+}
+.adders {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+.glob {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+.row {
+  display: flex;
+  gap: 8px;
+}
+.row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--shape-control);
+  background: var(--card);
+  color: var(--fg);
+  font: inherit;
+  font-size: calc(15px * var(--tx));
+}
+.count,
+.help,
+.problem {
+  margin: 0;
+  font-size: calc(12px * var(--tx));
+}
+.count {
+  min-height: 1lh;
+}
+.help {
+  color: var(--fg2);
+}
+.problem {
+  color: var(--crit);
+}
+.problem span {
+  display: block;
+}

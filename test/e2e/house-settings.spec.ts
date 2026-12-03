@@ -135,7 +135,7 @@ test.describe('a house with saved options', () => {
     test.skip(test.info().project.name === 'phone', 'the phone chooses a section with a select');
     await openHouseSettings(house);
     const sections = house.root().locator('hp-house-settings .sec');
-    await expect(sections).toHaveCount(13);
+    await expect(sections).toHaveCount(12);
     for (const id of await sections.evaluateAll(l => l.map(e => (e as HTMLElement).dataset.section!))) {
       await house.root().locator(`hp-house-settings .sec[data-section="${id}"]`).click();
       await expect(house.root().locator(`hp-house-settings .sec[data-section="${id}"]`)).toHaveAttribute(

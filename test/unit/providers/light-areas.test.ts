@@ -1,7 +1,7 @@
 // lightAreas and shortNames: how the house's lights become the Lights tab's tiles. The test house's kitchen is checks 22 and 24 as unit facts;
 // literal houses give the rules it does not exercise (a device's area, the hidden and diagnostic lights, the Other tile).
 import {describe, expect, test} from 'vitest';
-import {lightAreas, shortNames} from '../../../src/providers/light-areas.ts';
+import {litAreas, lightAreas, shortNames, splitChoices} from '../../../src/providers/light-areas.ts';
 import {fullHouse, houseOf, readingOf, type Player} from '../features/media/support.ts';
 
 type House = ReturnType<typeof houseOf>;
@@ -151,5 +151,30 @@ describe('shortNames', () => {
   test('keeps fewer than two names as they are', () => {
     expect(shortNames(['Kitchen Island'])).toEqual(['Kitchen Island']);
     expect(shortNames([])).toEqual([]);
+  });
+});
+
+describe('the areas House settings chooses among (spec 42, Install 12)', () => {
+  test('the areas that have lights, by name, and no Other tile', () => {
+    const {states, registries, names} = readingOf(fullHouse);
+    expect(litAreas(states, registries, names)).toEqual([
+      {id: 'kitchen', name: 'Kitchen'},
+      {id: 'living_room', name: 'Living room'},
+      {id: 'office', name: 'Office'},
+    ]);
+    const stray = houseOf([light('stray')]);
+    const read = readingOf(stray);
+    expect(litAreas(read.states, read.registries, read.names)).toEqual([]);
+  });
+
+  test('Split areas checks the listed ones, and keeps a listed area with no light, checked, once, after the others', () => {
+    const {states, registries, names} = readingOf(fullHouse);
+    expect(splitChoices(states, registries, names, ['garage', 'kitchen', 'garage'])).toEqual([
+      {id: 'kitchen', name: 'Kitchen', split: true, lit: true},
+      {id: 'living_room', name: 'Living room', split: false, lit: true},
+      {id: 'office', name: 'Office', split: false, lit: true},
+      {id: 'garage', name: 'Garage', split: true, lit: false},
+    ]);
+    expect(splitChoices(states, registries, names, []).map(c => c.split)).toEqual([false, false, false]);
   });
 });

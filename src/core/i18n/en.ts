@@ -2327,7 +2327,6 @@ export const en = {
   'houseSettings.section.ask': 'Ask',
   'houseSettings.section.climate_station': 'Climate station',
   'houseSettings.section.review': 'Review',
-  'houseSettings.section.pins': 'Pinned sensors',
   'houseSettings.group.weather': 'Weather',
   'houseSettings.group.sun': 'Sun',
   'houseSettings.group.energy': 'Energy',
@@ -2383,7 +2382,8 @@ export const en = {
   'houseSettings.rooms.item.power.help':
     "The sensor that holds the room's heating power. Left out, the thermostat's name followed by _power.",
   'houseSettings.scenes.label': 'Scenes',
-  'houseSettings.scenes.help': 'The scene tiles in this order; the others follow alphabetically.',
+  'houseSettings.scenes.help':
+    'The scene tiles in this order; the others follow alphabetically. Left out, every scene is in alphabetical order.',
   'houseSettings.modes.label': 'Modes',
   'houseSettings.modes.help':
     'Input booleans shown as on and off routine tiles beside the scenes. Left out, there is none.',
@@ -2393,29 +2393,35 @@ export const en = {
   'houseSettings.split_light_areas.label': 'Split areas',
   'houseSettings.split_light_areas.help':
     'Areas whose light groups, and lights outside a group, each get their own card instead of one card for the area. Left out, each area has one card.',
-  'houseSettings.split_light_areas.item.label': 'Area',
-  'houseSettings.split_light_areas.item.help': 'The id of a Home Assistant area.',
   'houseSettings.light_links.label': 'Linked lights',
   'houseSettings.light_links.help':
     'Pairs of light cards that move together: one switch or slider reaches both. Left out, each card moves alone.',
-  'houseSettings.light_links.item.lights.label': 'Cards',
-  'houseSettings.light_links.item.lights.help':
-    'The two cards of the pair, each an area id or a light entity; a link needs both.',
-  'houseSettings.light_links.item.lights.item.label': 'Card',
-  'houseSettings.light_links.item.lights.item.help': 'An area id or a light entity.',
-  'houseSettings.light_links.item.switch.label': 'Link switch',
-  'houseSettings.light_links.item.switch.help':
-    'An input boolean that links and unlinks the pair from the panel. Left out, the pair stays linked.',
   'houseSettings.devices.hide.label': 'Hide',
   'houseSettings.devices.hide.help':
     'Entity ids or globs, such as fan.*, left out of every room, Home, Security and the Devices tab. Left out, nothing is hidden.',
-  'houseSettings.devices.hide.item.label': 'Entity or glob',
-  'houseSettings.devices.hide.item.help': 'An entity id, or a glob with * that stands for several.',
   'houseSettings.devices.show.label': 'Show',
   'houseSettings.devices.show.help':
     'Entities the default rule leaves out, such as a helper with no area; they win over Hide. Left out, none is added.',
   'houseSettings.devices.battery_low.label': 'Low battery',
   'houseSettings.devices.battery_low.help': 'A battery at or under this percent counts as low. The default is 20.',
+  'houseSettings.split_light_areas.unlit': 'Home Assistant has no light in this area',
+  'houseSettings.split_light_areas.empty': 'Home Assistant has no area with lights yet.',
+  'houseSettings.adaptive_lighting_areas.area': 'Area',
+  'houseSettings.adaptive_lighting_areas.switch': 'Adaptive Lighting switch',
+  'houseSettings.adaptive_lighting_areas.add': 'Add an area',
+  'houseSettings.adaptive_lighting_areas.remove': 'Remove {area}',
+  'houseSettings.adaptive_lighting_areas.none': 'No area has a switch of its own: each is matched by name.',
+  'houseSettings.light_links.where': "Linked rooms are chosen in a room's light sheet.",
+  'houseSettings.light_links.none': 'No light is linked.',
+  'houseSettings.light_links.pair': '{first} and {second}',
+  'houseSettings.light_links.always': 'Always linked',
+  'houseSettings.light_links.by': 'Linked while {name} is on',
+  'houseSettings.devices.pick': 'Add a device',
+  'houseSettings.devices.glob.label': 'Add a glob',
+  'houseSettings.devices.glob.help': 'An entity id with * for any run of characters, such as switch.plug_*.',
+  'houseSettings.devices.glob.add': 'Add the glob',
+  'houseSettings.devices.matches':
+    '{count, plural, =0 {Matches no device} one {Matches # device} other {Matches # devices}}',
   'houseSettings.names.label': 'Names',
   'houseSettings.names.help':
     'A name per language for a Home Assistant name, an entity id, an area id or a device id; it beats the built-in room words. Left out, the names Home Assistant gives are used.',

@@ -26,7 +26,6 @@ export const SECTION_IDS = [
   'ask',
   'climate_station',
   'review',
-  'pins',
 ] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
@@ -239,15 +238,21 @@ export const FIELDS: readonly Field[] = [
   ...entityFields(),
   entities('scenes', 'scenes', ['scene']),
   entities('modes', 'scenes', ['input_boolean']),
-  descriptor('adaptive_lighting_areas', 'lights', {kind: 'custom', element: 'hp-adaptive-lighting-map'}),
-  listOf('split_light_areas', 'lights', text('split_light_areas[]', 'lights')),
-  listOf('light_links', 'lights', [
-    listOf('light_links[].lights', 'lights', text('light_links[].lights[]', 'lights'), {min: 2, max: 2}),
-    entity('light_links[].switch', 'lights', ['input_boolean']),
-  ]),
-  listOf('devices.hide', 'devices', text('devices.hide[]', 'devices')),
-  entities('devices.show', 'devices', []),
+  // Install 12: the Lights and Devices options that no generic kind draws well, each the shell's own element: an area mapped to its Adaptive Lighting switch, a check list
+  // of the areas that have lights, the light links shown read-only (a room's light sheet edits them), and the device lists, whose entries are ids or globs
+  descriptor('adaptive_lighting_areas', 'lights', {kind: 'custom', element: 'hp-adaptive-lighting-field'}),
+  descriptor('split_light_areas', 'lights', {kind: 'custom', element: 'hp-split-areas-field'}),
+  descriptor('light_links', 'lights', {kind: 'custom', element: 'hp-light-links-field'}),
+  descriptor('devices.hide', 'devices', {kind: 'custom', element: 'hp-device-list-field'}),
+  descriptor('devices.show', 'devices', {kind: 'custom', element: 'hp-device-list-field'}),
   descriptor('devices.battery_low', 'devices', {kind: 'number', unit: '%', min: 1, max: 99, step: 1}),
+  // the pinned sensors are devices' too (spec 31), so they sit in that section
+  listOf('pins', 'devices', [
+    entity('pins[].entity', 'devices', ['sensor']),
+    text('pins[].room', 'devices'),
+    text('pins[].name', 'devices'),
+    text('pins[].icon', 'devices'),
+  ]),
   yesno('idle_stack.enabled', 'stack'),
   yesno('idle_stack.sunrise_lights_off', 'stack'),
   listOf('idle_stack.reminders', 'stack', [
@@ -301,12 +306,6 @@ export const FIELDS: readonly Field[] = [
   ]),
   entity('review.summary.entity', 'review', ['ai_task']),
   text('review.summary.instructions', 'review'),
-  listOf('pins', 'pins', [
-    entity('pins[].entity', 'pins', ['sensor']),
-    text('pins[].room', 'pins'),
-    text('pins[].name', 'pins'),
-    text('pins[].icon', 'pins'),
-  ]),
 ];
 
 /** The descriptors of a list's element: the one of a value, or those of a block's keys. */

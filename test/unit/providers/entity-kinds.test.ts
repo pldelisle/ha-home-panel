@@ -28,8 +28,10 @@ import {
   CLAIMS,
   DEVICE_KINDS,
   claimedIds,
+  deviceCandidates,
   entityKinds,
   kindOf,
+  matchCount,
   type DeviceKind,
 } from '../../../src/providers/entity-kinds.ts';
 import * as bare from '../../houses/bare.mjs';
@@ -261,5 +263,24 @@ describe('the default rule, on literal houses', () => {
 
   test('a one-entry hide or show may be written as a single id', () => {
     expect(idsOf(house(), {devices: {hide: 'fan.attic'}}).fan).toEqual([]);
+  });
+
+  test('House settings chooses among every entity of a kind no other subject reads, whatever the default rule and the lists say (spec 42, Install 12)', () => {
+    const hass = house();
+    const config = storeOf(hass, {modes: ['input_boolean.office'], devices: {hide: ['fan.*']}}).config;
+    const candidates = deviceCandidates(hass.states, registriesOf(hass), config);
+    expect(candidates).toEqual([
+      'switch.plug',
+      'switch.plug_led',
+      'switch.relay',
+      'lock.hidden',
+      'input_boolean.helper',
+      'fan.attic',
+      'switch.unknown_to_the_registry',
+    ]);
+    // a glob counts what it matches among them, an id one or none
+    expect(matchCount('switch.plug*', candidates)).toBe(2);
+    expect(matchCount('fan.attic', candidates)).toBe(1);
+    expect(matchCount('input_boolean.office', candidates)).toBe(0);
   });
 });
