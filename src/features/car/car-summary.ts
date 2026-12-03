@@ -15,7 +15,7 @@ import socBarCss from './soc-bar.css?inline';
 import blockCss from './styles.css?inline';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {lens} from '../../ui/lens.ts';
-import {common, inner, status} from '../../ui/styles/index.ts';
+import {common, glass, inner, status} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
 export class CarSummary extends LitElement {
@@ -28,6 +28,7 @@ export class CarSummary extends LitElement {
   static override styles = [
     common,
     inner,
+    glass,
     status,
     unsafeCSS(forShadow(socBarCss)),
     unsafeCSS(forShadow(blockCss)),
@@ -45,7 +46,7 @@ export class CarSummary extends LitElement {
   protected override render() {
     const block = this.view;
     if (!block) return nothing;
-    return html`<div class=${classMap({inner: true, fill: true, charging: block.charging})}>
+    return html`<div class=${classMap({inner: true, fill: true, 'hp-glass': true, charging: block.charging})}>
         <div class="carhero">
           <div>
             <div class="t">${block.charge}<small>%</small></div>
