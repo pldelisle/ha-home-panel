@@ -84,9 +84,10 @@ test("no tab asks anything of a server other than the house's, and charts and fl
   });
   urls.push(...(await page.evaluate(() => performance.getEntriesByType('resource').map(e => e.name))));
   expect(urls.length, 'requests seen').toBeGreaterThan(10);
-  // the one other server the panel asks is ECCC's public climate archive (#447), which the harness answers itself (fixtures.ts)
-  const ECCC = 'https://api.weather.gc.ca/';
-  expect(urls.filter(u => !u.startsWith(origin + '/') && !u.startsWith('data:') && !u.startsWith(ECCC))).toEqual([]);
+  // the other servers the panel asks are ECCC's public climate archive (#447) and Open-Meteo's (the Review's weather, spec 45), which the harness
+  // answers itself (fixtures.ts)
+  const WEATHER = /^https:\/\/(api\.weather\.gc\.ca|(archive-)?api\.open-meteo\.com)\//;
+  expect(urls.filter(u => !u.startsWith(origin + '/') && !u.startsWith('data:') && !WEATHER.test(u))).toEqual([]);
   expect(house.fonts.every(f => FONT_URL.test(f.url) && f.status === 200)).toBe(true);
   // the family the charts and the flows name is the bundled one, loaded
   expect(await loadedFontWeights(house)).toEqual(FONT_WEIGHTS);
