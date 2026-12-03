@@ -62,6 +62,9 @@ const open = async (house: House, part: string) => {
     part === 'history' ? pane(house).locator('hp-sheet.history .sheet') : detail(house).locator('.sheet'),
   ).toBeVisible();
 };
+/** What leads a part's sheet: the car's quick actions where the part has them (owner, 2026-12-03: "Car controls shall be at the top, no need to scroll"), else the part's trend. */
+const firstOf = (part: string) =>
+  ['hero', 'map', 'lock', 'charging', 'session'].includes(part) ? 'hp-car-actions' : 'hp-car-trend';
 /** How long the history is kept before the page asks again (the statistics cache's own, spec 21). */
 const FIFTEEN_MINUTES = 15 * 60_000;
 const STATISTICS = 'recorder/statistics_during_period';
@@ -145,8 +148,8 @@ test.describe('the page, on a tablet', () => {
     for (const [part, name] of Object.entries(heading)) {
       await open(house, part);
       await expect(detail(house).locator('hp-range-tabs [aria-selected="true"]'), part).toHaveText('Day');
-      // the trend is the first region of the sheet's blocks, before whatever the part controls
-      await expect(detail(house).locator('.blocks > :first-child'), part).toHaveJSProperty('localName', 'hp-car-trend');
+      // the car's quick actions lead the sheets they belong to (the car's, the map's, the lock's, the charging switch's), so a phone reaches them without scrolling; the trend comes next, before what else the part shows
+      await expect(detail(house).locator('.blocks > :first-child'), part).toHaveJSProperty('localName', firstOf(part));
       await expect(trend(house).getByRole('region', {name}), part).toBeVisible();
       await expect(trend(house).locator('hp-chart .apexcharts-canvas'), part).toBeVisible();
       await expect(trend(house).locator('.note, .held'), part).toHaveCount(0);
@@ -322,10 +325,11 @@ test.describe('the page, on a phone', () => {
     await expect(trend(house).locator('hp-chart .apexcharts-canvas')).toBeVisible();
   });
 
-  test('every item opens its sheet with the chart first', async ({house}) => {
+  test('every item opens its sheet with the actions first where it has them, then the chart', async ({house}) => {
     for (const part of ['hero', 'charger', 'lock', 'charging', 'map', 'tires', 'odometer']) {
       await open(house, part);
-      await expect(detail(house).locator('.blocks > :first-child'), part).toHaveJSProperty('localName', 'hp-car-trend');
+      await expect(detail(house).locator('.blocks > :first-child'), part).toHaveJSProperty('localName', firstOf(part));
+      if (firstOf(part) === 'hp-car-actions') await expect(detail(house).locator('hp-car-actions')).toBeInViewport();
       await expect(trend(house).locator('hp-chart .apexcharts-canvas'), part).toBeVisible();
       await detail(house).getByRole('button', {name: 'Close'}).click();
       await expect(detail(house).locator('.sheet'), part).toBeHidden();
