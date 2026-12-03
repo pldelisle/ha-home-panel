@@ -1,10 +1,7 @@
 /*
- * <hp-weather-hero>'s look (spec 44, ADR 0047, docs/design.md "Dashboards", "Weather, as built"): one large glass card, the sky behind it. Three parts: the reading now (the badge and name, the weather's drawing, the big figure with the
- * condition and the day's high and low, and the house when the card is wide), the next hours (a curve under a strip of icons) and the days (range bars on one scale).
- *
- * The host is an inline-size container: a card at least 640 px wide puts the three parts in a row (now, hours, days), a narrower one stacks them, under 560 px it keeps no house, and under 360 px the strip shows no icons.
- * A `l` card is two units tall and has no room for the days. The text is in the sky's ink (`--hero-ink`, tokens.css), which is chosen for the sky and holds 4.5:1 over it, light or dark; under Material the card is the tonal container
- * of the design and the text the page's.
+ * <hp-weather-hero>'s look (spec 44, ADR 0047, docs/design.md "Weather, as built"): the head of the page, one card on the sky with the reading centred: the weather's drawing beside the big figure, the condition and the day's high and low under it.
+ * The next hours and the days are the Conditions card's and the daily list's. The host is an inline-size container: the figure scales with the card's width. The text is in the sky's ink (`--hero-ink`, tokens.css), which is chosen for the sky and holds 4.5:1
+ * over it, light or dark; under Material the card is the tonal container of the design and the text the page's.
  */
 :host {
   display: block;
@@ -13,17 +10,14 @@
   container-type: inline-size;
   border-radius: var(--shape-card);
 }
-:host([data-size='l']) {
-  height: 100%;
-}
 .wx-hero {
   position: relative;
   overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: calc(14px * var(--tx, 1));
   height: 100%;
-  padding: max(var(--tile-pad-min, 10px), 16px);
+  padding: max(var(--tile-pad-min, 10px), 16px) max(var(--tile-pad-min, 10px), 16px)
+    max(var(--tile-pad-min, 10px), 18px);
   border-radius: inherit;
   color: var(--fg);
   font-family: var(--f-body);
@@ -53,59 +47,37 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-.hhead {
-  display: flex;
   align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.badge {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: max(var(--tile-badge-min, 36px), 36px);
-  aspect-ratio: 1;
-  border-radius: var(--shape-tile-badge);
-  background: color-mix(in srgb, var(--fg) 14%, transparent);
-  color: var(--fg);
-}
-.badge svg {
-  width: 52%;
-  height: 52%;
+  text-align: center;
+  gap: 2px;
 }
 .name {
-  font-weight: 800;
-  font-size: calc(16px * var(--tx, 1));
+  font-weight: 700;
+  font-size: calc(14px * var(--tx, 1));
   line-height: 1.2;
+  color: var(--fg2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  max-width: 100%;
 }
 .big {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
+  justify-content: center;
   gap: 14px;
   min-width: 0;
 }
 .icon {
   flex: none;
   display: grid;
-  align-self: center;
 }
 .icon svg {
-  width: clamp(48px, 9cqw, 72px);
+  width: clamp(44px, 8cqw, 72px);
   height: auto;
 }
-.fig-box {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
 .fig {
-  font-size: calc(clamp(56px, 12cqw, 92px) * var(--tx, 1));
+  font-size: calc(clamp(52px, 9cqw, 80px) * var(--tx, 1));
   line-height: 0.95;
   font-weight: 800;
   letter-spacing: -0.04em;
@@ -118,141 +90,8 @@
 .line {
   color: var(--fg2);
   font-weight: 600;
-  font-size: calc(13px * var(--tx, 1));
+  font-size: calc(14px * var(--tx, 1));
   line-height: 1.3;
-}
-/* the house: the picture the config names, one for each theme, under the reading of a card wide enough for it */
-.house {
-  display: none;
-}
-.house img {
-  display: block;
-  width: 100%;
-  max-width: 220px;
-  height: auto;
-  margin: 4px 0 0;
-  filter: drop-shadow(0 10px 10px rgba(40, 30, 20, 0.18));
-}
-:host([data-theme='dark']) .house img {
-  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5));
-}
-.house .night,
-:host([data-theme='dark']) .house .day {
-  display: none;
-}
-:host([data-theme='dark']) .house .night {
-  display: block;
-}
-/* the next hours: the curve, and under it one cell every three hours */
-.hours {
-  position: relative;
-  z-index: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 6px;
-}
-.curve {
-  display: block;
-  width: 100%;
-  height: 56px;
-}
-.curve .area {
-  fill: color-mix(in srgb, var(--fg) 14%, transparent);
-}
-.curve .line {
-  fill: none;
-  stroke: var(--fg);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-.strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  grid-auto-flow: column;
-  gap: 4px;
-  text-align: center;
-  font-size: calc(12px * var(--tx, 1));
-  color: var(--fg2);
-}
-.hour {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  min-width: 0;
-}
-.hour b {
-  color: var(--fg);
-  font-size: calc(15px * var(--tx, 1));
-}
-.hour small {
-  color: var(--fg);
-  font-weight: 700;
-  font-size: calc(12px * var(--tx, 1));
-}
-/* the days: a name, a drawing, the low, a bar on the week's scale and the high */
-.days {
-  position: relative;
-  z-index: 1;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-.day {
-  display: grid;
-  grid-template-columns: minmax(0, 84px) 24px 34px minmax(40px, 1fr) 34px;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 0;
-  border-top: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
-  font-size: calc(13.5px * var(--tx, 1));
-}
-.day:first-child {
-  border-top: 0;
-}
-.dn {
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.lo {
-  color: var(--fg2);
-  text-align: right;
-}
-.hi {
-  text-align: left;
-}
-.scale {
-  position: relative;
-  height: 8px;
-  border-radius: var(--shape-track);
-  background: color-mix(in srgb, var(--fg) 16%, transparent);
-}
-.scale b {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: var(--shape-track);
-  background: linear-gradient(90deg, var(--c-home), var(--m-amber) 60%, var(--c-wh));
-}
-.scale i {
-  position: absolute;
-  top: 50%;
-  width: 12px;
-  height: 12px;
-  margin: -6px 0 0 -6px;
-  border-radius: 50%;
-  background: var(--card);
-  border: 3px solid var(--fg);
 }
 /* what a hand does: the card is one button */
 .tap {
@@ -271,66 +110,6 @@
 .tap:focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: calc(-1 * var(--focus-width));
-}
-/* a card wide enough for the three parts puts them side by side: the reading, the hours and the days */
-@container (min-width: 640px) {
-  .wx-hero {
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.3fr) minmax(0, 1.1fr);
-    gap: 20px;
-    align-items: stretch;
-  }
-  .hours {
-    justify-content: center;
-  }
-  .strip {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-auto-flow: row;
-    row-gap: 10px;
-  }
-}
-/* with no hours (no forecast yet) or no days, the other parts share the card */
-@container (min-width: 640px) {
-  .wx-hero:not(:has(.hours)),
-  .wx-hero:not(:has(.days)) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
-  }
-  .wx-hero:not(:has(.hours)):not(:has(.days)) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@container (min-width: 560px) {
-  .house {
-    display: block;
-  }
-}
-@container (max-width: 359px) {
-  .hour svg {
-    display: none;
-  }
-  .icon svg {
-    width: 44px;
-  }
-}
-/* a card two units tall has no room for the days, and a phone's keeps the strip to four hours */
-:host([data-size='l']) .days {
-  display: none;
-}
-:host([compact]) .strip {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-flow: row;
-  row-gap: 8px;
-}
-:host([compact]) .house {
-  display: none;
-}
-@container (max-width: 559px) {
-  .house {
-    display: none;
-  }
-}
-/* the Larger text size gives the day names the room the bar gives up */
-:host([large-text]) .day {
-  grid-template-columns: minmax(0, 112px) 24px 38px minmax(30px, 1fr) 38px;
 }
 @media (prefers-reduced-motion: no-preference) {
   .wx-hero {

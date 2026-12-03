@@ -1,10 +1,13 @@
-// weatherBar, weatherLayout, hasFigure, figureLook and the kinds of the Weather dashboard (spec 44, Dashboards 10): the bar's chips, the default items for a phone, a tablet and a wide screen, and the kinds that know what the house has.
+// weatherBar, weatherLayout, hasFigure, figureLook and the kinds of the Weather dashboard (spec 44, Dashboards 10): the bar's chips, the default items for a phone, a tablet and a wide screen (forecast first: the hero, the hours, the days and a card for each reading), and the kinds that know what the house has.
 // The house is the test house (a weather entity and sensors for every reading), the bare house (the entity alone) and literal inputs for the cases they do not have; every word is the panel's own, through the store's `t`.
 import {describe, expect, test} from 'vitest';
 import type {LayoutClass} from '../../../../src/core/layout.ts';
 import {
+  DAYS_KEY,
   FIGURES,
   HERO_KEY,
+  HOURS_KEY,
+  MOON_KEY,
   RADAR_KEY,
   SUN_KEY,
   figureKey,
@@ -16,7 +19,17 @@ import {
 } from '../../../../src/features/weather/dashboard.ts';
 import {weatherFeature} from '../../../../src/features/weather/index.ts';
 import {isLocated, weatherOf} from '../../../../src/features/weather/inputs.ts';
-import {figureKind, heroKind, radarKind, sunKind, weatherKinds} from '../../../../src/features/weather/kinds.ts';
+import {
+  daysKind,
+  figureKind,
+  heroKind,
+  hoursKind,
+  moonKind,
+  radarKind,
+  sunKind,
+  visibilityKind,
+  weatherKinds,
+} from '../../../../src/features/weather/kinds.ts';
 import {hasWeather, weatherBarModel} from '../../../../src/features/weather/model.ts';
 import {dashboardDefaults} from '../../../../src/shell/page-layout.ts';
 import type {FeatureEnv} from '../../../../src/ui/feature.ts';
@@ -149,24 +162,75 @@ describe('the figure tiles', () => {
 });
 
 describe('weatherLayout', () => {
-  test('the test house: the hero, the Sun, the Radar and the readings it has', () => {
-    expect(weatherLayout(inputsOf(fullHouse), {located: true})).toEqual([
-      {key: HERO_KEY, size: 'row'},
-      {key: SUN_KEY, size: 'w'},
-      {key: RADAR_KEY, size: 'l'},
-      ...ALL.map(key => ({key, size: 's'})),
+  const sized = (items: readonly {key: string; size: string}[]) => items.map(item => `${item.key}:${item.size}`);
+
+  test('the test house on a tablet: the hero and the hours, the days beside four small cards, the Radar beside Wind and Air quality, then the rest in whole rows', () => {
+    expect(sized(weatherLayout(inputsOf(fullHouse), {located: true, cls: 'tablet'}))).toEqual([
+      `${HERO_KEY}:row`,
+      `${HOURS_KEY}:row`,
+      `${DAYS_KEY}:l`,
+      'weather:figure:uv:s',
+      'weather:figure:feels:s',
+      'weather:figure:normal:s',
+      `${SUN_KEY}:s`,
+      `${RADAR_KEY}:l`,
+      'weather:figure:wind:w',
+      'weather:figure:aqhi:w',
+      // three cards are left for a row of four cells: the first is widened
+      `${MOON_KEY}:w`,
+      'weather:figure:hum:s',
+      'weather:figure:pres:s',
     ]);
   });
 
-  test('the bare house: the hero, the Sun, the Radar and what the entity knows', () => {
-    expect(weatherLayout(inputsOf(bareHouse), {located: true}).map(item => item.key)).toEqual([
-      HERO_KEY,
-      SUN_KEY,
-      RADAR_KEY,
-      'weather:figure:wind',
-      'weather:figure:hum',
-      'weather:figure:pres',
-      'weather:figure:feels',
+  test('on a wide screen the Radar comes before the block, and Wind and Air quality start the run below', () => {
+    expect(sized(weatherLayout(inputsOf(fullHouse), {located: true, cls: 'wide'}))).toEqual([
+      `${HERO_KEY}:row`,
+      `${HOURS_KEY}:row`,
+      `${DAYS_KEY}:l`,
+      `${RADAR_KEY}:l`,
+      'weather:figure:uv:s',
+      'weather:figure:feels:s',
+      'weather:figure:normal:s',
+      `${SUN_KEY}:s`,
+      'weather:figure:wind:w',
+      'weather:figure:aqhi:w',
+      `${MOON_KEY}:w`,
+      'weather:figure:hum:w',
+      'weather:figure:pres:w',
+    ]);
+  });
+
+  test('on a phone every card is the screen’s width, in the same order', () => {
+    expect(sized(weatherLayout(inputsOf(fullHouse), {located: true, cls: 'phone'}))).toEqual([
+      `${HERO_KEY}:row`,
+      `${HOURS_KEY}:row`,
+      `${DAYS_KEY}:row`,
+      `${SUN_KEY}:w`,
+      'weather:figure:uv:w',
+      'weather:figure:feels:w',
+      'weather:figure:normal:w',
+      `${RADAR_KEY}:l`,
+      'weather:figure:aqhi:w',
+      'weather:figure:wind:w',
+      `${MOON_KEY}:w`,
+      'weather:figure:hum:w',
+      'weather:figure:pres:w',
+    ]);
+  });
+
+  test('the bare house has the cards of what the entity knows, the small ones widened to fill their block', () => {
+    expect(sized(weatherLayout(inputsOf(bareHouse), {located: true, cls: 'tablet'}))).toEqual([
+      `${HERO_KEY}:row`,
+      `${HOURS_KEY}:row`,
+      `${DAYS_KEY}:l`,
+      'weather:figure:feels:w',
+      `${SUN_KEY}:w`,
+      `${RADAR_KEY}:l`,
+      'weather:figure:wind:w',
+      `${MOON_KEY}:w`,
+      'weather:figure:hum:s',
+      'weather:figure:pres:s',
     ]);
   });
 
@@ -179,7 +243,8 @@ describe('weatherLayout', () => {
     };
     let [row, col] = [0, 0];
     for (const {size} of items) {
-      const [w, h] = size === 'row' ? [cols, 1] : size === 'l' ? [2, 2] : size === 'w' ? [2, 1] : [1, 1];
+      const w = Math.min(cols, size === 'row' ? cols : size === 'l' || size === 'w' ? 2 : 1);
+      const h = size === 'l' ? 2 : 1;
       while (!free(row, col, w, h)) [row, col] = col + 1 >= cols ? [row + 1, 0] : [row, col + 1];
       for (let dr = 0; dr < h; dr++) for (let dc = 0; dc < w; dc++) taken.add(`${row + dr},${col + dc}`);
       col += w;
@@ -191,14 +256,16 @@ describe('weatherLayout', () => {
     return count;
   };
 
-  test.each([2, 4, 6])('leaves no hole on %i columns, whatever the count of readings', cols => {
-    for (let n = 0; n <= ALL.length; n++) {
-      const items = weatherLayout(inputsOf(fullHouse), {located: true});
-      const figures = items.filter(item => item.size === 's');
-      const page = [...items.filter(item => item.size !== 's'), ...figures.slice(0, n)];
-      // the Radar's column is filled once there are tiles enough for it: two on four columns, four on six
-      if (n >= (cols === 6 ? 4 : cols === 4 ? 2 : 0)) expect(holes(page, cols), `${n} tiles`).toBe(0);
-    }
+  test.each([
+    ['phone', 2],
+    ['tablet', 4],
+    ['wide', 6],
+  ] as const)('leaves no hole on a %s’s %i columns, for the test house and the bare one', (cls, cols) => {
+    for (const house of [fullHouse, bareHouse])
+      expect(
+        holes(weatherLayout(inputsOf(house), {located: true, cls}), cols),
+        `${house === fullHouse ? 'full' : 'bare'}`,
+      ).toBe(0);
   });
 
   test('a house with no weather has the Sun and the Radar alone, and one with no place has nothing but the weather', () => {
@@ -209,27 +276,33 @@ describe('weatherLayout', () => {
     expect(weatherLayout(EMPTY_INPUTS, {located: false})).toEqual([]);
     expect(weatherLayout(inputsWith({temperature: 3}), {located: false}).map(item => item.key)).toEqual([
       HERO_KEY,
+      HOURS_KEY,
+      DAYS_KEY,
       'weather:figure:feels',
     ]);
+  });
+
+  test('a reading the house lacks has no card: the visibility is there only when the weather source gives one', () => {
+    const keys = (inputs: ReturnType<typeof inputsWith>) =>
+      weatherLayout(inputs, {located: true, cls: 'tablet'}).map(item => item.key);
+    expect(keys(inputsOf(fullHouse))).not.toContain('weather:visibility');
+    expect(keys(inputsWith({temperature: 3, visibility: 24}))).toContain('weather:visibility');
   });
 });
 
 describe('the descriptor’s default layout, for each class', () => {
-  test.each(CLASSES)('the test house, on a %s, is the same page', cls => {
+  test.each(CLASSES)('the test house, on a %s, has every card it reads', cls => {
     const {env} = envOf(fullHouse);
-    expect(dashboardDefaults(weatherFeature, env, cls).map(item => item.key)).toEqual([
-      HERO_KEY,
-      SUN_KEY,
-      RADAR_KEY,
-      ...ALL,
-    ]);
+    const keys = dashboardDefaults(weatherFeature, env, cls).map(item => item.key);
+    expect([...keys].sort()).toEqual([HERO_KEY, HOURS_KEY, DAYS_KEY, SUN_KEY, RADAR_KEY, MOON_KEY, ...ALL].sort());
+    expect(keys.slice(0, 3)).toEqual([HERO_KEY, HOURS_KEY, DAYS_KEY]);
   });
 
-  test.each(CLASSES)('the bare house, on a %s, has no empty tile', cls => {
+  test.each(CLASSES)('the bare house, on a %s, has no card for a reading it lacks', cls => {
     const {env} = envOf(bareHouse);
     const keys = dashboardDefaults(weatherFeature, env, cls).map(item => item.key);
     expect(keys).not.toContain('weather:figure:uv');
-    expect(keys).toHaveLength(7);
+    expect(keys).toHaveLength(10);
   });
 
   test.each(CLASSES)('an empty house, on a %s, has the Sun and the Radar, which are the place’s', cls => {
@@ -247,13 +320,25 @@ describe('the kinds', () => {
         expect(kind.name(key, env), key).not.toBe('');
       }
     }
-    expect(weatherKinds.flatMap(kind => kind.keys(env, 'tablet'))).toEqual([HERO_KEY, SUN_KEY, ...ALL, RADAR_KEY]);
+    expect(weatherKinds.flatMap(kind => kind.keys(env, 'tablet'))).toEqual([
+      HERO_KEY,
+      HOURS_KEY,
+      DAYS_KEY,
+      SUN_KEY,
+      ...ALL,
+      MOON_KEY,
+      RADAR_KEY,
+    ]);
   });
 
   test('a house with no weather has no hero and no tile, and every house has the Sun and the Radar', () => {
     const {env} = envOf(emptyHouse);
     expect(heroKind.keys(env, 'tablet')).toEqual([]);
+    expect(hoursKind.keys(env, 'tablet')).toEqual([]);
+    expect(daysKind.keys(env, 'tablet')).toEqual([]);
     expect(figureKind.keys(env, 'tablet')).toEqual([]);
+    expect(visibilityKind.keys(env, 'tablet')).toEqual([]);
+    expect(moonKind.keys(env, 'tablet')).toEqual([MOON_KEY]);
     expect(sunKind.keys(env, 'tablet')).toEqual([SUN_KEY]);
     expect(radarKind.keys(env, 'tablet')).toEqual([RADAR_KEY]);
     expect(figureKind.known('weather:figure:wind', env, 'tablet')).toBe(false);
@@ -269,14 +354,23 @@ describe('the kinds', () => {
   test('the kinds are cards of the library, each with the sizes the page names, and a name for the tiles', () => {
     expect(weatherKinds.map(kind => [kind.prefix, kind.group, kind.sizes, kind.default])).toEqual([
       [HERO_KEY, 'cards', ['l', 'row'], 'row'],
-      [SUN_KEY, 'cards', ['w', 'l'], 'w'],
+      [HOURS_KEY, 'cards', ['w', 'row'], 'row'],
+      [DAYS_KEY, 'cards', ['l', 'row'], 'l'],
+      [SUN_KEY, 'cards', ['s', 'w', 'l'], 's'],
       ['weather:figure:', 'cards', ['s', 'w'], 's'],
+      [MOON_KEY, 'cards', ['s', 'w'], 's'],
+      ['weather:visibility', 'cards', ['s', 'w'], 's'],
       [RADAR_KEY, 'cards', ['w', 'l', 'row'], 'l'],
     ]);
     const {env} = envOf(fullHouse);
     expect(figureKind.name('weather:figure:wind', env)).toBe('Wind');
     expect(figureKind.name('weather:figure:other', env)).toBe('weather:figure:other');
+    expect(figureKind.name('weather:figure:normal', env)).toBe('Averages');
+    expect(figureKind.name('weather:figure:pop', env)).toBe('Precipitation');
     expect(heroKind.name(HERO_KEY, env)).toBe('Weather');
+    expect(hoursKind.name(HOURS_KEY, env)).toBe('Conditions');
+    expect(daysKind.name(DAYS_KEY, env)).toBe('Daily forecast');
+    expect(moonKind.name(MOON_KEY, env)).toBe('Moon');
     expect(sunKind.name(SUN_KEY, env)).toBe('Sun');
     expect(radarKind.name(RADAR_KEY, env)).toBe('Radar');
   });
@@ -287,6 +381,9 @@ describe('the kinds', () => {
     const result = (kind: (typeof weatherKinds)[number], key: string) => kind.template(key, 's', env, ctx);
     for (const [kind, key] of [
       [heroKind, HERO_KEY],
+      [hoursKind, HOURS_KEY],
+      [daysKind, DAYS_KEY],
+      [moonKind, MOON_KEY],
       [sunKind, SUN_KEY],
       [figureKind, 'weather:figure:wind'],
       [radarKind, RADAR_KEY],

@@ -47,7 +47,7 @@ export const weatherFeature: FeatureDescriptor = {
   items: weatherKinds,
   dashboard: {
     header: env => weatherBar(inputsOf(env), env.store),
-    defaultLayout: (_cls, env) => weatherLayout(inputsOf(env), {located: isLocated(env.store)}),
+    defaultLayout: (cls, env) => weatherLayout(inputsOf(env), {located: isLocated(env.store), cls}),
     // the page changes with the weather alone: a light changing draws neither the bar nor the grid
     ids: store => weatherIds(store.config),
     sheets,

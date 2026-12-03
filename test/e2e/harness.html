@@ -16,6 +16,7 @@
       // A made-up house for the tests: no real people, places or devices. Two modes:
       //   ?house=full  (default) thermostats, lights, sensors, a car, an EV charger, a water heater, Environment Canada weather
       //   ?house=bare  only the sun, one weather entity and one light: every optional section must stay hidden
+      //   &refuse_forecast=N  Home Assistant refuses the first N forecast subscriptions (the controller asks again)
       //   &forecast=1  a daily forecast for today and the next five days, which the weather subscription delivers (off by default,
       //                so the weather views of the visual baselines stay as they are)
       //   &french_areas=1  the areas (and the thermostats named after them) carry French names, Salon for Living room, as a
@@ -174,6 +175,7 @@
       };
       // the live subscriptions the panel holds (`subscribeMessage`), so the test's side can deliver a message to them
       const subscriptions = new Set();
+      let forecastRefusals = Number(params.get('refuse_forecast') || 0);
       // the messages the panel sent through `callWS`, so a test can say how many times it asked the recorder
       const asked = [];
       // a recorder that is down for one statistics period, or for all of them (`window.house.failStatistics`), answering with an error as the socket does
@@ -237,6 +239,11 @@
         connection: {
           subscribeMessage: async (callback, msg) => {
             console.log('WS', JSON.stringify(msg)); // the fixture's `ws` lists it, as it lists the system-data writes
+            // &refuse_forecast=N: Home Assistant refuses the first N forecast subscriptions (the entity is not ready yet), as it does at start-up
+            if (msg.type === 'weather/subscribe_forecast' && forecastRefusals > 0) {
+              forecastRefusals--;
+              throw new Error('the weather entity is not ready');
+            }
             const entry = {callback, msg};
             subscriptions.add(entry);
             // the house's calendars and to-do lists push their first message at once, as Home Assistant does
