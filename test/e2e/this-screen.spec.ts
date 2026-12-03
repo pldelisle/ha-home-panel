@@ -1,5 +1,6 @@
-// This screen (spec 41, D12 and D13): a tablet's own Sleep after and While asleep, its Night and the sensors that wake it, chosen in the Settings popup's
-// module of that name. The page's clock is faked, so a minute passes on command, and `window.house` turns the test house's motion sensor on and off.
+// This screen (spec 41, D12 to D14): a tablet's own Sleep after and While asleep, its Night and the sensors that wake it, the page it opens on and Kiosk,
+// chosen in the Settings popup's module of that name. The page's clock is faked, so a minute passes on command, and `window.house` turns the test house's
+// motion sensor on and off. Kiosk's sidebar event is read from the harness's listener (`window.house.dockSidebar`), and its wake lock is the fixture's fake.
 // A phone never sleeps by itself, so it has no This screen and keeps Sleep now as a module.
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, phoneOnly, tabletOnly, type House} from './fixtures';
@@ -9,6 +10,26 @@ import {openSubmenu, popup} from './settings-controls';
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
 const idle = (house: House) => house.root().locator('#idle');
+const dockButton = (house: House, key: string) => house.root().locator(`[data-tab="${key}"]`).first();
+const dockSidebar = (house: House) => house.page.evaluate(() => [...window.house.dockSidebar]);
+const wakeLocks = (house: House) =>
+  house.page.evaluate(() => ({requests: window.wakeLocks.requests, released: window.wakeLocks.released}));
+const kioskSwitch = (house: House) => popup(house).getByRole('switch', {name: 'Kiosk'});
+const openOnField = (house: House) => popup(house).getByLabel('Open on');
+
+/** a tap in the middle of the screen: it wakes a sleeping screen and is swallowed */
+async function tapToWake(house: House) {
+  const {width, height} = house.page.viewportSize()!;
+  await house.page.mouse.click(width / 2, height / 2);
+  await expect(idle(house)).toBeHidden();
+}
+
+/** the popup closed with Escape (twice: the submenu, then the popup) */
+async function closePopup(house: House) {
+  await house.page.keyboard.press('Escape');
+  await house.page.keyboard.press('Escape');
+  await expect(house.root().locator('#setpop')).toBeHidden();
+}
 const stored = (house: House, key: string) => house.page.evaluate(k => localStorage.getItem(k), key);
 
 /** a choice in one of the submenu's two segmented controls, by the word it shows */
@@ -277,6 +298,135 @@ test.describe('on a tablet', () => {
     await expect(idle(house).locator('*')).toHaveCount(0);
   });
 
+  test.describe('Open on', () => {
+    test("Last used by default, then the dock's rows, then the rooms; a choice is kept", async ({house}) => {
+      await openSubmenu(house, 'screen');
+      const field = openOnField(house);
+      await expect(field).toHaveValue('last');
+      await expect(field.locator('option').first()).toHaveText('Last used');
+      await expect(field.locator('option').nth(1)).toHaveText('Home');
+      await expect(field.locator('option[value="lights"]')).toHaveText('Lights');
+      await expect(field.locator('optgroup[label="Rooms"] option', {hasText: 'Office'})).toHaveCount(1);
+      await field.selectOption({label: 'Lights'});
+      expect(await stored(house, 'home-panel-open-on')).toBe('lights');
+      await field.selectOption({label: 'Office'});
+      expect(await stored(house, 'home-panel-open-on')).toMatch(/^room:/);
+      await field.selectOption({label: 'Last used'});
+      expect(await stored(house, 'home-panel-open-on')).toBe('last');
+    });
+
+    test('the screen wakes on the chosen page', async ({house}) => {
+      await set(house, 'sleepAfter', '1 min');
+      await openSubmenu(house, 'screen');
+      await openOnField(house).selectOption({label: 'Lights'});
+      await closePopup(house);
+      await expect(dockButton(house, 'home')).toHaveAttribute('aria-selected', 'true');
+      await house.clock.fastForward(61_000);
+      await expect(idle(house)).toBeVisible();
+      await tapToWake(house);
+      await expect(dockButton(house, 'lights')).toHaveAttribute('aria-selected', 'true');
+      // on the chosen page again after the next sleep, whatever was shown before it
+      await dockButton(house, 'home').click();
+      await house.clock.fastForward(61_000);
+      await expect(idle(house)).toBeVisible();
+      await tapToWake(house);
+      await expect(dockButton(house, 'lights')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    test('Last used wakes on the page that was shown', async ({house}) => {
+      await set(house, 'sleepAfter', '1 min');
+      await dockButton(house, 'lights').click();
+      await house.clock.fastForward(61_000);
+      await expect(idle(house)).toBeVisible();
+      await tapToWake(house);
+      await expect(dockButton(house, 'lights')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    test('a page loaded opens on the chosen page; a key that no longer exists shows Home', async ({house}) => {
+      await house.page.evaluate(() => {
+        localStorage.setItem('home-panel-tab', 'home');
+        localStorage.setItem('home-panel-open-on', 'lights');
+      });
+      await house.page.reload();
+      await expect(dockButton(house, 'lights')).toHaveAttribute('aria-selected', 'true');
+      await house.page.evaluate(() => localStorage.setItem('home-panel-open-on', 'room:gone'));
+      await house.page.reload();
+      await expect(dockButton(house, 'home')).toHaveAttribute('aria-selected', 'true');
+      await openSubmenu(house, 'screen');
+      await expect(openOnField(house)).toHaveValue('home');
+    });
+  });
+
+  test.describe('Kiosk', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, wakeLock: 'grant'}});
+
+    test("on: Home Assistant's sidebar hidden and the screen kept awake, the gear still there; off: both given back", async ({
+      house,
+    }) => {
+      await openSubmenu(house, 'screen');
+      const kiosk = kioskSwitch(house);
+      await expect(kiosk).toHaveAttribute('aria-checked', 'false');
+      await expect(popup(house).locator('[data-kiosk]')).toHaveCount(0);
+      expect(await dockSidebar(house)).toEqual([]);
+      await kiosk.dispatchEvent('click');
+      await expect(kiosk).toHaveAttribute('aria-checked', 'true');
+      expect(await stored(house, 'home-panel-kiosk')).toBe('on');
+      await expect.poll(() => dockSidebar(house)).toEqual(['always_hidden']);
+      await expect(popup(house).locator('[data-kiosk="sidebar"]')).toHaveText("Home Assistant's sidebar is hidden");
+      await expect(popup(house).locator('[data-kiosk="awake"]')).toHaveText('The screen is kept awake');
+      expect(await wakeLocks(house)).toEqual({requests: 1, released: 0});
+      // the gear is the way back
+      await closePopup(house);
+      await expect(house.root().locator('#gear')).toBeVisible();
+      await openSubmenu(house, 'screen');
+      await kioskSwitch(house).dispatchEvent('click');
+      await expect(kioskSwitch(house)).toHaveAttribute('aria-checked', 'false');
+      await expect.poll(() => dockSidebar(house)).toEqual(['always_hidden', 'docked']);
+      expect(await wakeLocks(house)).toEqual({requests: 1, released: 1});
+      await expect(popup(house).locator('[data-kiosk]')).toHaveCount(0);
+      expect(await stored(house, 'home-panel-kiosk')).toBe('off');
+    });
+
+    test('a lock the browser let go while the page was hidden is asked for again when it is visible, and nothing is said of it', async ({
+      house,
+    }) => {
+      await openSubmenu(house, 'screen');
+      await kioskSwitch(house).dispatchEvent('click');
+      await expect.poll(() => wakeLocks(house)).toEqual({requests: 1, released: 0});
+      await house.page.evaluate(() => window.wakeLocks.hide());
+      expect(await wakeLocks(house)).toEqual({requests: 1, released: 1});
+      await house.page.evaluate(() => window.wakeLocks.show());
+      await expect.poll(() => wakeLocks(house)).toEqual({requests: 2, released: 1});
+      await expect(popup(house).locator('[data-kiosk="awake"]')).toHaveText('The screen is kept awake');
+      await expect(house.root().locator('hp-toast')).not.toBeVisible();
+    });
+
+    test('a page loaded with Kiosk on hides the sidebar and takes the lock', async ({house}) => {
+      await house.page.evaluate(() => localStorage.setItem('home-panel-kiosk', 'on'));
+      await house.page.reload();
+      // the harness's `window.house` is set once the panel is in the page
+      await expect(house.root().locator('#gear')).toBeVisible();
+      await expect.poll(() => dockSidebar(house)).toEqual(['always_hidden']);
+      await expect.poll(() => wakeLocks(house)).toEqual({requests: 1, released: 0});
+    });
+  });
+
+  for (const wakeLock of ['none', 'refuse'] as const)
+    test.describe(`Kiosk where the browser ${wakeLock === 'none' ? 'has no wake lock' : 'refuses the wake lock'}`, () => {
+      test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, wakeLock}});
+
+      test('the sidebar is still hidden, and the line says the screen cannot be kept awake here', async ({house}) => {
+        await openSubmenu(house, 'screen');
+        await kioskSwitch(house).dispatchEvent('click');
+        await expect.poll(() => dockSidebar(house)).toEqual(['always_hidden']);
+        await expect(popup(house).locator('[data-kiosk="sidebar"]')).toHaveText("Home Assistant's sidebar is hidden");
+        await expect(popup(house).locator('[data-kiosk="awake"]')).toHaveText(
+          'This browser cannot keep the screen awake here. The Home Assistant app has its own setting.',
+        );
+        expect((await wakeLocks(house)).requests).toBe(wakeLock === 'none' ? 0 : 1);
+      });
+    });
+
   test('axe finds nothing serious or critical in the module or its submenu', async ({house}) => {
     await house.root().locator('#gear').click();
     for (const where of ['modules', 'submenu'] as const) {
@@ -284,6 +434,8 @@ test.describe('on a tablet', () => {
         await openSubmenu(house, 'screen');
         await popup(house).getByRole('switch', {name: 'Night'}).dispatchEvent('click');
         await expect(popup(house).getByLabel('From', {exact: true})).toBeVisible();
+        await kioskSwitch(house).dispatchEvent('click');
+        await expect(popup(house).locator('[data-kiosk="sidebar"]')).toBeVisible();
       }
       const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
       expect(
@@ -317,6 +469,11 @@ test.describe('on a tablet', () => {
       await expect(popup(house).getByText('Noir, et seul un toucher le réveille')).toBeVisible();
       await expect(popup(house).getByRole('group', {name: 'Réveiller quand quelqu’un est proche'})).toBeVisible();
       await expect(popup(house).getByText('Les caméras ne sont jamais utilisées.')).toBeVisible();
+      await expect(popup(house).getByLabel('Ouvrir sur').locator('option').first()).toHaveText('La dernière utilisée');
+      await popup(house).getByRole('switch', {name: 'Kiosque'}).dispatchEvent('click');
+      await expect(popup(house).locator('[data-kiosk="sidebar"]')).toHaveText(
+        'La barre latérale de Home Assistant est masquée',
+      );
     });
   });
 });

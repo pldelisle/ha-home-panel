@@ -1,5 +1,5 @@
 // <hp-settings-popup>: the Control Center popup behind the gear (appearance and where the dock sits, text size, Sleep now, design, glass or colour, and on a tablet
-// This screen: Sleep now, Sleep after and While asleep, the device's own, ADR 0051), in its own shadow root.
+// This screen: Sleep now, Sleep after and While asleep, Night, Wake when someone is near, Open on and Kiosk, the device's own, ADR 0051), in its own shadow root.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the settings module, an observer of it (Gamma et al.); a choice is a
 // `settings.set` and the shell's AppearanceController applies it; "Sleep now" and, on the phone, Done go up as events (Lit docs, Events).
 // It is macOS's Control Center (HIG, Toggles): a module's round icon toggles it in one tap, its label opens a submenu inside the popup, with a back chevron;
@@ -12,6 +12,8 @@
 // This screen's two choices are the kit's <hp-seg>; a phone never sleeps by itself, so it keeps Sleep now as a module and has no This screen (spec 41, D12).
 // Under them Night, a row with the kit's <hp-switch> as Auto's, and two native time fields, and Wake when someone is near, the house's presence sensors (`presenceSensors`,
 // which leaves out a camera's) by room, a native check box each (spec 41, D13); a write of the list drops a chosen sensor the house no longer offers.
+// Then Open on, a native select of Last used, the dock's rows and the rooms (`screen.openOn`, the shell's: a key that no longer exists shows as Home), and Kiosk,
+// a switch, with under it the two lines of its real state (`screen.kiosk`, the shell's KioskController's: the sidebar hidden, the screen kept awake or not here) (spec 41, D14).
 // Must not: apply a setting, open or close itself (its container is the shell's, Done only asks), or know the idle timer.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, type PropertyValues} from 'lit';
@@ -24,6 +26,7 @@ import {
   NIGHT_DEFAULT,
   SLEEP_AFTER,
   parseAsleep,
+  parseOpenOn,
   parseSleepAfter,
   parseTime,
   presenceSensors,
@@ -56,6 +59,13 @@ import type {SwitchChangeDetail} from '../ui/switch.ts';
 import '../ui/switch.ts'; // defines <hp-switch>
 import {common, settings} from '../ui/styles/index.ts';
 import {dockChoosable} from './appearance-rules.ts';
+import type {KioskState} from './kiosk.ts';
+
+/** What This screen offers and reports, from the shell: the pages it may open on, in the dock's order then the rooms', and Kiosk's real state. */
+export interface ScreenInfo {
+  openOn: readonly {key: string; name: string; room: boolean}[];
+  kiosk: KioskState;
+}
 
 // the text-size slider ticks at each step, and the transparency slider under a finger every ten percent and at each end
 const TEXT_STEP_MARKERS = TEXT_STEPS.map((_, index) => index);
@@ -125,6 +135,7 @@ export class SettingsPopup extends LitElement {
     statistics: {type: Boolean},
     open: {type: Boolean},
     arrangeable: {type: Boolean},
+    screen: {attribute: false},
     view: {state: true},
   };
   /** The build's version, which the line at the foot says; the shell passes it so this file knows no build constant. */
@@ -135,6 +146,8 @@ export class SettingsPopup extends LitElement {
   declare open: boolean;
   /** An admin is on a page that can be arranged: "Edit this page" is drawn (spec 40). The shell passes it. */
   declare arrangeable: boolean;
+  /** This screen's pages to open on and Kiosk's state; the shell passes it, through the header. */
+  declare screen: ScreenInfo | undefined;
   declare private view: View;
 
   static override styles = [common, settings];
@@ -150,6 +163,7 @@ export class SettingsPopup extends LitElement {
     this.statistics = false;
     this.open = true;
     this.arrangeable = false;
+    this.screen = undefined;
     this.view = 'modules';
     // The settings arrive by context when the popup connects, again at each reconnection; it follows them from then to its
     // disconnection, so one write, from here or from anywhere, is one render.
@@ -314,7 +328,7 @@ export class SettingsPopup extends LitElement {
           @change=${this.onAsleep}
         ></hp-seg>
       </div>
-      ${this.nightGroup()} ${this.wakeGroup()}
+      ${this.nightGroup()} ${this.wakeGroup()} ${this.openOnGroup()} ${this.kioskGroup()}
       <div class="ccnote">${t('settings.screen.note')}</div>`;
   }
 
@@ -379,6 +393,58 @@ export class SettingsPopup extends LitElement {
         }
       </div>
       <div class="ccv">${t('settings.screen.noCamera')}</div>`;
+  }
+
+  // Open on: Last used, then the dock's rows, then the rooms under their heading, in a native select; a key that no longer exists is Home, as the shell shows it
+  private openOnGroup() {
+    const {t} = this.store.store;
+    const {openOn} = this.settingsNow();
+    const choices = this.screen?.openOn ?? [];
+    const chosen = openOn === 'last' || choices.some(c => c.key === openOn) ? openOn : 'home';
+    const option = (key: string, name: string) =>
+      html`<option value=${key} ?selected=${key === chosen}>${name}</option>`;
+    const rooms = choices.filter(c => c.room);
+    return html`<div class="ccm wide row openon">
+      <span class="ccic">${ico('house', 22)}</span>
+      <label class="ccrt" for="openon"
+        ><b>${t('settings.screen.openOn')}</b><small>${t('settings.screen.openOnLine')}</small></label
+      >
+      <select id="openon" data-screen="openOn" .value=${live(chosen)} @change=${this.onOpenOn}>
+        ${option('last', t('settings.screen.last'))} ${choices.filter(c => !c.room).map(c => option(c.key, c.name))}
+        ${
+          rooms.length > 0
+            ? html`<optgroup label=${t('nav.rooms')}>${rooms.map(c => option(c.key, c.name))}</optgroup>`
+            : nothing
+        }
+      </select>
+    </div>`;
+  }
+
+  // Kiosk: a switch, and while it is on the two lines of what it does here: the sidebar hidden, and the screen kept awake or why it cannot be
+  private kioskGroup() {
+    const {t} = this.store.store;
+    const on = this.settingsNow().kiosk === 'on';
+    const awake = this.screen?.kiosk.awake;
+    const awakeLine =
+      awake === 'held' ? 'settings.screen.awake' : awake === 'unavailable' ? 'settings.screen.cannotAwake' : null;
+    return html`<div class="ccm wide row kiosk">
+        <span class="ccic">${ico('tv', 22)}</span>
+        <span class="ccrt"><b>${t('settings.screen.kiosk')}</b><small>${t('settings.screen.kioskLine')}</small></span>
+        <hp-switch
+          data-screen="kiosk"
+          .checked=${on}
+          .label=${t('settings.screen.kiosk')}
+          @change=${this.onKiosk}
+        ></hp-switch>
+      </div>
+      ${
+        on
+          ? html`<div class="ccnote kioskstate">
+              <div data-kiosk="sidebar">${t('settings.screen.sidebarHidden')}</div>
+              ${awakeLine ? html`<div data-kiosk="awake">${t(awakeLine)}</div>` : nothing}
+            </div>`
+          : nothing
+      }`;
   }
 
   // a submenu replaces the modules inside the popup, with a back chevron and its title
@@ -633,6 +699,17 @@ export class SettingsPopup extends LitElement {
     const {nightFrom, nightTo} = e.detail.checked ? NIGHT_DEFAULT : {nightFrom: '', nightTo: ''};
     this.source?.set('nightFrom', nightFrom);
     this.source?.set('nightTo', nightTo);
+  };
+
+  // Open on: the page this screen shows when it loads or wakes
+  private readonly onOpenOn = (e: Event): void => {
+    this.source?.set('openOn', parseOpenOn((e.target as HTMLSelectElement).value));
+  };
+
+  // Kiosk: the setting is written, and the shell hides or gives back the sidebar and takes or lets go the wake lock
+  private readonly onKiosk = (e: CustomEvent<SwitchChangeDetail>): void => {
+    e.stopPropagation();
+    this.source?.set('kiosk', e.detail.checked ? 'on' : 'off');
   };
 
   // a time field emptied is not a choice: the end stays as it was, and the field draws it back

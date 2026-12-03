@@ -46,6 +46,9 @@ export interface PanelLocale {
   time_format?: string;
 }
 
+/** How the frontend shows its sidebar on this browser (`hass.dockedSidebar`, frontend `src/types.ts`); `hass-dock-sidebar` changes it. */
+export type DockedSidebar = 'docked' | 'always_hidden' | 'auto';
+
 export interface PanelHass {
   states: HassEntities;
   entities?: Record<string, EntityRegistryEntry>;
@@ -59,6 +62,8 @@ export interface PanelHass {
   user?: Pick<HassUser, 'name' | 'is_admin'>;
   locale?: PanelLocale;
   language?: string;
+  /** The frontend's sidebar on this browser: Kiosk hides it and gives it back as it was (spec 41). */
+  dockedSidebar?: DockedSidebar;
   services?: Record<string, Record<string, unknown>>;
   /** The frontend's: `returnResponse` true makes it resolve to `{context, response}`, the service's reply under `response`. */
   callService(

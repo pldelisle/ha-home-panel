@@ -1,4 +1,4 @@
-// This screen's sleep rules (src/core/sleep.ts): the parsers, the delay, the night window, the asleep drawing and the presence sensors, as tables.
+// This screen's sleep rules (src/core/sleep.ts): the parsers, the delay, the night window, the asleep drawing, the presence sensors, Open on and Kiosk's sidebar, as tables.
 import {describe, expect, test} from 'vitest';
 import * as full from '../houses/full.mjs';
 import {fakeHass} from './fake-hass.ts';
@@ -8,12 +8,15 @@ import {
   inNight,
   mayWake,
   parseAsleep,
+  openingView,
   parseKiosk,
+  parseKioskSidebar,
   parseOpenOn,
   parseSleepAfter,
   parseTime,
   parseWakeOn,
   presenceSensors,
+  sidebarStep,
   sleepMinutes,
   untilNightEdge,
   wakeOnAfter,
@@ -78,6 +81,42 @@ describe('the parsers: a bad value is today behaviour', () => {
     ['yes', 'off'],
     [null, 'off'],
   ])('kiosk %j is %j', (raw, v) => expect(parseKiosk(raw)).toBe(v));
+
+  test.each([
+    ['docked', 'docked'],
+    ['auto', 'auto'],
+    ['always_hidden', ''],
+    ['', ''],
+    [null, ''],
+  ])('kioskSidebar %j is %j', (raw, v) => expect(parseKioskSidebar(raw)).toBe(v));
+});
+
+describe('openingView', () => {
+  test.each([
+    ['last', 'lights', 'lights'],
+    ['home', 'lights', 'home'],
+    ['room:office', 'home', 'room:office'],
+    ['page:a1', 'room:office', 'page:a1'],
+  ])('Open on %j after %j shows %j', (openOn, tab, view) => expect(openingView(openOn, tab)).toBe(view));
+});
+
+describe('sidebarStep', () => {
+  test.each([
+    // on: a sidebar not yet hidden is hidden, and how it was is remembered (docked when hass does not say)
+    ['on', 'docked', '', {dock: 'always_hidden', remember: 'docked'}],
+    ['on', 'auto', '', {dock: 'always_hidden', remember: 'auto'}],
+    ['on', undefined, '', {dock: 'always_hidden', remember: 'docked'}],
+    // on, and already hidden (a reload with Kiosk on, or the person had hidden it): nothing, and what was remembered stays
+    ['on', 'always_hidden', 'auto', null],
+    ['on', 'always_hidden', '', null],
+    // off: what was remembered is given back and forgotten; with nothing remembered there is nothing to give back
+    ['off', 'always_hidden', 'auto', {dock: 'auto', remember: ''}],
+    ['off', 'always_hidden', 'docked', {dock: 'docked', remember: ''}],
+    ['off', 'always_hidden', '', null],
+    ['off', 'docked', '', null],
+  ] as const)('Kiosk %s, sidebar %s, remembered %j: %j', (kiosk, docked, remembered, step) =>
+    expect(sidebarStep(kiosk, docked, remembered)).toEqual(step),
+  );
 });
 
 describe('sleepMinutes', () => {

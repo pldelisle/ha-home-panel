@@ -12,6 +12,7 @@ import './clock-line.ts'; // defines <hp-clock-line>
 import './greeting.ts'; // defines <hp-greeting>
 import './header-capsules.ts'; // defines <hp-header-capsules>
 import headerCss from './header.css?inline';
+import type {ScreenInfo} from './settings-popup.ts';
 import './settings-popup.ts'; // defines <hp-settings-popup>
 import '../features/live/index.ts'; // defines <hp-peak-chip>, <hp-live-pill> and <hp-status-popup>
 import '../features/people/index.ts'; // defines <hp-who-avatars>
@@ -53,6 +54,7 @@ export class Header extends LitElement {
     arrange: {type: Boolean},
     folded: {type: String, reflect: true},
     covers: {attribute: false},
+    screen: {attribute: false},
   };
   /** The Status checks are open under the pill. */
   declare statusOpen: boolean;
@@ -84,6 +86,8 @@ export class Header extends LitElement {
   declare folded: 'chips' | 'end' | 'popups' | undefined;
   /** The chips of the shell's header that the bar's own chips already give (`HeaderBarView.covers`): a folded header leaves them out. */
   declare covers: readonly ShellChip[];
+  /** What the settings popup's This screen offers and reports (Open on's pages, Kiosk's state): the shell's, handed through. */
+  declare screen: ScreenInfo | undefined;
 
   // the catalog's words only: the header reads no entity
   private readonly storeController = new StoreController(this, {ids: () => []});
@@ -104,6 +108,7 @@ export class Header extends LitElement {
     this.arrange = false;
     this.folded = undefined;
     this.covers = [];
+    this.screen = undefined;
   }
 
   protected override createRenderRoot(): HTMLElement {
@@ -213,6 +218,7 @@ export class Header extends LitElement {
           .statistics=${this.historyAt !== null}
           .arrangeable=${this.arrange}
           .open=${this.settingsOpen}
+          .screen=${this.screen}
         ></hp-settings-popup>
       </div>`;
   }

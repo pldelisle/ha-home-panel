@@ -205,6 +205,26 @@ for (const viewport of ['tablet', 'phone'] as const) {
               });
             });
 
+          // This screen with Kiosk on (spec 41, D14), scrolled to its foot: the sidebar hidden and the screen kept awake, or the line that this browser cannot
+          if (viewport === 'tablet')
+            for (const wakeLock of ['grant', 'none'] as const)
+              test.describe(`wake lock ${wakeLock}`, () => {
+                test.use({houseOpts: {cfg: FULL_CFG, theme, time: AFTERNOON, frozen: true, wakeLock}});
+
+                test('settings screen submenu, Kiosk on', async ({house}) => {
+                  await openSubmenu(house, 'screen');
+                  const pop = house.root().locator('hp-settings-popup');
+                  await pop.getByRole('switch', {name: 'Kiosk'}).dispatchEvent('click');
+                  await expect(pop.locator('[data-kiosk="awake"]')).toBeVisible();
+                  await pop.locator('.kioskstate').scrollIntoViewIfNeeded();
+                  await settled(house);
+                  await expect(house.page).toHaveScreenshot(
+                    `settings-screen-kiosk-${wakeLock === 'grant' ? 'awake' : 'no-wake-lock'}-${viewport}-${theme}-en.png`,
+                    {mask: [house.root().locator('#setpop .ccv')]},
+                  );
+                });
+              });
+
           if (viewport === 'tablet') {
             // a room view (#506), opened from Home's room card: the dock's Rooms entry selected, the room's name and icon, and its Lights tiles
             test('room view', async ({house}) => {

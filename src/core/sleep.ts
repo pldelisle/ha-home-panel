@@ -1,10 +1,11 @@
 // This screen's sleep: the device's settings (Sleep after, While asleep, the night window, Wake when someone is near, Open on, Kiosk) read at the edge,
-// and the pure rules over them: the delay in minutes, whether now is in the night window, how an asleep screen is drawn, and which sensors may wake it.
+// and the pure rules over them: the delay in minutes, whether now is in the night window, how an asleep screen is drawn, which sensors may wake it,
+// where the screen opens, and what Kiosk asks of Home Assistant's sidebar (hide it, remembering how it was; give it back as it was).
 // Pattern: functional core (Bernhardt, Boundaries): the shell reads the settings, the clock and the registries, these decide; parse at the edge, so a bad
 // stored value becomes today's behaviour (King, Parse, don't validate). Spec 41, "This screen"; ADR 0051.
 // Must not: read storage, the clock, `hass` or the DOM, keep state, or offer a sensor whose device also has a camera (presence never comes from a camera).
 
-import type {HassEntities, Registries} from './hass.ts';
+import type {DockedSidebar, HassEntities, Registries} from './hass.ts';
 import {areaOf, entitiesByDevice, isHidden} from './registry.ts';
 
 /** Sleep after, in minutes, or never; five is today's fixed delay. */
@@ -56,6 +57,42 @@ export function parseOpenOn(stored: string | null | undefined): string {
 
 export function parseKiosk(stored: string | null | undefined): Kiosk {
   return stored === 'on' ? 'on' : 'off';
+}
+
+/** How Home Assistant's sidebar was before Kiosk hid it: `docked` or `auto`, or empty when Kiosk has nothing to give back. */
+export type KioskSidebar = '' | Exclude<DockedSidebar, 'always_hidden'>;
+
+export function parseKioskSidebar(stored: string | null | undefined): KioskSidebar {
+  return stored === 'docked' || stored === 'auto' ? stored : '';
+}
+
+/** What Kiosk asks of Home Assistant's sidebar: the value `hass-dock-sidebar` carries, and what is remembered after it. */
+export interface SidebarAsk {
+  dock: DockedSidebar;
+  remember: KioskSidebar;
+}
+
+/**
+ * Kiosk's step for Home Assistant's sidebar, asked once when Kiosk is turned on or the panel loads with it on (`hiding`), and whenever it is off:
+ * on, a sidebar not yet hidden is hidden and how it was is remembered (Home Assistant's default, `docked`, when `hass` does not say); one already hidden is
+ * left as it is, and so is what was remembered. Off, a remembered sidebar is given back and forgotten; with nothing remembered there is nothing to do,
+ * so a sidebar the person hid themselves stays hidden.
+ */
+export function sidebarStep(
+  kiosk: Kiosk,
+  docked: DockedSidebar | undefined,
+  remembered: KioskSidebar,
+): SidebarAsk | null {
+  if (kiosk === 'on') return docked === 'always_hidden' ? null : {dock: 'always_hidden', remember: docked ?? 'docked'};
+  return remembered === '' ? null : {dock: remembered, remember: ''};
+}
+
+/**
+ * The page Open on shows when the screen loads or wakes: the last one (`tab`) when Open on is `last`, else the key it names. Whether that key still
+ * exists is the shell's to check, which shows Home for one that does not.
+ */
+export function openingView(openOn: string, tab: string): string {
+  return openOn === 'last' ? tab : openOn;
 }
 
 /** The idle timer's delay in minutes, or null when the screen never sleeps by itself. */

@@ -270,6 +270,16 @@ export const fr: Record<MessageKey, string> = {
   'settings.screen.noSensor': 'Aucun détecteur de mouvement ou de présence n’a été trouvé.',
   'settings.screen.noRoom': 'Sans pièce',
   'settings.screen.noCamera': 'Les caméras ne sont jamais utilisées.',
+  'settings.screen.openOn': 'Ouvrir sur',
+  'settings.screen.openOnLine': 'Quand cet écran se charge ou se réveille',
+  'settings.screen.last': 'La dernière utilisée',
+  'settings.screen.kiosk': 'Kiosque',
+  'settings.screen.kioskLine':
+    'Masque la barre latérale de Home Assistant et garde l’écran allumé. L’engrenage permet d’en sortir.',
+  'settings.screen.sidebarHidden': 'La barre latérale de Home Assistant est masquée',
+  'settings.screen.awake': 'L’écran reste allumé',
+  'settings.screen.cannotAwake':
+    'Ce navigateur ne peut pas garder l’écran allumé ici. L’application Home Assistant a son propre réglage.',
   'settings.text.title': 'Taille du texte',
   'settings.text.smaller': 'Plus petit',
   'settings.text.auto': 'Auto',

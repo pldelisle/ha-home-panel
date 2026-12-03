@@ -296,6 +296,17 @@ export const en = {
   'settings.screen.noSensor': 'No motion or presence sensor was found.',
   'settings.screen.noRoom': 'No room',
   'settings.screen.noCamera': 'Cameras are never used.',
+  // Open on (spec 41, D14): the page the screen shows when it loads or wakes
+  'settings.screen.openOn': 'Open on',
+  'settings.screen.openOnLine': 'When this screen loads or wakes',
+  'settings.screen.last': 'Last used',
+  // Kiosk (spec 41, D14): the switch, its line, and the two lines of its real state under it
+  'settings.screen.kiosk': 'Kiosk',
+  'settings.screen.kioskLine': "Hides Home Assistant's sidebar and keeps the screen awake. The gear is the way back.",
+  'settings.screen.sidebarHidden': "Home Assistant's sidebar is hidden",
+  'settings.screen.awake': 'The screen is kept awake',
+  'settings.screen.cannotAwake':
+    'This browser cannot keep the screen awake here. The Home Assistant app has its own setting.',
   'settings.text.title': 'Text size',
   'settings.text.smaller': 'Smaller',
   'settings.text.auto': 'Auto',

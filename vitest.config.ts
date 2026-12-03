@@ -44,6 +44,7 @@ export default defineConfig({
         'src/shell/home-line.ts', // the line under the greeting and the Home heading, a pure model
         'src/shell/home-tiles.ts', // the table of the six glance tiles: ids and readers, no element
         'src/shell/idle-timer.ts', // the table and its controller; the host is a stub, no element is mounted
+        'src/shell/kiosk.ts', // Kiosk's controller: the sidebar event and the wake lock, with a stub host, a fake lock and a fake document
         'src/shell/drift.ts',
         'src/shell/sky.ts',
         'src/shell/upcoming.ts',

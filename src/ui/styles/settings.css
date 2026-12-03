@@ -108,7 +108,29 @@ button.ccm {
   margin: 0;
   accent-color: var(--c-home);
 }
+/* Open on (spec 41, D14): its name and line, and a native select at the row's end */
+.ccm.openon select {
+  flex: 0 1 auto;
+  max-width: 45%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--shape-well);
+  background: var(--card2);
+  color: var(--fg);
+  color-scheme: inherit;
+  font: inherit;
+  font-size: calc(15px * var(--tx));
+  font-weight: 600;
+}
+/* Kiosk's real state, two lines under its switch while it is on */
+.ccnote.kioskstate {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
 .cctime input:focus-visible,
+.ccm.openon select:focus-visible,
 .ccchk:has(input:focus-visible) {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);

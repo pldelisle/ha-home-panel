@@ -493,7 +493,7 @@ describe.each([
   ],
   ['chart', 'chart.', ['src/ui/'], []],
   ['ranges', 'range.', ['src/ui/'], []],
-  // the Navigation choice (spec 40, C18) and This screen (spec 41, D12) are new words, not moved ones: the catalogs' own test covers their French
+  // the Navigation choice (spec 40, C18) and This screen (spec 41, D12 to D14) are new words, not moved ones: the catalogs' own test covers their French
   [
     'settings',
     'settings.',
@@ -524,6 +524,14 @@ describe.each([
       'settings.screen.noSensor',
       'settings.screen.noRoom',
       'settings.screen.noCamera',
+      'settings.screen.openOn',
+      'settings.screen.openOnLine',
+      'settings.screen.last',
+      'settings.screen.kiosk',
+      'settings.screen.kioskLine',
+      'settings.screen.sidebarHidden',
+      'settings.screen.awake',
+      'settings.screen.cannotAwake',
     ],
   ],
   // the readings of a room's bar (spec 44, Dashboards 13) are new words, not moved ones

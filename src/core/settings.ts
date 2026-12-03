@@ -12,12 +12,14 @@ import {parseDock, type Dock} from './dock.ts';
 import {
   parseAsleep,
   parseKiosk,
+  parseKioskSidebar,
   parseOpenOn,
   parseSleepAfter,
   parseTime,
   parseWakeOn,
   type Asleep,
   type Kiosk,
+  type KioskSidebar,
   type SleepAfter,
 } from './sleep.ts';
 
@@ -59,6 +61,8 @@ export interface Settings {
   openOn: string;
   /** `on` or `off` (the default). */
   kiosk: Kiosk;
+  /** How Home Assistant's sidebar was before Kiosk hid it (`docked` or `auto`), kept so Kiosk off gives it back after a reload; empty when there is nothing to give back. */
+  kioskSidebar: KioskSidebar;
 }
 
 export interface PanelSettings {
@@ -86,6 +90,7 @@ const KEYS: Record<keyof Settings, string> = {
   wakeOn: 'home-panel-wake-on',
   openOn: 'home-panel-open-on',
   kiosk: 'home-panel-kiosk',
+  kioskSidebar: 'home-panel-kiosk-sidebar',
 };
 // `home-panel-sidebar` (`collapsed` or `open`, 2.x) is retired by ADR 0043: both values mean the dock, so there is nothing to carry over, and the key is neither read nor
 // changed. A value left in the browser is harmless, and a return to 2.x finds the choice it made.
@@ -140,6 +145,7 @@ export function createSettings(storage: KeyValueStorage, defaults: SettingsDefau
       wakeOn: parseWakeOn(read('wakeOn')),
       openOn: parseOpenOn(read('openOn')),
       kiosk: parseKiosk(read('kiosk')),
+      kioskSidebar: parseKioskSidebar(read('kioskSidebar')),
     }),
 
     set(key, value) {
