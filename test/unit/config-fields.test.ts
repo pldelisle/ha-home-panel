@@ -809,3 +809,8 @@ describe("a section's draft", () => {
     expect(saved).toStrictEqual(before);
   });
 });
+
+test('a light link that is neither a pair nor a block stands for no block', () => {
+  expect(getAt({light_links: ['office']}, 'light_links[0].switch')).toBeUndefined();
+  expect(getAt({rooms: [5]}, 'rooms[0].climate')).toBeUndefined();
+});

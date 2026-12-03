@@ -246,4 +246,13 @@ describe('take: this screen saved the key itself (House settings)', () => {
     saved.take({version: 1, config: {}});
     expect(changed).toHaveBeenCalledTimes(1);
   });
+
+  test('a value taken while the first draw still waits ends the wait, even when it is nothing', () => {
+    const {saved, changed} = setup();
+    saved.hold();
+    saved.take(undefined);
+    expect(saved.held).toBe(false);
+    expect(saved.value).toBeNull();
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
 });
