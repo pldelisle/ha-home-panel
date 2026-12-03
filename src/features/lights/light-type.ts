@@ -38,7 +38,7 @@ export const typeOf = (types: LightTypes | undefined, key: string, bulbs: number
 export const lightObject = (types: LightTypes | undefined, key: string, bulbs: number): ObjectKey =>
   OBJECT_OF[typeOf(types, key, bulbs)];
 
-/** The Type menu of the tile `key`: the three types in the core's order, the one in force checked. */
+/** The Type menu of the tile `key`: the four types in the core's order, the one in force checked. */
 export function typeMenu(key: string, bulbs: number, types: LightTypes | undefined, t: Translate): GearMenu {
   const chosen = typeOf(types, key, bulbs);
   return {

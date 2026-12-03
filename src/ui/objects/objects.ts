@@ -58,16 +58,27 @@ export const DRAWINGS: Readonly<Record<ObjectKey, string>> = {
       '<ellipse class="g" cx="48" cy="25.6" rx="10.5" ry="2.2"/>',
     '<ellipse class="sh" cx="48" cy="88" rx="26" ry="3.6"/>',
   ),
-  // a wall lamp: a slim upright plate (about 1 to 4.5) over a narrower back box, the light fanning out of its top and bottom ends in two soft cones; the fixture alone, no wall
+  // a wall lamp in three-quarter view: a slice of light wall receding to the right, a slim dark plate standing off it on a narrower back box (its face and its near side),
+  // lit slits at both ends and, while it is on, two cones of light washing up and down the wall in the wall's own perspective; it hangs on the wall, so no ground shadow
   wallLamp: draw(
-    '<path class="g" opacity=".3" d="M41 18H55L70 3H26Z"/>' +
-      '<path class="g" opacity=".3" d="M41 78H55L70 93H26Z"/>' +
-      '<rect class="d" x="43" y="20" width="10" height="56" rx="2"/>' +
-      '<rect class="s" x="41" y="18" width="14" height="60" rx="2.5"/>' +
-      '<rect class="b" x="41" y="18" width="8" height="60" rx="2.5"/>' +
-      '<rect class="h" opacity=".5" x="43" y="23" width="2" height="50" rx="1"/>' +
-      '<rect class="g" x="42" y="17" width="12" height="2.4" rx="1.2"/>' +
-      '<rect class="g" x="42" y="76.6" width="12" height="2.4" rx="1.2"/>',
+    '<path class="h" fill-opacity=".4" d="M10 6 86 17.4 86 78.6 10 90Z"/>' +
+      '<path class="g on" fill-opacity=".12" d="M42 27.2 52 28 68 14.7 26 8.4Z"/>' +
+      '<path class="g on" fill-opacity=".18" d="M42 27.2 52 28 63 16.2 31 11.7Z"/>' +
+      '<path class="g on" fill-opacity=".26" d="M42 27.2 52 28 59 18.7 35 15.6Z"/>' +
+      '<path class="g on" fill-opacity=".38" d="M42 27.2 52 28 55.5 22.1 38.5 20.2Z"/>' +
+      '<path class="g on" fill-opacity=".12" d="M42 68.8 52 68 68 81.3 26 87.6Z"/>' +
+      '<path class="g on" fill-opacity=".18" d="M42 68.8 52 68 63 79.8 31 84.3Z"/>' +
+      '<path class="g on" fill-opacity=".26" d="M42 68.8 52 68 59 77.3 35 80.4Z"/>' +
+      '<path class="g on" fill-opacity=".38" d="M42 68.8 52 68 55.5 73.9 38.5 75.8Z"/>' +
+      '<path class="sh" d="M51 28.6 54 30.3 54 65.7 51 67.4Z"/>' +
+      '<path class="k" d="M43 30.2 46 30.4 46 65.6 43 65.8Z"/>' +
+      '<path class="k" d="M44 27.3 48 27.7 48 68.3 44 68.7Z"/>' +
+      '<path class="sh" d="M44 27.3 48 27.7 48 68.3 44 68.7Z"/>' +
+      '<path class="k" d="M48 27.7 58 28.5 58 67.5 48 68.3Z"/>' +
+      '<path class="h" opacity=".14" d="M48 27.7 58 28.5 58 67.5 48 68.3Z"/>' +
+      '<path class="h" opacity=".22" d="M48.8 29.9 50 30 50 66 48.8 66.1Z"/>' +
+      '<path class="g" d="M48.6 27.7 57.4 28.5 57.4 29.4 48.6 28.7Z"/>' +
+      '<path class="g" d="M48.6 67.3 57.4 66.6 57.4 67.5 48.6 68.3Z"/>',
     '',
   ),
   // a square smart thermostat on its wall plate: the plate with its edge, a round dark glass face, the set temperature lit
