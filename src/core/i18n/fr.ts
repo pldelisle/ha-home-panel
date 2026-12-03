@@ -1740,7 +1740,6 @@ export const fr: Record<MessageKey, string> = {
   // la rangée de couleur de la feuille d'une pièce (spec 31, B15)
   'lights.colourRow': 'Couleur',
   'lights.colourPick': 'Choisir une couleur',
-  'lights.colourAdapted': 'L’éclairage adaptatif règle la couleur. Désactivez Couleur auto pour choisir la vôtre.',
   'lights.colourWheel': 'Roue des couleurs',
   'lights.hue': 'Teinte',
   'lights.hueValue': '{n}°',
