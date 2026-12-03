@@ -44,8 +44,21 @@
 #sh-light.full .ph > .grow {
   touch-action: none;
 }
+/* one row, power, the title, the admin's gear and Done, on every width: the kit's phone header (sheet.css) pins its Close in the top corner and lets the row
+   wrap, which put a gear that still fitted on the row (a phone 396px wide) under Done and, on a narrower one, alone on a second row. Here Done stays in
+   the row, at its end, the title gives way to it, and the gear sits between them, each its own 44px target. */
 #sh-light .ph {
   align-items: center;
+  flex-wrap: nowrap;
+}
+#sh-light .ph > .grow {
+  flex: 1 1 0;
+  padding-right: 0;
+}
+#sh-light .ph .ldone {
+  position: static;
+  flex: none;
+  width: auto;
 }
 /* power on the left and Done on the right are the kit's glass buttons (button.css, spec 43): power is `.btn-clear.round` while the room is off and `.btn-tint.round` toned in the
    colour of its lights (`--btn-tone`) while it is on, and Done is `.btn-tint` in that colour. This file only sizes them. */
