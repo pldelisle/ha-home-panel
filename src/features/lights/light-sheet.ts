@@ -1,11 +1,12 @@
-// <hp-light-sheet>: a room's sheet: power and Done in the header, the two tall pills, the colour row (<hp-colour-row>), the Auto brightness, Auto colour and Night rows, the bulbs' chips and
+// <hp-light-sheet>: a room's sheet: power and Done in the header, the two tall pills, the colour row (<hp-colour-row>, none while Adaptive Lighting adapts the colour: the Auto colour row is its switch), the Auto brightness, Auto colour and Night rows, the bulbs' chips and
 // "Linked with", whose row pushes the list of rooms (<hp-link-picker>) in the body's place.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `SheetView`, events up (Lit docs, Events). It draws the kit's
 // sheet chrome (sheet.css) itself rather than <hp-sheet>, whose badge and ✕ cannot be the legacy power button and Done (README, the sheet).
 // A control sheet (spec 44): under Liquid Glass it fills the screen on a tablet as on a phone (`.full`, as `<hp-sheet full-screen>`), the pills first and, below them, the room's history in the `history` slot, and it is dragged down to close. On a tablet the pills are big (light-sheet.element.css): from 960px wide they fill the height in a column of their own, in view, beside the rows, the bulbs, "Linked with" and the history (as the Climate sheet's dial does, Controls 14); narrower, they stand over the one column, which takes the sheet's width;
 // Material's keeps its narrow panel. Under Liquid Glass it comes and goes as <hp-sheet> does (ui/sheet-motion.ts): it grows out of its tile and, once the pane has it `leaving`, goes back into it and says `sheet-left`.
 // While it is on screen its focus stays inside and goes back to the tile on close, as <hp-sheet>'s does (ui/controllers/focus-containment.ts).
-// An admin's gear (`<hp-gear-menu>`, the kit's, as the Climate sheet's) sits beside Done and holds the light's Type; a choice goes up as `gear-pick`, which the pane saves.
+// An admin's gear (`<hp-gear-menu>`, the kit's, as the Climate sheet's) sits beside Done and holds the light's Type; a choice goes up as `gear-pick`, which the pane saves. The header is one row on every width:
+// Done stays in it (light-sheet.element.css), not in the corner where the kit's phone header pins a Close, so the gear is never under it.
 // Must not: send a call or save a link or a type (the pane does), read the store, hold a string the household reads, or close itself (it asks).
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
