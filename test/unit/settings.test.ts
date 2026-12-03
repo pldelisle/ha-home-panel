@@ -24,6 +24,7 @@ const DEFAULTS = {
   theme: 'auto',
   text: 'auto',
   glass: 'dawn',
+  wallpaperChoice: '',
   glassLevel: 50,
   cards: 'solid',
   tab: 'home',
@@ -58,6 +59,7 @@ describe('reading', () => {
       'home-panel-theme': 'dark',
       'home-panel-text': 'large',
       'home-panel-glass': 'night',
+      'home-panel-wallpaper': 'glass',
       'home-panel-glass-t': '20',
       'home-panel-cards': 'glass',
       'home-panel-tab': 'climate',
@@ -78,6 +80,7 @@ describe('reading', () => {
       theme: 'dark',
       text: 'large',
       glass: 'night',
+      wallpaperChoice: 'glass',
       glassLevel: 20,
       cards: 'glass',
       tab: 'climate',
@@ -206,6 +209,15 @@ describe('reading', () => {
   test('cards are solid unless the stored value says glass', () => {
     expect(createSettings(mapStorage({'home-panel-cards': 'nonsense'}).storage).get().cards).toBe('solid');
     expect(createSettings(mapStorage({'home-panel-cards': 'glass'}).storage).get().cards).toBe('glass');
+  });
+
+  test('the wallpaper choice is house or glass, under its own key; anything else is nothing chosen', () => {
+    const {map, storage} = mapStorage();
+    createSettings(storage).set('wallpaperChoice', 'glass');
+    expect(map.get('home-panel-wallpaper')).toBe('glass');
+    expect(createSettings(storage).get().wallpaperChoice).toBe('glass');
+    expect(createSettings(mapStorage({'home-panel-wallpaper': 'house'}).storage).get().wallpaperChoice).toBe('house');
+    expect(createSettings(mapStorage({'home-panel-wallpaper': 'lake'}).storage).get().wallpaperChoice).toBe('');
   });
 
   test('an empty string gives the default, as the old reads did', () => {

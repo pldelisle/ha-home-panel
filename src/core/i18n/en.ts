@@ -324,6 +324,7 @@ export const en = {
   'settings.glass.aurora': 'Aurora',
   'settings.glass.sand': 'Sand',
   'settings.glass.sky': 'Sky',
+  'settings.glass.house': 'House',
   'settings.transparency': 'Transparency',
   'settings.transparency.solid': 'Solid',
   'settings.transparency.clear': 'Clear',

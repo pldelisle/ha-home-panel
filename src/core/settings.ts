@@ -33,6 +33,9 @@ export interface Settings {
   theme: string;
   text: string;
   glass: string;
+  /** Which wallpaper wins when the config has a house picture: `house` (the picture), `glass` (the Glass choice above) or empty, nothing chosen yet,
+   * which keeps the picture (spec 30). Anything else parses to empty. Without a house picture the Glass choice shows whatever this holds. */
+  wallpaperChoice: '' | 'house' | 'glass';
   /** Glass transparency, 0 to 100. */
   glassLevel: number;
   /** With glass on, the cards are opaque (`solid`, Apple's rule) or glass too (`glass`, the panel's older look). */
@@ -76,6 +79,7 @@ const KEYS: Record<keyof Settings, string> = {
   theme: 'home-panel-theme',
   text: 'home-panel-text',
   glass: 'home-panel-glass',
+  wallpaperChoice: 'home-panel-wallpaper',
   glassLevel: 'home-panel-glass-t',
   cards: 'home-panel-cards',
   tab: 'home-panel-tab',
@@ -126,11 +130,15 @@ export function createSettings(storage: KeyValueStorage, defaults: SettingsDefau
     return v === 'material' || v === 'apple' ? v : deviceDesign;
   };
 
+  const parseWallpaperChoice = (v: string | null): Settings['wallpaperChoice'] =>
+    v === 'house' || v === 'glass' ? v : '';
+
   return {
     get: () => ({
       theme: read('theme') || 'auto',
       text: read('text') || 'auto',
       glass: read('glass') || 'dawn',
+      wallpaperChoice: parseWallpaperChoice(read('wallpaperChoice')),
       glassLevel: glassLevel(),
       cards: read('cards') === 'glass' ? 'glass' : 'solid',
       tab: read('tab') || 'home',

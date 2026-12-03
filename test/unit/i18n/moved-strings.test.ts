@@ -492,7 +492,7 @@ describe.each([
   ],
   ['chart', 'chart.', ['src/ui/'], []],
   ['ranges', 'range.', ['src/ui/'], []],
-  // the Navigation choice (spec 40, C18) and This screen (spec 41, D12 to D14) are new words, not moved ones: the catalogs' own test covers their French
+  // the Navigation choice (spec 40, C18), This screen (spec 41, D12 to D14) and the House wallpaper (3.0.1) are new words, not moved ones: the catalogs' own test covers their French
   [
     'settings',
     'settings.',
@@ -531,6 +531,7 @@ describe.each([
       'settings.screen.sidebarHidden',
       'settings.screen.awake',
       'settings.screen.cannotAwake',
+      'settings.glass.house',
     ],
   ],
   // the readings of a room's bar (spec 44, Dashboards 13) are new words, not moved ones
