@@ -129,3 +129,36 @@ test('the CodeQL init and analyze steps are the same release', () => {
   });
   expect(analyze).toEqual(init);
 });
+
+test('the nightly run is scheduled and started by hand, never on a pull request, on stable and beta, and reports to one issue (ADR 0056)', () => {
+  const nightly = read('nightly.yml');
+  const on = nightly.match(/^on:\n((?: {2}.*\n|\s*\n)+)/m)?.[1] ?? '';
+  expect(on).toMatch(/^ {2}schedule:\n {4}(?:#.*\n {4})*- cron: '[^']+'/m);
+  expect(on).toMatch(/^ {2}workflow_dispatch:/m);
+  expect(on).not.toMatch(/pull_request|push/);
+  expect(nightly).toMatch(/^ {8}tag: \[stable, beta\]$/m);
+  expect(nightly).toContain('npm run real-ha -- start "$TAG"');
+  expect(nightly).toContain('npm run test:real-ha');
+  // the issue: its title names the tag, it carries needs-triage and the run's link, and an open one is commented on
+  expect(nightly).toContain('TITLE="Nightly: the panel fails on Home Assistant $TAG"');
+  expect(nightly).toContain('--label needs-triage');
+  expect(nightly).toContain(
+    'RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}',
+  );
+  expect(nightly).toMatch(/gh issue comment "\$number"/);
+  expect(nightly).not.toMatch(/gh issue close/);
+  // the seeded token never leaves the runner
+  expect(nightly).not.toMatch(/^\s+\.real-ha\/state\.json$/m);
+});
+
+test('the real Home Assistant tests are their own Playwright project, outside test:e2e (ADR 0056)', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  expect(pkg.scripts['test:real-ha']).toBe('playwright test --config=playwright.real-ha.config.ts');
+  expect(pkg.scripts['test:e2e']).not.toMatch(/real-ha/);
+  const config = readFileSync(new URL('../../playwright.real-ha.config.ts', import.meta.url), 'utf8');
+  expect(config).toContain("testDir: 'test/real-ha'");
+  expect(config).toContain("name: 'real-ha'");
+  expect(config).not.toMatch(/toHaveScreenshot|snapshotPathTemplate/);
+  const e2e = readFileSync(new URL('../../playwright.config.ts', import.meta.url), 'utf8');
+  expect(e2e).toContain("testDir: 'test/e2e'");
+});

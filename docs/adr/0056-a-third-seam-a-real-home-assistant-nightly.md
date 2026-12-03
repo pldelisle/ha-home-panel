@@ -20,6 +20,10 @@ ADR 0005 has the tests cross the panel at two seams: the `hass` object a test ho
 - A failure can land on `main` and be found only the next morning; the issue is the signal, and someone has to read it.
 - The made-up house has to be kept free of real names, addresses and devices, like the test houses.
 
+## Where it lives
+
+`.github/workflows/nightly.yml` runs it; `scripts/real-ha.mjs` starts and seeds Home Assistant (onboarding through its HTTP API, not `.storage`); the made-up house is `test/real-ha/house/configuration.yaml`; the tests are the Playwright project `real-ha` (`playwright.real-ha.config.ts`, `test/real-ha/`). The README's Develop section says how to run it locally with Docker.
+
 ## Read
 
 [Spec 42](../specs/42-install-and-settings.md), "The nightly job" and "Testing Decisions"; ADR 0005; ADR 0053.
