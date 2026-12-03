@@ -1,6 +1,6 @@
 # 0005: Two seams for tests: the hass boundary and pure functions, the fake hass reused in Vitest
 
-Status: accepted (2026-11-08); amended by [0056](0056-a-third-seam-a-real-home-assistant-nightly.md) (2026-12-02): a real Home Assistant is a third seam, crossed nightly only
+Status: accepted (2026-11-08); amended by [0056](0056-a-third-seam-a-real-home-assistant-nightly.md) (2026-12-02): a real Home Assistant is a third seam, crossed nightly only, by `.github/workflows/nightly.yml` (the Playwright project `real-ha`, `test/real-ha/`)
 
 ## Context
 

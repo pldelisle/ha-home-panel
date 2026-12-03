@@ -383,6 +383,23 @@ python3.13 -m venv .venv && .venv/bin/pip install -r requirements-test.txt
 
 The CI job `hacs` runs Home Assistant's hassfest and HACS's validation when the integration, `hacs.json` or the release workflow changed.
 
+### The nightly run against a real Home Assistant
+
+Every night `.github/workflows/nightly.yml` loads the panel in a real Home Assistant, once on its `stable` container tag and once on `beta` (ADR 0056); it can also be started by hand from the Actions tab. It never runs on a pull request.
+`npm run real-ha -- start <tag>` (`scripts/real-ha.mjs`) starts `ghcr.io/home-assistant/home-assistant:<tag>` with a made-up house (`test/real-ha/house/configuration.yaml`: three template lights, a generic thermostat, a template weather entity) and the integration with its bundle copied in, then onboards it through Home Assistant's HTTP API, as its own frontend does, rather than by writing `.storage`: an owner user with their person, a long-lived token, the lights put in rooms and the panel's config entry.
+`npm run test:real-ha` runs the Playwright project `real-ha` (`playwright.real-ha.config.ts`, the tests in `test/real-ha/`), which signs in with that token, opens `/home-panel` and checks that Home draws its weather card and a tile, that a light's bulb switches the light in Home Assistant, that the frontend's system data round-trips and that Settings says the built version. It records no baselines and is not part of `npm run test:e2e`.
+A failure opens the issue "Nightly: the panel fails on Home Assistant <tag>", labelled `needs-triage`, or comments on it while it is open; the run's artifact holds the Playwright report and Home Assistant's log.
+To run the same thing with Docker on your machine (port 8123 unless `REAL_HA_PORT` names another):
+
+```sh
+npm run build && npm run integration:link
+npm run real-ha -- start stable   # or beta; waits for Home Assistant to start and seeds it (a few minutes the first time)
+npm run test:real-ha              # the first run needs a browser: npx playwright install chromium
+npm run real-ha -- stop           # saves Home Assistant's log to .real-ha/home-assistant.log and removes the container
+```
+
+`npm run real-ha -- seed` seeds a fresh Home Assistant that is already running at `REAL_HA_URL` (one installed with pip, say, with `test/real-ha/house/` as its config folder and the integration in its `custom_components/`).
+
 ## Credits
 
 The colour palette comes from [Origami](https://github.com/hazymorning/origami) by hazymorning.

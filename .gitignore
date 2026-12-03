@@ -18,6 +18,8 @@ __pycache__/
 
 # the integration's copy of dist/, made by npm run integration:link or by the release, never committed
 custom_components/home_panel/frontend/
+# the nightly run's seeded address and token, and Home Assistant's log (npm run real-ha)
+.real-ha/
 # the integration's Python tooling (pyproject.toml, requirements-test.txt)
 .venv/
 .pytest_cache/
