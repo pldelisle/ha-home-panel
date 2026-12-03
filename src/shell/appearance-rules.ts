@@ -37,17 +37,27 @@ export function glassWallpaper(glass: string, sky: () => string, design = 'apple
 }
 
 /**
- * The picture that is the wallpaper, or null: the house picture of the config (the day's in light, the night's in dark), when glass is on and the
- * config has not turned the role off with `wallpaper: none`. Null leaves the glass wallpaper of the Glass setting, and the Sky, as they were.
+ * The picture that is the wallpaper, or null: the house picture of the config (the day's in light, the night's in dark), when glass is on, the
+ * config has not turned the role off with `wallpaper: none`, and the person has not chosen a glass wallpaper over it (`chosen` is the Wallpaper
+ * setting: `glass` is that choice, `house` or nothing chosen keep the picture). Null leaves the glass wallpaper of the Glass setting, and the Sky.
  */
 export function housePicture(
   house: {day: string | null; night: string | null} | null,
   wallpaper: 'house' | 'none',
+  chosen: string,
   glassOn: boolean,
   dark: boolean,
 ): string | null {
-  if (!house || wallpaper === 'none' || !glassOn) return null;
-  return (dark ? (house.night ?? house.day) : (house.day ?? house.night)) || null;
+  if (!houseOffered(house, wallpaper) || chosen === 'glass' || !glassOn) return null;
+  return (dark ? (house?.night ?? house?.day) : (house?.day ?? house?.night)) || null;
+}
+
+/** Whether the config offers its house picture as a wallpaper: it names one, and has not turned the role off with `wallpaper: none`. */
+export function houseOffered(
+  house: {day: string | null; night: string | null} | null,
+  wallpaper: 'house' | 'none',
+): boolean {
+  return Boolean(house && wallpaper !== 'none' && (house.day || house.night));
 }
 
 /** The fill-alpha multiplier (`--g-m`) for a transparency level of 0 to 100: 0 is 1.8 times denser, 50 is 1, 100 is 0.2. */
