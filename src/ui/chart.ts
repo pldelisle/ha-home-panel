@@ -2,7 +2,8 @@
 // Pattern: adapter (Gamma et al.) hiding the library behind properties (ADR 0006, 0022), a humble object (Meszaros) over the pure options in
 // chart-options.ts; `updateOptions` when `options` changes, a new instance only when the theme, the language or the options' `shape` did (colours
 // and locale are the library's to read once; a different shape of axis is not one the library can update into), `destroy` on disconnect (Lit docs,
-// Lifecycle). The library is fetched on first connect (core/apex.ts); a chart is drawn once its place has a width, never into one that has none.
+// Lifecycle). The library is fetched on first connect (core/apex.ts); a chart is drawn once its place has a width, never into one that has none,
+// goes when its place loses its width, and is fitted to a new width by the element, the library's own resize listeners being off (ADR 0029).
 // Must not: know what it draws, read an entity, write outside its own root, keep a chart for an element that left the page, or toast twice for one failed load.
 import {LitElement, html, type PropertyValues, unsafeCSS} from 'lit';
 import {loadApex, type ApexChart, type ApexChartConstructor} from '../core/apex.ts';
@@ -56,6 +57,8 @@ export class HpChart extends LitElement {
   private chart: ApexChart | undefined;
   /** What the instance in `chart` was drawn for: a change of the theme, the language, the height or the shape needs a new one. */
   private drawnFor = '';
+  /** The width of the place the instance was last fitted to. */
+  private drawnWidth = 0;
 
   constructor() {
     super();
@@ -102,17 +105,24 @@ export class HpChart extends LitElement {
     const {store} = this.storeController;
     const theme = this.appearance.value?.theme ?? 'light';
     const key = `${theme}/${store.language}/${this.height}/${this.shape}`;
+    const target = this.renderRoot.querySelector<HTMLElement>('.chart');
+    // a place with no width (a pane or a sheet not shown yet, or one that left the screen) cannot be measured: the library would write NaN
+    // into the drawing. Its chart goes, and is drawn again once the place has a width, the resize controller asking for the update
+    const width = target?.clientWidth ?? 0;
+    if (!target || !width) {
+      this.dispose();
+      return;
+    }
     if (this.chart && key === this.drawnFor) {
       if (changed.has('options')) void this.chart.updateOptions(this.merged(options, key), false, !this.motion.matches);
+      // a new width is drawn by the element, not by the library's own listeners (off in the base options): it fits the drawing at once
+      else if (width !== this.drawnWidth) void this.chart.updateOptions({}, false, false);
+      this.drawnWidth = width;
       return;
     }
     this.dispose();
-    const target = this.renderRoot.querySelector<HTMLElement>('.chart');
-    if (!target) return;
-    // a place with no width (a pane or a sheet not shown yet) cannot be measured: the library would write NaN into the drawing. It is
-    // drawn once the place has one, the resize controller asking for the update
-    if (!target.clientWidth) return;
     this.drawnFor = key;
+    this.drawnWidth = width;
     this.chart = new library(target, this.merged(options, key));
     // a chart with nothing to draw must not take the panel down with it
     this.chart.render().catch((error: unknown) => console.warn('home-panel chart', error));

@@ -49,6 +49,10 @@ export function baseOptions(height: number, {tokens, dark, reducedMotion, noData
       foreColor: tokens.text,
       background: 'transparent',
       animations: {enabled: !reducedMotion},
+      // the element redraws for a new width itself (#333): the library's own listeners redraw 150 ms later, into a place that may have no
+      // width by then or a chart that was destroyed meanwhile, and write NaN into the drawing
+      redrawOnWindowResize: false,
+      redrawOnParentResize: false,
     },
     grid: {borderColor: tokens.line, padding: {left: 6, right: 8}},
     legend: {show: false},

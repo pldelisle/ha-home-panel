@@ -207,7 +207,6 @@ test('the shape changing from a tablet to a phone keeps the Car page, its sheet 
 test('a phone sheet that is open when the screen becomes a tablet closes, and Escape then does nothing', async ({
   house,
 }) => {
-  // a light sheet: Energy's sheet holds charts, which throw NaN as the window changes under them (#333)
   phoneOnly();
   await house.tab('lights');
   await officeTile(house).click();
@@ -216,6 +215,41 @@ test('a phone sheet that is open when the screen becomes a tablet closes, and Es
   await expect(lightSheet(house)).toBeHidden();
   await house.page.keyboard.press('Escape');
   await expect(house.root().locator('#pane-lights')).toBeVisible();
+});
+
+// Energy's sheet holds charts: the window changing under them, and the sheet closing with it, writes no error (#333; the fixture fails on any)
+test('an Energy sheet whose charts are drawn closes when the phone becomes a tablet, with no chart error', async ({
+  house,
+}) => {
+  phoneOnly();
+  await house.root().locator('#moretab').click();
+  await house.root().locator('#morelist hp-stat-tile[key="energy"] button').click();
+  await house.root().locator('#pane-energy hp-energy-item[data-key="energy:now"] hp-hero-card button.tap').click();
+  await expect(energySheet(house)).toBeVisible();
+  await expect(house.root().locator('#pane-energy hp-energy-detail hp-chart .apexcharts-canvas').first()).toBeVisible();
+  await house.page.setViewportSize(VIEWPORTS.tablet);
+  await expect(energySheet(house)).toBeHidden();
+  // the library's own redraw came 150 ms after a resize: the error, when there was one, was written by then
+  await house.page.waitForTimeout(400);
+});
+
+// Energy's charts on a tablet, the language switched under them and then the window: a new chart for the language, fitted to the new width
+test('an Energy sheet whose charts are drawn takes a language switch and a narrower window with no chart error', async ({
+  house,
+}) => {
+  tabletOnly();
+  await house.tab('energy');
+  await house.root().locator('#pane-energy hp-energy-item[data-key="energy:now"] hp-hero-card button.tap').click();
+  const canvas = house.root().locator('#pane-energy hp-energy-detail .inner > hp-chart .apexcharts-canvas');
+  await expect(canvas).toBeVisible();
+  await house.setLanguage('fr');
+  await expect(house.root().getByRole('dialog', {name: 'Énergie de la maison'})).toBeVisible();
+  const width = () => canvas.evaluate(el => el.getBoundingClientRect().width);
+  const before = await width();
+  await house.page.setViewportSize({width: VIEWPORTS.tablet.width - 200, height: VIEWPORTS.tablet.height});
+  // the element fits its chart to the new width itself
+  await expect.poll(width).toBeLessThan(before);
+  await house.page.waitForTimeout(400);
 });
 
 test('a sheet that is open when the panel is moved in the page still closes on Escape', async ({house}) => {
