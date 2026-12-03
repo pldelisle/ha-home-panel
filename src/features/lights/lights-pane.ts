@@ -26,7 +26,7 @@ import {readLights, type LightsInputs, type LightTile as Room} from './inputs.ts
 import {LightsHistory} from './loader.ts';
 import {LightsCommands, lightServices} from './lights-commands.ts';
 import {sheetModel, type SheetView} from './model.ts';
-import type {ColourPickEvent, ColourStopEvent} from './colour-row.ts';
+import type {ColourPickEvent} from './colour-row.ts';
 import type {SheetIntentEvent, SliderWords} from './light-sheet.ts';
 import type {SliderChangeEvent} from './light-slider.ts';
 import type {LinkPickEvent} from './link-picker.ts';
@@ -270,7 +270,6 @@ export class LightsPane extends LitElement {
       @slider-change=${this.onSlider}
       @sheet-intent=${this.onIntent}
       @colour-pick=${this.onColour}
-      @colour-stop=${this.onColourStop}
       @link-pick=${this.onLinkPick}
       @drag-start=${this.onSlideStart}
       @drag-end=${this.onSlideEnd}
@@ -459,13 +458,6 @@ export class LightsPane extends LitElement {
     e.stopPropagation();
     const pair = this.sheetPair();
     if (pair.length) void this.commands.runAll(setColour(pair, e.detail.hs, this.services(), e.detail.kelvin));
-  };
-
-  // the switch of the line that says Adaptive Lighting sets the colour: it stops adapting the colour, which brings the swatches
-  private readonly onColourStop = (e: ColourStopEvent): void => {
-    e.stopPropagation();
-    const pair = this.sheetPair();
-    if (pair.length) void this.commands.runAll(setAdapt(pair, 'colour', false, this.services()));
   };
 
   private readonly onLinkPick = (e: LinkPickEvent): void => {

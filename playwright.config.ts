@@ -13,8 +13,12 @@ export default defineConfig({
   // one set of baselines for everyone: no platform or browser in the name, because they are recorded in the Playwright image (Docker or `container`) only
   snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}{ext}',
   expect: {toHaveScreenshot: {threshold: 0, maxDiffPixels: 0, animations: 'disabled', caret: 'hide'}},
+  // each test is its own unit of work, so the four CI shards get the same number of tests rather than whole files (one file, a11y,
+  // took 14 minutes, and the shards ran 16 to 52 minutes); tests within a file never depended on order (no beforeAll, no serial)
+  fullyParallel: true,
   retries: CI ? 2 : 0,
-  workers: CI ? 2 : undefined,
+  // three of the runner's four vCPUs run tests; the fourth is left to the web server and the runner itself
+  workers: CI ? 3 : undefined,
   reporter: CI ? [['github'], ['html', {open: 'never'}]] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}/`,
@@ -22,7 +26,8 @@ export default defineConfig({
     timezoneId: 'America/Toronto',
     locale: 'en-CA',
     reducedMotion: 'reduce',
-    trace: 'retain-on-failure',
+    // a trace only for a retry: recording one for every test cost about a third of the run's CPU, and a failure is retried on CI anyway
+    trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'off',
   },
