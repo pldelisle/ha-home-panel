@@ -196,20 +196,17 @@ export interface WheelSlider {
 }
 
 /**
- * The colour row of a room whose lights show any colour: while Adaptive Lighting adapts the colour it is only a line that says why, with the
- * switch that stops it (`adapted`); otherwise eight swatches and a wheel with its two sliders. The wheel's dot sits at `hs`, null while the
- * lights show no colour of their own (a white, or none lit).
+ * The colour row of a room whose lights show any colour, while the colour is the household's to pick: eight swatches and a wheel with its two
+ * sliders. The wheel's dot sits at `hs`, null while the lights show no colour of their own (a white, or none lit). While Adaptive Lighting
+ * adapts the colour there is no row: the Auto colour row under it already says so, and its switch is the one that gives the colour back.
  */
-export type ColourRowView =
-  | {kind: 'adapted'; title: string; line: string; stop: SwitchReading & {label: string}}
-  | {
-      kind: 'pick';
-      title: string;
-      disabled: boolean;
-      pickLabel: string;
-      swatches: SwatchView[];
-      wheel: {label: string; hs: Hs | null; hue: WheelSlider; saturation: WheelSlider};
-    };
+export interface ColourRowView {
+  title: string;
+  disabled: boolean;
+  pickLabel: string;
+  swatches: SwatchView[];
+  wheel: {label: string; hs: Hs | null; hue: WheelSlider; saturation: WheelSlider};
+}
 
 export interface SheetView {
   key: string;
@@ -218,7 +215,7 @@ export interface SheetView {
   power: {on: boolean; available: boolean; label: string; tint: string};
   brightness: SliderView & {off: boolean};
   colour: (SliderView & {night: boolean; warm: string; mid: string; cool: string}) | null;
-  /** Null when none of the room's lights shows a colour. */
+  /** Null when none of the room's lights shows a colour, and while Adaptive Lighting adapts the colour (the Auto colour row is the switch then). */
   colourRow: ColourRowView | null;
   modes: {brightness: SheetSwitchView; colour: SheetSwitchView; night: SheetSwitchView | null} | null;
   bulbs: {label: string; chips: (SwitchReading & {label: string})[]} | null;
@@ -236,27 +233,19 @@ export interface SheetView {
 /** The colour pill's words for a colour temperature: warm to 3000 K, cool from 5000 K, neutral between. */
 const tone = (k: number) => (k <= 3000 ? 'warm' : k >= 5000 ? 'cool' : 'neutral');
 
-/** The colour row of a tile, null when none of its lights shows a colour. */
+/** The colour row of a tile, null when none of its lights shows a colour or while Adaptive Lighting adapts it. */
 function colourRowView(tile: LightTile, t: Translate): ColourRowView | null {
   const {state, mode} = tile;
   if (!state.colourable.length) return null;
-  const title = t('lights.colourRow');
   // Adaptive Lighting adapts the colour while its switch is on, none of the lights is held by hand and the colour twin (the switch itself where
-  // the house has no twin) is on: the same test as the Auto colour row, which the line points to
-  if (tile.colour && mode.auto && mode.colourOn)
-    return {
-      kind: 'adapted',
-      title,
-      line: t('lights.colourAdapted'),
-      stop: {...tile.colour, on: true, label: t('lights.autoColour')},
-    };
+  // the house has no twin) is on: the same test as the Auto colour row, whose switch, turned off, brings the swatches
+  if (tile.colour && mode.auto && mode.colourOn) return null;
   const {hs} = state;
   // whole numbers: Home Assistant stores fractions, a range input and its spoken value take whole steps (a hue of 359.6 is 0°, not 360°)
   const hue = hs ? Math.round(hs[0]) % 360 : 0;
   const saturation = hs ? Math.round(hs[1]) : 0;
   return {
-    kind: 'pick',
-    title,
+    title: t('lights.colourRow'),
     disabled: !state.avail,
     pickLabel: t('lights.colourPick'),
     swatches: SWATCHES.map(swatch => ({
