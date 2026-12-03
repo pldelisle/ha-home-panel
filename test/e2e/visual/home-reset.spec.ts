@@ -21,6 +21,7 @@ test('the reset question', async ({house}) => {
     .getByRole('toolbar', {name: 'Edit this page'})
     .getByRole('button', {name: 'Reset this page'})
     .click();
-  await expect(house.root().locator('hp-dialog dialog')).toBeVisible();
+  // Home's other cards keep their own closed dialogs (Climate's Set all and All off, the locks'), so the one asked is the open one
+  await expect(house.root().locator('hp-dialog dialog[open]')).toBeVisible();
   await expect(house.page).toHaveScreenshot('home-reset-tablet-apple-light-en.png');
 });
