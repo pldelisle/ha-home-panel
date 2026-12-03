@@ -69,6 +69,8 @@ test.describe('entering', () => {
     house,
   }) => {
     await house.tab('home');
+    // the page's clock stands still, so only `runFor` moves it: a clock that flows goes on while the checks below run, and a slow machine reaches 800 ms in them
+    await house.clock.pauseAt((await house.page.evaluate(() => Date.now())) + 1000);
     await holdOn(house, 'card:people', 700);
     await expect(pane(house)).not.toHaveAttribute('editing');
     await expect(bar(house)).toBeHidden();

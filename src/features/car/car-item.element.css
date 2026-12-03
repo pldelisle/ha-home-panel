@@ -64,6 +64,11 @@ hp-chart-card {
   flex: 1;
   min-width: 0;
 }
+/* in dark the group's well is a white veil over the charger's charging wash, where the unchosen amps in the secondary colour fall under 4.5:1 over a light wallpaper
+   (wallpaper-contrast.spec.ts): they take the text colour; the chosen one keeps the thumb's own rule (seg.css) */
+:host([data-theme='dark']) .ctl hp-seg {
+  --hp-seg-word: var(--fg);
+}
 /* ---- the tires and the map: glass cards of the Car's own, the four pressures round the car seen from above, and where the car is parked ---- */
 .tires,
 .mapcard {
