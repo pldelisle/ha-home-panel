@@ -11,7 +11,7 @@ import {repeat} from 'lit/directives/repeat.js';
 import {ContextProvider} from '@lit/context';
 import {createApi, rejectionReason} from '../core/api.ts';
 import {isWebKit} from '../core/blur.ts';
-import {resolveConfig} from '../core/config.ts';
+import {isRecord, resolveConfig} from '../core/config.ts';
 import {CONFIG_KEY, configSource} from '../core/config-source.ts';
 import type {PanelHass} from '../core/hass.ts';
 import {browserDefaults} from '../core/i18n/browser.ts';
@@ -119,15 +119,17 @@ import './page-menu.ts'; // defines <hp-page-menu>
 import type {PageSaveEvent} from './page-editor.ts';
 import type {PageMenu, PageMenuPickEvent} from './page-menu.ts';
 import type {LibraryAddEvent} from './library-sheet.ts';
+import type {HouseSettingsAt} from './config-card.ts';
+import type {HouseConfigSavedEvent, HouseSettings} from './house-settings.ts'; // the types alone: House settings is a lazy chunk, fetched when an admin first opens it
 import type {LibraryGroup} from './library.ts';
 
 import '../ui/device-tile.ts'; // defines <hp-device-tile>: no pane draws it until Home does (spec 30, A6); the harness's kit page does
 import '../ui/pane-header.ts'; // defines <hp-pane-header>
 import './room-pane.ts'; // defines <hp-room-pane>
 import './room-page.ts'; // defines <hp-room-page>, the room view's page grid (spec 40, C12)
-import {parseView, roomColor, roomList, roomTab, visibleView, type Room} from './rooms.ts';
+import {parseView, roomColor, roomList, roomOrder, roomTab, visibleView, type Room} from './rooms.ts';
 import {SheetMediator} from './sheet-host.ts';
-import {LIBRARY_SHEET, MORE_SHEET, ROOMS_SHEET} from './sheets.ts';
+import {HOUSE_SETTINGS_SHEET, LIBRARY_SHEET, MORE_SHEET, ROOMS_SHEET} from './sheets.ts';
 import {ensureFonts} from '../ui/fonts.ts';
 import {registerGlassProperties} from '../ui/styles/glass-properties.ts';
 import {lens} from '../ui/lens.ts';
@@ -227,6 +229,8 @@ export class HomePanel extends LitElement {
     settingsOpen: {state: true},
     statusOpen: {state: true},
     askLoaded: {state: true},
+    houseSettingsLoaded: {state: true},
+    houseSettingsAt: {state: true},
     toastNow: {state: true},
     resetOpen: {state: true},
     undoing: {state: true},
@@ -256,6 +260,10 @@ export class HomePanel extends LitElement {
   declare private statusOpen: boolean;
   /** The Ask feature's code has been fetched (the first tap of the header's Ask button): its sheet is drawn from then on. */
   declare private askLoaded: boolean;
+  /** House settings' code has been fetched (an admin opened it once): its sheet is drawn from then on, for an admin. */
+  declare private houseSettingsLoaded: boolean;
+  /** The place a problem of the config card names, which House settings opens on (spec 42, Install 13); null for the gear's way in. */
+  declare private houseSettingsAt: string | null;
   /** The toast showing, from the last `ToastEvent` through the pure schedule; null when none is. */
   declare private toastNow: ToastState;
   /** Counts the live pill's changes, which the header redraws its weather chip at; with `liveRunning`, whether an activity shows. */
@@ -477,6 +485,10 @@ export class HomePanel extends LitElement {
     },
     onOrigin: origin => this.sheetOrigin.setValue(origin),
     editing: () => this.editing,
+    // House settings holds a draft: Escape asks it first, and it asks the person (Discard, Keep editing) when a section has a change
+    holdsEscape: id =>
+      id === HOUSE_SETTINGS_SHEET &&
+      (this.renderRoot.querySelector<HouseSettings>('hp-house-settings')?.askBeforeClose() ?? false),
   });
   // the rail's buttons wait for the first answer about the house (`connectFrame`), so no tab shows for a frame and goes
   private answered = false;
@@ -507,6 +519,8 @@ export class HomePanel extends LitElement {
   private room: string | null = null;
   // the rooms of the house, asked of the descriptors with `shown` (ADR 0039)
   private rooms: readonly Room[] = [];
+  // the config in force lists its rooms: they are in the order an admin arranged (spec 42, Install 11), not by name
+  private roomsListed = false;
   // the house's custom pages (`pages` of the system data), and the id of the one shown, or null while a section or a room is
   private pages: readonly HousePage[] = [];
   private customPage: string | null = null;
@@ -612,6 +626,8 @@ export class HomePanel extends LitElement {
     this.settingsOpen = false;
     this.statusOpen = false;
     this.askLoaded = false;
+    this.houseSettingsLoaded = false;
+    this.houseSettingsAt = null;
     this.toastNow = null;
     this.liveKey = 0;
     this.attention = 0;
@@ -635,7 +651,7 @@ export class HomePanel extends LitElement {
     this.sheetOrigin = new ContextProvider(this, {context: sheetOriginContext, initialValue: undefined});
     // The store starts from the empty config, so a panel that arrives with none is no change; the store counts its
     // first config as one even then, which would make the frame draw a second time for nothing.
-    this.store.setPanelConfig({});
+    this.store.setPanelConfig({}, 'none');
   }
 
   /** The tab shown: the one chosen, or Home when this house hides it or the settings name no tab. */
@@ -1614,6 +1630,7 @@ export class HomePanel extends LitElement {
     if (id === STATUS_SHEET) this.statusOpen = true;
     // the library is the page's, so it opens only while the page is edited (a stale tap on Add, after Done, does nothing)
     else if (id === LIBRARY_SHEET) this.openLibrary();
+    else if (id === HOUSE_SETTINGS_SHEET) this.openHouseSettings(detail);
     else this.sheets.open(id, detail);
   };
 
@@ -1640,6 +1657,39 @@ export class HomePanel extends LitElement {
 
   // the library's Close button, its backdrop and its swipe
   private readonly onLibraryClose = (): void => this.sheets.close(LIBRARY_SHEET);
+
+  /** The signed-in user is an admin, read from the hass being drawn: the store takes a new hass only after the draw (`updated`), so a draw reading the store would be one hass behind. */
+  private get isAdminNow(): boolean {
+    return this.hass?.user?.is_admin === true;
+  }
+
+  // The settings popup's House settings (spec 42): an admin's only, whatever asks for it. The popups close; the code is a lazy chunk, fetched the first time, and the sheet is drawn once it is there
+  // (a chunk that cannot be fetched closes the sheet and says so, as Ask's does). The config card's link names the place of a problem, which the sheet opens on.
+  private openHouseSettings(detail?: unknown): void {
+    if (!this.isAdminNow) return;
+    const at = (detail as Partial<HouseSettingsAt> | undefined)?.at;
+    this.houseSettingsAt = typeof at === 'string' ? at : null;
+    this.settingsOpen = false;
+    this.statusOpen = false;
+    this.sheets.open(HOUSE_SETTINGS_SHEET);
+    if (this.houseSettingsLoaded) return;
+    import('./house-settings.ts').then(
+      () => (this.houseSettingsLoaded = true),
+      () => {
+        this.sheets.close(HOUSE_SETTINGS_SHEET);
+        this.toastAct({type: 'show', message: this.store.t('houseSettings.loadFailed'), sticky: true});
+      },
+    );
+  }
+
+  // its Close, backdrop and swipe, once it has asked about a change: the host closes it
+  private readonly onHouseSettingsClose = (): void => this.sheets.close(HOUSE_SETTINGS_SHEET);
+
+  // House settings saved the options: this screen takes them at once, without reading the key again, and every pane follows (the store resolves from them)
+  private readonly onHouseConfigSaved = (e: HouseConfigSavedEvent): void => {
+    e.stopPropagation();
+    this.savedConfig.take(e.detail.value);
+  };
 
   // A pane whose detail sheet is open while another tab is shown (Home's Air tile opens Air's, on a phone, or from a room view on a tablet),
   // or one of the sheets it draws over the screen (a tile's history, opened from that detail, or a room's sheet opened from a room view),
@@ -1763,7 +1813,7 @@ export class HomePanel extends LitElement {
       const {env} = this;
       this.shown = Object.fromEntries(FEATURES.map(f => [f.key, f.available?.(env) ?? true]));
       this.alerts = alertsOf(env);
-      this.rooms = roomList(FEATURES, env, this.store.names, this.localeTag);
+      this.rooms = roomList(FEATURES, env, this.store.names, this.localeTag, this.roomOrderNow);
     }
     // the dock: the saved order over this shape's registry order, with the house's pages, without what the house does not show and what the admin hid
     const dock = this.dockData.parsed.dock;
@@ -1919,6 +1969,18 @@ export class HomePanel extends LitElement {
           ? html`<hp-ask-sheet .open=${this.sheets.isOpen(ASK_SHEET)} @sheet-close=${this.onAskClose}></hp-ask-sheet>`
           : nothing
       }
+      ${
+        this.houseSettingsLoaded && this.isAdminNow
+          ? html`<hp-house-settings
+              .open=${this.sheets.isOpen(HOUSE_SETTINGS_SHEET)}
+              .yaml=${this.panel?.config}
+              .saved=${this.savedConfig.value}
+              .at=${this.houseSettingsAt}
+              @sheet-close=${this.onHouseSettingsClose}
+              @house-config-saved=${this.onHouseConfigSaved}
+            ></hp-house-settings>`
+          : nothing
+      }
       ${this.renderIdle()}
       <span
         id="txprobe"
@@ -2010,6 +2072,7 @@ export class HomePanel extends LitElement {
         .tab=${this.customPage !== null ? 'page' : this.tab}
         .attention=${this.attention}
         .arrange=${this.arrangeable && !this.editing}
+        .admin=${this.isAdminNow}
         .screen=${this.screenInfo()}
         .lookOnly=${this.dockData.parsed.look_only ?? []}
         @look-only-change=${this.onLookOnlyChange}
@@ -2426,6 +2489,11 @@ export class HomePanel extends LitElement {
     this.availabilityOff = this.store.subscribe('*', this.onAvailability);
   }
 
+  /** The areas of the rooms the config lists, in its order: the room cards, the room views' list and the phone's More follow it. */
+  private get roomOrderNow(): string[] {
+    return roomOrder(this.roomsListed, this.store.config.rooms, id => this.store.areaOf(id));
+  }
+
   // A tab a descriptor's `available` gates (Climate, Car) appears when its entity does, and a room appears when a subject first has a tile in it:
   // every change asks those descriptors, and the rail is drawn again only when an answer moved, as the legacy tiles' check asked the shell
   // until the Home move (#268). The rooms moved when their ids or their names did (ADR 0039).
@@ -2434,7 +2502,7 @@ export class HomePanel extends LitElement {
     if (FEATURES.some(f => f.available && f.available(env) !== (this.shown[f.key] ?? true))) return this.requestFrame();
     const alerts = alertsOf(env);
     if (FEATURES.some(f => alerts[f.key] !== this.alerts[f.key])) return this.requestFrame();
-    const rooms = roomList(FEATURES, env, this.store.names, this.localeTag);
+    const rooms = roomList(FEATURES, env, this.store.names, this.localeTag, this.roomOrderNow);
     if (
       rooms.length !== this.rooms.length ||
       rooms.some((r, i) => r.areaId !== this.rooms[i].areaId || r.name !== this.rooms[i].name)
@@ -2491,13 +2559,14 @@ export class HomePanel extends LitElement {
   // The store's config is the source's (spec 42): the saved options when there are some, else the YAML block, else none. Nothing is resolved while the first draw waits for the saved key, so the YAML options never show first.
   private applyConfig(): void {
     if (!this.answered || this.savedConfig.held) return;
-    const {config} = configSource(this.panel?.config, this.savedConfig.value, version =>
+    const {source, config} = configSource(this.panel?.config, this.savedConfig.value, version =>
       this.savedConfig.sayOnce(
         `the saved config has a version this panel does not read (${String(version)}), so it is ignored`,
       ),
     );
+    this.roomsListed = isRecord(config) && config.rooms !== undefined;
     // a new config is a new generation, and the replies cached under the old one go (StatisticsCache.clear)
-    if (this.store.setPanelConfig(config)) {
+    if (this.store.setPanelConfig(config, source)) {
       this.statistics.clear();
       // what the house shows (a tab, a room, an alert) is asked of the descriptors again: they answer by the config
       this.requestFrame();

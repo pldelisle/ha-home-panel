@@ -38,6 +38,7 @@ export default defineConfig({
         'src/shell/room-parts.ts', // a room view's items, its subjects' blocks and its library's first group, pure functions over the descriptors
         'src/shell/library.ts', // what the library lists and how its search narrows it, a pure function over the registry's keys
         'src/shell/edit-mode.ts', // edit mode's transition table and its controller; the host is a stub, no element is mounted
+        'src/shell/{entity-marks,house-image}.ts', // House settings' entity marks and house picture (spec 42, Install 10), pure functions over the form's model; their element is proven by the harness
         'src/features/media/scene-item.ts', // the scene kind of the item registry: its rules and its template, tested with a store over a house; the tile it draws is proven by the harness
         'src/features/{devices/device-kind,devices/sensor-kind,devices/room-heading-kind,automations/kinds,lights/light-kind,security/camera-kind}.ts', // the device, sensor, light and camera kinds of the item registry (spec 40, C10), a room's heading on the Devices page and the Automations cards (spec 44, Dashboards 12): the same, each over a house
         'src/shell/sheets.ts', // the ids of the shell's own sheet and popup, constants only
@@ -111,6 +112,7 @@ export default defineConfig({
         'src/shell/library.ts': {statements: 100, branches: 100},
         'src/shell/room-parts.ts': {statements: 100, branches: 100},
         'src/shell/edit-mode.ts': {statements: 100},
+        'src/shell/{entity-marks,house-image}.ts': {statements: 100, branches: 100},
         'src/features/media/scene-item.ts': {statements: 100},
         'src/features/{devices/device-kind,devices/sensor-kind,devices/room-heading-kind,automations/kinds,lights/light-kind,security/camera-kind}.ts':
           {

@@ -219,3 +219,40 @@ describe('sayOnce and stop', () => {
     expect(say).not.toHaveBeenCalled();
   });
 });
+
+describe('take: this screen saved the key itself (House settings)', () => {
+  test('the value is the one saved at once, and a read still on its way is not taken over it', async () => {
+    const {saved, reads, changed} = setup();
+    saved.hold();
+    saved.load();
+    reads[0].resolve(null);
+    await settle();
+    saved.load();
+    saved.take({version: 1, config: {people: ['Alex']}});
+    expect(saved.value).toEqual({version: 1, config: {people: ['Alex']}});
+    expect(changed).toHaveBeenCalledTimes(2);
+    reads[1].resolve(null);
+    await settle();
+    expect(saved.value).toEqual({version: 1, config: {people: ['Alex']}});
+    expect(changed).toHaveBeenCalledTimes(2);
+  });
+
+  test('the same value again changes nothing', async () => {
+    const {saved, reads, changed} = setup();
+    saved.hold();
+    saved.load();
+    reads[0].resolve({version: 1, config: {}});
+    await settle();
+    saved.take({version: 1, config: {}});
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  test('a value taken while the first draw still waits ends the wait, even when it is nothing', () => {
+    const {saved, changed} = setup();
+    saved.hold();
+    saved.take(undefined);
+    expect(saved.held).toBe(false);
+    expect(saved.value).toBeNull();
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+});

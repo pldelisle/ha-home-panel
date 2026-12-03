@@ -4,6 +4,7 @@
 // Must not: touch the DOM, call a hass method, read the clock, or be imported as a singleton; the only `Intl` it reaches
 // is through the message compiler it builds for the locale.
 import {checkConfig, checkHouse, type ConfigProblem, type ResolvedConfig} from './config.ts';
+import type {ConfigSourceName} from './config-source.ts';
 import type {
   AreaRegistryEntry,
   DeviceRegistryEntry,
@@ -37,6 +38,8 @@ export interface PanelStore {
   readonly config: ResolvedConfig;
   /** What is wrong with the config as written (spec 13); empty when it is clean. The config above ignores all of it. */
   readonly configProblems: ConfigProblem[];
+  /** Where the config came from (spec 42): the saved options, the YAML block, or neither; the config card links a problem to House settings under the saved ones. */
+  readonly configSource: ConfigSourceName;
   /** +1 on every config change; the stale-reply guard of the API client. */
   readonly generation: number;
   readonly timeZone: string;
@@ -55,8 +58,8 @@ export interface PanelStore {
   readonly names: Names;
   /** Notifies subscribers synchronously, then returns what changed. */
   setHass(h: PanelHass): HassChange;
-  /** True when the config changed (JSON-equal configs do not). */
-  setPanelConfig(raw: unknown): boolean;
+  /** True when the config or its source changed (JSON-equal configs from the same source do not). The source is the YAML block when it is not said. */
+  setPanelConfig(raw: unknown, source?: ConfigSourceName): boolean;
   state(id: string | null | undefined): HassEntity | undefined;
   /** The numeric state, or null when unavailable, unknown or not a number. */
   num(id: string | null | undefined): number | null;
@@ -90,6 +93,7 @@ export function createStore(opts: StoreOptions): PanelStore {
   let hass: PanelHass | null = null;
   let raw: unknown = {};
   let configKey: string | null = null;
+  let source: ConfigSourceName = 'yaml';
   let config = opts.resolve(raw, {});
   let schemaProblems = checkConfig(raw);
   let houseProblems: ConfigProblem[] = [];
@@ -182,6 +186,9 @@ export function createStore(opts: StoreOptions): PanelStore {
     get configProblems() {
       return configProblems;
     },
+    get configSource() {
+      return source;
+    },
     get generation() {
       return generation;
     },
@@ -236,10 +243,11 @@ export function createStore(opts: StoreOptions): PanelStore {
       return change;
     },
 
-    setPanelConfig(value) {
-      const key = JSON.stringify(value ?? {});
+    setPanelConfig(value, from = 'yaml') {
+      const key = `${from}|${JSON.stringify(value ?? {})}`;
       if (key === configKey) return false;
       configKey = key;
+      source = from;
       raw = value ?? {};
       config = opts.resolve(raw, hass?.states ?? {});
       schemaProblems = checkConfig(raw);

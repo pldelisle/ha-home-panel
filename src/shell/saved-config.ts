@@ -66,6 +66,16 @@ export class SavedConfig {
     );
   }
 
+  /** This screen saved `value` itself (House settings): it is the key's value from now, at once, and a read still on its way is not taken over it. */
+  take(value: unknown): void {
+    this.ticket++;
+    this.reading = false;
+    this.failed = false;
+    const moved = JSON.stringify(value ?? null) !== JSON.stringify(this.value);
+    this.value = value ?? null;
+    if (this.release() || moved) this.opts.changed();
+  }
+
   /** The panel is shown again: a read that failed is tried again. */
   shown(): void {
     if (this.failed) this.load();

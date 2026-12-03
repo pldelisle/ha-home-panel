@@ -87,6 +87,12 @@ export interface ReviewSummaryEntry {
 /** The Review's value in the frontend's system data (key `home_panel_review`): a kept summary for each period, by its key (`2026-10`). */
 export type ReviewSummaryData = Record<string, ReviewSummaryEntry>;
 
+/** The saved options in Home Assistant's frontend system data (key `home_panel_config`, ADR 0054): a version the panel reads and the config as the schema types it. */
+export interface SavedConfigData {
+  version: number;
+  config: Record<string, unknown>;
+}
+
 /** One run in the list of automation traces (`trace/list`). */
 export interface TraceSummary {
   item_id: string;

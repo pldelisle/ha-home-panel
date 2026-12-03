@@ -45,6 +45,8 @@ export interface SheetMediatorOptions {
   onOrigin: (origin: SheetOrigin | undefined) => void;
   /** Whether the page is being arranged (edit mode, #694): a tap then lifts a tile, so no sheet grows out of the tile last tapped. */
   editing?: () => boolean;
+  /** Escape over a sheet that holds a draft (House settings): true when its owner asks the person first, and the sheet stays open meanwhile. */
+  holdsEscape?: (id: SheetId) => boolean;
 }
 
 /** How long after a tap it still counts as what opened a sheet. */
@@ -202,6 +204,8 @@ export class SheetMediator implements SheetHost, ReactiveController {
   // Escape closes one thing: the open sheet, else the first popup that is open
   private readonly onKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape') return;
+    // a sheet that asks first opens its own dialog: the key's default (the browser's close request) must not cancel that dialog as it opens
+    if (this.current !== null && this.options.holdsEscape?.(this.current)) return e.preventDefault();
     if (this.current !== null) this.close();
     else this.popups.find(p => p.isOpen())?.close();
   };

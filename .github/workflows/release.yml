@@ -6,7 +6,8 @@ name: Release
 # which HACS downloads and unzips into <config>/custom_components/home_panel/. GitHub records each asset's sha256
 # digest; the updater refuses an asset without one, and the last step checks both. Merging the "Release" pull request
 # (version-pr.yml) is what bumps the version, so that merge is what publishes; any other push to main finds the release
-# and exits early.
+# and exits early. A pre-release that beta.yml published, v<version>-beta.<n>, is not v<version>: only a release whose
+# tag is exactly v<version> counts as released.
 #
 # This is the only place that creates tags, and it does not run `git tag`: `gh release create --target <sha>` makes
 # GitHub create the tag v<version> at that commit when the release is published. Tags made with GITHUB_TOKEN start no
@@ -49,9 +50,11 @@ jobs:
           VERSION=$(node -p "require('./package.json').version")
           export TAG="v$VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          # every release for the tag, as "<id> <draft>"; gh fails the step on an API error
-          RELEASES=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
-            --jq '.[] | select(.tag_name == env.TAG) | "\(.id) \(.draft)"')
+          # every release whose tag is exactly v<version>, as "<id> <draft>": a pre-release tagged v<version>-beta.<n>
+          # (beta.yml) is not this version released (scripts/tag-releases.mjs, unit-tested). gh fails the step on an
+          # API error.
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" > "$RUNNER_TEMP/releases.json"
+          RELEASES=$(node scripts/tag-releases.mjs "$TAG" "$RUNNER_TEMP/releases.json")
           if grep -q ' false$' <<< "$RELEASES"; then
             echo "Release $TAG already exists, nothing to publish."
             echo "exists=true" >> "$GITHUB_OUTPUT"
@@ -88,51 +91,14 @@ jobs:
         run: npm run build
       - if: steps.version.outputs.exists != 'true'
         run: npm test
-      - name: Zip dist/ (the files at the root of the zip)
-        if: steps.version.outputs.exists != 'true'
-        run: |
-          (cd dist && zip -r ../home-panel.zip .)
-          (cd dist && find . -type f | sed 's|^\./||' | sort) > "$RUNNER_TEMP/dist.txt"
-          unzip -Z1 home-panel.zip | grep -v '/$' | sort > "$RUNNER_TEMP/zip.txt"
-          cat "$RUNNER_TEMP/zip.txt"
-          grep -qx 'home-panel.js' "$RUNNER_TEMP/zip.txt"
-          # the entry is one import of the panel file, main-[hash].js (ADR 0041), and its source map is beside it, so DevTools and stack traces on the tablet point at src/
-          grep -Eqx 'main-[A-Za-z0-9_-]+\.js' "$RUNNER_TEMP/zip.txt"
-          grep -Eqx 'main-[A-Za-z0-9_-]+\.js\.map' "$RUNNER_TEMP/zip.txt"
-          # every file the build put in dist/ (chunks/ and LICENSES.md included) is at its place in the zip
-          diff "$RUNNER_TEMP/dist.txt" "$RUNNER_TEMP/zip.txt"
-      # HACS unzips the asset into <config>/custom_components/home_panel/, so the integration's files are at the root of
-      # the zip: manifest.json, the Python, translations/, brand/ and frontend/ (dist/ whole, the .gz and .br copies
-      # included, replaced by integration:link as a zip install's folder is). The file name is hacs.json's, read here
-      # so that the two cannot drift; the manifest's version must be the one being released.
-      - name: Zip the integration (its files at the root of the zip)
+      # the two assets, home-panel.zip and the integration under hacs.json's file name, each checked for what it holds
+      # (the same action packages a beta, beta.yml)
+      - name: Zip dist/ and the integration
         id: integration
         if: steps.version.outputs.exists != 'true'
-        run: |
-          FILENAME=$(node -p "require('./hacs.json').filename")
-          echo "filename=$FILENAME" >> "$GITHUB_OUTPUT"
-          MANIFEST_VERSION=$(node -p "require('./custom_components/home_panel/manifest.json').version")
-          if [ "$MANIFEST_VERSION" != "$VERSION" ]; then
-            echo "::error::custom_components/home_panel/manifest.json says $MANIFEST_VERSION, package.json $VERSION." \
-              "Run node scripts/sync-version.mjs."
-            exit 1
-          fi
-          npm run integration:link
-          (cd custom_components/home_panel && zip -r "../../$FILENAME" . -x '*__pycache__*')
-          unzip -Z1 "$FILENAME" | grep -v '/$' | sort > "$RUNNER_TEMP/integration.txt"
-          cat "$RUNNER_TEMP/integration.txt"
-          grep -qx 'manifest.json' "$RUNNER_TEMP/integration.txt"
-          grep -qx '__init__.py' "$RUNNER_TEMP/integration.txt"
-          grep -qx 'brand/icon.png' "$RUNNER_TEMP/integration.txt"
-          grep -qx 'frontend/home-panel.js' "$RUNNER_TEMP/integration.txt"
-          grep -Eqx 'frontend/main-[A-Za-z0-9_-]+\.js\.(br|gz)' "$RUNNER_TEMP/integration.txt"
-          # outside frontend/, exactly the integration's committed files; inside it, exactly the build's, as in
-          # home-panel.zip
-          git ls-files custom_components/home_panel | sed 's|^custom_components/home_panel/||' | sort > "$RUNNER_TEMP/tracked.txt"
-          { sed 's|^|frontend/|' "$RUNNER_TEMP/dist.txt"; cat "$RUNNER_TEMP/tracked.txt"; } | sort > "$RUNNER_TEMP/expected.txt"
-          diff "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/integration.txt"
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
+        uses: ./.github/actions/package-release
+        with:
+          version: ${{ steps.version.outputs.version }}
       - name: Create the release (and its tag)
         if: steps.version.outputs.exists != 'true'
         run: |

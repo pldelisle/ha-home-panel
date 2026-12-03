@@ -52,6 +52,7 @@ export class Header extends LitElement {
     tab: {type: String},
     attention: {type: Number},
     arrange: {type: Boolean},
+    admin: {type: Boolean},
     lookOnly: {attribute: false},
     folded: {type: String, reflect: true},
     covers: {attribute: false},
@@ -79,6 +80,8 @@ export class Header extends LitElement {
   declare attention: number;
   /** An admin is on a page that can be arranged: the settings popup offers "Edit this page". */
   declare arrange: boolean;
+  /** The signed-in user is an admin: the settings popup offers "House settings" (spec 42). */
+  declare admin: boolean;
   /** The ids the house names look-only, for the settings popup's People (spec 41). */
   declare lookOnly: readonly string[];
   /**
@@ -109,6 +112,7 @@ export class Header extends LitElement {
     this.tab = 'home';
     this.attention = 0;
     this.arrange = false;
+    this.admin = false;
     this.lookOnly = [];
     this.folded = undefined;
     this.covers = [];
@@ -224,6 +228,7 @@ export class Header extends LitElement {
           .version=${__VERSION__}
           .statistics=${this.historyAt !== null}
           .arrangeable=${this.arrange}
+          .admin=${this.admin}
           .lookOnly=${this.lookOnly}
           .open=${this.settingsOpen}
           .screen=${this.screen}

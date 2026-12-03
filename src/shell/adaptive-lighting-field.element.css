@@ -1,0 +1,71 @@
+/*
+ * <hp-adaptive-lighting-field>'s own rules: drawn as the kit's fields are (its label above, its help and problem lines under it), each mapping a row on the well with the area's select, the switch's
+ * picker and Remove, which wrap under one another on a narrow screen; Add under the rows.
+ */
+:host {
+  display: block;
+}
+.al {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.label {
+  font-weight: 600;
+  font-size: calc(13px * var(--tx));
+}
+ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: var(--shape-list-item);
+  background: var(--card2);
+}
+.area {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 160px;
+  font-size: calc(13px * var(--tx));
+  font-weight: 600;
+}
+.area select {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--shape-control);
+  background: var(--card);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 400;
+  font-size: calc(15px * var(--tx));
+}
+hp-entity-picker {
+  flex: 2 1 220px;
+}
+.none,
+.help,
+.problem {
+  margin: 0;
+  font-size: calc(12px * var(--tx));
+}
+.none,
+.help {
+  color: var(--fg2);
+}
+.problem {
+  color: var(--crit);
+}
+.problem span {
+  display: block;
+}

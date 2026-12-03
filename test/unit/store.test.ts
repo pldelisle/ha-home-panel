@@ -446,6 +446,19 @@ describe('panel config', () => {
     expect(store.generation).toBe(2);
   });
 
+  test('the config’s source is the YAML block unless said, and the same config from another source is a change (spec 42: the config card reads it)', () => {
+    const store = make();
+    expect(store.configSource).toBe('yaml');
+    expect(store.setPanelConfig({rooms: ['a']})).toBe(true);
+    // Import: the same options, saved
+    expect(store.setPanelConfig({rooms: ['a']}, 'saved')).toBe(true);
+    expect(store.configSource).toBe('saved');
+    expect(store.generation).toBe(2);
+    expect(store.setPanelConfig({rooms: ['a']}, 'saved')).toBe(false);
+    expect(store.setPanelConfig({}, 'none')).toBe(true);
+    expect(store.configSource).toBe('none');
+  });
+
   test('a missing config counts as an empty one', () => {
     const store = make();
     expect(store.setPanelConfig(undefined)).toBe(true); // the first config always applies

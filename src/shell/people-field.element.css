@@ -1,0 +1,54 @@
+/*
+ * <hp-people-field>'s own rules: drawn as the kit's fields are (its label above, its help and problem lines under it, as config-form.element.css and field.element.css draw theirs), with a row for each person:
+ * a 44 px check box and the first name, and under a name no person entity has, a smaller line saying so.
+ */
+:host {
+  display: block;
+}
+.people {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.label {
+  font-weight: 600;
+  font-size: calc(13px * var(--tx));
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.person input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 11px;
+  accent-color: var(--control-on);
+}
+.who {
+  display: flex;
+  flex-direction: column;
+}
+.who small {
+  color: var(--fg2);
+  font-size: calc(12px * var(--tx));
+}
+.none,
+.help,
+.problem {
+  margin: 0;
+  font-size: calc(12px * var(--tx));
+}
+.none,
+.help {
+  color: var(--fg2);
+}
+.problem {
+  color: var(--crit);
+}
+.problem span {
+  display: block;
+}

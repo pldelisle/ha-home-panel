@@ -6,7 +6,7 @@
 // (spec 42 records the cost: a descriptor per option).
 // Must not: touch the DOM or a global, read the clock, mutate the draft it is given, check a value (`checkConfig` does, and its problems come in), or hold a word
 // of English or French (a label and a help are message keys, worded by the `t` the caller passes).
-import {isRecord, FIGURE_HOWS, ROOM_ICONS, WALLPAPERS, ENTITY_ALIAS, type ConfigProblem} from './config.ts';
+import {isRecord, FIGURE_HOWS, WALLPAPERS, ENTITY_ALIAS, type ConfigProblem} from './config.ts';
 import type {MessageKey} from './i18n/en.ts';
 import type {Translate} from './i18n/messages.ts';
 
@@ -26,7 +26,6 @@ export const SECTION_IDS = [
   'ask',
   'climate_station',
   'review',
-  'pins',
 ] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
@@ -203,24 +202,13 @@ const entityFields = (): Field[] =>
     ),
   );
 
-/** A room: the thermostat and what is read of it. */
-const ROOM_KEYS: Field[] = [
-  entity('rooms[].climate', 'rooms', ['climate']),
-  text('rooms[].name', 'rooms'),
-  descriptor('rooms[].icon', 'rooms', {kind: 'choice', options: ROOM_ICONS}),
-  text('rooms[].key', 'rooms'),
-  url('rooms[].image', 'rooms'),
-  entity('rooms[].temperature', 'rooms', ['sensor'], ['temperature']),
-  entity('rooms[].target', 'rooms', ['sensor'], ['temperature']),
-  entity('rooms[].power', 'rooms', ['sensor'], ['power']),
-];
-
 /**
  * How every option of the config is edited: one descriptor for each leaf or list of the schema, `_panel_custom` apart (Home Assistant adds it, it is not ours).
  * A list holds the descriptors of its elements in `of`. The completeness test (test/unit/config-fields.test.ts) fails for an option with none.
  */
 export const FIELDS: readonly Field[] = [
-  listOf('people', 'people', text('people[]', 'people')),
+  // first names matched to the person entities, which no generic kind draws: the shell maps this to the list of people with a check box each (spec 42, Install 9)
+  descriptor('people', 'people', {kind: 'custom', element: 'hp-people-field'}),
   url('house_image.day', 'house'),
   url('house_image.night', 'house'),
   descriptor('wallpaper', 'house', {
@@ -234,27 +222,33 @@ export const FIELDS: readonly Field[] = [
   text('car.name', 'house'),
   descriptor('car.color', 'house', {kind: 'color'}),
   descriptor('car.battery_kwh', 'house', {kind: 'number', unit: 'kWh', min: 1, step: 1}),
-  listOf('rooms', 'rooms', ROOM_KEYS),
+  // a room is its thermostat alone or a block, put in order by dragging, with an icon from a grid and a picture with its preview: the shell maps this to its rooms editor (spec 42, Install 11),
+  // which edits each key of a room (`rooms[].climate`, `.icon`, `.image`, `.name`, `.key`, `.temperature`, `.target`, `.power`) under the words `houseSettings.rooms.item.*`
+  descriptor('rooms', 'rooms', {kind: 'custom', element: 'hp-rooms-editor'}),
   ...entityFields(),
   entities('scenes', 'scenes', ['scene']),
   entities('modes', 'scenes', ['input_boolean']),
-  descriptor('adaptive_lighting_areas', 'lights', {kind: 'custom', element: 'hp-adaptive-lighting-map'}),
-  listOf('split_light_areas', 'lights', text('split_light_areas[]', 'lights')),
-  listOf('light_links', 'lights', [
-    listOf('light_links[].lights', 'lights', text('light_links[].lights[]', 'lights'), {min: 2, max: 2}),
-    entity('light_links[].switch', 'lights', ['input_boolean']),
-  ]),
-  listOf('devices.hide', 'devices', text('devices.hide[]', 'devices')),
-  entities('devices.show', 'devices', []),
+  // Install 12: the Lights and Devices options that no generic kind draws well, each the shell's own element: an area mapped to its Adaptive Lighting switch, a check list
+  // of the areas that have lights, the light links shown read-only (a room's light sheet edits them), and the device lists, whose entries are ids or globs
+  descriptor('adaptive_lighting_areas', 'lights', {kind: 'custom', element: 'hp-adaptive-lighting-field'}),
+  descriptor('split_light_areas', 'lights', {kind: 'custom', element: 'hp-split-areas-field'}),
+  descriptor('light_links', 'lights', {kind: 'custom', element: 'hp-light-links-field'}),
+  descriptor('devices.hide', 'devices', {kind: 'custom', element: 'hp-device-list-field'}),
+  descriptor('devices.show', 'devices', {kind: 'custom', element: 'hp-device-list-field'}),
   descriptor('devices.battery_low', 'devices', {kind: 'number', unit: '%', min: 1, max: 99, step: 1}),
+  // the pinned sensors are devices' too (spec 31), so they sit in that section
+  listOf('pins', 'devices', [
+    entity('pins[].entity', 'devices', ['sensor']),
+    text('pins[].room', 'devices'),
+    text('pins[].name', 'devices'),
+    text('pins[].icon', 'devices'),
+  ]),
   yesno('idle_stack.enabled', 'stack'),
   yesno('idle_stack.sunrise_lights_off', 'stack'),
-  listOf('idle_stack.reminders', 'stack', [
-    descriptor('idle_stack.reminders[].at', 'stack', {kind: 'time'}),
-    text('idle_stack.reminders[].title', 'stack'),
-    text('idle_stack.reminders[].text', 'stack'),
-    descriptor('idle_stack.reminders[].lead', 'stack', {kind: 'number', unit: 'min', min: 1, step: 1}),
-  ]),
+  // a row per reminder, put in order, with its time (a native time field, written as a quoted HH:MM), its title, its text and its lead: the shell's reminders editor (spec 42, Install 13),
+  // which edits each key of a reminder (`idle_stack.reminders[].at`, `.title`, `.text`, `.lead`) under the words `houseSettings.idle_stack.reminders.item.*`
+  descriptor('idle_stack.reminders', 'stack', {kind: 'custom', element: 'hp-reminders-editor'}),
+  // a table per language the panel has, a row per thing renamed (an area, a device, an entity or a name Home Assistant gives) with its display name: the shell's names editor (Install 13)
   descriptor('names', 'names', {kind: 'custom', element: 'hp-names-editor'}),
   entity('ask.entity', 'ask', ['ai_task']),
   entities('ask.exclude', 'ask', []),
@@ -300,12 +294,6 @@ export const FIELDS: readonly Field[] = [
   ]),
   entity('review.summary.entity', 'review', ['ai_task']),
   text('review.summary.instructions', 'review'),
-  listOf('pins', 'pins', [
-    entity('pins[].entity', 'pins', ['sensor']),
-    text('pins[].room', 'pins'),
-    text('pins[].name', 'pins'),
-    text('pins[].icon', 'pins'),
-  ]),
 ];
 
 /** The descriptors of a list's element: the one of a value, or those of a block's keys. */
@@ -525,4 +513,53 @@ export function formModel(
     }
     return [{id, title: t(`houseSettings.section.${id}`), groups}];
   });
+}
+
+// ---------- where a problem is edited ----------
+
+/** A place written with its indices (`pins[1].entity`) as a descriptor writes it (`pins[].entity`). */
+const generic = (path: string): string => path.replace(/\[\d+\]/g, '[]');
+
+/** Every descriptor with the ones inside the lists, each beside the place it covers (its path and the other spellings the config accepts). */
+const allPlaces = (fields: readonly Field[]): {field: Field; place: string}[] =>
+  fields.flatMap(field => [
+    ...[field.path, ...(field.also ?? [])].map(place => ({field, place})),
+    ...(field.kind === 'list' ? allPlaces(elementsOf(field.of)) : []),
+  ]);
+
+/**
+ * The section of House settings where the option a problem names is edited (the config card's link opens it there), or null for a key the config has no
+ * block for (a misspelled top-level key). It is the section of the descriptor whose place covers the problem's path; a key a block does not have
+ * (`car.colour`) is edited in the section of the block's other keys.
+ */
+export function sectionOf(path: string, fields: readonly Field[] = FIELDS): SectionId | null {
+  const places = allPlaces(fields);
+  let at = generic(path);
+  for (;;) {
+    const found = places.find(p => covers(p.place, at) || p.place.startsWith(`${at}.`));
+    if (found) return found.field.section;
+    const parent = at.replace(/(?:\.[^.[\]]+|\[\])$/, '');
+    if (parent === at) return null;
+    at = parent;
+  }
+}
+
+// ---------- a section's draft ----------
+
+/** Every place a section's options are at: each descriptor's path and the other spellings the config accepts for it. */
+const placesOf = (fields: readonly Field[], section: SectionId): string[] =>
+  fields.filter(f => f.section === section).flatMap(f => [f.path, ...(f.also ?? [])]);
+
+/** Whether the two drafts differ in what the section holds (read as the form reads it: a shorthand is the block it stands for). */
+export function sectionChanged(a: Draft, b: Draft, section: SectionId, fields: readonly Field[] = FIELDS): boolean {
+  return placesOf(fields, section).some(place => JSON.stringify(getAt(a, place)) !== JSON.stringify(getAt(b, place)));
+}
+
+/**
+ * `into` with the section's options as `from` has them, and everything else as `into` has it: Save takes the section's changes into the saved config, Cancel takes
+ * the saved ones back into the draft. `into` comes back as it is when the section holds the same in both. Neither draft is mutated.
+ */
+export function takeSection(into: Draft, from: Draft, section: SectionId, fields: readonly Field[] = FIELDS): Draft {
+  if (!sectionChanged(into, from, section, fields)) return into;
+  return placesOf(fields, section).reduce((draft, place) => setAt(draft, place, getAt(from, place)), into);
 }

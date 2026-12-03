@@ -1,0 +1,11 @@
+/*
+ * <hp-climate-station-field>'s own rules: the choice of the three states, and the station's identifier under it while "This station" is chosen, spaced as the form spaces its fields.
+ */
+:host {
+  display: block;
+}
+.station {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}

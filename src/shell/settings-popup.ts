@@ -8,6 +8,7 @@
 // A glass is a colour, so it is a swatch with its name and a check (HIG, Color). The decisions (the next appearance, the text steps) are core/settings-choices.ts's.
 // Its words are catalog messages: the French rewrite layer cannot see inside this root (ADR 0019, ADR 0013).
 // An admin on a page that can be arranged also gets "Edit this page" (`arrangeable`), which only asks (`edit-page`): the shell closes the popup and starts edit mode (spec 40).
+// An admin also gets "House settings" (`admin`), which asks for its sheet with a `SheetRequestEvent` (ADR 0021): the shell closes the popup and opens it (spec 42).
 // An admin also gets People (spec 41), a submenu drawn by <hp-people-settings>, whose switches go up as `look-only-change` for the shell to save (ADR 0052).
 // Its two sliders are the kit's <hp-slider>, which says `slider-input` as it moves, so a setting follows the finger as the native range's `input` did.
 // This screen's two choices are the kit's <hp-seg>; a phone never sleeps by itself, so it keeps Sleep now as a module and has no This screen (spec 41, D12).
@@ -63,6 +64,8 @@ import {common, settings} from '../ui/styles/index.ts';
 import './people-settings.ts'; // defines <hp-people-settings>
 import {cssUrl} from '../core/frost.ts';
 import {dockChoosable, houseOffered} from './appearance-rules.ts';
+import {SheetRequestEvent} from '../ui/events.ts';
+import {HOUSE_SETTINGS_SHEET} from './sheets.ts';
 import type {KioskState} from './kiosk.ts';
 
 /** What This screen offers and reports, from the shell: the pages it may open on, in the dock's order then the rooms', and Kiosk's real state. */
@@ -141,6 +144,7 @@ export class SettingsPopup extends LitElement {
     statistics: {type: Boolean},
     open: {type: Boolean},
     arrangeable: {type: Boolean},
+    admin: {type: Boolean},
     screen: {attribute: false},
     lookOnly: {attribute: false},
     view: {state: true},
@@ -153,6 +157,8 @@ export class SettingsPopup extends LitElement {
   declare open: boolean;
   /** An admin is on a page that can be arranged: "Edit this page" is drawn (spec 40). The shell passes it. */
   declare arrangeable: boolean;
+  /** The signed-in user is an admin: "House settings" is drawn (spec 42). The shell passes it. */
+  declare admin: boolean;
   /** This screen's pages to open on and Kiosk's state; the shell passes it, through the header. */
   declare screen: ScreenInfo | undefined;
   /** The ids the house names look-only, for People; the shell passes them. */
@@ -172,6 +178,7 @@ export class SettingsPopup extends LitElement {
     this.statistics = false;
     this.open = true;
     this.arrangeable = false;
+    this.admin = false;
     this.screen = undefined;
     this.lookOnly = [];
     this.view = 'modules';
@@ -273,6 +280,14 @@ export class SettingsPopup extends LitElement {
           ? html`<button type="button" class="ccm pill editpage" data-edit="1">
               <span class="ccic">${ico('grip', 22)}</span>
               <span class="cclb"><b>${t('arrange.editPage')}</b></span>
+            </button>`
+          : nothing
+      }
+      ${
+        this.admin
+          ? html`<button type="button" class="ccm pill housesettings" data-house-settings="1">
+              <span class="ccic">${ico('house', 22)}</span>
+              <span class="cclb"><b>${t('houseSettings.open')}</b></span>
             </button>`
           : nothing
       }
@@ -812,6 +827,10 @@ export class SettingsPopup extends LitElement {
     }
     if (target.closest('[data-edit]')) {
       this.dispatchEvent(new CustomEvent('edit-page', {bubbles: true, composed: true}));
+      return;
+    }
+    if (target.closest('[data-house-settings]')) {
+      this.dispatchEvent(new SheetRequestEvent(HOUSE_SETTINGS_SHEET));
       return;
     }
     if (target.closest('[data-done]')) {

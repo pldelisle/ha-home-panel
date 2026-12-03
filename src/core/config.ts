@@ -565,6 +565,14 @@ function prune(raw: Record<string, unknown>): PanelConfig {
   return data as PanelConfig;
 }
 
+/**
+ * The config without what `checkConfig` reports, as the resolver reads it: what Import saves (spec 42), so the saved options start with no problem. `raw` that is
+ * not a block is an empty config. The value given is not changed.
+ */
+export function pruneConfig(raw: unknown): PanelConfig {
+  return prune(isRecord(raw) ? raw : {});
+}
+
 // ---------- the resolver ----------
 
 // a room: its thermostat, and the sensors that hold its temperature, setpoint and heating power history

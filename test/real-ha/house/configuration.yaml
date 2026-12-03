@@ -1,0 +1,106 @@
+# The made-up house of the nightly run against a real Home Assistant (ADR 0056): three lights, a thermostat, a weather
+# entity and a person, all from Home Assistant's own template, input and generic_thermostat integrations, so that the
+# house needs no device, no network and no account. The owner user and their person, the long-lived token, the areas
+# and the panel's config entry are made by scripts/real-ha.mjs through Home Assistant's HTTP and WebSocket APIs, never
+# by writing .storage.
+# Must not: name a real person, address or device, or set up anything that reaches the internet on its own.
+
+homeassistant:
+  name: Maple House
+  latitude: 43.65
+  longitude: -79.38
+  elevation: 76
+  unit_system: metric
+  time_zone: America/Toronto
+  country: CA
+  currency: CAD
+  language: en
+
+# what a household's configuration starts from, so the panel meets the history, the recorder and the person it meets at home
+default_config:
+
+logger:
+  default: warning
+  logs:
+    custom_components.home_panel: debug
+
+# what the template lights and the thermostat's heater switch; a light's state is its switch's
+input_boolean:
+  kitchen_light:
+    name: Kitchen light switch
+    initial: false
+  living_room_light:
+    name: Living room light switch
+    initial: true
+  bedroom_light:
+    name: Bedroom light switch
+    initial: false
+  furnace:
+    name: Furnace
+    initial: false
+
+template:
+  - sensor:
+      - name: Living room temperature
+        unique_id: real_ha_living_room_temperature
+        unit_of_measurement: °C
+        device_class: temperature
+        state_class: measurement
+        state: '20.5'
+  - light:
+      - name: Kitchen light
+        unique_id: real_ha_kitchen_light
+        state: "{{ is_state('input_boolean.kitchen_light', 'on') }}"
+        turn_on:
+          action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.kitchen_light
+        turn_off:
+          action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.kitchen_light
+      - name: Living room light
+        unique_id: real_ha_living_room_light
+        state: "{{ is_state('input_boolean.living_room_light', 'on') }}"
+        turn_on:
+          action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.living_room_light
+        turn_off:
+          action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.living_room_light
+      - name: Bedroom light
+        unique_id: real_ha_bedroom_light
+        state: "{{ is_state('input_boolean.bedroom_light', 'on') }}"
+        turn_on:
+          action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.bedroom_light
+        turn_off:
+          action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.bedroom_light
+  # named *_forecast, the weather entity the panel picks first when its config names none
+  - weather:
+      - name: Springfield forecast
+        unique_id: real_ha_springfield_forecast
+        condition_template: partlycloudy
+        temperature_template: '4.2'
+        humidity_template: '71'
+        pressure_template: '1019'
+        wind_speed_template: '14'
+        temperature_unit: °C
+        pressure_unit: hPa
+        wind_speed_unit: km/h
+
+climate:
+  - platform: generic_thermostat
+    name: Living room thermostat
+    unique_id: real_ha_living_room_thermostat
+    heater: input_boolean.furnace
+    target_sensor: sensor.living_room_temperature
+    target_temp: 21
+    min_temp: 10
+    max_temp: 28
+    initial_hvac_mode: heat

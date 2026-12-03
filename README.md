@@ -39,11 +39,47 @@ Every section is optional. A section shows only when its entities exist, so a ho
 | Media       | TVs (Wake-on-LAN), speakers                                                                                                                                                                               |
 | Automations | your automations' own traces, drawn as flow charts                                                                                                                                                        |
 
-Browser support: Safari and iOS 26, and current Chrome, Edge and Firefox; the JavaScript is built for ES2025 (Safari 26, Chrome 136, Firefox 138) and older browsers are not supported.
-
 ## Install
 
-1. Download `home-panel.zip` from the [latest release](../../releases/latest), or build it yourself (below).
+**What it needs.** Home Assistant 2025.8 or later. A browser at Safari 26 or iOS 26, or a current Chrome, Edge or Firefox: the JavaScript is built for ES2025 (Safari 26, Chrome 136, Firefox 138), and older browsers are not supported.
+That leaves out many older wall tablets today, an iPad that cannot update to iPadOS 26 among them: the panel does not open there. Try the device's browser on the [latest release](../../releases/latest) before you mount it on the wall.
+
+There are two ways to install it. **With HACS** is the one to pick unless you have a reason: no file to copy, no YAML, and each release is offered as an update. **By hand** is the zip and a `panel_custom:` block. Use one or the other, not both.
+
+### With HACS
+
+Home Assistant 2026.11 and later have HACS built in, as the **Marketplace** under Settings. Before 2026.11 it is the [HACS](https://hacs.xyz) integration, which you install first. Home panel is not in the default list yet: you add it once as a custom repository, then install it like anything else.
+
+1. **Add the repository.**
+   - Home Assistant 2026.11 or later: in Settings > Marketplace, choose **Add from link** at the top right, enter `pldelisle/ha-home-panel` under **GitHub link** and choose **Add**. If it asks for the type, pick **Integrations** and choose **Add** again.
+   - Earlier: in HACS, open the menu (the three dots at the top right), choose **Custom repositories**, enter `https://github.com/pldelisle/ha-home-panel`, pick the type **Integration** and choose **Add**.
+
+   Either one asks you to connect a GitHub account the first time, if you have not.
+
+2. **Install Home panel.** Open its page and choose **Install** (Download in HACS), keep the version it offers and confirm.
+3. **Restart Home Assistant.** Settings > System > Repairs offers the restart when one is needed.
+4. **Add the integration.** In Settings > Devices & services, choose **Add integration** and pick **Home panel**, then **Submit**.
+
+That's it: **Home panel** is in the sidebar. Its title and icon are the integration's options (the cog on its card in Devices & services). It starts with no options and finds what it can by itself; see [Configure](#configure).
+
+An update is offered in Settings > Updates when a release comes out. Install it, restart, and every browser loads the new version: the integration puts its version on the panel's address, so there is no `?v=` to change.
+
+### Beta
+
+Some versions come out first as a pre-release, such as `3.1.0-beta.1`, for those who want to try them before everyone gets them.
+A pre-release may break: it has passed the tests but has not run in a house yet. Turn it on only on a Home Assistant you can fix, and turn it off to go back to the releases.
+
+Pre-releases of Home panel are offered only where you turn them on:
+
+1. In Settings > Devices & services > Marketplace (HACS before 2026.11), open the **Home panel** device, then its **Pre-release** switch, which is disabled at first. Enable the entity (the cog, then **Enabled**), then turn the switch on.
+2. The newest pre-release is now offered as the update when it is newer than the latest release. Install it as any update and restart Home Assistant.
+
+To go back, turn the switch off and choose **Redownload** on Home panel (in HACS's menu for it, or on its page in the Marketplace), picking the latest release. A release is newer than its own pre-releases, so `3.1.0` is offered over `3.1.0-beta.2` once it is out, switch on or off.
+The by-hand install and the [updater](#update-from-home-assistant) take the latest release and never a pre-release, unless you name its tag.
+
+### By hand
+
+1. Download `home-panel.zip` from the [latest release](../../releases/latest), or build it yourself (see [Develop](#develop)).
 2. Unzip it into `<config>/www/home-panel/`, so that `home-panel.js` sits at `<config>/www/home-panel/home-panel.js` with the `chunks/` and `fonts/` folders beside it.
    To update, replace the whole `home-panel/` folder, do not copy one file over it: each script ships with a compressed copy beside it (`.gz` and `.br`) that Home Assistant sends to browsers, and a new `home-panel.js` copied over an old folder would leave an old compressed copy in charge.
 3. Add the panel to `configuration.yaml`:
@@ -61,33 +97,42 @@ Browser support: Safari and iOS 26, and current Chrome, Edge and Firefox; the Ja
 
 Home Assistant caches files under `/local/` for 31 days. After each update, change the `?v=` number and restart.
 
-### Or install from HACS
-
-The panel also installs as a Home Assistant integration through [HACS](https://hacs.xyz), which then offers each release as an update. It needs Home Assistant 2025.8 or later.
-
-1. In HACS, open the menu, choose **Custom repositories**, add `https://github.com/pldelisle/ha-home-panel` with the type **Integration**, then download **Home panel**.
-2. Restart Home Assistant.
-3. In Settings > Devices & services, choose **Add integration** and pick **Home panel**. The panel shows up in the sidebar; its title and icon are the integration's options.
-
-There is no `?v=` to edit: the integration puts its version on the panel's address, so a browser loads the new version after an update and a restart.
-Use one install or the other, not both. If the `panel_custom:` block above is still in `configuration.yaml`, the integration does not replace it and Settings > Repairs says which block to delete.
-
 ### Update from Home Assistant
 
-Home Assistant can install a release itself, so you don't copy files into `<config>` from another machine.
+For the by-hand install, Home Assistant can install a release itself, so you don't copy files into `<config>` from another machine.
 [examples/update-from-github.yaml](examples/update-from-github.yaml) adds a script, "Update Home panel", that runs [scripts/ha/update_home_panel.py](scripts/ha/update_home_panel.py) inside Home Assistant.
 The updater downloads `home-panel.zip` from the latest release (or from the tag you give it) and checks it against the release's sha256 digest; it refuses a release that has none.
 It then swaps the build files in `www/home-panel/`, leaving your own files there alone, keeps the previous build in `<config>/home-panel-backup/` and sets `?v=` on the `module_url:` line (not on a commented-out one).
 It only writes under `www/home-panel/`, a staging folder `www/.home-panel-staging-*` that it removes, `home-panel-backup/` and that one line of `configuration.yaml`. Restart Home Assistant afterwards.
+An install with HACS does not need it: HACS offers the update.
+
+### Move from the zip to HACS
+
+Your options, your layouts, the dock, your own pages and the linked lights are kept: they are saved in Home Assistant, not in the panel's files, and both installs open the panel at the same address, `/home-panel`. Only the options still in your `config:` block need a step, the first one.
+
+1. **Import the options.** If your `panel_custom:` block has a `config:`, open the gear, then **House settings**, and choose **Import and edit here**. The options are now saved in Home Assistant and the panel stops reading the block. (No `config:` block, nothing to import.)
+2. **Delete the `panel_custom:` block** for `home-panel` from `configuration.yaml`, and the "Update Home panel" script if you added it.
+3. **Restart Home Assistant.** The panel leaves the sidebar for a moment.
+4. **Install with HACS**, steps 1 to 4 [above](#with-hacs).
+
+The `<config>/www/home-panel/` folder is no longer read; delete it when the panel works (keep your own pictures there if your options point at them, such as `/local/home-panel/my-house.webp`).
+
+If the integration finds the `panel_custom:` block still there, it leaves the YAML panel alone and Settings > Repairs says **Home panel is installed twice**: the integration waits, retrying, until the block is gone. Delete the block and restart, and the repair goes away by itself.
+
+### Report a problem
+
+Open an [issue](../../issues/new) and say what you did, what you saw and what you expected. Add the panel's version (the gear's popup ends with it, such as "Home panel v3.0.0"), Home Assistant's version (Settings > About), the device and its browser, and whether you installed with HACS or by hand.
+If the Home tab shows a card about the options, copy its lines too. Leave out names, addresses and entity ids you would rather keep to yourself: this repository is public.
 
 ## Configure
 
-Without a `config:` block, the panel finds what it can by itself: the weather entity, thermostats, people, lights, sensors and a FordPass car.
-Add a `config:` block under the panel to name the rest of your devices, pick the room order or add a picture of your house.
-[examples/configuration.yaml](examples/configuration.yaml) lists every option.
+The panel starts with no options and finds what it can by itself: the weather entity, thermostats, people, lights, sensors and a FordPass car.
+Everything else is set in **House settings**, under the gear (admins only): name the rest of your devices, pick the room order, add a picture of your house and so on, in sections (People, The house, Rooms, Sensors and devices, Scenes and modes, Lights, Devices, The smart stack, Names and one per optional block). An entity is picked from a list, a mistake is shown at its field as you type, and **Save** applies on every screen with no restart.
+The options can also be written in YAML, as a `config:` block under the `panel_custom:` panel of a by-hand install; [examples/configuration.yaml](examples/configuration.yaml) lists every option with a comment, and the sections below use its names.
+The panel reads one source at a time: the options saved in House settings when there are some, else the YAML block. Under a YAML block, House settings shows it read-only with **Import and edit here**; its menu offers **Copy as YAML** and **Return to YAML** once the options are saved.
 The house picture is also the wallpaper behind every pane under Liquid Glass, blurred and veiled; `wallpaper: none` keeps it on the weather card and takes it away from behind the panes. Settings has a Blur choice, Live, Light or Off, for a tablet that struggles with live blur.
 A room's card shows a picture behind its name: the `image` you give the room under `rooms:` (a URL, such as a file under `www/`; keep it to about the size of the card, around 600 px wide, because a `/local` file is loaded as it is), else the picture you gave the room's area in Home Assistant, else a glass card with the room's icon.
-A setting the panel cannot use (a misspelled key, a value of the wrong type, an icon outside the list) is ignored and the rest of the block still applies, and a card at the top of the Home tab, shown to admins only, names each one and the spelling meant when it is close.
+A setting the panel cannot use (a misspelled key, a value of the wrong type, an icon outside the list) is ignored and the rest still applies, and a card at the top of the Home tab, shown to admins only, names each one and the spelling meant when it is close. When the options are saved in House settings, each line opens House settings at its field.
 
 ```yaml
     config:
@@ -347,6 +392,7 @@ A bot runs `npm run version-packages` on a release branch and keeps one "Release
 The release workflow (`.github/workflows/release.yml`, on every push to `main`) then builds that version, tags it `v<version>` and creates the GitHub release with the changelog section as its notes and `home-panel.zip` attached; never tag by hand.
 If the run that the Release pull request's merge starts fails, re-run that failed run; do not push another commit to `main` first, because the next push would publish that version from the later commit.
 That needs the repository setting "Allow GitHub Actions to create and approve pull requests" on, and because the Release pull request is opened with `GITHUB_TOKEN` it gets no CI checks of its own; they run on `main` after the merge.
+A pre-release is started by hand: Actions > Beta > Run workflow, with a ref (`main` by default) and a number `n`. The beta workflow (`.github/workflows/beta.yml`) runs `npm run version-packages` on its own checkout to find the version the Release pull request would make, builds and tests it as the release workflow does and publishes the pre-release `v<that version>-beta.<n>` with both zips; it commits nothing, so `main`, its version and `CHANGELOG.md` stay as they are. It refuses a number already published, and a ref whose version is already released; run it again with `n + 1` for the next beta. The version is SemVer's `3.1.0-beta.1`, which npm, Home Assistant's manifest check and HACS's version ordering all accept (`scripts/beta-version.mjs` says why not `3.1.0b1`), and HACS shows it only to those who turned on pre-releases because GitHub marks it a pre-release.
 The `changeset` CI job (`.github/workflows/changeset.yml` lists the paths it watches) fails a pull request that changes what ships without a changeset; pull requests that only change documentation, tests or CI pass without one, and the `no-changeset` label skips the job when a watched path changed without a release note (a devDependency bump, say).
 
 Renovate (`renovate.json`) opens pull requests weekly, on Monday mornings: the npm minor and patch updates in one, the GitHub Actions in another.
@@ -393,7 +439,24 @@ python3.13 -m venv .venv && .venv/bin/pip install -r requirements-test.txt
 .venv/bin/ruff check && .venv/bin/ruff format --check && .venv/bin/pytest
 ```
 
-The CI job `hacs` runs Home Assistant's hassfest and HACS's validation when the integration, `hacs.json` or the release workflow changed.
+The CI job `hacs` runs Home Assistant's hassfest and HACS's validation when the integration, `hacs.json`, the release or beta workflow or their packaging action (`.github/actions/package-release/`) changed.
+
+### The nightly run against a real Home Assistant
+
+Every night `.github/workflows/nightly.yml` loads the panel in a real Home Assistant, once on its `stable` container tag and once on `beta` (ADR 0056); it can also be started by hand from the Actions tab. It never runs on a pull request.
+`npm run real-ha -- start <tag>` (`scripts/real-ha.mjs`) starts `ghcr.io/home-assistant/home-assistant:<tag>` with a made-up house (`test/real-ha/house/configuration.yaml`: three template lights, a generic thermostat, a template weather entity) and the integration with its bundle copied in, then onboards it through Home Assistant's HTTP API, as its own frontend does, rather than by writing `.storage`: an owner user with their person, a long-lived token, the lights put in rooms and the panel's config entry.
+`npm run test:real-ha` runs the Playwright project `real-ha` (`playwright.real-ha.config.ts`, the tests in `test/real-ha/`), which signs in with that token, opens `/home-panel` and checks that Home draws its weather card and a tile, that a light's bulb switches the light in Home Assistant, that the frontend's system data round-trips and that Settings says the built version. It records no baselines and is not part of `npm run test:e2e`.
+A failure opens the issue "Nightly: the panel fails on Home Assistant <tag>", labelled `needs-triage`, or comments on it while it is open; the run's artifact holds the Playwright report and Home Assistant's log.
+To run the same thing with Docker on your machine (port 8123 unless `REAL_HA_PORT` names another):
+
+```sh
+npm run build && npm run integration:link
+npm run real-ha -- start stable   # or beta; waits for Home Assistant to start and seeds it (a few minutes the first time)
+npm run test:real-ha              # the first run needs a browser: npx playwright install chromium
+npm run real-ha -- stop           # saves Home Assistant's log to .real-ha/home-assistant.log and removes the container
+```
+
+`npm run real-ha -- seed` seeds a fresh Home Assistant that is already running at `REAL_HA_URL` (one installed with pip, say, with `test/real-ha/house/` as its config folder and the integration in its `custom_components/`).
 
 ## Credits
 

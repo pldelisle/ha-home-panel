@@ -111,3 +111,38 @@ export function lightAreas(
     (a, b) => Number(a.other) - Number(b.other) || a.area.localeCompare(b.area) || a.name.localeCompare(b.name),
   );
 }
+
+/** An area of the house that has lights: its id and its display name. */
+export interface LitArea {
+  id: string;
+  name: string;
+}
+
+/** The areas that have lights, in the order the Lights tab shows them (by name): what `split_light_areas` and `adaptive_lighting_areas` choose among (spec 42, Install 12). */
+export const litAreas = (states: HassEntities, registries: Registries, names: Names): LitArea[] =>
+  lightAreas(states, registries, names, {splitLightAreas: []}).flatMap(a =>
+    a.areaId ? [{id: a.areaId, name: a.area}] : [],
+  );
+
+/** One row of House settings' Split areas: an area, whether the config splits it, and whether the house has lights there (a listed area with none stays, checked, until it is unchecked). */
+export interface SplitChoice extends LitArea {
+  split: boolean;
+  lit: boolean;
+}
+
+/** The rows of Split areas: every area that has lights, checked when `chosen` lists it, then the areas `chosen` lists that have none, in its order. */
+export function splitChoices(
+  states: HassEntities,
+  registries: Registries,
+  names: Names,
+  chosen: readonly string[],
+): SplitChoice[] {
+  const lit = litAreas(states, registries, names);
+  const known = new Set(lit.map(a => a.id));
+  return [
+    ...lit.map(a => ({...a, split: chosen.includes(a.id), lit: true})),
+    ...[...new Set(chosen)]
+      .filter(id => !known.has(id))
+      .map(id => ({id, name: names.name(id), split: true, lit: false})),
+  ];
+}

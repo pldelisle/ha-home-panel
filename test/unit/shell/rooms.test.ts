@@ -2,7 +2,16 @@
 // Pure functions over literal inputs: a descriptor is a plain object, the names are a map.
 import {describe, expect, test} from 'vitest';
 import type {FeatureDescriptor, FeatureEnv} from '../../../src/ui/feature.ts';
-import {parseView, roomColor, roomIcon, roomList, roomTab, subjectsOf, visibleView} from '../../../src/shell/rooms.ts';
+import {
+  parseView,
+  roomColor,
+  roomIcon,
+  roomList,
+  roomOrder,
+  roomTab,
+  subjectsOf,
+  visibleView,
+} from '../../../src/shell/rooms.ts';
 
 const env = {room: null} as unknown as FeatureEnv;
 const feature = (key: string, areas?: readonly string[], available?: boolean): FeatureDescriptor =>
@@ -64,6 +73,29 @@ describe('the rooms of the house', () => {
   test('keep a stable order when two rooms share a name', () => {
     const twins = named({a: 'Den', b: 'Den'});
     expect(roomList([feature('lights', ['b', 'a'])], env, twins, 'en').map(r => r.areaId)).toEqual(['a', 'b']);
+  });
+
+  test('follow the order an admin arranged, and the rooms it does not name follow by name', () => {
+    const features = [feature('lights', ['garage', 'attic', 'kitchen', 'office'])];
+    const ids = (order: string[]) => roomList(features, env, names, 'fr-CA', order).map(r => r.areaId);
+    expect(ids(['kitchen', 'garage'])).toEqual(['kitchen', 'garage', 'office', 'attic']);
+    // an area of the order that no subject lists is no room
+    expect(ids(['cellar', 'office'])).toEqual(['office', 'kitchen', 'attic', 'garage']);
+    expect(ids([])).toEqual(['office', 'kitchen', 'attic', 'garage']);
+  });
+});
+
+describe('the order an admin arranged', () => {
+  const areas: Record<string, string> = {'climate.a': 'office', 'climate.b': 'kitchen', 'climate.c': 'office'};
+  const areaOf = (id: string) => areas[id] ?? '';
+
+  test("is each listed room's area, once, in the order of the rooms option", () => {
+    const rooms = [{climate: 'climate.b'}, {climate: 'climate.a'}, {climate: 'climate.c'}, {climate: 'climate.x'}];
+    expect(roomOrder(true, rooms, areaOf)).toEqual(['kitchen', 'office']);
+  });
+
+  test('is nothing when the config lists no rooms: the rooms found keep the order of their names', () => {
+    expect(roomOrder(false, [{climate: 'climate.b'}, {climate: 'climate.a'}], areaOf)).toEqual([]);
   });
 });
 

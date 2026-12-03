@@ -349,6 +349,7 @@ export const fr: Record<MessageKey, string> = {
   'config.askOverCap':
     '{path} : le catalogue est limité à {cap} capteurs, et {omitted, plural, one {# capteur a été laissé de côté} other {# capteurs ont été laissés de côté}}. Excluez-en sous ask.exclude.',
   'config.footer': 'Corrigez configuration.yaml, puis redémarrez Home Assistant.',
+  'config.footer.saved': 'Touchez un réglage pour le corriger dans Réglages de la maison.',
   // Weather (src/features/weather): what the model says; the French is what the rewrite layer makes of the English
   'weather.cond.clear-night': 'Transparent',
   'weather.cond.cloudy': 'Nuageux',
@@ -2266,6 +2267,74 @@ export const fr: Record<MessageKey, string> = {
   'form.list.up': 'Monter {name}',
   'form.list.down': 'Descendre {name}',
   'form.list.remove': 'Retirer {name}',
+  // House settings' sheet (spec 42, Install 9): the French of the same
+  'houseSettings.open': 'Réglages de la maison',
+  'houseSettings.title': 'Réglages de la maison',
+  'houseSettings.loadFailed': 'Les réglages de la maison n’ont pas pu se charger. Réessayez.',
+  'houseSettings.close': 'Fermer',
+  'houseSettings.sections': 'Rubriques',
+  'houseSettings.source.yaml': 'Ces options viennent de configuration.yaml',
+  'houseSettings.source.saved': 'Ces options sont enregistrées dans Home Assistant',
+  'houseSettings.source.none': 'Rien n’est réglé pour l’instant\u00a0: le panneau trouve ce qu’il peut par lui-même.',
+  'houseSettings.import': 'Importer et modifier ici',
+  'houseSettings.import.title': 'Importer les options de configuration.yaml\u00a0?',
+  'houseSettings.import.line':
+    'Elles seront enregistrées dans Home Assistant et modifiées ici, et le panneau ne lira plus le bloc YAML. Une option qu’il ne peut pas lire est laissée de côté.',
+  'houseSettings.import.confirm': 'Importer',
+  'houseSettings.imported':
+    'Importées. Le config: du bloc panel_custom de configuration.yaml peut maintenant être supprimé.',
+  'houseSettings.importFailed': 'Impossible d’importer les options\u00a0: {reason}',
+  'houseSettings.save': 'Enregistrer',
+  'houseSettings.cancel': 'Annuler',
+  'houseSettings.saved': 'Enregistré.',
+  'houseSettings.conflict': 'Quelqu’un d’autre a enregistré ces options. Rechargez pour les voir.',
+  'houseSettings.notSaved': 'Impossible d’enregistrer les options\u00a0: {reason}',
+  'houseSettings.discard.title': 'Abandonner vos modifications\u00a0?',
+  'houseSettings.discard.line': 'Vos modifications de {section} ne sont pas enregistrées.',
+  'houseSettings.discard.confirm': 'Abandonner',
+  'houseSettings.discard.keep': 'Continuer',
+  'houseSettings.later': 'Cette option ne se modifie pas encore ici.',
+  'houseSettings.people.noEntity': 'Aucune personne de Home Assistant ne porte ce nom',
+  'houseSettings.people.empty': 'Home Assistant n’a encore aucune personne.',
+  // Réglages de la maison, Install 13 (spec 42) : le menu de la bannière sous la source enregistrée, les rappels de la pile intelligente, les noms et la station climatologique
+  'houseSettings.menu': 'Plus pour ces options',
+  'houseSettings.copyYaml': 'Copier en YAML',
+  'houseSettings.copyYaml.copied': 'Les options sont copiées en YAML.',
+  'houseSettings.copyYaml.select':
+    'Ce navigateur ne peut pas copier lui-même\u00a0: sélectionnez le texte ci-dessous et copiez-le.',
+  'houseSettings.copyYaml.close': 'Terminé',
+  'houseSettings.returnYaml': 'Revenir au YAML',
+  'houseSettings.return.title': 'Revenir aux options de configuration.yaml\u00a0?',
+  'houseSettings.return.line':
+    'Les options enregistrées ici sont supprimées, et le panneau lit de nouveau le config: de son bloc panel_custom dans configuration.yaml. Copiez-les d’abord en YAML pour les garder.',
+  'houseSettings.return.lineNone':
+    'Les options enregistrées ici sont supprimées. configuration.yaml n’en a aucune pour le panneau, qui trouve donc ce qu’il peut par lui-même. Copiez-les d’abord en YAML pour les garder.',
+  'houseSettings.return.confirm': 'Supprimer et revenir',
+  'houseSettings.returned': 'Les options de configuration.yaml sont de nouveau en vigueur.',
+  'houseSettings.returnedNone':
+    'Les options enregistrées sont supprimées\u00a0: le panneau trouve ce qu’il peut par lui-même.',
+  'houseSettings.returnFailed': 'Impossible de supprimer les options enregistrées\u00a0: {reason}',
+  'houseSettings.idle_stack.reminders.unnamed': 'Rappel {n}',
+  'houseSettings.idle_stack.reminders.none': 'Aucun rappel pour l’instant.',
+  'houseSettings.idle_stack.reminders.add': 'Ajouter un rappel',
+  'houseSettings.names.language.en': 'Anglais',
+  'houseSettings.names.language.fr': 'Français',
+  'houseSettings.names.none': 'Rien n’est renommé dans cette langue.',
+  'houseSettings.names.thing': 'Pièce, appareil ou entité',
+  'houseSettings.names.name.en': 'Nom en anglais',
+  'houseSettings.names.name.fr': 'Nom en français',
+  'houseSettings.names.haName': 'Dans Home Assistant\u00a0: {name}',
+  'houseSettings.names.kind.area': 'Pièce',
+  'houseSettings.names.kind.device': 'Appareil',
+  'houseSettings.names.addPick': 'Pièce, appareil ou entité à renommer',
+  'houseSettings.names.add.en': 'Ajouter un nom en anglais',
+  'houseSettings.names.add.fr': 'Ajouter un nom en français',
+  'houseSettings.climate_station.nearest': 'La plus proche',
+  'houseSettings.climate_station.none': 'Aucune',
+  'houseSettings.climate_station.station': 'Cette station',
+  'houseSettings.climate_station.id.label': 'Identifiant climatologique',
+  'houseSettings.climate_station.id.help':
+    'L’identifiant climatologique de la station chez Environnement Canada, comme 7025251.',
   // House settings (spec 42, Install 7): the French of the same
   'houseSettings.section.people': 'Personnes',
   'houseSettings.section.house': 'La maison',
@@ -2279,7 +2348,6 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.section.ask': 'Interroger',
   'houseSettings.section.climate_station': 'Station climatologique',
   'houseSettings.section.review': 'Bilan',
-  'houseSettings.section.pins': 'Capteurs épinglés',
   'houseSettings.group.weather': 'Météo',
   'houseSettings.group.sun': 'Soleil',
   'houseSettings.group.energy': 'Énergie',
@@ -2295,13 +2363,21 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.people.label': 'Personnes',
   'houseSettings.people.help':
     'Les prénoms affichés dans « Qui est là ». Sans valeur, toutes les entités personne sont affichées.',
-  'houseSettings.people.item.label': 'Prénom',
-  'houseSettings.people.item.help': "Le prénom d'une personne.",
   'houseSettings.house_image.day.label': 'Image de la maison, jour',
   'houseSettings.house_image.day.help':
     "L'image de la maison sur la carte météo, une adresse ou un fichier sous /local. Sans valeur, il n'y a pas d'image.",
   'houseSettings.house_image.night.label': 'Image de la maison, nuit',
   'houseSettings.house_image.night.help': "L'image de la maison la nuit. Sans valeur, l'image du jour est utilisée.",
+  'houseSettings.house_image.label': 'Image de la maison',
+  'houseSettings.house_image.help':
+    'L’image de la maison sur la carte météo et derrière les surfaces, une seule pour le jour et la nuit, ou une pour chacun.',
+  'houseSettings.house_image.shape.one': 'Une seule image',
+  'houseSettings.house_image.shape.pair': 'Jour et nuit',
+  'houseSettings.house_image.one.label': 'Adresse de l’image',
+  'houseSettings.house_image.one.help':
+    'Une adresse ou un fichier sous /local, affiché le jour comme la nuit. Sans valeur, il n’y a pas d’image.',
+  'houseSettings.entity.notFound': 'Introuvable dans Home Assistant. Elle est gardée jusqu’à ce que vous la changiez.',
+  'houseSettings.entity.wrongKind': 'Ce n’est pas le type d’entité que ce champ accepte ({kind}).',
   'houseSettings.wallpaper.label': "Fond d'écran",
   'houseSettings.wallpaper.help':
     "Maison place l'image de la maison derrière chaque surface; Aucun la garde seulement sur la carte météo. Par défaut : Maison.",
@@ -2315,7 +2391,7 @@ export const fr: Record<MessageKey, string> = {
     "La capacité utilisable de la batterie, pour le temps avant la charge complète quand FordPass n'en donne pas. Sans valeur, aucun temps n'est estimé.",
   'houseSettings.rooms.label': 'Pièces',
   'houseSettings.rooms.help':
-    "Les pièces de l'onglet Climat, dans cet ordre. Sans valeur, chaque thermostat sauf la thermopompe est une pièce.",
+    "Les pièces dans leur ordre dans l'onglet Climat, sur Accueil et dans la liste des pièces. Sans valeur, chaque thermostat sauf la thermopompe est une pièce.",
   'houseSettings.rooms.item.climate.label': 'Thermostat',
   'houseSettings.rooms.item.climate.help': 'Le thermostat de la pièce; chaque pièce en a besoin.',
   'houseSettings.rooms.item.name.label': 'Nom',
@@ -2337,8 +2413,30 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.rooms.item.power.label': 'Capteur de puissance de chauffage',
   'houseSettings.rooms.item.power.help':
     'Le capteur qui garde la puissance de chauffage de la pièce. Sans valeur, le nom du thermostat suivi de _power.',
+  'houseSettings.rooms.found':
+    'Le panneau a trouvé ces pièces par lui-même et les montre dans l’ordre de leurs noms. Organisez-les pour choisir leur ordre, leurs icônes et leurs images.',
+  'houseSettings.rooms.noneFound': 'Le panneau n’a trouvé aucun thermostat, donc il n’y a pas encore de pièce.',
+  'houseSettings.rooms.arrange': 'Organiser ces pièces',
+  'houseSettings.rooms.add': 'Ajouter une pièce',
+  'houseSettings.rooms.addPick': 'Thermostat de la nouvelle pièce',
+  'houseSettings.rooms.allListed': 'Chaque thermostat est déjà une pièce.',
+  'houseSettings.rooms.unnamed': 'Pièce {n}',
+  'houseSettings.rooms.icon.guess': 'Deviner d’après le nom',
+  'houseSettings.rooms.icon.sofa': 'Canapé',
+  'houseSettings.rooms.icon.door': 'Porte',
+  'houseSettings.rooms.icon.desk': 'Bureau',
+  'houseSettings.rooms.icon.bed': 'Lit',
+  'houseSettings.rooms.icon.bath': 'Bain',
+  'houseSettings.rooms.icon.drop': 'Goutte d’eau',
+  'houseSettings.rooms.icon.car': 'Voiture',
+  'houseSettings.rooms.icon.house': 'Maison',
+  'houseSettings.rooms.icon.therm': 'Thermomètre',
+  'houseSettings.rooms.preview': 'L’image de {name}',
+  'houseSettings.rooms.more': 'Nom, clé et capteurs',
+  'houseSettings.rooms.names': 'Noms dans chaque langue',
   'houseSettings.scenes.label': 'Scènes',
-  'houseSettings.scenes.help': 'Les tuiles de scènes dans cet ordre; les autres suivent en ordre alphabétique.',
+  'houseSettings.scenes.help':
+    'Les tuiles de scènes dans cet ordre; les autres suivent en ordre alphabétique. Sans valeur, toutes les scènes sont en ordre alphabétique.',
   'houseSettings.modes.label': 'Modes',
   'houseSettings.modes.help':
     "Des booléens d'entrée affichés comme tuiles de routine, allumées ou éteintes, à côté des scènes. Sans valeur, il n'y en a aucune.",
@@ -2348,30 +2446,38 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.split_light_areas.label': 'Zones séparées',
   'houseSettings.split_light_areas.help':
     "Les zones dont chaque groupe de lumières, et chaque lumière hors groupe, a sa propre carte au lieu d'une seule pour la zone. Sans valeur, chaque zone a une seule carte.",
-  'houseSettings.split_light_areas.item.label': 'Zone',
-  'houseSettings.split_light_areas.item.help': "L'identifiant d'une zone de Home Assistant.",
   'houseSettings.light_links.label': 'Lumières liées',
   'houseSettings.light_links.help':
     'Des paires de cartes de lumières qui bougent ensemble : un interrupteur ou une glissière agit sur les deux. Sans valeur, chaque carte bouge seule.',
-  'houseSettings.light_links.item.lights.label': 'Cartes',
-  'houseSettings.light_links.item.lights.help':
-    'Les deux cartes de la paire, chacune un identifiant de zone ou une entité de lumière; un lien a besoin des deux.',
-  'houseSettings.light_links.item.lights.item.label': 'Carte',
-  'houseSettings.light_links.item.lights.item.help': 'Un identifiant de zone ou une entité de lumière.',
-  'houseSettings.light_links.item.switch.label': 'Interrupteur de liaison',
-  'houseSettings.light_links.item.switch.help':
-    "Un booléen d'entrée qui lie et délie la paire depuis le panneau. Sans valeur, la paire reste liée.",
   'houseSettings.devices.hide.label': 'Masquer',
   'houseSettings.devices.hide.help':
     "Des identifiants d'entités ou des motifs, comme fan.*, retirés de chaque pièce, d'Accueil, de Sécurité et de l'onglet Appareils. Sans valeur, rien n'est masqué.",
-  'houseSettings.devices.hide.item.label': 'Entité ou motif',
-  'houseSettings.devices.hide.item.help': "Un identifiant d'entité, ou un motif avec * qui en désigne plusieurs.",
   'houseSettings.devices.show.label': 'Afficher',
   'houseSettings.devices.show.help':
     "Des entités que la règle par défaut laisse de côté, comme une entrée sans zone; elles l'emportent sur Masquer. Sans valeur, aucune n'est ajoutée.",
   'houseSettings.devices.battery_low.label': 'Pile faible',
   'houseSettings.devices.battery_low.help':
     'Une pile à ce pourcentage ou en dessous est faible. La valeur par défaut est 20.',
+  'houseSettings.split_light_areas.unlit': 'Home Assistant n’a aucune lumière dans cette zone',
+  'houseSettings.split_light_areas.empty': 'Home Assistant n’a encore aucune zone avec des lumières.',
+  'houseSettings.adaptive_lighting_areas.area': 'Zone',
+  'houseSettings.adaptive_lighting_areas.switch': 'Interrupteur Adaptive Lighting',
+  'houseSettings.adaptive_lighting_areas.add': 'Ajouter une zone',
+  'houseSettings.adaptive_lighting_areas.remove': 'Retirer {area}',
+  'houseSettings.adaptive_lighting_areas.none':
+    'Aucune zone n’a son propre interrupteur\u00a0: chacune est associée par son nom.',
+  'houseSettings.light_links.where': 'Les pièces liées se choisissent dans la fiche des lumières d’une pièce.',
+  'houseSettings.light_links.none': 'Aucune lumière n’est liée.',
+  'houseSettings.light_links.pair': '{first} et {second}',
+  'houseSettings.light_links.always': 'Toujours liées',
+  'houseSettings.light_links.by': 'Liées quand {name} est allumé',
+  'houseSettings.devices.pick': 'Ajouter un appareil',
+  'houseSettings.devices.glob.label': 'Ajouter un motif',
+  'houseSettings.devices.glob.help':
+    'Un identifiant d’entité avec * pour n’importe quelle suite de caractères, comme switch.plug_*.',
+  'houseSettings.devices.glob.add': 'Ajouter le motif',
+  'houseSettings.devices.matches':
+    '{count, plural, =0 {Ne correspond à aucun appareil} one {Correspond à # appareil} other {Correspond à # appareils}}',
   'houseSettings.names.label': 'Noms',
   'houseSettings.names.help':
     "Un nom par langue pour un nom de Home Assistant, un identifiant d'entité, de zone ou d'appareil; il l'emporte sur les mots de pièces intégrés. Sans valeur, les noms de Home Assistant sont utilisés.",
@@ -2647,7 +2753,7 @@ export const fr: Record<MessageKey, string> = {
     "Ce que la période de facturation coûtera à sa fin. Sans valeur, Énergie n'a pas de tuile Facture estimée.",
   'houseSettings.entities.hydro_quebec_bill.label': 'Facture à ce jour',
   'houseSettings.entities.hydro_quebec_bill.help':
-    'Ce que la période de facturation a coûté jusqu’ici, sous la facture projetée.',
+    'Ce que la période de facturation a coûté jusqu’ici, sous la facture projetée. Sans valeur, la facture projetée est affichée seule.',
   'houseSettings.entities.heat_pump.label': 'Thermopompe',
   'houseSettings.entities.heat_pump.help':
     'Une thermopompe ou un climatiseur affiché à côté des pièces. Sans valeur, ce qui en a besoin reste masqué.',

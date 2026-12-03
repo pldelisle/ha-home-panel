@@ -4,11 +4,13 @@
 // shape is `form-view.ts`, which `formModel(...)`'s output (src/core/config-fields.ts) satisfies; the form does not import the config module. A section's subjects are drawn under their titles. A `readonly` form draws every field
 // disabled (the YAML source's House settings). A `custom` field is a slot named by its path (`climate_station` is `slot="climate_station"`), for an element the owner brings. A `list` is the kit's
 // `<hp-reorder-list>`, each element's own fields drawn in its row; a move, a remove or an add says the whole new list at the list's path, and an element's field says its own path (`pins[1].entity`).
-// An entity field asks `entityOptions` for the options its domains and device classes allow (the owner closes over `pickerOptions`).
+// An entity field asks `entityOptions` for the options its domains and device classes allow (the owner closes over `pickerOptions`). `focusField(path)` puts the focus in the field a problem's place is at
+// (the config card's link, Install 13): each field carries its path as `data-path`, and a custom field's element is asked first (`focusPath`), else its first tab stop takes it.
 // Must not: keep a value, validate, save, import the shell, a feature or the config module, or read Home Assistant.
 import {LitElement, html, nothing, unsafeCSS, type TemplateResult} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
+import {tabStops} from './controllers/focus-containment.ts';
 import configFormOwn from './config-form.element.css?inline';
 import type {FieldChangeDetail} from './field.ts';
 import type {FieldView, FormSection, GroupView, ItemView} from './form-view.ts';
@@ -27,6 +29,15 @@ export interface FieldChangeEvent {
 
 /** A list as the config reads it: a lone value stands for a list of one, and nothing for an empty list. */
 const asList = (v: unknown): unknown[] => (v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]);
+
+/** An element the owner slots for a custom field may put the focus at a place under it itself (a row of its own), and says whether it did. */
+export interface FocusesPath {
+  focusPath(path: string): boolean;
+}
+
+/** Whether a field at `field` holds the place `path`: the field itself, or a key or an element under it. */
+const covers = (field: string, path: string): boolean =>
+  path === field || path.startsWith(`${field}.`) || path.startsWith(`${field}[`);
 
 /** Every problem path a field's elements show themselves, so the list's own line does not say them twice. */
 const shownBelow = (items: readonly ItemView[]): Set<string> => {
@@ -101,10 +112,12 @@ export class HpConfigForm extends LitElement {
 
   private renderField(f: FieldView): TemplateResult {
     const {field} = f;
-    if (field.kind === 'custom') return html`<div class="custom"><slot name=${f.path}></slot></div>`;
+    if (field.kind === 'custom')
+      return html`<div class="custom" data-path=${f.path}><slot name=${f.path}></slot></div>`;
     if (field.kind === 'list') return this.renderList(f);
     const picks = field.kind === 'entity' || field.kind === 'entities';
     return html`<hp-field
+      data-path=${f.path}
       .kind=${field.kind}
       .label=${f.label}
       .help=${f.help}
@@ -131,7 +144,7 @@ export class HpConfigForm extends LitElement {
     const own = f.problems.filter(p => !below.has(p.path));
     const id = `l-${f.path}`;
     const rows: ReorderItem[] = items.map(item => ({key: String(item.index), label: rowName(f, item), own: true}));
-    return html`<div class="listfield" ?data-invalid=${own.length > 0}>
+    return html`<div class="listfield" data-path=${f.path} ?data-invalid=${own.length > 0}>
       <span id="${id}-label" class="label">${f.label}</span>
       <div
         role="group"
@@ -161,6 +174,25 @@ export class HpConfigForm extends LitElement {
           : nothing
       }
     </div>`;
+  }
+
+  /**
+   * Puts the focus in the field that holds `path` (the deepest one drawn), else in the section's first field, and brings it into view; a custom field's element puts it at the place
+   * itself when it can. False when the section draws nothing that takes the focus.
+   */
+  focusField(path: string): boolean {
+    const fields = [...this.renderRoot.querySelectorAll<HTMLElement>('[data-path]')];
+    const field =
+      fields
+        .filter(f => covers(f.dataset.path ?? '', path))
+        .sort((a, b) => (b.dataset.path ?? '').length - (a.dataset.path ?? '').length)[0] ?? fields[0];
+    if (!field) return false;
+    field.scrollIntoView({block: 'center'});
+    const own = field.classList.contains('custom') ? field.querySelector('slot')?.assignedElements()[0] : undefined;
+    if (own && 'focusPath' in own && (own as unknown as FocusesPath).focusPath(path)) return true;
+    const stop = tabStops(own ?? field)[0];
+    stop?.focus();
+    return stop !== undefined;
   }
 
   private moveIn(e: CustomEvent<MoveDetail>, f: FieldView): void {
