@@ -24,7 +24,7 @@ import {createStatisticsCache, STATISTICS_TTL_MS} from '../core/statistics-cache
 import type {ForecastEntry, PanelSystemData} from '../core/ha.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
 import {createStore} from '../core/store.ts';
-import {SYSTEM_DATA_KEY, parseSystemData} from '../core/system-data.ts';
+import {SYSTEM_DATA_KEY, lookOnly, parseSystemData, withLookOnly} from '../core/system-data.ts';
 import {archiveHouse, createClimateArchive, jsonFetcher} from '../providers/climate-archive.ts';
 import {SavedConfig} from './saved-config.ts';
 import {InlineSizeController} from '../ui/controllers/inline-size.ts';
@@ -110,6 +110,7 @@ import {ASK_SHEET} from '../features/ask/sheets.ts'; // the id alone: the featur
 import {STATUS_SHEET, type LiveActivitiesEvent} from '../features/live/index.ts'; // defines <hp-live-pill> and <hp-status-popup>
 import './more-sheet.ts'; // defines <hp-more-sheet>
 import type {HideSectionEvent, PageMenuRequestEvent} from './more-sheet.ts';
+import type {LookOnlyChangeEvent} from './people-settings.ts';
 import './rooms-sheet.ts'; // defines <hp-rooms-sheet>
 import './library-sheet.ts'; // defines <hp-library-sheet>
 import './custom-page.ts'; // defines <hp-custom-page>, a page of the house's own
@@ -451,6 +452,7 @@ export class HomePanel extends LitElement {
     webkit: WEBKIT,
     section: () => this.section ?? null,
     touches: listener => this.idle.onTouch(listener),
+    lookOnly: () => this.looksOnly,
   });
   // the house picture as the wallpaper, and its blurred copy for the Light blur: two custom properties on the frame (wallpaper.ts)
   private readonly wallpaper: WallpaperController = new WallpaperController(this, {
@@ -564,6 +566,15 @@ export class HomePanel extends LitElement {
   /** The page is Home, a dashboard pane, a room view or a custom page, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
   private get arrangeable(): boolean {
     return this.answered && this.store.isAdmin && this.kindOfView(this.viewId) !== null;
+  }
+
+  /**
+   * The signed-in person's screens only look (spec 41, ADR 0052): their id is in the house's `look_only` and they are not an admin. Until the house's value is read, a screen
+   * acts. The API client is told at each update (`willUpdate`), and the appearance reads it, so the kit's controls draw themselves as wells. An admin is never look-only, so
+   * edit mode, which is an admin's, is never offered here.
+   */
+  private get looksOnly(): boolean {
+    return lookOnly(this.store.hass?.user, this.dockData.parsed);
   }
 
   /** A hold may enter edit mode now: an arrangeable page is on screen with no sheet over it and the clock is not showing. */
@@ -1012,6 +1023,20 @@ export class HomePanel extends LitElement {
       this.dockSaving = false;
     }
   }
+
+  // An admin turned a person's Look-only switch under People: the house's `look_only` is written (the raw value is what the save merges into); a refusal says why, until dismissed.
+  private readonly onLookOnlyChange = async (e: LookOnlyChangeEvent): Promise<void> => {
+    const {userId, on} = e.detail;
+    try {
+      await this.dockData.set(fresh => withLookOnly(fresh, userId, on));
+    } catch (error) {
+      this.toastAct({
+        type: 'show',
+        message: this.store.t('settings.people.notSaved', {reason: rejectionReason(error)}),
+        sticky: true,
+      });
+    }
+  };
 
   private dockNotSaved(error: unknown): void {
     this.toastAct({
@@ -1702,6 +1727,8 @@ export class HomePanel extends LitElement {
   }
 
   protected override willUpdate(): void {
+    // the one guard (ADR 0052): the client refuses every command while the screen only looks
+    this.api.lookOnly = this.looksOnly;
     this.phoneNow = this.phone.matches;
     // More is a phone sheet: the shape left the phone, so it closes, as compactChanged hid every open sheet
     if (!this.phoneNow) this.sheets.close(MORE_SHEET);
@@ -1965,6 +1992,8 @@ export class HomePanel extends LitElement {
         .attention=${this.attention}
         .arrange=${this.arrangeable && !this.editing}
         .screen=${this.screenInfo()}
+        .lookOnly=${this.dockData.parsed.look_only ?? []}
+        @look-only-change=${this.onLookOnlyChange}
       ></hp-header>`;
     return folded ? html`${part('chips')}${part('end')}${part('popups')}` : part();
   }

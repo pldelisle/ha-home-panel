@@ -8,6 +8,7 @@
 // A glass is a colour, so it is a swatch with its name and a check (HIG, Color). The decisions (the next appearance, the text steps) are core/settings-choices.ts's.
 // Its words are catalog messages: the French rewrite layer cannot see inside this root (ADR 0019, ADR 0013).
 // An admin on a page that can be arranged also gets "Edit this page" (`arrangeable`), which only asks (`edit-page`): the shell closes the popup and starts edit mode (spec 40).
+// An admin also gets People (spec 41), a submenu drawn by <hp-people-settings>, whose switches go up as `look-only-change` for the shell to save (ADR 0052).
 // Its two sliders are the kit's <hp-slider>, which says `slider-input` as it moves, so a setting follows the finger as the native range's `input` did.
 // This screen's two choices are the kit's <hp-seg>; a phone never sleeps by itself, so it keeps Sleep now as a module and has no This screen (spec 41, D12).
 // Under them Night, a row with the kit's <hp-switch> as Auto's, and two native time fields, and Wake when someone is near, the house's presence sensors (`presenceSensors`,
@@ -59,6 +60,7 @@ import '../ui/slider.ts'; // defines <hp-slider>
 import type {SwitchChangeDetail} from '../ui/switch.ts';
 import '../ui/switch.ts'; // defines <hp-switch>
 import {common, settings} from '../ui/styles/index.ts';
+import './people-settings.ts'; // defines <hp-people-settings>
 import {cssUrl} from '../core/frost.ts';
 import {dockChoosable, houseOffered} from './appearance-rules.ts';
 import type {KioskState} from './kiosk.ts';
@@ -130,8 +132,8 @@ const ASLEEP_NAMES: Record<Asleep, MessageKey> = {
   black: 'settings.screen.black',
 };
 
-// what the popup shows: the modules, or the submenu of one of them (`glass` is the Colour submenu under Material, `screen` is This screen, a tablet's)
-type View = 'modules' | 'appearance' | 'text' | 'design' | 'glass' | 'screen';
+// what the popup shows: the modules, or the submenu of one of them (`glass` is the Colour submenu under Material, `screen` is This screen, a tablet's, `people` is People)
+type View = 'modules' | 'appearance' | 'text' | 'design' | 'glass' | 'screen' | 'people';
 
 export class SettingsPopup extends LitElement {
   static override properties = {
@@ -140,6 +142,7 @@ export class SettingsPopup extends LitElement {
     open: {type: Boolean},
     arrangeable: {type: Boolean},
     screen: {attribute: false},
+    lookOnly: {attribute: false},
     view: {state: true},
   };
   /** The build's version, which the line at the foot says; the shell passes it so this file knows no build constant. */
@@ -152,6 +155,8 @@ export class SettingsPopup extends LitElement {
   declare arrangeable: boolean;
   /** This screen's pages to open on and Kiosk's state; the shell passes it, through the header. */
   declare screen: ScreenInfo | undefined;
+  /** The ids the house names look-only, for People; the shell passes them. */
+  declare lookOnly: readonly string[];
   declare private view: View;
 
   static override styles = [common, settings];
@@ -168,6 +173,7 @@ export class SettingsPopup extends LitElement {
     this.open = true;
     this.arrangeable = false;
     this.screen = undefined;
+    this.lookOnly = [];
     this.view = 'modules';
     // The settings arrive by context when the popup connects, again at each reconnection; it follows them from then to its
     // disconnection, so one write, from here or from anywhere, is one render.
@@ -267,6 +273,14 @@ export class SettingsPopup extends LitElement {
           ? html`<button type="button" class="ccm pill editpage" data-edit="1">
               <span class="ccic">${ico('grip', 22)}</span>
               <span class="cclb"><b>${t('arrange.editPage')}</b></span>
+            </button>`
+          : nothing
+      }
+      ${
+        this.store.store.isAdmin
+          ? html`<button type="button" class="ccm pill people" data-open="people">
+              <span class="ccic">${ico('walk', 22)}</span>
+              <span class="cclb"><b>${t('settings.people.title')}</b></span>
             </button>`
           : nothing
       }
@@ -462,6 +476,7 @@ export class SettingsPopup extends LitElement {
       design: 'settings.design.title',
       glass: material ? 'settings.seed.title' : 'settings.glass.title',
       screen: 'settings.screen.title',
+      people: 'settings.people.title',
     };
     const body =
       view === 'appearance'
@@ -472,6 +487,8 @@ export class SettingsPopup extends LitElement {
             ? this.designBody(design)
             : view === 'screen'
               ? this.screenBody()
+            : view === 'people'
+              ? html`<hp-people-settings .lookOnly=${this.lookOnly}></hp-people-settings>`
               : this.glassBody(material);
     return html`<div class="cch sub">
         <button type="button" class="ccback" data-back="1" aria-label=${t('settings.back')}>${ico('chevl', 22)}</button>
@@ -486,7 +503,7 @@ export class SettingsPopup extends LitElement {
     return html`<div class="ccm wide row">
       <span class="ccic">${ico('sunauto', 22)}</span>
       <span class="ccrt"><b>${t('settings.theme.auto')}</b><small>${t('settings.theme.autoCaption')}</small></span>
-      <hp-switch .checked=${checked} .label=${t('settings.theme.auto')} @change=${onChange}></hp-switch>
+      <hp-switch local .checked=${checked} .label=${t('settings.theme.auto')} @change=${onChange}></hp-switch>
     </div>`;
   }
 
@@ -562,6 +579,7 @@ export class SettingsPopup extends LitElement {
                 <div class="gcrow">
                   <span>${t('settings.glassCards')}</span>
                   <hp-switch
+                    local
                     .checked=${cards === 'glass'}
                     .label=${t('settings.glassCards')}
                     @change=${this.onCards}

@@ -2,8 +2,10 @@
 // lights, a sideways slide dims it, the bulb at the top right switches the room and the rest of the tile opens the room's sheet.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `TileView`: it hands the device tile a model and says what was done, with events up
 // (Lit docs, Events); the bulb is a button in the tile's `aside` slot, a sibling of the tile's own tap and never inside it (Apple HIG, Lists and tables).
+// On a look-only screen (the appearance's `lookOnly`, ADR 0052) the bulb says `aria-disabled` and lies flat; a tap on it is still said, for the API client to refuse, and the tile still opens the sheet.
 // Must not: run a service call (the pane does), read the store or an entity, hold a string the household reads, open a sheet itself, or style the device tile.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
+import {ifDefined} from 'lit/directives/if-defined.js';
 import {styleMap} from 'lit/directives/style-map.js';
 import type {TileView} from './model.ts';
 import tileOwn from './light-tile.element.css?inline';
@@ -62,12 +64,13 @@ export class LightTile extends LitElement {
 
   constructor() {
     super();
-    // `compact` and `glass` come from the shell as host attributes the tile's rules test
-    new AppearanceConsumer(this);
     this.tile = undefined;
     this.sheet = undefined;
     this.editing = false;
   }
+
+  // `compact`, `glass` and `look-only` come from the shell as host attributes the tile's rules test
+  private readonly appearance = new AppearanceConsumer(this);
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -125,6 +128,7 @@ export class LightTile extends LitElement {
                 role="switch"
                 aria-checked=${tile.on ? 'true' : 'false'}
                 aria-label=${tile.bulbLabel}
+                aria-disabled=${ifDefined(this.appearance.value?.lookOnly ? 'true' : undefined)}
                 data-a=${tile.key}
                 ?disabled=${!tile.available}
                 @click=${this.onBulb}

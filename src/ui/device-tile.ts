@@ -5,6 +5,8 @@
 // the model and the level (a controlled component). The object set is one lazy chunk (ADR 0041, object-set.ts), asked for the first time a tile has an object to draw.
 // It feels like glass (spec 43, Controls 11): a press dips the tile to `--press-scale-tile` (not once a slide has begun, and not in edit mode, where the wobble is spec 40's: a hold that enters it lets the tile up), the slide ticks once when it arms
 // and at each tenth of the level and both ends (`slideDetent`, `haptic`), the fill follows the finger with no transition and eases `--motion-morph-ms` when the level changes from outside.
+// On a look-only screen (the appearance's `lookOnly`, ADR 0052) there is no slide and the fill stays as the level is; a tap still says `tile-tap`, so a tile that opens a sheet
+// opens it, and one whose tap acts is refused by the API client, which the command runner says in a toast (the tile cannot tell the two apart, its owner can).
 // Must not: send a command, hold the level past a slide, know what a device is (a subject's provider and model do), or be styled by a feature (it passes a model).
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
@@ -127,8 +129,6 @@ export class HpDeviceTile extends LitElement {
 
   constructor() {
     super();
-    // data-theme, design, compact and glass come from the shell as host attributes the rules test
-    new AppearanceConsumer(this);
     new ContextConsumer(this, {
       context: storeContext,
       subscribe: false,
@@ -153,6 +153,9 @@ export class HpDeviceTile extends LitElement {
     this.glow = false;
   }
 
+  // data-theme, design, compact, glass and look-only come from the shell as host attributes the rules test
+  private readonly appearance = new AppearanceConsumer(this);
+
   private get words(): Translate {
     return this.store?.t ?? english;
   }
@@ -172,7 +175,8 @@ export class HpDeviceTile extends LitElement {
         unavailable: this.unavailable,
         icon: this.icon,
         acts: this.acts,
-        slide: this.slide,
+        // a look-only screen slides nothing: the level is only shown
+        slide: this.slide && !this.appearance.value?.lookOnly,
         slideLabel: this.slideLabel,
         hint: this.hint,
         summary: this.summary,

@@ -59,7 +59,8 @@ export interface PanelHass {
     location_name?: string;
     currency?: string | null;
   };
-  user?: Pick<HassUser, 'name' | 'is_admin'>;
+  /** The signed-in person: `id` is what the system data's `look_only` lists (spec 41). */
+  user?: Pick<HassUser, 'id' | 'name' | 'is_admin'>;
   locale?: PanelLocale;
   language?: string;
   /** The frontend's sidebar on this browser: Kiosk hides it and gives it back as it was (spec 41). */

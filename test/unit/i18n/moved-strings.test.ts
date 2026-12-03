@@ -492,7 +492,7 @@ describe.each([
   ],
   ['chart', 'chart.', ['src/ui/'], []],
   ['ranges', 'range.', ['src/ui/'], []],
-  // the Navigation choice (spec 40, C18), This screen (spec 41, D12 to D14) and the House wallpaper (3.0.1) are new words, not moved ones: the catalogs' own test covers their French
+  // the Navigation choice (spec 40, C18), This screen (spec 41, D12 to D14), People (spec 41, D15) and the House wallpaper (3.0.1) are new words, not moved ones: the catalogs' own test covers their French
   [
     'settings',
     'settings.',
@@ -531,6 +531,14 @@ describe.each([
       'settings.screen.sidebarHidden',
       'settings.screen.awake',
       'settings.screen.cannotAwake',
+      'settings.people.title',
+      'settings.people.lookOnly',
+      'settings.people.switch',
+      'settings.people.admin',
+      'settings.people.note',
+      'settings.people.loading',
+      'settings.people.failed',
+      'settings.people.notSaved',
       'settings.glass.house',
     ],
   ],
