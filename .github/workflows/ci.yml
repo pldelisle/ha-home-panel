@@ -20,7 +20,8 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint
-  test:
+  # The unit half of the test check: the build, its size, the type check and Vitest with coverage (about two minutes).
+  unit:
     needs: lint
     runs-on: ubuntu-24.04-arm
     container: mcr.microsoft.com/playwright:v1.63.0-noble
@@ -37,15 +38,43 @@ jobs:
         with:
           name: coverage
           path: coverage/
-      # the screenshots run in the visual job
-      - run: npx playwright test --project=tablet --project=phone
+  # The end-to-end half: the tablet and phone projects (about 3,700 tests, 80 minutes on one 2-worker runner) split
+  # into four Playwright shards that run side by side, so the suite takes about a quarter of that. A shard is a set of
+  # spec files, so the slowest file (a11y.spec.ts, about 14 minutes per project) sets the floor. The screenshots run in
+  # the visual job.
+  e2e:
+    needs: lint
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright test --project=tablet --project=phone --shard=${{ matrix.shard }}/4
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-results
+          name: e2e-results-${{ matrix.shard }}
           path: |
             test-results/
             playwright-report/
+  # The one check a merge waits on keeps its name: `test` is green only when the unit job and every e2e shard are.
+  test:
+    needs: [unit, e2e]
+    if: always()
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - env:
+          UNIT: ${{ needs.unit.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          echo "unit: $UNIT, e2e: $E2E"
+          [ "$UNIT" = success ] && [ "$E2E" = success ]
   # The Home Assistant integration (ADR 0053), in Python and apart from the Node jobs: ruff check, ruff format --check
   # and pytest with Home Assistant's custom-component test plugin, pinned in requirements-test.txt. Its steps run only
   # when the integration, its tests or its Python settings changed (the same git diff and grep as changeset.yml);

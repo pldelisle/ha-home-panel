@@ -10,13 +10,22 @@
    as its tile is. The kit's sheet rule paints its panel from `--g-dense`, `--g-bd` and `--g-edge` and is more specific than the class, so under glass those three
    read the recipe's own fill, blur and edge; nothing here writes a glass value. */
 .app.gl #sh-light > .panel.hp-glass {
-  --g-dense: var(--hp-wash-layer), var(--hp-fill);
+  --g-dense: var(--hp-wash-layer), var(--g-sheet-fill);
   --g-bd: var(--glass-blur);
   --g-edge: var(--m-edge);
 }
 .panel.on {
-  --hp-tone: color-mix(in srgb, var(--lc, var(--warn)) 40%, transparent);
+  --hp-tone: color-mix(in srgb, var(--lc, var(--warn)) var(--glass-sheet-wash), transparent);
   --hp-wash: 100%;
+}
+/* the sheet's secondary text (a row's small line, the value at its end) steps toward the first text colour while the panel is washed: over the darkest picture the panel is a mid grey
+   with the room's colour on it, and the plain secondary colour reaches 3.2:1 there. Same step as the Car's charging card. The step is computed on the sheet (one level up) and read by
+   the panel: a custom property that names itself computes to nothing. */
+.app.gl #sh-light {
+  --lsheet-ink2: color-mix(in srgb, var(--fg) 80%, var(--fg2));
+}
+.app.gl #sh-light > .panel.on {
+  --fg2: var(--lsheet-ink2);
 }
 /* the sheet: narrow on a tablet; power on the left of the title, Done on the right (changes apply as you go) */
 .app:not(.cp) #sh-light > .panel {
@@ -48,6 +57,11 @@
 }
 .lpwr[aria-checked='true'] {
   color: var(--fg);
+}
+/* the tint is the colour of the lights, whatever it is: the share washed in is the sheet's own, thinner in dark where the text is the lighter one */
+#sh-light .ldone,
+#sh-light .lpwr {
+  --btn-tint: var(--glass-sheet-btn-wash);
 }
 /* the admin's gear (`<hp-gear-menu>`, the kit's) between the title and Done, a round glass button of the same 44px as Done */
 #sh-light .ph hp-gear-menu {
