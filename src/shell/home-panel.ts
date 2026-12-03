@@ -371,7 +371,10 @@ export class HomePanel extends LitElement {
   private railWatched: Element | null = null;
   // the side dock is fixed to the screen, but the panel is not at the screen's left edge when Home Assistant's own sidebar is beside it: the panel's left edge is measured (`--panel-left`) when it moves with the window or the sidebar
   private panelObserver: ResizeObserver | undefined;
-  private readonly onWindowResize = (): void => this.setPanelLeft();
+  private readonly onWindowResize = (): void => {
+    this.setPanelLeft();
+    this.setHostInsets();
+  };
   // the panel is shown again (the tab or the app came back): a read of the saved config that failed is tried again
   private readonly onVisible = (): void => {
     if (document.visibilityState === 'visible') this.savedConfig.shown();
@@ -1394,6 +1397,22 @@ export class HomePanel extends LitElement {
     if (this.sideDock)
       app?.style.setProperty('--panel-left', `${Math.max(0, Math.round(this.getBoundingClientRect().left))}px`);
     else app?.style.removeProperty('--panel-left');
+  }
+
+  // Home Assistant 2026.12 pads the element that holds the panel by the screen's safe area (ha-panel-custom); an older one pads nothing. What it took
+  // is measured here (`--hp-ha-inset-top`, `--hp-ha-inset-bottom`) so that a phone's frame adds only the rest of the inset and the header does not sit a
+  // second status bar's height below the clock (phone.css).
+  private setHostInsets(): void {
+    const host = this.parentElement;
+    const style = host ? getComputedStyle(host) : undefined;
+    for (const [side, value] of [
+      ['top', style?.paddingTop],
+      ['bottom', style?.paddingBottom],
+    ] as const) {
+      const px = Number.parseFloat(value ?? '') || 0;
+      if (px > 0) this.style.setProperty(`--hp-ha-inset-${side}`, `${px}px`);
+      else this.style.removeProperty(`--hp-ha-inset-${side}`);
+    }
   }
 
   private setRailWidth(): void {
@@ -2435,6 +2454,7 @@ export class HomePanel extends LitElement {
     super.connectedCallback();
     window.addEventListener('resize', this.onWindowResize);
     document.addEventListener('visibilitychange', this.onVisible);
+    this.setHostInsets();
     if (this.hasUpdated) this.connectFrame();
   }
 
