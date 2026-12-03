@@ -106,7 +106,7 @@
 }
 /*
  * A tablet's sheet (Liquid Glass; Controls 14's way for the dial): the pills are big, a hand's width each, and the rows under them take the sheet's width.
- * Narrower than 960px (a tablet held upright, or a window) it is one column and the pills stand over it, about half the screen's height. From 960px the pills fill the
+ * Held upright, or narrower than 960px, it is one column: the controls on top, the pills about half the screen's height, the history under them. Held sideways from 960px the pills fill the
  * height in a column of their own, in view while the other column (the colour row, the switches, the bulbs, "Linked with", the history) scrolls: as tall as the screen
  * leaves them (the sheet's header and the figure under a pill are about 330px, of which the figure grows with the text size, `--tx`), never less than 320px, never more than
  * 840px. They are set through `--lpill-w` and `--lpill-h`, which <hp-light-slider> reads (a phone's, Material's and a bare pill have its own sizes).
@@ -128,7 +128,7 @@
 .app:not(.cp):not([data-design='material']) #sh-light.full .lpills {
   gap: clamp(24px, 4vw, 48px);
 }
-@media (min-width: 960px) {
+@media (min-width: 960px) and (orientation: landscape) {
   .app:not(.cp):not([data-design='material']) #sh-light.full .lsbody:has(> .lsl) {
     display: grid;
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
