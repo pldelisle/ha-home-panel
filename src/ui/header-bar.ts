@@ -4,6 +4,7 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns) with a slot (Lit docs, Shadow DOM: Slots) over the glass recipe (ADR 0042): `icon`, `color`, `heading`, `sub` and `chips` down, whatever sits at the end (range tabs, a pill, the clock, Settings) slotted by the page.
 // Slim: one row of 60 to 64 px on a tablet, the chips one row that scrolls sideways and never wraps; under 720 px of width two rows, the name with the end, then the chips with the range (a container query; docs/design.md "Dashboards").
 // A chips' row that scrolls is a tab stop of its own (WCAG 2.1.1): its figures take no focus, and a slotted button after them scrolls them out of view when it is focused, so the arrow keys must be able to bring them back.
+// Before the row scrolls, the range's tabs give it their room (`tight`, a narrower inline padding): a row a few pixels too wide fits again; one that does not fit then scrolls.
 // Its name is the page's one `h1` (ADR 0047): a pane that draws a bar is a page with no other, so the shell's own hidden `h1` (header.ts) is to give way on such a pane. The `h1` takes focus when the shell asks (`focusHeading`, WCAG 2.4.3).
 // A room's bar may have a `photo` (spec 44, Dashboards 13): the picture fills the bar as decoration (`alt=""`), a flat scrim is held over all of it, and the texts are the room's ink (white) on that scrim, never on the picture: the
 // bar blurs nothing, the picture is its surface. A picture that cannot be loaded is told upward (`photo-error`), and the owner of the bar then takes `photo` away, so the bar is the glass one again.
@@ -55,6 +56,9 @@ export class HpHeaderBar extends LitElement {
   private ranged = false;
   // and whether the chips' row is wider than its box, so it scrolls and takes focus to be scrolled with the keys
   private scrolls = false;
+  // and whether the range's tabs are drawn tight to give the chips their room, and how wide the range was before it was (what tight gave the chips)
+  private tight = false;
+  private wideRange = 0;
   // watches the chips' box and what is in it, since a chip's figure or a slotted chip can widen the row without a render of the bar
   private readonly sizes = new ResizeObserver(() => this.measure());
 
@@ -97,7 +101,22 @@ export class HpHeaderBar extends LitElement {
 
   private measure(): void {
     const box = this.renderRoot.querySelector<HTMLElement>('.chipbox');
-    const scrolls = !!box && box.scrollWidth > box.clientWidth + 1;
+    const range = this.renderRoot.querySelector<HTMLElement>('.range');
+    const over = box ? box.scrollWidth - box.clientWidth : 0;
+    // A row a few pixels too wide (the clock at the end is wider at 10, 11 and 12 o'clock) takes them from the range's tabs before it scrolls: the tabs are drawn tight. They are drawn wide again only when the row
+    // would still fit with the room tight gave it, so the bar never goes back and forth. A bar whose chips fit is drawn as it always was.
+    if (!this.tight && over > 1 && this.ranged && range) {
+      this.wideRange = range.offsetWidth;
+      this.tight = true;
+      this.requestUpdate(); // measured again once drawn tight (`updated`)
+      return;
+    }
+    if (this.tight && -over > this.wideRange - (range?.offsetWidth ?? 0) + 1) {
+      this.tight = false;
+      this.requestUpdate();
+      return;
+    }
+    const scrolls = over > 1;
     if (scrolls !== this.scrolls) {
       this.scrolls = scrolls;
       this.requestUpdate();
@@ -111,6 +130,8 @@ export class HpHeaderBar extends LitElement {
 
   protected override updated(): void {
     this.watch();
+    // a draw may change what the row is given (tight, a chip more or less) without a size the observer is told of
+    this.measure();
   }
 
   override connectedCallback(): void {
@@ -170,7 +191,9 @@ export class HpHeaderBar extends LitElement {
 
   protected override render() {
     const ranged = this.ranged || !!this.period;
-    return html`<div class=${classMap({bar: true, 'hp-glass': !this.photo, ranged, photoed: !!this.photo})}>
+    return html`<div
+        class=${classMap({bar: true, 'hp-glass': !this.photo, ranged, photoed: !!this.photo, tight: this.tight})}
+      >
         ${
           this.photo
             ? html`<img

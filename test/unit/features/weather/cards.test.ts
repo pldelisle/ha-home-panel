@@ -105,7 +105,7 @@ describe('the readings’ cards', () => {
       'It feels warmer than the actual temperature.',
     );
     expect(cards({temperature: 4}).feels).toEqual({
-      value: '4°',
+      value: '4.0°',
       sentence: 'It feels the same as the actual temperature.',
     });
     expect(cards({}).feels).toBeNull();
