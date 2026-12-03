@@ -26,7 +26,8 @@
       "was": "L'appareil Fujitsu apparaît comme indisponible dans Home Assistant."
     },
     {
-      "key": "live.heatPumpOfflineLineNoMaker"
+      "key": "live.heatPumpOfflineLineNoMaker",
+      "translated": "La thermopompe apparaît comme indisponible dans Home Assistant."
     },
     {
       "key": "live.heatPumpOnline",
