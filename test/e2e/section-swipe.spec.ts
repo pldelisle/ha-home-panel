@@ -114,12 +114,15 @@ test('a slide on a light tile sets its level and does not change the section', a
 test('a swipe that starts on a chart does not change the section', async ({house}) => {
   await house.root().locator('#moretab').click();
   await house.root().locator('#morelist hp-stat-tile[key="air"] button').click();
+  // Air is a dashboard (Dashboards 9): its charts are in the sheets its cards open, the history first; the outside card's sheet leads with the outdoor chart
+  await house.root().locator('#pane-air hp-air-item[data-key="air:outside"] hp-chart-card button.tap').click();
   const chart = house.root().locator('#pane-air hp-chart .apexcharts-canvas').first();
   await expect(chart).toBeVisible();
   await chart.scrollIntoViewIfNeeded();
   const box = (await chart.boundingBox())!;
   await drag(house, box.x + box.width * 0.8, box.y + box.height / 2, -box.width * 0.6);
   await expect(house.root().locator('#pane-air')).toBeVisible();
+  await expect(chart).toBeVisible();
   await expect(house.root().locator('#moretab')).toHaveAttribute('aria-selected', 'true');
   expect(await stored(house)).toBe('air');
 });
@@ -145,8 +148,9 @@ test('a finger’s swipe works: the browser leaves the sideways move to the pane
   await touchDrag(house, box.x + box.width - 2, 420, -120);
   await expect(tabButton(house, 'lights')).toHaveAttribute('aria-selected', 'true');
   expect(await stored(house)).toBe('lights');
+  // the bar's ground, as `swipe` finds it: its first line, between the name and the buttons (on a phone the chips are a second line, a sideways scroller of their own)
   const lights = (await house.root().locator('#pane-lights hp-header-bar').first().boundingBox())!;
-  await touchDrag(house, lights.x + lights.width / 2 - 40, lights.y + lights.height / 2, 120);
+  await touchDrag(house, lights.x + lights.width / 2 - 40, lights.y + 28, 120);
   await expect(tabButton(house, 'home')).toHaveAttribute('aria-selected', 'true');
 });
 
@@ -176,7 +180,7 @@ test('focus inside the pane that goes follows to the new pane; focus elsewhere s
   // focus on the dock stays where it is
   await tabButton(house, 'lights').focus();
   const lights = (await house.root().locator('#pane-lights hp-header-bar').first().boundingBox())!;
-  await touchDrag(house, lights.x + lights.width / 2 + 40, lights.y + lights.height / 2, -120);
+  await touchDrag(house, lights.x + lights.width / 2 + 40, lights.y + 28, -120);
   await expect(tabButton(house, 'climate')).toHaveAttribute('aria-selected', 'true');
   await expect(tabButton(house, 'lights')).toBeFocused();
 });
