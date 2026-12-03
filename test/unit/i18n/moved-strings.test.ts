@@ -492,13 +492,19 @@ describe.each([
   ],
   ['chart', 'chart.', ['src/ui/'], []],
   ['ranges', 'range.', ['src/ui/'], []],
-  // the Navigation choice (spec 40, C18) is new words, not moved ones: the catalogs' own test covers their French
+  // the Navigation choice (spec 40, C18) and the House wallpaper (3.0.1) are new words, not moved ones: the catalogs' own test covers their French
   [
     'settings',
     'settings.',
     ['src/shell/'],
     [],
-    ['settings.dock.title', 'settings.dock.bottom', 'settings.dock.side', 'settings.dock.sideLabels'],
+    [
+      'settings.dock.title',
+      'settings.dock.bottom',
+      'settings.dock.side',
+      'settings.dock.sideLabels',
+      'settings.glass.house',
+    ],
   ],
   // the readings of a room's bar (spec 44, Dashboards 13) are new words, not moved ones
   ['rooms', 'room.', ['src/core/i18n/'], [], ['room.back', 'room.reading.temperature', 'room.reading.humidity']],

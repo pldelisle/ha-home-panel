@@ -90,11 +90,50 @@ test.describe('the house picture as the wallpaper', () => {
   });
 });
 
+test.describe('choosing a wallpaper over the house picture', () => {
+  test.use({houseOpts: {cfg: WITH_HOUSE, time: AFTERNOON}});
+
+  test('House is offered and chosen at first; a glass wallpaper takes the picture away, and House brings it back', async ({
+    house,
+  }) => {
+    await openSubmenu(house, 'glass');
+    await expect(popup(house).locator('[data-gl="house"]')).toBeChecked();
+    await expect(popup(house).locator('[data-gl="house"] .swn')).toHaveText('House');
+    await popup(house).locator('[data-gl="lake"]').dispatchEvent('click');
+    await expect(app(house)).toHaveAttribute('data-wp', 'lake');
+    await expect(app(house)).not.toHaveAttribute('data-house', /.*/);
+    expect((await behind(house)).image).not.toContain('house-day.svg');
+    await expect(popup(house).locator('[data-gl="lake"]')).toBeChecked();
+    await expect(popup(house).locator('[data-gl="house"]')).not.toBeChecked();
+    // the choice is kept on this device
+    await house.page.reload();
+    await expect(house.root().locator('.app')).toHaveAttribute('data-wp', 'lake');
+    await expect(house.root().locator('.app')).not.toHaveAttribute('data-house', /.*/);
+    await openSubmenu(house, 'glass');
+    await popup(house).locator('[data-gl="house"]').dispatchEvent('click');
+    await expect(app(house)).toHaveAttribute('data-house', '');
+    await expect(app(house)).toHaveCSS('--hp-wall', /house-day\.svg/);
+  });
+
+  test('House after None turns the glass back on, under the picture', async ({house}) => {
+    await openSubmenu(house, 'glass');
+    await popup(house).locator('[data-gl="none"]').dispatchEvent('click');
+    await expect(app(house)).not.toHaveClass(/\bgl\b/);
+    await popup(house).locator('[data-gl="house"]').dispatchEvent('click');
+    await expect(app(house)).toHaveClass(/\bgl\b/);
+    await expect(app(house)).toHaveAttribute('data-house', '');
+    await expect(popup(house).locator('[data-gl="house"]')).toBeChecked();
+  });
+});
+
 test.describe('wallpaper: none in the config', () => {
   test.use({houseOpts: {cfg: {...WITH_HOUSE, wallpaper: 'none'}, time: AFTERNOON}});
 
   test('turns the house wallpaper off and leaves the glass wallpapers working', async ({house}) => {
     await expect(app(house)).not.toHaveAttribute('data-house', /.*/);
+    await openSubmenu(house, 'glass');
+    await expect(popup(house).locator('[data-gl="house"]')).toHaveCount(0);
+    await backToModules(house);
     await expect(app(house)).toHaveAttribute('data-wp', 'dawn');
     await expect(app(house)).toHaveClass(/\bgl\b/);
     expect(await app(house).evaluate(el => (el as HTMLElement).style.getPropertyValue('--hp-wall'))).toBe('');
