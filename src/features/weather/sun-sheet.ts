@@ -67,7 +67,7 @@ function extremes({fmt, t, latitude, longitude, now}: SunDeps): SunSheetView['av
   const lengths = days.map(day => ({day, ms: daylight(day, latitude, longitude)}));
   const longest = lengths.reduce((best, d) => (d.ms > best.ms ? d : best));
   const shortest = lengths.reduce((best, d) => (d.ms < best.ms ? d : best));
-  const when = (day: string) => fmt.date(dayInstant(day, fmt.isoDay));
+  const when = (day: string) => fmt.date(dayInstant(day, ms => fmt.isoDay(ms)));
   return longest.ms === shortest.ms
     ? null
     : {

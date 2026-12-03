@@ -555,7 +555,7 @@ export const fr: Record<MessageKey, string> = {
   'weather.season.averageTitle': 'Moyenne {mean}°',
   'weather.season.frost': '{n, plural, one {# gel} other {# gels}}',
   'weather.season.hot': '{n} j au-dessus de {limit}°',
-  'weather.detail.opensHistory': 'Ouvre l’historique',
+  'weather.detail.opensHistory': 'Ouvre sa fiche, jour par jour',
   'weather.detail.sun': 'Soleil',
   'weather.detail.radar': 'Radar',
   'weather.detail.radarNote':

@@ -41,7 +41,8 @@ import {
 } from './weather-parts.ts';
 import type {WeatherInputs} from '../../providers/weather-source.ts';
 import {mountRadar, type RadarMount} from './radar.ts';
-import {FORECAST_SHEET, HISTORY_SHEET, RADAR_SHEET, SUN_SHEET} from './sheets.ts';
+import {KIND_OF_TILE, type SheetRequest} from './sheet-data.ts';
+import {RADAR_SHEET, WEATHER_SHEET} from './sheets.ts';
 import {sunArc} from './sun-arc.ts';
 import radarMap from './radar-map.css?inline';
 import itemOwn from './weather-item.element.css?inline';
@@ -170,8 +171,9 @@ export class WeatherItem extends LitElement {
     }
   }
 
-  private open(id: string, detail?: unknown): void {
-    this.dispatchEvent(new SheetRequestEvent(id, detail));
+  // a card's sheet: the one sheet of every card, told which card (and, for a day of the list, which day) it is
+  private open(request: SheetRequest): void {
+    this.dispatchEvent(new SheetRequestEvent(WEATHER_SHEET, request));
   }
 
   private renderHero() {
@@ -184,7 +186,7 @@ export class WeatherItem extends LitElement {
       .hint=${store.t('weather.hero.hint')}
       @card-open=${(e: Event) => {
         e.stopPropagation();
-        this.open(FORECAST_SHEET);
+        this.open({kind: 'conditions'});
       }}
     ></hp-weather-hero>`;
   }
@@ -240,7 +242,7 @@ export class WeatherItem extends LitElement {
           this.mode = next;
         })}
       </div>
-      ${conditions.columns.length ? hoursColumns(conditions, mode, () => this.open(FORECAST_SHEET)) : html`<p class="empty">${t('weather.hours.empty')}</p>`}
+      ${conditions.columns.length ? hoursColumns(conditions, mode, () => this.open({kind: 'conditions', chart: mode})) : html`<p class="empty">${t('weather.hours.empty')}</p>`}
       <button
         type="button"
         class="tap"
@@ -248,7 +250,7 @@ export class WeatherItem extends LitElement {
         aria-description=${t('weather.hero.hint')}
         @click=${(e: Event) => {
           e.stopPropagation();
-          this.open(FORECAST_SHEET);
+          this.open({kind: 'conditions', chart: mode});
         }}
       ></button>
     </section>`;
@@ -265,7 +267,7 @@ export class WeatherItem extends LitElement {
       <div class="chead">
         <div class="who"><span class="name">${name}</span></div>
       </div>
-      ${view.days.length ? dayRows(view.days) : html`<p class="empty">${t('weather.days.empty')}</p>`}
+      ${view.days.length ? dayRows(view.days, day => this.open({kind: 'conditions', day})) : html`<p class="empty">${t('weather.days.empty')}</p>`}
       <button
         type="button"
         class="tap"
@@ -273,7 +275,7 @@ export class WeatherItem extends LitElement {
         aria-description=${t('weather.hero.hint')}
         @click=${(e: Event) => {
           e.stopPropagation();
-          this.open(FORECAST_SHEET);
+          this.open({kind: 'conditions'});
         }}
       ></button>
     </section>`;
@@ -290,7 +292,7 @@ export class WeatherItem extends LitElement {
       next.label,
       sunBody(next, percent),
       `${next.time}. ${next.other}`,
-      () => this.open(SUN_SHEET),
+      () => this.open({kind: 'sun'}),
       t('weather.sun.hint'),
     );
   }
@@ -310,6 +312,8 @@ export class WeatherItem extends LitElement {
       moon.name,
       moonBody(moon, labels),
       `${moon.illumination}. ${labels.nextFull} ${moon.nextFull}`,
+      () => this.open({kind: 'moon'}),
+      t('weather.detail.opensHistory'),
     );
   }
 
@@ -323,6 +327,8 @@ export class WeatherItem extends LitElement {
       t('weather.cards.visibility'),
       textBody({...vis, unit: 'km'}),
       `${vis.value} km. ${vis.sentence}`,
+      () => this.open({kind: 'vis'}),
+      t('weather.detail.opensHistory'),
     );
   }
 
@@ -333,7 +339,7 @@ export class WeatherItem extends LitElement {
     const {t} = this.storeController.store;
     const tile = this.sel as TileKey;
     const {cards} = view;
-    const history = () => this.open(HISTORY_SHEET, {key: tile});
+    const history = () => this.open({kind: KIND_OF_TILE[tile]});
     const hint = t('weather.detail.opensHistory');
     const label = (key: Parameters<typeof t>[0]) => t(key);
     switch (tile) {
@@ -466,7 +472,7 @@ export class WeatherItem extends LitElement {
         aria-description=${t('weather.sun.hint')}
         @click=${(e: Event) => {
           e.stopPropagation();
-          this.open(SUN_SHEET);
+          this.open({kind: 'sun'});
         }}
       ></button>
     </section>`;
@@ -483,7 +489,7 @@ export class WeatherItem extends LitElement {
         aria-description=${t('weather.radar.hint')}
         @click=${(e: Event) => {
           e.stopPropagation();
-          this.open(RADAR_SHEET);
+          this.dispatchEvent(new SheetRequestEvent(RADAR_SHEET));
         }}
       >
         <span class="badge" aria-hidden="true">${ico('wx', 22)}</span>

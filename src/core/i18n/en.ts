@@ -581,7 +581,7 @@ export const en = {
   'weather.season.frost': '{n, plural, one {# frost} other {# frosts}}',
   'weather.season.hot': '{n} over {limit}°',
   // the detail panel (src/features/weather/weather-detail.ts): its blocks' titles and lines, and the chart series' names
-  'weather.detail.opensHistory': 'Opens the history',
+  'weather.detail.opensHistory': 'Opens its day by day sheet',
   'weather.detail.sun': 'Sun',
   'weather.detail.radar': 'Radar',
   'weather.detail.radarNote':

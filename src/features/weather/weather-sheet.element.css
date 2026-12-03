@@ -1,0 +1,480 @@
+/*
+ * The Weather detail sheet (docs/design.md "Weather sheets"): a column of cards in the sheet, drawn in the panel's own tokens: the day strip, the figure and its word, a chart of the day with its scrub, the facts, the sun's curve, the moon and its calendar.
+ * The host has no box of its own (the sheet it holds is fixed to the screen). Every corner, easing and duration is a token (tokens.css); a motion is wrapped for Reduce Motion.
+ */
+:host {
+  display: contents;
+  --wx-line: var(--m-blue);
+  --wx-acc: var(--m-blue);
+  --wx-sky: color-mix(in srgb, var(--m-blue) 14%, transparent);
+}
+.wsheet {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  /* a wide tablet's sheet is a readable column, not a row of 1500 pixels */
+  max-width: 760px;
+  margin-inline: auto;
+}
+:host([compact]) .wsheet {
+  gap: 14px;
+}
+:host([compact]) .inner {
+  padding: 14px;
+  border-radius: var(--shape-card-compact);
+}
+.inner .sub,
+.explain {
+  margin: 4px 0 0;
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx, 1));
+}
+.explain {
+  margin-top: 10px;
+}
+.empty {
+  margin: 12px 0 0;
+  color: var(--fg2);
+}
+/* ---- the day strip ---- */
+.strip {
+  display: grid;
+  gap: 10px;
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.day {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.day .dl {
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx, 1));
+  font-weight: 600;
+}
+.day .dn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--shape-pill);
+  font-size: calc(17px * var(--tx, 1));
+}
+.day.past .dn {
+  color: var(--fg3);
+}
+.day.today .dn {
+  color: var(--wx-acc);
+  font-weight: 700;
+}
+/* the chosen day is a disc: in the ink of the page, and in the accent when it is today */
+.day[aria-selected='true'] .dn {
+  background: var(--fg);
+  color: var(--bg, var(--card));
+  font-weight: 700;
+}
+.day.today[aria-selected='true'] .dn {
+  background: var(--wx-acc);
+  color: var(--on-acc, #fff);
+}
+.day:focus-visible,
+.arrow:focus-visible,
+.cell:focus-visible {
+  outline: 2px solid var(--wx-acc);
+  outline-offset: 2px;
+  border-radius: var(--shape-control-sm);
+}
+.nav {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+}
+.date {
+  text-align: center;
+  font-size: calc(16px * var(--tx, 1));
+  font-weight: 500;
+}
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--shape-control-sm);
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  color: var(--fg);
+  cursor: pointer;
+}
+.arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+/* ---- the figure ---- */
+.head .big {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.head .fig {
+  font-size: calc(46px * var(--tx, 1));
+  font-weight: var(--num-w, 600);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.head .sec {
+  color: var(--fg2);
+  font-size: calc(40px * var(--tx, 1));
+  font-weight: var(--num-w, 600);
+}
+.head .wicon {
+  align-self: center;
+  display: inline-grid;
+}
+.head .word {
+  margin-top: 2px;
+  color: var(--fg2);
+  font-size: calc(16px * var(--tx, 1));
+}
+/* ---- a chart ---- */
+.chart-card h3 {
+  margin-bottom: 2px;
+}
+.readout {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 34px;
+}
+.readout .at {
+  color: var(--fg2);
+  font-size: calc(14px * var(--tx, 1));
+}
+.readout b {
+  font-size: calc(26px * var(--tx, 1));
+}
+.plot {
+  position: relative;
+  margin-top: 4px;
+}
+.icons {
+  position: relative;
+  height: 24px;
+  /* the icons sit over the hours of the plot, not over the axis: the plot is 560 of 640 wide */
+  width: calc(100% * 560 / 640);
+}
+.icons span {
+  position: absolute;
+  top: 0;
+  translate: -50% 0;
+  display: grid;
+}
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: pan-y;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.chart:focus-visible {
+  outline: 2px solid var(--wx-acc);
+  outline-offset: 2px;
+  border-radius: var(--shape-well);
+}
+.chart .grid {
+  stroke: color-mix(in srgb, var(--fg) 12%, transparent);
+  stroke-width: 1;
+}
+.chart .grid.v {
+  stroke-dasharray: 2 5;
+}
+.chart .line {
+  fill: none;
+  stroke: var(--wx-line);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chart .bar {
+  fill: color-mix(in srgb, var(--wx-line) 70%, transparent);
+}
+.chart .band.ok {
+  fill: color-mix(in srgb, var(--ok) 16%, transparent);
+}
+.chart .band.warn {
+  fill: color-mix(in srgb, var(--warn) 16%, transparent);
+}
+.chart .band.crit {
+  fill: color-mix(in srgb, var(--crit) 16%, transparent);
+}
+.chart text {
+  fill: var(--fg2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.chart .x {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.chart .band-label {
+  fill: var(--fg2);
+}
+.chart .hl {
+  text-anchor: middle;
+  font-size: 12px;
+}
+.chart .mark {
+  fill: var(--card);
+  stroke: var(--wx-line);
+  stroke-width: 3;
+}
+.chart .now {
+  stroke: var(--wx-acc);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+}
+.chart .scrub {
+  stroke: var(--fg);
+  stroke-width: 2;
+}
+.chart .knob {
+  fill: var(--fg);
+  stroke: var(--card);
+  stroke-width: 3;
+}
+.toggle {
+  display: block;
+  margin-top: 14px;
+}
+/* ---- facts and the lists ---- */
+dl {
+  margin: 0;
+}
+.facts dl > div,
+dl.next > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid color-mix(in srgb, var(--fg) 13%, transparent);
+  font-size: calc(16px * var(--tx, 1));
+}
+.facts dl > div:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+dt {
+  color: var(--fg);
+}
+dd {
+  margin: 0;
+  color: var(--fg2);
+  font-weight: 600;
+  text-align: right;
+}
+dl.next {
+  margin-top: 8px;
+}
+/* ---- the sun ---- */
+.sunbox {
+  padding: 0;
+  overflow: hidden;
+}
+.sunsvg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sunsvg .sky {
+  fill: var(--wx-sky);
+}
+.sunsvg .grid {
+  stroke: color-mix(in srgb, var(--fg) 14%, transparent);
+  stroke-dasharray: 2 5;
+}
+.sunsvg .curve {
+  fill: none;
+  stroke: var(--fg2);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.sunsvg .horizon {
+  stroke: var(--fg2);
+  stroke-width: 2;
+}
+.sunsvg .event {
+  fill: var(--fg);
+  opacity: 0.8;
+}
+.sunsvg .sun {
+  fill: var(--m-amber, var(--wx-acc));
+  stroke: var(--card);
+  stroke-width: 3;
+}
+.sunsvg text {
+  fill: var(--fg2);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+/* ---- the moon ---- */
+.moonhead {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.disc {
+  display: grid;
+  place-items: center;
+  margin: 4px 0 10px;
+}
+.moondisc {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.moondisc .dark {
+  fill: color-mix(in srgb, var(--fg) 16%, var(--card));
+}
+.moondisc .lit {
+  fill: color-mix(in srgb, var(--fg) 88%, var(--card));
+}
+.moondisc .rim {
+  fill: none;
+  stroke: color-mix(in srgb, var(--fg) 24%, transparent);
+  stroke-width: 1;
+}
+.big-word {
+  color: var(--fg);
+  font-size: calc(24px * var(--tx, 1));
+  font-weight: 700;
+}
+.moonhead .sub {
+  margin-top: 4px;
+}
+.ruler {
+  position: relative;
+  width: 100%;
+  margin-top: 14px;
+  padding-bottom: 26px;
+  touch-action: pan-y;
+  cursor: ew-resize;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ruler:focus-visible {
+  outline: 2px solid var(--wx-acc);
+  outline-offset: 4px;
+  border-radius: var(--shape-well);
+}
+.ruler .ticks {
+  position: relative;
+  height: 34px;
+}
+.ruler .ticks i {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  height: 18px;
+  translate: -1px 0;
+  background: color-mix(in srgb, var(--fg) 30%, transparent);
+}
+.ruler .ticks i.major {
+  height: 30px;
+  background: var(--fg);
+}
+.ruler .marker {
+  position: absolute;
+  top: 0;
+  width: 0;
+  height: 0;
+  translate: -7px 0;
+  border-inline: 7px solid transparent;
+  border-top: 11px solid var(--wx-acc);
+}
+.ruler .rlabels span {
+  position: absolute;
+  bottom: 0;
+  translate: -50% 0;
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx, 1));
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.ruler .rlabels span.today {
+  color: var(--fg);
+  font-weight: 800;
+}
+.cal .nav {
+  margin: 8px 0 12px;
+}
+.grid7 {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 6px;
+  text-align: center;
+}
+.grid7 .wd {
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--fg) 13%, transparent);
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx, 1));
+  font-weight: 600;
+}
+.cell {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-height: 52px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: var(--shape-control-sm);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.cell .n {
+  font-size: calc(16px * var(--tx, 1));
+}
+.cell.today .n {
+  color: var(--wx-acc);
+  font-weight: 700;
+}
+.cell.chosen {
+  background: color-mix(in srgb, var(--wx-acc) 24%, transparent);
+}
+.cell .moondisc {
+  width: 20px;
+  height: 20px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .day .dn,
+  .cell,
+  .arrow {
+    transition:
+      background-color var(--motion-fade-ms) var(--motion-fade),
+      color var(--motion-fade-ms) var(--motion-fade);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chart,
+  .ruler {
+    scroll-behavior: auto;
+  }
+}

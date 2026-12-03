@@ -593,8 +593,6 @@ export function dayAmount(day: string, input: SheetInput, deps: SheetDeps): numb
   return hours.length ? hours.reduce((sum, h) => sum + h.value, 0) : null;
 }
 
-const range = (low: string, high: string): string => `${low} – ${high}`;
-
 /** The figure, its word, the sentence and the facts of a reading's sheet on a day. */
 export function sheetBody(kind: SheetKind, day: string, input: SheetInput, deps: SheetDeps): SheetBody {
   const {fmt, t, now} = deps;

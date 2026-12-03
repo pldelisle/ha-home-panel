@@ -1,4 +1,4 @@
-// <hp-weather-pane>: the sheets of the Weather dashboard (spec 44), the only thing of the old pane that stays: the hero's (the last seven days, the alerts, the forecast and the season), a figure's history, the Sun's and the Radar's. The page itself is the shell's: a
+// <hp-weather-pane>: the sheets of the Weather dashboard (spec 44), the only thing of the old pane that stays: the detail sheet of every card, by day, and the Radar's. The page itself is the shell's: a
 // header bar and the page grid of `<hp-weather-item>`s; an item asks for a sheet and this element, which the descriptor's `dashboard.sheets` draws after the grid, answers (ADR 0021). It also holds the page's one forecast subscription, which the shell hears (ADR 0030)
 // and hands on to the hero and to the smart stack, so it is drawn, empty, while no sheet is open.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over a view model: `weatherModel` runs in `willUpdate`, only while a sheet is open, and the template places what it returns, keyed (Lit docs, repeat); a store controller on the ids it reads (ADR 0012), paused while no
@@ -7,15 +7,14 @@
 import {ContextConsumer} from '@lit/context';
 import {LitElement, css, html, nothing} from 'lit';
 import {readWeather} from './inputs.ts';
+import type {WeatherInputs} from '../../providers/weather-source.ts';
 import {archiveKeys, weatherIds} from './ids.ts';
 import {weatherModel, type WeatherViewModel} from './model.ts';
 import {ForecastController} from './forecast-controller.ts';
 import {HISTORY_TTL_MS, STATISTICS_TTL_MS} from './history.ts';
-import type {TileKey} from './tiles.ts';
-import './weather-forecast.ts'; // defines <hp-weather-forecast>
-import './weather-history.ts'; // defines <hp-weather-history>
+import type {SheetRequest} from './sheet-data.ts';
 import './weather-radar.ts'; // defines <hp-weather-radar>
-import './weather-sun.ts'; // defines <hp-weather-sun>
+import './weather-sheet.ts'; // defines <hp-weather-sheet>
 import type {PanelApi} from '../../core/api.ts';
 import {withArchive, type ArchivedStatistics, type StatisticsArchive} from '../../core/archive-statistics.ts';
 import {createStatisticsCache, type StatisticsCache} from '../../core/statistics-cache.ts';
@@ -24,17 +23,11 @@ import {apiContext, climateArchiveContext} from '../../ui/contexts.ts';
 
 export class WeatherPane extends LitElement {
   static override properties = {
-    historyTile: {},
-    forecastOpen: {type: Boolean},
-    sunOpen: {type: Boolean},
+    sheet: {attribute: false},
     radarOpen: {type: Boolean},
   };
-  /** Bound by the descriptor to the tile whose history the sheet host has open, or undefined: a sheet over the screen, on any tab. */
-  declare historyTile: TileKey | undefined;
-  /** Bound by the descriptor to the sheet host's `isOpen('weather.forecast')`: the hero's sheet is on screen. */
-  declare forecastOpen: boolean;
-  /** Bound by the descriptor to the sheet host's `isOpen('weather.sun')`: the Sun card's sheet is on screen. */
-  declare sunOpen: boolean;
+  /** Bound by the descriptor to what the sheet host has open for `weather.sheet` (the card's kind, the day and the chart), or undefined: a sheet over the screen, on any tab. */
+  declare sheet: SheetRequest | undefined;
   /** Bound by the descriptor to the sheet host's `isOpen('weather.radar')`: the Radar card's sheet is on screen. */
   declare radarOpen: boolean;
 
@@ -50,6 +43,7 @@ export class WeatherPane extends LitElement {
   private readonly storeController = new StoreController(this, {ids: store => weatherIds(store.config)});
   private readonly forecast = new ForecastController(this);
   private view: WeatherViewModel | undefined;
+  private inputs: WeatherInputs | undefined;
   // the client and the archive the shell provides; the caches are built when both have come
   private api: PanelApi | undefined;
   private archive: StatisticsArchive | undefined;
@@ -60,9 +54,7 @@ export class WeatherPane extends LitElement {
 
   constructor() {
     super();
-    this.historyTile = undefined;
-    this.forecastOpen = false;
-    this.sunOpen = false;
+    this.sheet = undefined;
     this.radarOpen = false;
     // no sheet is open: the pane listens to no entity until one is
     this.storeController.pause();
@@ -97,7 +89,7 @@ export class WeatherPane extends LitElement {
 
   /** A sheet of the page is open: the pane reads the house and the store tells it of a change, which it does not otherwise. */
   private get shown(): boolean {
-    return this.historyTile !== undefined || this.forecastOpen || this.sunOpen || this.radarOpen;
+    return this.sheet !== undefined || this.radarOpen;
   }
 
   private listening = false;
@@ -122,8 +114,9 @@ export class WeatherPane extends LitElement {
       this.historyCache?.clear();
       this.cacheGeneration = store.generation;
     }
+    this.inputs = readWeather(hass.states, store.config);
     this.view = weatherModel(
-      readWeather(hass.states, store.config),
+      this.inputs,
       {daily: this.forecast.daily, hourly: this.forecast.hourly},
       {
         now: Date.now(),
@@ -138,33 +131,23 @@ export class WeatherPane extends LitElement {
   protected override render() {
     const {view} = this;
     if (!view || !this.shown) return nothing;
-    return html`${this.renderForecast(view)}${this.renderSun(view)}${this.renderRadar()}${this.renderHistory()}`;
+    return html`${this.renderSheet(view)}${this.renderRadar()}`;
   }
 
-  // a tile's history exists only while its sheet is open, so a closed one holds no chart and asks for nothing
-  private renderHistory() {
-    return this.historyTile
-      ? html`<hp-weather-history
-          .tile=${this.historyTile}
-          .cache=${this.historyCache}
-          .archiveNotice=${this.archived?.notice}
-        ></hp-weather-history>`
-      : nothing;
-  }
-
-  // the hero's sheet: the last seven days, the alerts, the forecast and the season, drawn only while it is open
-  private renderForecast(view: WeatherViewModel) {
-    return this.forecastOpen
-      ? html`<hp-weather-forecast
-          .view=${view}
-          .cache=${this.cache}
-          .archiveNotice=${this.archived?.notice}
-        ></hp-weather-forecast>`
-      : nothing;
-  }
-
-  private renderSun({sun}: WeatherViewModel) {
-    return this.sunOpen ? html`<hp-weather-sun .sun=${sun}></hp-weather-sun>` : nothing;
+  // a card's detail sheet exists only while it is open, so a closed one holds no chart and asks for nothing
+  private renderSheet(view: WeatherViewModel) {
+    const {sheet, inputs} = this;
+    if (!sheet || !inputs) return nothing;
+    return html`<hp-weather-sheet
+      .request=${sheet}
+      .view=${view}
+      .inputs=${inputs}
+      .daily=${this.forecast.daily}
+      .hourly=${this.forecast.hourly}
+      .cache=${this.cache}
+      .historyCache=${this.historyCache}
+      .archiveNotice=${this.archived?.notice}
+    ></hp-weather-sheet>`;
   }
 
   private renderRadar() {

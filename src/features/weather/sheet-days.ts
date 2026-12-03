@@ -62,7 +62,7 @@ export function dayStrip(
   const index = Math.max(0, days.indexOf(selected));
   const start = Math.min(Math.max(0, index - Math.floor(STRIP_DAYS / 2)), Math.max(0, days.length - STRIP_DAYS));
   const cells = days.slice(start, start + STRIP_DAYS).map((key): DayCell => {
-    const at = dayInstant(key, fmt.isoDay);
+    const at = dayInstant(key, ms => fmt.isoDay(ms));
     const long = fmt.dateLong(at);
     return {
       key,
@@ -76,7 +76,7 @@ export function dayStrip(
   });
   return {
     cells,
-    title: fmt.dateLong(dayInstant(days[index], fmt.isoDay)),
+    title: fmt.dateLong(dayInstant(days[index], ms => fmt.isoDay(ms))),
     previous: index > 0 ? days[index - 1] : null,
     next: index < days.length - 1 ? days[index + 1] : null,
   };

@@ -1,8 +1,8 @@
-// <hp-weather-history>: one tile's history: a sheet with the range tabs, a chart of its series and the low, mean and high of each.
+// <hp-weather-history>: one tile's history, kept under a Weather sheet's day view: the range tabs (a day, a week, a month, a year), a chart of its series and the low, mean and high of each.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the pure history.ts: `tileHistory`, `tileStats` and `historyChartOptions` make
 // what it places; the statistics come through the pane's cache (read-through, spec 15) and the chart through <hp-chart> (ADR 0022).
 // It exists only while the sheet is open, so it loads while connected and lets go on disconnect: a reply on its way is dropped, the chart goes.
-// Must not: read an entity but to ask whether a sensor is there, call the API client but through the cache, mutate a cached reply, or open or close a sheet itself.
+// Must not: read an entity but to ask whether a sensor is there, call the API client but through the cache, mutate a cached reply, or open or close a sheet (it is a block of `<hp-weather-sheet>`, not a sheet).
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import {StaleReply} from '../../core/api.ts';
@@ -12,12 +12,9 @@ import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import '../../ui/chart.ts'; // defines <hp-chart>
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
-import {SheetDismissEvent} from '../../ui/events.ts';
-import {lens} from '../../ui/lens.ts';
 import '../../ui/range-tabs.ts'; // defines <hp-range-tabs>
 import type {RangeChangeDetail, RangeTab} from '../../ui/range-tabs.ts';
 import {RANGES, type Range} from '../../ui/ranges.ts';
-import '../../ui/sheet.ts'; // defines <hp-sheet>
 import {chart, common, inner, tiles} from '../../ui/styles/index.ts';
 import {
   archiveSource,
@@ -30,7 +27,6 @@ import {
   type TileIds,
   type TileSeriesData,
 } from './history.ts';
-import {HISTORY_SHEET} from './sheets.ts';
 import {tileDefinition, type TileKey, type Tone} from './tiles.ts';
 import weatherHistoryOwn from './weather-history.element.css?inline';
 import {forShadow} from '../../ui/styles/host.ts';
@@ -164,58 +160,46 @@ export class WeatherHistory extends LitElement {
     if (!tile) return nothing;
     const {t, fmt} = this.storeController.store;
     const def = tileDefinition(tile);
-    const heading = t(def.labelKey);
-    const title = t('weather.history.title', {name: heading, range: t(RANGES[this.range].labelKey)});
+    const title = t('weather.history.title', {name: t(def.labelKey), range: t(RANGES[this.range].labelKey)});
     const note = t(def.noteKey);
     const tabs: RangeTab[] = (Object.keys(RANGES) as Range[]).map(range => ({range, label: t(RANGES[range].tabKey)}));
     const state = this.state();
     const lines = state === 'chart' ? (this.drawn?.series ?? []) : [];
-    return html`<hp-sheet
-        .open=${true}
-        .icon=${'wx'}
-        .color=${'var(--m-blue)'}
-        .heading=${heading}
-        .closeLabel=${t('weather.history.close')}
-        @sheet-close=${this.dismiss}
-      >
-        <div slot="sub">${t(def.subKey)}</div>
-        <hp-range-tabs slot="tabs" .ranges=${tabs} .value=${this.range} @range-change=${this.onRange}></hp-range-tabs>
-        <div class="inner">
-          <h3>${title}</h3>
-          <p>${note}</p>
-          ${
-            state === 'chart' && this.loaded?.notice
-              ? html`<p class="muted">${archiveSource(this.loaded.notice, {fmt, t})}</p>`
-              : nothing
-          }
-          <div class="legend">
-            ${lines.map(
-              (line, index) =>
-                html`<span><b style=${`background:var(${LINES[index % LINES.length]})`}></b>${t(line.nameKey)}</span>`,
-            )}
-          </div>
-          ${this.renderBody(state, `${title}. ${note}`)}
+    return html`<div class="inner">
+        <h3>${title}</h3>
+        <p>${note}</p>
+        <hp-range-tabs .ranges=${tabs} .value=${this.range} @range-change=${this.onRange}></hp-range-tabs>
+        ${
+          state === 'chart' && this.loaded?.notice
+            ? html`<p class="muted">${archiveSource(this.loaded.notice, {fmt, t})}</p>`
+            : nothing
+        }
+        <div class="legend">
+          ${lines.map(
+            (line, index) =>
+              html`<span><b style=${`background:var(${LINES[index % LINES.length]})`}></b>${t(line.nameKey)}</span>`,
+          )}
         </div>
-        <div class="inner over">
-          <h3>${t('weather.history.period')}</h3>
-          <div class="tiles">
-            ${repeat(
-              state === 'chart' ? (this.drawn?.stats ?? []) : [],
-              stat => stat.entity,
-              stat => {
-                const name = t(stat.nameKey);
-                const figure = (key: 'low' | 'mean' | 'high') =>
-                  html`<div class="tile">
-                    <div class="k">${t(`weather.history.${key}`, {name})}</div>
-                    <div class="v num">${fmt.number(stat[key], def.dec ?? 1)}<small>${stat.unit}</small></div>
-                  </div>`;
-                return html`${figure('low')}${figure('mean')}${figure('high')}`;
-              },
-            )}
-          </div>
+        ${this.renderBody(state, `${title}. ${note}`)}
+      </div>
+      <div class="inner over">
+        <h3>${t('weather.history.period')}</h3>
+        <div class="tiles">
+          ${repeat(
+            state === 'chart' ? (this.drawn?.stats ?? []) : [],
+            stat => stat.entity,
+            stat => {
+              const name = t(stat.nameKey);
+              const figure = (key: 'low' | 'mean' | 'high') =>
+                html`<div class="tile">
+                  <div class="k">${t(`weather.history.${key}`, {name})}</div>
+                  <div class="v num">${fmt.number(stat[key], def.dec ?? 1)}<small>${stat.unit}</small></div>
+                </div>`;
+              return html`${figure('low')}${figure('mean')}${figure('high')}`;
+            },
+          )}
         </div>
-      </hp-sheet>
-      ${lens}`;
+      </div>`;
   }
 
   // what the sheet has to say: a sensor Home Assistant lacks, a read that failed, the wait, no points at all, or the chart. A range
@@ -248,12 +232,6 @@ export class WeatherHistory extends LitElement {
     this.range = event.detail.range;
     // a range that failed is asked again when it is chosen again, as the legacy sheet asked at every tab
     this.failed = undefined;
-  };
-
-  // the sheet's Close button, its backdrop and its swipe: the host closes it, the element only says so
-  private readonly dismiss = (event: Event): void => {
-    event.stopPropagation();
-    this.dispatchEvent(new SheetDismissEvent(HISTORY_SHEET));
   };
 
   protected override updated(): void {

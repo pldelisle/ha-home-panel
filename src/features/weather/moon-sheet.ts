@@ -89,7 +89,7 @@ export function moonSheet(at: number, month: string, deps: MoonDeps): MoonSheetV
   });
   const {firstWeekday} = monthShape(month);
   const named = moonMonth(month).map((d): MoonCell => {
-    const noon = dayInstant(d.key, fmt.isoDay);
+    const noon = dayInstant(d.key, ms => fmt.isoDay(ms));
     return {
       day: d.day,
       key: d.key,
