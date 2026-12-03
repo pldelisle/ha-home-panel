@@ -8,7 +8,7 @@ What the Energy dashboard computes and draws ([spec 19](../../../docs/specs/19-e
 src/providers/
   power.ts                 powerNow(states, config): PowerNow; roomPower(states, room): the live flow every reader shares
   hilo.ts                  hiloRates, hiloChallenge, hiloRewards, hiloPresent: the tier rule and the challenge
-  hydro-quebec.ts          hydroQuebec(states, config): the balance and the peak flags
+  hydro-quebec.ts          hydroQuebec(states, config): the balance, the peak flags and the period's bill (projected and so far)
   wallbox.ts               wallbox(states, config): the charger's power, status and presence
   power-history.ts         powerWindows, hourlyFlow, meterTotals, waterDay: the slices other readers share, pure over statistics rows (ADR 0028)
 src/features/energy/
@@ -26,9 +26,11 @@ src/features/energy/
   index.ts                 energyFeature: the descriptor the registry lists: the dashboard (bar, default layout, sheets), the item kinds and the four sheets over the screen
   sheets.ts                the ids of the sheets: the history's, the water heater's, Hilo's and a load's
   dashboard.ts             energyBar(inputs, deps): the bar's chips; energyLayout(inputs): the default items; the item keys, hasLoad, hasPower, PERIOD_WORDS
-  kinds.ts                 the item kinds: Right now, Grid, Today, Where the power goes and the four loads, each known only while the house has what it shows
+  kinds.ts                 the item kinds: Right now, Grid, Today, Where the power goes, the four loads, Always on and Bill estimate, each known only while the house has what it shows
   loads.ts                 loadTile(id, inputs, deps): a load's tile (Water heater, EV charging, Room heating, Rest of home) as plain data
   curve.ts                 energyCurve(range, history, deps): the points and the kWh the chart card draws for a range
+  price.ts                 pricedToday(hours, tariff), alwaysOn(flow, tariff, deps): today's cost by load and the lower-price block under `review.tariff`, and the lowest overnight draw
+  cost-view.ts             todayBars, hourAxis, tierMeter, loadCostLine, alwaysOnTile, billTile: today's stacked bars, the block's line, a load's cost and the two figure tiles as plain data
   load-view.ts             loadView(inputs, history, id, range, deps): a load's sheet (range tabs, title, caption, notice)
   range.ts                 EnergyRangeHub and SharedRange: the one range the chart card and the sheets share, per store
   house-drawing.ts         HOUSE_DRAWING: the hero's picture of a house, as the svg markup <hp-hero-card drawing> draws
@@ -72,3 +74,7 @@ The chart card and the pane mount `EnergyHistory` over the panel's statistics ca
 `<hp-energy-pane>` is only the sheets, drawn after the grid whichever tab is shown: the history (`<hp-energy-detail in-sheet>` with the range tabs in the sheet's header), the water heater's and Hilo's cards, drawn `framed` and only while their sheet is open (the water heater's history, its chart, comes before its hero), and a load's history (`<hp-energy-load>`). The chart card's chips and the sheets' tabs are one choice, `SharedRange`, kept per store by `rangeHubFor`; it starts on Today, since a sheet that opens on the live flow alone would not lead with a chart, and a history sheet asked with Now's range for a tile is coerced to Today. A sheet asked for a section the house lacks dismisses itself. All four sheets are over the screen (`overSheets`, no `detailSheet`), so Home's Energy and Water heater tiles ask for the same ones, over Home or over the page; a tablet no longer has the detail inline.
 
 `<hp-power-flow>` binds attributes and text nodes of one `<svg>`: a line that keeps its power keeps its `class` and its `animation-duration` string, so the dashes do not restart on the next second's update, and a charging car's ring is drawn only while it charges. The two cards draw their box on an inner element, so the lens backdrop reaches it.
+
+## Cost, the lower-price block, Always on and Bill estimate
+
+Today's chart card draws today's hours as stacked bars by load (the heating, the water heater, the car, the rest of the home, bottom up, in `--c-heat`, `--c-wh`, `--c-ev`, `--c-rest`), and the other ranges as the curve. With a `review.tariff` it adds the day's cost to its sub-line and, for a two-block tariff such as Hydro-Québec's Rate D, a line under the bars: how much of the lower-price block today used and the price now, or when the block ran out and the price until midnight. Each hour is priced at the mean price of the meter's kWh in it, and a load's kWh at its hour's price, so the loads' costs add up to the meter's whenever the devices do; the fixed amounts are not energy and are left out (`price.ts`). A load's tile says its cost and its kWh today under its figure (its kWh alone without a tariff). Always on is the lowest hour of the rest of the home between midnight and 5 a.m. over the last week, so the heating's cycles do not count, and a year of it at the price past the block. Bill estimate reads Hydro-Québec's projected bill and bill so far (`hydro_quebec_projected_bill`, `hydro_quebec_bill`) and computes nothing; it is there only while the projection reads a number. Nothing is red or green (docs/energy-display-ideas-reddit-2026-12-02.md).

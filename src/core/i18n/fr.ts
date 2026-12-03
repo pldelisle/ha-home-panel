@@ -852,6 +852,21 @@ export const fr: Record<MessageKey, string> = {
   'energy.tile.restLine': 'Tout le reste',
   'energy.load.now': 'Consomme {power} maintenant',
   'energy.load.sum': '{kwh} kWh {period}',
+  'energy.money': '{amount} $',
+  'energy.used.costSub': '{period} · {cost}',
+  'energy.tier.before': "{used} sur {first} kWh au prix bas aujourd'hui",
+  'energy.tier.beforeAside': '{price} ¢/kWh maintenant',
+  'energy.tier.after': '{first} kWh au prix bas épuisés à {time}',
+  'energy.tier.afterAside': "{price} ¢/kWh jusqu'à minuit",
+  'energy.load.costLine': "{cost} aujourd'hui · {kwh} kWh",
+  'energy.load.kwhLine': "{kwh} kWh aujourd'hui",
+  'energy.alwaysOn.name': 'Toujours en marche',
+  'energy.alwaysOn.kind': 'Consommation minimale la nuit',
+  'energy.alwaysOn.perYear': 'Environ {cost} par année',
+  'energy.alwaysOn.none': 'Pas encore de nuit',
+  'energy.bill.name': 'Facture estimée',
+  'energy.bill.kind': 'Période de facturation',
+  'energy.bill.soFar': '{cost} à ce jour',
   'climate.wholeHouse': 'Toute la maison',
   // `=0` repeats `other`: the legacy wrote « 0 pièces chauffent », where CLDR's French `one` covers 0
   'climate.roomsHeating': '{n, plural, =0 {# pièces chauffent} one {# pièce chauffe} other {# pièces chauffent}}',
@@ -2422,6 +2437,12 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.entities.hydro_quebec_upcoming_peak.label': 'Pointe critique à venir',
   'houseSettings.entities.hydro_quebec_upcoming_peak.help':
     'Actif quand une pointe critique approche. Sans valeur, ce qui en a besoin reste masqué.',
+  'houseSettings.entities.hydro_quebec_projected_bill.label': 'Facture projetée',
+  'houseSettings.entities.hydro_quebec_projected_bill.help':
+    "Ce que la période de facturation coûtera à sa fin. Sans valeur, Énergie n'a pas de tuile Facture estimée.",
+  'houseSettings.entities.hydro_quebec_bill.label': 'Facture à ce jour',
+  'houseSettings.entities.hydro_quebec_bill.help':
+    'Ce que la période de facturation a coûté jusqu’ici, sous la facture projetée.',
   'houseSettings.entities.heat_pump.label': 'Thermopompe',
   'houseSettings.entities.heat_pump.help':
     'Une thermopompe ou un climatiseur affiché à côté des pièces. Sans valeur, ce qui en a besoin reste masqué.',
