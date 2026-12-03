@@ -1,4 +1,4 @@
-// The Review's pure core in one import: the periods, the meter's hours, the comparisons, the degree days (spec 45, Review 3), the sources (Review 4) and the energy (Review 5).
+// The Review's pure core in one import: the periods, the meter's hours, the comparisons, the degree days (spec 45, Review 3), the sources (Review 4), the energy (Review 5), the panels and batteries (Review 14), and the water, the gas and its split (Review 15).
 // Pattern: a facade module (Gamma et al.) that the month's model and the tab's loader import from, so a pure module of the core is never imported from
 // two places with two spellings; it re-exports and adds nothing.
 // Must not: hold logic or state, or re-export anything but the pure core of this folder.
@@ -37,3 +37,34 @@ export {
   type ReviewEnergy,
   type ReviewUseEnergy,
 } from './energy.ts';
+export {
+  FULL_PERCENT,
+  MIN_CHARGED_KWH,
+  reviewStorage,
+  storageIds,
+  type BatteryPeriod,
+  type ReviewStorage,
+  type SolarPeriod,
+} from './storage.ts';
+export {
+  gasUnitOf,
+  reviewUtilities,
+  utilityIds,
+  WATER_CAP,
+  waterUnitOf,
+  type GasPeriod,
+  type ReviewUtilities,
+  type UtilityDay,
+  type WaterPeriod,
+} from './utilities.ts';
+export {
+  earlierBase,
+  fitGas,
+  gasSplit,
+  MIN_R2,
+  MIN_SPREAD,
+  NO_HEATING_PER_DAY,
+  type GasDay,
+  type GasFit,
+  type GasSplit,
+} from './gas.ts';

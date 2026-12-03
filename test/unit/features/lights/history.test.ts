@@ -1,15 +1,9 @@
-// litSeries, litStart and the two charts' options (spec 44, Dashboards 5): how much of a range the lights were on, bucket by bucket, and the options the history sheets draw.
+// litSeries, litStart and the chart's options (spec 44, Dashboards 5): how much of a range the lights were on, bucket by bucket, and the options the history sheets draw.
 import {describe, expect, test} from 'vitest';
 import {DAY_MS, HOUR_MS} from '../../../../src/core/figures.ts';
 import type {HistoryPoint} from '../../../../src/core/ha.ts';
-import {
-  LIT_BUCKET_MS,
-  alChartOptions,
-  litChartOptions,
-  litSeries,
-  litStart,
-} from '../../../../src/features/lights/history.ts';
-import {depsOf, fullHouse, NOW} from '../media/support.ts';
+import {LIT_BUCKET_MS, litChartOptions, litSeries, litStart} from '../../../../src/features/lights/history.ts';
+import {depsOf, fullHouse} from '../media/support.ts';
 
 const point = (state: string, at: number): HistoryPoint => ({state, lastChanged: at, lastUpdated: at});
 // ten past noon: the start of a day's history is the top of the hour a day before
@@ -81,8 +75,8 @@ describe('litSeries', () => {
 });
 
 describe('the charts’ options', () => {
-  const {fmt, t} = depsOf(fullHouse, 'en');
-  const tokens = {light: '#fa0', now: '#888'};
+  const {fmt} = depsOf(fullHouse, 'en');
+  const tokens = {light: '#fa0'};
 
   test('the on-time is an area of percents, from nothing to everything, in the light’s colour', () => {
     const options = litChartOptions('Island', [[now, 50]], 'day', {fmt, tokens, now});
@@ -101,34 +95,5 @@ describe('the charts’ options', () => {
     expect(tip.x.formatter(now).length).toBeGreaterThan(0);
     expect(tip.y.formatter(75)).toBe(label(75));
     expect(tip.y.formatter(null)).toBe('');
-  });
-
-  test('the day’s colour temperature is in kelvin, over the local day, with a line at now', () => {
-    const points = [
-      {t: NOW - 12 * HOUR_MS, v: 2000},
-      {t: NOW, v: 5500},
-      {t: NOW + 12 * HOUR_MS, v: 2000},
-    ];
-    const options = alChartOptions(points, {minK: 2000, maxK: 5500}, {fmt, t, tokens, now: NOW});
-    expect(options.series).toEqual([{name: 'Colour temperature', data: points.map(p => [p.t, p.v])}]);
-    expect(options.xaxis).toMatchObject({min: points[0].t, max: points[0].t + DAY_MS});
-    expect(options.yaxis).toMatchObject({min: 2000, max: 5500});
-    const marks = (options.annotations as {xaxis: {x: number; label: {text: string}}[]}).xaxis;
-    expect(marks.map(mark => [mark.x, mark.label.text])).toEqual([[NOW, 'Now']]);
-    // the axis and the tooltip say kelvin, a missing reading nothing, and the tooltip's time is the clock's
-    const kelvin = (options.yaxis as {labels: {formatter: (v: number | null) => string}}).labels.formatter;
-    expect(kelvin(3812.4)).toBe('3,812 K');
-    expect(kelvin(null)).toBe('');
-    const tip = options.tooltip as {
-      x: {formatter: (v: number) => string};
-      y: {formatter: (v: number | null) => string};
-    };
-    expect(tip.x.formatter(NOW)).toBe(fmt.time(NOW));
-    expect(tip.y.formatter(2000)).toBe('2,000 K');
-  });
-
-  test('with no reading the day starts now', () => {
-    const options = alChartOptions([], {minK: 2000, maxK: 5500}, {fmt, t, tokens, now: NOW});
-    expect(options.xaxis).toMatchObject({min: NOW, max: NOW + DAY_MS});
   });
 });

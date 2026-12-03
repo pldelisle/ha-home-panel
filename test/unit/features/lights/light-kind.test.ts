@@ -56,7 +56,7 @@ describe('the light kind', () => {
   test('draws the tile’s own element, keyed and sized for the page grid, handed the tile and whether the page is on screen', () => {
     const drawn = kind.template('light:kitchen', 'w', env, {active: true} as never);
     expect(drawn.strings.join('')).toContain('<hp-light-item');
-    expect(drawn.values).toEqual(['light:kitchen', 'w', 'kitchen', true, undefined]);
+    expect(drawn.values).toEqual(['light:kitchen', 'w', 'kitchen', true, undefined, undefined]);
   });
 
   test('has no tile before the house has answered, and in a house with no light', () => {

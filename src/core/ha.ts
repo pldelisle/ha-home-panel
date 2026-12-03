@@ -34,6 +34,9 @@ export interface HistoryPoint {
   attributes?: Record<string, unknown>;
 }
 
+/** What a light's tile can be drawn as: the four kinds of fixture an admin chooses among (a suspended light, a recessed one, a lamp, a wall lamp). */
+export type LightType = 'suspended' | 'recessed' | 'lamp' | 'wall';
+
 /** What a room's heater can be drawn as: the four pictures an admin chooses among (a name of the panel's drawn objects, which `src/ui/object-keys.ts` holds). */
 export type HeaterPicture = 'baseboard' | 'convector' | 'radiator' | 'thermostat';
 
@@ -58,7 +61,21 @@ export interface PanelSystemData {
   pages?: {id: string; name: string; icon: string}[];
   /** The picture each room's heater is drawn as, by the Climate item's key, chosen by an admin and the same on every screen. Read by `parseSystemData`. */
   pictures?: Record<string, HeaterPicture>;
+  /** The kind of fixture each Lights tile is drawn as, by the tile's key, chosen by an admin and the same on every screen. Read by `parseSystemData`. */
+  light_types?: Record<string, LightType>;
 }
+
+/** A summary of the Review written by AI and kept for every screen of the house (spec 45, Review 17): the observations' hash, the language, the text and when it was written. */
+export interface ReviewSummaryEntry {
+  hash: string;
+  lang: string;
+  text: string;
+  /** When it was written, ms since the epoch. */
+  at: number;
+}
+
+/** The Review's value in the frontend's system data (key `home_panel_review`): a kept summary for each period, by its key (`2026-10`). */
+export type ReviewSummaryData = Record<string, ReviewSummaryEntry>;
 
 /** One run in the list of automation traces (`trace/list`). */
 export interface TraceSummary {

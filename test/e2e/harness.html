@@ -16,6 +16,7 @@
       // A made-up house for the tests: no real people, places or devices. Two modes:
       //   ?house=full  (default) thermostats, lights, sensors, a car, an EV charger, a water heater, Environment Canada weather
       //   ?house=bare  only the sun, one weather entity and one light: every optional section must stay hidden
+      //   &refuse_forecast=N  Home Assistant refuses the first N forecast subscriptions (the controller asks again)
       //   &forecast=1  a daily forecast for today and the next five days, which the weather subscription delivers (off by default,
       //                so the weather views of the visual baselines stay as they are)
       //   &french_areas=1  the areas (and the thermostats named after them) carry French names, Salon for Living room, as a
@@ -52,6 +53,29 @@
       // window.LONG_RECORDER (set before the page loads): a recorder that reaches back two years. An hourly read with an end is answered over its whole window, a `day` read by the house's days, a `month` read by calendar month (each
       // starting at noon UTC on the 1st, a day no American zone moves); the house's power is 1 kW and a half-kW swing over the day, a tenth higher in an even year, so a month and the same month last year differ
       // (every other power a twentieth of it)
+      // window.ENERGY_PREFS (set before the page loads) is the energy dashboard `energy/get_prefs` answers; the long recorder answers its `sensor.review_*` statistics, which the house has no state for, with
+      // an invented house's: its grid in at the house's curve, panels that make 3 kW at noon UTC (0 at night) and send back what is over 1 kW, a battery that takes 1 kW from 10:00 to 13:00 and gives 1.35 kW from
+      // 19:00 to 21:00, its charge 20 % at night and full from noon to 19:00, its power signed (discharging positive); water 20 L an hour from 06:00 to 22:00, gas 0.1 an hour
+      const energyCurve = id => {
+        const h = t => new Date(t).getUTCHours(),
+          sun = t => Math.max(0, 3 * Math.sin(((h(t) - 6) / 12) * Math.PI)),
+          charging = t => h(t) >= 10 && h(t) < 13,
+          discharging = t => h(t) >= 19 && h(t) < 21;
+        return {
+          'sensor.review_grid_in': t =>
+            (1 + 0.5 * Math.sin(((h(t) - 6) / 24) * 2 * Math.PI)) * (new Date(t).getUTCFullYear() % 2 ? 1 : 1.1),
+          'sensor.review_grid_out': t => Math.max(0, sun(t) - 1),
+          'sensor.review_solar': sun,
+          'sensor.review_solar_power': sun,
+          'sensor.review_battery_in': t => (charging(t) ? 1 : 0),
+          'sensor.review_battery_out': t => (discharging(t) ? 1.35 : 0),
+          'sensor.review_battery_soc': t =>
+            h(t) < 10 || h(t) >= 20 ? 20 : h(t) < 12 ? 20 + (h(t) - 9) * 30 : h(t) < 19 ? 100 : 60,
+          'sensor.review_battery_power': t => (charging(t) ? -1 : discharging(t) ? 1.35 : 0),
+          'sensor.review_water': t => (h(t) >= 6 && h(t) < 22 ? 20 : 0),
+          'sensor.review_gas': () => 0.1,
+        }[id];
+      };
       const longStatistics = m => {
         const HOUR = 36e5,
           house = t =>
@@ -61,14 +85,17 @@
           to = m.end_time ? Date.parse(m.end_time) : now,
           out = {};
         for (const id of m.statistic_ids) {
-          if (!read.states[id]) continue;
+          const own = window.ENERGY_PREFS ? energyCurve(id) : null;
+          if (!read.states[id] && !own) continue;
           // the house's power is the curve; every other power (a room's, the water heater's, the charger's) a twentieth of it, so the uses add to less than the house. A room's comfort swings over the day around
           // its state: a temperature a degree either way, a humidity flat, CO₂ up to 80 % above it (so a room at 640 ppm spends some hours above 1000)
-          const unit = read.states[id].attributes.unit_of_measurement,
-            base = Number(read.states[id].state),
+          const unit = read.states[id]?.attributes.unit_of_measurement,
+            base = Number(read.states[id]?.state),
             swing = t => Math.sin(((new Date(t).getUTCHours() - 6) / 24) * 2 * Math.PI),
-            comfort = {'°C': t => base + swing(t), '%': () => base, ppm: t => base * (1 + 0.8 * swing(t))}[unit];
-          const kw = comfort ?? (t => house(t) * (id === 'sensor.house_power' ? 1 : 0.05));
+            comfort = {'°C': t => base + swing(t), '%': () => base, ppm: t => base * (1 + 0.8 * swing(t))}[unit],
+            // a car's odometer reads its state now and 40 km less each day before
+            odometer = id.endsWith('_odometer') ? t => base + (40 * (t - now)) / 864e5 : null;
+          const kw = own ?? odometer ?? comfort ?? (t => house(t) * (id === 'sensor.house_power' ? 1 : 0.05));
           const rows = [];
           if (m.period === 'month') {
             const first = new Date(Math.max(from, now - 730 * 864e5));
@@ -91,9 +118,11 @@
               row = null;
             for (let t = Math.floor(from / HOUR) * HOUR; t < Math.min(to, now); t += HOUR) {
               if (!row || Number(hourOf.format(t)) === 0) {
-                row = {start: t, end: t, mean: 0, min: 0, max: 0, change: 0, sum, hours: 0};
+                row = {start: t, end: t, mean: 0, min: kw(t), max: kw(t), change: 0, sum, hours: 0};
                 rows.push(row);
               }
+              row.min = Math.min(row.min, kw(t));
+              row.max = Math.max(row.max, kw(t));
               sum += kw(t);
               row.hours++;
               row.end = t + HOUR;
@@ -117,6 +146,7 @@
         return out;
       };
       const answer = m => {
+        if (m.type === 'energy/get_prefs' && window.ENERGY_PREFS) return window.ENERGY_PREFS;
         if (
           window.LONG_RECORDER &&
           m.type === 'recorder/statistics_during_period' &&
@@ -145,6 +175,7 @@
       };
       // the live subscriptions the panel holds (`subscribeMessage`), so the test's side can deliver a message to them
       const subscriptions = new Set();
+      let forecastRefusals = Number(params.get('refuse_forecast') || 0);
       // the messages the panel sent through `callWS`, so a test can say how many times it asked the recorder
       const asked = [];
       // a recorder that is down for one statistics period, or for all of them (`window.house.failStatistics`), answering with an error as the socket does
@@ -208,6 +239,11 @@
         connection: {
           subscribeMessage: async (callback, msg) => {
             console.log('WS', JSON.stringify(msg)); // the fixture's `ws` lists it, as it lists the system-data writes
+            // &refuse_forecast=N: Home Assistant refuses the first N forecast subscriptions (the entity is not ready yet), as it does at start-up
+            if (msg.type === 'weather/subscribe_forecast' && forecastRefusals > 0) {
+              forecastRefusals--;
+              throw new Error('the weather entity is not ready');
+            }
             const entry = {callback, msg};
             subscriptions.add(entry);
             // the house's calendars and to-do lists push their first message at once, as Home Assistant does

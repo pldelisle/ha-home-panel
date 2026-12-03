@@ -1,11 +1,12 @@
 // weatherBar, weatherLayout and the item keys: what Weather is as a dashboard (spec 44, ADR 0047): the header bar's properties and the default items of the page, from the house's inputs.
 // Pattern: pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core), the shape Climate set (`<subject>Bar(inputs, deps): HeaderBarView`, `<subject>Layout(inputs): LayoutItem[]`): inputs in, the bar's chips and the
-// ordered keys of the page out, every word through `deps.t`, so the page is a table test in Node. The page is the weather hero (`row`: the sky, the figure, the next hours and the days), the Sun card (`w`), a figure tile for each reading the house has
-// (`s`: Wind, Humidity, Pressure, UV, Air quality, Feels like, Normal and Chance of rain or snow), the Radar card (`l`) before them. A house that reads no weather has neither the hero nor a tile; the Sun and the Radar need only the house's place.
+// ordered keys of the page out, every word through `deps.t`, so the page is a table test in Node. The page reads forecast-first, top to bottom: the hero (`row`: the figure, the condition, the day's high and low), the Conditions card (`row`: the next hours as
+// columns), the daily list (`l`) beside a block of four small cards (UV index, Feels like, Averages, the Sun's next event), the Radar (`l`) beside Wind and Air quality (`w`), then the small readings (Precipitation, Moon, Visibility, Humidity, Pressure), each only
+// when the house has what it shows. The grid flows by row and never `dense`, so each run is packed to leave no hole: a run that does not fill its last row has its first cards widened (`pack`). On a phone every card has the width of the screen, in the same order.
 // Must not: import Lit or the DOM, read an entity (`readWeather` does), read the clock, word a string but through `deps.t`, or know the shell: a feature never imports it (ADR 0017).
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
-import type {Item, Size} from '../../core/layout.ts';
+import {columnsFor, type Item, type LayoutClass, type Size} from '../../core/layout.ts';
 import type {WeatherInputs} from '../../providers/weather-source.ts';
 import type {Chip} from '../../ui/card-parts.ts';
 import type {Tone} from '../../ui/device-tile-view.ts';
@@ -14,12 +15,16 @@ import type {IconName} from '../../ui/icons.ts';
 import {aqhiRisk, hasWeather, uvWord, weatherBarModel} from './model.ts';
 import type {TileKey} from './tiles.ts';
 
-/** The keys of the items that are one of a kind: the hero, the Sun card and the Radar card. */
+/** The keys of the items that are one of a kind: the hero, the Conditions card (the hours), the daily list, the Sun card, the Radar card, the Moon and the Visibility. */
 export const HERO_KEY = 'weather:hero';
+export const HOURS_KEY = 'weather:hours';
+export const DAYS_KEY = 'weather:days';
 export const SUN_KEY = 'weather:sun';
 export const RADAR_KEY = 'weather:radar';
+export const MOON_KEY = 'weather:moon';
+export const VISIBILITY_KEY = 'weather:visibility';
 
-/** The figure tiles, in the order the page draws them: each is the key `weather:figure:<tile>` and the detail's tile of the same key. */
+/** The readings' cards (a figure key each), in the order the library lists them: each is the key `weather:figure:<tile>` and the detail's tile of the same key. */
 export const FIGURES: readonly TileKey[] = ['wind', 'hum', 'pres', 'uv', 'aqhi', 'feels', 'normal', 'pop'];
 export const FIGURE_PREFIX = 'weather:figure:';
 
@@ -120,16 +125,78 @@ export function figureLook(tile: TileKey, {uv, aqhi}: WeatherInputs): {icon: Ico
 const item = (key: string, size: Size): Item => ({key, size});
 
 /**
- * The items of the page with nothing saved, the same for a phone, a tablet and a wide screen (a `w` and an `l` are the phone's full width): the hero (`row`) when the house reads a weather, the Sun card (`w`) and the Radar card (`l`)
- * when the house has a place (`located`: every house does, the sun and the map are the place's), then a figure tile (`s`) for each reading the house has. A house with no weather has the Sun and the Radar alone.
- * The Radar comes before the tiles: the grid flows by row and never `dense`, so an `l` after a run of tiles would leave holes beside it wherever the count of tiles does not end a row, and before them the tiles fill the
- * column beside it (two on a tablet's four columns, four on a wide screen's six) and then whole rows, whatever their count.
+ * A run of cards as the grid flows them: every card a `s` (one cell), the `wide` ones a `w` (two), and the first of the others widened to a `w` for as many cells as the run's last row lacks, so that the run ends on a full row (`cells` is the
+ * number of cells the run is to fill, when it is not whole rows of `columns`: the block beside a tall card fills its two rows). A run with more cells to fill than cards widens each of its cards once.
  */
-export function weatherLayout(inputs: WeatherInputs, {located}: {located: boolean}): Item[] {
-  const weather = hasWeather(inputs);
+function pack(keys: readonly string[], columns: number, wide: readonly string[] = [], cells?: number): Item[] {
+  const used = 2 * wide.length + keys.length;
+  const total = cells ?? Math.ceil(used / columns) * columns;
+  let spare = Math.max(0, total - used);
   return [
-    ...(weather ? [item(HERO_KEY, 'row')] : []),
-    ...(located ? [item(SUN_KEY, 'w'), item(RADAR_KEY, 'l')] : []),
-    ...FIGURES.filter(tile => hasFigure(inputs, tile)).map(tile => item(figureKey(tile), 's')),
+    ...wide.map(key => item(key, 'w')),
+    ...keys.map(key => {
+      if (spare === 0) return item(key, 's');
+      spare--;
+      return item(key, 'w');
+    }),
+  ];
+}
+
+/**
+ * The items of the page with nothing saved, for a layout class (`LayoutClass`): the hero (`row`) and the Conditions card (`row`) when the house reads a weather; then the daily list (`l`, ten days when the forecast has them) with the block of four small cards
+ * beside it (UV index, Feels like, Averages, the Sun's next event: two across, two down); then the Radar (`l`, when the house has a place) with Wind and Air quality (`w`) beside it on a tablet; on a wide screen the Radar comes before the block, so that the
+ * three fill the row of the list's height, and Wind and Air quality start the run below; then the readings that remain (Precipitation, the Moon, Visibility, Humidity, Pressure), packed to whole rows. A house that reads no weather has the Sun (`w`) and the Radar (`l`) alone. A phone has one column: every card is a
+ * `w` (the screen's width), the hours and the days a `row`, the Radar an `l`.
+ */
+export function weatherLayout(
+  inputs: WeatherInputs,
+  {located, cls = 'tablet'}: {located: boolean; cls?: LayoutClass},
+): Item[] {
+  const weather = hasWeather(inputs);
+  const has = (tile: TileKey) => hasFigure(inputs, tile);
+  const fig = (tile: TileKey) => figureKey(tile);
+  const moon = located ? [MOON_KEY] : [];
+  const visibility = inputs.visibility !== null ? [VISIBILITY_KEY] : [];
+  if (!weather) return located ? [item(SUN_KEY, 'w'), item(RADAR_KEY, 'l')] : [];
+  const sun = located ? [SUN_KEY] : [];
+  const readings = (tiles: readonly TileKey[]) => tiles.filter(has).map(fig);
+  if (cls === 'phone') {
+    const keys = [...sun, ...readings(['uv', 'feels', 'normal'])];
+    return [
+      item(HERO_KEY, 'row'),
+      item(HOURS_KEY, 'row'),
+      item(DAYS_KEY, 'row'),
+      ...keys.map(key => item(key, 'w')),
+      ...(located ? [item(RADAR_KEY, 'l')] : []),
+      ...[...readings(['aqhi', 'wind', 'pop']), ...moon, ...visibility, ...readings(['hum', 'pres'])].map(key =>
+        item(key, 'w'),
+      ),
+    ];
+  }
+  const columns = columnsFor(cls);
+  const block = pack([...readings(['uv', 'feels', 'normal']), ...sun], 2, [], 4);
+  const partner = located && cls === 'tablet' ? readings(['wind', 'aqhi']) : [];
+  const rest = [
+    ...(cls === 'tablet' && located ? [] : readings(['wind', 'aqhi'])),
+    ...readings(['pop']),
+    ...moon,
+    ...visibility,
+    ...readings(['hum', 'pres']),
+  ];
+  const wide = rest.filter(key => key === fig('wind') || key === fig('aqhi'));
+  return [
+    item(HERO_KEY, 'row'),
+    item(HOURS_KEY, 'row'),
+    item(DAYS_KEY, 'l'),
+    // a wide screen has room for the Radar across the list's row, beside the block; the grid never goes back to a hole behind it
+    ...(located && cls === 'wide' ? [item(RADAR_KEY, 'l')] : []),
+    ...block,
+    ...(located && cls === 'tablet' ? [item(RADAR_KEY, 'l')] : []),
+    ...partner.map(key => item(key, 'w')),
+    ...pack(
+      rest.filter(key => !wide.includes(key)),
+      columns,
+      wide,
+    ),
   ];
 }

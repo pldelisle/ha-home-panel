@@ -1,12 +1,14 @@
-// ReviewHub: what the Review page's bar, cards and sheets share (spec 45, Reviews 7 and 10): the period on screen, the energy dashboard's settings read once for each config, and the months' documents and weather read and kept.
+// ReviewHub: what the Review page's bar, cards and sheets share (spec 45, Reviews 7 to 18): the period on screen, the energy dashboard's settings read once for each config, and the months' documents and weather read and kept.
 // Pattern: a mediator (Gamma et al., Design Patterns) with a registry of its subscribers, one for each panel store (`reviewHubFor`: a store never changes for a given tree, ADR 0018), as the Automations page's hub
 // and Energy's range hub are. It asks the recorder through the panel's statistics cache (scoped `review`, ADR 0028) only while a card is on screen, keeps the last six months' documents of a config in memory,
-// reads a month's weather (Review 6's chain: ECCC over the panel's fetcher, Open-Meteo where `review.open_meteo` allows, the outdoor sensor's days through the cache) only for a card that draws it,
+// reads a month's weather (Review 6's chain: ECCC over the panel's fetcher, Open-Meteo where `review.open_meteo` allows, the outdoor sensor's days through the cache) only for a card that draws it, and likewise the rooms, the heat pump and the car, and the household's own figures (Review 16),
 // drops a reply that arrives for a config or a period no longer asked, and tells its cards to draw again and the bar to be asked again (`BarChangeEvent`) when a document arrives or the period moves.
-// Must not: draw, word anything, call Home Assistant but through the API client and the cache, fetch but through the weather providers, read an entity but through `reviewSources`, or import another feature or the shell (ADR 0017).
+// It asks the AI Task for the summary of a period's observations when a person asks (Review 17), thirty seconds at most, shows a text only when its numbers pass the check, and keeps an admin's in the house's system data; it also says whether the dock's "new" dot shows (Review 18).
+// Must not: draw, word anything (the observations come worded from the card), call Home Assistant but through the API client and the cache, fetch but through the weather providers, read an entity but through `reviewSources` and the other sources' resolvers, or import another feature or the shell (ADR 0017).
 import type {ReactiveControllerHost} from 'lit';
-import {rejectionReason, StaleReply, type PanelApi} from '../../core/api.ts';
-import type {EnergySources} from '../../core/ha.ts';
+import {Cancelled, rejectionReason, StaleReply, type PanelApi} from '../../core/api.ts';
+import type {EnergySources, ReviewSummaryData} from '../../core/ha.ts';
+import {parseReviewSummaries, REVIEW_SUMMARY_KEY, withReviewSummary} from '../../core/system-data.ts';
 import {HISTORY_RETRY_MS, type StatisticsCache} from '../../core/statistics-cache.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {BarChangeEvent} from '../../ui/events.ts';
@@ -24,12 +26,15 @@ import {
   type ReviewPeriod,
   type ReviewSources,
 } from './core.ts';
-import {reviewYear, yearReads, yearWindow} from './year.ts';
+import {reviewYear, yearLastYearWindow, yearReads, yearWindow} from './year.ts';
+import {applianceReads, applianceSources, reviewAppliances, type ReviewAppliances} from './appliances.ts';
+import {figureReads, figureSources, reviewFigures, type ReviewFigure} from './figures.ts';
 import {jsonFetcher} from '../../providers/climate-archive.ts';
 import {createClimateNormals, deviceStore, type ObservedDay} from '../../providers/climate-normals.ts';
 import {createOpenMeteo} from '../../providers/open-meteo.ts';
 import {startOfDay} from '../../core/i18n/format.ts';
 import {
+  lastYearWindow,
   monthReads,
   reviewMonth,
   type MonthPeriod,
@@ -38,9 +43,18 @@ import {
   type StatisticsRead,
 } from './model.ts';
 import {indoorRead, indoorSources, reviewIndoor, type ReviewIndoor} from './indoor.ts';
+import {isNewReview, seenStore} from './seen.ts';
 import {loadMonthWeather, type MonthWeather, type WeatherSources} from './weather.ts';
 import {milaRooms} from '../../providers/mila.ts';
 import {registriesOf} from '../../core/registry.ts';
+import {
+  checkSummary,
+  parseSummary,
+  SUMMARY_TIMEOUT_MS,
+  summaryInstructions,
+  summaryStructure,
+  uncheckedNumbers,
+} from './summary.ts';
 
 /** A card or a sheet: an element the hub tells to draw again. */
 export type Subscriber = ReactiveControllerHost & HTMLElement;
@@ -61,9 +75,34 @@ export type WeatherState = {status: 'loading'} | {status: 'ready'; weather: Mont
 /** What a month's rooms are: being read, or read (`indoor` null when the house has no room with a temperature, or the read failed). */
 export type IndoorState = {status: 'loading'} | {status: 'ready'; indoor: ReviewIndoor | null};
 
-/** What the hub asks with: the API client (the energy dashboard's settings) and the statistics cache. */
+/** What a period's heat pump and car are: being read, or read (`appliances` null when the house has neither, or the read failed). */
+export type ApplianceState = {status: 'loading'} | {status: 'ready'; appliances: ReviewAppliances | null};
+
+/** What a period's own figures are: being read, or read (`figures` empty when the house has none; null when the read failed). */
+export type FigureState = {status: 'loading'} | {status: 'ready'; figures: ReviewFigure[] | null};
+
+/**
+ * What the summary written by AI is, for the observations it is asked from: not asked, being written, shown (`kept` when it came from the house's system data or was just kept there),
+ * refused by the number check, or failed (the AI Task took too long or could not answer).
+ */
+export type SummaryState =
+  | {status: 'idle'}
+  | {status: 'writing'}
+  | {status: 'shown'; text: string; kept: boolean}
+  | {status: 'rejected'}
+  | {status: 'failed'; reason: 'timeout' | 'unavailable'};
+
+/** What a summary is asked from: the period's key, the English observations and their hash, and the language it is written in. */
+export interface SummaryAsk {
+  key: string;
+  observations: readonly string[];
+  hash: string;
+  lang: string;
+}
+
+/** What the hub asks with: the API client (the energy dashboard's settings, the AI Task and the house's system data) and the statistics cache. */
 export interface ReviewReaders {
-  api: Pick<PanelApi, 'energyPrefs'>;
+  api: Pick<PanelApi, 'energyPrefs' | 'generateData' | 'getSystemData' | 'setSystemData'>;
   cache: Pick<StatisticsCache, 'statistics' | 'scoped'>;
 }
 
@@ -83,13 +122,42 @@ export class ReviewHub {
   private readonly weathers = new Map<string, WeatherState>();
   // the months' rooms of one generation, newest asked last
   private readonly indoors = new Map<string, IndoorState>();
+  // the periods' heat pump and car of one generation, newest asked last
+  private readonly appliances = new Map<string, ApplianceState>();
+  // the periods' own figures of one generation, newest asked last
+  private readonly figures = new Map<string, FigureState>();
+  // the summaries written this session, by period, with the hash and language they were asked for; the house's kept ones once read
+  private readonly summaries = new Map<
+    string,
+    {hash: string; lang: string; state: SummaryState; abort?: AbortController}
+  >();
+  private kept: ReviewSummaryData | null = null;
+  private keptAsked = false;
   // ECCC's normals and days, and Open-Meteo: made once, over the panel's fetcher and the device's store; the house is read at each call
   private weatherProviders: {
     normals: ReturnType<typeof createClimateNormals>;
     openMeteo: ReturnType<typeof createOpenMeteo>;
   } | null = null;
 
+  // the device's memory of the month the tab was last opened in, for the "new" dot
+  private readonly seen = seenStore();
+  private seenMonth: string | null = null;
+
   constructor(private readonly store: PanelStore) {}
+
+  /** Whether the tab's entry says "New review": the 1st to the 3rd of a month, until the tab is opened once on this device. */
+  isNew(now: number): boolean {
+    return isNewReview(this.store.fmt.isoDay(now), this.seen.get());
+  }
+
+  /** The tab is on screen: this month's review has been seen on this device (written once a month); true when that is new, so the dock's dot is asked again. */
+  markSeen(now: number): boolean {
+    const month = this.store.fmt.isoDay(now).slice(0, 7);
+    if (this.seenMonth === month) return false;
+    this.seenMonth = month;
+    this.seen.set(month);
+    return true;
+  }
 
   /** The period on screen: the one chosen, else the last complete month; a year starts in `review.year_start`, even one chosen before it changed. */
   period(now: number): ReviewPeriod {
@@ -219,6 +287,225 @@ export class ReviewHub {
     void this.readIndoor(period, key, now, this.readers);
   }
 
+  /** What the period on screen's heat pump and car are now. */
+  applianceState(now: number): ApplianceState {
+    this.sync();
+    return this.appliances.get(periodKey(this.period(now))) ?? {status: 'loading'};
+  }
+
+  /** The heat pump's and the car's statistics in this house. */
+  applianceSources() {
+    const {config, hass} = this.store;
+    return applianceSources(config, hass?.states ?? {});
+  }
+
+  /** Reads the period on screen's heat pump and car if they are not read or being read under this config. */
+  loadAppliances(now: number): void {
+    this.sync();
+    const period = this.period(now);
+    const key = periodKey(period);
+    if (!this.readers || this.appliances.has(key)) return;
+    this.appliances.set(key, {status: 'loading'});
+    while (this.appliances.size > KEPT_MONTHS) this.appliances.delete(this.appliances.keys().next().value as string);
+    void this.readAppliances(period, key, now, this.readers);
+  }
+
+  /** The AI Task that writes the summary (`review.summary.entity`, else the Ask sheet's), or null with neither. */
+  summaryEntity(): string | null {
+    return this.store.config.review.summary.entity;
+  }
+
+  /** What the summary of these observations is: written this session, else the house's kept one when it was written from the same observations in the same language, else not asked. */
+  summaryState({key, hash, lang}: SummaryAsk): SummaryState {
+    this.loadKept();
+    const mine = this.summaries.get(key);
+    if (mine && mine.hash === hash && mine.lang === lang) return mine.state;
+    const kept = this.kept?.[key];
+    if (kept && kept.hash === hash && kept.lang === lang) return {status: 'shown', text: kept.text, kept: true};
+    return {status: 'idle'};
+  }
+
+  /** Asks the AI Task for the summary of these observations, waits thirty seconds at most, and shows its text only when the number check passes; an admin's is kept for every screen. */
+  writeSummary(ask: SummaryAsk, now: number): void {
+    const entity = this.summaryEntity();
+    if (!this.readers || entity === null) return;
+    this.summaries.get(ask.key)?.abort?.abort();
+    const set = (state: SummaryState, abort?: AbortController) => {
+      this.summaries.set(ask.key, {hash: ask.hash, lang: ask.lang, state, abort});
+      this.redraw();
+    };
+    // the entity's own state says so before any call is made: nothing to wait thirty seconds for
+    if (this.store.hass?.states[entity]?.state === 'unavailable') return set({status: 'failed', reason: 'unavailable'});
+    const abort = new AbortController();
+    set({status: 'writing'}, abort);
+    void this.write(ask, entity, abort, now, this.readers, set);
+  }
+
+  /** Stops waiting for the summary being written; it is not asked any more. */
+  cancelSummary(key: string): void {
+    const mine = this.summaries.get(key);
+    if (mine?.state.status !== 'writing') return;
+    this.summaries.delete(key);
+    mine.abort?.abort();
+    this.redraw();
+  }
+
+  private async write(
+    ask: SummaryAsk,
+    entity: string,
+    abort: AbortController,
+    now: number,
+    readers: ReviewReaders,
+    set: (state: SummaryState) => void,
+  ): Promise<void> {
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      abort.abort();
+    }, SUMMARY_TIMEOUT_MS);
+    const current = () => this.summaries.get(ask.key)?.abort === abort;
+    try {
+      const instructions = summaryInstructions(
+        ask.observations,
+        ask.lang,
+        this.store.config.review.summary.instructions,
+      );
+      const reply = await readers.api.generateData(entity, instructions, summaryStructure(), {
+        signal: abort.signal,
+        taskName: 'Home panel review summary',
+      });
+      clearTimeout(timer);
+      if (!current()) return;
+      const text = parseSummary(reply);
+      if (text === null || !checkSummary(text, ask.lang, ask.observations)) {
+        // the numbers go to the console, never to the screen
+        if (text !== null)
+          console.warn(
+            'home-panel review summary: numbers not in the figures:',
+            uncheckedNumbers(text, ask.lang, ask.observations),
+          );
+        return set({status: 'rejected'});
+      }
+      const kept = this.store.isAdmin && (await this.keepSummary(ask, text, now, readers));
+      if (current()) set({status: 'shown', text, kept});
+    } catch (error) {
+      if (!current()) return;
+      if (error instanceof Cancelled && timedOut) return set({status: 'failed', reason: 'timeout'});
+      if (error instanceof StaleReply) {
+        this.summaries.delete(ask.key);
+        return this.redraw();
+      }
+      console.error('home-panel review summary', error);
+      set({status: 'failed', reason: 'unavailable'});
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // keeps an admin's summary in the house's system data, beside the others read just before; false when it could not be written
+  private async keepSummary(ask: SummaryAsk, text: string, at: number, readers: ReviewReaders): Promise<boolean> {
+    try {
+      const raw = await readers.api.getSystemData(REVIEW_SUMMARY_KEY, {stale: false});
+      const value = withReviewSummary(raw, ask.key, {hash: ask.hash, lang: ask.lang, text, at});
+      await readers.api.setSystemData(REVIEW_SUMMARY_KEY, value);
+      this.kept = parseReviewSummaries(value);
+      return true;
+    } catch (error) {
+      console.error('home-panel review summary: not kept', error);
+      return false;
+    }
+  }
+
+  // reads the house's kept summaries once; a house whose system data cannot be read has none
+  private loadKept(): void {
+    if (this.keptAsked || !this.readers) return;
+    this.keptAsked = true;
+    const {api} = this.readers;
+    void api.getSystemData(REVIEW_SUMMARY_KEY, {stale: false}).then(
+      raw => {
+        this.kept = parseReviewSummaries(raw);
+        this.redraw();
+      },
+      (error: unknown) => console.error('home-panel review summaries', error),
+    );
+  }
+
+  private async readAppliances(period: ReviewPeriod, key: string, now: number, readers: ReviewReaders): Promise<void> {
+    const {generation, fmt} = this.store;
+    const window = period.kind === 'year' ? yearWindow(period, fmt, now) : periodWindow(period, fmt, now);
+    const before =
+      period.kind === 'year' ? yearLastYearWindow(period, window, fmt, now) : lastYearWindow(period, window, fmt, now);
+    const sources = this.applianceSources();
+    const reads = applianceReads(sources, window, before, period.kind === 'month', fmt);
+    let appliances: ReviewAppliances | null = null;
+    if (reads) {
+      try {
+        const cache = readers.cache.scoped(CACHE_SCOPE);
+        const ask = ({ids, period: p, start, end, types}: StatisticsRead) =>
+          cache.statistics(ids, p, new Date(start), types, end === null ? undefined : new Date(end));
+        const [days, lastYear, hours] = await Promise.all([
+          ask(reads.days),
+          ask(reads.lastYear),
+          reads.hours ? ask(reads.hours) : Promise.resolve(null),
+        ]);
+        appliances = reviewAppliances(sources, {days, lastYear, hours}, window, before, fmt);
+      } catch (error) {
+        // not read this time: the cards say so, and the next config asks again
+        if (!(error instanceof StaleReply)) console.error('home-panel review appliances', error);
+      }
+    }
+    if (generation !== this.store.generation) return;
+    this.appliances.set(key, {status: 'ready', appliances});
+    this.redraw();
+  }
+
+  /** What the period on screen's own figures are now. */
+  figureState(now: number): FigureState {
+    this.sync();
+    return this.figures.get(periodKey(this.period(now))) ?? {status: 'loading'};
+  }
+
+  /** The household's own figures in this house (`review.figures`). */
+  figureSources() {
+    const {config, hass} = this.store;
+    return figureSources(config, hass?.states ?? {});
+  }
+
+  /** Reads the period on screen's own figures if they are not read or being read under this config. */
+  loadFigures(now: number): void {
+    this.sync();
+    const period = this.period(now);
+    const key = periodKey(period);
+    if (!this.readers || this.figures.has(key)) return;
+    this.figures.set(key, {status: 'loading'});
+    while (this.figures.size > KEPT_MONTHS) this.figures.delete(this.figures.keys().next().value as string);
+    void this.readFigures(period, key, now, this.readers);
+  }
+
+  private async readFigures(period: ReviewPeriod, key: string, now: number, readers: ReviewReaders): Promise<void> {
+    const {generation, fmt} = this.store;
+    const window = period.kind === 'year' ? yearWindow(period, fmt, now) : periodWindow(period, fmt, now);
+    const before =
+      period.kind === 'year' ? yearLastYearWindow(period, window, fmt, now) : lastYearWindow(period, window, fmt, now);
+    const sources = this.figureSources();
+    const reads = figureReads(sources, window, before);
+    let figures: ReviewFigure[] | null = [];
+    try {
+      const cache = readers.cache.scoped(CACHE_SCOPE);
+      const ask = ({ids, period: p, start, end, types}: StatisticsRead) =>
+        cache.statistics(ids, p, new Date(start), types, end === null ? undefined : new Date(end));
+      const [own, lastYear] = reads ? await Promise.all([ask(reads.now), ask(reads.lastYear)]) : [{}, {}];
+      figures = reviewFigures(sources, {now: own, lastYear}, window, before, fmt);
+    } catch (error) {
+      // not read this time: the cards say so, and the next config asks again
+      if (!(error instanceof StaleReply)) console.error('home-panel review figures', error);
+      figures = null;
+    }
+    if (generation !== this.store.generation) return;
+    this.figures.set(key, {status: 'ready', figures});
+    this.redraw();
+  }
+
   private async readIndoor(period: ReviewPeriod, key: string, now: number, readers: ReviewReaders): Promise<void> {
     const {generation, fmt} = this.store;
     const window = periodWindow(period, fmt, now);
@@ -308,6 +595,8 @@ export class ReviewHub {
     this.months.clear();
     this.weathers.clear();
     this.indoors.clear();
+    this.appliances.clear();
+    this.figures.clear();
   }
 
   private keep(key: string, state: MonthState): void {

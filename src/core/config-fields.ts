@@ -6,7 +6,7 @@
 // (spec 42 records the cost: a descriptor per option).
 // Must not: touch the DOM or a global, read the clock, mutate the draft it is given, check a value (`checkConfig` does, and its problems come in), or hold a word
 // of English or French (a label and a help are message keys, worded by the `t` the caller passes).
-import {isRecord, ROOM_ICONS, WALLPAPERS, ENTITY_ALIAS, type ConfigProblem} from './config.ts';
+import {isRecord, FIGURE_HOWS, ROOM_ICONS, WALLPAPERS, ENTITY_ALIAS, type ConfigProblem} from './config.ts';
 import type {MessageKey} from './i18n/en.ts';
 import type {Translate} from './i18n/messages.ts';
 
@@ -175,6 +175,8 @@ const ENTITY_ROWS: Record<GroupId, EntityRow[]> = {
     ['hydro_quebec_balance', SENSOR],
     ['hydro_quebec_peak', ['binary_sensor']],
     ['hydro_quebec_upcoming_peak', ['binary_sensor']],
+    ['hydro_quebec_projected_bill', SENSOR],
+    ['hydro_quebec_bill', SENSOR],
   ],
   house: [['away_mode', ['input_boolean']]],
   monitoring: [
@@ -263,11 +265,41 @@ export const FIELDS: readonly Field[] = [
   yesno('review.open_meteo', 'review'),
   descriptor('review.max_hour_kwh', 'review', {kind: 'number', unit: 'kWh', min: 1, step: 1}),
   descriptor('review.year_start', 'review', {kind: 'number', min: 1, max: 12, step: 1}),
+  entities('review.heat_pump.energy', 'review', ['sensor']),
+  entities('review.heat_pump.heat', 'review', ['sensor']),
+  entity('review.car.charger', 'review', ['sensor']),
+  descriptor('review.gas_use', 'review', {
+    kind: 'choice',
+    options: ['hot_water_only'],
+    words: {hot_water_only: 'houseSettings.review.gas_use.option.hot_water_only'},
+  }),
   descriptor('review.tariff.price', 'review', {kind: 'number', min: 0, step: 0.001}),
   descriptor('review.tariff.first_kwh_per_day', 'review', {kind: 'number', unit: 'kWh', min: 0, step: 1}),
   descriptor('review.tariff.first_price', 'review', {kind: 'number', min: 0, step: 0.001}),
   descriptor('review.tariff.fixed_per_day', 'review', {kind: 'number', min: 0, step: 0.01}),
   descriptor('review.tariff.fixed_per_month', 'review', {kind: 'number', min: 0, step: 0.01}),
+  listOf('review.figures', 'review', [
+    text('review.figures[].name', 'review'),
+    entity('review.figures[].statistic', 'review', ['sensor']),
+    descriptor('review.figures[].how', 'review', {
+      kind: 'choice',
+      options: FIGURE_HOWS,
+      words: {
+        total: 'houseSettings.review.figures.item.how.option.total',
+        mean: 'houseSettings.review.figures.item.how.option.mean',
+        max: 'houseSettings.review.figures.item.how.option.max',
+        min: 'houseSettings.review.figures.item.how.option.min',
+        hours_above: 'houseSettings.review.figures.item.how.option.hours_above',
+        days_above: 'houseSettings.review.figures.item.how.option.days_above',
+        runs: 'houseSettings.review.figures.item.how.option.runs',
+      },
+    }),
+    descriptor('review.figures[].threshold', 'review', {kind: 'number', step: 0.1}),
+    descriptor('review.figures[].gap_minutes', 'review', {kind: 'number', unit: 'min', min: 0, step: 5}),
+    text('review.figures[].icon', 'review'),
+  ]),
+  entity('review.summary.entity', 'review', ['ai_task']),
+  text('review.summary.instructions', 'review'),
   listOf('pins', 'pins', [
     entity('pins[].entity', 'pins', ['sensor']),
     text('pins[].room', 'pins'),

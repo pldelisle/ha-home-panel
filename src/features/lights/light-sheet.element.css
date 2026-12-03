@@ -22,11 +22,12 @@
 .app:not(.cp) #sh-light > .panel {
   width: min(560px, 100%);
 }
-/* under Liquid Glass the sheet fills the screen, as <hp-sheet full-screen> does (the kit's `.full` rules), and its body keeps a column a hand can reach the pills in */
+/* under Liquid Glass the sheet fills the screen, as <hp-sheet full-screen> does (the kit's `.full` rules), and its body takes the sheet's whole width */
 .app:not(.cp):not([data-design='material']) #sh-light.full > .panel {
   width: 100%;
 }
-.app:not(.cp):not([data-design='material']) #sh-light.full .lsbody {
+/* the list of rooms (Linked with) keeps a column a hand can reach, in the middle */
+.app:not(.cp):not([data-design='material']) #sh-light.full .lsbody > hp-link-picker {
   width: min(100%, 640px);
   margin-inline: auto;
 }
@@ -47,6 +48,11 @@
 }
 .lpwr[aria-checked='true'] {
   color: var(--fg);
+}
+/* the admin's gear (`<hp-gear-menu>`, the kit's) between the title and Done, a round glass button of the same 44px as Done */
+#sh-light .ph hp-gear-menu {
+  flex: none;
+  margin-inline-end: 8px;
 }
 #sh-light .ldone {
   min-width: 64px;
@@ -86,12 +92,58 @@
   flex-direction: column;
   gap: 18px;
 }
+/* the pills' column and the rows' column draw no box of their own: one column, as the phone's and Material's (the tablet's two are below) */
+.lsl,
+.lsr {
+  display: contents;
+}
 /* the two tall sliders side by side (light-slider.element.css draws each) */
 .lpills {
   display: flex;
   justify-content: center;
   gap: 40px;
   padding: 4px 0 0;
+}
+/*
+ * A tablet's sheet (Liquid Glass; Controls 14's way for the dial): the pills are big, a hand's width each, and the rows under them take the sheet's width.
+ * Held upright, or narrower than 960px, it is one column: the controls on top, the pills about half the screen's height, the history under them. Held sideways from 960px the pills fill the
+ * height in a column of their own, in view while the other column (the colour row, the switches, the bulbs, "Linked with", the history) scrolls: as tall as the screen
+ * leaves them (the sheet's header and the figure under a pill are about 330px, of which the figure grows with the text size, `--tx`), never less than 320px, never more than
+ * 840px. They are set through `--lpill-w` and `--lpill-h`, which <hp-light-slider> reads (a phone's, Material's and a bare pill have its own sizes).
+ */
+.app:not(.cp):not([data-design='material']) #sh-light.full .lsbody {
+  --lpill-w: clamp(150px, 24vw, 280px);
+  --lpill-h: clamp(320px, 46dvh, 640px);
+  --lpv-size: 30px;
+}
+.app:not(.cp):not([data-design='material']) #sh-light.full .lsbody > .lsl {
+  display: block;
+}
+.app:not(.cp):not([data-design='material']) #sh-light.full .lsbody > .lsr {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.app:not(.cp):not([data-design='material']) #sh-light.full .lpills {
+  gap: clamp(24px, 4vw, 48px);
+}
+@media (min-width: 960px) and (orientation: landscape) {
+  .app:not(.cp):not([data-design='material']) #sh-light.full .lsbody:has(> .lsl) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    column-gap: 32px;
+    align-items: start;
+    --lpill-w: clamp(150px, 21vw, 320px);
+    --lpill-h: clamp(320px, calc(100dvh - 300px - 50px * var(--tx, 1)), 840px);
+  }
+  .app:not(.cp):not([data-design='material']) #sh-light.full .lsbody > .lsl {
+    position: sticky;
+    top: 0;
+  }
+  .app:not(.cp):not([data-design='material']) #sh-light.full .lpills {
+    gap: 32px;
+  }
 }
 /* single bulbs: toggle buttons outside the list; on = filled with a check mark, so state isn't colour alone */
 .lchips {

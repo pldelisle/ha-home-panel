@@ -218,7 +218,7 @@ test('the months’ used electricity adds solar and the battery and takes off wh
     imports: [{stat: 'in', cost: null, kind: 'sum' as const}],
     exports: [{stat: 'out', compensation: null}],
     solar: ['sun'],
-    batteries: [{name: null, charge: ['bin'], discharge: ['bout'], soc: null}],
+    batteries: [{name: null, charge: ['bin'], discharge: ['bout'], soc: null, power: null}],
   };
   const row = (change: number): StatisticRow[] => [
     {start: Date.parse('2026-09-01T00:00:00Z'), end: Date.parse('2026-10-01T00:00:00Z'), change},
@@ -298,15 +298,27 @@ describe('the bar and the page', () => {
     );
   });
 
-  test('the default page: the cover across the row, the electricity card, the costs, where it went and the rhythm', () => {
+  test('the default page: the cover across the row, the summary under it, the electricity card, the costs, where it went and the rhythm', () => {
     expect(reviewLayout()).toEqual([
       {key: 'review:cover', size: 'row'},
+      {key: 'review:summary', size: 'row'},
       {key: 'review:power', size: 'l'},
       {key: 'review:costs', size: 'w'},
       {key: 'review:devices', size: 'l'},
       {key: 'review:rhythm', size: 'w'},
       {key: 'review:weather', size: 'l'},
       {key: 'review:indoor', size: 'l'},
+      {key: 'review:heat-pump', size: 'w'},
+      {key: 'review:car', size: 'w'},
+      {key: 'review:solar', size: 'w'},
+      {key: 'review:battery', size: 'w'},
+      {key: 'review:water', size: 's'},
+      {key: 'review:gas', size: 'w'},
+    ]);
+    // the household's own figures after them, small
+    expect(reviewLayout(2).slice(-2)).toEqual([
+      {key: 'review:figure:0', size: 's'},
+      {key: 'review:figure:1', size: 's'},
     ]);
   });
 });
@@ -318,7 +330,7 @@ describe('a house on the energy dashboard', () => {
     imports: [{stat: 'in', cost: 'in_cost', kind: 'sum' as const}],
     exports: [{stat: 'out', compensation: 'out_comp'}],
     solar: ['sun'],
-    batteries: [{name: null, charge: ['bin'], discharge: ['bout'], soc: null}],
+    batteries: [{name: null, charge: ['bin'], discharge: ['bout'], soc: null, power: null}],
     uses: [{key: 'oven', name: 'Oven', stats: ['oven'], kind: 'sum' as const, parent: null}],
   };
 

@@ -84,13 +84,13 @@ export function costsFigures(month: ReviewMonth, deps: WordDeps): FigureView[] {
   ];
 }
 
-/** Every amount of the Costs sheet: bought, sold and the fixed costs when the house has them, then the card's figures. */
+/** Every amount of the Costs sheet: bought, sold, the fixed costs and the gas when the house has them, then the card's figures. */
 export function costsSheetFigures(month: ReviewMonth, deps: WordDeps): FigureView[] {
   const {t} = deps;
   const {cost} = month.energy;
   const last = month.lastYear?.cost ?? null;
   if (cost.total === null) return [];
-  const row = (key: 'bought' | 'sold' | 'fixed', label: string): FigureView[] => {
+  const row = (key: 'bought' | 'sold' | 'fixed' | 'gas', label: string): FigureView[] => {
     const now = cost[key];
     if (now === null || (key === 'sold' && now === 0)) return [];
     const then = last?.[key] ?? null;
@@ -110,6 +110,7 @@ export function costsSheetFigures(month: ReviewMonth, deps: WordDeps): FigureVie
     ...row('bought', t('review.fig.bought')),
     ...row('sold', t('review.fig.sold')),
     ...row('fixed', t('review.fig.fixed')),
+    ...row('gas', t('review.fig.gasCost')),
     ...costsFigures(month, deps),
   ];
 }

@@ -81,7 +81,7 @@ describe('energyBar', () => {
 });
 
 describe('energyLayout', () => {
-  test('the test house: the hero, the chart, the flow and a tile for each of its four loads, with no Hilo tile', () => {
+  test('the test house: the hero, the chart, the flow, a tile for each of its four loads and Always on, with no Hilo tile and no Bill estimate', () => {
     expect(energyLayout(inputsOf(fullHouse, FULL_CFG).inputs)).toEqual([
       {key: 'energy:now', size: 'l'},
       {key: 'energy:today', size: 'l'},
@@ -90,6 +90,7 @@ describe('energyLayout', () => {
       {key: 'energy:load:ev', size: 's'},
       {key: 'energy:load:heat', size: 's'},
       {key: 'energy:load:rest', size: 's'},
+      {key: 'energy:alwayson', size: 's'},
     ]);
   });
 
@@ -104,23 +105,31 @@ describe('energyLayout', () => {
     ]);
   });
 
-  test('a meter and nothing else: the hero, the chart, the flow and the rest of the home', () => {
+  test('a meter and nothing else: the hero, the chart, the flow, the rest of the home and Always on', () => {
     expect(keysOf(houseOf([], [meter]), METER)).toEqual([
       'energy:now',
       'energy:today',
       'energy:flow',
       'energy:load:rest',
+      'energy:alwayson',
     ]);
   });
 
-  test('a meter that reads unavailable is still a meter: the page keeps its hero, chart, flow and the rest of the home, which says it has no reading', () => {
+  test('a meter that reads unavailable is still a meter: the page keeps its hero, chart, flow, the rest of the home, which says it has no reading, and Always on', () => {
     const down = entity('sensor.meter', 'unavailable', {unit_of_measurement: 'W'});
     expect(keysOf(houseOf([], [down]), METER)).toEqual([
       'energy:now',
       'energy:today',
       'energy:flow',
       'energy:load:rest',
+      'energy:alwayson',
     ]);
+  });
+
+  test('a house whose Hydro-Québec projects its bill has Bill estimate last; one that reads no projection has none', () => {
+    const config = {entities: {...METER.entities, hydro_quebec_projected_bill: 'sensor.projected'}};
+    expect(keysOf(houseOf([], [meter, entity('sensor.projected', '142.37')]), config).at(-1)).toBe('energy:bill');
+    expect(keysOf(houseOf([], [meter, entity('sensor.projected', 'unknown')]), config)).not.toContain('energy:bill');
   });
 
   test('a house with Hilo and no meter has the Grid tile alone', () => {
@@ -185,7 +194,7 @@ describe('the descriptor’s default layout, for each class', () => {
     const keys = dashboardDefaults(energyFeature, env, cls).map(item => item.key);
     expect(keys).toEqual(energyLayout(energyOf(store)!).map(item => item.key));
     expect(keys[0]).toBe('energy:now');
-    expect(keys.at(-1)).toBe('energy:load:rest');
+    expect(keys.at(-1)).toBe('energy:alwayson');
   });
 
   test.each(CLASSES)('an empty house, on a %s, has no item', cls => {
@@ -205,7 +214,7 @@ describe('the kinds', () => {
     }
     const all = energyKinds.flatMap(kind => kind.keys(env, 'tablet'));
     expect(new Set(all).size).toBe(all.length);
-    expect(all).toHaveLength(7);
+    expect(all).toHaveLength(8);
   });
 
   test('a house with no meter and no load has none of them', () => {
@@ -230,6 +239,8 @@ describe('the kinds', () => {
       ['energy:today', 'cards', 'w,l,row', 'l'],
       ['energy:flow', 'cards', 'w,l,row', 'l'],
       ['energy:load:', 'cards', 's,w', 's'],
+      ['energy:alwayson', 'cards', 's,w', 's'],
+      ['energy:bill', 'cards', 's,w', 's'],
     ]);
   });
 });

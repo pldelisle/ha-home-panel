@@ -42,7 +42,9 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Degree day** — A heating degree day: how far a day's mean outside temperature is below 18 °C (65 °F), unweighted; a month's sum says how much heating its weather called for. Avoid: HDD in what a person reads.
 
-**Glitch** — A meter step larger than `review.max_hour_kwh` (25 kWh by default) in one hour: the Review skips that hour and counts it in its About sheet. Not a reset (a sum that drops, read from its new start). Avoid: spike, outlier.
+**Gas split** — A period's gas divided into heating and hot water with cooking (Review 15): each day's gas fitted against its Degree days, the line's base being hot water and cooking; or the mean daily gas of earlier months with no heating; or no split, said as such. Avoid: baseload (that is the electricity's base load).
+
+**Glitch** — A meter step larger than `review.max_hour_kwh` (25 kWh by default) in one hour (for water, 2000 L or 500 gal): the Review skips that hour and counts it in its About sheet. Not a reset (a sum that drops, read from its new start). Avoid: spike, outlier.
 
 **Sheet** — A detail view opened from a pane by tapping a tile or card, such as a room's light sheet; it slides up on a phone and is a narrow panel on a tablet. Avoid: modal, dialog (a dialog is the next term).
 

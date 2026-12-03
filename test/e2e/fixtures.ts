@@ -19,6 +19,8 @@ declare global {
     CHARGES: HouseOpts['charges'] | null;
     /** the recorder reaches back two years (`houseOpts.longRecorder`) */
     LONG_RECORDER: boolean;
+    /** what `energy/get_prefs` answers (`houseOpts.energyPrefs`) */
+    ENERGY_PREFS: object | null;
     AI_TASK: HouseOpts['aiTask'] | null;
     /** the harness-only subject that declares a dashboard (`houseOpts.dash`, test/e2e/dash-feature.mjs) */
     dashFeature: {
@@ -127,6 +129,8 @@ export type HouseOpts = {
   automations?: object[];
   /** a daily forecast for today and the next five days, which the weather subscription delivers (spec 11, day names) */
   forecast?: boolean;
+  /** Home Assistant refuses the first N forecast subscriptions, as a weather entity that is not ready does at start-up (`&refuse_forecast=N`) */
+  refuseForecast?: number;
   /** a harness-only subject that declares a dashboard joins the panel (`dash-feature.mjs`, spec 44): its tab is `dash` and `window.dashFeature` is the test's side of it */
   dash?: boolean;
   /** a second panel on the same page (`page.locator('home-panel').nth(1)`), with two rooms and one person (spec 10) */
@@ -143,6 +147,11 @@ export type HouseOpts = {
    * each power a curve of the hour of the day that is a tenth higher in an even year than in an odd one
    */
   longRecorder?: boolean;
+  /**
+   * the energy dashboard's settings `energy/get_prefs` answers, as Home Assistant sends them; the long recorder then answers the `sensor.review_*` statistics they name with an invented
+   * house's panels and battery (harness.html, `energyCurve`)
+   */
+  energyPrefs?: object;
 };
 
 export type House = {
@@ -236,6 +245,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         userdata,
         longRecorder,
         sysdataDelay,
+        energyPrefs,
       ]) => {
         window.PANEL_CFG = cfg;
         window.SYSDATA = sysdata;
@@ -244,6 +254,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         window.AUTOMATIONS = automations;
         window.CHARGES = charges;
         window.LONG_RECORDER = longRecorder;
+        window.ENERGY_PREFS = energyPrefs;
         window.AI_TASK = aiTask;
         try {
           localStorage.setItem('home-panel-theme', theme);
@@ -267,6 +278,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         o.userdata ?? null,
         o.longRecorder ?? false,
         o.sysdataDelay ?? 0,
+        o.energyPrefs ?? null,
       ] as const,
     );
     // a Google Fonts request fails the test; it is also aborted, so that a run never depends on the internet
@@ -344,7 +356,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
     if (o.time) await page.clock.install({time: new Date(o.time)});
     if (o.time && o.frozen) await page.clock.setFixedTime(new Date(o.time));
     await page.goto(
-      `/?house=${o.house}&lang=${o.lang}&admin=${o.admin ? 1 : 0}${o.frenchAreas ? '&french_areas=1' : ''}${o.two ? '&two=1' : ''}${o.dash ? '&dash=1' : ''}${o.forecast ? '&forecast=1' : ''}`,
+      `/?house=${o.house}&lang=${o.lang}&admin=${o.admin ? 1 : 0}${o.frenchAreas ? '&french_areas=1' : ''}${o.two ? '&two=1' : ''}${o.dash ? '&dash=1' : ''}${o.forecast ? '&forecast=1' : ''}${o.refuseForecast ? `&refuse_forecast=${o.refuseForecast}` : ''}`,
     );
     const root = () => page.locator('home-panel');
     await root().locator('#rail').first().waitFor({state: 'attached'});

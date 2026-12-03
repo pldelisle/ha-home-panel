@@ -32,5 +32,6 @@ export const lightKind: ItemKind = {
       .tileKey=${keyOf(key)}
       .active=${ctx.active}
       .systemData=${ctx.systemData}
+      .lightTypes=${ctx.lightTypes}
     ></hp-light-item>`,
 };

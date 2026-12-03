@@ -64,7 +64,6 @@ test.describe('a room’s tile', () => {
       'lamp:light.kitchen_sink',
       'light:living_room',
       'light:office',
-      'lights:al',
       'card:scenes',
     ]);
     expect(Object.keys(lastSave(house)!.value)).toEqual(['layouts']);
@@ -85,12 +84,11 @@ test.describe('a room’s tile', () => {
     await expect.poll(() => saved(house)).toBeUndefined();
   });
 
-  test('a lamp, the Adaptive Lighting card and the Scenes row are removed as a room’s tile is', async ({house}) => {
+  test('a lamp and the Scenes row are removed as a room’s tile is', async ({house}) => {
     await editLights(house);
     await badge(house, 'lamp:light.kitchen_sink').click();
-    await badge(house, 'lights:al').click();
     await badge(house, 'card:scenes').click();
-    await expect.poll(() => saved(house)?.hidden).toEqual(['lamp:light.kitchen_sink', 'lights:al', 'card:scenes']);
+    await expect.poll(() => saved(house)?.hidden).toEqual(['lamp:light.kitchen_sink', 'card:scenes']);
     expect(await roomKeys(house)).toEqual(['light:kitchen', 'light:living_room', 'light:office']);
     await expect(house.root().locator('#hdash-lights > [data-key="lamp:light.kitchen_sink"]')).toHaveCount(0);
   });

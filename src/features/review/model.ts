@@ -14,12 +14,15 @@ import {
   periodWindow,
   reviewEnergy,
   sameLastYear,
+  storageIds,
+  utilityIds,
   type Comparison,
   type HourlyReply,
   type PeriodWindow,
   type ReviewEnergy,
   type ReviewPeriod,
   type ReviewSources,
+  type ReviewUtilities,
 } from './core.ts';
 
 /** A month of the Review: a `ReviewPeriod` of kind `month`. */
@@ -41,7 +44,7 @@ export interface StatisticsRead {
   start: number;
   /** Exclusive; null reads to now. */
   end: number | null;
-  types: ('sum' | 'mean' | 'change')[];
+  types: ('sum' | 'mean' | 'change' | 'min' | 'max')[];
 }
 
 /** What a month asks: its hours, the same hours last year, and every month of the meter for the strips and the stepper's first month. */
@@ -84,6 +87,8 @@ export interface ReviewMonth {
   compare: {used: Comparison; imported: Comparison; baseLoad: Comparison};
   /** The first month the meter has a row in, or null when the months' read has none. */
   firstMonth: {year: number; month: number} | null;
+  /** The water and the gas of the same days last year (whatever the electricity's meter had then), and the gas each month counted, by `2026-10`, for the gas split's base. */
+  utilities: {lastYear: ReviewUtilities; gasMonths: Record<string, number>};
 }
 
 /** What the builder needs beside the replies: `review.max_hour_kwh` and `review.tariff`, the zone, and the instant the month was read at. */
@@ -105,18 +110,29 @@ export function meterIds(sources: ReviewSources): string[] {
   ]);
 }
 
-/** Every statistic a month's hours read: the meters, the prices and the uses. */
+/** Every statistic a month's hours read: the meters, the prices, the uses, and the batteries' state of charge and the power sensors. */
 export function hourIds(sources: ReviewSources): string[] {
   return unique([
     ...meterIds(sources),
     ...sources.imports.map(source => source.cost),
     ...sources.exports.map(source => source.compensation),
     ...sources.uses.flatMap(use => use.stats),
+    ...storageIds(sources),
+    ...utilityIds(sources),
   ]);
 }
 
+/** What a period's rows are read with: the sums and means, and the lows and highs where a battery or a panel has a sensor to read them from. */
+export const periodTypes = (sources: ReviewSources): StatisticsRead['types'] =>
+  storageIds(sources).length > 0 ? ['sum', 'mean', 'min', 'max'] : ['sum', 'mean'];
+
 /** The same window a year earlier: the whole month, or as many hours of it as the running month has had. */
-function lastYearWindow(period: MonthPeriod, window: PeriodWindow, zone: MonthDeps['zone'], now: number): PeriodWindow {
+export function lastYearWindow(
+  period: MonthPeriod,
+  window: PeriodWindow,
+  zone: MonthDeps['zone'],
+  now: number,
+): PeriodWindow {
   const last = sameLastYear(period);
   const whole = periodWindow(last, zone, now);
   return window.sofar ? periodWindow(last, zone, whole.start + (window.end - window.start)) : whole;
@@ -137,7 +153,7 @@ export function monthReads(
     period: 'hour',
     start: w.start - HOURS_BEFORE * HOUR_MS,
     end: w.end,
-    types: ['sum', 'mean'],
+    types: periodTypes(sources),
   });
   return {
     hourly: hours(window),
@@ -146,9 +162,9 @@ export function monthReads(
   };
 }
 
-/** Every month of the meters from 2000: the strips' bars and the stepper's first month. */
+/** Every month of the meters from 2000: the strips' bars and the stepper's first month; and the gas's, whose months with no heating give the gas split its base. */
 export const monthsRead = (sources: ReviewSources): StatisticsRead => ({
-  ids: meterIds(sources),
+  ids: unique([...meterIds(sources), ...sources.gas.map(meter => meter.stat)]),
   period: 'month',
   start: MONTHS_FROM,
   end: null,
@@ -188,6 +204,22 @@ export function monthlyUsed(
     for (const stat of battery.charge) add(stat, 'sum', -1, false);
   }
   for (const [key, kwh] of out) out.set(key, Math.max(0, kwh));
+  return out;
+}
+
+/** What the gas meters counted each month of the months' read, by `2026-10`. */
+export function monthlyGas(
+  sources: Pick<ReviewSources, 'gas'>,
+  reply: HourlyReply,
+  zone: Pick<Formatters, 'isoDay'>,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const {stat} of sources.gas)
+    for (const row of reply[stat] ?? []) {
+      if (!known(row.change)) continue;
+      const key = zone.isoDay(row.start).slice(0, 7);
+      out[key] = (out[key] ?? 0) + Math.max(0, row.change);
+    }
   return out;
 }
 
@@ -254,5 +286,6 @@ export function reviewMonth(
       baseLoad: compare(energy.baseLoadW, lastYear?.baseLoadW ?? null, [], 'amount'),
     },
     firstMonth: firstMonthOf(sources, replies.monthly, zone),
+    utilities: {lastYear: lastRead.utilities, gasMonths: monthlyGas(sources, replies.monthly, zone)},
   };
 }

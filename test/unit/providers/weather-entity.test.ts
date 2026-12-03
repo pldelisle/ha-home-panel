@@ -112,7 +112,20 @@ describe('the panel units, kPa and km/h', () => {
       read(house('cloudy', {pressure: 1019, pressure_unit: 'bananas', wind_speed: 4, wind_speed_unit: 'furlongs'})),
     ).toEqual({
       condition: 'cloudy',
+      forecastUnits: {kmh: null, mm: 1},
     });
+  });
+
+  test('the forecast’s units: a factor for its wind and its precipitation, said only when one is not the panel’s', () => {
+    expect(read(house('cloudy', {wind_speed_unit: 'mph', precipitation_unit: 'in'})).forecastUnits).toEqual({
+      kmh: 1.609344,
+      mm: 25.4,
+    });
+    expect(read(house('cloudy', {wind_speed_unit: 'km/h', precipitation_unit: 'cm'})).forecastUnits).toEqual({
+      kmh: 1,
+      mm: 10,
+    });
+    expect(read(house('cloudy', {wind_speed_unit: 'km/h', precipitation_unit: 'mm'})).forecastUnits).toBeUndefined();
   });
 
   test('a unit that is not text is the panel own', () => {
