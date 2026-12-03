@@ -226,9 +226,19 @@ export function modeToggle(
   </div>`;
 }
 
-/** The hours as columns: the time, the condition's icon, the value of the mode; a sun column has the event's drawing and its word. */
-export function hoursColumns(view: ConditionsView, mode: ConditionsMode): TemplateResult {
-  return html`<ol class="hcols" aria-hidden="true">
+/**
+ * The hours as columns: the time, the condition's icon, the value of the mode; a sun column has the event's drawing and its word. The row scrolls
+ * sideways where the card is narrower than its columns, so it sits above the card's tap and calls `open` itself (the tap stays the keyboard's way in).
+ */
+export function hoursColumns(view: ConditionsView, mode: ConditionsMode, open: () => void): TemplateResult {
+  return html`<ol
+    class="hcols"
+    aria-hidden="true"
+    @click=${(e: Event) => {
+      e.stopPropagation();
+      open();
+    }}
+  >
     ${repeat(
       view.columns,
       column => column.key,
