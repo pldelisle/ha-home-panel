@@ -619,14 +619,16 @@ test.describe('it feels like glass: the fill', () => {
     });
     expect(await timing(fill), 'the morph duration on the standard curve').toEqual(tokens);
     expect(tokens.duration).toBe('0.3s');
-    // from outside: the owner sets another level, and the fill is still on its way a frame later
-    const target = await tile(kit, '#slide-tile').evaluate(async el => {
+    // from outside: the owner sets another level, and the fill is still on its way a frame later. The frame is read in the page: a second
+    // round trip from the test would read it as late as a busy machine answers, by which time a 300 ms transition may be nearly done
+    const {target, mid} = await tile(kit, '#slide-tile').evaluate(async el => {
       const t = el as HTMLElement & {level: number; updateComplete: Promise<unknown>};
       t.level = 0.9;
       await t.updateComplete;
-      return t.getBoundingClientRect().width * 0.9;
+      await new Promise(requestAnimationFrame);
+      const wash = t.shadowRoot!.querySelector('.wash.fill')!;
+      return {target: t.getBoundingClientRect().width * 0.9, mid: wash.getBoundingClientRect().width};
     });
-    const mid = (await fill.boundingBox())!.width;
     expect(mid, 'not there yet').toBeLessThan(target - 20);
     await expect.poll(async () => (await fill.boundingBox())!.width).toBeCloseTo(target, 0);
     // under the finger: no transition at all
