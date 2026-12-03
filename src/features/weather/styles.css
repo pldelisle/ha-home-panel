@@ -110,7 +110,7 @@
   font-weight: 600;
   font-size: calc(12px * var(--tx));
 }
-.drow,
+:host .drow,
 .mrow {
   display: grid;
   grid-template-columns: 92px 28px minmax(0, 1fr) 40px 34px minmax(80px, 1.4fr) 34px;
@@ -123,13 +123,13 @@
 #wdays {
   margin-top: 8px;
 }
-.drow:first-child {
+:host .drow:first-child {
   border-top: 0;
 }
-.drow .dn {
+:host .drow .dn {
   font-weight: 600;
 }
-.drow .dc {
+:host .drow .dc {
   color: var(--fg2);
   white-space: nowrap;
   overflow: hidden;
@@ -218,11 +218,11 @@
   color: var(--fg2);
 }
 @media (max-width: 720px) {
-  .drow {
+  :host .drow {
     grid-template-columns: 92px 26px 34px 30px minmax(60px, 1fr) 30px;
     gap: 8px;
   }
-  .drow .dc {
+  :host .drow .dc {
     display: none;
   }
   .mrow {
