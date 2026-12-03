@@ -11,14 +11,20 @@ import {HISTORY_RETRY_MS, type StatisticsCache} from '../../core/statistics-cach
 import type {PanelStore} from '../../core/store.ts';
 import {BarChangeEvent} from '../../ui/events.ts';
 import {
+  addMonths,
   lastCompleteMonth,
   monthKey,
+  monthsOf,
+  periodKey,
   periodWindow,
   reviewSources,
   sameLastYear,
   step,
+  yearOf,
+  type ReviewPeriod,
   type ReviewSources,
 } from './core.ts';
+import {reviewYear, yearReads, yearWindow} from './year.ts';
 import {jsonFetcher} from '../../providers/climate-archive.ts';
 import {createClimateNormals, deviceStore, type ObservedDay} from '../../providers/climate-normals.ts';
 import {createOpenMeteo} from '../../providers/open-meteo.ts';
@@ -62,7 +68,7 @@ export interface ReviewReaders {
 }
 
 export class ReviewHub {
-  private chosen: MonthPeriod | null = null;
+  private chosen: ReviewPeriod | null = null;
   private readonly subscribers = new Set<Subscriber>();
   private readers: ReviewReaders | null = null;
   // the energy dashboard's settings, for the config generation they were read under
@@ -85,25 +91,53 @@ export class ReviewHub {
 
   constructor(private readonly store: PanelStore) {}
 
-  /** The month on screen: the one chosen, else the last complete month. */
-  period(now: number): MonthPeriod {
-    return (this.chosen ?? lastCompleteMonth(now, this.store.fmt)) as MonthPeriod;
+  /** The period on screen: the one chosen, else the last complete month; a year starts in `review.year_start`, even one chosen before it changed. */
+  period(now: number): ReviewPeriod {
+    const chosen = this.chosen ?? lastCompleteMonth(now, this.store.fmt);
+    const start = this.store.config.review.yearStart;
+    return chosen.kind === 'year' && chosen.startMonth !== start
+      ? yearOf(chosen.startYear, chosen.startMonth, start)
+      : chosen;
   }
 
-  /** The month before (`-1`) or after (`1`) the one on screen, or null at an end: the current month, or the first the meter has. */
-  neighbour(now: number, by: -1 | 1): MonthPeriod | null {
-    const next = step(this.period(now), by) as MonthPeriod;
+  /** The period before (`-1`) or after (`1`) the one on screen, or null at an end: one that starts after the current month, or ends before the first the meter has. */
+  neighbour(now: number, by: -1 | 1): ReviewPeriod | null {
+    const next = step(this.period(now), by);
+    const months = monthsOf(next);
+    const [first, last] = [months[0], months[months.length - 1]];
     const current = this.store.fmt.isoDay(now).slice(0, 7);
-    const key = monthKey(next.year, next.month);
-    if (by > 0 && key > current) return null;
-    if (by < 0 && this.first && key < monthKey(this.first.year, this.first.month)) return null;
+    if (by > 0 && monthKey(first.year, first.month) > current) return null;
+    if (by < 0 && this.first && monthKey(last.year, last.month) < monthKey(this.first.year, this.first.month))
+      return null;
     return next;
   }
 
-  /** Shows another month: the cards draw it and the bar is asked again. */
-  choose(period: MonthPeriod): void {
+  /** Shows another period: the cards draw it and the bar is asked again. */
+  choose(period: ReviewPeriod): void {
     this.chosen = period;
     this.redraw();
+  }
+
+  /**
+   * Shows the period on screen as a month or a year, keeping its year: a month's year is the one (from `review.year_start`) it falls in; a year's month its last
+   * one the house has had whole, else the month that runs.
+   */
+  chooseKind(kind: ReviewPeriod['kind'], now: number): void {
+    const period = this.period(now);
+    if (period.kind === kind) return;
+    const {fmt, config} = this.store;
+    if (period.kind === 'month') return this.choose(yearOf(period.year, period.month, config.review.yearStart));
+    const last = addMonths(period.startYear, period.startMonth, 11);
+    const complete = lastCompleteMonth(now, fmt) as MonthPeriod;
+    const [year, month] = fmt.isoDay(now).split('-').map(Number);
+    const key = (at: {year: number; month: number}) => monthKey(at.year, at.month);
+    const pick =
+      key(last) <= key(complete)
+        ? last
+        : key(complete) >= monthKey(period.startYear, period.startMonth)
+          ? complete
+          : {year, month};
+    this.choose({kind: 'month', year: pick.year, month: pick.month});
   }
 
   /** The house's sources: the energy dashboard's once they were read, else the panel's config. */
@@ -113,10 +147,10 @@ export class ReviewHub {
     return reviewSources(prefs, config, hass?.states ?? {});
   }
 
-  /** What the month on screen is now, or another month (the month before it, which the Rhythm sheet draws beside it). */
-  state(now: number, period: MonthPeriod = this.period(now)): MonthState {
+  /** What the period on screen is now, or another (the month before it, which the Rhythm sheet draws beside it). */
+  state(now: number, period: ReviewPeriod = this.period(now)): MonthState {
     this.sync();
-    return this.months.get(monthKey(period.year, period.month)) ?? {status: 'loading'};
+    return this.months.get(periodKey(period)) ?? {status: 'loading'};
   }
 
   setReaders(readers: ReviewReaders): void {
@@ -131,39 +165,39 @@ export class ReviewHub {
     this.subscribers.delete(subscriber);
   }
 
-  /** Reads the month on screen, or another month, if it is not read or being read under this config. */
-  load(now: number, period: MonthPeriod = this.period(now)): void {
+  /** Reads the period on screen, or another, if it is not read or being read under this config. */
+  load(now: number, period: ReviewPeriod = this.period(now)): void {
     this.sync();
-    const key = monthKey(period.year, period.month);
+    const key = periodKey(period);
     const had = this.months.get(key);
     if (!this.readers || (had && (had.status !== 'failed' || now - had.at < HISTORY_RETRY_MS))) return;
     this.keep(key, {status: 'loading'});
     void this.read(period, key, now, this.readers);
   }
 
-  /** What the month on screen's weather is now. */
+  /** What the period on screen's weather is now. */
   weatherState(now: number): WeatherState {
     this.sync();
-    const period = this.period(now);
-    return this.weathers.get(monthKey(period.year, period.month)) ?? {status: 'loading'};
+    return this.weathers.get(periodKey(this.period(now))) ?? {status: 'loading'};
   }
 
-  /** Reads the month on screen's weather (and the same days last year's) if it is not read or being read under this config. */
+  /** Reads the period on screen's weather (and the same days last year's) if it is not read or being read under this config. */
   loadWeather(now: number): void {
     this.sync();
     const period = this.period(now);
-    const key = monthKey(period.year, period.month);
+    const key = periodKey(period);
     if (!this.readers || this.weathers.has(key)) return;
     this.weathers.set(key, {status: 'loading'});
     while (this.weathers.size > KEPT_MONTHS) this.weathers.delete(this.weathers.keys().next().value as string);
     void this.readWeather(period, key, now, this.readers);
   }
 
-  /** What the month on screen's rooms are now. */
+  /** What the month on screen's rooms are now; a year's are not read (its hours are too many), so it has none. */
   indoorState(now: number): IndoorState {
     this.sync();
     const period = this.period(now);
-    return this.indoors.get(monthKey(period.year, period.month)) ?? {status: 'loading'};
+    if (period.kind === 'year') return {status: 'ready', indoor: null};
+    return this.indoors.get(periodKey(period)) ?? {status: 'loading'};
   }
 
   /** The rooms the Review reads: the config's, each with the purifier of its area. */
@@ -178,14 +212,14 @@ export class ReviewHub {
   loadIndoor(now: number): void {
     this.sync();
     const period = this.period(now);
-    const key = monthKey(period.year, period.month);
-    if (!this.readers || this.indoors.has(key)) return;
+    const key = periodKey(period);
+    if (!this.readers || period.kind === 'year' || this.indoors.has(key)) return;
     this.indoors.set(key, {status: 'loading'});
     while (this.indoors.size > KEPT_MONTHS) this.indoors.delete(this.indoors.keys().next().value as string);
     void this.readIndoor(period, key, now, this.readers);
   }
 
-  private async readIndoor(period: MonthPeriod, key: string, now: number, readers: ReviewReaders): Promise<void> {
+  private async readIndoor(period: ReviewPeriod, key: string, now: number, readers: ReviewReaders): Promise<void> {
     const {generation, fmt} = this.store;
     const window = periodWindow(period, fmt, now);
     const sources = this.indoorSources();
@@ -207,11 +241,17 @@ export class ReviewHub {
     this.redraw();
   }
 
-  private async readWeather(period: MonthPeriod, key: string, now: number, readers: ReviewReaders): Promise<void> {
+  private async readWeather(period: ReviewPeriod, key: string, now: number, readers: ReviewReaders): Promise<void> {
     const {generation, fmt} = this.store;
-    const days = periodWindow(period, fmt, now).days;
+    // a year's days are its whole days, as its electricity's
+    const days = (period.kind === 'year' ? yearWindow(period, fmt, now) : periodWindow(period, fmt, now)).days;
     const before = periodWindow(sameLastYear(period), fmt, now).days;
-    const weather = await loadMonthWeather(this.weatherSources(readers), period.month, days, before);
+    const weather = await loadMonthWeather(
+      this.weatherSources(readers),
+      period.kind === 'month' ? period.month : null,
+      days,
+      before,
+    );
     if (generation !== this.store.generation) return;
     this.weathers.set(key, {status: 'ready', weather});
     this.redraw();
@@ -290,14 +330,17 @@ export class ReviewHub {
     if (this.store.generation === generation) this.prefs = {generation, value};
   }
 
-  private async read(period: MonthPeriod, key: string, now: number, readers: ReviewReaders): Promise<void> {
+  private async read(period: ReviewPeriod, key: string, now: number, readers: ReviewReaders): Promise<void> {
     const {generation} = this.store;
     try {
       await this.energyPrefs(readers);
       const sources = this.sources();
       let month: ReviewMonth | null = null;
       if (sources.origin !== null) {
-        const reads = monthReads(sources, period, this.store.fmt, now);
+        const reads =
+          period.kind === 'year'
+            ? yearReads(sources, period, this.store.fmt, now)
+            : monthReads(sources, period, this.store.fmt, now);
         const cache = readers.cache.scoped(CACHE_SCOPE);
         const ask = ({ids, period: p, start, end, types}: StatisticsRead) =>
           cache.statistics(ids, p, new Date(start), types, end === null ? undefined : new Date(end));
@@ -307,7 +350,11 @@ export class ReviewHub {
           ask(reads.monthly),
         ]);
         const replies: MonthReplies = {hourly, lastYear, monthly};
-        month = reviewMonth(sources, period, replies, {config: this.store.config, zone: this.store.fmt, now});
+        const deps = {config: this.store.config, zone: this.store.fmt, now};
+        month =
+          period.kind === 'year'
+            ? reviewYear(sources, period, replies, deps)
+            : reviewMonth(sources, period, replies, deps);
       }
       // another config meanwhile: the reply is let go
       if (generation !== this.store.generation) return;

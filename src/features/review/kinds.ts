@@ -1,6 +1,7 @@
 // The Review's item kinds (spec 45, spec 40 "The item registry"): the cover, the electricity card, the costs, where it went, the day's rhythm, the weather and the rooms, each a kind the Review page's grid can hold.
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); one element, `<hp-review-item>`, draws them, told which by `which`.
-// A kind is known while the house has an electricity source (`reviewHubFor(store).sources()`), as the tab is; the costs while it has a price (cost statistics or `review.tariff`), where it went while it has a use.
+// A kind is known while the house has an electricity source (`reviewHubFor(store).sources()`), as the tab is; the costs while it has a price (cost statistics or `review.tariff`), where it went while it has a use;
+// the day's rhythm and the rooms only while a month is on screen (Review 12).
 // Must not: read the recorder, draw (the element does), or import the shell or another feature.
 import {html} from 'lit';
 import type {Size} from '../../core/layout.ts';
@@ -55,6 +56,14 @@ export function hasIndoor(env: Pick<FeatureEnv, 'store'>): boolean {
   return hasReview(env) && env.store.config.rooms.some(room => !!room.temp);
 }
 
+/**
+ * A card read hour by hour (the day's rhythm, the rooms) is a month's: a year's days say nothing of an hour, so the Year leaves it out (a saved layout keeps its place).
+ */
+const monthOnly =
+  (shown: (env: FeatureEnv) => boolean) =>
+  (env: FeatureEnv): boolean =>
+    shown(env) && reviewHubFor(env.store).period(Date.now()).kind === 'month';
+
 const single = (
   key: string,
   part: ReviewPart,
@@ -106,8 +115,12 @@ export const devicesKind = single(
   true,
 );
 
-export const rhythmKind = single(RHYTHM_KEY, 'rhythm', {sizes: ['w', 'l', 'row'], default: 'w'}, env =>
-  env.store.t('review.rhythm.name'),
+export const rhythmKind = single(
+  RHYTHM_KEY,
+  'rhythm',
+  {sizes: ['w', 'l', 'row'], default: 'w'},
+  env => env.store.t('review.rhythm.name'),
+  monthOnly(hasReview),
 );
 
 export const weatherKind = single(
@@ -124,7 +137,7 @@ export const indoorKind = single(
   'indoor',
   {sizes: ['w', 'l', 'row'], default: 'l'},
   env => env.store.t('review.indoor.name'),
-  hasIndoor,
+  monthOnly(hasIndoor),
   true,
 );
 

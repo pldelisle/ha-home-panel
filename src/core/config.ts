@@ -150,6 +150,8 @@ const tariff = block({
 });
 
 export const WALLPAPERS = ['house', 'none'] as const;
+/** The months the Review's year may start in (`review.year_start`). */
+export const YEAR_STARTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 
 /** The `config:` block under `panel_custom:`, as a person writes it; every key is optional. */
 export const panelConfig = block({
@@ -194,12 +196,14 @@ export const panelConfig = block({
     }),
   ),
   // the Review tab (spec 45): `open_meteo: false` keeps the weather to Environment Canada and the outdoor sensor, with no outside fallback;
-  // `max_hour_kwh` is the largest step a meter may count in an hour before it is a glitch; `tariff` prices a house with no cost statistics
+  // `max_hour_kwh` is the largest step a meter may count in an hour before it is a glitch; `tariff` prices a house with no cost statistics;
+  // `year_start` is the month (1 to 12) the Year view's year starts in, 9 for a heating season
   review: optional(
     block({
       open_meteo: optional(boolean()),
       max_hour_kwh: optional(min(number(), 0, {exclusive: true})),
       tariff: optional(tariff),
+      year_start: optional(enums(YEAR_STARTS)),
     }),
   ),
   // sensors pinned as figure tiles on Home or in a room (spec 31): a list of `{entity, room?, name?, icon?}`
@@ -286,7 +290,7 @@ export interface ResolvedConfig {
    * The Review's settings (spec 45): whether the weather may fall back to Open-Meteo, the glitch cap (25 kWh without one), and the tariff, null without
    * one (each optional amount of it 0 when left out, the first block 0 kWh).
    */
-  review: {openMeteo: boolean; maxHourKwh: number; tariff: ReviewTariff | null};
+  review: {openMeteo: boolean; maxHourKwh: number; tariff: ReviewTariff | null; yearStart: number};
   /** The pinned sensors in the order the config lists them; empty without the block (spec 31). */
   pins: PinSpec[];
 }
@@ -401,7 +405,12 @@ function problemOf(failure: Failure): ProblemAt {
   if (failure.type === 'enums' && (typeof value === 'string' || typeof value === 'number'))
     return problemAt(at, 'config.notOneOf', {
       got: String(value),
-      options: pathOf(at) === 'wallpaper' ? WALLPAPERS.join(', ') : ROOM_ICONS.join(', '),
+      options:
+        pathOf(at) === 'wallpaper'
+          ? WALLPAPERS.join(', ')
+          : pathOf(at) === 'review.year_start'
+            ? YEAR_STARTS.join(', ')
+            : ROOM_ICONS.join(', '),
     });
   if (failure.type === 'enums') return problemAt(at, 'config.wrongType', {expected: 'text', got: kindOf(value)});
   if (failure.type === 'pair') return problemAt(at, 'config.notAPair');
@@ -633,6 +642,7 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
       openMeteo: cfg.review?.open_meteo !== false,
       maxHourKwh: cfg.review?.max_hour_kwh ?? DEFAULT_MAX_HOUR_KWH,
       tariff: tariffOf(cfg.review?.tariff),
+      yearStart: cfg.review?.year_start ?? 1,
     },
     pins: asList(cfg.pins).map(p => ({
       entity: p.entity,

@@ -9,9 +9,8 @@ import type {PanelApi} from '../../core/api.ts';
 import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {apiContext, statisticsCacheContext} from '../../ui/contexts.ts';
-import {step} from './core.ts';
+import {step, type ReviewPeriod} from './core.ts';
 import {reviewHubFor, type MonthState, type IndoorState, type ReviewHub, type WeatherState} from './hub.ts';
-import type {MonthPeriod} from './model.ts';
 
 /** What the controller needs of its host: Lit's, an element to consume contexts from, and whether it is shown. */
 export type ReviewLoaderHost = ReactiveControllerHost &
@@ -64,8 +63,8 @@ export class ReviewLoader implements ReactiveController {
     this.hub.leave(this.host);
   }
 
-  /** The month on screen. */
-  get period(): MonthPeriod {
+  /** The period on screen: a month, or a year. */
+  get period(): ReviewPeriod {
     return this.hub.period(Date.now());
   }
 
@@ -74,9 +73,9 @@ export class ReviewLoader implements ReactiveController {
     return this.hub.state(Date.now());
   }
 
-  /** The month before the one on screen. */
-  get previousPeriod(): MonthPeriod {
-    return step(this.period, -1) as MonthPeriod;
+  /** The period before the one on screen. */
+  get previousPeriod(): ReviewPeriod {
+    return step(this.period, -1);
   }
 
   /** The month on screen's weather: read only for a host that asks for it (`withWeather`). */

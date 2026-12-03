@@ -6,7 +6,7 @@ import {noonOf, type Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {Item, Size} from '../../core/layout.ts';
 import type {HeaderBarView} from '../../ui/feature.ts';
-import {firstDay, periodWindow, type ReviewPeriod} from './core.ts';
+import {addMonths, firstDay, periodWindow, type ReviewPeriod} from './core.ts';
 
 /** The cover: the month's name, "How the house did" and its key figures. */
 export const COVER_KEY = 'review:cover';
@@ -33,23 +33,35 @@ export interface ReviewBarDeps {
   now: number;
 }
 
-/** What the bar shows and steps: the period on screen and the steps to the one before and after, absent at an end. */
+/** What the bar shows and steps: the period on screen, the steps to the one before and after (absent at an end), and the choice of a month or a year. */
 export interface ReviewBarInputs {
   period: ReviewPeriod;
   previous?: () => void;
   next?: () => void;
+  kind?: (kind: ReviewPeriod['kind']) => void;
 }
 
-/** "October 2026": a month's name and year, the month's from the formatter (never a list). */
-export function monthName(period: ReviewPeriod & {kind: 'month'}, {t, fmt}: Pick<ReviewBarDeps, 't' | 'fmt'>): string {
+/** "October 2026": a month's name and year, the month's from the formatter (never a list); a year's name: "2026", or "Sep 2025 – Aug 2026" for a year that starts in another month than January. */
+export function monthName(period: ReviewPeriod, {t, fmt}: Pick<ReviewBarDeps, 't' | 'fmt'>): string {
+  if (period.kind === 'year') {
+    if (period.startMonth === 1) return String(period.startYear);
+    const last = addMonths(period.startYear, period.startMonth, 11);
+    const short = (year: number, month: number) =>
+      t('review.monthYear', {month: fmt.month(noonOf(firstDay(year, month), fmt), 'short'), year: String(year)});
+    return t('review.yearSpan', {
+      first: short(period.startYear, period.startMonth),
+      last: short(last.year, last.month),
+    });
+  }
   const day = firstDay(period.year, period.month);
   return t('review.monthYear', {month: fmt.month(noonOf(day, fmt), 'long'), year: String(period.year)});
 }
 
 /** The period's words: "October 2026", or "1 to 14 December" for the month that runs. */
 export function periodWords(period: ReviewPeriod, {t, fmt, now}: ReviewBarDeps): string {
-  if (period.kind !== 'month') return String(period.startYear);
   const window = periodWindow(period, fmt, now);
+  if (period.kind === 'year')
+    return window.sofar ? t('review.yearSofar', {year: monthName(period, {t, fmt})}) : monthName(period, {t, fmt});
   if (!window.sofar) return monthName(period, {t, fmt});
   const last = window.days[window.days.length - 1];
   const month = fmt.month(noonOf(firstDay(period.year, period.month), fmt), 'long');
@@ -57,8 +69,8 @@ export function periodWords(period: ReviewPeriod, {t, fmt, now}: ReviewBarDeps):
   return t('review.sofar', {first: 1, last: Number(last.slice(8)), month});
 }
 
-/** The bar: the badge, "Review" with the period as its sub-line, the stepper and the Month choice (Year comes with Review 12). */
-export function reviewBar({period, previous, next}: ReviewBarInputs, deps: ReviewBarDeps): HeaderBarView {
+/** The bar: the badge, "Review" with the period as its sub-line, the stepper (by a month or a year) and the Month or Year choice. */
+export function reviewBar({period, previous, next, kind}: ReviewBarInputs, deps: ReviewBarDeps): HeaderBarView {
   const {t} = deps;
   const words = periodWords(period, deps);
   return {
@@ -67,15 +79,20 @@ export function reviewBar({period, previous, next}: ReviewBarInputs, deps: Revie
     heading: t('review.title'),
     sub: words,
     chips: [],
-    ranges: [{range: 'month', label: t('range.month.tab')}],
-    range: 'month',
-    onRange: () => undefined,
+    ranges: [
+      {range: 'month', label: t('range.month.tab')},
+      {range: 'year', label: t('range.year.tab')},
+    ],
+    range: period.kind,
+    onRange: range => {
+      if (range === 'month' || range === 'year') kind?.(range);
+    },
     period: {
       label: words,
       ...(previous ? {previous} : {}),
       ...(next ? {next} : {}),
-      previousLabel: t('review.previousMonth'),
-      nextLabel: t('review.nextMonth'),
+      previousLabel: t(period.kind === 'year' ? 'review.previousYear' : 'review.previousMonth'),
+      nextLabel: t(period.kind === 'year' ? 'review.nextYear' : 'review.nextMonth'),
     },
   };
 }

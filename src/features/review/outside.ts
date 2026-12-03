@@ -8,7 +8,7 @@ import {mergeOptions, type ChartOptions} from '../../ui/chart-options.ts';
 import {thinCategories} from '../../ui/thin-axis.ts';
 import type {ReviewChartDeps} from './charts.ts';
 import {monthName} from './dashboard.ts';
-import {compare, type Comparison} from './core.ts';
+import {compare, sameLastYear, type Comparison} from './core.ts';
 import type {ReviewMonth} from './model.ts';
 import type {MonthWeather, ReviewWeather} from './weather.ts';
 import {NONE, pctOf, thanWords, type FigureView, type WordDeps} from './words.ts';
@@ -128,7 +128,7 @@ function weatherFigure(
         ? t('review.weather.normal')
         : t('review.ref', {
             against: month.window.sofar ? 'sameDays' : 'lastYear',
-            month: monthName({kind: 'month', year: month.period.year - 1, month: month.period.month}, deps),
+            month: monthName(sameLastYear(month.period), deps),
           });
   const spokenChange =
     kind === 'temperature' && comparison.direction !== null

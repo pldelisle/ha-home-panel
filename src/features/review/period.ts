@@ -94,3 +94,7 @@ export function yearOf(year: number, month: number, startMonth: number): ReviewP
 
 /** `2026-10`: a month's key, for the stored summary and the memo of documents. */
 export const monthKey = (year: number, month: number): string => `${year}-${pad(month)}`;
+
+/** A period's key: `2026-10` for a month, `y2025-09` for the year from September 2025, for the memo of documents. */
+export const periodKey = (period: ReviewPeriod): string =>
+  period.kind === 'month' ? monthKey(period.year, period.month) : `y${monthKey(period.startYear, period.startMonth)}`;

@@ -262,6 +262,7 @@ export const FIELDS: readonly Field[] = [
   descriptor('climate_station', 'climate_station', {kind: 'custom', element: 'hp-climate-station-field'}),
   yesno('review.open_meteo', 'review'),
   descriptor('review.max_hour_kwh', 'review', {kind: 'number', unit: 'kWh', min: 1, step: 1}),
+  descriptor('review.year_start', 'review', {kind: 'number', min: 1, max: 12, step: 1}),
   descriptor('review.tariff.price', 'review', {kind: 'number', min: 0, step: 0.001}),
   descriptor('review.tariff.first_kwh_per_day', 'review', {kind: 'number', unit: 'kWh', min: 0, step: 1}),
   descriptor('review.tariff.first_price', 'review', {kind: 'number', min: 0, step: 0.001}),
