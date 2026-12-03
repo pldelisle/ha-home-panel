@@ -11,6 +11,16 @@ to users whose Home Assistant profile is in French.
 | ------------------------------------------- | -------------------------------------------- |
 | ![Home tab on a phone](docs/phone-home.png) | ![Climate tab](docs/tablet-climate-dark.png) |
 
+Every page is a dashboard: a bar with what matters at a glance, then cards and tiles you can arrange. Here they are on a tablet in the light theme, on a tablet in the dark theme, and on a phone in the dark theme (two columns).
+
+![Energy on a tablet, light theme](docs/images/dashboards-2026-12/readme-tablet-light.png)
+
+![Lights on a tablet, dark theme](docs/images/dashboards-2026-12/readme-tablet-dark.png)
+
+![Climate, Lights and Media on a phone, dark theme](docs/images/dashboards-2026-12/readme-phone-dark.png)
+
+Each page before and after the change, tablet and phone, is in [`docs/images/dashboards-2026-12/`](docs/images/dashboards-2026-12/).
+
 It's mostly for monitoring. You can control lights, scenes, thermostats, media players, the EV charger and a FordPass car.
 
 ## What it uses

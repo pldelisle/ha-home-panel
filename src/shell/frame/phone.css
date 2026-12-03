@@ -90,6 +90,8 @@
   margin-bottom: 0;
 }
 .app.tabsv.cp .pane {
+  /* a tab opened from More takes the focus and the page scrolls to it: it stops under the wrap's own top padding, as a tab of the bar does, and not with the bar flush to the screen's edge */
+  scroll-margin-top: max(14px, env(safe-area-inset-top, 0px));
   align-items: stretch;
 }
 .app.tabsv.cp .pane > .panel {

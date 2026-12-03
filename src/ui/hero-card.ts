@@ -79,6 +79,11 @@ export class HpHeroCard extends LitElement {
     this.dispatchEvent(new CustomEvent('card-open', {bubbles: true, composed: true}));
   };
 
+  /** How many characters wide the figure draws (its unit is 0.42 of its size), which the stylesheet divides the room by so a long figure ("October", "Moderate") shrinks to fit instead of running into the picture. */
+  private get figLength(): number {
+    return Math.max(1, this.figure.length + (this.unit ? 0.12 + this.unit.length * 0.42 : 0));
+  }
+
   private get words(): string {
     const chips = this.chips.map(c => c.label ?? c.text);
     return [this.name, [this.figure, this.unit].filter(Boolean).join(' '), this.sub, ...chips]
@@ -91,8 +96,10 @@ export class HpHeroCard extends LitElement {
     const photo = this.photo;
     // an object of the set, once its chunk is in, else the owner's own drawing; a photograph has neither
     const drawn = photo ? undefined : this.picture ? drawings?.[this.picture] : this.drawing;
+    // a card with no picture, photograph or art of the owner's has no corner to keep clear: its text may take the whole width
+    const open = !photo && !this.picture && !this.drawing && this.querySelector(':scope > [slot="art"]') === null;
     return html`<div
-      class="hr-card hp-glass ${photo ? 'has-photo' : ''} ${this.tone === 'neutral' ? '' : 'toned'}"
+      class="hr-card hp-glass ${photo ? 'has-photo' : ''} ${open ? 'open' : ''} ${this.tone === 'neutral' ? '' : 'toned'}"
       style=${styleMap(toneStyle(this.tone, !photo))}
     >
       ${
@@ -107,7 +114,9 @@ export class HpHeroCard extends LitElement {
         ${this.name ? html`<span class="name" aria-hidden="true">${this.name}</span>` : nothing}
       </div>
       <div class="main" aria-hidden="true">
-        <span class="fig">${this.figure}${this.unit ? html`<small>${this.unit}</small>` : nothing}</span>
+        <span class="fig" style="--fig-len:${this.figLength}"
+          >${this.figure}${this.unit ? html`<small>${this.unit}</small>` : nothing}</span
+        >
         ${this.sub ? html`<span class="sub">${this.sub}</span>` : nothing}
         <div class="extra"><slot></slot></div>
       </div>

@@ -7,6 +7,12 @@
   display: block;
   min-width: 0;
 }
+/* the hero holds the figure, two lines, the bar and two chips: on a phone's two columns the card is a square of 358 px, and at the kit's size for a figure the chips run out of it, so the figure is smaller there */
+@container (max-width: 480px) {
+  hp-hero-card {
+    --tile-state: 10;
+  }
+}
 hp-hero-card,
 hp-group-tile,
 hp-device-tile,
