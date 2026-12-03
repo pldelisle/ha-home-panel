@@ -979,7 +979,8 @@ test.describe('the Home scenes row, in a house with no scene and no mode', () =>
     }, entry);
 
   test('is hidden, shows when a scene is created, and hides again when the scene is hidden', async ({house}) => {
-    const row = house.root().locator('#hscenes');
+    // Home's row: the Lights and the Media pages place the same Scenes card (`card:scenes`), each in its own pane
+    const row = house.root().locator('#pane-home #hscenes');
     await expect(row).toBeHidden();
     await house.setState('scene.reading', {state: 'unknown', attributes: {friendly_name: 'Reading'}});
     await register(house, {});

@@ -141,6 +141,19 @@ describe('the sheet', () => {
     expect(weatherSheetFigures(MONTH, sunny, EN).at(-1)).toMatchObject({key: 'sun', value: '150 h', delta: '+7%'});
   });
 
+  test('with no normal and no last year, every figure is the month’s own, with no change and nothing it is against', () => {
+    const figures = weatherSheetFigures(MONTH, weatherOf(null, false), EN);
+    expect(figures.map(f => [f.key, f.value])).toEqual([
+      ['mean', '7.0°'],
+      ['degreeDays', '341'],
+      ['precip', '62.0 mm'],
+      ['lowest', '5.0°'],
+      ['highest', '10.0°'],
+    ]);
+    expect(figures.map(f => [f.delta, f.ref, f.refValue])).toEqual(figures.map(() => ['', '', '']));
+    expect(figures[0]?.spoken).toBe('Average outside, 7.0°');
+  });
+
   test('the charts: the band, the mean and the normal; the precipitation per day', () => {
     const own = weatherOf(FROM_ECCC).month!;
     const options = temperatureOptions(own, {...EN, tokens: TOKENS, compact: false});
