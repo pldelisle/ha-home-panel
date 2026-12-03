@@ -2,8 +2,8 @@
 // Pattern: a pure function of a place and the clock (Bernhardt, functional core) over `sunTimes` and `sunAltitude`: the first and last light are the civil twilight (the sun 6 degrees below the horizon), computed here, so a house needs no sensor for them. The curve is the sun's
 // height every twenty minutes of the local day laid on a box, smoothed by the charts' monotone cubic. A place where the sun does not rise or set that day gives dashes for the events and a curve that stays on one side of the horizon.
 // Must not: read the clock (the caller hands `now`), hold a colour, or import Lit or the DOM.
-import {DASH, DAY_MS, HOUR_MS} from '../../core/figures.ts';
-import type {Formatters} from '../../core/i18n/format.ts';
+import {DASH, DAY_MS} from '../../core/figures.ts';
+import {startOfDay, type Formatters} from '../../core/i18n/format.ts';
 import type {Messages} from '../../core/i18n/messages.ts';
 import {sunAltitude, sunTimes} from '../../core/sun.ts';
 import {smoothPath} from './sheet-chart.ts';
@@ -82,7 +82,8 @@ export function sunSheet(deps: SunDeps): SunSheetView {
   const today = fmt.isoDay(now);
   const times = sunTimes(latitude, longitude, today);
   const tomorrow = sunTimes(latitude, longitude, shiftDay(today, 1));
-  const start = now - fmt.hourNow(now) * HOUR_MS;
+  // the local day from its own midnight, so a day the clocks change starts where the zone's does
+  const start = startOfDay(today, fmt);
   const {width, height} = SUN_BOX;
   const samples = Array.from({length: DAY_MS / STEP_MS + 1}, (_, i) => ({
     at: start + i * STEP_MS,

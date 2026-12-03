@@ -4,7 +4,14 @@
 // Must not: read an entity, the clock or the recorder (the pane's loader hands the history in), import Lit or the DOM, or hold a colour (a band carries a tone name).
 import {DASH, capitalise} from '../../core/figures.ts';
 import type {EntityKey} from '../../core/entities.ts';
-import {fixedOr, forecastTemperature, temperatureFigure, whole, type Formatters} from '../../core/i18n/format.ts';
+import {
+  fixedOr,
+  forecastTemperature,
+  noonOf,
+  temperatureFigure,
+  whole,
+  type Formatters,
+} from '../../core/i18n/format.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import type {Messages} from '../../core/i18n/messages.ts';
 import {isDayAt} from '../../core/sun.ts';
@@ -296,6 +303,8 @@ export interface ChartView {
   now: number | null;
   /** The condition icons along the top (every second hour), for the temperature chart. */
   icons: {x: number; condition: string | null; day: boolean; label: string}[];
+  /** The letters of a line chart's highest and lowest hour ("H" and "L"; "H" and "B" in French). */
+  marks: {high: string; low: string};
   /** No hour of this day has a figure for any variant. */
   empty: boolean;
   /** The chart is the one the request asked to scroll to. */
@@ -488,7 +497,7 @@ export function chartView(
   const main = hoursOf(spec.variants[0].field, day, input, clock);
   const chance = hoursOf('pop', day, input, clock);
   const peak = stats(chance)?.max;
-  const dayAt = Date.parse(`${day}T12:00:00Z`);
+  const dayAt = noonOf(day, fmt);
   const icons = (spec.key === 'temperature' ? input.hourly : [])
     .filter(entry => fmt.isoDay(forecastTime(entry)) === day && hourOf(forecastTime(entry), fmt) % 2 === 0)
     .map(entry => {
@@ -516,6 +525,7 @@ export function chartView(
     xLabels: HOUR_LABELS.map(hour => ({x: Math.round((hour * 560) / 24), text: fmt.hourOfDay(hour)})),
     now: today && main.length > 0 ? Math.round((hourNow / 24) * 560) : null,
     icons,
+    marks: {high: t('weather.sheet.high'), low: t('weather.sheet.low')},
     empty: variants.every(v => v.model.nodes.length === 0),
     focus: focus !== undefined && spec.mode === focus,
   };

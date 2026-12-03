@@ -234,7 +234,7 @@ test.describe('in French', () => {
       'Prochaine pleine lune',
       'Prochaine nouvelle lune',
     ]);
-    await expect(tap(house, HERO)).toHaveAccessibleDescription('Ouvre les 7 derniers jours et les prévisions');
+    await expect(tap(house, HERO)).toHaveAccessibleDescription('Ouvre les prévisions, jour par jour');
     await expect(tap(house, SUN)).toHaveAccessibleDescription('Ouvre la journée du soleil');
   });
 });

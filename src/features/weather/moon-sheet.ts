@@ -3,7 +3,7 @@
 // whether each is a day's mark), so a drag and the arrow keys of the element move the same instant.
 // Must not: read the clock (the caller hands the instant and `now`), hold a colour, or import Lit or the DOM.
 import {DASH, DAY_MS, HOUR_MS} from '../../core/figures.ts';
-import type {Formatters} from '../../core/i18n/format.ts';
+import {startOfDay, type Formatters} from '../../core/i18n/format.ts';
 import type {Messages} from '../../core/i18n/messages.ts';
 import {monthShape, moonDistance, moonMonth, moonNow, moonTimes, nextMoons, shiftMonth, type Phase} from './moon.ts';
 import {dayInstant} from './sheet-days.ts';
@@ -52,17 +52,17 @@ export interface MoonSheetView {
   next: {label: string; date: string}[];
 }
 
-/** The local midnight that began the day of an instant. */
-export const dayStart = (at: number, fmt: Pick<Formatters, 'hourNow'>): number => at - fmt.hourNow(at) * HOUR_MS;
+/** The local midnight that began the day of an instant (on a day the clocks change too: the zone's own start of the day, not the hour of the clock back). */
+export const dayStart = (at: number, fmt: Pick<Formatters, 'isoDay'>): number => startOfDay(fmt.isoDay(at), fmt);
 
 /** The ruler's bounds: from the midnight before yesterday's noon to three days on. */
-export function rulerBounds(now: number, fmt: Pick<Formatters, 'hourNow'>): {start: number; end: number} {
+export function rulerBounds(now: number, fmt: Pick<Formatters, 'isoDay'>): {start: number; end: number} {
   const midnight = dayStart(now, fmt);
   return {start: midnight - RULER_BEFORE_DAYS * DAY_MS, end: midnight + RULER_AFTER_DAYS * DAY_MS};
 }
 
 /** The instant the ruler holds for a share (0 to 1) of its width, to the quarter hour. */
-export function rulerAt(now: number, fraction: number, fmt: Pick<Formatters, 'hourNow'>): number {
+export function rulerAt(now: number, fraction: number, fmt: Pick<Formatters, 'isoDay'>): number {
   const {start, end} = rulerBounds(now, fmt);
   const at = start + Math.min(1, Math.max(0, fraction)) * (end - start);
   return Math.round(at / (15 * 60e3)) * 15 * 60e3;

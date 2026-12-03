@@ -208,6 +208,7 @@ describe('chartsOf', () => {
   test('the temperature: Actual and Feels like, the marks, the axes and the icons along the top', () => {
     const [temperature] = conditions;
     expect(temperature.variants.map(v => v.label)).toEqual(['Actual', 'Feels like']);
+    expect(temperature.marks).toEqual({high: 'H', low: 'L'});
     const actual = temperature.variants[0];
     expect(actual.highText).toBe('14°');
     expect(actual.lowText).toBe('2°');

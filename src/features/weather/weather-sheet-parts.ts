@@ -21,12 +21,27 @@ export interface StripWords {
 }
 
 /** The week of days, its arrows and the chosen day in full; a tablist that the arrow keys walk. */
-export function dayStripTemplate(strip: DayStrip, words: StripWords, select: (day: string) => void): TemplateResult {
+export function dayStripTemplate(
+  strip: DayStrip,
+  words: StripWords,
+  select: (day: string, byKey?: boolean) => void,
+): TemplateResult {
+  // the arrows walk the days (past the strip's seven, which follow), Home and End go to the strip's first and last; the sheet moves the focus with the choice
   const walk = (event: KeyboardEvent): void => {
-    const to = event.key === 'ArrowLeft' ? strip.previous : event.key === 'ArrowRight' ? strip.next : null;
+    const {cells} = strip;
+    const to =
+      event.key === 'ArrowLeft'
+        ? strip.previous
+        : event.key === 'ArrowRight'
+          ? strip.next
+          : event.key === 'Home'
+            ? cells[0].key
+            : event.key === 'End'
+              ? cells[cells.length - 1].key
+              : null;
     if (to === null) return;
     event.preventDefault();
-    select(to);
+    select(to, true);
   };
   return html`<div class="strip">
     <div class="days" role="tablist" aria-label=${words.days} @keydown=${walk}>
@@ -120,13 +135,14 @@ export function chartSvg(
     aria-valuemin="0"
     aria-valuemax=${Math.max(0, nodes.length - 1)}
     aria-valuenow=${scrub ?? 0}
-    aria-valuetext=${scrub === null || !nodes.length ? '' : handlers.name(variant, scrub)}
+    aria-valuetext=${scrub === null || !nodes.length ? nothing : handlers.name(variant, scrub)}
     @pointerdown=${(event: PointerEvent) => {
       (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
       move(event);
     }}
     @pointermove=${move}
     @pointerleave=${() => handlers.scrub(null)}
+    @pointercancel=${() => handlers.scrub(null)}
     @pointerup=${(event: PointerEvent) => event.pointerType === 'touch' && handlers.scrub(null)}
     @keydown=${key}
     @blur=${() => handlers.scrub(null)}
@@ -162,12 +178,12 @@ export function chartSvg(
     ${view.now === null ? nothing : svg`<line class="now" x1=${view.now} x2=${view.now} y1=${BOX.top} y2=${model.baseline} />`}
     ${
       model.high
-        ? svg`<circle class="mark" cx=${model.high.x} cy=${model.high.y} r="4" /><text class="hl" x=${model.high.x} y=${model.high.y - 10}>${'H'}</text>`
+        ? svg`<circle class="mark" cx=${model.high.x} cy=${model.high.y} r="4" /><text class="hl" x=${model.high.x} y=${model.high.y - 10}>${view.marks.high}</text>`
         : nothing
     }
     ${
       model.low
-        ? svg`<circle class="mark" cx=${model.low.x} cy=${model.low.y} r="4" /><text class="hl" x=${model.low.x} y=${model.low.y + 20}>${'L'}</text>`
+        ? svg`<circle class="mark" cx=${model.low.x} cy=${model.low.y} r="4" /><text class="hl" x=${model.low.x} y=${model.low.y + 20}>${view.marks.low}</text>`
         : nothing
     }
     ${

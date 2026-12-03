@@ -8,6 +8,7 @@ import {StaleReply} from '../../core/api.ts';
 import type {EntityKey} from '../../core/entities.ts';
 import type {ArchivedStatistics} from '../../core/archive-statistics.ts';
 import {HOUR_MS, DAY_MS} from '../../core/figures.ts';
+import {noonOf} from '../../core/i18n/format.ts';
 import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import type {ForecastEntry, WeatherInputs} from '../../providers/weather-source.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
@@ -233,8 +234,10 @@ export class WeatherSheet extends LitElement {
   }
 
   private loadIfDue(): void {
-    const {cache, request} = this;
-    const kind = request?.kind;
+    const kind = this.request?.kind;
+    // a reading's sheet asks its week of hours through the cache its range history reads (the same ids, period, start and types), so opening it is one
+    // request, not two; the Conditions sheet's through the pane's, which its seven days read
+    const cache = kind && RANGE_TILE[kind] ? (this.historyCache ?? this.cache) : this.cache;
     if (!cache || !kind) return;
     const ids = [
       ...new Set(this.idsOf(kind).flatMap(tile => Object.values(tile).filter((id): id is string => id !== null))),
@@ -291,9 +294,14 @@ export class WeatherSheet extends LitElement {
     this.dispatchEvent(new SheetDismissEvent(WEATHER_SHEET));
   };
 
-  private readonly select = (day: string): void => {
+  // a day of the strip, by a tap, an arrow button or a key; a key moves the focus with the choice, so the roving tab stays on the chosen day
+  private readonly select = (day: string, byKey = false): void => {
     this.day = day;
     this.scrub = null;
+    if (byKey)
+      void this.updateComplete.then(() =>
+        this.renderRoot.querySelector<HTMLElement>(`[role="tab"][data-day="${day}"]`)?.focus(),
+      );
   };
 
   // ---------- the drawing ----------
@@ -356,7 +364,7 @@ export class WeatherSheet extends LitElement {
       }
       ${
         body.facts.length
-          ? html`<section class="inner facts" aria-label=${t('weather.sheet.fact.peak')}>
+          ? html`<section class="inner facts">
               <dl>
                 ${body.facts.map(
                   fact =>
@@ -548,8 +556,8 @@ export class WeatherSheet extends LitElement {
               this.month = shiftMonth(month, by);
             },
             choose: key => {
-              // a day of the calendar is the moon at its noon, the ruler's nearest instant when it is inside it
-              this.moonAt = Date.parse(`${key}T12:00:00Z`);
+              // a day of the calendar is the moon at its noon in the house's zone
+              this.moonAt = noonOf(key, fmt);
               this.month = undefined;
             },
           },
