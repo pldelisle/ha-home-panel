@@ -72,9 +72,11 @@ const near = (got: {x: number; y: number; width: number; height: number}, want: 
 
 const panelOf = (house: House, sheet: string) => house.root().locator(`${sheet} .panel`);
 
-/** the office tile's box once the page has stopped moving (a tab that has just come in may still be sliding or settling), the box the host measures at the tap */
+/** the office tile's box once the page has stopped moving (a tab that has just come in may still be sliding or settling), the box the host measures at the tap; the Lights page is a dashboard of larger tiles
+ * (Dashboards 5), so the Office is scrolled to first, as the tap that opens its sheet scrolls to it */
 const stillTile = async (house: House) => {
   const tile = house.root().locator(`${OFFICE_TILE}:visible hp-device-tile`);
+  await tile.scrollIntoViewIfNeeded();
   await tile.evaluate(
     el =>
       new Promise<void>(done => {
@@ -139,7 +141,9 @@ test.describe('on a tablet', () => {
     await house.tab('lights');
     await record(house);
     await openOfficeSheet(house);
-    const scrim = (await recorded(house)).find(a => a.cls === 'sheet')!;
+    // the scrim is the `.sheet` (the light sheet fills a tablet's screen under Liquid Glass, spec 44: `sheet full`), not its panel
+    const scrim = (await recorded(house)).find(a => /^sheet\b/.test(a.cls))!;
+    expect(scrim, 'the scrim fades').toBeDefined();
     expect(scrim.duration).toBe(200);
   });
 });
@@ -202,9 +206,10 @@ test.describe('on a tablet, from nowhere', () => {
     await house.page.waitForTimeout(1100); // a tap on the tab a moment ago is not what opened this
     await house.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await record(house);
+    // asked by the page itself, with nothing tapped or focused: the Lights page is a dashboard, whose bar has no greeting, so the frame (`#app`, which hears the request) asks
     await house
       .root()
-      .locator('#hello')
+      .locator('#app')
       .evaluate(el =>
         el.dispatchEvent(
           new CustomEvent('sheet-request', {

@@ -567,7 +567,10 @@ test.describe('it feels like glass: the slide', () => {
   test('a slide on a light tile arms once, ticks at the tenth it crosses and sends one command', async ({house}) => {
     await house.tab('lights');
     await listen(house);
-    const tileBox = (await house.root().locator(`${OFFICE_TILE}:visible`).boundingBox())!;
+    // the Lights page is a dashboard of larger tiles (Dashboards 5): the Office is below the fold until it is scrolled to
+    const office = house.root().locator(`${OFFICE_TILE}:visible`);
+    await office.scrollIntoViewIfNeeded();
+    const tileBox = (await office.boundingBox())!;
     const x = tileBox.x + tileBox.width * 0.5;
     const y = tileBox.y + tileBox.height * 0.6;
     await house.page.mouse.move(x, y);
