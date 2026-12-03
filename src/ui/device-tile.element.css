@@ -264,6 +264,13 @@
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
+/* a short tile has no room for a second line of name: the value under it must show (the kind line is already gone here) */
+@container (height < 130px) {
+  .name {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+}
 /* the owner's controls (a stepper, a play button): they sit above the tile's own tap, and drop out when the tile is short */
 .controls {
   grid-row: 3;
