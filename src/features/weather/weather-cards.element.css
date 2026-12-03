@@ -316,7 +316,8 @@
 }
 .drows {
   position: relative;
-  z-index: 1;
+  /* above the card's tap: each row is its own button, a day of the Conditions sheet */
+  z-index: 3;
   flex: 1;
   min-height: 0;
   margin: 0;
@@ -326,6 +327,7 @@
   flex-direction: column;
 }
 .drow {
+  position: relative;
   flex: 1;
   min-height: 28px;
   display: grid;
@@ -334,6 +336,10 @@
   gap: 8px;
   border-top: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
   font-size: calc(15px * var(--tx, 1));
+}
+/* what the row shows lets a press through to its button (`.dtap`, under them), so a tap anywhere on the row, the range bar too, opens its day */
+.drow > :not(.dtap) {
+  pointer-events: none;
 }
 .drow:first-child {
   border-top: 0;
@@ -399,5 +405,27 @@
   }
   .wcard.rd:has(.tap:active) {
     transform: scale(var(--press-scale-tile));
+  }
+}
+
+/* a row of the daily list is a button over the row: it opens the sheet on that day */
+.dtap {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--shape-list-item);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.dtap:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .dtap:hover {
+    background: color-mix(in srgb, var(--fg) 7%, transparent);
   }
 }

@@ -58,3 +58,22 @@ export function isDayAt(t: number, latitude: number, longitude: number, isoDay: 
   const {rise, set} = sunTimes(latitude, longitude, isoDay);
   return rise !== null && set !== null && t > rise && t < set;
 }
+
+/**
+ * The sun's height above the horizon, in degrees, at an instant (milliseconds) and a place: the same suncalc formulas as `sunTimes`, with no
+ * refraction, so a sunrise is at about -0.83 degrees. It draws the day's curve on the Sun's sheet.
+ */
+export function sunAltitude(at: number, latitude: number, longitude: number): number {
+  const d = at / DAY_MS - 0.5 + J1970 - J2000;
+  const M = RAD * (357.5291 + 0.98560028 * d);
+  const L =
+    M + RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M)) + RAD * 102.9372 + Math.PI;
+  const declination = Math.asin(Math.sin(OBLIQUITY) * Math.sin(L));
+  const rightAscension = Math.atan2(Math.cos(OBLIQUITY) * Math.sin(L), Math.cos(L));
+  const siderealTime = RAD * (280.16 + 360.9856235 * d) + RAD * longitude;
+  const hourAngle = siderealTime - rightAscension;
+  const phi = RAD * latitude;
+  return (
+    Math.asin(Math.sin(phi) * Math.sin(declination) + Math.cos(phi) * Math.cos(declination) * Math.cos(hourAngle)) / RAD
+  );
+}

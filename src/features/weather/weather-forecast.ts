@@ -1,8 +1,8 @@
-// <hp-weather-forecast>: the hero's sheet: the last seven days first (the temperature and the dew point), then the alerts, the text forecast, the next hours, the days and the season so far.
+// <hp-weather-forecast>: the history kept under the Conditions sheet's day view (what the hero's sheet held): the last seven days (the temperature and the dew point, the wind and the pressure), the alerts, the text forecast and the season so far.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) placing the view model the pane hands down and the pure history of history.ts, keyed
 // (Lit docs, repeat); the statistics come through the pane's cache (read-through, spec 15) and the charts through <hp-chart> (ADR 0022). The sheet leads with the history, as every sheet of a dashboard does (spec 44).
-// It loads while connected and lets go on disconnect: the pane draws it only while its sheet is open. The sun, the radar and the figures are the cards' own (a figure's history is `<hp-weather-history>`); what the old detail drew of them is in their sheets.
-// Must not: read an entity (the pane's model did), call the API client for statistics except through the cache, mutate a cached reply, or open or close a sheet itself (it says it is done).
+// It is a block of the sheet, not a sheet (`<hp-weather-sheet>` holds it); it loads while connected and lets go on disconnect. The hours and the days the old sheet drew are the sheet's day chart and day strip now.
+// Must not: read an entity (the pane's model did), call the API client for statistics except through the cache, mutate a cached reply, or open or close a sheet.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import {StaleReply} from '../../core/api.ts';
@@ -12,10 +12,6 @@ import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import '../../ui/chart.ts'; // defines <hp-chart>
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
-import {SheetDismissEvent} from '../../ui/events.ts';
-import {weatherIcon} from '../../ui/icons.ts';
-import {lens} from '../../ui/lens.ts';
-import '../../ui/sheet.ts'; // defines <hp-sheet>
 import {chart, common, inner, tiles} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import {
@@ -32,8 +28,7 @@ import {
   type SeasonView,
 } from './history.ts';
 import {sevenDayIds} from './ids.ts';
-import type {DayRow, HourCell, WeatherViewModel} from './model.ts';
-import {FORECAST_SHEET} from './sheets.ts';
+import type {WeatherViewModel} from './model.ts';
 import detailStyles from './styles.css?inline';
 import weatherForecastOwn from './weather-forecast.element.css?inline';
 
@@ -85,8 +80,6 @@ export class WeatherForecast extends LitElement {
   private failed = false;
 
   // the options of each chart, rebuilt only when what they are made of changed
-  private hoursKey = '';
-  private hoursOptions: DetailCharts['hours'] | undefined;
   private weekKey = '';
   private week: Pick<DetailCharts, 'temperature' | 'wind' | 'pressure'> | undefined;
   private season: SeasonView | null = null;
@@ -113,9 +106,8 @@ export class WeatherForecast extends LitElement {
     if (!view) return;
     const {store} = this.storeController;
     const base = `${this.appearance.value?.theme ?? 'light'}/${store.language}`;
-    const hoursKey = `${base}/${JSON.stringify(view.hourSeries)}`;
     const weekKey = loaded ? `${base}/${loaded.at}` : '';
-    if (hoursKey === this.hoursKey && weekKey === this.weekKey) return;
+    if (weekKey === this.weekKey) return;
     const style = getComputedStyle(this);
     const token = (name: string) => style.getPropertyValue(name).trim();
     const tokens = {warm: token('--c-wh'), cool: token('--c-home'), purple: token('--m-purple'), muted: token('--fg3')};
@@ -123,10 +115,6 @@ export class WeatherForecast extends LitElement {
     const ids = sevenDayIds(store.config);
     const series = loaded ? sevenDaySeries(loaded.hour, ids) : sevenDaySeries({}, ids);
     const charts = detailChartOptions(view.hourSeries, series, {fmt, t, tokens, now: loaded?.at ?? Date.now()});
-    if (hoursKey !== this.hoursKey) {
-      this.hoursKey = hoursKey;
-      this.hoursOptions = charts.hours;
-    }
     if (loaded && weekKey !== this.weekKey) {
       this.weekKey = weekKey;
       this.week = charts;
@@ -138,35 +126,11 @@ export class WeatherForecast extends LitElement {
   protected override render() {
     const {view} = this;
     if (!view) return nothing;
-    const {t} = this.storeController.store;
-    return html`<hp-sheet
-        .open=${true}
-        .icon=${'wx'}
-        .color=${'var(--m-blue)'}
-        .heading=${t('weather.title')}
-        .closeLabel=${t('weather.history.close')}
-        @sheet-close=${this.dismiss}
-      >
-        <div slot="sub">${view.summary}</div>
-        <div class="blocks">
-          ${this.renderWeek()} ${this.renderAlerts(view)} ${this.renderNow(view)}
-          <div class="inner">${this.renderHours(view)}</div>
-          <div class="inner">
-            <h3>${t('weather.detail.days')}</h3>
-            <p>${t('weather.detail.daysNote')}</p>
-            <div id="wdays">${this.renderDays(view.days)}</div>
-          </div>
-          <div class="inner">${this.renderSeason()}</div>
-        </div>
-      </hp-sheet>
-      ${lens}`;
+    return html`<div class="blocks">
+      ${this.renderWeek()} ${this.renderAlerts(view)} ${this.renderNow(view)}
+      <div class="inner">${this.renderSeason()}</div>
+    </div>`;
   }
-
-  // the sheet's Close button, its backdrop and its swipe: the host closes it, the element only says so
-  private readonly dismiss = (event: Event): void => {
-    event.stopPropagation();
-    this.dispatchEvent(new SheetDismissEvent(FORECAST_SHEET));
-  };
 
   private renderAlerts({alerts}: WeatherViewModel) {
     return html`<div class="walerts" ?hidden=${!alerts.length}>
@@ -195,60 +159,6 @@ export class WeatherForecast extends LitElement {
       <div class="v num">${value}<small>${unit}</small></div>
       ${sub ? html`<div class="s">${sub}</div>` : nothing}
     </div>`;
-  }
-
-  private renderHours({hours}: WeatherViewModel) {
-    const {t} = this.storeController.store;
-    return html`<h3>${t('weather.detail.hours')}</h3>
-      <p>${t('weather.detail.hoursNote')}</p>
-      <div id="whours">
-        ${
-          hours.length
-            ? html`<div class="hstrip">
-                  ${repeat(
-                    hours,
-                    hour => hour.key,
-                    hour => this.renderHour(hour),
-                  )}
-                </div>
-                <hp-chart
-                  .height=${200}
-                  .label=${`${t('weather.detail.hours')}. ${t('weather.detail.hoursNote')}`}
-                  .options=${this.hoursOptions}
-                ></hp-chart>`
-            : html`<p>${t('weather.detail.noHours')}</p>`
-        }
-      </div>`;
-  }
-
-  private renderHour(hour: HourCell) {
-    const {icon} = hour;
-    return html`<div>
-      <span>${hour.label}</span>${weatherIcon(icon.condition, 28, icon.day, icon.label)}<b class="num"
-        >${hour.temperature}</b
-      >${hour.pop ? html`<small>${hour.pop}</small>` : html`<small>&nbsp;</small>`}
-    </div>`;
-  }
-
-  private renderDays(days: DayRow[]) {
-    const {t} = this.storeController.store;
-    if (!days.length) return html`<p>${t('weather.detail.noDays')}</p>`;
-    return repeat(
-      days,
-      day => day.dayKey,
-      day =>
-        html`<div class="drow">
-          <span class="dn">${day.label}</span>${weatherIcon(day.icon.condition, 26, day.icon.day, day.icon.label)}<span
-            class="dc"
-            >${day.condition}</span
-          ><span class="dp">${day.pop}</span> <span class="num dl">${day.lo}</span
-          ><span class="rng"
-            ><b style="left:${day.barLeft}%;width:${day.barWidth}%"></b>${
-              day.dot === null ? nothing : html`<i style="left:${day.dot}%"></i>`
-            }</span
-          ><span class="num dh">${day.hi}</span>
-        </div>`,
-    );
   }
 
   private renderWeek() {

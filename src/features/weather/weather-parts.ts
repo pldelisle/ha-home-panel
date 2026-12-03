@@ -254,26 +254,37 @@ export function hoursColumns(view: ConditionsView, mode: ConditionsMode, open: (
 
 // ---------- the daily list ----------
 
-export function dayRows(days: readonly DayRow[]): TemplateResult {
-  return html`<ol class="drows" aria-hidden="true">
+/** The days as rows, each a button of its own that opens the Conditions sheet on that day; the list sits above the card's tap (weather-cards.element.css), which stays the keyboard's way to the sheet's today. */
+export function dayRows(days: readonly DayRow[], open: (day: string) => void): TemplateResult {
+  return html`<ol class="drows">
     ${repeat(
       days,
       day => day.dayKey,
       day =>
         html`<li class="drow">
-          <span class="dn">${day.label}</span>
-          <span class="di"
+          <button
+            type="button"
+            class="dtap"
+            aria-label=${`${day.label}, ${day.condition}${day.pop ? ` ${day.pop}` : ''}, ${day.lo} – ${day.hi}`}
+            data-day=${day.dayKey}
+            @click=${(e: Event) => {
+              e.stopPropagation();
+              open(day.dayKey);
+            }}
+          ></button>
+          <span class="dn" aria-hidden="true">${day.label}</span>
+          <span class="di" aria-hidden="true"
             >${weatherIcon(day.icon.condition, 24, day.icon.day, '')}<small class="dp"
               >${day.pop || nothing}</small
             ></span
           >
-          <span class="lo num">${day.lo}</span>
-          <span class="scale"
+          <span class="lo num" aria-hidden="true">${day.lo}</span>
+          <span class="scale" aria-hidden="true"
             ><b style="left:${day.barLeft}%;width:${day.barWidth}%"></b>${
               day.dot === null ? nothing : html`<i style="left:${day.dot}%"></i>`
             }</span
           >
-          <span class="hi num">${day.hi}</span>
+          <span class="hi num" aria-hidden="true">${day.hi}</span>
         </li>`,
     )}
   </ol>`;

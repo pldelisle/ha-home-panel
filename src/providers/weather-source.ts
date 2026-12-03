@@ -83,6 +83,12 @@ export interface ForecastEntry {
   /** The wind's speed in the entity's unit (`forecastUnits` turns it into km/h) and the bearing it blows from, in degrees. */
   wind_speed?: number | null;
   wind_bearing?: number | string | null;
+  /** What a newer weather entity also sends by the hour: the gusts (in the wind's unit), the humidity, the UV index, the felt temperature and the dew point; the Weather sheets draw them when they are there. */
+  wind_gust_speed?: number | null;
+  humidity?: number | null;
+  uv_index?: number | null;
+  apparent_temperature?: number | null;
+  dew_point?: number | null;
   /** A twice-daily forecast marks its night entries `false`. */
   is_daytime?: boolean;
 }

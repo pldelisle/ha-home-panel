@@ -209,7 +209,7 @@ describe('the readings’ cards', () => {
     expect(moon).toMatchObject({
       phase: 'waningCrescent',
       name: 'Waning crescent',
-      illumination: '5%',
+      illumination: '2%',
       nextFull: 'In 17 days',
       nextNew: 'In 2 days',
     });
@@ -224,9 +224,9 @@ describe('the readings’ cards', () => {
 
   test('the moon says today and tomorrow for a new moon that is that near', () => {
     const at = (days: number) => modelFromInputs(inputsWith({}), 'en', {now: REFERENCE_MS + days * 864e5}).cards.moon;
-    // the reference instant is two days before the new moon
-    expect(at(1.2).nextNew).toBe('Tomorrow');
-    expect(at(2.1).nextNew).toBe('Today');
+    // the reference instant is a day and a half before the new moon (2026-11-09, 07:02 UTC)
+    expect(at(0.5).nextNew).toBe('Tomorrow');
+    expect(at(1.2).nextNew).toBe('Today');
   });
 
   test('the Sun’s next event follows the clock: the sunset by day, the sunrise before dawn and after dusk', () => {

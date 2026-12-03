@@ -110,7 +110,6 @@
   font-weight: 600;
   font-size: calc(12px * var(--tx));
 }
-:host .drow,
 .mrow {
   display: grid;
   grid-template-columns: 92px 28px minmax(0, 1fr) 40px 34px minmax(80px, 1.4fr) 34px;
@@ -122,18 +121,6 @@
 }
 #wdays {
   margin-top: 8px;
-}
-:host .drow:first-child {
-  border-top: 0;
-}
-:host .drow .dn {
-  font-weight: 600;
-}
-:host .drow .dc {
-  color: var(--fg2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .dp {
   color: var(--t-home);
@@ -218,13 +205,6 @@
   color: var(--fg2);
 }
 @media (max-width: 720px) {
-  :host .drow {
-    grid-template-columns: 92px 26px 34px 30px minmax(60px, 1fr) 30px;
-    gap: 8px;
-  }
-  :host .drow .dc {
-    display: none;
-  }
   .mrow {
     grid-template-columns: 60px 30px minmax(80px, 1fr) 30px;
     gap: 8px;
@@ -259,7 +239,6 @@
   font: var(--type-label-medium);
   letter-spacing: var(--track-label-medium);
 }
-:host([design='material']) .drow,
 :host([design='material']) .mrow {
   font: var(--type-body-medium);
   letter-spacing: var(--track-body-medium);

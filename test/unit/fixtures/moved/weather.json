@@ -916,7 +916,8 @@
       }
     },
     {
-      "key": "weather.detail.opensHistory"
+      "key": "weather.detail.opensHistory",
+      "translated": "Ouvre sa fiche, jour par jour"
     },
     {
       "key": "weather.detail.sun"

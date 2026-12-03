@@ -5,15 +5,19 @@
 import {test, expect, type House} from './fixtures';
 import {FULL_CFG} from './houses';
 
-// the hero's sheet holds the forecast and the season's records: a tablet's Weather tab, or a phone's under More
-async function openWeather(house: House) {
+// the page's daily list names the days; the hero's sheet holds the season's records: a tablet's Weather tab, or a phone's under More
+async function goToWeather(house: House) {
   if (test.info().project.name === 'phone') {
     await house.root().locator('#moretab').click();
     await house.root().locator('#morelist hp-stat-tile[key="weather"] button').click();
   } else await house.tab('weather');
-  await house.root().locator('#hdash-weather > [data-key="weather:hero"] button.tap').click();
-  await expect(house.root().locator('hp-weather-forecast hp-sheet .sheet')).toBeVisible();
 }
+async function openWeather(house: House) {
+  await goToWeather(house);
+  await house.root().locator('#hdash-weather > [data-key="weather:hero"] button.tap').click();
+  await expect(house.root().locator('hp-weather-sheet hp-weather-forecast')).toBeAttached();
+}
+const dayNames = (house: House) => house.root().locator('#hdash-weather > [data-key="weather:days"] .drow .dn');
 
 for (const tz of ['America/Toronto', 'Asia/Tokyo', 'Pacific/Auckland']) {
   test.describe(`a browser in ${tz}`, () => {
@@ -23,15 +27,8 @@ for (const tz of ['America/Toronto', 'Asia/Tokyo', 'Pacific/Auckland']) {
       test.use({houseOpts: {cfg: FULL_CFG, time: '2026-11-07T17:00:00Z', frozen: true, forecast: true}});
 
       test('the forecast names the house days', async ({house}) => {
-        await openWeather(house);
-        await expect(house.root().locator('hp-weather-forecast .drow .dn')).toHaveText([
-          'Today',
-          'Tomorrow',
-          'Monday',
-          'Tuesday',
-          'Wednesday',
-          'Thursday',
-        ]);
+        await goToWeather(house);
+        await expect(dayNames(house)).toHaveText(['Today', 'Tomorrow', 'Monday', 'Tuesday', 'Wednesday', 'Thursday']);
       });
 
       test('the season records print the house days', async ({house}) => {
@@ -48,15 +45,8 @@ for (const tz of ['America/Toronto', 'Asia/Tokyo', 'Pacific/Auckland']) {
       test.use({houseOpts: {cfg: FULL_CFG, time: '2026-11-07T17:00:00Z', frozen: true, forecast: true, lang: 'fr'}});
 
       test('the forecast names the house days', async ({house}) => {
-        await openWeather(house);
-        await expect(house.root().locator('hp-weather-forecast .drow .dn')).toHaveText([
-          "Aujourd'hui",
-          'Demain',
-          'Lundi',
-          'Mardi',
-          'Mercredi',
-          'Jeudi',
-        ]);
+        await goToWeather(house);
+        await expect(dayNames(house)).toHaveText(["Aujourd'hui", 'Demain', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi']);
       });
     });
   });
