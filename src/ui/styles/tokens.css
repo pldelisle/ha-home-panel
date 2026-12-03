@@ -609,11 +609,15 @@
 /* the glass material (the rules that use it are in glass.css) */
 .app {
   --g-fill: rgba(255, 255, 255, calc(0.08 * var(--g-m, 1)));
-  --g-dense: rgba(255, 255, 255, calc(0.3 * var(--g-m, 1)));
+  /* a sheet's, popup's, dialog's and toast's panel: this thick at the least (the transparency setting makes it denser, never thinner: a panel that carries text has the contrast of what is behind it) */
+  --g-dense-a: 0.78;
+  --g-dense: rgba(255, 255, 255, max(var(--g-dense-a), calc(var(--g-dense-a) * var(--g-m, 1))));
   --g-ring: rgba(255, 255, 255, 0.3);
   --g-hi: rgba(255, 255, 255, 0.7);
   --g-glow: rgba(255, 255, 255, 0.3);
   --g-sel: rgba(255, 255, 255, calc(0.3 * var(--g-m, 1)));
+  /* what a sheet's panel is filled with, as the frame has it settle (Off and Reduce Transparency make it solid): a sheet that washes its panel paints the wash over this */
+  --g-sheet-fill: var(--g-dense);
   /* a tint of the ink over a glass surface, for what sits inside one (a sheet's rows, chips and Done): it tints the glass and does not blur it again */
   --g-inset: color-mix(in srgb, var(--fg) 8%, transparent);
   --g-shadow: 0 0 21px -8px rgba(255, 255, 255, 0.3);
@@ -634,7 +638,8 @@
 }
 .app[data-theme='dark'] {
   --g-fill: rgba(255, 255, 255, calc(0.05 * var(--g-m, 1)));
-  --g-dense: rgba(20, 20, 24, calc(0.4 * var(--g-m, 1)));
+  --g-dense-a: 0.68;
+  --g-dense: rgba(20, 20, 24, max(var(--g-dense-a), calc(var(--g-dense-a) * var(--g-m, 1))));
   --g-ring: rgba(255, 255, 255, 0.12);
   --g-hi: rgba(255, 255, 255, 0.35);
   --g-glow: rgba(255, 255, 255, 0.08);
@@ -680,6 +685,10 @@
   --glass-radius: 26px;
   --glass-radius-phone: 24px;
   --glass-radius-bar: 22px;
+  /* how strongly a sheet's panel is washed in the colour of what it is about (the light sheet, in the colour of the room's lights): a share of that colour, as a percentage */
+  --glass-sheet-wash: 40%;
+  /* how strongly the light sheet's Done and power button are washed in the colour of the lights (a tint button's own share, `--btn-tint`, 55 %): the colour is the bulb's, any colour, so the button's text holds on it */
+  --glass-sheet-btn-wash: 55%;
 }
 .app[data-theme='dark'] {
   --glass-text: #f5f2ec;
@@ -690,6 +699,8 @@
   --glass-rim-top: rgba(255, 255, 255, 0.24);
   --glass-rim-ring: rgba(255, 255, 255, 0.12);
   --glass-lift-color: rgba(0, 0, 0, 0.6);
+  --glass-sheet-wash: 12%;
+  --glass-sheet-btn-wash: 30%;
   --glass-sink-rim-top: rgba(0, 0, 0, 0.45);
   --glass-sink-rim-bottom: rgba(255, 255, 255, 0.12);
   /* the control tokens whose value differs by theme (the others are with `--on-tint`): the well is a light veil on a dark card, a red readable on glass */

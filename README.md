@@ -2,7 +2,7 @@
 
 A dashboard for a tablet on the wall and for your phone, installed as its own page in the Home Assistant sidebar.
 It covers energy, climate, lights, weather, the car, air quality, media, security and a timeline of your automations.
-It follows your device between a light and a dark theme, has a frosted-glass look with animated wallpapers, and speaks French
+It follows your device between a light and a dark theme, has a frosted-glass look over your own house picture (or the animated wallpapers when there is none), a tile for every device, a card for every room, a floating dock to move around, and speaks French
 to users whose Home Assistant profile is in French.
 
 ![Home tab on a tablet](docs/tablet-home.png)
@@ -27,17 +27,17 @@ It's mostly for monitoring. You can control lights, scenes, thermostats, media p
 
 Every section is optional. A section shows only when its entities exist, so a house without a car never sees a Car tab.
 
-| Section     | Works with                                                                                                                                                                                             |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Weather     | any `weather` entity. Environment Canada's extra sensors are found automatically. The radar needs [Weather Radar Card](https://github.com/Makin-Things/weather-radar-card) from HACS                   |
-| Climate     | every `climate` entity, with temperature, setpoint and power history from sensors named like Hilo's (`sensor.<thermostat>_temperature`, `_target_temperature`, `_power`), or set per room              |
-| Lights      | one dimmer row per area: slide the row to dim, tap the bulb to switch, tap the row for colour; with [Adaptive Lighting](https://github.com/basnijholt/adaptive-lighting) Auto and Night when installed |
-| Energy      | a whole-house power sensor, a water heater, an EV charger, [Hilo](https://github.com/dvd-dev/hilo) rates and Hydro-Québec peaks                                                                        |
-| Car         | the [FordPass](https://github.com/itchannel/fordpass-ha) integration                                                                                                                                   |
-| Air         | Mila purifiers and air sensors                                                                                                                                                                         |
-| Security    | door, window and motion sensors, UniFi Protect cameras                                                                                                                                                 |
-| Media       | TVs (Wake-on-LAN), speakers                                                                                                                                                                            |
-| Automations | your automations' own traces, drawn as flow charts                                                                                                                                                     |
+| Section     | Works with                                                                                                                                                                                                |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Weather     | any `weather` entity. Environment Canada's extra sensors are found automatically. The radar needs [Weather Radar Card](https://github.com/Makin-Things/weather-radar-card) from HACS                      |
+| Climate     | every `climate` entity, with temperature, setpoint and power history from sensors named like Hilo's (`sensor.<thermostat>_temperature`, `_target_temperature`, `_power`), or set per room                 |
+| Lights      | one dimmer tile per area: slide the tile to dim, tap the bulb to switch, tap the tile for colour; with [Adaptive Lighting](https://github.com/basnijholt/adaptive-lighting) Auto and Night when installed |
+| Energy      | a whole-house power sensor, a water heater, an EV charger, [Hilo](https://github.com/dvd-dev/hilo) rates and Hydro-Québec peaks                                                                           |
+| Car         | the [FordPass](https://github.com/itchannel/fordpass-ha) integration                                                                                                                                      |
+| Air         | Mila purifiers and air sensors                                                                                                                                                                            |
+| Security    | door, window and motion sensors, UniFi Protect cameras                                                                                                                                                    |
+| Media       | TVs (Wake-on-LAN), speakers                                                                                                                                                                               |
+| Automations | your automations' own traces, drawn as flow charts                                                                                                                                                        |
 
 Browser support: Safari and iOS 26, and current Chrome, Edge and Firefox; the JavaScript is built for ES2025 (Safari 26, Chrome 136, Firefox 138) and older browsers are not supported.
 
@@ -272,7 +272,7 @@ An admin can arrange the panel: what each page shows, in which order, and how bi
 | ![Home in edit mode](docs/arrange-edit-tablet.png) | ![The library](docs/arrange-library-phone.png) |
 
 - **Hold to edit.** Hold a finger on a tile, a card or the ground of a page for about a second. The tiles wobble (they take a dashed outline instead when your device asks for Reduce Motion) and a bar appears above the dock with **Add**, **Undo**, **Reset this page** and **Done**. There is a way in with no hold too: **Edit this page** in the Settings popup (the gear), a right click, or the menu key. Edit mode ends with Done, with Escape, when you go to another section, when the panel goes to its idle clock, or after three minutes without a touch. Nothing is lost by leaving: every change was saved as you made it.
-- **What can be arranged.** Home, each room's page, the Lights tab, the Devices tab and the pages you make yourself (below). The other tabs (Climate, Energy, Car and so on) stay as the panel composes them; you can only take their button out of the dock.
+- **What can be arranged.** Home, each room's page, the Lights, Climate, Automations and Devices tabs and the pages you make yourself (below). The other tabs (Energy, Car and so on) stay as the panel composes them; you can only take their button out of the dock.
 - **Order.** Drag a tile where you want it and the others make room. Without a drag, a tile has a menu (the round button at its top right) with **Move earlier** and **Move later**, and a tile you have focused with the keyboard moves with the arrow keys.
 - **Sizes.** The round handle at a tile's bottom right goes to its next size: **Small**, **Wide**, **Large** or **Full row**, among the ones that kind of tile can take (a light is small or wide; the weather card is large or a full row; a card with one size has no handle). The menu lists every size by name. The page flows its tiles into two columns on a phone, four on a tablet and six on a wide screen, so you choose the order and the sizes and the panel does the placing; a device you add to Home Assistant later joins the end of its room without leaving a hole.
 - **Remove and add back.** The minus badge at a tile's top left takes it off the page, and nothing is deleted in Home Assistant. **Add** opens the library: everything the house has, in groups (Cards, Rooms, Devices by room, Scenes, Cameras and Sensors, where any sensor can be pinned as a figure tile), with a search field; a tap adds the item at the end of the page and leaves the library open for the next one. What the page already has is checked. **Undo** takes back the last twenty changes until you tap Done, and **Reset this page** (it asks first) goes back to what the panel composes, which is how every page looks until someone arranges it.
@@ -325,6 +325,8 @@ The test server listens on port 4173 unless `E2E_PORT` names another, so several
 (Linux arm64, as in CI): compare with `test:visual:docker` or `test:visual:container` (Apple's `container`, after `container system start`), rewrite with
 `test:visual:update` or `test:visual:update:container`. Baselines are only ever regenerated through the Docker or container script, never on the bare host.
 The scripts build `dist/` on your machine and only run Playwright inside Linux, because Vite's native bundler is installed for your platform, not for Linux's.
+
+The three pictures at the top of this file (`docs/tablet-home.png`, `docs/phone-home.png`, `docs/tablet-climate-dark.png`) are taken from the made-up house by `npm run readme:shots`, which runs `test/e2e/readme-shots.spec.ts` inside the same Playwright image, so the fonts and the edges match the baselines. Run it after a release that changes how Home or Climate look, and commit the three files it rewrites.
 
 > Screenshots under `test/e2e/__screenshots__/` are the reference for how the panel looks. A pull request that changes one either fixes the code or regenerates the baseline with `npm run test:visual:update` and says in its changelog entry which screens changed and why. Pull requests that only restructure code must not change a baseline.
 
