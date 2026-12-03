@@ -4,7 +4,7 @@ The slow half of CI (the end-to-end suite and the screenshots) can run on the ma
 
 ## What runs there
 
-`ci.yml` has two jobs for it, `e2e (mac)` and `visual (mac)`. They run on a self-hosted runner with the labels `self-hosted`, `macOS`, `ARM64` and `home-panel`, and they run the tests inside the same Playwright image as CI (`mcr.microsoft.com/playwright:v1.63.0-noble`) through Apple's `container`. The browser and the fonts are CI's, and the screenshot baselines are recorded the same way (`npm run test:visual:update:container`).
+`ci.yml` has two jobs for it, `e2e (mac)` and `visual (mac)`. They run on a self-hosted runner with the labels `self-hosted`, `macOS`, `ARM64` and `home-panel`, and they run the tests inside the same Playwright image as CI (`mcr.microsoft.com/playwright:v1.63.0-noble`) with Docker, served by Colima under the runner's own user. The browser and the fonts are CI's. (Apple's `container` serves only the user logged in at the screen, so it cannot be the runner user's engine.)
 
 They run only:
 
@@ -24,9 +24,9 @@ The repository is public. A self-hosted runner runs whatever a workflow tells it
 ## Setting it up (once, about 15 minutes)
 
 1. **Create the user.** System Settings → Users & Groups → Add User. Account type Standard, name for example `ghrunner`. Log in to it once.
-2. **Install Apple's container tool** if it isn't installed for all users, then, as `ghrunner`, run `container system start` and `container image pull mcr.microsoft.com/playwright:v1.63.0-noble`.
-3. **Register the runner.** On GitHub: repository Settings → Actions → Runners → New self-hosted runner → macOS, ARM64. As `ghrunner`, in Terminal, run the download and `./config.sh` commands the page shows, and when asked for labels add `home-panel`. Then install it as a service: `./svc.sh install` and `./svc.sh start`.
-4. **Keep the Mac awake.** System Settings → Energy (or Battery → Options): turn on "Prevent automatic sleeping when the display is off". The `ghrunner` user must stay logged in (fast user switching keeps it logged in in the background).
+2. **Install Docker through Colima.** As the maintainer: `brew install colima docker docker-buildx`. As `ghrunner`: `colima start --cpu 4 --memory 8 --vm-type vz` and `docker run --rm hello-world`. Start Colima at boot with a LaunchDaemon that runs as `ghrunner` (the infrastructure repository's runner guide has the file).
+3. **Register the runner.** On GitHub: repository Settings → Actions → Runners → New self-hosted runner → macOS, ARM64. As `ghrunner`, in Terminal, run the download and `./config.sh` commands the page shows, and when asked for labels add `home-panel`. Start it at boot with a LaunchDaemon that runs as `ghrunner` (the infrastructure repository's runner guide has the file); `./svc.sh install` would only run while `ghrunner` is logged in.
+4. **Keep the Mac awake.** System Settings → Energy (or Battery → Options): turn on "Prevent automatic sleeping when the display is off".
 5. **Require approval for fork pull requests** (see above).
 6. **Turn it on.** Repository Settings → Secrets and variables → Actions → Variables → New repository variable: name `MAC_RUNNER`, value `on`.
 
