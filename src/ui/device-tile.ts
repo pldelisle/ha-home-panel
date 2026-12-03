@@ -227,7 +227,7 @@ export class HpDeviceTile extends LitElement {
     const percent = v.percent;
     const drawings = loadedDrawings();
     return html`<div
-      class="dt hp-glass ${v.lit ? 'lit' : ''} ${v.washed && !v.lit ? 'washed' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${v.summary ? 'sum' : ''} ${v.target ? 'tgt' : ''} ${v.glow ? 'og' : ''} ${
+      class="dt hp-glass ${v.lit ? 'lit' : ''} ${v.washed && !v.lit ? 'washed' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${v.summary ? 'sum' : ''} ${v.target ? 'tgt' : ''} ${v.glow ? 'og' : ''} ${this.object ? 'has-obj' : ''} ${
         this.gesture.phase === 'sliding' ? 'sliding' : ''
       } ${this.pressing ? 'pressing' : ''}"
       role=${ifDefined(group ? ('group' as const) : undefined)}
@@ -259,7 +259,7 @@ export class HpDeviceTile extends LitElement {
       }
       <div class="controls"><slot name="controls"></slot></div>
       <div class="dt-foot" aria-hidden="true">
-        <span class="state"
+        <span class="state" style="--state-len:${v.state.length}"
           >${keyed(v.state, html`<span class="now ${this.was === undefined ? '' : 'swap'}">${v.state}</span>`)}${
             this.was === undefined
               ? nothing

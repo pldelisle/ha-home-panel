@@ -287,12 +287,28 @@
   /* the state clears the object, which sits to its right */
   grid-row: 4;
 }
+/* the width a state may take: the tile's content, less the object's corner when the tile draws one */
+.dt {
+  --state-room: calc(100cqw - 2 * max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin)));
+}
+.dt.has-obj {
+  --state-room: calc(
+    100cqw - 2 * max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin)) - var(--tile-object) * 0.9cqmin
+  );
+}
 .state {
   position: relative;
   display: block;
   font-family: var(--f-num);
   font-weight: 800;
-  font-size: max(calc(var(--tile-state-min) * var(--tx)), calc(var(--tile-state) * 1cqmin * var(--tx)));
+  /* the tile's own scale, held to the room the words have beside the object: a word of eight letters ("Moderate", "Disarmed") on a phone's tile is smaller than a number, so it never runs into the picture */
+  font-size: max(
+    calc(14px * var(--tx)),
+    min(
+      max(calc(var(--tile-state-min) * var(--tx)), calc(var(--tile-state) * 1cqmin * var(--tx))),
+      calc(var(--state-room) / (var(--state-len, 3) * 0.6))
+    )
+  );
   line-height: 1.05;
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
@@ -524,6 +540,10 @@
 @container (width < 180px) {
   .obj {
     display: none;
+  }
+  /* the object is not drawn, so the state has the tile's whole content width */
+  .dt.has-obj {
+    --state-room: calc(100cqw - 2 * max(var(--tile-pad-min), calc(var(--tile-pad) * 1cqmin)));
   }
 }
 @container (height < 130px) {

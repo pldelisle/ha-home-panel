@@ -26,6 +26,12 @@
   font-size: calc(11.5px * var(--tx));
   color: var(--fg2);
 }
+/* in the hero card (`.soc` in car-item.ts) the sub-line already says where the limit stands: when the card is too narrow for the scale's three labels the middle one, which would run into its neighbours, is left to it */
+@container (max-width: 480px) {
+  .soc .socscale span:nth-child(2):not(:last-child) {
+    display: none;
+  }
+}
 /* under Liquid Glass the track is a well on glass, as the other wells are; Reduce Transparency makes it the solid well again */
 :host([glass]) .socbar {
   background: var(--g-tile);
