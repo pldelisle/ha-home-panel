@@ -13,7 +13,7 @@ export const roomNames = async (house: House) => {
   return house.root().locator('#hdash-lights > [data-key^="light:"]:visible .name').allTextContents();
 };
 
-/** the keys of the items of the Lights page, in the order the page draws them (`light:kitchen`, `lamp:light.kitchen_island`, `lights:al`, `card:scenes`) */
+/** the keys of the items of the Lights page, in the order the page draws them (`light:kitchen`, `lamp:light.kitchen_island`, `card:scenes`) */
 export const itemKeys = (house: House) =>
   house
     .root()
