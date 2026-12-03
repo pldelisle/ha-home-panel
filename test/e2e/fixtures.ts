@@ -66,6 +66,17 @@ declare global {
       }>;
       /** every read message the panel has sent with `callWS`, in order, as `"type {json of the other fields}"` (`"history/history_during_period {...}"`) */
       readonly reads: string[];
+      /** every `hass-dock-sidebar` value the panel dispatched, in order; the harness keeps the last in `hass.dockedSidebar`, as Home Assistant does */
+      readonly dockSidebar: string[];
+    };
+    /** installed by the fixture with `houseOpts.wakeLock`: the fake screen wake lock's counts, and the page hidden or shown as a tab switch would */
+    wakeLocks: {
+      requests: number;
+      released: number;
+      /** the page is hidden: the browser lets every lock go, then says `visibilitychange` */
+      hide(): void;
+      /** the page is visible again: `visibilitychange` */
+      show(): void;
     };
     /** installed by the fixture: the DOM mutations seen in the shadow roots (see `House.mutations`) */
     mutationCount: {
@@ -152,6 +163,11 @@ export type HouseOpts = {
    * house's panels and battery (harness.html, `energyCurve`)
    */
   energyPrefs?: object;
+  /**
+   * a fake `navigator.wakeLock` before the panel loads (`window.wakeLocks`): `grant` hands a lock at each request, `refuse` rejects each one as a
+   * browser that will not keep the screen awake does, `none` takes the API away, as on a plain `http://` address. Absent: the browser's own.
+   */
+  wakeLock?: 'grant' | 'refuse' | 'none';
 };
 
 export type House = {
@@ -352,6 +368,46 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         },
       };
     });
+    if (o.wakeLock)
+      await page.addInitScript(mode => {
+        let visibility: DocumentVisibilityState = 'visible';
+        Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => visibility});
+        const held = new Set<() => void>();
+        const log = {
+          requests: 0,
+          released: 0,
+          hide() {
+            visibility = 'hidden';
+            for (const release of [...held]) release();
+            document.dispatchEvent(new Event('visibilitychange'));
+          },
+          show() {
+            visibility = 'visible';
+            document.dispatchEvent(new Event('visibilitychange'));
+          },
+        };
+        window.wakeLocks = log;
+        const api = {
+          request() {
+            log.requests++;
+            if (mode === 'refuse')
+              return Promise.reject(new DOMException('The request was refused.', 'NotAllowedError'));
+            const listeners: Array<() => void> = [];
+            const release = () => {
+              if (!held.delete(release)) return;
+              log.released++;
+              for (const listener of listeners) listener();
+            };
+            held.add(release);
+            return Promise.resolve({
+              release: () => Promise.resolve(release()),
+              addEventListener: (_type: string, listener: () => void) => void listeners.push(listener),
+            });
+          },
+        };
+        if (mode === 'none') delete (Navigator.prototype as {wakeLock?: unknown}).wakeLock;
+        else Object.defineProperty(Navigator.prototype, 'wakeLock', {configurable: true, get: () => api});
+      }, o.wakeLock);
     if (o.colorScheme) await page.emulateMedia({colorScheme: o.colorScheme});
     if (o.time) await page.clock.install({time: new Date(o.time)});
     if (o.time && o.frozen) await page.clock.setFixedTime(new Date(o.time));

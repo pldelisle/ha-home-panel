@@ -3,7 +3,7 @@
 // phone's Media tab (which More lists, so the tabs' matrix never opens it) with the sheets its tiles open.
 // Baselines live in test/e2e/__screenshots__/visual/states.spec.ts/ and are recorded only inside the Playwright image (Docker or
 // `container`: npm run test:visual:update); a difference is either fixed or approved by updating them in the same pull request.
-import {test, expect, fontsLoaded, type House} from '../fixtures';
+import {test, expect, fontsLoaded, IDLE_AFTER_MS, type House} from '../fixtures';
 import {AFTERNOON, FULL_CFG, KEEP_ENGLISH_NAMES, VIEWPORTS} from '../houses';
 import {openOfficeSheet} from '../lights';
 import {NIGHT, goIdle} from '../idle';
@@ -63,6 +63,18 @@ for (const viewport of ['tablet', 'phone'] as const) {
             await idleClock(house);
             await expect(house.page).toHaveScreenshot(`idle-stack-${viewport}-${theme}-en.png`);
           });
+
+          // This screen's other two ways of being asleep (spec 41, D12), a tablet's: the panel under a veil at 70%, and black
+          if (viewport === 'tablet')
+            for (const asleep of ['dim', 'black'] as const)
+              test(`asleep ${asleep}`, async ({house}) => {
+                await house.page.evaluate(mode => localStorage.setItem('home-panel-asleep', mode), asleep);
+                await house.clock.pauseAt(new Date(Date.parse(NIGHT) + 60_000));
+                await house.clock.fastForward(IDLE_AFTER_MS + 1_000);
+                await expect(house.root().locator(`#idle.${asleep}`)).toBeVisible();
+                await settled(house);
+                await expect(house.page).toHaveScreenshot(`asleep-${asleep}-${viewport}-${theme}-en.png`);
+              });
         });
 
         test.describe('full house', () => {
@@ -157,7 +169,8 @@ for (const viewport of ['tablet', 'phone'] as const) {
           // the Control Center's two submenus (#495): Appearance with its Auto switch, and Text size with its stepped slider, Auto off so the slider shows
           // as it works; the phone's in light only
           if (viewport === 'tablet' || theme === 'light') {
-            for (const menu of ['appearance', 'text'] as const)
+            // and This screen (spec 41, D12), a tablet's
+            for (const menu of ['appearance', 'text', ...(viewport === 'tablet' ? ['screen' as const] : [])] as const)
               test(`settings ${menu} submenu`, async ({house}) => {
                 await openSubmenu(house, menu);
                 if (menu === 'text') {
@@ -174,6 +187,41 @@ for (const viewport of ['tablet', 'phone'] as const) {
                 });
               });
           }
+
+          // This screen with Night on, its two time fields, and the house's one motion sensor chosen to wake it (spec 41, D13), scrolled to its foot
+          if (viewport === 'tablet')
+            test('settings screen submenu, Night and Wake when someone is near', async ({house}) => {
+              await openSubmenu(house, 'screen');
+              const pop = house.root().locator('hp-settings-popup');
+              await pop.getByRole('switch', {name: 'Night'}).dispatchEvent('click');
+              await expect(pop.locator('input[data-night="nightFrom"]')).toHaveValue('22:00');
+              await pop.getByRole('checkbox', {name: 'Hall motion'}).check();
+              await pop.locator('.ccchk').last().scrollIntoViewIfNeeded();
+              await settled(house);
+              await expect(house.page).toHaveScreenshot(`settings-screen-night-${viewport}-${theme}-en.png`, {
+                mask: [house.root().locator('#setpop .ccv')],
+              });
+            });
+
+          // This screen with Kiosk on (spec 41, D14), scrolled to its foot: the sidebar hidden and the screen kept awake, or the line that this browser cannot
+          if (viewport === 'tablet')
+            for (const wakeLock of ['grant', 'none'] as const)
+              test.describe(`wake lock ${wakeLock}`, () => {
+                test.use({houseOpts: {cfg: FULL_CFG, theme, time: AFTERNOON, frozen: true, wakeLock}});
+
+                test('settings screen submenu, Kiosk on', async ({house}) => {
+                  await openSubmenu(house, 'screen');
+                  const pop = house.root().locator('hp-settings-popup');
+                  await pop.getByRole('switch', {name: 'Kiosk'}).dispatchEvent('click');
+                  await expect(pop.locator('[data-kiosk="awake"]')).toBeVisible();
+                  await pop.locator('.kioskstate').scrollIntoViewIfNeeded();
+                  await settled(house);
+                  await expect(house.page).toHaveScreenshot(
+                    `settings-screen-kiosk-${wakeLock === 'grant' ? 'awake' : 'no-wake-lock'}-${viewport}-${theme}-en.png`,
+                    {mask: [house.root().locator('#setpop .ccv')]},
+                  );
+                });
+              });
 
           if (viewport === 'tablet') {
             // a room view (#506), opened from Home's room card: the dock's Rooms entry selected, the room's name and icon, and its Lights tiles

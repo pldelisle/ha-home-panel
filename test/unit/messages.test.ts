@@ -81,6 +81,8 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'settings.design.title',
   'settings.design.apple',
   'settings.design.material',
+  // a unit: Québec French writes minutes as `min` too
+  'settings.screen.minutes',
   'settings.text.auto',
   'settings.text.normal',
   'settings.text.maximum',

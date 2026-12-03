@@ -40,6 +40,101 @@ button.ccm {
 .app.cp .ccm.appearance {
   grid-column: 1/-1;
 }
+/* on a tablet Sleep now is in This screen (a phone keeps it as a square button), so Appearance takes its place in the first row */
+.app:not(.cp) .ccm.appearance {
+  grid-column: 1/3;
+}
+/* This screen, a tablet's (spec 41): a full-width pill, the line under it, and in its submenu Sleep now and the two segmented choices */
+.ccm.screen,
+.ccm.sleepnow {
+  grid-column: 1/-1;
+}
+.ccm.segmod {
+  padding: 8px;
+}
+.ccm.segmod hp-seg {
+  display: block;
+}
+/* Night's two ends (spec 41, D13): From and To side by side, each its word over a native time field */
+.ccm.times {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 10px 14px;
+}
+.cctime {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: calc(12px * var(--tx));
+  color: var(--fg2);
+}
+.cctime input {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--shape-well);
+  background: var(--card2);
+  color: var(--fg);
+  color-scheme: inherit;
+  font: inherit;
+  font-size: calc(15px * var(--tx));
+  font-weight: 600;
+}
+/* Wake when someone is near: a room's name over its sensors, a check box each; or the line that the house has none */
+.ccroom,
+.ccempty {
+  padding: 8px 12px 2px;
+  font-size: calc(12px * var(--tx));
+  color: var(--fg2);
+}
+.ccempty {
+  padding-bottom: 8px;
+}
+.ccchk {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--shape-well);
+  font-size: calc(15px * var(--tx));
+  font-weight: 600;
+  cursor: pointer;
+}
+.ccchk input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--c-home);
+}
+/* Open on (spec 41, D14): its name and line, and a native select at the row's end */
+.ccm.openon select {
+  flex: 0 1 auto;
+  max-width: 45%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--shape-well);
+  background: var(--card2);
+  color: var(--fg);
+  color-scheme: inherit;
+  font: inherit;
+  font-size: calc(15px * var(--tx));
+  font-weight: 600;
+}
+/* Kiosk's real state, two lines under its switch while it is on */
+.ccnote.kioskstate {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cctime input:focus-visible,
+.ccm.openon select:focus-visible,
+.ccchk:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
 /* a pill: the icon, then the title and its state */
 .ccm.pill {
   display: flex;
@@ -406,11 +501,16 @@ span.cclb {
 .seeds.compact .swc svg {
   padding: 1px;
 }
-.ccv {
+.ccv,
+.ccnote {
   grid-column: 1/-1;
   font-size: calc(12px * var(--tx));
   color: var(--fg2);
   padding: 2px 4px 0;
+}
+/* the line under This screen sits close to its module */
+.ccnote {
+  margin-top: -6px;
 }
 /* Transparency slider in the settings popup (v1.18.2): scales every glass fill; hidden when Glass is None */
 .gtrow {
@@ -492,13 +592,17 @@ span.cclb {
 }
 .app:not([data-design='material']) .ccm.sq .ccic,
 .app:not([data-design='material']) .ccm.textsize .ccic,
-.app:not([data-design='material']) .ccm.editpage .ccic {
+.app:not([data-design='material']) .ccm.editpage .ccic,
+.app:not([data-design='material']) .ccm.screen .ccic,
+.app:not([data-design='material']) .ccm.sleepnow .ccic {
   color: var(--fg);
 }
 .app:not([data-design='material']) .ccm .cclb:active,
 .app:not([data-design='material']) .ccm.sq:active,
 .app:not([data-design='material']) .ccm.textsize:active,
-.app:not([data-design='material']) .ccm.editpage:active {
+.app:not([data-design='material']) .ccm.editpage:active,
+.app:not([data-design='material']) .ccm.screen:active,
+.app:not([data-design='material']) .ccm.sleepnow:active {
   transform: scale(var(--press-scale));
 }
 .app:not([data-design='material']) .ccback {
@@ -591,6 +695,7 @@ span.cclb {
 }
 .app[data-design='material'] .ccm small,
 .app[data-design='material'] .ccv,
+.app[data-design='material'] .ccnote,
 .app[data-design='material'] .gtrow,
 .app[data-design='material'] .stepends {
   font: var(--type-body-small);

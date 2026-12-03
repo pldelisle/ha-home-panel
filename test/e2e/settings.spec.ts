@@ -68,7 +68,7 @@ test('lists the eight glasses as swatches in the Glass module, in order, each sa
   await expect(popup(house).getByRole('slider', {name: 'Transparency'})).toHaveAttribute('aria-valuenow', '50');
 });
 
-test('the modules: Appearance and Text size pills, the Sleep now and Design buttons, and the Glass module, each with a name', async ({
+test("the modules: Appearance and Text size pills, Sleep now (a phone's) or This screen (a tablet's), the Design button, and the Glass module, each with a name", async ({
   house,
 }) => {
   await open(house);
@@ -76,7 +76,13 @@ test('the modules: Appearance and Text size pills, the Sleep now and Design butt
   await expect(popup(house).locator('[data-open="appearance"]')).toContainText('Light');
   await expect(popup(house).locator('[data-open="text"]')).toContainText('Text size');
   await expect(popup(house).locator('[data-open="text"]')).toContainText('Auto');
-  await expect(popup(house).getByRole('button', {name: 'Sleep now'})).toHaveAttribute('title', 'Sleep now');
+  if (isPhone(house)) {
+    await expect(popup(house).getByRole('button', {name: 'Sleep now'})).toHaveAttribute('title', 'Sleep now');
+    await expect(popup(house).locator('[data-open="screen"]')).toHaveCount(0);
+  } else {
+    await expect(popup(house).locator('[data-sleep]')).toHaveCount(0);
+    await expect(popup(house).locator('[data-open="screen"]')).toContainText('This screen');
+  }
   await expect(popup(house).getByRole('button', {name: 'Design'})).toHaveAttribute('title', 'Design');
   await expect(popup(house).locator('[data-open="glass"]')).toContainText('Glass');
 });
@@ -285,6 +291,7 @@ test('the foot says the version, and that the statistics are refreshed once they
 
 test('Sleep now closes the popup and shows the idle clock', async ({house}) => {
   await open(house);
+  if (!isPhone(house)) await openSubmenu(house, 'screen');
   await popup(house).locator('[data-sleep]').click();
   await expect(pop(house)).toBeHidden();
   await expect(gear(house)).toHaveAttribute('aria-expanded', 'false');
@@ -314,7 +321,9 @@ test.describe('in French', () => {
     await open(house);
     await expect(popup(house).getByText('Taille du texte')).toBeVisible();
     await expect(popup(house).getByRole('radiogroup', {name: 'Verre'}).getByRole('radio').first()).toHaveText('Aucun');
-    await expect(popup(house).locator('[data-sleep]')).toHaveAttribute('aria-label', 'Dormir maintenant');
+    if (isPhone(house))
+      await expect(popup(house).locator('[data-sleep]')).toHaveAttribute('aria-label', 'Dormir maintenant');
+    else await expect(popup(house).locator('[data-open="screen"]')).toContainText('Cet écran');
     await expect(popup(house).locator('.ccv')).toHaveText(
       /^Home panel v\d+\.\d+\.\d+ · statistiques actualisées aux 15 minutes$/,
     );

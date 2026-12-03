@@ -1,6 +1,6 @@
 // <home-panel>, the one element Home Assistant mounts: it owns the store, the API client, the settings and the optimistic values, provides them through context and draws the frame from the registry in its one shadow root.
 // Pattern: composition root (Seemann, Dependency Injection Principles, Practices, and Patterns); humble object (Meszaros, xUnit Test Patterns): it forwards `hass`, `panel` and `narrow` and decides nothing the registry and the store decide.
-// A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). Edit mode (spec 40, #694) is its to own, for Home, the Lights tab, the dashboards a room view and a custom page: the state and its three minutes (`EditMode`), the hold that enters it (`PressHold`), the edit bar and the one live region. On a tablet the dock may sit on the side (`appearance.dock`, ADR 0048): the shell then tells the tablist it is vertical and measures the panel's left edge and the named column's width for the page. It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state, which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
+// A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). Edit mode (spec 40, #694) is its to own, for Home, the Lights tab, the dashboards a room view and a custom page: the state and its three minutes (`EditMode`), the hold that enters it (`PressHold`), the edit bar and the one live region. On a tablet the dock may sit on the side (`appearance.dock`, ADR 0048): the shell then tells the tablist it is vertical and measures the panel's left edge and the named column's width for the page. It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state and how an asleep screen is drawn (This screen's While asleep: the clock, the panel under a veil, or black, and black in the night window, whose ends redraw it: `NightWindow`; spec 41), the presence sensors that wake it (`PresenceWake`), the page the screen opens on when it loads or wakes (This screen's Open on, a section, a room or a page of the dock, or the last one), This screen's Kiosk (`KioskController`: Home Assistant's sidebar hidden and the screen kept awake, the browser's wake lock and the document passed in), which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
 // Must not: decide what the store and the models decide. The legacy panel it hosted as its guest is gone (#277, ADR 0035).
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
@@ -17,7 +17,8 @@ import type {PanelHass} from '../core/hass.ts';
 import {browserDefaults} from '../core/i18n/browser.ts';
 import {ENGLISH_TAG, panelLocale} from '../core/i18n/locale.ts';
 import {createSettings, type KeyValueStorage} from '../core/settings.ts';
-import {inNight, sleepMinutes} from '../core/sleep.ts';
+import {asleepMode, mayWake, openingView, sleepMinutes, type Asleep} from '../core/sleep.ts';
+import {registriesOf} from '../core/registry.ts';
 import {deviceDesign, type DeviceHint} from '../core/device-design.ts';
 import {createStatisticsCache, STATISTICS_TTL_MS} from '../core/statistics-cache.ts';
 import type {ForecastEntry, PanelSystemData} from '../core/ha.ts';
@@ -97,6 +98,10 @@ import type {
   SystemDataEvent,
 } from '../ui/edit-events.ts';
 import {IdleTimer, type IdleState} from './idle-timer.ts';
+import {NightWindow} from './night-window.ts';
+import {PresenceWake} from './presence-wake.ts';
+import {KioskController, type WakeLockApi} from './kiosk.ts';
+import type {ScreenInfo} from './settings-popup.ts';
 import {headerStyles, type AskToggleEvent, type SettingsToggleEvent} from './header.ts'; // defines <hp-header>
 import './dashboard-pane.ts'; // defines <hp-dashboard-pane>
 import {homePaneStyles} from './home-pane.ts';
@@ -218,6 +223,7 @@ export class HomePanel extends LitElement {
     selected: {state: true},
     epoch: {state: true},
     idleState: {state: true},
+    asleep: {state: true},
     settingsOpen: {state: true},
     statusOpen: {state: true},
     askLoaded: {state: true},
@@ -242,6 +248,8 @@ export class HomePanel extends LitElement {
   declare private epoch: number;
   /** The idle timer's state, drawn as `.app.idle`, the overlay's `hidden` and its `wake` class, and handed to <hp-idle-screen>. */
   declare private idleState: IdleState;
+  /** How the screen is drawn while asleep, decided as it falls asleep and kept until it is awake again: This screen's While asleep, and black in the night window. */
+  declare private asleep: Asleep;
   /** The settings popup behind the gear is open. */
   declare private settingsOpen: boolean;
   /** The Status checks under the live pill are open: a popup, as the settings are, so a sheet opens over it and Escape closes the sheet first. */
@@ -316,8 +324,10 @@ export class HomePanel extends LitElement {
   private readonly storeController = new StoreController(this, {
     store: this.store,
     ids: () => [],
-    onChange: () => {
+    onChange: change => {
       this.stale = true;
+      // Home Assistant's time zone may have changed: the night window's next end is somewhere else
+      if (change.locale) this.nightWindow.reschedule();
     },
   });
   // the Ask button is drawn once Home Assistant has the AI Task entity, which an integration loading late may add after the panel: the shell redraws when the entity appears or goes, and not for its state, which every question changes
@@ -391,17 +401,47 @@ export class HomePanel extends LitElement {
   // The listeners are the controller's, on this root and the window, from connection to disconnection.
   private readonly idle = new IdleTimer(this, {
     delayMinutes: () => sleepMinutes(this.settings.get().sleepAfter),
-    night: () => {
-      const {nightFrom, nightTo} = this.settings.get();
-      return inNight(nightFrom, nightTo, Date.now(), this.hass?.config.time_zone ?? 'UTC');
-    },
+    night: () => this.nightWindow.night,
     wakeMs: 400,
     compact: () => this.phone.matches,
     ready: () => this.hass !== undefined,
     onChange: state => {
+      if (state === 'idle') this.asleep = asleepMode(this.settings.get().asleep, this.nightWindow.night);
+      // This screen's Open on: the screen wakes on its own page (a key that no longer exists shows Home)
+      const {openOn} = this.settings.get();
+      if (state === 'waking' && openOn !== 'last') this.setTab(openOn);
       this.idleState = state;
       if (state !== 'active') this.edit.send('idle');
     },
+  });
+  // This screen's night window, in Home Assistant's time zone: one timer to its next end, where an asleep screen turns black, or back to its While asleep
+  private readonly nightWindow = new NightWindow(this, {
+    window: () => this.settings.get(),
+    timeZone: () => this.store.timeZone,
+    onEdge: () => {
+      if (this.idleState !== 'active') this.asleep = asleepMode(this.settings.get().asleep, this.nightWindow.night);
+    },
+  });
+  // This screen's Wake when someone is near: a chosen sensor turning on says `presence` to the idle timer, whose table decides (not at night when asleep)
+  private readonly presenceWake = new PresenceWake(this, {
+    store: this.store,
+    ids: () => this.settings.get().wakeOn,
+    mayWake: id => {
+      const {hass} = this.store;
+      return !!hass && mayWake(id, hass.states, registriesOf(hass));
+    },
+    onPresence: () => this.idle.presence(),
+  });
+  // This screen's Kiosk: Home Assistant's sidebar hidden through its own event, dispatched from this element, and the screen kept awake where the browser allows
+  private readonly kiosk = new KioskController(this, {
+    kiosk: () => this.settings.get().kiosk,
+    remembered: () => this.settings.get().kioskSidebar,
+    remember: sidebar => this.settings.set('kioskSidebar', sidebar),
+    docked: () => (this.hass ? this.hass.dockedSidebar : null),
+    target: this,
+    wakeLock:
+      typeof navigator === 'undefined' ? undefined : (navigator as Navigator & {wakeLock?: WakeLockApi}).wakeLock,
+    visibility: document,
   });
   // theme, glass, text size, the page's background and `live`: one controller, which provides the value by context
   private readonly appearance: AppearanceController = new AppearanceController(this, {
@@ -443,7 +483,7 @@ export class HomePanel extends LitElement {
   // what the frame was last drawn for: the store's config generation and the language; a change after the first draw starts it over
   private drawnFor: string | undefined;
   private settingsOff: (() => void) | undefined;
-  // This screen's Sleep after as last seen, so the idle timer runs again with a new delay
+  // This screen's settings as last seen, so the idle timer runs again with a new delay, the night window's timer with a new window and the presence watch on new sensors
   private sleepAfterOff: (() => void) | undefined;
   private editOff: (() => void) | undefined;
   // the view whose page edit mode was entered on (a section's key, a room's `room:<area_id>` or a custom page's `page:<id>`): leaving it, for another view, ends edit mode
@@ -563,9 +603,12 @@ export class HomePanel extends LitElement {
   constructor() {
     super();
     this.narrow = false;
-    this.selected = this.settings.get().tab;
+    // This screen's Open on, else the last tab
+    const {openOn, tab} = this.settings.get();
+    this.selected = openingView(openOn, tab);
     this.epoch = 0;
     this.idleState = 'active';
+    this.asleep = 'clock';
     this.settingsOpen = false;
     this.statusOpen = false;
     this.askLoaded = false;
@@ -1788,7 +1831,8 @@ export class HomePanel extends LitElement {
         cp: this.compact,
         wide: a.wide,
         tabsv: true,
-        idle: this.idleState === 'idle',
+        // the panel fades out behind the clock and the black screen; dimmed, it stays drawn under the veil
+        idle: this.idleState === 'idle' && this.asleep !== 'dim',
         editing: this.editing,
         dragging: this.edit.state === 'dragging',
         dk: this.docked,
@@ -1884,17 +1928,21 @@ export class HomePanel extends LitElement {
     </div>`;
   }
 
-  // The idle clock's overlay, a child of `.app` so the frame fades behind it (`.app.idle > :not(.idle)`). It is visible while
-  // idle and while waking, when it fades out and swallows the tap that woke the panel; what it shows is <hp-idle-screen>'s (#276).
+  // The asleep screen's overlay, a child of `.app` so the frame fades behind it (`.app.idle > :not(.idle)`). It is visible while
+  // idle and while waking, when it fades out and swallows the tap that woke the panel. While asleep as `clock` it shows <hp-idle-screen> (#276);
+  // as `dim` it is a veil over the panel, which stays drawn and live; as `black` it is black with nothing on it. Under the last two the idle
+  // screen is not drawn, so the clock, the smart stack and the drift against burn-in do not run (spec 41, D12).
   private renderIdle(): TemplateResult {
+    const asleep = this.idleState === 'active' ? 'clock' : this.asleep;
     return html`<div
-      class="idle ${classMap({wake: this.idleState === 'waking'})}"
+      class="idle ${classMap({wake: this.idleState === 'waking', dim: asleep === 'dim', black: asleep === 'black'})}"
       id="idle"
       data-modal-keep
+      data-asleep=${asleep}
       ?hidden=${this.idleState === 'active'}
       aria-hidden="true"
     >
-      <hp-idle-screen .state=${this.idleState}></hp-idle-screen>
+      ${asleep === 'clock' ? html`<hp-idle-screen .state=${this.idleState}></hp-idle-screen>` : nothing}
     </div>`;
   }
 
@@ -1962,10 +2010,23 @@ export class HomePanel extends LitElement {
         .tab=${this.customPage !== null ? 'page' : this.tab}
         .attention=${this.attention}
         .arrange=${this.arrangeable && !this.editing}
+        .screen=${this.screenInfo()}
         .lookOnly=${this.dockData.parsed.look_only ?? []}
         @look-only-change=${this.onLookOnlyChange}
       ></hp-header>`;
     return folded ? html`${part('chips')}${part('end')}${part('popups')}` : part();
+  }
+
+  // what This screen offers and reports: the pages it may open on (the dock's rows, then the rooms) and Kiosk's real state
+  private screenInfo(): ScreenInfo {
+    const {t} = this.store;
+    return {
+      openOn: [
+        ...this.rows.map(row => ({key: row.key, name: rowName(row, t), room: false})),
+        ...this.rooms.map(room => ({key: roomTab(room.areaId), name: room.name, room: true})),
+      ],
+      kiosk: this.kiosk.state,
+    };
   }
 
   // A subject drawn as a dashboard: its pane is the bar over the page grid, the header folded into the bar of the one that is on screen.
@@ -2320,12 +2381,18 @@ export class HomePanel extends LitElement {
     this.statusOff?.();
     this.statusOff = this.sheets.registerPopup({isOpen: () => this.statusOpen, close: () => this.closeStatus()});
     this.sleepAfterOff?.();
-    let sleepAfter = this.settings.get().sleepAfter;
+    let seen = this.settings.get();
     this.sleepAfterOff = this.settings.subscribe(() => {
-      const next = this.settings.get().sleepAfter;
-      if (next === sleepAfter) return;
-      sleepAfter = next;
-      this.idle.delayChanged();
+      const next = this.settings.get();
+      const before = seen;
+      seen = next;
+      if (next.sleepAfter !== before.sleepAfter) this.idle.delayChanged();
+      // a new night window: its one timer runs to the new next end
+      if (next.nightFrom !== before.nightFrom || next.nightTo !== before.nightTo) this.nightWindow.reschedule();
+      // new sensors to wake on: an update asks the presence watch for its ids again
+      if (next.wakeOn.join() !== before.wakeOn.join()) this.requestUpdate();
+      // Kiosk turned on or off: the update that follows hides or gives back the sidebar and takes or lets go the wake lock
+      if (next.kiosk !== before.kiosk) this.requestUpdate();
     });
     this.settingsOff?.();
     this.settingsOff = this.sheets.registerPopup({

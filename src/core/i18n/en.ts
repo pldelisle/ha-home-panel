@@ -273,6 +273,42 @@ export const en = {
   'settings.seed.title': 'Colour',
   'settings.seed.house': 'House',
   'settings.sleepNow': 'Sleep now',
+  // This screen (spec 41, ADR 0051): a tablet's own sleep, a module of the popup and its submenu; the line under it says these are this device's alone
+  'settings.screen.title': 'This screen',
+  'settings.screen.note': "These settings are this screen's alone.",
+  // the module's line under its title: how soon the screen sleeps and what it shows ({after} is settings.screen.minutes, {asleep} a way of being asleep)
+  'settings.screen.state': 'Sleeps after {after} · {asleep}',
+  'settings.screen.stateNever': 'Never sleeps',
+  'settings.screen.sleepAfter': 'Sleep after',
+  'settings.screen.minutes': '{minutes} min',
+  'settings.screen.never': 'Never',
+  // the More button of Sleep after under Material, whose six choices overflow
+  'settings.screen.more': 'More delays',
+  'settings.screen.asleep': 'While asleep',
+  'settings.screen.clock': 'Clock',
+  'settings.screen.dim': 'Dimmed',
+  'settings.screen.black': 'Black',
+  // Night (spec 41, D13): a switch, what it does, and its two native time fields
+  'settings.screen.night': 'Night',
+  'settings.screen.nightLine': 'Black, and only a touch wakes it',
+  'settings.screen.nightFrom': 'From',
+  'settings.screen.nightTo': 'To',
+  // Wake when someone is near: the house's presence sensors by room, a check box each; never a camera
+  'settings.screen.wakeOn': 'Wake when someone is near',
+  'settings.screen.noSensor': 'No motion or presence sensor was found.',
+  'settings.screen.noRoom': 'No room',
+  'settings.screen.noCamera': 'Cameras are never used.',
+  // Open on (spec 41, D14): the page the screen shows when it loads or wakes
+  'settings.screen.openOn': 'Open on',
+  'settings.screen.openOnLine': 'When this screen loads or wakes',
+  'settings.screen.last': 'Last used',
+  // Kiosk (spec 41, D14): the switch, its line, and the two lines of its real state under it
+  'settings.screen.kiosk': 'Kiosk',
+  'settings.screen.kioskLine': "Hides Home Assistant's sidebar and keeps the screen awake. The gear is the way back.",
+  'settings.screen.sidebarHidden': "Home Assistant's sidebar is hidden",
+  'settings.screen.awake': 'The screen is kept awake',
+  'settings.screen.cannotAwake':
+    'This browser cannot keep the screen awake here. The Home Assistant app has its own setting.',
   'settings.text.title': 'Text size',
   'settings.text.smaller': 'Smaller',
   'settings.text.auto': 'Auto',

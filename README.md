@@ -188,6 +188,10 @@ On a wall tablet, the panel shows a big clock after 5 minutes without a touch. "
 
 On a tablet the same stack also fills the Home card, under Who's home (without the who's-home card, which the chips above already show).
 
+### A tablet on the wall
+
+This screen, in the Settings popup (the gear) on a tablet, holds the settings of the screen in your hand, not of the person signed in. **Open on** chooses the page the screen shows each time it loads or wakes: the last one used, or any section, room or page of the dock. **Kiosk** hides Home Assistant's sidebar on this browser and keeps the screen awake where the browser allows it; the gear stays, and is the way back. Under the switch the popup says what it could do: browsers keep a screen awake only on an `https://` address, so over a plain `http://` address it says it cannot. On an iPad or an iPhone, the Home Assistant app's own "keep screen on" setting is the dependable way to keep the screen awake.
+
 | Card                                           | When it shows                                                     |
 | ---------------------------------------------- | ----------------------------------------------------------------- |
 | A door open (red, stays until the door closes) | A door sensor open for 5 minutes or more                          |

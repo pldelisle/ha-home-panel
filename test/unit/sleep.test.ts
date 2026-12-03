@@ -1,4 +1,4 @@
-// This screen's sleep rules (src/core/sleep.ts): the parsers, the delay, the night window, the asleep drawing and the presence sensors, as tables.
+// This screen's sleep rules (src/core/sleep.ts): the parsers, the delay, the night window, the asleep drawing, the presence sensors, Open on and Kiosk's sidebar, as tables.
 import {describe, expect, test} from 'vitest';
 import * as full from '../houses/full.mjs';
 import {fakeHass} from './fake-hass.ts';
@@ -6,14 +6,20 @@ import {registriesOf} from '../../src/core/registry.ts';
 import {
   asleepMode,
   inNight,
+  mayWake,
   parseAsleep,
+  openingView,
   parseKiosk,
+  parseKioskSidebar,
   parseOpenOn,
   parseSleepAfter,
   parseTime,
   parseWakeOn,
   presenceSensors,
+  sidebarStep,
   sleepMinutes,
+  untilNightEdge,
+  wakeOnAfter,
 } from '../../src/core/sleep.ts';
 import type {HassEntity, PanelHass} from '../../src/core/hass.ts';
 
@@ -75,6 +81,42 @@ describe('the parsers: a bad value is today behaviour', () => {
     ['yes', 'off'],
     [null, 'off'],
   ])('kiosk %j is %j', (raw, v) => expect(parseKiosk(raw)).toBe(v));
+
+  test.each([
+    ['docked', 'docked'],
+    ['auto', 'auto'],
+    ['always_hidden', ''],
+    ['', ''],
+    [null, ''],
+  ])('kioskSidebar %j is %j', (raw, v) => expect(parseKioskSidebar(raw)).toBe(v));
+});
+
+describe('openingView', () => {
+  test.each([
+    ['last', 'lights', 'lights'],
+    ['home', 'lights', 'home'],
+    ['room:office', 'home', 'room:office'],
+    ['page:a1', 'room:office', 'page:a1'],
+  ])('Open on %j after %j shows %j', (openOn, tab, view) => expect(openingView(openOn, tab)).toBe(view));
+});
+
+describe('sidebarStep', () => {
+  test.each([
+    // on: a sidebar not yet hidden is hidden, and how it was is remembered (docked when hass does not say)
+    ['on', 'docked', '', {dock: 'always_hidden', remember: 'docked'}],
+    ['on', 'auto', '', {dock: 'always_hidden', remember: 'auto'}],
+    ['on', undefined, '', {dock: 'always_hidden', remember: 'docked'}],
+    // on, and already hidden (a reload with Kiosk on, or the person had hidden it): nothing, and what was remembered stays
+    ['on', 'always_hidden', 'auto', null],
+    ['on', 'always_hidden', '', null],
+    // off: what was remembered is given back and forgotten; with nothing remembered there is nothing to give back
+    ['off', 'always_hidden', 'auto', {dock: 'auto', remember: ''}],
+    ['off', 'always_hidden', 'docked', {dock: 'docked', remember: ''}],
+    ['off', 'always_hidden', '', null],
+    ['off', 'docked', '', null],
+  ] as const)('Kiosk %s, sidebar %s, remembered %j: %j', (kiosk, docked, remembered, step) =>
+    expect(sidebarStep(kiosk, docked, remembered)).toEqual(step),
+  );
 });
 
 describe('sleepMinutes', () => {
@@ -191,5 +233,76 @@ describe('presenceSensors', () => {
       {id: 'binary_sensor.den_presence', area: 'kitchen'},
       {id: 'binary_sensor.den_occupancy', area: ''},
     ]);
+  });
+});
+
+describe('untilNightEdge', () => {
+  // 2026-01-15 in UTC, to the second
+  const at = (hhmmss: string) =>
+    Date.UTC(2026, 0, 15, Number(hhmmss.slice(0, 2)), Number(hhmmss.slice(3, 5)), Number(hhmmss.slice(6) || 0));
+  const min = 60_000;
+
+  test.each([
+    ['22:00', '07:00', '21:00:00', 60 * min],
+    ['22:00', '07:00', '21:59:30', 30_000],
+    ['22:00', '07:00', '22:00:00', 9 * 60 * min],
+    ['22:00', '07:00', '23:30:00', 7.5 * 60 * min],
+    ['22:00', '07:00', '06:59:59', 1_000],
+    ['22:00', '07:00', '07:00:00', 15 * 60 * min],
+    ['13:00', '15:00', '14:00:00', 60 * min],
+    ['13:00', '15:00', '15:00:00', 22 * 60 * min],
+  ])('from %s to %s at %s: %d ms', (from, to, now, expected) => {
+    expect(untilNightEdge(from, to, at(now), 'UTC')).toBe(expected);
+  });
+
+  test('the milliseconds of the second count', () => {
+    expect(untilNightEdge('22:00', '07:00', at('21:59:59') + 250, 'UTC')).toBe(750);
+  });
+
+  test('no window, no edge', () => {
+    expect(untilNightEdge('', '07:00', at('03:00:00'), 'UTC')).toBeNull();
+    expect(untilNightEdge('22:00', '', at('03:00:00'), 'UTC')).toBeNull();
+    expect(untilNightEdge('22:00', '22:00', at('03:00:00'), 'UTC')).toBeNull();
+  });
+
+  test("in Home Assistant's time zone: 21:00 in Toronto is 02:00 UTC the next day", () => {
+    const ninePmToronto = at('02:00:00') + 24 * 3600e3; // January: UTC-5
+    expect(untilNightEdge('22:00', '07:00', ninePmToronto, 'America/Toronto')).toBe(60 * min);
+    expect(untilNightEdge('22:00', '07:00', ninePmToronto, 'UTC')).toBe(5 * 60 * min);
+  });
+});
+
+describe('mayWake', () => {
+  test("the full test house's motion sensor may; an id the house does not have, a light and a sensor on a camera's device may not", () => {
+    const hass = fakeHass.fromHouse(full);
+    const registries = registriesOf(hass);
+    expect(mayWake('binary_sensor.hall_motion', hass.states, registries)).toBe(true);
+    expect(mayWake('binary_sensor.gone', hass.states, registries)).toBe(false);
+    const light = Object.keys(hass.states).find(id => id.startsWith('light.'))!;
+    expect(mayWake(light, hass.states, registries)).toBe(false);
+    const device = registries.entities?.['binary_sensor.hall_motion']?.device_id ?? '';
+    const onACamera = {
+      ...registries,
+      entities: {...registries.entities, 'camera.hall': {entity_id: 'camera.hall', device_id: device}},
+    };
+    expect(mayWake('binary_sensor.hall_motion', hass.states, onACamera)).toBe(false);
+  });
+});
+
+describe('wakeOnAfter', () => {
+  const offered = ['binary_sensor.a', 'binary_sensor.b', 'binary_sensor.c'];
+
+  test.each([
+    [[], 'binary_sensor.a', true, ['binary_sensor.a']],
+    [['binary_sensor.b'], 'binary_sensor.a', true, ['binary_sensor.b', 'binary_sensor.a']],
+    [['binary_sensor.a', 'binary_sensor.b'], 'binary_sensor.a', false, ['binary_sensor.b']],
+    [['binary_sensor.a'], 'binary_sensor.a', true, ['binary_sensor.a']],
+    // an id the house no longer offers is dropped at the next write
+    [['binary_sensor.gone', 'binary_sensor.b'], 'binary_sensor.c', true, ['binary_sensor.b', 'binary_sensor.c']],
+    [['binary_sensor.gone'], 'binary_sensor.a', false, []],
+    // and one that is not offered is never added
+    [[], 'binary_sensor.gone', true, []],
+  ] as const)('%j, %s checked %s: %j', (wakeOn, id, checked, expected) => {
+    expect(wakeOnAfter(wakeOn, id, checked, offered)).toEqual(expected);
   });
 });
