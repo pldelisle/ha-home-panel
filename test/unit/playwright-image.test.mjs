@@ -1,4 +1,4 @@
-// The Playwright image tag appears in package.json (five scripts, the README's pictures among them) and ci.yml (five jobs: unit, e2e and visual on GitHub's runners, e2e (mac) and visual (mac) on the Mac); every copy must name the pinned @playwright/test version
+// The Playwright image tag appears in package.json (five scripts, the README's pictures among them) and ci.yml (five jobs: unit, e2e and visual on GitHub's runners, e2e (mac) and visual (mac) on the Macs); every copy must name the pinned @playwright/test version
 import {test, expect} from 'vitest';
 import {readFileSync} from 'node:fs';
 
