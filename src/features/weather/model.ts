@@ -26,6 +26,27 @@ import {
   type WeatherInputs,
 } from '../../providers/weather-source.ts';
 import {reading} from '../../ui/reading.ts';
+import {
+  aqhiCard,
+  averagesCard,
+  conditionsView,
+  feelsCard,
+  humidityCard,
+  moonCard,
+  nextSun,
+  precipitationCard,
+  pressureCard,
+  uvCard,
+  visibilityCard,
+  windCard,
+  type BarCard,
+  type ConditionsView,
+  type MoonCard,
+  type NextSun,
+  type PrecipitationCard,
+  type PressureCard,
+  type WindCard,
+} from './cards.ts';
 import {tileDefinition, type StatTileDefinition, type TileKey} from './tiles.ts';
 
 type Translate = Messages['t'];
@@ -134,10 +155,29 @@ export interface WeatherViewModel {
   /** All the hours of the next day, for the chart. */
   hourSeries: HourSeries;
   days: DayRow[];
+  /** The Conditions card: the next twelve hours as columns, and the modes the forecast has figures for. */
+  conditions: ConditionsView;
+  /** What each reading's card of the page says; a reading the house lacks is null. */
+  cards: CardsView;
 }
 
-/** The forecast days the panel keeps. */
-const DAYS_KEPT = 7;
+/** The words and figures of the page's reading cards (cards.ts). */
+export interface CardsView {
+  uv: BarCard | null;
+  aqhi: BarCard | null;
+  feels: {value: string; sentence: string} | null;
+  averages: {value: string; sentence: string; today: string; average: string} | null;
+  wind: WindCard;
+  humidity: {value: string; sentence: string} | null;
+  visibility: {value: string; sentence: string} | null;
+  pressure: PressureCard | null;
+  precipitation: PrecipitationCard | null;
+  moon: MoonCard;
+  sun: NextSun | null;
+}
+
+/** The forecast days the panel keeps: the daily list of the page shows ten when the forecast has them. */
+const DAYS_KEPT = 10;
 const HOURS_KEPT = 24;
 /** The strip shows one hour in three. */
 const HOUR_STEP = 3;
@@ -592,5 +632,19 @@ export function weatherModel(
     hours: hours.cells,
     hourSeries: hours.series,
     days: dayRows(forecastDays, days, inputs.temperature, say),
+    conditions: conditionsView(forecast.hourly, inputs, deps),
+    cards: {
+      uv: inputs.uv === null ? null : uvCard(inputs.uv, uvWord(inputs.uv), deps),
+      aqhi: inputs.aqhi === null ? null : aqhiCard(inputs.aqhi, aqhiRisk(inputs.aqhi), deps),
+      feels: feelsCard(inputs, deps),
+      averages: averagesCard(inputs, deps),
+      wind: windCard(inputs, deps),
+      humidity: humidityCard(inputs, deps),
+      visibility: visibilityCard(inputs, deps),
+      pressure: pressureCard(inputs, deps),
+      precipitation: precipitationCard(inputs, forecast.daily, deps),
+      moon: moonCard(deps),
+      sun: nextSun(deps),
+    },
   };
 }

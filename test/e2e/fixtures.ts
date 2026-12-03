@@ -129,6 +129,8 @@ export type HouseOpts = {
   automations?: object[];
   /** a daily forecast for today and the next five days, which the weather subscription delivers (spec 11, day names) */
   forecast?: boolean;
+  /** Home Assistant refuses the first N forecast subscriptions, as a weather entity that is not ready does at start-up (`&refuse_forecast=N`) */
+  refuseForecast?: number;
   /** a harness-only subject that declares a dashboard joins the panel (`dash-feature.mjs`, spec 44): its tab is `dash` and `window.dashFeature` is the test's side of it */
   dash?: boolean;
   /** a second panel on the same page (`page.locator('home-panel').nth(1)`), with two rooms and one person (spec 10) */
@@ -354,7 +356,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
     if (o.time) await page.clock.install({time: new Date(o.time)});
     if (o.time && o.frozen) await page.clock.setFixedTime(new Date(o.time));
     await page.goto(
-      `/?house=${o.house}&lang=${o.lang}&admin=${o.admin ? 1 : 0}${o.frenchAreas ? '&french_areas=1' : ''}${o.two ? '&two=1' : ''}${o.dash ? '&dash=1' : ''}${o.forecast ? '&forecast=1' : ''}`,
+      `/?house=${o.house}&lang=${o.lang}&admin=${o.admin ? 1 : 0}${o.frenchAreas ? '&french_areas=1' : ''}${o.two ? '&two=1' : ''}${o.dash ? '&dash=1' : ''}${o.forecast ? '&forecast=1' : ''}${o.refuseForecast ? `&refuse_forecast=${o.refuseForecast}` : ''}`,
     );
     const root = () => page.locator('home-panel');
     await root().locator('#rail').first().waitFor({state: 'attached'});

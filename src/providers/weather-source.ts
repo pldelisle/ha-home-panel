@@ -73,6 +73,11 @@ export interface ForecastEntry {
   templow?: number | null;
   condition?: string | null;
   precipitation_probability?: number | null;
+  /** The amount that falls in the entry's period, in the house's unit (millimetres in a metric one). */
+  precipitation?: number | null;
+  /** The wind's speed in the house's unit (km/h in a metric one) and the bearing it blows from, in degrees. */
+  wind_speed?: number | null;
+  wind_bearing?: number | string | null;
   /** A twice-daily forecast marks its night entries `false`. */
   is_daytime?: boolean;
 }

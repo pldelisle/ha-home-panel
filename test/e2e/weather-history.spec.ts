@@ -10,8 +10,7 @@ const history = (house: House) => house.root().locator('hp-weather-history');
 const tab = (house: House, name: string) => history(house).locator('[role="tab"]', {hasText: name});
 
 // the Wind tile: the page's figure tile, in the tab on both shapes; the phone's Weather tab sits under More
-const windTile = (house: House) =>
-  house.root().locator('#hdash-weather > [data-key="weather:figure:wind"] hp-device-tile button.tap');
+const windTile = (house: House) => house.root().locator('#hdash-weather > [data-key="weather:figure:wind"] button.tap');
 
 async function openWind(house: House) {
   if (isPhone(house)) {

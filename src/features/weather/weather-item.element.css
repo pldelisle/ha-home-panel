@@ -1,5 +1,5 @@
 /*
- * <hp-weather-item>'s own rules (spec 44, docs/design.md "Weather, as built"): the host is the grid's cell, a figure tile and the kit's hero fill it, and the Sun card and the Radar card are glass cards drawn here.
+ * <hp-weather-item>'s own rules (spec 44, docs/design.md "Weather, as built"): the host is the grid's cell, the hero fills it, and the Sun card and the Radar card are glass cards drawn here.
  * A card is a size container that scales with its cell and gives up what does not fit, as the kit's cards do: the Sun card's three events under 200 px of height, the Radar's frame at the size the HACS card gives it.
  * Material draws the tonal container of the design: no wash, no rim, no blur.
  */
@@ -8,17 +8,10 @@
   position: relative;
   min-width: 0;
 }
-hp-device-tile,
 hp-weather-hero {
   display: block;
   width: 100%;
   height: 100%;
-}
-/* the wind's bearing arrow in the figure tile's aside: a drawing, so a press on it is the tile's */
-.bearing {
-  display: block;
-  color: var(--fg2, var(--fg));
-  pointer-events: none;
 }
 .wcard {
   position: absolute;

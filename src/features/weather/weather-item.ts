@@ -1,11 +1,12 @@
-// <hp-weather-item>: one item of the Weather dashboard (spec 44): the hero, the Sun card, a figure tile or the Radar card, as the page grid's cell.
-// Pattern: humble object (Meszaros, xUnit Test Patterns) over the model: the words and shapes are `weatherModel`'s, drawn with the kit's tile (`<hp-device-tile>` for a figure) and the feature's own cards (`<hp-weather-hero>`, the glass cards of the
-// Sun and the Radar). A store controller on `weatherIds` (ADR 0012), only while the page is on screen; the forecast comes as the shell hands it (`forecastContext`, `hourlyForecastContext`: the pane's one subscription, ADR 0030). A tap on an item asks the sheet host
-// for its sheet (ADR 0021): the hero's the last seven days and the forecast, a figure's its history, the Sun's the day's sun and the Radar's the map larger (`sheets.ts`), which the dashboard's sheets draw (`weather-pane.ts`). The radar's own map is the HACS card, mounted
-// only while the page is on screen and again when the theme changes (`radar.ts`); it takes the drags and taps of the map, so only the card's title row opens the sheet.
+// <hp-weather-item>: one item of the Weather dashboard (spec 44): the hero, the Conditions card, the daily list, the Sun card, a card for each reading (Wind, Humidity, Pressure, UV index, Air quality, Feels like, Averages, Precipitation), the Moon, the Visibility and the Radar card, as the page grid's cell.
+// Pattern: humble object (Meszaros, xUnit Test Patterns) over the model: the words and shapes are `weatherModel`'s (cards.ts), laid out by `weather-parts.ts` in the glass cards of this element and the hero's `<hp-weather-hero>`. A store controller on `weatherIds` (ADR 0012), only
+// while the page is on screen; the forecast comes as the shell hands it (`forecastContext`, `hourlyForecastContext`: the pane's one subscription, ADR 0030). A tap on an item asks the sheet host for its sheet (ADR 0021): the hero's, the Conditions card's and the days' the last seven days and the
+// forecast, a reading's its history, the Sun's the day's sun and the Radar's the map larger (`sheets.ts`), which the dashboard's sheets draw (`weather-pane.ts`); the Moon and the Visibility record nothing and open none. The radar's own map is the HACS card, mounted only while the page is on screen and again when the theme
+// changes (`radar.ts`); it takes the drags and taps of the map, so only the card's title row opens the sheet. The Conditions card's toggle (temperature, precipitation, wind) is the one thing the element keeps, as a view of the card, not of the house.
 // Must not: read an entity but through `inputs.ts`, send a command, open a sheet itself (it asks), word a string the model does not, or keep a range (Weather has none: a history sheet's tabs choose it).
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
+import {ifDefined} from 'lit/directives/if-defined.js';
 import type {PanelApi} from '../../core/api.ts';
 import type {PanelHass} from '../../core/hass.ts';
 import type {ForecastEntry} from '../../providers/weather-source.ts';
@@ -13,25 +14,42 @@ import {apiContext, forecastContext, hourlyForecastContext} from '../../ui/conte
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {MediaQueryController} from '../../ui/controllers/media-query.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
-import '../../ui/device-tile.ts'; // defines <hp-device-tile>
 import {SheetRequestEvent} from '../../ui/events.ts';
 import {ico} from '../../ui/icons.ts';
 import {common, glass} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
-import {figureLook} from './dashboard.ts';
 import {weatherIds} from './ids.ts';
 import {readWeather} from './inputs.ts';
-import {weatherModel, type StatTileView, type WeatherViewModel} from './model.ts';
+import {weatherModel, type WeatherViewModel} from './model.ts';
+import type {ConditionsMode} from './cards.ts';
+import type {TileKey} from './tiles.ts';
+import {
+  averagesBody,
+  barCard,
+  cardTitle,
+  dayRows,
+  feelsBody,
+  hoursColumns,
+  ICONS,
+  modeToggle,
+  moonBody,
+  precipitationBody,
+  pressureBody,
+  sunBody,
+  textBody,
+  windBody,
+} from './weather-parts.ts';
 import type {WeatherInputs} from '../../providers/weather-source.ts';
 import {mountRadar, type RadarMount} from './radar.ts';
 import {FORECAST_SHEET, HISTORY_SHEET, RADAR_SHEET, SUN_SHEET} from './sheets.ts';
 import {sunArc} from './sun-arc.ts';
 import radarMap from './radar-map.css?inline';
 import itemOwn from './weather-item.element.css?inline';
+import cardsOwn from './weather-cards.element.css?inline';
 import './weather-hero.ts'; // defines <hp-weather-hero>
 
-/** Which part of Weather an element is: the hero, the Sun card, a figure tile or the Radar card. */
-export type ItemPart = 'hero' | 'sun' | 'figure' | 'radar';
+/** Which part of Weather an element is: the hero, the Conditions card (`hours`), the daily list (`days`), the Sun card, a reading's card (`figure`), the Moon, the Visibility or the Radar card. */
+export type ItemPart = 'hero' | 'hours' | 'days' | 'sun' | 'figure' | 'moon' | 'visibility' | 'radar';
 
 /** The radar's narrow shape: the same breakpoint the old pane's `phone` test used. */
 const NARROW = '(max-width: 720px)';
@@ -42,6 +60,7 @@ export class WeatherItem extends LitElement {
     sel: {},
     size: {},
     active: {type: Boolean},
+    mode: {state: true},
   };
   /** Which part of Weather this cell is. */
   declare which: ItemPart;
@@ -51,9 +70,17 @@ export class WeatherItem extends LitElement {
   declare size: string;
   /** The page is on screen: a hidden one listens to no entity, mounts no map and keeps what it drew. */
   declare active: boolean;
+  /** What the Conditions card shows under each hour; the card's own view, not the house's. */
+  declare mode: ConditionsMode;
 
   // The element's own rules, its `:host`, the Sun and Radar cards and the figure tile's cell, are in weather-item.element.css.
-  static override styles = [common, glass, unsafeCSS(forShadow(itemOwn)), unsafeCSS(forShadow(radarMap))];
+  static override styles = [
+    common,
+    glass,
+    unsafeCSS(forShadow(itemOwn)),
+    unsafeCSS(forShadow(cardsOwn)),
+    unsafeCSS(forShadow(radarMap)),
+  ];
 
   private readonly storeController = new StoreController(this, {ids: store => weatherIds(store.config)});
   // reflects the design, the theme and the glass onto the host, which weather-item.element.css reads (`:host([design='material'])`, `:host([glass])`)
@@ -74,6 +101,7 @@ export class WeatherItem extends LitElement {
     this.sel = '';
     this.size = 'row';
     this.active = false;
+    this.mode = 'temperature';
     new ContextConsumer(this, {
       context: apiContext,
       subscribe: false,
@@ -125,10 +153,18 @@ export class WeatherItem extends LitElement {
     switch (this.which) {
       case 'hero':
         return this.renderHero();
+      case 'hours':
+        return this.renderHours();
+      case 'days':
+        return this.renderDays();
       case 'sun':
         return this.renderSun();
       case 'figure':
         return this.renderFigure();
+      case 'moon':
+        return this.renderMoon();
+      case 'visibility':
+        return this.renderVisibility();
       case 'radar':
         return this.renderRadar();
     }
@@ -144,7 +180,6 @@ export class WeatherItem extends LitElement {
     const {store} = this.storeController;
     return html`<hp-weather-hero
       .view=${view}
-      .house=${store.config.house}
       .name=${store.t('weather.title')}
       .hint=${store.t('weather.hero.hint')}
       @card-open=${(e: Event) => {
@@ -154,50 +189,256 @@ export class WeatherItem extends LitElement {
     ></hp-weather-hero>`;
   }
 
-  // one reading of the house as a small tile that opens its history
+  // a card of the page: a glass section with its title, its body and the tap that opens its sheet (a card with none draws no tap)
+  private card(
+    cls: string,
+    icon: Parameters<typeof cardTitle>[0],
+    name: string,
+    body: unknown,
+    words: string,
+    open?: () => void,
+    hint?: string,
+  ) {
+    return html`<section class="wcard rd ${cls} hp-glass" aria-label=${open ? nothing : name}>
+      ${cardTitle(icon, name)}
+      <div class="cwrap" aria-hidden="true">${body}</div>
+      ${
+        open
+          ? html`<button
+              type="button"
+              class="tap"
+              aria-label=${`${name}, ${words}`}
+              aria-description=${ifDefined(hint)}
+              @click=${(e: Event) => {
+                e.stopPropagation();
+                open();
+              }}
+            ></button>`
+          : html`<span class="sr">${words}</span>`
+      }
+    </section>`;
+  }
+
+  // the Conditions card: the next hours as columns, a toggle for what they say (a sheet-less view of the forecast; a tap elsewhere opens the forecast)
+  private renderHours() {
+    const {view} = this;
+    if (!view) return nothing;
+    const {t} = this.storeController.store;
+    const {conditions} = view;
+    const mode = conditions.modes.includes(this.mode) ? this.mode : 'temperature';
+    const name = t('weather.hours.title');
+    const names = {
+      temperature: t('weather.hours.modeTemperature'),
+      precipitation: t('weather.hours.modePrecipitation'),
+      wind: t('weather.hours.modeWind'),
+    };
+    const first = conditions.columns.slice(0, 3).map(column => `${column.label} ${column.values[mode]}`);
+    return html`<section class="wcard rd hours ${this.size === 'row' ? 'flow' : ''} hp-glass" aria-label=${name}>
+      <div class="chead">
+        <div class="who"><span class="name">${name}</span><span class="sub">${t(`weather.hours.${mode}`)}</span></div>
+        ${modeToggle(conditions, mode, names, t('weather.hours.mode'), next => {
+          this.mode = next;
+        })}
+      </div>
+      ${conditions.columns.length ? hoursColumns(conditions, mode) : html`<p class="empty">${t('weather.hours.empty')}</p>`}
+      <button
+        type="button"
+        class="tap"
+        aria-label=${`${name}, ${t(`weather.hours.${mode}`)}: ${first.join(', ')}`}
+        aria-description=${t('weather.hero.hint')}
+        @click=${(e: Event) => {
+          e.stopPropagation();
+          this.open(FORECAST_SHEET);
+        }}
+      ></button>
+    </section>`;
+  }
+
+  // the daily list: a row for each day of the forecast, up to ten
+  private renderDays() {
+    const {view} = this;
+    if (!view) return nothing;
+    const {t} = this.storeController.store;
+    const name = t('weather.days.title');
+    const words = view.days.slice(0, 3).map(day => `${day.label} ${day.lo} ${day.hi}`.replace(/\s+/g, ' ').trim());
+    return html`<section class="wcard rd days ${this.size === 'row' ? 'flow' : ''} hp-glass" aria-label=${name}>
+      <div class="chead">
+        <div class="who"><span class="name">${name}</span></div>
+      </div>
+      ${view.days.length ? dayRows(view.days) : html`<p class="empty">${t('weather.days.empty')}</p>`}
+      <button
+        type="button"
+        class="tap"
+        aria-label=${`${name}: ${words.join(', ')}`}
+        aria-description=${t('weather.hero.hint')}
+        @click=${(e: Event) => {
+          e.stopPropagation();
+          this.open(FORECAST_SHEET);
+        }}
+      ></button>
+    </section>`;
+  }
+
+  // the narrow Sun card: the next event, the day's arc and the other event; a tap opens the sun's sheet
+  private renderNarrowSun(percent: number) {
+    const next = this.view?.cards.sun;
+    if (!next) return nothing;
+    const {t} = this.storeController.store;
+    return this.card(
+      'sunn',
+      'sunup',
+      next.label,
+      sunBody(next, percent),
+      `${next.time}. ${next.other}`,
+      () => this.open(SUN_SHEET),
+      t('weather.sun.hint'),
+    );
+  }
+
+  private renderMoon() {
+    const moon = this.view?.cards.moon;
+    if (!moon) return nothing;
+    const {t} = this.storeController.store;
+    const labels = {
+      illumination: t('weather.moon.illumination'),
+      nextFull: t('weather.moon.nextFull'),
+      nextNew: t('weather.moon.nextNew'),
+    };
+    return this.card(
+      'moonc',
+      'moon',
+      moon.name,
+      moonBody(moon, labels),
+      `${moon.illumination}. ${labels.nextFull} ${moon.nextFull}`,
+    );
+  }
+
+  private renderVisibility() {
+    const vis = this.view?.cards.visibility;
+    if (!vis) return nothing;
+    const {t} = this.storeController.store;
+    return this.card(
+      'vis',
+      ICONS.eye,
+      t('weather.cards.visibility'),
+      textBody({...vis, unit: 'km'}),
+      `${vis.value} km. ${vis.sentence}`,
+    );
+  }
+
+  // a reading of the house as a card that opens its history: the figure, what it means, and what it is drawn with (a bar, a compass, a gauge)
   private renderFigure() {
-    const tile: StatTileView | undefined = this.view?.now.tiles.find(candidate => candidate.key === this.sel);
-    const {inputs} = this;
-    if (!tile || !inputs) return nothing;
-    const {store} = this.storeController;
-    const look = figureLook(tile.key, inputs);
-    return html`<hp-device-tile
-      .kind=${tile.sub}
-      .name=${tile.label}
-      .state=${tile.unit && !tile.missing ? `${tile.value} ${tile.unit}` : tile.value}
-      .icon=${look.icon}
-      .tone=${look.tone}
-      .attention=${look.attention}
-      .acts=${true}
-      .hint=${store.t('weather.detail.opensHistory')}
-      @tile-tap=${(e: Event) => {
-        e.stopPropagation();
-        this.open(HISTORY_SHEET, {key: tile.key});
-      }}
-      >${
-        // the wind's bearing arrow, as the old pane drew it after the compass point: where the wind blows to, a drawing beside the words that say it
-        tile.arrow
-          ? html`<svg
-              slot="aside"
-              class="bearing"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              style=${`transform:rotate(${tile.arrow.bearing + 180}deg)`}
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="M12 3l6 16-6-4-6 4z" fill="currentColor" />
-            </svg>`
-          : nothing
-      }</hp-device-tile
-    >`;
+    const {view} = this;
+    if (!view) return nothing;
+    const {t} = this.storeController.store;
+    const tile = this.sel as TileKey;
+    const {cards} = view;
+    const history = () => this.open(HISTORY_SHEET, {key: tile});
+    const hint = t('weather.detail.opensHistory');
+    const label = (key: Parameters<typeof t>[0]) => t(key);
+    switch (tile) {
+      case 'uv':
+        return cards.uv
+          ? this.card(
+              'uvc',
+              'sun',
+              label('weather.tile.uv.label'),
+              barCard('uv', cards.uv),
+              `${cards.uv.value}, ${cards.uv.word}`,
+              history,
+              hint,
+            )
+          : nothing;
+      case 'aqhi':
+        return cards.aqhi
+          ? this.card(
+              'aqc',
+              'aq',
+              label('weather.tile.aqhi.label'),
+              barCard('air', cards.aqhi),
+              `${cards.aqhi.value}, ${cards.aqhi.word}`,
+              history,
+              hint,
+            )
+          : nothing;
+      case 'feels':
+        return cards.feels
+          ? this.card(
+              'feelsc',
+              'therm',
+              label('weather.tile.feels.label'),
+              feelsBody(cards.feels),
+              `${cards.feels.value}. ${cards.feels.sentence}`,
+              history,
+              hint,
+            )
+          : nothing;
+      case 'normal':
+        return cards.averages
+          ? this.card(
+              'avgc',
+              'cal',
+              label('weather.cards.averages'),
+              averagesBody(cards.averages, t('weather.today'), t('weather.avg.average')),
+              `${cards.averages.value} ${cards.averages.sentence}`,
+              history,
+              hint,
+            )
+          : nothing;
+      case 'wind':
+        return this.card(
+          'windc',
+          'wind',
+          label('weather.tile.wind.label'),
+          windBody(cards.wind),
+          cards.wind.rows.map(row => `${row.label} ${row.value}`).join(', '),
+          history,
+          hint,
+        );
+      case 'pop':
+        return cards.precipitation
+          ? this.card(
+              'popc',
+              'drop',
+              label('weather.cards.precipitation'),
+              precipitationBody(cards.precipitation),
+              `${cards.precipitation.value} ${cards.precipitation.label}. ${cards.precipitation.sentence}`,
+              history,
+              hint,
+            )
+          : nothing;
+      case 'hum':
+        return cards.humidity
+          ? this.card(
+              'humc',
+              'hum',
+              label('weather.tile.hum.label'),
+              textBody({...cards.humidity, unit: '%'}),
+              `${cards.humidity.value}%. ${cards.humidity.sentence}`,
+              history,
+              hint,
+            )
+          : nothing;
+      case 'pres':
+        return cards.pressure
+          ? this.card(
+              'presc',
+              ICONS.gauge,
+              label('weather.tile.pres.label'),
+              pressureBody(cards.pressure, t('weather.pres.low'), t('weather.pres.high')),
+              `${cards.pressure.value} kPa ${cards.pressure.word}`,
+              history,
+              hint,
+            )
+          : nothing;
+    }
   }
 
   // the Sun card: the sunrise and sunset in its sub-line, the arc, and, when the card is tall enough, the three events
   private renderSun() {
     const sun = this.view?.sun;
     if (!sun) return nothing;
+    if (this.size === 's') return this.renderNarrowSun(sun.percent);
     const {t} = this.storeController.store;
     const name = t('weather.detail.sun');
     const [rise, noon, set] = sun.events;
