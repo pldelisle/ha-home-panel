@@ -151,6 +151,8 @@ for (const lang of ['en', 'fr'] as const) {
     test.use({houseOpts: {cfg: FULL_CFG, lang}});
 
     test('every shown tab has no serious or critical finding', async ({house}) => {
+      // a scan of every tab, the Review's year of statistics among them, outgrows one test's 30 s on a busy runner
+      test.slow();
       await everyTab(house);
     });
 
