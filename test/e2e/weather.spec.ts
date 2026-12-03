@@ -158,7 +158,7 @@ test.describe('the page', () => {
   }) => {
     await openWeather(house);
     await expect(tap(house, HERO)).toHaveAccessibleName(/^Weather, 4\.2°, Mainly sunny/);
-    await expect(tap(house, HERO)).toHaveAccessibleDescription('Opens the last 7 days and the forecast');
+    await expect(tap(house, HERO)).toHaveAccessibleDescription('Opens the day by day forecast');
     await expect(tap(house, SUN)).toHaveAccessibleName(isPhoneRun() ? /^Sun, Sunrise / : /^Sun(rise|set), /);
     await expect(tap(house, SUN)).toHaveAccessibleDescription('Opens the sun’s day');
     await expect(itemOf(house, RADAR).getByRole('button', {name: /Radar/})).toHaveAccessibleDescription(
@@ -287,7 +287,7 @@ test.describe('with a forecast', () => {
     await modes.nth(2).click();
     await expect(hours(house).locator('.hcol:not(.sunc) .hv').first()).toHaveText('12');
     await expect(hours(house).locator('.sub')).toHaveText('Wind (km/h)');
-    await expect(house.root().locator('hp-weather-forecast')).toHaveCount(0);
+    await expect(house.root().locator('hp-weather-sheet')).toHaveCount(0);
     // a sunset inside the hours is a column of its own, in the order of the time
     await expect(hours(house).locator('.hcol.sunc')).toHaveCount(1);
     await expect(hours(house).locator('.hcol.sunc .hv')).toHaveText('Sunset');
@@ -334,27 +334,23 @@ test.describe('a forecast that Home Assistant refuses at first', () => {
   });
 });
 
-// a tap on each kind of item opens the sheet that is its own, which leads with the history; the commands the page sends are none: a tap sends nothing
+// a tap on each kind of item opens the sheet that is its own (`<hp-weather-sheet>`, the day strip first); the commands the page sends are none: a tap sends nothing
+const sheet = (house: House) => house.root().locator('hp-weather-sheet');
 test.describe('the sheets', () => {
-  test('a tap on the hero opens the forecast, on a chart, and Escape closes it and gives the hero its focus back', async ({
+  test('a tap on the hero opens the Conditions sheet, on its day strip, and Escape closes it and gives the hero its focus back', async ({
     house,
   }) => {
     await openWeather(house);
     await tap(house, HERO).click();
-    await expect(house.root().getByRole('dialog', {name: 'Weather'})).toBeVisible();
-    await expect(house.root().locator('hp-weather-forecast hp-sheet .inner').first().locator('hp-chart')).toHaveCount(
-      1,
-    );
-    await expect(
-      house.root().locator('hp-weather-forecast hp-sheet .inner').first().locator('.apexcharts-canvas'),
-    ).toBeVisible();
+    await expect(house.root().getByRole('dialog', {name: 'Conditions'})).toBeVisible();
+    await expect(sheet(house).getByRole('tablist', {name: 'Days'})).toBeVisible();
     await house.page.keyboard.press('Escape');
-    await expect(house.root().getByRole('dialog', {name: 'Weather'})).toBeHidden();
-    await expect(house.root().locator('hp-weather-forecast')).toHaveCount(0);
+    await expect(house.root().getByRole('dialog', {name: 'Conditions'})).toBeHidden();
+    await expect(sheet(house)).toHaveCount(0);
     await expect(tap(house, HERO)).toBeFocused();
   });
 
-  test('a tap on each reading opens its history on a chart', async ({house}) => {
+  test('a tap on each reading opens its own sheet, with its day strip and its history under it', async ({house}) => {
     await openWeather(house);
     for (const [tile, title] of [
       ['wind', 'Wind'],
@@ -363,42 +359,43 @@ test.describe('the sheets', () => {
       ['feels', 'Feels like'],
     ] as const) {
       await figure(house, tile).locator('.tap').click();
-      await expect(house.root().locator('hp-weather-history hp-sheet h2')).toHaveText(title);
-      await expect(
-        house.root().locator('hp-weather-history .inner').first().locator('.apexcharts-canvas'),
-      ).toBeVisible();
-      await house.root().locator('hp-weather-history hp-sheet .close').click();
-      await expect(house.root().locator('hp-weather-history')).toHaveCount(0);
+      await expect(sheet(house).locator('hp-sheet h2')).toHaveText(title);
+      await expect(sheet(house).getByRole('tablist', {name: 'Days'})).toBeVisible();
+      await expect(sheet(house).locator('hp-weather-history')).toHaveCount(1);
+      await sheet(house).locator('hp-sheet .close').click();
+      await expect(sheet(house)).toHaveCount(0);
     }
   });
 
-  test('a tap on the Sun card opens the sun’s day, and on the Radar card’s title row the map larger', async ({
+  test('a tap on the Sun card opens the sun’s day, on the Moon card the moon’s, and on the Radar card’s title row the map larger', async ({
     house,
   }) => {
     await openWeather(house);
     await tap(house, SUN).click();
-    await expect(house.root().locator('hp-weather-sun hp-sheet h2')).toHaveText('Sun');
-    await expect(house.root().locator('hp-weather-sun .tiles .k')).toHaveText(['Sunrise', 'Solar noon', 'Sunset']);
+    await expect(sheet(house).locator('hp-sheet h2')).toHaveText('Sun');
+    await expect(sheet(house).locator('[data-row]')).toHaveCount(5);
     await house.page.keyboard.press('Escape');
-    await expect(house.root().locator('hp-weather-sun')).toHaveCount(0);
+    await expect(sheet(house)).toHaveCount(0);
+    await tap(house, MOON).click();
+    await expect(sheet(house).locator('hp-sheet h2')).toHaveText('Moon');
+    await expect(sheet(house).getByRole('grid')).toBeVisible();
+    await house.page.keyboard.press('Escape');
     await itemOf(house, RADAR).getByRole('button', {name: /Radar/}).click();
     await expect(house.root().locator('hp-weather-radar hp-sheet h2')).toHaveText('Radar');
     await house.page.keyboard.press('Escape');
     await expect(house.root().locator('hp-weather-radar')).toHaveCount(0);
   });
 
-  test('a tap on the Conditions card or the daily list opens the forecast, and the Moon and the Visibility open nothing', async ({
-    house,
-  }) => {
+  test('a tap on the Conditions card or the daily list opens the Conditions sheet', async ({house}) => {
     await openWeather(house);
     await tap(house, HOURS).click();
-    await expect(house.root().locator('hp-weather-forecast')).toHaveCount(1);
+    await expect(sheet(house).locator('hp-sheet h2')).toHaveText('Conditions');
     await house.page.keyboard.press('Escape');
-    await expect(house.root().locator('hp-weather-forecast')).toHaveCount(0);
-    await tap(house, DAYS).click();
-    await expect(house.root().locator('hp-weather-forecast')).toHaveCount(1);
+    await expect(sheet(house)).toHaveCount(0);
+    await tap(house, DAYS).first().click();
+    await expect(sheet(house).locator('hp-sheet h2')).toHaveText('Conditions');
     await house.page.keyboard.press('Escape');
-    await expect(itemOf(house, MOON).locator('button')).toHaveCount(0);
+    await expect(sheet(house)).toHaveCount(0);
   });
 
   test('a tap sends no command', async ({house}) => {

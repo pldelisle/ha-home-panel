@@ -82,7 +82,11 @@ describe('sheetRequestOf', () => {
   });
 
   test('keeps a day that is a day key and a chart that is one of the three', () => {
-    expect(sheetRequestOf({kind: 'uv', day: TOMORROW, chart: 'wind'})).toEqual({kind: 'uv', day: TOMORROW, chart: 'wind'});
+    expect(sheetRequestOf({kind: 'uv', day: TOMORROW, chart: 'wind'})).toEqual({
+      kind: 'uv',
+      day: TOMORROW,
+      chart: 'wind',
+    });
     expect(sheetRequestOf({kind: 'uv', day: 'tomorrow', chart: 'sun'})).toEqual({
       kind: 'uv',
       day: undefined,
@@ -124,7 +128,12 @@ describe('hoursOf', () => {
   });
 
   test('an hour that is behind now is the recorder’s when it has it, and the forecast’s when it has not', () => {
-    const history = {outT: [[MIDNIGHT + 3 * HOUR, -9], [MIDNIGHT + 20 * HOUR, 99]] as [number, number][]};
+    const history = {
+      outT: [
+        [MIDNIGHT + 3 * HOUR, -9],
+        [MIDNIGHT + 20 * HOUR, 99],
+      ] as [number, number][],
+    };
     const hours = hoursOf('temperature', TODAY, {...rich, history}, clock);
     expect(hours[3]).toMatchObject({value: -9, source: 'history'});
     // 8 pm is after now (2 pm): the recorder's point is not read
@@ -245,7 +254,10 @@ describe('chartsOf', () => {
 
   test('the pressure and the air quality are drawn from the recorder', () => {
     const history = {
-      pres: [[MIDNIGHT + HOUR, 101.2], [MIDNIGHT + 2 * HOUR, 101.4]] as [number, number][],
+      pres: [
+        [MIDNIGHT + HOUR, 101.2],
+        [MIDNIGHT + 2 * HOUR, 101.4],
+      ] as [number, number][],
       aqhi: [[MIDNIGHT + HOUR, 3]] as [number, number][],
     };
     const [pressure] = chartsOf('pres', TODAY, {...rich, history}, deps);
@@ -345,7 +357,16 @@ describe('sheetBody, today, with every reading', () => {
 
   test('the gap to the average, below and equal', () => {
     const at = (hi: number, normal: number) =>
-      sheetBody('avg', FAR, {...empty, inputs: inputsWith({normals: {hi: normal, lo: 0}}), daily: [{datetime: Date.parse(`${FAR}T12:00:00Z`), temperature: hi}]}, deps).head;
+      sheetBody(
+        'avg',
+        FAR,
+        {
+          ...empty,
+          inputs: inputsWith({normals: {hi: normal, lo: 0}}),
+          daily: [{datetime: Date.parse(`${FAR}T12:00:00Z`), temperature: hi}],
+        },
+        deps,
+      ).head;
     expect(at(2, 5)).toMatchObject({value: '−3°', word: 'below the average daily high'});
     expect(at(5, 5)).toMatchObject({value: '0°', word: 'in line with the average daily high'});
   });

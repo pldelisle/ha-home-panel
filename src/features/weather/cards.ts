@@ -375,7 +375,7 @@ export interface MoonCard {
 const whenIn = (days: number, t: Translate): string =>
   days <= 0 ? t('weather.moon.today') : days === 1 ? t('weather.moon.tomorrow') : t('weather.moon.inDays', {n: days});
 
-/** The moon, from its mean cycle: no sensor needed. */
+/** The moon, from its place against the sun's: no sensor needed. */
 export function moonCard({now, t, fmt}: Pick<CardDeps, 'now' | 't' | 'fmt'>): MoonCard {
   const moon = moonNow(now);
   return {

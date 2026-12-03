@@ -71,7 +71,10 @@ describe('a line chart', () => {
   test('a steep rise between gentle ones is limited, as Fritsch and Carlson say', () => {
     const steep = chartModel(points([0, 0.1, 10, 10.1]), {shape: 'line'});
     expect(steep.line).toContain('C');
-    const controlYs = [...steep.line.matchAll(/C([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)/g)].flatMap(m => [Number(m[2]), Number(m[4])]);
+    const controlYs = [...steep.line.matchAll(/C([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)/g)].flatMap(m => [
+      Number(m[2]),
+      Number(m[4]),
+    ]);
     expect(Math.min(...controlYs)).toBeGreaterThanOrEqual(BOX.top - 1);
     expect(Math.max(...controlYs)).toBeLessThanOrEqual(BOX.height - BOX.bottom + 1);
   });
