@@ -3,7 +3,6 @@
 import {describe, expect, test} from 'vitest';
 import type {LayoutClass} from '../../../../src/core/layout.ts';
 import {
-  AL_KEY,
   OTHER_KEY,
   SCENES_KEY,
   groupKey,
@@ -16,7 +15,7 @@ import {
 import {lightsFeature} from '../../../../src/features/lights/index.ts';
 import {adaptiveReading, houseLightTiles, readLights} from '../../../../src/features/lights/inputs.ts';
 import {registriesOf} from '../../../../src/core/registry.ts';
-import {dashboardDefaults} from '../../../../src/shell/page-layout.ts';
+import {dashboardDefaults, pageLayout} from '../../../../src/shell/page-layout.ts';
 import type {FeatureEnv} from '../../../../src/ui/feature.ts';
 import {FULL_CFG} from '../../../e2e/houses.ts';
 import {fullHouse, houseOf, storeOf} from '../media/support.ts';
@@ -91,26 +90,18 @@ describe('the keys', () => {
 describe('lightsLayout', () => {
   const tile = (key: string, units: string[]) => ({key, units});
 
-  test('a room tile large, its lamps small where it has more than one button, then the Adaptive Lighting card and the Scenes row', () => {
-    expect(lightsLayout([tile('kitchen', ['light.a', 'light.b']), tile('office', ['light.c'])], true)).toEqual([
+  test('a room tile large, its lamps small where it has more than one button, then the Scenes row', () => {
+    expect(lightsLayout([tile('kitchen', ['light.a', 'light.b']), tile('office', ['light.c'])])).toEqual([
       {key: 'light:kitchen', size: 'l'},
       {key: 'lamp:light.a', size: 's'},
       {key: 'lamp:light.b', size: 's'},
       {key: 'light:office', size: 'l'},
-      {key: AL_KEY, size: 'w'},
       {key: SCENES_KEY, size: 'row'},
     ]);
   });
 
-  test('no Adaptive Lighting card where no room has a switch', () => {
-    expect(lightsLayout([tile('office', ['light.c'])], false).map(item => item.key)).toEqual([
-      'light:office',
-      SCENES_KEY,
-    ]);
-  });
-
   test('the lights with no room are a tile of their own, in the order the house keeps', () => {
-    expect(lightsLayout([tile('kitchen', ['light.a']), tile('', ['light.x', 'light.y'])], false)).toEqual([
+    expect(lightsLayout([tile('kitchen', ['light.a']), tile('', ['light.x', 'light.y'])])).toEqual([
       {key: 'light:kitchen', size: 'l'},
       {key: OTHER_KEY, size: 'l'},
       {key: 'lamp:light.x', size: 's'},
@@ -120,7 +111,7 @@ describe('lightsLayout', () => {
   });
 
   test('a house with no light has no item, not even the Scenes row', () => {
-    expect(lightsLayout([], true)).toEqual([]);
+    expect(lightsLayout([])).toEqual([]);
   });
 });
 
@@ -131,19 +122,15 @@ describe('the descriptor’s default layout, for each class', () => {
     'lamp:light.kitchen_sink',
     'light:living_room',
     'light:office',
-    AL_KEY,
     SCENES_KEY,
   ];
 
-  test.each(CLASSES)(
-    'the test house, on a %s: each room, the kitchen’s lamps, the card of the day and the scenes',
-    cls => {
-      const {env} = envOf(fullHouse, FULL_CFG);
-      const items = dashboardDefaults(lightsFeature, env, cls);
-      expect(items.map(item => item.key)).toEqual(FULL_KEYS);
-      expect(items.map(item => item.size)).toEqual(['l', 's', 's', 'l', 'l', 'w', 'row']);
-    },
-  );
+  test.each(CLASSES)('the test house, on a %s: each room, the kitchen’s lamps and the scenes', cls => {
+    const {env} = envOf(fullHouse, FULL_CFG);
+    const items = dashboardDefaults(lightsFeature, env, cls);
+    expect(items.map(item => item.key)).toEqual(FULL_KEYS);
+    expect(items.map(item => item.size)).toEqual(['l', 's', 's', 'l', 'l', 'row']);
+  });
 
   test.each(CLASSES)('an empty house, on a %s, has no item', cls => {
     const {env} = envOf(houseOf([]));
@@ -151,7 +138,7 @@ describe('the descriptor’s default layout, for each class', () => {
   });
 
   test.each(CLASSES)(
-    'a house with a loose light and no Adaptive Lighting, on a %s, has the Other tile and no card of the day',
+    'a house with a loose light and no Adaptive Lighting, on a %s, has the Other tile and the scenes',
     cls => {
       const {env} = envOf(houseOf([['light.den', 'on', {friendly_name: 'Den'}]]));
       expect(dashboardDefaults(lightsFeature, env, cls).map(item => item.key)).toEqual([OTHER_KEY, SCENES_KEY]);
@@ -174,5 +161,30 @@ describe('the descriptor’s default layout, for each class', () => {
     expect(rooms).toEqual(['light:office', 'light:living_room', 'light:kitchen']);
     const read = readLights(store.hass!.states, registriesOf(store.hass!), store.names, store.config, saved, 'tablet');
     expect(read.tiles.map(tile => tile.key)).toEqual(['office', 'living_room', 'kitchen']);
+  });
+});
+
+describe('a layout saved before the Adaptive Lighting card was removed', () => {
+  const saved = {
+    items: [
+      {key: 'lights:al', size: 'w' as const},
+      {key: 'light:office', size: 'l' as const},
+    ],
+    hidden: ['lights:al'],
+  };
+
+  test.each(CLASSES)('on a %s still loads: the card’s key is dropped, every other saved item stays', cls => {
+    const {env} = envOf(fullHouse, FULL_CFG);
+    const defaults = dashboardDefaults(lightsFeature, env, cls);
+    const page = pageLayout(defaults, {[cls]: saved}, env, cls);
+    const keys = page.items.map(item => item.key);
+    expect(keys).not.toContain('lights:al');
+    expect(keys[0]).toBe('light:office');
+    expect(keys).toEqual(expect.arrayContaining(defaults.map(item => item.key)));
+  });
+
+  test('the library offers no such item', () => {
+    const {env} = envOf(fullHouse, FULL_CFG);
+    expect(lightsFeature.items?.flatMap(kind => kind.keys(env, 'tablet'))).not.toContain('lights:al');
   });
 });

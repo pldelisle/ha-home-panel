@@ -274,14 +274,10 @@ describe.each([
       'lights.hueValue',
       'lights.saturation',
       'lights.swatch',
-      // the dashboard's bar, its Adaptive Lighting card and the history of its sheets (spec 44, Dashboards 5)
+      // the dashboard's bar and the history of its sheets (spec 44, Dashboards 5)
       'lights.chip.adaptiveAll',
       'lights.chip.adaptiveSome',
       'lights.chip.adaptiveNone',
-      'lights.adaptiveLighting',
-      'lights.card.onEverywhere',
-      'lights.card.onIn',
-      'lights.history.hint',
       'lights.history.title',
       'lights.history.series',
       'lights.history.failed',

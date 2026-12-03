@@ -1,6 +1,6 @@
 // <hp-lights-pane>: the sheets of the Lights dashboard (spec 44), the only thing of the old pane that stays: a room's sheet (power and Done, the two pills, the colour row, the Adaptive Lighting rows, the bulbs, Linked with), which under
-// Liquid Glass fills the screen with the room's history below its controls, and the history sheet of a lamp or of Adaptive Lighting's day (the chart first, then the lamp's power and level, or the strip). The page itself is the shell's: a header
-// bar over the page grid of `<hp-light-item>`s and `<hp-al-card>`; a tile or a card asks for a sheet and this element, which the descriptor's `dashboard.sheets` draws after the grid, answers (ADR 0021).
+// Liquid Glass fills the screen with the room's history below its controls, and the history sheet of a lamp (the chart first, then its power and level). The page itself is the shell's: a header
+// bar over the page grid of `<hp-light-item>`s; a tile asks for a sheet and this element, which the descriptor's `dashboard.sheets` draws after the grid, answers (ADR 0021).
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over view models: `sheetModel` and `historyView` run in `willUpdate`; a store controller on `lightIds` paused while no sheet is open (ADR 0012) and held under a slider's finger; the on-time loaded
 // through the panel's cache (`LightsHistory`, ADR 0028) over the range the page chose (`dashboardRangeContext`); the commands run by the kit's `CommandRunner` (ADR 0023). The links are the system data's `light_links`, saved here through `SystemDataController`.
 // Must not: draw the page or a tile (the shell and `<hp-light-item>` do), call the API but through its controllers, read an entity itself (`readLights` does), import the shell, hold a string the household reads, open a sheet (a tile asks), or hold the range (the dashboard pane does).
@@ -19,7 +19,7 @@ import {
   toggleOne,
   type LightServices,
 } from './commands.ts';
-import {alChartOptions, litChartOptions, type LightsTokens} from './history.ts';
+import {litChartOptions, type LightsTokens} from './history.ts';
 import {historyView, type HistorySheetView} from './history-view.ts';
 import {lightIds} from './ids.ts';
 import {readLights, type LightsInputs, type LightTile as Room} from './inputs.ts';
@@ -32,7 +32,6 @@ import type {SliderChangeEvent} from './light-slider.ts';
 import type {LinkPickEvent} from './link-picker.ts';
 import {HISTORY_SHEET, ROOM_SHEET, type HistorySubject} from './sheets.ts';
 import './light-sheet.ts'; // defines <hp-light-sheet>
-import './al-strip.ts'; // defines <hp-al-strip>
 import paneOwn from './lights-pane.element.css?inline';
 import {rejectionReason, type PanelApi} from '../../core/api.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
@@ -41,7 +40,6 @@ import {layoutClass} from '../../core/layout.ts';
 import {registriesOf} from '../../core/registry.ts';
 import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import {SYSTEM_DATA_KEY} from '../../core/system-data.ts';
-import {sunToday} from '../../providers/sun.ts';
 import '../../ui/chart.ts'; // defines <hp-chart>
 import {apiContext, dashboardRangeContext, statisticsCacheContext} from '../../ui/contexts.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
@@ -121,7 +119,7 @@ export class LightsPane extends LitElement {
   /** The room's sheet that has closed and is still going back into its tile: drawn, `leaving`, until it says `sheet-left`. */
   private leavingSheet: SheetView | null = null;
   private subject: HistorySheetView | null = null;
-  private built: {room?: Built; lamp?: Built; al?: Built} = {};
+  private built: {room?: Built; lamp?: Built} = {};
   /** A finger is on a slider of the sheet, or it was released less than `SETTLE_MS` ago. */
   private sliding = false;
   private settle: ReturnType<typeof setTimeout> | undefined;
@@ -162,7 +160,7 @@ export class LightsPane extends LitElement {
 
   /** The lights whose on-time the open sheet charts: the room's, or the lamp's. */
   private get litIds(): readonly string[] {
-    if (this.subject?.kind === 'lamp') return this.subject.ids;
+    if (this.subject) return this.subject.ids;
     return this.inputs?.tiles.find(tile => tile.key === this.roomKey)?.ids ?? [];
   }
 
@@ -210,27 +208,11 @@ export class LightsPane extends LitElement {
     this.subject = this.history ? this.readSubject(inputs, this.history) : null;
   }
 
-  // the lamp's or the day's sheet, for the house as it is now; null when the house no longer has it
+  // the lamp's sheet, for the house as it is now; null when the house no longer has it
   private readSubject(inputs: LightsInputs, subject: HistorySubject): HistorySheetView | null {
     const {store} = this.storeController;
-    const {hass, fmt} = store;
-    if (!hass) return null;
-    const now = Date.now();
-    // the one pair every tab says; a noon is only drawn between a rise and a set, so a house with neither has none to give
-    const today = sunToday(hass.states, store.config, {
-      latitude: hass.config.latitude,
-      longitude: hass.config.longitude,
-      day: fmt.isoDay(now),
-    });
-    const sun = {rise: today.rise, set: today.set, noon: today.noon ?? now};
-    return historyView(subject, inputs, hass.states, {
-      t: store.t,
-      fmt,
-      now,
-      sun,
-      compact: this.appearance.value?.compact === true,
-      isAdmin: store.isAdmin,
-    });
+    const {hass} = store;
+    return hass ? historyView(subject, inputs, hass.states, {t: store.t}) : null;
   }
 
   override disconnectedCallback(): void {
@@ -318,8 +300,7 @@ export class LightsPane extends LitElement {
     >
       <span slot="icon" style="display:contents">${ico('bulb', 22)}</span>
       <div slot="sub">${view.sub}</div>
-      ${view.kind === 'lamp' ? this.renderTabs(t, 'tabs') : nothing}
-      ${view.kind === 'lamp' ? this.renderLamp(view) : this.renderAl(view)}
+      ${this.renderTabs(t, 'tabs')} ${this.renderLamp(view)}
     </hp-sheet>`;
   }
 
@@ -359,16 +340,6 @@ export class LightsPane extends LitElement {
       </div>`;
   }
 
-  // Adaptive Lighting's day: the curve first, then the strip with the sun's marks and the hours
-  private renderAl(view: Extract<HistorySheetView, {kind: 'al'}>) {
-    const {t} = this.storeController.store;
-    return html`<div class="inner hist">
-        <h3>${t('lights.colourTemperature')}</h3>
-        ${this.alChart(view)}
-      </div>
-      ${view.strip ? html`<div class="inner"><hp-al-strip .strip=${view.strip}></hp-al-strip></div>` : nothing}`;
-  }
-
   /** The range tabs, for a sheet's header or its history block: the page's range, which a tap here chooses for the page. */
   private renderTabs(t: Translate, slot?: string) {
     return html`<hp-range-tabs
@@ -383,7 +354,7 @@ export class LightsPane extends LitElement {
 
   private tokens(): LightsTokens {
     const style = getComputedStyle(this);
-    return {light: style.getPropertyValue('--warn').trim(), now: style.getPropertyValue('--fg2').trim()};
+    return {light: style.getPropertyValue('--warn').trim()};
   }
 
   /** The chart of what the lights were doing over the range, or the word that stands in its place while it loads, when it failed or when nothing was recorded. */
@@ -415,32 +386,6 @@ export class LightsPane extends LitElement {
           };
     this.built[slot] = built;
     return html`<hp-chart .height=${230} .label=${label} .options=${built.options}></hp-chart>`;
-  }
-
-  private alChart(view: Extract<HistorySheetView, {kind: 'al'}>) {
-    const {store} = this.storeController;
-    const dark = this.appearance.value?.theme === 'dark';
-    const key = `${dark}/${store.language}/${view.card.nowK}`;
-    const previous = this.built.al;
-    const built =
-      previous?.from === view.card.adaptive.configurations && previous.key === key
-        ? previous
-        : {
-            from: view.card.adaptive.configurations,
-            key,
-            options: alChartOptions(view.card.points, view.card.curve, {
-              fmt: store.fmt,
-              t: store.t,
-              tokens: this.tokens(),
-              now: Date.now(),
-            }),
-          };
-    this.built.al = built;
-    return html`<hp-chart
-      .height=${230}
-      .label=${`${view.title}. ${store.t('lights.colourTemperature')}`}
-      .options=${built.options}
-    ></hp-chart>`;
   }
 
   // ---- what a tap asks ----
