@@ -324,6 +324,17 @@ describe.each([
       'car.trend.failed',
       'car.departure.turnOn',
       'car.departure.turnOff',
+      // the ideas from Reddit's car dashboards (docs/car-dashboard-ideas-reddit-2026-12-03.md): the car's line, this charge, the car's numbers and the merged chips
+      'car.limit',
+      'car.line.paused',
+      'car.line.atLimit',
+      'car.line.full',
+      'car.since.time',
+      'car.item.session',
+      'car.item.numbers',
+      'car.chip.allShut',
+      'car.chip.cabin',
+      'car.history.sub',
     ],
   ],
   [
