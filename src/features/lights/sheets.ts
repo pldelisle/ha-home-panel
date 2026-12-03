@@ -6,7 +6,7 @@
 /** A room's sheet, over the Lights dashboard: its request says which room (`{key}`). Under Liquid Glass it fills the screen, the control first and the room's history below. */
 export const ROOM_SHEET = 'lights.room';
 
-/** The history that leads with a chart: a lamp's (`{unit}`: the button's entity id) or the Adaptive Lighting card's (`{al: true}`). */
+/** The history that leads with a chart: a lamp's (`{unit}`: the button's entity id). */
 export const HISTORY_SHEET = 'lights.history';
 
 /** The key of the room the sheet is asked to show, or undefined for any other detail: the descriptor binds it to the pane. */
@@ -15,11 +15,10 @@ export const roomKeyOf = (detail: unknown): string | undefined => {
   return typeof key === 'string' ? key : undefined;
 };
 
-/** What the history sheet was asked to show: a lamp by its button's entity id, or Adaptive Lighting's day. Undefined for any other detail. */
-export type HistorySubject = {kind: 'lamp'; unit: string} | {kind: 'al'};
+/** What the history sheet was asked to show: a lamp by its button's entity id. Undefined for any other detail. */
+export type HistorySubject = {kind: 'lamp'; unit: string};
 
 export const historyOf = (detail: unknown): HistorySubject | undefined => {
-  const asked = detail as {unit?: unknown; al?: unknown} | null | undefined;
-  if (typeof asked?.unit === 'string') return {kind: 'lamp', unit: asked.unit};
-  return asked?.al === true ? {kind: 'al'} : undefined;
+  const unit = (detail as {unit?: unknown} | null | undefined)?.unit;
+  return typeof unit === 'string' ? {kind: 'lamp', unit} : undefined;
 };

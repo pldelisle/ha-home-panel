@@ -20,6 +20,7 @@ import {common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import type {PanelSystemData} from '../../core/ha.ts';
 import type {LightTile} from './inputs.ts';
+import type {LightTypes} from './light-type.ts';
 
 export class LightItem extends LitElement {
   static override properties = {
@@ -27,6 +28,7 @@ export class LightItem extends LitElement {
     unitId: {},
     active: {type: Boolean},
     systemData: {attribute: false},
+    lightTypes: {attribute: false},
   };
   /** The key of the Lights tile (an area's, or a split area's group), set by the page; a lamp's is its room's. */
   declare tileKey: string;
@@ -36,6 +38,8 @@ export class LightItem extends LitElement {
   declare active: boolean;
   /** The house's system data as the page has read it: the links saved in it make a pair act as one room. A page that has read none gives none. */
   declare systemData: PanelSystemData | null | undefined;
+  /** The type an admin chose for each tile, by its key, as the page has read it: what the tile is drawn as. */
+  declare lightTypes: LightTypes | undefined;
 
   // The element's own rules, its `:host` and the tile's fill, are in light-item.element.css.
   static override styles = [common, unsafeCSS(forShadow(own))];
@@ -55,6 +59,7 @@ export class LightItem extends LitElement {
     this.unitId = '';
     this.active = false;
     this.systemData = undefined;
+    this.lightTypes = undefined;
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -71,7 +76,11 @@ export class LightItem extends LitElement {
     // a tile of a pair is drawn alone: the item is one tile of the page (the bulb still switches both, as the pair is one room)
     if (tile && lamp && states) this.view = lampView(tile, lamp, states, store.t);
     else if (tile && !this.unitId)
-      this.view = {...tileView(tile, this.tiles, {t: store.t, compact}), pair: null, pairTint: ''};
+      this.view = {
+        ...tileView(tile, this.tiles, {t: store.t, compact, types: this.lightTypes}),
+        pair: null,
+        pairTint: '',
+      };
     else this.view = undefined;
   }
 

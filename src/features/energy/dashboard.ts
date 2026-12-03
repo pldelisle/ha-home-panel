@@ -1,8 +1,8 @@
 // energyBar, energyLayout and the item keys: what Energy is as a dashboard (spec 44, ADR 0047): the header bar's properties and the default items of the page, from the house's inputs.
 // Pattern: pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core), the shape Climate's `dashboard.ts` set: `<subject>Bar(inputs, deps): HeaderBarView`, `<subject>Layout(inputs): LayoutItem[]` and the keys
 // the item kinds (`kinds.ts`) are named by; every word goes through `deps.t`, so the page's order and its chips are a table test in Node.
-// The page is the "Right now" hero (the home's power, the house's picture), Hilo's tile, today's chart card, the card that draws where the power goes and a figure tile for each load the house has (the water heater, the car's charger,
-// the room heating, the rest of the home); a house with no meter and no load has none of them, one with no Hilo has no Grid tile.
+// The page is the "Right now" hero (the home's power, the house's picture), Hilo's tile, today's chart card, the card that draws where the power goes, a figure tile for each load the house has (the water heater, the car's charger,
+// the room heating, the rest of the home), Always on and Bill estimate; a house with no meter and no load has none of them, one with no Hilo has no Grid tile, one with no projected bill no Bill estimate.
 // Must not: import Lit or the DOM, read an entity (`readEnergy` does), read the clock, word a string but through `deps.t`, or know the shell: a feature never imports it (ADR 0017).
 import {fixedOr, power, type Formatters} from '../../core/i18n/format.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
@@ -20,6 +20,9 @@ export const NOW_KEY = 'energy:now';
 export const GRID_KEY = 'energy:grid';
 export const TODAY_KEY = 'energy:today';
 export const FLOW_KEY = 'energy:flow';
+/** The Always on tile (the house's lowest overnight draw) and the Bill estimate tile (Hydro-Québec's projected bill). */
+export const ALWAYS_KEY = 'energy:alwayson';
+export const BILL_KEY = 'energy:bill';
 
 /** The loads, in the order the page draws their figure tiles: each is the key `energy:load:<id>`, and the use it is in the history's columns. */
 export const LOADS = ['wh', 'ev', 'heat', 'rest'] as const;
@@ -71,6 +74,9 @@ export function hasLoad(inputs: EnergyInputs, id: LoadId): boolean {
 /** The house has something to say about its power: a meter (whatever it reads) or any load. A house with neither has no hero, no chart and no flow. */
 export const hasPower = (inputs: EnergyInputs): boolean => inputs.metered || LOADS.some(id => hasLoad(inputs, id));
 
+/** The house has a bill to show: Hydro-Québec's integration projects the period's bill. */
+export const hasBill = (inputs: EnergyInputs): boolean => (inputs.hydroQuebec?.projectedBill ?? null) !== null;
+
 /** Hilo's rate in cents per kilowatt hour as the page writes it, null while the rate sensor reads nothing. */
 export const centsOf = (fmt: Pick<Formatters, 'fixed'>, rate: number | null): string | null =>
   fixedOr(fmt, rate === null ? null : rate * 100, 2);
@@ -95,7 +101,8 @@ const item = (key: string, size: Size): Item => ({key, size});
 
 /**
  * The items of the page with nothing saved, the same for a phone, a tablet and a wide screen (a `w` and an `l` are the phone's full width): the "Right now" hero (`l`), Hilo's tile (`w`) when the house has Hilo, today's chart card (`l`),
- * the card of where the power goes (`l`) and a figure tile (`s`) for each load the house has. An empty house has none of them.
+ * the card of where the power goes (`l`), a figure tile (`s`) for each load the house has, the Always on tile (`s`) for a house with a meter and the Bill estimate tile (`s`) for one whose Hydro-Québec projects its bill.
+ * An empty house has none of them.
  */
 export function energyLayout(inputs: EnergyInputs): Item[] {
   const house = hasPower(inputs);
@@ -104,5 +111,7 @@ export function energyLayout(inputs: EnergyInputs): Item[] {
     ...(inputs.hiloPresent ? [item(GRID_KEY, 'w')] : []),
     ...(house ? [item(TODAY_KEY, 'l'), item(FLOW_KEY, 'l')] : []),
     ...LOADS.filter(id => hasLoad(inputs, id)).map(id => item(loadKey(id), 's')),
+    ...(inputs.metered ? [item(ALWAYS_KEY, 's')] : []),
+    ...(hasBill(inputs) ? [item(BILL_KEY, 's')] : []),
   ];
 }

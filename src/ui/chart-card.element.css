@@ -26,7 +26,7 @@
   inset: 0;
   overflow: hidden;
   display: grid;
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto auto 1fr auto;
   row-gap: calc(var(--tile-pad, 6.5) * 0.5cqmin);
   padding: max(var(--tile-pad-min, 10px), calc(var(--tile-pad, 6.5) * 1cqmin));
   border-radius: inherit;
@@ -267,6 +267,78 @@
   background: var(--fg);
   box-shadow: 0 0 0 2px var(--tone);
 }
+/* ---- the stacked bars (`bars`): one column per slot, the parts bottom up in the owner's colours, the axis's words under them ---- */
+.bars {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  row-gap: 6px;
+}
+.cols {
+  display: flex;
+  align-items: flex-end;
+  gap: max(1.5px, 0.6cqmin);
+  min-height: 0;
+}
+.col {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 1.5px;
+  min-width: 0;
+}
+.col i {
+  display: block;
+  flex: none;
+  border-radius: 3px;
+}
+/* a slot with no reading yet: a faint column, so the day reads as a whole */
+.col.empty {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--fg2);
+  font-size: max(calc(11px * var(--tx, 1)), calc(3.2cqmin * var(--tx, 1)));
+  line-height: 1;
+  white-space: nowrap;
+}
+/* ---- the line under the plot (`meter`): words at both ends over a thin bar ---- */
+.meter {
+  grid-row: 4;
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+  min-width: 0;
+}
+.meter-words {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  color: var(--fg);
+  font-size: max(calc(12px * var(--tx, 1)), calc(3.4cqmin * var(--tx, 1)));
+  font-weight: 500;
+  line-height: 1.25;
+}
+.meter-words .aside {
+  color: var(--fg2);
+}
+.meter-track {
+  height: 6px;
+  margin-top: 7px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+.meter-track i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--tone);
+}
 /* ---- what the card is to a hand ---- */
 .tap {
   position: absolute;
@@ -289,7 +361,8 @@
   }
 }
 @container (height < 200px) or (width < 230px) {
-  .ranges {
+  .ranges,
+  .meter {
     display: none;
   }
 }

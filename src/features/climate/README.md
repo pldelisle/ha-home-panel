@@ -35,7 +35,7 @@ src/features/climate/
   climate-pane.ts          <hp-climate-pane>: the sheets only, the detail sheet and the history sheet; keeps the room the sheet is on and reads the range from the bar
   climate-detail.ts        <hp-climate-detail>: the head, the gauge or the dial, the controls, the tiles, the chart and the note; sends the dial's value. Under Liquid Glass on a tablet 960px or wider it is two columns: the dial and its controls on the left, the figures, chart and note on the right (`.split`)
   climate-controls.ts      <hp-climate-controls>: the heat pump's groups, target and louvers, the house's "set every room" and its two second-tap buttons, a room's stepper and quick buttons
-  climate-gear.ts, .element.css  <hp-climate-gear>: the gear in the detail sheet's header ("Settings"), whose menu holds a room's Picture (which heater its tile draws, an admin's choice); says `picture-change`, which the pane saves; PictureChange
+  (the gear in the detail sheet's header is the kit's `<hp-gear-menu>`, `src/ui/gear-menu.ts`: its menu holds a room's Picture, an admin's choice; it says `gear-pick`, which `climate-pane.ts` saves)
   chart-place.ts           legendItems, noticeLine, chartPlace: a chart's legend and its place (the notice, the <hp-chart>, or nothing) for the detail and the pane
   gauge.ts, dial.ts        <hp-gauge> and <hp-dial>: the geometry placed with svg templates; the dial is a slider (pointer, arrows, Home and End) while its setpoint can be set
   heatmap-legend.ts        <hp-heat-legend>: the heat scale's colour bar and its degrees

@@ -117,6 +117,7 @@ export class HomePane extends ArrangedPane {
       compact,
       active: this.active,
       pictures: this.systemData.parsed.pictures,
+      lightTypes: this.systemData.parsed.light_types,
       deps: {history: this.history.data, now: Date.now()},
       roomView: (areaId: string) => views.get(areaId),
     });
@@ -140,8 +141,9 @@ export class HomePane extends ArrangedPane {
   }
   protected override render() {
     const {env} = this;
-    return html`<hp-config-card></hp-config-card
-      >${env ? this.renderGrid(this.renderItems(env, this.compact), env) : nothing}`;
+    return html`<hp-config-card></hp-config-card>${
+        env ? this.renderGrid(this.renderItems(env, this.compact), env) : nothing
+      }`;
   }
 }
 

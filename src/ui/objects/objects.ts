@@ -1,4 +1,4 @@
-// The device tile's object set: the twenty-one drawings of spec 30 and the heating tiles as the inner markup of a 96 by 96 inline SVG, the one lazy chunk of the tile.
+// The device tile's object set: the twenty-three drawings of spec 30 and the heating tiles as the inner markup of a 96 by 96 inline SVG, the one lazy chunk of the tile.
 // Pattern: a lazy chunk of static data (ADR 0041, vite.config.ts `LAZY_SOURCES`): the tile asks for it with one `import()` when it first draws an
 // object, and the browser keeps it. One style, three-quarter view and soft shading, no outlines: a thing is its light face, its shaded side and its top,
 // and a ground shadow. A part has a class, never a colour: `.h .b .s .d .k` step from the lightest face to the darkest detail, `.gl` is glass and
@@ -46,6 +46,40 @@ export const DRAWINGS: Readonly<Record<ObjectKey, string>> = {
       '<ellipse class="d" cx="48" cy="62" rx="30" ry="6"/>' +
       '<ellipse class="g" cx="48" cy="62" rx="24" ry="4.2"/>',
     '<ellipse class="sh" cx="48" cy="88" rx="22" ry="3.4"/>',
+  ),
+  // a recessed downlight: a thin ceiling line, a shallow can sunk in it with its trim, the lit lens, and the light falling in a cone below
+  recessed: draw(
+    '<path class="g" opacity=".28" d="M38 28H58L80 80H16Z"/>' +
+      '<path class="g" opacity=".22" d="M42 28H54L66 62H30Z"/>' +
+      '<rect class="k" x="6" y="12" width="84" height="3" rx="1.5"/>' +
+      '<path class="s" d="M36 15H60L58 24H38Z"/>' +
+      '<path class="b" d="M36 15H48V24H38Z"/>' +
+      '<ellipse class="d" cx="48" cy="25" rx="14" ry="3.2"/>' +
+      '<ellipse class="g" cx="48" cy="25.6" rx="10.5" ry="2.2"/>',
+    '<ellipse class="sh" cx="48" cy="88" rx="26" ry="3.6"/>',
+  ),
+  // a wall lamp in three-quarter view: a slice of light wall receding to the right, a slim dark plate standing off it on a narrower back box (its face and its near side),
+  // lit slits at both ends and, while it is on, two cones of light washing up and down the wall in the wall's own perspective; it hangs on the wall, so no ground shadow
+  wallLamp: draw(
+    '<path class="h" fill-opacity=".4" d="M10 6 86 17.4 86 78.6 10 90Z"/>' +
+      '<path class="g on" fill-opacity=".12" d="M42 27.2 52 28 68 14.7 26 8.4Z"/>' +
+      '<path class="g on" fill-opacity=".18" d="M42 27.2 52 28 63 16.2 31 11.7Z"/>' +
+      '<path class="g on" fill-opacity=".26" d="M42 27.2 52 28 59 18.7 35 15.6Z"/>' +
+      '<path class="g on" fill-opacity=".38" d="M42 27.2 52 28 55.5 22.1 38.5 20.2Z"/>' +
+      '<path class="g on" fill-opacity=".12" d="M42 68.8 52 68 68 81.3 26 87.6Z"/>' +
+      '<path class="g on" fill-opacity=".18" d="M42 68.8 52 68 63 79.8 31 84.3Z"/>' +
+      '<path class="g on" fill-opacity=".26" d="M42 68.8 52 68 59 77.3 35 80.4Z"/>' +
+      '<path class="g on" fill-opacity=".38" d="M42 68.8 52 68 55.5 73.9 38.5 75.8Z"/>' +
+      '<path class="sh" d="M51 28.6 54 30.3 54 65.7 51 67.4Z"/>' +
+      '<path class="k" d="M43 30.2 46 30.4 46 65.6 43 65.8Z"/>' +
+      '<path class="k" d="M44 27.3 48 27.7 48 68.3 44 68.7Z"/>' +
+      '<path class="sh" d="M44 27.3 48 27.7 48 68.3 44 68.7Z"/>' +
+      '<path class="k" d="M48 27.7 58 28.5 58 67.5 48 68.3Z"/>' +
+      '<path class="h" opacity=".14" d="M48 27.7 58 28.5 58 67.5 48 68.3Z"/>' +
+      '<path class="h" opacity=".22" d="M48.8 29.9 50 30 50 66 48.8 66.1Z"/>' +
+      '<path class="g" d="M48.6 27.7 57.4 28.5 57.4 29.4 48.6 28.7Z"/>' +
+      '<path class="g" d="M48.6 67.3 57.4 66.6 57.4 67.5 48.6 68.3Z"/>',
+    '',
   ),
   // a square smart thermostat on its wall plate: the plate with its edge, a round dark glass face, the set temperature lit
   thermostat: draw(

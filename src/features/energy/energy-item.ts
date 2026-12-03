@@ -1,5 +1,6 @@
-// <hp-energy-item>: one item of the Energy dashboard (spec 44): the "Right now" hero, Hilo's tile, today's chart card, the card that draws where the power goes, or the figure tile of a load, as the page grid's cell.
-// Pattern: humble object (Meszaros, xUnit Test Patterns) over the model and the pure views: the words and shapes are `energyModel`'s (Hilo's tile), `loadTile`'s (a load) and `energyCurve`'s (the chart card), drawn with the kit's cards and tiles
+// <hp-energy-item>: one item of the Energy dashboard (spec 44): the "Right now" hero, Hilo's tile, today's chart card, the card that draws where the power goes, the figure tile of a load, Always on or Bill estimate, as the page grid's cell.
+// Pattern: humble object (Meszaros, xUnit Test Patterns) over the model and the pure views: the words and shapes are `energyModel`'s (Hilo's tile), `loadTile`'s (a load), `energyCurve`'s (the chart card), and `cost-view.ts`'s over `price.ts`
+// (today's bars and their tier line, a load's cost, Always on, Bill estimate; priced with `review.tariff`, none without it), drawn with the kit's cards and tiles
 // (`<hp-hero-card>`, `<hp-device-tile>`, `<hp-chart-card>`) and the page's own power flow (`<hp-power-flow>`). A store controller on `energyIds` (ADR 0012), only while the page is on screen; the chart card loads the history through the panel's cache
 // (`EnergyHistory`, ADR 0028) and keeps no range of its own: the page's one range is `SharedRange`'s, which the card's chips choose and the sheets follow. A tap on a tile or a card asks the sheet host for its sheet (ADR 0021): the hero, the chart card
 // and the flow the history (`DETAIL_SHEET`, which opens on a range that draws a chart), the water heater its card, Hilo its card, and a load its own history (`LOAD_SHEET`); the sheets are `<hp-energy-pane>`'s. Nothing on a tile acts: this page only reads.
@@ -20,7 +21,7 @@ import {ico} from '../../ui/icons.ts';
 import {RANGES} from '../../ui/ranges.ts';
 import {common, glass} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
-import {isEnergyRange, type EnergyRange} from './charts.ts';
+import {hoursOfToday, isEnergyRange, type EnergyRange} from './charts.ts';
 import {energyCurve} from './curve.ts';
 import {FLOW_KEY, PERIOD_WORDS, loadOf, type LoadId} from './dashboard.ts';
 import itemOwn from './energy-item.element.css?inline';
@@ -33,10 +34,27 @@ import {loadTile} from './loads.ts';
 import {energyModel, type EnergyViewModel} from './model.ts';
 import './power-flow.ts'; // defines <hp-power-flow>
 import {SharedRange} from './range.ts';
+import {
+  DAY_SLOTS,
+  TODAY_BAR_COLORS,
+  alwaysOnTile,
+  billTile,
+  cents,
+  hourAxis,
+  kwhToday,
+  loadCostLine,
+  tierMeter,
+  todayBars,
+  type FigureTile,
+} from './cost-view.ts';
+import {alwaysOn, pricedToday, type PricedToday} from './price.ts';
 import {DETAIL_SHEET, HILO_SHEET, LOAD_SHEET, WATER_SHEET} from './sheets.ts';
 
-/** Which part of Energy an element is: the hero, Hilo's tile, today's chart card, the flow's card or a load's figure tile. */
-export type ItemPart = 'now' | 'grid' | 'today' | 'flow' | 'load';
+/** Which part of Energy an element is: the hero, Hilo's tile, today's chart card, the flow's card, a load's figure tile, Always on or Bill estimate. */
+export type ItemPart = 'now' | 'grid' | 'today' | 'flow' | 'load' | 'alwaysOn' | 'bill';
+
+/** The parts that draw from the history: the chart card, a load's cost today and the overnight draw. */
+const HISTORY_PARTS: ReadonlySet<ItemPart> = new Set(['today', 'load', 'alwaysOn']);
 
 /** The chips of the chart card, in the order of its tabs: Year is the sheet's. */
 const CARD_RANGES = ['now', 'today', 'week', 'month'] as const satisfies readonly EnergyRange[];
@@ -80,7 +98,7 @@ export class EnergyItemElement extends LitElement {
         this.cache = cache;
       },
     });
-    const wanted = (): boolean => this.active && this.which === 'today';
+    const wanted = (): boolean => this.active && HISTORY_PARTS.has(this.which);
     const settled = (): Promise<boolean> => this.updateComplete;
     const host: EnergyHistoryHost = {
       addController: controller => this.addController(controller),
@@ -133,6 +151,10 @@ export class EnergyItemElement extends LitElement {
         return this.renderFlow(this.inputs);
       case 'load':
         return this.renderLoad(this.inputs);
+      case 'alwaysOn':
+        return this.renderFigure(alwaysOnTile(this.alwaysOn, this.storeController.store), 'house');
+      case 'bill':
+        return this.renderFigure(billTile(this.inputs.hydroQuebec, this.storeController.store), 'bolt');
     }
   }
 
@@ -201,22 +223,50 @@ export class EnergyItemElement extends LitElement {
     return CARD_RANGES.map(range => ({range, label: word(range)}));
   }
 
-  // today's chart card: the energy used over the range the chips chose, as the curve of its hours or days; its tap opens the history
+  // today's hours as flow rows, once the history has loaded
+  private get hours() {
+    const data = this.history.data;
+    const {fmt} = this.storeController.store;
+    return data ? hoursOfToday(data, {fmt, now: Date.now()}) : null;
+  }
+
+  // today priced with the settings' tariff; null before the history or without a tariff
+  private get priced(): PricedToday | null {
+    const hours = this.hours;
+    return hours ? pricedToday(hours, this.storeController.store.config.review.tariff) : null;
+  }
+
+  // the house's steady overnight draw over the last week; null before the history or with no night read
+  private get alwaysOn() {
+    const data = this.history.data;
+    const {store} = this.storeController;
+    return data ? alwaysOn(data.flow, store.config.review.tariff, {fmt: store.fmt, now: Date.now()}) : null;
+  }
+
+  // today's chart card: the energy used over the range the chips chose, as today's hours in stacked bars by load (with the day's lower-price block under them and its cost in the sub-line), or the curve of the other ranges' hours or days; its tap opens the history
   private renderToday() {
     const {store} = this.storeController;
     const {t, fmt} = store;
     const range = this.range.value;
     const {points, kwh} = energyCurve(range, this.history.data, {fmt, now: Date.now()});
     const loaded = this.history.data !== null;
+    const today = range === 'today' ? this.hours : null;
+    const priced = today ? pricedToday(today, store.config.review.tariff) : null;
+    const period = t(PERIOD_WORDS[range]);
     return html`<hp-chart-card
       data-size=${this.size}
       .icon=${'bolt'}
       .tone=${'energy'}
       .name=${t('energy.used')}
-      .sub=${t(PERIOD_WORDS[range])}
+      .sub=${priced ? t('energy.used.costSub', {period, cost: cents(priced.total, store)}) : period}
       .figure=${loaded ? (kwh >= 100 ? whole(fmt, kwh) : fmt.fixed(kwh, 1)) : ''}
       .unit=${loaded ? 'kWh' : undefined}
       .points=${points}
+      .bars=${today ? todayBars(today) : undefined}
+      .barColors=${TODAY_BAR_COLORS}
+      .slots=${DAY_SLOTS}
+      .axis=${today ? hourAxis(fmt) : []}
+      .meter=${(priced && tierMeter(priced.tier, store)) ?? undefined}
       .ranges=${this.chips}
       .range=${range}
       .formatValue=${this.format}
@@ -255,10 +305,13 @@ export class EnergyItemElement extends LitElement {
     const id = loadOf(this.sel) ?? (this.sel as LoadId);
     const {store} = this.storeController;
     const tile = loadTile(id, inputs, {t: store.t, fmt: store.fmt});
+    const hours = this.hours;
+    const line = hours ? loadCostLine(id, this.priced, kwhToday(hours), store) : null;
     return html`<hp-device-tile
       .kind=${tile.kind}
       .name=${tile.name}
       .state=${tile.state}
+      .line=${line ?? ''}
       .icon=${tile.icon}
       .object=${tile.object}
       .tone=${tile.tone}
@@ -270,6 +323,26 @@ export class EnergyItemElement extends LitElement {
         e.stopPropagation();
         if (id === 'wh') this.open(WATER_SHEET, 'water');
         else this.open(LOAD_SHEET, id);
+      }}
+    ></hp-device-tile>`;
+  }
+
+  // Always on or Bill estimate: a figure tile of Energy's own, which opens the history
+  private renderFigure(tile: FigureTile | null, icon: 'house' | 'bolt') {
+    if (!tile) return nothing;
+    const {t} = this.storeController.store;
+    return html`<hp-device-tile
+      .kind=${tile.kind}
+      .name=${tile.name}
+      .state=${tile.state}
+      .line=${tile.line}
+      .icon=${icon}
+      .tone=${'neutral'}
+      .acts=${true}
+      .hint=${t('energy.history.hint')}
+      @tile-tap=${(e: Event) => {
+        e.stopPropagation();
+        this.open(DETAIL_SHEET, this.which);
       }}
     ></hp-device-tile>`;
   }

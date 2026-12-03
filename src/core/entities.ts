@@ -64,6 +64,9 @@ export const DEFAULT_ENTITIES = {
   hq: null,
   hqPeak: null,
   hqUpcoming: null,
+  // Hydro-Québec's bill for the current period: what it projects at the period's end, and what the period has cost so far
+  hqProjected: null,
+  hqBill: null,
   // a heat pump or air conditioner shown beside the rooms
   hp: null,
   // an input_boolean that is on while the house is in Away mode (the idle clock shows a card for it)
@@ -140,6 +143,8 @@ export const ENTITY_ALIAS: Record<string, EntityKey> = {
   hydro_quebec_balance: 'hq',
   hydro_quebec_peak: 'hqPeak',
   hydro_quebec_upcoming_peak: 'hqUpcoming',
+  hydro_quebec_projected_bill: 'hqProjected',
+  hydro_quebec_bill: 'hqBill',
   heat_pump: 'hp',
   away_mode: 'away',
   infra_alerts: 'infraAlerts',

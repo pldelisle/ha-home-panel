@@ -10,13 +10,14 @@ import {lastOf} from '../../core/memo.ts';
 import type {PanelStore} from '../../core/store.ts';
 import type {Names} from '../../core/i18n/names.ts';
 import {registriesOf} from '../../core/registry.ts';
-import {attributeOf, isAvailable} from '../../core/states.ts';
+import {isAvailable} from '../../core/states.ts';
 import {adaptiveSwitch, alMode, type AlMode} from '../../providers/adaptive-lighting.ts';
 import {lightAreas, type LightArea} from '../../providers/light-areas.ts';
 import type {LayoutClass} from '../../core/layout.ts';
 import type {RoomItem} from '../../ui/feature.ts';
 import {parseSystemData} from '../../core/system-data.ts';
 import {inLayoutOrder, lightsPage, type LightsPage} from './layout.ts';
+import type {LightTypes} from './light-type.ts';
 import {applyLinks, linkPairs, type TileLink} from './order.ts';
 import {areaState, tintOf, type AreaState} from './state.ts';
 
@@ -46,15 +47,11 @@ export interface LightTile extends LightArea {
   pairTint: string;
 }
 
-/** The house's Adaptive Lighting as the strip and the pane's sub-line read it; null when no tile has a switch. */
+/** The house's Adaptive Lighting as the bar's chip reads it; null when no tile has a switch. */
 export interface AdaptiveReading {
   /** The tiles' switches, each once, and how many are on. */
   switches: number;
   on: number;
-  /** The first lit switch's `color_temp_kelvin`, null when none reports one. */
-  liveK: number | null;
-  /** Each switch's `configuration` attribute, for the curve. */
-  configurations: unknown[];
 }
 
 export interface LightsInputs {
@@ -65,6 +62,8 @@ export interface LightsInputs {
   /** The linked pairs in force, as keys. */
   pairs: string[][];
   adaptive: AdaptiveReading | null;
+  /** The type an admin chose for each tile, by its key (`light_types`); empty where none was chosen. */
+  types?: LightTypes;
 }
 
 const reading = (states: HassEntities, id: string): SwitchReading => ({
@@ -105,21 +104,21 @@ export function readLights(
       pairTint: partner ? tintOf(lit([...tile.ids, ...partner.ids]), states) : '',
     };
   });
-  return {tiles, page, pairs, adaptive: adaptiveReading(tiles, states)};
+  return {
+    tiles,
+    page,
+    pairs,
+    adaptive: adaptiveReading(tiles, states),
+    types: parseSystemData(systemData).light_types ?? {},
+  };
 }
 
-/** The house's Adaptive Lighting from its tiles' switches (each once): how many are on, the first lit one's kelvin and every one's configuration; null when no tile has a switch. */
+/** The house's Adaptive Lighting from its tiles' switches (each once): how many are on; null when no tile has a switch. */
 export function adaptiveReading(tiles: readonly Pick<LightTile, 'al'>[], states: HassEntities): AdaptiveReading | null {
   const switches = [...new Set(tiles.map(t => t.al).filter((id): id is string => !!id))];
   if (!switches.length) return null;
   const switchesOn = switches.filter(id => states[id].state === 'on');
-  const live = switchesOn.map(id => attributeOf(states, id, 'color_temp_kelvin')).find(v => v != null);
-  return {
-    switches: switches.length,
-    on: switchesOn.length,
-    liveK: live == null ? null : Number(live),
-    configurations: switches.map(id => attributeOf(states, id, 'configuration')),
-  };
+  return {switches: switches.length, on: switchesOn.length};
 }
 
 // two answers held, one for each way of asking: a dashboard's items read with the page's system data and the registry's `keys` and `known` without it, in the same draw, and one memo of the last

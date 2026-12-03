@@ -1,9 +1,8 @@
-// Adaptive Lighting: which of its switches runs an area's lights, what mode the area is in (Auto, Night, by hand), and today's colour curve.
+// Adaptive Lighting: which of its switches runs an area's lights, and what mode the area is in (Auto, Night, by hand).
 // Pattern: a provider (ADR 0025) naming the integration's quirks where they live: the switch's entity naming, its `configured_lights` (hidden
 // unless `include_config_in_attributes` is on), `manual_control` and the `_sleep_mode`, `_adapt_brightness` and `_adapt_color` twins; the rules are the legacy `alFor`,
-// `lightMode` and `renderAlBar`'s curve, whose copies went with the strip (#260) and the sheet (#262).
+// `lightMode`, whose copies went with the strip (#260) and the sheet (#262).
 // Must not: word anything, read the clock, the DOM or `hass` itself, or send a command (the feature's commands do).
-import type {SunTimes} from '../core/sun.ts';
 import type {HassEntities, PanelHass, Registries} from '../core/hass.ts';
 import {fold} from '../core/fold.ts';
 import {areaOf} from '../core/registry.ts';
@@ -28,16 +27,6 @@ export interface AlMode {
   /** Night when the sleep mode and the switch are on, Auto, Manual when the area has a switch, else `''`. */
   mode: 'Night' | 'Auto' | 'Manual' | '';
 }
-
-/** Today's curve of the colour temperature, as Adaptive Lighting draws it: the warmest and coolest kelvin, and the sun's times. */
-export interface AlCurve {
-  minK: number;
-  maxK: number;
-  sun: Pick<SunTimes, 'rise' | 'noon' | 'set'>;
-}
-
-const DEFAULT_MIN_K = 2000;
-const DEFAULT_MAX_K = 5500;
 
 /**
  * The integration's main switches: `switch.adaptive_lighting_<name>`, or `switch.<area>_adaptive_lighting_<name>` where Home Assistant put the
@@ -142,27 +131,6 @@ export function alMode(area: Pick<LightArea, 'ids' | 'units'>, switchId: string 
     auto,
     mode: nightOn && alOn ? 'Night' : auto ? 'Auto' : switchId ? 'Manual' : '',
   };
-}
-
-/** Today's curve from the switches' `configuration` attributes, null when there is no switch (no strip is drawn): the lowest `min_color_temp` and the highest `max_color_temp` (2000 and 5500 K where unset). */
-export function alCurve(configurations: unknown[], sun: AlCurve['sun']): AlCurve | null {
-  if (!configurations.length) return null;
-  const configs = configurations.map(record);
-  return {
-    minK: Math.min(...configs.map(c => Number(c.min_color_temp) || DEFAULT_MIN_K)),
-    maxK: Math.max(...configs.map(c => Number(c.max_color_temp) || DEFAULT_MAX_K)),
-    sun: {rise: sun.rise, noon: sun.noon, set: sun.set},
-  };
-}
-
-/**
- * The colour temperature the curve gives at `t`: the coolest at solar noon, falling as a parabola to the warmest at sunrise and sunset, the warmest
- * all night (and all day where the sun does not rise).
- */
-export function curveKelvin({minK, maxK, sun}: AlCurve, t: number): number {
-  if (sun.rise === null || sun.set === null || t < sun.rise || t > sun.set) return minK;
-  const k = t < sun.noon ? (t - sun.noon) / (sun.noon - sun.rise) : (t - sun.noon) / (sun.set - sun.noon);
-  return minK + (maxK - minK) * Math.max(0, 1 - k * k);
 }
 
 /** Whether the house can take lights off Auto without switching Adaptive Lighting off: the integration's services are there. */

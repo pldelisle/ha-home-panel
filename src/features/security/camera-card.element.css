@@ -163,6 +163,12 @@
     background: var(--card2);
   }
 }
+/* the camera icon keeps its size: a flex item shrinks to a dot beside text in a narrow card */
+.camempty > svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
 .camempty b {
   display: block;
   color: var(--fg);
