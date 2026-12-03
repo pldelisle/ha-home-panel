@@ -1276,10 +1276,14 @@ export class HomePanel extends LitElement {
 
   // The hint follows the focus from item to item without a render: a render between the focus leaving one item and reaching the next would find the document with no focus (a control that gives a lost focus back
   // would take it). Only a focus that has left the items (a moment after, when it has not arrived at another) takes the hint away.
+  // A press on an item's controls (the badge, the menu button, the size handle) takes the focus on the press and leaves the hint as it is: the hint's row pads the page's end, and taking it away there would
+  // shorten a page scrolled to its end between the press and its release, so the page would jump under the finger and the release land beside the control (a second Remove right after a first was lost).
   private readonly onItemFocus = (e: FocusEvent): void => {
     clearTimeout(this.itemBlurTimer);
+    const path = e.composedPath();
+    if (path.some(n => n instanceof HTMLElement && n.localName === 'hp-item-controls')) return;
     // a pane that draws in a shadow root of its own (Lights) retargets the event to its host: the item is the first of the path
-    const target = e.composedPath()[0];
+    const target = path[0];
     const on = target instanceof HTMLElement && target.matches('hp-page-grid[data-arranging] > [data-key][tabindex]');
     if (on !== this.itemFocused) {
       this.itemFocused = on;

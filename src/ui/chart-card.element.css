@@ -290,11 +290,11 @@
 .col i {
   display: block;
   flex: none;
-  border-radius: 3px;
+  border-radius: var(--shape-bar);
 }
 /* a slot with no reading yet: a faint column, so the day reads as a whole */
 .col.empty {
-  border-radius: 3px;
+  border-radius: var(--shape-bar);
   background: color-mix(in srgb, var(--fg) 6%, transparent);
 }
 .axis {
@@ -329,14 +329,14 @@
 .meter-track {
   height: 6px;
   margin-top: 7px;
-  border-radius: 3px;
+  border-radius: var(--shape-bar);
   overflow: hidden;
   background: color-mix(in srgb, var(--fg) 10%, transparent);
 }
 .meter-track i {
   display: block;
   height: 100%;
-  border-radius: 3px;
+  border-radius: var(--shape-bar);
   background: var(--tone);
 }
 /* ---- what the card is to a hand ---- */
