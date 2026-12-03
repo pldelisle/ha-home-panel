@@ -49,6 +49,8 @@ jobs:
   # the visual job.
   e2e:
     needs: lint
+    # the Mac takes this repository's own branches and main while the MAC_RUNNER variable is `on` (see e2e-mac); forks always run here
+    if: ${{ !(vars.MAC_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) }}
     runs-on: ubuntu-24.04-arm
     container: mcr.microsoft.com/playwright:v1.63.0-noble
     strategy:
@@ -67,9 +69,31 @@ jobs:
           path: |
             test-results/
             playwright-report/
-  # The one check a merge waits on keeps its name: `test` is green only when the unit job and every e2e shard are.
+  # The same suite on the owner's Mac (a self-hosted runner, docs/mac-runner.md), in the same Playwright image run by Docker
+  # (Colima, under the runner's own user), so the browser and the fonts are CI's. Only this repository's own branches and main come here, never a fork's
+  # pull request, and only while the repository variable MAC_RUNNER is `on`: set it to anything else when the Mac is away.
+  e2e-mac:
+    name: e2e (mac)
+    needs: lint
+    if: ${{ vars.MAC_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: home-panel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: >-
+          docker run --rm --init --ipc=host -v "$PWD":/work -w /work -e CI=1 mcr.microsoft.com/playwright:v1.63.0-noble
+          sh -c "npm ci && npm run build && npx playwright test --project=tablet --project=phone --workers=8"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results-mac
+          path: |
+            test-results/
+            playwright-report/
+  # The one check a merge waits on keeps its name: `test` is green only when the unit job and the e2e (on GitHub's shards or
+  # on the Mac, whichever ran; the other is skipped) are.
   test:
-    needs: [unit, e2e]
+    needs: [unit, e2e, e2e-mac]
     if: always()
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
@@ -77,9 +101,11 @@ jobs:
       - env:
           UNIT: ${{ needs.unit.result }}
           E2E: ${{ needs.e2e.result }}
+          MAC: ${{ needs.e2e-mac.result }}
         run: |
-          echo "unit: $UNIT, e2e: $E2E"
-          [ "$UNIT" = success ] && [ "$E2E" = success ]
+          echo "unit: $UNIT, e2e: $E2E, e2e (mac): $MAC"
+          [ "$UNIT" = success ] || exit 1
+          { [ "$E2E" = success ] && [ "$MAC" = skipped ]; } || { [ "$MAC" = success ] && [ "$E2E" = skipped ]; }
   # The Home Assistant integration (ADR 0053), in Python and apart from the Node jobs: ruff check, ruff format --check
   # and pytest with Home Assistant's custom-component test plugin, pinned in requirements-test.txt. Its steps run only
   # when the integration, its tests or its Python settings changed (the same git diff and grep as changeset.yml);
@@ -174,6 +200,7 @@ jobs:
           category: integration
   visual:
     needs: lint
+    if: ${{ !(vars.MAC_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) }}
     runs-on: ubuntu-24.04-arm
     container: mcr.microsoft.com/playwright:v1.63.0-noble
     steps:
@@ -184,6 +211,26 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: visual-results
+          path: |
+            test-results/
+            playwright-report/
+  # The screenshots on the Mac, for the same branches as e2e-mac, in the same image as the baselines (recorded on that Mac
+  # with `container`, an arm64 Linux VM like Colima's).
+  visual-mac:
+    name: visual (mac)
+    needs: lint
+    if: ${{ vars.MAC_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: home-panel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: >-
+          docker run --rm --init --ipc=host -v "$PWD":/work -w /work -e CI=1 mcr.microsoft.com/playwright:v1.63.0-noble
+          sh -c "npm ci && npm run build && npx playwright test --project=visual"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-results-mac
           path: |
             test-results/
             playwright-report/
