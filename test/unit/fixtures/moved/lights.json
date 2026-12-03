@@ -69,56 +69,6 @@
       }
     },
     {
-      "key": "lights.adaptiveToday",
-      "was": "Éclairage adaptatif aujourd’hui"
-    },
-    {
-      "key": "lights.now"
-    },
-    {
-      "key": "lights.onEverywhere"
-    },
-    {
-      "key": "lights.onIn",
-      "values": {
-        "on": "1",
-        "total": "2"
-      }
-    },
-    {
-      "key": "lights.offEverywhere"
-    },
-    {
-      "key": "lights.sunMark",
-      "values": {
-        "kind": "sunrise",
-        "time": "6:43 am"
-      },
-      "fr": {
-        "time": "6 h 43"
-      }
-    },
-    {
-      "key": "lights.sunMark",
-      "values": {
-        "kind": "noon",
-        "time": "12:01 pm"
-      },
-      "fr": {
-        "time": "12 h 01"
-      }
-    },
-    {
-      "key": "lights.sunMark",
-      "values": {
-        "kind": "sunset",
-        "time": "4:30 pm"
-      },
-      "fr": {
-        "time": "16 h 30"
-      }
-    },
-    {
       "key": "lights.bulbCount",
       "values": {
         "n": 3

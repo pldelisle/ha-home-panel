@@ -1,11 +1,11 @@
-// historyView: what the history sheet of a lamp or of Adaptive Lighting's day says, worded, from the inputs: the lamp's name, room, state and level, or the day's card and strip.
-// Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler), after `sheetModel`: every message is `deps.t`'s, the clock, the sun and the screen are `deps`, so the pane reads none of them and the sheet is a table test.
+// historyView: what the history sheet of a lamp says, worded, from the inputs: the lamp's name, room, state and level.
+// Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler), after `sheetModel`: every message is `deps.t`'s, the screen is `deps`, so the pane reads none of it and the sheet is a table test.
 // Must not: import the DOM, Lit or the shell, read the clock or `hass`, hold text the household reads (a catalog key says it), or send a command.
 import type {HassEntities} from '../../core/hass.ts';
 import type {LightsInputs} from './inputs.ts';
 import type {HistorySubject} from './sheets.ts';
 import {lampOf, lampTile} from './lamp.ts';
-import {alCardView, stripView, type AlCardView, type LightsDeps, type StripView} from './model.ts';
+import type {LightsDeps} from './model.ts';
 import {areaState} from './state.ts';
 import type {CommandTile} from './commands.ts';
 
@@ -22,29 +22,16 @@ export interface LampSheetView {
   tile: CommandTile;
 }
 
-/** Adaptive Lighting's sheet: the day's curve first, then the strip with the sun's marks and the hours. */
-export interface AlSheetView {
-  kind: 'al';
-  title: string;
-  sub: string;
-  card: AlCardView;
-  strip: StripView | null;
-}
-
-export type HistorySheetView = LampSheetView | AlSheetView;
+export type HistorySheetView = LampSheetView;
 
 /** The sheet for what the history sheet was asked to show, or null when the house no longer has it (a lamp gone, no switch left): the pane then closes it. */
 export function historyView(
   subject: HistorySubject,
   inputs: LightsInputs,
   states: HassEntities,
-  deps: LightsDeps,
+  deps: Pick<LightsDeps, 't'>,
 ): HistorySheetView | null {
   const {t} = deps;
-  if (subject.kind === 'al') {
-    const card = alCardView(inputs, deps);
-    return card ? {kind: 'al', title: card.name, sub: card.sub, card, strip: stripView(inputs, deps)} : null;
-  }
   const found = lampOf(inputs.tiles, subject.unit, states);
   if (!found) return null;
   const {tile, lamp} = found;

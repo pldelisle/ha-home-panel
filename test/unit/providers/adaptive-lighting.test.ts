@@ -1,13 +1,6 @@
-// The Adaptive Lighting provider: which switch runs an area (four rules, each winning over the next), the area's mode, and today's curve.
+// The Adaptive Lighting provider: which switch runs an area (four rules, each winning over the next), the area's mode.
 import {describe, expect, test} from 'vitest';
-import {
-  adaptiveSwitch,
-  alCurve,
-  alMode,
-  alSwitches,
-  curveKelvin,
-  hasManualControlService,
-} from '../../../src/providers/adaptive-lighting.ts';
+import {adaptiveSwitch, alMode, alSwitches, hasManualControlService} from '../../../src/providers/adaptive-lighting.ts';
 import {lightAreas} from '../../../src/providers/light-areas.ts';
 import {entity} from '../fake-hass.ts';
 import {fullHouse, houseOf, readingOf, type Player} from '../features/media/support.ts';
@@ -218,43 +211,6 @@ describe('alMode', () => {
       auto: false,
       mode: '',
     });
-  });
-});
-
-describe('the curve', () => {
-  const sun = {rise: 6_000, noon: 12_000, set: 20_000};
-
-  test('the lowest minimum and the highest maximum of the switches, 2000 and 5500 K where unset', () => {
-    expect(
-      alCurve(
-        [
-          {min_color_temp: 2200, max_color_temp: 5000},
-          {min_color_temp: 2500, max_color_temp: 6000},
-        ],
-        sun,
-      ),
-    ).toEqual({
-      minK: 2200,
-      maxK: 6000,
-      sun,
-    });
-    expect(alCurve([null, 'x'], {...sun, dawn: 1, dusk: 2} as typeof sun)).toEqual({minK: 2000, maxK: 5500, sun});
-  });
-
-  test('no switch, no curve', () => {
-    expect(alCurve([], sun)).toBeNull();
-  });
-
-  test('the coolest at noon, a parabola to the warmest at sunrise and sunset, the warmest all night', () => {
-    const curve = {minK: 2000, maxK: 6000, sun};
-    expect(curveKelvin(curve, 12_000)).toBe(6000);
-    expect(curveKelvin(curve, 6_000)).toBe(2000);
-    expect(curveKelvin(curve, 20_000)).toBe(2000);
-    expect(curveKelvin(curve, 9_000)).toBe(5000); // halfway to noon: 1 - 0.5² of the span
-    expect(curveKelvin(curve, 16_000)).toBe(5000);
-    expect(curveKelvin(curve, 5_000)).toBe(2000);
-    expect(curveKelvin(curve, 21_000)).toBe(2000);
-    expect(curveKelvin({...curve, sun: {rise: null, noon: 12_000, set: null}}, 12_000)).toBe(2000);
   });
 });
 

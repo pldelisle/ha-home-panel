@@ -1,4 +1,4 @@
-// tileView, stripView and sheetModel from the test house, in English and French: what the tiles, the strip and a room's
+// tileView and sheetModel from the test house, in English and French: what the tiles and a room's
 // sheet say, on, off, unavailable, linked, with and without Adaptive Lighting, for an admin and for anyone else.
 import {describe, expect, test} from 'vitest';
 import type {HassEntities} from '../../../../src/core/hass.ts';
@@ -7,16 +7,14 @@ import {
   lightRoomAreas,
   roomUnits,
   sheetModel,
-  stripView,
   tileView,
   type LightsDeps,
 } from '../../../../src/features/lights/model.ts';
 import {FULL_CFG, LINK_CFG} from '../../../e2e/houses.ts';
 import {entity} from '../../fake-hass.ts';
-import {depsOf, fullHouse, houseOf, NOW, readingOf, storeOf, type Language} from '../media/support.ts';
+import {depsOf, fullHouse, houseOf, readingOf, storeOf, type Language} from '../media/support.ts';
 
 type House = typeof fullHouse;
-const SUN = {rise: NOW - 6 * 36e5, noon: NOW, set: NOW + 5 * 36e5};
 
 /** The test house with some states replaced: `[id, state, attributes]`, the attributes merged over the house's. */
 const withStates = (...changes: [string, string, Record<string, unknown>?][]): House => {
@@ -31,18 +29,17 @@ const inputsOf = (house: House = fullHouse, config: unknown = FULL_CFG, systemDa
   return readLights(states, registries, names, store.config, systemData, 'tablet');
 };
 const deps = (language: Language = 'en', extra: Partial<LightsDeps> = {}): LightsDeps => {
-  const {t, fmt} = depsOf(fullHouse, language);
-  return {t, fmt, now: NOW, sun: SUN, compact: false, editing: false, isAdmin: true, ...extra};
+  const {t} = depsOf(fullHouse, language);
+  return {t, compact: false, editing: false, isAdmin: true, ...extra};
 };
-/** The tiles' views and the strip, as the dashboard's items and the Adaptive Lighting sheet word them. */
+/** The tiles' views, as the dashboard's items word them. */
 const viewOf = (inputs: ReturnType<typeof inputsOf>, d: LightsDeps) => ({
   tiles: inputs.tiles.map(tile => tileView(tile, inputs.tiles, d)),
-  strip: stripView(inputs, d),
 });
 // what a tile says besides its name: the line over it and the large state, as the device tile draws them
 const subs = (view: ReturnType<typeof viewOf>) => view.tiles.map(tile => [tile.name, tile.kind, tile.state]);
 
-describe('tileView and stripView', () => {
+describe('tileView', () => {
   test('the test house in English: the tiles', () => {
     const view = viewOf(inputsOf(), deps());
     expect(subs(view)).toEqual([
@@ -67,40 +64,21 @@ describe('tileView and stripView', () => {
     });
   });
 
-  test('in French: the catalog’s words, the layer’s spaces, and the strip in French', () => {
+  test('in French: the catalog’s words and the layer’s spaces', () => {
     const view = viewOf(inputsOf(), deps('fr'));
     expect(subs(view)).toEqual([
       ['Kitchen', 'Lumières · 2 sur 3 allumées · 3000 K', '59 %'],
       ['Living room', 'Lumières · 1 ampoule · 2700 K', '71 %'],
       ['Office', 'Lumières · 1 ampoule · Auto', '78 %'],
     ]);
-    expect(view.strip?.right).toEqual({now: 'Maintenant', kelvin: '3800 K', state: 'actif partout'});
   });
 
-  test('a phone’s tile leaves out the colour temperature, and its strip the marks’ names', () => {
+  test('a phone’s tile leaves out the colour temperature', () => {
     const view = viewOf(inputsOf(), deps('en', {compact: true}));
     expect(subs(view)[1]).toEqual(['Living room', 'Lights · 1 bulb', '71%']);
-    expect(view.strip?.marks.map(m => m.text)).toEqual(['8:00 am', '2:00 pm', '7:00 pm']);
   });
 
-  test('the strip: the sun’s marks, the live kelvin of a lit switch, else the curve’s; some on, none on', () => {
-    expect(viewOf(inputsOf(), deps()).strip).toMatchObject({
-      title: 'Adaptive Lighting today',
-      right: {now: 'Now', kelvin: '3800 K', state: 'on everywhere'},
-      now: '58.33%',
-      marks: [
-        {at: '33.33%', text: 'Sunrise 8:00 am'},
-        {at: '58.33%', text: 'Noon 2:00 pm'},
-        {at: '79.17%', text: 'Sunset 7:00 pm'},
-      ],
-    });
-    const curve = withStates(['switch.adaptive_lighting_office', 'on', {color_temp_kelvin: null}]);
-    expect(viewOf(inputsOf(curve), deps()).strip?.right.kelvin).toBe('5500 K');
-    const off = withStates(['switch.adaptive_lighting_office', 'off']);
-    expect(viewOf(inputsOf(off), deps()).strip?.right).toEqual({now: null, kelvin: null, state: 'Off everywhere'});
-  });
-
-  test('two switches, one on: the strip says how many', () => {
+  test('two switches, one on: the tile of the room with the lit one says Auto', () => {
     const house = houseOf(
       [
         ['light.a', 'on', {brightness: 255}, {area_id: 'den'}],
@@ -112,7 +90,6 @@ describe('tileView and stripView', () => {
       {den: 'Den', attic: 'Attic'},
     );
     const view = viewOf(inputsOf(house, {}), deps());
-    expect(view.strip?.right).toEqual({now: 'Now', kelvin: '5500 K', state: 'on in 1 of 2'});
     expect(subs(view)).toEqual([
       ['Attic', 'Lights · 1 bulb', 'Off'],
       ['Den', 'Lights · 1 bulb · Auto', '100%'],
@@ -124,7 +101,7 @@ describe('tileView and stripView', () => {
     ]);
   });
 
-  test('all off, unavailable, a light with no area, no Adaptive Lighting: no strip, the Other tile named', () => {
+  test('all off, unavailable, a light with no area, no Adaptive Lighting: the Other tile named', () => {
     const house = houseOf(
       [
         ['light.a', 'off', {}, {}],
@@ -134,7 +111,6 @@ describe('tileView and stripView', () => {
       {den: 'Den'},
     );
     const view = viewOf(inputsOf(house, {}), deps('en', {isAdmin: false}));
-    expect(view.strip).toBeNull();
     expect(subs(view)).toEqual([
       ['Den', 'Lights · 1 bulb', 'Unavailable'],
       ['Other lights', 'Lights · 1 bulb', 'Off'],
