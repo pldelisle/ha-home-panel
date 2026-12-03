@@ -25,7 +25,8 @@ for (const lang of ['en', 'fr'] as const) {
       // nothing of the page is under the rail
       const pane = await house.root().locator('.panes').boundingBox();
       expect(pane!.x).toBeGreaterThanOrEqual(96);
-      const head = await house.root().locator('.head').boundingBox();
+      // the shell's header row (Home's): the Car's cards have a `.head` of their own
+      const head = await house.root().locator('header.head').boundingBox();
       expect(head!.x).toBeGreaterThanOrEqual(96);
     });
 
