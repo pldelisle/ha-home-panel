@@ -1,28 +1,17 @@
-// tileView, stripView, alCardView and sheetModel: a room's tile, the Adaptive Lighting strip and card, and a room's sheet as the Lights elements place them, from the inputs.
-// Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler): it words every message through `deps.t` and every time
-// through `deps.fmt`, and takes the clock, the sun, the screen and who is looking as `deps`. Each rule is the legacy panel's (`renderLights`,
+// tileView, roomUnits and sheetModel: a room's tile and a room's sheet as the Lights elements place them, from the inputs.
+// Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler): it words every message through `deps.t` and and takes the screen and who is looking as `deps`. Each rule is the legacy panel's (`renderLights`,
 // `lightSub`, `renderAlBar`, `renderLightSheet`, `lightPicker`), whose copies went with #260 and #262.
 // Must not: import the DOM, Lit or the shell, read the clock or `hass`, or hold text the household reads (a catalog key says it).
 import {kelvinRGB} from '../../core/color.ts';
 import {joined} from '../../core/figures.ts';
-import type {MessageKey} from '../../core/i18n/en.ts';
-import type {Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
-import {alCurve, curveKelvin, type AlCurve} from '../../providers/adaptive-lighting.ts';
 import type {ObjectKey} from '../../ui/object-keys.ts';
-import type {CurvePoint} from '../../ui/curve-layout.ts';
-import {alDayPoints} from './al-curve.ts';
-import {alStripLayout} from './al-strip-layout.ts';
 import {sameColour, SWATCHES, WARM_WHITE_SPREAD_K, type Hs, type SwatchKey} from './colour.ts';
-import type {AdaptiveReading, LightsInputs, LightTile, SwitchReading} from './inputs.ts';
+import type {LightsInputs, LightTile, SwitchReading} from './inputs.ts';
 
 export interface LightsDeps {
   t: Translate;
-  fmt: Pick<Formatters, 'hourNow' | 'time' | 'hour' | 'integer'>;
-  now: number;
-  /** Today's sun at the house, for the strip. */
-  sun: AlCurve['sun'];
-  /** The phone's layout: a tile's line leaves out the colour temperature, and the strip's marks their names. */
+  /** The phone's layout: a tile's line leaves out the colour temperature, */
   compact: boolean;
   /** Only an admin may arrange the tiles or link rooms (Home Assistant refuses anyone else's system-data write). */
   isAdmin: boolean;
@@ -55,28 +44,6 @@ export interface TileView {
   /** The pair block's colour, from both tiles' lit lights; set on the first tile only. */
   pairTint: string;
 }
-
-export interface StripView {
-  title: string;
-  /**
-   * The right-hand line in three pieces, because the kelvin is drawn bold between them (`Now **3800 K** · on everywhere`): `now` and `kelvin` are
-   * null while every switch is off, and `state` is then `Off everywhere`.
-   */
-  right: {now: string | null; kelvin: string | null; state: string};
-  stops: string[];
-  now: string;
-  marks: {at: string; text: string}[];
-  hours: {at: string; label: string}[];
-}
-
-/** How many of the house's Adaptive Lighting switches are on. */
-type HowMany = 'all' | 'some' | 'none';
-const howMany = ({on, switches}: AdaptiveReading): HowMany => (on === switches ? 'all' : on ? 'some' : 'none');
-/** The words for each, on the Adaptive Lighting card and on the strip. */
-const ON_WORDS: Record<'strip' | 'card', Record<HowMany, MessageKey>> = {
-  card: {all: 'lights.card.onEverywhere', some: 'lights.card.onIn', none: 'lights.offEverywhere'},
-  strip: {all: 'lights.onEverywhere', some: 'lights.onIn', none: 'lights.offEverywhere'},
-};
 
 /** A tile's name: the Other tile's is the catalog's. */
 const nameOf = (tile: LightTile, t: Translate) => tile.name || t('lights.otherLights');
@@ -186,66 +153,6 @@ export function roomUnits(inputs: LightsInputs, areaId: string, deps: Pick<Light
 export const lightRoomAreas = (tiles: readonly Pick<LightTile, 'areaId'>[]): string[] => [
   ...new Set(tiles.map(tile => tile.areaId).filter((id): id is string => !!id)),
 ];
-
-/** The strip, while a tile has an Adaptive Lighting switch: today's curve, now, the sun and the hours, and how many switches are on. */
-export function stripView({adaptive}: Pick<LightsInputs, 'adaptive'>, deps: LightsDeps): StripView | null {
-  const curve = adaptive && alCurve(adaptive.configurations, deps.sun);
-  if (!adaptive || !curve) return null;
-  const {t} = deps;
-  const layout = alStripLayout(curve, deps.now, deps.fmt);
-  const nowK = Math.round(adaptive.liveK ?? curveKelvin(curve, deps.now));
-  return {
-    title: t('lights.adaptiveToday'),
-    right: {
-      now: adaptive.on ? t('lights.now') : null,
-      kelvin: adaptive.on ? t('lights.kelvin', {k: String(nowK)}) : null,
-      state: t(ON_WORDS.strip[howMany(adaptive)], {on: String(adaptive.on), total: String(adaptive.switches)}),
-    },
-    stops: layout.stops,
-    now: layout.now,
-    marks: layout.marks.map(m => ({
-      at: m.at,
-      text: deps.compact ? m.time : t('lights.sunMark', {kind: m.kind, time: m.time}),
-    })),
-    hours: layout.hours,
-  };
-}
-
-/** The Adaptive Lighting card of the dashboard: today's colour temperature as the points of a curve, the kelvin now, and how many switches are on, worded. */
-export interface AlCardView {
-  name: string;
-  /** The kelvin now, written ("3800"), or `''` while no switch is on. */
-  figure: string;
-  unit: string | undefined;
-  /** "On everywhere", "On in 1 of 2" or "Off everywhere". */
-  sub: string;
-  points: CurvePoint[];
-  curve: AlCurve;
-  /** The kelvin now as a number, for the sheet's own line. */
-  nowK: number;
-  adaptive: AdaptiveReading;
-}
-
-/** The card's view while the house has an Adaptive Lighting switch, else null. `deps` carry the clock and the sun, so the model reads neither. */
-export function alCardView(
-  {adaptive}: Pick<LightsInputs, 'adaptive'>,
-  deps: Pick<LightsDeps, 't' | 'fmt' | 'now' | 'sun'>,
-): AlCardView | null {
-  const curve = adaptive && alCurve(adaptive.configurations, deps.sun);
-  if (!adaptive || !curve) return null;
-  const {t} = deps;
-  const nowK = Math.round(adaptive.liveK ?? curveKelvin(curve, deps.now));
-  return {
-    name: t('lights.adaptiveLighting'),
-    figure: adaptive.on ? deps.fmt.integer(nowK) : '',
-    unit: adaptive.on ? 'K' : undefined,
-    sub: t(ON_WORDS.card[howMany(adaptive)], {on: String(adaptive.on), total: String(adaptive.switches)}),
-    points: alDayPoints(curve, deps.now, deps.fmt),
-    curve,
-    nowK,
-    adaptive,
-  };
-}
 
 export interface SliderView {
   /** The slider's accessible name. */

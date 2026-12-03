@@ -111,7 +111,6 @@ test.describe('as an admin', () => {
       'lamp:light.kitchen_sink:s',
       'light:living_room:l',
       'light:office:l',
-      'lights:al:w',
       'card:scenes:row',
     ]);
     await controls(house, 'light:office').locator('.menu-btn').click();
@@ -161,7 +160,6 @@ test.describe('with a saved order', () => {
       'light:light.kitchen_island',
       'light:living_room',
       'light:light.kitchen_sink',
-      'lights:al',
       'card:scenes',
     ]);
   });
