@@ -265,7 +265,6 @@ export function moonTimes(start: number, latitude: number, longitude: number): M
   return result;
 }
 
-
 // ---------- the phase from where the moon is ----------
 
 /** The sun's ecliptic longitude in degrees at an instant (the low-precision series of the Astronomical Almanac: a hundredth of a degree). */
@@ -305,7 +304,13 @@ const phaseAt = (fraction: number): Phase => {
   if (near(0.25)) return 'firstQuarter';
   if (near(0.5)) return 'full';
   if (near(0.75)) return 'lastQuarter';
-  return fraction < 0.25 ? 'waxingCrescent' : fraction < 0.5 ? 'waxingGibbous' : fraction < 0.75 ? 'waningGibbous' : 'waningCrescent';
+  return fraction < 0.25
+    ? 'waxingCrescent'
+    : fraction < 0.5
+      ? 'waxingGibbous'
+      : fraction < 0.75
+        ? 'waningGibbous'
+        : 'waningCrescent';
 };
 
 /**
@@ -320,7 +325,7 @@ export function moonNow(at: number): MoonPhase {
     phase: phaseAt(fraction),
     age: fraction * SYNODIC_DAYS,
     illumination: (1 - Math.cos((angle * Math.PI) / 180)) / 2,
-    daysToFull: Math.round((full - at) / DAY_MS),
-    daysToNew: Math.round((newMoon - at) / DAY_MS),
+    daysToFull: daysTo((full - at) / DAY_MS),
+    daysToNew: daysTo((newMoon - at) / DAY_MS),
   };
 }
