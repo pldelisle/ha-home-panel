@@ -21,6 +21,7 @@ import {
 import {
   firstMonthOf,
   hourIds,
+  monthlyGas,
   monthlyUsed,
   monthsRead,
   periodTypes,
@@ -117,5 +118,6 @@ export function reviewYear(
       baseLoad: compare(null, null, [], 'amount'),
     },
     firstMonth: firstMonthOf(sources, replies.monthly, zone),
+    utilities: {lastYear: lastRead.utilities, gasMonths: monthlyGas(sources, replies.monthly, zone)},
   };
 }

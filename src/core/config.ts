@@ -198,7 +198,8 @@ export const panelConfig = block({
   // the Review tab (spec 45): `open_meteo: false` keeps the weather to Environment Canada and the outdoor sensor, with no outside fallback;
   // `max_hour_kwh` is the largest step a meter may count in an hour before it is a glitch; `tariff` prices a house with no cost statistics;
   // `year_start` is the month (1 to 12) the Year view's year starts in, 9 for a heating season; `heat_pump` names the heat pump's kWh sensors (`energy`, and
-  // `heat` for the heat it delivered); `car.charger` the charger's kWh sensor, in place of the Wallbox's power
+  // `heat` for the heat it delivered); `car.charger` the charger's kWh sensor, in place of the Wallbox's power; `gas_use: hot_water_only` for a house whose
+  // gas only heats water and cooks (no gas heating), so the gas split is not fitted
   review: optional(
     block({
       open_meteo: optional(boolean()),
@@ -207,6 +208,7 @@ export const panelConfig = block({
       year_start: optional(enums(YEAR_STARTS)),
       heat_pump: optional(block({energy: oneOrList(string()), heat: optional(oneOrList(string()))})),
       car: optional(block({charger: optional(string())})),
+      gas_use: optional(literal('hot_water_only')),
     }),
   ),
   // sensors pinned as figure tiles on Home or in a room (spec 31): a list of `{entity, room?, name?, icon?}`
@@ -302,6 +304,8 @@ export interface ResolvedConfig {
     heatPump: {energy: string[]; heat: string[]} | null;
     /** The car charger's kWh sensor; null to read the Wallbox's power. */
     carCharger: string | null;
+    /** `review.gas_use: hot_water_only`: all the gas is hot water and cooking. */
+    gasHotWaterOnly: boolean;
   };
   /** The pinned sensors in the order the config lists them; empty without the block (spec 31). */
   pins: PinSpec[];
@@ -659,6 +663,7 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
         ? {energy: asList(cfg.review.heat_pump.energy), heat: asList(cfg.review.heat_pump.heat)}
         : null,
       carCharger: cfg.review?.car?.charger || null,
+      gasHotWaterOnly: cfg.review?.gas_use === 'hot_water_only',
     },
     pins: asList(cfg.pins).map(p => ({
       entity: p.entity,

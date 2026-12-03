@@ -42,8 +42,10 @@ export interface ReviewSources {
     power: PowerRate | null;
   }[];
   uses: ReviewUse[];
-  water: string[];
-  gas: string[];
+  /** The water meters and their unit (`L`, `gal`, `m³`…; null when the entity has none). */
+  water: {stat: string; unit: string | null}[];
+  /** The gas meters, their unit, their cost statistic and their fixed price per unit (the energy dashboard's). */
+  gas: {stat: string; unit: string | null; cost: string | null; price: number | null}[];
   /** The power sensors the peaks are read from. */
   gridPower: PowerRate[];
   solarPower: PowerRate[];
@@ -84,8 +86,13 @@ function fromDashboard(prefs: EnergySources, states: HassEntities): ReviewSource
       kind: 'sum',
       parent,
     })),
-    water: prefs.water.map(source => source.stat),
-    gas: prefs.gas.map(source => source.stat),
+    water: prefs.water.map(({stat}) => ({stat, unit: textAttributeOf(states, stat, 'unit_of_measurement')})),
+    gas: prefs.gas.map(({stat, cost, price}) => ({
+      stat,
+      unit: textAttributeOf(states, stat, 'unit_of_measurement'),
+      cost,
+      price,
+    })),
     gridPower: prefs.grid.power,
     solarPower: prefs.solar.flatMap(panel => panel.power ?? []),
     issues,

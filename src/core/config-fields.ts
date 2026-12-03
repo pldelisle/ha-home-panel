@@ -266,6 +266,11 @@ export const FIELDS: readonly Field[] = [
   entities('review.heat_pump.energy', 'review', ['sensor']),
   entities('review.heat_pump.heat', 'review', ['sensor']),
   entity('review.car.charger', 'review', ['sensor']),
+  descriptor('review.gas_use', 'review', {
+    kind: 'choice',
+    options: ['hot_water_only'],
+    words: {hot_water_only: 'houseSettings.review.gas_use.option.hot_water_only'},
+  }),
   descriptor('review.tariff.price', 'review', {kind: 'number', min: 0, step: 0.001}),
   descriptor('review.tariff.first_kwh_per_day', 'review', {kind: 'number', unit: 'kWh', min: 0, step: 1}),
   descriptor('review.tariff.first_price', 'review', {kind: 'number', min: 0, step: 0.001}),

@@ -639,6 +639,7 @@ describe('the review block (spec 45)', () => {
       year_start: 9,
       heat_pump: {energy: 'sensor.heat_pump_energy', heat: ['sensor.heat_pump_heat']},
       car: {charger: 'sensor.charger_energy'},
+      gas_use: 'hot_water_only',
     };
     expect(checkConfig({review})).toEqual([]);
     expect(resolveConfig({review}).review).toEqual({
@@ -648,6 +649,7 @@ describe('the review block (spec 45)', () => {
       yearStart: 9,
       heatPump: {energy: ['sensor.heat_pump_energy'], heat: ['sensor.heat_pump_heat']},
       carCharger: 'sensor.charger_energy',
+      gasHotWaterOnly: true,
     });
     expect(resolveConfig({review: {tariff: {price: 0.12}}}).review.tariff).toEqual({
       price: 0.12,
@@ -663,7 +665,9 @@ describe('the review block (spec 45)', () => {
       yearStart: 1,
       heatPump: null,
       carCharger: null,
+      gasHotWaterOnly: false,
     });
+    expect(checkConfig({review: {gas_use: 'heating'}})).toHaveLength(1);
   });
 
   test('a negative price, a cap of zero and a tariff with no price are refused, in French', () => {

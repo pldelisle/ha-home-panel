@@ -26,6 +26,8 @@ export interface MonthNormalFrom {
   /** The years the normal was computed over, when the source says. */
   firstYear: number | null;
   lastYear: number | null;
+  /** Every month's normal, January first: the gas split finds the months with no heating in it. */
+  months?: readonly MonthNormal[];
 }
 
 export interface ReviewWeather {
@@ -160,6 +162,7 @@ export async function loadReviewWeather(
         station: ecccNormals.station,
         firstYear: ecccNormals.firstYear,
         lastYear: ecccNormals.lastYear,
+        months: ecccNormals.months,
       }
     : null;
   const om = sources.openMeteo;
@@ -170,7 +173,14 @@ export async function loadReviewWeather(
     ]);
     if (!observed && covers(omDays, days.length)) observed = {source: 'open-meteo', station: null, days: omDays!};
     if (!normal && omNormals)
-      normal = {normal: normalOf(omNormals), source: 'open-meteo', station: null, firstYear: 1991, lastYear: 2020};
+      normal = {
+        normal: normalOf(omNormals),
+        source: 'open-meteo',
+        station: null,
+        firstYear: 1991,
+        lastYear: 2020,
+        months: omNormals,
+      };
   }
   if (!observed) {
     const sensor = await quietly(sources.sensorDays(first, last));

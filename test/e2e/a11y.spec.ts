@@ -569,7 +569,7 @@ for (const lang of ['en', 'fr'] as const) {
       });
     });
 
-    test.describe('with solar panels and a battery', () => {
+    test.describe('with solar panels, a battery, water and gas', () => {
       test.use({houseOpts: {cfg: FULL_CFG, lang, longRecorder: true, energyPrefs: SOLAR_BATTERY_PREFS}});
 
       test('the Review’s Solar sheet has no serious or critical finding', async ({house}) => {
@@ -584,6 +584,20 @@ for (const lang of ['en', 'fr'] as const) {
         await house.root().locator('hp-review-item[data-key="review:battery"] button.tap').click();
         await expect(house.root().locator('hp-review-pane hp-sheet .sheet')).toBeVisible();
         await scanDialog(house, 'review.battery', 'hp-review-pane hp-sheet .sheet');
+      });
+
+      test('the Review’s Water sheet has no serious or critical finding', async ({house}) => {
+        await openTab(house, 'review');
+        await house.root().locator('hp-review-item[data-key="review:water"] button.tap').click();
+        await expect(house.root().locator('hp-review-pane hp-sheet .sheet')).toBeVisible();
+        await scanDialog(house, 'review.water', 'hp-review-pane hp-sheet .sheet');
+      });
+
+      test('the Review’s Gas sheet has no serious or critical finding', async ({house}) => {
+        await openTab(house, 'review');
+        await house.root().locator('hp-review-item[data-key="review:gas"] button.tap').click();
+        await expect(house.root().locator('hp-review-pane hp-sheet .sheet')).toBeVisible();
+        await scanDialog(house, 'review.gas', 'hp-review-pane hp-sheet .sheet');
       });
     });
 

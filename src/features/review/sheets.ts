@@ -31,3 +31,9 @@ export const SOLAR_SHEET = 'review.solar';
 
 /** The Battery sheet: what it took and gave each day, then every figure, a table per battery when there are several. */
 export const BATTERY_SHEET = 'review.battery';
+
+/** The Water sheet: what the house used each day, then every figure. */
+export const WATER_SHEET = 'review.water';
+
+/** The Gas sheet: each day's gas against its degree days with the fitted line, then every figure and the split. */
+export const GAS_SHEET = 'review.gas';

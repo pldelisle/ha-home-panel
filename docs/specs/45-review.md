@@ -82,6 +82,7 @@ review:
     heat: [sensor.heat_pump_heat_delivered]
   car:
     charger: sensor.charger_energy   # when the Car tab's charger is not the one
+  gas_use: hot_water_only  # gas heats water and cooks only: no split
   summary:
     entity: ai_task.household        # default: ask.entity
     instructions: Keep it to two sentences.

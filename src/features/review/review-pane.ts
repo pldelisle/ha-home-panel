@@ -6,6 +6,7 @@
 // - the Indoors sheet: every room's median, low, high, humidity, CO₂ and hours above 1000 ppm in a table sorted by any column, with its days as small bars (a room with no row "No readings", last);
 // - the Heat pump sheet: its electricity per day as bars against the day's degree days as a line, then every figure; the Car sheet: the km of each day, the charging sessions, then every figure;
 // - the Solar sheet: the production of each day, then every figure; the Battery sheet: what the batteries took and gave each day, then every figure, a table per battery when there are several;
+// - the Water sheet: the water of each day, then every figure; the Gas sheet: each day's gas against its degree days with the fitted line, then every figure, the split and whether it could be made;
 // - the Rhythm sheet: the month's average power by hour of day beside the month before's, dashed (the hours in a table for a screen reader), then the busiest hour and the highest hours of import and export.
 // The page itself is the shell's (a header bar and the page grid of `<hp-review-item>`s); a card asks for a sheet, which this element, drawn after the grid by the descriptor's `dashboard.sheets`, answers (ADR 0021).
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the month's document and its words; a chart's options are data (charts.ts) built in `willUpdate` once per sheet, month, theme and language, the colours resolved from the
@@ -36,13 +37,25 @@ import {
   CAR_SHEET,
   COSTS_SHEET,
   DEVICES_SHEET,
+  GAS_SHEET,
   HEAT_PUMP_SHEET,
   INDOOR_SHEET,
   POWER_SHEET,
   RHYTHM_SHEET,
   SOLAR_SHEET,
+  WATER_SHEET,
   WEATHER_SHEET,
 } from './sheets.ts';
+import {
+  gasHeadline,
+  gasOptions,
+  gasSheetFigures,
+  gasSplitNote,
+  splitOf,
+  waterFigures,
+  waterHeadline,
+  waterOptions,
+} from './utility-words.ts';
 import {
   batteryHeadline,
   batteryName,
@@ -82,13 +95,16 @@ type ReviewSheet =
   | typeof HEAT_PUMP_SHEET
   | typeof CAR_SHEET
   | typeof SOLAR_SHEET
-  | typeof BATTERY_SHEET;
+  | typeof BATTERY_SHEET
+  | typeof WATER_SHEET
+  | typeof GAS_SHEET;
 
-/** What a sheet's chart may read beside the month: the month before (Rhythm), the month's weather (Weather, Heat pump), the heat pump and the car. */
+/** What a sheet's chart may read beside the month: the month before (Rhythm), the month's weather (Weather, Heat pump, Gas), the heat pump and the car, and `review.gas_use`. */
 interface Beside {
   before: ReviewMonth | null;
   weather: MonthWeather | null;
   appliances: ReviewAppliances | null;
+  hotWaterOnly: boolean;
 }
 
 // each sheet's badge, title, chart and the chart's heading
@@ -150,6 +166,21 @@ const SHEETS: Record<
     chart: 'review.battery.chart',
     options: (month, deps) => (month.energy.storage?.batteries.length ? batteryOptions(month.energy, deps) : null),
   },
+  [WATER_SHEET]: {
+    icon: 'drop',
+    title: 'review.water.name',
+    chart: 'review.water.chart',
+    options: (month, deps) => (month.energy.utilities.water ? waterOptions(month, deps) : null),
+  },
+  [GAS_SHEET]: {
+    icon: 'lflame',
+    title: 'review.gas.name',
+    chart: 'review.gas.chart',
+    options: (month, deps, {weather, hotWaterOnly}) =>
+      month.energy.utilities.gas && weather?.month
+        ? gasOptions(month, weather, splitOf(month, weather, hotWaterOnly), deps)
+        : null,
+  },
 };
 
 // the rooms' table's columns, in order; the name sorts up, every figure down at first
@@ -174,7 +205,12 @@ export class ReviewPane extends LitElement {
   private readonly loader = new ReviewLoader(this, () => this.storeController.store);
   // the open sheet's chart options, built once for a sheet, a month, a theme and a language
   private built:
-    | (Beside & {month: ReviewMonth; base: string; options: ChartOptions | null; second: ChartOptions | null})
+    | (Omit<Beside, 'hotWaterOnly'> & {
+        month: ReviewMonth;
+        base: string;
+        options: ChartOptions | null;
+        second: ChartOptions | null;
+      })
     | undefined;
 
   constructor() {
@@ -194,9 +230,14 @@ export class ReviewPane extends LitElement {
     return this.sheet === RHYTHM_SHEET;
   }
 
-  /** The Weather, Heat pump and Solar sheets draw the month's weather, so the loader reads it. */
+  /** The Weather, Heat pump, Solar and Gas sheets draw the month's weather, so the loader reads it. */
   get withWeather(): boolean {
-    return this.sheet === WEATHER_SHEET || this.sheet === HEAT_PUMP_SHEET || this.sheet === SOLAR_SHEET;
+    return (
+      this.sheet === WEATHER_SHEET ||
+      this.sheet === HEAT_PUMP_SHEET ||
+      this.sheet === SOLAR_SHEET ||
+      this.sheet === GAS_SHEET
+    );
   }
 
   /** The Heat pump and Car sheets draw them, so the loader reads them. */
@@ -270,7 +311,7 @@ export class ReviewPane extends LitElement {
     };
     const {currency} = this.deps;
     const deps = {fmt: store.fmt, t: store.t, tokens, compact, currency};
-    const beside = {before, weather, appliances};
+    const beside = {before, weather, appliances, hotWaterOnly: store.config.review.gasHotWaterOnly};
     const own = SHEETS[this.sheet];
     this.built = {
       month,
@@ -367,6 +408,18 @@ export class ReviewPane extends LitElement {
               )
             : nothing
         }`;
+    }
+    if (sheet === WATER_SHEET)
+      return html`<p class="headline">${waterHeadline(month, deps)}</p>
+        ${chart} ${this.figureTable(waterFigures(month, deps))}`;
+    if (sheet === GAS_SHEET) {
+      if (this.loader.weather.status !== 'ready') return html`<p class="rv-note">${t('review.loading')}</p>`;
+      const weather = this.weatherNow;
+      const split = splitOf(month, weather, this.storeController.store.config.review.gasHotWaterOnly);
+      const note = gasSplitNote(month, split, deps);
+      return html`<p class="headline">${gasHeadline(month, deps)}</p>
+        ${chart} ${note ? html`<p class="rv-note">${note}</p>` : nothing}
+        ${this.figureTable(gasSheetFigures(month, weather, split, deps))}`;
     }
     if (sheet === RHYTHM_SHEET)
       return html`<p class="headline">${rhythmHeadline(month, deps)}</p>

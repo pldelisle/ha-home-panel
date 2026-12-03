@@ -77,7 +77,7 @@ export const VIEWPORTS = {
 export const AFTERNOON = REFERENCE_INSTANT;
 
 /**
- * An energy dashboard with solar panels and a battery (the Review, spec 45 Review 14), in the shape `energy/get_prefs` answers: its statistics are invented (`sensor.review_*`), and the long recorder
+ * An energy dashboard with solar panels, a battery (the Review, spec 45 Review 14), water and gas (Review 15), in the shape `energy/get_prefs` answers: its statistics are invented (`sensor.review_*`), and the long recorder
  * answers them with an invented house's panels and battery (harness.html, `energyCurve`).
  */
 export const SOLAR_BATTERY_PREFS = {
@@ -95,6 +95,8 @@ export const SOLAR_BATTERY_PREFS = {
       stat_soc: 'sensor.review_battery_soc',
       stat_rate: 'sensor.review_battery_power',
     },
+    {type: 'water', stat_energy_from: 'sensor.review_water'},
+    {type: 'gas', stat_energy_from: 'sensor.review_gas'},
   ],
   device_consumption: [],
 };
