@@ -569,8 +569,27 @@ for (const lang of ['en', 'fr'] as const) {
       });
     });
 
-    test.describe('with solar panels, a battery, water and gas', () => {
-      test.use({houseOpts: {cfg: FULL_CFG, lang, longRecorder: true, energyPrefs: SOLAR_BATTERY_PREFS}});
+    test.describe('with solar panels, a battery, water, gas and a figure of its own', () => {
+      test.use({
+        houseOpts: {
+          cfg: {
+            ...FULL_CFG,
+            review: {
+              figures: [{name: 'Sunny spells', statistic: 'sensor.review_solar_power', how: 'runs', threshold: 2}],
+            },
+          },
+          lang,
+          longRecorder: true,
+          energyPrefs: SOLAR_BATTERY_PREFS,
+        },
+      });
+
+      test('the Review’s figure sheet has no serious or critical finding', async ({house}) => {
+        await openTab(house, 'review');
+        await house.root().locator('hp-review-item[data-key="review:figure:0"] button.tap').click();
+        await expect(house.root().locator('hp-review-pane hp-sheet .sheet')).toBeVisible();
+        await scanDialog(house, 'review.figure', 'hp-review-pane hp-sheet .sheet');
+      });
 
       test('the Review’s Solar sheet has no serious or critical finding', async ({house}) => {
         await openTab(house, 'review');

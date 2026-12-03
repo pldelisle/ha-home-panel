@@ -6,6 +6,7 @@
 // - the Indoors sheet: every room's median, low, high, humidity, CO₂ and hours above 1000 ppm in a table sorted by any column, with its days as small bars (a room with no row "No readings", last);
 // - the Heat pump sheet: its electricity per day as bars against the day's degree days as a line, then every figure; the Car sheet: the km of each day, the charging sessions, then every figure;
 // - the Solar sheet: the production of each day, then every figure; the Battery sheet: what the batteries took and gave each day, then every figure, a table per battery when there are several;
+// - a household's own figure: its value each day, then the figure against last year and its highest day;
 // - the Water sheet: the water of each day, then every figure; the Gas sheet: each day's gas against its degree days with the fitted line, then every figure, the split and whether it could be made;
 // - the Rhythm sheet: the month's average power by hour of day beside the month before's, dashed (the hours in a table for a screen reader), then the busiest hour and the highest hours of import and export.
 // The page itself is the shell's (a header bar and the page grid of `<hp-review-item>`s); a card asks for a sheet, which this element, drawn after the grid by the descriptor's `dashboard.sheets`, answers (ADR 0021).
@@ -20,7 +21,7 @@ import type {MessageKey} from '../../core/i18n/en.ts';
 import {power} from '../../core/i18n/format.ts';
 import type {ChartOptions} from '../../ui/chart-options.ts';
 import {SheetDismissEvent} from '../../ui/events.ts';
-import type {IconName} from '../../ui/icons.ts';
+import {ICONS, type IconName} from '../../ui/icons.ts';
 import '../../ui/sheet.ts'; // defines <hp-sheet>
 import {common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
@@ -37,6 +38,7 @@ import {
   CAR_SHEET,
   COSTS_SHEET,
   DEVICES_SHEET,
+  FIGURE_SHEET,
   GAS_SHEET,
   HEAT_PUMP_SHEET,
   INDOOR_SHEET,
@@ -81,6 +83,8 @@ import {roomRows, type InsideDeps, type RoomColumn, indoorHeadline} from './insi
 import type {ReviewIndoor} from './indoor.ts';
 import {roomName} from '../../core/i18n/room-name.ts';
 import type {MonthWeather} from './weather.ts';
+import {figureHeadline, figureOptions, figureSheetFigures} from './figure-words.ts';
+import type {ReviewFigure} from './figures.ts';
 import {useRows, whereView} from './uses.ts';
 import {powerHeadline, powerSheetFigures, type FigureView, type WordDeps} from './words.ts';
 
@@ -97,7 +101,8 @@ type ReviewSheet =
   | typeof SOLAR_SHEET
   | typeof BATTERY_SHEET
   | typeof WATER_SHEET
-  | typeof GAS_SHEET;
+  | typeof GAS_SHEET
+  | typeof FIGURE_SHEET;
 
 /** What a sheet's chart may read beside the month: the month before (Rhythm), the month's weather (Weather, Heat pump, Gas), the heat pump and the car, and `review.gas_use`. */
 interface Beside {
@@ -105,6 +110,8 @@ interface Beside {
   weather: MonthWeather | null;
   appliances: ReviewAppliances | null;
   hotWaterOnly: boolean;
+  /** The household's figure the sheet shows. */
+  figure: ReviewFigure | null;
 }
 
 // each sheet's badge, title, chart and the chart's heading
@@ -181,6 +188,13 @@ const SHEETS: Record<
         ? gasOptions(month, weather, splitOf(month, weather, hotWaterOnly), deps)
         : null,
   },
+  // the badge and the title are the figure's own (`figureHead`)
+  [FIGURE_SHEET]: {
+    icon: 'calcheck',
+    title: 'review.title',
+    chart: 'review.figure.chart',
+    options: (_month, deps, {figure}) => (figure?.now ? figureOptions(figure, deps) : null),
+  },
 };
 
 // the rooms' table's columns, in order; the name sorts up, every figure down at first
@@ -189,11 +203,14 @@ const ROOM_COLUMNS: readonly RoomColumn[] = ['name', 'median', 'low', 'high', 'h
 export class ReviewPane extends LitElement {
   static override properties = {
     sheet: {},
+    figure: {type: Number},
     sortBy: {state: true},
     descending: {state: true},
   };
   /** Bound by the descriptor to the sheet host: the Review sheet on screen, or null. */
   declare sheet: ReviewSheet | null;
+  /** Bound by the descriptor: which of the household's figures a figure's sheet shows. */
+  declare figure: number;
   // the Indoors table's order: its column and direction
   declare sortBy: RoomColumn;
   declare descending: boolean;
@@ -205,7 +222,8 @@ export class ReviewPane extends LitElement {
   private readonly loader = new ReviewLoader(this, () => this.storeController.store);
   // the open sheet's chart options, built once for a sheet, a month, a theme and a language
   private built:
-    | (Omit<Beside, 'hotWaterOnly'> & {
+    | (Omit<Beside, 'hotWaterOnly' | 'figure'> & {
+        figure: ReviewFigure | null;
         month: ReviewMonth;
         base: string;
         options: ChartOptions | null;
@@ -216,6 +234,7 @@ export class ReviewPane extends LitElement {
   constructor() {
     super();
     this.sheet = null;
+    this.figure = 0;
     this.sortBy = 'median';
     this.descending = true;
   }
@@ -250,6 +269,18 @@ export class ReviewPane extends LitElement {
     if (!this.withAppliances) return null;
     const state = this.loader.appliances;
     return state.status === 'ready' ? state.appliances : null;
+  }
+
+  /** A figure's sheet draws the household's figures, so the loader reads them. */
+  get withFigures(): boolean {
+    return this.sheet === FIGURE_SHEET;
+  }
+
+  // the figure on screen, once read, for its sheet
+  private get figureNow(): ReviewFigure | null {
+    if (!this.withFigures) return null;
+    const state = this.loader.figures;
+    return state.status === 'ready' ? (state.figures?.[this.figure] ?? null) : null;
   }
 
   /** The Indoors sheet draws the month's rooms, so the loader reads them. */
@@ -290,12 +321,14 @@ export class ReviewPane extends LitElement {
     const before = this.monthBefore;
     const weather = this.weatherNow;
     const appliances = this.appliancesNow;
+    const figure = this.figureNow;
     const b = this.built;
     if (
       b?.month === month &&
       b.before === before &&
       b.weather === weather &&
       b.appliances === appliances &&
+      b.figure === figure &&
       b.base === base
     )
       return;
@@ -311,13 +344,14 @@ export class ReviewPane extends LitElement {
     };
     const {currency} = this.deps;
     const deps = {fmt: store.fmt, t: store.t, tokens, compact, currency};
-    const beside = {before, weather, appliances, hotWaterOnly: store.config.review.gasHotWaterOnly};
+    const beside = {before, weather, appliances, hotWaterOnly: store.config.review.gasHotWaterOnly, figure};
     const own = SHEETS[this.sheet];
     this.built = {
       month,
       before,
       weather,
       appliances,
+      figure,
       base,
       options: own.options(month, deps, beside),
       second: own.second ? own.second.options(deps, beside) : null,
@@ -332,11 +366,13 @@ export class ReviewPane extends LitElement {
     const month = state.status === 'ready' ? state.month : null;
     const words = periodWords(this.loader.period, {t, fmt, now: Date.now()});
     const own = SHEETS[sheet];
+    const spec = sheet === FIGURE_SHEET ? this.storeController.store.config.review.figures[this.figure] : undefined;
+    const icon: IconName = spec?.icon && spec.icon in ICONS ? (spec.icon as IconName) : own.icon;
     return html`<hp-sheet
       .open=${true}
-      .icon=${own.icon}
+      .icon=${icon}
       .color=${REVIEW_COLOR}
-      .heading=${t(own.title)}
+      .heading=${spec ? spec.name : t(own.title)}
       .closeLabel=${t('review.close')}
       @sheet-close=${this.dismiss}
     >
@@ -408,6 +444,14 @@ export class ReviewPane extends LitElement {
               )
             : nothing
         }`;
+    }
+    if (sheet === FIGURE_SHEET) {
+      const read = this.loader.figures;
+      if (read.status !== 'ready') return html`<p class="rv-note">${t('review.loading')}</p>`;
+      const figure = this.figureNow;
+      if (!figure) return html`<p class="rv-note">${t('review.figure.nothing', {kind: month.period.kind})}</p>`;
+      return html`<p class="headline">${figureHeadline(month, figure, deps)}</p>
+        ${chart} ${this.figureTable(figureSheetFigures(month, figure, deps))}`;
     }
     if (sheet === WATER_SHEET)
       return html`<p class="headline">${waterHeadline(month, deps)}</p>

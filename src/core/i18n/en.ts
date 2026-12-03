@@ -2237,6 +2237,33 @@ export const en = {
   'houseSettings.review.gas_use.help':
     "Hot water only for a house whose gas heats water and cooks but not the house: the Review's gas card then counts all of it as hot water and cooking. Left out, the card splits heating from the rest by the month's degree days.",
   'houseSettings.review.gas_use.option.hot_water_only': 'Hot water and cooking only',
+  'houseSettings.review.figures.label': 'Your own figures',
+  'houseSettings.review.figures.help':
+    'Figures of your own on the Review, each a card: a sensor with long-term statistics and a way to sum it up over the month. Left out, the Review has none.',
+  'houseSettings.review.figures.item.name.label': 'Name',
+  'houseSettings.review.figures.item.name.help': "The card's name, such as Dryer runs; every figure needs one.",
+  'houseSettings.review.figures.item.statistic.label': 'Sensor',
+  'houseSettings.review.figures.item.statistic.help':
+    'The sensor to sum up; only a sensor with long-term statistics (a state class) has any.',
+  'houseSettings.review.figures.item.how.label': 'How',
+  'houseSettings.review.figures.item.how.help':
+    'How the month is summed up: its total, its mean, its highest or lowest, the hours or days above a threshold, or how many times it went above it.',
+  'houseSettings.review.figures.item.how.option.total': 'Total',
+  'houseSettings.review.figures.item.how.option.mean': 'Mean',
+  'houseSettings.review.figures.item.how.option.max': 'Highest',
+  'houseSettings.review.figures.item.how.option.min': 'Lowest',
+  'houseSettings.review.figures.item.how.option.hours_above': 'Hours above',
+  'houseSettings.review.figures.item.how.option.days_above': 'Days above',
+  'houseSettings.review.figures.item.how.option.runs': 'Times above',
+  'houseSettings.review.figures.item.threshold.label': 'Threshold',
+  'houseSettings.review.figures.item.threshold.help':
+    'In the sensor’s unit, for hours above, days above and times above; those need one.',
+  'houseSettings.review.figures.item.gap_minutes.label': 'Gap between runs',
+  'houseSettings.review.figures.item.gap_minutes.help':
+    'For times above: how long the sensor must stay below the threshold before it counts again. The default is 30 minutes.',
+  'houseSettings.review.figures.item.icon.label': 'Icon',
+  'houseSettings.review.figures.item.icon.help':
+    "One of the panel's icons, such as drop, bolt or fan. Left out, the card takes the Review's own.",
   'houseSettings.review.year_start.label': 'First month of the year',
   'houseSettings.review.year_start.help':
     'The month the Review’s Year starts in, 1 to 12: 9 shows a heating season from September to August. The default is 1, January.',
@@ -2628,6 +2655,16 @@ export const en = {
   'review.fig.gasCost': 'Gas',
   'review.fig.gasBase': 'Hot water and cooking a day',
   'review.fig.gasFit': 'Fit (R²)',
+  'review.figure.headline':
+    '{direction, select, more {{value}, {diff} higher {than}} less {{value}, {diff} lower {than}} same {{value}, about the same {as}} other {{value}}}',
+  'review.figure.noStatistics': 'No statistics for this sensor',
+  'review.figure.nothing': '{kind, select, year {Nothing was read this year} other {Nothing was read this month}}',
+  'review.figure.hours': '{n, plural, one {# hour} other {# hours}}',
+  'review.figure.times': '{n, plural, one {# time} other {# times}}',
+  'review.figure.how':
+    '{how, select, total {Total} mean {Mean} max {Highest} min {Lowest} hours_above {Hours above {threshold}} days_above {Days above {threshold}} other {Times above {threshold}}}',
+  'review.figure.topDay': 'Highest day',
+  'review.figure.chart': 'Each day',
   'review.dayCount': '{n, plural, one {# day} other {# days}}',
   'review.col.start': 'Started',
   'review.col.length': 'Length',

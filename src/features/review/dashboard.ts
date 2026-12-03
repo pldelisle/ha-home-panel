@@ -35,6 +35,8 @@ export const BATTERY_KEY = 'review:battery';
 export const WATER_KEY = 'review:water';
 /** The gas: what the house used, per degree day, and split into heating and hot water with cooking. */
 export const GAS_KEY = 'review:gas';
+/** The household's own figures: `review:figure:0`, `review:figure:1`… in the config's order. */
+export const FIGURE_PREFIX = 'review:figure:';
 
 /** The Review's colour, its badge's and its cards'. */
 export const REVIEW_COLOR = 'var(--c-home)';
@@ -112,9 +114,9 @@ export function reviewBar({period, previous, next, kind}: ReviewBarInputs, deps:
 
 const item = (key: string, size: Size): Item => ({key, size});
 
-/** The items of the page with nothing saved, the same order on every shape (spec 45, "The cards"): the cover across the row, the electricity card, the costs, where it went, the day's rhythm, the weather, the rooms, the heat pump, the car, the solar panels, the batteries, the water and the gas; a card the house has nothing for is left
+/** The items of the page with nothing saved, the same order on every shape (spec 45, "The cards"): the cover across the row, the electricity card, the costs, where it went, the day's rhythm, the weather, the rooms, the heat pump, the car, the solar panels, the batteries, the water and the gas, then the household's own figures (`figures` of them); a card the house has nothing for is left
  * out. */
-export function reviewLayout(): Item[] {
+export function reviewLayout(figures = 0): Item[] {
   return [
     item(COVER_KEY, 'row'),
     item(POWER_KEY, 'l'),
@@ -129,5 +131,6 @@ export function reviewLayout(): Item[] {
     item(BATTERY_KEY, 'w'),
     item(WATER_KEY, 's'),
     item(GAS_KEY, 'w'),
+    ...Array.from({length: figures}, (_, i) => item(`${FIGURE_PREFIX}${i}`, 's')),
   ];
 }

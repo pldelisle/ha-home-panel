@@ -37,3 +37,6 @@ export const WATER_SHEET = 'review.water';
 
 /** The Gas sheet: each day's gas against its degree days with the fitted line, then every figure and the split. */
 export const GAS_SHEET = 'review.gas';
+
+/** A household's own figure: its value each day, then the figure against last year; the figure is the request's `index`. */
+export const FIGURE_SHEET = 'review.figure';

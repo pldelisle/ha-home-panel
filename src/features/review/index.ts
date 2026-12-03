@@ -14,6 +14,7 @@ import {
   CAR_SHEET,
   COSTS_SHEET,
   DEVICES_SHEET,
+  FIGURE_SHEET,
   GAS_SHEET,
   HEAT_PUMP_SHEET,
   INDOOR_SHEET,
@@ -37,11 +38,18 @@ const SHEETS = [
   BATTERY_SHEET,
   WATER_SHEET,
   GAS_SHEET,
+  FIGURE_SHEET,
 ] as const;
 
-// the dashboard's sheets: the electricity, Costs, Where it went, Rhythm, Weather, Indoor, Heat pump, Car, Solar, Battery, Water and Gas sheets, open over whichever tab is shown
-const sheets = (env: FeatureEnv) =>
-  html`<hp-review-pane .sheet=${SHEETS.find(sheet => env.sheetOpen(sheet)) ?? null}></hp-review-pane>`;
+// the dashboard's sheets: the electricity, Costs, Where it went, Rhythm, Weather, Indoor, Heat pump, Car, Solar, Battery, Water and Gas sheets and a figure's, open over whichever tab is shown
+// (a figure's sheet is told which figure by the card's request)
+const sheets = (env: FeatureEnv) => {
+  const asked = env.sheetDetail(FIGURE_SHEET) as {index?: unknown} | undefined;
+  return html`<hp-review-pane
+    .sheet=${SHEETS.find(sheet => env.sheetOpen(sheet)) ?? null}
+    .figure=${typeof asked?.index === 'number' ? asked.index : 0}
+  ></hp-review-pane>`;
+};
 
 export const reviewFeature: FeatureDescriptor = {
   key: 'review',
@@ -68,7 +76,7 @@ export const reviewFeature: FeatureDescriptor = {
         {t: store.t, fmt: store.fmt, now},
       );
     },
-    defaultLayout: () => reviewLayout(),
+    defaultLayout: (_cls, env) => reviewLayout(env.store.config.review.figures.length),
     // the bar reads the hub, not an entity: it is asked again when a month arrives or the period moves
     ids: () => [],
     sheets,

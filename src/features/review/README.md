@@ -41,6 +41,9 @@ src/providers/
                    read with the electricity (reviewEnergy's `utilities`); utilityIds: the statistics they add to a period's read
   gas.ts           fitGas: each day's gas against its degree days by least squares; gasSplit: heating against hot water and cooking (the fit when it holds,
                    else earlierBase: the mean daily gas of earlier months with no heating, else none; `review.gas_use: hot_water_only`)
+  figures.ts       the household's own figures (`review.figures`): their sources (the unit rows arrive in, whether the sensor keeps statistics), the hourly
+                   reads of the period and last year's same hours, and each way of summing them up (total, mean, max, min, hours and days above, runs)
+  figure-words.ts  a figure's value, its sentence against last year, the sheet's rows and its chart of each day
   utility-words.ts the Water and Gas cards' and sheets' words: against last year, per day and per degree day, the split or why there is none, the two charts
   model.ts         monthReads(sources, period, zone, now): a month's three reads (its hours, last year's same hours, the meters' months from 2000);
                    reviewMonth(sources, period, replies, deps): the ReviewMonth document (the electricity, last year's, the 13-month strip, the comparisons, the first month)

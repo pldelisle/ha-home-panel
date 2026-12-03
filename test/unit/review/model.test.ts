@@ -314,6 +314,11 @@ describe('the bar and the page', () => {
       {key: 'review:water', size: 's'},
       {key: 'review:gas', size: 'w'},
     ]);
+    // the household's own figures after them, small
+    expect(reviewLayout(2).slice(-2)).toEqual([
+      {key: 'review:figure:0', size: 's'},
+      {key: 'review:figure:1', size: 's'},
+    ]);
   });
 });
 

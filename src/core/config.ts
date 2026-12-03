@@ -153,6 +153,22 @@ export const WALLPAPERS = ['house', 'none'] as const;
 /** The months the Review's year may start in (`review.year_start`). */
 export const YEAR_STARTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 
+/** How a household's own figure sums its statistic up (spec 45, Review 16); the last three need a `threshold`. */
+export const FIGURE_HOWS = ['total', 'mean', 'max', 'min', 'hours_above', 'days_above', 'runs'] as const;
+export type FigureHow = (typeof FIGURE_HOWS)[number];
+/** The ways that count against a threshold. */
+export const THRESHOLD_HOWS: readonly FigureHow[] = ['hours_above', 'days_above', 'runs'];
+
+/** One of the household's own figures: a name, a statistic and a way to sum it up. */
+const ownFigure = block({
+  name: string(),
+  statistic: string(),
+  how: enums(FIGURE_HOWS),
+  threshold: optional(number()),
+  gap_minutes: optional(min(number(), 0)),
+  icon: optional(string()),
+});
+
 /** The `config:` block under `panel_custom:`, as a person writes it; every key is optional. */
 export const panelConfig = block({
   people: optional(oneOrList(string())),
@@ -199,7 +215,8 @@ export const panelConfig = block({
   // `max_hour_kwh` is the largest step a meter may count in an hour before it is a glitch; `tariff` prices a house with no cost statistics;
   // `year_start` is the month (1 to 12) the Year view's year starts in, 9 for a heating season; `heat_pump` names the heat pump's kWh sensors (`energy`, and
   // `heat` for the heat it delivered); `car.charger` the charger's kWh sensor, in place of the Wallbox's power; `gas_use: hot_water_only` for a house whose
-  // gas only heats water and cooks (no gas heating), so the gas split is not fitted
+  // gas only heats water and cooks (no gas heating), so the gas split is not fitted; `figures` the household's own figures, each a card (`how`: total, mean,
+  // max, min, or hours_above, days_above or runs a `threshold`, a run being a block of hours above it after at least `gap_minutes`, 30 by default, below)
   review: optional(
     block({
       open_meteo: optional(boolean()),
@@ -209,6 +226,7 @@ export const panelConfig = block({
       heat_pump: optional(block({energy: oneOrList(string()), heat: optional(oneOrList(string()))})),
       car: optional(block({charger: optional(string())})),
       gas_use: optional(literal('hot_water_only')),
+      figures: optional(oneOrList(ownFigure)),
     }),
   ),
   // sensors pinned as figure tiles on Home or in a room (spec 31): a list of `{entity, room?, name?, icon?}`
@@ -306,10 +324,25 @@ export interface ResolvedConfig {
     carCharger: string | null;
     /** `review.gas_use: hot_water_only`: all the gas is hot water and cooking. */
     gasHotWaterOnly: boolean;
+    /** The household's own figures, in the config's order; one that counts against a threshold without one is left out. */
+    figures: OwnFigureSpec[];
   };
   /** The pinned sensors in the order the config lists them; empty without the block (spec 31). */
   pins: PinSpec[];
 }
+/** One of the household's own figures (`review.figures`). */
+export interface OwnFigureSpec {
+  name: string;
+  statistic: string;
+  how: FigureHow;
+  /** The threshold `hours_above`, `days_above` and `runs` count against; null for the others. */
+  threshold: number | null;
+  /** How long the statistic must stay below the threshold between two runs, in minutes (30 by default). */
+  gapMinutes: number;
+  /** The kit's icon to draw; null for the default. A name the kit does not draw falls back the same way. */
+  icon: string | null;
+}
+
 /** What resolveConfig reads of hass.states: each entity's attributes (the friendly name). */
 export type ConfigStates = Record<string, {attributes: Record<string, unknown>}>;
 
@@ -426,7 +459,9 @@ function problemOf(failure: Failure): ProblemAt {
           ? WALLPAPERS.join(', ')
           : pathOf(at) === 'review.year_start'
             ? YEAR_STARTS.join(', ')
-            : ROOM_ICONS.join(', '),
+            : /^review\.figures(\[\d+\])?\.how$/.test(pathOf(at))
+              ? FIGURE_HOWS.join(', ')
+              : ROOM_ICONS.join(', '),
     });
   if (failure.type === 'enums') return problemAt(at, 'config.wrongType', {expected: 'text', got: kindOf(value)});
   if (failure.type === 'pair') return problemAt(at, 'config.notAPair');
@@ -437,6 +472,17 @@ function problemOf(failure: Failure): ProblemAt {
 function findProblems(raw: Record<string, unknown>): ProblemAt[] {
   const [error] = validate(raw, panelConfig);
   const problems = (error?.failures() ?? []).map(problemOf);
+  // a figure that counts against a threshold needs one
+  const figures = isRecord(raw.review) ? raw.review.figures : undefined;
+  const listed = Array.isArray(figures) ? figures : figures === undefined ? [] : [figures];
+  listed.forEach((figure, i) => {
+    if (isRecord(figure) && THRESHOLD_HOWS.some(how => how === figure.how) && figure.threshold === undefined)
+      problems.push(
+        problemAt(Array.isArray(figures) ? ['review', 'figures', i] : ['review', 'figures'], 'config.missingKey', {
+          missing: 'threshold',
+        }),
+      );
+  });
   // the entity keys are a list of names, not a schema: both spellings are accepted, nothing else
   if (isRecord(raw.entities))
     for (const key of Object.keys(raw.entities))
@@ -540,6 +586,8 @@ function roomSpec(r: Infer<typeof room>, states: ConfigStates): RoomSpec {
 
 /** A meter step above this in one hour is a glitch, without `review.max_hour_kwh` (spec 45). */
 export const DEFAULT_MAX_HOUR_KWH = 25;
+/** How long a statistic must stay below its threshold between two runs of a household's own figure, in minutes, when `gap_minutes` is left out. */
+export const DEFAULT_GAP_MINUTES = 30;
 
 /** The `review.tariff` block resolved: every amount a number. */
 export interface ReviewTariff {
@@ -664,6 +712,20 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
         : null,
       carCharger: cfg.review?.car?.charger || null,
       gasHotWaterOnly: cfg.review?.gas_use === 'hot_water_only',
+      figures: asList(cfg.review?.figures).flatMap((f): OwnFigureSpec[] =>
+        THRESHOLD_HOWS.includes(f.how) && f.threshold === undefined
+          ? []
+          : [
+              {
+                name: f.name,
+                statistic: f.statistic,
+                how: f.how,
+                threshold: f.threshold ?? null,
+                gapMinutes: f.gap_minutes ?? DEFAULT_GAP_MINUTES,
+                icon: f.icon?.trim() || null,
+              },
+            ],
+      ),
     },
     pins: asList(cfg.pins).map(p => ({
       entity: p.entity,
