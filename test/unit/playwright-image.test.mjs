@@ -1,4 +1,4 @@
-// The Playwright image tag appears in package.json (four scripts) and ci.yml (two jobs); every copy must name the pinned @playwright/test version
+// The Playwright image tag appears in package.json (five scripts, the README's pictures among them) and ci.yml (three jobs: unit, e2e and visual); every copy must name the pinned @playwright/test version
 import {test, expect} from 'vitest';
 import {readFileSync} from 'node:fs';
 
@@ -8,8 +8,8 @@ const tag = `v${pkg.devDependencies['@playwright/test']}-noble`;
 
 test('every use of the Playwright image names the pinned version', () => {
   for (const [file, expected] of [
-    ['package.json', 4],
-    ['.github/workflows/ci.yml', 2],
+    ['package.json', 5],
+    ['.github/workflows/ci.yml', 3],
   ]) {
     const tags = [...read(file).matchAll(/mcr\.microsoft\.com\/playwright:(\S+?)(?=["\s]|$)/g)].map(m => m[1]);
     expect(tags.length, `${file}: number of image references`).toBe(expected);

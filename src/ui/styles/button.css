@@ -62,7 +62,7 @@
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
 }
-/* Liquid Glass: the clear button is the card colour at 60 % with the rim (no blur of its own: it sits inside a surface that blurs already); the tint is the tone at 55 %,
+/* Liquid Glass: the clear button is the card colour at 60 % with the rim (no blur of its own: it sits inside a surface that blurs already); the tint is the tone at 55 % (`--btn-tint`),
    65 % on hover, over nothing (the surface behind shows through). The text stays `--fg`, the glass text, which holds 4.5:1 over both washes in both themes. */
 .app.gl .abtn,
 .app.gl .btn-clear,
@@ -80,7 +80,7 @@
 .app.gl .btn-tint,
 .app.gl .btn-destructive,
 .app.gl .abtn.primary {
-  background: color-mix(in srgb, var(--btn-tone, var(--control-on)) 55%, transparent);
+  background: color-mix(in srgb, var(--btn-tone, var(--control-on)) var(--btn-tint, 55%), transparent);
 }
 @media (hover: hover) {
   .app.gl .abtn:hover:not(:disabled),
@@ -91,7 +91,7 @@
   .app.gl .btn-destructive:hover:not(:disabled),
   .app.gl .abtn.primary:hover:not(:disabled) {
     --hp-rim: 1;
-    background: color-mix(in srgb, var(--btn-tone, var(--control-on)) 65%, transparent);
+    background: color-mix(in srgb, var(--btn-tone, var(--control-on)) calc(var(--btn-tint, 55%) + 10%), transparent);
   }
 }
 /* Reduce Transparency and More Contrast: opaque fills (the same washes over the solid card), as glass.css makes the surfaces solid */
@@ -103,7 +103,7 @@
   .app.gl .btn-tint,
   .app.gl .btn-destructive,
   .app.gl .abtn.primary {
-    background: color-mix(in srgb, var(--btn-tone, var(--control-on)) 55%, var(--card));
+    background: color-mix(in srgb, var(--btn-tone, var(--control-on)) var(--btn-tint, 55%), var(--card));
   }
 }
 @media (prefers-reduced-motion: no-preference) {
