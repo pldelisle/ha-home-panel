@@ -298,7 +298,8 @@
       "values": {
         "kind": "watch",
         "n": 2
-      }
+      },
+      "translated": "2 veilles en vigueur"
     },
     {
       "key": "weather.alerts.kindCount",
@@ -312,7 +313,8 @@
       "values": {
         "kind": "advisory",
         "n": 2
-      }
+      },
+      "translated": "2 avis en vigueur"
     },
     {
       "key": "weather.alerts.kindCount",
@@ -560,19 +562,22 @@
       "key": "weather.high",
       "values": {
         "temp": 14
-      }
+      },
+      "translated": "Max 14°"
     },
     {
       "key": "weather.low",
       "values": {
         "temp": -1
-      }
+      },
+      "translated": "Min -1°"
     },
     {
       "key": "weather.feelsLike",
       "values": {
         "temp": 10
-      }
+      },
+      "translated": "Ressenti 10°"
     },
     {
       "key": "weather.percent",
@@ -619,14 +624,16 @@
       "was": "CAS, risque très élevé"
     },
     {
-      "key": "weather.uv.low"
+      "key": "weather.uv.low",
+      "translated": "faible"
     },
     {
       "key": "weather.uv.moderate",
-      "was": "moyen"
+      "translated": "modéré"
     },
     {
-      "key": "weather.uv.high"
+      "key": "weather.uv.high",
+      "translated": "élevé"
     },
     {
       "key": "weather.uv.veryHigh",
@@ -634,7 +641,8 @@
       "after": "Très élevé"
     },
     {
-      "key": "weather.uv.extreme"
+      "key": "weather.uv.extreme",
+      "translated": "extrême"
     },
     {
       "key": "weather.band.low"
@@ -657,7 +665,8 @@
       "key": "weather.sub.gusts",
       "values": {
         "speed": 25
-      }
+      },
+      "translated": "rafales 25"
     },
     {
       "key": "weather.sub.dewPointLower",
@@ -737,10 +746,12 @@
       "was": "Indice UV"
     },
     {
-      "key": "weather.tile.uv.sub"
+      "key": "weather.tile.uv.sub",
+      "translated": "Environnement Canada"
     },
     {
-      "key": "weather.tile.uv.note"
+      "key": "weather.tile.uv.note",
+      "translated": "Faible jusqu’à 2, modéré de 3 à 5, élevé de 6 à 7, très élevé de 8 à 10."
     },
     {
       "key": "weather.tile.aqhi.label",
@@ -751,7 +762,8 @@
       "was": "Cote air santé, Environnement Canada"
     },
     {
-      "key": "weather.tile.aqhi.note"
+      "key": "weather.tile.aqhi.note",
+      "translated": "Risque faible de 1 à 3, modéré de 4 à 6, élevé de 7 à 10."
     },
     {
       "key": "weather.tile.pop.label",
@@ -766,10 +778,12 @@
       "was": "Probabilité de pluie ou de neige du jour selon Environnement Canada, telle qu’annoncée."
     },
     {
-      "key": "weather.tile.normal.label"
+      "key": "weather.tile.normal.label",
+      "translated": "Normales"
     },
     {
-      "key": "weather.tile.normal.sub"
+      "key": "weather.tile.normal.sub",
+      "translated": "Prévisions du jour comparées aux normales sur 30 ans"
     },
     {
       "key": "weather.tile.normal.note",
@@ -953,7 +967,8 @@
       "was": "Minimums et maximums sur une même échelle. Le point indique la température actuelle."
     },
     {
-      "key": "weather.detail.noDays"
+      "key": "weather.detail.noDays",
+      "translated": "Pas encore de prévisions quotidiennes."
     },
     {
       "key": "weather.detail.week"

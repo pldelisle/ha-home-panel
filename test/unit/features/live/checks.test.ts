@@ -111,7 +111,7 @@ describe('Hydro-Québec not updating', () => {
 describe('the heat pump', () => {
   const pump = (over: Partial<HeatPumpInputs>) => ({heatPump: {...({} as HeatPumpInputs), present: true, ...over}});
 
-  test('offline is critical and names its maker, or says "Heat pump" when its device names none, in English in both languages as before', () => {
+  test('offline is critical and names its maker, or says the heat pump when its device names none, in each language', () => {
     expect(run(heatPumpOffline, pump({available: false, brand: 'Fujitsu'}))).toEqual({
       item: {
         level: 'crit',
@@ -120,10 +120,12 @@ describe('the heat pump', () => {
         line: 'The Fujitsu unit shows as unavailable in Home Assistant.',
       },
     });
-    for (const d of [deps, frDeps])
-      expect(run(heatPumpOffline, pump({available: false, brand: null}), d)?.item?.line).toBe(
-        'The Heat pump unit shows as unavailable in Home Assistant.',
-      );
+    expect(run(heatPumpOffline, pump({available: false, brand: null}), deps)?.item?.line).toBe(
+      'The Heat pump unit shows as unavailable in Home Assistant.',
+    );
+    expect(run(heatPumpOffline, pump({available: false, brand: null}), frDeps)?.item?.line).toBe(
+      'La thermopompe apparaît comme indisponible dans Home Assistant.',
+    );
   });
 
   test('online says so; a unit the config names but the states lack is no check', () => {

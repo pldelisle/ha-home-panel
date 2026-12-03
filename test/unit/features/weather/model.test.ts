@@ -75,11 +75,11 @@ describe('the full test house, in French', () => {
   test('the detail panel, as the French baseline shows it', () => {
     expect(model.now).toMatchObject({temperature: '4,2°', line: 'Max 7° · Min -1°'});
     expect(shown(model.now.tiles)).toEqual([
-      {key: 'wind', value: '14', unit: 'km/h', sub: 'SO · gusts 25'},
+      {key: 'wind', value: '14', unit: 'km/h', sub: 'SO · rafales 25'},
       {key: 'hum', value: '71', unit: '%', sub: 'point de rosée -0,5°'},
       {key: 'pres', value: '101,9', unit: 'kPa', sub: 'en hausse'},
       {key: 'pop', value: 'Aucune mesure', unit: '', sub: "probabilité aujourd'hui"},
-      {key: 'uv', value: '1', unit: '', sub: 'min'},
+      {key: 'uv', value: '1', unit: '', sub: 'faible'},
       {key: 'aqhi', value: '2', unit: '', sub: 'CAS, risque faible'},
       {key: 'feels', value: '4,2°', unit: '', sub: "comme l'air"},
       {key: 'normal', value: '6° / -2°', unit: '', sub: 'max / min pour la date'},
@@ -195,14 +195,14 @@ describe('alerts', () => {
     ]);
   });
 
-  // the wording is the legacy panel's own, misspellings included (watchs, advisorys): the rewrite layer translates them by that text
+  // each kind's own words in both languages (#201: the English plural is watches and advisories)
   test.each([
     ['warning', 'Warning', 1, '1 warning in effect', 'Avertissement', '1 avertissement en vigueur'],
     ['warning', 'Warning', 2, '2 warnings in effect', 'Avertissement', '2 avertissements en vigueur'],
     ['watch', 'Watch', 1, '1 watch in effect', 'Veille', '1 veille en vigueur'],
-    ['watch', 'Watch', 2, '2 watchs in effect', 'Veille', '2 veilles en vigueur'],
+    ['watch', 'Watch', 2, '2 watches in effect', 'Veille', '2 veilles en vigueur'],
     ['advisory', 'Advisory', 1, '1 advisory in effect', 'Avis', '1 avis en vigueur'],
-    ['advisory', 'Advisory', 2, '2 advisorys in effect', 'Avis', '2 avis en vigueur'],
+    ['advisory', 'Advisory', 2, '2 advisories in effect', 'Avis', '2 avis en vigueur'],
     ['statement', 'Statement', 1, '1 statement in effect', 'Bulletin', '1 bulletin en vigueur'],
     ['statement', 'Statement', 2, '2 statements in effect', 'Bulletin', '2 bulletins en vigueur'],
   ] as const)(
