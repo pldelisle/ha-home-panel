@@ -11,7 +11,7 @@ import {repeat} from 'lit/directives/repeat.js';
 import {ContextProvider} from '@lit/context';
 import {createApi, rejectionReason} from '../core/api.ts';
 import {isWebKit} from '../core/blur.ts';
-import {resolveConfig} from '../core/config.ts';
+import {isRecord, resolveConfig} from '../core/config.ts';
 import {CONFIG_KEY, configSource} from '../core/config-source.ts';
 import type {PanelHass} from '../core/hass.ts';
 import {browserDefaults} from '../core/i18n/browser.ts';
@@ -120,7 +120,7 @@ import '../ui/device-tile.ts'; // defines <hp-device-tile>: no pane draws it unt
 import '../ui/pane-header.ts'; // defines <hp-pane-header>
 import './room-pane.ts'; // defines <hp-room-pane>
 import './room-page.ts'; // defines <hp-room-page>, the room view's page grid (spec 40, C12)
-import {parseView, roomColor, roomList, roomTab, visibleView, type Room} from './rooms.ts';
+import {parseView, roomColor, roomList, roomOrder, roomTab, visibleView, type Room} from './rooms.ts';
 import {SheetMediator} from './sheet-host.ts';
 import {HOUSE_SETTINGS_SHEET, LIBRARY_SHEET, MORE_SHEET, ROOMS_SHEET} from './sheets.ts';
 import {ensureFonts} from '../ui/fonts.ts';
@@ -470,6 +470,8 @@ export class HomePanel extends LitElement {
   private room: string | null = null;
   // the rooms of the house, asked of the descriptors with `shown` (ADR 0039)
   private rooms: readonly Room[] = [];
+  // the config in force lists its rooms: they are in the order an admin arranged (spec 42, Install 11), not by name
+  private roomsListed = false;
   // the house's custom pages (`pages` of the system data), and the id of the one shown, or null while a section or a room is
   private pages: readonly HousePage[] = [];
   private customPage: string | null = null;
@@ -1715,7 +1717,7 @@ export class HomePanel extends LitElement {
       const {env} = this;
       this.shown = Object.fromEntries(FEATURES.map(f => [f.key, f.available?.(env) ?? true]));
       this.alerts = alertsOf(env);
-      this.rooms = roomList(FEATURES, env, this.store.names, this.localeTag);
+      this.rooms = roomList(FEATURES, env, this.store.names, this.localeTag, this.roomOrderNow);
     }
     // the dock: the saved order over this shape's registry order, with the house's pages, without what the house does not show and what the admin hid
     const dock = this.dockData.parsed.dock;
@@ -2364,6 +2366,11 @@ export class HomePanel extends LitElement {
     this.availabilityOff = this.store.subscribe('*', this.onAvailability);
   }
 
+  /** The areas of the rooms the config lists, in its order: the room cards, the room views' list and the phone's More follow it. */
+  private get roomOrderNow(): string[] {
+    return roomOrder(this.roomsListed, this.store.config.rooms, id => this.store.areaOf(id));
+  }
+
   // A tab a descriptor's `available` gates (Climate, Car) appears when its entity does, and a room appears when a subject first has a tile in it:
   // every change asks those descriptors, and the rail is drawn again only when an answer moved, as the legacy tiles' check asked the shell
   // until the Home move (#268). The rooms moved when their ids or their names did (ADR 0039).
@@ -2372,7 +2379,7 @@ export class HomePanel extends LitElement {
     if (FEATURES.some(f => f.available && f.available(env) !== (this.shown[f.key] ?? true))) return this.requestFrame();
     const alerts = alertsOf(env);
     if (FEATURES.some(f => alerts[f.key] !== this.alerts[f.key])) return this.requestFrame();
-    const rooms = roomList(FEATURES, env, this.store.names, this.localeTag);
+    const rooms = roomList(FEATURES, env, this.store.names, this.localeTag, this.roomOrderNow);
     if (
       rooms.length !== this.rooms.length ||
       rooms.some((r, i) => r.areaId !== this.rooms[i].areaId || r.name !== this.rooms[i].name)
@@ -2434,6 +2441,7 @@ export class HomePanel extends LitElement {
         `the saved config has a version this panel does not read (${String(version)}), so it is ignored`,
       ),
     );
+    this.roomsListed = isRecord(config) && config.rooms !== undefined;
     // a new config is a new generation, and the replies cached under the old one go (StatisticsCache.clear)
     if (this.store.setPanelConfig(config)) {
       this.statistics.clear();

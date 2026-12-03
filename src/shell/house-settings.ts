@@ -3,13 +3,13 @@
 // Pattern: a humble object over pure parts (Meszaros, xUnit Test Patterns): `configSource` names the source, `formModel` and `checkConfig` make what the form draws, `takeSection` and `sectionChanged` keep a section's
 // draft, and the edits are `setAt`'s (src/core/config-fields.ts, ADR 0055); a save is optimistic concurrency by a read before the write (Fowler, Patterns of Enterprise Application Architecture, "Optimistic Offline Lock"),
 // refused when the key changed since the sheet opened. It composes the kit's `<hp-sheet>` (`keep-draft`: its Close only asks, so a change is never dropped unasked) and `<hp-dialog>`; a saved config goes up
-// as `HouseConfigSavedEvent`, which the shell takes at once (ADR 0054). It is a lazy chunk of its own, fetched the first time an admin opens it. The People field is `<hp-people-field>`, in this folder.
+// as `HouseConfigSavedEvent`, which the shell takes at once (ADR 0054). It is a lazy chunk of its own, fetched the first time an admin opens it. The People field is `<hp-people-field>` and the Rooms section `<hp-rooms-editor>` (Install 11), both in this folder.
 // Must not: import a feature (it draws a section with the kit and the shell), resolve or apply the config (the shell's store does), merge the YAML block with the saved options, listen for Escape (the sheet host asks it), or open itself.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import {rejectionReason, type PanelApi} from '../core/api.ts';
-import {checkConfig, isRecord, pruneConfig} from '../core/config.ts';
+import {checkConfig, isRecord, pruneConfig, resolveConfig} from '../core/config.ts';
 import {
   FIELDS,
   SECTION_IDS,
@@ -40,6 +40,7 @@ import {button, common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
 import ownCss from './house-settings.element.css?inline';
 import './people-field.ts'; // defines <hp-people-field>
+import './rooms-editor.ts'; // defines <hp-rooms-editor>
 
 /** The sheet saved the options (Import, or Save): `value` is what the key holds now, which the shell takes without reading it again. */
 export class HouseConfigSavedEvent extends CustomEvent<{value: SavedConfigData}> {
@@ -284,6 +285,7 @@ export class HouseSettings extends LitElement {
     const {t} = this.store.store;
     const states = this.store.store.hass?.states ?? {};
     return customFields(section).map(f => {
+      if (f.field.kind === 'custom' && f.field.element === 'hp-rooms-editor') return this.renderRooms(f, readonly);
       if (f.field.kind !== 'custom' || f.field.element !== 'hp-people-field')
         return html`<p slot=${f.path} class="later">${f.label}: ${t('houseSettings.later')}</p>`;
       const value = getAt(this.draft, 'people');
@@ -299,6 +301,24 @@ export class HouseSettings extends LitElement {
         .disabled=${readonly}
       ></hp-people-field>`;
     });
+  }
+
+  // Rooms (Install 11): the rooms as the draft has them, else the thermostats the panel finds by itself from it; its link to Names goes to that section as a tap on it would
+  private renderRooms(f: FieldModel, readonly: boolean) {
+    const states = this.store.store.hass?.states ?? {};
+    const value = getAt(this.draft, 'rooms');
+    return html`<hp-rooms-editor
+      slot=${f.path}
+      .value=${value}
+      .found=${value === undefined ? resolveConfig(this.draft, states).rooms.map(r => r.climate) : []}
+      .thermostats=${this.entityOptions({domains: ['climate']})}
+      .entityOptions=${this.entityOptions}
+      .label=${f.label}
+      .help=${f.help}
+      .problems=${f.problems}
+      .disabled=${readonly}
+      @room-names=${() => this.go('names')}
+    ></hp-rooms-editor>`;
   }
 
   // the line of what happened and the two buttons: Save while the section has a change and no problem, Cancel while it has a change

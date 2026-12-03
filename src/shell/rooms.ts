@@ -1,4 +1,4 @@
-// The room rules: which rooms the house has, in what order, and how the `tab` setting names a room (ADR 0039).
+// The room rules: which rooms the house has, in what order (as an admin arranged them, else by name), and how the `tab` setting names a room (ADR 0039).
 // Pattern: a pure function over the registry's descriptors (Fowler, PoEAA, Plugin): the shell asks each subject only for the areas it has tiles
 // in (`room.areas`), never what the tiles are (ADR 0017); the route is a string with a prefix, as the `tab` setting already is a string.
 // Must not: read an entity or the DOM, draw, or know which subject fills a room: the descriptors answer.
@@ -33,14 +33,16 @@ export function parseView(tab: string): View {
 }
 
 /**
- * The rooms of the house: every area some shown subject lists in `room.areas`, once, named by the resolver and sorted by that name with the
- * locale's collation (accents and case do not decide, as a person reads a list). An area no subject lists is not a room.
+ * The rooms of the house: every area some shown subject lists in `room.areas`, once, named by the resolver. The areas `order` names come first, in its order (the rooms
+ * an admin arranged, spec 42); the others follow sorted by name with the locale's collation (accents and case do not decide, as a person reads a list). An area no subject
+ * lists is not a room, whatever `order` says.
  */
 export function roomList(
   features: readonly FeatureDescriptor[],
   env: FeatureEnv,
   names: Pick<Names, 'name'>,
   locale: string,
+  order: readonly string[] = [],
 ): Room[] {
   const areas = new Set<string>();
   for (const f of features) {
@@ -48,10 +50,27 @@ export function roomList(
     for (const id of f.room.areas(env)) if (id) areas.add(id);
   }
   const collator = collatorOf(locale);
+  const rank = (areaId: string): number => {
+    const at = order.indexOf(areaId);
+    return at < 0 ? order.length : at;
+  };
   return [...areas]
     .map(areaId => ({areaId, name: names.name(areaId)}))
-    .sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.areaId, b.areaId));
+    .sort(
+      (a, b) =>
+        rank(a.areaId) - rank(b.areaId) || collator.compare(a.name, b.name) || collator.compare(a.areaId, b.areaId),
+    );
 }
+
+/**
+ * The order of the rooms an admin arranged: the area of each configured room's thermostat, once, in the order of the `rooms` option. Empty when the config lists no rooms (`listed`
+ * false): the rooms the panel found by itself keep the order of their names.
+ */
+export const roomOrder = (
+  listed: boolean,
+  rooms: readonly {climate: string}[],
+  areaOf: (entityId: string) => string,
+): string[] => (listed ? [...new Set(rooms.map(r => areaOf(r.climate)).filter(Boolean))] : []);
 
 /**
  * The view to show: the room asked for when it still has tiles, the section asked for when the house shows it; Home otherwise (a hidden

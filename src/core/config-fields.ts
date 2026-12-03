@@ -6,7 +6,7 @@
 // (spec 42 records the cost: a descriptor per option).
 // Must not: touch the DOM or a global, read the clock, mutate the draft it is given, check a value (`checkConfig` does, and its problems come in), or hold a word
 // of English or French (a label and a help are message keys, worded by the `t` the caller passes).
-import {isRecord, FIGURE_HOWS, ROOM_ICONS, WALLPAPERS, ENTITY_ALIAS, type ConfigProblem} from './config.ts';
+import {isRecord, FIGURE_HOWS, WALLPAPERS, ENTITY_ALIAS, type ConfigProblem} from './config.ts';
 import type {MessageKey} from './i18n/en.ts';
 import type {Translate} from './i18n/messages.ts';
 
@@ -203,18 +203,6 @@ const entityFields = (): Field[] =>
     ),
   );
 
-/** A room: the thermostat and what is read of it. */
-const ROOM_KEYS: Field[] = [
-  entity('rooms[].climate', 'rooms', ['climate']),
-  text('rooms[].name', 'rooms'),
-  descriptor('rooms[].icon', 'rooms', {kind: 'choice', options: ROOM_ICONS}),
-  text('rooms[].key', 'rooms'),
-  url('rooms[].image', 'rooms'),
-  entity('rooms[].temperature', 'rooms', ['sensor'], ['temperature']),
-  entity('rooms[].target', 'rooms', ['sensor'], ['temperature']),
-  entity('rooms[].power', 'rooms', ['sensor'], ['power']),
-];
-
 /**
  * How every option of the config is edited: one descriptor for each leaf or list of the schema, `_panel_custom` apart (Home Assistant adds it, it is not ours).
  * A list holds the descriptors of its elements in `of`. The completeness test (test/unit/config-fields.test.ts) fails for an option with none.
@@ -235,7 +223,9 @@ export const FIELDS: readonly Field[] = [
   text('car.name', 'house'),
   descriptor('car.color', 'house', {kind: 'color'}),
   descriptor('car.battery_kwh', 'house', {kind: 'number', unit: 'kWh', min: 1, step: 1}),
-  listOf('rooms', 'rooms', ROOM_KEYS),
+  // a room is its thermostat alone or a block, put in order by dragging, with an icon from a grid and a picture with its preview: the shell maps this to its rooms editor (spec 42, Install 11),
+  // which edits each key of a room (`rooms[].climate`, `.icon`, `.image`, `.name`, `.key`, `.temperature`, `.target`, `.power`) under the words `houseSettings.rooms.item.*`
+  descriptor('rooms', 'rooms', {kind: 'custom', element: 'hp-rooms-editor'}),
   ...entityFields(),
   entities('scenes', 'scenes', ['scene']),
   entities('modes', 'scenes', ['input_boolean']),
