@@ -54,7 +54,7 @@ import '../ui/dialog.ts'; // defines <hp-dialog>
 import {AppearanceController} from './appearance.ts';
 import {WallpaperController} from './wallpaper.ts';
 import {AskWatch} from './ask-watch.ts';
-import type {FeatureDescriptor, FeatureEnv, FeatureKey} from '../ui/feature.ts';
+import type {FeatureDescriptor, FeatureEnv, FeatureKey, ShellChip} from '../ui/feature.ts';
 import {FEATURES, PHONE_ORDER, isFeatureKey} from './features.ts';
 import {movedItem} from '../core/arrange.ts';
 import {
@@ -1512,7 +1512,7 @@ export class HomePanel extends LitElement {
     if (this.room === null) return this.renderRoot.querySelector<HTMLElement>(`#pane-${this.visible}`)?.focus(options);
     const pane = this.renderRoot.querySelector('hp-room-pane');
     await pane?.updateComplete;
-    pane?.focusHeading(options);
+    await pane?.focusHeading(options);
   }
 
   // an element asked upward for a sheet, or for the toast; the event stops here, it is the panel's business
@@ -1853,7 +1853,7 @@ export class HomePanel extends LitElement {
   // A pane behind a sheet has no tabpanel role: its tab is not the selected one, and the sheet it holds is the dialog on screen.
   private renderWrap(): TemplateResult {
     return html`<div class="wrap">
-      ${this.dashboard ? nothing : this.renderHeader()}
+      ${this.dashboard || this.room !== null ? nothing : this.renderHeader()}
       <div class="tabview" id="tabview">
         ${this.renderRail()}
         <div
@@ -1892,10 +1892,10 @@ export class HomePanel extends LitElement {
     </div>`;
   }
 
-  // The shell's header row. On a dashboard pane (spec 44) it is not drawn as a row: the bar of the pane on screen carries it (`folded`: the weather chip and the live pill with the bar's chips, the clock and Settings at its end,
-  // and the popups at its foot, all but the chips that bar says itself), so there is one header's worth and one `h1` in the page.
-  private renderHeader(folded?: FeatureDescriptor): TemplateResult {
-    const covers = folded?.dashboard?.header(this.env).covers ?? [];
+  // The shell's header row. On a dashboard pane or a room view (spec 44) it is not drawn as a row: the bar of the pane on screen carries it (`folded`: the weather chip and the live pill with the bar's chips, the clock and Settings at its end,
+  // and the popups at its foot, all but the chips that bar says itself, `covers`), so there is one header's worth and one `h1` in the page.
+  private renderHeader(folded?: {covers: readonly ShellChip[]}): TemplateResult {
+    const covers = folded?.covers ?? [];
     const part = (fold?: 'chips' | 'end' | 'popups') =>
       html`<hp-header
         slot=${ifDefined(fold)}
@@ -1923,7 +1923,7 @@ export class HomePanel extends LitElement {
       .env=${this.env}
       .editing=${this.editing && this.section === f.key}
       .shown=${this.section === f.key}
-      .end=${this.section === f.key ? this.renderHeader(f) : nothing}
+      .end=${this.section === f.key ? this.renderHeader({covers: f.dashboard?.header(this.env).covers ?? []}) : nothing}
     ></hp-dashboard-pane>`;
   }
 
@@ -2045,7 +2045,7 @@ export class HomePanel extends LitElement {
   private renderRoom(): TemplateResult {
     const room = this.rooms.find(r => r.areaId === this.room);
     return html`<section
-      class="pane pane-room"
+      class="pane pane-room pane-dash"
       id="pane-room"
       tabindex="-1"
       role="tabpanel"
@@ -2056,7 +2056,7 @@ export class HomePanel extends LitElement {
       ${
         room
           ? html`<hp-room-pane .areaId=${room.areaId} .name=${room.name} .features=${FEATURES} .env=${this.env}>
-              <hp-room-page
+              ${this.renderHeader({covers: []})}<hp-room-page
                 slot="grid"
                 .areaId=${room.areaId}
                 .env=${this.env}

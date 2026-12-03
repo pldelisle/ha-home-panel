@@ -1,7 +1,7 @@
 // climateFeature: the descriptor of the Climate subject, which the registry lists and the shell draws the rail, the pane and the More word from.
 // Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data, and its elements are linked by importing this module. Climate is a dashboard (spec 44, ADR 0047): `dashboard` is the bar (`climateBar`), the default
 // layout (`climateLayout`) and the sheets (`<hp-climate-pane>`: the detail and the history, ADR 0021), and its `items` are the kinds the page is made of (kinds.ts); the shell draws the bar and the page grid, so `pane` is only the sheets again.
-// Both sheets are over the screen on every shape (`overSheets`, no `detailSheet`: a tablet no longer shows the detail in its page). Its `room` part is the room's thermostat tile, its temperature chip (ADR 0039) and its heating capsule on the room's card.
+// Both sheets are over the screen on every shape (`overSheets`, no `detailSheet`: a tablet no longer shows the detail in its page). Its `room` part is the room's thermostat tile and its Temperature chart card (`room.items`, spec 44's Dashboards 13), its temperature as a reading of the room's bar (`room.reading`) and its heating capsule on the room's card.
 // The tab is on the phone's bar, so it has no More word. It re-exports `glance`, the Home pane's tile reader (glance.ts, #267), and the ids that tile subscribes to (#268).
 // Must not: draw or hold state, import another feature, or read an entity beyond what `hasClimate` reads.
 import {html} from 'lit';
@@ -10,7 +10,7 @@ import './climate-room.ts'; // defines <hp-climate-room>
 import {climateBar, climateLayout} from './dashboard.ts';
 import {hasClimate, climateOf, readClimate, type ClimateInputs} from './inputs.ts';
 import {climateKinds} from './kinds.ts';
-import {climateCapsule, climateChip, climateRoomAreas} from './room-items.ts';
+import {climateCapsule, climateChip, climateRoomAreas, climateRoomItems} from './room-items.ts';
 import {DETAIL_SHEET, HISTORY_SHEET} from './sheets.ts';
 import {registriesOf} from '../../core/registry.ts';
 import type {FeatureDescriptor, FeatureEnv} from '../../ui/feature.ts';
@@ -51,6 +51,19 @@ export const climateFeature: FeatureDescriptor = {
     // the areas the thermostats sit in; the heat pump is on the tab only
     areas: ({store}) => (store.hass ? climateRoomAreas(store.config, registriesOf(store.hass)) : []),
     part: (_env, areaId) => html`<hp-climate-room .areaId=${areaId}></hp-climate-room>`,
+    // a thermostat tile for each thermostat of the room and its temperature chart: items of the room's page (spec 44)
+    items: ({store}, areaId) => {
+      const {hass} = store;
+      const inputs = climateOf(store);
+      return hass && inputs ? climateRoomItems(inputs, areaId, registriesOf(hass)) : [];
+    },
+    reading: ({store}, areaId) => {
+      const {hass} = store;
+      if (!hass) return null;
+      const registries = registriesOf(hass);
+      const text = climateChip(readClimate(hass.states, registries, store.config), areaId, registries, store.fmt);
+      return text === null ? null : {icon: 'therm', text, label: store.t('room.reading.temperature', {n: text})};
+    },
     chip: ({store}, areaId) => {
       const {hass} = store;
       if (!hass) return null;

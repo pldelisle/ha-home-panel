@@ -13,8 +13,8 @@ src/providers/
 src/features/media/
   README.md
   index.ts                 mediaFeature: the registry's descriptor (its `dashboard`, its item kinds and its sheets) and the More sheet's line (mediaBrief)
-  dashboard.ts             mediaBar(inputs, {t}): HeaderBarView, mediaLayout(inputs, scenes): Item[]; the item keys; pure, table-tested
-  kinds.ts                 mediaKinds: the speaker and the television as item kinds of the registry (the Scenes row is the shell's `card:scenes`)
+  dashboard.ts             mediaBar(inputs, {t}): HeaderBarView, mediaLayout(inputs, scenes): Item[], mediaRoomItems(inputs, areaId, scenes): the speakers, the television and the Scenes row of a room (`scenes.room:<area_id>`); the item keys; pure, table-tested
+  kinds.ts                 mediaKinds: the speaker, the television and a room's Scenes row as item kinds of the registry (the house's Scenes row is the shell's `card:scenes`)
   media-item.ts            <hp-media-item>: one item of the page (a speaker or the television), a card or, in a small cell, a tile; media-item.element.css
   media-card.ts            <hp-media-card>: a speaker's glass card (the disc, the track, previous, play, next, the volume); media-card.element.css
   history.ts               activityOf(points, active, start, now), activityOptions: when a player played or was on, as steps and a chart's options; pure
@@ -22,7 +22,7 @@ src/features/media/
   ids.ts                   mediaIds(store): the TV, its wake button, the speakers, the scenes and the modes
   inputs.ts                TV_SOURCES, findTv, readMedia(states, registries, names, sources): MediaInputs
   model.ts                 mediaModel(inputs, {t, names, overlay}): MediaViewModel (summary, tv, speakers, speakersLine, tiles, labels); mediaBrief
-  scenes.ts                sceneTiles(states, registries, config, overlay, deps): SceneTileView[]; sceneIcon
+  scenes.ts                sceneTiles(states, registries, config, overlay, deps): SceneTileView[]; sceneIcon; roomSceneIds, sceneAreas: the scenes of one room, for its dashboard's Scenes row
   commands.ts              tvPower, tvVolume, tvMute, tvPlayPause, speakerPlayPause, speakerSkip, speakerVolume, runScene, setMode; K, SCENE_RAN_MS
   sheets.ts                CONTROLS_SHEET ('media.controls'), the sheet a phone's tile asks for, and controlsKeyOf, the reader of its detail
   media-pane.ts            <hp-media-pane>: the sheets of a speaker and of the television (history, then controls); media-pane.element.css
@@ -33,7 +33,7 @@ src/features/media/
   speaker-pod.ts           <hp-speaker-pod>: the cover, the track, the volume control and play, the controls of a speaker's sheet; speaker-pod.element.css
   volume-control.ts        <hp-volume-control>: a speaker's volume slider with its − and +, drawn in the card and in the pod (a tile's slide sets the same level, spec 30 A12); volume-control.element.css
   round-button.css         .media-tone: the Media wash's hue on the kit's `.btn-tint.round` (the TV's power, a speaker's play), adopted by tv-power, speaker-pod and media-tile
-  scene-tiles.ts           <hp-scene-tiles>: the Home scenes row, placed by the shell's Home pane; scene-tiles.element.css
+  scene-tiles.ts           <hp-scene-tiles>: the Home scenes row, placed by the shell's Home pane, and a room's (`area`); scene-tiles.element.css
 src/core/
   registry.ts              areaOf, isHidden, nameOwner, entitiesByDevice: the registry rules the store, the providers and the features share
   timing.ts                debounce(fn, ms, timers?): the volume's 450 ms, with injected timers and a cancel

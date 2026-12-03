@@ -58,7 +58,7 @@ test.describe('the full house on a tablet', () => {
     await expect(living).toContainText(/\d+ lights? on|Lights off/);
     await living.click();
     await expect(house.root().locator('#pane-room')).toBeVisible();
-    await expect(house.root().locator('#pane-room hp-pane-header h2')).toHaveText('Living room');
+    await expect(house.root().locator('#pane-room hp-header-bar h1')).toHaveText('Living room');
   });
 
   test('has no serious or critical accessibility finding', async ({house}) => {

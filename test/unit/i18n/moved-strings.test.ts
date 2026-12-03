@@ -104,6 +104,8 @@ describe.each([
       'media.history.failed',
       'media.history.notPlaying',
       'media.history.playedFor',
+      // a room's Scenes row (spec 44, Dashboards 13)
+      'media.roomScenes',
       'media.history.onFor',
     ],
   ],
@@ -197,6 +199,9 @@ describe.each([
       'climate.tile.setpointOf',
       'climate.targetIs',
       'climate.targetOff',
+      // a room's temperature chart (spec 44, Dashboards 13)
+      'climate.roomChart.title',
+      'climate.roomChart.name',
       // the page's bar, its card that sets every room and its history (spec 44, Dashboards 4)
       'climate.setEveryRoom',
       'climate.history',
@@ -311,7 +316,8 @@ describe.each([
     [],
     ['settings.dock.title', 'settings.dock.bottom', 'settings.dock.side', 'settings.dock.sideLabels'],
   ],
-  ['rooms', 'room.', ['src/core/i18n/'], [], ['room.back']],
+  // the readings of a room's bar (spec 44, Dashboards 13) are new words, not moved ones
+  ['rooms', 'room.', ['src/core/i18n/'], [], ['room.back', 'room.reading.temperature', 'room.reading.humidity']],
 ])('the %s move', (move, prefix, folders, extra, except = []) => {
   const moved = read(move);
 

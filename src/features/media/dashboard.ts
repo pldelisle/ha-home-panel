@@ -6,7 +6,7 @@
 import type {Item, Size} from '../../core/layout.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {Chip} from '../../ui/card-parts.ts';
-import type {HeaderBarView} from '../../ui/feature.ts';
+import type {HeaderBarView, RoomItem} from '../../ui/feature.ts';
 import type {MediaInputs} from './inputs.ts';
 import {mediaSummary, playingCount} from './model.ts';
 
@@ -16,6 +16,11 @@ export const SPEAKER_PREFIX = 'speaker:';
 export const TV_KEY = 'media:tv';
 /** The shell's Scenes row, the one the Home page draws (`<hp-scene-tiles>`): Media places it and contributes no row of its own, so the library lists one Scenes card. */
 export const SCENES_KEY = 'card:scenes';
+
+/** The prefix of a room's Scenes row, `scenes.room:<area_id>`: the scenes that sit in the area, as one row (spec 44, a room's dashboard). */
+export const ROOM_SCENES_PREFIX = 'scenes.room:';
+export const roomScenesKey = (areaId: string): string => `${ROOM_SCENES_PREFIX}${areaId}`;
+export const areaOfScenesKey = (key: string): string => key.slice(ROOM_SCENES_PREFIX.length);
 
 export const speakerKey = (id: string): string => `${SPEAKER_PREFIX}${id}`;
 export const speakerOfKey = (key: string): string => key.slice(SPEAKER_PREFIX.length);
@@ -49,6 +54,23 @@ export function mediaBar(inputs: MediaInputs, {t}: MediaBarDeps): HeaderBarView 
 }
 
 const item = (key: string, size: Size): Item => ({key, size});
+
+/**
+ * The items of a room's dashboard that are Media's (spec 44, "A room"): a card for each speaker of the area (`l` for one that plays, `w` otherwise), the television's card (`w`) when it sits there, both in the room's `media` place,
+ * and the room's Scenes row (`row`, the `scenes` place) when a scene sits there. A room with none of them has none.
+ */
+export function mediaRoomItems({tv, speakers}: MediaInputs, areaId: string, scenes: boolean): RoomItem[] {
+  return [
+    ...speakers
+      .filter(speaker => speaker.areaId === areaId)
+      .map(speaker => ({
+        ...item(speakerKey(speaker.id), speaker.state === 'playing' ? 'l' : 'w'),
+        slot: 'media' as const,
+      })),
+    ...(tv?.areaId === areaId ? [{...item(TV_KEY, 'w'), slot: 'media' as const}] : []),
+    ...(scenes ? [{...item(roomScenesKey(areaId), 'row'), slot: 'scenes' as const}] : []),
+  ];
+}
 
 /**
  * The items of the page with nothing saved, the same for a phone, a tablet and a wide screen (a `w` and an `l` are the phone's full width): a card for each speaker, in the house's order, `l` for one that plays and `w` for one that does not;

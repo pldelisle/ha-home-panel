@@ -19,9 +19,11 @@ const envOf = (cfg: object, systemData?: object) =>
 const keys = (items: readonly {key: string}[] | undefined) => items?.map(item => item.key);
 
 describe('the Lights part of a room', () => {
-  test('lists the lights tile of the area as one small item, and none for an area with no light', () => {
+  test('lists the lights tile of the area as one group tile in the lights place, and none for an area with no light', () => {
     const env = envOf(FULL_CFG);
-    expect(lightsFeature.room!.items!(env, 'office', 'tablet')).toEqual([{key: 'light:office', size: 's'}]);
+    expect(lightsFeature.room!.items!(env, 'office', 'tablet')).toEqual([
+      {key: 'light:office', size: 'l', slot: 'lights'},
+    ]);
     expect(lightsFeature.room!.items!(env, 'garage', 'tablet')).toEqual([]);
   });
 });

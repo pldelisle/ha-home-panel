@@ -24,10 +24,15 @@ export type FigureId = (typeof FIGURES)[number];
 
 export const FIGURE_PREFIX = 'climate:figure:';
 export const THERMOSTAT_PREFIX = 'thermostat:';
+/** The prefix of a room's temperature chart card, `climate:room-chart:<area_id>` (spec 44, a room's dashboard). */
+export const ROOM_CHART_PREFIX = 'climate:room-chart:';
 
 /** The key of a room's thermostat tile, and the room it names. */
 export const thermostatKey = (roomKey: string): string => `${THERMOSTAT_PREFIX}${roomKey}`;
 export const roomOfKey = (key: string): string => key.slice(THERMOSTAT_PREFIX.length);
+export const roomChartKey = (areaId: string): string => `${ROOM_CHART_PREFIX}${areaId}`;
+/** The area a room chart's key names. */
+export const areaOfChartKey = (key: string): string => key.slice(ROOM_CHART_PREFIX.length);
 export const figureKey = (id: FigureId): string => `${FIGURE_PREFIX}${id}`;
 /** The figure a key names, or undefined for a key that names none. */
 export const figureOf = (key: string): FigureId | undefined => FIGURES.find(id => figureKey(id) === key);

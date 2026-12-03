@@ -17,7 +17,7 @@
   flex: 1;
   min-width: 0;
 }
-.tvhead h3 {
+.tvhead h2 {
   margin: 0;
   font-size: calc(19px * var(--tx));
   font-weight: 600;
@@ -63,7 +63,7 @@
 :host([fill]) .tvhead + .tvkeys {
   margin-top: 0;
 }
-:host([fill]) .tvhead h3 {
+:host([fill]) .tvhead h2 {
   font-size: min(calc(19px * var(--tx)), max(calc(14px * var(--tx)), 7.5cqh));
 }
 :host([fill]) .tvkeys button {

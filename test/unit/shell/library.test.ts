@@ -83,6 +83,7 @@ describe('the library of the full house', () => {
   });
 
   test('lists the scenes by the name the house gives them', () => {
+    // the dinner scene sits in the living room, whose Scenes row of its own (spec 44) is in that room's library only, not Home's
     expect(names(groups, 'scenes')).toEqual(['Dinner', 'Movie night']);
     expect(groups.find(g => g.group === 'scenes')?.entries.map(e => e.key)).toEqual([
       'scene:scene.dinner',

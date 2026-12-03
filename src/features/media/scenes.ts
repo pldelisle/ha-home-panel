@@ -8,7 +8,7 @@ import type {HassEntities, Registries} from '../../core/hass.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {Messages} from '../../core/i18n/messages.ts';
 import type {Names} from '../../core/i18n/names.ts';
-import {isHidden} from '../../core/registry.ts';
+import {areaOf, isHidden} from '../../core/registry.ts';
 import {isAvailable} from '../../core/states.ts';
 import type {Overlay} from '../../ui/overlay-store.ts';
 import {K} from './commands.ts';
@@ -65,6 +65,22 @@ export function hasScenes(
     config.modes.some(id => states[id] !== undefined)
   );
 }
+
+/** The scenes the house shows that sit in the area (the scene entity's own, else its device's), in the tile row's order: what a room's Scenes row runs. */
+export const roomSceneIds = (states: HassEntities, registries: Registries, areaId: string): string[] =>
+  Object.keys(states)
+    .filter(id => id.startsWith('scene.') && !isHidden(id, registries) && areaOf(id, registries) === areaId)
+    .sort();
+
+/** The areas the shown scenes sit in, once each: a scene in an area makes a Scenes row of that room. */
+export const sceneAreas = (states: HassEntities, registries: Registries): string[] => [
+  ...new Set(
+    Object.keys(states)
+      .filter(id => id.startsWith('scene.') && !isHidden(id, registries))
+      .map(id => areaOf(id, registries))
+      .filter(Boolean),
+  ),
+];
 
 /** The visible scenes in the config's order, then the config's modes that exist. */
 export function sceneTiles(

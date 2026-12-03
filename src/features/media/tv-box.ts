@@ -51,7 +51,7 @@ export class TvBox extends LitElement {
     const {volumeDown, volumeUp, mute, playPause} = tv.controls;
     return html`<div class="tvhead">
         <div class="tx">
-          <h3>${tv.name}</h3>
+          <h2>${tv.name}</h2>
           <p>${tv.status}</p>
           ${tv.nowOn ? html`<p class="now">${tv.nowOn}</p>` : nothing}
         </div>
