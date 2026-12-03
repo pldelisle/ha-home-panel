@@ -18,6 +18,10 @@ permissions:
   contents: read
   security-events: write
   actions: read
+# a new push to a pull request cancels the scan of its older commit; main and the weekly scan keep each run
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   analyze:
     runs-on: ubuntu-24.04-arm

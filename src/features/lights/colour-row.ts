@@ -1,6 +1,6 @@
-// <hp-colour-row>: the colour row of a room's sheet: eight swatches (a radio group) and a wheel with its hue and saturation sliders, or, while Adaptive
-// Lighting adapts the colour, the line that says why and the switch that stops it.
-// Pattern: controlled component over a humble object (Meszaros, xUnit Test Patterns): it draws the model's `ColourRowView` and says `colour-pick` or `colour-stop`
+// <hp-colour-row>: the colour row of a room's sheet: eight swatches (a radio group) and a wheel with its hue and saturation sliders. While Adaptive
+// Lighting adapts the colour the sheet has no colour row: the Auto colour row says so, and its switch gives the colour back.
+// Pattern: controlled component over a humble object (Meszaros, xUnit Test Patterns): it draws the model's `ColourRowView` and says `colour-pick`
 // (Lit docs, Events); the swatches' keys are the radio group's (`seg-keys.ts`, as `<hp-seg>` has them), the wheel is for a finger and the two sliders are its keyboard's way:
 // two `<hp-slider>`s (spec 43, Controls 7) whose whole rail is the scale they set, a hue's colours and a saturation's white to the colour (`--slider-track`).
 // Must not: send a service call, read the store or an entity, word a string (the view holds every word), or hold the colour (the house does, the view carries it).
@@ -17,20 +17,11 @@ import {common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import '../../ui/slider.ts'; // defines <hp-slider>
 import type {SliderDetail} from '../../ui/slider.ts';
-import type {SwitchChangeDetail} from '../../ui/switch.ts';
-import '../../ui/switch.ts'; // defines <hp-switch>
 
 /** A colour was picked: by a swatch, by the wheel's release, or by a slider. The warm white's swatch adds the `kelvin` it sends to the lights that take one. */
 export class ColourPickEvent extends CustomEvent<{hs: Hs; kelvin?: number}> {
   constructor(hs: Hs, kelvin?: number) {
     super('colour-pick', {bubbles: true, composed: true, detail: {hs, kelvin}});
-  }
-}
-
-/** The switch of the line that says why the row is hidden was turned off: Adaptive Lighting is to stop adapting the colour. */
-export class ColourStopEvent extends Event {
-  constructor() {
-    super('colour-stop', {bubbles: true, composed: true});
   }
 }
 
@@ -89,27 +80,6 @@ export class ColourRow extends LitElement {
   protected override render() {
     const v = this.view;
     if (!v) return nothing;
-    return v.kind === 'adapted' ? this.renderAdapted(v) : this.renderPick(v);
-  }
-
-  private renderAdapted(v: Extract<ColourRowView, {kind: 'adapted'}>) {
-    return html`<div class="lgrp" data-l="colour-adapted">
-      <div class="lgr">
-        <span class="lgi" style=${styleMap({'--gi': '#B8742A'})}>${ico('palette', 19)}</span
-        ><span class="tx"><b>${v.title}</b><small>${v.line}</small></span
-        ><hp-switch
-          data-l="colourstop"
-          data-id=${v.stop.id}
-          .checked=${v.stop.on}
-          .disabled=${!v.stop.available}
-          .label=${v.stop.label}
-          @change=${this.onStop}
-        ></hp-switch>
-      </div>
-    </div>`;
-  }
-
-  private renderPick(v: Extract<ColourRowView, {kind: 'pick'}>) {
     const stop = tabStop(v.swatches.map(s => ({...s, disabled: v.disabled})));
     const hs = this.live ?? v.wheel.hs;
     const dot = hs ? pointAt(hs) : null;
@@ -172,7 +142,7 @@ export class ColourRow extends LitElement {
   // a slider: its label over an <hp-slider>, which has the keyboard (arrows, Home, End, Page keys) and the screen reader's value; the hue's rail is every hue, the saturation's runs from white to the hue shown
   private renderSlider(kind: 'hue' | 'saturation', s: WheelSlider, disabled: boolean, axis: 0 | 1) {
     const value = this.live ? this.live[axis] : s.value;
-    const hue = this.live?.[0] ?? (this.view?.kind === 'pick' ? this.view.wheel.hue.value : 0);
+    const hue = this.live?.[0] ?? this.view?.wheel.hue.value ?? 0;
     const track = axis === 0 ? HUE_TRACK : `linear-gradient(90deg, #fff, ${rgbOfHs([hue, 100])})`;
     return html`<div class="cslide" data-slider=${kind}>
       <span class="cl" aria-hidden="true">${s.label}</span
@@ -200,14 +170,14 @@ export class ColourRow extends LitElement {
     e.stopPropagation();
     const value = Number(e.detail.value);
     const view = this.view;
-    const [hue, saturation] = (view?.kind === 'pick' && view.wheel.hs) || WHITE_START;
+    const [hue, saturation] = view?.wheel.hs ?? WHITE_START;
     this.pick(axis === 0 ? [value, saturation] : [hue, value]);
   }
 
   // the arrows move the choice and the focus together, as a native radio group does and as <hp-seg> has it
   private readonly onKey = (e: KeyboardEvent): void => {
     const v = this.view;
-    if (v?.kind !== 'pick' || v.disabled) return;
+    if (!v || v.disabled) return;
     const buttons = [...this.renderRoot.querySelectorAll<HTMLButtonElement>('.csw')];
     const from = buttons.findIndex(button => button === this.shadowRoot?.activeElement);
     const to = moveTo(
@@ -221,11 +191,6 @@ export class ColourRow extends LitElement {
     this.pick(v.swatches[to].hs, v.swatches[to].kelvin);
   };
 
-  private readonly onStop = (e: CustomEvent<SwitchChangeDetail>): void => {
-    e.stopPropagation();
-    this.dispatchEvent(new ColourStopEvent());
-  };
-
   // the wheel: the colour under the pointer shows while it is down, and is sent when it lifts
   private colourUnder(e: PointerEvent): Hs {
     const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -233,7 +198,7 @@ export class ColourRow extends LitElement {
   }
 
   private readonly onDown = (e: PointerEvent): void => {
-    if (this.view?.kind !== 'pick' || this.view.disabled || e.button > 0 || this.pointer !== null) return;
+    if (!this.view || this.view.disabled || e.button > 0 || this.pointer !== null) return;
     try {
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     } catch {
@@ -267,8 +232,8 @@ export class ColourRow extends LitElement {
   };
 }
 
-/** The colour the wheel of a view shows, null when it shows none (a white, the adapted line or no view). */
-const wheelOf = (view: ColourRowView | undefined): Hs | null => (view?.kind === 'pick' ? view.wheel.hs : null);
+/** The colour the wheel of a view shows, null when it shows none (a white, or no view). */
+const wheelOf = (view: ColourRowView | undefined): Hs | null => view?.wheel.hs ?? null;
 
 /** Whether two wheel colours are the same dot. */
 const sameHs = (a: Hs | null, b: Hs | null): boolean => (a && b ? a[0] === b[0] && a[1] === b[1] : a === b);
@@ -279,7 +244,6 @@ declare global {
   }
   interface HTMLElementEventMap {
     'colour-pick': ColourPickEvent;
-    'colour-stop': ColourStopEvent;
   }
 }
 
