@@ -266,6 +266,7 @@ export const fr: Record<MessageKey, string> = {
   'settings.glass.aurora': 'Aurore',
   'settings.glass.sand': 'Sable',
   'settings.glass.sky': 'Ciel',
+  'settings.glass.house': 'Maison',
   'settings.transparency': 'Transparence',
   'settings.transparency.solid': 'Opaque',
   'settings.transparency.clear': 'Transparent',

@@ -322,7 +322,8 @@ span.cclb {
 }
 /* in the module the swatches are one row of round dots, the names for screen readers only (the submenu names them) */
 .swatches.compact {
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  /* eight glasses, nine with House (the popup writes how many) */
+  grid-template-columns: repeat(var(--sw-n, 8), minmax(0, 1fr));
   gap: 0;
 }
 .swatches.seeds.compact {

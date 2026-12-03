@@ -7,6 +7,7 @@ import {
   glassDensity,
   glassWallpaper,
   housePicture,
+  houseOffered,
   isDark,
   isLargeText,
   textScale,
@@ -113,20 +114,35 @@ describe('textScale', () => {
 describe('housePicture', () => {
   const house = {day: '/local/day.webp', night: '/local/night.webp'};
   test('is the day picture in light and the night picture in dark', () => {
-    expect(housePicture(house, 'house', true, false)).toBe('/local/day.webp');
-    expect(housePicture(house, 'house', true, true)).toBe('/local/night.webp');
+    expect(housePicture(house, 'house', '', true, false)).toBe('/local/day.webp');
+    expect(housePicture(house, 'house', '', true, true)).toBe('/local/night.webp');
   });
 
   test('is none without a picture, with the config saying wallpaper none, or with glass off', () => {
-    expect(housePicture(null, 'house', true, false)).toBeNull();
-    expect(housePicture(house, 'none', true, false)).toBeNull();
-    expect(housePicture(house, 'house', false, false)).toBeNull();
+    expect(housePicture(null, 'house', '', true, false)).toBeNull();
+    expect(housePicture(house, 'none', '', true, false)).toBeNull();
+    expect(housePicture(house, 'house', '', false, false)).toBeNull();
+  });
+
+  test('gives way to a glass wallpaper the person chose, and comes back when they choose House', () => {
+    expect(housePicture(house, 'house', 'glass', true, false)).toBeNull();
+    expect(housePicture(house, 'house', 'house', true, false)).toBe('/local/day.webp');
+    expect(housePicture(house, 'none', 'house', true, false)).toBeNull();
   });
 
   test('takes the other picture when one of the two is missing', () => {
-    expect(housePicture({day: '/d.webp', night: null}, 'house', true, true)).toBe('/d.webp');
-    expect(housePicture({day: null, night: '/n.webp'}, 'house', true, false)).toBe('/n.webp');
-    expect(housePicture({day: null, night: null}, 'house', true, false)).toBeNull();
+    expect(housePicture({day: '/d.webp', night: null}, 'house', '', true, true)).toBe('/d.webp');
+    expect(housePicture({day: null, night: '/n.webp'}, 'house', '', true, false)).toBe('/n.webp');
+    expect(housePicture({day: null, night: null}, 'house', '', true, false)).toBeNull();
+  });
+});
+
+describe('houseOffered', () => {
+  test('is a config with a picture that has not turned the role off', () => {
+    expect(houseOffered({day: '/d.webp', night: null}, 'house')).toBe(true);
+    expect(houseOffered({day: '/d.webp', night: null}, 'none')).toBe(false);
+    expect(houseOffered({day: null, night: null}, 'house')).toBe(false);
+    expect(houseOffered(null, 'house')).toBe(false);
   });
 });
 
