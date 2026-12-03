@@ -1,6 +1,7 @@
 // <hp-dialog>: the kit's confirmation: a title, a line, optional slotted content, Cancel and a named action, in a native `<dialog>` opened with `showModal()` (ADR 0036).
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the platform's modal `<dialog>`: the browser gives the top layer, the inert page, the focus trap and its return; properties down (`open`, the words),
 // events up (`dialog-confirm`, `dialog-cancel`), the owner holding what is asked (Lit docs, Events). Escape and a tap on the backdrop cancel; the shared rules are in dialogs.ts.
+// Its title is an `h4`, under a row's `h3` heading; an owner whose dialog follows the page's `h1` with no heading between (a device alone as an item of a page) sets `level`, the level the title is announced at (`aria-level`), so the outline keeps its order.
 // An editor whose owner holds the draft (the page editor's name and icon, slotted in) sets `keep-draft`, so a tap on the backdrop never cancels it, and `confirm-disabled` while its Save has nothing valid to send.
 // Must not: send a service call, know what it confirms, open a sheet or another dialog, or hold a draft (the owner does; an editor that wants more than a slot owns its own `<dialog>` and takes the look and `stopEscape` from dialogs.ts).
 import {LitElement, html, nothing, type PropertyValues, type TemplateResult} from 'lit';
@@ -19,6 +20,7 @@ export class HpDialog extends LitElement {
     cancelLabel: {attribute: 'cancel-label'},
     confirmDisabled: {type: Boolean, attribute: 'confirm-disabled'},
     keepDraft: {type: Boolean, attribute: 'keep-draft'},
+    level: {type: Number},
   };
   /** On screen. Its owner binds it to what it asks; the dialog turns it false itself when a button, Escape or the backdrop closes it, and says so by an event. */
   declare open: boolean;
@@ -32,6 +34,8 @@ export class HpDialog extends LitElement {
   declare confirmDisabled: boolean;
   /** The owner holds a draft: a tap on the backdrop does not cancel (ADR 0036: a stray tap would drop it). Escape and Cancel still do. */
   declare keepDraft: boolean;
+  /** The title's heading level as a screen reader hears it (`aria-level`); unset, it is the `h4`'s own. */
+  declare level: number | undefined;
 
   // `display: contents` and the look are in dialog.element.css; the dialog is in the top layer, so the host takes no room.
   static override styles = [common, dialogLook];
@@ -45,11 +49,13 @@ export class HpDialog extends LitElement {
     this.cancelLabel = '';
     this.confirmDisabled = false;
     this.keepDraft = false;
+    this.level = undefined;
     // `glass` and `compact` come from the shell as host attributes the rules test
     new AppearanceConsumer(this);
   }
 
   protected override render() {
+    const level = this.level ? String(this.level) : nothing;
     return html`<dialog
       aria-labelledby="t"
       @keydown=${stopEscape}
@@ -57,7 +63,7 @@ export class HpDialog extends LitElement {
       @click=${this.onBackdrop}
       @close=${this.onClose}
     >
-      <h4 id="t" tabindex="-1" .autofocus=${true}>${this.heading}</h4>
+      <h4 id="t" tabindex="-1" aria-level=${level} .autofocus=${true}>${this.heading}</h4>
       ${this.line ? html`<p>${this.line}</p>` : nothing}
       <slot></slot>
       <div class="btns">
