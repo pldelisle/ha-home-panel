@@ -1,6 +1,7 @@
 // mountMap: puts Home Assistant's own map element (`ha-map`) in a container to show where the car is parked, and gives back the two things a caller does with it, update and destroy.
 // Pattern: a mount function returning a disposable handle, as the weather's `mountRadar` (radar.ts, ADR 0016): the map is the frontend's element, which the panel does not bundle; its chunk is asked for through the frontend's
-// `loadCardHelpers` (the helpers custom cards use), by making a map card, whose module defines `ha-map`. A window without the helpers (the harness, a page opened outside Home Assistant), a frontend that never defines the element
+// `loadCardHelpers` (the helpers custom cards use), by making a map card, whose module defines `ha-map`. A frontend before 2026.12 puts the helpers on the window only once a dashboard's module has loaded, which a phone that opens
+// the panel first never did: then the dashboards' module is loaded through the frontend's own panel router (`dashboardsLoader`), which defines them. A window with neither (the harness, a page opened outside Home Assistant), a frontend that never defines the element
 // within the wait, or a load that fails, gives the caller's one line ("Map unavailable") and nothing else. The element draws OpenStreetMap's tiles itself; with no network it stays a grey field with its markers.
 // Must not: import Leaflet or the map at build time, word a string (the caller passes the failure's line), read an entity but the tracker and the home zone's ids it is given, or touch the container after destroy.
 import type {PanelHass} from '../../core/hass.ts';
@@ -87,11 +88,54 @@ export async function loadMap(env: MapEnv): Promise<void> {
   await within(env.registry.whenDefined(MAP_TAG), MAP_WAIT_MS, env);
 }
 
+/** A panel's route in the frontend's router: the element it draws and the loader of its module. */
+interface PanelRoute {
+  tag?: string;
+  load?: () => Promise<unknown>;
+}
+
+/** The frontend's panel router: its routes by the panel's address. */
+type PanelRouter = Element & {routerOptions?: {routes?: Record<string, PanelRoute>}};
+
+/** The dashboards' panel: its module puts `loadCardHelpers` on the window before 2026.12. */
+const DASHBOARD_PANEL = 'ha-panel-lovelace';
+
+/**
+ * The loader of the dashboards' module, from the frontend's panel router (`home-assistant` > `home-assistant-main` > `partial-panel-resolver`, whose `routerOptions.routes` hold a `load` for each panel);
+ * undefined outside Home Assistant or when the router has no dashboard.
+ */
+export function dashboardsLoader(doc: Pick<Document, 'querySelector'>): (() => Promise<unknown>) | undefined {
+  const main = doc.querySelector('home-assistant')?.shadowRoot?.querySelector('home-assistant-main');
+  const resolver = main?.shadowRoot?.querySelector<PanelRouter>('partial-panel-resolver');
+  const route = Object.values(resolver?.routerOptions?.routes ?? {}).find(
+    ({tag, load}) => tag === DASHBOARD_PANEL && typeof load === 'function',
+  );
+  return route?.load;
+}
+
+/**
+ * The frontend's card helpers: the window's own, else a loader that has the dashboards' module loaded first (which puts them on the window) and then reads them; undefined when the page has neither.
+ * The window is read when the helpers are asked for, not before, since the dashboards' module sets them later.
+ */
+export function cardHelpersOf(
+  page: {loadCardHelpers?: () => Promise<CardHelpers>},
+  loadDashboards: (() => Promise<unknown>) | undefined,
+): (() => Promise<CardHelpers>) | undefined {
+  if (typeof page.loadCardHelpers === 'function') return page.loadCardHelpers;
+  if (!loadDashboards) return undefined;
+  return async () => {
+    await loadDashboards();
+    if (typeof page.loadCardHelpers !== 'function')
+      throw new Error('Home Assistant’s dashboards did not put their card helpers on this page');
+    return page.loadCardHelpers();
+  };
+}
+
 /** The browser's page, read when the mount is made. */
 export function browserMapEnv(): MapEnv {
   const page = window as unknown as {loadCardHelpers?: () => Promise<CardHelpers>};
   return {
-    loadCardHelpers: page.loadCardHelpers,
+    loadCardHelpers: cardHelpersOf(page, dashboardsLoader(document)),
     registry: customElements,
     createElement: tag => document.createElement(tag),
     setTimeout: (callback, ms) => window.setTimeout(callback, ms),
