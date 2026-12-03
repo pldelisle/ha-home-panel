@@ -213,7 +213,7 @@
   --press-scale-cell: 0.97;
   --press-scale-tile: 0.97;
   --press-scale-icon: 0.86;
-  /* what floats above the content, lowest first: Material's switch handle and sheet and the now marker on the Lights tab's Adaptive Lighting strip, a menu, a confirmation (the toast) and what sits over everything */
+  /* what floats above the content, lowest first: Material's switch handle and sheet, a menu, a confirmation (the toast) and what sits over everything */
   --elevation-1: 0 1px 3px rgba(0, 0, 0, 0.25);
   --elevation-2: 0 6px 18px -8px rgba(0, 0, 0, 0.35);
   --elevation-3: 0 10px 30px -10px rgba(0, 0, 0, 0.4);

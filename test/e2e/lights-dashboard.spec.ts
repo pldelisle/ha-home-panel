@@ -1,5 +1,5 @@
 // The Lights dashboard (spec 44, Dashboards 5): a bar (`<hp-header-bar>`, the page's one h1) with its chips and the All off pill, then the page grid of `<hp-light-item>`s and cards: a large tile for each room, a small one for each lamp of a room
-// that has more than one button, the Adaptive Lighting card and the Scenes row. A tap on a room opens its sheet (the controls first, its history below), a tap on a lamp or on the card a history sheet that leads with a chart.
+// that has more than one button and the Scenes row. A tap on a room opens its sheet (the controls first, its history below), a tap on a lamp a history sheet that leads with a chart.
 // The test house has a kitchen (an Island and a Sink, 59 % and off), a living room and an office that Adaptive Lighting runs; four lights are on. The commands the tiles and the sheets send are the old pages' (lights-slide, lights-sheet, lights-links).
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, expectCall, phoneOnly, tabletOnly, type House} from './fixtures';
@@ -20,7 +20,6 @@ const ORDER = [
   'lamp:light.kitchen_sink',
   'light:living_room',
   'light:office',
-  'lights:al',
   'card:scenes',
 ];
 
@@ -53,12 +52,12 @@ test.describe('on a tablet', () => {
 
   test('the bar, with its chips and the All off pill, and the items in the default order', async ({house}) => {
     await barChecks(house);
-    // a room's tile is large, a lamp's small, the card wide and the scenes a row
+    // a room's tile is large, a lamp's small and the scenes a row
     const sizes = await house
       .root()
       .locator('#hdash-lights > [data-key]')
       .evaluateAll(els => els.map(el => el.getAttribute('data-size')));
-    expect(sizes).toEqual(['l', 's', 's', 'l', 'l', 'w', 'row']);
+    expect(sizes).toEqual(['l', 's', 's', 'l', 'l', 'row']);
   });
 
   test('a tile says what it did: a room’s name over its state, a lamp’s under its room', async ({house}) => {
@@ -68,18 +67,9 @@ test.describe('on a tablet', () => {
     await expect(item(house, 'lamp:light.kitchen_island').locator('.kind')).toHaveText('Lights · Kitchen');
     await expect(item(house, 'lamp:light.kitchen_island').locator('.state')).toHaveText('59%');
     await expect(item(house, 'lamp:light.kitchen_sink').locator('.state')).toHaveText('Off');
-    await expect(item(house, 'lights:al').locator('hp-chart-card button.tap')).toHaveAccessibleName(
-      /^Adaptive Lighting/,
-    );
   });
 
-  test('the Adaptive Lighting card draws today’s curve with now marked on it', async ({house}) => {
-    const card = item(house, 'lights:al').locator('hp-chart-card');
-    await expect(card.locator('.now')).toBeAttached();
-    await expect(card.locator('path').first()).toBeVisible();
-  });
-
-  test('a tap on each kind of item opens its sheet: the room’s with the controls first and its history below, the lamp’s and the card’s with a chart first', async ({
+  test('a tap on each kind of item opens its sheet: the room’s with the controls first and its history below, the lamp’s with a chart first', async ({
     house,
   }) => {
     await item(house, 'light:office').locator('hp-device-tile .tap').click();
@@ -92,7 +82,6 @@ test.describe('on a tablet', () => {
     await house.root().locator('#sh-light .ldone').click();
     await expect(house.root().locator('#sh-light')).toBeHidden();
     await chartFirst(house, 'lamp:light.kitchen_island', 'hp-device-tile .tap', 'Island');
-    await chartFirst(house, 'lights:al', 'hp-chart-card button.tap', 'Adaptive Lighting');
   });
 
   test('a lamp’s sheet has its chart, then its power and its level, and the controls send the lamp’s own calls', async ({
@@ -108,13 +97,6 @@ test.describe('on a tablet', () => {
       house.calls.some(c => /island/.test(c)),
       callsMessage(house, 'only the Sink'),
     ).toBe(false);
-  });
-
-  test('the Adaptive Lighting sheet has the curve, then the strip with the sun’s marks', async ({house}) => {
-    await item(house, 'lights:al').locator('hp-chart-card button.tap').click();
-    await expect(sheet(house)).toHaveAttribute('open', '');
-    await expect(sheet(house).locator('hp-al-strip')).toBeVisible();
-    await expect(sheet(house).locator('hp-chart')).toHaveCount(1);
   });
 
   test('a lamp’s bulb switches only that lamp, and All off switches every light that is on', async ({house}) => {
@@ -163,7 +145,7 @@ test.describe('on a phone', () => {
     await expect(sheet(house)).toHaveCount(0);
   });
 
-  test('a tap on a room opens its sheet, control first, full screen, and a tap on a lamp or on the card a history that leads with a chart', async ({
+  test('a tap on a room opens its sheet, control first, full screen, and a tap on a lamp a history that leads with a chart', async ({
     house,
   }) => {
     await item(house, 'light:office').locator('hp-device-tile .tap').click();
@@ -172,7 +154,6 @@ test.describe('on a phone', () => {
     await house.root().locator('#sh-light .ldone').click();
     await expect(house.root().locator('#sh-light')).toBeHidden();
     await chartFirst(house, 'lamp:light.kitchen_sink', 'hp-device-tile .tap', 'Sink');
-    await chartFirst(house, 'lights:al', 'hp-chart-card button.tap', 'Adaptive Lighting');
   });
 
   test('has no serious or critical accessibility finding', async ({house}) => {
@@ -193,7 +174,5 @@ test.describe('in French', () => {
     await expect(bar(house).getByRole('heading', {level: 1})).toHaveText('Lumières');
     await expect(bar(house).locator('.chip').filter({hasText: 'Adaptatif'})).toHaveText('Adaptatif partout');
     await expect(bar(house).locator('hp-lights-all-off button')).toHaveText('Tout éteindre');
-    await item(house, 'lights:al').locator('hp-chart-card button.tap').click();
-    await expect(sheet(house).getByRole('heading', {name: 'Éclairage adaptatif'}).first()).toBeVisible();
   });
 });
