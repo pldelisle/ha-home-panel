@@ -58,7 +58,7 @@ export class WallpaperController implements ReactiveController {
   get picture(): string | null {
     const {config} = this.options.store;
     const a = this.options.appearance();
-    return housePicture(config.house, config.wallpaper, a.glass.on, a.theme === 'dark');
+    return housePicture(config.house, config.wallpaper, a.glass.chosen, a.glass.on, a.theme === 'dark');
   }
 
   hostConnected(): void {

@@ -66,6 +66,7 @@ const same = (a: Appearance, b: Appearance): boolean =>
   a.wide === b.wide &&
   a.narrow === b.narrow &&
   a.glass.wallpaper === b.glass.wallpaper &&
+  a.glass.chosen === b.glass.chosen &&
   a.glass.density === b.glass.density &&
   a.glass.cards === b.glass.cards &&
   a.textScale === b.textScale &&
@@ -221,6 +222,7 @@ export class AppearanceController implements ReactiveController {
       glass: Object.freeze({
         on: wallpaper !== null,
         wallpaper,
+        chosen: set.wallpaperChoice,
         density: glassDensity(set.glassLevel),
         cards: wallpaper !== null && set.cards === 'glass',
       }),

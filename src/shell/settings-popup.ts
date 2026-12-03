@@ -12,6 +12,7 @@
 // Must not: apply a setting, open or close itself (its container is the shell's, Done only asks), or know the idle timer.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, type PropertyValues} from 'lit';
+import {ifDefined} from 'lit/directives/if-defined.js';
 import {BLURS} from '../core/blur.ts';
 import {DOCKS, parseDock} from '../core/dock.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
@@ -37,7 +38,8 @@ import type {SwitchChangeDetail} from '../ui/switch.ts';
 import '../ui/switch.ts'; // defines <hp-switch>
 import {common, settings} from '../ui/styles/index.ts';
 import './people-settings.ts'; // defines <hp-people-settings>
-import {dockChoosable} from './appearance-rules.ts';
+import {cssUrl} from '../core/frost.ts';
+import {dockChoosable, houseOffered} from './appearance-rules.ts';
 
 // the text-size slider ticks at each step, and the transparency slider under a finger every ten percent and at each end
 const TEXT_STEP_MARKERS = TEXT_STEPS.map((_, index) => index);
@@ -65,6 +67,8 @@ const GLASSES: readonly (readonly [string, MessageKey])[] = [
   ['sand', 'settings.glass.sand'],
   ['sky', 'settings.glass.sky'],
 ];
+// House, after None, when the config has a house picture to be the wallpaper: choosing it puts the picture back over the glass choices
+const HOUSE: readonly [string, MessageKey] = ['house', 'settings.glass.house'];
 
 // the three blurs, in the order the Blur group lists them: the value the settings keep and the message that names it
 const BLUR_NAMES: Record<(typeof BLURS)[number], MessageKey> = {
@@ -400,7 +404,7 @@ export class SettingsPopup extends LitElement {
   // the glasses, or under Material the seeds: a radio group of swatches, one tab stop and the arrow keys; compact is the row inside the module
   private swatchGroup(material: boolean, compact: boolean) {
     const {t} = this.store.store;
-    const {glass, seed} = this.settingsNow();
+    const {seed} = this.settingsNow();
     const cls = `swatches${material ? ' seeds' : ''}${compact ? ' compact' : ''}`;
     if (material) {
       const dark = this.appearance.value?.theme === 'dark';
@@ -425,23 +429,62 @@ export class SettingsPopup extends LitElement {
         })}
       </div>`;
     }
-    const stop = tabStop(GLASSES.map(([value]) => ({checked: value === glass})));
-    return html`<div class=${cls} role="radiogroup" aria-label=${t('settings.glass.title')} @keydown=${this.onGlassKey}>
-      ${GLASSES.map(
+    const glasses = this.glasses();
+    const chosen = this.glassChosen();
+    const {house} = this.store.store.config;
+    const picture = house?.day ?? house?.night;
+    const stop = tabStop(glasses.map(([value]) => ({checked: value === chosen})));
+    return html`<div
+      class=${cls}
+      role="radiogroup"
+      aria-label=${t('settings.glass.title')}
+      style=${`--sw-n:${glasses.length}`}
+      @keydown=${this.onGlassKey}
+    >
+      ${glasses.map(
         ([value, key], index) =>
           html`<button
             type="button"
             class="sw"
             role="radio"
-            aria-checked=${value === glass}
+            aria-checked=${value === chosen}
             tabindex=${index === stop ? 0 : -1}
             data-gl=${value}
+            style=${ifDefined(value === 'house' && picture ? `--sw:${cssUrl(new URL(picture, document.baseURI).href)} center / cover` : undefined)}
           >
-            <span class="swc" aria-hidden="true">${value === glass ? ico('check', compact ? 16 : 18) : nothing}</span>
+            <span class="swc" aria-hidden="true">${value === chosen ? ico('check', compact ? 16 : 18) : nothing}</span>
             <span class=${compact ? 'sr' : 'swn'}>${t(key)}</span>
           </button>`,
       )}
     </div>`;
+  }
+
+  // the glasses the popup offers: House among them when the config has a house picture to be the wallpaper
+  private glasses(): readonly (readonly [string, MessageKey])[] {
+    const {house, wallpaper} = this.store.store.config;
+    if (!houseOffered(house, wallpaper)) return GLASSES;
+    const [none, ...rest] = GLASSES;
+    return none ? [none, HOUSE, ...rest] : GLASSES;
+  }
+
+  // the swatch that is checked: House while the house picture is the wallpaper (chosen, or nothing chosen yet), else the Glass setting's
+  private glassChosen(): string {
+    const {glass, wallpaperChoice: wallpaper} = this.settingsNow();
+    const {house, wallpaper: role} = this.store.store.config;
+    return houseOffered(house, role) && wallpaper !== 'glass' && glass !== 'none' ? 'house' : glass;
+  }
+
+  // House keeps the Glass choice under the picture (Dawn when glass was off, since the picture needs glass); any other swatch is the Glass choice, over the picture
+  private chooseGlass(value: string): void {
+    const {source} = this;
+    if (!source) return;
+    if (value === 'house') {
+      if (source.get().glass === 'none') source.set('glass', 'dawn');
+      source.set('wallpaperChoice', 'house');
+      return;
+    }
+    source.set('glass', value);
+    source.set('wallpaperChoice', 'glass');
   }
 
   private settingsNow() {
@@ -536,7 +579,7 @@ export class SettingsPopup extends LitElement {
     }
     const glass = target.closest<HTMLElement>('[data-gl]')?.dataset.gl;
     const seed = target.closest<HTMLElement>('[data-seed]')?.dataset.seed;
-    if (glass !== undefined) source.set('glass', glass);
+    if (glass !== undefined) this.chooseGlass(glass);
     else if (seed !== undefined) source.set('seed', seed);
   };
 
@@ -545,7 +588,7 @@ export class SettingsPopup extends LitElement {
     this.moveSwatch(
       e,
       'glass',
-      GLASSES.map(([value]) => value),
+      this.glasses().map(([value]) => value),
     );
 
   // the seeds are the same kind of group, with the same keys, over their own table
@@ -563,7 +606,10 @@ export class SettingsPopup extends LitElement {
     if (!source || to === null) return;
     e.preventDefault();
     buttons[to]?.focus();
-    source.set(key, values[to]);
+    const value = values[to];
+    if (value === undefined) return;
+    if (key === 'glass') this.chooseGlass(value);
+    else source.set(key, value);
   }
 
   // the switch tells what a tap asks for; the setting is written and the popup draws it back from the settings

@@ -492,7 +492,7 @@ describe.each([
   ],
   ['chart', 'chart.', ['src/ui/'], []],
   ['ranges', 'range.', ['src/ui/'], []],
-  // the Navigation choice (spec 40, C18) and People (spec 41, D15) are new words, not moved ones: the catalogs' own test covers their French
+  // the Navigation choice (spec 40, C18), People (spec 41, D15) and the House wallpaper (3.0.1) are new words, not moved ones: the catalogs' own test covers their French
   [
     'settings',
     'settings.',
@@ -511,6 +511,7 @@ describe.each([
       'settings.people.loading',
       'settings.people.failed',
       'settings.people.notSaved',
+      'settings.glass.house',
     ],
   ],
   // the readings of a room's bar (spec 44, Dashboards 13) are new words, not moved ones

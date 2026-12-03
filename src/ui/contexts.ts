@@ -59,6 +59,8 @@ export interface Appearance {
     readonly on: boolean;
     /** The wallpaper in force (the sky's pick when Sky is chosen); null when glass is off. */
     readonly wallpaper: string | null;
+    /** The Wallpaper setting: `house` or nothing chosen keep the config's house picture as the wallpaper, `glass` puts the Glass choice in its place. */
+    readonly chosen: '' | 'house' | 'glass';
     /** The fill-alpha multiplier (`--g-m`) the transparency setting gives. */
     readonly density: number;
     /** The cards are glass too (the Transparent cards setting); otherwise only the navigation layer is. */

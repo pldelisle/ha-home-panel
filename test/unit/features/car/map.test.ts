@@ -4,6 +4,8 @@ import {describe, expect, test, vi} from 'vitest';
 import type {PanelHass} from '../../../../src/core/hass.ts';
 import {
   browserMapEnv,
+  cardHelpersOf,
+  dashboardsLoader,
   HOME_ZONE,
   loadMap,
   MAP_TAG,
@@ -184,7 +186,7 @@ describe('browserMapEnv', () => {
     const timeout = vi.fn();
     vi.stubGlobal('window', {loadCardHelpers: helpers, setTimeout: timeout});
     vi.stubGlobal('customElements', registry);
-    vi.stubGlobal('document', {createElement: vi.fn(() => created)});
+    vi.stubGlobal('document', {createElement: vi.fn(() => created), querySelector: () => null});
     try {
       const env = browserMapEnv();
       expect(env.loadCardHelpers).toBe(helpers);
@@ -196,5 +198,49 @@ describe('browserMapEnv', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+// before 2026.12 the frontend puts the helpers on the window only once a dashboard's module loaded: a phone that opens the panel first has the dashboards' module loaded through the panel router
+describe('the card helpers on a page that has not opened a dashboard', () => {
+  /** The frontend's DOM down to the panel router, with these routes. */
+  const frontend = (routes: Record<string, {tag?: string; load?: unknown}> | null) => {
+    const resolver = routes ? {routerOptions: {routes}} : null;
+    const main = {shadowRoot: {querySelector: (q: string) => (q === 'partial-panel-resolver' ? resolver : null)}};
+    const root = {shadowRoot: {querySelector: (q: string) => (q === 'home-assistant-main' ? main : null)}};
+    return {querySelector: (q: string) => (q === 'home-assistant' ? root : null)} as unknown as Document;
+  };
+
+  test("the dashboards' loader is the router's route that draws ha-panel-lovelace", () => {
+    const load = vi.fn();
+    expect(
+      dashboardsLoader(
+        frontend({map: {tag: 'ha-panel-map', load: vi.fn()}, lovelace: {tag: 'ha-panel-lovelace', load}}),
+      ),
+    ).toBe(load);
+    expect(dashboardsLoader(frontend({lovelace: {tag: 'ha-panel-lovelace'}}))).toBeUndefined();
+    expect(dashboardsLoader(frontend({}))).toBeUndefined();
+    expect(dashboardsLoader(frontend(null))).toBeUndefined();
+    expect(dashboardsLoader({querySelector: () => null})).toBeUndefined();
+  });
+
+  test("the window's own helpers come first", () => {
+    const own = vi.fn();
+    expect(cardHelpersOf({loadCardHelpers: own}, vi.fn())).toBe(own);
+    expect(cardHelpersOf({}, undefined)).toBeUndefined();
+  });
+
+  test("without them, the dashboards' module is loaded and then the helpers it put on the window are read", async () => {
+    const helpers = {createCardElement: vi.fn()};
+    const page: {loadCardHelpers?: () => Promise<typeof helpers>} = {};
+    const load = vi.fn(() => {
+      page.loadCardHelpers = () => Promise.resolve(helpers);
+      return Promise.resolve();
+    });
+    const loader = cardHelpersOf(page, load)!;
+    expect(load).not.toHaveBeenCalled();
+    await expect(loader()).resolves.toBe(helpers);
+    expect(load).toHaveBeenCalledOnce();
+    await expect(cardHelpersOf({}, () => Promise.resolve())!()).rejects.toThrow(/card helpers/);
   });
 });
