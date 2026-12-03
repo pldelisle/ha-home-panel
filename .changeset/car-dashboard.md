@@ -1,5 +1,0 @@
----
-'ha-home-panel': minor
----
-
-The Car page is now a page of tiles under a bar that says where the car is, whether it is locked and when it last checked in. The car has its own big card with its picture, the charge, the range and the limit, then the charger, the lock, the charging switch, the tires, the odometer, the departure times where your car has them, and the charging history of the last 30 days. Lock, pause and resume charging, and the departure switch stay a tap on the tile (the lock still asks before it unlocks), and a tablet's charger tile keeps its amps and its lock. A tap on a tile or a card opens its sheet, which now starts with a chart of its history (the charge, the charger's power, the odometer, the lock, the departure times, the charger's limit and each of the four tires) with its own Day, Week, Month and Year, then the controls it had before. The tires, the departure editor and Ford's messages are in their own tile's sheet, and the charging history's sessions are the history card's sheet. Everything is in French as well.
