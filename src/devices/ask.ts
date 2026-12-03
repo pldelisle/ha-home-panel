@@ -2,7 +2,7 @@
 // the device wants one, and a keypad when that code is a number), then run it; and the panel's overlay, so a model shows the held state at once.
 // Pattern: a reactive controller (Lit docs, Reactive controllers) holding the open question, over the kit's `CommandRunner` and
 // `OptimisticController` (ADR 0023) and the kit's confirmation (ADR 0036): the browser gives the dialog the top layer, Escape and the focus's
-// return to the tile or the button that asked. A kind's own asker (the lock's, the cover's) says what asks and words the question.
+// return to the tile or the button that asked. A device alone as an item of a page (its host `data-single`) has no row heading over it, so its question's title is level 2, under the page's `h1`. A kind's own asker (the lock's, the cover's) says what asks and words the question.
 // Must not: keep a code past the call (the field is emptied when the dialog closes, and the code goes into the call's data only), word a string, or read an entity.
 import {html, nothing, type ReactiveController, type ReactiveControllerHost} from 'lit';
 import type {Translate} from '../core/i18n/messages.ts';
@@ -91,6 +91,7 @@ export class DeviceAsker implements ReactiveController {
       .line=${q.line}
       .cancelLabel=${q.cancel}
       .confirmLabel=${q.confirm}
+      .level=${this.host.hasAttribute('data-single') ? 2 : undefined}
       @dialog-cancel=${this.cancel}
       @dialog-confirm=${this.confirm}
       >${
