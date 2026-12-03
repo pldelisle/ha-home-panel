@@ -93,6 +93,8 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'weather.series.air',
   'weather.series.humidex',
   'weather.detail.radar',
+  'weather.sheet.duration',
+  'weather.sheet.moon.distance',
   'weather.history.title',
   'security.motionTag',
   'security.heading',
