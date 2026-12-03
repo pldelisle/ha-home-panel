@@ -1,4 +1,5 @@
-// <hp-settings-popup>: the Control Center popup behind the gear (appearance and where the dock sits, text size, Sleep now, design, glass or colour), in its own shadow root.
+// <hp-settings-popup>: the Control Center popup behind the gear (appearance and where the dock sits, text size, Sleep now, design, glass or colour, and on a tablet
+// This screen: Sleep now, Sleep after and While asleep, Night, Wake when someone is near, Open on and Kiosk, the device's own, ADR 0051), in its own shadow root.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the settings module, an observer of it (Gamma et al.); a choice is a
 // `settings.set` and the shell's AppearanceController applies it; "Sleep now" and, on the phone, Done go up as events (Lit docs, Events).
 // It is macOS's Control Center (HIG, Toggles): a module's round icon toggles it in one tap, its label opens a submenu inside the popup, with a back chevron;
@@ -10,12 +11,32 @@
 // An admin also gets "House settings" (`admin`), which asks for its sheet with a `SheetRequestEvent` (ADR 0021): the shell closes the popup and opens it (spec 42).
 // An admin also gets People (spec 41), a submenu drawn by <hp-people-settings>, whose switches go up as `look-only-change` for the shell to save (ADR 0052).
 // Its two sliders are the kit's <hp-slider>, which says `slider-input` as it moves, so a setting follows the finger as the native range's `input` did.
+// This screen's two choices are the kit's <hp-seg>; a phone never sleeps by itself, so it keeps Sleep now as a module and has no This screen (spec 41, D12).
+// Under them Night, a row with the kit's <hp-switch> as Auto's, and two native time fields, and Wake when someone is near, the house's presence sensors (`presenceSensors`,
+// which leaves out a camera's) by room, a native check box each (spec 41, D13); a write of the list drops a chosen sensor the house no longer offers.
+// Then Open on, a native select of Last used, the dock's rows and the rooms (`screen.openOn`, the shell's: a key that no longer exists shows as Home), and Kiosk,
+// a switch, with under it the two lines of its real state (`screen.kiosk`, the shell's KioskController's: the sidebar hidden, the screen kept awake or not here) (spec 41, D14).
 // Must not: apply a setting, open or close itself (its container is the shell's, Done only asks), or know the idle timer.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, type PropertyValues} from 'lit';
+import {live} from 'lit/directives/live.js';
 import {ifDefined} from 'lit/directives/if-defined.js';
 import {BLURS} from '../core/blur.ts';
 import {DOCKS, parseDock} from '../core/dock.ts';
+import {registriesOf} from '../core/registry.ts';
+import {
+  ASLEEP,
+  NIGHT_DEFAULT,
+  SLEEP_AFTER,
+  parseAsleep,
+  parseOpenOn,
+  parseSleepAfter,
+  parseTime,
+  presenceSensors,
+  wakeOnAfter,
+  type Asleep,
+  type SleepAfter,
+} from '../core/sleep.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
 import type {PanelSettings} from '../core/settings.ts';
 import {
@@ -33,6 +54,8 @@ import {ico} from '../ui/icons.ts';
 import {SEEDS, SEED_IDS, type SeedId} from '../core/seeds.ts';
 import {seedSwatch} from './material-scheme.ts';
 import {moveTo, tabStop} from '../ui/seg-keys.ts';
+import type {SegChangeDetail, SegOption} from '../ui/seg.ts';
+import '../ui/seg.ts'; // defines <hp-seg>
 import type {SliderDetail} from '../ui/slider.ts';
 import '../ui/slider.ts'; // defines <hp-slider>
 import type {SwitchChangeDetail} from '../ui/switch.ts';
@@ -43,6 +66,13 @@ import {cssUrl} from '../core/frost.ts';
 import {dockChoosable, houseOffered} from './appearance-rules.ts';
 import {SheetRequestEvent} from '../ui/events.ts';
 import {HOUSE_SETTINGS_SHEET} from './sheets.ts';
+import type {KioskState} from './kiosk.ts';
+
+/** What This screen offers and reports, from the shell: the pages it may open on, in the dock's order then the rooms', and Kiosk's real state. */
+export interface ScreenInfo {
+  openOn: readonly {key: string; name: string; room: boolean}[];
+  kiosk: KioskState;
+}
 
 // the text-size slider ticks at each step, and the transparency slider under a finger every ten percent and at each end
 const TEXT_STEP_MARKERS = TEXT_STEPS.map((_, index) => index);
@@ -98,8 +128,15 @@ const SEED_NAMES: Record<SeedId, MessageKey> = {
   sand: 'settings.glass.sand',
 };
 
-// what the popup shows: the modules, or the submenu of one of them (`glass` is the Colour submenu under Material)
-type View = 'modules' | 'appearance' | 'text' | 'design' | 'glass' | 'people';
+// the three ways of being asleep, in the order While asleep lists them, and the message that names each
+const ASLEEP_NAMES: Record<Asleep, MessageKey> = {
+  clock: 'settings.screen.clock',
+  dim: 'settings.screen.dim',
+  black: 'settings.screen.black',
+};
+
+// what the popup shows: the modules, or the submenu of one of them (`glass` is the Colour submenu under Material, `screen` is This screen, a tablet's, `people` is People)
+type View = 'modules' | 'appearance' | 'text' | 'design' | 'glass' | 'screen' | 'people';
 
 export class SettingsPopup extends LitElement {
   static override properties = {
@@ -108,6 +145,7 @@ export class SettingsPopup extends LitElement {
     open: {type: Boolean},
     arrangeable: {type: Boolean},
     admin: {type: Boolean},
+    screen: {attribute: false},
     lookOnly: {attribute: false},
     view: {state: true},
   };
@@ -121,6 +159,8 @@ export class SettingsPopup extends LitElement {
   declare arrangeable: boolean;
   /** The signed-in user is an admin: "House settings" is drawn (spec 42). The shell passes it. */
   declare admin: boolean;
+  /** This screen's pages to open on and Kiosk's state; the shell passes it, through the header. */
+  declare screen: ScreenInfo | undefined;
   /** The ids the house names look-only, for People; the shell passes them. */
   declare lookOnly: readonly string[];
   declare private view: View;
@@ -139,6 +179,7 @@ export class SettingsPopup extends LitElement {
     this.open = true;
     this.arrangeable = false;
     this.admin = false;
+    this.screen = undefined;
     this.lookOnly = [];
     this.view = 'modules';
     // The settings arrive by context when the popup connects, again at each reconnection; it follows them from then to its
@@ -204,16 +245,20 @@ export class SettingsPopup extends LitElement {
           <b>${t('settings.theme.title')}</b><small>${summary}</small>
         </button>
       </div>
-      <button
-        type="button"
-        class="ccm sq"
-        data-sleep="1"
-        aria-label=${t('settings.sleepNow')}
-        title=${t('settings.sleepNow')}
-      >
-        <span class="ccic">${ico('clock', 22)}</span
-        ><span class="ccbl" aria-hidden="true">${t('settings.sleepNow')}</span>
-      </button>
+      ${
+        phone
+          ? html`<button
+              type="button"
+              class="ccm sq"
+              data-sleep="1"
+              aria-label=${t('settings.sleepNow')}
+              title=${t('settings.sleepNow')}
+            >
+              <span class="ccic">${ico('clock', 22)}</span
+              ><span class="ccbl" aria-hidden="true">${t('settings.sleepNow')}</span>
+            </button>`
+          : nothing
+      }
       <button
         type="button"
         class="ccm sq"
@@ -259,7 +304,184 @@ export class SettingsPopup extends LitElement {
           <b>${t(material ? 'settings.seed.title' : 'settings.glass.title')}</b>${ico('chev', 18)}
         </button>
         ${this.swatchGroup(material, true)} ${material ? nothing : this.transparencyRow()}
-      </div>`;
+      </div>
+      ${phone ? nothing : this.screenModule()}`;
+  }
+
+  // This screen, a tablet's: a pill that opens its submenu, saying how soon the screen sleeps and how, and the line under it that these are the device's alone
+  private screenModule() {
+    const {t} = this.store.store;
+    const {sleepAfter, asleep} = this.settingsNow();
+    const state =
+      sleepAfter === 'never'
+        ? t('settings.screen.stateNever')
+        : t('settings.screen.state', {after: this.afterName(sleepAfter), asleep: t(ASLEEP_NAMES[asleep])});
+    return html`<button type="button" class="ccm pill screen" data-open="screen">
+        <span class="ccic">${ico('clock', 22)}</span>
+        <span class="cclb"><b>${t('settings.screen.title')}</b><small>${state}</small></span>
+      </button>
+      <div class="ccnote">${t('settings.screen.note')}</div>`;
+  }
+
+  // a delay's word: `5 min`, or Never
+  private afterName(value: SleepAfter): string {
+    const {t} = this.store.store;
+    return value === 'never' ? t('settings.screen.never') : t('settings.screen.minutes', {minutes: value});
+  }
+
+  // Sleep now, then Sleep after and While asleep, each the kit's segmented control under its name
+  private screenBody() {
+    const {t} = this.store.store;
+    const {sleepAfter, asleep} = this.settingsNow();
+    const afters: SegOption[] = SLEEP_AFTER.map(value => ({value, label: this.afterName(value)}));
+    const modes: SegOption[] = ASLEEP.map(value => ({value, label: t(ASLEEP_NAMES[value])}));
+    return html`<button type="button" class="ccm pill sleepnow" data-sleep="1">
+        <span class="ccic">${ico('clock', 22)}</span>
+        <span class="cclb"><b>${t('settings.sleepNow')}</b></span>
+      </button>
+      <div class="ccv"><b>${t('settings.screen.sleepAfter')}</b></div>
+      <div class="ccm wide segmod">
+        <hp-seg
+          local
+          data-screen="sleepAfter"
+          .options=${afters}
+          .value=${sleepAfter}
+          .label=${t('settings.screen.sleepAfter')}
+          .moreLabel=${t('settings.screen.more')}
+          .selectedText=${(after: string) => t('common.modeSelected', {mode: after})}
+          @change=${this.onSleepAfter}
+        ></hp-seg>
+      </div>
+      <div class="ccv"><b>${t('settings.screen.asleep')}</b></div>
+      <div class="ccm wide segmod">
+        <hp-seg
+          local
+          data-screen="asleep"
+          .options=${modes}
+          .value=${asleep}
+          .label=${t('settings.screen.asleep')}
+          @change=${this.onAsleep}
+        ></hp-seg>
+      </div>
+      ${this.nightGroup()} ${this.wakeGroup()} ${this.openOnGroup()} ${this.kioskGroup()}
+      <div class="ccnote">${t('settings.screen.note')}</div>`;
+  }
+
+  // Night: a switch, and while it is on the window's two ends as native time fields
+  private nightGroup() {
+    const {t} = this.store.store;
+    const {nightFrom, nightTo} = this.settingsNow();
+    const on = nightFrom !== '' && nightTo !== '';
+    const field = (end: 'nightFrom' | 'nightTo', value: string) =>
+      html`<label class="cctime"
+        ><span>${t(`settings.screen.${end}`)}</span
+        ><input type="time" data-night=${end} .value=${live(value)} @change=${this.onNightTime}
+      /></label>`;
+    return html`<div class="ccm wide row night">
+        <span class="ccic">${ico('moon', 22)}</span>
+        <span class="ccrt"><b>${t('settings.screen.night')}</b><small>${t('settings.screen.nightLine')}</small></span>
+        <hp-switch
+          local
+          data-screen="night"
+          .checked=${on}
+          .label=${t('settings.screen.night')}
+          @change=${this.onNight}
+        ></hp-switch>
+      </div>
+      ${on ? html`<div class="ccm wide times">${field('nightFrom', nightFrom)}${field('nightTo', nightTo)}</div>` : nothing}`;
+  }
+
+  // Wake when someone is near: the house's presence sensors, by room in the order of the rooms' names (none last), a check box each; or the line that there is none
+  private wakeGroup() {
+    const {t, names, hass, language} = this.store.store;
+    const {wakeOn} = this.settingsNow();
+    const sensors = hass ? presenceSensors(hass.states, registriesOf(hass)) : [];
+    const rooms = new Map<string, string[]>();
+    for (const {id, area} of sensors) rooms.set(area, [...(rooms.get(area) ?? []), id]);
+    const byName = (a: string, b: string) => a.localeCompare(b, language);
+    const groups = [...rooms]
+      .map(([area, ids]) => ({
+        area,
+        name: area ? names.name(area) : t('settings.screen.noRoom'),
+        ids: ids.map(id => ({id, name: names.name(id)})).sort((a, b) => byName(a.name, b.name)),
+      }))
+      .sort((a, b) => (!a.area !== !b.area ? (a.area ? -1 : 1) : byName(a.name, b.name)));
+    return html`<div class="ccv"><b>${t('settings.screen.wakeOn')}</b></div>
+      <div class="ccm wide list wake" role="group" aria-label=${t('settings.screen.wakeOn')}>
+        ${
+          groups.length === 0
+            ? html`<div class="ccempty">${t('settings.screen.noSensor')}</div>`
+            : groups.map(
+                group =>
+                  html`<div class="ccroom">${group.name}</div>
+                    ${group.ids.map(
+                      ({id, name}) =>
+                        html`<label class="ccchk"
+                          ><input
+                            type="checkbox"
+                            data-wake=${id}
+                            .checked=${live(wakeOn.includes(id))}
+                            @change=${this.onWake}
+                          /><span>${name}</span></label
+                        >`,
+                    )}`,
+              )
+        }
+      </div>
+      <div class="ccv">${t('settings.screen.noCamera')}</div>`;
+  }
+
+  // Open on: Last used, then the dock's rows, then the rooms under their heading, in a native select; a key that no longer exists is Home, as the shell shows it
+  private openOnGroup() {
+    const {t} = this.store.store;
+    const {openOn} = this.settingsNow();
+    const choices = this.screen?.openOn ?? [];
+    const chosen = openOn === 'last' || choices.some(c => c.key === openOn) ? openOn : 'home';
+    const option = (key: string, name: string) =>
+      html`<option value=${key} ?selected=${key === chosen}>${name}</option>`;
+    const rooms = choices.filter(c => c.room);
+    return html`<div class="ccm wide row openon">
+      <span class="ccic">${ico('house', 22)}</span>
+      <label class="ccrt" for="openon"
+        ><b>${t('settings.screen.openOn')}</b><small>${t('settings.screen.openOnLine')}</small></label
+      >
+      <select id="openon" data-screen="openOn" .value=${live(chosen)} @change=${this.onOpenOn}>
+        ${option('last', t('settings.screen.last'))} ${choices.filter(c => !c.room).map(c => option(c.key, c.name))}
+        ${
+          rooms.length > 0
+            ? html`<optgroup label=${t('nav.rooms')}>${rooms.map(c => option(c.key, c.name))}</optgroup>`
+            : nothing
+        }
+      </select>
+    </div>`;
+  }
+
+  // Kiosk: a switch, and while it is on the two lines of what it does here: the sidebar hidden, and the screen kept awake or why it cannot be
+  private kioskGroup() {
+    const {t} = this.store.store;
+    const on = this.settingsNow().kiosk === 'on';
+    const awake = this.screen?.kiosk.awake;
+    const awakeLine =
+      awake === 'held' ? 'settings.screen.awake' : awake === 'unavailable' ? 'settings.screen.cannotAwake' : null;
+    return html`<div class="ccm wide row kiosk">
+        <span class="ccic">${ico('tv', 22)}</span>
+        <span class="ccrt"><b>${t('settings.screen.kiosk')}</b><small>${t('settings.screen.kioskLine')}</small></span>
+        <hp-switch
+          local
+          data-screen="kiosk"
+          .checked=${on}
+          .label=${t('settings.screen.kiosk')}
+          @change=${this.onKiosk}
+        ></hp-switch>
+      </div>
+      ${
+        on
+          ? html`<div class="ccnote kioskstate">
+              <div data-kiosk="sidebar">${t('settings.screen.sidebarHidden')}</div>
+              ${awakeLine ? html`<div data-kiosk="awake">${t(awakeLine)}</div>` : nothing}
+            </div>`
+          : nothing
+      }`;
   }
 
   // a submenu replaces the modules inside the popup, with a back chevron and its title
@@ -272,6 +494,7 @@ export class SettingsPopup extends LitElement {
       text: 'settings.text.title',
       design: 'settings.design.title',
       glass: material ? 'settings.seed.title' : 'settings.glass.title',
+      screen: 'settings.screen.title',
       people: 'settings.people.title',
     };
     const body =
@@ -281,9 +504,11 @@ export class SettingsPopup extends LitElement {
           ? this.textBody()
           : view === 'design'
             ? this.designBody(design)
-            : view === 'people'
-              ? html`<hp-people-settings .lookOnly=${this.lookOnly}></hp-people-settings>`
-              : this.glassBody(material);
+            : view === 'screen'
+              ? this.screenBody()
+              : view === 'people'
+                ? html`<hp-people-settings .lookOnly=${this.lookOnly}></hp-people-settings>`
+                : this.glassBody(material);
     return html`<div class="cch sub">
         <button type="button" class="ccback" data-back="1" aria-label=${t('settings.back')}>${ico('chevl', 22)}</button>
         <h2>${t(titles[view])}</h2>
@@ -537,6 +762,53 @@ export class SettingsPopup extends LitElement {
   private readonly onAutoText = (e: CustomEvent<SwitchChangeDetail>): void => {
     e.stopPropagation();
     this.source?.set('text', textAfterAuto(e.detail.checked, this.appearance.value?.textScale ?? 1));
+  };
+
+  // This screen's two choices: the setting is written, the shell's idle timer follows Sleep after at once, and the popup draws it back
+  private readonly onSleepAfter = (e: CustomEvent<SegChangeDetail>): void => {
+    this.source?.set('sleepAfter', parseSleepAfter(e.detail.value));
+  };
+
+  private readonly onAsleep = (e: CustomEvent<SegChangeDetail>): void => {
+    this.source?.set('asleep', parseAsleep(e.detail.value));
+  };
+
+  // Night on is 22:00 to 07:00, off is no window; the shell's night timer follows the settings
+  private readonly onNight = (e: CustomEvent<SwitchChangeDetail>): void => {
+    e.stopPropagation();
+    const {nightFrom, nightTo} = e.detail.checked ? NIGHT_DEFAULT : {nightFrom: '', nightTo: ''};
+    this.source?.set('nightFrom', nightFrom);
+    this.source?.set('nightTo', nightTo);
+  };
+
+  // Open on: the page this screen shows when it loads or wakes
+  private readonly onOpenOn = (e: Event): void => {
+    this.source?.set('openOn', parseOpenOn((e.target as HTMLSelectElement).value));
+  };
+
+  // Kiosk: the setting is written, and the shell hides or gives back the sidebar and takes or lets go the wake lock
+  private readonly onKiosk = (e: CustomEvent<SwitchChangeDetail>): void => {
+    e.stopPropagation();
+    this.source?.set('kiosk', e.detail.checked ? 'on' : 'off');
+  };
+
+  // a time field emptied is not a choice: the end stays as it was, and the field draws it back
+  private readonly onNightTime = (e: Event): void => {
+    const input = e.target as HTMLInputElement;
+    const end = input.dataset.night === 'nightTo' ? 'nightTo' : 'nightFrom';
+    const value = parseTime(input.value);
+    if (value) this.source?.set(end, value);
+    else this.requestUpdate();
+  };
+
+  // a check box: the list is written with the sensor added or taken out, and without any sensor the house no longer offers
+  private readonly onWake = (e: Event): void => {
+    const input = e.target as HTMLInputElement;
+    const {hass} = this.store.store;
+    const id = input.dataset.wake;
+    if (!this.source || !hass || !id) return;
+    const offered = presenceSensors(hass.states, registriesOf(hass)).map(sensor => sensor.id);
+    this.source.set('wakeOn', wakeOnAfter(this.source.get().wakeOn, id, input.checked, offered));
   };
 
   // the slider's position is a step; the setting is the text size the step names, so the stored values are the ones they always were

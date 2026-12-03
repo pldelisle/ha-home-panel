@@ -39,6 +39,7 @@ const DEFAULTS = {
   wakeOn: [],
   openOn: 'last',
   kiosk: 'off',
+  kioskSidebar: '',
 };
 
 describe('reading', () => {
@@ -73,6 +74,7 @@ describe('reading', () => {
       'home-panel-wake-on': '["binary_sensor.hall_motion"]',
       'home-panel-open-on': 'room:kitchen',
       'home-panel-kiosk': 'on',
+      'home-panel-kiosk-sidebar': 'auto',
     });
     expect(createSettings(storage).get()).toEqual({
       theme: 'dark',
@@ -93,6 +95,7 @@ describe('reading', () => {
       wakeOn: ['binary_sensor.hall_motion'],
       openOn: 'room:kitchen',
       kiosk: 'on',
+      kioskSidebar: 'auto',
     });
   });
 
@@ -105,9 +108,10 @@ describe('reading', () => {
       'home-panel-wake-on': 'binary_sensor.hall_motion',
       'home-panel-open-on': 'Not a key!',
       'home-panel-kiosk': 'yes',
+      'home-panel-kiosk-sidebar': 'always_hidden',
     });
     const s = createSettings(storage).get();
-    expect([s.sleepAfter, s.asleep, s.nightFrom, s.nightTo, s.wakeOn, s.openOn, s.kiosk]).toEqual([
+    expect([s.sleepAfter, s.asleep, s.nightFrom, s.nightTo, s.wakeOn, s.openOn, s.kiosk, s.kioskSidebar]).toEqual([
       '5',
       'clock',
       '',
@@ -115,6 +119,7 @@ describe('reading', () => {
       [],
       'last',
       'off',
+      '',
     ]);
   });
 

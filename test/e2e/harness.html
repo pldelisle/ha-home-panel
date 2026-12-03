@@ -270,6 +270,15 @@
       el.hass = hass;
       el.narrow = innerWidth < 870;
       el.panel = window.PANEL_CFG ? {config: window.PANEL_CFG} : {};
+      // Home Assistant's `<home-assistant>` listens for `hass-dock-sidebar` and keeps the value in `hass.dockedSidebar` (frontend src/state/sidebar-mixin.ts):
+      // the harness does the same on the body, and keeps each value the panel asked for (`window.house.dockSidebar`)
+      const dockSidebar = [];
+      document.body.addEventListener('hass-dock-sidebar', e => {
+        dockSidebar.push(e.detail.dock);
+        hass = {...hass, dockedSidebar: e.detail.dock};
+        // the panels Home Assistant shows (the one being connected among them: it may ask as it connects)
+        for (const p of document.querySelectorAll('home-panel')) p.hass = hass;
+      });
       document.body.appendChild(el);
       window.panel = el;
       const panels = [el];
@@ -310,6 +319,9 @@
         // counts to say "one request per range" or "a cache hit"; the system data's own messages are not reads
         get reads() {
           return asked.map(({type, ...rest}) => type + ' ' + JSON.stringify(rest));
+        },
+        get dockSidebar() {
+          return dockSidebar;
         },
         // the recorder fails every statistics request of this period (null: it answers again)
         failStatistics(period) {

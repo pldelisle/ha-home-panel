@@ -114,10 +114,11 @@ const everyTab = async (house: House) => {
   }
 };
 
-// the modules, and each submenu inside the popup (a submenu is not a dialog of its own: Escape goes back to the modules)
+// the modules, and each submenu inside the popup (a submenu is not a dialog of its own: Escape goes back to the modules); This screen is a tablet's
 const settingsPopup = async (house: House) => {
   await openSettings(house);
-  for (const name of ['appearance', 'text', 'design', 'glass'] as const) {
+  const submenus = ['appearance', 'text', 'design', 'glass', ...(isPhone(house) ? [] : ['screen' as const])] as const;
+  for (const name of submenus) {
     await openSubmenu(house, name);
     await scan(house, `shell.settings, ${name} submenu`);
     await backToModules(house);

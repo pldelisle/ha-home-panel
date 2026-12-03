@@ -6,6 +6,7 @@ import {test, expect, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {callsMessage, OFFICE_TILE} from './lights';
 import {composedTab} from './composed';
+import {pressSleepNow} from './idle';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
@@ -410,8 +411,7 @@ test.describe('in edit mode', () => {
   test('the panel going idle leaves', async ({house}) => {
     await house.tab('home');
     await enter(house);
-    await house.root().locator('#gear').click();
-    await house.root().locator('[data-sleep]').click();
+    await pressSleepNow(house);
     await expect(house.root().locator('#app')).toHaveClass(/\bidle\b/);
     await expect(pane(house)).not.toHaveAttribute('editing');
   });

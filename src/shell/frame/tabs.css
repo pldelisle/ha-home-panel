@@ -266,6 +266,14 @@
   opacity: 0;
   transition: opacity 0.35s ease-out;
 }
+/* While asleep (spec 41): dimmed, the panel stays drawn and live under a veil of 70% black, which takes the touches itself (the first one wakes and
+   is swallowed); black, a black screen with nothing on it */
+.idle.dim {
+  background: rgb(0 0 0 / 70%);
+}
+.idle.black {
+  background: #000;
+}
 .app.idle > :not(.idle) {
   opacity: 0;
   transition: opacity 0.9s ease-out;

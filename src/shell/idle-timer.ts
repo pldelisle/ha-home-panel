@@ -84,7 +84,7 @@ export interface Timers {
   clearTimeout(id: unknown): void;
 }
 
-const pageTimers: Timers = {
+export const pageTimers: Timers = {
   setTimeout: (run, ms) => globalThis.setTimeout(run, ms),
   clearTimeout: id => globalThis.clearTimeout(id as ReturnType<typeof setTimeout>),
 };
