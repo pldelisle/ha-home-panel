@@ -16,6 +16,7 @@ import {ico} from '../../ui/icons.ts';
 import {common, glass} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import type {MonthState} from './hub.ts';
+import {monthName} from './dashboard.ts';
 import {ReviewLoader} from './loader.ts';
 import type {ReviewMonth} from './model.ts';
 import itemOwn from './review-item.element.css?inline';
@@ -325,8 +326,11 @@ export class ReviewItemElement extends LitElement {
   private renderCover(month: ReviewMonth | null) {
     const {t, fmt} = this.storeController.store;
     const period = this.loader.period;
-    // the month's name large, its year small beside it, as a figure and its unit
-    const [name, year] = monthParts(period, fmt);
+    // the month's name large, its year small beside it, as a figure and its unit; a year's name alone, "so far" beside it while it runs
+    const [name, year] =
+      period.kind === 'month'
+        ? monthParts(period, fmt)
+        : [monthName(period, {t, fmt}), month?.window.sofar ? t('review.cover.sofar') : ''];
     return html`<hp-hero-card
       data-size=${this.size}
       .icon=${'calcheck'}
@@ -336,7 +340,7 @@ export class ReviewItemElement extends LitElement {
       .unit=${year}
       .sub=${t('review.cover.sub')}
       .chips=${month ? this.coverChips(month) : []}
-      .hint=${t('review.cover.hint')}
+      .hint=${t(period.kind === 'year' ? 'review.cover.yearHint' : 'review.cover.hint')}
       @card-open=${() => this.open()}
     ></hp-hero-card>`;
   }
@@ -366,16 +370,26 @@ export class ReviewItemElement extends LitElement {
       <p class="headline">${said}</p>
       ${
         strip
-          ? html`<div class="strip" aria-hidden="true">
+          ? html`<div class="strip" aria-hidden="true" style=${styleMap({'--n': String(strip.bars.length)})}>
                 ${strip.bars.map(
                   bar =>
                     html`<span class=${classMap({bar: true, current: bar.current, unknown: !bar.known})}
-                      ><i style=${styleMap({height: `${Math.max(bar.known ? 4 : 0, bar.height * 100)}%`})}></i
+                      ><span class="pair"
+                        >${
+                          bar.before === undefined
+                            ? nothing
+                            : html`<i
+                                class="before"
+                                style=${styleMap({height: `${bar.before === null ? 0 : Math.max(4, bar.before * 100)}%`})}
+                              ></i>`
+                        }<i style=${styleMap({height: `${Math.max(bar.known ? 4 : 0, bar.height * 100)}%`})}></i></span
                       ><small>${bar.label}</small></span
                     >`,
                 )}
               </div>
-              <p class="sr">${t('review.strip')}: ${strip.spoken}</p>`
+              <p class="sr">
+                ${t(month?.period.kind === 'year' ? 'review.strip.year' : 'review.strip')}: ${strip.spoken}
+              </p>`
           : nothing
       }
       ${

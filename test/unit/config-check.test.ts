@@ -636,12 +636,14 @@ describe('the review block (spec 45)', () => {
       max_hour_kwh: 25,
       open_meteo: true,
       tariff: {price: 0.1, first_kwh_per_day: 40, first_price: 0.08, fixed_per_day: 0.5},
+      year_start: 9,
     };
     expect(checkConfig({review})).toEqual([]);
     expect(resolveConfig({review}).review).toEqual({
       openMeteo: true,
       maxHourKwh: 25,
       tariff: {price: 0.1, firstKwhPerDay: 40, firstPrice: 0.08, fixedPerDay: 0.5, fixedPerMonth: 0},
+      yearStart: 9,
     });
     expect(resolveConfig({review: {tariff: {price: 0.12}}}).review.tariff).toEqual({
       price: 0.12,
@@ -650,7 +652,7 @@ describe('the review block (spec 45)', () => {
       fixedPerDay: 0,
       fixedPerMonth: 0,
     });
-    expect(resolveConfig({}).review).toEqual({openMeteo: true, maxHourKwh: 25, tariff: null});
+    expect(resolveConfig({}).review).toEqual({openMeteo: true, maxHourKwh: 25, tariff: null, yearStart: 1});
   });
 
   test('a negative price, a cap of zero and a tariff with no price are refused, in French', () => {
@@ -664,5 +666,11 @@ describe('the review block (spec 45)', () => {
     const [cap] = checkConfig({review: {max_hour_kwh: 0}});
     expect(say(cap)).toBe('review.max_hour_kwh : 0 doit être plus grand que zéro.');
     expect(checkConfig({review: {tariff: {first_price: 0.08}}}).map(p => p.key)).toEqual(['config.missingKey']);
+  });
+
+  test('a year that starts in a month that is not 1 to 12 is refused, in French, with the months it may be', () => {
+    const [month] = checkConfig({review: {year_start: 13}});
+    expect(month?.key).toBe('config.notOneOf');
+    expect(say(month)).toBe('review.year_start : 13 ne fait pas partie de 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12.');
   });
 });

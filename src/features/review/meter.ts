@@ -2,6 +2,7 @@
 // Pattern: pure functions over the recorder's rows (`StatisticRow`, ADR 0028's shape), like src/providers/power-history.ts. Spec 45, Review 3 and
 // design.md "One figure, one source": the Review and the Energy tab read a meter the same way.
 // Must not: call Home Assistant, read the clock, or decide what a glitch is worth (the cap is passed in).
+import {HOUR_MS} from '../../core/figures.ts';
 import type {StatisticRow} from '../../core/ha.ts';
 
 /** A meter's hours: kWh (or the meter's unit) per hour start, the hours set aside as glitches, and how many times the meter started again from near zero. */
@@ -40,15 +41,21 @@ export function hourlyDeltas(rows: readonly StatisticRow[], hours: readonly numb
 
 /**
  * A power sensor's hourly means read as energy per hour: the recorder answers power in kW (the API client asks for it), so a mean of 1.2 kW over an hour is
- * 1.2 kWh. For the uses the panel's own config measures by power (a room's heating, the water heater, the charger).
+ * 1.2 kWh; with `byRow`, a longer row (a day's) is its mean times its hours. For the uses the panel's own config measures by power (a room's heating, the water heater, the charger).
  */
-export function meanAsEnergy(rows: readonly StatisticRow[], hours: readonly number[]): Map<number, number> {
+export function meanAsEnergy(
+  rows: readonly StatisticRow[],
+  hours: readonly number[],
+  byRow = false,
+): Map<number, number> {
   const wanted = new Set(hours);
   const perHour = new Map<number, number>();
   for (const row of rows) {
     const mean = row.mean;
+    // a longer row (a day's) is its mean over each of its hours
+    const length = byRow ? (row.end - row.start) / HOUR_MS : 1;
     if (wanted.has(row.start) && mean !== null && mean !== undefined && Number.isFinite(mean))
-      perHour.set(row.start, Math.max(0, mean));
+      perHour.set(row.start, Math.max(0, mean) * length);
   }
   return perHour;
 }

@@ -272,7 +272,7 @@ export class ReviewPane extends LitElement {
         <thead>
           <tr>
             <th scope="col">${t('review.col.figure')}</th>
-            <th scope="col">${t('review.col.month')}</th>
+            <th scope="col">${t(this.loader.period.kind === 'year' ? 'review.col.year' : 'review.col.month')}</th>
             ${
               compared
                 ? html`<th scope="col">${t('review.col.ref')}</th>

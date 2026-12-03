@@ -259,11 +259,18 @@ test('a running month is compared with the same days last year, and never with t
 });
 
 describe('the bar and the page', () => {
-  test('the bar: Review, the period as its sub-line, the stepper named and Month chosen', () => {
+  test('the bar: Review, the period as its sub-line, the stepper named and Month chosen; a tab asks for a month or a year', () => {
     const previous = () => undefined;
-    const bar = reviewBar({period: OCTOBER, previous}, {...EN, now: NOW});
+    const asked: string[] = [];
+    const bar = reviewBar({period: OCTOBER, previous, kind: k => asked.push(k)}, {...EN, now: NOW});
     expect(bar).toMatchObject({heading: 'Review', sub: 'October 2026', icon: 'calcheck', range: 'month'});
-    expect(bar.ranges).toEqual([{range: 'month', label: 'Month'}]);
+    expect(bar.ranges).toEqual([
+      {range: 'month', label: 'Month'},
+      {range: 'year', label: 'Year'},
+    ]);
+    bar.onRange?.('year');
+    bar.onRange?.('day');
+    expect(asked).toEqual(['year']);
     expect(bar.period).toMatchObject({label: 'October 2026', previousLabel: 'Previous month', nextLabel: 'Next month'});
     expect(bar.period?.previous).toBe(previous);
     expect(bar.period?.next).toBeUndefined();
@@ -274,6 +281,21 @@ describe('the bar and the page', () => {
     expect(reviewBar({period: december}, {...EN, now: NOW}).sub).toBe('1 to 2 December');
     expect(reviewBar({period: december}, {...FR, now: NOW}).sub).toBe('1er au 2 décembre');
     expect(reviewBar({period: OCTOBER}, {...FR, now: NOW}).heading).toBe('Bilan');
+  });
+
+  test('a year: “2026”, “Sep 2025 – Aug 2026”, “so far” while it runs, and the stepper by a year', () => {
+    const calendar = reviewBar({period: {kind: 'year', startYear: 2025, startMonth: 1}}, {...EN, now: NOW});
+    expect(calendar).toMatchObject({sub: '2025', range: 'year'});
+    expect(calendar.period).toMatchObject({previousLabel: 'Previous year', nextLabel: 'Next year'});
+    expect(reviewBar({period: {kind: 'year', startYear: 2025, startMonth: 9}}, {...EN, now: NOW}).sub).toBe(
+      'Sep 2025 – Aug 2026',
+    );
+    expect(reviewBar({period: {kind: 'year', startYear: 2026, startMonth: 1}}, {...EN, now: NOW}).sub).toBe(
+      '2026, so far',
+    );
+    expect(reviewBar({period: {kind: 'year', startYear: 2026, startMonth: 9}}, {...FR, now: NOW}).sub).toBe(
+      'sept. 2026 – août 2027, jusqu’ici',
+    );
   });
 
   test('the default page: the cover across the row, the electricity card, the costs, where it went and the rhythm', () => {

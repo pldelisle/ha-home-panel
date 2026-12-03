@@ -11,6 +11,7 @@ export {
   lastCompleteMonth,
   monthKey,
   monthsOf,
+  periodKey,
   periodWindow,
   sameLastYear,
   step,

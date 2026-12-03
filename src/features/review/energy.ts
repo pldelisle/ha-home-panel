@@ -93,7 +93,12 @@ export interface EnergyInputs {
   /** `review.max_hour_kwh` and `review.tariff`. */
   config: {maxHourKwh: number; tariff: ReviewTariff | null};
   zone: Pick<Formatters, 'dayParts'>;
+  /** The rows' length: an hour (a month's), or a day (a year's, from the recorder's daily rows, whose slots are the days' starts; the hour-of-day figures are then not known). */
+  slot?: 'hour' | 'day';
 }
+
+/** A day's cap is a day of hours at the hour's cap (25 for the day the clocks go back). */
+const DAY_HOURS = 25;
 
 type Hours = Map<number, number>;
 
@@ -116,10 +121,19 @@ function peakOf(perHour: Hours): Peak | null {
   return peak;
 }
 
-/** The days of the month the window starts in: a so-far month's fixed part is that share of the month. */
+/** The days of the month a day is in. */
 function daysInMonth(day: string): number {
   const [year, month] = day.split('-').map(Number);
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/** How many months the days make, each month the share of its days the window has: 1 for a whole month, a share of one for a month that runs, 12 for a year. */
+function monthsOf(days: readonly string[]): number {
+  const counts = new Map<string, number>();
+  for (const day of days) counts.set(day.slice(0, 7), (counts.get(day.slice(0, 7)) ?? 0) + 1);
+  let months = 0;
+  for (const [month, count] of counts) months += count / daysInMonth(`${month}-01`);
+  return months;
 }
 
 /** The meter's readings: a sum's differences under the cap, or a power's means. */
@@ -132,12 +146,13 @@ class Reader {
     readonly reply: HourlyReply,
     readonly hours: readonly number[],
     readonly cap: number | null,
+    readonly byRow = false,
   ) {}
 
   /** One statistic's hours; `shared` marks a meter whose glitch hours are skipped everywhere. */
   read(stat: string, kind: SourceKind, shared: boolean): Hours {
     const rows = this.reply[stat] ?? [];
-    if (kind === 'mean-power') return meanAsEnergy(rows, this.hours);
+    if (kind === 'mean-power') return meanAsEnergy(rows, this.hours, this.byRow);
     const meter: MeterHours = hourlyDeltas(rows, this.hours, this.cap);
     this.glitches += meter.glitches.length;
     this.resets += meter.resets;
@@ -158,9 +173,10 @@ const without = (perHour: Hours | null, skipped: ReadonlySet<number>): Hours => 
 };
 
 /** The period's electricity: every hour of `window` read from `reply`, with the sources' kinds, priced by the cost statistics or the tariff. */
-export function reviewEnergy({sources, window, reply, config, zone}: EnergyInputs): ReviewEnergy {
+export function reviewEnergy({sources, window, reply, config, zone, slot = 'hour'}: EnergyInputs): ReviewEnergy {
   const {hours} = window;
-  const reader = new Reader(reply, hours, config.maxHourKwh);
+  const daily = slot === 'day';
+  const reader = new Reader(reply, hours, config.maxHourKwh * (daily ? DAY_HOURS : 1), daily);
   const importKind = (kind: SourceKind) =>
     sources.imports.filter(source => source.kind === kind).map(source => source.stat);
   const rawImport = addHours(
@@ -236,11 +252,22 @@ export function reviewEnergy({sources, window, reply, config, zone}: EnergyInput
     toBattery: batteries ? sumOf(toBattery.values()) : null,
     selfSufficiency:
       hasStorage && usedTotal > 0 ? Math.min(1, Math.max(0, (usedTotal - importedTotal) / usedTotal)) : null,
-    baseLoadW: ((p: number | null) => (p === null ? null : p * 1000))(tenthPercentile([...used.values()])),
     daily: dailyOf(window, zone, {imported, exported, solar, fromBattery, toBattery, used}, price.daily),
-    ...rhythmOf(used, zone),
-    peakImport: peakOf(imported),
-    peakExport: peakOf(exported),
+    // a day's rows say nothing of an hour: no base load, no hours of the day, no peak hour
+    ...(daily
+      ? {
+          baseLoadW: null,
+          byHourOfDay: Array.from({length: 24}, () => null),
+          busiestHour: null,
+          peakImport: null,
+          peakExport: null,
+        }
+      : {
+          baseLoadW: ((p: number | null) => (p === null ? null : p * 1000))(tenthPercentile([...used.values()])),
+          ...rhythmOf(used, zone),
+          peakImport: peakOf(imported),
+          peakExport: peakOf(exported),
+        }),
     uses,
     rest: Math.max(0, restRaw),
     overMeter: restRaw < 0,
@@ -343,7 +370,7 @@ function fromStatistics(
   window: PeriodWindow,
   zone: Pick<Formatters, 'dayParts'>,
 ): Price {
-  const uncapped = new Reader(reader.reply, window.hours, null);
+  const uncapped = new Reader(reader.reply, window.hours, null, reader.byRow);
   const bought = without(uncapped.readAll(costStats, 'sum', false), skipped);
   const compensation = sources.exports.flatMap(source => source.compensation ?? []);
   const sold =
@@ -372,7 +399,7 @@ function fromStatistics(
   };
 }
 
-/** The tariff, day by day: the first block at its price, the rest at the price, the fixed amounts; a so-far month pays its share of the monthly fixed part. */
+/** The tariff, day by day: the first block at its price, the rest at the price, the fixed amounts; each month pays the share of the monthly fixed part its days are. */
 function fromTariff(
   tariff: ReviewTariff,
   imported: Hours,
@@ -384,7 +411,7 @@ function fromTariff(
     const day = zone.dayParts(hour).day;
     if (kwhOf.has(day)) kwhOf.set(day, (kwhOf.get(day) ?? 0) + kwh);
   }
-  const monthShare = window.sofar && window.days.length > 0 ? window.days.length / daysInMonth(window.days[0]) : 1;
+  const monthShare = monthsOf(window.days);
   const monthlyPerDay = (tariff.fixedPerMonth * monthShare) / Math.max(1, window.days.length);
   const dayPrice = new Map<string, number>();
   const daily = new Map<string, number>();
