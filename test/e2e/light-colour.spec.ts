@@ -153,21 +153,19 @@ test('the wheel sends the hue and saturation under the pointer when it lifts', a
     .toEqual([90, 50]);
 });
 
-test('while Adaptive Lighting adapts the colour the row says why, and its switch stops it', async ({house}) => {
+test('while Adaptive Lighting adapts the colour there is no colour row: Auto colour, turned off, brings it', async ({
+  house,
+}) => {
   await openOfficeSheet(house);
-  const adapted = house.root().locator('#lsheet [data-l="colour-adapted"]');
-  await expect(adapted).toBeVisible();
-  await expect(adapted).toContainText('Adaptive Lighting sets the colour. Turn off Auto colour to pick your own.');
-  await expect(row(house).locator('[role="radio"]'), 'no swatch while it adapts').toHaveCount(0);
-  await expect(row(house).getByRole('slider')).toHaveCount(0);
-  const stop = adapted.locator('hp-switch[data-l="colourstop"] button');
-  await expect(stop).toHaveAttribute('aria-checked', 'true');
-  await stop.click();
+  const autoColour = house.root().locator('#lsheet hp-switch[data-l="acol"] button');
+  await expect(autoColour).toHaveAttribute('aria-checked', 'true');
+  await expect(row(house), 'no second line and switch for what Auto colour says').toHaveCount(0);
+  await expect(house.root().locator('#lsheet')).not.toContainText('Adaptive Lighting sets the colour');
+  await autoColour.click();
   await expectCall(house, /^switch\.turn_off \{"entity_id":"switch\.adaptive_lighting_office_adapt_color"\}/);
   // the house answers: the colour switch is off, and the swatches are there
   await house.setState(COLOUR_SWITCH, {state: 'off'});
   await expect(row(house).locator('[role="radio"]')).toHaveCount(8);
-  await expect(adapted).toHaveCount(0);
 });
 
 test('a room with no colour light has no colour row: the kitchen takes a colour temperature only', async ({house}) => {
