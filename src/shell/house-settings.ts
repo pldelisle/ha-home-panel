@@ -5,6 +5,9 @@
 // refused when the key changed since the sheet opened. It composes the kit's `<hp-sheet>` (`keep-draft`: its Close only asks, so a change is never dropped unasked) and `<hp-dialog>`; a saved config goes up
 // as `HouseConfigSavedEvent`, which the shell takes at once (ADR 0054). It is a lazy chunk of its own, fetched the first time an admin opens it. The People field is `<hp-people-field>` and the Rooms section `<hp-rooms-editor>` (Install 11), both in this folder.
 // The house picture is `<hp-house-image-field>` in place of its two address fields (Install 10), and an entity field whose entity Home Assistant lacks, or is of another kind, is marked (`entity-marks.ts`).
+// Install 13 adds the smart stack's `<hp-reminders-editor>`, the Names section's `<hp-names-editor>` and `<hp-climate-station-field>`; under the saved source the banner's menu (the kit's `PopoverMenuController`)
+// offers Copy as YAML (`toYaml`, to the clipboard, else a text box to select) and Return to YAML, which asks and then empties the key; and `at`, the place a problem of the config card names, opens the sheet on
+// its section with its field focused (`sectionOf`, and the form's `focusField`).
 // Must not: import a feature (it draws a section with the kit and the shell), resolve or apply the config (the shell's store does), merge the YAML block with the saved options, listen for Escape (the sheet host asks it), or open itself.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
@@ -17,6 +20,7 @@ import {
   formModel,
   getAt,
   sectionChanged,
+  sectionOf,
   setAt,
   takeSection,
   type Draft,
@@ -27,29 +31,37 @@ import {
 import {CONFIG_KEY, SAVED_VERSION, configSource, type ConfigSourceName} from '../core/config-source.ts';
 import type {SavedConfigData} from '../core/ha.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
-import {registriesOf} from '../core/registry.ts';
+import {nameTargets} from '../core/name-entries.ts';
+import {areaOf, registriesOf} from '../core/registry.ts';
+import {toYaml} from '../core/to-yaml.ts';
 import {personChoices} from '../providers/people.ts';
 import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {apiContext} from '../ui/contexts.ts';
-import type {FieldChangeEvent} from '../ui/config-form.ts';
+import type {FieldChangeEvent, HpConfigForm} from '../ui/config-form.ts';
 import '../ui/config-form.ts'; // defines <hp-config-form>
 import '../ui/dialog.ts'; // defines <hp-dialog>
+import {ToastEvent} from '../ui/events.ts';
+import {ico} from '../ui/icons.ts';
+import {PopoverMenuController} from '../ui/popover-menu.ts';
 import {pickerOptions, type PickerFilter, type PickerOption} from '../ui/picker-options.ts';
 import '../ui/sheet.ts'; // defines <hp-sheet>
 import {button, common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
+import './climate-station-field.ts'; // defines <hp-climate-station-field>
 import {markEntities} from './entity-marks.ts';
 import {houseImageSection} from './house-image.ts';
 import './house-image-field.ts'; // defines <hp-house-image-field>
 import ownCss from './house-settings.element.css?inline';
 import {lightDeviceField} from './light-device-fields.ts';
+import './names-editor.ts'; // defines <hp-names-editor>
 import './people-field.ts'; // defines <hp-people-field>
+import './reminders-editor.ts'; // defines <hp-reminders-editor>
 import './rooms-editor.ts'; // defines <hp-rooms-editor>
 
-/** The sheet saved the options (Import, or Save): `value` is what the key holds now, which the shell takes without reading it again. */
-export class HouseConfigSavedEvent extends CustomEvent<{value: SavedConfigData}> {
-  constructor(value: SavedConfigData) {
+/** The sheet saved the options (Import, or Save) or emptied the key (Return to YAML, null): `value` is what the key holds now, which the shell takes without reading it again. */
+export class HouseConfigSavedEvent extends CustomEvent<{value: SavedConfigData | null}> {
+  constructor(value: SavedConfigData | null) {
     super('house-config-saved', {bubbles: true, composed: true, detail: {value}});
   }
 }
@@ -84,6 +96,10 @@ const hasProblem = (section: Section | undefined): boolean =>
 const customFields = (section: Section | undefined): FieldModel[] =>
   section?.groups.flatMap(g => g.fields.filter(f => f.field.kind === 'custom')) ?? [];
 
+/** The banner menu's entry height and padding, in pixels (the menu is a popover in the top layer, hung under its button). */
+const MENU_ROW_PX = 44;
+const MENU_PAD_PX = 12;
+
 /** What is waiting on the Discard dialog: another section, or the sheet's close. */
 type Pending = {to: SectionId} | {close: true};
 
@@ -104,6 +120,8 @@ export class HouseSettings extends LitElement {
     busy: {state: true},
     note: {state: true},
     imported: {state: true},
+    at: {attribute: false},
+    copied: {state: true},
   };
   /** On screen: the shell binds it to the sheet host's `isOpen`. Opening starts the draft from the options in force. */
   declare open: boolean;
@@ -113,10 +131,14 @@ export class HouseSettings extends LitElement {
   declare saved: unknown;
   declare private section: SectionId;
   declare private draft: Draft;
-  declare private asking: 'import' | 'discard' | null;
+  /** The place a problem names (`rooms[1].icon`): an opening starts on its section, with its field focused. Null opens on the section shown last. */
+  declare at: string | null;
+  declare private asking: 'import' | 'discard' | 'return' | null;
   declare private busy: boolean;
   declare private note: Note | null;
   declare private imported: boolean;
+  /** Copy as YAML's text, shown in a box to select where the browser has no clipboard; null when it is not shown. */
+  declare private copied: string | null;
 
   static override styles = [common, button, unsafeCSS(forShadow(ownCss))];
 
@@ -134,6 +156,14 @@ export class HouseSettings extends LitElement {
   // the entity picker's options for each filter, for one hass: an entity section has a hundred pickers
   private optionsFor: unknown = null;
   private readonly options = new Map<string, readonly PickerOption[]>();
+  // the place to focus once the opening has drawn, when `at` named one
+  private focusAt: string | null = null;
+  private readonly menus = new PopoverMenuController(this, {
+    anchorOf: () => this.renderRoot.querySelector<HTMLElement>('#hs-more'),
+    rowPx: MENU_ROW_PX,
+    padPx: MENU_PAD_PX,
+    onOpenChange: () => this.requestUpdate(),
+  });
 
   constructor() {
     super();
@@ -146,6 +176,8 @@ export class HouseSettings extends LitElement {
     this.busy = false;
     this.note = null;
     this.imported = false;
+    this.at = null;
+    this.copied = null;
     new ContextConsumer(this, {
       context: apiContext,
       subscribe: false,
@@ -170,6 +202,25 @@ export class HouseSettings extends LitElement {
     this.asking = null;
     this.note = null;
     this.imported = false;
+    this.copied = null;
+    // the config card's link: the problem's section, and its field once drawn
+    const section = this.at === null ? null : sectionOf(this.at);
+    this.focusAt = section ? this.at : null;
+    if (section) this.section = section;
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    const at = this.focusAt;
+    if (!changed.has('open') || !this.open || at === null) return;
+    this.focusAt = null;
+    // after the sheet has given its Close the focus, as it does when it opens
+    void (async () => {
+      await this.renderRoot.querySelector('hp-sheet')?.updateComplete;
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      const form = this.renderRoot.querySelector<HpConfigForm>('hp-config-form');
+      await form?.updateComplete;
+      form?.focusField(at);
+    })();
   }
 
   /** The section has a change not saved. */
@@ -207,6 +258,15 @@ export class HouseSettings extends LitElement {
         .confirmLabel=${t('houseSettings.import.confirm')}
         .cancelLabel=${t('houseSettings.cancel')}
         @dialog-confirm=${this.onImportConfirm}
+        @dialog-cancel=${this.onDialogCancel}
+      ></hp-dialog>
+      <hp-dialog
+        .open=${this.asking === 'return'}
+        .heading=${t('houseSettings.return.title')}
+        .line=${t(configSource(this.yaml, null).source === 'yaml' ? 'houseSettings.return.line' : 'houseSettings.return.lineNone')}
+        .confirmLabel=${t('houseSettings.return.confirm')}
+        .cancelLabel=${t('houseSettings.cancel')}
+        @dialog-confirm=${this.onReturnConfirm}
         @dialog-cancel=${this.onDialogCancel}
       ></hp-dialog>
       <hp-dialog
@@ -276,10 +336,14 @@ export class HouseSettings extends LitElement {
                 >
                   ${t('houseSettings.import')}
                 </button>`
-              : nothing
+              : this.source === 'saved'
+                ? this.renderMenuButton()
+                : nothing
           }
         </div>
+        ${this.source === 'saved' ? this.renderMenu() : nothing}
         ${this.imported ? html`<p class="imported">${t('houseSettings.imported')}</p>` : nothing}
+        ${this.copied === null ? nothing : this.renderCopied(this.copied)}
         <hp-config-form
           .section=${shown}
           .readonly=${readonly}
@@ -293,7 +357,56 @@ export class HouseSettings extends LitElement {
     </div>`;
   }
 
-  // the custom fields a section has: People's own element, and a line for those a later version edits here (the generic form slots each by its path)
+  // the banner's menu under the saved source: its button at the banner's end, and the menu (Copy as YAML, Return to YAML), a popover beside the banner, whose words are not the banner's
+  private renderMenuButton() {
+    const {t} = this.store.store;
+    const open = this.renderRoot.querySelector('#hs-menu')?.matches(':popover-open') === true;
+    return html`<button
+      type="button"
+      class="hsmore"
+      id="hs-more"
+      aria-label=${t('houseSettings.menu')}
+      aria-haspopup="menu"
+      aria-expanded=${open ? 'true' : 'false'}
+      ?disabled=${this.busy}
+      @click=${this.onMenu}
+    >
+      ${ico('dots', 20)}
+    </button>`;
+  }
+
+  private renderMenu() {
+    const {t} = this.store.store;
+    return html`<div
+      class="hsmenu"
+      id="hs-menu"
+      role="menu"
+      popover="auto"
+      aria-label=${t('houseSettings.menu')}
+      @beforetoggle=${this.menus.onBeforeToggle}
+      @toggle=${this.menus.onToggle}
+      @keydown=${this.menus.onKeyDown}
+    >
+      <button type="button" role="menuitem" tabindex="-1" data-action="copy" @click=${this.onCopy}>
+        ${t('houseSettings.copyYaml')}
+      </button>
+      <button type="button" role="menuitem" tabindex="-1" data-action="return" @click=${this.onReturn}>
+        ${t('houseSettings.returnYaml')}
+      </button>
+    </div>`;
+  }
+
+  // the browser gave no clipboard: the text in a box, selected, to copy by hand
+  private renderCopied(text: string) {
+    const {t} = this.store.store;
+    return html`<div class="copied">
+      <label for="hs-yaml">${t('houseSettings.copyYaml.select')}</label>
+      <textarea id="hs-yaml" readonly rows="12" spellcheck="false" .value=${text} @focus=${this.onSelectAll}></textarea>
+      <button type="button" class="abtn" @click=${this.onCopiedClose}>${t('houseSettings.copyYaml.close')}</button>
+    </div>`;
+  }
+
+  // the custom fields a section has, each the shell's own element, and a line for one no element edits yet (the generic form slots each by its path)
   private renderCustoms(section: Section | undefined, readonly: boolean) {
     const {t} = this.store.store;
     const states = this.store.store.hass?.states ?? {};
@@ -301,6 +414,32 @@ export class HouseSettings extends LitElement {
       if (f.field.kind === 'custom' && f.field.element === 'hp-house-image-field')
         return this.renderHouseImage(f, readonly);
       if (f.field.kind === 'custom' && f.field.element === 'hp-rooms-editor') return this.renderRooms(f, readonly);
+      if (f.field.kind === 'custom' && f.field.element === 'hp-reminders-editor')
+        return html`<hp-reminders-editor
+          slot=${f.path}
+          .value=${f.value}
+          .label=${f.label}
+          .help=${f.help}
+          .problems=${f.problems}
+          .disabled=${readonly}
+        ></hp-reminders-editor>`;
+      if (f.field.kind === 'custom' && f.field.element === 'hp-names-editor') return this.renderNames(f, readonly);
+      if (f.field.kind === 'custom' && f.field.element === 'hp-climate-station-field')
+        return html`<hp-climate-station-field
+          slot=${f.path}
+          .value=${f.value}
+          .label=${f.label}
+          .help=${f.help}
+          .words=${{
+            nearest: t('houseSettings.climate_station.nearest'),
+            none: t('houseSettings.climate_station.none'),
+            station: t('houseSettings.climate_station.station'),
+            idLabel: t('houseSettings.climate_station.id.label'),
+            idHelp: t('houseSettings.climate_station.id.help'),
+          }}
+          .problems=${f.problems.map(p => p.text)}
+          .disabled=${readonly}
+        ></hp-climate-station-field>`;
       if (f.field.kind !== 'custom' || f.field.element !== 'hp-people-field')
         return (
           lightDeviceField(f, this.store.store, readonly) ??
@@ -360,6 +499,27 @@ export class HouseSettings extends LitElement {
       .disabled=${readonly}
       @room-names=${() => this.go('names')}
     ></hp-rooms-editor>`;
+  }
+
+  // Names (Install 13): the areas, devices and entities of the house a row may rename, each under the name Home Assistant gives it
+  private renderNames(f: FieldModel, readonly: boolean) {
+    const {hass, t} = this.store.store;
+    const registries = hass ? registriesOf(hass) : {};
+    const targets = hass
+      ? nameTargets(hass.states, hass.areas, hass.devices, id => areaOf(id, registries), {
+          area: t('houseSettings.names.kind.area'),
+          device: t('houseSettings.names.kind.device'),
+        })
+      : [];
+    return html`<hp-names-editor
+      slot=${f.path}
+      .value=${f.value}
+      .targets=${targets}
+      .label=${f.label}
+      .help=${f.help}
+      .problems=${f.problems}
+      .disabled=${readonly}
+    ></hp-names-editor>`;
   }
 
   // the line of what happened and the two buttons: Save while the section has a change and no problem, Cancel while it has a change
@@ -468,6 +628,70 @@ export class HouseSettings extends LitElement {
 
   private readonly onImport = (): void => {
     this.asking = 'import';
+  };
+
+  private readonly onMenu = (): void => {
+    const menu = this.renderRoot.querySelector<HTMLElement>('#hs-menu');
+    if (menu?.matches(':popover-open')) menu.hidePopover();
+    else this.menus.show(menu);
+  };
+
+  private closeMenu(): void {
+    const menu = this.renderRoot.querySelector<HTMLElement>('#hs-menu');
+    if (menu?.matches(':popover-open')) menu.hidePopover();
+    this.renderRoot.querySelector<HTMLElement>('#hs-more')?.focus();
+  }
+
+  // Copy as YAML: the saved options (not a section's draft) as the emitter writes them, to the clipboard with a toast; where the browser has none, or refuses, in a box to select
+  private readonly onCopy = async (): Promise<void> => {
+    const {t} = this.store.store;
+    this.closeMenu();
+    const text = toYaml(this.baseline);
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('no clipboard');
+      await navigator.clipboard.writeText(text);
+      this.copied = null;
+      this.dispatchEvent(new ToastEvent(t('houseSettings.copyYaml.copied')));
+    } catch {
+      this.copied = text;
+      await this.updateComplete;
+      this.renderRoot.querySelector<HTMLTextAreaElement>('#hs-yaml')?.focus();
+    }
+  };
+
+  private readonly onSelectAll = (e: Event): void => {
+    (e.currentTarget as HTMLTextAreaElement).select();
+  };
+
+  private readonly onCopiedClose = (): void => {
+    this.copied = null;
+  };
+
+  private readonly onReturn = (): void => {
+    this.closeMenu();
+    this.asking = 'return';
+  };
+
+  // Return to YAML: the key is emptied, and the YAML block (if any) is in force again; the sheet starts over from it, read-only
+  private readonly onReturnConfirm = async (): Promise<void> => {
+    const {t} = this.store.store;
+    const api = this.api;
+    this.asking = null;
+    if (!api || this.busy) return;
+    this.busy = true;
+    try {
+      await api.setSystemData(CONFIG_KEY, null);
+    } catch (error) {
+      this.note = {text: t('houseSettings.returnFailed', {reason: rejectionReason(error)}), bad: true};
+      return;
+    } finally {
+      this.busy = false;
+    }
+    this.saved = null;
+    this.at = null;
+    this.begin();
+    this.note = {text: t(this.source === 'yaml' ? 'houseSettings.returned' : 'houseSettings.returnedNone'), bad: false};
+    this.dispatchEvent(new HouseConfigSavedEvent(null));
   };
 
   // Import: the YAML options, pruned of what `checkConfig` reports (and of Home Assistant's own key), become the saved ones

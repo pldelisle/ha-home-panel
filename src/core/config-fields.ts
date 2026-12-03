@@ -245,12 +245,10 @@ export const FIELDS: readonly Field[] = [
   ]),
   yesno('idle_stack.enabled', 'stack'),
   yesno('idle_stack.sunrise_lights_off', 'stack'),
-  listOf('idle_stack.reminders', 'stack', [
-    descriptor('idle_stack.reminders[].at', 'stack', {kind: 'time'}),
-    text('idle_stack.reminders[].title', 'stack'),
-    text('idle_stack.reminders[].text', 'stack'),
-    descriptor('idle_stack.reminders[].lead', 'stack', {kind: 'number', unit: 'min', min: 1, step: 1}),
-  ]),
+  // a row per reminder, put in order, with its time (a native time field, written as a quoted HH:MM), its title, its text and its lead: the shell's reminders editor (spec 42, Install 13),
+  // which edits each key of a reminder (`idle_stack.reminders[].at`, `.title`, `.text`, `.lead`) under the words `houseSettings.idle_stack.reminders.item.*`
+  descriptor('idle_stack.reminders', 'stack', {kind: 'custom', element: 'hp-reminders-editor'}),
+  // a table per language the panel has, a row per thing renamed (an area, a device, an entity or a name Home Assistant gives) with its display name: the shell's names editor (Install 13)
   descriptor('names', 'names', {kind: 'custom', element: 'hp-names-editor'}),
   entity('ask.entity', 'ask', ['ai_task']),
   entities('ask.exclude', 'ask', []),
@@ -515,6 +513,35 @@ export function formModel(
     }
     return [{id, title: t(`houseSettings.section.${id}`), groups}];
   });
+}
+
+// ---------- where a problem is edited ----------
+
+/** A place written with its indices (`pins[1].entity`) as a descriptor writes it (`pins[].entity`). */
+const generic = (path: string): string => path.replace(/\[\d+\]/g, '[]');
+
+/** Every descriptor with the ones inside the lists, each beside the place it covers (its path and the other spellings the config accepts). */
+const allPlaces = (fields: readonly Field[]): {field: Field; place: string}[] =>
+  fields.flatMap(field => [
+    ...[field.path, ...(field.also ?? [])].map(place => ({field, place})),
+    ...(field.kind === 'list' ? allPlaces(elementsOf(field.of)) : []),
+  ]);
+
+/**
+ * The section of House settings where the option a problem names is edited (the config card's link opens it there), or null for a key the config has no
+ * block for (a misspelled top-level key). It is the section of the descriptor whose place covers the problem's path; a key a block does not have
+ * (`car.colour`) is edited in the section of the block's other keys.
+ */
+export function sectionOf(path: string, fields: readonly Field[] = FIELDS): SectionId | null {
+  const places = allPlaces(fields);
+  let at = generic(path);
+  for (;;) {
+    const found = places.find(p => covers(p.place, at) || p.place.startsWith(`${at}.`));
+    if (found) return found.field.section;
+    const parent = at.replace(/(?:\.[^.[\]]+|\[\])$/, '');
+    if (parent === at) return null;
+    at = parent;
+  }
 }
 
 // ---------- a section's draft ----------

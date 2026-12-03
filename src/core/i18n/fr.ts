@@ -308,6 +308,7 @@ export const fr: Record<MessageKey, string> = {
   'config.askOverCap':
     '{path} : le catalogue est limité à {cap} capteurs, et {omitted, plural, one {# capteur a été laissé de côté} other {# capteurs ont été laissés de côté}}. Excluez-en sous ask.exclude.',
   'config.footer': 'Corrigez configuration.yaml, puis redémarrez Home Assistant.',
+  'config.footer.saved': 'Touchez un réglage pour le corriger dans Réglages de la maison.',
   // Weather (src/features/weather): what the model says; the French is what the rewrite layer makes of the English
   'weather.cond.clear-night': 'Transparent',
   'weather.cond.cloudy': 'Nuageux',
@@ -2255,6 +2256,45 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.later': 'Cette option ne se modifie pas encore ici.',
   'houseSettings.people.noEntity': 'Aucune personne de Home Assistant ne porte ce nom',
   'houseSettings.people.empty': 'Home Assistant n’a encore aucune personne.',
+  // Réglages de la maison, Install 13 (spec 42) : le menu de la bannière sous la source enregistrée, les rappels de la pile intelligente, les noms et la station climatologique
+  'houseSettings.menu': 'Plus pour ces options',
+  'houseSettings.copyYaml': 'Copier en YAML',
+  'houseSettings.copyYaml.copied': 'Les options sont copiées en YAML.',
+  'houseSettings.copyYaml.select':
+    'Ce navigateur ne peut pas copier lui-même\u00a0: sélectionnez le texte ci-dessous et copiez-le.',
+  'houseSettings.copyYaml.close': 'Terminé',
+  'houseSettings.returnYaml': 'Revenir au YAML',
+  'houseSettings.return.title': 'Revenir aux options de configuration.yaml\u00a0?',
+  'houseSettings.return.line':
+    'Les options enregistrées ici sont supprimées, et le panneau lit de nouveau le config: de son bloc panel_custom dans configuration.yaml. Copiez-les d’abord en YAML pour les garder.',
+  'houseSettings.return.lineNone':
+    'Les options enregistrées ici sont supprimées. configuration.yaml n’en a aucune pour le panneau, qui trouve donc ce qu’il peut par lui-même. Copiez-les d’abord en YAML pour les garder.',
+  'houseSettings.return.confirm': 'Supprimer et revenir',
+  'houseSettings.returned': 'Les options de configuration.yaml sont de nouveau en vigueur.',
+  'houseSettings.returnedNone':
+    'Les options enregistrées sont supprimées\u00a0: le panneau trouve ce qu’il peut par lui-même.',
+  'houseSettings.returnFailed': 'Impossible de supprimer les options enregistrées\u00a0: {reason}',
+  'houseSettings.idle_stack.reminders.unnamed': 'Rappel {n}',
+  'houseSettings.idle_stack.reminders.none': 'Aucun rappel pour l’instant.',
+  'houseSettings.idle_stack.reminders.add': 'Ajouter un rappel',
+  'houseSettings.names.language.en': 'Anglais',
+  'houseSettings.names.language.fr': 'Français',
+  'houseSettings.names.none': 'Rien n’est renommé dans cette langue.',
+  'houseSettings.names.thing': 'Pièce, appareil ou entité',
+  'houseSettings.names.name.en': 'Nom en anglais',
+  'houseSettings.names.name.fr': 'Nom en français',
+  'houseSettings.names.haName': 'Dans Home Assistant\u00a0: {name}',
+  'houseSettings.names.kind.area': 'Pièce',
+  'houseSettings.names.kind.device': 'Appareil',
+  'houseSettings.names.addPick': 'Pièce, appareil ou entité à renommer',
+  'houseSettings.names.add.en': 'Ajouter un nom en anglais',
+  'houseSettings.names.add.fr': 'Ajouter un nom en français',
+  'houseSettings.climate_station.nearest': 'La plus proche',
+  'houseSettings.climate_station.none': 'Aucune',
+  'houseSettings.climate_station.station': 'Cette station',
+  'houseSettings.climate_station.id.label': 'Identifiant climatologique',
+  'houseSettings.climate_station.id.help':
+    'L’identifiant climatologique de la station chez Environnement Canada, comme 7025251.',
   // House settings (spec 42, Install 7): the French of the same
   'houseSettings.section.people': 'Personnes',
   'houseSettings.section.house': 'La maison',

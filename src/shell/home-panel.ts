@@ -113,6 +113,7 @@ import './page-menu.ts'; // defines <hp-page-menu>
 import type {PageSaveEvent} from './page-editor.ts';
 import type {PageMenu, PageMenuPickEvent} from './page-menu.ts';
 import type {LibraryAddEvent} from './library-sheet.ts';
+import type {HouseSettingsAt} from './config-card.ts';
 import type {HouseConfigSavedEvent, HouseSettings} from './house-settings.ts'; // the types alone: House settings is a lazy chunk, fetched when an admin first opens it
 import type {LibraryGroup} from './library.ts';
 
@@ -222,6 +223,7 @@ export class HomePanel extends LitElement {
     statusOpen: {state: true},
     askLoaded: {state: true},
     houseSettingsLoaded: {state: true},
+    houseSettingsAt: {state: true},
     toastNow: {state: true},
     resetOpen: {state: true},
     undoing: {state: true},
@@ -251,6 +253,8 @@ export class HomePanel extends LitElement {
   declare private askLoaded: boolean;
   /** House settings' code has been fetched (an admin opened it once): its sheet is drawn from then on, for an admin. */
   declare private houseSettingsLoaded: boolean;
+  /** The place a problem of the config card names, which House settings opens on (spec 42, Install 13); null for the gear's way in. */
+  declare private houseSettingsAt: string | null;
   /** The toast showing, from the last `ToastEvent` through the pure schedule; null when none is. */
   declare private toastNow: ToastState;
   /** Counts the live pill's changes, which the header redraws its weather chip at; with `liveRunning`, whether an activity shows. */
@@ -566,6 +570,7 @@ export class HomePanel extends LitElement {
     this.statusOpen = false;
     this.askLoaded = false;
     this.houseSettingsLoaded = false;
+    this.houseSettingsAt = null;
     this.toastNow = null;
     this.liveKey = 0;
     this.attention = 0;
@@ -589,7 +594,7 @@ export class HomePanel extends LitElement {
     this.sheetOrigin = new ContextProvider(this, {context: sheetOriginContext, initialValue: undefined});
     // The store starts from the empty config, so a panel that arrives with none is no change; the store counts its
     // first config as one even then, which would make the frame draw a second time for nothing.
-    this.store.setPanelConfig({});
+    this.store.setPanelConfig({}, 'none');
   }
 
   /** The tab shown: the one chosen, or Home when this house hides it or the settings name no tab. */
@@ -1538,7 +1543,7 @@ export class HomePanel extends LitElement {
     if (id === STATUS_SHEET) this.statusOpen = true;
     // the library is the page's, so it opens only while the page is edited (a stale tap on Add, after Done, does nothing)
     else if (id === LIBRARY_SHEET) this.openLibrary();
-    else if (id === HOUSE_SETTINGS_SHEET) this.openHouseSettings();
+    else if (id === HOUSE_SETTINGS_SHEET) this.openHouseSettings(detail);
     else this.sheets.open(id, detail);
   };
 
@@ -1572,9 +1577,11 @@ export class HomePanel extends LitElement {
   }
 
   // The settings popup's House settings (spec 42): an admin's only, whatever asks for it. The popups close; the code is a lazy chunk, fetched the first time, and the sheet is drawn once it is there
-  // (a chunk that cannot be fetched closes the sheet and says so, as Ask's does).
-  private openHouseSettings(): void {
+  // (a chunk that cannot be fetched closes the sheet and says so, as Ask's does). The config card's link names the place of a problem, which the sheet opens on.
+  private openHouseSettings(detail?: unknown): void {
     if (!this.isAdminNow) return;
+    const at = (detail as Partial<HouseSettingsAt> | undefined)?.at;
+    this.houseSettingsAt = typeof at === 'string' ? at : null;
     this.settingsOpen = false;
     this.statusOpen = false;
     this.sheets.open(HOUSE_SETTINGS_SHEET);
@@ -1878,6 +1885,7 @@ export class HomePanel extends LitElement {
               .open=${this.sheets.isOpen(HOUSE_SETTINGS_SHEET)}
               .yaml=${this.panel?.config}
               .saved=${this.savedConfig.value}
+              .at=${this.houseSettingsAt}
               @sheet-close=${this.onHouseSettingsClose}
               @house-config-saved=${this.onHouseConfigSaved}
             ></hp-house-settings>`
@@ -2436,14 +2444,14 @@ export class HomePanel extends LitElement {
   // The store's config is the source's (spec 42): the saved options when there are some, else the YAML block, else none. Nothing is resolved while the first draw waits for the saved key, so the YAML options never show first.
   private applyConfig(): void {
     if (!this.answered || this.savedConfig.held) return;
-    const {config} = configSource(this.panel?.config, this.savedConfig.value, version =>
+    const {source, config} = configSource(this.panel?.config, this.savedConfig.value, version =>
       this.savedConfig.sayOnce(
         `the saved config has a version this panel does not read (${String(version)}), so it is ignored`,
       ),
     );
     this.roomsListed = isRecord(config) && config.rooms !== undefined;
     // a new config is a new generation, and the replies cached under the old one go (StatisticsCache.clear)
-    if (this.store.setPanelConfig(config)) {
+    if (this.store.setPanelConfig(config, source)) {
       this.statistics.clear();
       // what the house shows (a tab, a room, an alert) is asked of the descriptors again: they answer by the config
       this.requestFrame();

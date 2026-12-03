@@ -115,7 +115,8 @@ export interface PanelApi {
    * It is the RAW value, so a save can write back what a newer panel put there; read it through `parseSystemData`.
    */
   getSystemData(key: string, options?: ReadOptions): Promise<PanelSystemData | null>;
-  setSystemData(key: string, value: PanelSystemData | ReviewSummaryData | SavedConfigData): Promise<void>;
+  /** Stores `value` under the key; null empties it, as Return to YAML does with the saved options (Home Assistant keeps no key that a null cannot stand for). */
+  setSystemData(key: string, value: PanelSystemData | ReviewSummaryData | SavedConfigData | null): Promise<void>;
   /**
    * What the signed-in person's frontend user data holds under the key (`frontend/get_user_data`), or null when nothing is: theirs alone, the
    * same on every device they sign in to (spec 41). Like the system data, it does not depend on the panel's config (pass `{stale: false}`), and

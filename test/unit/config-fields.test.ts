@@ -22,6 +22,7 @@ import {
   removeAt,
   SECTION_IDS,
   sectionChanged,
+  sectionOf,
   setAt,
   takeSection,
   type Draft,
@@ -271,7 +272,8 @@ describe('the descriptors', () => {
   test('the number fields say their unit and limits, a pair of lights is exactly two, and a time is a time', () => {
     expect(find('devices.battery_low')).toMatchObject({kind: 'number', unit: '%', min: 1, max: 99});
     expect(find('car.battery_kwh')).toMatchObject({kind: 'number', unit: 'kWh'});
-    expect(find('idle_stack.reminders[].at').kind).toBe('time');
+    // a row per reminder with its time, title, text and lead: the shell's reminders editor (Install 13)
+    expect(find('idle_stack.reminders')).toMatchObject({kind: 'custom', element: 'hp-reminders-editor'});
     expect(find('car.color').kind).toBe('color');
     expect(find('ask.cheat_sheet').kind).toBe('url');
     expect(find('idle_stack.enabled').kind).toBe('yesno');
@@ -486,7 +488,8 @@ describe('formModel', () => {
     expect(byPath(sections, 'rooms').items).toBeUndefined();
     expect(byPath(sections, 'devices.hide').value).toStrictEqual(['switch.*_led', 'fan.attic']);
     expect(byPath(sections, 'devices.hide').items).toBeUndefined();
-    expect(byPath(sections, 'idle_stack.reminders[0].lead').value).toBe(30);
+    expect(byPath(sections, 'idle_stack.reminders').value).toStrictEqual(getAt(FULL, 'idle_stack.reminders'));
+    expect(byPath(sections, 'idle_stack.reminders').items).toBeUndefined();
     // a list of entities is one field holding the list
     expect(byPath(sections, 'scenes')).toMatchObject({value: ['scene.dinner', 'scene.movie_night']});
     expect(byPath(sections, 'scenes').items).toBeUndefined();
@@ -575,9 +578,10 @@ describe('formModel', () => {
         'car.battery_kwh: expected a number, got text.',
       );
       expect(byPath(sections, 'entities.sun_setting').problems).toHaveLength(1);
-      expect(byPath(sections, 'idle_stack.reminders[0].at').problems[0].text).toBe(
-        'idle_stack.reminders[0].at: 8pm is not a time like 20:00.',
-      );
+      // the reminders editor shows a reminder's own problem in its row
+      expect(byPath(sections, 'idle_stack.reminders').problems).toStrictEqual([
+        {path: 'idle_stack.reminders[0].at', text: 'idle_stack.reminders[0].at: 8pm is not a time like 20:00.'},
+      ]);
       expect(byPath(sections, 'pins[0].icon').problems).toHaveLength(1);
       // the words are the language's
       const inFrench = formModel(FIELDS, broken, problems, french.t);
@@ -855,4 +859,31 @@ describe("a section's draft", () => {
 test('a light link that is neither a pair nor a block stands for no block', () => {
   expect(getAt({light_links: ['office']}, 'light_links[0].switch')).toBeUndefined();
   expect(getAt({rooms: [5]}, 'rooms[0].climate')).toBeUndefined();
+});
+
+describe('sectionOf', () => {
+  test('the section of the descriptor whose place covers the problem, an element of a list or a key under a custom field included', () => {
+    expect(sectionOf('people[1]')).toBe('people');
+    expect(sectionOf('car.battery_kwh')).toBe('house');
+    expect(sectionOf('rooms[1].icon')).toBe('rooms');
+    expect(sectionOf('pins[0].entity')).toBe('devices');
+    expect(sectionOf('idle_stack.reminders[0].at')).toBe('stack');
+    expect(sectionOf('names.light.kitchen_island.fr')).toBe('names');
+    expect(sectionOf('climate_station')).toBe('climate_station');
+    expect(sectionOf('review.figures[2].how')).toBe('review');
+    expect(sectionOf('ask.exclude[1]')).toBe('ask');
+  });
+
+  test('a key spelled the other way is at its field, and a key a block lacks is in the section of the block', () => {
+    expect(sectionOf('entities.grid')).toBe('entities');
+    expect(sectionOf('entities.grid_powr')).toBe('entities');
+    expect(sectionOf('car.colour')).toBe('house');
+    expect(sectionOf('idle_stack.reminders[0].att')).toBe('stack');
+  });
+
+  test('a key the config has no block for is in no section', () => {
+    expect(sectionOf('peoples')).toBeNull();
+    expect(sectionOf('')).toBeNull();
+    expect(sectionOf('nothing.here[0]')).toBeNull();
+  });
 });

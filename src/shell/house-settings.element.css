@@ -101,3 +101,100 @@
 .bar .hsnote {
   flex: 1 1 200px;
 }
+/* the banner's menu under the saved source (Install 13): a round button at the banner's end, and the menu a popover in the top layer hung under it, drawn as the kit's item menu is */
+.hsmore {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -6px -8px -6px auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--fg);
+  cursor: pointer;
+}
+.hsmore:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.hsmore:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+@media (hover: hover) {
+  .hsmore:not(:disabled):hover {
+    background: var(--card);
+  }
+}
+.hsmenu {
+  inset: auto;
+  margin: 0;
+  padding: 6px;
+  border: 0;
+  min-width: 200px;
+  max-width: calc(100vw - 16px);
+  overflow: hidden;
+  background: var(--card);
+  color: var(--fg);
+  border-radius: var(--shape-menu);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--pop-shadow);
+}
+.hsmenu:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+.hsmenu button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--shape-menu);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: calc(15px * var(--tx));
+  font-weight: 600;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hsmenu button:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: -2px;
+}
+.hsmenu button:hover {
+  background: var(--card2);
+}
+:host([design='material']) .hsmenu {
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+  box-shadow: var(--elevation-2);
+}
+/* Copy as YAML where the browser has no clipboard: the text in a box to select */
+.copied {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.copied label {
+  font-size: calc(13px * var(--tx));
+  color: var(--fg2);
+}
+.copied textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--shape-control);
+  background: var(--card);
+  color: var(--fg);
+  font-family: var(--f-mono);
+  font-size: max(16px, calc(13px * var(--tx)));
+  resize: vertical;
+}
+.copied .abtn {
+  align-self: flex-start;
+}

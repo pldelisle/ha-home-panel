@@ -1,3 +1,4 @@
+# The same options can be edited on screen: House settings, under the gear, for an admin (it can import this block in one tap).
 # Add this to Home Assistant's configuration.yaml, then restart Home Assistant.
 # Copy the files from dist/ (or a release zip) to <config>/www/home-panel/ first.
 panel_custom:

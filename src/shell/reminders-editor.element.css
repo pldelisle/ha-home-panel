@@ -1,0 +1,41 @@
+/*
+ * <hp-reminders-editor>'s own rules: drawn as the kit's fields are (its label above, its help and problem lines under it, as rooms-editor.element.css draws its own), with a reminder in each row of the kit's
+ * reorderable list: its time, title, text and minutes before side by side where there is room, one under the other on a phone.
+ */
+:host {
+  display: block;
+}
+.reminders {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.label {
+  font-weight: 600;
+  font-size: calc(13px * var(--tx));
+}
+.reminder {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
+  padding: 6px 0 10px;
+}
+.reminder .problem {
+  grid-column: 1 / -1;
+}
+.none,
+.help,
+.problem {
+  margin: 0;
+  font-size: calc(12px * var(--tx));
+}
+.none,
+.help {
+  color: var(--fg2);
+}
+.problem {
+  color: var(--crit);
+}
+.problem span {
+  display: block;
+}

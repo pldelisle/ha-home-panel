@@ -1,0 +1,96 @@
+/*
+ * <hp-names-editor>'s own rules: drawn as the kit's fields are (its label above, its help and problem lines under it, as rooms-editor.element.css draws its own), with a table for each language under its
+ * heading: a row for each thing renamed, its picker and its name side by side where there is room (one under the other on a phone) and Remove at the end, then Add.
+ */
+:host {
+  display: block;
+}
+.names,
+.tables,
+.table {
+  display: flex;
+  flex-direction: column;
+}
+.names {
+  gap: 6px;
+}
+.tables {
+  gap: 20px;
+}
+.table {
+  gap: 10px;
+}
+.label {
+  font-weight: 600;
+  font-size: calc(13px * var(--tx));
+}
+h4 {
+  margin: 0;
+  font-size: calc(15px * var(--tx));
+  font-weight: 600;
+}
+ul {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.thing,
+.name {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ctl-bg);
+  box-shadow: var(--ctl-edge);
+  color: var(--fg);
+  cursor: pointer;
+}
+.remove:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.remove:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+.add {
+  align-self: flex-start;
+}
+.adder {
+  display: block;
+}
+.none,
+.help,
+.problem {
+  margin: 0;
+  font-size: calc(12px * var(--tx));
+}
+.none,
+.help {
+  color: var(--fg2);
+}
+.problem {
+  color: var(--crit);
+}
+.problem span {
+  display: block;
+}
