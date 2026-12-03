@@ -1,13 +1,15 @@
-// <hp-chart-card>: a glass card with a title row (badge, name, a figure and its unit, a sub-line) over a curve drawn with the panel's own spline: an area under a line, dotted hour marks and up to five labelled points.
+// <hp-chart-card>: a glass card with a title row (badge, name, a figure and its unit, a sub-line) over a curve drawn with the panel's own spline: an area under a line, dotted hour marks and up to five labelled points;
+// or, given `bars`, over stacked bars (one column per slot, each part in the colour the owner names for it, with axis words under them), and, given `meter`, a line of words with a thin progress bar under the plot.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the pure `curveLayout` (curve-layout.ts) and the monotone spline (src/core/spline.ts): it draws the paths and positions the labels the layout returns,
 // and tells its owner `card-open` on a tap and `range-change` on a range chip, the range tabs' event and detail (Lit docs, Events: properties down, events up). A button overlay is the tap, as the device tile's is,
 // so the chips can be buttons above it; the curve is hidden from the tree and the overlay's name carries its text alternative (`summary`, or the labelled values).
-// Must not: fetch a reading, hold the range, format a value for a locale (the owner passes `formatValue` and the figure worded), know the subject it charts, or use a chart library.
+// Must not: fetch a reading, hold the range, format a value for a locale (the owner passes `formatValue`, the figure and the axis worded), know the subject it charts, or use a chart library.
 import {LitElement, html, nothing, svg, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 import {styleMap} from 'lit/directives/style-map.js';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
 import {cardParts, toneStyle} from './card-parts.ts';
+import {barLayout, type StackedBar} from './bar-layout.ts';
 import {curveLayout, type CurveLayout, type CurvePoint} from './curve-layout.ts';
 import type {Tone} from './device-tile-view.ts';
 import {ico, type IconName} from './icons.ts';
@@ -20,6 +22,15 @@ import chartCardOwn from './chart-card.element.css?inline';
 const BOX = {width: 200, height: 80, margin: 0.22};
 
 const plain = (v: number): string => String(Math.round(v * 10) / 10);
+
+/** The line under the plot: what it says and how full its bar is. */
+export interface ChartMeter {
+  text: string;
+  aside: string;
+  fraction: number;
+  /** The bar's colour (a CSS colour or `var(--token)`); the card's tone when left out. */
+  color?: string;
+}
 
 export class HpChartCard extends LitElement {
   static override properties = {
@@ -39,6 +50,11 @@ export class HpChartCard extends LitElement {
     now: {type: Number},
     formatValue: {attribute: false},
     maxLabels: {type: Number},
+    bars: {attribute: false},
+    barColors: {attribute: false},
+    slots: {type: Number},
+    axis: {attribute: false},
+    meter: {attribute: false},
   };
   /** The badge's icon. */
   declare icon: IconName;
@@ -71,6 +87,16 @@ export class HpChartCard extends LitElement {
   declare formatValue: ((v: number) => string) | undefined;
   /** The most labelled points on the curve (five). */
   declare maxLabels: number;
+  /** Stacked bars in place of the curve, one per slot from the first; the curve is drawn while this is empty or left out. */
+  declare bars: readonly StackedBar[] | undefined;
+  /** The colour of each part of a bar, by its index (a CSS colour or `var(--token)`). */
+  declare barColors: readonly string[];
+  /** How many slots the bars stand in (24 for a day's hours); the slots past the readings are drawn as empty columns. */
+  declare slots: number;
+  /** The words under the bars, spread evenly from the first slot's left to the last one's right ("12 am", "6 am", "noon", ...). */
+  declare axis: readonly string[];
+  /** A line under the plot: words at the left, words at the right and a thin bar filled to `fraction` (0 to 1). */
+  declare meter: ChartMeter | undefined;
 
   // The host is a size container; the grid gives it a height (a `row` card gets its own from the stylesheet).
   static override styles = [common, glass, cardParts, unsafeCSS(forShadow(chartCardOwn))];
@@ -87,6 +113,9 @@ export class HpChartCard extends LitElement {
     this.ranges = [];
     this.maxLabels = 5;
     this.now = undefined;
+    this.barColors = [];
+    this.slots = 0;
+    this.axis = [];
   }
 
   private onOpen = (e: Event): void => {
@@ -119,7 +148,10 @@ export class HpChartCard extends LitElement {
   private words(layout: CurveLayout): string {
     const write = this.formatValue ?? plain;
     const curve = this.summary || layout.labels.map(l => write(l.v)).join(', ');
-    return [this.name, [this.figure, this.unit].filter(Boolean).join(' '), this.sub, curve].filter(Boolean).join(', ');
+    const meter = this.meter ? `${this.meter.text}, ${this.meter.aside}` : '';
+    return [this.name, [this.figure, this.unit].filter(Boolean).join(' '), this.sub, curve, meter]
+      .filter(Boolean)
+      .join(', ');
   }
 
   private plot(layout: CurveLayout) {
@@ -168,8 +200,42 @@ export class HpChartCard extends LitElement {
     </div>`;
   }
 
+  // the stacked bars in place of the curve, and the axis's words under them
+  private barPlot() {
+    const columns = barLayout(this.bars ?? [], this.slots);
+    return html`<div class="plot bars" aria-hidden="true">
+      <div class="cols">
+        ${columns.map(
+          column =>
+            html`<div class="col ${column.empty ? 'empty' : ''}">
+              ${column.heights.map(
+                (height, i) =>
+                  html`<i
+                    style=${styleMap({height: `${height}%`, background: this.barColors[i] ?? 'var(--tone)'})}
+                  ></i>`,
+              )}
+            </div>`,
+        )}
+      </div>
+      ${this.axis.length ? html`<div class="axis">${this.axis.map(word => html`<span>${word}</span>`)}</div>` : nothing}
+    </div>`;
+  }
+
+  private meterLine() {
+    const meter = this.meter;
+    if (!meter) return nothing;
+    const fraction = Math.min(1, Math.max(0, meter.fraction));
+    return html`<div class="meter" aria-hidden="true">
+      <div class="meter-words"><span>${meter.text}</span><span class="aside">${meter.aside}</span></div>
+      <div class="meter-track">
+        <i style=${styleMap({width: `${fraction * 100}%`, ...(meter.color ? {background: meter.color} : {})})}></i>
+      </div>
+    </div>`;
+  }
+
   protected override render() {
     const layout = this.layout();
+    const bars = !!this.bars?.length;
     return html`<div class="ch-card hp-glass" style=${styleMap(toneStyle(this.tone, false))}>
       <div class="ch-head">
         <span class="badge" aria-hidden="true">${ico(this.icon, 22)}</span>
@@ -197,7 +263,7 @@ export class HpChartCard extends LitElement {
             </div>`
           : nothing
       }
-      ${this.plot(layout)}
+      ${bars ? this.barPlot() : this.plot(layout)} ${this.meterLine()}
       <button
         type="button"
         class="tap"

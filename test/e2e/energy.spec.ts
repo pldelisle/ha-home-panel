@@ -44,6 +44,7 @@ const ORDER = [
   'energy:load:ev',
   'energy:load:heat',
   'energy:load:rest',
+  'energy:alwayson',
 ];
 
 // the tap on each kind of item: the thing that opens its sheet
@@ -777,7 +778,13 @@ test.describe('a meter that reads nothing', () => {
   }) => {
     await house.setState('sensor.house_power', {state: 'unavailable'});
     await open(house);
-    expect(await itemKeys(house)).toEqual(['energy:now', 'energy:today', 'energy:flow', 'energy:load:rest']);
+    expect(await itemKeys(house)).toEqual([
+      'energy:now',
+      'energy:today',
+      'energy:flow',
+      'energy:load:rest',
+      'energy:alwayson',
+    ]);
     await expect(bar(house).locator('.chiprow .chip')).toHaveCount(0);
     await expect(itemOf(house, 'energy:now').locator(HERO)).toHaveAccessibleName(/^Right now, No reading/);
     await expect(tileOf(house, 'rest').locator('.state')).toHaveText('No reading');
@@ -883,5 +890,46 @@ test.describe('arranging the page', () => {
     expect(saved(house)).toEqual(['energy:today', 'energy:now', ...ORDER.slice(2)]);
     await house.root().getByRole('button', {name: 'Done'}).click();
     expect(await itemKeys(house)).toEqual(saved(house));
+  });
+});
+
+// today's hours as stacked bars by load, a load's kWh or cost today under its figure, and Always on (docs/energy-display-ideas-reddit-2026-12-02.md, "Decided")
+test.describe("today's bars and costs", () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
+
+  test('Today draws 24 columns in the loads’ colours over five hour words, and another range the curve', async ({
+    house,
+  }) => {
+    await open(house);
+    const card = itemOf(house, 'energy:today').locator('hp-chart-card');
+    await expect(card.locator('.col')).toHaveCount(24);
+    await expect(card.locator('.col:not(.empty)').first()).toBeVisible();
+    await expect(card.locator('.axis span')).toHaveText(['12 am', '6 am', '12 pm', '6 pm', '12 am']);
+    // the house has no tariff: no block line, no cost, each load's kWh alone
+    await expect(card.locator('.meter')).toHaveCount(0);
+    await expect(tileOf(house, 'heat').locator('.line')).toHaveText(/^[\d.]+ kWh today$/);
+    await expect(itemOf(house, 'energy:alwayson').locator('hp-device-tile .name')).toHaveText('Always on');
+    await card.locator('.ch-rng', {hasText: 'Week'}).click();
+    await expect(card.locator('.col')).toHaveCount(0);
+  });
+
+  test.describe('with a two-block tariff', () => {
+    test.use({
+      houseOpts: {
+        cfg: {...FULL_CFG, review: {tariff: {price: 0.1057, first_kwh_per_day: 40, first_price: 0.0691}}},
+        time: AFTERNOON,
+        frozen: true,
+      },
+    });
+
+    test('the card says the day’s cost and the block’s line, and each load its cost', async ({house}) => {
+      await open(house);
+      const card = itemOf(house, 'energy:today').locator('hp-chart-card');
+      await expect(card.locator('.meter-words')).toHaveText(/(of 40 kWh at the lower price today|used up at)/);
+      await expect(card.locator('.meter-words .aside')).toHaveText(/¢\/kWh (now|until midnight)$/);
+      await expect(card.locator('button.tap')).toHaveAccessibleName(/since midnight · \$[\d.]+/);
+      await expect(tileOf(house, 'ev').locator('.line')).toHaveText(/^\$[\d.]+ today · [\d.]+ kWh$/);
+      expect(await serious(house)).toEqual([]);
+    });
   });
 });
