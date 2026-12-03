@@ -408,7 +408,7 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
                 .locator('#morelist hp-stat-tile')
                 .evaluateAll(l => l.map(e => e.getAttribute('key')!));
               await house.page.keyboard.press('Escape');
-              expect(held.length, 'More lists the other panes').toBe(6);
+              expect(held.length, 'More lists the other panes').toBe(7);
               for (const tab of held) {
                 await openFromMore(house, tab);
                 // the flows of the Automations pane are drawn after the pane is
@@ -421,7 +421,7 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
               }
             }
             expect(opened.length, 'every pane of the screen was visited').toBe(
-              isPhone(house) ? PHONE_TABS.length + 6 : 10,
+              isPhone(house) ? PHONE_TABS.length + 7 : 11,
             );
             // a room's own view: its picture and readings under the veil, then its tiles
             await openRoom(house, 'living_room');
@@ -668,7 +668,9 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
           await check('the light sheet', '#sh-light');
           await house.page.keyboard.press('Escape');
           await expect(house.root().locator('#sh-light')).toBeHidden();
-          // the idle clock and the card beside it
+          // the idle clock and the card beside it, gone to from Home: the clock's five-minute jump also runs what the light sheet left to run on
+          // closing, and that counts as a touch on the Lights page and wakes the screen at once
+          await house.tab('home');
           await goIdle(house);
           await check('the idle clock', '#idle');
           expect(failing, 'texts under their contrast, by sheet').toEqual({});
@@ -688,11 +690,13 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
             await house.page.keyboard.press('Escape');
             await expect(root.locator(gone)).toBeHidden();
           };
-          // a tile of a room's view: the room, the tile's tag and entity, and the button that opens its sheet
-          const fromRoom = async (area: string, tag: string, entity: string, button: 'tap' | 'details') => {
+          // a device's item in a room's view (spec 44): the room, the entity, and the button that opens its sheet (a tile whose tap switches it has Details)
+          const fromRoom = async (area: string, entity: string, button: 'tap' | 'details') => {
             await openRoom(house, area);
-            await root.locator(`#pane-room ${tag} hp-device-tile[data-entity="${entity}"] button.${button}`).click();
+            await root.locator(`#pane-room #hroom > [data-key="device:${entity}"] button.${button}`).click();
           };
+          // an item of a section's dashboard, by its key, tapped
+          const item = (grid: string, key: string) => root.locator(`#hdash-${grid} > [data-key="${key}"] button.tap`);
           // a section's tab, as the screen offers it (a phone's bar, or More)
           const toTab = async (tab: string) => {
             if (isPhone(house) && !PHONE_TABS.includes(tab)) await openFromMore(house, tab);
@@ -717,9 +721,7 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
               'hp-lock-sheet',
               async () => {
                 await toTab('cams');
-                await root
-                  .locator('#pane-cams hp-lock-tiles hp-device-tile[data-entity="lock.front_door"] button.details')
-                  .click();
+                await item('cams', 'lock:lock.front_door').click();
               },
             ],
             [
@@ -735,20 +737,16 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
               'hp-sensor-history',
               async () => {
                 await toTab('cams');
-                await root
-                  .locator('#pane-cams hp-sensor-card')
-                  .getByRole('button', {name: /^Front door/})
-                  .click();
+                await item('cams', 'door:binary_sensor.front_door').click();
                 await expect(root.locator('hp-sensor-history .sevents li').first()).toBeVisible();
               },
             ],
             [
-              'a weather history',
-              'hp-weather-history',
+              "a weather card's sheet",
+              'hp-weather-sheet',
               async () => {
                 await toTab('weather');
-                await root.locator('#pane-weather button[data-wx="wind"]').click();
-                await expect(root.locator('hp-weather-history hp-chart .apexcharts-canvas')).toBeVisible();
+                await item('weather', 'weather:figure:wind').click();
               },
             ],
             [
@@ -756,29 +754,21 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
               'hp-air-history',
               async () => {
                 await toTab('air');
-                await root.locator('#pane-air hp-air-room').getByRole('button', {name: /^CO₂/}).first().click();
+                await item('air', 'air:metric:fan.office_purifier:co2').click();
                 await expect(root.locator('hp-air-history hp-chart .apexcharts-canvas')).toBeVisible();
               },
             ],
-            ['a cover', 'hp-cover-sheet', () => fromRoom('garage', 'hp-cover-tiles', 'cover.garage_door', 'details')],
-            ['a fan', 'hp-fan-sheet', () => fromRoom('bedroom', 'hp-fan-tiles', 'fan.bedroom_ceiling_fan', 'details')],
-            ['a vacuum', 'hp-vacuum-sheet', () => fromRoom('office', 'hp-vacuum-tiles', 'vacuum.office_vacuum', 'tap')],
+            ['a cover', 'hp-cover-sheet', () => fromRoom('bedroom', 'cover.bedroom_blind', 'details')],
+            ['a fan', 'hp-fan-sheet', () => fromRoom('bedroom', 'fan.bedroom_ceiling_fan', 'details')],
+            ['a vacuum', 'hp-vacuum-sheet', () => fromRoom('office', 'vacuum.office_vacuum', 'tap')],
             [
               'a humidifier',
               'hp-humidifier-sheet',
-              () => fromRoom('bedroom', 'hp-humidifier-tiles', 'humidifier.bedroom_humidifier', 'details'),
+              () => fromRoom('bedroom', 'humidifier.bedroom_humidifier', 'details'),
             ],
-            [
-              'a water heater',
-              'hp-water-heater-sheet',
-              () => fromRoom('garage', 'hp-water-heater-tiles', 'water_heater.tank', 'tap'),
-            ],
-            ['a valve', 'hp-valve-sheet', () => fromRoom('garage', 'hp-valve-tiles', 'valve.garden_valve', 'details')],
-            [
-              'a timer',
-              'hp-timer-sheet',
-              () => fromRoom('kitchen', 'hp-timer-tiles', 'timer.kitchen_timer', 'details'),
-            ],
+            ['a water heater', 'hp-water-heater-sheet', () => fromRoom('garage', 'water_heater.tank', 'tap')],
+            ['a valve', 'hp-valve-sheet', () => fromRoom('garage', 'valve.garden_valve', 'details')],
+            ['a timer', 'hp-timer-sheet', () => fromRoom('kitchen', 'timer.kitchen_timer', 'details')],
             [
               'the calendar',
               'hp-calendar-sheet',
@@ -805,11 +795,11 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
             await check(what, scope);
           }
           // the alarm's sheet, then the keypad that arming it asks for, over the sheet
-          const alarm = 'hp-alarm-tiles hp-device-tile[data-entity="alarm_control_panel.house_alarm"] button.tap';
+          const alarm = '#hdash-cams > [data-key="alarm:alarm_control_panel.house_alarm"] button.tap';
           const openAlarm = async () => {
             if (isPhone(house)) await openFromMore(house, 'cams');
             else await house.tab('cams');
-            await root.locator(`#pane-cams ${alarm}`).click();
+            await root.locator(alarm).click();
             await expect(root.locator('hp-alarm-sheet hp-sheet .sheet')).toBeVisible();
           };
           await openAlarm();

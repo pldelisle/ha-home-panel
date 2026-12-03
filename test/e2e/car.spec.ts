@@ -1396,6 +1396,8 @@ test.describe('the charging wash', () => {
   // the recipe paints the wash (one paint, not the card's own as well): the card carries the class, and the only gradient on it is the recipe's
   test('the glass recipe paints it, once', async ({house}) => {
     await house.tab('car');
+    // the card is the hero's sheet since the car dashboard (spec 44)
+    await open(house, 'hero');
     await expect(card(house)).toHaveClass(/\bhp-glass\b/);
     const layers = await gradient(house);
     expect(layers.match(/linear-gradient/g)).toHaveLength(1);
