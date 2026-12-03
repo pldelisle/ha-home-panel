@@ -1,4 +1,4 @@
-// <hp-car-pane>: the sheets of the Car dashboard (spec 44), the only thing of the old pane that stays: the detail a tile or card of the page opens (the part's trend first, then its controls and what the old detail showed inline) and the charging
+// <hp-car-pane>: the sheets of the Car dashboard (spec 44), the only thing of the old pane that stays: the detail a tile or card of the page opens (the car's quick actions first where the part has them, so a phone reaches them without scrolling, then the part's trend, its other controls and what the old detail showed inline) and the charging
 // history (the 30 days' chart, the sessions and the last plug-in). The page itself is the shell's: a header bar and the page grid of `<hp-car-item>`s; a tile asks for a sheet and this element, which the descriptor's `dashboard.sheets` draws after
 // the grid, answers (ADR 0021). It keeps the part the sheet was asked for (`{sel}`: the car when it was asked with nothing, as Home's tile and the live pill ask), the range of its trend and of its history, the sessions table's length and Ford's photo failing.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over a view model: `carModel` runs in `willUpdate` and the template places what it returns; a store controller on `carIds` (ADR 0012), paused while no sheet is open, `CarHistory`, which loads
@@ -40,6 +40,8 @@ import {forShadow} from '../../ui/styles/host.ts';
 
 /** The range a sheet's trend opens on. */
 const DEFAULT_RANGE: Range = 'day';
+/** The parts whose sheet leads with the car's quick actions: the car itself and the tiles of the lock, the charging switch and this charge. */
+const ACTION_PARTS: ReadonlySet<TrendPart> = new Set<TrendPart>(['hero', 'lock', 'charging', 'session']);
 
 /** The sheets' range tabs, worded by `t`. */
 const rangeTabs = (t: Translate): RangeTab[] =>
@@ -218,13 +220,20 @@ export class CarPane extends LitElement {
                 .value=${this.range}
                 @range-change=${this.onRange}
               ></hp-range-tabs>
-              <div class="blocks">${this.renderTrend(part)}${this.renderBlocks(part, view, detail)}</div>`
+              <div class="blocks">
+                ${this.renderActions(part)}${this.renderTrend(part)}${this.renderBlocks(part, view, detail)}
+              </div>`
           : nothing
       }
     </hp-sheet>`;
   }
 
-  // the first region of the sheet: the part's history over the range the tabs chose
+  // the car's quick actions (Unlock, Start, Pause charging, Honk & flash) lead the sheets of the parts they belong to, above the history, so a phone reaches them without scrolling (owner, 2026-12-03)
+  private renderActions(part: TrendPart) {
+    return ACTION_PARTS.has(part) ? html`<hp-car-actions .inputs=${this.inputs}></hp-car-actions>` : nothing;
+  }
+
+  // the part's history over the range the tabs chose: the first region of the sheet, after the actions where the part has them
   private renderTrend(part: TrendPart) {
     const {store} = this.storeController;
     const {t} = store;
@@ -262,7 +271,6 @@ export class CarPane extends LitElement {
 
   // what follows the trend: the controls and the read-only blocks the old detail drew inline, each under the tile it belongs to
   private renderBlocks(part: TrendPart, {error}: CarViewModel, detail: CarDetail): TemplateResult | typeof nothing {
-    const actions = html`<hp-car-actions .inputs=${this.inputs}></hp-car-actions>`;
     switch (part) {
       case 'hero':
         return html`<hp-car-summary
@@ -270,13 +278,13 @@ export class CarPane extends LitElement {
             .imageFailed=${this.imageFailed}
             @car-image-failed=${this.onImageFailed}
           ></hp-car-summary
-          >${this.renderLocation()}${actions}${detail.ford ? html`<hp-car-ford .view=${detail.ford}></hp-car-ford>` : nothing}`;
+          >${this.renderLocation()}${detail.ford ? html`<hp-car-ford .view=${detail.ford}></hp-car-ford>` : nothing}`;
       case 'charger':
         return html`<hp-charger-controls .inputs=${this.inputs}></hp-charger-controls>`;
       case 'lock':
       case 'charging':
       case 'session':
-        return actions;
+        return nothing;
       case 'tires':
         return html`<hp-car-status .view=${detail.status} .only=${'tires'}></hp-car-status>`;
       case 'departure':
