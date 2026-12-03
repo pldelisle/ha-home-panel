@@ -96,8 +96,8 @@ jobs:
         run: pytest
   # Home Assistant's hassfest (the manifest, translations and file layout against the current Home Assistant) and HACS's
   # validation (hacs.json, the brand icon, the manifest's required keys, the repository's description, topics, issues
-  # and licence), when the integration, hacs.json or the release workflow changed, by the same git diff as the
-  # integration job; otherwise the job passes without running them. HACS validates the branch on GitHub through the API,
+  # and licence), when the integration, hacs.json, a release workflow (release.yml, beta.yml) or their packaging action
+  # changed, by the same git diff as the integration job; otherwise the job passes without running them. HACS validates the branch on GitHub through the API,
   # not this checkout. Both actions are pinned by commit, but each pulls its image by tag (hassfest: latest; HACS:
   # main), so a new Home Assistant or HACS rule can fail a pull request that changed nothing near it. On x64, which
   # both images are built for.
@@ -105,7 +105,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      PACKAGING_PATHS: '^(custom_components/|hacs\.json$|\.github/workflows/release\.yml$)'
+      PACKAGING_PATHS: '^(custom_components/|hacs\.json$|\.github/workflows/(release|beta)\.yml$|\.github/actions/package-release/)'
       BEFORE: ${{ github.event.before }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -126,7 +126,7 @@ jobs:
             if grep -Eq "$PACKAGING_PATHS" "$RUNNER_TEMP/changed-files.txt"; then
               echo "packaging=true" >> "$GITHUB_OUTPUT"
             else
-              echo "Neither the integration, hacs.json nor the release workflow changed, so hassfest and HACS are skipped."
+              echo "Neither the integration, hacs.json nor the release packaging changed, so hassfest and HACS are skipped."
             fi
           else
             echo "packaging=true" >> "$GITHUB_OUTPUT"

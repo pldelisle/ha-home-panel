@@ -1,0 +1,129 @@
+name: Beta
+# Started by hand (Actions > Beta > Run workflow) with a ref (a branch, tag or commit; main by default) and a
+# pre-release number n. It publishes the GitHub pre-release v<next version>-beta.<n> of that ref, which HACS offers to
+# a household that turned on pre-releases for this repository, and nobody else. The next version is the one the
+# Release pull request would give the ref's changesets: this runs the same `npm run version-packages` on its own
+# checkout, then scripts/beta-version.mjs puts <next>-beta.<n> in package.json, the lockfile, the integration's
+# manifest and the ?v= snippets, and renames the new CHANGELOG.md section to it. None of that is committed or pushed:
+# main, its version, its changelog and the stable release are left as they are (persist-credentials is off, and no
+# step runs git push).
+#
+# Why 3.1.0-beta.2 and not 3.1.0b2: scripts/beta-version.mjs says. HACS lists a release as a pre-release because
+# GitHub's prerelease flag is set (gh release create --prerelease), and only to whoever turned on the repository's
+# Pre-release switch; the stable workflow (release.yml) never counts v3.1.0-beta.2 as v3.1.0 released.
+#
+# It builds and tests as release.yml does (npm ci, build, npm test) and makes the same two assets with the same checks
+# (.github/actions/package-release), then creates the pre-release at the commit it built, with that version's
+# changelog section under a line that says it may break. It refuses, before building, a number that is not a whole
+# number from 1, a ref with nothing to release (its next version is already out) or older than the latest release, a
+# number already published and a tag that exists without a release. A draft that an interrupted run left for the same
+# tag is deleted and the run starts over. Run it again with the next number for the next beta of the same version.
+#
+# GH_TOKEN goes to the steps that call gh and to no other, so npm ci, the build, the tests and the ref's own scripts
+# never see it. The inputs reach the shell through env, never pasted into a script.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: The branch, tag or commit to build
+        required: true
+        default: main
+        type: string
+      number:
+        description: The pre-release number n, as in v<next version>-beta.<n> (1 for a version's first beta)
+        required: true
+        default: '1'
+        type: string
+permissions:
+  contents: write
+# one beta at a time; apart from the stable release's group, so a beta never holds up or replaces a waiting release
+concurrency:
+  group: beta
+  cancel-in-progress: false
+jobs:
+  beta:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0 # all tags, to see whether the beta's tag exists
+          persist-credentials: false # nothing here pushes with git; gh calls the API with GH_TOKEN
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: The releases so far
+        run: gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" > "$RUNNER_TEMP/releases.json"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: npm ci
+      - name: The next version, as the Release pull request would make it (in this checkout only)
+        run: npm run version-packages
+      - name: The pre-release version
+        id: version
+        run: |
+          VERSION=$(node scripts/beta-version.mjs "$NUMBER" "$RUNNER_TEMP/releases.json")
+          TAG="v$VERSION"
+          if git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
+            echo "::error::Tag $TAG exists without a published release. Run again with the next number, or delete" \
+              "the tag if nothing uses it."
+            exit 1
+          fi
+          # what an interrupted run left: drafts for this tag, for the next step to delete (a published one was refused)
+          DRAFTS=$(node scripts/tag-releases.mjs "$TAG" "$RUNNER_TEMP/releases.json" | awk '$2 == "true" { printf "%s ", $1 }')
+          {
+            echo "version=$VERSION"
+            echo "sha=$(git rev-parse HEAD)"
+            echo "drafts=$DRAFTS"
+          } >> "$GITHUB_OUTPUT"
+          echo "Publishing the pre-release $TAG from $REF ($(git rev-parse HEAD))."
+          git status --short
+        env:
+          NUMBER: ${{ inputs.number }}
+          REF: ${{ inputs.ref }}
+      - name: Release notes from the changelog
+        run: |
+          {
+            echo "A pre-release, for trying $VERSION before it is released: it may break. HACS offers it only where" \
+              "pre-releases are turned on for this repository."
+            echo
+            node scripts/changelog-section.mjs "$VERSION"
+          } > notes.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+      - run: npm run build
+      - run: npm test
+      - name: Zip dist/ and the integration
+        id: integration
+        uses: ./.github/actions/package-release
+        with:
+          version: ${{ steps.version.outputs.version }}
+      - name: Create the pre-release (and its tag)
+        run: |
+          TAG="v$VERSION"
+          for ID in $DRAFTS; do
+            echo "Deleting the draft release $ID that an earlier run left for $TAG."
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$ID"
+          done
+          gh release create "$TAG" home-panel.zip "$INTEGRATION" --target "$SHA" --title "$VERSION" \
+            --notes-file notes.md --prerelease --latest=false
+          # GitHub computes each asset's sha256 digest on upload; the updater, and anyone checking a download, relies on
+          # it
+          for ASSET in home-panel.zip "$INTEGRATION"; do
+            WANT="sha256:$(sha256sum "$ASSET" | cut -d ' ' -f 1)"
+            GOT=$(ASSET="$ASSET" gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+              --jq '.assets[] | select(.name == env.ASSET) | .digest')
+            if [ "$GOT" != "$WANT" ]; then
+              echo "::error::The pre-release's $ASSET has the digest '$GOT', not $WANT. It is published: delete the" \
+                "pre-release and its tag, and run again."
+              exit 1
+            fi
+            echo "$ASSET $WANT"
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          SHA: ${{ steps.version.outputs.sha }}
+          DRAFTS: ${{ steps.version.outputs.drafts }}
+          INTEGRATION: ${{ steps.integration.outputs.filename }}
