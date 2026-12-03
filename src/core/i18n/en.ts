@@ -2347,6 +2347,17 @@ export const en = {
     'The picture of the house on the weather card, an address or a file under /local. Left out, there is no picture.',
   'houseSettings.house_image.night.label': 'House picture, night',
   'houseSettings.house_image.night.help': 'The picture of the house at night. Left out, the day picture is used.',
+  // House settings' house picture and its entity marks (spec 42, Install 10: src/shell/house-image-field.ts, entity-marks.ts)
+  'houseSettings.house_image.label': 'House picture',
+  'houseSettings.house_image.help':
+    'The picture of the house on the weather card and behind the panes: one for day and night, or one for each.',
+  'houseSettings.house_image.shape.one': 'One picture',
+  'houseSettings.house_image.shape.pair': 'Day and night',
+  'houseSettings.house_image.one.label': 'Picture address',
+  'houseSettings.house_image.one.help':
+    'An address or a file under /local, shown day and night. Left out, there is no picture.',
+  'houseSettings.entity.notFound': 'Not found in Home Assistant. It is kept until you change it.',
+  'houseSettings.entity.wrongKind': 'Not the kind of entity this field takes ({kind}).',
   'houseSettings.wallpaper.label': 'Wallpaper',
   'houseSettings.wallpaper.help':
     'House puts the house picture behind every pane; None keeps it on the weather card only. The default is House.',
@@ -2663,7 +2674,7 @@ export const en = {
     'What the current billing period will cost by its end. Left out, Energy has no Bill estimate tile.',
   'houseSettings.entities.hydro_quebec_bill.label': 'Bill so far',
   'houseSettings.entities.hydro_quebec_bill.help':
-    'What the current billing period has cost so far, under the projected bill.',
+    'What the current billing period has cost so far, under the projected bill. Left out, the projected bill is shown alone.',
   'houseSettings.entities.heat_pump.label': 'Heat pump',
   'houseSettings.entities.heat_pump.help':
     'A heat pump or air conditioner shown beside the rooms. Left out, what needs it stays hidden.',

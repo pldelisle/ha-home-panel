@@ -2289,6 +2289,16 @@ export const fr: Record<MessageKey, string> = {
     "L'image de la maison sur la carte météo, une adresse ou un fichier sous /local. Sans valeur, il n'y a pas d'image.",
   'houseSettings.house_image.night.label': 'Image de la maison, nuit',
   'houseSettings.house_image.night.help': "L'image de la maison la nuit. Sans valeur, l'image du jour est utilisée.",
+  'houseSettings.house_image.label': 'Image de la maison',
+  'houseSettings.house_image.help':
+    'L’image de la maison sur la carte météo et derrière les surfaces, une seule pour le jour et la nuit, ou une pour chacun.',
+  'houseSettings.house_image.shape.one': 'Une seule image',
+  'houseSettings.house_image.shape.pair': 'Jour et nuit',
+  'houseSettings.house_image.one.label': 'Adresse de l’image',
+  'houseSettings.house_image.one.help':
+    'Une adresse ou un fichier sous /local, affiché le jour comme la nuit. Sans valeur, il n’y a pas d’image.',
+  'houseSettings.entity.notFound': 'Introuvable dans Home Assistant. Elle est gardée jusqu’à ce que vous la changiez.',
+  'houseSettings.entity.wrongKind': 'Ce n’est pas le type d’entité que ce champ accepte ({kind}).',
   'houseSettings.wallpaper.label': "Fond d'écran",
   'houseSettings.wallpaper.help':
     "Maison place l'image de la maison derrière chaque surface; Aucun la garde seulement sur la carte météo. Par défaut : Maison.",
@@ -2634,7 +2644,7 @@ export const fr: Record<MessageKey, string> = {
     "Ce que la période de facturation coûtera à sa fin. Sans valeur, Énergie n'a pas de tuile Facture estimée.",
   'houseSettings.entities.hydro_quebec_bill.label': 'Facture à ce jour',
   'houseSettings.entities.hydro_quebec_bill.help':
-    'Ce que la période de facturation a coûté jusqu’ici, sous la facture projetée.',
+    'Ce que la période de facturation a coûté jusqu’ici, sous la facture projetée. Sans valeur, la facture projetée est affichée seule.',
   'houseSettings.entities.heat_pump.label': 'Thermopompe',
   'houseSettings.entities.heat_pump.help':
     'Une thermopompe ou un climatiseur affiché à côté des pièces. Sans valeur, ce qui en a besoin reste masqué.',

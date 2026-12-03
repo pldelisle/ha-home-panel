@@ -4,6 +4,7 @@
 // draft, and the edits are `setAt`'s (src/core/config-fields.ts, ADR 0055); a save is optimistic concurrency by a read before the write (Fowler, Patterns of Enterprise Application Architecture, "Optimistic Offline Lock"),
 // refused when the key changed since the sheet opened. It composes the kit's `<hp-sheet>` (`keep-draft`: its Close only asks, so a change is never dropped unasked) and `<hp-dialog>`; a saved config goes up
 // as `HouseConfigSavedEvent`, which the shell takes at once (ADR 0054). It is a lazy chunk of its own, fetched the first time an admin opens it. The People field is `<hp-people-field>`, in this folder.
+// The house picture is `<hp-house-image-field>` in place of its two address fields (Install 10), and an entity field whose entity Home Assistant lacks, or is of another kind, is marked (`entity-marks.ts`).
 // Must not: import a feature (it draws a section with the kit and the shell), resolve or apply the config (the shell's store does), merge the YAML block with the saved options, listen for Escape (the sheet host asks it), or open itself.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
@@ -38,6 +39,9 @@ import {pickerOptions, type PickerFilter, type PickerOption} from '../ui/picker-
 import '../ui/sheet.ts'; // defines <hp-sheet>
 import {button, common} from '../ui/styles/index.ts';
 import {forShadow} from '../ui/styles/host.ts';
+import {markEntities} from './entity-marks.ts';
+import {houseImageSection} from './house-image.ts';
+import './house-image-field.ts'; // defines <hp-house-image-field>
 import ownCss from './house-settings.element.css?inline';
 import './people-field.ts'; // defines <hp-people-field>
 
@@ -220,6 +224,14 @@ export class HouseSettings extends LitElement {
     const problems = checkConfig(this.draft);
     const sections = formModel(FIELDS, this.draft, problems, t);
     const section = sections.find(s => s.id === this.section);
+    // what the form draws: the house picture as one field, and the entities Home Assistant lacks or of another kind marked (marks that Save does not wait on)
+    const shown =
+      section &&
+      markEntities(
+        houseImageSection(section, getAt(this.draft, 'house_image'), problems, t),
+        this.store.store.hass?.states ?? {},
+        t,
+      );
     const readonly = this.source === 'yaml';
     return html`<div class="hs">
       <nav class="secs" aria-label=${t('houseSettings.sections')}>
@@ -267,12 +279,12 @@ export class HouseSettings extends LitElement {
         </div>
         ${this.imported ? html`<p class="imported">${t('houseSettings.imported')}</p>` : nothing}
         <hp-config-form
-          .section=${section}
+          .section=${shown}
           .readonly=${readonly}
           .entityOptions=${this.entityOptions}
           @field-change=${this.onFieldChange}
         >
-          ${this.renderCustoms(section, readonly)}
+          ${this.renderCustoms(shown, readonly)}
         </hp-config-form>
         ${readonly ? html`<p class="hsnote" role="status">${this.note?.text ?? ''}</p>` : this.renderBar(section)}
       </div>
@@ -284,6 +296,8 @@ export class HouseSettings extends LitElement {
     const {t} = this.store.store;
     const states = this.store.store.hass?.states ?? {};
     return customFields(section).map(f => {
+      if (f.field.kind === 'custom' && f.field.element === 'hp-house-image-field')
+        return this.renderHouseImage(f, readonly);
       if (f.field.kind !== 'custom' || f.field.element !== 'hp-people-field')
         return html`<p slot=${f.path} class="later">${f.label}: ${t('houseSettings.later')}</p>`;
       const value = getAt(this.draft, 'people');
@@ -299,6 +313,29 @@ export class HouseSettings extends LitElement {
         .disabled=${readonly}
       ></hp-people-field>`;
     });
+  }
+
+  // the house picture: one for day and night, or a pair (spec 42, Install 10)
+  private renderHouseImage(f: FieldModel, readonly: boolean) {
+    const {t} = this.store.store;
+    return html`<hp-house-image-field
+      slot=${f.path}
+      .value=${f.value}
+      .label=${f.label}
+      .help=${f.help}
+      .problems=${f.problems.map(p => p.text)}
+      .words=${{
+        one: t('houseSettings.house_image.shape.one'),
+        pair: t('houseSettings.house_image.shape.pair'),
+        oneLabel: t('houseSettings.house_image.one.label'),
+        oneHelp: t('houseSettings.house_image.one.help'),
+        dayLabel: t('houseSettings.house_image.day.label'),
+        dayHelp: t('houseSettings.house_image.day.help'),
+        nightLabel: t('houseSettings.house_image.night.label'),
+        nightHelp: t('houseSettings.house_image.night.help'),
+      }}
+      .disabled=${readonly}
+    ></hp-house-image-field>`;
   }
 
   // the line of what happened and the two buttons: Save while the section has a change and no problem, Cancel while it has a change
@@ -342,7 +379,10 @@ export class HouseSettings extends LitElement {
   private readonly onFieldChange = (e: CustomEvent<FieldChangeEvent>): void => {
     e.stopPropagation();
     if (this.source === 'yaml') return;
-    this.draft = setAt(this.draft, e.detail.path, e.detail.value);
+    // an option the config also takes under another name (`entities.grid` for `entities.grid_power`) is written under the descriptor's alone, so the two never disagree
+    const also = FIELDS.find(f => f.path === e.detail.path)?.also ?? [];
+    const draft = also.reduce((d, place) => setAt(d, place, undefined), this.draft);
+    this.draft = setAt(draft, e.detail.path, e.detail.value);
     this.note = null;
   };
 

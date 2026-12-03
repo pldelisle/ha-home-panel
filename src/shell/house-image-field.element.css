@@ -1,0 +1,49 @@
+/*
+ * <hp-house-image-field>'s own rules: drawn as the kit's fields are (its label above the choice, its help and problem lines under it, as field.element.css draws them), then an address box per picture
+ * with its preview beside it: a 72 px thumbnail, 4 by 3, on the card's corner, that takes no room until the picture has loaded.
+ */
+:host {
+  display: block;
+}
+.hi {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.label {
+  font-weight: 600;
+  font-size: calc(13px * var(--tx));
+}
+.help,
+.problem {
+  margin: 0;
+  font-size: calc(12px * var(--tx));
+}
+.help {
+  color: var(--fg2);
+}
+.problem {
+  color: var(--crit);
+}
+.problem span {
+  display: block;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  margin-top: 14px;
+}
+.preview {
+  width: 72px;
+  aspect-ratio: 4 / 3;
+  /* level with the box, under the field's label */
+  margin-top: 22px;
+  object-fit: cover;
+  border-radius: var(--shape-control);
+  background: var(--card2);
+}
+.preview[hidden] {
+  display: none;
+}
