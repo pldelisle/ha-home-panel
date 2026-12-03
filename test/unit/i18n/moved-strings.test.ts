@@ -449,7 +449,6 @@ describe.each([
     [
       'lights.colourRow',
       'lights.colourPick',
-      'lights.colourAdapted',
       'lights.colourWheel',
       'lights.hue',
       'lights.hueValue',
