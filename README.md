@@ -285,6 +285,12 @@ An admin can arrange the panel: what each page shows, in which order, and how bi
 
 En français : maintenez le doigt environ une seconde sur une tuile, ou touchez Modifier cette page dans les réglages, pour déplacer, agrandir, retirer et ajouter des tuiles avec Ajouter, Défaire, Réinitialiser cette page et Terminé. Seuls les administrateurs peuvent le faire, et la disposition est celle de la maison, pour tous les écrans.
 
+## Look-only screens
+
+An admin can make a person's screens only look: Settings (the gear), **People** lists the people Home Assistant knows, each with a **Look-only** switch. On a look-only screen every switch, stepper, slider and choice that would act is drawn flat, as a well, and sends nothing; a tap that did nothing says "This screen only looks". A tile still opens its sheet, with its history. An admin is never look-only.
+
+This changes what the panel shows. It is not a lock: anyone signed in can still reach these devices through Home Assistant. Home Assistant gives every user every entity, so a house that needs real permissions needs Home Assistant's own users and groups.
+
 ## Develop
 
 You need Node 24.5 or later, with npm 11 (what Node 24 ships): `size-limit` 14 requires 24.5 on the 24 line, and Vitest 5 and Vite 8 need less. Every CI job that uses Node runs 24: `setup-node` for the lint, changeset, version and release jobs, and the Playwright image for the test and visual jobs.

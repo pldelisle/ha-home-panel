@@ -101,7 +101,7 @@ export function fakeHass(
     {
       states: {},
       config: {time_zone: 'America/Toronto', latitude: 43.65, longitude: -79.38, country: 'CA'},
-      user: {name: 'Alex Example', is_admin: true},
+      user: {id: 'user-alex', name: 'Alex Example', is_admin: true},
       locale: {language: 'en'},
       callService: (domain, service, data, _target, notifyOnError, returnResponse) => {
         calls.service.push({

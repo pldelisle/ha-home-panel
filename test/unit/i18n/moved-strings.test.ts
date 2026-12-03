@@ -493,13 +493,26 @@ describe.each([
   ],
   ['chart', 'chart.', ['src/ui/'], []],
   ['ranges', 'range.', ['src/ui/'], []],
-  // the Navigation choice (spec 40, C18) is new words, not moved ones: the catalogs' own test covers their French
+  // the Navigation choice (spec 40, C18) and People (spec 41, D15) are new words, not moved ones: the catalogs' own test covers their French
   [
     'settings',
     'settings.',
     ['src/shell/'],
     [],
-    ['settings.dock.title', 'settings.dock.bottom', 'settings.dock.side', 'settings.dock.sideLabels'],
+    [
+      'settings.dock.title',
+      'settings.dock.bottom',
+      'settings.dock.side',
+      'settings.dock.sideLabels',
+      'settings.people.title',
+      'settings.people.lookOnly',
+      'settings.people.switch',
+      'settings.people.admin',
+      'settings.people.note',
+      'settings.people.loading',
+      'settings.people.failed',
+      'settings.people.notSaved',
+    ],
   ],
   // the readings of a room's bar (spec 44, Dashboards 13) are new words, not moved ones
   ['rooms', 'room.', ['src/core/i18n/'], [], ['room.back', 'room.reading.temperature', 'room.reading.humidity']],

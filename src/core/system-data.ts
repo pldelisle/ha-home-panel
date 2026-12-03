@@ -1,4 +1,5 @@
 // The panel's value in the frontend's system data, read at the edge: a tolerant parser, the Lights layout that `light_order` migrates to, and the writes of a layout, of a heater picture and of a light's type;
+// who is look-only (`lookOnly`, ADR 0052) and the write that names them;
 // and the Review's kept summaries under their own key (spec 45, Review 17), read and written the same way.
 // Pattern: parse, don't validate (King, 2019) and tolerant reader (Fowler), with superstruct as `src/core/config.ts` does (ADR 0015); spec 40, "The layout model" and "Saving".
 // A bad leaf is dropped and the rest kept; a key this panel does not know stays as it is, for an older or newer panel on another screen that wrote it.
@@ -106,7 +107,7 @@ function parsePages(raw: unknown): PageEntry[] | null {
 /** What Home Assistant answered for the panel's key, as the panel reads it. A value that is not a record is an empty one; it never throws. */
 export function parseSystemData(raw: unknown): PanelSystemData {
   if (!isRecord(raw)) return {};
-  const {layouts, dock, pages, pictures, light_types: lightTypes, ...rest} = raw;
+  const {layouts, dock, pages, pictures, light_types: lightTypes, look_only: lookOnlyIds, ...rest} = raw;
   const data: PanelSystemData = {...rest};
   const parsedLayouts = parseLayouts(layouts);
   if (parsedLayouts) data.layouts = parsedLayouts;
@@ -118,7 +119,33 @@ export function parseSystemData(raw: unknown): PanelSystemData {
   if (parsedPictures) data.pictures = parsedPictures;
   const parsedLightTypes = parseLightTypes(lightTypes);
   if (parsedLightTypes) data.light_types = parsedLightTypes;
+  if (Array.isArray(lookOnlyIds)) data.look_only = [...new Set(strings(lookOnlyIds).filter(Boolean))];
   return data;
+}
+
+/**
+ * The signed-in person's screens only look (spec 41, ADR 0052): their id is in the house's `look_only` and they are not an admin. No person, or a person
+ * with no id, is not look-only. Read it on the PARSED value. A courtesy of the interface, not access control.
+ */
+export function lookOnly(
+  user: {id?: string; is_admin?: boolean} | null | undefined,
+  data: PanelSystemData | null | undefined,
+): boolean {
+  if (!user?.id || user.is_admin) return false;
+  return (data?.look_only ?? []).includes(user.id);
+}
+
+/**
+ * The patch that names one person look-only, or no longer, to give to `SystemDataController.set` (the whole `look_only` is here). Give it the RAW value,
+ * read just before: the other ids, a newer panel's included, are copied as they are; an id is listed once.
+ */
+export function withLookOnly(
+  data: PanelSystemData | null | undefined,
+  userId: string,
+  on: boolean,
+): Pick<PanelSystemData, 'look_only'> {
+  const kept = Array.isArray(data?.look_only) ? data.look_only.filter(id => id !== userId) : [];
+  return {look_only: on ? [...kept, userId] : kept};
 }
 
 /** The frontend user data's key that holds the panel's value for the signed-in person (ADR 0050): their look, and the pages they arranged for themselves. */

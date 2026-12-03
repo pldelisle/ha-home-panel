@@ -93,3 +93,10 @@
   box-shadow: none;
   border-radius: 0;
 }
+/* A look-only screen (spec 41, ADR 0052): the − and the + are wells, flat, with no rim or fill of their own, and the pointer no hand; a tap is still heard, and refused by the API client */
+:host([look-only]) .step.btn-clear {
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+  opacity: 0.5;
+}

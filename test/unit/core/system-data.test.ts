@@ -16,6 +16,8 @@ import {
   withPicture,
   withLightType,
   LIGHT_TYPES,
+  lookOnly,
+  withLookOnly,
 } from '../../../src/core/system-data.ts';
 import {OBJECT_KEYS} from '../../../src/ui/object-keys.ts';
 
@@ -470,5 +472,37 @@ describe('light types', () => {
     expect(withLightType({light_types: 'x'} as unknown as PanelSystemData, 'kitchen', 'lamp')).toEqual({
       light_types: {kitchen: 'lamp'},
     });
+  });
+});
+
+describe('look-only (spec 41, ADR 0052)', () => {
+  test('parseSystemData reads look_only as a list of ids, once each, leaving out what is not an id', () => {
+    expect(parseSystemData({look_only: ['user-b', 3, '', 'user-b', null, 'user-c']}).look_only).toEqual([
+      'user-b',
+      'user-c',
+    ]);
+    expect(parseSystemData({look_only: 'user-b'}).look_only).toBeUndefined();
+    expect(parseSystemData({}).look_only).toBeUndefined();
+  });
+
+  test.each([
+    ['a listed person who is not an admin', {id: 'user-b', is_admin: false}, {look_only: ['user-b']}, true],
+    ['a listed admin', {id: 'user-b', is_admin: true}, {look_only: ['user-b']}, false],
+    ['a person not listed', {id: 'user-c', is_admin: false}, {look_only: ['user-b']}, false],
+    ['a person with no id', {is_admin: false}, {look_only: ['user-b']}, false],
+    ['no person', undefined, {look_only: ['user-b']}, false],
+    ['a house with no list', {id: 'user-b', is_admin: false}, {}, false],
+    ['a house not read yet', {id: 'user-b', is_admin: false}, null, false],
+  ])('lookOnly: %s', (_name, user, data, expected) => {
+    expect(lookOnly(user, data)).toBe(expected);
+  });
+
+  test('withLookOnly adds an id once and takes it out, keeping the others and leaving its argument be', () => {
+    const raw: PanelSystemData = {look_only: ['user-a'], dock: {order: ['home'], hidden: []}};
+    expect(withLookOnly(raw, 'user-b', true)).toEqual({look_only: ['user-a', 'user-b']});
+    expect(withLookOnly({look_only: ['user-a', 'user-b']}, 'user-b', true)).toEqual({look_only: ['user-a', 'user-b']});
+    expect(withLookOnly(raw, 'user-a', false)).toEqual({look_only: []});
+    expect(withLookOnly(null, 'user-b', true)).toEqual({look_only: ['user-b']});
+    expect(raw).toEqual({look_only: ['user-a'], dock: {order: ['home'], hidden: []}});
   });
 });

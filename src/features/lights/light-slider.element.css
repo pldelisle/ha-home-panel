@@ -44,6 +44,10 @@
   opacity: 0.4;
   cursor: default;
 }
+/* on a look-only screen (ADR 0052) the pill only shows its value: a well at full strength, which takes no finger */
+.lpill.looks {
+  opacity: 1;
+}
 .lpill .lpf,
 .lpill .lpt {
   position: absolute;

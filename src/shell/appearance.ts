@@ -46,6 +46,8 @@ export interface AppearanceOptions {
   webkit: boolean;
   /** The section shown (a descriptor's key), or null while a room view is: where the Blur setting may give way. */
   section: () => string | null;
+  /** The signed-in person's screens only look (`lookOnly` of core/system-data.ts): the shell decides, from the user and the house's system data. */
+  lookOnly: () => boolean;
   /** Calls the listener on every touch of the panel (the idle timer's four listeners); returns the way out. */
   touches: (listener: () => void) => () => void;
 }
@@ -73,6 +75,7 @@ const same = (a: Appearance, b: Appearance): boolean =>
   a.seed === b.seed &&
   a.moreContrast === b.moreContrast &&
   a.dock === b.dock &&
+  a.lookOnly === b.lookOnly &&
   a.live === b.live;
 
 export class AppearanceController implements ReactiveController {
@@ -233,6 +236,7 @@ export class AppearanceController implements ReactiveController {
       moreContrast: moreContrast.matches,
       live: this.touched,
       dock,
+      lookOnly: this.options.lookOnly(),
     });
   }
 

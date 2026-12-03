@@ -56,7 +56,8 @@ export interface PanelHass {
     location_name?: string;
     currency?: string | null;
   };
-  user?: Pick<HassUser, 'name' | 'is_admin'>;
+  /** The signed-in person: `id` is what the system data's `look_only` lists (spec 41). */
+  user?: Pick<HassUser, 'id' | 'name' | 'is_admin'>;
   locale?: PanelLocale;
   language?: string;
   services?: Record<string, Record<string, unknown>>;
