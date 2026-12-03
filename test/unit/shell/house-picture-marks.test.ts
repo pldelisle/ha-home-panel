@@ -132,7 +132,7 @@ describe('the marks on an entity field', () => {
 
   test('an entity in a list of blocks is marked in its row', () => {
     const draft = {pins: [{entity: 'sensor.gone'}]};
-    const marked = markEntities(sectionOf(draft, 'pins'), STATES, t);
+    const marked = markEntities(sectionOf(draft, 'devices'), STATES, t);
     const row = byPath(marked, 'pins').items![0];
     expect(row.fields.find(f => f.path === 'pins[0].entity')!.problems.map(p => p.text)).toStrictEqual([
       'Not found in Home Assistant. It is kept until you change it.',

@@ -1,0 +1,57 @@
+/*
+ * <hp-light-links-field>'s own rules: drawn as the kit's fields are (its label above, its lines under it), each link a row on the well with the pair's names and, under them, what links them; the line
+ * that says where a link is made is the field's first line under the rows.
+ */
+:host {
+  display: block;
+}
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.label {
+  font-weight: 600;
+  font-size: calc(13px * var(--tx));
+}
+ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+li {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: var(--shape-list-item);
+  background: var(--card2);
+}
+li small {
+  color: var(--fg2);
+  font-size: calc(12px * var(--tx));
+}
+.none,
+.where,
+.help,
+.problem {
+  margin: 0;
+  font-size: calc(12px * var(--tx));
+}
+.none,
+.help {
+  color: var(--fg2);
+}
+.where {
+  font-weight: 600;
+}
+.problem {
+  color: var(--crit);
+}
+.problem span {
+  display: block;
+}

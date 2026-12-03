@@ -1,0 +1,54 @@
+/*
+ * <hp-split-areas-field>'s own rules: drawn as the kit's fields are (its label above, its help and problem lines under it), with a row for each area: a 44 px check box and the area's name, and under an
+ * area the house has no light in, a smaller line saying so.
+ */
+:host {
+  display: block;
+}
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.label {
+  font-weight: 600;
+  font-size: calc(13px * var(--tx));
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.check input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 11px;
+  accent-color: var(--control-on);
+}
+.what {
+  display: flex;
+  flex-direction: column;
+}
+.what small {
+  color: var(--fg2);
+  font-size: calc(12px * var(--tx));
+}
+.none,
+.help,
+.problem {
+  margin: 0;
+  font-size: calc(12px * var(--tx));
+}
+.none,
+.help {
+  color: var(--fg2);
+}
+.problem {
+  color: var(--crit);
+}
+.problem span {
+  display: block;
+}

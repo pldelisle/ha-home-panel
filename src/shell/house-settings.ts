@@ -43,6 +43,7 @@ import {markEntities} from './entity-marks.ts';
 import {houseImageSection} from './house-image.ts';
 import './house-image-field.ts'; // defines <hp-house-image-field>
 import ownCss from './house-settings.element.css?inline';
+import {lightDeviceField} from './light-device-fields.ts';
 import './people-field.ts'; // defines <hp-people-field>
 import './rooms-editor.ts'; // defines <hp-rooms-editor>
 
@@ -301,7 +302,10 @@ export class HouseSettings extends LitElement {
         return this.renderHouseImage(f, readonly);
       if (f.field.kind === 'custom' && f.field.element === 'hp-rooms-editor') return this.renderRooms(f, readonly);
       if (f.field.kind !== 'custom' || f.field.element !== 'hp-people-field')
-        return html`<p slot=${f.path} class="later">${f.label}: ${t('houseSettings.later')}</p>`;
+        return (
+          lightDeviceField(f, this.store.store, readonly) ??
+          html`<p slot=${f.path} class="later">${f.label}: ${t('houseSettings.later')}</p>`
+        );
       const value = getAt(this.draft, 'people');
       const people = value === undefined ? undefined : asList(value).map(String);
       return html`<hp-people-field

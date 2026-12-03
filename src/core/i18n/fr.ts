@@ -2268,7 +2268,6 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.section.ask': 'Interroger',
   'houseSettings.section.climate_station': 'Station climatologique',
   'houseSettings.section.review': 'Bilan',
-  'houseSettings.section.pins': 'Capteurs épinglés',
   'houseSettings.group.weather': 'Météo',
   'houseSettings.group.sun': 'Soleil',
   'houseSettings.group.energy': 'Énergie',
@@ -2356,7 +2355,8 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.rooms.more': 'Nom, clé et capteurs',
   'houseSettings.rooms.names': 'Noms dans chaque langue',
   'houseSettings.scenes.label': 'Scènes',
-  'houseSettings.scenes.help': 'Les tuiles de scènes dans cet ordre; les autres suivent en ordre alphabétique.',
+  'houseSettings.scenes.help':
+    'Les tuiles de scènes dans cet ordre; les autres suivent en ordre alphabétique. Sans valeur, toutes les scènes sont en ordre alphabétique.',
   'houseSettings.modes.label': 'Modes',
   'houseSettings.modes.help':
     "Des booléens d'entrée affichés comme tuiles de routine, allumées ou éteintes, à côté des scènes. Sans valeur, il n'y en a aucune.",
@@ -2366,30 +2366,38 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.split_light_areas.label': 'Zones séparées',
   'houseSettings.split_light_areas.help':
     "Les zones dont chaque groupe de lumières, et chaque lumière hors groupe, a sa propre carte au lieu d'une seule pour la zone. Sans valeur, chaque zone a une seule carte.",
-  'houseSettings.split_light_areas.item.label': 'Zone',
-  'houseSettings.split_light_areas.item.help': "L'identifiant d'une zone de Home Assistant.",
   'houseSettings.light_links.label': 'Lumières liées',
   'houseSettings.light_links.help':
     'Des paires de cartes de lumières qui bougent ensemble : un interrupteur ou une glissière agit sur les deux. Sans valeur, chaque carte bouge seule.',
-  'houseSettings.light_links.item.lights.label': 'Cartes',
-  'houseSettings.light_links.item.lights.help':
-    'Les deux cartes de la paire, chacune un identifiant de zone ou une entité de lumière; un lien a besoin des deux.',
-  'houseSettings.light_links.item.lights.item.label': 'Carte',
-  'houseSettings.light_links.item.lights.item.help': 'Un identifiant de zone ou une entité de lumière.',
-  'houseSettings.light_links.item.switch.label': 'Interrupteur de liaison',
-  'houseSettings.light_links.item.switch.help':
-    "Un booléen d'entrée qui lie et délie la paire depuis le panneau. Sans valeur, la paire reste liée.",
   'houseSettings.devices.hide.label': 'Masquer',
   'houseSettings.devices.hide.help':
     "Des identifiants d'entités ou des motifs, comme fan.*, retirés de chaque pièce, d'Accueil, de Sécurité et de l'onglet Appareils. Sans valeur, rien n'est masqué.",
-  'houseSettings.devices.hide.item.label': 'Entité ou motif',
-  'houseSettings.devices.hide.item.help': "Un identifiant d'entité, ou un motif avec * qui en désigne plusieurs.",
   'houseSettings.devices.show.label': 'Afficher',
   'houseSettings.devices.show.help':
     "Des entités que la règle par défaut laisse de côté, comme une entrée sans zone; elles l'emportent sur Masquer. Sans valeur, aucune n'est ajoutée.",
   'houseSettings.devices.battery_low.label': 'Pile faible',
   'houseSettings.devices.battery_low.help':
     'Une pile à ce pourcentage ou en dessous est faible. La valeur par défaut est 20.',
+  'houseSettings.split_light_areas.unlit': 'Home Assistant n’a aucune lumière dans cette zone',
+  'houseSettings.split_light_areas.empty': 'Home Assistant n’a encore aucune zone avec des lumières.',
+  'houseSettings.adaptive_lighting_areas.area': 'Zone',
+  'houseSettings.adaptive_lighting_areas.switch': 'Interrupteur Adaptive Lighting',
+  'houseSettings.adaptive_lighting_areas.add': 'Ajouter une zone',
+  'houseSettings.adaptive_lighting_areas.remove': 'Retirer {area}',
+  'houseSettings.adaptive_lighting_areas.none':
+    'Aucune zone n’a son propre interrupteur\u00a0: chacune est associée par son nom.',
+  'houseSettings.light_links.where': 'Les pièces liées se choisissent dans la fiche des lumières d’une pièce.',
+  'houseSettings.light_links.none': 'Aucune lumière n’est liée.',
+  'houseSettings.light_links.pair': '{first} et {second}',
+  'houseSettings.light_links.always': 'Toujours liées',
+  'houseSettings.light_links.by': 'Liées quand {name} est allumé',
+  'houseSettings.devices.pick': 'Ajouter un appareil',
+  'houseSettings.devices.glob.label': 'Ajouter un motif',
+  'houseSettings.devices.glob.help':
+    'Un identifiant d’entité avec * pour n’importe quelle suite de caractères, comme switch.plug_*.',
+  'houseSettings.devices.glob.add': 'Ajouter le motif',
+  'houseSettings.devices.matches':
+    '{count, plural, =0 {Ne correspond à aucun appareil} one {Correspond à # appareil} other {Correspond à # appareils}}',
   'houseSettings.names.label': 'Noms',
   'houseSettings.names.help':
     "Un nom par langue pour un nom de Home Assistant, un identifiant d'entité, de zone ou d'appareil; il l'emporte sur les mots de pièces intégrés. Sans valeur, les noms de Home Assistant sont utilisés.",
