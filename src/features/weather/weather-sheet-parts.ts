@@ -64,7 +64,7 @@ export function dayStripTemplate(
           </button>`,
       )}
     </div>
-    <div class="nav">
+    <div class="daynav">
       <button
         type="button"
         class="arrow"
@@ -300,7 +300,7 @@ export function moonCalendar(
 ): TemplateResult {
   const {month} = view;
   return html`<div class="cal">
-    <div class="nav">
+    <div class="daynav">
       <button type="button" class="arrow" aria-label=${words.previous} @click=${() => handlers.month(-1)}>
         ${ico('chevl', 18)}
       </button>

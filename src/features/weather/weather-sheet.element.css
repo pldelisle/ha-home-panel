@@ -95,7 +95,7 @@
   outline-offset: 2px;
   border-radius: var(--shape-control-sm);
 }
-.nav {
+.daynav {
   display: grid;
   grid-template-columns: 44px 1fr 44px;
   align-items: center;
@@ -227,10 +227,6 @@
   font-size: 13px;
   font-weight: 600;
 }
-.chart .x {
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
 .chart .band-label {
   fill: var(--fg2);
 }
@@ -330,7 +326,6 @@ dl.next {
   fill: var(--fg2);
   font-size: 13px;
   font-weight: 600;
-  text-transform: uppercase;
 }
 /* ---- the moon ---- */
 .moonhead {
@@ -414,13 +409,12 @@ dl.next {
   color: var(--fg2);
   font-size: calc(13px * var(--tx, 1));
   font-weight: 600;
-  text-transform: uppercase;
 }
 .ruler .rlabels span.today {
   color: var(--fg);
   font-weight: 800;
 }
-.cal .nav {
+.cal .daynav {
   margin: 8px 0 12px;
 }
 .grid7 {

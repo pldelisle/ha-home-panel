@@ -65,8 +65,9 @@ export function conditionsView(
   const hours = hourly.filter(entry => forecastTime(entry) > now - HOUR_MS).slice(0, CONDITION_HOURS);
   if (!hours.length) return {columns: [], modes: []};
   // the entries' wind and precipitation are the weather entity's units; a unit the panel does not know is a dash
-  const kmh = inputs.forecastUnits?.kmh ?? 1;
-  const mmPer = inputs.forecastUnits?.mm ?? 1;
+  // (absent units are the panel's own; a null factor must not fall back to 1)
+  const kmh = inputs.forecastUnits ? inputs.forecastUnits.kmh : 1;
+  const mmPer = inputs.forecastUnits ? inputs.forecastUnits.mm : 1;
   const first = forecastTime(hours[0]);
   const last = forecastTime(hours[hours.length - 1]);
   // the sun events of today and tomorrow that fall inside the hours shown
@@ -258,10 +259,10 @@ export function windCard({wind}: WeatherInputs, {fmt, t}: Pick<CardDeps, 'fmt' |
     // the arrow points where the wind blows to: the bearing it comes from, turned half a circle
     arrow: wind.bearing === null ? null : (wind.bearing + 180) % 360,
     points: {
-      n: t('weather.compass', {point: 'N'}),
-      e: t('weather.compass', {point: 'E'}),
-      s: t('weather.compass', {point: 'S'}),
-      w: t('weather.compass', {point: 'W'}),
+      n: t('weather.wind.pointN'),
+      e: t('weather.wind.pointE'),
+      s: t('weather.wind.pointS'),
+      w: t('weather.wind.pointW'),
     },
   };
 }
@@ -339,7 +340,7 @@ export function precipitationCard(
 ): PrecipitationCard | null {
   const today = fmt.isoDay(now);
   // the entries' amounts are in the weather entity's unit; one the panel does not know gives none
-  const mmPer = inputs.forecastUnits?.mm ?? 1;
+  const mmPer = inputs.forecastUnits ? inputs.forecastUnits.mm : 1;
   const amounts = daily.flatMap(entry =>
     entry.precipitation == null || mmPer === null ? [] : [{at: forecastTime(entry), n: entry.precipitation * mmPer}],
   );

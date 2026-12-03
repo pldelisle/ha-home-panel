@@ -94,7 +94,7 @@ describe('in French', () => {
     expect(view.moment).toBe('samedi 7 novembre à 14 h');
     expect(view.month.title).toBe('Novembre 2026');
     expect(view.month.weekdays.join('')).toBe('DLMMJVS');
-    expect(view.rows.map(r => r.value)).toEqual(['2 %', '5 h 23', '15 h 49', 'Dans 17 jours', '393 075 km']);
+    expect(view.rows.map(r => r.value)).toEqual(['2\u202f%', '5 h 23', '15 h 49', 'Dans 17 jours', '393\u202f075 km']);
   });
 });
 
