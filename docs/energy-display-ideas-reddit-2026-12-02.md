@@ -50,6 +50,23 @@ The mock-up that goes with this note applies the first, second and sixth rows, w
 - **Confusing direction words** ("Why does it think I'm dumping energy to the grid?"). Plain verbs (from grid, to the water heater) read better than import/export. [confusing tab](https://www.reddit.com/r/homeassistant/comments/1sisict/)
 - **Devices that don't add up to the meter.** Already handled here by the "devices report more than the meter" note; Reddit confirms the "untracked" gap is the most common question.
 
+## Decided (2026-12-02)
+
+After two rounds of side-by-side mock-ups against the current Energy pane, the owner kept four changes and dropped the rest.
+
+**To build**
+
+1. **Energy used, Today**: hourly stacked bars, one colour per load (the same load colours as the flow diagram), in place of the single curve. Under the plot, a line for the daily price tier: when the lower-price block ran out and what a kWh costs until midnight.
+2. **Each load tile**: one neutral line with today's cost and kWh.
+3. **"Always on" tile**: the lowest steady draw overnight and what it costs in a year.
+4. **"Bill estimate" tile**: read from an entity the house already has (the utility's own projected bill), named in the panel config. The panel does not compute its own.
+
+**Dropped**
+
+- A "what is drawing power" sentence and an "above usual" line on the Right now card: both are guesses from device readings that do not always add up to the meter, and they pushed the card's chips out on a phone. The card stays as it is.
+- A ranked "where the energy went" card: redundant with the cost line on the load tiles and the stacked bars.
+- Red and green for "more" and "less": they clash with the wallpaper. Only the load colours and the neutral text colours are used.
+
 ## Ideas for this panel, ranked
 
 | #   | Idea                                                                                                                                                                                                       | Where                               | Effort | Why                                                                                    |
