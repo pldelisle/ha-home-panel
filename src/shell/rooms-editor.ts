@@ -152,7 +152,7 @@ export class RoomsEditor extends LitElement {
             </li>`,
         )}
       </ul>
-      <p class="note">${t('houseSettings.rooms.found')}</p>
+      <p class="foundnote">${t('houseSettings.rooms.found')}</p>
       <button type="button" class="abtn" id="rooms-arrange" ?disabled=${this.disabled} @click=${this.onArrange}>
         ${t('houseSettings.rooms.arrange')}
       </button>`;

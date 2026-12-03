@@ -154,14 +154,14 @@
   align-self: flex-start;
 }
 .none,
-.note,
+.foundnote,
 .help,
 .problem {
   margin: 0;
   font-size: calc(12px * var(--tx));
 }
 .none,
-.note,
+.foundnote,
 .help {
   color: var(--fg2);
 }
