@@ -191,7 +191,7 @@ const hourOf = (at: number, fmt: Clock['fmt']): number => Math.floor(fmt.hourNow
  */
 export function hoursOf(field: HourlyField, day: string, input: HoursInput, {now, fmt}: Clock): DayHour[] {
   const source = FIELDS[field];
-  const units = {kmh: input.units?.kmh ?? 1, mm: input.units?.mm ?? 1};
+  const units = input.units ?? {kmh: 1, mm: 1};
   const byHour = new Map<number, DayHour>();
   for (const entry of input.hourly) {
     const at = forecastTime(entry);

@@ -349,7 +349,7 @@ dl.next {
   height: auto;
 }
 .moondisc .dark {
-  fill: color-mix(in srgb, var(--fg) 16%, var(--card));
+  fill: color-mix(in srgb, var(--fg) 7%, var(--card));
 }
 .moondisc .lit {
   fill: color-mix(in srgb, var(--fg) 88%, var(--card));
