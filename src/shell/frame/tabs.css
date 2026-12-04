@@ -281,6 +281,31 @@
 .app.idle.gl::before {
   animation-play-state: running;
 }
+/* StandBy (spec 46, ADR 0060): the house's Night mode is on and the idle clock shows. A token scope makes everything on the idle screen white on black, the
+   surfaces of the stack card (the glass recipe's too) transparent with a faint edge; one red multiply layer keeps only the red of each pixel, so a picture or a
+   coloured icon is a shade of red too. No element on the idle screen has a rule of its own. Only the clock: dimmed, the panel stays live under its veil, and black is black. */
+.app.standby .idle[data-asleep='clock'] {
+  background: #000;
+  --fg: #fff;
+  --fg2: rgb(255 255 255 / 0.72);
+  --card: transparent;
+  --g-card: transparent;
+  --hp-frost-card: transparent;
+  --g-tile: rgb(255 255 255 / 0.08);
+  --g-edge: inset 0 0 0 1px rgb(255 255 255 / 0.28);
+  --m-edge: inset 0 0 0 1px rgb(255 255 255 / 0.28);
+  --g-bd: none;
+  --m-bd: none;
+  --shadow: none;
+}
+.app.standby .idle[data-asleep='clock']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--standby-red);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .idle,
   .idle.wake {
