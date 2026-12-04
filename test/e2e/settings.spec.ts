@@ -208,7 +208,7 @@ test('the Design button opens a submenu with the two choices; choosing Material 
   await expect(popup(house).locator('[data-back]')).toHaveCount(0); // the submenu closed
   await expect(popup(house).locator('[data-open="design"]')).toBeFocused();
   expect(await stored(house, 'home-panel-design')).toBe('material');
-  await expect(popup(house).locator('.seed')).toHaveCount(7); // the Colour module takes the Glass module's place
+  await expect(popup(house).locator('.seed')).toHaveCount(8); // the Colour module (the seven seeds and Custom) takes the Glass module's place
   await expect(popup(house).locator('[data-open="glass"]')).toContainText('Colour');
 });
 

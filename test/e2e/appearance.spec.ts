@@ -305,13 +305,14 @@ test('Material turns glass off and recolours the frame from the seed; Apple take
   ).toEqual([]);
 });
 
-test('under Material the seven seeds replace the wallpapers: a seed recolours the panel, keys move it, Apple keeps it', async ({
+test('under Material the seven seeds and Custom replace the wallpapers: a seed recolours the panel, keys move it, Apple keeps it', async ({
   house,
 }) => {
   await openPopup(house);
   await chooseDesign(house, 'Material');
   const seeds = popup(house).locator('.seed');
-  await expect(seeds).toHaveCount(7);
+  await expect(seeds).toHaveCount(8); // the seven, then Custom, the person's own colour (spec 41, D8)
+  await expect(seeds.last()).toHaveAttribute('data-seed', 'custom');
   await expect(popup(house).locator('[data-seed="sky"]')).toHaveCount(0); // Sky has no seed: the wallpapers are not here
   await expect(popup(house).locator('.seed[aria-checked="true"]')).toHaveAttribute('data-seed', 'house');
   await expect(app(house)).toHaveCSS('--md-primary', '#39608f');
