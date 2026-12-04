@@ -3,10 +3,10 @@
 // phone's Media tab (which More lists, so the tabs' matrix never opens it) with the sheets its tiles open.
 // Baselines live in test/e2e/__screenshots__/visual/states.spec.ts/ and are recorded only inside the Playwright image (Docker or
 // `container`: npm run test:visual:update); a difference is either fixed or approved by updating them in the same pull request.
-import {test, expect, fontsLoaded, IDLE_AFTER_MS, type House} from '../fixtures';
+import {test, expect, fontsLoaded, isPhone, IDLE_AFTER_MS, type House} from '../fixtures';
 import {AFTERNOON, FULL_CFG, KEEP_ENGLISH_NAMES, VIEWPORTS} from '../houses';
 import {openOfficeSheet} from '../lights';
-import {NIGHT, goIdle} from '../idle';
+import {NIGHT, goIdle, pressSleepNow} from '../idle';
 import {pill, stopCharging, openFrontDoor, openPopup} from '../live';
 import {openSubmenu} from '../settings-controls';
 import {openRoom} from '../rooms-nav';
@@ -31,6 +31,25 @@ async function idleClock(house: House) {
   });
   await house.clock.pauseAt(new Date(Date.parse(NIGHT) + 60_000));
   await goIdle(house);
+}
+
+// The Now Playing scene (spec 47), pinned as the idle clock is (the clock paused a minute on, the drift's seed fixed), waiting for the scene and not the
+// stack card, and for the scene's fades to end.
+const SPEAKER = 'media_player.living_room_speaker';
+const COVER =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#e2683c"/><rect y="32" width="64" height="32" fill="#2b4c7e"/></svg>',
+  );
+async function nowPlayingScene(house: House) {
+  await house.page.evaluate(() => {
+    Math.random = () => 0.5;
+  });
+  await house.clock.pauseAt(new Date(Date.parse(NIGHT) + 60_000));
+  await house.clock.fastForward(IDLE_AFTER_MS + 1_000);
+  if (isPhone(house)) await pressSleepNow(house);
+  await expect(house.root().locator('#inp')).toBeVisible();
+  await settled(house, {paused: true});
 }
 
 // The phone's Media tab, through More, with its two tiles drawn: the television's and the living room speaker's. A tile is found by
@@ -87,6 +106,32 @@ for (const viewport of ['tablet', 'phone'] as const) {
             await idleClock(house);
             await expect(house.page).toHaveScreenshot(`idle-standby-${viewport}-${theme}-en.png`);
           });
+        });
+
+        // Now Playing (spec 47): the same night with This screen's switch on, so the playing speaker takes the idle screen: its cover (a `data:` image, so
+        // nothing is fetched and the pixels are the same on every run), the title, the artist and the room, with the brief clock.
+        test.describe('now playing', () => {
+          test.use({houseOpts: {cfg: FULL_CFG, theme, time: NIGHT, nowPlaying: true}});
+          test('with a cover', async ({house}) => {
+            await house.setState(SPEAKER, {attributes: {entity_picture: COVER}});
+            await nowPlayingScene(house);
+            await expect(house.page).toHaveScreenshot(`idle-playing-${viewport}-${theme}-en.png`);
+          });
+          if (viewport === 'tablet' && theme === 'dark')
+            test('with no cover', async ({house}) => {
+              await nowPlayingScene(house);
+              await expect(house.page).toHaveScreenshot(`idle-playing-nocover-${viewport}-${theme}-en.png`);
+            });
+          // a door left open ten minutes: its card, the one that needs attention, under the brief clock
+          if (viewport === 'tablet' && theme === 'dark')
+            test('with a door left open', async ({house}) => {
+              await house.setState(SPEAKER, {attributes: {entity_picture: COVER}});
+              await house.setStateSince('binary_sensor.front_door', {state: 'on'}, 10 * 60_000);
+              await nowPlayingScene(house);
+              await expect(house.root().locator('#istk .sc[data-k="door"]')).toBeVisible();
+              await settled(house, {paused: true});
+              await expect(house.page).toHaveScreenshot(`idle-playing-alert-${viewport}-${theme}-en.png`);
+            });
         });
 
         test.describe('full house', () => {

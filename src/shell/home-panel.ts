@@ -2091,15 +2091,29 @@ export class HomePanel extends LitElement {
   // screen is not drawn, so the clock, the smart stack and the drift against burn-in do not run (spec 41, D12).
   private renderIdle(): TemplateResult {
     const asleep = this.idleState === 'active' ? 'clock' : this.asleep;
+    // StandBy's token scope is the kit's `.idle-dark`, on this overlay while the house is in Night mode and the clock shows (spec 46; one list with spec 47's scene)
+    const standby = this.appearance.value.standby && asleep === 'clock';
     return html`<div
-      class="idle ${classMap({wake: this.idleState === 'waking', dim: asleep === 'dim', black: asleep === 'black'})}"
+      class="idle ${classMap({
+        wake: this.idleState === 'waking',
+        dim: asleep === 'dim',
+        black: asleep === 'black',
+        'idle-dark': standby,
+      })}"
       id="idle"
       data-modal-keep
       data-asleep=${asleep}
       ?hidden=${this.idleState === 'active'}
       aria-hidden="true"
     >
-      ${asleep === 'clock' ? html`<hp-idle-screen .state=${this.idleState}></hp-idle-screen>` : nothing}
+      ${
+        asleep === 'clock'
+          ? html`<hp-idle-screen
+              .state=${this.idleState}
+              .nowPlaying=${this.settings.get().nowPlaying === 'on'}
+            ></hp-idle-screen>`
+          : nothing
+      }
     </div>`;
   }
 
@@ -2551,6 +2565,8 @@ export class HomePanel extends LitElement {
       if (next.wakeOn.join() !== before.wakeOn.join()) this.requestUpdate();
       // Kiosk turned on or off: the update that follows hides or gives back the sidebar and takes or lets go the wake lock
       if (next.kiosk !== before.kiosk) this.requestUpdate();
+      // Now Playing on the idle clock turned on or off: the idle screen is handed the new choice (spec 47)
+      if (next.nowPlaying !== before.nowPlaying) this.requestUpdate();
     });
     this.settingsOff?.();
     this.settingsOff = this.sheets.registerPopup({

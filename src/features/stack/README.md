@@ -12,7 +12,7 @@ src/features/stack/
   inputs.ts                readStack(states, registries, config, names, {now, fmt, location, forecast, history}): StackInputs
   cards.ts                 RULES: StackRule[] (seventeen links, the sixteen cards and the who's-home filler); stackCards(inputs, deps): StackCard[]
   rotation.ts              pickStack(cards, now), inHours, reminderLeft, STACK_TURN_MS: the legacy rotation, typed
-  model.ts                 stackModel(cards, now, mode): the card for this tick, its place and how many take turns
+  model.ts                 stackModel(cards, now, mode, only?): the card for this tick, its place and how many take turns
   loader.ts                StackHistory: the Energy-today filler's three windows through the panel's statistics cache
   card-cache.ts            CardCache: computes the cards again only when an id, the minute, the history or the forecast changes
   smart-stack.ts           <hp-smart-stack mode="home"|"idle">: the card for this tick, the peek and the dots
@@ -42,3 +42,5 @@ Each rule is a named `StackRule {key, run(inputs, deps): StackCard[]}`, in the l
 `StackHistory` asks the three windows Energy's card asks (`powerWindows`' `hour7`, `today` and `meter33`), so the panel-wide cache answers it from theirs, and derives today's hourly flow and the meter's totals.
 
 Under StandBy (spec 46) the frame recolours this element through tokens and a blend layer; nothing here knows.
+
+Beside the Now Playing scene (spec 47) the idle screen sets `only="attention"`: only the cards with a tone (red or amber) take turns, so the music card and the fillers wait by the same rule; the cards are not computed again, only picked again, and the stack says `hp-empty` when none is left.
