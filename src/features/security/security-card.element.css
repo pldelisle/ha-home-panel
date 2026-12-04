@@ -205,6 +205,38 @@
   border-radius: 50%;
   background: var(--cam-dot);
 }
+/* The door view (spec 32): a paired door opened, and its camera plays above the thumbnails, the width of the card, under the line that says why. The box is a well
+   of the card (`--shape-well`, as a thumbnail is) on the camera's black stage (`--cam-stage`); the stream fills it, cropped to its 16:9 like a thumbnail */
+.dv {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.dvl {
+  margin: 0;
+  font-size: calc(13px * var(--tx));
+  font-weight: 600;
+  color: var(--fg2);
+}
+.dvlive {
+  aspect-ratio: 16 / 9;
+  background: var(--cam-stage);
+  border-radius: var(--shape-well);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.dvlive img,
+.dvlive ha-camera-stream {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.dvlive p {
+  color: var(--cam-stage-ink);
+}
 .hsens {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

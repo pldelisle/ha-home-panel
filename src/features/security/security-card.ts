@@ -1,9 +1,13 @@
 // <hp-security-card>: the Home tab's compact security card: the shield header that opens the Security tab, up to four camera
 // thumbnails, and a row per door and motion sensor (or the hint); its box glows for 2.8 seconds when a door opens or motion starts, and keeps a red glow
-// with the wet sensors' names in place of its line for as long as a leak sensor is wet (spec 31).
+// with the wet sensors' names in place of its line for as long as a leak sensor is wet (spec 31). While the shell's door view (spec 32) names one of its cameras,
+// that camera plays live above the thumbnails, the width of the card, under the line that says why.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `home` view; the glow is element state: it keeps the last
-// reading and asks `newlyActive`, a pure rule, what turned on since. The Home pane composes it (#268).
-// Must not: read an entity itself (`readSecurity` does), glow on its first draw, keep a timer past its disconnection, or open a sheet (it asks).
+// reading and asks `newlyActive`, a pure rule, what turned on since. The door view is the shell's, read by context (ADR 0018); the stream is
+// `mountCameraStream`'s, in a box Lit binds nothing in (ADR 0016). The Home pane's item registry places it (#268, spec 40).
+// Must not: read an entity itself (`readSecurity` does), glow on its first draw, keep a timer or a stream past its disconnection, decide when a door view
+// starts or ends (the shell's controller does), or open a sheet (it asks).
+import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, svg, unsafeCSS} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
 import {ifDefined} from 'lit/directives/if-defined.js';
@@ -11,7 +15,16 @@ import {repeat} from 'lit/directives/repeat.js';
 import {newlyActive, type ActiveSnapshot} from './activity.ts';
 import {securityIds} from './ids.ts';
 import {readSecurity} from './inputs.ts';
-import {SNAPSHOT_MS, securityModel, type CameraTile, type SecurityViewModel, type SensorRow} from './model.ts';
+import {mountCameraStream, type CameraStreamMount} from './camera-stream.ts';
+import {
+  SNAPSHOT_MS,
+  doorViewWords,
+  securityModel,
+  type CameraTile,
+  type DoorViewWords,
+  type SecurityViewModel,
+  type SensorRow,
+} from './model.ts';
 import {sensorStatus} from './sensor-status.ts';
 import {sensorTile} from './sensor-tile.ts';
 import {CAMERA_SHEET, HISTORY_SHEET} from './sheets.ts';
@@ -21,6 +34,7 @@ import {readLeaks, wetLeaks} from '../../devices/leaks.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {TickController} from '../../ui/controllers/tick.ts';
+import {doorViewContext} from '../../ui/contexts.ts';
 import {SheetRequestEvent, TabSelectEvent} from '../../ui/events.ts';
 import {ico} from '../../ui/icons.ts';
 import {lens} from '../../ui/lens.ts';
@@ -48,6 +62,13 @@ export class SecurityCard extends LitElement {
   private previous: ActiveSnapshot | undefined;
   private glowing = false;
   private glowTimer: ReturnType<typeof setTimeout> | undefined;
+  // the shell's door view (spec 32): a change of it draws the card again
+  private readonly doorView = new ContextConsumer(this, {context: doorViewContext, subscribe: true});
+  /** The door view's words while it names a camera this card lists; null otherwise. */
+  private door: DoorViewWords | null = null;
+  private stream: CameraStreamMount | undefined;
+  /** The camera the stream shows, so a redraw for anything else leaves it alone and another camera mounts again. */
+  private streamOf: string | undefined;
 
   constructor() {
     super();
@@ -57,17 +78,31 @@ export class SecurityCard extends LitElement {
     new TickController(this, SNAPSHOT_MS, () => !document.hidden);
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    document.addEventListener('visibilitychange', this.onVisibility);
+  }
+
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    document.removeEventListener('visibilitychange', this.onVisibility);
     clearTimeout(this.glowTimer);
     this.glowing = false;
+    this.endStream();
   }
+
+  // the browser tab hidden ends the stream, and shown again mounts it for the time left
+  private readonly onVisibility = (): void => {
+    this.requestUpdate();
+  };
 
   protected override willUpdate(): void {
     const {store} = this.storeController;
     const {hass} = store;
     if (!hass) return;
-    const {home} = securityModel(readSecurity(hass.states, registriesOf(hass), store.names), {
+    const inputs = readSecurity(hass.states, registriesOf(hass), store.names);
+    this.door = doorViewWords(inputs, this.doorView.value ?? null, {t: store.t, names: store.names});
+    const {home} = securityModel(inputs, {
       now: Date.now(),
       t: store.t,
       fmt: store.fmt,
@@ -94,6 +129,9 @@ export class SecurityCard extends LitElement {
     const view = this.view;
     if (!view) return nothing;
     const {t} = this.storeController.store;
+    const {door} = this;
+    // the door view's camera is not drawn twice: the row shows the others
+    const cameras = door ? view.cameras.filter(tile => tile.id !== door.cameraId) : view.cameras;
     // the box is an inner element: the glass's lens is looked up from the root the rule's element is in, and a host is in the shell's
     return html`<div class=${classMap({seccard: true, glow: this.glowing, wet: this.wet.length > 0})}>
         <button type="button" class="hh" @click=${this.openTab}>
@@ -102,11 +140,12 @@ export class SecurityCard extends LitElement {
             >${this.wet.length ? t('devices.leak.homeLine', {names: this.wet.join(', ')}) : view.line}</span
           ><span class="chev" aria-hidden="true">›</span>
         </button>
+        ${door ? this.renderDoorView(door) : nothing}
         ${
-          view.cameras.length
+          cameras.length
             ? html`<div class="hcams">
                 ${repeat(
-                  view.cameras,
+                  cameras,
                   tile => tile.id,
                   tile => this.renderCamera(tile),
                 )}
@@ -126,6 +165,41 @@ export class SecurityCard extends LitElement {
         }
       </div>
       ${lens}`;
+  }
+
+  // The door view (spec 32): the line that says why and the live box, which has no binding inside it: Lit never touches what the stream puts there (ADR 0016)
+  private renderDoorView(door: DoorViewWords) {
+    return html`<div class="dv" data-camera=${door.cameraId}>
+      <p class="dvl">${door.line}</p>
+      <div class="dvlive"></div>
+    </div>`;
+  }
+
+  // The stream plays while the door view is drawn and the browser tab is shown; it is destroyed, not hidden, when either ends
+  protected override updated(): void {
+    const {door} = this;
+    const box = this.renderRoot.querySelector<HTMLElement>('.dvlive');
+    if (!door || !box || document.hidden) {
+      this.endStream();
+      return;
+    }
+    if (this.stream && this.streamOf === door.cameraId) return;
+    this.endStream();
+    const {hass, t} = this.storeController.store;
+    this.streamOf = door.cameraId;
+    this.stream = mountCameraStream(box, {
+      hass,
+      stateObj: hass?.states[door.cameraId],
+      alt: door.alt,
+      offline: t('security.cameraOffline'),
+      controls: false,
+    });
+  }
+
+  private endStream(): void {
+    this.stream?.destroy();
+    this.stream = undefined;
+    this.streamOf = undefined;
   }
 
   // The two buttons below carry `aria-description` (a screen reader reads it after the name), which lit-analyzer does not know:

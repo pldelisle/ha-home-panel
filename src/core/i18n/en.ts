@@ -793,6 +793,10 @@ export const en = {
   'security.openLive': 'Open {name} live',
   'security.cameraOffline': 'The camera is offline.',
   'security.liveView': '{name} live',
+  // the door view (spec 32): the line over the live box on the Home card, the announcement a screen reader hears once, and the button that ends it
+  'security.doorView.line': '{door} opened · {camera} live',
+  'security.doorView.announce': '{door} opened. {camera} live.',
+  'security.doorView.hide': 'Hide',
   'security.live': 'Live',
   'security.close': 'Close',
   'security.state.idle': 'Idle',

@@ -36,6 +36,7 @@ import {sheetsDrawn} from '../ui/controllers/focus-containment.ts';
 import {
   apiContext,
   climateArchiveContext,
+  doorViewContext,
   forecastContext,
   hourlyForecastContext,
   optimisticContext,
@@ -108,6 +109,7 @@ import {homePaneStyles} from './home-pane.ts';
 import type {ForecastEvent} from '../features/weather/forecast-controller.ts';
 import {ASK_SHEET} from '../features/ask/sheets.ts'; // the id alone: the feature's elements are imported on the first tap of the Ask button
 import {STATUS_SHEET, type LiveActivitiesEvent} from '../features/live/index.ts'; // defines <hp-live-pill> and <hp-status-popup>
+import {DoorViewController} from '../features/security/index.ts'; // the door view's controller (spec 32); the feature's elements are the item registry's
 import './more-sheet.ts'; // defines <hp-more-sheet>
 import type {HideSectionEvent, PageMenuRequestEvent} from './more-sheet.ts';
 import type {LookOnlyChangeEvent} from './people-settings.ts';
@@ -326,6 +328,8 @@ export class HomePanel extends LitElement {
   private readonly hourly: ContextProvider<typeof hourlyForecastContext>;
   /** The element the sheet over the page grew out of, which the sheet host measures as it opens (spec 43). */
   private readonly sheetOrigin: ContextProvider<typeof sheetOriginContext>;
+  /** The door view (spec 32), which the Home tab's Security card reads. */
+  private readonly doorViewProvider: ContextProvider<typeof doorViewContext>;
   // The shell draws again when a registry, the language or the user changes: it reads no entity itself; the descriptors' `available`
   // is asked at every change (`onAvailability`). It passes the store itself because
   // a context provider never answers its own element.
@@ -340,6 +344,11 @@ export class HomePanel extends LitElement {
   });
   // the Ask button is drawn once Home Assistant has the AI Task entity, which an integration loading late may add after the panel: the shell redraws when the entity appears or goes, and not for its state, which every question changes
   private readonly askWatch = new AskWatch(this, this.store);
+  // the door view (spec 32, ADR 0065): one per panel, whatever tab is shown, since the Home card may not be drawing when a paired door opens; its state is provided by context
+  private readonly doorView = new DoorViewController(this, {
+    store: this.store,
+    onChange: view => this.doorViewProvider.setValue(view),
+  });
   private readonly phone = new MediaQueryController(this, PHONE);
   // Edit mode (spec 40, #694): `viewing`, `editing` or `dragging`, and the three minutes without a touch that end it; a swipe between sections never starts while it is on. An admin's hold on Home or Lights (800 ms, a right click or the
   // menu key) enters it, the Settings popup's "Edit this page" is the way in with no hold, and Done, Escape, a change of section, the panel going idle and the three minutes leave it.
@@ -649,6 +658,7 @@ export class HomePanel extends LitElement {
     this.forecast = new ContextProvider(this, {context: forecastContext, initialValue: []});
     this.hourly = new ContextProvider(this, {context: hourlyForecastContext, initialValue: []});
     this.sheetOrigin = new ContextProvider(this, {context: sheetOriginContext, initialValue: undefined});
+    this.doorViewProvider = new ContextProvider(this, {context: doorViewContext, initialValue: null});
     // The store starts from the empty config, so a panel that arrives with none is no change; the store counts its
     // first config as one even then, which would make the frame draw a second time for nothing.
     this.store.setPanelConfig({}, 'none');

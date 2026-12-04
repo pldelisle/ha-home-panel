@@ -3,8 +3,10 @@
 // argument, so each case is a unit test with no timer; `doorOpenings` is the Home card's `newlyActive` narrowed to the paired doors.
 // Must not: read the clock, the DOM or the store, read a camera's motion (only a paired door starts a view), or return a new object when nothing changed.
 
-/** The view shown: the door that opened, its camera and the instant it ends; null is rest. */
-export type DoorView = Readonly<{door: string; camera: string; until: number}> | null;
+import type {DoorViewValue} from '../../ui/contexts.ts';
+
+/** The view shown: the door that opened, its camera and the instant it ends; null is rest. The kit's context carries it, so the type is the kit's. */
+export type DoorView = DoorViewValue;
 
 export type DoorViewEvent =
   /** A paired door turned on at `since` (its `last_changed`), seen at `at`; `ms` is its pairing's duration. */
