@@ -8,6 +8,7 @@ import {test, expect, fontsLoaded, type House} from '../fixtures';
 import {AFTERNOON, FULL_CFG, KEEP_ENGLISH_NAMES, VIEWPORTS} from '../houses';
 import {openOfficeSheet} from '../lights';
 import {openFrontDoor, openPopup, stopCharging} from '../live';
+import {NIGHT, goIdle} from '../idle';
 import {openSubmenu} from '../settings-controls';
 import {settled} from './settle';
 
@@ -643,5 +644,24 @@ test.describe('phone, light, seven modes', () => {
     expect(await style(chosen, 'background-color')).toBe(await role(house, '--md-secondary-container'));
     await settled(house);
     await expect(house.page).toHaveScreenshot('material-button-group-overflow-menu-phone-light-en.png');
+  });
+});
+
+// StandBy under Material (spec 46): the idle clock with the house's Night mode on, set before the panel goes idle so no fade is caught. It looks as under
+// Liquid Glass: the scheme's tokens are written on `.app`, and the overlay's scope is closer. The clock is pinned as the idle clock's shots are (states.spec.ts).
+test.describe('tablet, dark, StandBy', () => {
+  test.use({viewport: VIEWPORTS.tablet, houseOpts: {cfg: FULL_CFG, theme: 'dark', design: 'material', time: NIGHT}});
+
+  test('the idle clock in Night mode under Material', async ({house}) => {
+    await house.setState('input_boolean.night_mode', {state: 'on'});
+    await house.page.evaluate(() => {
+      Math.random = () => 0.5;
+    });
+    await house.clock.pauseAt(new Date(Date.parse(NIGHT) + 60_000));
+    await goIdle(house);
+    await expect(house.root().locator('.app')).toHaveAttribute('data-design', 'material');
+    await expect(house.root().locator('.app')).toHaveClass(/\bstandby\b/);
+    await settled(house, {paused: true});
+    await expect(house.page).toHaveScreenshot('idle-standby-material-tablet-dark-en.png');
   });
 });

@@ -70,6 +70,60 @@ test('dimmed, the panel stays under its veil in Night mode: StandBy is the clock
   expect(await layerShows(house)).toBe(false);
 });
 
+// The edges (spec 46, #573): a fade when Night mode starts or ends while the clock shows, the covered wallpaper at rest, an unavailable entity, Material.
+// The panel's tests run with Reduce Motion (playwright.config.ts); the fade is asked of a device that does not ask for it
+test.describe('without Reduce Motion', () => {
+  test.use({reducedMotion: 'no-preference'});
+  test('Night mode starting while the clock shows fades the layer in, and the covered wallpaper rests', async ({
+    house,
+  }) => {
+    await goIdle(house);
+    expect(await layerShows(house)).toBe(false);
+    await house.setState(NIGHT_MODE, {state: 'on'});
+    await expect(house.root().locator('#app')).toHaveClass(/\bstandby\b/);
+    expect(await style(idle(house), 'transition-property', '::after')).toContain('opacity');
+    expect(await style(idle(house), 'transition-duration', '::after')).toContain('1.2s');
+    expect(await style(idle(house), 'transition-property')).toContain('background-color');
+    await expect.poll(() => layerShows(house)).toBe(true);
+    const app = house.root().locator('#app');
+    await expect(app).toHaveClass(/\bgl\b/);
+    expect(await style(app, 'animation-play-state', '::before')).toBe('paused');
+    // waking gives the wallpaper back its drift
+    await idle(house).click({position: {x: 10, y: 10}});
+    await expect(idle(house)).toBeHidden();
+    expect(await style(app, 'animation-play-state', '::before')).not.toBe('paused');
+  });
+});
+
+test('a Night mode entity that becomes unavailable while the clock shows gives the clock back', async ({house}) => {
+  await standby(house);
+  await house.setState(NIGHT_MODE, {state: 'unavailable'});
+  await expect(house.root().locator('#app')).not.toHaveClass(/\bstandby\b/);
+  await expect.poll(() => layerShows(house)).toBe(false);
+});
+
+test.describe('with Reduce Motion', () => {
+  test.use({reducedMotion: 'reduce'});
+  test('StandBy comes and goes without a fade', async ({house}) => {
+    await standby(house);
+    expect(await style(idle(house), 'transition-duration', '::after')).toBe('0s');
+    expect(await style(idle(house), 'transition-duration')).toBe('0s');
+    expect(await layerShows(house)).toBe(true);
+  });
+});
+
+test.describe('under Material', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: NIGHT, design: 'material'}});
+  test('StandBy looks the same: black, a transparent card with a faint edge, the red layer', async ({house}) => {
+    await standby(house);
+    await expect(house.root().locator('#app')).toHaveAttribute('data-design', 'material');
+    await expect(idle(house)).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await expect(house.root().locator('#istk .sc')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(house.root().locator('hp-clock .iclock')).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect.poll(() => layerShows(house)).toBe(true);
+  });
+});
+
 test.describe('a house that names no Night mode', () => {
   test.use({houseOpts: {cfg: {...FULL_CFG, entities: {}}, time: NIGHT}});
   test('the idle clock is as always, whatever an entity of that name says', async ({house}) => {
