@@ -893,3 +893,10 @@
 .app {
   --standby-red: rgb(214 40 28);
 }
+/* The Now Playing scene (spec 47, ADR 0064): the veil the words sit on when there is no cover, and how the cover is blurred and darkened
+   behind them, edge to edge, on its black ground (src/features/now-playing). Dark in both themes: the words are the `.idle-dark` scope's white. */
+.app {
+  --now-playing-ground: #000;
+  --now-playing-veil: rgb(0 0 0 / 0.6);
+  --now-playing-blur: blur(48px) saturate(1.3) brightness(0.5);
+}

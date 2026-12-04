@@ -40,6 +40,7 @@ const DEFAULTS = {
   openOn: 'last',
   kiosk: 'off',
   kioskSidebar: '',
+  nowPlaying: 'off',
 };
 
 describe('reading', () => {
@@ -75,6 +76,7 @@ describe('reading', () => {
       'home-panel-open-on': 'room:kitchen',
       'home-panel-kiosk': 'on',
       'home-panel-kiosk-sidebar': 'auto',
+      'home-panel-now-playing': 'on',
     });
     expect(createSettings(storage).get()).toEqual({
       theme: 'dark',
@@ -96,6 +98,7 @@ describe('reading', () => {
       openOn: 'room:kitchen',
       kiosk: 'on',
       kioskSidebar: 'auto',
+      nowPlaying: 'on',
     });
   });
 
@@ -209,6 +212,24 @@ describe('reading', () => {
   test('cards are solid unless the stored value says glass', () => {
     expect(createSettings(mapStorage({'home-panel-cards': 'nonsense'}).storage).get().cards).toBe('solid');
     expect(createSettings(mapStorage({'home-panel-cards': 'glass'}).storage).get().cards).toBe('glass');
+  });
+
+  test('Now Playing on the idle clock is off unless the stored value says on (spec 47)', () => {
+    expect(createSettings(mapStorage().storage).get().nowPlaying).toBe('off');
+    expect(createSettings(mapStorage({'home-panel-now-playing': 'on'}).storage).get().nowPlaying).toBe('on');
+    expect(createSettings(mapStorage({'home-panel-now-playing': 'ON'}).storage).get().nowPlaying).toBe('off');
+    expect(createSettings(mapStorage({'home-panel-now-playing': 'true'}).storage).get().nowPlaying).toBe('off');
+  });
+
+  test('Now Playing is written under its own key, and the subscribers are told', () => {
+    const {map, storage} = mapStorage();
+    const settings = createSettings(storage);
+    let told = 0;
+    settings.subscribe(() => told++);
+    settings.set('nowPlaying', 'on');
+    expect(map.get('home-panel-now-playing')).toBe('on');
+    expect(settings.get().nowPlaying).toBe('on');
+    expect(told).toBe(1);
   });
 
   test('the wallpaper choice is house or glass, under its own key; anything else is nothing chosen', () => {

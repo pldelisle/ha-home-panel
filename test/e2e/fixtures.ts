@@ -114,6 +114,8 @@ export type HouseOpts = {
   theme?: 'light' | 'dark' | 'auto';
   /** the design language (`home-panel-design`), set before the page loads; the panel's default is Apple */
   design?: 'apple' | 'material';
+  /** This screen's "Now Playing on the idle clock" on (`home-panel-now-playing`), set before the page loads; the panel's default is off (spec 47) */
+  nowPlaying?: boolean;
   /** where the dock sits (`home-panel-dock`: `bottom`, `side` or `side-labels`), set before the page loads; the panel's default is the bottom */
   dock?: string;
   /** under Material, the seed (`home-panel-seed`: `house`, `dawn`, `lake`, `meadow`, ...), set before the page loads; the panel's default is House */
@@ -262,6 +264,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         longRecorder,
         sysdataDelay,
         energyPrefs,
+        nowPlaying,
       ]) => {
         window.PANEL_CFG = cfg;
         window.SYSDATA = sysdata;
@@ -277,6 +280,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
           if (design) localStorage.setItem('home-panel-design', design);
           if (seed) localStorage.setItem('home-panel-seed', seed);
           if (dock) localStorage.setItem('home-panel-dock', dock);
+          if (nowPlaying) localStorage.setItem('home-panel-now-playing', 'on');
         } catch {
           // storage is blocked: the panel keeps its default theme
         }
@@ -295,6 +299,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         o.longRecorder ?? false,
         o.sysdataDelay ?? 0,
         o.energyPrefs ?? null,
+        o.nowPlaying ?? false,
       ] as const,
     );
     // a Google Fonts request fails the test; it is also aborted, so that a run never depends on the internet

@@ -1,5 +1,5 @@
 // The per-browser settings (theme, text size, wallpaper, glass level, blur, last tab, design, where the dock sits, and This screen's sleep, night,
-// presence, start page and kiosk) behind a storage parameter.
+// presence, start page, kiosk and Now Playing on the idle clock) behind a storage parameter.
 // Pattern: a Storage-like parameter (accept dependencies, don't create them: Ousterhout, A Philosophy of Software
 // Design); parse at the edge, so a bad value becomes the default (King, Parse, don't validate).
 // Observer (Gamma et al., Design Patterns): `subscribe` tells a listener after each write, so what reads a setting need not poll.
@@ -66,6 +66,8 @@ export interface Settings {
   kiosk: Kiosk;
   /** How Home Assistant's sidebar was before Kiosk hid it (`docked` or `auto`), kept so Kiosk off gives it back after a reload; empty when there is nothing to give back. */
   kioskSidebar: KioskSidebar;
+  /** The idle screen shows the Now Playing scene while a speaker plays: `on` or `off` (the default); anything else parses to `off` (spec 47). */
+  nowPlaying: string;
 }
 
 export interface PanelSettings {
@@ -95,6 +97,7 @@ const KEYS: Record<keyof Settings, string> = {
   openOn: 'home-panel-open-on',
   kiosk: 'home-panel-kiosk',
   kioskSidebar: 'home-panel-kiosk-sidebar',
+  nowPlaying: 'home-panel-now-playing',
 };
 // `home-panel-sidebar` (`collapsed` or `open`, 2.x) is retired by ADR 0043: both values mean the dock, so there is nothing to carry over, and the key is neither read nor
 // changed. A value left in the browser is harmless, and a return to 2.x finds the choice it made.
@@ -154,6 +157,7 @@ export function createSettings(storage: KeyValueStorage, defaults: SettingsDefau
       openOn: parseOpenOn(read('openOn')),
       kiosk: parseKiosk(read('kiosk')),
       kioskSidebar: parseKioskSidebar(read('kioskSidebar')),
+      nowPlaying: read('nowPlaying') === 'on' ? 'on' : 'off',
     }),
 
     set(key, value) {

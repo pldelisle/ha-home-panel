@@ -281,6 +281,9 @@ export const fr: Record<MessageKey, string> = {
   'settings.screen.awake': 'L’écran reste allumé',
   'settings.screen.cannotAwake':
     'Ce navigateur ne peut pas garder l’écran allumé ici. L’application Home Assistant a son propre réglage.',
+  'settings.nowPlaying': 'Lecture en cours sur l’horloge',
+  'settings.nowPlaying.caption': 'Affiche la pochette pendant que la musique joue',
+  'nowPlaying.untitled': 'En lecture',
   'settings.text.title': 'Taille du texte',
   'settings.text.smaller': 'Plus petit',
   'settings.text.auto': 'Auto',
