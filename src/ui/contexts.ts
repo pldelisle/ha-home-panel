@@ -1,5 +1,5 @@
-// The ten contexts the shell provides: the store, the API client, the statistics cache, the climate archive, the settings, the optimistic
-// values, the daily forecast, the appearance, the element the open sheet grew out of and a dashboard's range, one typed key each.
+// The twelve contexts the shell provides: the store, the API client, the statistics cache, the climate archive, the settings, the optimistic
+// values, the daily and the hourly forecast, the appearance, the element the open sheet grew out of, a dashboard's range and the door view, one typed key each.
 // Pattern: context protocol (W3C Community Group, Context Protocol; Lit's @lit/context): a provider at the root, a
 // consumer anywhere below finds it by a DOM event, so no level of the tree threads a service through its properties.
 // They live in the kit, not the shell: the kit's controllers consume them, and the kit may not import the shell, so
@@ -116,3 +116,12 @@ export interface DashboardRange {
 }
 
 export const dashboardRangeContext = createContext<DashboardRange>(Symbol('home-panel.dashboard-range'));
+
+/**
+ * The door view (spec 32, ADR 0065): the paired door that opened, its camera and the instant the view ends, or null at rest. The shell's one controller
+ * (the Security feature's `DoorViewController`) decides it whatever tab is shown, and the Home tab's Security card reads it; declared here, since the kit may
+ * not import a feature, and the feature names this type as its own.
+ */
+export type DoorViewValue = Readonly<{door: string; camera: string; until: number}> | null;
+
+export const doorViewContext = createContext<DoorViewValue>(Symbol('home-panel.door-view'));

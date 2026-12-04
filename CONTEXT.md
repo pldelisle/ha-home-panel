@@ -148,6 +148,10 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Who's home** — The people the panel knows (the `people` option), shown as chips in the header and as the Who's home card on the Home tab; it is also a smart-stack card for 30 minutes after someone arrives or leaves.
 
+**Door view** — The live view the Home tab's Security card shows for 60 seconds (a pairing's `seconds`) after a paired door opens: the door's camera, the width of the card, muted and without controls, under one line that says why ("Front door opened · Porch live"); a tap opens the camera's sheet and Hide ends it. Only the paired door's own sensor starts it, never a camera's motion; an asleep screen wakes on Home for it, outside the Night window (spec 32, ADR 0065). Avoid: doorbell, popup, alert, live activity.
+
+**Door pairing** — One `{door, camera, seconds}` row of the config's `door_cameras`: a door sensor and the camera that shows who came through it, for 10 to 120 seconds. The panel never guesses a pairing from areas or names. Avoid: trigger, automation, link (Lights' word).
+
 **Ask sheet** — The sheet the header's button opens when the config has an `ask` block: a text field, up to three suggested questions and, after a question, one answer; it controls nothing, stores nothing and opens empty every time (spec 29, ADR 0040). Avoid: chat, assistant.
 
 **Sensor catalog** — The list of sensors the panel offers the model with a question: for each a short stable key, a display name, a kind (`binary`, `measure` or `meter`) and a unit, built from the providers' reads and never holding an entity id or a reading. Not the message Catalog. Avoid: entity list, exposure list.

@@ -263,7 +263,7 @@ describe.each([
       'media.history.onFor',
     ],
   ],
-  // the page's bar chip, the Last motion card, the quick actions and the history's words for a leak sensor, a lock, a garage door and an alarm (spec 44, Dashboards 11) are new words of the redesign, not moved ones
+  // the page's bar chip, the Last motion card, the quick actions and the history's words for a leak sensor, a lock, a garage door and an alarm (spec 44, Dashboards 11) are new words of the redesign, not moved ones; so are the door view's (spec 32)
   [
     'security',
     'security.',
@@ -298,6 +298,9 @@ describe.each([
       'security.totalArmed',
       'security.armedPeriods',
       'security.notArmedInPeriod',
+      'security.doorView.line',
+      'security.doorView.announce',
+      'security.doorView.hide',
     ],
   ],
   [

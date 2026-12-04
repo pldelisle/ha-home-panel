@@ -8,6 +8,7 @@ import {capitalise, joined} from '../../core/figures.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
+import type {Names} from '../../core/i18n/names.ts';
 import type {CameraInputs} from '../../providers/camera-source.ts';
 import type {SensorInputs, SensorKind} from '../../providers/door-motion.ts';
 import {activeOf, type ActiveSnapshot} from './activity.ts';
@@ -241,6 +242,40 @@ export function securityModel(inputs: SecurityInputs, deps: SecurityModelDeps): 
       hint: rows.length ? null : t('security.noSensorsYet'),
       active: activeOf(inputs.sensors),
     },
+  };
+}
+
+/** The door view's words (spec 32): the line over the live box, the polite announcement and the stream's text for a screen reader. */
+export interface DoorViewWords {
+  cameraId: string;
+  /** "Front door opened · Porch live". */
+  line: string;
+  /** "Front door opened. Porch live.", read once when the view starts. */
+  announce: string;
+  /** "Porch live", the proxy image's text. */
+  alt: string;
+}
+
+/**
+ * The words of the door view shown, or null at rest and when its camera is not one the sources list (the card has nothing to play). The door is named as
+ * its row is, else by the name resolver: a paired door need not be one the door provider lists. The French line writes no article, so it elides nothing.
+ */
+export function doorViewWords(
+  inputs: SecurityInputs,
+  view: {door: string; camera: string} | null,
+  {t, names}: {t: Translate; names: Names},
+): DoorViewWords | null {
+  const camera = view && inputs.cameras.find(c => c.id === view.camera);
+  if (!view || !camera) return null;
+  const words = {
+    door: inputs.sensors.find(s => s.id === view.door)?.name ?? names.name(view.door),
+    camera: camera.name,
+  };
+  return {
+    cameraId: camera.id,
+    line: t('security.doorView.line', words),
+    announce: t('security.doorView.announce', words),
+    alt: t('security.liveView', {name: camera.name}),
   };
 }
 
