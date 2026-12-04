@@ -408,6 +408,13 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'energy.water', 'hp-energy-pane hp-sheet[data-key="water"] .sheet');
     });
 
+    test('the energy rings’ sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'energy');
+      await house.root().locator('hp-energy-item[data-key="energy:rings"] button.tap').click();
+      await expect(house.root().locator('hp-energy-pane hp-energy-rings li').first()).toBeVisible();
+      await scanDialog(house, 'energy.rings', 'hp-energy-pane hp-sheet[data-key="rings"] .sheet');
+    });
+
     test('the Hilo sheet has no serious or critical finding', async ({house}) => {
       // the test house has no Hilo: its rate sensor appears the way Home Assistant adds any entity
       await house.setState('sensor.hilo_gateway_hilo_rate_low', {state: '0.0732'});

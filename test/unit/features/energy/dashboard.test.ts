@@ -81,9 +81,10 @@ describe('energyBar', () => {
 });
 
 describe('energyLayout', () => {
-  test('the test house: the hero, the chart, the flow, a tile for each of its four loads and Always on, with no Hilo tile and no Bill estimate', () => {
+  test('the test house: the hero, the rings, the chart, the flow, a tile for each of its four loads and Always on, with no Hilo tile and no Bill estimate', () => {
     expect(energyLayout(inputsOf(fullHouse, FULL_CFG).inputs)).toEqual([
       {key: 'energy:now', size: 'l'},
+      {key: 'energy:rings', size: 'w'},
       {key: 'energy:today', size: 'l'},
       {key: 'energy:flow', size: 'l'},
       {key: 'energy:load:wh', size: 's'},
@@ -142,7 +143,7 @@ describe('energyLayout', () => {
       keysOf(houseOf([], heater), {
         entities: {water_heater_temperature: 'sensor.tank_temperature', water_heater_power: 'sensor.tank_power'},
       }),
-    ).toEqual(['energy:now', 'energy:today', 'energy:flow', 'energy:load:wh']);
+    ).toEqual(['energy:now', 'energy:rings', 'energy:today', 'energy:flow', 'energy:load:wh']);
   });
 
   test('an empty house has no item', () => {
@@ -214,7 +215,7 @@ describe('the kinds', () => {
     }
     const all = energyKinds.flatMap(kind => kind.keys(env, 'tablet'));
     expect(new Set(all).size).toBe(all.length);
-    expect(all).toHaveLength(8);
+    expect(all).toHaveLength(9);
   });
 
   test('a house with no meter and no load has none of them', () => {
@@ -236,6 +237,7 @@ describe('the kinds', () => {
     expect(energyKinds.map(kind => [kind.prefix, kind.group, kind.sizes.join(), kind.default])).toEqual([
       ['energy:now', 'cards', 'w,l,row', 'l'],
       ['energy:grid', 'cards', 's,w', 'w'],
+      ['energy:rings', 'cards', 's,w', 'w'],
       ['energy:today', 'cards', 'w,l,row', 'l'],
       ['energy:flow', 'cards', 'w,l,row', 'l'],
       ['energy:load:', 'cards', 's,w', 's'],

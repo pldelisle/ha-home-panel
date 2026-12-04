@@ -52,6 +52,8 @@
   --c-wh: #c9683c;
   --c-heat: #8b5fa8;
   --c-rest: #a39c92;
+  /* the energy rings' second lap is the use's colour mixed toward this ink (spec 38): darker in light, lighter in dark */
+  --c-lap-ink: #000000;
   /* the Review's flows beside the grid's (spec 45): solar made, a battery's, and what went back to the grid */
   --c-solar: #c99a12;
   --c-battery: #2f8f5b;
@@ -319,6 +321,7 @@
   --c-wh: #d4763f;
   --c-heat: #a47fcb;
   --c-rest: #7a746c;
+  --c-lap-ink: #ffffff;
   --c-solar: #e3bb45;
   --c-battery: #4fb27c;
   --c-return: #7fb0d9;
