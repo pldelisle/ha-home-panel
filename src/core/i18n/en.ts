@@ -2108,6 +2108,7 @@ export const en = {
   'ask.compare.moreUsual': 'More than usual for the last 28 days ({value} a day, usually {low} to {high})',
   'ask.compare.lessUsual': 'Less than usual for the last 28 days ({value} a day, usually {low} to {high})',
   'ask.compare.unknown': 'Not enough history yet to say what is usual',
+  'ask.compare.otherCoverage': 'History holds only part of {before}',
   'ask.compare.noOther': 'No history for {before} to compare with',
   'ask.understood.previous': '{name} · against the period before · {period}',
   'ask.understood.usual': '{name} · against what is usual · {period}',

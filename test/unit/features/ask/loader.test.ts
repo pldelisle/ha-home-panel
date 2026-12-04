@@ -8,6 +8,7 @@ import {createStore} from '../../../../src/core/store.ts';
 import type {StatisticRow} from '../../../../src/core/ha.ts';
 import type {AskReads} from '../../../../src/features/ask/catalog.ts';
 import {ASK_TIMEOUT_MS, AskLoader, type AskDeps} from '../../../../src/features/ask/loader.ts';
+import {IDLE} from '../../../../src/features/ask/model.ts';
 import {registriesOf} from '../../../../src/core/registry.ts';
 import {powerNow} from '../../../../src/providers/power.ts';
 import {dailyPowerWindow, powerWindows} from '../../../../src/providers/power-history.ts';
@@ -1024,5 +1025,59 @@ describe('a comparison (spec 36)', () => {
         verdict: 'above_usual',
       },
     });
+  });
+});
+
+describe('an opening about one sensor (spec 36)', () => {
+  test('answers at once with the panel’s own comparison over the range, with no call to the AI Task', async () => {
+    const {loader, generateData, host} = setup();
+    loader.open({entity: 'sensor.office_temperature', name: 'Office', kind: 'measure', range: 'week'});
+    expect(loader.scope).toMatchObject({key: 'temp.office', name: 'Office'});
+    expect(loader.unscoped).toBe(false);
+    expect(host.requestUpdate).toHaveBeenCalled();
+    await settle();
+    expect(loader.state).toMatchObject({
+      at: 'answered',
+      question: '',
+      plan: {form: 'compare', sensor: 'temp.office', period: 'last_7_days', against: 'previous'},
+    });
+    expect(generateData).not.toHaveBeenCalled();
+  });
+
+  test('a typed question is planned with the one sensor: the catalog and the structure offer it alone', async () => {
+    const {loader, generateData} = setup();
+    loader.open({entity: 'sensor.office_temperature', name: 'Office'});
+    await settle();
+    expect(loader.catalog.entries.map(entry => entry.key)).toEqual(['temp.office']);
+    expect(loader.houseCatalog.entries.length).toBeGreaterThan(1);
+    loader.ask(QUESTION);
+    await settle();
+    const [, instructions, structure] = generateData.mock.calls[0];
+    expect(JSON.stringify(structure)).not.toContain('temp.bedroom');
+    expect(instructions).toContain('temp.office');
+    expect(instructions).not.toContain('temp.bedroom');
+    expect(loader.state).toMatchObject({at: 'answered', plan: {sensor: 'temp.office'}});
+  });
+
+  test('an entity the catalog does not hold opens on the whole house, and says so', () => {
+    const {loader, generateData} = setup();
+    loader.open({entity: 'sensor.attic_temperature', name: 'Attic'});
+    expect(loader.scope).toBeNull();
+    expect(loader.unscoped).toBe(true);
+    expect(loader.state).toEqual(IDLE);
+    expect(loader.catalog.entries.length).toBeGreaterThan(1);
+    expect(generateData).not.toHaveBeenCalled();
+  });
+
+  test('removing the scope empties the sheet and returns the house’s catalog; closing forgets it too', async () => {
+    const {loader} = setup();
+    loader.open({entity: 'sensor.office_temperature', name: 'Office'});
+    await settle();
+    loader.clearScope();
+    expect([loader.scope, loader.unscoped, loader.state]).toEqual([null, false, IDLE]);
+    expect(loader.catalog.entries.length).toBeGreaterThan(1);
+    loader.open({entity: 'sensor.attic_temperature', name: 'Attic'});
+    loader.close();
+    expect([loader.scope, loader.unscoped]).toEqual([null, false]);
   });
 });

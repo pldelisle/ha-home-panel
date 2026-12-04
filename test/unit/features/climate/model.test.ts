@@ -187,6 +187,7 @@ describe('the test house, on the tablet', () => {
     const waiting = modelOf(fullHouse, 'house').detail;
     expect(waiting.chart).toEqual({
       name: 'House average',
+      askEntity: null,
       rangeLabel: 'last 24 hours',
       legend: [
         {name: 'House average', color: 'var(--c-wh)', dashed: false},
@@ -246,6 +247,12 @@ describe('the test house, on the tablet', () => {
     expect(modelOf(fullHouse, 'house', {history: loaded(), language: 'fr'}).detail.chart.notice?.text).toBe(
       'Pas encore d’historique. Il se remplit à mesure que Home Assistant enregistre la prochaine heure.',
     );
+  });
+
+  test("a room's chart names its temperature sensor for Ask about (spec 36); the house and the heat pump have no one sensor", () => {
+    expect(modelOf(fullHouse, 'bedroom').detail.chart.askEntity).toBe('sensor.bedroom_temperature');
+    expect(modelOf(fullHouse, 'house').detail.chart.askEntity).toBeNull();
+    expect(pumpOf(pump('heat')).detail.chart.askEntity).toBeNull();
   });
 
   test('a house with no thermostat has no heatmap to draw, once loaded; the words are French in French', () => {

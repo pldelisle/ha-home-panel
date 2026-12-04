@@ -73,6 +73,8 @@ export interface ChartBlock {
   /** The line's name, the legend's first. */
   name: string;
   notice: ChartNotice | null;
+  /** The room's temperature sensor, which the sheet's Ask about names (spec 36); null for the house and the heat pump, which have no one sensor. */
+  askEntity: string | null;
 }
 
 /** The tablet's heatmap block: its words, the rooms in the order it draws them (the last room on top) and what stands in for it. */
@@ -796,7 +798,7 @@ function chartBlock(
   deps: ClimateModelDeps,
   dry: boolean,
   heating: Figures['heating'],
-): ChartBlock {
+): Omit<ChartBlock, 'askEntity'> {
   const {t} = deps;
   const house = selection === 'house';
   const name = house ? t('climate.houseAverage') : head.title;
@@ -880,15 +882,18 @@ export function climateModel(
       tiles: head.tiles,
       note: head.note,
       controls: head.controls,
-      chart: chartBlock(
-        head,
-        selection,
-        range,
-        figures !== null,
-        deps,
-        figures !== null && figures.span === null,
-        figures?.heating ?? null,
-      ),
+      chart: {
+        ...chartBlock(
+          head,
+          selection,
+          range,
+          figures !== null,
+          deps,
+          figures !== null && figures.span === null,
+          figures?.heating ?? null,
+        ),
+        askEntity: !pump && room ? room.temp : null,
+      },
       heatmap,
     },
   };

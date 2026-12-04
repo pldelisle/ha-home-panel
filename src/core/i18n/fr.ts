@@ -2039,6 +2039,7 @@ export const fr: Record<MessageKey, string> = {
   'ask.compare.lessUsual':
     "Moins que d'habitude pour les 28 derniers jours ({value} par jour, d'habitude {low} à {high})",
   'ask.compare.unknown': "Pas encore assez d'historique pour dire ce qui est habituel",
+  'ask.compare.otherCoverage': 'Historique incomplet\u00a0: {before}',
   'ask.compare.noOther': "Pas d'historique pour {before} à comparer",
   'ask.understood.previous': '{name} · par rapport à la période précédente · {period}',
   'ask.understood.usual': "{name} · par rapport à l'habituel · {period}",

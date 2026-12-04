@@ -627,6 +627,17 @@ describe("askView of a comparison (spec 36): the two sentences, every word the c
     expect(view({...MEASURE, verdict: 'same', delta: 0.01}).second).toBe('About the same as the 7 days before (19.2°)');
   });
 
+  test("a period before the history holds only part of is said, beside the period's own note", () => {
+    expect(view({...MEASURE, otherCoverage: 0.5}).coverage).toBe('History holds only part of the 7 days before');
+    expect(view({...MEASURE, otherCoverage: 0.5, coverage: 0.5}).coverage).toMatch(
+      /^History starts .+ · History holds only part of the 7 days before$/,
+    );
+    expect(view({...MEASURE, otherCoverage: 0.5}, 'temp.office', 'last_7_days', 'fr').coverage).toBe(
+      'Historique incomplet\u00a0: les 7 jours précédents',
+    );
+    expect(view({...USUAL, otherCoverage: 0.5}, 'temp.office', 'today').coverage).toBeNull();
+  });
+
   test('a temperature is never worded as a percentage, in either language', () => {
     for (const language of ['en', 'fr'] as const) {
       const second = view(MEASURE, 'temp.office', 'last_7_days', language).second ?? '';

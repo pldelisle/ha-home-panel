@@ -792,6 +792,24 @@ for (const lang of ['en', 'fr'] as const) {
       await expect(house.root().locator('hp-ask-sheet #ask-summary')).toBeVisible();
       await scanDialog(house, 'ask.sheet', 'hp-ask-sheet hp-sheet .sheet', `no moments, ${lang}`);
     });
+
+    test("the Ask sheet opened on a room by Climate's Ask about, and the room's sheet with its button, have no serious or critical finding", async ({
+      house,
+    }) => {
+      await withAsk(house);
+      await house.tab('climate');
+      await house
+        .root()
+        .locator('#pane-climate hp-dashboard-pane hp-device-tile[data-key="bedroom"] button.tap')
+        .click();
+      const ask = house.root().locator('#pane-climate hp-climate-pane hp-sheet hp-ask-about button');
+      await expect(ask).toBeVisible();
+      await scan(house, `climate.detail with Ask about (${lang})`);
+      await ask.click();
+      await expect(house.root().locator('hp-ask-sheet #ask-scope')).toBeVisible();
+      await expect(house.root().locator('hp-ask-sheet #ask-summary')).toBeVisible();
+      await scanDialog(house, 'ask.sheet', 'hp-ask-sheet hp-sheet .sheet', `scoped, ${lang}`);
+    });
   });
 }
 

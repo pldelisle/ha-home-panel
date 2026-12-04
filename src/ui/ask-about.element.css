@@ -1,0 +1,72 @@
+/* <hp-ask-about>: a round button in a sheet's head, beside the range tabs, the size and the glass of the Ask sheet's own head buttons (ask-sheet.element.css, `.cheat-sheet`) */
+:host {
+  display: inline-flex;
+  flex: none;
+}
+:host([hidden]) {
+  display: none;
+}
+button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--fg);
+  display: grid;
+  place-items: center;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  font: inherit;
+}
+button:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+:host([glass]) button {
+  background: var(--hp-frost-fill, var(--g-fill));
+  box-shadow: var(--g-nav-rim-s);
+}
+:host([design='material']) button {
+  width: 48px;
+  height: 48px;
+  background: var(--control);
+  color: var(--on-control);
+  box-shadow: none;
+  position: relative;
+  isolation: isolate;
+}
+/* the press: Apple's scale, Material's tonal state layer, as Close's */
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition:
+      transform var(--motion-press-ms) var(--motion-standard),
+      background-color var(--motion-fade-ms) var(--motion-fade),
+      box-shadow var(--motion-fade-ms) var(--motion-fade);
+  }
+}
+button:active {
+  transform: scale(var(--press-scale));
+}
+:host([design='material']) button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  :host([design='material']) button:hover::before {
+    opacity: var(--state-hover);
+  }
+}
+:host([design='material']) button:focus-visible::before {
+  opacity: var(--state-focus);
+}
+:host([design='material']) button:active::before {
+  opacity: var(--state-pressed);
+}

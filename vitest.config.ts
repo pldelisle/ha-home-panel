@@ -17,6 +17,7 @@ export default defineConfig({
         'src/providers/**/*.ts',
         'src/features/*/{ids,inputs,model,tiles,history,scenes,commands,colour,flow-layout,water-chart,charts,sankey-layout,schedule,checks,order,layout,state,traces,sentences,timeline-layout,graph,mermaid-def,activities,done,cards,moon,sheet-chart,sheet-days,sheet-data,sun-sheet,moon-sheet,rotation,card-cache,glance,catalog,period,plan,instructions,evaluate,meter,compare,degree-days,sources,weather,energy,costs,uses,rhythm,outside,indoor,inside,year,appliances,appliance-words,storage,storage-words,utilities,gas,utility-words,figures,figure-words,observations,summary,about,seen}.ts', // the pure files; the elements are proven by the harness
         'src/features/stack/loader.ts', // the same, for the smart stack's Energy-today filler
+        'src/features/ask/scope.ts', // the Ask scope's pure functions (spec 36): the resolver, the scoped catalog, the opening plan and the scoped suggestions
         'src/features/ask/loader.ts', // the Ask sheet's controller over the AI Task and the statistics cache, tested with a fake API client, cache and host; the sheet that mounts it is proven by the harness
         'src/features/live/loader.ts', // a controller over the statistics cache through the kit's WindowedHistory, tested with a fake cache, store and host
         'src/features/car/controls.ts', // the controls' view: strings and flags from the inputs, the held values and the draft; the two cards that call it are proven by the harness
@@ -26,7 +27,7 @@ export default defineConfig({
         'src/features/climate/sender.ts', // a controller over the overlay and the runner, tested with fakes and a fake clock; its two elements are proven by the harness
         'src/devices/calendar-agenda.ts', // a controller over the API client, tested with a fake client, store and host; the sheet that mounts it is proven by the harness
         'src/devices/{locks,covers,switches,fans,vacuums,todos,calendars,leaks,batteries,pins,pin-history,alarms,timers,humidifiers,water-heaters,valves,overview,reads}.ts', // the device layer's pure models (spec 31); its elements are proven by the harness
-        'src/ui/{ranges,seg-keys,entity-picker-keys,picker-options,steps,thin-axis,toast-schedule,tile-slide,device-tile-view,object-keys,detent,haptics}.ts', // the kit's pure files; its elements are proven by the harness
+        'src/ui/{ranges,seg-keys,entity-picker-keys,picker-options,steps,thin-axis,toast-schedule,tile-slide,device-tile-view,object-keys,detent,haptics,ask-about-view}.ts', // the kit's pure files; its elements are proven by the harness
         'src/ui/commands.ts', // the command layer: the runner, the store and its controller are tested with fakes (ADR 0023)
         'src/ui/overlay-store.ts',
         'src/ui/controllers/{optimistic,armed,windowed-history,system-data}.ts',
@@ -79,6 +80,7 @@ export default defineConfig({
         'src/features/car/controls.ts': {statements: 100},
         'src/features/car/keys.ts': {statements: 100},
         'src/features/ask/loader.ts': {statements: 100},
+        'src/features/ask/scope.ts': {statements: 100},
         'src/features/live/loader.ts': {statements: 100},
         'src/features/stack/loader.ts': {statements: 100},
         'src/features/car/loader.ts': {statements: 100},
@@ -94,6 +96,7 @@ export default defineConfig({
         'src/ui/steps.ts': {statements: 100},
         'src/ui/tile-slide.ts': {statements: 100},
         'src/ui/device-tile-view.ts': {statements: 100},
+        'src/ui/ask-about-view.ts': {statements: 100},
         'src/ui/object-keys.ts': {statements: 100},
         'src/ui/thin-axis.ts': {statements: 100},
         'src/ui/toast-schedule.ts': {statements: 100},

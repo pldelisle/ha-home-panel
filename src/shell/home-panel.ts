@@ -35,6 +35,7 @@ import {SystemDataController} from '../ui/controllers/system-data.ts';
 import {sheetsDrawn} from '../ui/controllers/focus-containment.ts';
 import {
   apiContext,
+  askContext,
   climateArchiveContext,
   forecastContext,
   hourlyForecastContext,
@@ -44,13 +45,21 @@ import {
   statisticsCacheContext,
   storeContext,
   type Appearance,
+  type AskAvailability,
 } from '../ui/contexts.ts';
 import {OverlayStore} from '../ui/overlay-store.ts';
 import {ico} from '../ui/icons.ts';
 import {HOLD_SLOP, PressHold} from '../ui/controllers/press-hold.ts';
 import {SectionSwipe} from '../ui/controllers/section-swipe.ts';
 import {swipeTarget, type SwipeDirection} from '../ui/swipe.ts';
-import {SheetRequestEvent, type SheetDismissEvent, type TabSelectEvent, type ToastEvent} from '../ui/events.ts';
+import {
+  SheetRequestEvent,
+  type AskAboutDetail,
+  type AskAboutEvent,
+  type SheetDismissEvent,
+  type TabSelectEvent,
+  type ToastEvent,
+} from '../ui/events.ts';
 import '../ui/dialog.ts'; // defines <hp-dialog>
 import {AppearanceController} from './appearance.ts';
 import {WallpaperController} from './wallpaper.ts';
@@ -215,6 +224,10 @@ const alertsOf = (env: FeatureEnv): Partial<Record<FeatureKey, string>> =>
     }),
   );
 
+/** Ask about is off until the shell knows the house: a house without Ask draws no button. */
+const NO_ASK: AskAvailability = {enabled: false, excluded: new Set()};
+const EMPTY_EXCLUDE: readonly string[] = [];
+
 export class HomePanel extends LitElement {
   // `static properties` with `declare`d fields, and no decorators: a few properties do not need the compiler's help, and
   // a plain class field would shadow the accessor Lit defines for each (useDefineForClassFields).
@@ -326,6 +339,8 @@ export class HomePanel extends LitElement {
   private readonly hourly: ContextProvider<typeof hourlyForecastContext>;
   /** The element the sheet over the page grew out of, which the sheet host measures as it opens (spec 43). */
   private readonly sheetOrigin: ContextProvider<typeof sheetOriginContext>;
+  /** Whether a sensor may be asked about (spec 36): replaced only when Ask is switched on or off, or the excluded list changes, so the buttons below are not drawn again for nothing. */
+  private readonly askAvailability: ContextProvider<typeof askContext>;
   // The shell draws again when a registry, the language or the user changes: it reads no entity itself; the descriptors' `available`
   // is asked at every change (`onAvailability`). It passes the store itself because
   // a context provider never answers its own element.
@@ -649,6 +664,7 @@ export class HomePanel extends LitElement {
     this.forecast = new ContextProvider(this, {context: forecastContext, initialValue: []});
     this.hourly = new ContextProvider(this, {context: hourlyForecastContext, initialValue: []});
     this.sheetOrigin = new ContextProvider(this, {context: sheetOriginContext, initialValue: undefined});
+    this.askAvailability = new ContextProvider(this, {context: askContext, initialValue: NO_ASK});
     // The store starts from the empty config, so a panel that arrives with none is no change; the store counts its
     // first config as one even then, which would make the frame draw a second time for nothing.
     this.store.setPanelConfig({}, 'none');
@@ -797,9 +813,21 @@ export class HomePanel extends LitElement {
   private readonly onAskToggle = (e: AskToggleEvent): void => {
     e.stopPropagation();
     if (this.sheets.isOpen(ASK_SHEET)) return this.sheets.close(ASK_SHEET);
+    this.openAsk();
+  };
+
+  // A surface asked about a sensor (spec 36): the Ask sheet opens on it, scoped, through the same path as the header's button. A house without Ask draws no button, so this is a stale event's guard.
+  private readonly onAskAbout = (e: AskAboutEvent): void => {
+    e.stopPropagation();
+    if (!this.askAvailability.value.enabled) return;
+    this.openAsk(e.detail);
+  };
+
+  // Opens the Ask sheet, with a scope when a surface named one (the host's detail, which replaces a scope already open), and fetches the feature's chunk the first time.
+  private openAsk(scope?: AskAboutDetail): void {
     this.settingsOpen = false;
     this.statusOpen = false;
-    this.sheets.open(ASK_SHEET);
+    this.sheets.open(ASK_SHEET, scope);
     if (this.askLoaded) return;
     import('../features/ask/index.ts').then(
       () => (this.askLoaded = true),
@@ -808,16 +836,32 @@ export class HomePanel extends LitElement {
         this.toastAct({type: 'show', message: this.store.t('ask.loadFailed'), sticky: true});
       },
     );
-  };
+  }
 
   // the sheet's Close button, its backdrop and its swipe
   private readonly onAskClose = (): void => this.sheets.close(ASK_SHEET);
+
+  /** The sensor the Ask sheet is open on: the host's detail for it, which only `openAsk` gives. */
+  private get askScope(): AskAboutDetail | undefined {
+    return this.sheets.detail(ASK_SHEET) as AskAboutDetail | undefined;
+  }
 
   /** The house has the Ask sheet: its config names an AI Task entity, and Home Assistant has it. */
   private get hasAsk(): boolean {
     const {ask} = this.store.config;
     return ask !== null && this.store.state(ask.entity) !== undefined;
   }
+
+  // Ask about is offered while the house has Ask and nothing is being arranged (the tiles are the page's then); the value is replaced only when one of its two parts changed.
+  private provideAskAvailability(): void {
+    const enabled = this.hasAsk && !this.editing;
+    const exclude = this.store.config.ask?.exclude ?? EMPTY_EXCLUDE;
+    const current = this.askAvailability.value;
+    if (current.enabled === enabled && this.askExclude === exclude) return;
+    this.askExclude = exclude;
+    this.askAvailability.setValue({enabled, excluded: new Set(exclude)});
+  }
+  private askExclude: readonly string[] = EMPTY_EXCLUDE;
 
   // The header's gear opens and closes the popup, and closes the Status checks, which never stay open beside it from the gear; its Sleep now
   // closes it and starts the idle clock. Escape reaches it through the sheet host (registered after the Status checks, so those close first),
@@ -1798,6 +1842,7 @@ export class HomePanel extends LitElement {
   protected override willUpdate(): void {
     // the one guard (ADR 0052): the client refuses every command while the screen only looks
     this.api.lookOnly = this.looksOnly;
+    this.provideAskAvailability();
     this.phoneNow = this.phone.matches;
     // More is a phone sheet: the shape left the phone, so it closes, as compactChanged hid every open sheet
     if (!this.phoneNow) this.sheets.close(MORE_SHEET);
@@ -1912,6 +1957,7 @@ export class HomePanel extends LitElement {
       @alert-change=${this.onAlertChange}
       @settings-toggle=${this.toggleSettings}
       @ask-toggle=${this.onAskToggle}
+      @ask-about=${this.onAskAbout}
       @sleep-now=${this.onSleepNow}
       @settings-close=${this.closeSettingsToGear}
       @edit-page=${this.onEditPage}
@@ -1966,7 +2012,11 @@ export class HomePanel extends LitElement {
       ></hp-more-sheet>
       ${
         this.askLoaded
-          ? html`<hp-ask-sheet .open=${this.sheets.isOpen(ASK_SHEET)} @sheet-close=${this.onAskClose}></hp-ask-sheet>`
+          ? html`<hp-ask-sheet
+              .open=${this.sheets.isOpen(ASK_SHEET)}
+              .scope=${this.askScope}
+              @sheet-close=${this.onAskClose}
+            ></hp-ask-sheet>`
           : nothing
       }
       ${

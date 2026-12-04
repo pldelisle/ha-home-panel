@@ -20,7 +20,8 @@ import {
   type StatisticsWindow,
 } from '../../providers/power-history.ts';
 import type {StatisticRow} from '../../core/ha.ts';
-import {askCatalog, type AskReads, type Catalog} from './catalog.ts';
+import type {AskAboutDetail} from '../../ui/events.ts';
+import {askCatalog, type AskReads, type Catalog, type CatalogEntry} from './catalog.ts';
 import {
   evaluateCompare,
   evaluateMoments,
@@ -54,6 +55,7 @@ import {
   type WeekStart,
 } from './period.ts';
 import {isPlanError, parsePlan} from './plan.ts';
+import {openingPlan, resolveScope, scopedCatalog} from './scope.ts';
 import type {Suggestion} from './suggestions.ts';
 
 /** How long a question may wait for the AI Task: a local model takes a few seconds, and the sheet never spins forever (spec 29, story 16). */
@@ -79,6 +81,13 @@ export interface AskDeps {
 
 export class AskLoader implements ReactiveController {
   state: AskState = IDLE;
+  /**
+   * The sensor this opening is about (spec 36), beside the question's state and not in it (orthogonal regions, Harel statecharts): set when the sheet opens with a detail, cleared by the
+   * chip's button and by closing. While it is set, a typed question is planned with a catalog of that one entry.
+   */
+  scope: CatalogEntry | null = null;
+  /** The sheet was opened on a sensor the catalog does not hold (cut by the cap, excluded, or gone): it opened on the whole house, and says so. */
+  unscoped = false;
   private built: Catalog | null = null;
   private last = 0;
   private abort: AbortController | null = null;
@@ -94,23 +103,48 @@ export class AskLoader implements ReactiveController {
     this.close();
   }
 
-  /** The sensors a question may name, as they were when the sheet opened; built on first use when nothing opened the sheet. */
+  /** The sensors a question may name, as they were when the sheet opened (only the one in scope while a scope applies); built on first use when nothing opened the sheet. */
   get catalog(): Catalog {
+    const built = (this.built ??= this.build());
+    return this.scope ? scopedCatalog(built, this.scope) : built;
+  }
+
+  /** The house's catalog, whatever the scope: what the sheet suggests from once the scope is removed. */
+  get houseCatalog(): Catalog {
     return (this.built ??= this.build());
   }
 
-  /** The sheet opened: the catalog is built now, from the house as it is, and nothing is asked. */
-  open(): void {
+  /**
+   * The sheet opened: the catalog is built now, from the house as it is. Opened on a sensor (a surface's Ask about), the scope is found and the sheet answers at once with the panel's own
+   * plan, with no model; opened from the header, nothing is asked.
+   */
+  open(detail?: AskAboutDetail): void {
     this.close();
     this.built = this.build();
+    if (detail) {
+      this.scope = resolveScope(this.built, detail);
+      this.unscoped = this.scope === null;
+      if (this.scope) this.suggest({text: '', plan: openingPlan(this.scope, detail.range)});
+    }
     this.host.requestUpdate();
   }
 
-  /** The sheet closed: a question in flight is let go, and the next opening starts empty. */
+  /** The chip's remove button: the sheet is about the whole house again, its answer and its question cleared, and the field kept open. */
+  clearScope(): void {
+    this.abort?.abort();
+    this.abort = null;
+    this.scope = null;
+    this.unscoped = false;
+    this.dispatch({type: 'closed'});
+  }
+
+  /** The sheet closed: a question in flight is let go, and the next opening starts empty, with no scope. */
   close(): void {
     this.abort?.abort();
     this.abort = null;
     this.built = null;
+    this.scope = null;
+    this.unscoped = false;
     this.dispatch({type: 'closed'});
   }
 

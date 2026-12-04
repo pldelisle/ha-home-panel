@@ -41,6 +41,8 @@ import '../../ui/range-tabs.ts'; // defines <hp-range-tabs>
 import type {RangeChangeDetail, RangeTab} from '../../ui/range-tabs.ts';
 import {RANGES, type Range} from '../../ui/ranges.ts';
 import '../../ui/sheet.ts'; // defines <hp-sheet>
+import '../../ui/ask-about.ts'; // defines <hp-ask-about>
+import {TABS_BESIDE_ASK} from '../../ui/ask-about-view.ts';
 import {chart, common, inner} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
@@ -231,14 +233,27 @@ export class ClimatePane extends LitElement {
     return this.historyOpen ? this.renderHistory(view) : nothing;
   }
 
-  /** The range tabs, for the sheet's header: the page's range, which a tap here chooses for the page. */
-  private renderTabs(t: Translate) {
+  /** The range tabs, for the sheet's header: the page's range, which a tap here chooses for the page; after them, a room's Ask about (spec 36), over the same range. */
+  private renderTabs(t: Translate, {detail}: ClimateViewModel) {
+    const {askEntity} = detail.chart;
     return html`<hp-range-tabs
-      slot="tabs"
-      .ranges=${rangeTabs(t)}
-      .value=${this.range}
-      @range-change=${this.onRange}
-    ></hp-range-tabs>`;
+        slot="tabs"
+        style=${askEntity ? TABS_BESIDE_ASK : nothing}
+        .ranges=${rangeTabs(t)}
+        .value=${this.range}
+        @range-change=${this.onRange}
+      ></hp-range-tabs
+      >${
+        askEntity
+          ? html`<hp-ask-about
+              slot="tabs"
+              .entity=${askEntity}
+              .name=${detail.title}
+              .kind=${'measure'}
+              .range=${this.range}
+            ></hp-ask-about>`
+          : nothing
+      }`;
   }
 
   // The detail in a sheet: a room's, the heat pump's or the house's; it exists only while open, so a closed sheet holds no chart.
@@ -255,7 +270,7 @@ export class ClimatePane extends LitElement {
     >
       <span slot="icon" style="display:contents">${detailIcon}</span>
       <div slot="sub">${view.summary}</div>
-      ${this.renderTabs(t)}${this.renderGear(view, t)}
+      ${this.renderTabs(t, view)}${this.renderGear(view, t)}
       <hp-climate-detail
         .view=${view.detail}
         .selection=${view.selection}
@@ -294,7 +309,7 @@ export class ClimatePane extends LitElement {
     >
       <span slot="icon" style="display:contents">${detailIcon}</span>
       <div slot="sub">${detail.chart.rangeLabel}</div>
-      ${this.renderTabs(t)}
+      ${this.renderTabs(t, view)}
       <div class="inner hist" aria-live="polite">
         <h3>${detail.chart.name}</h3>
         <div class="legend">

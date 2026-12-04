@@ -308,8 +308,19 @@ function compareView(
     second: answer.against === 'usual' ? usualLine(answer, unit, t, fmt) : previousLine(answer, before, unit, t, fmt),
     ...(answer.against === 'previous' && answer.otherPoints.length ? {otherName: before} : {}),
     understood: t(answer.against === 'usual' ? 'ask.understood.usual' : 'ask.understood.previous', {name, period}),
-    coverage: answer.coverage < 1 ? t('ask.coverage', {date: fmt.date(answer.from)}) : null,
+    coverage: compareCoverage(answer, before, t, fmt),
   };
+}
+
+/** The coverage of a comparison: the period's own note, and against the period before, a note when the history holds only part of it (spec 36, story 26). */
+function compareCoverage(answer: CompareAnswer, before: string, t: Translate, fmt: Formatters): string | null {
+  const notes = [
+    answer.coverage < 1 ? t('ask.coverage', {date: fmt.date(answer.from)}) : null,
+    answer.against === 'previous' && answer.otherCoverage !== null && answer.otherCoverage < 1
+      ? t('ask.compare.otherCoverage', {before})
+      : null,
+  ].filter((note): note is string => note !== null);
+  return notes.length ? notes.join(' · ') : null;
 }
 
 /**

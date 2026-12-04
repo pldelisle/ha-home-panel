@@ -1,5 +1,5 @@
-// The ten contexts the shell provides: the store, the API client, the statistics cache, the climate archive, the settings, the optimistic
-// values, the daily forecast, the appearance, the element the open sheet grew out of and a dashboard's range, one typed key each.
+// The contexts the shell provides: the store, the API client, the statistics cache, the climate archive, the settings, the optimistic
+// values, the forecasts, the appearance, the element the open sheet grew out of, a dashboard's range and whether Ask may be asked about a sensor, one typed key each.
 // Pattern: context protocol (W3C Community Group, Context Protocol; Lit's @lit/context): a provider at the root, a
 // consumer anywhere below finds it by a DOM event, so no level of the tree threads a service through its properties.
 // They live in the kit, not the shell: the kit's controllers consume them, and the kit may not import the shell, so
@@ -110,3 +110,13 @@ export interface DashboardRange {
 }
 
 export const dashboardRangeContext = createContext<DashboardRange>(Symbol('home-panel.dashboard-range'));
+
+/**
+ * Whether the house can be asked about a sensor (spec 36, ADR 0057): the Ask sheet is switched on and nothing is being arranged (`enabled`), and the
+ * entities the owner listed in `ask.exclude`. The shell replaces it whole only when one of the two changes, so a consumer compares by reference.
+ */
+export interface AskAvailability {
+  enabled: boolean;
+  excluded: ReadonlySet<string>;
+}
+export const askContext = createContext<AskAvailability>(Symbol('home-panel.ask'));
