@@ -8,6 +8,7 @@ import type {HistoryPoint, StatisticRow, StatisticsPeriod} from '../../core/ha.t
 import {HOUR_MS, MINUTE_MS, DAY_MS} from '../../core/figures.ts';
 import {startOfDay, type Formatters} from '../../core/i18n/format.ts';
 import {USUAL_DAYS, usualBand, type UsualBand} from '../../core/usual.ts';
+import {joinSegments, stateSpans, type Segment} from '../../providers/state-spans.ts';
 import {addDays, type PeriodWindow} from './period.ts';
 import type {Against, Test} from './plan.ts';
 
@@ -96,33 +97,11 @@ export interface MomentsQuery {
 /** What the recorder gave: a binary sensor's state history, or a measure's statistics rows. */
 export type MomentsInput = {history: readonly HistoryPoint[]} | {statistics: readonly StatisticRow[]};
 
-/** A state that says nothing about the sensor: it ends a span, and counts as neither side of the test. */
-const GAPS: ReadonlySet<string> = new Set(['unavailable', 'unknown', '']);
-
 /** The threshold tests of a measure. */
 type Threshold = Exclude<Test, {on: boolean}>;
 
 /** Whether a measure's bucket mean meets a threshold; a threshold exactly met is met. */
 const meets = (test: Threshold, mean: number): boolean => ('above' in test ? mean >= test.above : mean <= test.below);
-
-/** A stretch of the window and whether the test held for it; null for a gap. */
-interface Segment {
-  from: number;
-  to: number;
-  holds: boolean | null;
-}
-
-/** The spans of the contiguous segments where the test held, as `[start, end)` pairs, in order; a gap or a segment where it did not hold ends one. */
-function joined(segments: readonly Segment[]): [number, number][] {
-  const spans: [number, number][] = [];
-  for (const {from, to, holds} of segments) {
-    if (!holds) continue;
-    const last = spans[spans.length - 1];
-    if (last && last[1] === from) last[1] = to;
-    else spans.push([from, to]);
-  }
-  return spans;
-}
 
 /** The answer of spans: the ones of at least the minimum length, marked `ongoing` when they reach a window end that is not before `now`. */
 function answerOf(
@@ -141,11 +120,7 @@ function answerOf(
   return {kind: 'moments', spans: kept, count: kept.length, totalMs, ...covered};
 }
 
-/**
- * A binary sensor's state history: each point holds from its change to the next, the first one from the window start if it came before it.
- * This is Security's `segments()` (src/features/security/history.ts) generalised, with one deliberate difference: there, any state that is not `on`
- * ends a run; here `unavailable` and `unknown` are neither side of the test, so a gap is not "off" and is not counted (spec 29, "The evaluation").
- */
+/** A binary sensor's state history: its spans for the test, through the provider both features read (`stateSpans`, spec 34), and how much of the window it covers. */
 function momentsOfHistory(
   points: readonly HistoryPoint[],
   test: {on: boolean},
@@ -155,14 +130,12 @@ function momentsOfHistory(
 ): MomentsAnswer | EmptyAnswer {
   const start = window.start.getTime();
   const end = window.end.getTime();
-  const known = points.filter(point => point.lastChanged < end).sort((a, b) => a.lastChanged - b.lastChanged);
-  if (known.length === 0) return {kind: 'empty'};
-  const segments = known.map((point, i): Segment => {
-    const holds = GAPS.has(point.state) ? null : (point.state === 'on' || point.state === 'home') === test.on;
-    return {from: Math.max(start, point.lastChanged), to: Math.min(end, known[i + 1]?.lastChanged ?? end), holds};
+  const read = stateSpans(points, {start, end}, test.on);
+  if (!read) return {kind: 'empty'};
+  return answerOf(read.spans, query, window, now, {
+    coverage: Math.min(1, (end - read.from) / (end - start)),
+    from: read.from,
   });
-  const from = Math.max(start, known[0].lastChanged);
-  return answerOf(joined(segments), query, window, now, {coverage: Math.min(1, (end - from) / (end - start)), from});
 }
 
 /** A measure's statistics rows: a bucket holds when its mean meets the threshold, and a bucket with no value or no row is a gap. */
@@ -184,7 +157,7 @@ function momentsOfStatistics(
     to: point.at === newest && end >= now ? end : Math.min(end, point.at + bucket),
     holds: meets(test, point.value),
   }));
-  return answerOf(joined(segments), query, window, now, {coverage: series.coverage, from: series.from});
+  return answerOf(joinSegments(segments), query, window, now, {coverage: series.coverage, from: series.from});
 }
 
 /**
