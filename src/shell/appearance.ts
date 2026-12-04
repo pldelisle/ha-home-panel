@@ -1,4 +1,4 @@
-// AppearanceController: the shell's theme, design, seed, glass, text size, where the dock sits, document background and `live` class, gathered into one frozen Appearance.
+// AppearanceController: the shell's theme, design, seed, glass, text size, where the dock sits, document background, `live` class and StandBy (the house's Night mode, spec 46), gathered into one frozen Appearance.
 // Pattern: Lit reactive controller (Lit docs, Reactive Controllers) wrapping what were six methods of the legacy class; it
 // provides its value by context (ADR 0018, after the Context Protocol) and the pure rules of appearance-rules.ts decide.
 // Must not: read localStorage (the settings module does), hold a rule (the rules do), or write into the frame beyond `.app`'s inline custom properties.
@@ -10,6 +10,7 @@ import {englishLocale} from '../core/i18n/locale.ts';
 import type {PanelSettings} from '../core/settings.ts';
 import type {PanelStore} from '../core/store.ts';
 import {sunTimes} from '../core/sun.ts';
+import {nightModeIds, nightModeOn} from '../providers/night-mode.ts';
 import {appearanceContext, type Appearance} from '../ui/contexts.ts';
 import type {InlineSizeController} from '../ui/controllers/inline-size.ts';
 import type {MediaQueryController} from '../ui/controllers/media-query.ts';
@@ -77,7 +78,8 @@ const same = (a: Appearance, b: Appearance): boolean =>
   a.moreContrast === b.moreContrast &&
   a.dock === b.dock &&
   a.lookOnly === b.lookOnly &&
-  a.live === b.live;
+  a.live === b.live &&
+  a.standby === b.standby;
 
 export class AppearanceController implements ReactiveController {
   private current: Appearance;
@@ -105,12 +107,15 @@ export class AppearanceController implements ReactiveController {
     host.addController(this);
     this.current = this.compute();
     this.provider = new ContextProvider(host, {context: appearanceContext, initialValue: this.current});
-    // The sun and the weather decide the sky wallpaper; the ids are asked again when the config changes, so a house
+    // The sun and the weather decide the sky wallpaper, and the Night mode entity StandBy (spec 46); the ids are asked again when the config changes, so a house
     // that names its own sun entity is followed. The value is made at once, so the frame's first draw finds it right.
     new StoreController(host, {
       store: options.store,
       onChange: () => this.refresh(),
-      ids: ({config}) => [config.entities.sun, config.entities.weather].filter((id): id is string => id !== null),
+      ids: ({config}) => [
+        ...[config.entities.sun, config.entities.weather].filter((id): id is string => id !== null),
+        ...nightModeIds(config),
+      ],
     });
   }
 
@@ -237,6 +242,7 @@ export class AppearanceController implements ReactiveController {
       seed: parseSeed(set.seed),
       moreContrast: moreContrast.matches,
       live: this.touched,
+      standby: nightModeOn(this.options.store.hass?.states ?? {}, this.options.store.config),
       dock,
       lookOnly: this.options.lookOnly(),
     });

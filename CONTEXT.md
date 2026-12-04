@@ -108,6 +108,8 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Idle clock** — The big clock shown after a time without a touch on a tablet (This screen's Sleep after, 5 minutes by default, ADR 0051), or by "Sleep now" in the settings; the smart stack sits beside it, or under it on a portrait screen. It is the `clock` way of being Asleep.
 
+**StandBy** — The idle clock's look while the house is in Night mode: everything on the idle screen in one deep red on black (spec 46, ADR 0060). Only the `clock` way of being Asleep has it. Avoid: night clock, red mode, dark mode, dim mode.
+
 **Look** — The closed set of settings that follow a person (spec 41, ADR 0050): the Theme and its dark times, the Design, the seed, the accent, the wallpaper, the glass and its level, the cards, the Surface and the text size. Resolved per key: this screen's (only with "Only on this screen"), else the person's, else the House's look, else the default. Sleep, night, presence, the start page and Kiosk are never part of it. Avoid: theme (one key of it), profile, preferences.
 
 **Scope** — Whose a choice of the Look is: the person's (the default, saved in their Home Assistant profile and the same on every device they sign in to) or the device's, switched by "Only on this screen" in the Settings popup (`home-panel-scope`: `person` or `device`). Avoid: sync, local.
@@ -141,6 +143,8 @@ The words the panel and its code use. One word per concept: use it in issues, te
 **Auto** — The switch in a room's sheet that hands the room to Adaptive Lighting's schedule; moving a slider by hand takes the room off Auto until it is turned on again.
 
 **Night** — The switch in a room's sheet for Adaptive Lighting's sleep mode; turning Night on turns Auto on, turning Auto off ends Night, and moving a slider by hand ends Night.
+
+**Night mode** — The house-wide entity that is on from bedtime to morning, named `night_mode` under `entities:` (an `input_boolean`, a `switch` or a `binary_sensor`; never a scene, which has no on or off state). While it is on, the idle clock shows as StandBy. Avoid: Night (that word is a room's Adaptive Lighting switch, see **Night**), Night window (this screen's two times, spec 41), sleep mode, bedtime.
 
 **Who's home** — The people the panel knows (the `people` option), shown as chips in the header and as the Who's home card on the Home tab; it is also a smart-stack card for 30 minutes after someone arrives or leaves.
 

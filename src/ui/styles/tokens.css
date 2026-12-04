@@ -888,3 +888,8 @@
   --o-shadow: rgba(0, 0, 0, 0.35);
   --o-off: #6a7088;
 }
+/* StandBy (spec 46, ADR 0060): the one red the idle screen is drawn in while the house is in Night mode, by a multiply layer over its overlay (src/shell/frame/tabs.css). It is
+   the hue and the depth at once: a darker red dims the whole screen. The owner tunes it on the wall tablet at night (#574). */
+.app {
+  --standby-red: rgb(214 40 28);
+}

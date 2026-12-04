@@ -78,6 +78,17 @@ for (const viewport of ['tablet', 'phone'] as const) {
               });
         });
 
+        // StandBy (spec 46): the same idle clock with the house's Night mode on, set before the panel goes idle so no fade is caught. Every pixel is a shade
+        // of one red on black, the stack card's too, in the light theme as in the dark.
+        test.describe('StandBy', () => {
+          test.use({houseOpts: {cfg: FULL_CFG, theme, time: NIGHT}});
+          test('with a stack card', async ({house}) => {
+            await house.setState('input_boolean.night_mode', {state: 'on'});
+            await idleClock(house);
+            await expect(house.page).toHaveScreenshot(`idle-standby-${viewport}-${theme}-en.png`);
+          });
+        });
+
         test.describe('full house', () => {
           test.use({houseOpts: {cfg: FULL_CFG, theme, time: AFTERNOON, frozen: true}});
 

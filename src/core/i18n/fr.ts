@@ -2773,6 +2773,9 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.entities.away_mode.label': 'Mode absent',
   'houseSettings.entities.away_mode.help':
     "Un booléen d'entrée allumé pendant que la maison est en mode absent; l'horloge affiche alors une carte. Sans valeur, ce qui en a besoin reste masqué.",
+  'houseSettings.entities.night_mode.label': 'Mode nuit',
+  'houseSettings.entities.night_mode.help':
+    "Une entité marche/arrêt (un interrupteur virtuel, un interrupteur ou un capteur binaire) allumée pendant que la maison est en mode nuit; l'horloge passe alors au rouge foncé sur noir. Une scène ne convient pas : elle n'a pas d'état marche ou arrêt.",
   'houseSettings.entities.infra_alerts.label': "Alertes d'infrastructure",
   'houseSettings.entities.infra_alerts.help':
     "Le capteur des alertes que Prometheus déclenche, affiché dans les vérifications d'état. La valeur par défaut est sensor.infra_alerts.",
