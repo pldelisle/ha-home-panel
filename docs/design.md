@@ -542,6 +542,27 @@ and Air's tiles, a sensor) is its own place and has its own one control, at its 
 chooses one thing, so the page cannot say Week while a card says Today. Enforced by `test/e2e/energy.spec.ts` (one
 `hp-range-tabs` under the header) and the unit tests of the ranges (`test/unit/ui/ranges.test.ts`).
 
+## Ask about
+
+**A chart or a history the Ask sheet knows offers Ask about** (spec 36, ADR 0057). The button is `<hp-ask-about>` (`src/ui/ask-about.ts`): a 44 px circle (48 px under Material) with the
+`ask` glyph and no words, named "Ask about {name}", the glass and the press of the Ask sheet's own head buttons, and Material's tonal state layer. A sheet with range tabs takes it after the
+tabs in its `tabs` slot (Climate's room, a door's or a motion sensor's history, the car's charging history, Energy's detail); the tabs take the class `beside-ask`, and one kit rule
+(`common.css`) narrows a phone's tabs by the button and the head's gap, `calc(100% - 60px)`, only while the button after them is not hidden, so the two share a row and a house without
+Ask keeps its tabs as they were. Energy's five tabs take no class: on a phone its button takes the next row, so no tab's word is cut at the largest text. A sheet with no tabs (the water
+heater's) takes it in `actions`, to the left of Close on a phone. The button draws nothing and hides its host in a house without Ask, for an excluded sensor, and while a page is
+being arranged (`askContext`, `canAskAbout`).
+
+**The Ask sheet opened about a sensor says so in a chip** under the field (`.scope`): the sensor's name in 15 px semibold on the card's surface (the glass fill and rim under Liquid
+Glass, the tonal control under Material), 44 px tall, with its own 44 px × that removes the scope and keeps the sheet open. A sensor the sheet cannot find is a plain line in `--fg2`
+instead. A comparison's answer is two sentences: the summary, then the comparison in the summary's figure face at weight 500 and 17 px. Its chart draws the period before behind the
+period, or the usual band shaded across the plot, in the theme's muted ink (`--fg3`, the band at 16 % opacity); no token is new.
+
+**A long press is its quiet twin.** A room's tile on Climate (on its page and in a room view) and a door or motion sensor's tile on Security (and in a room's Security card) held
+500 ms, right-clicked, or given the menu key or Shift+F10 open the same scoped sheet (`AskAboutPress`, over spec 40's `PressHold`); the tap that the hold would have been is
+swallowed, so nothing is selected or opened as well, and the shell's 800 ms edit-mode hold finds a sheet open and enters nothing. The tile draws no affordance and no animation
+(the visible way is the button in its sheet), and while Ask is on it carries `ask-press`, which turns off iOS's callout and text selection (`common.css`); without Ask no event is
+taken. Enforced by `test/e2e/ask-about.spec.ts`, `test/e2e/visual/ask-about.spec.ts`, `test/unit/ui/ask-about-view.test.ts` and `test/unit/ui/ask-about-press.test.ts`.
+
 ## One formatter per kind of quantity
 
 **Every quantity of a kind is written by one rule, so the same value never reads two ways.** A battery charge is a whole percent
