@@ -3,6 +3,7 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `readStack`, `stackCards` and `stackModel`; a store controller on
 // `stackIds` (ADR 0012), `StackHistory` (ADR 0028) and the shell's daily forecast (ADR 0030); the cards are kept in a `CardCache` and a
 // twenty-second `TickController` only picks among them. It says `hp-empty` when no card applies, and its container (the Home pane's `#hstk`, the idle screen's `#istk`) hides it.
+// `only="attention"` (beside the Now Playing scene, spec 47) narrows the pick to the toned cards; the cards themselves are not computed again.
 // Must not: compute the cards on a tick within the same minute, word anything (the rules do), or tell its container more than `hp-empty`.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
@@ -13,7 +14,7 @@ import {stackCards, type StackCard} from './cards.ts';
 import {stackIds} from './ids.ts';
 import {readStack} from './inputs.ts';
 import {StackHistory} from './loader.ts';
-import {stackModel, type StackMode, type StackViewModel} from './model.ts';
+import {stackModel, type StackMode, type StackOnly, type StackViewModel} from './model.ts';
 import {STACK_TURN_MS} from './rotation.ts';
 import stackOwn from './smart-stack.element.css?inline';
 import type {ForecastEntry} from '../../core/ha.ts';
@@ -26,8 +27,10 @@ import {EmptyEvent} from '../../ui/events.ts';
 import {common} from '../../ui/styles/index.ts';
 
 export class SmartStack extends LitElement {
-  static override properties = {mode: {reflect: true}};
+  static override properties = {mode: {reflect: true}, only: {attribute: false}};
   declare mode: StackMode;
+  /** `attention`: only the cards with a tone take turns (beside the Now Playing scene); unset, every card. A change picks again and re-reports `hp-empty`. */
+  declare only: StackOnly;
 
   // The element's own rules, its `:host`, the card's frame, the peek and the dots, in both places, are in smart-stack.element.css.
   static override styles = [common, unsafeCSS(stackOwn)];
@@ -50,6 +53,7 @@ export class SmartStack extends LitElement {
   constructor() {
     super();
     this.mode = 'idle';
+    this.only = undefined;
     // the panel's one cache (ADR 0028), asked for before the history's controller so its first update finds it
     new ContextConsumer(this, {
       context: statisticsCacheContext,
@@ -91,7 +95,7 @@ export class SmartStack extends LitElement {
         {t, fmt},
       ),
     );
-    this.view = stackModel(cards, now, this.mode);
+    this.view = stackModel(cards, now, this.mode, this.only);
   }
 
   protected override render() {
