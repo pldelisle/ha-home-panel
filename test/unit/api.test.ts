@@ -117,6 +117,7 @@ describe('history', () => {
         {s: 'on', a: {friendly_name: 'Door'}, lu: 1767225601, lc: 1767225600},
         {s: 'off', lc: 1767225700},
         {s: 'on', lu: 1767225800},
+        {s: 'off'},
       ],
     }));
     expect(await api.history(['binary_sensor.door'], START, {minimal: true, attributes: false})).toEqual({
@@ -124,6 +125,7 @@ describe('history', () => {
         {state: 'on', lastUpdated: 1767225601000, lastChanged: 1767225600000, attributes: {friendly_name: 'Door'}},
         {state: 'off', lastUpdated: 1767225700000, lastChanged: 1767225700000},
         {state: 'on', lastUpdated: 1767225800000, lastChanged: 1767225800000},
+        {state: 'off', lastUpdated: 0, lastChanged: 0},
       ],
     });
   });
@@ -682,6 +684,7 @@ describe('listUsers', () => {
       {id: 'u4', name: 'Supervisor', is_active: true, system_generated: true, group_ids: ['system-admin']},
       {id: 'u5', name: 'Old Guest', is_active: false, system_generated: false, group_ids: ['system-users']},
       {id: 'u6', name: null, username: 'kiosk', is_active: true, system_generated: false},
+      {id: 'u7', is_active: true, system_generated: false},
       {name: 'No id'},
     ]);
     await expect(api.listUsers()).resolves.toEqual([
@@ -689,6 +692,7 @@ describe('listUsers', () => {
       {id: 'u6', name: 'kiosk', admin: false},
       {id: 'u2', name: 'Robin Example', admin: true},
       {id: 'u3', name: 'Sam Example', admin: false},
+      {id: 'u7', name: 'u7', admin: false},
     ]);
     expect(hass.calls.ws).toEqual([{type: 'config/auth/list'}]);
   });
@@ -717,6 +721,12 @@ describe('uploadImage', () => {
     await expect(refused.api.uploadImage(photo)).rejects.toThrow('refused');
     const empty = setup({fetchWithAuth: () => Promise.resolve(Response.json({}))});
     await expect(empty.api.uploadImage(photo)).rejects.toThrow('no picture');
+  });
+
+  test('rejects, sending nothing, when this Home Assistant cannot take an upload', async () => {
+    const {hass, api} = setup({fetchWithAuth: undefined});
+    await expect(api.uploadImage(new Blob(['x'], {type: 'image/jpeg'}))).rejects.toThrow('cannot take an upload');
+    expect(hass.uploads).toEqual([]);
   });
 
   test('is a write that look-only does not stop: a photo is the look, not a control', async () => {
