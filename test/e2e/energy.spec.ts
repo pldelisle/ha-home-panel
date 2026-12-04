@@ -1173,3 +1173,102 @@ test.describe('anomaly notes on a usual day', () => {
     await expect(water(house).locator('hp-note')).toHaveCount(0);
   });
 });
+
+// The rings' states (spec 38, Rings 5): today's heating bent past its typical day, the recorder empty, a house with no charger and one with none of the three, and Reduce Motion.
+const ROOM_POWERS_TODAY = ['living_room', 'office', 'bedroom', 'garage'].map(room => ({
+  id: `sensor.${room}_power`,
+  daysAgo: 0,
+  factor: 4,
+}));
+const lapsOf = (house: House, key: string, lap: 'first' | 'second') =>
+  ringsTile(house).locator(`hp-energy-rings g[data-key="${key}"] circle.lap.${lap}`);
+
+test.describe('the energy rings past a typical day, on both shapes', () => {
+  // before noon, so the recorder's last daily row is today's (see MORNING)
+  test.use({houseOpts: {cfg: FULL_CFG, time: MORNING, bend: ROOM_POWERS_TODAY}});
+
+  test('the heating ring laps itself and its row says the real percentage; the others draw one lap', async ({
+    house,
+  }) => {
+    await open(house);
+    await expect(lapsOf(house, 'heat', 'second')).toHaveCount(1);
+    await expect(lapsOf(house, 'wh', 'second')).toHaveCount(0);
+    await expect(lapsOf(house, 'ev', 'second')).toHaveCount(0);
+    await expect(lapsOf(house, 'wh', 'first')).toHaveCount(1);
+    const name = await ringsTile(house).locator('button.tap').getAttribute('aria-label');
+    const heating = Number(/Room heating (\d+)%/.exec(name ?? '')?.[1]);
+    expect(heating, name ?? '').toBeGreaterThan(100);
+    await ringsTile(house).locator('button.tap').click();
+    await expect(sheetRings(house).locator('li').first()).toHaveText(new RegExp(`${heating}% of a typical day`));
+    // the second lap reads apart from the first: the use's colour mixed toward the lap ink
+    const strokes = await sheetRings(house).evaluate(host =>
+      ['first', 'second'].map(
+        lap => getComputedStyle(host.shadowRoot!.querySelector(`g[data-key="heat"] circle.lap.${lap}`)!).stroke,
+      ),
+    );
+    expect(strokes[1]).not.toBe(strokes[0]);
+  });
+
+  test('under Reduce Motion the laps do not sweep', async ({house}) => {
+    await house.page.emulateMedia({reducedMotion: 'reduce'});
+    await open(house);
+    await expect(lapsOf(house, 'heat', 'second')).toHaveCount(1);
+    const durations = await ringsTile(house)
+      .locator('hp-energy-rings circle.lap')
+      .evaluateAll(laps => laps.map(lap => getComputedStyle(lap).transitionDuration));
+    expect(new Set(durations)).toEqual(new Set(['0s']));
+    await house.page.emulateMedia({reducedMotion: 'no-preference'});
+    expect(
+      await lapsOf(house, 'heat', 'first').evaluate(lap => getComputedStyle(lap).transitionDuration),
+      'the sweep otherwise',
+    ).toBe('0.6s');
+  });
+});
+
+test.describe('the energy rings with the recorder empty, on both shapes', () => {
+  test('three tracks, no lap, and the rows say when a typical day is known', async ({house}) => {
+    await house.page.evaluate(() => window.house.emptyStatistics(true));
+    await open(house);
+    await expect(ringsTile(house).locator('hp-energy-rings circle.track')).toHaveCount(3);
+    await expect(ringsTile(house).locator('hp-energy-rings li')).toHaveCount(3);
+    await expect(ringsTile(house).locator('hp-energy-rings circle.lap')).toHaveCount(0);
+    await expect(ringsTile(house).locator('button.tap')).toHaveAccessibleName(
+      'Today, Room heating 0 kWh, Water heating 0 kWh, EV charging 0 kWh',
+    );
+    await ringsTile(house).locator('button.tap').click();
+    await expect(sheetRings(house).locator('li .line')).toHaveText([
+      'typical day known after 7 days',
+      'typical day known after 7 days',
+      'typical charging day known after 3 charges',
+    ]);
+    await expect(sheetRings(house).locator('li .kwh')).toHaveText(['0 kWh', '0 kWh', '0 kWh']);
+  });
+});
+
+test.describe('a house with no charger, on both shapes', () => {
+  test.use({houseOpts: {cfg: {...FULL_CFG, entities: {...FULL_CFG.entities, ev_charger_power: null}}}});
+
+  test('two rings and two rows', async ({house}) => {
+    await open(house);
+    await expect(ringsTile(house).locator('hp-energy-rings li')).toHaveCount(2);
+    await expect(ringsTile(house).locator('hp-energy-rings circle.track')).toHaveCount(2);
+    await expect(ringsTile(house).locator('button.tap')).toHaveAccessibleName(
+      /^Today, Room heating \d+%, Water heating \d+%$/,
+    );
+  });
+});
+
+test.describe('a house with none of the three, on both shapes', () => {
+  test.use({
+    houseOpts: {
+      cfg: {...FULL_CFG, entities: {...FULL_CFG.entities, ev_charger_power: null, water_heater_power: null}, rooms: []},
+    },
+  });
+
+  test('no Today tile and no rings', async ({house}) => {
+    await open(house);
+    await expect(itemOf(house, 'energy:now')).toBeVisible();
+    expect(await itemKeys(house)).not.toContain('energy:rings');
+    await expect(house.root().locator('hp-energy-rings')).toHaveCount(0);
+  });
+});
