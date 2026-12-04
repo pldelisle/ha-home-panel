@@ -1,0 +1,134 @@
+/*
+ * <hp-energy-rings>'s own rules (spec 38): its `:host`, the rings' colours by use and the rows. Each ring and row names its use (`data-key`), which sets `--use` to that use's token, the one the charts use; the track is the colour at 22 %,
+ * the first lap the colour, the second lap the colour mixed toward `--c-lap-ink` (black in light, white in dark: 2.0:1 or more against the first lap in light, 1.6:1 or more in dark). No other colour: no red or green, no reward, no warning.
+ * In the tile (`short`) the rings fill the height and the short rows sit beside them, dropped when the tile is too narrow; in the sheet (`framed`) the feature's box holds larger rings and the full rows, which wrap under them.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+:host([short]) {
+  height: 100%;
+  container-type: inline-size;
+}
+[data-key='heat'] {
+  --use: var(--c-heat);
+}
+[data-key='wh'] {
+  --use: var(--c-wh);
+}
+[data-key='ev'] {
+  --use: var(--c-ev);
+}
+.body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 20px;
+}
+:host([short]) .body {
+  height: 100%;
+  flex-wrap: nowrap;
+  gap: 14px;
+}
+.art {
+  display: block;
+  flex: none;
+  width: min(220px, 70%);
+  height: auto;
+  aspect-ratio: 1;
+}
+:host([short]) .art {
+  width: auto;
+  height: 100%;
+  max-height: 160px;
+}
+.track,
+.lap {
+  fill: none;
+}
+.track {
+  stroke: color-mix(in srgb, var(--use) 22%, transparent);
+}
+.lap {
+  stroke: var(--use);
+  stroke-linecap: round;
+}
+.lap.second {
+  stroke: color-mix(in srgb, var(--use) 60%, var(--c-lap-ink));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lap {
+    transition: stroke-dasharray 0.6s ease;
+  }
+}
+.rows {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  color: var(--fg);
+  font-family: var(--f-body);
+  font-size: calc(14px * var(--tx, 1));
+  line-height: 1.3;
+}
+:host([short]) .rows {
+  flex: 1 1 auto;
+  gap: 6px;
+  font-size: calc(13px * var(--tx, 1));
+}
+li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--use);
+  /* the dot sits on the first line's middle, not its baseline */
+  align-self: flex-start;
+  margin-top: 0.3em;
+}
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.name {
+  font-weight: 600;
+}
+.line {
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx, 1));
+}
+/* the tile's short row: the name takes what is left and ends in an ellipsis, the figure keeps its width */
+:host([short]) .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--fg2);
+}
+.fig {
+  flex: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+/* a tile too narrow for the rows shows the rings alone, centred; its button's name still says every figure */
+@container (max-width: 250px) {
+  :host([short]) .rows {
+    display: none;
+  }
+}
+:host([design='material']) .name {
+  font-weight: 500;
+}

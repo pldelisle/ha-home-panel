@@ -259,16 +259,23 @@ describe('the Energy descriptor', () => {
     expect(FEATURES.find(f => f.key === 'energy')).toBe(energyFeature);
     expect(energyFeature.available).toBeUndefined();
     expect(energyFeature.detailSheet).toBeUndefined();
-    expect(energyFeature.overSheets).toEqual(['energy.detail', 'energy.water', 'energy.hilo', 'energy.load']);
+    expect(energyFeature.overSheets).toEqual([
+      'energy.detail',
+      'energy.water',
+      'energy.hilo',
+      'energy.load',
+      'energy.rings',
+    ]);
     const flags = (open: string | null) => {
       const values = energyFeature.pane(env(open)).values;
-      return [values[0], values[2], values[3], values[4]];
+      return [values[0], values[2], values[3], values[4], values[6]];
     };
-    expect(flags(null)).toEqual([false, false, false, false]);
-    expect(flags('energy.detail')).toEqual([true, false, false, false]);
-    expect(flags('energy.water')).toEqual([false, true, false, false]);
-    expect(flags('energy.hilo')).toEqual([false, false, true, false]);
-    expect(flags('energy.load')).toEqual([false, false, false, true]);
+    expect(flags(null)).toEqual([false, false, false, false, false]);
+    expect(flags('energy.detail')).toEqual([true, false, false, false, false]);
+    expect(flags('energy.water')).toEqual([false, true, false, false, false]);
+    expect(flags('energy.hilo')).toEqual([false, false, true, false, false]);
+    expect(flags('energy.load')).toEqual([false, false, false, true, false]);
+    expect(flags('energy.rings')).toEqual([false, false, false, false, true]);
   });
 
   // the More sheet's baselines read the legacy word ("3.24 kW now"), not the pane's sub-line; watts under a kilowatt

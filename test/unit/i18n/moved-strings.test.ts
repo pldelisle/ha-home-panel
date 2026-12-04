@@ -355,6 +355,17 @@ describe.each([
       'energy.note.heating.less',
       'energy.note.rest.more',
       'energy.note.rest.less',
+      // the energy rings came after the move (spec 38)
+      'energy.rings.title',
+      'energy.rings.kwh',
+      'energy.rings.pct',
+      'energy.rings.typical',
+      'energy.rings.charging',
+      'energy.rings.learning',
+      'energy.rings.learningCar',
+      'energy.rings.none.heat',
+      'energy.rings.none',
+      'energy.rings.hint',
     ],
   ],
   [
