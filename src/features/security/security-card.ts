@@ -1,7 +1,8 @@
 // <hp-security-card>: the Home tab's compact security card: the shield header that opens the Security tab, up to four camera
 // thumbnails, and a row per door and motion sensor (or the hint); its box glows for 2.8 seconds when a door opens or motion starts, and keeps a red glow
 // with the wet sensors' names in place of its line for as long as a leak sensor is wet (spec 31). While the shell's door view (spec 32) names one of its cameras,
-// that camera plays live above the thumbnails, the width of the card, under the line that says why.
+// that camera plays live above the thumbnails, the width of the card, under the line that says why: a tap on it opens the camera's sheet, Hide ends it (the focus going
+// to the camera's thumbnail), a polite line announces it once, and its stream plays only while Home is shown (`active`) and the browser tab is visible.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `home` view; the glow is element state: it keeps the last
 // reading and asks `newlyActive`, a pure rule, what turned on since. The door view is the shell's, read by context (ADR 0018); the stream is
 // `mountCameraStream`'s, in a box Lit binds nothing in (ADR 0016). The Home pane's item registry places it (#268, spec 40).
@@ -35,10 +36,10 @@ import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {TickController} from '../../ui/controllers/tick.ts';
 import {doorViewContext} from '../../ui/contexts.ts';
-import {SheetRequestEvent, TabSelectEvent} from '../../ui/events.ts';
+import {DoorViewDismissEvent, SheetRequestEvent, TabSelectEvent} from '../../ui/events.ts';
 import {ico} from '../../ui/icons.ts';
 import {lens} from '../../ui/lens.ts';
-import {common, status} from '../../ui/styles/index.ts';
+import {button, common, status} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
 /** How long the card glows: the legacy panel's 2.8 seconds, a little past the 2.6 the animation runs. */
@@ -52,7 +53,13 @@ const SHIELD = svg`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="
 
 export class SecurityCard extends LitElement {
   // The element's own rules, its `:host` and the card's box and rows, are in security-card.element.css.
-  static override styles = [common, status, unsafeCSS(forShadow(cardOwn))];
+  static override styles = [common, status, button, unsafeCSS(forShadow(cardOwn))];
+
+  static override properties = {
+    active: {type: Boolean},
+  };
+  /** Whether Home is the tab shown (the Home pane's item sets it): the door view's stream plays only then, and comes back for the time left. */
+  declare active: boolean;
 
   private readonly storeController = new StoreController(this, {ids: store => securityIds(store)});
   private view: SecurityViewModel['home'] | undefined;
@@ -69,9 +76,13 @@ export class SecurityCard extends LitElement {
   private stream: CameraStreamMount | undefined;
   /** The camera the stream shows, so a redraw for anything else leaves it alone and another camera mounts again. */
   private streamOf: string | undefined;
+  /** The view last announced, and what the polite line says: the announcement on the first draw of a view, nothing after its next change. */
+  private announcedFor: unknown = null;
+  private announcement = '';
 
   constructor() {
     super();
+    this.active = true;
     // `glass` and `compact` come from the shell as host attributes the card's rules test
     new AppearanceConsumer(this);
     // a camera's snapshot is asked for again every ten seconds; a tick while the browser tab is hidden is skipped
@@ -101,7 +112,13 @@ export class SecurityCard extends LitElement {
     const {hass} = store;
     if (!hass) return;
     const inputs = readSecurity(hass.states, registriesOf(hass), store.names);
-    this.door = doorViewWords(inputs, this.doorView.value ?? null, {t: store.t, names: store.names});
+    const doorView = this.doorView.value ?? null;
+    this.door = doorViewWords(inputs, doorView, {t: store.t, names: store.names});
+    // one polite announcement when a view starts, and none at the ten-second redraws while it plays
+    if (doorView !== this.announcedFor) {
+      this.announcedFor = doorView;
+      this.announcement = this.door?.announce ?? '';
+    }
     const {home} = securityModel(inputs, {
       now: Date.now(),
       t: store.t,
@@ -141,6 +158,7 @@ export class SecurityCard extends LitElement {
           ><span class="chev" aria-hidden="true">›</span>
         </button>
         ${door ? this.renderDoorView(door) : nothing}
+        <p class="sr" aria-live="polite">${this.announcement}</p>
         ${
           cameras.length
             ? html`<div class="hcams">
@@ -167,19 +185,27 @@ export class SecurityCard extends LitElement {
       ${lens}`;
   }
 
-  // The door view (spec 32): the line that says why and the live box, which has no binding inside it: Lit never touches what the stream puts there (ADR 0016)
+  // The door view (spec 32): the line that says why with Hide beside it, and the live box, a button named by the line that opens the camera's sheet. Hide is its sibling,
+  // never inside it; the box has no binding inside it: Lit never touches what the stream puts there (ADR 0016)
   private renderDoorView(door: DoorViewWords) {
     return html`<div class="dv" data-camera=${door.cameraId}>
-      <p class="dvl">${door.line}</p>
-      <div class="dvlive"></div>
+      <div class="dvh-row">
+        <p class="dvl">${door.line}</p>
+        <button type="button" class="dvh btn-clear" @click=${this.hideDoorView}>
+          ${this.storeController.store.t('security.doorView.hide')}
+        </button>
+      </div>
+      <button type="button" class="dvb" data-id=${door.cameraId} aria-label=${door.line} @click=${this.openCamera}>
+        <div class="dvlive"></div>
+      </button>
     </div>`;
   }
 
-  // The stream plays while the door view is drawn and the browser tab is shown; it is destroyed, not hidden, when either ends
+  // The stream plays while the door view is drawn, Home is the tab shown and the browser tab is visible; it is destroyed, not hidden, when any of them ends
   protected override updated(): void {
     const {door} = this;
     const box = this.renderRoot.querySelector<HTMLElement>('.dvlive');
-    if (!door || !box || document.hidden) {
+    if (!door || !box || !this.active || document.hidden) {
       this.endStream();
       return;
     }
@@ -250,6 +276,14 @@ export class SecurityCard extends LitElement {
   private readonly openCamera = (e: Event): void => {
     const id = (e.currentTarget as HTMLElement).dataset.id;
     if (id) this.dispatchEvent(new SheetRequestEvent(CAMERA_SHEET, {id}));
+  };
+
+  // Hide: the shell's controller ends the view; the focus goes to the camera's thumbnail, back in the row once the card has drawn without the view
+  private readonly hideDoorView = async (): Promise<void> => {
+    const camera = this.door?.cameraId;
+    this.dispatchEvent(new DoorViewDismissEvent());
+    await this.updateComplete;
+    if (camera) this.renderRoot.querySelector<HTMLElement>(`.hcam[data-id="${CSS.escape(camera)}"]`)?.focus();
   };
 
   private readonly openHistory = (e: Event): void => {

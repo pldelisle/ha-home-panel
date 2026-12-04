@@ -51,7 +51,13 @@ import {ico} from '../ui/icons.ts';
 import {HOLD_SLOP, PressHold} from '../ui/controllers/press-hold.ts';
 import {SectionSwipe} from '../ui/controllers/section-swipe.ts';
 import {swipeTarget, type SwipeDirection} from '../ui/swipe.ts';
-import {SheetRequestEvent, type SheetDismissEvent, type TabSelectEvent, type ToastEvent} from '../ui/events.ts';
+import {
+  SheetRequestEvent,
+  type DoorViewDismissEvent,
+  type SheetDismissEvent,
+  type TabSelectEvent,
+  type ToastEvent,
+} from '../ui/events.ts';
 import '../ui/dialog.ts'; // defines <hp-dialog>
 import {AppearanceController} from './appearance.ts';
 import {WallpaperController} from './wallpaper.ts';
@@ -109,7 +115,7 @@ import {homePaneStyles} from './home-pane.ts';
 import type {ForecastEvent} from '../features/weather/forecast-controller.ts';
 import {ASK_SHEET} from '../features/ask/sheets.ts'; // the id alone: the feature's elements are imported on the first tap of the Ask button
 import {STATUS_SHEET, type LiveActivitiesEvent} from '../features/live/index.ts'; // defines <hp-live-pill> and <hp-status-popup>
-import {DoorViewController} from '../features/security/index.ts'; // the door view's controller (spec 32); the feature's elements are the item registry's
+import {CAMERA_SHEET, DoorViewController} from '../features/security/index.ts'; // the door view's controller (spec 32); the feature's elements are the item registry's
 import './more-sheet.ts'; // defines <hp-more-sheet>
 import type {HideSectionEvent, PageMenuRequestEvent} from './more-sheet.ts';
 import type {LookOnlyChangeEvent} from './people-settings.ts';
@@ -1641,7 +1647,17 @@ export class HomePanel extends LitElement {
     // the library is the page's, so it opens only while the page is edited (a stale tap on Add, after Done, does nothing)
     else if (id === LIBRARY_SHEET) this.openLibrary();
     else if (id === HOUSE_SETTINGS_SHEET) this.openHouseSettings(detail);
-    else this.sheets.open(id, detail);
+    else {
+      // the camera's sheet plays the stream now, whatever asked for it: the door view ends, so two streams never play (spec 32)
+      if (id === CAMERA_SHEET) this.doorView.dismiss();
+      this.sheets.open(id, detail);
+    }
+  };
+
+  // the Home card's Hide: the door view ends at once (spec 32)
+  private readonly onDoorViewDismiss = (e: DoorViewDismissEvent): void => {
+    e.stopPropagation();
+    this.doorView.dismiss();
   };
 
   // The edit bar's Add: the library sheet is over the page, and the edit state is `library` while it is open
@@ -1915,6 +1931,7 @@ export class HomePanel extends LitElement {
       data-house=${ifDefined(this.wallpaper.picture === null ? undefined : '')}
       @sheet-request=${this.onSheetRequest}
       @sheet-dismiss=${this.onSheetDismiss}
+      @door-view-dismiss=${this.onDoorViewDismiss}
       @tab-select=${this.onTabSelect}
       @toast=${this.onToast}
       @weather-forecast=${this.onForecast}
