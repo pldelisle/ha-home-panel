@@ -64,6 +64,7 @@ describe('the house picture', () => {
       'house_image',
       'wallpaper',
       'home_sentence',
+      'anomaly_notes',
       'car.name',
       'car.color',
       'car.battery_kwh',

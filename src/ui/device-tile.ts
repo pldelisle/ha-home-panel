@@ -57,6 +57,7 @@ export class HpDeviceTile extends LitElement {
     hint: {},
     summary: {type: Boolean},
     line: {},
+    note: {},
     chevron: {type: Boolean},
     counting: {type: Boolean},
     target: {type: Boolean},
@@ -96,6 +97,8 @@ export class HpDeviceTile extends LitElement {
   declare summary: boolean;
   /** A summary tile's grey status line under the figure. */
   declare line: string | undefined;
+  /** An observation under the line, after a small marker (an anomaly note, spec 37); said last. */
+  declare note: string | undefined;
   /** A plain `›` at the top right, for a tile that leads to a tab. */
   declare chevron: boolean;
   /** The state is a count that changes by itself each second (a timer's): a new one replaces the old with no fade, so the digits do not flicker. */
@@ -181,6 +184,7 @@ export class HpDeviceTile extends LitElement {
         hint: this.hint,
         summary: this.summary,
         line: this.line,
+        note: this.note,
         chevron: this.chevron,
         target: this.target,
         glow: this.glow,
@@ -231,7 +235,7 @@ export class HpDeviceTile extends LitElement {
     const percent = v.percent;
     const drawings = loadedDrawings();
     return html`<div
-      class="dt hp-glass ${v.lit ? 'lit' : ''} ${v.washed && !v.lit ? 'washed' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${v.summary ? 'sum' : ''} ${v.target ? 'tgt' : ''} ${v.glow ? 'og' : ''} ${this.object ? 'has-obj' : ''} ${
+      class="dt hp-glass ${v.note ? 'noted' : ''} ${v.lit ? 'lit' : ''} ${v.washed && !v.lit ? 'washed' : ''} ${v.attention ? 'attn' : ''} ${this.unavailable ? 'na' : ''} ${v.summary ? 'sum' : ''} ${v.target ? 'tgt' : ''} ${v.glow ? 'og' : ''} ${this.object ? 'has-obj' : ''} ${
         this.gesture.phase === 'sliding' ? 'sliding' : ''
       } ${this.pressing ? 'pressing' : ''}"
       role=${ifDefined(group ? ('group' as const) : undefined)}
@@ -269,7 +273,9 @@ export class HpDeviceTile extends LitElement {
               ? nothing
               : html`<span class="now was" @animationend=${this.endSwap}>${this.was}</span>`
           }</span
-        >${v.line ? html`<span class="line">${v.line}</span>` : nothing}
+        >${v.line ? html`<span class="line">${v.line}</span>` : nothing}${
+          v.note ? html`<span class="tnote"><span class="mark">${ico('info', 12)}</span>${v.note}</span>` : nothing
+        }
       </div>
       ${
         this.object && drawings

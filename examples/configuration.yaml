@@ -21,6 +21,8 @@ panel_custom:
       # wallpaper: none
       # false: no sentence under the greeting on Home ("All good. Car at 64%, doors closed, 2 lights on."); the line counts what needs attention instead; default: true
       # home_sentence: false
+      # a line on a tile when yesterday stood out from its own thirty days (the water heater, the heating, the rest of the home, a room); false turns them off; default: true
+      # anomaly_notes: false
       car:
         name: My car # default: the FordPass vehicle name
         color: '#2F5FAF' # body colour of the drawing shown when FordPass has no photo

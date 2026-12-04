@@ -69,6 +69,7 @@ const history = (over: Partial<EnergyHistoryData> = {}): EnergyHistoryData => ({
   totals: {today: 0, yesterday: null, d30: 0, month: 0},
   wh24: {t: [], p: []},
   wh14: [],
+  notes: [],
   ...over,
 });
 

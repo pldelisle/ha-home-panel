@@ -17,6 +17,8 @@ src/features/climate/
   items.ts                 climateItems(inputs, deps): the house, each room and the heat pump, with their words, figures and tones
   history.ts               climateWindow, rangeSeries, setpointSeries, heatingKwh, heatingPower, sumHeating, heatingAlong, heatingShare, houseSeries, bucket, heatScale, heatColor, heatRanges, heatLegend, deriveClimateHistory, selectedSeries, and the options of the heatmap and the room chart
   loader.ts                ClimateHistory: the per-range loads through the statistics cache, an entry drawn from memory for ten minutes
+  notes.ts                 roomNotes, TEMPERATURE_LIMITS: each room's anomaly note (spec 37), yesterday's mean temperature against its own thirty days, 1.5° at least, Hilo's challenge days set aside
+  notes-loader.ts          ClimateNotes: the rooms' daily means and the challenge reads through the kit's WindowedHistory, for a room's tile, the detail sheet and a room's page
   charts.ts                ClimateCharts: the three charts' options, made again only when the history, the selection, the theme or the language changed
   keys.ts                  K: the overlay's typed keys, a room's setpoint and the heat pump's mode, target, fan, preset and louvers
   commands.ts              nextSetpoint, clampSetpoint, quickSetpoint, ALL_ROOMS and the seven commands as `Command` data: setRoomTemperature, setAllRooms, hpMode, hpTemperature, hpFan, hpPreset, hpSwing

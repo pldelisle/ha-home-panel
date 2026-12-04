@@ -31,7 +31,8 @@ import {energyIds} from './ids.ts';
 import {energyOf, type EnergyInputs} from './inputs.ts';
 import {EnergyHistory, type EnergyHistoryHost} from './loader.ts';
 import {loadTile} from './loads.ts';
-import {energyModel, type EnergyViewModel} from './model.ts';
+import {LOAD_NOTES} from './load-view.ts';
+import {energyModel, noteOf, type EnergyViewModel} from './model.ts';
 import './power-flow.ts'; // defines <hp-power-flow>
 import {SharedRange} from './range.ts';
 import {
@@ -307,11 +308,14 @@ export class EnergyItemElement extends LitElement {
     const tile = loadTile(id, inputs, {t: store.t, fmt: store.fmt});
     const hours = this.hours;
     const line = hours ? loadCostLine(id, this.priced, kwhToday(hours), store) : null;
+    const series = LOAD_NOTES[id];
+    const note = series ? noteOf(this.history.data, series, {t: store.t, fmt: store.fmt}) : null;
     return html`<hp-device-tile
       .kind=${tile.kind}
       .name=${tile.name}
       .state=${tile.state}
       .line=${line ?? ''}
+      .note=${note ?? ''}
       .icon=${tile.icon}
       .object=${tile.object}
       .tone=${tile.tone}

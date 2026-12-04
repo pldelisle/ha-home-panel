@@ -216,6 +216,7 @@ From round 5, start with \#47: its first PR fixes a real gap, because Away can s
 Idea 46 is spec 29 ([docs/specs/29-ask.md](specs/29-ask.md), #533).
 
 Idea 7 is spec 33 ([docs/specs/33-home-sentence.md](specs/33-home-sentence.md), #561).
+Idea 35 is spec 37 ([docs/specs/37-anomaly-notes.md](specs/37-anomaly-notes.md), #562).
 Idea 1 is spec 46 ([docs/specs/46-standby.md](specs/46-standby.md), #559).
 
 - [ ] The owner picks the ideas to build (numbers)

@@ -251,6 +251,20 @@ describe('config.notOneOf', () => {
     ]);
   });
 
+  test('the anomaly notes are on unless `anomaly_notes: false`; anything but yes or no is a wrong type, and leaves them on', () => {
+    expect(resolveConfig({}).anomalyNotes).toBe(true);
+    expect(resolveConfig({anomaly_notes: true}).anomalyNotes).toBe(true);
+    expect(resolveConfig({anomaly_notes: false}).anomalyNotes).toBe(false);
+    expect(checkConfig({anomaly_notes: 'off'})).toEqual([
+      {
+        path: 'anomaly_notes',
+        key: 'config.wrongType',
+        values: {path: 'anomaly_notes', expected: 'yesno', got: 'text'},
+      },
+    ]);
+    expect(resolveConfig({anomaly_notes: 'off'}).anomalyNotes).toBe(true);
+  });
+
   test('a number outside the list is named, and what is not text or a number is a wrong type, not a word in the list', () => {
     expect(checkConfig({rooms: [{climate: 'climate.a', icon: 5}]})[0].values).toEqual({
       path: 'rooms[0].icon',

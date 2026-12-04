@@ -177,6 +177,8 @@ export const panelConfig = block({
   wallpaper: optional(enums(WALLPAPERS)),
   // Home's sentence under the greeting (spec 33); false keeps the line's attention count instead
   home_sentence: optional(boolean()),
+  // spec 37: a line on a tile when yesterday stood out from its own thirty days; false turns every note off (no window is read, nothing is drawn)
+  anomaly_notes: optional(boolean()),
   car: optional(block({name: optional(string()), color: optional(string()), battery_kwh: optional(number())})),
   // the snake_case names (ENTITY_ALIAS) or the camelCase keys (DEFAULT_ENTITIES) to an entity id; empty or null clears
   // the default. Which keys are valid is checked beside the schema, against those two lists
@@ -299,6 +301,8 @@ export interface ResolvedConfig {
   house: {day: string | null; night: string | null} | null;
   /** Whether the house picture is also the wallpaper (`house`, the default) or the config turned that off (`none`); the picture stays on the Home card either way. */
   wallpaper: 'house' | 'none';
+  /** The anomaly notes (spec 37): on unless `anomaly_notes: false`. */
+  anomalyNotes: boolean;
   car: {name: string | null; color: string | null; battery_kwh: number | null};
   /** The `names:` block as written, or an empty record; the store's name resolver reads it. */
   names: Record<string, Record<string, string>>;
@@ -710,6 +714,7 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
     alAreas: {...cfg.adaptive_lighting_areas},
     house: house && house.day ? house : null,
     wallpaper: cfg.wallpaper === 'none' ? 'none' : 'house',
+    anomalyNotes: cfg.anomaly_notes !== false,
     // a name (or an id) to one name per language; the name resolver in the core reads it
     names: cfg.names ?? {},
     climateStation: climateStationOf(cfg.climate_station),

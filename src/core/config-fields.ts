@@ -223,6 +223,7 @@ export const FIELDS: readonly Field[] = [
     },
   }),
   yesno('home_sentence', 'house'),
+  yesno('anomaly_notes', 'house'),
   text('car.name', 'house'),
   descriptor('car.color', 'house', {kind: 'color'}),
   descriptor('car.battery_kwh', 'house', {kind: 'number', unit: 'kWh', min: 1, step: 1}),
