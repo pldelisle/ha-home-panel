@@ -16,6 +16,7 @@ import {ControlSender} from './sender.ts';
 import {climateTileModel, levelSetpoint, type HeaterPictures} from './tile-model.ts';
 import {CommandRunner} from '../../ui/commands.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
+import {askAboutDetail} from '../../ui/ask-about-view.ts';
 import {AskAboutPress} from '../../ui/controllers/ask-about-press.ts';
 import {OptimisticController} from '../../ui/controllers/optimistic.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
@@ -53,7 +54,7 @@ export class ClimateTile extends LitElement {
   // a room asks about its temperature sensor; the house and the heat pump ask nothing
   protected readonly askPress = new AskAboutPress(this, () => {
     const {item} = this;
-    return item?.askEntity ? {entity: item.askEntity, name: item.name, kind: 'measure'} : null;
+    return item?.askEntity ? askAboutDetail(item.askEntity, item.name, 'measure') : null;
   });
 
   constructor() {

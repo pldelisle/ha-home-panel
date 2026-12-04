@@ -57,7 +57,12 @@ export class AskAbout extends LitElement {
   protected override render() {
     if (!this.allowed) return nothing;
     const {t} = this.storeController.store;
-    return html`<button class="ask" type="button" aria-label=${t('ask.about.button', {name: this.name})} @click=${this.ask}>
+    return html`<button
+      class="ask"
+      type="button"
+      aria-label=${t('ask.about.button', {name: this.name})}
+      @click=${this.ask}
+    >
       ${ico('ask', 22)}
     </button>`;
   }

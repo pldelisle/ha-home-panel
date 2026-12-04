@@ -10,6 +10,7 @@ import {sensorTile} from './sensor-tile.ts';
 import {HISTORY_SHEET} from './sheets.ts';
 import cardOwn from './sensor-card.element.css?inline';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
+import {askAboutDetail} from '../../ui/ask-about-view.ts';
 import {AskAboutPress} from '../../ui/controllers/ask-about-press.ts';
 import '../../ui/device-tile.ts'; // defines <hp-device-tile>
 import {SheetRequestEvent, type AskAboutDetail} from '../../ui/events.ts';
@@ -40,7 +41,7 @@ export class SensorCard extends LitElement {
       .composedPath()
       .find((node): node is HTMLElement => node instanceof HTMLElement && 'id' in node.dataset);
     const row = tile && this.view?.rows.find(candidate => candidate.id === tile.dataset.id);
-    return row ? {entity: row.id, name: row.name, kind: 'binary'} : null;
+    return row ? askAboutDetail(row.id, row.name, 'binary') : null;
   }
 
   protected override render() {

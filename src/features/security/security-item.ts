@@ -14,6 +14,7 @@ import {LockAsker} from '../../devices/lock-ask.ts';
 import {lockTile, type LockInputs} from '../../devices/locks.ts';
 import type {SensorInputs} from '../../providers/door-motion.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
+import {askAboutDetail} from '../../ui/ask-about-view.ts';
 import {AskAboutPress} from '../../ui/controllers/ask-about-press.ts';
 import {OptimisticController} from '../../ui/controllers/optimistic.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
@@ -124,7 +125,7 @@ export class SecurityItem extends LitElement {
     if (this.which !== 'door' && this.which !== 'motion') return null;
     const house = securityHouse(this.storeController.store);
     const sensor = house && this.sensorIn(house);
-    return sensor ? {entity: sensor.id, name: sensor.name, kind: 'binary'} : null;
+    return sensor ? askAboutDetail(sensor.id, sensor.name, 'binary') : null;
   }
 
   /** The door or motion sensor this tile is, among the house's. */
