@@ -245,6 +245,10 @@
   /* the Live mark and the motion dot on a camera's picture (spec 30, A12): a status, so text with a dot and no capsule, in `--room-ink` on the room card's veil
      (`--room-veil`), the same in light and dark since it sits on a picture; the dot is the one red a camera uses for "something is happening here" */
   --cam-dot: #f26d5b;
+  /* the stage a camera's live view plays on (the camera sheet's box, the Home card's door view, spec 32) and the line it says when the camera is offline:
+     black and a light grey in both themes, since a stream's letterbox is black whatever is around it */
+  --cam-stage: #000;
+  --cam-stage-ink: #ccc;
   /* the ink on a control that is filled with its subject's colour (a play button while the speaker plays): white in both themes, as the fill is */
   --on-tint: #fff;
   /* The parts of a control under Liquid Glass (spec 43, docs/design.md "Controls"), read from Controls 2 on: the well is the empty part (a switch that is off, a rail, a
