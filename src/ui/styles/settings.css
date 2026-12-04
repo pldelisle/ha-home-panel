@@ -244,9 +244,11 @@ span.cclb {
   white-space: normal;
   min-width: 0;
 }
-/* Only on this screen's title and line wrap rather than end in an ellipsis: in French both are longer than the room the switch leaves (spec 41, D17) */
+/* Only on this screen's and Now Playing's titles and lines wrap rather than end in an ellipsis: in French both are longer than the room the switch leaves (spec 41, D17; spec 47) */
 .ccm.scope b,
-.ccm.scope small {
+.ccm.scope small,
+.ccm.nowplaying b,
+.ccm.nowplaying small {
   white-space: normal;
   overflow: visible;
 }
