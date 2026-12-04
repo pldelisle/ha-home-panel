@@ -1,18 +1,14 @@
 // <hp-now-playing-backdrop>: behind the Now Playing scene, the cover blurred, scaled past the edges and darkened, from edge to edge; the flat
 // veil when there is no cover or it does not load. A new track cross-fades.
-// Pattern: humble object (Meszaros, xUnit Test Patterns) over the same `readScene` as `<hp-now-playing>`, with a store controller on
-// `sceneIds` only while `active` (ADR 0012). It is its own element because the idle screen's block drifts by a transform, and a fixed child
+// Pattern: humble object (Meszaros, xUnit Test Patterns) over the same `SceneController` as `<hp-now-playing>` (the store on `sceneIds`
+// only while `active`, ADR 0012, and the hold's deadline). It is its own element because the idle screen's block drifts by a transform, and a fixed child
 // of a transformed block is placed by that block: the backdrop sits outside it (spec 47).
 // Must not: read a setting or StandBy (`active` says both), fetch the cover (the browser's cache serves the address the words already asked),
 // say `hp-empty` (the words do, for both), or have a control or a tap handler.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {keyed} from 'lit/directives/keyed.js';
 import ownStyles from './backdrop.element.css?inline';
-import {sceneIds} from './ids.ts';
-import type {NowPlayingViewModel} from './model.ts';
-import {readScene} from './reading.ts';
-import {DeadlineController} from '../../ui/controllers/deadline.ts';
-import {StoreController} from '../../ui/controllers/store-controller.ts';
+import {SceneController} from './scene-controller.ts';
 import {common, motion} from '../../ui/styles/index.ts';
 
 export class HpNowPlayingBackdrop extends LitElement {
@@ -28,23 +24,17 @@ export class HpNowPlayingBackdrop extends LitElement {
   // The element's own rules, the blurred cover and the veil, are in backdrop.element.css.
   static override styles = [common, motion, unsafeCSS(ownStyles)];
 
-  private readonly storeController = new StoreController(this, {ids: store => (this.active ? sceneIds(store) : [])});
-  private view: NowPlayingViewModel | null = null;
+  // the store on the media players while active, the read at each update and the hold's one redraw, shared with the other element of the scene
+  private readonly scene = new SceneController(this);
 
   constructor() {
     super();
     this.active = false;
     this.broken = null;
-    // a speaker held after a pause: one update when the hold ends, which finds it gone (the deadline is the model's)
-    new DeadlineController(this, () => this.view?.until ?? null);
-  }
-
-  protected override willUpdate(): void {
-    this.view = this.active ? readScene(this.storeController.store, Date.now()) : null;
   }
 
   protected override render() {
-    const view = this.view;
+    const view = this.scene.view;
     if (!view) return nothing;
     const cover = view.picture !== null && this.broken !== view.trackKey;
     return html`<div class="npback ${cover ? '' : 'none'}">

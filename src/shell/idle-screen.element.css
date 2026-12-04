@@ -86,6 +86,10 @@
   #iss.np .ssk {
     align-self: center;
   }
+  /* centred in the scene's one column, not nudged as beside the clock */
+  #iss.np .ssk {
+    padding-left: 0;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   #iss.np {

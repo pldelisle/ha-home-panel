@@ -11,6 +11,7 @@ src/features/now-playing/
   ids.ts                     sceneIds(store): every media player
   model.ts                   nowPlayingModel(playing, {t}): the cover, the title (or "Playing"), the artist, the room, the track's key, until
   reading.ts                 readScene(store, now): the provider's read with the hold, then the model: the one path both elements take
+  scene-controller.ts        SceneController: the store on the media players while active, readScene at each update, the hold's redraw
   now-playing.ts             <hp-now-playing active>: the cover and the words, keyed by the track (the cross-fade)
   now-playing.element.css    its own rules (ADR 0019)
   backdrop.ts                <hp-now-playing-backdrop active>: the cover blurred behind the scene, edge to edge, outside the drifting block
@@ -23,6 +24,6 @@ src/features/now-playing/
 
 ## The element
 
-`<hp-now-playing>` subscribes to the media players only while `active` (the idle screen shows, the switch is on and StandBy is off: the shell decides, the feature reads no setting). It says `hp-empty` when it has nothing to show, exactly as the smart stack does, and the idle screen picks its scene from that. A speaker that pauses or goes idle keeps the scene for fifteen seconds (`NOW_PLAYING_HOLD_MS`, the provider's), so the gap between two tracks never shows the clock: the view model says until when (`until`), and the kit's `DeadlineController` redraws the element once at that instant, when the read finds it gone and the element says `hp-empty`. It has no control, no link and no tap handler: a tap wakes the panel as always. A cover that fails to load is drawn as the speaker symbol. The colours are the tokens of the idle screen's `.idle-dark` scope.
+`<hp-now-playing>` subscribes to the media players only while `active` (the idle screen shows, the switch is on and StandBy is off: the shell decides, the feature reads no setting). It says `hp-empty` when it has nothing to show, exactly as the smart stack does, and the idle screen picks its scene from that. A speaker that pauses or goes idle keeps the scene for fifteen seconds (`NOW_PLAYING_HOLD_MS`, the provider's), so the gap between two tracks never shows the clock: the view model says until when (`until`), and the `SceneController` (through the kit's `DeadlineController`) redraws the element once at that instant, when the read finds it gone and the element says `hp-empty`. It has no control, no link and no tap handler: a tap wakes the panel as always. A cover that fails to load is drawn as the speaker symbol. The colours are the tokens of the idle screen's `.idle-dark` scope.
 
 This folder imports the core, the providers and the kit, and no other feature.
