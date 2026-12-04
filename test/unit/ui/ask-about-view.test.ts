@@ -1,7 +1,7 @@
 // What Ask about may offer (src/ui/ask-about-view.ts, spec 36): the button and the long press are drawn only for a house with Ask, an entity, and one the owner did not exclude; the event names what
 // the surface shows, and the kind and the range only when it gives them.
 import {describe, expect, test} from 'vitest';
-import {TABS_BESIDE_ASK, askAboutDetail, canAskAbout} from '../../../src/ui/ask-about-view.ts';
+import {askAboutDetail, canAskAbout} from '../../../src/ui/ask-about-view.ts';
 
 describe('canAskAbout', () => {
   const on = {enabled: true, excluded: new Set(['sensor.garage_temperature'])};
@@ -37,8 +37,4 @@ describe('askAboutDetail', () => {
       name: 'Office',
     });
   });
-});
-
-test("the tabs beside the button leave it the button's width and the head's gap", () => {
-  expect(TABS_BESIDE_ASK).toBe('--hp-range-width: calc(100% - 60px)');
 });

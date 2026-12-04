@@ -42,7 +42,6 @@ import type {RangeChangeDetail, RangeTab} from '../../ui/range-tabs.ts';
 import {RANGES, type Range} from '../../ui/ranges.ts';
 import '../../ui/sheet.ts'; // defines <hp-sheet>
 import '../../ui/ask-about.ts'; // defines <hp-ask-about>
-import {TABS_BESIDE_ASK} from '../../ui/ask-about-view.ts';
 import {chart, common, inner} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
@@ -238,7 +237,7 @@ export class ClimatePane extends LitElement {
     const {askEntity} = detail.chart;
     return html`<hp-range-tabs
         slot="tabs"
-        style=${askEntity ? TABS_BESIDE_ASK : nothing}
+        class="beside-ask"
         .ranges=${rangeTabs(t)}
         .value=${this.range}
         @range-change=${this.onRange}

@@ -20,6 +20,12 @@ const grid = (house: House) => house.root().locator('#pane-climate hp-dashboard-
 const climateSheets = (house: House) => house.root().locator('#pane-climate hp-climate-pane');
 const climateAsk = (house: House) => climateSheets(house).locator('hp-sheet hp-ask-about button');
 
+/** The width a sheet's range tabs are told to keep (`--hp-range-width`): empty when they keep the head's whole row, as they do with no button beside them. */
+const tabsWidth = (house: House) =>
+  climateSheets(house)
+    .locator('hp-sheet hp-range-tabs')
+    .evaluate(e => getComputedStyle(e).getPropertyValue('--hp-range-width'));
+
 /** Opens a room's sheet from its Climate tile. */
 const openRoomSheet = async (house: House, key: string) => {
   await house.tab('climate');
@@ -30,20 +36,24 @@ const openRoomSheet = async (house: House, key: string) => {
 test.describe('without an ask block', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
-  test("a room's sheet has no Ask about", async ({house}) => {
+  test("a room's sheet has no Ask about, and its tabs keep the whole row", async ({house}) => {
     await openRoomSheet(house, 'bedroom');
     await expect(climateSheets(house).locator('hp-climate-detail')).toBeVisible();
     await expect(climateAsk(house)).toHaveCount(0);
+    expect(await tabsWidth(house)).toBe('');
   });
 });
 
 test.describe('Ask about on Climate', () => {
   test.use({houseOpts: {cfg: ASK_CFG, aiTask: AI_TASK, time: AFTERNOON, longRecorder: true}});
 
-  test("a room's sheet has the button, named for the room, at least 44 px each way", async ({house}) => {
+  test("a room's sheet has the button, named for the room, at least 44 px each way, and the tabs leave it room", async ({
+    house,
+  }) => {
     await withAsk(house);
     await openRoomSheet(house, 'bedroom');
     await expect(climateAsk(house)).toHaveAccessibleName('Ask about Bedroom');
+    expect((await tabsWidth(house)).replace(/\s/g, '')).toBe('calc(100%-60px)');
     const box = (await climateAsk(house).boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
@@ -140,11 +150,12 @@ test.describe('Ask about with the room excluded', () => {
     },
   });
 
-  test('the excluded room has no button', async ({house}) => {
+  test('the excluded room has no button, and its tabs keep the whole row', async ({house}) => {
     await withAsk(house);
     await openRoomSheet(house, 'bedroom');
     await expect(climateSheets(house).locator('hp-climate-detail')).toBeVisible();
     await expect(climateAsk(house)).toHaveCount(0);
+    expect(await tabsWidth(house)).toBe('');
   });
 });
 

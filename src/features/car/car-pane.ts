@@ -36,7 +36,6 @@ import type {RangeChangeDetail, RangeTab} from '../../ui/range-tabs.ts';
 import {RANGES, type Range} from '../../ui/ranges.ts';
 import '../../ui/sheet.ts'; // defines <hp-sheet>
 import '../../ui/ask-about.ts'; // defines <hp-ask-about>
-import {TABS_BESIDE_ASK} from '../../ui/ask-about-view.ts';
 import {common, inner} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
@@ -338,7 +337,7 @@ export class CarPane extends LitElement {
         this.historyOpen
           ? html`<hp-range-tabs
                 slot="tabs"
-                style=${history.askEntity ? TABS_BESIDE_ASK : nothing}
+                class="beside-ask"
                 .ranges=${history.windows}
                 .value=${this.historyWindow}
                 @range-change=${this.onHistoryWindow}

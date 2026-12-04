@@ -36,7 +36,6 @@ import type {RangeChangeDetail, RangeTab} from '../../ui/range-tabs.ts';
 import {RANGES} from '../../ui/ranges.ts';
 import '../../ui/sheet.ts'; // defines <hp-sheet>
 import '../../ui/ask-about.ts'; // defines <hp-ask-about>
-import {TABS_BESIDE_ASK} from '../../ui/ask-about-view.ts';
 import {common, inner, tiles} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
@@ -175,7 +174,7 @@ export class SensorHistory extends LitElement {
         <div slot="sub">${texts.kind}</div>
         <hp-range-tabs
           slot="tabs"
-          style=${ASKABLE.has(subject.kind) ? TABS_BESIDE_ASK : nothing}
+          class="beside-ask"
           .ranges=${this.tabs()}
           .value=${this.range}
           @range-change=${this.onRange}

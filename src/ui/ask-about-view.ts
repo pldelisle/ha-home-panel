@@ -18,9 +18,3 @@ export function askAboutDetail(
 ): AskAboutDetail {
   return {entity, name, ...(kind ? {kind} : {}), ...(range ? {range} : {})};
 }
-
-/**
- * The style a sheet's range tabs take when an Ask about button follows them in the head: on a phone the tabs are as wide as the head (range-tabs.element.css, `--hp-range-width`), so they leave
- * the button's 44px (48px under Material) and the head's 12px gap, and the two share one row. A tablet's tabs are as wide as their words and ignore it.
- */
-export const TABS_BESIDE_ASK = '--hp-range-width: calc(100% - 60px)';
