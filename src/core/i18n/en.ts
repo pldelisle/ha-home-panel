@@ -1106,6 +1106,7 @@ export const en = {
   'energy.rings.learningCar': 'typical charging day known after {needed} charges',
   'energy.rings.none.heat': 'No heating on a typical day',
   'energy.rings.none': 'Nothing on a typical day',
+  'energy.rings.hint': 'Opens the rings',
   'energy.period.today': 'since midnight',
   'energy.tile.waterLine': '{temperature} · {state}',
   'energy.tile.restLine': 'Everything else',

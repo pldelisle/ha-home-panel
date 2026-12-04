@@ -515,6 +515,14 @@ When the panel has something to remark rather than report (an anomaly note, spec
 
 Nothing is drawn and no space is kept when there is nothing to say, which is nearly every day. Liquid Glass and Material draw it alike. Why: HIG, Writing (say what happened in plain words) and Color (an observation that is not a problem wears no warning colour). Enforced by `test/unit/ui/device-tile-view.test.ts` ("a note") and the anomaly-note cases of `test/e2e/energy.spec.ts` and `test/e2e/climate.spec.ts`.
 
+## A day against its typical day: the energy rings
+
+Energy's **Today** tile (spec 38, ADR 0063, `energy:rings`, `w` by default, `s` allowed) draws three concentric rings, heating outermost, the water heater, the car's charger innermost, each filling as the day goes against the house's own typical day of that use. The tile is a glass card in the flow card's recipe (a title row with a badge, the drawing, one tap button over the whole card whose name says every figure: "Today, Room heating 69%, Water heating 41%, EV charging 0%"); beside the rings, a short row per ring (a dot, the use's name, its percentage), dropped when the tile is narrower than 250 px. A tap opens the rings' sheet: the rings larger in the feature's box and a list of three rows ("Room heating · 12.4 kWh", then "69% of a typical day (18.0 kWh)" in the secondary text colour), wrapping under the rings at Larger text. The phone uses the same tile and sheet.
+
+- **Only the load colours.** A ring is its use's chart token (`--c-heat`, `--c-wh`, `--c-ev`): the track at 22 %, the first lap the colour, the second lap (past 100 %) the colour mixed 60 % with **`--c-lap-ink`** (black in light, white in dark), which keeps it at 2.0:1 or more against the first lap in light and 1.6:1 or more in dark. Never red or green, no reward and no warning: a ring past 100 % is information ("Color": a state that is not a problem wears no warning colour).
+- **Colour is never the only cue**: each row starts with its use's name, and the rings' order outside to inside is the rows' order top to bottom. The drawing is hidden from assistive technology; the rows are a list.
+- **Motion**: a lap sweeps to a new value in 0.6 s, and not at all under Reduce Motion. Arcs start at twelve o'clock and run clockwise with round caps, two laps at most.
+
 ## Telling the person what a tap does
 
 - Say it with the surface and the `›`, not with words. No "Tap to …" lines: a scene that has never run says "Never run", not

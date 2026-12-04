@@ -813,6 +813,13 @@ describe('the energy rings', () => {
     ]);
   });
 
+  test('a use the config names but whose sensor the house lacks has no ring and no row', () => {
+    const rings = view(READINGS, 'en', {heat: true, wh: true, ev: false});
+    expect(rings.rows.map(row => row.key)).toEqual(['heat', 'wh']);
+    expect(rings.geometry?.arcs).toHaveLength(2);
+    expect(rings.tile).toBe('69% · 128%');
+  });
+
   test('a house with none of the three has no rings', () => {
     expect(view(null, 'en', {heat: false, wh: false, ev: false})).toMatchObject({present: false, geometry: null});
   });

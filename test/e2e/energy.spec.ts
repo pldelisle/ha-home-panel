@@ -3,6 +3,7 @@
 // header), the water heater's card (`<hp-water-card>`), Hilo's (`<hp-hilo-card>`) and a load's own history (`<hp-energy-load>`). The test house has a 3.24 kW meter, a water heater at 50 degrees idle, a charger at 7.1 kW and four
 // thermostats (two heating, 2.4 kW); it has no Hilo until a test adds its rate sensor.
 import AxeBuilder from '@axe-core/playwright';
+import {setTextSize} from './settings-controls';
 import {test, expect, phoneOnly, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 
@@ -38,6 +39,7 @@ const HILO_RATE = 'sensor.hilo_gateway_hilo_rate_current';
 
 const ORDER = [
   'energy:now',
+  'energy:rings',
   'energy:today',
   'energy:flow',
   'energy:load:wh',
@@ -45,6 +47,17 @@ const ORDER = [
   'energy:load:heat',
   'energy:load:rest',
   'energy:alwayson',
+];
+
+// the Today tile of the energy rings (spec 38), its rings and the sheet it opens
+const ringsTile = (house: House) => itemOf(house, 'energy:rings');
+const ringsSheet = (house: House) => pane(house).locator('hp-sheet[data-key="rings"]');
+const sheetRings = (house: House) => ringsSheet(house).locator('hp-energy-rings');
+const RINGS_NAME = /^Today, Room heating \d+%, Water heating \d+%, EV charging \d+%$/;
+const RING_ROWS = [
+  /^\s*Room heating · \d+(\.\d)? kWh\s*\d+% of a typical day \(\d+\.\d kWh\)\s*$/,
+  /^\s*Water heating · \d+(\.\d)? kWh\s*\d+% of a typical day \(\d+\.\d kWh\)\s*$/,
+  /^\s*EV charging · \d+(\.\d)? kWh\s*\d+% of a typical charging day \(\d+\.\d kWh\)\s*$/,
 ];
 
 // the tap on each kind of item: the thing that opens its sheet
@@ -334,6 +347,99 @@ test.describe('the page, on both shapes', () => {
   });
 });
 
+// The Today tile (spec 38, ADR 0063): the test house's smooth daily curves give each of its three uses a typical day, so every ring has a goal and a percentage.
+test.describe('the energy rings, on both shapes', () => {
+  test.beforeEach(async ({house}) => {
+    await open(house);
+    await expect(ringsTile(house).locator('hp-energy-rings li')).toHaveCount(3);
+  });
+
+  test('the Today tile is one button named with the three percentages, the rings outermost first in the rows’ order', async ({
+    house,
+  }) => {
+    const tap = ringsTile(house).locator('button.tap');
+    await expect(tap).toHaveAccessibleName(RINGS_NAME);
+    expect((await tap.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const rings = ringsTile(house).locator('hp-energy-rings');
+    await expect(rings.locator('svg.art')).toHaveAttribute('aria-hidden', 'true');
+    await expect(rings.locator('g.ring')).toHaveCount(3);
+    expect(await rings.locator('g.ring').evaluateAll(gs => gs.map(g => g.getAttribute('data-key')))).toEqual([
+      'heat',
+      'wh',
+      'ev',
+    ]);
+    expect(await rings.locator('li').evaluateAll(lis => lis.map(li => li.getAttribute('data-key')))).toEqual([
+      'heat',
+      'wh',
+      'ev',
+    ]);
+    // the radii shrink from the outside in
+    const radii = await rings.locator('circle.track').evaluateAll(cs => cs.map(c => Number(c.getAttribute('r'))));
+    expect(radii).toEqual([...radii].sort((a, b) => b - a));
+    // only the loads' colours: the first lap of heating is heating's token
+    const colours = await rings.evaluate(host => {
+      const lap = host.shadowRoot!.querySelector('g[data-key="heat"] circle.lap.first');
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--c-heat)';
+      host.shadowRoot!.append(probe);
+      const token = getComputedStyle(probe).color;
+      probe.remove();
+      return {lap: lap ? getComputedStyle(lap).stroke : null, token};
+    });
+    expect(colours.lap).toBe(colours.token);
+  });
+
+  test('a tap opens the rings’ sheet with the three rows; Close closes it and the focus returns to the tile', async ({
+    house,
+  }) => {
+    const tap = ringsTile(house).locator('button.tap');
+    await tap.click();
+    await expect(ringsSheet(house).locator('h2')).toHaveText('Today');
+    await expect(sheetRings(house).locator('li')).toHaveText(RING_ROWS);
+    await expect(sheetRings(house).getByRole('list')).toBeVisible();
+    await expect(sheetRings(house).locator('svg.art')).toHaveAttribute('aria-hidden', 'true');
+    // the rows add no tab stop
+    await expect(sheetRings(house).locator('[tabindex], button, a')).toHaveCount(0);
+    expect(await serious(house), 'the rings’ sheet').toEqual([]);
+    await ringsSheet(house).locator('.close').click();
+    await expect(sheetRings(house)).toHaveCount(0);
+    await expect(tap).toBeFocused();
+  });
+
+  test('the tile’s one SVG is bound and not rebuilt, and a light change gives zero mutations in the rings', async ({
+    house,
+  }) => {
+    const rings = ringsTile(house).locator('hp-energy-rings');
+    await rings.evaluate(host => {
+      (window as unknown as {ringsSvg: Element | null}).ringsSvg = host.shadowRoot!.querySelector('svg');
+    });
+    await house.setState(GRID_POWER, {state: '4100'});
+    await house.setState(GRID_POWER, {state: '4900'});
+    await expect(bar(house).locator('.chiprow .chip')).toHaveText(['4.9 kW']);
+    expect(
+      await rings.evaluate(
+        host => host.shadowRoot!.querySelector('svg') === (window as unknown as {ringsSvg: Element}).ringsSvg,
+      ),
+      'the same svg node',
+    ).toBe(true);
+    await house.mutations.reset();
+    await house.setState('light.living_room_1', {attributes: {brightness: 100}});
+    await house.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    expect(await house.mutations.count('hp-energy-rings'), 'mutations').toBe(0);
+  });
+
+  test('under Larger text the sheet’s rows wrap and are never cut', async ({house}) => {
+    await setTextSize(house, 'larger');
+    await house.page.keyboard.press('Escape');
+    await ringsTile(house).locator('button.tap').click();
+    await expect(sheetRings(house).locator('li')).toHaveCount(3);
+    for (const row of await sheetRings(house).locator('li').all()) {
+      const fits = await row.evaluate(e => e.scrollWidth <= e.clientWidth + 1);
+      expect(fits, await row.innerText()).toBe(true);
+    }
+  });
+});
+
 test.describe('on a phone', () => {
   test.beforeEach(() => phoneOnly());
 
@@ -369,6 +475,23 @@ test.describe('on a phone', () => {
     expect(hero.width, 'the hero is the full width').toBeGreaterThan(grid.width - 2);
     expect(second.y, 'two tiles side by side').toBeCloseTo(first.y, 0);
     expect(first.width, 'a tile is half').toBeLessThan(grid.width / 2);
+  });
+
+  test('the Today tile is the full width with its three short rows, and its sheet closes on Escape back to it', async ({
+    house,
+  }) => {
+    await openTab(house);
+    const grid = (await house.root().locator(GRID).boundingBox())!;
+    const tile = (await ringsTile(house).boundingBox())!;
+    expect(tile.width, 'the tile is the full width').toBeGreaterThan(grid.width - 2);
+    await expect(ringsTile(house).locator('hp-energy-rings li .fig')).toHaveText([/^\d+%$/, /^\d+%$/, /^\d+%$/]);
+    await expect(ringsTile(house).locator('hp-energy-rings .rows')).toBeVisible();
+    const tap = ringsTile(house).locator('button.tap');
+    await tap.click();
+    await expect(sheetRings(house).locator('li')).toHaveText(RING_ROWS);
+    await house.page.keyboard.press('Escape');
+    await expect(sheetRings(house)).toHaveCount(0);
+    await expect(tap).toBeFocused();
   });
 });
 
@@ -834,6 +957,21 @@ test.describe('in French', () => {
     await expect(tileOf(house, 'heat').locator('.kind')).toHaveText('2 sur 4 pièces en marche');
   });
 
+  test('the Today tile and the rings’ rows read in French, with the comma decimal', async ({house}) => {
+    await open(house);
+    const tap = ringsTile(house).locator('button.tap');
+    await expect(tap).toHaveAccessibleName(
+      /^Aujourd’hui, Chauffage des pièces \d+\s%, Chauffe-eau \d+\s%, Recharge VÉ \d+\s%$/,
+    );
+    await tap.click();
+    await expect(ringsSheet(house).locator('h2')).toHaveText('Aujourd’hui');
+    await expect(sheetRings(house).locator('li')).toHaveText([
+      /^\s*Chauffage des pièces · \d+(,\d)? kWh\s*\d+\u202f% d’une journée type \(\d+,\d kWh\)\s*$/,
+      /^\s*Chauffe-eau · \d+(,\d)? kWh\s*\d+\u202f% d’une journée type \(\d+,\d kWh\)\s*$/,
+      /^\s*Recharge VÉ · \d+(,\d)? kWh\s*\d+\u202f% d’une journée de recharge type \(\d+,\d kWh\)\s*$/,
+    ]);
+  });
+
   // French says Direct and Jour, short enough that the five fit a phone's width: none is hidden past the pill's edge
   test('the five range tabs of the sheet are French and all fit on the screen, and the last one can be chosen', async ({
     house,
@@ -887,7 +1025,7 @@ test.describe('arranging the page', () => {
     await box.getByRole('menu').getByRole('menuitem', {name: 'Move later'}).click();
     await expect.poll(() => saves(house).length).toBeGreaterThan(0);
     expect(saves(house)[0].key).toBe('home_panel');
-    expect(saved(house)).toEqual(['energy:today', 'energy:now', ...ORDER.slice(2)]);
+    expect(saved(house)).toEqual(['energy:rings', 'energy:now', ...ORDER.slice(2)]);
     await house.root().getByRole('button', {name: 'Done'}).click();
     expect(await itemKeys(house)).toEqual(saved(house));
   });

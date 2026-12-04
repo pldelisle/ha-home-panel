@@ -1055,6 +1055,7 @@ export const fr: Record<MessageKey, string> = {
   'energy.rings.learningCar': 'journée de recharge type connue après {needed} recharges',
   'energy.rings.none.heat': 'Aucun chauffage une journée type',
   'energy.rings.none': 'Rien une journée type',
+  'energy.rings.hint': 'Ouvre les anneaux',
   'energy.period.today': 'depuis minuit',
   'energy.tile.waterLine': '{temperature} · {state}',
   'energy.tile.restLine': 'Tout le reste',

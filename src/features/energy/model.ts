@@ -487,7 +487,7 @@ function goalLine(reading: RingReading, kwh: (n: number) => string, pct: string 
 }
 
 /**
- * The rings of the uses the house has (`has`), worded: before the history (`readings` null) their tracks alone and no row; a house with none of the three, nothing.
+ * The rings of the uses the house has (`has`: their sensors are in the states), worded: before the history (`readings` null) their tracks alone and no row; a house with none of the three, nothing.
  * The kWh have one decimal (none for 0), the percentage is whole and goes through the catalog's percent.
  */
 export function ringsView(
@@ -496,12 +496,14 @@ export function ringsView(
   {t, fmt}: Pick<EnergyModelDeps, 't' | 'fmt'>,
 ): RingsView {
   const title = t('energy.rings.title');
+  // the history reads every use the config names; the house shows those whose sensor it has
+  const loaded = readings?.filter(reading => has[reading.key]) ?? null;
   const shown =
-    readings ?? RING_KEYS.filter(key => has[key]).map(key => ({key, today: 0, goal: {kind: 'none' as const}}));
+    loaded ?? RING_KEYS.filter(key => has[key]).map(key => ({key, today: 0, goal: {kind: 'none' as const}}));
   if (!shown.length) return {present: false, loaded: false, title, geometry: null, rows: [], tile: '', label: title};
   const figure = (n: number) => (n === 0 ? fmt.fixed(0, 0) : fmt.fixed(n, 1));
   const kwh = (n: number) => t('energy.rings.kwh', {kwh: figure(n)});
-  const rows = (readings ?? []).map((reading): RingRow => {
+  const rows = (loaded ?? []).map((reading): RingRow => {
     const fraction = fractionOf(reading);
     const pct = fraction === null ? null : t('energy.rings.pct', {pct: Math.round(fraction * 100)});
     return {
@@ -514,7 +516,7 @@ export function ringsView(
   });
   return {
     present: true,
-    loaded: readings !== null,
+    loaded: loaded !== null,
     title,
     geometry: ringsLayout(shown),
     rows,

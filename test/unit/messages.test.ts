@@ -108,6 +108,7 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'energy.hiloTile',
   'energy.donut.total',
   'energy.chip.rate',
+  'energy.rings.kwh',
   'energy.tile.waterLine',
   'energy.load.sum',
   'energy.used.costSub',
