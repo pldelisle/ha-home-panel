@@ -4,6 +4,7 @@
 // tile name and sub-line, the phone's Security line) have a line clamp, so they are checked for text past their last line. Run in the tablet and the phone project, in English and in French.
 import {test, expect, tabletOnly, phoneOnly, fontsLoaded, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
+import {setTextSize} from './settings-controls';
 
 test.beforeEach(({house}) => fontsLoaded(house));
 
@@ -149,5 +150,43 @@ test.describe('phone, a long room name in French', () => {
     const width = house.page.viewportSize()!.width;
     expect((await chip.boundingBox())!.width).toBeLessThanOrEqual(width);
     expect(await house.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+});
+
+// spec 37: a room's anomaly note at Larger text. The sheet's sentence wraps and is never cut; the tile's stays inside the tile (three lines at most, its end an ellipsis when it is longer, the whole sentence in the tile's name)
+test.describe('a room’s anomaly note at Larger text, in French', () => {
+  test.use({
+    houseOpts: {
+      cfg: FULL_CFG,
+      lang: 'fr',
+      time: '2026-11-07T08:00:00-05:00',
+      frozen: true,
+      bend: {id: 'sensor.office_temperature', daysAgo: 1, factor: 1.25},
+    },
+  });
+
+  test('the note wraps in the sheet without a cut, and stays inside its tile', async ({house}) => {
+    await setTextSize(house, 'larger');
+    await house.page.keyboard.press('Escape');
+    await house.tab('climate');
+    await expect(house.root().locator('#app')).toHaveCSS('--tx', '1.300');
+    const tile = house.root().locator('#pane-climate hp-climate-item[data-key="thermostat:office"] hp-device-tile');
+    await expect(tile.locator('.tnote')).toHaveText(/de plus que d’habitude hier\.$/);
+    const inside = await tile.evaluate(host => {
+      const box = host.shadowRoot!.querySelector('.dt')!.getBoundingClientRect();
+      const line = host.shadowRoot!.querySelector('.tnote')!.getBoundingClientRect();
+      return [line.bottom - box.bottom, line.right - box.right, line.height];
+    });
+    expect(inside[0], 'the tile’s note above the tile’s bottom').toBeLessThanOrEqual(0.5);
+    expect(inside[1], 'the tile’s note left of the tile’s right').toBeLessThanOrEqual(0.5);
+    expect(inside[2]).toBeGreaterThan(0);
+    await tile.locator('button.tap').click();
+    const sentence = house.root().locator('#pane-climate hp-climate-detail hp-note.anote');
+    await expect(sentence).toHaveText(/^\d+,\d° de plus que d’habitude hier\.$/);
+    const cut = await sentence.evaluate(host => {
+      const p = host.shadowRoot!.querySelector<HTMLElement>('.obs')!;
+      return p.scrollWidth > p.clientWidth + 1 || p.scrollHeight > p.clientHeight + 1;
+    });
+    expect(cut, 'the sheet’s note is cut').toBe(false);
   });
 });

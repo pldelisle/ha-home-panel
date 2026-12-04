@@ -27,6 +27,28 @@ const pump = (state: string, attributes: Record<string, unknown> = {}, device = 
   {id: 'd', ...device},
 ];
 
+describe('a room’s anomaly note (spec 37)', () => {
+  const noted = (difference: number, language: Language = 'en') => {
+    const store = storeOf(fullHouse);
+    const inputs = readClimate(fullHouse.states, registriesOf(fullHouse), store.config);
+    const notes = new Map([['office', {difference, score: difference * 4}]]);
+    return climateItems(inputs, {...depsOf(fullHouse, language), language, notes});
+  };
+
+  test('the room’s degrees to a decimal, colder or warmer, in both languages; no other item has one', () => {
+    const say = (difference: number, language: Language = 'en') =>
+      noted(difference, language).flatMap(item => (item.note ? [[item.id, item.note]] : []));
+    expect(say(-1.84)).toEqual([['office', '1.8° colder than usual yesterday.']]);
+    expect(say(2.05)).toEqual([['office', '2.1° warmer than usual yesterday.']]);
+    expect(say(-1.84, 'fr')).toEqual([['office', '1,8° de moins que d’habitude hier.']]);
+    expect(say(2.05, 'fr')).toEqual([['office', '2,1° de plus que d’habitude hier.']]);
+  });
+
+  test('without notes no item has the field', () => {
+    expect(itemsOf(fullHouse).some(item => 'note' in item)).toBe(false);
+  });
+});
+
 describe('the test house', () => {
   test('the house, then each room, with the status words, the figures and the tones', () => {
     const items = itemsOf(fullHouse);

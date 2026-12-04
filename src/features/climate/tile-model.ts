@@ -109,6 +109,7 @@ export function climateTileModel(
     object: heaterObject(item, pictures),
     icon,
     acts: true,
+    ...(item.note ? {note: item.note} : {}),
   };
   if (!options?.glass || !target || lost) return base;
   const {t, fmt} = options;

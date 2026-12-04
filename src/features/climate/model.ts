@@ -287,6 +287,8 @@ export interface ClimateViewModel {
     dial: DialView | null;
     tiles: DetailTile[];
     note: string | null;
+    /** Yesterday's anomaly note of the room shown (spec 37), under the title; null on a usual day, for the house and for the heat pump. */
+    anomaly: string | null;
     controls: ControlsView;
     /** The room, house or heat pump chart's legend and notice; its lines are `ClimateCharts`', from the same history. */
     chart: ChartBlock;
@@ -879,6 +881,7 @@ export function climateModel(
       dial: dialled ? dialView(head, outside, deps) : null,
       tiles: head.tiles,
       note: head.note,
+      anomaly: (room && items.find(item => item.id === room.key)?.note) ?? null,
       controls: head.controls,
       chart: chartBlock(
         head,

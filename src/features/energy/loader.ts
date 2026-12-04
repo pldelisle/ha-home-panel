@@ -9,7 +9,13 @@ import {
   type WindowedHistoryDeps,
   type WindowedHistoryHost,
 } from '../../ui/controllers/windowed-history.ts';
-import {deriveEnergyHistory, energyWindows, type EnergyHistoryData, type EnergyWindows} from './history.ts';
+import {
+  deriveEnergyHistory,
+  energyHistories,
+  energyWindows,
+  type EnergyHistoryData,
+  type EnergyWindows,
+} from './history.ts';
 
 /** What the controller needs of its host: Lit's, and whether the pane is shown. */
 export type EnergyHistoryHost = WindowedHistoryHost;
@@ -24,6 +30,7 @@ export class EnergyHistory implements ReactiveController {
   constructor(host: EnergyHistoryHost, deps: () => EnergyHistoryDeps) {
     this.history = new WindowedHistory<EnergyWindows, EnergyHistoryData, EnergyHistoryDeps['fmt']>(host, deps, {
       windows: energyWindows,
+      histories: energyHistories,
       derive: deriveEnergyHistory,
       tag: 'home-panel energy history',
     });
