@@ -104,6 +104,10 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **StandBy** — The idle clock's look while the house is in Night mode: everything on the idle screen in one deep red on black (spec 46, ADR 0060). Only the `clock` way of being Asleep has it. Avoid: night clock, red mode, dark mode, dim mode.
 
+**Idle scene** — What the idle screen lays out at an instant: the clock's scene (the clock, with the stack's card beside it) or the Now Playing scene; `idleScene` picks, StandBy first (spec 47, ADR 0064). Avoid: mode, layout, screensaver, view.
+
+**Now Playing scene** — The idle scene while a speaker plays and This screen's "Now Playing on the idle clock" is on: the cover, the title, the artist and the room over the blurred cover, with the brief clock and only the stack's attention cards (spec 47). Avoid: takeover, music screen, now-playing card (that is the smart stack's card).
+
 **Look** — The closed set of settings that follow a person (spec 41, ADR 0050): the Theme and its dark times, the Design, the seed, the accent, the wallpaper, the glass and its level, the cards, the Surface and the text size. Resolved per key: this screen's (only with "Only on this screen"), else the person's, else the House's look, else the default. Sleep, night, presence, the start page and Kiosk are never part of it. Avoid: theme (one key of it), profile, preferences.
 
 **Scope** — Whose a choice of the Look is: the person's (the default, saved in their Home Assistant profile and the same on every device they sign in to) or the device's, switched by "Only on this screen" in the Settings popup (`home-panel-scope`: `person` or `device`). Avoid: sync, local.
