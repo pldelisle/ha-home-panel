@@ -27,9 +27,21 @@ function inFrench(house) {
   return {...house, areas, states};
 }
 
+/** `HH:MM` today in the house's day, as an instant. */
+const todayAt = (t0, hhmm) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return t0 + h * 3600e3 + m * 60e3;
+};
+
 /**
  * The automations as the harness has always served them: each one's entity (last triggered at its run's start, hours
  * apart through the day), and one finished run today with a trace of its steps. Returns the entities and the replies.
+ * An entry may say how its run ended (spec 35), `run: {execution, results, error, lastStep, at}`: `execution` is the row's
+ * and the trace's `script_execution` (`finished` by default); `results` maps a trace path to the `result` recorded there
+ * (a path the config has not, such as `condition/0/entity_id/0`, is added); a stopped run (`failed_conditions`) writes no
+ * action and leaves `last_triggered` unset, as Home Assistant does; an `error` ends at `lastStep` with `error` on it; `at`
+ * (`HH:MM`) moves the start. An entry with `noRun` may say `off: true` and `changedAt: 'HH:MM'` (today): its state and
+ * its `last_changed`, what a missed run's cause reads. With none of these keys an entry is served as it always was.
  */
 function automationRuns(automations, now, timeZone) {
   const t0 = dayStart(now, timeZone),
@@ -38,47 +50,66 @@ function automationRuns(automations, now, timeZone) {
     list = [],
     traces = {};
   automations.forEach((c, i) => {
-    const start = t0 + (7 + i * 5) * 3600e3,
+    const how = c.run ?? {},
+      execution = how.execution ?? 'finished',
+      start = how.at ? todayAt(t0, how.at) : t0 + (7 + i * 5) * 3600e3,
       run_id = 'r' + i;
     if (c.noRun) {
       // an automation with no run stored since Home Assistant started (its flow has no subtitles)
-      entities.push(
-        stateOf(c.entity_id, 'on', {
-          id: c.config.id,
-          friendly_name: c.config.alias,
-          last_triggered: null,
-          current: 0,
-          mode: c.config.mode,
-        }),
-      );
+      const entity = stateOf(c.entity_id, c.off ? 'off' : 'on', {
+        id: c.config.id,
+        friendly_name: c.config.alias,
+        last_triggered: null,
+        current: 0,
+        mode: c.config.mode,
+      });
+      if (c.changedAt) entity.last_changed = entity.last_updated = iso(todayAt(t0, c.changedAt));
+      entities.push(entity);
       return;
     }
+    const stopped = execution === 'failed_conditions',
+      results = how.results ?? {};
     const trace = {
       'trigger/0': [{path: 'trigger/0', timestamp: iso(start), changed_variables: {trigger: {idx: '0'}}}],
     };
-    (c.config.conditions || []).forEach((x, j) => {
+    const conditions = c.config.conditions || [];
+    conditions.forEach((x, j) => {
       trace[`condition/${j}`] = [{path: `condition/${j}`, timestamp: iso(start + 300), result: {result: true}}];
     });
-    c.config.actions.forEach((x, j) => {
-      trace[`action/${j}`] = [{path: `action/${j}`, timestamp: iso(start + 600 + j * 300)}];
-    });
+    const errorAt = execution === 'error' ? (how.lastStep ?? 'action/0') : null;
+    if (!stopped)
+      for (const [j] of c.config.actions.entries()) {
+        const path = `action/${j}`;
+        trace[path] = [{path, timestamp: iso(start + 600 + j * 300)}];
+        if (path === errorAt) {
+          trace[path][0].error = how.error ?? 'Error';
+          break;
+        }
+      }
+    for (const [path, result] of Object.entries(results)) {
+      const step = trace[path]?.[0] ?? {path, timestamp: iso(start + 400)};
+      trace[path] = [{...step, result}];
+    }
+    const lastCondition = conditions.length ? `condition/${conditions.length - 1}` : 'trigger/0';
     const summary = {
       item_id: c.config.id,
       run_id,
       domain: 'automation',
       state: 'stopped',
-      script_execution: 'finished',
+      script_execution: execution,
       timestamp: {start: iso(start), finish: iso(start + 2000)},
       trigger: 'test',
-      last_step: `action/${c.config.actions.length - 1}`,
+      last_step: how.lastStep ?? (stopped ? lastCondition : (errorAt ?? `action/${c.config.actions.length - 1}`)),
     };
+    if (how.error) summary.error = how.error;
     list.push(summary);
     traces[c.config.id + '/' + run_id] = {...summary, trace, config: c.config};
     entities.push(
       stateOf(c.entity_id, 'on', {
         id: c.config.id,
         friendly_name: c.config.alias,
-        last_triggered: iso(start),
+        // Home Assistant sets it only when the conditions pass
+        last_triggered: stopped ? null : iso(start),
         current: 0,
         mode: c.config.mode,
       }),

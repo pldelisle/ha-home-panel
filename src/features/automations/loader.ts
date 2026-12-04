@@ -1,11 +1,11 @@
 // TracesLoader: what the Automations page reads from Home Assistant's records: the stored runs, each automation's config and the
-// traces of the runs the flow cards draw. Pattern: a plain object over the API client (spec 12), the timing rules of the legacy `auLoad()`: the list at most every twenty seconds unless forced, the configs every ten
+// traces of the runs the flow cards draw and of today's runs that did not run, whose reason the "Didn't run" list says (spec 35). Pattern: a plain object over the API client (spec 12), the timing rules of the legacy `auLoad()`: the list at most every twenty seconds unless forced, the configs every ten
 // minutes, a finished run's trace once; a change of the automations' states asks again 1.5 s later. It is the hub's (hub.ts): the page's cards share one, so the records are read once whatever the number of cards, and it
 // tells the hub when they arrived.
 // Must not: word anything, read an entity itself (the hub hands it the automations and the selection), touch the DOM, or load while paused.
 import {StaleReply, type PanelApi} from '../../core/api.ts';
 import type {Automation} from '../../providers/automations.ts';
-import {pickedRuns, type Selection, type TracesData} from './traces.ts';
+import {noiseOf, pickedRuns, reasonRuns, type Selection, type TracesData} from './traces.ts';
 
 const LIST_MS = 20_000;
 const CONFIGS_MS = 600_000;
@@ -15,6 +15,8 @@ const AFTER_CHANGE_MS = 1_500;
 export interface TracesSource {
   automations(): Automation[];
   selection(): Selection | null;
+  /** The start of today, as the model counts it. */
+  midnight(): number;
 }
 
 export class TracesLoader {
@@ -100,9 +102,16 @@ export class TracesLoader {
           ),
       );
       const traces: Promise<void>[] = [];
-      for (const run of pickedRuns(data, this.source.selection())) {
+      const asked = new Set<string>();
+      const runs = [
+        ...pickedRuns(data, this.source.selection()),
+        ...reasonRuns(data.list ?? [], this.source.midnight(), noiseOf(data.configs)),
+      ];
+      for (const run of runs) {
         if (!run) continue;
         const key = `${run.item_id}/${run.run_id}`;
+        if (asked.has(key)) continue;
+        asked.add(key);
         const have = data.traces[key];
         // a finished run's trace does not change
         if (have && have.state !== 'running' && run.state !== 'running') continue;

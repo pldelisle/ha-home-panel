@@ -462,7 +462,26 @@ describe.each([
     ],
   ],
   // the bar's Next chip (spec 44, Dashboards 12) is a new word of the redesign, not a moved one: the catalogs' own test covers its French
-  ['automations', 'automations.', ['src/features/automations/'], [], ['automations.chip.next']],
+  // why a run did not run (spec 35) is new words, not moved ones: the catalogs' own test covers their French
+  [
+    'automations',
+    'automations.',
+    ['src/features/automations/'],
+    [],
+    [
+      'automations.chip.next',
+      ...Object.keys(en).filter(
+        key =>
+          /^automations\.(outcome|reason|didNotRun|missed)\./.test(key) ||
+          [
+            'automations.status.skipped',
+            'automations.timeline.oneWhy',
+            'automations.timeline.why',
+            'automations.dots.missed',
+          ].includes(key),
+      ),
+    ],
+  ],
   // the colour row of the room's sheet (spec 31, B15) is new words, not moved ones: the catalogs' own test covers their French
   // (the name of a linked pair is said by the shell's arranged page, which draws a unit of items)
   [

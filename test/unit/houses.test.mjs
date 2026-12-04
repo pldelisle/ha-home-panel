@@ -116,6 +116,42 @@ describe('fakeHass.fromHouse(full)', () => {
     expect(night.states['sensor.sun_next_setting'].state).toBe('2026-11-08T21:45:00.000Z');
   });
 
+  // spec 35: an automation may say how its run ended; with no `run` key every run finishes as it always did (above)
+  test('an automation’s run that did not finish, and a missed one’s state', () => {
+    const [, heating, door] = full.automations;
+    const automations = [
+      {
+        ...heating,
+        run: {
+          execution: 'failed_conditions',
+          at: '06:00',
+          results: {'condition/0': {result: false}, 'condition/0/entity_id/0': {result: false, state: 'on'}},
+        },
+      },
+      {...door, run: {execution: 'error', lastStep: 'action/1', error: 'Lost'}},
+      {...full.automations[0], noRun: true, off: true, changedAt: '05:30'},
+    ];
+    const h = readHouse(full.house, {now: REFERENCE_MS, timeZone: TOWN_ZONE, automations});
+    const [stopped, failed] = h.ws({type: 'trace/list'});
+    expect([stopped.script_execution, stopped.last_step, stopped.timestamp.start]).toEqual([
+      'failed_conditions',
+      'condition/0',
+      '2026-11-07T11:00:00.000Z',
+    ]);
+    const trace = h.ws({type: 'trace/get', item_id: 'heating_evening', run_id: 'r0'}).trace;
+    expect(Object.keys(trace)).toEqual(['trigger/0', 'condition/0', 'condition/0/entity_id/0']);
+    expect(trace['condition/0/entity_id/0'][0].result).toEqual({result: false, state: 'on'});
+    expect(h.states['automation.heating_evening'].attributes.last_triggered).toBeNull();
+    expect([failed.script_execution, failed.last_step, failed.error]).toEqual(['error', 'action/1', 'Lost']);
+    const steps = h.ws({type: 'trace/get', item_id: 'front_door_light', run_id: 'r1'}).trace;
+    expect(Object.keys(steps)).toEqual(['trigger/0', 'condition/0', 'action/0', 'action/1']);
+    expect(steps['action/1'][0].error).toBe('Lost');
+    expect(h.states['automation.lights_off_at_sunrise']).toMatchObject({
+      state: 'off',
+      last_changed: '2026-11-07T10:30:00.000Z',
+    });
+  });
+
   test('answers the registry and recorder calls the harness answers', async () => {
     const runs = await hass.callWS({type: 'trace/list'});
     expect(runs.map(r => r.item_id)).toEqual(['lights_off_at_sunrise', 'heating_evening', 'front_door_light']);

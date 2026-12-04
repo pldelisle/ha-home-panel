@@ -1,5 +1,6 @@
 // Panel configs for the made-up house (test/houses/, served by harness.html). Nothing here belongs to a real house.
 import {REFERENCE_INSTANT} from '../houses/clock.mjs';
+import {automations as houseAutomations} from '../houses/full.mjs';
 
 // the full test house names its energy devices in the config, the way a real install would
 export const FULL_CFG = {
@@ -102,3 +103,79 @@ export const SOLAR_BATTERY_PREFS = {
   ],
   device_consumption: [],
 };
+
+/**
+ * The automations of the Automations tab's "Why didn't it run?" house (spec 35): the full house's three, ending each in its own
+ * way at a set time today (one finished, one stopped by a state check, one failed with an error), a fourth stopped by a numeric
+ * check, and two that should have started at a clock time this morning and did not (one switched off before, one switched on
+ * only after). Served through `houseOpts.automations`; the end-to-end tests and the `auto-why-*` baselines read it.
+ */
+export const WHY_AUTOMATIONS = (() => {
+  const [sunrise, evening, door] = houseAutomations as {entity_id: string; config: Record<string, unknown>}[];
+  return [
+    {...sunrise, run: {at: '07:00'}},
+    {
+      ...evening,
+      run: {
+        execution: 'failed_conditions',
+        at: '09:00',
+        results: {
+          'condition/0': {result: false},
+          'condition/0/entity_id/0': {result: false, state: 'on', wanted_state: 'off'},
+        },
+      },
+    },
+    {
+      ...door,
+      run: {execution: 'error', at: '10:00', lastStep: 'action/0', error: 'Entity light.living_room_1 is unavailable'},
+    },
+    {
+      entity_id: 'automation.water_heater_boost',
+      run: {
+        execution: 'failed_conditions',
+        at: '11:00',
+        results: {
+          'condition/0': {result: false},
+          'condition/0/entity_id/0': {result: false, state: 52.4, wanted_state_below: 45},
+        },
+      },
+      config: {
+        id: 'water_heater_boost',
+        alias: 'Water heater - boost when cold',
+        triggers: [{trigger: 'state', entity_id: 'sensor.water_heater_temperature'}],
+        conditions: [{condition: 'numeric_state', entity_id: 'sensor.water_heater_temperature', below: 45}],
+        actions: [{action: 'switch.turn_on', target: {entity_id: 'switch.charger_pause'}}],
+        mode: 'single',
+      },
+    },
+    {
+      entity_id: 'automation.heating_morning',
+      noRun: true,
+      off: true,
+      changedAt: '00:10',
+      config: {
+        id: 'heating_morning',
+        alias: 'Heating - morning setpoints',
+        triggers: [{trigger: 'time', at: '06:00:00'}],
+        conditions: [],
+        actions: [
+          {action: 'climate.set_temperature', target: {entity_id: 'climate.living_room'}, data: {temperature: 21}},
+        ],
+        mode: 'single',
+      },
+    },
+    {
+      entity_id: 'automation.kitchen_morning',
+      noRun: true,
+      changedAt: '08:30',
+      config: {
+        id: 'kitchen_morning',
+        alias: 'Kitchen - lights at breakfast',
+        triggers: [{trigger: 'time', at: '07:30:00'}],
+        conditions: [],
+        actions: [{action: 'light.turn_on', target: {entity_id: 'light.kitchen_sink'}}],
+        mode: 'single',
+      },
+    },
+  ];
+})();
