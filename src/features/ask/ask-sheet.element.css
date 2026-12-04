@@ -7,6 +7,11 @@
   display: grid;
   align-content: start;
   gap: 14px;
+  /* The body is a whole, even number of pixels tall. A tablet's sheet is centred in the screen, so a panel of an odd height sits on a half pixel, and at a device pixel
+     ratio of 1 the Send label's baseline then lands on the rounding boundary: the compositor's float noise draws it a pixel up or down from one load to the next (the flaky
+     ask-unsupported-tablet-* screenshots). The panel's own chrome (padding, header) is an even height, so an even body keeps the panel on whole pixels. `calc-size()` is
+     Chromium's; elsewhere the declaration is dropped and the body is as tall as its content, which a 2x or 3x screen draws crisply anyway. */
+  height: calc-size(auto, round(up, size, 2px));
 }
 /* A phone's sheet covers the screen: the body is as tall as the screen less the sheet's own chrome (the grabber, the header and the panel's padding), in dynamic viewport
    units, which follow the browser's toolbars as they show and hide but not the on-screen keyboard (iOS draws that over the page). The field stays visible with the keyboard

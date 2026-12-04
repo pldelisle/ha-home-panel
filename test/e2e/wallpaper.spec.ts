@@ -36,8 +36,14 @@ async function content(house: House) {
   };
   // not the weather card: on a tablet it is a hero on an opaque sky of its own
   const card = await house.root().locator('.card:not(#hwx)').first().evaluate(read);
-  // on a phone through More, as `house.tab` reaches it (and it closes the settings popup first)
-  await house.tab('cams');
+  // the settings popup the Blur was chosen in is still open, and on a tablet it now reaches over the dock: Escape closes it, as a person would, before the tab
+  await house.page.keyboard.press('Escape');
+  await expect(house.root().locator('#setpop')).toBeHidden();
+  if (isPhone(house)) {
+    await house.root().locator('#moretab').click();
+    await house.root().locator('#morelist hp-stat-tile[key="cams"] button').click();
+    await expect(house.root().locator('#pane-cams')).toBeVisible();
+  } else await house.tab('cams');
   const tile = await house.root().locator('#pane-cams hp-device-tile .dt').first().evaluate(read);
   return {card, tile};
 }
