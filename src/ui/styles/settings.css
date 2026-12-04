@@ -33,9 +33,10 @@ button.ccm {
 .ccm.textsize {
   grid-column: 1/-1;
 }
-/* "Edit this page" and "House settings" (admin only): a full-width pill of its own, the Text size row's shape */
+/* "Edit this page", "House settings" and "People" (admin only): a full-width pill of its own, the Text size row's shape (People in half a phone's row read "Personn…" in French) */
 .ccm.editpage,
-.ccm.housesettings {
+.ccm.housesettings,
+.ccm.people {
   grid-column: 1/-1;
 }
 .app.cp .ccm.appearance {
@@ -238,6 +239,15 @@ span.cclb {
   height: auto;
   margin: 0;
   clip-path: none;
+  overflow: visible;
+  /* "Dormir maintenant" is longer than half a phone's row: it wraps rather than run under Design (spec 41, D17) */
+  white-space: normal;
+  min-width: 0;
+}
+/* Only on this screen's title and line wrap rather than end in an ellipsis: in French both are longer than the room the switch leaves (spec 41, D17) */
+.ccm.scope b,
+.ccm.scope small {
+  white-space: normal;
   overflow: visible;
 }
 /* a wide module holds a control or a list */
@@ -714,9 +724,10 @@ span.cclb {
   border-radius: var(--shape-card);
   --sw-gap: var(--card2);
 }
+/* a caption is the module's colour a step quieter: at 0.8 it read 4.49:1 on the light theme's `--control`, under the 4.5 axe asks (spec 41, D17) */
 .app[data-design='material'] .ccm small {
   color: inherit;
-  opacity: 0.8;
+  opacity: 0.85;
 }
 .app[data-design='material'] .ccm.wide small {
   color: var(--fg2);

@@ -4,7 +4,7 @@
 // tile name and sub-line, the phone's Security line) have a line clamp, so they are checked for text past their last line. Run in the tablet and the phone project, in English and in French.
 import {test, expect, tabletOnly, phoneOnly, fontsLoaded, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
-import {setTextSize} from './settings-controls';
+import {backToModules, openSubmenu, popup, setTextSize} from './settings-controls';
 
 test.beforeEach(({house}) => fontsLoaded(house));
 
@@ -188,5 +188,42 @@ test.describe('a room’s anomaly note at Larger text, in French', () => {
       return p.scrollWidth > p.clientWidth + 1 || p.scrollHeight > p.clientHeight + 1;
     });
     expect(cut, 'the sheet’s note is cut').toBe(false);
+  });
+});
+
+// The Settings popup's new labels in French (spec 41, D17): the modules, the Glass submenu's photo choices, People's switches and the edit bar's For everyone or Just me, none cut
+const cutIn = (house: House, host: string) =>
+  house
+    .root()
+    .locator(host)
+    .evaluateAll(hosts => {
+      const out: string[] = [];
+      const scan = (root: ParentNode) => {
+        for (const e of root.querySelectorAll<HTMLElement>('*')) {
+          if (e.shadowRoot) scan(e.shadowRoot);
+          const cs = getComputedStyle(e);
+          if (cs.display === 'none' || !e.textContent.trim()) continue;
+          if (cs.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth) out.push(e.textContent.trim());
+        }
+      };
+      for (const one of hosts) scan(one.shadowRoot ?? one);
+      return out;
+    });
+
+test.describe('the Settings popup in French', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, lang: 'fr', time: AFTERNOON, frozen: true}});
+
+  test('cuts none of its labels, in the modules, the Glass submenu, People and the edit bar', async ({house}) => {
+    await openSubmenu(house, 'glass');
+    await expect(popup(house).getByRole('button', {name: 'Choisir une photo'})).toBeVisible();
+    expect(await cutIn(house, 'hp-settings-popup'), 'labels cut in the Glass submenu').toEqual([]);
+    await backToModules(house);
+    await openSubmenu(house, 'people');
+    expect(await cutIn(house, 'hp-settings-popup'), 'labels cut in People').toEqual([]);
+    await backToModules(house);
+    expect(await cutIn(house, 'hp-settings-popup'), 'labels cut in the modules').toEqual([]);
+    await popup(house).locator('[data-edit]').click();
+    await expect(house.root().locator('.editbar .editowner')).toContainText('Juste moi');
+    expect(await cutIn(house, '.editbar'), 'labels cut in the edit bar').toEqual([]);
   });
 });

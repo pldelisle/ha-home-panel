@@ -27,7 +27,7 @@ import {
 import {AFTERNOON, FULL_CFG, KEEP_ENGLISH_NAMES, PHONE_TABS, SOLAR_BATTERY_PREFS} from './houses';
 import {openRoom} from './rooms-nav';
 import {openOfficeSheet} from './lights';
-import {backToModules, openSettings, openSubmenu} from './settings-controls';
+import {backToModules, openSettings, openSubmenu, popup} from './settings-controls';
 import {stopCharging, openFrontDoor, openPopup, pill} from './live';
 
 type Result = Awaited<ReturnType<AxeBuilder['analyze']>>['violations'][number];
@@ -116,10 +116,18 @@ const everyTab = async (house: House) => {
   }
 };
 
-// the modules, and each submenu inside the popup (a submenu is not a dialog of its own: Escape goes back to the modules); This screen is a tablet's
+// the modules, and each submenu inside the popup (a submenu is not a dialog of its own: Escape goes back to the modules); This screen is a tablet's, People an admin's (spec 41, D17)
 const settingsPopup = async (house: House) => {
   await openSettings(house);
-  const submenus = ['appearance', 'text', 'design', 'glass', ...(isPhone(house) ? [] : ['screen' as const])] as const;
+  const people = (await popup(house).locator('[data-open="people"]').count()) > 0;
+  const submenus = [
+    'appearance',
+    'text',
+    'design',
+    'glass',
+    ...(isPhone(house) ? [] : ['screen' as const]),
+    ...(people ? ['people' as const] : []),
+  ] as const;
   for (const name of submenus) {
     await openSubmenu(house, name);
     await scan(house, `shell.settings, ${name} submenu`);
@@ -675,6 +683,16 @@ const arrangeThisPage = async (house: House) => {
   await house.root().locator('[data-edit]').click();
   await expect(house.root().locator('.editbar:not([hidden])')).toBeVisible();
 };
+
+// every module of the Settings popup under Material too (spec 41, D17), in both languages: its own colours and controls
+for (const lang of ['en', 'fr'] as const)
+  test.describe(`the settings popup under Material, ${lang}`, () => {
+    test.use({houseOpts: {cfg: FULL_CFG, lang, design: 'material'}});
+
+    test('has no serious or critical finding', async ({house}) => {
+      await settingsPopup(house);
+    });
+  });
 
 for (const design of ['apple', 'material'] as const) {
   for (const lang of ['en', 'fr'] as const) {

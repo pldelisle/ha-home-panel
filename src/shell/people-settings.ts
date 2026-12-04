@@ -54,6 +54,11 @@ export class PeopleSettings extends LitElement {
       :host {
         display: contents;
       }
+      /* the switch's sentence is long, in French above all: it wraps rather than ends in an ellipsis */
+      [data-hide-sensitive] b {
+        white-space: normal;
+        overflow: visible;
+      }
     `,
   ];
 
