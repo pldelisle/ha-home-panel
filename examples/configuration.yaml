@@ -23,6 +23,11 @@ panel_custom:
       # home_sentence: false
       # a line on a tile when yesterday stood out from its own thirty days (the water heater, the heating, the rest of the home, a room); false turns them off; default: true
       # anomaly_notes: false
+      # the Morning brief (spec 34): on a tablet, the first touch between 5:00 and noon shows the day and what happened while you slept, once a morning per screen;
+      # enabled: false turns it off (its smart stack card too); sleep_from is when the sleep window starts the evening before; defaults: true, 22:00
+      # morning_brief:
+      #   enabled: false
+      #   sleep_from: '23:30'
       car:
         name: My car # default: the FordPass vehicle name
         color: '#2F5FAF' # body colour of the drawing shown when FordPass has no photo

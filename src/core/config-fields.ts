@@ -259,6 +259,9 @@ export const FIELDS: readonly Field[] = [
   // a row per reminder, put in order, with its time (a native time field, written as a quoted HH:MM), its title, its text and its lead: the shell's reminders editor (spec 42, Install 13),
   // which edits each key of a reminder (`idle_stack.reminders[].at`, `.title`, `.text`, `.lead`) under the words `houseSettings.idle_stack.reminders.item.*`
   descriptor('idle_stack.reminders', 'stack', {kind: 'custom', element: 'hp-reminders-editor'}),
+  // the Morning brief (spec 34) is a card of the stack until noon, so its two options sit beside the stack's own
+  yesno('morning_brief.enabled', 'stack'),
+  descriptor('morning_brief.sleep_from', 'stack', {kind: 'time'}),
   // a table per language the panel has, a row per thing renamed (an area, a device, an entity or a name Home Assistant gives) with its display name: the shell's names editor (Install 13)
   descriptor('names', 'names', {kind: 'custom', element: 'hp-names-editor'}),
   entity('ask.entity', 'ask', ['ai_task']),

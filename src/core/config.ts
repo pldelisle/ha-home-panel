@@ -28,6 +28,7 @@ import {DEFAULT_ENTITIES, EC_SUFFIX, ENTITY_ALIAS, ENTITY_KEYS, type EntityKey, 
 import type {MessageKey} from './i18n/en.ts';
 import {editDistance} from './levenshtein.ts';
 import {guessIcon, ROOM_ICONS, type RoomIcon} from './room-icons.ts';
+import {decimalHour} from './timing.ts';
 
 // the tables the schema and the resolver read live beside this module; the core's config surface stays one import
 export {DEFAULT_ENTITIES, ENTITY_ALIAS, type EntityKey, type EntityMap} from './entities.ts';
@@ -127,12 +128,18 @@ const doorCamera = block({
   seconds: optional(number()),
 });
 
+/** When the Morning brief's sleep window starts the evening before, without `morning_brief.sleep_from`: 22:00. */
+export const DEFAULT_SLEEP_FROM = 22;
+
 /** The shortest and the longest door view a pairing may ask for, in seconds, and the length without one. */
 export const DOOR_SECONDS = {min: 10, max: 120, default: 60} as const;
 
+/** A time of day as the config writes it, 8:00 or 20:00, with blanks around it allowed: a reminder's `at`, the Morning brief's `sleep_from`. */
+const TIME_OF_DAY = /^\s*\d{1,2}:\d{2}\s*$/;
+
 // `at` is a time of day, 8:00 or 20:00: the resolver has always read both, and read it trimmed
 const reminder = block({
-  at: pattern(string(), /^\s*\d{1,2}:\d{2}\s*$/),
+  at: pattern(string(), TIME_OF_DAY),
   title: optional(string()),
   text: optional(string()),
   lead: optional(number()),
@@ -187,6 +194,8 @@ export const panelConfig = block({
   wallpaper: optional(enums(WALLPAPERS)),
   // Home's sentence under the greeting (spec 33); false keeps the line's attention count instead
   home_sentence: optional(boolean()),
+  // the Morning brief (spec 34, ADR 0062): on unless `enabled: false`; `sleep_from` is when the sleep window starts the evening before (22:00 when absent)
+  morning_brief: optional(block({enabled: optional(boolean()), sleep_from: optional(pattern(string(), TIME_OF_DAY))})),
   // spec 37: a line on a tile when yesterday stood out from its own thirty days; false turns every note off (no window is read, nothing is drawn)
   anomaly_notes: optional(boolean()),
   car: optional(block({name: optional(string()), color: optional(string()), battery_kwh: optional(number())})),
@@ -321,6 +330,8 @@ export interface ResolvedConfig {
   stack: {on: boolean; sunriseOff: boolean; reminders: Reminder[]};
   /** Home says its sentence under the greeting (spec 33, the default), or the config turned it off and the line counts what needs attention. */
   homeSentence: boolean;
+  /** The Morning brief (spec 34): on unless `morning_brief.enabled: false`; the sleep window's start as a decimal hour (`sleep_from`, 22 by default). */
+  brief: {on: boolean; sleepFrom: number};
   /**
    * The Ask sheet's AI Task entity, the entities left out of its catalog and the https page its header's Cheat sheet icon opens (null: no icon);
    * null without the block (no button, no feature code).
@@ -514,6 +525,10 @@ function findProblems(raw: Record<string, unknown>): ProblemAt[] {
       );
   });
   problems.push(...doorCameraProblems(raw.door_cameras));
+  // a sleep window's start the pattern lets through that is no time of day (25:00, 7:60)
+  const sleepFrom = isRecord(raw.morning_brief) ? raw.morning_brief.sleep_from : undefined;
+  if (typeof sleepFrom === 'string' && TIME_OF_DAY.test(sleepFrom) && decimalHour(sleepFrom) === null)
+    problems.push(problemAt(['morning_brief', 'sleep_from'], 'config.notATime', {got: sleepFrom}));
   // the entity keys are a list of names, not a schema: both spellings are accepted, nothing else
   if (isRecord(raw.entities))
     for (const key of Object.keys(raw.entities))
@@ -830,6 +845,10 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
       battery_kwh: kwh > 0 ? kwh : null,
     },
     homeSentence: cfg.home_sentence !== false,
+    brief: {
+      on: cfg.morning_brief?.enabled !== false,
+      sleepFrom: decimalHour(cfg.morning_brief?.sleep_from ?? '') ?? DEFAULT_SLEEP_FROM,
+    },
     // the idle clock's smart stack: off turns it off; sunrise_lights_off names the sunrise card for a house whose lights go off at sunrise;
     // reminders are {at: 'HH:MM', title, text, lead (minutes before, 30 by default)}
     stack: {

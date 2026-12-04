@@ -1,5 +1,5 @@
-// The per-browser settings (theme, text size, wallpaper, glass level, blur, last tab, design, where the dock sits, and This screen's sleep, night,
-// presence, start page and kiosk) behind a storage parameter; whose the look is on this browser (`scope`, ADR 0050), and whether a key was ever stored (`stored`),
+// The per-browser settings (theme, text size, wallpaper, glass level, blur, last tab, design, where the dock sits, This screen's sleep, night,
+// presence, start page and kiosk, and the day the Morning brief was last shown) behind a storage parameter; whose the look is on this browser (`scope`, ADR 0050), and whether a key was ever stored (`stored`),
 // so the shell's LookController can tell this browser's own choices from the defaults.
 // Pattern: a Storage-like parameter (accept dependencies, don't create them: Ousterhout, A Philosophy of Software
 // Design); parse at the edge, so a bad value becomes the default (King, Parse, don't validate).
@@ -74,6 +74,8 @@ export interface Settings {
   kiosk: Kiosk;
   /** How Home Assistant's sidebar was before Kiosk hid it (`docked` or `auto`), kept so Kiosk off gives it back after a reload; empty when there is nothing to give back. */
   kioskSidebar: KioskSidebar;
+  /** The house's day (`YYYY-MM-DD`) this screen last showed the Morning brief (spec 34, ADR 0062); empty when it never has. No control sets it: the shell writes it when the brief opens. */
+  briefDay: string;
 }
 
 /** Which wallpaper wins: `house` (the picture), `glass` (the Glass choice), `image:<id>` (a photo the person uploaded, spec 41) or empty, nothing chosen. */
@@ -115,12 +117,14 @@ const KEYS: Record<keyof Settings, string> = {
   openOn: 'home-panel-open-on',
   kiosk: 'home-panel-kiosk',
   kioskSidebar: 'home-panel-kiosk-sidebar',
+  briefDay: 'home-panel-brief-day',
 };
 // `home-panel-sidebar` (`collapsed` or `open`, 2.x) is retired by ADR 0043: both values mean the dock, so there is nothing to carry over, and the key is neither read nor
 // changed. A value left in the browser is harmless, and a return to 2.x finds the choice it made.
 const VERSION_KEY = 'home-panel-settings';
 const HEX = /^#[0-9a-f]{6}$/i;
 const IMAGE = /^image:[\w-]+$/;
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const VERSION = '1';
 
 /** What the device decides before the person does; the shell passes it (the core reads no global). */
@@ -180,6 +184,7 @@ export function createSettings(storage: KeyValueStorage, defaults: SettingsDefau
       openOn: parseOpenOn(read('openOn')),
       kiosk: parseKiosk(read('kiosk')),
       kioskSidebar: parseKioskSidebar(read('kioskSidebar')),
+      briefDay: ISO_DAY.test(read('briefDay') ?? '') ? (read('briefDay') as string) : '',
     }),
 
     stored: key => read(key) !== null,

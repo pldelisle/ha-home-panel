@@ -2,6 +2,7 @@
 // Pattern: pure functions over plain data (functional core), moved from the legacy `src/stack.js`, which #266 deleted with the legacy stack.
 // Must not: read the clock (`now` and the hour are passed in), the states or the DOM, or reorder cards of the same tone.
 import type {Reminder} from '../../core/config.ts';
+import {decimalHour} from '../../core/timing.ts';
 
 /** One card per twenty seconds. */
 export const STACK_TURN_MS = 20_000;
@@ -43,15 +44,9 @@ export function pickStack<C extends Turnable>(
 export const inHours = (h: number, from: number, to: number): boolean =>
   from <= to ? h >= from && h < to : h >= from || h < to;
 
-/** "20:00" as 20, "7:30" as 7.5; null for anything else. */
-function hhmm(text: string): number | null {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(text.trim());
-  return m && +m[1] < 24 && +m[2] < 60 ? +m[1] + +m[2] / 60 : null;
-}
-
 /** The minutes left before a reminder's time while it shows (its `lead`, 1 to 240 minutes, 30 by default); null outside that window. */
 export function reminderLeft(reminder: Pick<Reminder, 'at' | 'lead'>, h: number): number | null {
-  const at = hhmm(reminder.at);
+  const at = decimalHour(reminder.at);
   if (at === null) return null;
   const lead = Math.max(1, Math.min(240, Number(reminder.lead) || 30)) / 60;
   const left = (((at - h) % 24) + 24) % 24;

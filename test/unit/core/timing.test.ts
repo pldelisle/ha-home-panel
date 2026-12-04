@@ -1,6 +1,19 @@
 // debounce: the call that runs is the last one, after the quiet time. Timers are injected, so no test waits and none is flaky.
 import {afterEach, describe, expect, test, vi} from 'vitest';
-import {debounce, type Timers} from '../../../src/core/timing.ts';
+import {debounce, decimalHour, type Timers} from '../../../src/core/timing.ts';
+
+describe('decimalHour', () => {
+  test('a time of day is its hour and a fraction of the minutes; a blank around it is no matter', () => {
+    expect(decimalHour('20:00')).toBe(20);
+    expect(decimalHour(' 7:30 ')).toBe(7.5);
+    expect(decimalHour('0:00')).toBe(0);
+    expect(decimalHour('23:59')).toBeCloseTo(23.983, 3);
+  });
+
+  test('anything else is null: an hour of 24, minutes of 60, words, a missing colon', () => {
+    for (const text of ['24:00', '7:60', 'soon', '730', '7:5', '']) expect(decimalHour(text)).toBeNull();
+  });
+});
 
 /** Timers that run when the test says so: `advance(ms)` moves a clock and fires what came due, in order. */
 function manualTimers() {
