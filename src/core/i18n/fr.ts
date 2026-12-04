@@ -1040,6 +1040,14 @@ export const fr: Record<MessageKey, string> = {
   'energy.history.hint': 'Ouvre l’historique',
   'energy.hilo.hint': 'Ouvre le tarif et le défi',
   'energy.water.hint': 'Ouvre le chauffe-eau',
+  'energy.note.water.more': 'A consommé {kwh} kWh de plus que d’habitude hier.',
+  'energy.note.water.less': 'A consommé {kwh} kWh de moins que d’habitude hier.',
+  'energy.note.heating.more':
+    'Le chauffage a consommé {kwh} kWh de plus que d’habitude hier, pour une journée aussi froide.',
+  'energy.note.heating.less':
+    'Le chauffage a consommé {kwh} kWh de moins que d’habitude hier, pour une journée aussi froide.',
+  'energy.note.rest.more': 'Le reste de la maison a consommé {kwh} kWh de plus que d’habitude hier.',
+  'energy.note.rest.less': 'Le reste de la maison a consommé {kwh} kWh de moins que d’habitude hier.',
   'energy.used': 'Énergie utilisée',
   'energy.period.today': 'depuis minuit',
   'energy.tile.waterLine': '{temperature} · {state}',
@@ -1128,6 +1136,8 @@ export const fr: Record<MessageKey, string> = {
   'climate.targetOff': 'Cible · Éteint',
   'climate.heatingNow': 'Chauffe en ce moment',
   'climate.allThermostats': 'tous les thermostats',
+  'climate.note.colder': '{n}° de moins que d’habitude hier.',
+  'climate.note.warmer': '{n}° de plus que d’habitude hier.',
   'climate.noteRoom': "La ligne pointillée est la consigne. Là où elle s'arrête, le thermostat était éteint.",
   'climate.noteHeatPump':
     "Les mesures viennent de l'appareil lui-même. Une coupure dans la ligne veut dire que l'intégration était hors ligne. L'appareil n'a pas de capteur de puissance : son électricité est comptée dans le reste de la maison.",
@@ -2384,6 +2394,9 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.wallpaper.label': "Fond d'écran",
   'houseSettings.wallpaper.help':
     "Maison place l'image de la maison derrière chaque surface; Aucun la garde seulement sur la carte météo. Par défaut : Maison.",
+  'houseSettings.anomaly_notes.label': 'Notes d’écart',
+  'houseSettings.anomaly_notes.help':
+    'Une ligne sur une tuile quand la journée d’hier s’est écartée de son propre mois : le chauffe-eau, le chauffage, le reste de la maison, une pièce. Par défaut : activé.',
   'houseSettings.car.name.label': "Nom de l'auto",
   'houseSettings.car.name.help': "Le nom de l'auto. Sans valeur, le nom du véhicule dans FordPass est utilisé.",
   'houseSettings.car.color.label': "Couleur de l'auto",

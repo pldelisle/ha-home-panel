@@ -7,6 +7,7 @@ import {createFormatters} from '../../../../src/core/i18n/format.ts';
 import {panelLocale} from '../../../../src/core/i18n/locale.ts';
 import {
   dailyTotals,
+  energyHistories,
   energyWindows,
   groupTotals,
   monthlyTotals,
@@ -35,6 +36,7 @@ describe('energyWindows', () => {
     const config = {
       entities: {...DEFAULT_ENTITIES, grid: 'sensor.grid', whP: 'sensor.wh', evP: 'sensor.ev'},
       rooms: [{power: 'sensor.a'}] as never,
+      anomalyNotes: false,
     };
     const windows = energyWindows(now, config, fmt);
     expect(windows.day400).toEqual({
@@ -43,7 +45,33 @@ describe('energyWindows', () => {
       ids: ['sensor.grid', 'sensor.wh', 'sensor.ev', 'sensor.a'],
       types: ['mean'],
     });
-    expect(Object.keys(windows).sort()).toEqual(['day400', 'fiveMin25h', 'hour7', 'meter33', 'today']);
+    expect(Object.keys(windows).sort()).toEqual([
+      'challenge33',
+      'day400',
+      'fiveMin25h',
+      'hour7',
+      'meter33',
+      'outdoor33',
+      'today',
+    ]);
+    // the notes off: their two windows name no id, so nothing is asked
+    expect([windows.outdoor33.ids, windows.challenge33.ids]).toEqual([[], []]);
+  });
+
+  test('the anomaly notes’ windows: the outdoor temperature’s daily means and the rate’s daily maximum, of the sensors the house has', () => {
+    const now = at('2026-11-09T09:45:30-05:00');
+    const entities = {...DEFAULT_ENTITIES, outT: 'sensor.outdoor'};
+    const config = {entities, rooms: [], anomalyNotes: true};
+    const start = new Date('2026-10-07T14:00:00.000Z');
+    const windows = energyWindows(now, config, fmt);
+    expect(windows.outdoor33).toEqual({start, period: 'day', ids: ['sensor.outdoor'], types: ['mean']});
+    expect(windows.challenge33).toEqual({start, period: 'day', ids: [entities.rate], types: ['max']});
+    // a house without Hilo asks neither the rate nor the challenge sensor's history
+    const present = (id: string | null) => id === 'sensor.outdoor';
+    expect(energyWindows(now, config, fmt, present).challenge33.ids).toEqual([]);
+    expect(energyHistories(now, config, fmt, present).challenge.ids).toEqual([]);
+    expect(energyHistories(now, config, fmt).challenge).toEqual({start, ids: [entities.defi]});
+    expect(energyHistories(now, {...config, anomalyNotes: false}, fmt).challenge.ids).toEqual([]);
   });
 });
 

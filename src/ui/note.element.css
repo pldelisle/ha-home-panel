@@ -1,0 +1,26 @@
+/*
+ * <hp-note>'s look (spec 37, docs/design.md "An observation is a note"): one sentence in the secondary text colour after a small marker in the tertiary one, the same look as a device tile's `note` line.
+ * It is an observation and not an alert: no tone, no fill, no rim, no button. It wraps and is never cut (Larger text grows it with `--tx`). Liquid Glass and Material draw it alike.
+ */
+:host {
+  display: block;
+}
+.obs {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: calc(13px * var(--tx, 1));
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--fg2);
+  overflow-wrap: anywhere;
+}
+.mark {
+  flex: none;
+  display: grid;
+  /* the marker sits on the first line's centre */
+  height: 1.35em;
+  place-items: center;
+  color: var(--fg3);
+}

@@ -4,6 +4,7 @@
 // upward as `range-chosen` by the tabs); a switch of range redraws from the history the pane loaded, so it asks nothing.
 // Now (`view.live`) draws the live flow alone, and builds no chart options; the hours and the donut are the other ranges'.
 // A card whose range holds no history yet draws its title and the model's one sentence (`notice`) and nothing else: no axes, donut or legend.
+// Yesterday's anomaly notes of the heating and the rest of the home (spec 37), two at most, open the body through <hp-note>.
 // Must not: read an entity or the clock for a figure (the model did), call the API client, open a sheet itself, or build options for what did not change.
 import {LitElement, html, nothing, svg, unsafeCSS} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
@@ -23,6 +24,7 @@ import type {DonutRow, EnergyDetailView, LegendItem} from './model.ts';
 import './power-flow.ts'; // defines <hp-power-flow>
 import './sankey.ts'; // defines <hp-sankey>
 import '../../ui/chart.ts'; // defines <hp-chart>
+import '../../ui/note.ts'; // defines <hp-note>
 import type {ChartOptions} from '../../ui/chart-options.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
@@ -133,6 +135,7 @@ export class EnergyDetail extends LitElement {
       >
         ${bare ? nothing : this.renderHeader(view)}
         ${view.error === null ? nothing : html`<p class="histnote">${view.error}</p>`}
+        ${view.notes.map(note => html`<hp-note class="dnote" .text=${note}></hp-note>`)}
         ${view.live ? nothing : this.renderMain(view, built)} ${this.renderSankey(view)}
         ${view.live ? nothing : this.renderDonut(view, built)}
       </div>

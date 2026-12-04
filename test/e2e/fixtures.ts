@@ -17,6 +17,8 @@ declare global {
     SYSDATA_DELAY?: number;
     AUTOMATIONS: object[] | null;
     CHARGES: HouseOpts['charges'] | null;
+    /** the days of the recorder's daily statistics a test bends (`houseOpts.bend`) */
+    BEND: HouseOpts['bend'] | null;
     /** the recorder reaches back two years (`houseOpts.longRecorder`) */
     LONG_RECORDER: boolean;
     /** what `energy/get_prefs` answers (`houseOpts.energyPrefs`) */
@@ -103,6 +105,9 @@ export const FONT_WEIGHTS = ['400', '500', '600', '700'];
 // a request to Google's font hosts fails the test (spec 08)
 const isGoogleFont = (url: string | URL) => GOOGLE_FONT_HOSTS.includes(new URL(url).hostname);
 
+/** One day of one entity's daily statistics, multiplied (`HouseOpts.bend`). */
+export type Bend = {id: string; daysAgo: number; factor: number};
+
 export type HouseOpts = {
   /** which made-up house: everything, or only the sun, one weather entity and one light */
   house?: 'full' | 'bare';
@@ -155,6 +160,11 @@ export type HouseOpts = {
   aiTask?: {replies: Record<string, unknown>; delayMs?: number; fail?: boolean};
   /** one charger's hours of charging, for the recorder's hourly rows of that sensor: 0 kW outside each run, the run's power inside it (`hoursAgo` is when it began) */
   charges?: {id: string; runs: Array<{hoursAgo: number; hours: number; kw: number}>};
+  /**
+   * one day of one entity's daily statistics bent (spec 37's anomaly notes): the row `daysAgo` rows from the end of the id's daily rows (1 is yesterday: the last is today's) has its
+   * `mean`, `min`, `max` and `change` multiplied by `factor`, in every daily read of the id. A list bends several.
+   */
+  bend?: Bend | Bend[];
   /**
    * the recorder reaches back two years, as a house that has had it that long (the Review, spec 45): an hourly read with an end is answered hour by hour over its whole window, and a `month` read by calendar month,
    * each power a curve of the hour of the day that is a tenth higher in an even year than in an odd one
@@ -264,6 +274,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         longRecorder,
         sysdataDelay,
         energyPrefs,
+        bend,
         nowPlaying,
       ]) => {
         window.PANEL_CFG = cfg;
@@ -272,6 +283,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         window.USERDATA = userdata;
         window.AUTOMATIONS = automations;
         window.CHARGES = charges;
+        window.BEND = bend;
         window.LONG_RECORDER = longRecorder;
         window.ENERGY_PREFS = energyPrefs;
         window.AI_TASK = aiTask;
@@ -299,6 +311,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         o.longRecorder ?? false,
         o.sysdataDelay ?? 0,
         o.energyPrefs ?? null,
+        o.bend ?? null,
         o.nowPlaying ?? false,
       ] as const,
     );
