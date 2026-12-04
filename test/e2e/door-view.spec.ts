@@ -159,6 +159,17 @@ test.describe('what a person can do with it', () => {
     await expect(cameraSheet(house).locator('hp-sheet h2')).toHaveText('Porch');
   });
 
+  test('a view that ends by itself while the focus is on it leaves the focus on the thumbnail, not the page', async ({
+    house,
+  }) => {
+    await onHome(house);
+    await open(house);
+    await card(house).locator('.dvb').focus();
+    await house.clock.fastForward(60_000);
+    await expect(view(house)).toHaveCount(0);
+    await expect.poll(() => focused(house)).toBe('button.hcam[camera.porch]');
+  });
+
   test('a screen reader hears one polite announcement when the view starts, and none after', async ({house}) => {
     await onHome(house);
     const polite = card(house).locator('[aria-live="polite"]');

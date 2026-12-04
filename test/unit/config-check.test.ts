@@ -396,6 +396,12 @@ describe('the door_cameras block (spec 32)', () => {
     ]);
   });
 
+  test('a pairing that is not a block is named once, as the wrong type', () => {
+    const problems = checkConfig({door_cameras: [PAIR, 'binary_sensor.garage']});
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({path: 'door_cameras[1]', key: 'config.wrongType'});
+  });
+
   test('the messages exist in both languages and say what to do', () => {
     expect(en['config.doorCameraNotDoor']).toBe(
       '{path}: {got} is not a door sensor. Its id starts with binary_sensor.',

@@ -79,6 +79,8 @@ export class SecurityCard extends LitElement {
   /** The view last announced, and what the polite line says: the announcement on the first draw of a view, nothing after its next change. */
   private announcedFor: unknown = null;
   private announcement = '';
+  /** The camera whose thumbnail takes the focus after this draw: the view ended while the focus was in it, so the focus is not lost to the page. */
+  private refocus: string | undefined;
 
   constructor() {
     super();
@@ -113,7 +115,14 @@ export class SecurityCard extends LitElement {
     if (!hass) return;
     const inputs = readSecurity(hass.states, registriesOf(hass), store.names);
     const doorView = this.doorView.value ?? null;
+    const shown = this.door;
     this.door = doorViewWords(inputs, doorView, {t: store.t, names: store.names});
+    if (
+      shown &&
+      !this.door &&
+      this.renderRoot.querySelector('.dv')?.contains((this.renderRoot as ShadowRoot).activeElement)
+    )
+      this.refocus = shown.cameraId;
     // one polite announcement when a view starts, and none at the ten-second redraws while it plays
     if (doorView !== this.announcedFor) {
       this.announcedFor = doorView;
@@ -203,7 +212,9 @@ export class SecurityCard extends LitElement {
 
   // The stream plays while the door view is drawn, Home is the tab shown and the browser tab is visible; it is destroyed, not hidden, when any of them ends
   protected override updated(): void {
-    const {door} = this;
+    const {door, refocus} = this;
+    this.refocus = undefined;
+    if (refocus) this.renderRoot.querySelector<HTMLElement>(`.hcam[data-id="${CSS.escape(refocus)}"]`)?.focus();
     const box = this.renderRoot.querySelector<HTMLElement>('.dvlive');
     if (!door || !box || !this.active || document.hidden) {
       this.endStream();

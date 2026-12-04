@@ -222,12 +222,12 @@
   .dv {
     transition:
       opacity var(--motion-expand-ms) var(--motion-standard),
-      transform var(--motion-expand-ms) var(--motion-standard);
+      scale var(--motion-expand-ms) var(--motion-standard);
   }
   @starting-style {
     .dv {
       opacity: 0;
-      transform: scale(0.96);
+      scale: 0.96;
     }
   }
 }
