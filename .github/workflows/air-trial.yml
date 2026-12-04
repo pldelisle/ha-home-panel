@@ -1,0 +1,47 @@
+name: Air trial
+# A measurement, started by hand and gating nothing: one part of the end-to-end suite on the maintainer's second Mac (a fanless
+# laptop, the runner labelled `mac-air`, docs/mac-runner.md), with a chosen number of Playwright workers. Its first job in CI
+# (2026-12-04, eight workers in a 6 GB VM) took 41 minutes for a half the Mac mini runs in about 11, with 43 timeouts, so that
+# Mac takes no job a merge waits on. This workflow finds out what it can take: run it, read the time and the failures in the
+# job's log, and compare with the same shard of ci.yml on the mini. It never runs on a pull request or a push.
+on:
+  workflow_dispatch:
+    inputs:
+      workers:
+        description: Playwright workers (4 = the M1's performance cores)
+        default: '4'
+      shard:
+        description: The part of the suite to run, as Playwright's --shard (2/2 = the half measured on 2026-12-04)
+        default: '2/2'
+permissions:
+  contents: read
+concurrency:
+  group: air-trial
+  cancel-in-progress: false
+jobs:
+  e2e-air:
+    name: e2e (air, ${{ inputs.workers }} workers, shard ${{ inputs.shard }})
+    # a fork has no such runner: its job would wait for a day
+    if: ${{ !github.event.repository.fork }}
+    runs-on: mac-air
+    timeout-minutes: 120
+    env:
+      WORKERS: ${{ inputs.workers }}
+      SHARD: ${{ inputs.shard }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # the inputs reach the shell as environment variables, and only as a number and an n/m pair
+      - run: |
+          case "$WORKERS" in ''|*[!0-9]*) echo "workers must be a number"; exit 1;; esac
+          case "$SHARD" in [1-9]/[1-9]|[1-9]/[1-9][0-9]|[1-9][0-9]/[1-9][0-9]) ;; *) echo "shard must look like 2/2"; exit 1;; esac
+          docker run --rm --init --ipc=host -v "$PWD":/work -w /work -e CI=1 mcr.microsoft.com/playwright:v1.63.0-noble \
+            sh -c "npm ci && npm run build && npx playwright test --project=tablet --project=phone --shard=$SHARD --workers=$WORKERS"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results-air
+          path: |
+            test-results/
+            playwright-report/

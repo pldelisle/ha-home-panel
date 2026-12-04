@@ -83,6 +83,8 @@ export interface Appearance {
   readonly moreContrast: boolean;
   /** Something was touched in the last minute. */
   readonly live: boolean;
+  /** The house is in Night mode: the idle clock shows as StandBy (spec 46, ADR 0060). */
+  readonly standby: boolean;
   /** Where the dock is drawn now: the Navigation setting on a tablet under Liquid Glass; `bottom` on a phone (which keeps its bar) and under Material, whatever is stored (ADR 0048). */
   readonly dock: Dock;
   /**

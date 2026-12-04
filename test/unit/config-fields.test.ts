@@ -239,6 +239,7 @@ describe('the descriptors', () => {
     ['entities.sun', ['sun'], undefined],
     ['entities.hydro_quebec_peak', ['binary_sensor'], undefined],
     ['entities.away_mode', ['input_boolean'], undefined],
+    ['entities.night_mode', ['input_boolean', 'switch', 'binary_sensor'], undefined],
     ['entities.hilo_rate', ['sensor'], undefined],
     ['review.figures[].statistic', ['sensor'], undefined],
     ['pins[].entity', ['sensor'], undefined],

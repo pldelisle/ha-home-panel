@@ -45,6 +45,7 @@ panel_custom:
         hydro_quebec_projected_bill: sensor.hydro_quebec_current_billing_period_projected_bill
         hydro_quebec_bill: sensor.hydro_quebec_current_billing_period_total_to_date
         away_mode: input_boolean.away # on while the house is in Away mode (a card on the idle clock)
+        night_mode: input_boolean.night_mode # on while the house is in Night mode (the idle clock turns red on black); see the end of this file
         # the house's own monitoring in the status checks (these are the defaults): the alerts Prometheus fires, through a rest sensor,
         # and a nightly security digest whose state is ok, watch or act
         infra_alerts: sensor.infra_alerts
@@ -122,3 +123,26 @@ panel_custom:
         sunrise_lights_off: true # this house turns every light off at sunrise: the sunrise card says so
         reminders: # a card for `lead` minutes before each time
           - {at: '20:00', title: Bedtime, text: The kids' lamp goes to night mode, lead: 30}
+
+# Night mode for the panel's StandBy, in Home Assistant's own configuration (not under panel_custom): any on/off entity serves.
+# A Toggle helper made in Settings > Devices & services > Helpers does; a Scene cannot serve, since it has no on or off state.
+# Two automations of the house's own turn it on with its "Good night" scene and off in the morning; the panel never writes it.
+# input_boolean:
+#   night_mode:
+#     name: Night mode
+#     icon: mdi:weather-night
+# automation:
+#   - alias: Night mode on with Good night
+#     triggers:
+#       - trigger: state
+#         entity_id: scene.good_night # a scene's state changes to a timestamp each time it is activated
+#     actions:
+#       - action: input_boolean.turn_on
+#         target: {entity_id: input_boolean.night_mode}
+#   - alias: Night mode off in the morning
+#     triggers:
+#       - trigger: time
+#         at: '06:30:00'
+#     actions:
+#       - action: input_boolean.turn_off
+#         target: {entity_id: input_boolean.night_mode}
