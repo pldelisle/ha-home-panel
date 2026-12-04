@@ -146,6 +146,14 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Answer** — What the Ask sheet draws for a plan: a chart with its low, high and mean, a list of moments with their count and total, or a single figure with a bar per day, computed by the panel from the recorder, with a line saying what it understood. Avoid: response, result.
 
+**Ask about** — The round button in the head of a sheet that shows a sensor's chart or history, or a long press on a room's or a door's tile, that opens the Ask sheet on that sensor, with a comparison already answered (spec 36, ADR 0057). Avoid: point and ask, explain button, context menu.
+
+**Ask scope** — The one sensor an opening of the Ask sheet is about, named by its chip: a typed question is planned with that sensor alone, and removing the chip returns the sheet to the whole house. Not the Look's Scope. Avoid: context, filter, focus.
+
+**Ask comparison** — The answer of the Ask sheet's `compare` plan: a period's mean or total against the same length before it (to the same hour for a period in progress), or against the usual band, in two sentences the panel words. Not Review's Comparison. Avoid: explanation, insight, anomaly.
+
+**Usual band** — The 10th to the 90th percentile, by nearest rank, of a sensor's daily figures (its daily means, or a meter's daily totals) over the 28 days before a period; none under 14 days with rows (`src/core/usual.ts`). Avoid: normal range, baseline, threshold.
+
 **Full test house** — The made-up house in `test/houses/full.mjs` (plain data, read by the harness and by `fakeHass.fromHouse`) with thermostats, a car and a water heater (the Hilo card stays hidden); it is the default house for tests and baselines. Avoid: fixture (recorded, anonymised data that feeds model tests).
 
 **Bare test house** — `test/houses/bare.mjs`, the same kind of data with almost nothing configured; it proves that a section whose entities are missing is hidden (no Climate or Car tab, no water heater or Hilo card). Avoid: fixture.
