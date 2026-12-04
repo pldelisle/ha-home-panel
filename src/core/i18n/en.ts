@@ -52,6 +52,13 @@ export const en = {
   'arrange.reset.confirm': 'Reset',
   'arrange.reset.cancel': 'Cancel',
   'arrange.resetDone': 'Page reset',
+  // whose layout the edit writes (spec 41, D10)
+  'arrange.owner.label': 'Arrange for',
+  'arrange.owner.house': 'For everyone',
+  'arrange.owner.person': 'Just me',
+  'arrange.owner.useHouse': "Use the house's",
+  'arrange.owner.useHouseTitle': "Use the house's layout of {page}?",
+  'arrange.owner.useHouseLine': 'Your own layout of this page is removed, here and on your other devices.',
   // sizes and moves without a drag (spec 40, C7): the size handle, the item's menu, and what a screen reader hears of a resize
   'arrange.size.s': 'Small',
   'arrange.size.w': 'Wide',

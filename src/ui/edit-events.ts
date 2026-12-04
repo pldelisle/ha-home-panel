@@ -4,6 +4,7 @@
 // Must not: carry state the shell has to hand back (but `EditSavedEvent`'s layout, which Undo gives the page again), or be dispatched with `composed: false`: they cross shadow roots.
 import type {LayoutSnapshot} from '../core/arrange.ts';
 import type {PanelSystemData} from '../core/ha.ts';
+import type {LayoutOwner} from '../core/layout.ts';
 
 /** An item is lifted by a finger (`start`), or put down (`drop`): the edit state is `dragging` between. */
 export class EditDragEvent extends CustomEvent<{phase: 'start' | 'drop'}> {
@@ -57,6 +58,8 @@ export class SystemDataEvent extends CustomEvent<{value: PanelSystemData | null}
 export interface ArrangedPage {
   restore(snapshot: LayoutSnapshot): Promise<boolean>;
   resetPage(): Promise<'none' | 'done' | 'failed'>;
+  /** Whose layout the page shows (spec 41, D10): the edit bar starts on it. A page that has no owner of its own (Lights' own pane) leaves it out: the house's. */
+  ownerShown?(): LayoutOwner;
 }
 
 declare global {

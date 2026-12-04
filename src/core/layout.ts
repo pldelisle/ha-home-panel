@@ -125,6 +125,24 @@ export function pickSaved(
   return {...tablet, items};
 }
 
+/** Whose saved layouts a page is arranged in (spec 41, D10): the house's (the system data, for everyone) or the signed-in person's own (their user data, just them). */
+export type LayoutOwner = 'house' | 'person';
+
+/**
+ * The saved layout a person sees on a page for a class (spec 41, D10): their own when they saved one for it (with `pickSaved`'s `wide` fallback within their own first), else the
+ * house's (with the same fallback), else none. `person` and `house` are the saved layouts of each owner, by page.
+ */
+export function layoutFor(
+  page: PageId,
+  cls: LayoutClass,
+  person: Readonly<Record<string, SavedByClass>> | null | undefined,
+  house: Readonly<Record<string, SavedByClass>> | null | undefined,
+  defaults?: Item[],
+): {owner: LayoutOwner; saved: SavedLayout | null} {
+  const own = pickSaved(person?.[page], cls, defaults);
+  return own ? {owner: 'person', saved: own} : {owner: 'house', saved: pickSaved(house?.[page], cls, defaults)};
+}
+
 /**
  * The saved layout an edit starts from: what the page shows now, with the keys already hidden kept hidden (none when nothing was saved).
  * A key `known` rejects is dropped for good, so call it only once `hass` and the registries have loaded, not while an entity is briefly unknown.

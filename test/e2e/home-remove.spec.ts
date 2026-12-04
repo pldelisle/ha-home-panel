@@ -243,12 +243,16 @@ test.describe('Undo', () => {
     const pill = (await house.root().locator('hp-toast #toast').boundingBox())!;
     const box = (await bar(house).boundingBox())!;
     expect(pill.y + pill.height, 'the toast ends above the bar').toBeLessThanOrEqual(box.y + 1);
-    // a narrow phone's bar wraps into two rows, which the toast's fixed lift of one row's height let it cover
-    expect(box.height, 'the bar is two rows at most').toBeLessThan(2 * 44 + 8 + 2 * 6 + 2);
+    // a narrow phone's bar wraps into two rows, which the toast's fixed lift of one row's height let it cover; the row that says whose layout
+    // it is (For everyone or Just me, spec 41 D10) is a row of its own under the buttons and is not counted
+    const owner = async () => (await bar(house).locator('.editowner').boundingBox())!.height + 8;
+    expect(box.height - (await owner()), 'the buttons are two rows at most').toBeLessThan(2 * 44 + 8 + 2 * 6 + 2);
     // and at the phone's own width the four buttons of English share one row (the bundled font, which sets their widths, is loaded first)
     if (test.info().project.name === 'phone') {
       await fontsLoaded(house);
-      await expect.poll(async () => (await bar(house).boundingBox())!.height).toBeLessThan(44 + 2 * 6 + 2);
+      await expect
+        .poll(async () => (await bar(house).boundingBox())!.height - (await owner()))
+        .toBeLessThan(44 + 2 * 6 + 2);
     }
   });
 

@@ -204,9 +204,10 @@ test.describe('after a reload with a layout saved for the page', () => {
 test.describe('as someone who is not an admin', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, admin: false}});
 
-  test('the page cannot be edited: no Edit this page in Settings', async ({house}) => {
+  // spec 41, D10: Edit this page arranges the page for themselves alone
+  test('the page can be edited for themselves: Edit this page is in Settings', async ({house}) => {
     await openDevices(house);
     await house.root().locator('#gear').click();
-    await expect(house.root().locator('[data-edit]')).toHaveCount(0);
+    await expect(house.root().locator('[data-edit]')).toHaveCount(1);
   });
 });

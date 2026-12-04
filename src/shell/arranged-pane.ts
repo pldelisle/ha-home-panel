@@ -5,6 +5,8 @@
 // children. While the shell says `editing` an item is lifted by the kit's `DragReorderController` and a drop is saved through `SystemDataController` under the page's key (a refusal puts the old order back and toasts); the items'
 // own taps are stopped and their content is `inert`; the shell owns the edit state and the words a screen reader hears. Each item also wears, in edit mode, one overlay of controls (`<hp-item-controls>`, a child of the grid that
 // is no item): the size handle and the menu; the grid reflows with a short slide of each item from where it was (none under Reduce Motion).
+// A person's own layout (spec 41, D10): the page shows the person's saved layout for its class when they have one (their user data, `UserDataController`), else the house's; while it is
+// edited, whose layout an edit writes is the edit bar's choice (`layoutOwnerContext`: For everyone or Just me), and Undo's snapshots say whose they were. Reset becomes "Use the house's" for the person's.
 // Must not: know a page (its key, its defaults and what it draws above the grid are the subclass's), read an entity, word anything the catalog does not, or change what edit mode does.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, type PropertyDeclarations, type TemplateResult} from 'lit';
@@ -15,12 +17,14 @@ import {itemKind, itemKnown, itemName, libraryKinds, type HomeItemContext} from 
 import {library, type LibraryGroup} from './library.ts';
 import {pageLayout, type PageLayout} from './page-layout.ts';
 import {rejectionReason, type PanelApi} from '../core/api.ts';
-import type {PanelSystemData} from '../core/ha.ts';
+import type {PanelSystemData, PanelUserData} from '../core/ha.ts';
 import {
   add,
   keepingSaved,
   layoutClass,
   materialise,
+  pickSaved,
+  type LayoutOwner,
   nextSize,
   resize,
   type Item,
@@ -29,12 +33,13 @@ import {
   type SavedLayout,
   type Size,
 } from '../core/layout.ts';
-import {SYSTEM_DATA_KEY, withLayout, withoutLayout} from '../core/system-data.ts';
+import {SYSTEM_DATA_KEY, USER_DATA_KEY, withLayout, withoutLayout} from '../core/system-data.ts';
 import type {PanelStore} from '../core/store.ts';
 import {DragReorderController, moveBy} from '../ui/controllers/drag-reorder.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {SystemDataController} from '../ui/controllers/system-data.ts';
-import {appearanceContext, apiContext} from '../ui/contexts.ts';
+import {UserDataController} from '../ui/controllers/user-data.ts';
+import {appearanceContext, apiContext, layoutOwnerContext} from '../ui/contexts.ts';
 import {ToastEvent, type ItemControlEvent} from '../ui/events.ts';
 import '../ui/item-controls.ts'; // defines <hp-item-controls>
 import type {ItemControl, ItemControlLabels} from '../ui/item-controls.ts';
@@ -125,6 +130,14 @@ export abstract class ArrangedPane extends LitElement {
     () => (this.api && this.storeController.store.hass ? {api: this.api, store: this.storeController.store} : null),
     SYSTEM_DATA_KEY,
   );
+  // the person's own layouts (spec 41, D10): theirs alone, on every device they sign in to, read and written through as the house's are
+  protected readonly userData = new UserDataController(
+    this,
+    () => (this.api && this.storeController.store.hass ? {api: this.api, store: this.storeController.store} : null),
+    USER_DATA_KEY,
+  );
+  // whose layout an edit writes, as the edit bar chose it; the shell provides it
+  protected readonly ownerChoice = new ContextConsumer(this, {context: layoutOwnerContext, subscribe: true});
   protected readonly reorder = new DragReorderController(this, {
     enabled: () => this.editing,
     keys: () => this.shownKeys(),
@@ -199,8 +212,28 @@ export abstract class ArrangedPane extends LitElement {
     return this.editedClass ?? layoutClass({compact: this.compact, wide: this.appearance.value?.wide ?? false});
   }
 
-  /** The saved layouts of this page, by class, as the pane reads them. */
+  /** The person's own saved layouts of this page, by class (spec 41, D10). */
+  protected get personByClass() {
+    return this.userData.parsed.layouts?.[this.page];
+  }
+
+  /** Whose layout the page shows for its class when it is not being edited: the person's own when they saved one (`layoutFor`), else the house's. The shell starts the edit bar on it. */
+  ownerShown(): LayoutOwner {
+    return pickSaved(this.personByClass, this.layoutClass) ? 'person' : 'house';
+  }
+
+  /** Whose layout the page shows and an edit writes: while it is edited, the edit bar's choice; else the one shown. */
+  protected get owner(): LayoutOwner {
+    return this.editing ? (this.ownerChoice.value ?? 'house') : this.ownerShown();
+  }
+
+  /**
+   * The saved layouts of this page, by class, as the pane reads them: the person's own while theirs is shown, else the house's. In Just me with nothing of their own saved yet, the house's: the first
+   * edit starts from what is on screen (`materialise`), so nothing jumps.
+   */
   protected get savedByClass() {
+    const person = this.personByClass;
+    if (this.owner === 'person' && pickSaved(person, this.layoutClass)) return person;
     return this.systemData.parsed.layouts?.[this.page];
   }
 
@@ -231,7 +264,7 @@ export abstract class ArrangedPane extends LitElement {
       plain
       .columns=${homeColumns(this.layoutClass)}
       ?data-arranging=${this.editing}
-      ?data-unsettled=${!this.systemData.settled && !this.waited}
+      ?data-unsettled=${!(this.systemData.settled && this.userData.settled) && !this.waited}
       @pointerdown=${this.onPointerDown}
       @pointermove=${this.reorder.onPointerMove}
       @pointerup=${this.onPointerUp}
@@ -439,31 +472,34 @@ export abstract class ArrangedPane extends LitElement {
   // Writes the layout, or, for null, takes the page's saved layout away (the key removed); the raw value is what a save merges into, so another page's or a newer panel's keys stay. A refusal puts the old one
   // back and says why, until dismissed. The controller sends the saves one at a time; the shell hears when one is waiting (Undo is off meanwhile). Never rejects: whether it was saved is the answer.
   protected async save(snapshot: LayoutSnapshot): Promise<boolean> {
-    const {page, cls, layout} = snapshot;
+    const {page, cls, layout, owner = 'house'} = snapshot;
+    // the house's layouts are the system data's, the person's own their user data's (spec 41, D10)
+    const patch = (fresh: PanelUserData | PanelSystemData | null | undefined) =>
+      layout ? withLayout(fresh, page, cls, layout) : withoutLayout(fresh, page, cls);
     this.dispatchEvent(new EditBusyEvent(true));
     try {
-      await this.systemData.set(fresh =>
-        layout ? withLayout(fresh, page, cls, layout) : withoutLayout(fresh, page, cls),
-      );
+      await (owner === 'person' ? this.userData.set(patch) : this.systemData.set(patch));
       return true;
     } catch (error) {
       const {t} = this.storeController.store;
       this.dispatchEvent(new ToastEvent(t('arrange.notSaved', {reason: rejectionReason(error)}), true));
       return false;
     } finally {
-      this.dispatchEvent(new EditBusyEvent(this.systemData.busy));
+      this.dispatchEvent(new EditBusyEvent(this.systemData.busy || this.userData.busy));
     }
   }
 
-  // What is saved for a class now, as the pane reads it (not what the page shows): what Undo gives back.
+  // What is saved for a class now by the owner an edit writes (not what the page shows): what Undo gives back. The person's first edit of a page has none of theirs before it, so Undo takes theirs away.
   protected savedFor(cls: LayoutClass): LayoutSnapshot {
-    return {page: this.page, cls, layout: this.savedByClass?.[cls] ?? null};
+    const {owner} = this;
+    const byClass = owner === 'person' ? this.personByClass : this.systemData.parsed.layouts?.[this.page];
+    return {page: this.page, cls, layout: byClass?.[cls] ?? null, owner};
   }
 
   // A change the household made: saved, and, once Home Assistant has it, told to the shell with what was saved before, which is what Undo gives back.
   protected async change(layout: SavedLayout | null, cls: LayoutClass, removed = false): Promise<boolean> {
     const before = this.savedFor(cls);
-    const saved = await this.save({page: this.page, cls, layout});
+    const saved = await this.save({page: this.page, cls, layout, owner: before.owner});
     if (saved) this.dispatchEvent(new EditSavedEvent(before, removed));
     return saved;
   }
@@ -479,6 +515,11 @@ export abstract class ArrangedPane extends LitElement {
    */
   async resetPage(): Promise<'none' | 'done' | 'failed'> {
     const cls = this.layoutClass;
+    // Use the house's (spec 41, D10): the person's own layout of this page and class is taken away, and the house's is shown
+    if (this.owner === 'person') {
+      if (!this.personByClass?.[cls]) return 'none';
+      return (await this.change(null, cls)) ? 'done' : 'failed';
+    }
     const plan = this.resetPlanFor(cls);
     if (plan === 'none') return 'none';
     return (await this.change(plan === 'remove' ? null : {items: [], hidden: []}, cls)) ? 'done' : 'failed';

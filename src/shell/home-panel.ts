@@ -41,6 +41,7 @@ import {
   doorViewContext,
   forecastContext,
   hourlyForecastContext,
+  layoutOwnerContext,
   optimisticContext,
   settingsContext,
   lookOwnersContext,
@@ -65,6 +66,9 @@ import {
   type ToastEvent,
 } from '../ui/events.ts';
 import '../ui/dialog.ts'; // defines <hp-dialog>
+import '../ui/seg.ts'; // defines <hp-seg>: the edit bar's For everyone or Just me (spec 41, D10)
+import type {SegChangeDetail} from '../ui/seg.ts';
+import type {LayoutOwner} from '../core/layout.ts';
 import {AppearanceController} from './appearance.ts';
 import {WallpaperController} from './wallpaper.ts';
 import {AskWatch} from './ask-watch.ts';
@@ -254,6 +258,7 @@ export class HomePanel extends LitElement {
     houseSettingsAt: {state: true},
     toastNow: {state: true},
     resetOpen: {state: true},
+    editOwner: {state: true},
     undoing: {state: true},
     dockSaving: {state: true},
     saving: {state: true},
@@ -301,6 +306,8 @@ export class HomePanel extends LitElement {
   declare private pageDeleting: string | null;
   /** The question "Reset Home to the panel's layout?" is on screen. */
   declare private resetOpen: boolean;
+  /** Whose layout edit mode writes (spec 41, D10): the house's (For everyone, an admin's) or the person's own (Just me), as the edit bar chose; provided to the pages. */
+  declare private editOwner: LayoutOwner;
   /** An Undo is being saved: Undo is off until Home Assistant has answered. */
   declare private undoing: boolean;
   /** A save of the dock is waiting on Home Assistant (Undo is off meanwhile, as it is while the page saves). */
@@ -357,6 +364,8 @@ export class HomePanel extends LitElement {
   private readonly sheetOrigin: ContextProvider<typeof sheetOriginContext>;
   /** Whether a sensor may be asked about (spec 36): replaced only when Ask is switched on or off, or the excluded list changes, so the buttons below are not drawn again for nothing. */
   private readonly askAvailability: ContextProvider<typeof askContext>;
+  /** Whose layout an arranged page writes while it is edited (spec 41, D10). */
+  private readonly layoutOwner: ContextProvider<typeof layoutOwnerContext>;
   /** The door view (spec 32), which the Home tab's Security card reads. */
   private readonly doorViewProvider: ContextProvider<typeof doorViewContext>;
   // The shell draws again when a registry, the language or the user changes: it reads no entity itself; the descriptors' `available`
@@ -409,7 +418,7 @@ export class HomePanel extends LitElement {
   );
   // In edit mode the dock's buttons are lifted by the kit's drag: the sections after Home (the bar's on a phone), and a drop or an arrow key saves the order.
   private readonly dockReorder = new DragReorderController(this, {
-    enabled: () => this.editing,
+    enabled: () => this.dockEditing,
     keys: () => this.dragKeys(),
     keyOf: unit => {
       const key = unit.dataset.tab;
@@ -625,9 +634,23 @@ export class HomePanel extends LitElement {
     return feature && ARRANGEABLE.includes(feature.key) ? {kind: 'own', feature} : null;
   }
 
-  /** The page is Home, a dashboard pane, a room view or a custom page, which are arrangeable, and the signed-in user may arrange it: only an admin writes the house's layout. */
+  /**
+   * The page is Home, a dashboard pane, a room view or a custom page, which are arrangeable, and the signed-in user may arrange it: an admin for everyone or for themselves, anyone else for themselves
+   * alone (spec 41, D10). A look-only screen is not offered edit mode.
+   */
   private get arrangeable(): boolean {
-    return this.answered && this.store.isAdmin && this.kindOfView(this.viewId) !== null;
+    return this.answered && !this.looksOnly && this.kindOfView(this.viewId) !== null;
+  }
+
+  /** The dock is being arranged: edit mode is on for the house's layout (For everyone). In Just me the dock's order, hidden sections and pages stay the house's: no wobble, no +. */
+  private get dockEditing(): boolean {
+    return this.editing && this.editOwner === 'house' && this.store.isAdmin;
+  }
+
+  // whose layout edit mode writes: the pages read it by context
+  private setEditOwner(owner: LayoutOwner): void {
+    this.editOwner = owner;
+    this.layoutOwner.setValue(owner);
   }
 
   /**
@@ -696,6 +719,8 @@ export class HomePanel extends LitElement {
     this.hourly = new ContextProvider(this, {context: hourlyForecastContext, initialValue: []});
     this.sheetOrigin = new ContextProvider(this, {context: sheetOriginContext, initialValue: undefined});
     this.askAvailability = new ContextProvider(this, {context: askContext, initialValue: NO_ASK});
+    this.editOwner = 'house';
+    this.layoutOwner = new ContextProvider(this, {context: layoutOwnerContext, initialValue: 'house'});
     this.doorViewProvider = new ContextProvider(this, {context: doorViewContext, initialValue: null});
     // The store starts from the empty config, so a panel that arrives with none is no change; the store counts its
     // first config as one even then, which would make the frame draw a second time for nothing.
@@ -1173,7 +1198,7 @@ export class HomePanel extends LitElement {
   // A drop or an arrow key: the order of the sections after Home that were moved is saved, and the move is said with the section's place among the rows.
   private onDockReorder(order: string[]): void {
     // a drop that lands after edit mode ended is not saved and not said
-    if (!this.editing) return;
+    if (!this.dockEditing) return;
     const {dock} = this.dockData.parsed;
     const moved = movedItem(this.dragKeys(), order, this.dockGrabbed);
     const next = (saved: SavedDock | undefined) => reorderedDock(saved, this.dockOrder, this.pages, this.shown, order);
@@ -1193,7 +1218,7 @@ export class HomePanel extends LitElement {
   private hideSection(key: string): void {
     const {dock} = this.dockData.parsed;
     const order = this.dockOrder;
-    if (!this.editing || hideFromDock(dock, order, this.pages, this.shown, key) === null) return;
+    if (!this.dockEditing || hideFromDock(dock, order, this.pages, this.shown, key) === null) return;
     const index = this.rows.findIndex(row => row.key === key);
     const focused = (this.renderRoot as ShadowRoot).activeElement;
     const neighbour = (this.rows[index + 1] ?? this.rows[index - 1])?.key;
@@ -1215,7 +1240,7 @@ export class HomePanel extends LitElement {
   private readonly onShowSection = (key: string): void => {
     const {dock} = this.dockData.parsed;
     const order = this.dockOrder;
-    if (!this.editing || showInDock(dock, order, this.pages, this.shown, key) === null) return;
+    if (!this.dockEditing || showInDock(dock, order, this.pages, this.shown, key) === null) return;
     this.announcement = this.store.t('arrange.dock.shownSaid', {name: this.nameOf(key)});
     void this.saveDock(
       saved => showInDock(saved, order, this.pages, this.shown, key) ?? saved ?? {order: [], hidden: []},
@@ -1230,7 +1255,7 @@ export class HomePanel extends LitElement {
 
   // The dock's + button: the editor opens for a new page, in edit mode and while the house has room for one
   private readonly onAddPage = (): void => {
-    if (!this.editing || !canAddPage(this.pages)) return;
+    if (!this.dockEditing || !canAddPage(this.pages)) return;
     this.editorPage = null;
     this.pageEditing = {id: null};
   };
@@ -1238,7 +1263,7 @@ export class HomePanel extends LitElement {
   // A page's dock button or More cell asks for its menu (Rename, Delete); the menu hangs from the button that asked
   private openPageMenu(anchor: HTMLElement, id: string): void {
     const page = this.pages.find(p => p.id === id);
-    if (!this.editing || !page) return;
+    if (!this.dockEditing || !page) return;
     this.renderRoot.querySelector<PageMenu>('hp-page-menu')?.openFor(anchor, id, page.name);
   }
 
@@ -1608,7 +1633,7 @@ export class HomePanel extends LitElement {
     handleEvent: (e: Event): void => {
       const dragged = this.dockMoved;
       this.dockMoved = false;
-      if (!this.editing) return;
+      if (!this.dockEditing) return;
       const path = e.composedPath();
       const tab = path.find((n): n is HTMLElement => n instanceof HTMLElement && n.matches('.rtab[data-tab]'));
       if (!tab) return;
@@ -1624,7 +1649,7 @@ export class HomePanel extends LitElement {
 
   // In edit mode the menu key, Shift+F10 and a right click on a custom page's button open its menu (Rename, Delete), as the badge at its corner does for a finger
   private readonly onDockContext = (e: MouseEvent): void => {
-    if (!this.editing) return;
+    if (!this.dockEditing) return;
     const tab = e
       .composedPath()
       .find((n): n is HTMLElement => n instanceof HTMLElement && n.matches('.rtab[data-tab]'));
@@ -1636,7 +1661,7 @@ export class HomePanel extends LitElement {
 
   // The dock's keys: in edit mode an arrow key moves the focused button and Delete hides it, as the kit's drag lets Lights' tiles move; otherwise the tabs' keys (`onTabsKey`).
   private readonly onDockKey = (e: KeyboardEvent): void => {
-    if (this.editing) {
+    if (this.dockEditing) {
       const tab = e
         .composedPath()
         .find((n): n is HTMLElement => n instanceof HTMLElement && n.matches('.rtab[data-tab]'));
@@ -1657,6 +1682,8 @@ export class HomePanel extends LitElement {
     const {t} = this.store;
     if (before === 'viewing') {
       this.editedView = this.viewId;
+      // the edit bar starts on whose layout is shown: someone who is not an admin arranges for themselves alone (spec 41, D10)
+      this.setEditOwner(this.store.isAdmin ? (this.editedPane?.ownerShown?.() ?? 'house') : 'person');
       this.settingsOpen = false;
       this.statusOpen = false;
       this.announcement = t('arrange.editMode');
@@ -2063,7 +2090,7 @@ export class HomePanel extends LitElement {
       <hp-page-menu data-modal-keep .side=${this.sideDock}></hp-page-menu>
       <hp-more-sheet
         .rows=${this.moreRows}
-        .editing=${this.editing}
+        .editing=${this.dockEditing}
         @hide-section=${this.onMoreHide}
         @page-menu-request=${this.onMoreMenu}
         .shown=${this.shown}
@@ -2222,6 +2249,8 @@ export class HomePanel extends LitElement {
   // The edit bar floats above the dock while the page is edited: Add, Undo, Reset this page and Done. A toolbar with a name, as the controls of a page being arranged are. Reset asks first, in the kit's dialog.
   private renderEditBar(): TemplateResult {
     const {t} = this.store;
+    // the person's own layout is being arranged: Reset this page is Use the house's (spec 41, D10)
+    const mine = this.editOwner === 'person';
     return html`<div class="editbar" role="toolbar" aria-label=${t('arrange.bar')} ?hidden=${!this.editing}>
         ${
           this.libraryPane
@@ -2237,23 +2266,54 @@ export class HomePanel extends LitElement {
         >
           ${t('arrange.undo')}
         </button>
-        <button type="button" class="editbtn editreset" @click=${this.onResetAsk}>${t('arrange.reset')}</button>
+        <button type="button" class="editbtn editreset" @click=${this.onResetAsk}>
+          ${t(mine ? 'arrange.owner.useHouse' : 'arrange.reset')}
+        </button>
         <button type="button" class="editdone" @click=${this.onEditDone}>${t('arrange.done')}</button>
+        ${this.renderEditOwner()}
       </div>
       <hp-dialog
         .open=${this.resetOpen}
-        .heading=${t('arrange.reset.title', {page: this.editedPage()})}
-        .line=${t('arrange.reset.line')}
-        .confirmLabel=${t('arrange.reset.confirm')}
+        .heading=${t(mine ? 'arrange.owner.useHouseTitle' : 'arrange.reset.title', {page: this.editedPage()})}
+        .line=${t(mine ? 'arrange.owner.useHouseLine' : 'arrange.reset.line')}
+        .confirmLabel=${t(mine ? 'arrange.owner.useHouse' : 'arrange.reset.confirm')}
         .cancelLabel=${t('arrange.reset.cancel')}
         @dialog-confirm=${this.onResetConfirm}
         @dialog-cancel=${this.onResetCancel}
       ></hp-dialog>`;
   }
 
+  // Whose layout the edit writes (spec 41, D10): For everyone or Just me, the kit's segmented control, for an admin; someone who is not an admin arranges for themselves alone, which the bar says
+  private renderEditOwner(): TemplateResult {
+    const {t} = this.store;
+    if (!this.store.isAdmin) return html`<span class="editowner" role="note">${t('arrange.owner.person')}</span>`;
+    return html`<div class="editowner">
+      <hp-seg
+        local
+        .options=${[
+          {value: 'house', label: t('arrange.owner.house')},
+          {value: 'person', label: t('arrange.owner.person')},
+        ]}
+        .value=${this.editOwner}
+        .label=${t('arrange.owner.label')}
+        @change=${this.onEditOwner}
+      ></hp-seg>
+    </div>`;
+  }
+
+  // the other owner chosen: the page shows that owner's layout, and each edit from now on is saved there; the dock wobbles only for everyone's
+  private readonly onEditOwner = (e: CustomEvent<SegChangeDetail>): void => {
+    const owner = e.detail.value === 'person' ? 'person' : 'house';
+    if (owner !== this.editOwner) this.setEditOwner(owner);
+  };
+
   // What floats above the edit bar's buttons, out of the bar's flow: the keys' hint while a dock button or an item has focus, and the "Hidden sections" row while the dock hides some. Its height is measured (`watchAux`) so the page and a toast clear it.
   private renderEditAux(): TemplateResult | typeof nothing {
-    if (!this.editing || (this.hiddenInDock.length === 0 && !this.dockFocused && !this.itemFocused)) return nothing;
+    if (
+      !this.editing ||
+      ((!this.dockEditing || this.hiddenInDock.length === 0) && !this.dockFocused && !this.itemFocused)
+    )
+      return nothing;
     const {t} = this.store;
     return html`<div class="editaux">
       ${this.dockFocused ? html`<span class="edithint" aria-hidden="true">${t(this.dockHint)}</span>` : nothing}
@@ -2264,7 +2324,7 @@ export class HomePanel extends LitElement {
 
   // The "Hidden sections" row: a button for each, whose tap shows the section again in the dock. It is the only way back to a hidden section.
   private renderHiddenSections(): TemplateResult | typeof nothing {
-    if (this.hiddenInDock.length === 0) return nothing;
+    if (!this.dockEditing || this.hiddenInDock.length === 0) return nothing;
     const {t} = this.store;
     return html`<div class="edithidden" role="group" aria-labelledby="edithidden-h">
       <span class="edithidden-h" id="edithidden-h">${t('arrange.dock.hidden')}</span>
@@ -2373,7 +2433,7 @@ export class HomePanel extends LitElement {
     // the button that is selected: a section's, or a custom page's (a room's is the Rooms entry)
     const tab = this.customPage !== null ? pageKey(this.customPage) : this.section;
     const dock = this.docked;
-    const editing = this.editing;
+    const editing = this.dockEditing;
     // on the side the dock is a column: the tablist lies vertically (ADR 0048)
     const side = this.sideDock;
     // The buttons in the dock's order: the rows (Home, then the rest as a drag has it), then the sections the house does not show or the dock hides, which stay in the page, hidden.
@@ -2521,7 +2581,7 @@ export class HomePanel extends LitElement {
     if (key === 'more') return this.compact;
     if (key === 'rooms') return this.roomsEntry && this.answered;
     // the + button is there in edit mode, while the house has room for one more page
-    if (key === 'add') return this.answered && this.editing && canAddPage(this.pages);
+    if (key === 'add') return this.answered && this.dockEditing && canAddPage(this.pages);
     const at = this.rows.findIndex(row => row.key === key);
     return this.answered && at >= 0 && (!this.compact || at < this.bar);
   }

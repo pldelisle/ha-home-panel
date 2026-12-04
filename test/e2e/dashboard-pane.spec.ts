@@ -354,17 +354,19 @@ test.describe('edit mode', () => {
   test.describe('as someone who is not an admin', () => {
     test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, dash: true, admin: false}});
 
-    test('a hold does nothing and the Settings popup has no Edit this page', async ({house}) => {
+    // spec 41, D10: a hold enters edit mode for themselves alone
+    test('a hold enters edit mode, Just me, and Settings has Edit this page', async ({house}) => {
       await open(house);
+      await house.root().locator('#gear').click();
+      await expect(house.root().locator('[data-edit]')).toHaveCount(1);
+      await house.page.keyboard.press('Escape');
       const at = await centre(house, 'dash.lamp');
       await house.page.mouse.move(at.x, at.y);
       await house.page.mouse.down();
       await house.clock.runFor(1_500);
       await house.page.mouse.up();
-      await expect(pane(house)).not.toHaveAttribute('editing');
-      await house.root().locator('#gear').click();
-      await expect(house.root().locator('#setpop')).toBeVisible();
-      await expect(house.root().locator('[data-edit]')).toHaveCount(0);
+      await expect(pane(house)).toHaveAttribute('editing');
+      await expect(house.root().locator('.editbar .editowner')).toHaveText('Just me');
     });
   });
 });
