@@ -222,6 +222,7 @@ export const FIELDS: readonly Field[] = [
       none: 'houseSettings.wallpaper.option.none',
     },
   }),
+  yesno('anomaly_notes', 'house'),
   text('car.name', 'house'),
   descriptor('car.color', 'house', {kind: 'color'}),
   descriptor('car.battery_kwh', 'house', {kind: 'number', unit: 'kWh', min: 1, step: 1}),

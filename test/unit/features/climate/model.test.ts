@@ -40,6 +40,20 @@ function modelOf(
   });
 }
 
+describe('a room’s anomaly note in its detail (spec 37)', () => {
+  const notes = new Map([['den', {difference: -1.84, score: -6}]]);
+
+  test('under the title of the room’s detail, in both languages; none for a usual day, the house or the heat pump', () => {
+    expect(roomOf([thermostat('den')], {notes}).detail.anomaly).toBe('1.8° colder than usual yesterday.');
+    expect(roomOf([thermostat('den')], {notes, language: 'fr'}).detail.anomaly).toBe(
+      '1,8° de moins que d’habitude hier.',
+    );
+    expect(roomOf([thermostat('den')]).detail.anomaly).toBeNull();
+    expect(modelOf(houseOf([], [thermostat('den')]), 'house', {config: ROOMS, notes}).detail.anomaly).toBeNull();
+    expect(pumpOf(pump('heat'), {notes}).detail.anomaly).toBeNull();
+  });
+});
+
 const AT = Date.UTC(2026, 10, 10, 17);
 const DAY = 864e5;
 /** A range's history as the loader derives it, with only what a test says: no rows, no heating, a window of the range's own days. */

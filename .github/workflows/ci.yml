@@ -48,9 +48,11 @@ jobs:
   # spec files, so the slowest file (a11y.spec.ts, about 14 minutes per project) sets the floor. The screenshots run in
   # the visual job.
   e2e:
-    needs: lint
-    # the Mac takes this repository's own branches and main while the MAC_RUNNER variable is `on` (see e2e-mac); forks always run here
-    if: ${{ !(vars.MAC_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) }}
+    needs: [lint, route]
+    # The Macs take this repository's own branches and main while the MAC_RUNNER variable is `on` (see e2e-mac), except a
+    # run the route job sends here because both Macs are behind. Forks always run here. `!cancelled()` and lint's own
+    # result, because the route job is skipped for a fork and with the Macs off, which would skip this job too.
+    if: ${{ !cancelled() && needs.lint.result == 'success' && (needs.route.outputs.runner == 'github' || !(vars.MAC_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository))) }}
     runs-on: ubuntu-24.04-arm
     container: mcr.microsoft.com/playwright:v1.63.0-noble
     strategy:
@@ -69,22 +71,60 @@ jobs:
           path: |
             test-results/
             playwright-report/
+  # Where this run's end-to-end suite goes (docs/mac-runner.md). There are three places: a fast Mac, labelled `home-panel`;
+  # a slower one, labelled `mac-air`, that passes the suite with four workers in about twice the time; and GitHub's own
+  # runners (the e2e job above). A job cannot move once it is queued, so scripts/route-mac.mjs chooses here: the place where
+  # the suite would finish first, counting the suites already waiting in each. A lone pull request always takes the fast
+  # Mac; the slower Mac takes a run when two or more are ahead on the fast one, GitHub when both Macs are that far behind.
+  # The slower Mac is used only while the repository variable AIR_RUNNER is `on`: set it to anything else when that Mac is
+  # away, or a suite sent to it waits. GitHub's runners are used unless the variable HOSTED_OVERFLOW is `off`. On any
+  # error the answer is the fast Mac.
+  route:
+    if: ${{ vars.MAC_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      runner: ${{ steps.route.outputs.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/route-mac.mjs
+          sparse-checkout-cone-mode: false
+      - id: route
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          OVERFLOW: ${{ vars.AIR_RUNNER }}
+          SPILL: ${{ vars.HOSTED_OVERFLOW != 'off' && 'on' || 'off' }}
+          # one run in each place, in minutes (measured 2026-12-04): suite and screenshots on a Mac; on GitHub the
+          # slowest shard takes about 30 and the rest is the wait for its runners, which it shares with every other job
+          FAST_MINUTES: 20
+          SLOW_MINUTES: 42
+          HOSTED_MINUTES: 50
+        run: node scripts/route-mac.mjs
   # The same suite on the owner's Macs (self-hosted runners, docs/mac-runner.md), in the same Playwright image run by Docker
   # (Colima, under the runner's own user), so the browser and the fonts are CI's. Only this repository's own branches and main come here, never a fork's
   # pull request, and only while the repository variable MAC_RUNNER is `on`: set it to anything else when the Macs are away.
-  # One job on one Mac: a second, slower Mac was tried with two shards (2026-12) and took four times as long for its half,
-  # with timeouts, so the suite is not split. The Mac runs one worker per core of its Colima VM (100%).
+  # One job on the Mac the route job chose (none when it chose GitHub), never split: two shards cost the fast Mac 21 minutes against 16 for the whole
+  # suite. The fast Mac runs one worker per core of its Colima VM (100%); the slower one runs four, its performance
+  # cores (with eight it took 41 minutes for half the suite and 43 tests timed out), and gets a longer limit.
   e2e-mac:
     name: e2e (mac)
-    needs: lint
-    if: ${{ vars.MAC_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: home-panel
-    timeout-minutes: 45
+    needs: [lint, route]
+    # `!cancelled()` and lint's own result, so that a route job that failed does not skip the suite: it then takes the fast Mac
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.route.outputs.runner != 'github' && vars.MAC_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ${{ needs.route.outputs.runner || 'home-panel' }}
+    timeout-minutes: ${{ needs.route.outputs.runner == 'mac-air' && 75 || 45 }}
+    env:
+      WORKERS: ${{ needs.route.outputs.runner == 'mac-air' && '4' || '100%' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: >-
           docker run --rm --init --ipc=host -v "$PWD":/work -w /work -e CI=1 mcr.microsoft.com/playwright:v1.63.0-noble
-          sh -c "npm ci && npm run build && npx playwright test --project=tablet --project=phone --workers=100%"
+          sh -c "npm ci && npm run build && npx playwright test --project=tablet --project=phone --workers=$WORKERS"
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

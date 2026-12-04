@@ -13,6 +13,7 @@ import {bareReading, type Reading} from '../../ui/reading.ts';
 import {OFF_AT_OR_BELOW, onCoolingSide, type RoomPower} from '../../providers/power.ts';
 import {settingWord} from './setting-words.ts';
 import type {ClimateInputs} from './inputs.ts';
+import type {RoomNote} from './notes.ts';
 
 /** The heat pump's actions, and the modes that stand in for a missing action, that the catalog words, by what Home Assistant says; any other is shown as it says it. */
 const ACTION_WORDS: ReadonlyMap<string, MessageKey> = new Map([
@@ -68,12 +69,20 @@ export interface ClimateItem extends Pick<Reading, 'value' | 'missing'> {
   target?: ClimateTarget;
   /** A room's temperature sensor, which a long press on its tile asks about (spec 36); absent for the house and the heat pump. */
   askEntity?: string;
+  /** Yesterday's anomaly note of a room (spec 37), "1.8° colder than usual yesterday."; absent on a usual day, and for the house and the heat pump. */
+  note?: string;
 }
 
 /** The words, the figures and the names an item is written with. */
 export interface ClimateItemsDeps extends RoomNameDeps {
   fmt: Formatters;
+  /** The rooms' anomaly notes by the room's key (`ClimateNotes`); none before they load, or where nothing asks them. */
+  notes?: ReadonlyMap<string, RoomNote>;
 }
+
+/** A room's anomaly note as the household reads it: the degrees to a decimal, colder or warmer. */
+export const roomNoteText = ({difference}: RoomNote, {t, fmt}: Pick<ClimateItemsDeps, 't' | 'fmt'>): string =>
+  t(difference < 0 ? 'climate.note.colder' : 'climate.note.warmer', {n: fmt.fixed(Math.abs(difference), 1)});
 
 /** What Home Assistant says the heat pump is doing, as the catalog words it, else as it says it. */
 export function actionWord(said: string, t: Translate): string {
@@ -160,20 +169,24 @@ export function climateItems({rooms, heatPump, heatPumpOn}: ClimateInputs, deps:
       tone: heating || heatPumpOn ? 'on' : '',
       active: null,
     },
-    ...rooms.map((room): ClimateItem => ({
-      id: room.key,
-      icon: room.icon,
-      name: roomName(room, deps),
-      sub: roomStatus(room, deps),
-      ...bareReading(t, degreesOf(fmt, room.temperature)),
-      tone: room.heating ? 'on' : !room.available ? 'bad' : '',
-      active: roomIsOn(room),
-      central: room.central,
-      cool: room.central && room.cool ? true : undefined,
-      cooling: room.central && room.cooling ? true : undefined,
-      target: roomTarget(room),
-      askEntity: room.temp,
-    })),
+    ...rooms.map((room): ClimateItem => {
+      const note = deps.notes?.get(room.key);
+      return {
+        id: room.key,
+        icon: room.icon,
+        name: roomName(room, deps),
+        sub: roomStatus(room, deps),
+        ...bareReading(t, degreesOf(fmt, room.temperature)),
+        tone: room.heating ? 'on' : !room.available ? 'bad' : '',
+        active: roomIsOn(room),
+        central: room.central,
+        cool: room.central && room.cool ? true : undefined,
+        cooling: room.central && room.cooling ? true : undefined,
+        target: roomTarget(room),
+        askEntity: room.temp,
+        ...(note ? {note: roomNoteText(note, deps)} : {}),
+      };
+    }),
   ];
   if (heatPump) {
     items.push({

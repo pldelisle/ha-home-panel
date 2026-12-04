@@ -1,7 +1,7 @@
 // <hp-climate-item>: one item of the Climate dashboard (spec 44): the whole house's card, a room's thermostat tile, the heat pump's tile, the card that sets every room, a figure or the history, as the page grid's cell.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model: the words and shapes are `climateItems` and `climateModel`'s, drawn with the kit's tiles and cards (`<hp-climate-tile>` over `<hp-device-tile>`, `<hp-chart-card>`,
 // `<hp-device-tile>` for a figure) and spec 43's controls (`<hp-climate-controls>`). A store controller on `climateIds` (ADR 0012), only while the page is on screen; the part that draws a curve or reads a figure off the range loads its
-// history through the panel's cache (`ClimateHistory`, ADR 0028), a day for the house's card and the bar's range for the history and the heating figure. A tap on a tile or a card asks the sheet host for its sheet (ADR 0021): a thermostat's
+// history through the panel's cache (`ClimateHistory`, ADR 0028), a day for the house's card and the bar's range for the history and the heating figure; a room's tile its anomaly note (`ClimateNotes`, spec 37). A tap on a tile or a card asks the sheet host for its sheet (ADR 0021): a thermostat's
 // and the heat pump's the detail, the others the history (`sheets.ts`), which the dashboard's sheets draw (`climate-pane.ts`); a tile's quick action (the slide, the stepper, the modes) stays on the tile and is `<hp-climate-tile>`'s.
 // Must not: read an entity but through `inputs.ts`, build a command (the tile and the controls do), open a sheet itself (it asks), save a picture, word a string the model does not, or keep a range (the dashboard pane does).
 import {ContextConsumer} from '@lit/context';
@@ -30,6 +30,7 @@ import {climateOf} from './inputs.ts';
 import {averageTemperature, climateItems, heatingCount} from './items.ts';
 import {climateKeysIn} from './room-items.ts';
 import {ClimateHistory} from './loader.ts';
+import {ClimateNotes} from './notes-loader.ts';
 import {selectedSeries, type ClimateHistoryData} from './history.ts';
 import {climateModel, type ClimateViewModel} from './model.ts';
 import {DETAIL_SHEET, HISTORY_SHEET} from './sheets.ts';
@@ -79,6 +80,8 @@ export class ClimateItemElement extends LitElement {
   // the bar's range, a day when the pane has none
   private readonly range = new ContextConsumer(this, {context: dashboardRangeContext, subscribe: true});
   private readonly history: ClimateHistory;
+  // a room's anomaly note (spec 37), read while its tile is on the page shown
+  private readonly notes: ClimateNotes;
   private items: Item[] = [];
   private view: ClimateViewModel | undefined;
 
@@ -100,6 +103,15 @@ export class ClimateItemElement extends LitElement {
       this.active && this.wantsHistory
         ? {cache: this.cache, store: this.storeController.store, range: this.shownRange}
         : null,
+    );
+    this.notes = new ClimateNotes(
+      this,
+      () => {
+        const {store} = this.storeController;
+        if (!this.cache) throw new Error('ClimateItem: the cache arrives when the item connects.');
+        return {cache: this.cache, store, fmt: store.fmt};
+      },
+      () => this.which === 'room',
     );
   }
 
@@ -131,7 +143,7 @@ export class ClimateItemElement extends LitElement {
       return;
     }
     const {t, fmt, names, language} = store;
-    this.items = climateItems(inputs, {t, fmt, names, language});
+    this.items = climateItems(inputs, {t, fmt, names, language, notes: this.notes.notes});
     // the figures and the card that sets every room read the house's detail, which has them: the model's tiles and its controls
     this.view =
       this.which === 'figure' || this.which === 'all'

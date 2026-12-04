@@ -80,6 +80,7 @@ export const ICONS = {
   lflame: svg`<path d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8a7 7 0 0 0 7 7z"/>`,
   // an item's menu button (edit mode): three dots
   dots: svg`<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>`,
+  info: svg`<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/>`,
   // an item's size handle (edit mode): two arrows apart along the diagonal
   resize: svg`<path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/>`,
 } satisfies Record<string, SVGTemplateResult>;

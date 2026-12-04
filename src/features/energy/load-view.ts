@@ -14,6 +14,16 @@ import {PERIOD_WORDS, type LoadId} from './dashboard.ts';
 import type {EnergyHistoryData} from './history.ts';
 import type {EnergyInputs} from './inputs.ts';
 import {loadName, loadPower} from './loads.ts';
+import {noteOf} from './model.ts';
+import type {NoteSeries} from './notes.ts';
+
+/** The anomaly note each load carries, on its tile and atop its sheet (spec 37): the charger's is never judged. */
+export const LOAD_NOTES: Readonly<Record<LoadId, NoteSeries | null>> = {
+  wh: 'water',
+  ev: null,
+  heat: 'heating',
+  rest: 'rest',
+};
 
 /** The ranges a load's sheet offers, in the order of its tabs. */
 export const LOAD_RANGES = ['today', 'week', 'month', 'year'] as const satisfies readonly EnergyRange[];
@@ -54,6 +64,8 @@ export interface LoadView {
   notice: string | null;
   /** The history has loaded. */
   loaded: boolean;
+  /** Yesterday's anomaly note of the load ("Used 3.1 kWh more than usual yesterday."); null on a usual day, for the charger, and before the history loads. */
+  note: string | null;
 }
 
 export interface LoadViewDeps {
@@ -98,6 +110,7 @@ export function loadView(
     ranges: LOAD_RANGES.map(key => ({range: key, label: t(TAB_WORDS[key])})),
     range: shown,
     title: t(TITLES[shown]),
+    note: LOAD_NOTES[id] ? noteOf(history, LOAD_NOTES[id], {t, fmt}) : null,
   };
   if (!history) return {...base, caption: '', notice: null, loaded: false};
   const {rows, kwh} = used(history, id, shown, deps);

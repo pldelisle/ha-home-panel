@@ -1,7 +1,7 @@
 // <hp-climate-room>: the Climate part of a room view: the room's thermostat as the Climate tab's phone tile (a device tile) draws it.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `climateItemsIn`, the tab's own `climateItems` cut to one area (ADR 0039): the same tile
 // (`climateTile`), worded by the same function, in the same grid. A tap asks for the tab's detail sheet on that room (`DETAIL_SHEET`), which the Climate
-// pane draws over the screen and stays in the page behind (`over`), so the room view stays. The heater the tile draws is the house's choice, read through `SystemDataController`.
+// pane draws over the screen and stays in the page behind (`over`), so the room view stays. The heater the tile draws is the house's choice, read through `SystemDataController`; the room's anomaly note (spec 37) through `ClimateNotes`, the panel's one cache answering it.
 // Must not: draw a sheet, send a command or save a choice (a room view only shows), read an entity itself (`readClimate` does), or import the shell or another feature.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
@@ -11,14 +11,16 @@ import tilesOwn from './climate-tiles.css?inline';
 import {climateTile, tileKey} from './climate-tiles.ts';
 import {climateIds} from './ids.ts';
 import {readClimate} from './inputs.ts';
+import {ClimateNotes} from './notes-loader.ts';
 import type {ClimateItem} from './items.ts';
 import {climateItemsIn} from './room-items.ts';
 import {DETAIL_SHEET} from './sheets.ts';
 import type {PanelApi} from '../../core/api.ts';
 import {registriesOf} from '../../core/registry.ts';
+import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import {SYSTEM_DATA_KEY} from '../../core/system-data.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
-import {apiContext} from '../../ui/contexts.ts';
+import {apiContext, statisticsCacheContext} from '../../ui/contexts.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {SystemDataController} from '../../ui/controllers/system-data.ts';
 import {SheetRequestEvent} from '../../ui/events.ts';
@@ -55,10 +57,26 @@ export class ClimateRoom extends LitElement {
     SYSTEM_DATA_KEY,
   );
   private items: ClimateItem[] = [];
+  private cache: StatisticsCache | undefined;
+  // the room's anomaly note (spec 37) on its tile, through the panel's one cache, as the Climate page reads it
+  private readonly notes: ClimateNotes;
 
   constructor() {
     super();
     this.areaId = '';
+    // the consumer is made before the controller, so the cache is there when the controller's first update asks
+    new ContextConsumer(this, {
+      context: statisticsCacheContext,
+      subscribe: false,
+      callback: cache => {
+        this.cache = cache;
+      },
+    });
+    this.notes = new ClimateNotes(this, () => {
+      const {store} = this.storeController;
+      if (!this.cache) throw new Error('ClimateRoom: the cache arrives when the room connects.');
+      return {cache: this.cache, store, fmt: store.fmt};
+    });
   }
 
   protected override willUpdate(): void {
@@ -71,6 +89,7 @@ export class ClimateRoom extends LitElement {
       fmt: store.fmt,
       names: store.names,
       language: store.language,
+      notes: this.notes.notes,
     });
   }
 

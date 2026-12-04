@@ -933,3 +933,105 @@ test.describe("today's bars and costs", () => {
     });
   });
 });
+
+// Spec 37's anomaly notes: a line on a load's tile and at the top of its sheet when yesterday stood out from the load's own thirty days. The test house's smooth curves
+// produce none; the harness bends one day of a sensor's daily statistics (`bend`) to make one.
+const NOTE = '.tnote';
+const WATER_MORE = /^Used \d+(\.\d)? kWh more than usual yesterday\.$/;
+
+test.describe('anomaly notes, on both shapes', () => {
+  // before noon, so the recorder's last daily row is today's and the one before it yesterday's (see MORNING)
+  test.use({houseOpts: {cfg: FULL_CFG, time: MORNING, bend: {id: WATER_POWER, daysAgo: 1, factor: 4}}});
+
+  test.beforeEach(async ({house}) => {
+    await open(house);
+  });
+
+  test('the water heater’s tile says it used more than usual yesterday, and so does its sheet; nothing is a live region or a tab stop', async ({
+    house,
+  }) => {
+    await expect(tileOf(house, 'wh').locator(NOTE)).toHaveText(WATER_MORE);
+    await expect(tileOf(house, 'wh').locator('button.tap')).toHaveAttribute(
+      'aria-label',
+      /Used \d+(\.\d)? kWh more than usual yesterday\.$/,
+    );
+    await expect(tileOf(house, 'ev').locator(NOTE)).toHaveCount(0);
+    await tileOf(house, 'wh').locator('button.tap').click();
+    const note = water(house).locator('hp-note.wnote');
+    await expect(note).toHaveText(WATER_MORE);
+    await expect(note.locator('[aria-live], [tabindex], button')).toHaveCount(0);
+    await expect(note.locator('.mark')).toHaveCount(1);
+    expect(await serious(house)).toEqual([]);
+  });
+});
+
+// the four rooms' power sensors of the test house, every one bent yesterday: the room heating at four times its usual day
+const ROOM_POWERS = ['living_room', 'office', 'bedroom', 'garage'].map(room => `sensor.${room}_power`);
+const HEATING_MORE = /^Heating used \d+(\.\d)? kWh more than usual yesterday, for a day this cold\.$/;
+const OUTDOOR = 'sensor.springfield_temperature';
+// the reads of the outdoor temperature's daily means, the weather heating is judged against
+const outdoorReads = async (house: House) =>
+  (await house.asked(STATISTICS)).filter(m => m.period === 'day' && (m.statistic_ids as string[]).includes(OUTDOOR))
+    .length;
+
+test.describe('the heating’s anomaly note, on both shapes', () => {
+  test.use({
+    houseOpts: {cfg: FULL_CFG, time: MORNING, bend: ROOM_POWERS.map(id => ({id, daysAgo: 1, factor: 4}))},
+  });
+
+  test.beforeEach(async ({house}) => {
+    await open(house);
+  });
+
+  test('the room heating’s tile and sheet say it, and the history sheet opens with it; the outdoor temperature was read once', async ({
+    house,
+  }) => {
+    await expect(tileOf(house, 'heat').locator(NOTE)).toHaveText(HEATING_MORE);
+    await expect(tileOf(house, 'wh').locator(NOTE)).toHaveCount(0);
+    expect(await outdoorReads(house)).toBe(1);
+    await tileOf(house, 'heat').locator('button.tap').click();
+    await expect(loadSheet(house).locator('hp-note.lnote')).toHaveText(HEATING_MORE);
+    expect(await serious(house)).toEqual([]);
+    await sheet(house).locator('.close').click();
+    await expect(sheet(house)).toHaveCount(0);
+    await itemOf(house, 'energy:now').locator(HERO).click();
+    await expect(detail(house).locator('hp-note.dnote')).toHaveText([HEATING_MORE]);
+  });
+});
+
+test.describe('anomaly notes turned off', () => {
+  test.use({
+    houseOpts: {
+      cfg: {...FULL_CFG, anomaly_notes: false},
+      time: MORNING,
+      bend: [{id: WATER_POWER, daysAgo: 1, factor: 4}, ...ROOM_POWERS.map(id => ({id, daysAgo: 1, factor: 4}))],
+    },
+  });
+
+  test('`anomaly_notes: false`: no line on a tile or in a sheet, and the outdoor temperature is not read', async ({
+    house,
+  }) => {
+    await open(house);
+    await expect(tileOf(house, 'wh').locator('.state')).toBeVisible();
+    await expect(itemOf(house, 'energy:today').locator('hp-chart-card .plot')).toBeVisible();
+    await expect(page(house).locator(`hp-device-tile ${NOTE}`)).toHaveCount(0);
+    expect(await outdoorReads(house)).toBe(0);
+    await tileOf(house, 'heat').locator('button.tap').click();
+    await expect(loadSheet(house).locator('.inner h3')).toBeVisible();
+    await expect(loadSheet(house).locator('hp-note')).toHaveCount(0);
+  });
+});
+
+test.describe('anomaly notes on a usual day', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
+
+  test('the test house’s curves give no note, on the tiles or in the water heater’s sheet', async ({house}) => {
+    await open(house);
+    await expect(tileOf(house, 'wh').locator('.state')).toBeVisible();
+    await expect(itemOf(house, 'energy:today').locator('hp-chart-card .plot')).toBeVisible();
+    await expect(page(house).locator(`hp-device-tile ${NOTE}`)).toHaveCount(0);
+    await tileOf(house, 'wh').locator('button.tap').click();
+    await expect(water(house).locator('.whline')).toBeVisible();
+    await expect(water(house).locator('hp-note')).toHaveCount(0);
+  });
+});
