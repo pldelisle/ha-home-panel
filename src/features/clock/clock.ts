@@ -19,11 +19,14 @@ export class HpClock extends LitElement {
   static override properties = {
     active: {type: Boolean},
     beside: {type: Boolean, reflect: true},
+    brief: {type: Boolean, reflect: true},
   };
   /** The idle screen shows: the clock reads and ticks only then. */
   declare active: boolean;
   /** A stack card sits beside the clock: the time and the icon are a size down (the legacy `.ss` rules). */
   declare beside: boolean;
+  /** The brief clock of the Now Playing scene (spec 47): the time and the date only, a size down; the scene's layout places it. */
+  declare brief: boolean;
 
   // The element's own rules, its `:host` and the clock's parts, are in clock.element.css.
   static override styles = [common, unsafeCSS(clockOwn)];
@@ -35,6 +38,7 @@ export class HpClock extends LitElement {
     super();
     this.active = false;
     this.beside = false;
+    this.brief = false;
     new TickController(this, CLOCK_TICK_MS, () => this.active);
   }
 
@@ -54,6 +58,9 @@ export class HpClock extends LitElement {
     const view = this.view;
     if (!view) return nothing;
     const clock = html`<div class="iclock num">${view.time.main}<small>${view.time.suffix}</small></div>`;
+    if (this.brief)
+      return html`${clock}
+        <div class="idate">${view.date}</div>`;
     const {icon} = view;
     return html`${
         icon

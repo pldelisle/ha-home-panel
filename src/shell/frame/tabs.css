@@ -304,19 +304,10 @@
     visibility 0s 1.2s,
     mix-blend-mode 0s 1.2s allow-discrete;
 }
+/* the token scope is the kit's `.idle-dark` (common.css), which the shell puts on this overlay under StandBy, and the idle screen on its
+   block in the Now Playing scene (spec 47): the list of tokens exists once */
 .app.standby .idle[data-asleep='clock'] {
   background: #000;
-  --fg: #fff;
-  --fg2: rgb(255 255 255 / 0.72);
-  --card: transparent;
-  --g-card: transparent;
-  --hp-frost-card: transparent;
-  --g-tile: rgb(255 255 255 / 0.08);
-  --g-edge: inset 0 0 0 1px rgb(255 255 255 / 0.28);
-  --m-edge: inset 0 0 0 1px rgb(255 255 255 / 0.28);
-  --g-bd: none;
-  --m-bd: none;
-  --shadow: none;
 }
 .app.standby .idle[data-asleep='clock']::after {
   mix-blend-mode: multiply;

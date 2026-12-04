@@ -1,0 +1,80 @@
+/*
+ * <hp-now-playing>'s own rules: the cover, large, and under it the title, the artist and the room, left-aligned (centred on a portrait screen).
+ * The colours are the tokens the idle screen's scope gives it (`.idle-dark`: white on the darkened cover, spec 47); nothing here names a colour.
+ */
+:host {
+  display: block;
+  text-align: left;
+}
+.npin {
+  animation: fadein 0.5s var(--motion-standard) both;
+}
+.npart {
+  width: clamp(160px, 26vw, 340px);
+  aspect-ratio: 1;
+  border-radius: var(--shape-card);
+  overflow: hidden;
+}
+.npart img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+/* no cover, or one that did not load: the speaker symbol in a faint well */
+.npart.none {
+  display: grid;
+  place-items: center;
+  background: var(--g-tile);
+  color: var(--fg2);
+}
+.npwords {
+  margin-top: clamp(16px, 2.4vw, 28px);
+  max-width: clamp(240px, 40vw, 560px);
+}
+/* a long title wraps to two lines and ends in an ellipsis; a long artist or room ends in one: the words never push the clock away */
+.nptitle {
+  font-size: clamp(26px, 3.6vw, 46px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.npartist,
+.npplace {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.npartist {
+  font-size: clamp(18px, 2.2vw, 28px);
+  font-weight: 600;
+  margin-top: 6px;
+}
+.npplace {
+  font-size: clamp(14px, 1.6vw, 19px);
+  color: var(--fg2);
+  margin-top: 8px;
+}
+@media (max-aspect-ratio: 1/1) {
+  :host {
+    text-align: center;
+  }
+  .npart {
+    width: min(260px, 56vw);
+    margin: 0 auto;
+  }
+  .npwords {
+    max-width: min(560px, 86vw);
+    margin-inline: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .npin {
+    animation: none;
+  }
+}

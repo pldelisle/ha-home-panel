@@ -33,3 +33,66 @@
     padding-left: 20px;
   }
 }
+/* The Now Playing scene (spec 47, ADR 0064): the cover and the words on the left, the brief clock (and the stack's attention card) on the
+   right; on a portrait screen one column, the clock first. The same elements as the clock's scene, moved by grid areas, never mounted twice.
+   The backdrop covers the screen from outside the drifting block (a fixed child of a transformed block would be placed by the block); the
+   block is positioned so it paints over it. The scene fades in; nothing fades under Reduce Motion. */
+.iwrap.idle-dark {
+  position: relative;
+}
+#iss.np {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas: 'np clk';
+  align-items: center;
+  column-gap: clamp(40px, 7vw, 112px);
+  row-gap: 28px;
+  animation: fadein 0.5s var(--motion-standard) both;
+}
+/* with an attention card, it sits under the brief clock */
+#iss.np.npstk {
+  grid-template-areas:
+    'np clk'
+    'np stk';
+}
+#iss.np .npm {
+  grid-area: np;
+}
+#iss.np .ssc {
+  grid-area: clk;
+}
+#iss.np.npstk .ssc {
+  align-self: end;
+}
+#iss.np .ssk {
+  grid-area: stk;
+  align-self: start;
+}
+@media (max-aspect-ratio: 1/1) {
+  #iss.np {
+    grid-template-columns: auto;
+    grid-template-areas:
+      'clk'
+      'np';
+    justify-items: center;
+  }
+  #iss.np.npstk {
+    grid-template-areas:
+      'clk'
+      'np'
+      'stk';
+  }
+  #iss.np.npstk .ssc,
+  #iss.np .ssk {
+    align-self: center;
+  }
+  /* centred in the scene's one column, not nudged as beside the clock */
+  #iss.np .ssk {
+    padding-left: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #iss.np {
+    animation: none;
+  }
+}

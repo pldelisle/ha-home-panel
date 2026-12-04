@@ -1,5 +1,5 @@
 // The per-browser settings (theme, text size, wallpaper, glass level, blur, last tab, design, where the dock sits, This screen's sleep, night,
-// presence, start page and kiosk, and the day the Morning brief was last shown) behind a storage parameter; whose the look is on this browser (`scope`, ADR 0050), and whether a key was ever stored (`stored`),
+// presence, start page, kiosk and Now Playing on the idle clock, and the day the Morning brief was last shown) behind a storage parameter; whose the look is on this browser (`scope`, ADR 0050), and whether a key was ever stored (`stored`),
 // so the shell's LookController can tell this browser's own choices from the defaults.
 // Pattern: a Storage-like parameter (accept dependencies, don't create them: Ousterhout, A Philosophy of Software
 // Design); parse at the edge, so a bad value becomes the default (King, Parse, don't validate).
@@ -74,6 +74,8 @@ export interface Settings {
   kiosk: Kiosk;
   /** How Home Assistant's sidebar was before Kiosk hid it (`docked` or `auto`), kept so Kiosk off gives it back after a reload; empty when there is nothing to give back. */
   kioskSidebar: KioskSidebar;
+  /** The idle screen shows the Now Playing scene while a speaker plays: `on` or `off` (the default); anything else parses to `off` (spec 47). */
+  nowPlaying: string;
   /** The house's day (`YYYY-MM-DD`) this screen last showed the Morning brief (spec 34, ADR 0062); empty when it never has. No control sets it: the shell writes it when the brief opens. */
   briefDay: string;
 }
@@ -117,6 +119,7 @@ const KEYS: Record<keyof Settings, string> = {
   openOn: 'home-panel-open-on',
   kiosk: 'home-panel-kiosk',
   kioskSidebar: 'home-panel-kiosk-sidebar',
+  nowPlaying: 'home-panel-now-playing',
   briefDay: 'home-panel-brief-day',
 };
 // `home-panel-sidebar` (`collapsed` or `open`, 2.x) is retired by ADR 0043: both values mean the dock, so there is nothing to carry over, and the key is neither read nor
@@ -184,6 +187,7 @@ export function createSettings(storage: KeyValueStorage, defaults: SettingsDefau
       openOn: parseOpenOn(read('openOn')),
       kiosk: parseKiosk(read('kiosk')),
       kioskSidebar: parseKioskSidebar(read('kioskSidebar')),
+      nowPlaying: read('nowPlaying') === 'on' ? 'on' : 'off',
       briefDay: ISO_DAY.test(read('briefDay') ?? '') ? (read('briefDay') as string) : '',
     }),
 

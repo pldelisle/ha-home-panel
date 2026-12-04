@@ -230,6 +230,8 @@ Idea 5 is spec 38 ([docs/specs/38-energy-rings.md](specs/38-energy-rings.md), #5
 
 Idea 33 is spec 35 ([docs/specs/35-why-didnt-it-run.md](specs/35-why-didnt-it-run.md), #558).
 
+Idea 9 is spec 47 ([docs/specs/47-now-playing-idle.md](specs/47-now-playing-idle.md), #587).
+
 - [ ] The owner picks the ideas to build (numbers)
 
 - [ ] For \#8: a photo or sketch of each floor with the room names

@@ -1,0 +1,33 @@
+/*
+ * <hp-now-playing-backdrop>'s own rules: the cover over the whole screen, scaled past its edges (the blur's edges would go transparent inside the box)
+ * and blurred and darkened by `--now-playing-blur`, on the scene's black ground; with no cover, the flat veil. One static layer per track: the drift
+ * moves the block above it, never the blur. A new track fades in over the old; nothing fades under Reduce Motion. The colours are tokens (tokens.css).
+ */
+:host {
+  display: contents;
+}
+.npback {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--now-playing-ground);
+  animation: fadein 0.5s var(--motion-standard) both;
+}
+.npback.none {
+  background: var(--now-playing-veil);
+}
+.npback img {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  object-fit: cover;
+  filter: var(--now-playing-blur);
+  animation: fadein 0.5s var(--motion-standard) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .npback,
+  .npback img {
+    animation: none;
+  }
+}

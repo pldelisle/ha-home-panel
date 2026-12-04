@@ -110,3 +110,21 @@ hp-range-tabs.beside-ask:has(+ hp-ask-about:not([hidden])) {
     transition-timing-function: var(--motion-effects) !important;
   }
 }
+/* The idle screen's dark token scope (spec 46, ADR 0060; spec 47): white text, transparent surfaces with a faint edge, no blur and no shadow,
+   for what is drawn over black or over a darkened photograph in either theme. The frame puts it on the idle overlay under StandBy (with its
+   black and its red layer, tabs.css), the idle screen on its block in the Now Playing scene. Custom properties inherit through shadow roots,
+   so the clock, the stack card and the scene take them with no rule of their own; test/unit/standby-tokens.test.mjs pins the list. */
+.idle-dark {
+  color: var(--fg);
+  --fg: #fff;
+  --fg2: rgb(255 255 255 / 0.72);
+  --card: transparent;
+  --g-card: transparent;
+  --hp-frost-card: transparent;
+  --g-tile: rgb(255 255 255 / 0.08);
+  --g-edge: inset 0 0 0 1px rgb(255 255 255 / 0.28);
+  --m-edge: inset 0 0 0 1px rgb(255 255 255 / 0.28);
+  --g-bd: none;
+  --m-bd: none;
+  --shadow: none;
+}
