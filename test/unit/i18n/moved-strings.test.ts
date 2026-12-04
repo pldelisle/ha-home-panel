@@ -548,7 +548,7 @@ describe.each([
   ],
   ['chart', 'chart.', ['src/ui/'], []],
   ['ranges', 'range.', ['src/ui/'], []],
-  // the Navigation choice (spec 40, C18), This screen (spec 41, D12 to D14), People (spec 41, D15), the look's owners (spec 41, D4 to D9) and the House wallpaper (3.0.1) are new words, not moved ones: the catalogs' own test covers their French
+  // the Navigation choice (spec 40, C18), This screen (spec 41, D12 to D14), People (spec 41, D15), the look's owners (spec 41, D4 to D9), the House wallpaper (3.0.1) and Now Playing (spec 47) are new words, not moved ones: the catalogs' own test covers their French
   [
     'settings',
     'settings.',
@@ -605,6 +605,8 @@ describe.each([
       'settings.photo.kept',
       'settings.photo.notPicture',
       'settings.photo.notUploaded',
+      'settings.nowPlaying',
+      'settings.nowPlaying.caption',
       // whose the look is, and the house's look (spec 41, D4 and D5)
       'settings.scope.title',
       'settings.scope.person',

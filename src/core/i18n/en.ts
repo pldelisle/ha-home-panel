@@ -350,6 +350,10 @@ export const en = {
   'settings.screen.awake': 'The screen is kept awake',
   'settings.screen.cannotAwake':
     'This browser cannot keep the screen awake here. The Home Assistant app has its own setting.',
+  // Now Playing on the idle clock (spec 47): This screen's switch, its line, and the scene's title when the source gives none
+  'settings.nowPlaying': 'Now Playing on the idle clock',
+  'settings.nowPlaying.caption': 'Shows the cover while music plays',
+  'nowPlaying.untitled': 'Playing',
   'settings.text.title': 'Text size',
   'settings.text.smaller': 'Smaller',
   'settings.text.auto': 'Auto',
