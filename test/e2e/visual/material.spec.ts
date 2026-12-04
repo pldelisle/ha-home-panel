@@ -260,6 +260,10 @@ test.describe('tablet, light, French navigation', () => {
 
   test('Rail in Material in French', async ({house}) => {
     await house.tab('auto');
+    // the flow is drawn once Mermaid's chunk has loaded, and while it loads no frame changes, so two identical frames can show the empty flow card: wait for every
+    // flow box to hold its drawing, as tabs.spec.ts does (the panel marks it data-drawn in the task that inserts it)
+    await expect(house.root().locator('#pane-auto .augraph svg').first()).toBeVisible({timeout: 10_000});
+    await expect(house.root().locator('#pane-auto .augraph:not([data-drawn])')).toHaveCount(0);
     await settled(house);
     await expect(house.page).toHaveScreenshot('material-rail-tablet-light-fr.png');
   });
