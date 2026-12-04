@@ -3,6 +3,7 @@
 import {describe, expect, test} from 'vitest';
 import {HOUR_MS, MINUTE_MS} from '../../../../src/core/figures.ts';
 import type {DailyRow, EnergyHistoryData} from '../../../../src/features/energy/history.ts';
+import type {RingReading} from '../../../../src/features/energy/rings.ts';
 import type {SankeyGeometry, SankeyLabel} from '../../../../src/features/energy/sankey-layout.ts';
 import type {FlowRow} from '../../../../src/providers/power-history.ts';
 import {readEnergy, type EnergyInputs} from '../../../../src/features/energy/inputs.ts';
@@ -10,6 +11,7 @@ import {
   energyModel,
   noteOf,
   periodsOf,
+  ringsView,
   type EnergyModelDeps,
   type EnergyViewModel,
 } from '../../../../src/features/energy/model.ts';
@@ -97,6 +99,7 @@ const history = (over: Partial<EnergyHistoryData> = {}): EnergyHistoryData => ({
     ['2026-11-06', 5],
   ],
   notes: [],
+  rings: [],
   ...over,
 });
 
@@ -739,6 +742,84 @@ describe('the detail', () => {
         /^Aujourd'hui jusqu'ici\. Le reste de la maison/,
       );
     });
+  });
+});
+
+describe('the energy rings', () => {
+  const ALL = {heat: true, wh: true, ev: true};
+  const READINGS: RingReading[] = [
+    {key: 'heat', today: 12.4, goal: {kind: 'typical', kwh: 18}},
+    {key: 'wh', today: 5.12, goal: {kind: 'typical', kwh: 4}},
+    {key: 'ev', today: 0, goal: {kind: 'typical', kwh: 9.6}},
+  ];
+  const view = (readings: RingReading[] | null, language: Language = 'en', has = ALL) => {
+    const {t, fmt} = depsOf(fullHouse, language);
+    return ringsView(has, readings, {t, fmt});
+  };
+
+  test('a row per use with its kWh and the percentage of a typical day, the car of a typical charging day', () => {
+    const rings = view(READINGS);
+    expect(rings).toMatchObject({present: true, loaded: true, title: 'Today'});
+    expect(rings.rows).toEqual([
+      {key: 'heat', name: 'Room heating', kwh: '12.4 kWh', short: '69%', line: '69% of a typical day (18.0 kWh)'},
+      {key: 'wh', name: 'Water heating', kwh: '5.1 kWh', short: '128%', line: '128% of a typical day (4.0 kWh)'},
+      {key: 'ev', name: 'EV charging', kwh: '0 kWh', short: '0%', line: '0% of a typical charging day (9.6 kWh)'},
+    ]);
+    expect(rings.tile).toBe('69% · 128% · 0%');
+    expect(rings.label).toBe('Today, Room heating 69%, Water heating 128%, EV charging 0%');
+    expect(rings.geometry?.arcs.map(arc => arc.key)).toEqual(['heat', 'wh', 'ev']);
+  });
+
+  test('in French, with the comma decimal', () => {
+    const rings = view(READINGS, 'fr');
+    expect(rings.title).toBe('Aujourd’hui');
+    expect(rings.rows.map(row => [row.name, row.kwh, row.line])).toEqual([
+      ['Chauffage des pièces', '12,4 kWh', '69\u202f% d’une journée type (18,0 kWh)'],
+      ['Chauffe-eau', '5,1 kWh', '128\u202f% d’une journée type (4,0 kWh)'],
+      ['Recharge VÉ', '0 kWh', '0\u202f% d’une journée de recharge type (9,6 kWh)'],
+    ]);
+    expect(rings.tile).toBe('69\u202f% · 128\u202f% · 0\u202f%');
+  });
+
+  test('learning and no goal say so, and the tile gives their kWh', () => {
+    const rings = view([
+      {key: 'heat', today: 0.1, goal: {kind: 'none'}},
+      {key: 'wh', today: 0, goal: {kind: 'learning', days: 0, needed: 7}},
+      {key: 'ev', today: 0, goal: {kind: 'learning', days: 1, needed: 3}},
+    ]);
+    expect(rings.rows.map(row => row.line)).toEqual([
+      'No heating on a typical day',
+      'typical day known after 7 days',
+      'typical charging day known after 3 charges',
+    ]);
+    expect(rings.tile).toBe('0.1 kWh · 0 kWh · 0 kWh');
+    expect(
+      view([{key: 'wh', today: 0.2, goal: {kind: 'none'}}], 'fr', {heat: false, wh: true, ev: false}).rows[0].line,
+    ).toBe('Rien une journée type');
+    expect(view([{key: 'heat', today: 0.1, goal: {kind: 'none'}}], 'fr').rows[0].line).toBe(
+      'Aucun chauffage une journée type',
+    );
+    expect(view([{key: 'ev', today: 0, goal: {kind: 'learning', days: 0, needed: 3}}], 'fr').rows[0].line).toBe(
+      'journée de recharge type connue après 3 recharges',
+    );
+  });
+
+  test('before the history: present, the tracks of the uses the house has and no row', () => {
+    const rings = view(null, 'en', {heat: true, wh: false, ev: true});
+    expect(rings).toMatchObject({present: true, loaded: false, rows: [], tile: '', label: 'Today'});
+    expect(rings.geometry?.arcs.map(arc => [arc.key, arc.first])).toEqual([
+      ['heat', null],
+      ['ev', null],
+    ]);
+  });
+
+  test('a house with none of the three has no rings', () => {
+    expect(view(null, 'en', {heat: false, wh: false, ev: false})).toMatchObject({present: false, geometry: null});
+  });
+
+  test('the model carries the rings of the loaded history', () => {
+    expect(modelOf(testHouse(), history({rings: READINGS})).rings.tile).toBe('69% · 128% · 0%');
+    expect(modelOf(testHouse()).rings).toMatchObject({present: true, loaded: false});
   });
 });
 
