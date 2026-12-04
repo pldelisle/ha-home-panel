@@ -65,6 +65,8 @@ export interface PanelSystemData {
   light_types?: Record<string, LightType>;
   /** The Home Assistant user ids whose screens only look (spec 41, ADR 0052), named by an admin under People. Read by `parseSystemData`; an admin listed here is not look-only (`lookOnly`). */
   look_only?: string[];
+  /** The house's look (spec 41, D5, ADR 0050): what a person who has chosen nothing sees, saved by an admin. Read by `parseSystemData` with `parseLook`. */
+  look?: Partial<Look>;
 }
 
 /** A person Home Assistant knows, as People lists them (`config/auth/list`, read by the API client): never a system user, never an inactive one. */

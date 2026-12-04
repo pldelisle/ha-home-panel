@@ -59,24 +59,24 @@
       "written": "Maison"
     },
     {
-      "key": "settings.blur.title",
-      "written": "Flou"
+      "key": "settings.surface.title",
+      "written": "Surface"
     },
     {
-      "key": "settings.blur.live",
-      "written": "Direct"
+      "key": "settings.surface.live",
+      "written": "Verre"
     },
     {
-      "key": "settings.blur.light",
-      "written": "Léger"
+      "key": "settings.surface.light",
+      "written": "Givré"
     },
     {
-      "key": "settings.blur.off",
-      "written": "Aucun"
+      "key": "settings.surface.off",
+      "written": "Papier"
     },
     {
-      "key": "settings.blur.hint",
-      "written": "Direct floute ce qui est derrière chaque surface. Léger peint plutôt une copie givrée du fond d'écran, que les tablettes plus anciennes affichent plus fluidement. Aucun est opaque."
+      "key": "settings.surface.hint",
+      "written": "Verre floute ce qui est derrière chaque surface. Givré peint plutôt une copie givrée du fond d'écran, que les tablettes plus anciennes affichent plus fluidement. Papier est opaque et chaleureux, avec une ombre douce et aucun flou."
     },
     {
       "key": "settings.sleepNow",

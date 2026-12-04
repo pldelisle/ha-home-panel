@@ -1,5 +1,5 @@
 // The panel's value in the frontend's system data, read at the edge: a tolerant parser, the Lights layout that `light_order` migrates to, and the writes of a layout, of a heater picture and of a light's type;
-// who is look-only (`lookOnly`, ADR 0052) and the write that names them;
+// who is look-only (`lookOnly`, ADR 0052) and the write that names them; the house's look (`look`, read with `parseLook`, spec 41 D5);
 // and the Review's kept summaries under their own key (spec 45, Review 17), read and written the same way.
 // Pattern: parse, don't validate (King, 2019) and tolerant reader (Fowler), with superstruct as `src/core/config.ts` does (ADR 0015); spec 40, "The layout model" and "Saving".
 // A bad leaf is dropped and the rest kept; a key this panel does not know stays as it is, for an older or newer panel on another screen that wrote it.
@@ -107,7 +107,7 @@ function parsePages(raw: unknown): PageEntry[] | null {
 /** What Home Assistant answered for the panel's key, as the panel reads it. A value that is not a record is an empty one; it never throws. */
 export function parseSystemData(raw: unknown): PanelSystemData {
   if (!isRecord(raw)) return {};
-  const {layouts, dock, pages, pictures, light_types: lightTypes, look_only: lookOnlyIds, ...rest} = raw;
+  const {layouts, dock, pages, pictures, light_types: lightTypes, look_only: lookOnlyIds, look, ...rest} = raw;
   const data: PanelSystemData = {...rest};
   const parsedLayouts = parseLayouts(layouts);
   if (parsedLayouts) data.layouts = parsedLayouts;
@@ -120,6 +120,8 @@ export function parseSystemData(raw: unknown): PanelSystemData {
   const parsedLightTypes = parseLightTypes(lightTypes);
   if (parsedLightTypes) data.light_types = parsedLightTypes;
   if (Array.isArray(lookOnlyIds)) data.look_only = [...new Set(strings(lookOnlyIds).filter(Boolean))];
+  const parsedLook = parseLook(look);
+  if (Object.keys(parsedLook).length > 0) data.look = parsedLook;
   return data;
 }
 

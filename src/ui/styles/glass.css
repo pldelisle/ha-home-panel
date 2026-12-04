@@ -182,3 +182,26 @@
   background: var(--g-tile);
   box-shadow: var(--g-edge-s);
 }
+/* Paper (spec 41, D6; docs/design.md "Three surfaces"): the Surface `off` under Liquid Glass, an opaque card chosen on purpose and not a fallback. The fill is the
+   theme's warm paper colour at full opacity (`--paper-card`, set with the other fills in frame/wallpaper.css), there is no blur and no rim light, a tone is a flat
+   tint of the card at `--paper-tint` of its wash (no diagonal gradient), and the lift is two shadows, a tight one and a wide soft one. Under More Contrast a 1 px
+   ring in the text colour edges it (`--paper-ring`). Reduce Transparency is Paper (core/blur.ts). The sink keeps its inverted rim: it is a control's well. */
+.app.gl[data-blur='off'] {
+  --glass-fill: var(--paper-card);
+  --glass-fill-strong: var(--paper-card);
+  --glass-well-fill: var(--paper-card-2);
+  --glass-blur: none;
+  --glass-rim-top: transparent;
+}
+.app.gl[data-blur='off'] .hp-glass,
+.app.gl[data-blur='off'] .card,
+.app.gl[data-blur='off'] .hp-glass-well {
+  --hp-wash-layer: linear-gradient(
+    color-mix(in srgb, var(--hp-tone, transparent) calc(var(--hp-wash, 0%) * var(--paper-tint)), transparent),
+    color-mix(in srgb, var(--hp-tone, transparent) calc(var(--hp-wash, 0%) * var(--paper-tint)), transparent)
+  );
+}
+.app.gl[data-blur='off'] .hp-glass,
+.app.gl[data-blur='off'] .card {
+  box-shadow: var(--paper-ring), var(--paper-shadow-tight), var(--paper-shadow-wide);
+}

@@ -15,11 +15,11 @@ export const TEXT_SCALES: ReadonlyMap<string, number> = new Map([
 export const TEXT_STEPS: readonly string[] = [...TEXT_SCALES.keys()];
 
 /**
- * The next appearance for a tap on the round icon: the opposite of what shows. On Auto, what shows is the device's (`dark`), and the tap
- * sets that opposite for good, which turns Auto off; on a fixed theme it is the other fixed theme.
+ * The next appearance for a tap on the round icon: the opposite of what shows. On Auto, Sunset to sunrise or Between two times, what shows is the
+ * rule's (`dark`), and the tap sets that opposite for good, which turns the rule off; on a fixed theme it is the other fixed theme.
  */
 export function toggleAppearance(theme: string, dark: boolean): 'light' | 'dark' {
-  const showsDark = theme === 'auto' ? dark : theme === 'dark';
+  const showsDark = theme === 'light' ? false : theme === 'dark' ? true : dark;
   return showsDark ? 'light' : 'dark';
 }
 
