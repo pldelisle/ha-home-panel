@@ -1742,6 +1742,8 @@ test.describe('a room’s anomaly note, on both shapes', () => {
     const note = detail(house).locator('hp-note.anote');
     await expect(note).toHaveText(WARMER);
     await expect(note.locator('[aria-live], [tabindex], button')).toHaveCount(0);
+    // the detail is a polite live region (a setpoint's change is said); the note is not news to say, so it opts out
+    await expect(note).toHaveAttribute('aria-live', 'off');
     expect(await roomMeans(house)).toBe(1);
     const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
     expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);

@@ -91,7 +91,7 @@ export class ClimateDetail extends LitElement {
           <div>
             <h3>${view.title}</h3>
             <p>${view.sub}</p>
-            ${view.anomaly ? html`<hp-note class="anote" .text=${view.anomaly}></hp-note>` : nothing}
+            ${view.anomaly ? html`<hp-note class="anote" aria-live="off" .text=${view.anomaly}></hp-note>` : nothing}
           </div>
           <span class=${`status ${STATUS_TONE[view.pill.tone]}`}><i aria-hidden="true"></i>${view.pill.text}</span>
         </div>

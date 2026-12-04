@@ -33,8 +33,7 @@ import {
   type StatsReply,
 } from '../../providers/power-history.ts';
 import {dailyMeans, notedWindow, outdoorDailyWindow, type Has} from '../../providers/reference-days.ts';
-import type {HistoryPoint} from '../../core/ha.ts';
-import type {HassEntities} from '../../core/hass.ts';
+import type {LoadContext} from '../../ui/controllers/windowed-history.ts';
 import {energyNotes, measuredByAll, measuredDays, type AnomalyNote} from './notes.ts';
 
 /**
@@ -180,12 +179,6 @@ export interface EnergyHistoryData {
   notes: AnomalyNote[];
 }
 
-/** What a derivation reads besides the replies (the kit's `LoadContext`): the challenge sensor's history and the states, for the reward rate. */
-export interface EnergyContext {
-  histories: Readonly<Record<string, Readonly<Record<string, readonly HistoryPoint[]>>>>;
-  states: HassEntities;
-}
-
 /** Yesterday's anomaly notes from the replies: none when the notes are off. */
 function notesOf(
   replies: EnergyReplies,
@@ -193,7 +186,7 @@ function notesOf(
   daily: readonly DailyRow[],
   keys: DayKeys,
   isoDay: Formatters['isoDay'],
-  {histories, states}: EnergyContext,
+  {histories, states}: LoadContext,
 ): AnomalyNote[] {
   if (!config.anomalyNotes) return [];
   const ids = flowIds(config);
@@ -227,7 +220,7 @@ export function deriveEnergyHistory(
   config: ResolvedConfig,
   now: number,
   fmt: Pick<Formatters, 'isoDay' | 'hourNow'>,
-  context: EnergyContext = {histories: {}, states: {}},
+  context: LoadContext = {histories: {}, states: {}},
 ): EnergyHistoryData {
   const {energy, whE, whT, whP} = config.entities;
   const ids = flowIds(config);
