@@ -52,6 +52,10 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Reference days** — The thirty complete days before the day judged that a Typical day is taken over, less the days with no statistics row and the Hilo challenge days; for heating, only those as cold as the day judged (within 3°). Fewer than fourteen (seven for heating) and nothing is judged. Avoid: baseline, training window.
 
+**Energy rings** — The three concentric rings of Energy's Today tile and its sheet (spec 38, ADR 0063): heating outermost, the water heater, the car's charger innermost, each filling as the day goes against its Goal and lapping itself past 100 %; display only. Avoid: gauges, progress circles, activity rings; the kit's `<hp-ring>` is "the ring" of a pill or a bubble, one ring around an icon.
+
+**Goal** — A ring's: the [Typical day](#typical-day) of its use over its Reference days (seven at least; the car's over its charging days, three at least), derived and never set; under 0.5 kWh there is none. Avoid: target, budget.
+
 **Sheet** — A detail view opened from a pane by tapping a tile or card, such as a room's light sheet; it slides up on a phone and is a narrow panel on a tablet. Avoid: modal, dialog (a dialog is the next term).
 
 **Dialog** — A modal interruption an element owns and opens over everything (ADR 0036): a confirmation before an intentional action, such as Unlock or Start, or an editor holding a draft with Cancel and Save, such as the departure editor. A confirmation is the kit's `<hp-dialog>`, which also hosts a small editor whose owner keeps the draft (`keep-draft`: the backdrop never cancels; `confirm-disabled`: Save waits for a valid draft), such as the page editor. Not a detail view: that is a Sheet. Avoid: alert, popup, modal.
