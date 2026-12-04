@@ -1,5 +1,6 @@
 // The per-browser settings (theme, text size, wallpaper, glass level, blur, last tab, design, where the dock sits, and This screen's sleep, night,
-// presence, start page and kiosk) behind a storage parameter.
+// presence, start page and kiosk) behind a storage parameter; whose the look is on this browser (`scope`, ADR 0050), and whether a key was ever stored (`stored`),
+// so the shell's LookController can tell this browser's own choices from the defaults.
 // Pattern: a Storage-like parameter (accept dependencies, don't create them: Ousterhout, A Philosophy of Software
 // Design); parse at the edge, so a bad value becomes the default (King, Parse, don't validate).
 // Observer (Gamma et al., Design Patterns): `subscribe` tells a listener after each write, so what reads a setting need not poll.
@@ -9,6 +10,7 @@
 import {parseBlur} from './blur.ts';
 import {parseSeed} from './seeds.ts';
 import {parseDock, type Dock} from './dock.ts';
+import type {Scope} from './look.ts';
 import {
   parseAsleep,
   parseKiosk,
@@ -35,9 +37,16 @@ export interface Settings {
   glass: string;
   /** Which wallpaper wins when the config has a house picture: `house` (the picture), `glass` (the Glass choice above) or empty, nothing chosen yet,
    * which keeps the picture (spec 30). Anything else parses to empty. Without a house picture the Glass choice shows whatever this holds. */
-  wallpaperChoice: '' | 'house' | 'glass';
+  wallpaperChoice: WallpaperChoice;
   /** Glass transparency, 0 to 100. */
   glassLevel: number;
+  /** The accent, `#rrggbb`, or empty for the panel's own (spec 41). */
+  accent: string;
+  /** With the theme `times`, the hours it is dark between, `HH:MM`, or empty (spec 41). */
+  darkFrom: string;
+  darkTo: string;
+  /** Whose the look is on this browser: `person` (the default: it follows the person) or `device` ("Only on this screen"); ADR 0050. */
+  scope: Scope;
   /** With glass on, the cards are opaque (`solid`, Apple's rule) or glass too (`glass`, the panel's older look). */
   cards: string;
   tab: string;
@@ -68,8 +77,13 @@ export interface Settings {
   kioskSidebar: KioskSidebar;
 }
 
+/** Which wallpaper wins: `house` (the picture), `glass` (the Glass choice), `image:<id>` (a photo the person uploaded, spec 41) or empty, nothing chosen. */
+export type WallpaperChoice = '' | 'house' | 'glass' | `image:${string}`;
+
 export interface PanelSettings {
   get(): Settings;
+  /** Whether this browser has ever stored the key (a value read back from nothing is the default, not a choice). */
+  stored(key: keyof Settings): boolean;
   set<K extends keyof Settings>(key: K, value: Settings[K]): void;
   /** Calls `listener` synchronously after every `set`, written or not; returns the function that stops it. */
   subscribe(listener: () => void): () => void;
@@ -81,6 +95,10 @@ const KEYS: Record<keyof Settings, string> = {
   glass: 'home-panel-glass',
   wallpaperChoice: 'home-panel-wallpaper',
   glassLevel: 'home-panel-glass-t',
+  accent: 'home-panel-accent',
+  darkFrom: 'home-panel-dark-from',
+  darkTo: 'home-panel-dark-to',
+  scope: 'home-panel-scope',
   cards: 'home-panel-cards',
   tab: 'home-panel-tab',
   design: 'home-panel-design',
@@ -99,6 +117,8 @@ const KEYS: Record<keyof Settings, string> = {
 // `home-panel-sidebar` (`collapsed` or `open`, 2.x) is retired by ADR 0043: both values mean the dock, so there is nothing to carry over, and the key is neither read nor
 // changed. A value left in the browser is harmless, and a return to 2.x finds the choice it made.
 const VERSION_KEY = 'home-panel-settings';
+const HEX = /^#[0-9a-f]{6}$/i;
+const IMAGE = /^image:[\w-]+$/;
 const VERSION = '1';
 
 /** What the device decides before the person does; the shell passes it (the core reads no global). */
@@ -130,8 +150,8 @@ export function createSettings(storage: KeyValueStorage, defaults: SettingsDefau
     return v === 'material' || v === 'apple' ? v : deviceDesign;
   };
 
-  const parseWallpaperChoice = (v: string | null): Settings['wallpaperChoice'] =>
-    v === 'house' || v === 'glass' ? v : '';
+  const parseWallpaperChoice = (v: string | null): WallpaperChoice =>
+    v === 'house' || v === 'glass' ? v : v !== null && IMAGE.test(v) ? (v as WallpaperChoice) : '';
 
   return {
     get: () => ({
@@ -140,6 +160,10 @@ export function createSettings(storage: KeyValueStorage, defaults: SettingsDefau
       glass: read('glass') || 'dawn',
       wallpaperChoice: parseWallpaperChoice(read('wallpaperChoice')),
       glassLevel: glassLevel(),
+      accent: HEX.test(read('accent') ?? '') ? (read('accent') ?? '').toLowerCase() : '',
+      darkFrom: parseTime(read('darkFrom')),
+      darkTo: parseTime(read('darkTo')),
+      scope: read('scope') === 'device' ? 'device' : 'person',
       cards: read('cards') === 'glass' ? 'glass' : 'solid',
       tab: read('tab') || 'home',
       design: design(),
@@ -155,6 +179,8 @@ export function createSettings(storage: KeyValueStorage, defaults: SettingsDefau
       kiosk: parseKiosk(read('kiosk')),
       kioskSidebar: parseKioskSidebar(read('kioskSidebar')),
     }),
+
+    stored: key => read(key) !== null,
 
     set(key, value) {
       try {

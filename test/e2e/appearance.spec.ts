@@ -81,6 +81,8 @@ test.describe('the theme on auto', () => {
       const panel = document.querySelector('home-panel')!;
       (window as unknown as {parked: Element}).parked = panel;
       panel.remove();
+      // this screen keeps its own look ("Only on this screen"), so the browser's storage is the look's owner
+      localStorage.setItem('home-panel-scope', 'device');
       localStorage.setItem('home-panel-theme', 'dark');
     });
     await house.page.evaluate(() => document.body.append((window as unknown as {parked: Element}).parked));

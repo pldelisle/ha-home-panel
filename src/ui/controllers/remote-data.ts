@@ -33,6 +33,8 @@ export class RemoteDataController<T extends object, D extends RemoteDataDeps> im
   value: T | null = null;
   /** True once the first read has answered or failed (or a save was made): what is drawn from `value` is then the house's, not the default. */
   settled = false;
+  /** The last read failed (no connection, or Home Assistant refused it): `value` is not what Home Assistant holds. A later read that answers clears it. */
+  failed = false;
   private parsedOf: {from: T | null; data: T} | null = null;
 
   /** The value as this panel reads it: tolerant-parsed, empty when there is none. Read it; write through `set`. */
@@ -99,7 +101,7 @@ export class RemoteDataController<T extends object, D extends RemoteDataDeps> im
     const before = this.value;
     const shown = {...before, ...(typeof patch === 'function' ? patch(before) : patch)} as T;
     this.value = shown;
-    const ticket = ++this.ticket; // a read in flight is older than this write
+    ++this.ticket; // a read in flight is older than this write
     this.settled = true;
     this.host.requestUpdate();
     const turn = this.tail;
@@ -112,7 +114,9 @@ export class RemoteDataController<T extends object, D extends RemoteDataDeps> im
       const fresh = await this.port.get(deps, this.key);
       const next = {...fresh, ...(typeof patch === 'function' ? patch(fresh) : patch)} as T;
       await this.port.put(deps, this.key, next);
-      if (this.value === shown && ticket === this.ticket) {
+      if (this.value === shown) {
+        // a read asked while this save was in flight may answer from before it: the save's own value is the newest, and that read is dropped
+        this.ticket++;
         this.value = next;
         this.host.requestUpdate();
       }
@@ -141,9 +145,11 @@ export class RemoteDataController<T extends object, D extends RemoteDataDeps> im
     const ticket = ++this.ticket;
     this.port.get(deps, this.key).then(
       value => {
-        if (ticket !== this.ticket) return;
+        // a save in flight wrote after this read was asked, or will: its own answer is the value, so an older read never puts back what it replaced
+        if (ticket !== this.ticket || this.writing > 0) return;
         const was = this.settled;
         this.settled = true;
+        this.failed = false;
         if (JSON.stringify(value) === JSON.stringify(this.value)) {
           if (!was) this.host.requestUpdate();
           return;
@@ -155,6 +161,7 @@ export class RemoteDataController<T extends object, D extends RemoteDataDeps> im
         // nothing saved yet, or no connection: the tiles keep the order by area
         if (ticket !== this.ticket || this.settled) return;
         this.settled = true;
+        this.failed = true;
         this.host.requestUpdate();
       },
     );

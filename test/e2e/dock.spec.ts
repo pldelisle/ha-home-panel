@@ -174,7 +174,9 @@ test.describe('the dock on the tablet', () => {
     tabletOnly();
     // the narrowest tablet layout at the largest text size: eleven buttons of 75 px do not fit in 740 px
     await house.page.setViewportSize({width: 740, height: 820});
-    await house.page.evaluate(() => localStorage.setItem('home-panel-text', 'larger'));
+    await house.page.evaluate(
+      () => (localStorage.setItem('home-panel-scope', 'device'), localStorage.setItem('home-panel-text', 'larger')),
+    );
     await house.page.reload();
     const strip = rail(house).locator('.rtabs');
     await expect.poll(() => strip.evaluate(e => e.scrollWidth > e.clientWidth)).toBe(true);
@@ -277,7 +279,10 @@ test.describe('the dock on the tablet', () => {
 
       test('blurs once: the pill filters nothing, and nothing inside it does either', async ({house}) => {
         tabletOnly();
-        await house.page.evaluate(b => localStorage.setItem('home-panel-blur', b), blur);
+        await house.page.evaluate(
+          b => (localStorage.setItem('home-panel-scope', 'device'), localStorage.setItem('home-panel-blur', b)),
+          blur,
+        );
         await house.page.reload();
         await expect(house.root().locator('#app')).toHaveAttribute('data-blur', blur);
         if (blur === 'light') await expect(house.root().locator('#app')).toHaveCSS('--hp-frost-img', /^url\("blob:/);
@@ -474,7 +479,9 @@ test.describe('the dock with the glass look off', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 
   test('is the solid card: no blur, the card colour', async ({house}) => {
-    await house.page.evaluate(() => localStorage.setItem('home-panel-glass', 'none'));
+    await house.page.evaluate(
+      () => (localStorage.setItem('home-panel-scope', 'device'), localStorage.setItem('home-panel-glass', 'none')),
+    );
     await house.page.reload();
     await expect(house.root().locator('#app')).not.toHaveClass(/\bgl\b/);
     await expect(house.root().locator('#app')).toHaveClass(/\bdk\b/);
@@ -489,7 +496,9 @@ test.describe('the dock with large text', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 
   test('grows with the text size, up to one and a half times', async ({house}) => {
-    await house.page.evaluate(() => localStorage.setItem('home-panel-text', 'larger'));
+    await house.page.evaluate(
+      () => (localStorage.setItem('home-panel-scope', 'device'), localStorage.setItem('home-panel-text', 'larger')),
+    );
     await house.page.reload();
     await expect.poll(async () => (await pill(house)).height).toBeGreaterThan(70);
     const [button] = await buttons(house).evaluateAll(els => els.map(e => e.getBoundingClientRect().width));

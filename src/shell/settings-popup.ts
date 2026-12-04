@@ -7,6 +7,8 @@
 // Under Material the glass choices are not drawn (glass is Apple's) and the seven seeds take their place, as swatches of each seed's own scheme (the Colour module).
 // A glass is a colour, so it is a swatch with its name and a check (HIG, Color). The decisions (the next appearance, the text steps) are core/settings-choices.ts's.
 // Its words are catalog messages: the French rewrite layer cannot see inside this root (ADR 0019, ADR 0013).
+// At the top, whose the look is (spec 41, ADR 0050): "Only on this screen", a switch (`scope`, which the shell's LookController answers), "Use the house's look",
+// which drops the person's own, and for an admin "Use this as the house's look", which asks with the kit's <hp-dialog> first (`lookOwnersContext`, D5).
 // An admin on a page that can be arranged also gets "Edit this page" (`arrangeable`), which only asks (`edit-page`): the shell closes the popup and starts edit mode (spec 40).
 // An admin also gets "House settings" (`admin`), which asks for its sheet with a `SheetRequestEvent` (ADR 0021): the shell closes the popup and opens it (spec 42).
 // An admin also gets People (spec 41), a submenu drawn by <hp-people-settings>, whose switches go up as `look-only-change` for the shell to save (ADR 0052).
@@ -21,6 +23,7 @@ import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, type PropertyValues} from 'lit';
 import {live} from 'lit/directives/live.js';
 import {ifDefined} from 'lit/directives/if-defined.js';
+import {rejectionReason} from '../core/api.ts';
 import {BLURS} from '../core/blur.ts';
 import {DOCKS, parseDock} from '../core/dock.ts';
 import {registriesOf} from '../core/registry.ts';
@@ -49,7 +52,9 @@ import {
 } from '../core/settings-choices.ts';
 import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
-import {settingsContext} from '../ui/contexts.ts';
+import {lookOwnersContext, settingsContext} from '../ui/contexts.ts';
+import type {LookOwners} from '../core/look.ts';
+import '../ui/dialog.ts'; // defines <hp-dialog>
 import {ico} from '../ui/icons.ts';
 import {SEEDS, SEED_IDS, type SeedId} from '../core/seeds.ts';
 import {seedSwatch} from './material-scheme.ts';
@@ -148,6 +153,8 @@ export class SettingsPopup extends LitElement {
     screen: {attribute: false},
     lookOnly: {attribute: false},
     view: {state: true},
+    askHouse: {state: true},
+    lookError: {state: true},
   };
   /** The build's version, which the line at the foot says; the shell passes it so this file knows no build constant. */
   declare version: string;
@@ -164,6 +171,10 @@ export class SettingsPopup extends LitElement {
   /** The ids the house names look-only, for People; the shell passes them. */
   declare lookOnly: readonly string[];
   declare private view: View;
+  /** "Use this as the house's look" is asking first (spec 41, D5). */
+  declare private askHouse: boolean;
+  /** Why the last change of the look's owner was not saved, until the next one. */
+  declare private lookError: string;
 
   static override styles = [common, settings];
 
@@ -171,6 +182,8 @@ export class SettingsPopup extends LitElement {
   private readonly store = new StoreController(this, {ids: () => []});
   private readonly appearance = new AppearanceConsumer(this);
   private source: PanelSettings | undefined;
+  /** What the popup may ask of the look's owners (the shell's LookController); absent where nobody provides it. */
+  private owners: LookOwners | undefined;
   private unfollow: (() => void) | undefined;
   constructor() {
     super();
@@ -182,6 +195,9 @@ export class SettingsPopup extends LitElement {
     this.screen = undefined;
     this.lookOnly = [];
     this.view = 'modules';
+    this.askHouse = false;
+    this.lookError = '';
+    new ContextConsumer(this, {context: lookOwnersContext, callback: owners => (this.owners = owners)});
     // The settings arrive by context when the popup connects, again at each reconnection; it follows them from then to its
     // disconnection, so one write, from here or from anywhere, is one render.
     new ContextConsumer(this, {
@@ -229,6 +245,7 @@ export class SettingsPopup extends LitElement {
             </div>`
           : nothing
       }
+      ${this.lookModule()}
       <div class="ccm pill appearance">
         <button
           type="button"
@@ -306,6 +323,58 @@ export class SettingsPopup extends LitElement {
         ${this.swatchGroup(material, true)} ${material ? nothing : this.transparencyRow()}
       </div>
       ${phone ? nothing : this.screenModule()}`;
+  }
+
+  // Whose the look is (spec 41, ADR 0050): "Only on this screen", a switch, with the line under it saying which is in force; then "Use the house's look", which
+  // drops the person's own (there is nothing to drop when they have none), and for an admin "Use this as the house's look", which asks first
+  private lookModule() {
+    const {t, isAdmin} = this.store.store;
+    const device = this.settingsNow().scope === 'device';
+    const owners = this.owners;
+    return html`<div class="ccm wide row scope">
+        <span class="ccic">${ico(device ? 'tv' : 'walk', 22)}</span>
+        <span class="ccrt"
+          ><b>${t('settings.scope.title')}</b
+          ><small>${t(device ? 'settings.scope.device' : 'settings.scope.person')}</small></span
+        >
+        <hp-switch
+          local
+          data-look="scope"
+          .checked=${device}
+          .label=${t('settings.scope.title')}
+          @change=${this.onScope}
+        ></hp-switch>
+      </div>
+      ${
+        owners
+          ? html`<div class="ccm wide list lookowners">
+              <button type="button" class="ccopt" data-look="use-house" ?disabled=${!owners.personal()}>
+                <span>${t('settings.look.useHouse')}</span>
+              </button>
+              ${
+                isAdmin
+                  ? html`<button type="button" class="ccopt" data-look="save-house">
+                      <span>${t('settings.look.saveHouse')}</span>
+                    </button>`
+                  : nothing
+              }
+            </div>`
+          : nothing
+      }
+      ${this.lookError ? html`<div class="ccnote" role="alert">${this.lookError}</div>` : nothing}
+      ${
+        isAdmin
+          ? html`<hp-dialog
+              .open=${this.askHouse}
+              .heading=${t('settings.look.saveHouseTitle')}
+              .line=${t('settings.look.saveHouseLine')}
+              .confirmLabel=${t('settings.look.saveHouseConfirm')}
+              .cancelLabel=${t('settings.look.cancel')}
+              @dialog-confirm=${this.onSaveHouse}
+              @dialog-cancel=${this.onCancelHouse}
+            ></hp-dialog>`
+          : nothing
+      }`;
   }
 
   // This screen, a tablet's: a pill that opens its submenu, saying how soon the screen sleeps and how, and the line under it that these are the device's alone
@@ -753,6 +822,32 @@ export class SettingsPopup extends LitElement {
     this.go('modules', this.opener());
   };
 
+  // Only on this screen: the shell's LookController copies the look in force into the browser first, so nothing moves on screen
+  private readonly onScope = (e: CustomEvent<SwitchChangeDetail>): void => {
+    e.stopPropagation();
+    this.source?.set('scope', e.detail.checked ? 'device' : 'person');
+  };
+
+  // a change of the look's owner: the line under the buttons says why it was not saved, until the next one
+  private lookSave(save: Promise<void> | undefined): void {
+    this.lookError = '';
+    save?.then(
+      () => this.requestUpdate(),
+      (error: unknown) => {
+        this.lookError = this.store.store.t('settings.look.notSaved', {reason: rejectionReason(error)});
+      },
+    );
+  }
+
+  private readonly onSaveHouse = (): void => {
+    this.askHouse = false;
+    this.lookSave(this.owners?.saveAsHouse());
+  };
+
+  private readonly onCancelHouse = (): void => {
+    this.askHouse = false;
+  };
+
   // the Auto switches write what the decision says; the popup draws it back from the settings
   private readonly onAutoTheme = (e: CustomEvent<SwitchChangeDetail>): void => {
     e.stopPropagation();
@@ -831,6 +926,15 @@ export class SettingsPopup extends LitElement {
     }
     if (target.closest('[data-house-settings]')) {
       this.dispatchEvent(new SheetRequestEvent(HOUSE_SETTINGS_SHEET));
+      return;
+    }
+    const look = target.closest<HTMLElement>('[data-look]')?.dataset.look;
+    if (look === 'use-house') {
+      this.lookSave(this.owners?.useHouse());
+      return;
+    }
+    if (look === 'save-house') {
+      this.askHouse = true;
       return;
     }
     if (target.closest('[data-done]')) {

@@ -318,6 +318,11 @@ span.cclb {
   text-align: left;
   cursor: pointer;
 }
+/* "Use the house's look" with no look of one's own to drop (spec 41, D5): drawn, dimmed, and not pressed */
+.ccopt:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .cck {
   display: grid;
   place-items: center;

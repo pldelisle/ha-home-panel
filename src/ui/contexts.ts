@@ -11,8 +11,9 @@ import type {StatisticsArchive} from '../core/archive-statistics.ts';
 import type {Blur} from '../core/blur.ts';
 import type {ForecastEntry} from '../core/ha.ts';
 import type {SeedId} from '../core/seeds.ts';
-import type {PanelSettings} from '../core/settings.ts';
+import type {PanelSettings, WallpaperChoice} from '../core/settings.ts';
 import type {Dock} from '../core/dock.ts';
+import type {LookOwners} from '../core/look.ts';
 import type {StatisticsCache} from '../core/statistics-cache.ts';
 import type {PanelStore} from '../core/store.ts';
 import type {OverlayStore} from './overlay-store.ts';
@@ -29,7 +30,10 @@ export const apiContext = createContext<PanelApi>(Symbol('home-panel.api'));
 export const statisticsCacheContext = createContext<StatisticsCache>(Symbol('home-panel.statistics'));
 /** The past the recorder lacks, from ECCC's climate archive (#447): the shell builds it over `fetch`, and the Weather pane puts it behind its caches. */
 export const climateArchiveContext = createContext<StatisticsArchive>(Symbol('home-panel.climate-archive'));
+/** The settings as the panel reads them: the shell's LookController answers the keys of the look from the look in force (ADR 0050). */
 export const settingsContext = createContext<PanelSettings>(Symbol('home-panel.settings'));
+/** What the Settings popup may ask of the look's owners besides a choice: drop the person's own look, save the house's (spec 41, D5). */
+export const lookOwnersContext = createContext<LookOwners>(Symbol('home-panel.look-owners'));
 /** The panel's optimistic values, one store per panel so two panels stay independent (ADR 0023). */
 export const optimisticContext = createContext<OverlayStore>(Symbol('home-panel.optimistic'));
 /**
@@ -59,8 +63,8 @@ export interface Appearance {
     readonly on: boolean;
     /** The wallpaper in force (the sky's pick when Sky is chosen); null when glass is off. */
     readonly wallpaper: string | null;
-    /** The Wallpaper setting: `house` or nothing chosen keep the config's house picture as the wallpaper, `glass` puts the Glass choice in its place. */
-    readonly chosen: '' | 'house' | 'glass';
+    /** The Wallpaper setting: `house` or nothing chosen keep the config's house picture as the wallpaper, `glass` puts the Glass choice in its place, `image:<id>` the person's photo (spec 41). */
+    readonly chosen: WallpaperChoice;
     /** The fill-alpha multiplier (`--g-m`) the transparency setting gives. */
     readonly density: number;
     /** The cards are glass too (the Transparent cards setting); otherwise only the navigation layer is. */

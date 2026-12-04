@@ -1,4 +1,4 @@
-// <home-panel>, the one element Home Assistant mounts: it owns the store, the API client, the settings and the optimistic values, provides them through context and draws the frame from the registry in its one shadow root.
+// <home-panel>, the one element Home Assistant mounts: it owns the store, the API client, the settings (through the LookController, which answers the look's keys from this screen's, the person's or the house's look: ADR 0050) and the optimistic values, provides them through context and draws the frame from the registry in its one shadow root.
 // Pattern: composition root (Seemann, Dependency Injection Principles, Practices, and Patterns); humble object (Meszaros, xUnit Test Patterns): it forwards `hass`, `panel` and `narrow` and decides nothing the registry and the store decide.
 // A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). Edit mode (spec 40, #694) is its to own, for Home, the Lights tab, the dashboards a room view and a custom page: the state and its three minutes (`EditMode`), the hold that enters it (`PressHold`), the edit bar and the one live region. On a tablet the dock may sit on the side (`appearance.dock`, ADR 0048): the shell then tells the tablist it is vertical and measures the panel's left edge and the named column's width for the page. It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state and how an asleep screen is drawn (This screen's While asleep: the clock, the panel under a veil, or black, and black in the night window, whose ends redraw it: `NightWindow`; spec 41), the presence sensors that wake it (`PresenceWake`), the page the screen opens on when it loads or wakes (This screen's Open on, a section, a room or a page of the dock, or the last one), This screen's Kiosk (`KioskController`: Home Assistant's sidebar hidden and the screen kept awake, the browser's wake lock and the document passed in), which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
 // Must not: decide what the store and the models decide. The legacy panel it hosted as its guest is gone (#277, ADR 0035).
@@ -32,6 +32,7 @@ import {MediaQueryController} from '../ui/controllers/media-query.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {DragReorderController} from '../ui/controllers/drag-reorder.ts';
 import {SystemDataController} from '../ui/controllers/system-data.ts';
+import {LookController} from './look-controller.ts';
 import {sheetsDrawn} from '../ui/controllers/focus-containment.ts';
 import {
   apiContext,
@@ -40,6 +41,7 @@ import {
   hourlyForecastContext,
   optimisticContext,
   settingsContext,
+  lookOwnersContext,
   sheetOriginContext,
   statisticsCacheContext,
   storeContext,
@@ -200,6 +202,9 @@ function browserDevice(): DeviceHint {
   return {platform: data?.platform || undefined, userAgent: navigator.userAgent};
 }
 
+// the design this device starts in before anyone chooses one: the browser's settings and the look's default both take it
+const DEVICE_DESIGN = deviceDesign(browserDevice());
+
 // the browser's defaults, read once, for the store's formats
 function storeOptions() {
   const {timeZone, browserLocale, browserHour12} = browserDefaults();
@@ -317,7 +322,15 @@ export class HomePanel extends LitElement {
     now: Date.now,
     house: () => archiveHouse(this.store.config, this.store.hass),
   });
-  private readonly settings = createSettings(browserStorage(), {design: deviceDesign(browserDevice())});
+  private readonly lookController = new LookController(this, {
+    browser: createSettings(browserStorage(), {design: DEVICE_DESIGN}),
+    deps: () => (this.answered && this.store.hass ? {api: this.api, store: this.store} : null),
+    house: () => this.dockData.parsed.look ?? null,
+    saveHouse: look => this.dockData.set({look}),
+    deviceDesign: DEVICE_DESIGN,
+  });
+  /** The settings as every part of the panel reads them: the look's keys are the look in force (the person's, this screen's or the house's: ADR 0050). */
+  private readonly settings = this.lookController.settings;
   // what the household asked for and Home Assistant has not confirmed yet: the panel's elements share it (ADR 0023)
   private readonly optimistic = new OverlayStore();
   /** The daily forecast the Weather pane's subscription last heard, for the elements that read tomorrow (ADR 0030). */
@@ -645,6 +658,7 @@ export class HomePanel extends LitElement {
     new ContextProvider(this, {context: statisticsCacheContext, initialValue: this.statistics});
     new ContextProvider(this, {context: climateArchiveContext, initialValue: this.climateArchive});
     new ContextProvider(this, {context: settingsContext, initialValue: this.settings});
+    new ContextProvider(this, {context: lookOwnersContext, initialValue: this.lookController});
     new ContextProvider(this, {context: optimisticContext, initialValue: this.optimistic});
     this.forecast = new ContextProvider(this, {context: forecastContext, initialValue: []});
     this.hourly = new ContextProvider(this, {context: hourlyForecastContext, initialValue: []});

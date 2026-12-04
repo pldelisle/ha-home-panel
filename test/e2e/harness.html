@@ -232,7 +232,10 @@
                 failingCall !== null && m.type.includes(failingCall)
                   ? ((failingCall = null),
                     Promise.reject({code: 'unknown_error', message: 'the save failed on purpose'}))
-                  : (((window.USERDATA = window.USERDATA || {})[m.key] = m.value), null))
+                  : (((window.USERDATA = window.USERDATA || {})[m.key] = m.value),
+                    // kept through a reload of the page, as Home Assistant keeps it (the fixture reads it back before the panel loads)
+                    sessionStorage.setItem('hp-userdata', JSON.stringify(window.USERDATA)),
+                    null))
               : m.type === 'frontend/get_system_data'
                 ? // window.SYSDATA_DELAY (ms, set by a test once the panel is up) holds each read back, as a slow connection does
                   (window.SYSDATA_DELAY && (await new Promise(resolve => setTimeout(resolve, window.SYSDATA_DELAY))),

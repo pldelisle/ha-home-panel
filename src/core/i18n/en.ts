@@ -264,6 +264,18 @@ export const en = {
   'settings.theme.autoCaption': 'Follows the device',
   // the Appearance module's line under its title when Auto is on: what the device shows now ({state} is Light or Dark)
   'settings.theme.autoState': 'Auto · {state}',
+  // whose the look is (spec 41, ADR 0050): the switch at the top of the popup and the line under it that says which is in force
+  'settings.scope.title': 'Only on this screen',
+  'settings.scope.person': 'Your look follows you to every device',
+  'settings.scope.device': 'This screen keeps its own look',
+  // the house's look (spec 41, D5): drop your own, or (an admin) save the look in force as the house's, which asks first
+  'settings.look.useHouse': "Use the house's look",
+  'settings.look.saveHouse': "Use this as the house's look",
+  'settings.look.saveHouseTitle': "Make this the house's look?",
+  'settings.look.saveHouseLine': 'Everyone who has not chosen a look of their own will see this one.',
+  'settings.look.saveHouseConfirm': "Use as the house's",
+  'settings.look.cancel': 'Cancel',
+  'settings.look.notSaved': "Couldn't save the look: {reason}",
   // the back button of a submenu inside the popup (Control Center's expanded modules)
   'settings.back': 'Back',
   'settings.design.title': 'Design',
