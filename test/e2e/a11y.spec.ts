@@ -8,6 +8,8 @@ import {
   AI_TASK,
   ASK_CFG,
   QUESTION,
+  QUESTION_COMPARE,
+  QUESTION_COMPARE_FR,
   QUESTION_DOOR,
   QUESTION_DOOR_FR,
   QUESTION_DOOR_NONE,
@@ -807,6 +809,15 @@ for (const lang of ['en', 'fr'] as const) {
       await expect(house.root().locator('hp-ask-sheet #ask-total')).toBeVisible();
       await chartDrawn(house);
       await scanDialog(house, 'ask.sheet', 'hp-ask-sheet hp-sheet .sheet', `total, ${lang}`);
+    });
+
+    test('the Ask sheet with a comparison has no serious or critical finding', async ({house}) => {
+      await withAsk(house);
+      await openAsk(house);
+      await sendQuestion(house, lang === 'fr' ? QUESTION_COMPARE_FR : QUESTION_COMPARE);
+      await expect(house.root().locator('hp-ask-sheet #ask-second')).toBeVisible();
+      await chartDrawn(house);
+      await scanDialog(house, 'ask.sheet', 'hp-ask-sheet hp-sheet .sheet', `comparison, ${lang}`);
     });
   });
 }

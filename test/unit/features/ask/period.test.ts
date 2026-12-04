@@ -266,14 +266,15 @@ describe('previousWindow (spec 36): what each period is compared with', () => {
     ]);
   });
 
-  test('a rolling period: the window of the same length, cut to the hour, that ends where it starts', () => {
+  test('the last 24 hours: the 24 hours that end where they start', () => {
     expect(before('last_24h')).toEqual(['2026-11-16T19:00:00.000Z', '2026-11-17T19:00:00.000Z', '5minute']);
-    // 6 days and 14 hours
-    expect(before('last_7_days')).toEqual(['2026-11-05T15:00:00.000Z', '2026-11-12T05:00:00.000Z', 'hour']);
-    // 29 days and 15 hours
-    expect(before('last_30_days')).toEqual(['2026-09-20T13:00:00.000Z', '2026-10-20T04:00:00.000Z', 'day']);
-    // 364 days and 14 hours
-    expect(before('last_365_days')).toEqual(['2024-11-19T15:00:00.000Z', '2025-11-19T05:00:00.000Z', 'day']);
+  });
+
+  test('the last 7, 30 or 365 days: as many days before them, to the same elapsed time, so each day meets its twin', () => {
+    // 6 days and 14 hours into the 7 days that began on Thursday 12: from Thursday 5, to the same hour on the 11th
+    expect(before('last_7_days')).toEqual(['2026-11-05T05:00:00.000Z', '2026-11-11T19:00:00.000Z', 'hour']);
+    expect(before('last_30_days')).toEqual(['2026-09-20T04:00:00.000Z', '2026-10-19T19:00:00.000Z', 'day']);
+    expect(before('last_365_days')).toEqual(['2024-11-19T05:00:00.000Z', '2025-11-18T19:00:00.000Z', 'day']);
   });
 
   test('across the change of the clocks: the 25-hour Sunday is one day, and the day before it is one day', () => {

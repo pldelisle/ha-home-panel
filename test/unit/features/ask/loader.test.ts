@@ -105,7 +105,7 @@ describe('a question that is answered', () => {
     const [entity, instructions, structure, options] = generateData.mock.calls[0];
     expect(entity).toBe('ai_task.local_model');
     expect(instructions).toContain(JSON.stringify(QUESTION));
-    expect(Object.keys(structure)).toEqual(['form', 'sensor', 'period', 'test', 'value', 'longer_than_min']);
+    expect(Object.keys(structure)).toEqual(['form', 'sensor', 'period', 'test', 'value', 'longer_than_min', 'against']);
     expect(options?.signal).toBeInstanceOf(AbortSignal);
     // yesterday of the test house's clock, in five-minute means, of the office's sensor and not of its handle
     const [ids, period, start, types, end] = statistics.mock.calls[0] as unknown as [
@@ -896,5 +896,133 @@ describe('the catalog', () => {
     expect(loader.state.at).toBe('answered');
     loader.open();
     expect(loader.state).toEqual({at: 'idle'});
+  });
+});
+
+describe('a comparison (spec 36)', () => {
+  const COMPARE = {...PLAN, form: 'compare', period: 'last_7_days', against: 'previous'};
+  const METERS = {
+    ...config,
+    entities: {...config.entities, energy_total: 'sensor.mains_energy', water_heater_energy: 'sensor.tank_energy'},
+  };
+  const metered = storeOf(
+    {
+      ...fullHouse,
+      states: {
+        ...fullHouse.states,
+        'sensor.mains_energy': entity('sensor.mains_energy', '9000', {unit_of_measurement: 'kWh'}),
+        'sensor.tank_energy': entity('sensor.tank_energy', '300', {unit_of_measurement: 'kWh'}),
+      },
+    },
+    METERS,
+  );
+  type Call = {ids: string[]; period: string; start: string; types: string[]; end: string | undefined};
+  const calls = (statistics: ReturnType<typeof setup>['statistics']): Call[] =>
+    statistics.mock.calls.map(([ids, period, start, types, end]) => ({
+      ids: ids as string[],
+      period,
+      start: start.toISOString(),
+      types: [...(types as unknown as string[])],
+      end: (end as Date | undefined)?.toISOString(),
+    }));
+
+  test('of a measure against the period before reads both windows at once, the same statistics a series reads, and answers with both', async () => {
+    const {loader, statistics, generateData} = setup();
+    loader.suggest({
+      text: '',
+      plan: {form: 'compare', sensor: 'temp.office', period: 'last_7_days', against: 'previous'},
+    });
+    await settle();
+    expect(generateData).not.toHaveBeenCalled();
+    // the last 7 days begin on 1 November (EDT), 6 days and 15 hours ago; the 7 days before begin on 25 October, read to the same elapsed time
+    expect(calls(statistics)).toEqual([
+      {
+        ids: ['sensor.office_temperature'],
+        period: 'hour',
+        start: '2026-11-01T04:00:00.000Z',
+        types: ['mean', 'min', 'max'],
+        end: new Date(NOW).toISOString(),
+      },
+      {
+        ids: ['sensor.office_temperature'],
+        period: 'hour',
+        start: '2026-10-25T04:00:00.000Z',
+        types: ['mean', 'min', 'max'],
+        end: '2026-10-31T19:00:00.000Z',
+      },
+    ]);
+    expect(loader.state).toMatchObject({
+      at: 'answered',
+      plan: {form: 'compare', against: 'previous'},
+      answer: {kind: 'compare', figure: 'mean', value: 19.5, other: 19.5, verdict: 'same'},
+    });
+  });
+
+  test("a model's compare reply is read the same way", async () => {
+    const {loader, replies} = setup();
+    replies.push(() => Promise.resolve(COMPARE));
+    loader.ask('was the office warmer this week?');
+    await settle();
+    expect(loader.state).toMatchObject({at: 'answered', answer: {kind: 'compare'}});
+  });
+
+  test("of a meter against the usual today reads today as the Energy card does, and the 28 days' hours for itself, closed at midnight", async () => {
+    const made = setup(METERS, {store: metered as unknown as AskDeps['store']});
+    made.statistics.mockResolvedValue({});
+    made.loader.suggest({text: '', plan: {form: 'compare', sensor: 'energy.house', period: 'today', against: 'usual'}});
+    await settle();
+    const shared = powerWindows(NOW, metered.config, metered.fmt).today;
+    expect(calls(made.statistics)).toEqual([
+      {
+        ids: ['sensor.mains_energy'],
+        period: 'hour',
+        start: shared.start.toISOString(),
+        types: ['change'],
+        end: undefined,
+      },
+      {
+        ids: ['sensor.mains_energy'],
+        period: 'hour',
+        start: '2026-10-10T04:00:00.000Z',
+        types: ['change'],
+        end: '2026-11-07T05:00:00.000Z',
+      },
+    ]);
+    // nothing in the recorder: no answer, and the plan is kept to name the meter
+    expect(made.loader.state).toMatchObject({at: 'failed', reason: 'empty', plan: {form: 'compare'}});
+  });
+
+  test("of a power sensor's meter, the 28 days' hours are beyond the Energy card's week, and are asked for as means", async () => {
+    const made = setup(METERS, {store: metered as unknown as AskDeps['store']});
+    const hour = (start: number, mean: number): StatisticRow => ({start, end: start + HOUR, mean});
+    const midnight = Date.UTC(2026, 10, 7, 5);
+    // today: 2 kW over each of the 14 hours so far; each of the 28 days: 1 kW, every hour
+    const today = Array.from({length: 14}, (_, i) => hour(midnight + i * HOUR, 2));
+    const past = Array.from({length: 28 * 24}, (_, i) => hour(Date.UTC(2026, 9, 10, 4) + i * HOUR, 1));
+    made.statistics.mockImplementation((_ids, _period, start) =>
+      Promise.resolve({'sensor.charger_power': start.getTime() < midnight - 7 * 864e5 ? past : today}),
+    );
+    made.loader.suggest({text: '', plan: {form: 'compare', sensor: 'energy.car', period: 'today', against: 'usual'}});
+    await settle();
+    const [, own] = calls(made.statistics);
+    expect(own).toEqual({
+      ids: ['sensor.charger_power'],
+      period: 'hour',
+      start: '2026-10-10T04:00:00.000Z',
+      types: ['mean'],
+      end: '2026-11-07T05:00:00.000Z',
+    });
+    // 28 kWh so far today against 14 kWh each day to 2 pm
+    expect(made.loader.state).toMatchObject({
+      at: 'answered',
+      answer: {
+        kind: 'compare',
+        figure: 'total',
+        value: 28,
+        perDay: 28,
+        band: {low: 14, high: 14},
+        verdict: 'above_usual',
+      },
+    });
   });
 });

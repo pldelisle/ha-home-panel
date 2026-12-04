@@ -1,4 +1,4 @@
-// askSuggestions: up to three questions from the house's own catalog, each with the plan it stands for, in the panel's language with the house's display names. Built from the
+// askSuggestions: up to four questions from the house's own catalog (the fourth, spec 36's, the first room against what is usual today), each with the plan it stands for, in the panel's language with the house's display names. Built from the
 // full and the bare test houses, then from a catalog of temperatures alone, and in French, where a name needs no article or elision because the name leads the line.
 import {describe, expect, test} from 'vitest';
 import {askCatalog, type Catalog, type CatalogEntry} from '../../../../src/features/ask/catalog.ts';
@@ -34,7 +34,7 @@ const catalogOfEntries = (entries: CatalogEntry[]): Catalog => ({entries, entity
 const room = (key: string, name: string): CatalogEntry => ({key, name, kind: 'measure', unit: '°'});
 
 describe('the full test house', () => {
-  test('suggests the first door, the first room temperature and the first meter, in catalog order, each with the plan it stands for', () => {
+  test('suggests the first door, the first room temperature, the first meter and the room against what is usual, in catalog order, each with the plan it stands for', () => {
     const {catalog, t} = catalogOf(fullHouse, 'en', FULL_CFG);
     expect(askSuggestions(catalog, t)).toEqual([
       {
@@ -49,6 +49,10 @@ describe('the full test house', () => {
         text: 'Car charging energy: how much last week?',
         plan: {form: 'total', sensor: 'energy.car', period: 'last_week'},
       },
+      {
+        text: 'Bedroom: is today usual?',
+        plan: {form: 'compare', sensor: 'temp.bedroom', period: 'today', against: 'usual'},
+      },
     ]);
   });
 
@@ -58,13 +62,18 @@ describe('the full test house', () => {
       'Front door : quelles ouvertures cette semaine ?',
       'Chambre : quelle température hier ?',
       'Énergie de recharge de la voiture : combien consommé la semaine dernière ?',
+      "Chambre : est-ce habituel aujourd'hui ?",
     ]);
   });
 
   test('a motion sensor and a person are not a door', () => {
     const {catalog, t} = catalogOf(fullHouse, 'en', FULL_CFG);
     const doorless = {...catalog, entries: catalog.entries.filter(entry => !entry.key.startsWith('door.'))};
-    expect(askSuggestions(doorless, t).map(({plan}) => plan.sensor)).toEqual(['temp.bedroom', 'energy.car']);
+    expect(askSuggestions(doorless, t).map(({plan}) => plan.sensor)).toEqual([
+      'temp.bedroom',
+      'energy.car',
+      'temp.bedroom',
+    ]);
   });
 
   test('every plan names a sensor of the catalog, so it is one the loader can run', () => {
@@ -92,11 +101,15 @@ describe('the bare test house', () => {
 });
 
 describe('a house with only temperatures', () => {
-  test('suggests the first room alone, and the first of two is the one in catalog order', () => {
+  test('suggests the first room twice, its yesterday and its usual, and the first of two is the one in catalog order', () => {
     const {t} = catalogOf(fullHouse, 'en', FULL_CFG);
     const only = catalogOfEntries([room('temp.den', 'Den'), room('temp.attic', 'Attic')]);
     expect(askSuggestions(only, t)).toEqual([
       {text: 'Den: how warm was it yesterday?', plan: {form: 'series', sensor: 'temp.den', period: 'yesterday'}},
+      {
+        text: 'Den: is today usual?',
+        plan: {form: 'compare', sensor: 'temp.den', period: 'today', against: 'usual'},
+      },
     ]);
   });
 

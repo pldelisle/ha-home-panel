@@ -83,6 +83,7 @@ export function compareChartOptions(
     },
     tooltip: {
       shared: true,
+      intersect: false,
       x: {formatter: tooltipDate({day: 'date', clock: daily ? null : 'time'}, fmt)},
       y: {formatter: written},
     },

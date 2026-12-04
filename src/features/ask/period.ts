@@ -123,8 +123,9 @@ export const wholeHours = (ms: number): number => Math.floor(ms / HOUR_MS) * HOU
 /**
  * The window a period is compared with (spec 36, "The comparison"; ADR 0057). A period that includes now (`today`, `this_week`, `this_month`) is set against the calendar unit before it, from
  * that unit's start to the same elapsed time, cut to the hour, so this morning is compared with yesterday morning and never with a whole yesterday. A closed one (`yesterday`, `last_week`,
- * `last_month`) is set against the unit before it on the calendar, through day keys and never by subtracting milliseconds, so a day of 23 or 25 hours is one day. A rolling one (`last_24h`,
- * `last_7_days`, `last_30_days`, `last_365_days`) is set against the window of the same length, cut to the hour, that ends where it starts. The bucket is the period's own.
+ * `last_month`) is set against the unit before it on the calendar, through day keys and never by subtracting milliseconds, so a day of 23 or 25 hours is one day. The last 7, 30 or 365 days,
+ * which begin at a midnight and run to now, are set against as many days before them, to the same elapsed time, so each day sits on its twin and a day's curve is not drawn out of phase;
+ * the last 24 hours against the 24 hours before. The bucket is the period's own.
  */
 export function previousWindow(
   period: Period,
@@ -157,13 +158,16 @@ export function previousWindow(
       return between(addDays(monday, -14), addDays(monday, -7));
     case 'last_month':
       return between(firstOfMonth(today, -2), firstOfMonth(today, -1));
-    case 'last_24h':
-    case 'last_7_days':
-    case 'last_30_days':
-    case 'last_365_days': {
+    case 'last_24h': {
       const length = wholeHours(window.end.getTime() - window.start.getTime());
       return {start: new Date(window.start.getTime() - length), end: window.start, statistic};
     }
+    case 'last_7_days':
+      return sameElapsed(addDays(fmt.isoDay(window.start), -7));
+    case 'last_30_days':
+      return sameElapsed(addDays(fmt.isoDay(window.start), -30));
+    case 'last_365_days':
+      return sameElapsed(addDays(fmt.isoDay(window.start), -365));
   }
 }
 
