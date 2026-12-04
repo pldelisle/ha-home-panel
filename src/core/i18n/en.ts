@@ -387,6 +387,7 @@ export const en = {
   'settings.people.loading': 'Reading the people…',
   'settings.people.failed': "Couldn't read the people: {reason}",
   'settings.people.notSaved': "Couldn't save look-only: {reason}",
+  'settings.people.hideSensitive': 'Hide locks, garage doors, the alarm and cameras from people who are not admins',
   // the configuration card: a title, a lead line, one message per kind of problem (src/core/config.ts), a footer;
   // wrongType's {expected} and {got} are plain words (text, number, yesno, list, block, nothing), which the message words
   'config.title': "Check the panel's configuration",

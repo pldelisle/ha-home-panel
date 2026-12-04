@@ -571,6 +571,7 @@ describe.each([
       'settings.people.loading',
       'settings.people.failed',
       'settings.people.notSaved',
+      'settings.people.hideSensitive',
       'settings.glass.house',
       // your own photo (spec 41, D9)
       'settings.photo.choose',

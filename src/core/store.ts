@@ -60,6 +60,11 @@ export interface PanelStore {
   setHass(h: PanelHass): HassChange;
   /** True when the config or its source changed (JSON-equal configs from the same source do not). The source is the YAML block when it is not said. */
   setPanelConfig(raw: unknown, source?: ConfigSourceName): boolean;
+  /**
+   * Keeps the sensitive kinds from this person (spec 41, D16): the shell says so from the house's `hide_sensitive` and the person; the config carries it as
+   * `devices.hideSensitive`. True when it changed, which is a new generation as a new config is.
+   */
+  setSensitiveHidden(on: boolean): boolean;
   state(id: string | null | undefined): HassEntity | undefined;
   /** The numeric state, or null when unavailable, unknown or not a number. */
   num(id: string | null | undefined): number | null;
@@ -94,7 +99,13 @@ export function createStore(opts: StoreOptions): PanelStore {
   let raw: unknown = {};
   let configKey: string | null = null;
   let source: ConfigSourceName = 'yaml';
-  let config = opts.resolve(raw, {});
+  // the sensitive kinds kept from this person (spec 41, D16): the shell's to say, laid on every config resolved
+  let sensitiveHidden = false;
+  const resolve = (states: HassEntities): ResolvedConfig => {
+    const resolved = opts.resolve(raw, states);
+    return sensitiveHidden ? {...resolved, devices: {...resolved.devices, hideSensitive: true}} : resolved;
+  };
+  let config = resolve({});
   let schemaProblems = checkConfig(raw);
   let houseProblems: ConfigProblem[] = [];
   let configProblems = schemaProblems;
@@ -231,7 +242,7 @@ export function createStore(opts: StoreOptions): PanelStore {
       seenLanguage = languageOf(next);
       seenTimeZone = timeZoneOf(next);
       // the config was resolved against no states until now (discovery needs them): resolve it again, same generation
-      if (!prev) config = opts.resolve(raw, next.states);
+      if (!prev) config = resolve(next.states);
       refreshProblems(false);
       // the messages and the names are built from the first hass, then rebuilt on the locale change the subscribers are
       // told of; the names are also rebuilt when the config changes (setConfig), the messages are not
@@ -249,9 +260,18 @@ export function createStore(opts: StoreOptions): PanelStore {
       configKey = key;
       source = from;
       raw = value ?? {};
-      config = opts.resolve(raw, hass?.states ?? {});
+      config = resolve(hass?.states ?? {});
       schemaProblems = checkConfig(raw);
       refreshProblems(true);
+      names = buildNames();
+      generation++;
+      return true;
+    },
+
+    setSensitiveHidden(on) {
+      if (on === sensitiveHidden) return false;
+      sensitiveHidden = on;
+      config = resolve(hass?.states ?? {});
       names = buildNames();
       generation++;
       return true;

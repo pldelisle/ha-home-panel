@@ -14,7 +14,7 @@ src/features/security/
   README.md
   index.ts                 securityFeature; exports <hp-security-card>
   ids.ts                   securityIds(store): cameras, their motion sensors, the door and motion sensors, their battery and lux siblings
-  inputs.ts                readSecurity(states, registries, names, sources): SecurityInputs
+  inputs.ts                readSecurity(states, registries, names, {sources, hideCameras}): SecurityInputs
   model.ts                 securityModel(inputs, deps): SecurityViewModel (the camera tiles, the sensor rows, the summary lines, the Home card's)
   history.ts               segments, stripBars, axisLabels, periodStats, axisTicks, durationText, eventRows, statTiles, sheetTexts: the history sheet's rules
   activity.ts              activeOf(sensors), newlyActive(prev, next): string[] (the glow rule), pure

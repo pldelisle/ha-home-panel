@@ -32,6 +32,8 @@ import {
   entityKinds,
   kindOf,
   matchCount,
+  sensitive,
+  withSensitive,
   type DeviceKind,
 } from '../../../src/providers/entity-kinds.ts';
 import * as bare from '../../houses/bare.mjs';
@@ -283,5 +285,54 @@ describe('the default rule, on literal houses', () => {
     expect(matchCount('switch.plug*', candidates)).toBe(2);
     expect(matchCount('fan.attic', candidates)).toBe(1);
     expect(matchCount('input_boolean.office', candidates)).toBe(0);
+  });
+});
+
+describe('the sensitive kinds (spec 41, D16)', () => {
+  test.each([
+    ['lock', undefined, true],
+    ['alarm', undefined, true],
+    ['camera', undefined, true],
+    ['cover', 'garage', true],
+    ['cover', 'gate', true],
+    ['cover', 'blind', false],
+    ['cover', 'shutter', false],
+    ['cover', undefined, false],
+    ['switch', undefined, false],
+    ['fan', undefined, false],
+    ['leak', 'moisture', false],
+    ['battery', 'battery', false],
+  ] as const)('%s of class %s is sensitive: %s', (kind, deviceClass, expected) => {
+    expect(sensitive(kind, deviceClass)).toBe(expected);
+  });
+
+  test('kept from the person, the full house has no lock, garage door or alarm; every other kind is as it was', () => {
+    const store = storeOf(fullHouse, FULL_CFG);
+    expect(store.setSensitiveHidden(true)).toBe(true);
+    expect(store.setSensitiveHidden(true)).toBe(false);
+    const kinds = entityKinds(fullHouse.states, registriesOf(fullHouse), store.config);
+    const ids = Object.fromEntries(DEVICE_KINDS.map(kind => [kind, kinds[kind].map(e => e.id)]));
+    expect(ids).toEqual({
+      ...idsOf(fullHouse, FULL_CFG),
+      lock: [],
+      cover: ['cover.living_room_blind', 'cover.bedroom_blind'],
+      alarm: [],
+    });
+    // `devices.show` does not bring one back
+    const shown = storeOf(fullHouse, {...FULL_CFG, devices: {show: ['lock.front_door']}});
+    shown.setSensitiveHidden(true);
+    expect(entityKinds(fullHouse.states, registriesOf(fullHouse), shown.config).lock).toEqual([]);
+    // the attention reads them all again
+    const all = entityKinds(fullHouse.states, registriesOf(fullHouse), withSensitive(store.config));
+    expect(all.alarm.map(e => e.id)).toEqual(['alarm_control_panel.house_alarm']);
+  });
+
+  test('a new config keeps them hidden; given back, they are counted again', () => {
+    const store = storeOf(fullHouse, FULL_CFG);
+    store.setSensitiveHidden(true);
+    store.setPanelConfig({...FULL_CFG, devices: {battery_low: 15}});
+    expect(store.config.devices.hideSensitive).toBe(true);
+    expect(store.setSensitiveHidden(false)).toBe(true);
+    expect(entityKinds(fullHouse.states, registriesOf(fullHouse), store.config).lock).toHaveLength(2);
   });
 });

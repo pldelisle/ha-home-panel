@@ -24,7 +24,7 @@ import {createStatisticsCache, STATISTICS_TTL_MS} from '../core/statistics-cache
 import type {ForecastEntry, PanelSystemData} from '../core/ha.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
 import {createStore} from '../core/store.ts';
-import {SYSTEM_DATA_KEY, lookOnly, parseSystemData, withLookOnly} from '../core/system-data.ts';
+import {SYSTEM_DATA_KEY, hidesSensitive, lookOnly, parseSystemData, withLookOnly} from '../core/system-data.ts';
 import {archiveHouse, createClimateArchive, jsonFetcher} from '../providers/climate-archive.ts';
 import {SavedConfig} from './saved-config.ts';
 import {InlineSizeController} from '../ui/controllers/inline-size.ts';
@@ -124,7 +124,7 @@ import {STATUS_SHEET, type LiveActivitiesEvent} from '../features/live/index.ts'
 import {CAMERA_SHEET, DoorViewController} from '../features/security/index.ts'; // the door view's controller (spec 32); the feature's elements are the item registry's
 import './more-sheet.ts'; // defines <hp-more-sheet>
 import type {HideSectionEvent, PageMenuRequestEvent} from './more-sheet.ts';
-import type {LookOnlyChangeEvent} from './people-settings.ts';
+import type {HideSensitiveChangeEvent, LookOnlyChangeEvent} from './people-settings.ts';
 import './rooms-sheet.ts'; // defines <hp-rooms-sheet>
 import './library-sheet.ts'; // defines <hp-library-sheet>
 import './custom-page.ts'; // defines <hp-custom-page>, a page of the house's own
@@ -1133,6 +1133,19 @@ export class HomePanel extends LitElement {
     }
   };
 
+  // An admin turned Hide sensitive under People (spec 41, D16): the house's `hide_sensitive` is written; a refusal says why, until dismissed.
+  private readonly onHideSensitiveChange = async (e: HideSensitiveChangeEvent): Promise<void> => {
+    try {
+      await this.dockData.set({hide_sensitive: e.detail.on});
+    } catch (error) {
+      this.toastAct({
+        type: 'show',
+        message: this.store.t('settings.people.notSaved', {reason: rejectionReason(error)}),
+        sticky: true,
+      });
+    }
+  };
+
   private dockNotSaved(error: unknown): void {
     this.toastAct({
       type: 'show',
@@ -1884,6 +1897,12 @@ export class HomePanel extends LitElement {
   protected override willUpdate(): void {
     // the one guard (ADR 0052): the client refuses every command while the screen only looks
     this.api.lookOnly = this.looksOnly;
+    // the sensitive kinds kept from a person who is not an admin when the house says so (spec 41, D16): a new generation, and the frame drawn anew from it
+    if (this.store.setSensitiveHidden(hidesSensitive(this.store.hass?.user, this.dockData.parsed))) {
+      this.statistics.clear();
+      this.stale = true;
+      void this.updateComplete.then(() => this.drawIfNew());
+    }
     this.provideAskAvailability();
     this.phoneNow = this.phone.matches;
     // More is a phone sheet: the shape left the phone, so it closes, as compactChanged hid every open sheet
@@ -2170,7 +2189,9 @@ export class HomePanel extends LitElement {
         .admin=${this.isAdminNow}
         .screen=${this.screenInfo()}
         .lookOnly=${this.dockData.parsed.look_only ?? []}
+        .hideSensitive=${this.dockData.parsed.hide_sensitive === true}
         @look-only-change=${this.onLookOnlyChange}
+        @hide-sensitive-change=${this.onHideSensitiveChange}
       ></hp-header>`;
     return folded ? html`${part('chips')}${part('end')}${part('popups')}` : part();
   }

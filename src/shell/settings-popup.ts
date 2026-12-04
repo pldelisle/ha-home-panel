@@ -158,6 +158,7 @@ export class SettingsPopup extends LitElement {
     admin: {type: Boolean},
     screen: {attribute: false},
     lookOnly: {attribute: false},
+    hideSensitive: {attribute: false},
     view: {state: true},
     askHouse: {state: true},
     lookError: {state: true},
@@ -177,6 +178,8 @@ export class SettingsPopup extends LitElement {
   declare screen: ScreenInfo | undefined;
   /** The ids the house names look-only, for People; the shell passes them. */
   declare lookOnly: readonly string[];
+  /** The house hides the sensitive kinds from people who are not admins (spec 41, D16), for People; the shell passes it. */
+  declare hideSensitive: boolean;
   declare private view: View;
   /** "Use this as the house's look" is asking first (spec 41, D5). */
   declare private askHouse: boolean;
@@ -205,6 +208,7 @@ export class SettingsPopup extends LitElement {
     this.admin = false;
     this.screen = undefined;
     this.lookOnly = [];
+    this.hideSensitive = false;
     this.view = 'modules';
     this.askHouse = false;
     this.lookError = '';
@@ -598,7 +602,10 @@ export class SettingsPopup extends LitElement {
             : view === 'screen'
               ? this.screenBody()
               : view === 'people'
-                ? html`<hp-people-settings .lookOnly=${this.lookOnly}></hp-people-settings>`
+                ? html`<hp-people-settings
+                    .lookOnly=${this.lookOnly}
+                    .hideSensitive=${this.hideSensitive}
+                  ></hp-people-settings>`
                 : this.glassBody(material);
     return html`<div class="cch sub">
         <button type="button" class="ccback" data-back="1" aria-label=${t('settings.back')}>${ico('chevl', 22)}</button>

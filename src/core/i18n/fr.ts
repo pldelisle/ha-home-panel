@@ -320,8 +320,8 @@ export const fr: Record<MessageKey, string> = {
   'settings.photo.yours': 'Votre photo',
   'settings.photo.remove': 'Retirer',
   'settings.photo.kept': 'Les photos envoyées sont gardées dans les médias de Home Assistant, sous Image Upload.',
-  'settings.photo.notPicture': "Ce fichier n'est pas une image que le panneau peut lire",
-  'settings.photo.notUploaded': "Impossible d'envoyer la photo : {reason}",
+  'settings.photo.notPicture': 'Ce fichier n’est pas une image que le panneau peut lire',
+  'settings.photo.notUploaded': 'Impossible d’envoyer la photo\u00a0: {reason}',
   'settings.transparency': 'Transparence',
   'settings.transparency.solid': 'Opaque',
   'settings.transparency.clear': 'Transparent',
@@ -347,6 +347,8 @@ export const fr: Record<MessageKey, string> = {
   'settings.people.loading': 'Lecture des personnes…',
   'settings.people.failed': 'Impossible de lire les personnes\u00a0: {reason}',
   'settings.people.notSaved': 'Impossible d’enregistrer l’affichage seulement\u00a0: {reason}',
+  'settings.people.hideSensitive':
+    'Cacher les serrures, les portes de garage, l’alarme et les caméras aux personnes qui ne sont pas admins',
   'config.title': 'Vérifiez la configuration du panneau',
   'config.intro':
     "{n, plural, one {Un réglage n'a pas pu être utilisé et a été ignoré} other {# réglages n'ont pas pu être utilisés et ont été ignorés}} :",

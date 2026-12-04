@@ -6,6 +6,7 @@
 import type {ResolvedConfig} from '../../core/config.ts';
 import type {HassEntities, Registries} from '../../core/hass.ts';
 import type {Names} from '../../core/i18n/names.ts';
+import {withSensitive} from '../../providers/entity-kinds.ts';
 import {readAlarms, type AlarmInputs} from '../../devices/alarms.ts';
 import {readLeaks, type LeakInputs} from '../../devices/leaks.ts';
 import {doorMotionSensors, type SensorInputs} from '../../providers/door-motion.ts';
@@ -105,7 +106,8 @@ export function readLive(
     infraAlerts: infraAlerts(states, config),
     securityDigest: securityDigest(states, config),
     // the alarm panels' states alone: the kinds' walk would read every entity, and the pill follows only what it reads (`liveIds`)
-    alarms: readAlarms({states: alarmStates(states), ...registries}, config, names),
+    // the attention of the pill reads every alarm, whoever is signed in (spec 41, D16): a triggered one says so by name, with no control
+    alarms: readAlarms({states: alarmStates(states), ...registries}, withSensitive(config), names),
     leaks: readLeaks({states: leakStates(states), ...registries}, config, names),
     batteryLow: config.devices.batteryLow,
   };

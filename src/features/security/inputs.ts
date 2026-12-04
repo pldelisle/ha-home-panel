@@ -4,7 +4,9 @@
 // A room view's cut (ADR 0039) is two pure functions over those inputs: `securityAreas` and `securityInArea`.
 // The cameras one by one (`houseCameras`, `cameraById`) are what the library and a `camera:` item read, once for each state the house sends (`lastOf`).
 // `securityHouse` is the whole page's reading (the alarms, the locks, the garage doors, the leak sensors, the doors, the motion sensors and the cameras), kept for as long as the house sends the same objects, so a page of a dozen items reads the house once.
+// With the sensitive kinds kept from this person (spec 41, D16) there is no camera: `securityOptions(config)` says so to every reader.
 // Must not: know an integration (that is a source), word anything a person reads, read the clock, or touch the DOM or `hass`.
+import type {ResolvedConfig} from '../../core/config.ts';
 import type {HassEntities, PanelHass, Registries} from '../../core/hass.ts';
 import type {Names} from '../../core/i18n/names.ts';
 import {lastOf} from '../../core/memo.ts';
@@ -25,15 +27,26 @@ export interface SecurityInputs {
   sensors: SensorInputs[];
 }
 
-/** The inputs of the house at these states. */
+/** How the house is read: the camera sources (the panel's list by default), and whether the cameras are kept from this person (spec 41, D16: `config.devices.hideSensitive`). */
+export interface ReadSecurityOptions {
+  sources?: readonly CameraSource[];
+  hideCameras?: boolean;
+}
+
+/** The options a reader with the config passes: the cameras hidden when the config says the sensitive kinds are. */
+export const securityOptions = (config: Pick<ResolvedConfig, 'devices'>): ReadSecurityOptions => ({
+  hideCameras: config.devices.hideSensitive === true,
+});
+
+/** The inputs of the house at these states; no camera when they are hidden from this person. */
 export function readSecurity(
   states: HassEntities,
   registries: Registries,
   names: Names,
-  sources: readonly CameraSource[] = CAMERA_SOURCES,
+  {sources = CAMERA_SOURCES, hideCameras = false}: ReadSecurityOptions = {},
 ): SecurityInputs {
   return {
-    cameras: sources.flatMap(source => source(states, registries, names)),
+    cameras: hideCameras ? [] : sources.flatMap(source => source(states, registries, names)),
     sensors: doorMotionSensors(states, registries, names),
   };
 }
@@ -53,16 +66,23 @@ export function securityInArea(inputs: SecurityInputs, registries: Registries, a
 }
 
 const camerasOf = lastOf(
-  (hass: PanelHass, names: Names) => readSecurity(hass.states, registriesOf(hass), names).cameras,
+  (hass: PanelHass, names: Names, config: Pick<ResolvedConfig, 'devices'>) =>
+    readSecurity(hass.states, registriesOf(hass), names, securityOptions(config)).cameras,
 );
 
-/** Every camera the house has, in list order; the same list for the same house, empty before the house has been heard. */
-export const houseCameras = ({hass, names}: Pick<PanelStore, 'hass' | 'names'>): readonly CameraInputs[] =>
-  hass ? camerasOf(hass, names) : [];
+/** Every camera the house has, in list order; the same list for the same house, empty before the house has been heard, or when the cameras are kept from this person. */
+export const houseCameras = ({
+  hass,
+  names,
+  config,
+}: Pick<PanelStore, 'hass' | 'names' | 'config'>): readonly CameraInputs[] =>
+  hass ? camerasOf(hass, names, config) : [];
 
 /** One camera by its entity id, or undefined: what the `camera:` item and the library ask for. */
-export const cameraById = (store: Pick<PanelStore, 'hass' | 'names'>, id: string): CameraInputs | undefined =>
-  houseCameras(store).find(camera => camera.id === id);
+export const cameraById = (
+  store: Pick<PanelStore, 'hass' | 'names' | 'config'>,
+  id: string,
+): CameraInputs | undefined => houseCameras(store).find(camera => camera.id === id);
 
 /** Everything the Security page draws, each list in the order the page draws it. */
 export interface SecurityHouse {
@@ -90,7 +110,7 @@ function cameraDevices(registries: Registries): Set<string> {
 
 const houseOf = lastOf((hass: PanelHass, config: PanelStore['config'], names: Names): SecurityHouse => {
   const registries = registriesOf(hass);
-  const {cameras, sensors} = readSecurity(hass.states, registries, names);
+  const {cameras, sensors} = readSecurity(hass.states, registries, names, securityOptions(config));
   const onCamera = cameraDevices(registries);
   const isCameraMotion = (sensor: SensorInputs): boolean =>
     onCamera.has(registries.entities?.[sensor.id]?.device_id ?? '');

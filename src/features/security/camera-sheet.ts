@@ -6,7 +6,7 @@
 // Must not: read an entity itself but the camera's raw state at the moment the stream mounts (the source reads the rest), keep that
 // state across two openings, or open or close a sheet itself.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
-import {readSecurity} from './inputs.ts';
+import {readSecurity, securityOptions} from './inputs.ts';
 import {cameraTile, type CameraTile} from './model.ts';
 import {mountCameraStream, type CameraStreamMount} from './camera-stream.ts';
 import {CAMERA_SHEET} from './sheets.ts';
@@ -59,9 +59,11 @@ export class CameraSheet extends LitElement {
   }
 
   // the camera's inputs as the sources read them now; undefined before hass, without an id or when no source lists it
-  private find({hass, names}: PanelStore): CameraInputs | undefined {
+  private find({hass, names, config}: PanelStore): CameraInputs | undefined {
     if (!this.cameraId || !hass) return undefined;
-    return readSecurity(hass.states, registriesOf(hass), names).cameras.find(camera => camera.id === this.cameraId);
+    return readSecurity(hass.states, registriesOf(hass), names, securityOptions(config)).cameras.find(
+      camera => camera.id === this.cameraId,
+    );
   }
 
   protected override willUpdate(): void {
