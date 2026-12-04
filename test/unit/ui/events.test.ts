@@ -6,6 +6,7 @@ import {
   BarChangeEvent,
   EmptyEvent,
   ItemControlEvent,
+  DoorViewDismissEvent,
   SheetDismissEvent,
   SheetRequestEvent,
   TabSelectEvent,
@@ -25,6 +26,13 @@ test('a dismissal bubbles and is composed, and carries the id of the sheet to cl
   expect(e.type).toBe('sheet-dismiss');
   expect([e.bubbles, e.composed]).toEqual([true, true]);
   expect(e.detail).toEqual({id: 'air.detail'});
+});
+
+test("the door view's Hide bubbles and is composed, and carries nothing", () => {
+  const e = new DoorViewDismissEvent();
+  expect(e.type).toBe('door-view-dismiss');
+  expect([e.bubbles, e.composed]).toEqual([true, true]);
+  expect(e.detail).toBeNull();
 });
 
 test('a tab request bubbles and is composed, and carries the key of the section to show', () => {

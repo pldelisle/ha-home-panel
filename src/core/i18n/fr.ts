@@ -343,6 +343,13 @@ export const fr: Record<MessageKey, string> = {
   'config.askCheatSheetNotHttps': "{path} : {got} n'est pas une adresse https. Elle commence par https://.",
   'config.askNotAiTask': "{path} : {got} n'est pas une entité AI Task. Son identifiant commence par ai_task.",
   'config.pinNotSensor': "{path} : {got} n'est pas un capteur. L'identifiant d'un capteur épinglé commence par sensor.",
+  'config.doorCameraNotDoor':
+    "{path} : {got} n'est pas un capteur de porte. Son identifiant commence par binary_sensor.",
+  'config.doorCameraNotCamera': "{path} : {got} n'est pas une caméra. Son identifiant commence par camera.",
+  'config.doorCameraSeconds': "{path} : {got} n'est pas un nombre de secondes de 10 à 120.",
+  'config.doorCameraDuplicate': '{path} : {got} est déjà jumelée plus haut; le premier jumelage est gardé.',
+  'config.doorCameraMissingEntity':
+    "{path} : {entity} n'existe pas dans cette maison, cette porte ne montre donc aucune caméra.",
   'config.askMissingEntity':
     "{path} : {entity} n'existe pas dans cette maison, la fenêtre Demander reste donc éteinte.",
   'config.askUnknownExclude': "{path} : {entity} n'existe pas dans cette maison, l'exclure ne change rien.",
@@ -751,6 +758,9 @@ export const fr: Record<MessageKey, string> = {
   'security.openLive': 'Ouvrir {name} en direct',
   'security.cameraOffline': 'La caméra est hors ligne.',
   'security.liveView': '{name} en direct',
+  'security.doorView.line': '{door} ouverte · {camera} en direct',
+  'security.doorView.announce': '{door} ouverte. {camera} en direct.',
+  'security.doorView.hide': 'Masquer',
   'security.live': 'En direct',
   'security.close': 'Fermer',
   'security.state.idle': 'Au repos',
@@ -2623,6 +2633,18 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.pins.item.icon.label': 'Icône',
   'houseSettings.pins.item.icon.help':
     'Une des icônes du panneau, comme therm, hum, drop ou bolt. Sans valeur, la classe du capteur en choisit une.',
+  'houseSettings.door_cameras.label': 'Caméras des portes',
+  'houseSettings.door_cameras.help':
+    "Une porte jumelée à une caméra : quand la porte s'ouvre, la carte Sécurité d'Accueil montre la caméra en direct. Sans valeur, aucune porte ne montre de caméra.",
+  'houseSettings.door_cameras.item.door.label': 'Porte',
+  'houseSettings.door_cameras.item.door.help':
+    "Le capteur de porte dont l'ouverture montre la caméra; chaque jumelage en a besoin.",
+  'houseSettings.door_cameras.item.camera.label': 'Caméra',
+  'houseSettings.door_cameras.item.camera.help':
+    'La caméra qui montre qui est passé par la porte; chaque jumelage en a besoin.',
+  'houseSettings.door_cameras.item.seconds.label': 'Secondes en direct',
+  'houseSettings.door_cameras.item.seconds.help':
+    'Combien de temps la caméra joue, de 10 à 120 secondes. Sans valeur, 60.',
   'houseSettings.ask.entity.label': 'Entité AI Task',
   'houseSettings.ask.entity.help':
     "L'entité AI Task qui planifie les questions de la feuille Interroger. Sans ce bloc, il n'y a pas de bouton.",

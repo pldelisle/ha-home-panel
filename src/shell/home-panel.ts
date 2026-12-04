@@ -37,6 +37,7 @@ import {
   apiContext,
   askContext,
   climateArchiveContext,
+  doorViewContext,
   forecastContext,
   hourlyForecastContext,
   optimisticContext,
@@ -56,6 +57,7 @@ import {
   SheetRequestEvent,
   type AskAboutDetail,
   type AskAboutEvent,
+  type DoorViewDismissEvent,
   type SheetDismissEvent,
   type TabSelectEvent,
   type ToastEvent,
@@ -117,6 +119,7 @@ import {homePaneStyles} from './home-pane.ts';
 import type {ForecastEvent} from '../features/weather/forecast-controller.ts';
 import {ASK_SHEET} from '../features/ask/sheets.ts'; // the id alone: the feature's elements are imported on the first tap of the Ask button
 import {STATUS_SHEET, type LiveActivitiesEvent} from '../features/live/index.ts'; // defines <hp-live-pill> and <hp-status-popup>
+import {CAMERA_SHEET, DoorViewController} from '../features/security/index.ts'; // the door view's controller (spec 32); the feature's elements are the item registry's
 import './more-sheet.ts'; // defines <hp-more-sheet>
 import type {HideSectionEvent, PageMenuRequestEvent} from './more-sheet.ts';
 import type {LookOnlyChangeEvent} from './people-settings.ts';
@@ -341,6 +344,8 @@ export class HomePanel extends LitElement {
   private readonly sheetOrigin: ContextProvider<typeof sheetOriginContext>;
   /** Whether a sensor may be asked about (spec 36): replaced only when Ask is switched on or off, or the excluded list changes, so the buttons below are not drawn again for nothing. */
   private readonly askAvailability: ContextProvider<typeof askContext>;
+  /** The door view (spec 32), which the Home tab's Security card reads. */
+  private readonly doorViewProvider: ContextProvider<typeof doorViewContext>;
   // The shell draws again when a registry, the language or the user changes: it reads no entity itself; the descriptors' `available`
   // is asked at every change (`onAvailability`). It passes the store itself because
   // a context provider never answers its own element.
@@ -355,6 +360,18 @@ export class HomePanel extends LitElement {
   });
   // the Ask button is drawn once Home Assistant has the AI Task entity, which an integration loading late may add after the panel: the shell redraws when the entity appears or goes, and not for its state, which every question changes
   private readonly askWatch = new AskWatch(this, this.store);
+  // the door view (spec 32, ADR 0065): one per panel, whatever tab is shown, since the Home card may not be drawing when a paired door opens; its state is provided by context
+  private readonly doorView = new DoorViewController(this, {
+    store: this.store,
+    onChange: view => this.doorViewProvider.setValue(view),
+    // an asleep screen wakes on Home, so the wall tablet answers the door by itself; a screen in use is left alone, and in the night window only a touch wakes one (ADR 0051).
+    // The wake shows This screen's Open on page, so Home is shown after it; both land before the next draw, and setTab's own arm is nothing to a waking screen
+    onStart: () => {
+      if (this.idleState !== 'idle' || this.nightWindow.night) return;
+      this.idle.arm();
+      this.setTab('home');
+    },
+  });
   private readonly phone = new MediaQueryController(this, PHONE);
   // Edit mode (spec 40, #694): `viewing`, `editing` or `dragging`, and the three minutes without a touch that end it; a swipe between sections never starts while it is on. An admin's hold on Home or Lights (800 ms, a right click or the
   // menu key) enters it, the Settings popup's "Edit this page" is the way in with no hold, and Done, Escape, a change of section, the panel going idle and the three minutes leave it.
@@ -665,6 +682,7 @@ export class HomePanel extends LitElement {
     this.hourly = new ContextProvider(this, {context: hourlyForecastContext, initialValue: []});
     this.sheetOrigin = new ContextProvider(this, {context: sheetOriginContext, initialValue: undefined});
     this.askAvailability = new ContextProvider(this, {context: askContext, initialValue: NO_ASK});
+    this.doorViewProvider = new ContextProvider(this, {context: doorViewContext, initialValue: null});
     // The store starts from the empty config, so a panel that arrives with none is no change; the store counts its
     // first config as one even then, which would make the frame draw a second time for nothing.
     this.store.setPanelConfig({}, 'none');
@@ -1675,7 +1693,17 @@ export class HomePanel extends LitElement {
     // the library is the page's, so it opens only while the page is edited (a stale tap on Add, after Done, does nothing)
     else if (id === LIBRARY_SHEET) this.openLibrary();
     else if (id === HOUSE_SETTINGS_SHEET) this.openHouseSettings(detail);
-    else this.sheets.open(id, detail);
+    else {
+      // the camera's sheet plays the stream now, whatever asked for it: the door view ends, so two streams never play (spec 32)
+      if (id === CAMERA_SHEET) this.doorView.dismiss();
+      this.sheets.open(id, detail);
+    }
+  };
+
+  // the Home card's Hide: the door view ends at once (spec 32)
+  private readonly onDoorViewDismiss = (e: DoorViewDismissEvent): void => {
+    e.stopPropagation();
+    this.doorView.dismiss();
   };
 
   // The edit bar's Add: the library sheet is over the page, and the edit state is `library` while it is open
@@ -1952,6 +1980,7 @@ export class HomePanel extends LitElement {
       data-house=${ifDefined(this.wallpaper.picture === null ? undefined : '')}
       @sheet-request=${this.onSheetRequest}
       @sheet-dismiss=${this.onSheetDismiss}
+      @door-view-dismiss=${this.onDoorViewDismiss}
       @tab-select=${this.onTabSelect}
       @toast=${this.onToast}
       @weather-forecast=${this.onForecast}
