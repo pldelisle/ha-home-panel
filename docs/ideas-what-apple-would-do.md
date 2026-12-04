@@ -215,6 +215,8 @@ From round 5, start with \#47: its first PR fixes a real gap, because Away can s
 
 Idea 46 is spec 29 ([docs/specs/29-ask.md](specs/29-ask.md), #533).
 
+Idea 35 is spec 37 ([docs/specs/37-anomaly-notes.md](specs/37-anomaly-notes.md), #562).
+
 - [ ] The owner picks the ideas to build (numbers)
 
 - [ ] For \#8: a photo or sketch of each floor with the room names
