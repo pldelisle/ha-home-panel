@@ -148,6 +148,14 @@ test('wallpaper: the house picture is the wallpaper unless the config says none'
   });
 });
 
+test('home_sentence: Home says its sentence unless the config says false (spec 33)', () => {
+  expect(resolveConfig({}).homeSentence).toBe(true);
+  expect(resolveConfig({home_sentence: true}).homeSentence).toBe(true);
+  expect(resolveConfig({home_sentence: false}).homeSentence).toBe(false);
+  // a wrong type is a config problem (config-check.test.ts) and the default stands
+  expect(resolveConfig({home_sentence: 'no'}).homeSentence).toBe(true);
+});
+
 test('scenes, modes, Adaptive Lighting areas and car pass through', () => {
   const c = resolveConfig({
     scenes: ['scene.a'],
