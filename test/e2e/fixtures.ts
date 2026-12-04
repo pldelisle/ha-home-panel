@@ -431,6 +431,12 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
       root,
       clock: page.clock,
       tab: async name => {
+        // an open settings popup can reach over the dock and the bar, so the tap would land on it: a person closes it
+        // before choosing a tab, as Escape does here
+        if (await root().locator('#setpop').isVisible()) {
+          await page.keyboard.press('Escape');
+          await expect(root().locator('#setpop')).toBeHidden();
+        }
         // a phone's bar holds four tabs; More holds the rest, as the household reaches them
         if (page.viewportSize()!.width < 600 && !PHONE_TABS.includes(name)) {
           await root().locator('#moretab').click();
