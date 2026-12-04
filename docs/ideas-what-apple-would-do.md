@@ -217,6 +217,8 @@ Idea 46 is spec 29 ([docs/specs/29-ask.md](specs/29-ask.md), #533).
 
 Idea 1 is spec 46 ([docs/specs/46-standby.md](specs/46-standby.md), #559).
 
+Idea 33 is spec 35 ([docs/specs/35-why-didnt-it-run.md](specs/35-why-didnt-it-run.md), #558).
+
 - [ ] The owner picks the ideas to build (numbers)
 
 - [ ] For \#8: a photo or sketch of each floor with the room names
