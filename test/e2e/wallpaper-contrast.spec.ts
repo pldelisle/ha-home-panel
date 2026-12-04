@@ -88,9 +88,16 @@ const collect = (house: House, scope: string) =>
         top = inner;
       }
     };
-    // a text the phone's tab bar lies over (the page scrolls under it) is not shown: the bar's own labels are what is read there
-    const underBar = (el: Element, x: number, y: number): boolean =>
-      !el.closest('.rail') && !!topAt(x, y)?.closest('.rail');
+    // a text the phone's tab bar or the edit bar lies over (the page scrolls under them) is not shown: the bar's own labels are what is read there
+    // `closest` through the shadow roots: the edit bar's segmented control draws in its own
+    const within = (el: Element | null, selector: string): boolean => {
+      for (; el; el = parentOf(el)) if (el.matches(selector)) return true;
+      return false;
+    };
+    const underBar = (el: Element, x: number, y: number): boolean => {
+      const top = topAt(x, y);
+      return (!within(el, '.rail') && within(top, '.rail')) || (!within(el, '.editbar') && within(top, '.editbar'));
+    };
     // the scope (the pane of the open tab, or a sheet), through the shadow roots: the walk up from a text meets an element that matches it
     const inPane = (el: Element | null): boolean => {
       for (; el; el = parentOf(el)) if (el.matches(scope)) return true;
@@ -479,6 +486,10 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
                   (await collectEditMarks(house)).length,
                   `${tab} in edit mode shows its round buttons`,
                 ).toBeGreaterThan(3);
+                if (tab === 'room')
+                  await house.page.screenshot({
+                    path: `/tmp/claude-0/-home-user/d8d6e8b7-c7b7-5514-9620-291b9f3baafc/scratchpad/dbg-${process.env.DBG}-${Date.now()}.png`,
+                  });
                 const bad = await measurePane(house, tab);
                 if (bad.length) failing[`${tab} in edit mode`] = bad;
                 await stopEditing(house);
