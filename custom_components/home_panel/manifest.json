@@ -9,5 +9,5 @@
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/pldelisle/ha-home-panel/issues",
   "single_config_entry": true,
-  "version": "3.1.0"
+  "version": "3.2.0"
 }
