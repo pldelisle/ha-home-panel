@@ -4,6 +4,7 @@
 // tile name and sub-line, the phone's Security line) have a line clamp, so they are checked for text past their last line. Run in the tablet and the phone project, in English and in French.
 import {test, expect, tabletOnly, phoneOnly, fontsLoaded, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
+import {setTextSize} from './settings-controls';
 
 test.beforeEach(({house}) => fontsLoaded(house));
 
@@ -148,6 +149,45 @@ test.describe('phone, a long room name in French', () => {
     expect(await name.evaluate(e => e.scrollWidth > e.clientWidth)).toBe(true);
     const width = house.page.viewportSize()!.width;
     expect((await chip.boundingBox())!.width).toBeLessThanOrEqual(width);
+    expect(await house.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+});
+
+// Home's sentence (spec 33) at the largest text size, in French (the longer words): it wraps inside the header, never past its edge, the gear stays on
+// screen and the page does not scroll sideways; it takes three lines at most and, past them, ends in an ellipsis (the line clamp) with its whole text
+// still its accessible text. A tablet says the test house's sentence whole.
+test.describe("Home's sentence at the largest text, in French", () => {
+  test.use({houseOpts: {cfg: FULL_CFG, lang: 'fr', time: AFTERNOON, frozen: true}});
+
+  test('wraps inside the header in three lines at most, without pushing the controls off screen', async ({house}) => {
+    await house.tab('home');
+    await setTextSize(house, 'larger');
+    await house.page.keyboard.press('Escape');
+    const sentence = house.root().locator('#hello hp-home-sentence');
+    await expect(sentence).toHaveText(
+      'Tout va bien. La voiture en recharge, à 64 %, portes fermées et 4 lumières allumées.',
+    );
+    const width = house.page.viewportSize()!.width;
+    const [box, gear] = await Promise.all([
+      sentence.boundingBox(),
+      house.root().locator('#gear').first().boundingBox(),
+    ]);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    expect(gear!.x + gear!.width).toBeLessThanOrEqual(width);
+    const {lines, clamp, widthCut, cut} = await sentence.evaluate(e => {
+      const p = e.shadowRoot!.querySelector('p')!;
+      const style = getComputedStyle(p);
+      return {
+        lines: Math.round(p.clientHeight / parseFloat(style.lineHeight)),
+        clamp: style.webkitLineClamp,
+        widthCut: p.scrollWidth > p.clientWidth,
+        cut: p.scrollHeight > p.clientHeight + 1,
+      };
+    });
+    expect(lines).toBeLessThanOrEqual(3);
+    expect(clamp).toBe('3');
+    expect(widthCut).toBe(false);
+    if (test.info().project.name === 'tablet') expect(cut, 'the sentence is cut on a tablet').toBe(false);
     expect(await house.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 });
