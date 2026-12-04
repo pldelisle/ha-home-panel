@@ -2,7 +2,8 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model: it hands the device tile a model and says what was done, with events up (Lit docs, Events). Under Liquid Glass (spec 43, Controls 13) the tile
 // is the setpoint, so it also sets it: a sideways slide or the keys show the value at once in the panel's overlay and one `climate.set_temperature` follows once the hand rests (`ControlSender`, ADR 0023, 1,100 ms),
 // and a tile big enough (the kit gives up its `controls` slot under 230 px of height) has a stepper and, for the heat pump, its modes (`<hp-seg tone>`). Material keeps the tile it had: no slide, no controls.
-// A tap on the tile says `tile-tap` (the device tile's), which the grid that holds the tile reads with `tileKey`, from `data-key` on this element.
+// A tap on the tile says `tile-tap` (the device tile's), which the grid that holds the tile reads with `tileKey`, from `data-key` on this element. A room's tile held half a second, right-clicked or given
+// the menu key asks about its temperature sensor instead (`AskAboutPress`, spec 36), and its tap does not follow.
 // Must not: read an entity or the store's states (the item has what it needs), word a string (the model does), build a command by hand (commands.ts does), open a sheet, or style the device tile.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
@@ -15,6 +16,7 @@ import {ControlSender} from './sender.ts';
 import {climateTileModel, levelSetpoint, type HeaterPictures} from './tile-model.ts';
 import {CommandRunner} from '../../ui/commands.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
+import {AskAboutPress} from '../../ui/controllers/ask-about-press.ts';
 import {OptimisticController} from '../../ui/controllers/optimistic.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import '../../ui/device-tile.ts'; // defines <hp-device-tile>
@@ -48,6 +50,11 @@ export class ClimateTile extends LitElement {
     t: () => this.storeController.store.t,
   });
   private readonly sender = new ControlSender(this, {overlay: this.optimistic, commands: this.commands});
+  // a room asks about its temperature sensor; the house and the heat pump ask nothing
+  protected readonly askPress = new AskAboutPress(this, () => {
+    const {item} = this;
+    return item?.askEntity ? {entity: item.askEntity, name: item.name, kind: 'measure'} : null;
+  });
 
   constructor() {
     super();

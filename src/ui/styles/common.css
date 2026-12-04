@@ -10,6 +10,11 @@ button,
 [role='button'] {
   -webkit-tap-highlight-color: transparent;
 }
+/* a tile a long press asks about (`AskAboutPress`, spec 36), marked only while the house has Ask: iOS's callout and a text selection would come before the half second is up */
+:host([ask-press]) {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
 /* a sheet's range tabs that an Ask about button follows in its head (spec 36), while the button shows: on a phone the tabs are as wide as the head (range-tabs.element.css), so they leave
    the button's 44px (48px under Material) and the head's 12px gap, and the two share one row; a tablet's tabs are as wide as their words and ignore it. Energy's five tabs take no class:
    its button takes the next row. A house without Ask, or an excluded sensor, hides the button, and the tabs keep the whole row. */

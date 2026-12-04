@@ -39,6 +39,17 @@ describe('the test house', () => {
     ]);
   });
 
+  test('a room names its temperature sensor for a long press to ask about (spec 36); the house names none', () => {
+    const items = itemsOf(fullHouse);
+    expect(items.map(i => i.askEntity)).toEqual([
+      undefined,
+      'sensor.bedroom_temperature',
+      'sensor.garage_temperature',
+      'sensor.living_room_temperature',
+      'sensor.office_temperature',
+    ]);
+  });
+
   test('in French: the words, the decimal comma and the rooms’ own names', () => {
     const items = itemsOf(fullHouse, 'fr');
     expect(items[0]).toMatchObject({name: 'Toute la maison', sub: '2 pièces chauffent', value: '20,6°'});

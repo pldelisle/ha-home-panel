@@ -66,6 +66,8 @@ export interface ClimateItem extends Pick<Reading, 'value' | 'missing'> {
   cooling?: true;
   /** What the unit is set to; absent where the tile has no setpoint to show or set. */
   target?: ClimateTarget;
+  /** A room's temperature sensor, which a long press on its tile asks about (spec 36); absent for the house and the heat pump. */
+  askEntity?: string;
 }
 
 /** The words, the figures and the names an item is written with. */
@@ -170,6 +172,7 @@ export function climateItems({rooms, heatPump, heatPumpOn}: ClimateInputs, deps:
       cool: room.central && room.cool ? true : undefined,
       cooling: room.central && room.cooling ? true : undefined,
       target: roomTarget(room),
+      askEntity: room.temp,
     })),
   ];
   if (heatPump) {
