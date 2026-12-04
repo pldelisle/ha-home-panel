@@ -1,6 +1,6 @@
 // <home-panel>, the one element Home Assistant mounts: it owns the store, the API client, the settings and the optimistic values, provides them through context and draws the frame from the registry in its one shadow root.
 // Pattern: composition root (Seemann, Dependency Injection Principles, Practices, and Patterns); humble object (Meszaros, xUnit Test Patterns): it forwards `hass`, `panel` and `narrow` and decides nothing the registry and the store decide.
-// A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). Edit mode (spec 40, #694) is its to own, for Home, the Lights tab, the dashboards a room view and a custom page: the state and its three minutes (`EditMode`), the hold that enters it (`PressHold`), the edit bar and the one live region. On a tablet the dock may sit on the side (`appearance.dock`, ADR 0048): the shell then tells the tablist it is vertical and measures the panel's left edge and the named column's width for the page. It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state and how an asleep screen is drawn (This screen's While asleep: the clock, the panel under a veil, or black, and black in the night window, whose ends redraw it: `NightWindow`; spec 41), the presence sensors that wake it (`PresenceWake`), the page the screen opens on when it loads or wakes (This screen's Open on, a section, a room or a page of the dock, or the last one), This screen's Kiosk (`KioskController`: Home Assistant's sidebar hidden and the screen kept awake, the browser's wake lock and the document passed in), which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear.
+// A sideways swipe on a phone shows the next or previous dock row (`SectionSwipe`, spec 40). Edit mode (spec 40, #694) is its to own, for Home, the Lights tab, the dashboards a room view and a custom page: the state and its three minutes (`EditMode`), the hold that enters it (`PressHold`), the edit bar and the one live region. On a tablet the dock may sit on the side (`appearance.dock`, ADR 0048): the shell then tells the tablist it is vertical and measures the panel's left edge and the named column's width for the page. It reads `localStorage` and the browser's locale defaults. It owns `tab` (a section or a room view, ADR 0039), the rooms the house has, `compact`, the idle state and how an asleep screen is drawn (This screen's While asleep: the clock, the panel under a veil, or black, and black in the night window, whose ends redraw it: `NightWindow`; spec 41), the presence sensors that wake it (`PresenceWake`), the page the screen opens on when it loads or wakes (This screen's Open on, a section, a room or a page of the dock, or the last one), This screen's Kiosk (`KioskController`: Home Assistant's sidebar hidden and the screen kept awake, the browser's wake lock and the document passed in), which tabs the house shows, whether the settings popup and the Status checks are open, whether a live activity runs and, through controllers, the appearance and the open sheet. Done and Escape close the settings popup and return focus to the gear. It provides whether Ask about may be offered (`askContext`: the house has Ask and no page is being arranged, and the sensors the owner excluded) and opens the Ask sheet on what a surface asks about (`AskAboutEvent`, spec 36).
 // Must not: decide what the store and the models decide. The legacy panel it hosted as its guest is gone (#277, ADR 0035).
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues, type TemplateResult} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
@@ -35,7 +35,9 @@ import {SystemDataController} from '../ui/controllers/system-data.ts';
 import {sheetsDrawn} from '../ui/controllers/focus-containment.ts';
 import {
   apiContext,
+  askContext,
   climateArchiveContext,
+  doorViewContext,
   forecastContext,
   hourlyForecastContext,
   optimisticContext,
@@ -44,13 +46,22 @@ import {
   statisticsCacheContext,
   storeContext,
   type Appearance,
+  type AskAvailability,
 } from '../ui/contexts.ts';
 import {OverlayStore} from '../ui/overlay-store.ts';
 import {ico} from '../ui/icons.ts';
 import {HOLD_SLOP, PressHold} from '../ui/controllers/press-hold.ts';
 import {SectionSwipe} from '../ui/controllers/section-swipe.ts';
 import {swipeTarget, type SwipeDirection} from '../ui/swipe.ts';
-import {SheetRequestEvent, type SheetDismissEvent, type TabSelectEvent, type ToastEvent} from '../ui/events.ts';
+import {
+  SheetRequestEvent,
+  type AskAboutDetail,
+  type AskAboutEvent,
+  type DoorViewDismissEvent,
+  type SheetDismissEvent,
+  type TabSelectEvent,
+  type ToastEvent,
+} from '../ui/events.ts';
 import '../ui/dialog.ts'; // defines <hp-dialog>
 import {AppearanceController} from './appearance.ts';
 import {WallpaperController} from './wallpaper.ts';
@@ -108,6 +119,7 @@ import {homePaneStyles} from './home-pane.ts';
 import type {ForecastEvent} from '../features/weather/forecast-controller.ts';
 import {ASK_SHEET} from '../features/ask/sheets.ts'; // the id alone: the feature's elements are imported on the first tap of the Ask button
 import {STATUS_SHEET, type LiveActivitiesEvent} from '../features/live/index.ts'; // defines <hp-live-pill> and <hp-status-popup>
+import {CAMERA_SHEET, DoorViewController} from '../features/security/index.ts'; // the door view's controller (spec 32); the feature's elements are the item registry's
 import './more-sheet.ts'; // defines <hp-more-sheet>
 import type {HideSectionEvent, PageMenuRequestEvent} from './more-sheet.ts';
 import type {LookOnlyChangeEvent} from './people-settings.ts';
@@ -214,6 +226,10 @@ const alertsOf = (env: FeatureEnv): Partial<Record<FeatureKey, string>> =>
       return alert === null ? [] : [[f.key, alert]];
     }),
   );
+
+/** Ask about is off until the shell knows the house: a house without Ask draws no button. */
+const NO_ASK: AskAvailability = {enabled: false, excluded: new Set()};
+const EMPTY_EXCLUDE: readonly string[] = [];
 
 export class HomePanel extends LitElement {
   // `static properties` with `declare`d fields, and no decorators: a few properties do not need the compiler's help, and
@@ -326,6 +342,10 @@ export class HomePanel extends LitElement {
   private readonly hourly: ContextProvider<typeof hourlyForecastContext>;
   /** The element the sheet over the page grew out of, which the sheet host measures as it opens (spec 43). */
   private readonly sheetOrigin: ContextProvider<typeof sheetOriginContext>;
+  /** Whether a sensor may be asked about (spec 36): replaced only when Ask is switched on or off, or the excluded list changes, so the buttons below are not drawn again for nothing. */
+  private readonly askAvailability: ContextProvider<typeof askContext>;
+  /** The door view (spec 32), which the Home tab's Security card reads. */
+  private readonly doorViewProvider: ContextProvider<typeof doorViewContext>;
   // The shell draws again when a registry, the language or the user changes: it reads no entity itself; the descriptors' `available`
   // is asked at every change (`onAvailability`). It passes the store itself because
   // a context provider never answers its own element.
@@ -340,6 +360,18 @@ export class HomePanel extends LitElement {
   });
   // the Ask button is drawn once Home Assistant has the AI Task entity, which an integration loading late may add after the panel: the shell redraws when the entity appears or goes, and not for its state, which every question changes
   private readonly askWatch = new AskWatch(this, this.store);
+  // the door view (spec 32, ADR 0065): one per panel, whatever tab is shown, since the Home card may not be drawing when a paired door opens; its state is provided by context
+  private readonly doorView = new DoorViewController(this, {
+    store: this.store,
+    onChange: view => this.doorViewProvider.setValue(view),
+    // an asleep screen wakes on Home, so the wall tablet answers the door by itself; a screen in use is left alone, and in the night window only a touch wakes one (ADR 0051).
+    // The wake shows This screen's Open on page, so Home is shown after it; both land before the next draw, and setTab's own arm is nothing to a waking screen
+    onStart: () => {
+      if (this.idleState !== 'idle' || this.nightWindow.night) return;
+      this.idle.arm();
+      this.setTab('home');
+    },
+  });
   private readonly phone = new MediaQueryController(this, PHONE);
   // Edit mode (spec 40, #694): `viewing`, `editing` or `dragging`, and the three minutes without a touch that end it; a swipe between sections never starts while it is on. An admin's hold on Home or Lights (800 ms, a right click or the
   // menu key) enters it, the Settings popup's "Edit this page" is the way in with no hold, and Done, Escape, a change of section, the panel going idle and the three minutes leave it.
@@ -649,6 +681,8 @@ export class HomePanel extends LitElement {
     this.forecast = new ContextProvider(this, {context: forecastContext, initialValue: []});
     this.hourly = new ContextProvider(this, {context: hourlyForecastContext, initialValue: []});
     this.sheetOrigin = new ContextProvider(this, {context: sheetOriginContext, initialValue: undefined});
+    this.askAvailability = new ContextProvider(this, {context: askContext, initialValue: NO_ASK});
+    this.doorViewProvider = new ContextProvider(this, {context: doorViewContext, initialValue: null});
     // The store starts from the empty config, so a panel that arrives with none is no change; the store counts its
     // first config as one even then, which would make the frame draw a second time for nothing.
     this.store.setPanelConfig({}, 'none');
@@ -797,9 +831,21 @@ export class HomePanel extends LitElement {
   private readonly onAskToggle = (e: AskToggleEvent): void => {
     e.stopPropagation();
     if (this.sheets.isOpen(ASK_SHEET)) return this.sheets.close(ASK_SHEET);
+    this.openAsk();
+  };
+
+  // A surface asked about a sensor (spec 36): the Ask sheet opens on it, scoped, through the same path as the header's button. A house without Ask draws no button, so this is a stale event's guard.
+  private readonly onAskAbout = (e: AskAboutEvent): void => {
+    e.stopPropagation();
+    if (!this.askAvailability.value.enabled) return;
+    this.openAsk(e.detail);
+  };
+
+  // Opens the Ask sheet, with a scope when a surface named one (the host's detail, which replaces a scope already open), and fetches the feature's chunk the first time.
+  private openAsk(scope?: AskAboutDetail): void {
     this.settingsOpen = false;
     this.statusOpen = false;
-    this.sheets.open(ASK_SHEET);
+    this.sheets.open(ASK_SHEET, scope);
     if (this.askLoaded) return;
     import('../features/ask/index.ts').then(
       () => (this.askLoaded = true),
@@ -808,16 +854,32 @@ export class HomePanel extends LitElement {
         this.toastAct({type: 'show', message: this.store.t('ask.loadFailed'), sticky: true});
       },
     );
-  };
+  }
 
   // the sheet's Close button, its backdrop and its swipe
   private readonly onAskClose = (): void => this.sheets.close(ASK_SHEET);
+
+  /** The sensor the Ask sheet is open on: the host's detail for it, which only `openAsk` gives. */
+  private get askScope(): AskAboutDetail | undefined {
+    return this.sheets.detail(ASK_SHEET) as AskAboutDetail | undefined;
+  }
 
   /** The house has the Ask sheet: its config names an AI Task entity, and Home Assistant has it. */
   private get hasAsk(): boolean {
     const {ask} = this.store.config;
     return ask !== null && this.store.state(ask.entity) !== undefined;
   }
+
+  // Ask about is offered while the house has Ask and nothing is being arranged (the tiles are the page's then); the value is replaced only when one of its two parts changed.
+  private provideAskAvailability(): void {
+    const enabled = this.hasAsk && !this.editing;
+    const exclude = this.store.config.ask?.exclude ?? EMPTY_EXCLUDE;
+    const current = this.askAvailability.value;
+    if (current.enabled === enabled && this.askExclude === exclude) return;
+    this.askExclude = exclude;
+    this.askAvailability.setValue({enabled, excluded: new Set(exclude)});
+  }
+  private askExclude: readonly string[] = EMPTY_EXCLUDE;
 
   // The header's gear opens and closes the popup, and closes the Status checks, which never stay open beside it from the gear; its Sleep now
   // closes it and starts the idle clock. Escape reaches it through the sheet host (registered after the Status checks, so those close first),
@@ -1631,7 +1693,17 @@ export class HomePanel extends LitElement {
     // the library is the page's, so it opens only while the page is edited (a stale tap on Add, after Done, does nothing)
     else if (id === LIBRARY_SHEET) this.openLibrary();
     else if (id === HOUSE_SETTINGS_SHEET) this.openHouseSettings(detail);
-    else this.sheets.open(id, detail);
+    else {
+      // the camera's sheet plays the stream now, whatever asked for it: the door view ends, so two streams never play (spec 32)
+      if (id === CAMERA_SHEET) this.doorView.dismiss();
+      this.sheets.open(id, detail);
+    }
+  };
+
+  // the Home card's Hide: the door view ends at once (spec 32)
+  private readonly onDoorViewDismiss = (e: DoorViewDismissEvent): void => {
+    e.stopPropagation();
+    this.doorView.dismiss();
   };
 
   // The edit bar's Add: the library sheet is over the page, and the edit state is `library` while it is open
@@ -1798,6 +1870,7 @@ export class HomePanel extends LitElement {
   protected override willUpdate(): void {
     // the one guard (ADR 0052): the client refuses every command while the screen only looks
     this.api.lookOnly = this.looksOnly;
+    this.provideAskAvailability();
     this.phoneNow = this.phone.matches;
     // More is a phone sheet: the shape left the phone, so it closes, as compactChanged hid every open sheet
     if (!this.phoneNow) this.sheets.close(MORE_SHEET);
@@ -1907,6 +1980,7 @@ export class HomePanel extends LitElement {
       data-house=${ifDefined(this.wallpaper.picture === null ? undefined : '')}
       @sheet-request=${this.onSheetRequest}
       @sheet-dismiss=${this.onSheetDismiss}
+      @door-view-dismiss=${this.onDoorViewDismiss}
       @tab-select=${this.onTabSelect}
       @toast=${this.onToast}
       @weather-forecast=${this.onForecast}
@@ -1914,6 +1988,7 @@ export class HomePanel extends LitElement {
       @alert-change=${this.onAlertChange}
       @settings-toggle=${this.toggleSettings}
       @ask-toggle=${this.onAskToggle}
+      @ask-about=${this.onAskAbout}
       @sleep-now=${this.onSleepNow}
       @settings-close=${this.closeSettingsToGear}
       @edit-page=${this.onEditPage}
@@ -1968,7 +2043,11 @@ export class HomePanel extends LitElement {
       ></hp-more-sheet>
       ${
         this.askLoaded
-          ? html`<hp-ask-sheet .open=${this.sheets.isOpen(ASK_SHEET)} @sheet-close=${this.onAskClose}></hp-ask-sheet>`
+          ? html`<hp-ask-sheet
+              .open=${this.sheets.isOpen(ASK_SHEET)}
+              .scope=${this.askScope}
+              @sheet-close=${this.onAskClose}
+            ></hp-ask-sheet>`
           : nothing
       }
       ${

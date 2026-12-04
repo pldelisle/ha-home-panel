@@ -3,7 +3,7 @@
 // when the owner has one (#170).
 import {describe, expect, test} from 'vitest';
 import {readSecurity, type SecurityInputs} from '../../../../src/features/security/inputs.ts';
-import {SNAPSHOT_MS, securityModel} from '../../../../src/features/security/model.ts';
+import {SNAPSHOT_MS, doorViewWords, securityModel} from '../../../../src/features/security/model.ts';
 import type {CameraInputs} from '../../../../src/providers/camera-source.ts';
 import type {SensorInputs} from '../../../../src/providers/door-motion.ts';
 import {fakeHass} from '../../fake-hass.ts';
@@ -277,6 +277,45 @@ describe('the summary lines', () => {
       ],
     });
     expect(vm.summary).toBe('No cameras · all doors closed');
+  });
+});
+
+describe('doorViewWords (spec 32)', () => {
+  const VIEW = {door: 'binary_sensor.front_door', camera: 'camera.porch_high', until: NOW + MIN};
+  const inputs = {cameras: [camera()], sensors: [sensor()]};
+  const wordsIn = (language: Language, over: SecurityInputs = inputs, view: typeof VIEW | null = VIEW) => {
+    const {t, names} = depsOf(fullHouse, language);
+    return doorViewWords(over, view, {t, names});
+  };
+
+  test("says which door opened and which camera is live, from the house's names", () => {
+    expect(wordsIn('en')).toEqual({
+      cameraId: 'camera.porch_high',
+      line: 'Front door opened · Porch live',
+      announce: 'Front door opened. Porch live.',
+      alt: 'Porch live',
+    });
+  });
+
+  test('in French, with the names the household gives, and no article to elide', () => {
+    const french = {cameras: [camera({name: 'Porche'})], sensors: [sensor({name: "Porte d'entrée"})]};
+    expect(wordsIn('fr', french)).toEqual({
+      cameraId: 'camera.porch_high',
+      line: "Porte d'entrée ouverte · Porche en direct",
+      announce: "Porte d'entrée ouverte. Porche en direct.",
+      alt: 'Porche en direct',
+    });
+  });
+
+  test('a paired door the Security sources do not list is named by the name resolver', () => {
+    expect(wordsIn('en', {...inputs, sensors: []}, {...VIEW, door: 'binary_sensor.front_door'}).line).toBe(
+      'Front door opened · Porch live',
+    );
+  });
+
+  test('nothing at rest, nor for a camera the card does not list', () => {
+    expect(wordsIn('en', inputs, null)).toBeNull();
+    expect(wordsIn('en', inputs, {...VIEW, camera: 'camera.elsewhere'})).toBeNull();
   });
 });
 

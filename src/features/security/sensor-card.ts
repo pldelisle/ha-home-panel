@@ -1,6 +1,7 @@
 // <hp-sensor-card>: the Security tab's doors and motion: a device tile per sensor, doors first, and the doors' line.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `sensors` view, tiles keyed by id (Lit docs, repeat), each one a use of the
-// kit's `<hp-device-tile>` over `sensorTile` (ADR 0044: the card passes a model and never styles the tile); a tap asks the shell for the sensor's history sheet (ADR 0021).
+// kit's `<hp-device-tile>` over `sensorTile` (ADR 0044: the card passes a model and never styles the tile); a tap asks the shell for the sensor's history sheet (ADR 0021). A tile held half a second,
+// right-clicked or given the menu key asks about its sensor instead (`AskAboutPress`, spec 36): the card's one controller reads which tile from the event's path.
 // Must not: read an entity or the clock, word a string, style the tile, or open the sheet (it asks).
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
@@ -9,8 +10,10 @@ import {sensorTile} from './sensor-tile.ts';
 import {HISTORY_SHEET} from './sheets.ts';
 import cardOwn from './sensor-card.element.css?inline';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
+import {askAboutDetail} from '../../ui/ask-about-view.ts';
+import {AskAboutPress} from '../../ui/controllers/ask-about-press.ts';
 import '../../ui/device-tile.ts'; // defines <hp-device-tile>
-import {SheetRequestEvent} from '../../ui/events.ts';
+import {SheetRequestEvent, type AskAboutDetail} from '../../ui/events.ts';
 import {lens} from '../../ui/lens.ts';
 import {common, glass} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
@@ -29,6 +32,16 @@ export class SensorCard extends LitElement {
     super();
     // `glass` and `compact` come from the shell as host attributes the element's rules test
     new AppearanceConsumer(this);
+    new AskAboutPress(this, e => this.askTarget(e));
+  }
+
+  /** What a long press asks about: the sensor of the tile the event began on. */
+  private askTarget(e: Event): AskAboutDetail | null {
+    const tile = e
+      .composedPath()
+      .find((node): node is HTMLElement => node instanceof HTMLElement && 'id' in node.dataset);
+    const row = tile && this.view?.rows.find(candidate => candidate.id === tile.dataset.id);
+    return row ? askAboutDetail(row.id, row.name, 'binary') : null;
   }
 
   protected override render() {

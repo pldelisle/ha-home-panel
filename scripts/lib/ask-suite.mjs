@@ -15,15 +15,24 @@ import {isPlanError, parsePlan} from '../../src/features/ask/plan.ts';
  */
 
 /**
- * The six flat fields of the wire for a plan, the unused ones `null` and `test` the word `none`, as the probe of #535 found a model sends them.
+ * The seven flat fields of the wire for a plan, the unused ones `null` and `test` and `against` the word `none`, as the probe of #535 found a model sends them.
  * @param {Plan} plan
  */
 export function wireOf(plan) {
   /** @type {Record<string, unknown>} */
-  const wire = {form: plan.form, sensor: null, period: null, test: 'none', value: null, longer_than_min: null};
+  const wire = {
+    form: plan.form,
+    sensor: null,
+    period: null,
+    test: 'none',
+    value: null,
+    longer_than_min: null,
+    against: 'none',
+  };
   if (plan.form === 'unsupported') return wire;
   wire.sensor = plan.sensor;
   wire.period = plan.period;
+  if (plan.form === 'compare') wire.against = plan.against;
   if (plan.form !== 'moments') return wire;
   const {test} = plan;
   if ('on' in test) wire.test = test.on ? 'on' : 'off';
@@ -41,7 +50,8 @@ export function say(plan) {
   if (isPlanError(plan)) return `refused ${plan.error}`;
   if (plan.form === 'unsupported') return 'unsupported';
   const test = plan.form === 'moments' ? ` ${JSON.stringify(plan.test)} longer ${plan.longerThanMin}` : '';
-  return `${plan.form} ${plan.sensor} ${plan.period}${test}`;
+  const against = plan.form === 'compare' ? ` against ${plan.against}` : '';
+  return `${plan.form} ${plan.sensor} ${plan.period}${test}${against}`;
 }
 
 /**

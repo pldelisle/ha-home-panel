@@ -152,6 +152,10 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Who's home** — The people the panel knows (the `people` option), shown as chips in the header and as the Who's home card on the Home tab; it is also a smart-stack card for 30 minutes after someone arrives or leaves.
 
+**Door view** — The live view the Home tab's Security card shows for 60 seconds (a pairing's `seconds`) after a paired door opens: the door's camera, the width of the card, muted and without controls, under one line that says why ("Front door opened · Porch live"); a tap opens the camera's sheet and Hide ends it. Only the paired door's own sensor starts it, never a camera's motion; an asleep screen wakes on Home for it, outside the Night window (spec 32, ADR 0065). Avoid: doorbell, popup, alert, live activity.
+
+**Door pairing** — One `{door, camera, seconds}` row of the config's `door_cameras`: a door sensor and the camera that shows who came through it, for 10 to 120 seconds. The panel never guesses a pairing from areas or names. Avoid: trigger, automation, link (Lights' word).
+
 **Ask sheet** — The sheet the header's button opens when the config has an `ask` block: a text field, up to three suggested questions and, after a question, one answer; it controls nothing, stores nothing and opens empty every time (spec 29, ADR 0040). Avoid: chat, assistant.
 
 **Sensor catalog** — The list of sensors the panel offers the model with a question: for each a short stable key, a display name, a kind (`binary`, `measure` or `meter`) and a unit, built from the providers' reads and never holding an entity id or a reading. Not the message Catalog. Avoid: entity list, exposure list.
@@ -159,6 +163,14 @@ The words the panel and its code use. One word per concept: use it in issues, te
 **Plan** — What the model returns for a question, parsed once into a closed type: a form (series, moments, total or unsupported), a sensor key from the sensor catalog, a period and, for moments, a test. The model writes no sentence and computes nothing. Avoid: query, intent.
 
 **Answer** — What the Ask sheet draws for a plan: a chart with its low, high and mean, a list of moments with their count and total, or a single figure with a bar per day, computed by the panel from the recorder, with a line saying what it understood. Avoid: response, result.
+
+**Ask about** — The round button in the head of a sheet that shows a sensor's chart or history, or a long press on a room's or a door's tile, that opens the Ask sheet on that sensor, with a comparison already answered (spec 36, ADR 0057). Avoid: point and ask, explain button, context menu.
+
+**Ask scope** — The one sensor an opening of the Ask sheet is about, named by its chip: a typed question is planned with that sensor alone, and removing the chip returns the sheet to the whole house. Not the Look's Scope. Avoid: context, filter, focus.
+
+**Ask comparison** — The answer of the Ask sheet's `compare` plan: a period's mean or total against the same length before it (to the same hour for a period in progress), or against the usual band, in two sentences the panel words. Not Review's Comparison. Avoid: explanation, insight, anomaly.
+
+**Usual band** — The 10th to the 90th percentile, by nearest rank, of a sensor's daily figures (its daily means, or a meter's daily totals) over the 28 days before a period; none under 14 days with rows (`src/core/usual.ts`). Avoid: normal range, baseline, threshold.
 
 **Full test house** — The made-up house in `test/houses/full.mjs` (plain data, read by the harness and by `fakeHass.fromHouse`) with thermostats, a car and a water heater (the Hilo card stays hidden); it is the default house for tests and baselines. Avoid: fixture (recorded, anonymised data that feeds model tests).
 

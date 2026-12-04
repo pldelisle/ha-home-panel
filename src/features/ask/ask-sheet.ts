@@ -1,5 +1,6 @@
 // <hp-ask-sheet>: the Ask sheet: a text field and its send button, then, in a polite live region, the progress of a question, its answer or the line that says why it has none;
-// in the header, when the config has `ask.cheat_sheet`, an icon link that opens the owner's own page of what to ask in a new tab.
+// in the header, when the config has `ask.cheat_sheet`, an icon link that opens the owner's own page of what to ask in a new tab. Opened on a sensor (spec 36, `scope`), its title names it, a chip
+// under the field says so with a button that removes it, the first answer is there at once and the suggestions are about that sensor.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) composing the kit's <hp-sheet> for its chrome and `AskLoader` for the question; properties down (`open`), events up (`sheet-close` passes through).
 // The sheet is read-only and keeps nothing: it asks the loader to open when it opens and to close when it closes, so the next opening starts empty (spec 29, story 20), and it subscribes to no entity.
 // Must not: draw a sheet's chrome (the Cheat sheet link only fills its `actions` slot), name a page of its own (the address is the config's), build a suggestion (suggestions.ts does) or send its words to a model, listen for Escape or know which sheet is open (the shell and its host do), call a model or the API client (the loader does), word a figure, or show the model's own words.
@@ -10,6 +11,7 @@ import './ask-answer.ts'; // defines <hp-ask-answer>
 import {askNotes} from './checks.ts';
 import {QUESTION_CAP} from './instructions.ts';
 import {askSuggestions, type Suggestion} from './suggestions.ts';
+import {scopedSuggestions} from './scope.ts';
 import {AskLoader} from './loader.ts';
 import {askView, canRetry, sensorOf, type AskState} from './model.ts';
 import {weekStartOf} from './period.ts';
@@ -22,14 +24,17 @@ import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {ico} from '../../ui/icons.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {apiContext, statisticsCacheContext} from '../../ui/contexts.ts';
+import type {AskAboutDetail} from '../../ui/events.ts';
 import '../../ui/sheet.ts'; // defines <hp-sheet>
 import {button, common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
 export class AskSheet extends LitElement {
-  static override properties = {open: {type: Boolean, reflect: true}, draft: {state: true}};
+  static override properties = {open: {type: Boolean, reflect: true}, scope: {attribute: false}, draft: {state: true}};
   /** On screen: the shell binds it to the sheet host's `isOpen`. Opening builds the catalog and empties the field; closing lets a question go. */
   declare open: boolean;
+  /** The sensor a surface asked about (spec 36), the sheet host's detail for this sheet; undefined when the header's button opened it. A new one while open opens the sheet anew on it. */
+  declare scope: AskAboutDetail | undefined;
   /** What the field holds. */
   declare private draft: string;
 
@@ -56,6 +61,7 @@ export class AskSheet extends LitElement {
   constructor() {
     super();
     this.open = false;
+    this.scope = undefined;
     this.draft = '';
     new ContextConsumer(this, {
       context: apiContext,
@@ -80,9 +86,9 @@ export class AskSheet extends LitElement {
     this.cancelHadFocus =
       this.renderRoot.querySelector('#ask-cancel') !== null &&
       (this.renderRoot as ShadowRoot).activeElement?.id === 'ask-cancel';
-    if (!changed.has('open')) return;
+    if (!changed.has('open') && !changed.has('scope')) return;
     this.draft = '';
-    if (this.open) this.loader.open();
+    if (this.open) this.loader.open(this.scope);
     else this.loader.close();
   }
 
@@ -126,9 +132,19 @@ export class AskSheet extends LitElement {
     this.focusField();
   };
 
-  // the suggested questions, under the field when it is empty and under the line that says a question could not be placed; none for a house with nothing to suggest
-  private renderSuggestions(state: AskState, suggestions: Suggestion[], t: Translate) {
-    const shown = state.at === 'idle' || (state.at === 'failed' && state.reason === 'unsupported');
+  // the chip's button: the sheet is about the whole house again, its field empty and focused
+  private readonly onClearScope = (): void => {
+    this.draft = '';
+    this.loader.clearScope();
+    this.focusField();
+  };
+
+  // the suggested questions, under the field when it is empty and under the line that says a question could not be placed (and, about one sensor, under its answer too); none for a house with nothing to suggest
+  private renderSuggestions(state: AskState, suggestions: Suggestion[], t: Translate, scoped: boolean) {
+    const shown =
+      state.at === 'idle' ||
+      (state.at === 'failed' && state.reason === 'unsupported') ||
+      (scoped && state.at === 'answered');
     if (!shown || suggestions.length === 0) return nothing;
     return html`<div class="suggest" role="group" aria-labelledby="ask-suggest-title">
       <p class="suggest-title" id="ask-suggest-title">${t('ask.suggest.title')}</p>
@@ -161,20 +177,47 @@ export class AskSheet extends LitElement {
 
   protected override render() {
     const {t} = this.storeController.store;
+    const {scope} = this.loader;
     return html`<hp-sheet
       .open=${this.open}
       .icon=${'ask'}
       .color=${'var(--c-home)'}
-      .heading=${t('ask.title')}
+      .heading=${scope ? t('ask.about.title', {name: scope.name}) : t('ask.title')}
       .closeLabel=${t('ask.close')}
     >
       ${this.renderCheatSheet(t)} ${this.open ? this.renderBody() : nothing}
     </hp-sheet>`;
   }
 
-  // the line that stands in place of an answer: a progress row with its Cancel, a failure with its Try again where a second try can change something, a failure alone otherwise
+  // the chip that names the sensor the sheet is about, with the button that removes it; the line that says a sensor could not be found, where a surface named one the catalog does not hold
+  private renderScope(t: Translate) {
+    const {scope, unscoped} = this.loader;
+    if (unscoped) return html`<p class="scope-note" id="ask-scope-unknown">${t('ask.about.unknown')}</p>`;
+    if (!scope) return nothing;
+    return html`<p class="scope" id="ask-scope">
+      <span>${t('ask.about.chip', {name: scope.name})}</span>
+      <button
+        class="scope-clear"
+        id="ask-scope-clear"
+        type="button"
+        aria-label=${t('ask.about.clear')}
+        @click=${this.onClearScope}
+      >
+        <span aria-hidden="true">×</span>
+      </button>
+    </p>`;
+  }
+
+  // the line that stands in place of an answer: a progress row with its Cancel, a failure with its Try again where a second try can change something, a failure alone otherwise;
+  // about one sensor, a question it cannot place is about something else, and the line offers the chip's way back to the whole house
   private renderMessage(state: AskState, message: string, t: Translate) {
     const failed = state.at === 'failed';
+    const {scope} = this.loader;
+    if (scope && failed && state.reason === 'unsupported')
+      return html`<div class="outcome">
+        <p class="message failed" id="ask-message">${t('ask.about.unsupported', {name: scope.name})}</p>
+        <button class="abtn" id="ask-unscope" type="button" @click=${this.onClearScope}>${t('ask.about.clear')}</button>
+      </div>`;
     const line = html`<p class="message ${failed ? 'failed' : 'progress'}" id="ask-message">${message}</p>`;
     if (failed && !canRetry(state)) return line;
     return html`<div class="outcome">
@@ -191,13 +234,13 @@ export class AskSheet extends LitElement {
   private renderBody() {
     const {store} = this.storeController;
     const {t} = store;
-    const {state, catalog} = this.loader;
+    const {state, catalog, scope} = this.loader;
     // the sensor the state is about, found once: the view names it and the chart draws it in its unit
     const sensor = sensorOf(state, catalog);
-    const suggestions = askSuggestions(catalog, t);
+    const suggestions = scope ? scopedSuggestions(scope, t) : askSuggestions(catalog, t);
     const view = askView(state, t, store.fmt, sensor, suggestions.length > 0);
-    // what the catalog says against the config is an admin's business, as the config card's problems are
-    const notes = askNotes(catalog, store.isAdmin, t);
+    // what the catalog says against the config is an admin's business, as the config card's problems are; it is the house's, whatever the scope
+    const notes = askNotes(this.loader.houseCatalog, store.isAdmin, t);
     return html`<div class="body">
       <form class="ask" id="ask-form" @submit=${this.onSubmit}>
         <label class="sr" for="ask-question">${t('ask.field')}</label>
@@ -215,7 +258,7 @@ export class AskSheet extends LitElement {
         />
         <button class="abtn primary send" id="ask-send" type="submit">${t('ask.send')}</button>
       </form>
-      ${notes.map(note => html`<p class="admin-note">${note}</p>`)}
+      ${this.renderScope(t)} ${notes.map(note => html`<p class="admin-note">${note}</p>`)}
       <div class="result" id="ask-result" aria-live="polite">
         ${view.message ? this.renderMessage(state, view.message, t) : nothing}
         ${
@@ -229,7 +272,7 @@ export class AskSheet extends LitElement {
             : nothing
         }
       </div>
-      ${this.renderSuggestions(state, suggestions, t)}
+      ${this.renderSuggestions(state, suggestions, t, scope !== null)}
     </div>`;
   }
 }

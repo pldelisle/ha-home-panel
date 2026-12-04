@@ -261,13 +261,23 @@ describe('the descriptors', () => {
     const sections = [...new Set(FIELDS.map(f => f.section))];
     expect(sections).toStrictEqual([...SECTION_IDS]);
     expect(SECTION_IDS.slice(-3)).toStrictEqual(['ask', 'climate_station', 'review']);
-    // the pinned sensors are devices' (spec 31), so they sit in the Devices section beside Hide, Show and the battery threshold
+    // the pinned sensors are devices' (spec 31), so they sit in the Devices section beside Hide, Show and the battery threshold, and so do the
+    // door view's pairings of a door sensor and a camera (spec 32)
     expect(FIELDS.filter(f => f.section === 'devices').map(f => f.path)).toStrictEqual([
       'devices.hide',
       'devices.show',
       'devices.battery_low',
       'pins',
+      'door_cameras',
     ]);
+    expect(find('door_cameras')).toMatchObject({
+      kind: 'list',
+      of: [
+        {path: 'door_cameras[].door', kind: 'entity', domains: ['binary_sensor']},
+        {path: 'door_cameras[].camera', kind: 'entity', domains: ['camera']},
+        {path: 'door_cameras[].seconds', kind: 'number', unit: 's', min: 10, max: 120},
+      ],
+    });
   });
 
   test('the number fields say their unit and limits, a pair of lights is exactly two, and a time is a time', () => {

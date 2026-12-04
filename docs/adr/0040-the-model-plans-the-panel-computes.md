@@ -1,6 +1,6 @@
 # 0040: The model plans, the panel computes
 
-Status: accepted (2026-11-20)
+Status: accepted (2026-11-20); extended by [0057](0057-a-scope-narrows-the-catalog-a-comparison-is-a-plan-form.md) (2026-12-04): a scope narrows the catalog sent to the model, and `compare` is a fourth plan form the panel computes
 
 ## Context
 

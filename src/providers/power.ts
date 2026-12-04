@@ -35,6 +35,8 @@ export const HEATING_KW = 0.05;
 
 export interface RoomPower extends RoomNameInputs {
   climate: string;
+  /** The room's temperature sensor as the config names it: the entity a surface asks about (spec 36), which the Ask catalog holds as the room's temperature. */
+  temp: string;
   /** The glyph's name the config gives the room: data a reader keys a drawing by, not a word. */
   icon: RoomIcon;
   /** The room's power sensor in kW; null when it has none or reports no number. */
@@ -103,6 +105,7 @@ export function roomPower(states: HassEntities, room: RoomSpec): RoomPower {
     configuredName: room.n,
     thermostatName: textAttributeOf(states, room.climate, 'friendly_name') ?? '',
     climate: room.climate,
+    temp: room.temp,
     icon: room.icon,
     power,
     temperature: reading ?? numberOf(states, room.temp),

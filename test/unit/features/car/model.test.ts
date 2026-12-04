@@ -186,6 +186,7 @@ describe('the test house, in English', () => {
         {range: 'month', label: 'Month'},
         {range: 'year', label: 'Year'},
       ],
+      askEntity: 'sensor.charger_power',
       line: '',
       value: '',
       daily: null,
@@ -393,6 +394,8 @@ describe('a car with every sensor', () => {
         {range: 'month', label: 'Month'},
         {range: 'year', label: 'Year'},
       ],
+      // a car house with no charger's power sensor: nothing for Ask about to name
+      askEntity: null,
       line: '',
       value: '',
       daily: null,
