@@ -6,7 +6,7 @@
   display: contents;
 }
 .camlive {
-  background: #000;
+  background: var(--cam-stage);
   border-radius: var(--shape-card-compact);
   overflow: hidden;
   min-height: 200px;
@@ -19,5 +19,5 @@
   display: block;
 }
 .camlive p {
-  color: #ccc;
+  color: var(--cam-stage-ink);
 }

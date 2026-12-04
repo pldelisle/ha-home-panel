@@ -268,6 +268,41 @@ test('ask: off without the block, the entity and the exclusions as a list, a ref
   expect(resolveConfig({ask: {entity: 'conversation.assistant'}}, {}).ask).toBeNull();
 });
 
+test('door_cameras: empty without the block, one pairing or a list, 60 seconds by default, the first pairing of a door kept', () => {
+  const door = 'binary_sensor.front_door';
+  expect(resolveConfig({}, {}).doorCameras).toStrictEqual([]);
+  expect(resolveConfig({door_cameras: {door, camera: 'camera.porch'}}, {}).doorCameras).toStrictEqual([
+    {door, camera: 'camera.porch', ms: 60_000},
+  ]);
+  expect(
+    resolveConfig(
+      {
+        door_cameras: [
+          {door, camera: 'camera.porch', seconds: 30},
+          {door: 'binary_sensor.garage', camera: 'camera.drive', seconds: 120},
+          {door, camera: 'camera.hall'},
+        ],
+      },
+      {},
+    ).doorCameras,
+  ).toStrictEqual([
+    {door, camera: 'camera.porch', ms: 30_000},
+    {door: 'binary_sensor.garage', camera: 'camera.drive', ms: 120_000},
+  ]);
+  // a bad duration takes the default, a bad id drops its pairing
+  expect(
+    resolveConfig(
+      {
+        door_cameras: [
+          {door, camera: 'camera.porch', seconds: 500},
+          {door: 'sensor.x', camera: 'camera.y'},
+        ],
+      },
+      {},
+    ).doorCameras,
+  ).toStrictEqual([{door, camera: 'camera.porch', ms: 60_000}]);
+});
+
 test('discovery reads a friendly name as the old resolver did: through String(), a falsy value as no name', () => {
   const named = (name: unknown) =>
     resolveConfig({}, Object.fromEntries([st('person.x', {friendly_name: name})])).people;

@@ -23,6 +23,7 @@ export default defineConfig({
         'src/features/car/keys.ts', // the overlay keys, one typed function each; proven through the commands' and the controls' unit tests
         'src/features/car/loader.ts', // a controller over the statistics cache, tested with a fake cache, store and host; the pane that mounts it is proven by the harness
         'src/features/car/map.ts', // the map's loader and mount over the frontend's helpers, tested with a fake page; the element that holds it is proven by the harness
+        'src/features/security/{door-view,door-view-controller}.ts', // the door view's rule (pure) and its controller, tested with a fake store, host and timers (spec 32)
         'src/features/climate/sender.ts', // a controller over the overlay and the runner, tested with fakes and a fake clock; its two elements are proven by the harness
         'src/features/climate/notes-loader.ts', // the rooms' anomaly notes over the kit's WindowedHistory, tested with a fake cache, store and host; the elements that mount it are proven by the harness
         'src/devices/calendar-agenda.ts', // a controller over the API client, tested with a fake client, store and host; the sheet that mounts it is proven by the harness
@@ -84,6 +85,8 @@ export default defineConfig({
         'src/features/stack/loader.ts': {statements: 100},
         'src/features/car/loader.ts': {statements: 100},
         'src/features/car/map.ts': {statements: 100},
+        'src/features/security/door-view.ts': {statements: 100, branches: 100},
+        'src/features/security/door-view-controller.ts': {statements: 100},
         'src/features/climate/sender.ts': {statements: 100},
         'src/features/climate/notes-loader.ts': {statements: 100},
         'src/devices/calendar-agenda.ts': {statements: 100},

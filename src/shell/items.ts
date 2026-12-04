@@ -108,8 +108,11 @@ const KINDS: readonly HomeKind[] = [
     keys: () => ['card:security'],
     known: always,
     name: (_key, env) => env.store.t('security.title'),
-    template: (key, size) =>
-      html`<div id="hsec" data-key=${key} data-size=${size} data-fit><hp-security-card></hp-security-card></div>`,
+    // `active`: the door view's stream plays only while Home is the tab shown (spec 32)
+    template: (key, size, _env, ctx) =>
+      html`<div id="hsec" data-key=${key} data-size=${size} data-fit>
+        <hp-security-card .active=${ctx.active}></hp-security-card>
+      </div>`,
   },
   {
     prefix: 'card:scenes',
