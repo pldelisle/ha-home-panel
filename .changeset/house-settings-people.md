@@ -1,5 +1,0 @@
----
-'ha-home-panel': minor
----
-
-An admin has House settings in the Settings popup: the panel's options on screen, section by section, with a line at the top that says where they come from. When they come from configuration.yaml they are shown read-only, with one button, Import and edit here, that keeps them in Home Assistant from then on (anything the panel could not read is left out). The first section is People: every person in Home Assistant with a check box for Who's home, in the order you drag them to, and a name you wrote that matches no one is kept and said so. A mistake shows at its field in the same words as the config card, Save waits until it is fixed, and Save applies at once on this screen with no restart; Cancel puts the section back, and leaving with a change asks first. If someone else saved meanwhile, Save says so instead of writing over them. The other sections are there too as plain fields, and get their finishing touches in coming versions; nothing changes for anyone who is not an admin.
