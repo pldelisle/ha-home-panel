@@ -50,6 +50,8 @@ async function chooseBlur(house: House, blur: 'live' | 'light' | 'off') {
   await popup(house).locator(`[data-blur-set="${blur}"]`).dispatchEvent('click');
   await expect(app(house)).toHaveAttribute('data-blur', blur);
   await backToModules(house);
+  // closed, as idle-wallpaper.spec.ts does: under a header with Home's sentence (spec 33) the popup reaches down over the dock's last buttons
+  await house.page.keyboard.press('Escape');
 }
 
 test.describe('the house picture as the wallpaper', () => {
