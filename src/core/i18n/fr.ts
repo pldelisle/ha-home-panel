@@ -1133,6 +1133,8 @@ export const fr: Record<MessageKey, string> = {
   'climate.targetOff': 'Cible · Éteint',
   'climate.heatingNow': 'Chauffe en ce moment',
   'climate.allThermostats': 'tous les thermostats',
+  'climate.note.colder': '{n}° de moins que d’habitude hier.',
+  'climate.note.warmer': '{n}° de plus que d’habitude hier.',
   'climate.noteRoom': "La ligne pointillée est la consigne. Là où elle s'arrête, le thermostat était éteint.",
   'climate.noteHeatPump':
     "Les mesures viennent de l'appareil lui-même. Une coupure dans la ligne veut dire que l'intégration était hors ligne. L'appareil n'a pas de capteur de puissance : son électricité est comptée dans le reste de la maison.",

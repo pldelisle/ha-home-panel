@@ -37,6 +37,14 @@ const literal = (over: Partial<ClimateItem>): ClimateItem => ({
   ...over,
 });
 
+describe('a room’s anomaly note', () => {
+  test('is the tile’s note, under Liquid Glass too; a usual day has none', () => {
+    const note = '1.8° colder than usual yesterday.';
+    expect(climateTileModel(literal({note})).note).toBe(note);
+    expect(climateTileModel(item('office')).note).toBeUndefined();
+  });
+});
+
 describe('a room’s thermostat', () => {
   test('a room that heats is a lit heating tile: the room’s name, its reading large, its status as the kind line', () => {
     expect(climateTileModel(item('bedroom'))).toEqual({

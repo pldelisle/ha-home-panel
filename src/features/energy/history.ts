@@ -7,7 +7,7 @@
 import type {ResolvedConfig} from '../../core/config.ts';
 import {DAY_MS, MINUTE_MS} from '../../core/figures.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
-import {challengeDays, challengeHistoryStart, challengeRateWindow} from '../../providers/hilo.ts';
+import {challengeDays, challengeHistory, challengeRateWindow, type ChallengeHistory} from '../../providers/hilo.ts';
 import {
   dailyChanges,
   dailyPowerWindow,
@@ -32,7 +32,7 @@ import {
   type StatisticsWindow,
   type StatsReply,
 } from '../../providers/power-history.ts';
-import {dailyMeans, outdoorDailyWindow} from '../../providers/reference-days.ts';
+import {dailyMeans, notedWindow, outdoorDailyWindow, type Has} from '../../providers/reference-days.ts';
 import type {HistoryPoint} from '../../core/ha.ts';
 import type {HassEntities} from '../../core/hass.ts';
 import {energyNotes, measuredByAll, measuredDays, type AnomalyNote} from './notes.ts';
@@ -47,27 +47,17 @@ export interface EnergyWindows extends PowerWindows {
   challenge33: StatisticsWindow;
 }
 
-/** Whether the house has an entity (the kit's `Present`); every named entity counts when left out. */
-type Has = (id: string | null) => boolean;
-const named: Has = id => !!id;
-
-/** The ids of a window only when the notes are on and the house has them. */
-const noted = (window: StatisticsWindow, on: boolean, present: Has): StatisticsWindow => ({
-  ...window,
-  ids: on ? window.ids.filter(id => present(id)) : [],
-});
-
 export function energyWindows(
   now: number,
   config: Pick<ResolvedConfig, 'entities' | 'rooms' | 'anomalyNotes'>,
   fmt: Pick<Formatters, 'hourNow'>,
-  present: Has = named,
+  present?: Has,
 ): EnergyWindows {
   return {
     ...powerWindows(now, config, fmt),
     day400: dailyPowerWindow(now, config),
-    outdoor33: noted(outdoorDailyWindow(now, config), config.anomalyNotes, present),
-    challenge33: noted(challengeRateWindow(now, config), config.anomalyNotes, present),
+    outdoor33: notedWindow(outdoorDailyWindow(now, config), config.anomalyNotes, present),
+    challenge33: notedWindow(challengeRateWindow(now, config), config.anomalyNotes, present),
   };
 }
 
@@ -76,12 +66,9 @@ export function energyHistories(
   now: number,
   config: Pick<ResolvedConfig, 'entities' | 'anomalyNotes'>,
   _fmt: unknown,
-  present: Has = named,
-): {challenge: {start: Date; ids: string[]}} {
-  const {defi} = config.entities;
-  return {
-    challenge: {start: challengeHistoryStart(now), ids: config.anomalyNotes && defi && present(defi) ? [defi] : []},
-  };
+  present?: Has,
+): {challenge: ChallengeHistory} {
+  return {challenge: challengeHistory(now, config, present)};
 }
 
 /** One day's energy by use, in kWh: the heating, the water heater, the charger, the rest of the home, the grid, and each room's own heating. */

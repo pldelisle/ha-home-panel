@@ -1,4 +1,4 @@
-// <hp-climate-detail>: the selection's head (title, line, state pill), then the gauge and the big number on a tablet or the dial on a phone (and in a tablet's full-screen sheet under Liquid Glass), the controls, the tiles, the chart and the note.
+// <hp-climate-detail>: the selection's head (title, line, state pill), the room's anomaly note when yesterday stood out (spec 37, <hp-note>), then the gauge and the big number on a tablet or the dial on a phone (and in a tablet's full-screen sheet under Liquid Glass), the controls, the tiles, the chart and the note.
 // Under Liquid Glass on a tablet the sheet is two columns (Controls 14): the dial, as large as its column and the screen's height allow, with its controls under it, fills the left and stays in view; the three figures, the chart and the note scroll on the right. The phone keeps one column, and so does Material.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) placing the model's `detail` and the options `ClimateCharts` made, through `chart-place.ts`. The chart is `<hp-chart>` (ADR 0022); the controls are
 // `<hp-climate-controls>`; the dial's drag and keys are told here (`dial-input`, `dial-change`), shown at once in the overlay and sent once the finger rests, through `ControlSender` (ADR 0023).
@@ -17,6 +17,7 @@ import detailOwn from './climate-detail.element.css?inline';
 import type {ClimateSelection, ClimateViewModel} from './model.ts';
 import {ControlSender} from './sender.ts';
 import '../../ui/chart.ts'; // defines <hp-chart>
+import '../../ui/note.ts'; // defines <hp-note>
 import type {ChartOptions} from '../../ui/chart-options.ts';
 import {CommandRunner} from '../../ui/commands.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
@@ -90,6 +91,7 @@ export class ClimateDetail extends LitElement {
           <div>
             <h3>${view.title}</h3>
             <p>${view.sub}</p>
+            ${view.anomaly ? html`<hp-note class="anote" .text=${view.anomaly}></hp-note>` : nothing}
           </div>
           <span class=${`status ${STATUS_TONE[view.pill.tone]}`}><i aria-hidden="true"></i>${view.pill.text}</span>
         </div>

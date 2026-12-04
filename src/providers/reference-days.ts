@@ -29,6 +29,16 @@ export const outdoorDailyWindow = (now: number, config: Pick<ResolvedConfig, 'en
   types: ['mean'],
 });
 
+/** Whether the house has an entity (the kit's `Present`); every named entity counts when left out. */
+export type Has = (id: string | null) => boolean;
+const named: Has = id => !!id;
+
+/** A window that asks its ids only when the notes are on (`anomaly_notes`), and only those the house has: off, or with none, it asks nothing. */
+export const notedWindow = (window: StatisticsWindow, on: boolean, present: Has = named): StatisticsWindow => ({
+  ...window,
+  ids: on ? window.ids.filter(id => present(id)) : [],
+});
+
 /** Each room's temperature's daily mean for 33 days: Climate's notes. */
 export const roomTemperatureWindow = (now: number, config: Pick<ResolvedConfig, 'rooms'>): StatisticsWindow => ({
   start: windowStart(now, WINDOW_DAYS),

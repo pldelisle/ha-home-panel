@@ -130,6 +130,21 @@ export const challengeRateWindow = (now: number, config: Pick<ResolvedConfig, 'e
 /** Where the challenge sensor's state history is read from: the same stable start as the rate's window. */
 export const challengeHistoryStart = (now: number): Date => windowStart(now, CHALLENGE_DAYS);
 
+/** One read of the challenge sensor's state history: from where, and the sensor (none when the notes are off or the house has no such sensor). */
+export interface ChallengeHistory {
+  start: Date;
+  ids: string[];
+}
+
+/** The challenge sensor's history read, the same for Energy and Climate so the cache answers the second: none with `anomaly_notes: false` or without the sensor (`present`, when given). */
+export function challengeHistory(
+  now: number,
+  {entities: {defi}, anomalyNotes}: Pick<ResolvedConfig, 'entities' | 'anomalyNotes'>,
+  present: (id: string) => boolean = () => true,
+): ChallengeHistory {
+  return {start: challengeHistoryStart(now), ids: anomalyNotes && defi && present(defi) ? [defi] : []};
+}
+
 /** The challenge sensor's states that are no challenge. */
 const NO_CHALLENGE: ReadonlySet<string> = new Set(['off', 'unavailable', 'unknown']);
 

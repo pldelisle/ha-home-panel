@@ -6,6 +6,7 @@ import {entity, fakeHass} from '../fake-hass.ts';
 import {fullHouse, houseOf, recorded, storeOf} from '../features/media/support.ts';
 import {
   challengeDays,
+  challengeHistory,
   challengeHistoryStart,
   challengeRateWindow,
   hiloChallenge,
@@ -233,5 +234,15 @@ describe('challengeDays', () => {
       types: ['max'],
     });
     expect(challengeHistoryStart(now)).toEqual(from);
+  });
+
+  test('the challenge sensor’s history is read only with the notes on and the sensor in the house', () => {
+    const now = Date.UTC(2026, 10, 21, 9, 37);
+    const {config} = withReward('0.52');
+    const on = {...config, anomalyNotes: true};
+    expect(challengeHistory(now, on).ids).toEqual(['sensor.challenge']);
+    expect(challengeHistory(now, on, () => false).ids).toEqual([]);
+    expect(challengeHistory(now, {...on, anomalyNotes: false}).ids).toEqual([]);
+    expect(challengeHistory(now, {...on, entities: {...on.entities, defi: null}}).ids).toEqual([]);
   });
 });

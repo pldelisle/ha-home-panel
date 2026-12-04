@@ -1713,3 +1713,78 @@ test.describe('the dial’s knob and arc, on a phone', () => {
     });
   });
 });
+
+// Spec 37's anomaly notes: a line on a room's thermostat tile and under the title of its detail when yesterday's mean temperature stood out from the room's own
+// thirty days. The test house's smooth curves give none; the harness bends yesterday's daily statistics of the office's sensor (`bend`), about 5° warmer.
+// Before noon, so the recorder's last daily row is today's and the one before it yesterday's.
+const NOTE_MORNING = '2026-11-07T08:00:00-05:00';
+const OFFICE_T = 'sensor.office_temperature';
+const WARMER = /^\d+\.\d° warmer than usual yesterday\.$/;
+// the reads of the rooms' daily mean temperatures, which the notes alone ask
+const roomMeans = async (house: House) =>
+  (await house.asked('recorder/statistics_during_period')).filter(
+    m => m.period === 'day' && (m.statistic_ids as string[]).includes(OFFICE_T),
+  ).length;
+
+test.describe('a room’s anomaly note, on both shapes', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: NOTE_MORNING, bend: {id: OFFICE_T, daysAgo: 1, factor: 1.25}}});
+
+  test('the office’s tile says it was warmer than usual yesterday, and so does its detail; the others say nothing', async ({
+    house,
+  }) => {
+    await house.tab('climate');
+    await expect(tileHost(house, 'office').locator('.tnote')).toHaveText(WARMER);
+    await expect(tile(house, 'office')).toHaveAttribute('aria-label', /warmer than usual yesterday\.$/);
+    await expect(page(house).locator('hp-device-tile .tnote')).toHaveCount(1);
+    // four tiles and a sheet ask the one window, which the cache answers once
+    expect(await roomMeans(house)).toBe(1);
+    await tile(house, 'office').click();
+    const note = detail(house).locator('hp-note.anote');
+    await expect(note).toHaveText(WARMER);
+    await expect(note.locator('[aria-live], [tabindex], button')).toHaveCount(0);
+    expect(await roomMeans(house)).toBe(1);
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+
+  test('a light change gives zero mutations in the Climate page', async ({house}) => {
+    await house.tab('climate');
+    await expect(tileHost(house, 'office').locator('.tnote')).toHaveText(WARMER);
+    await house.mutations.reset();
+    await house.setState('light.office_1', {state: 'off'});
+    await house.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    expect(await house.mutations.count('#pane-climate hp-climate-item'), 'mutations').toBe(0);
+  });
+});
+
+test.describe('anomaly notes on a usual day, and turned off', () => {
+  test('the test house’s curves give no note, on the tiles or in a room’s detail', async ({house}) => {
+    await house.tab('climate');
+    await expect(tileHost(house, 'office').locator('.kind')).toBeVisible();
+    await expect.poll(() => roomMeans(house)).toBe(1);
+    await expect(page(house).locator('hp-device-tile .tnote')).toHaveCount(0);
+    await tile(house, 'office').click();
+    await expect(detail(house).locator('h3')).toHaveText('Office');
+    await expect(detail(house).locator('hp-note')).toHaveCount(0);
+  });
+
+  test.describe('with `anomaly_notes: false`', () => {
+    test.use({
+      houseOpts: {
+        cfg: {...FULL_CFG, anomaly_notes: false},
+        time: NOTE_MORNING,
+        bend: {id: OFFICE_T, daysAgo: 1, factor: 1.25},
+      },
+    });
+
+    test('no line and no read of the rooms’ daily means', async ({house}) => {
+      await house.tab('climate');
+      await expect(tileHost(house, 'office').locator('.kind')).toBeVisible();
+      await tile(house, 'office').click();
+      await expect(detail(house).locator('h3')).toHaveText('Office');
+      await expect(page(house).locator('hp-device-tile .tnote')).toHaveCount(0);
+      await expect(detail(house).locator('hp-note')).toHaveCount(0);
+      expect(await roomMeans(house)).toBe(0);
+    });
+  });
+});

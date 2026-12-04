@@ -416,12 +416,30 @@
     display: none;
   }
 }
+/* a tile under 320 px of height with a note gives up its controls for it, as a short tile does (the order below): its sheet has them, and a slide still sets the level */
+@container (height < 320px) {
+  .noted .controls {
+    display: none;
+  }
+}
 @container (height < 200px) {
   .tnote {
     -webkit-line-clamp: 2;
     line-clamp: 2;
   }
 }
+/* at Larger text a note is two lines at most, and one on a tile under 320 px of height: more would run past a thermostat's tile (the sentence is whole in the tile's name and its sheet) */
+:host([large-text]) .tnote {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+@container (height < 320px) {
+  :host([large-text]) .tnote {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+}
+
 /* a plain trailing chevron with no box of its own: the tile's tap is the button */
 .chev {
   display: grid;

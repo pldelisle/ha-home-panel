@@ -362,6 +362,9 @@ describe.each([
     [
       'climate.chart.heating',
       'climate.chart.heatingTime',
+      // the rooms' anomaly notes came after the move (spec 37)
+      'climate.note.colder',
+      'climate.note.warmer',
       // the heater pictures' Picture row came after the move (#802)
       'climate.picture',
       'climate.pictureLabel',

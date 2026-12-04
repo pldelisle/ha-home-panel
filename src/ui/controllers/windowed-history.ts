@@ -17,6 +17,9 @@ import type {PanelStore} from '../../core/store.ts';
 /** What the controller needs of its host: Lit's, and whether the pane is shown. */
 export type WindowedHistoryHost = ReactiveControllerHost & {active: boolean};
 
+/** What the controller itself reads of its host: whether it is shown, and how to ask it to draw again. An owner may narrow `active` (Climate's notes, wanted for a room only). */
+export type WindowedHistoryView = Pick<ReactiveControllerHost, 'requestUpdate'> & {readonly active: boolean};
+
 /** One call to the cache: the shape of a provider's `StatisticsWindow`, which the kit may not import. */
 export interface WindowRequest {
   start: Date;
@@ -83,7 +86,7 @@ export class WindowedHistory<W extends Windows<W>, D extends {at: number}, F> im
   private failedAt = Number.NEGATIVE_INFINITY;
 
   constructor(
-    private readonly host: WindowedHistoryHost,
+    private readonly host: WindowedHistoryView,
     private readonly deps: () => WindowedHistoryDeps<F>,
     private readonly spec: WindowedHistorySpec<W, D, F>,
   ) {}

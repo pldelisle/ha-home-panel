@@ -1183,6 +1183,8 @@ export const en = {
   'climate.targetOff': 'Target · Off',
   'climate.heatingNow': 'Heating now',
   'climate.allThermostats': 'all thermostats',
+  'climate.note.colder': '{n}° colder than usual yesterday.',
+  'climate.note.warmer': '{n}° warmer than usual yesterday.',
   'climate.noteRoom': 'The dashed line is the setpoint. Where it stops, the thermostat was off.',
   'climate.noteHeatPump':
     'Readings come from the unit itself. A break in the line means the integration was offline. The unit has no power sensor, so its electricity is counted in Rest of home.',
