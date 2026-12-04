@@ -10,7 +10,6 @@
 import {parseBlur} from './blur.ts';
 import {parseSeed} from './seeds.ts';
 import {parseDock, type Dock} from './dock.ts';
-import type {Scope} from './look.ts';
 import {
   parseAsleep,
   parseKiosk,
@@ -78,6 +77,9 @@ export interface Settings {
 }
 
 /** Which wallpaper wins: `house` (the picture), `glass` (the Glass choice), `image:<id>` (a photo the person uploaded, spec 41) or empty, nothing chosen. */
+/** Whose a choice of the look is: the person's (the default) or this device's ("Only on this screen"). */
+export type Scope = 'person' | 'device';
+
 export type WallpaperChoice = '' | 'house' | 'glass' | `image:${string}`;
 
 export interface PanelSettings {

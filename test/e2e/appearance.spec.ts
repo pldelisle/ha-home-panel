@@ -18,7 +18,7 @@ async function choose(house: House, selector: string) {
 const chooseTheme = setTheme;
 // what the round icon says: pressed when the panel is dark
 const darkIcon = (house: House) => popup(house).locator('[data-toggle-theme]');
-const autoSwitch = (house: House) => popup(house).getByRole('switch', {name: 'Auto'});
+const autoOption = (house: House) => popup(house).locator('[data-theme-set="auto"]');
 const pageBackground = (page: Page) =>
   page.evaluate(() => ({
     html: document.documentElement.style.backgroundColor,
@@ -66,12 +66,12 @@ test.describe('the theme on auto', () => {
   test('leaves an open settings popup open, still on Auto, when the device flips', async ({house}) => {
     await chooseTheme(house, 'auto');
     await openSubmenu(house, 'appearance');
-    const auto = autoSwitch(house);
-    await expect(auto).toHaveAttribute('aria-checked', 'true');
+    const auto = autoOption(house);
+    await expect(auto).toHaveAttribute('aria-pressed', 'true');
     await house.page.emulateMedia({colorScheme: 'dark'});
     await expect(app(house)).toHaveAttribute('data-theme', 'dark');
     await expect(house.root().locator('#setpop')).toBeVisible();
-    await expect(auto).toHaveAttribute('aria-checked', 'true');
+    await expect(auto).toHaveAttribute('aria-pressed', 'true');
     await house.page.emulateMedia({colorScheme: 'light'});
     await expect(app(house)).toHaveAttribute('data-theme', 'light');
   });
@@ -138,6 +138,41 @@ test.describe('an explicit dark theme', () => {
     await house.page.emulateMedia({colorScheme: 'dark'});
     await house.page.emulateMedia({colorScheme: 'light'});
     await expect(app(house)).toHaveAttribute('data-theme', 'dark');
+  });
+});
+
+// Dark by the sun or by the clock (spec 41, D7): the theme follows Home Assistant's sun, or the hours chosen, in the house's time zone
+test.describe('dark from sunset to sunrise', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, colorScheme: 'light'}});
+
+  test('is dark when the sun goes down and light again when it rises, whatever the device says', async ({house}) => {
+    await house.setState('sun.sun', {state: 'above_horizon'});
+    await chooseTheme(house, 'sun');
+    await expect(app(house)).toHaveAttribute('data-theme', 'light');
+    await expect(popup(house).locator('[data-open="appearance"]')).toContainText('Sunset to sunrise · Light');
+    await house.setState('sun.sun', {state: 'below_horizon'});
+    await expect(app(house)).toHaveAttribute('data-theme', 'dark');
+    await house.page.emulateMedia({colorScheme: 'light'});
+    await expect(app(house)).toHaveAttribute('data-theme', 'dark');
+    await house.setState('sun.sun', {state: 'above_horizon'});
+    await expect(app(house)).toHaveAttribute('data-theme', 'light');
+  });
+});
+
+test.describe('dark between two times', () => {
+  // two minutes before eight in the evening, in the house's time zone
+  test.use({houseOpts: {cfg: FULL_CFG, time: '2026-11-07T19:58:00-05:00', colorScheme: 'light'}});
+
+  test('turns dark at the first time and light at the second, by the clock alone', async ({house}) => {
+    await house.setState('sun.sun', {state: 'above_horizon'});
+    await chooseTheme(house, 'times');
+    await expect(app(house)).toHaveAttribute('data-theme', 'light');
+    await house.page.keyboard.press('Escape');
+    await house.clock.fastForward(3 * 60_000);
+    await expect(app(house)).toHaveAttribute('data-theme', 'dark');
+    // the night passes: light again at seven
+    await house.clock.fastForward(11 * 60 * 60_000);
+    await expect(app(house)).toHaveAttribute('data-theme', 'light');
   });
 });
 

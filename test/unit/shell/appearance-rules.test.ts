@@ -10,24 +10,104 @@ import {
   houseOffered,
   isDark,
   isLargeText,
+  nextThemeChange,
   textScale,
+  type ThemeContext,
 } from '../../../src/shell/appearance-rules.ts';
 
+// the house keeps Eastern time: 20:00 there is 01:00 UTC the next day (UTC-5 in winter, UTC-4 in summer)
+const TZ = 'America/Toronto';
+const at = (iso: string) => Date.parse(iso);
+const ctx = (over: Partial<ThemeContext> = {}): ThemeContext => ({
+  deviceDark: false,
+  sunBelow: null,
+  now: at('2026-12-04T12:00:00-05:00'),
+  timeZone: TZ,
+  ...over,
+});
+const look = (theme: string, darkFrom = '', darkTo = '') => ({theme, darkFrom, darkTo});
+
 describe('isDark', () => {
-  test('dark is dark and light is light, whatever the device says', () => {
-    expect(isDark('dark', false)).toBe(true);
-    expect(isDark('dark', true)).toBe(true);
-    expect(isDark('light', false)).toBe(false);
-    expect(isDark('light', true)).toBe(false);
+  test('dark is dark and light is light, whatever the device and the sun say', () => {
+    for (const deviceDark of [false, true])
+      for (const sunBelow of [null, false, true]) {
+        expect(isDark(look('dark'), ctx({deviceDark, sunBelow}))).toBe(true);
+        expect(isDark(look('light'), ctx({deviceDark, sunBelow}))).toBe(false);
+      }
   });
 
-  test('auto is exactly the device: dark when it is dark, light when it is light', () => {
-    expect(isDark('auto', true)).toBe(true);
-    expect(isDark('auto', false)).toBe(false);
+  test('auto is exactly the device: the sun has no part in it', () => {
+    expect(isDark(look('auto'), ctx({deviceDark: true, sunBelow: false}))).toBe(true);
+    expect(isDark(look('auto'), ctx({deviceDark: false, sunBelow: true}))).toBe(false);
   });
 
-  test('a theme setting nobody wrote is light', () => {
-    expect(isDark('purple', true)).toBe(false);
+  test.each([
+    [true, false, true],
+    [false, true, false],
+    [null, true, true],
+    [null, false, false],
+  ] as const)(
+    'Sunset to sunrise: the sun below %s on a device dark %s is dark %s (no sun entity: the device)',
+    (sunBelow, deviceDark, dark) => {
+      expect(isDark(look('sun'), ctx({sunBelow, deviceDark}))).toBe(dark);
+    },
+  );
+
+  test.each([
+    ['19:59', false],
+    ['20:00', true],
+    ['23:30', true],
+    ['00:00', true],
+    ['06:59', true],
+    ['07:00', false],
+    ['12:00', false],
+  ])("Between 20:00 and 07:00, across midnight: at %s it is dark %s, in the house's time zone", (time, dark) => {
+    expect(isDark(look('times', '20:00', '07:00'), ctx({now: at(`2026-12-04T${time}:00-05:00`)}))).toBe(dark);
+  });
+
+  test('Between 09:00 and 17:00, within a day', () => {
+    expect(isDark(look('times', '09:00', '17:00'), ctx({now: at('2026-12-04T08:59:00-05:00')}))).toBe(false);
+    expect(isDark(look('times', '09:00', '17:00'), ctx({now: at('2026-12-04T09:00:00-05:00')}))).toBe(true);
+    expect(isDark(look('times', '09:00', '17:00'), ctx({now: at('2026-12-04T17:00:00-05:00')}))).toBe(false);
+  });
+
+  test("the window is read in the house's time zone, not the device's: 21:00 Eastern is 18:00 Pacific", () => {
+    const now = at('2026-12-04T21:00:00-05:00');
+    expect(isDark(look('times', '20:00', '07:00'), ctx({now, timeZone: TZ}))).toBe(true);
+    expect(isDark(look('times', '20:00', '07:00'), ctx({now, timeZone: 'America/Vancouver'}))).toBe(false);
+  });
+
+  test("across a change of the clock: the hours are the wall clock's, before and after summer time begins", () => {
+    // 2026-03-08: the clocks go forward at 02:00, Eastern time
+    expect(isDark(look('times', '20:00', '07:00'), ctx({now: at('2026-03-08T06:30:00-04:00')}))).toBe(true);
+    expect(isDark(look('times', '20:00', '07:00'), ctx({now: at('2026-03-08T07:00:00-04:00')}))).toBe(false);
+    expect(isDark(look('times', '20:00', '07:00'), ctx({now: at('2026-03-07T20:00:00-05:00')}))).toBe(true);
+  });
+
+  test('Between two times with the same two ends, or either empty, is never dark', () => {
+    expect(isDark(look('times', '20:00', '20:00'), ctx({now: at('2026-12-04T21:00:00-05:00')}))).toBe(false);
+    expect(isDark(look('times', '', '07:00'), ctx({now: at('2026-12-04T03:00:00-05:00')}))).toBe(false);
+  });
+
+  test('a theme nobody wrote is light', () => {
+    expect(isDark(look('purple'), ctx({deviceDark: true, sunBelow: true}))).toBe(false);
+  });
+});
+
+describe('nextThemeChange', () => {
+  test('Between two times: the next end of the window, the start or the end', () => {
+    expect(nextThemeChange(look('times', '20:00', '07:00'), at('2026-12-04T12:00:00-05:00'), TZ)).toEqual(
+      new Date('2026-12-04T20:00:00-05:00'),
+    );
+    expect(nextThemeChange(look('times', '20:00', '07:00'), at('2026-12-04T20:00:00-05:00'), TZ)).toEqual(
+      new Date('2026-12-05T07:00:00-05:00'),
+    );
+  });
+
+  test('every other theme changes with the device or the sun, not the clock', () => {
+    for (const theme of ['light', 'dark', 'auto', 'sun'])
+      expect(nextThemeChange(look(theme, '20:00', '07:00'), at('2026-12-04T12:00:00-05:00'), TZ)).toBeNull();
+    expect(nextThemeChange(look('times', '20:00', '20:00'), at('2026-12-04T12:00:00-05:00'), TZ)).toBeNull();
   });
 });
 

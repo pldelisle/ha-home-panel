@@ -4,7 +4,7 @@
 import {test, expect, isPhone, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {openFrontDoor, openPopup, stopCharging} from './live';
-import {backToModules, openSubmenu, setTextSize, setTheme} from './settings-controls';
+import {backToModules, openSubmenu, setTextSize} from './settings-controls';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
@@ -106,6 +106,7 @@ test('a choice is kept, applied and shown by the popup', async ({house}) => {
 });
 
 const darkIcon = (house: House) => popup(house).locator('[data-toggle-theme]');
+// the Text size submenu's Auto switch
 const autoSwitch = (house: House) => popup(house).getByRole('switch', {name: 'Auto'});
 
 test('the Appearance icon toggles Light and Dark in one tap, turns the frame and is kept', async ({house}) => {
@@ -123,15 +124,23 @@ test('the Appearance icon toggles Light and Dark in one tap, turns the frame and
   expect(await stored(house, 'home-panel-theme')).toBe('light');
 });
 
-test('Auto follows the device and says so; a tap on the icon while Auto is on sets the opposite and turns Auto off', async ({
+const themeOption = (house: House, theme: string) => popup(house).locator(`[data-theme-set="${theme}"]`);
+
+test('Auto follows the device and says so; a tap on the icon while Auto is on sets the opposite and ends Auto', async ({
   house,
 }) => {
   await open(house);
   await openSubmenu(house, 'appearance');
-  await expect(popup(house).getByText('Follows the device')).toBeVisible();
-  await expect(autoSwitch(house)).toHaveAttribute('aria-checked', 'false');
-  await autoSwitch(house).click();
-  await expect(autoSwitch(house)).toHaveAttribute('aria-checked', 'true');
+  await expect(popup(house).getByRole('group', {name: 'Appearance'}).locator('[data-theme-set]')).toHaveText([
+    'Light',
+    'Dark',
+    'AutoFollows the device',
+    'Sunset to sunriseDark while the sun is down',
+    'Between two times',
+  ]);
+  await expect(themeOption(house, 'light')).toHaveAttribute('aria-pressed', 'true');
+  await themeOption(house, 'auto').click();
+  await expect(themeOption(house, 'auto')).toHaveAttribute('aria-pressed', 'true');
   expect(await stored(house, 'home-panel-theme')).toBe('auto');
   await backToModules(house);
   await expect(popup(house).locator('[data-open="appearance"]')).toContainText('Auto · Light');
@@ -139,11 +148,22 @@ test('Auto follows the device and says so; a tap on the icon while Auto is on se
   await expect(app(house)).toHaveAttribute('data-theme', 'dark');
   expect(await stored(house, 'home-panel-theme')).toBe('dark');
   await expect(popup(house).locator('[data-open="appearance"]')).not.toContainText('Auto');
-  // turning Auto off keeps what shows
-  await setTheme(house, 'auto');
+});
+
+test('Between two times shows its two ends, 20:00 to 07:00 at first, as native time fields', async ({house}) => {
+  await open(house);
   await openSubmenu(house, 'appearance');
-  await autoSwitch(house).click();
-  expect(await stored(house, 'home-panel-theme')).toBe('light');
+  await expect(popup(house).locator('input[type="time"]')).toHaveCount(0);
+  await themeOption(house, 'times').click();
+  const from = popup(house).getByLabel('From'),
+    to = popup(house).getByLabel('To');
+  await expect(from).toHaveValue('20:00');
+  await expect(to).toHaveValue('07:00');
+  await from.fill('19:30');
+  await from.dispatchEvent('change');
+  expect(await stored(house, 'home-panel-dark-from')).toBe('19:30');
+  await backToModules(house);
+  await expect(popup(house).locator('[data-open="appearance"]')).toContainText('19:30 to 07:00 · Light');
 });
 
 test('the Text size slider: a step per size above Auto, the arrow keys move a step, Auto dims it', async ({house}) => {
@@ -330,7 +350,7 @@ test.describe('in French', () => {
     await expect(popup(house).locator('[data-open="appearance"]')).toContainText('Clair');
     await expect(popup(house).getByRole('button', {name: 'Sombre', pressed: false})).toBeVisible();
     await openSubmenu(house, 'appearance');
-    await expect(popup(house).getByRole('switch', {name: 'Auto'})).toBeVisible();
+    await expect(popup(house).locator('[data-theme-set="auto"]')).toContainText('Auto');
     await expect(popup(house).getByText("Suit l'appareil")).toBeVisible();
     await expect(popup(house).getByRole('button', {name: 'Retour'})).toBeVisible();
   });

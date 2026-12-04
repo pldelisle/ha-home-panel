@@ -318,6 +318,18 @@ span.cclb {
   text-align: left;
   cursor: pointer;
 }
+/* a choice with a line under its name: Auto's "Follows the device", Sunset to sunrise's (spec 41, D7) */
+.ccot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0;
+}
+.ccot small {
+  font-size: calc(12px * var(--tx));
+  font-weight: 500;
+  color: var(--fg2);
+}
 /* "Use the house's look" with no look of one's own to drop (spec 41, D5): drawn, dimmed, and not pressed */
 .ccopt:disabled {
   opacity: 0.45;
@@ -513,6 +525,11 @@ span.cclb {
   font-size: calc(12px * var(--tx));
   color: var(--fg2);
   padding: 2px 4px 0;
+}
+/* the popup's foot (the version) sits on the bare popup, whatever the wallpaper puts under it: over a white wallpaper in the dark, the secondary grey falls under
+   4.5:1 where no card is behind (the taller Appearance submenu of spec 41 moved it there, wallpaper-contrast.spec), so under Liquid Glass it takes the text at 80 % */
+.app.gl:not([data-design='material']) .cc > .ccv:last-child {
+  color: color-mix(in srgb, var(--fg) 80%, transparent);
 }
 /* the line under This screen sits close to its module */
 .ccnote {

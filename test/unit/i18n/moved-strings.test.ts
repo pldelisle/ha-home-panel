@@ -561,6 +561,14 @@ describe.each([
       'settings.look.saveHouseConfirm',
       'settings.look.cancel',
       'settings.look.notSaved',
+      // dark by the sun or by the clock (spec 41, D7)
+      'settings.theme.sun',
+      'settings.theme.sunCaption',
+      'settings.theme.times',
+      'settings.theme.from',
+      'settings.theme.to',
+      'settings.theme.sunState',
+      'settings.theme.timesState',
     ],
   ],
   // the readings of a room's bar (spec 44, Dashboards 13) are new words, not moved ones

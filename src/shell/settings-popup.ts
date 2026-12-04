@@ -42,14 +42,7 @@ import {
 } from '../core/sleep.ts';
 import type {MessageKey} from '../core/i18n/en.ts';
 import type {PanelSettings} from '../core/settings.ts';
-import {
-  TEXT_STEPS,
-  appearanceAfterAuto,
-  stepOfText,
-  textAfterAuto,
-  textAtStep,
-  toggleAppearance,
-} from '../core/settings-choices.ts';
+import {TEXT_STEPS, stepOfText, textAfterAuto, textAtStep, toggleAppearance} from '../core/settings-choices.ts';
 import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import {lookOwnersContext, settingsContext} from '../ui/contexts.ts';
@@ -108,11 +101,11 @@ const GLASSES: readonly (readonly [string, MessageKey])[] = [
 // House, after None, when the config has a house picture to be the wallpaper: choosing it puts the picture back over the glass choices
 const HOUSE: readonly [string, MessageKey] = ['house', 'settings.glass.house'];
 
-// the three blurs, in the order the Blur group lists them: the value the settings keep and the message that names it
+// the three surfaces, in the order the Surface group lists them (Glass, Frosted, Paper): the stored `blur` value and the message that names it
 const BLUR_NAMES: Record<(typeof BLURS)[number], MessageKey> = {
-  live: 'settings.blur.live',
-  light: 'settings.blur.light',
-  off: 'settings.blur.off',
+  live: 'settings.surface.live',
+  light: 'settings.surface.light',
+  off: 'settings.surface.off',
 };
 
 // the places the dock may sit, in the order the Navigation group lists them: the value the settings keep and the message that names it
@@ -134,6 +127,17 @@ const SEED_NAMES: Record<SeedId, MessageKey> = {
 };
 
 // the three ways of being asleep, in the order While asleep lists them, and the message that names each
+// the five themes, in the order the Appearance submenu lists them: the value the look keeps, the message that names it and the line under it (spec 41, D7)
+const THEMES: readonly (readonly [string, MessageKey, MessageKey?])[] = [
+  ['light', 'settings.theme.light'],
+  ['dark', 'settings.theme.dark'],
+  ['auto', 'settings.theme.auto', 'settings.theme.autoCaption'],
+  ['sun', 'settings.theme.sun', 'settings.theme.sunCaption'],
+  ['times', 'settings.theme.times'],
+];
+// Between two times, when no hours were chosen yet: dark from eight in the evening to seven in the morning
+const DARK_DEFAULT = {darkFrom: '20:00', darkTo: '07:00'} as const;
+
 const ASLEEP_NAMES: Record<Asleep, MessageKey> = {
   clock: 'settings.screen.clock',
   dim: 'settings.screen.dim',
@@ -235,7 +239,16 @@ export class SettingsPopup extends LitElement {
     const dark = this.appearance.value?.theme === 'dark';
     const material = design === 'material';
     const shown = t(dark ? 'settings.theme.dark' : 'settings.theme.light');
-    const summary = theme === 'auto' ? t('settings.theme.autoState', {state: shown}) : shown;
+    const {darkFrom, darkTo} = this.settingsNow();
+    // a rule says itself and what it shows now; a fixed theme is what it shows
+    const summary =
+      theme === 'auto'
+        ? t('settings.theme.autoState', {state: shown})
+        : theme === 'sun'
+          ? t('settings.theme.sunState', {state: shown})
+          : theme === 'times'
+            ? t('settings.theme.timesState', {from: darkFrom, to: darkTo, state: shown})
+            : shown;
     const textName = TEXT_STEP_NAMES[text];
     return html`${
         phone
@@ -595,11 +608,37 @@ export class SettingsPopup extends LitElement {
     </div>`;
   }
 
-  // Auto, and on a tablet under Liquid Glass the Navigation group: where the dock sits (a phone keeps its bar, Material its rail, so neither draws the choice)
+  // The five themes, and on a tablet under Liquid Glass the Navigation group: where the dock sits (a phone keeps its bar, Material its rail, so neither draws the choice)
   private appearanceBody() {
     const {theme, design, dock} = this.settingsNow();
     const compact = this.appearance.value?.compact === true;
-    return html`${this.autoRow(theme === 'auto', this.onAutoTheme)}${dockChoosable(design, compact) ? this.dockGroup(dock) : nothing}`;
+    return html`${this.themeGroup(theme)}${dockChoosable(design, compact) ? this.dockGroup(dock) : nothing}`;
+  }
+
+  // Light, Dark, Auto (the device's), Sunset to sunrise and Between two times (spec 41, D7), a check on the one chosen as the Design submenu;
+  // Between two times shows its two ends as native time fields, From and To, in Home Assistant's time zone
+  private themeGroup(theme: string) {
+    const {t} = this.store.store;
+    const {darkFrom, darkTo} = this.settingsNow();
+    const field = (end: 'darkFrom' | 'darkTo', value: string) =>
+      html`<label class="cctime"
+        ><span>${t(end === 'darkFrom' ? 'settings.theme.from' : 'settings.theme.to')}</span
+        ><input type="time" data-dark=${end} .value=${live(value)} @change=${this.onDarkTime}
+      /></label>`;
+    return html`<div class="ccm wide list themes" role="group" aria-label=${t('settings.theme.title')}>
+        ${THEMES.map(
+          ([value, key, caption]) =>
+            html`<button type="button" class="ccopt" aria-pressed=${value === theme} data-theme-set=${value}>
+              <span class="ccot"><span>${t(key)}</span>${caption ? html`<small>${t(caption)}</small>` : nothing}</span
+              ><span class="cck">${value === theme ? ico('check', 20) : nothing}</span>
+            </button>`,
+        )}
+      </div>
+      ${
+        theme === 'times'
+          ? html`<div class="ccm wide times darktimes">${field('darkFrom', darkFrom)}${field('darkTo', darkTo)}</div>`
+          : nothing
+      }`;
   }
 
   // At the bottom, on the side, or on the side with names: a check on the one chosen, as the Design and Blur submenus
@@ -678,11 +717,11 @@ export class SettingsPopup extends LitElement {
       ${material ? nothing : this.blurGroup(blur)}`;
   }
 
-  // Live, Light or Off, a check on the one chosen (as the Design submenu); with glass off there is nothing to blur, so the group is not drawn (settings.css)
+  // Surface (spec 41, D6): Glass, Frosted or Paper, a check on the one chosen (as the Design submenu); with glass off there is no surface to choose, so the group is not drawn (settings.css)
   private blurGroup(blur: string) {
     const {t} = this.store.store;
-    return html`<div class="ccv glassonly"><b>${t('settings.blur.title')}</b></div>
-      <div class="ccm wide list glassonly" role="group" aria-label=${t('settings.blur.title')}>
+    return html`<div class="ccv glassonly"><b>${t('settings.surface.title')}</b></div>
+      <div class="ccm wide list glassonly" role="group" aria-label=${t('settings.surface.title')}>
         ${BLURS.map(
           value =>
             html`<button type="button" class="ccopt" aria-pressed=${value === blur} data-blur-set=${value}>
@@ -691,7 +730,7 @@ export class SettingsPopup extends LitElement {
             </button>`,
         )}
       </div>
-      <div class="ccv glassonly">${t('settings.blur.hint')}</div>`;
+      <div class="ccv glassonly">${t('settings.surface.hint')}</div>`;
   }
 
   private transparencyRow() {
@@ -848,12 +887,30 @@ export class SettingsPopup extends LitElement {
     this.askHouse = false;
   };
 
-  // the Auto switches write what the decision says; the popup draws it back from the settings
-  private readonly onAutoTheme = (e: CustomEvent<SwitchChangeDetail>): void => {
-    e.stopPropagation();
-    this.source?.set('theme', appearanceAfterAuto(e.detail.checked, this.appearance.value?.theme === 'dark'));
+  // a theme: Between two times starts from 20:00 to 07:00 when no hours were chosen yet (spec 41, D7)
+  private chooseTheme(theme: string): void {
+    const {source} = this;
+    if (!source) return;
+    if (theme === 'times') {
+      const {darkFrom, darkTo} = source.get();
+      if (!darkFrom || !darkTo) {
+        source.set('darkFrom', DARK_DEFAULT.darkFrom);
+        source.set('darkTo', DARK_DEFAULT.darkTo);
+      }
+    }
+    source.set('theme', theme);
+  }
+
+  // a time field emptied is not a choice: the end stays as it was, and the field draws it back
+  private readonly onDarkTime = (e: Event): void => {
+    const input = e.target as HTMLInputElement;
+    const end = input.dataset.dark === 'darkTo' ? 'darkTo' : 'darkFrom';
+    const value = parseTime(input.value);
+    if (value) this.source?.set(end, value);
+    else this.requestUpdate();
   };
 
+  // the Auto switch writes what the decision says; the popup draws it back from the settings
   private readonly onAutoText = (e: CustomEvent<SwitchChangeDetail>): void => {
     e.stopPropagation();
     this.source?.set('text', textAfterAuto(e.detail.checked, this.appearance.value?.textScale ?? 1));
@@ -960,6 +1017,11 @@ export class SettingsPopup extends LitElement {
     if (design !== undefined) {
       source.set('design', design);
       this.go('modules', 'design');
+      return;
+    }
+    const theme = target.closest<HTMLElement>('[data-theme-set]')?.dataset.themeSet;
+    if (theme !== undefined) {
+      this.chooseTheme(theme);
       return;
     }
     const dock = target.closest<HTMLElement>('[data-dock-set]')?.dataset.dockSet;

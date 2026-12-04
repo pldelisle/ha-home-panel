@@ -86,6 +86,7 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'settings.text.auto',
   'settings.text.normal',
   'settings.text.maximum',
+  'settings.surface.title',
   'settings.dock.title',
   'settings.version',
   'weather.sub.humidexLower',

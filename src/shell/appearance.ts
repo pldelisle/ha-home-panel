@@ -1,4 +1,4 @@
-// AppearanceController: the shell's theme, design, seed, glass, text size, where the dock sits, document background, `live` class and StandBy (the house's Night mode, spec 46), gathered into one frozen Appearance.
+// AppearanceController: the shell's theme (by the device, the sun or the clock: spec 41, D7, with one timer to the next end of Between two times), design, seed, glass, text size, where the dock sits, document background, `live` class and StandBy (the house's Night mode, spec 46), gathered into one frozen Appearance.
 // Pattern: Lit reactive controller (Lit docs, Reactive Controllers) wrapping what were six methods of the legacy class; it
 // provides its value by context (ADR 0018, after the Context Protocol) and the pure rules of appearance-rules.ts decide.
 // Must not: read localStorage (the settings module does), hold a rule (the rules do), or write into the frame beyond `.app`'s inline custom properties.
@@ -24,6 +24,7 @@ import {
   glassWallpaper,
   isDark,
   isLargeText,
+  nextThemeChange,
   textScale,
 } from './appearance-rules.ts';
 import {claimDocument, type DocumentClaim} from './document-background.ts';
@@ -98,6 +99,8 @@ export class AppearanceController implements ReactiveController {
   private clock: ReturnType<typeof setInterval> | undefined;
   private isoDayZone = '';
   private isoDayOf: ((t: number) => string) | undefined;
+  private themeTimer: ReturnType<typeof setTimeout> | undefined;
+  private themeKey = '';
 
   constructor(
     private readonly host: AppearanceHost,
@@ -148,6 +151,8 @@ export class AppearanceController implements ReactiveController {
     this.stops = [];
     clearInterval(this.clock);
     clearTimeout(this.liveTimer);
+    clearTimeout(this.themeTimer);
+    this.themeKey = '';
     this.touched = false;
     this.background?.release();
     this.background = undefined;
@@ -202,6 +207,7 @@ export class AppearanceController implements ReactiveController {
   // Compares against what is held and replaces it only if something differs: the context's consumers hear of a change
   // once, and the host renders once for it. Called by every input's notification and before every render.
   private refresh(): void {
+    this.armTheme();
     const next = this.compute();
     if (same(next, this.current)) return;
     this.current = next;
@@ -210,7 +216,7 @@ export class AppearanceController implements ReactiveController {
   }
 
   private compute(): Appearance {
-    const {settings, compact, wide, dark, reducedTransparency, moreContrast, webkit, section} = this.options;
+    const {settings, store, compact, wide, dark, reducedTransparency, moreContrast, webkit, section} = this.options;
     const set = settings.get();
     if (this.staleProbe) this.readProbe();
     const design = set.design === 'material' ? 'material' : 'apple';
@@ -218,7 +224,14 @@ export class AppearanceController implements ReactiveController {
     const scale = textScale(set.text, this.probePx);
     const dock = dockLayout(set.dock, design, compact.matches);
     return Object.freeze({
-      theme: isDark(set.theme, dark.matches) ? 'dark' : 'light',
+      theme: isDark(set, {
+        deviceDark: dark.matches,
+        sunBelow: this.sunBelow(),
+        now: Date.now(),
+        timeZone: store.timeZone,
+      })
+        ? 'dark'
+        : 'light',
       design,
       compact: compact.matches,
       // the pane is measured, not the window: what the side dock takes on the left is not the pane's, and the hysteresis holds for what is left
@@ -255,6 +268,32 @@ export class AppearanceController implements ReactiveController {
     if (!probe) return;
     this.probePx = parseFloat(getComputedStyle(probe).fontSize);
     this.staleProbe = false;
+  }
+
+  // the sun as the house says it: below the horizon, above it, or null where the house has no sun entity (Sunset to sunrise is then the device's)
+  private sunBelow(): boolean | null {
+    const {store} = this.options;
+    const sun = store.config.entities.sun;
+    const state = sun === null ? undefined : store.state(sun)?.state;
+    return state === 'below_horizon' ? true : state === 'above_horizon' ? false : null;
+  }
+
+  // Between two times: one timer to the window's next end, armed again when the window or the time zone moves it; the sun's changes come with its state
+  private armTheme(): void {
+    const {settings, store} = this.options;
+    const at = nextThemeChange(settings.get(), Date.now(), store.timeZone);
+    const key = at === null ? '' : String(at.getTime());
+    if (key === this.themeKey) return;
+    this.themeKey = key;
+    clearTimeout(this.themeTimer);
+    if (at === null) return;
+    this.themeTimer = setTimeout(
+      () => {
+        this.themeKey = '';
+        this.refresh();
+      },
+      Math.max(0, at.getTime() - Date.now()),
+    );
   }
 
   private sky(): string {

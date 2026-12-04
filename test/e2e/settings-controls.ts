@@ -42,15 +42,13 @@ async function setAuto(house: House, on: boolean) {
   await expect(auto).toHaveAttribute('aria-checked', String(on));
 }
 
-/** Light, Dark or Auto through the Appearance module: the Auto switch in its submenu, and the round icon (a tap flips what shows); back at the modules */
-export async function setTheme(house: House, theme: 'light' | 'dark' | 'auto') {
+/** a theme through the Appearance submenu: Light, Dark, Auto, Sunset to sunrise or Between two times, a check on the one chosen (spec 41, D7); back at the modules */
+export async function setTheme(house: House, theme: 'light' | 'dark' | 'auto' | 'sun' | 'times') {
   await openSubmenu(house, 'appearance');
-  await setAuto(house, theme === 'auto');
+  const option = popup(house).locator(`[data-theme-set="${theme}"]`);
+  await option.dispatchEvent('click');
+  await expect(option).toHaveAttribute('aria-pressed', 'true');
   await backToModules(house);
-  if (theme === 'auto') return;
-  const toggle = popup(house).locator('[data-toggle-theme]');
-  if ((await toggle.getAttribute('aria-pressed')) !== String(theme === 'dark')) await toggle.dispatchEvent('click');
-  await expect(toggle).toHaveAttribute('aria-pressed', String(theme === 'dark'));
 }
 
 /** a text size through the Text size submenu: the Auto switch, and the slider's step; back at the modules */

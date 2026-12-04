@@ -8,7 +8,9 @@
 import {parseBlur, type Blur} from './blur.ts';
 import {parseSeed} from './seeds.ts';
 import {TEXT_SCALES} from './settings-choices.ts';
-import type {Settings, WallpaperChoice} from './settings.ts';
+import type {Scope, Settings, WallpaperChoice} from './settings.ts';
+
+export type {Scope};
 
 /** The look: what follows a person from one device to the next. */
 export interface Look {
@@ -51,9 +53,6 @@ export const LOOK_KEYS = [
   'blur',
   'text',
 ] as const satisfies readonly (keyof Look)[];
-
-/** Whose a choice of the look is: the person's (the default) or this device's ("Only on this screen"). */
-export type Scope = 'person' | 'device';
 
 const THEMES = ['light', 'dark', 'auto', 'sun', 'times'];
 const DESIGNS = ['apple', 'material'];
