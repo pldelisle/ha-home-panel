@@ -18,6 +18,7 @@ import {
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {Pollutant} from '../../providers/air-quality.ts';
 import type {Schedule} from '../../providers/fordpass.ts';
+import type {ForecastDay} from '../../providers/weather-source.ts';
 import type {FlowRow} from '../../providers/power-history.ts';
 import type {IconName} from '../../ui/icons.ts';
 import type {StackInputs} from './inputs.ts';
@@ -146,6 +147,21 @@ function bigTime(at: number, fmt: Formatters): BodyPart {
 
 const big = (value: string, unit = ''): BodyPart => ({kind: 'big', value, unit});
 const mid = (text: string): BodyPart => ({kind: 'mid', text});
+
+/** A day of the forecast as a card's weather part: its condition's icon and name, the high and the low, and `text` under them (tomorrow's card and the Morning brief's). */
+const weatherPart = (
+  day: Pick<ForecastDay, 'condition' | 'hi' | 'lo'>,
+  label: string,
+  text: string,
+  fmt: Formatters,
+): BodyPart => ({
+  kind: 'weather',
+  condition: day.condition,
+  label,
+  value: day.hi === null ? DASH : forecastTemperature(fmt, day.hi),
+  unit: day.lo === null ? '' : `/ ${forecastTemperature(fmt, day.lo)}`,
+  text,
+});
 const chips = (names: string[]): BodyPart => ({
   kind: 'chips',
   names: names.slice(0, 3),
@@ -488,18 +504,7 @@ export const brief: StackRule = {
         right: capitalise(fmt.weekday(now, 'long')),
         // the brief's sheet id (`BRIEF_SHEET`), spelled out: a feature never imports another
         go: {sheet: 'brief.sheet'},
-        body: [
-          weather
-            ? {
-                kind: 'weather',
-                condition: weather.condition,
-                label: condition,
-                value: weather.hi === null ? DASH : forecastTemperature(fmt, weather.hi),
-                unit: weather.lo === null ? '' : `/ ${forecastTemperature(fmt, weather.lo)}`,
-                text: condition,
-              }
-            : mid(t('stack.briefFoot')),
-        ],
+        body: [weather ? weatherPart(weather, condition, condition, fmt) : mid(t('stack.briefFoot'))],
         ...(weather ? {foot: t('stack.briefFoot')} : {}),
       }),
     ];
@@ -571,14 +576,12 @@ export const tomorrow: StackRule = {
         right: capitalise(fmt.weekday(next.at, 'long')),
         go: {tab: 'weather'},
         body: [
-          {
-            kind: 'weather',
-            condition: next.condition,
-            label: condition,
-            value: next.hi === null ? DASH : forecastTemperature(fmt, next.hi),
-            unit: next.lo === null ? '' : `/ ${forecastTemperature(fmt, next.lo)}`,
-            text: next.pop ? t('stack.tomorrow.chance', {condition, pop: Math.round(next.pop)}) : condition,
-          },
+          weatherPart(
+            next,
+            condition,
+            next.pop ? t('stack.tomorrow.chance', {condition, pop: Math.round(next.pop)}) : condition,
+            fmt,
+          ),
         ],
         foot: !night
           ? ''
