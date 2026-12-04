@@ -34,6 +34,7 @@ import {
   type EnergyHistoryData,
   type MonthSplit,
 } from './history.ts';
+import {detailNotes, type AnomalyNote, type NoteSeries} from './notes.ts';
 import type {EnergyInputs} from './inputs.ts';
 import {sankeyLayout, type GroupKey, type SankeyGeometry} from './sankey-layout.ts';
 import {waterChartGeometry, type WaterChartGeometry} from './water-chart.ts';
@@ -159,6 +160,8 @@ export interface EnergyDetailView {
   live: boolean;
   main: {title: string; caption: string; legend: LegendItem[]; notice: Notice};
   sankey: {title: string; note: string; body: SankeyBody};
+  /** Yesterday's anomaly notes of the heating and the rest of the home (spec 37), the furthest from usual first, two at most; none on a usual day or before the history loads. */
+  notes: string[];
   donut: {
     title: string;
     hint: string;
@@ -184,6 +187,8 @@ export interface EnergyViewModel {
     legend: {kind: 'line' | 'bars'; label: string}[];
     /** "Last 24 hours: 3.2 kWh over 2 heating cycles. 14-day average: 4.1 kWh a day."; null before the history loads. */
     line: string | null;
+    /** Yesterday's anomaly note, "Used 3.1 kWh more than usual yesterday."; null on a usual day and before the history loads. */
+    note: string | null;
   };
   hilo: {
     present: boolean;
@@ -197,6 +202,30 @@ export interface EnergyViewModel {
   /** The phone's tiles, for the sections the house has: the water heater, then Hilo. */
   tiles: PhoneTile[];
   detail: EnergyDetailView;
+}
+
+/** The sentence of each series' note, by direction: no word is glued to a figure in code. */
+const NOTE_WORDS: Record<NoteSeries, {more: MessageKey; less: MessageKey}> = {
+  water: {more: 'energy.note.water.more', less: 'energy.note.water.less'},
+  heating: {more: 'energy.note.heating.more', less: 'energy.note.heating.less'},
+  rest: {more: 'energy.note.rest.more', less: 'energy.note.rest.less'},
+};
+
+/** An anomaly note as the household reads it: the difference with one decimal under 10 kWh and none from 10 up (spec 37). */
+export function noteText(note: AnomalyNote, {t, fmt}: Pick<EnergyModelDeps, 't' | 'fmt'>): string {
+  const size = Math.abs(note.difference);
+  const words = NOTE_WORDS[note.series];
+  return t(note.difference > 0 ? words.more : words.less, {kwh: fmt.fixed(size, size < 10 ? 1 : 0)});
+}
+
+/** The sentence of one series' note in the loaded history; null when it has none or before the history loads. */
+export function noteOf(
+  history: EnergyHistoryData | null,
+  series: NoteSeries,
+  deps: Pick<EnergyModelDeps, 't' | 'fmt'>,
+): string | null {
+  const note = history?.notes.find(candidate => candidate.series === series);
+  return note ? noteText(note, deps) : null;
 }
 
 /** What the challenge sensor says, in words: its phase when one is scheduled, else that none is (or that the sensor reads nothing). */
@@ -478,6 +507,7 @@ export function energyModel(
       chart: history ? waterChartGeometry(history.wh24, now, {t, fmt}) : null,
       legend: history ? LEGEND.map(({kind, label}) => ({kind, label: t(label)})) : [],
       line: history ? waterLine(history, now, {t, fmt}) : null,
+      note: noteOf(history, 'water', {t, fmt}),
     },
     hilo: {
       present: inputs.hiloPresent,
@@ -504,6 +534,7 @@ export function energyModel(
       live: range === 'now',
       main: mainBlock(history, detail),
       sankey: sankeyBlock(inputs, history, flow, detail),
+      notes: history ? detailNotes(history.notes).map(note => noteText(note, {t, fmt})) : [],
       donut: donutBlock(history, detail),
     },
   };

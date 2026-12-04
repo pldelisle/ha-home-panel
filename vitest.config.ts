@@ -15,7 +15,7 @@ export default defineConfig({
       include: [
         'src/core/**/*.ts',
         'src/providers/**/*.ts',
-        'src/features/*/{ids,inputs,model,tiles,history,scenes,commands,colour,flow-layout,water-chart,charts,sankey-layout,schedule,checks,order,layout,state,traces,sentences,timeline-layout,graph,mermaid-def,activities,done,cards,moon,sheet-chart,sheet-days,sheet-data,sun-sheet,moon-sheet,rotation,card-cache,glance,catalog,period,plan,instructions,evaluate,meter,compare,degree-days,sources,weather,energy,costs,uses,rhythm,outside,indoor,inside,year,appliances,appliance-words,storage,storage-words,utilities,gas,utility-words,figures,figure-words,observations,summary,about,seen}.ts', // the pure files; the elements are proven by the harness
+        'src/features/*/{ids,inputs,model,tiles,history,scenes,commands,colour,flow-layout,water-chart,charts,sankey-layout,schedule,checks,order,layout,state,traces,sentences,timeline-layout,graph,mermaid-def,activities,done,cards,moon,sheet-chart,sheet-days,sheet-data,sun-sheet,moon-sheet,rotation,card-cache,glance,catalog,period,plan,instructions,evaluate,meter,compare,degree-days,sources,weather,energy,costs,uses,rhythm,outside,indoor,inside,year,appliances,appliance-words,storage,storage-words,utilities,gas,utility-words,figures,figure-words,observations,summary,about,seen,notes}.ts', // the pure files; the elements are proven by the harness
         'src/features/stack/loader.ts', // the same, for the smart stack's Energy-today filler
         'src/features/ask/loader.ts', // the Ask sheet's controller over the AI Task and the statistics cache, tested with a fake API client, cache and host; the sheet that mounts it is proven by the harness
         'src/features/live/loader.ts', // a controller over the statistics cache through the kit's WindowedHistory, tested with a fake cache, store and host
@@ -25,6 +25,7 @@ export default defineConfig({
         'src/features/car/map.ts', // the map's loader and mount over the frontend's helpers, tested with a fake page; the element that holds it is proven by the harness
         'src/features/security/{door-view,door-view-controller}.ts', // the door view's rule (pure) and its controller, tested with a fake store, host and timers (spec 32)
         'src/features/climate/sender.ts', // a controller over the overlay and the runner, tested with fakes and a fake clock; its two elements are proven by the harness
+        'src/features/climate/notes-loader.ts', // the rooms' anomaly notes over the kit's WindowedHistory, tested with a fake cache, store and host; the elements that mount it are proven by the harness
         'src/devices/calendar-agenda.ts', // a controller over the API client, tested with a fake client, store and host; the sheet that mounts it is proven by the harness
         'src/devices/{locks,covers,switches,fans,vacuums,todos,calendars,leaks,batteries,pins,pin-history,alarms,timers,humidifiers,water-heaters,valves,overview,reads}.ts', // the device layer's pure models (spec 31); its elements are proven by the harness
         'src/ui/{ranges,seg-keys,entity-picker-keys,picker-options,steps,thin-axis,toast-schedule,tile-slide,device-tile-view,object-keys,detent,haptics}.ts', // the kit's pure files; its elements are proven by the harness
@@ -73,7 +74,7 @@ export default defineConfig({
         branches: 98,
         'src/core/**/*.ts': {statements: 100},
         'src/providers/**/*.ts': {statements: 100},
-        'src/features/*/{ids,inputs,model,tiles,history,scenes,commands,colour,flow-layout,water-chart,charts,sankey-layout,schedule,checks,order,state,traces,sentences,timeline-layout,graph,mermaid-def,activities,done,cards,moon,sheet-chart,sheet-days,sheet-data,sun-sheet,moon-sheet,rotation,card-cache,glance,catalog,period,plan,instructions,evaluate,meter,compare,degree-days,sources,weather,energy,costs,uses,rhythm,outside,indoor,inside,year,appliances,appliance-words,storage,storage-words,utilities,gas,utility-words,figures,figure-words,observations,summary,about,seen}.ts':
+        'src/features/*/{ids,inputs,model,tiles,history,scenes,commands,colour,flow-layout,water-chart,charts,sankey-layout,schedule,checks,order,state,traces,sentences,timeline-layout,graph,mermaid-def,activities,done,cards,moon,sheet-chart,sheet-days,sheet-data,sun-sheet,moon-sheet,rotation,card-cache,glance,catalog,period,plan,instructions,evaluate,meter,compare,degree-days,sources,weather,energy,costs,uses,rhythm,outside,indoor,inside,year,appliances,appliance-words,storage,storage-words,utilities,gas,utility-words,figures,figure-words,observations,summary,about,seen,notes}.ts':
           {
             statements: 100,
           },
@@ -87,6 +88,7 @@ export default defineConfig({
         'src/features/security/door-view.ts': {statements: 100, branches: 100},
         'src/features/security/door-view-controller.ts': {statements: 100},
         'src/features/climate/sender.ts': {statements: 100},
+        'src/features/climate/notes-loader.ts': {statements: 100},
         'src/devices/calendar-agenda.ts': {statements: 100},
         'src/devices/{locks,covers,switches,fans,vacuums,humidifiers,water-heaters,valves,alarms,timers,todos,calendars,leaks,batteries,pins,pin-history,overview,reads}.ts':
           {

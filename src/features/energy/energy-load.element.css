@@ -5,3 +5,7 @@
   display: block;
   min-width: 0;
 }
+/* yesterday's anomaly note (spec 37), above the card */
+.lnote {
+  margin: 0 0 12px;
+}

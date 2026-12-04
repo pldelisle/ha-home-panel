@@ -2,7 +2,7 @@
 // and the history (the chart first, then the heatmap and, for the house, the card that sets every room's controls). The page itself is the shell's: a header bar and the page grid of `<hp-climate-item>`s; a tile or a card asks for a sheet and this
 // element, which the descriptor's `dashboard.sheets` draws after the grid, answers (ADR 0021). It keeps the selection the sheet was asked for; the range is the bar's (`dashboardRangeContext`), which the sheet's own tabs choose too.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over a view model: `climateModel` runs in `willUpdate` and the template places what it returns; a store controller on `climateIds` (ADR 0012), paused while no sheet is open,
-// and `ClimateHistory`, which loads the range shown (ADR 0028). The held values the model reads are the panel's overlay (ADR 0023); the heater pictures the house chose are read and an admin's choice saved through `SystemDataController`.
+// and `ClimateHistory`, which loads the range shown (ADR 0028), and `ClimateNotes`, the room's anomaly note (spec 37) while the detail is open. The held values the model reads are the panel's overlay (ADR 0023); the heater pictures the house chose are read and an admin's choice saved through `SystemDataController`.
 // Must not: draw the page or a tile (the shell and `<hp-climate-item>` do), read an entity itself (`readClimate` does), hold a string the household reads, call the API but through its controllers (the history controller asks the cache),
 // send a command (the detail's controls do), open a sheet (a tile asks), or hold the range (the dashboard pane does).
 import {ContextConsumer} from '@lit/context';
@@ -18,6 +18,7 @@ import './heatmap-legend.ts'; // defines <hp-heat-legend>
 import {climateIds} from './ids.ts';
 import {readClimate} from './inputs.ts';
 import {ClimateHistory} from './loader.ts';
+import {ClimateNotes} from './notes-loader.ts';
 import type {ClimateHistoryData} from './history.ts';
 import {climateModel, type ClimateSelection, type ClimateViewModel, type HeatmapBlock} from './model.ts';
 import {DETAIL_SHEET, HISTORY_SHEET} from './sheets.ts';
@@ -109,6 +110,8 @@ export class ClimatePane extends LitElement {
   /** What the sheet shows, kept while it is open: the house until a tile says another. */
   private selection: ClimateSelection = 'house';
   private readonly history: ClimateHistory;
+  // the room's anomaly note (spec 37) under the detail's title, read while the detail sheet is open
+  private readonly notes: ClimateNotes;
 
   /** The phone's layout, as the appearance context says; false until the context is provided. */
   private get compact(): boolean {
@@ -149,6 +152,15 @@ export class ClimatePane extends LitElement {
     this.history = new ClimateHistory(this, () =>
       this.shown ? {cache: this.cache, store: this.storeController.store, range: this.range} : null,
     );
+    this.notes = new ClimateNotes(
+      this,
+      () => {
+        const {store} = this.storeController;
+        if (!this.cache) throw new Error('ClimatePane: the cache arrives when the pane connects.');
+        return {cache: this.cache, store, fmt: store.fmt};
+      },
+      () => this.detailOpen,
+    );
   }
 
   /** A sheet of the element is on screen: nothing is read, listened to or asked of the recorder otherwise. */
@@ -186,6 +198,7 @@ export class ClimatePane extends LitElement {
       dial: this.detailOpen && this.fullScreen,
       range,
       historyFailed: this.history.failed(range, store.generation),
+      notes: this.notes.notes,
     }));
     this.drawn = history ? this.drawCharts(history, view, inputs.rooms) : null;
   }

@@ -46,6 +46,12 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Glitch** — A meter step larger than `review.max_hour_kwh` (25 kWh by default) in one hour (for water, 2000 L or 500 gal): the Review skips that hour and counts it in its About sheet. Not a reset (a sum that drops, read from its new start). Avoid: spike, outlier.
 
+**Anomaly note** — One line the panel draws on a tile, and at the top of the sheet it opens, when yesterday stood out from the series' own Reference days ("Used 3.1 kWh more than usual yesterday."): the water heater, the heating, the rest of the home on Energy, a room's temperature on Climate (spec 37, ADR 0059). Display only: no button, notification, attention pill or Status check; it stays until midnight, and nothing is drawn when nothing stands out. Avoid: alert, warning, insight.
+
+**Typical day** — What "usual" means for a series: the median of its Reference days, with the median absolute deviation as its spread (`typicalDay`, `src/core/typical.ts`); yesterday stands out when it is far from it both by the modified z-score (3.5) and in plain units. Avoid: average day, normal day, baseline (a Baseline is a screenshot).
+
+**Reference days** — The thirty complete days before the day judged that a Typical day is taken over, less the days with no statistics row and the Hilo challenge days; for heating, only those as cold as the day judged (within 3°). Fewer than fourteen (seven for heating) and nothing is judged. Avoid: baseline, training window.
+
 **Sheet** — A detail view opened from a pane by tapping a tile or card, such as a room's light sheet; it slides up on a phone and is a narrow panel on a tablet. Avoid: modal, dialog (a dialog is the next term).
 
 **Dialog** — A modal interruption an element owns and opens over everything (ADR 0036): a confirmation before an intentional action, such as Unlock or Start, or an editor holding a draft with Cancel and Save, such as the departure editor. A confirmation is the kit's `<hp-dialog>`, which also hosts a small editor whose owner keeps the draft (`keep-draft`: the backdrop never cancels; `confirm-disabled`: Save waits for a valid draft), such as the page editor. Not a detail view: that is a Sheet. Avoid: alert, popup, modal.

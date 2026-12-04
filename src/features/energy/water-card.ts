@@ -7,6 +7,7 @@ import {repeat} from 'lit/directives/repeat.js';
 import type {EnergyViewModel} from './model.ts';
 import type {WaterChartGeometry, WaterChartText} from './water-chart.ts';
 import ownCss from './water-card.element.css?inline';
+import '../../ui/note.ts'; // defines <hp-note>
 import energyShared from './styles.css?inline';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {lens} from '../../ui/lens.ts';
@@ -58,7 +59,8 @@ export class WaterCard extends LitElement {
           </div>`
         : nothing
     }
-    ${view.line === null ? nothing : html`<div class="muted whline">${view.line}</div>`}`;
+    ${view.line === null ? nothing : html`<div class="muted whline">${view.line}</div>`}
+    ${view.note === null ? nothing : html`<hp-note class="wnote" .text=${view.note}></hp-note>`}`;
     // in a sheet the card leads with the last 24 hours (the page's tiles open history first, spec 44), then the tank and its state
     return html`<div class="ebox">
         <div class="etop"><span class="elbl">${view.title}</span><span class="eright">${view.name}</span></div>

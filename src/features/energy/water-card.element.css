@@ -81,3 +81,7 @@
   font-size: 12px;
   margin-top: 4px;
 }
+/* yesterday's anomaly note under the cycles line (spec 37): the kit's <hp-note> */
+.wnote {
+  margin: 8px 0;
+}
