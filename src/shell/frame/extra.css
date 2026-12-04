@@ -30,6 +30,13 @@
 .pop[hidden] {
   display: none;
 }
+/* the settings popup scrolls inside itself, as the Status checks' does: with This screen and the look's modules (spec 41) it can be taller than the
+   screen, and a page made taller by it scrolls back when it closes, which the idle timer would take for a touch */
+#setpop {
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 /* the Status checks' popup: one card per activity, then the usual Status checks (live.css until #257) */
 .pop.la {
   padding: 8px;
