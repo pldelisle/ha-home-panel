@@ -225,7 +225,7 @@ describe('the layer leaves a display name alone', () => {
     states: {'light.l1': entity('light.l1', 'on', {friendly_name: 'Doors closed'})},
   };
   const layerIn = (language, names = {}) => {
-    const store = createStore({defaultTimeZone: 'UTC', resolve: raw => raw});
+    const store = createStore({defaultTimeZone: 'UTC', resolve: raw => ({...raw, doorCameras: []})});
     store.setPanelConfig({names});
     store.setHass(fakeHass({...house, locale: {language}}));
     return {store, text: createFrench(store).text};
@@ -255,7 +255,7 @@ describe('the layer leaves a display name alone', () => {
   });
 
   test('a name set for a device that has only its own name, or for a thermostat room, is left as it is', () => {
-    const store = createStore({defaultTimeZone: 'UTC', resolve: raw => raw});
+    const store = createStore({defaultTimeZone: 'UTC', resolve: raw => ({...raw, doorCameras: []})});
     store.setPanelConfig({names: {d2: {fr: 'Status'}, Den: {fr: 'Phone'}}});
     store.setHass(
       fakeHass({
