@@ -221,6 +221,7 @@ Idea 11 is spec 32 ([docs/specs/32-door-view.md](specs/32-door-view.md), #556).
 Idea 35 is spec 37 ([docs/specs/37-anomaly-notes.md](specs/37-anomaly-notes.md), #562).
 
 Idea 1 is spec 46 ([docs/specs/46-standby.md](specs/46-standby.md), #559).
+Idea 5 is spec 38 ([docs/specs/38-energy-rings.md](specs/38-energy-rings.md), #563).
 
 Idea 33 is spec 35 ([docs/specs/35-why-didnt-it-run.md](specs/35-why-didnt-it-run.md), #558).
 
