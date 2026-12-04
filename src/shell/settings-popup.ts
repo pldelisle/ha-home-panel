@@ -49,7 +49,9 @@ import {lookOwnersContext, settingsContext} from '../ui/contexts.ts';
 import type {LookOwners} from '../core/look.ts';
 import '../ui/dialog.ts'; // defines <hp-dialog>
 import {ico} from '../ui/icons.ts';
-import {SEEDS, SEED_IDS, type SeedId} from '../core/seeds.ts';
+import {SEEDS, SEED_IDS, seedHex, type SeedChoice} from '../core/seeds.ts';
+import {safeAccent} from '../core/accent.ts';
+import {photoAccent} from './frost-canvas.ts';
 import {seedSwatch} from './material-scheme.ts';
 import {moveTo, tabStop} from '../ui/seg-keys.ts';
 import type {SegChangeDetail, SegOption} from '../ui/seg.ts';
@@ -116,7 +118,7 @@ const DOCK_NAMES: Record<(typeof DOCKS)[number], MessageKey> = {
 };
 
 // the seeds, in the order the popup lists them, and the message that names each: the wallpapers' names, and House's own
-const SEED_NAMES: Record<SeedId, MessageKey> = {
+const SEED_NAMES: Record<SeedChoice, MessageKey> = {
   house: 'settings.seed.house',
   dawn: 'settings.glass.dawn',
   lake: 'settings.glass.lake',
@@ -124,7 +126,12 @@ const SEED_NAMES: Record<SeedId, MessageKey> = {
   ember: 'settings.glass.ember',
   aurora: 'settings.glass.aurora',
   sand: 'settings.glass.sand',
+  custom: 'settings.accent.custom',
 };
+// the seven, then the person's own colour as the seed (spec 41, D8)
+const SEED_CHOICES: readonly SeedChoice[] = [...SEED_IDS, 'custom'];
+// a colour as the hex field takes it: six hex digits, the # optional
+const HEX_TYPED = /^#?([0-9a-f]{6})$/i;
 
 // the three ways of being asleep, in the order While asleep lists them, and the message that names each
 // the five themes, in the order the Appearance submenu lists them: the value the look keeps, the message that names it and the line under it (spec 41, D7)
@@ -159,6 +166,7 @@ export class SettingsPopup extends LitElement {
     view: {state: true},
     askHouse: {state: true},
     lookError: {state: true},
+    hexInvalid: {state: true},
   };
   /** The build's version, which the line at the foot says; the shell passes it so this file knows no build constant. */
   declare version: string;
@@ -179,6 +187,8 @@ export class SettingsPopup extends LitElement {
   declare private askHouse: boolean;
   /** Why the last change of the look's owner was not saved, until the next one. */
   declare private lookError: string;
+  /** The text of the hex field is not a colour (spec 41, D8); the look keeps its last good one. */
+  declare private hexInvalid: boolean;
 
   static override styles = [common, settings];
 
@@ -189,6 +199,8 @@ export class SettingsPopup extends LitElement {
   /** What the popup may ask of the look's owners (the shell's LookController); absent where nobody provides it. */
   private owners: LookOwners | undefined;
   private unfollow: (() => void) | undefined;
+  // the colour each wallpaper picture suggests, read once per picture (null: a grey picture, or one that cannot be read); absent while being read
+  private readonly photoAccents = new Map<string, string | null>();
   constructor() {
     super();
     this.version = '';
@@ -201,6 +213,7 @@ export class SettingsPopup extends LitElement {
     this.view = 'modules';
     this.askHouse = false;
     this.lookError = '';
+    this.hexInvalid = false;
     new ContextConsumer(this, {context: lookOwnersContext, callback: owners => (this.owners = owners)});
     // The settings arrive by context when the popup connects, again at each reconnection; it follows them from then to its
     // disconnection, so one write, from here or from anywhere, is one render.
@@ -714,7 +727,53 @@ export class SettingsPopup extends LitElement {
                 </div>`
         }
       </div>
-      ${material ? nothing : this.blurGroup(blur)}`;
+      ${this.accentGroup(material)} ${material ? nothing : this.blurGroup(blur)}`;
+  }
+
+  // Your colour (spec 41, D8): the native picker and its hex value, the panel's own, and From the photo when the wallpaper is a picture with a colour.
+  // Under Material it is drawn when Custom is the seed; under Liquid Glass always, with a line when the colour was moved to stay readable.
+  private accentGroup(material: boolean) {
+    const {t} = this.store.store;
+    const {accent, seed} = this.settingsNow();
+    if (material && seed !== 'custom') return nothing;
+    const dark = this.appearance.value?.theme === 'dark';
+    const shown = accent || SEEDS.house;
+    const adjusted = !material && accent !== '' && safeAccent(accent, dark).adjusted;
+    const photo = this.suggested();
+    return html`<div class="ccv"><b>${t('settings.accent.title')}</b></div>
+      <div class="ccm wide accentrow">
+        <label class="accpick">
+          <input type="color" data-accent-pick .value=${live(shown)} @change=${this.onAccentPick} />
+          <span>${t('settings.accent.pick')}</span>
+        </label>
+        <label class="acchex">
+          <span>${t('settings.accent.hex')}</span>
+          <input
+            type="text"
+            data-accent-hex
+            .value=${live(accent)}
+            placeholder=${shown}
+            maxlength="7"
+            spellcheck="false"
+            autocomplete="off"
+            aria-invalid=${this.hexInvalid ? 'true' : 'false'}
+            @change=${this.onAccentHex}
+          />
+        </label>
+        ${
+          !material && accent !== ''
+            ? html`<button type="button" class="ccopt" data-accent-default>${t('settings.accent.default')}</button>`
+            : nothing
+        }
+        ${
+          photo !== null && photo !== accent
+            ? html`<button type="button" class="ccopt" data-accent-photo=${photo}>
+                <span class="accdot" style=${`background:${photo}`}></span>${t('settings.accent.fromPhoto')}
+              </button>`
+            : nothing
+        }
+      </div>
+      ${adjusted ? html`<div class="ccv accadj">${t('settings.accent.adjusted')}</div>` : nothing}`;
   }
 
   // Surface (spec 41, D6): Glass, Frosted or Paper, a check on the one chosen (as the Design submenu); with glass off there is no surface to choose, so the group is not drawn (settings.css)
@@ -758,10 +817,11 @@ export class SettingsPopup extends LitElement {
       const dark = this.appearance.value?.theme === 'dark';
       const contrast = this.appearance.value?.moreContrast ? 1 : 0;
       // one tab stop in the group (the chosen swatch), the arrow keys move within it, as in the kit's <hp-seg>
-      const stop = tabStop(SEED_IDS.map(id => ({checked: id === seed})));
+      const {accent} = this.settingsNow();
+      const stop = tabStop(SEED_CHOICES.map(id => ({checked: id === seed})));
       return html`<div class=${cls} role="radiogroup" aria-label=${t('settings.seed.title')} @keydown=${this.onSeedKey}>
-        ${SEED_IDS.map((id, index) => {
-          const [primary, container, secondary, card] = seedSwatch(SEEDS[id], dark, contrast);
+        ${SEED_CHOICES.map((id, index) => {
+          const [primary, container, secondary, card] = seedSwatch(seedHex(id, accent || null), dark, contrast);
           return html`<button
             type="button"
             class="sw seed"
@@ -1034,10 +1094,19 @@ export class SettingsPopup extends LitElement {
       source.set('blur', blur);
       return;
     }
+    if (target.closest('[data-accent-default]')) {
+      source.set('accent', '');
+      return;
+    }
+    const photo = target.closest<HTMLElement>('[data-accent-photo]')?.dataset.accentPhoto;
+    if (photo !== undefined) {
+      this.chooseAccent(photo);
+      return;
+    }
     const glass = target.closest<HTMLElement>('[data-gl]')?.dataset.gl;
     const seed = target.closest<HTMLElement>('[data-seed]')?.dataset.seed;
     if (glass !== undefined) this.chooseGlass(glass);
-    else if (seed !== undefined) source.set('seed', seed);
+    else if (seed !== undefined) this.chooseSeed(seed);
   };
 
   // an arrow, Home or End moves the choice and the focus together, as a native radio group does (the keys are seg-keys.ts's)
@@ -1049,7 +1118,7 @@ export class SettingsPopup extends LitElement {
     );
 
   // the seeds are the same kind of group, with the same keys, over their own table
-  private readonly onSeedKey = (e: KeyboardEvent): void => this.moveSwatch(e, 'seed', SEED_IDS);
+  private readonly onSeedKey = (e: KeyboardEvent): void => this.moveSwatch(e, 'seed', SEED_CHOICES);
 
   private moveSwatch(e: KeyboardEvent, key: 'glass' | 'seed', values: readonly string[]): void {
     const {source} = this;
@@ -1066,7 +1135,55 @@ export class SettingsPopup extends LitElement {
     const value = values[to];
     if (value === undefined) return;
     if (key === 'glass') this.chooseGlass(value);
-    else source.set(key, value);
+    else this.chooseSeed(value);
+  }
+
+  // a seed; Custom with no colour of the person's yet starts from House's, so the scheme does not change at that moment
+  private chooseSeed(value: string): void {
+    const {source} = this;
+    if (!source) return;
+    if (value === 'custom' && source.get().accent === '') source.set('accent', SEEDS.house);
+    source.set('seed', value);
+  }
+
+  // the person's colour, from the picker, the hex field or the photo; under Material it is the seed from then on
+  private chooseAccent(hex: string): void {
+    const {source} = this;
+    if (!source) return;
+    this.hexInvalid = false;
+    source.set('accent', hex.toLowerCase());
+    if (source.get().design === 'material') source.set('seed', 'custom');
+  }
+
+  private readonly onAccentPick = (e: Event): void => this.chooseAccent((e.target as HTMLInputElement).value);
+
+  private readonly onAccentHex = (e: Event): void => {
+    const typed = HEX_TYPED.exec((e.target as HTMLInputElement).value.trim());
+    if (typed) this.chooseAccent(`#${typed[1]}`);
+    else this.hexInvalid = true;
+  };
+
+  // the picture the wallpaper shows, when it is one (the house's): what From the photo reads
+  private wallpaperPicture(): string | null {
+    if (this.glassChosen() !== 'house') return null;
+    const {house} = this.store.store.config;
+    const dark = this.appearance.value?.theme === 'dark';
+    const picture = (dark ? (house?.night ?? house?.day) : (house?.day ?? house?.night)) ?? null;
+    return picture === null ? null : new URL(picture, document.baseURI).href;
+  }
+
+  // the colour the wallpaper's picture suggests: read once, the popup drawn again when it is known; null while unknown or for a grey picture
+  private suggested(): string | null {
+    const src = this.wallpaperPicture();
+    if (src === null) return null;
+    if (!this.photoAccents.has(src)) {
+      this.photoAccents.set(src, null);
+      void photoAccent(src).then(hex => {
+        this.photoAccents.set(src, hex);
+        if (hex !== null) this.requestUpdate();
+      });
+    }
+    return this.photoAccents.get(src) ?? null;
   }
 
   // the switch tells what a tap asks for; the setting is written and the popup draws it back from the settings

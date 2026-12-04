@@ -10,7 +10,7 @@ import type {PanelApi} from '../core/api.ts';
 import type {StatisticsArchive} from '../core/archive-statistics.ts';
 import type {Blur} from '../core/blur.ts';
 import type {ForecastEntry} from '../core/ha.ts';
-import type {SeedId} from '../core/seeds.ts';
+import type {SeedChoice} from '../core/seeds.ts';
 import type {PanelSettings, WallpaperChoice} from '../core/settings.ts';
 import type {Dock} from '../core/dock.ts';
 import type {LookOwners} from '../core/look.ts';
@@ -82,7 +82,9 @@ export interface Appearance {
    */
   readonly blur: Blur;
   /** Under Material, the seed the palette is built from (an id of core/seeds.ts); under Apple, the choice waiting for the way back. */
-  readonly seed: SeedId;
+  readonly seed: SeedChoice;
+  /** The look's own accent (`#rrggbb`), or null for the panel's: under Liquid Glass the accent, made readable (core/accent.ts); under Material the seed of `custom`. */
+  readonly accent: string | null;
   /** The device asks for more contrast (`prefers-contrast: more`): Material's scheme is built at contrast level 1. */
   readonly moreContrast: boolean;
   /** Something was touched in the last minute. */

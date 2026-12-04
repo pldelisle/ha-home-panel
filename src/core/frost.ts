@@ -5,6 +5,7 @@
 // blur of any width costs the same, and it runs where `CanvasRenderingContext2D.filter` does not (Safari).
 // The same pixels say how strong the veil must be (`luminanceRange`, `veilAlpha`): the veil is the least that holds the text's contrast over this
 // picture, so that the lightest and the darkest wallpaper both pass, in either theme.
+// The same pixels also suggest an accent (`accentFrom`, spec 41, D8): the most saturated of the dominant hues.
 // Must not: touch a canvas, an image, the DOM or a global, or know a colour of the theme (the veil is a layer of the stylesheet).
 
 /** A rectangle of the picture, in its own pixels. */
@@ -183,4 +184,46 @@ export function veilAlpha(
     else low = mid;
   }
   return high;
+}
+
+/** Pixels with less than this spread between their strongest and weakest channel are grey: they have no hue to give. */
+const GREY = 40;
+/** The hue circle in this many slices; the dominant ones are those holding the most coloured pixels. */
+const HUES = 12;
+/** A picture whose coloured pixels are fewer than this share is grey, and gives no colour. */
+const COLOURED = 0.05;
+
+/**
+ * The accent a picture suggests (spec 41, D8, "From the photo"): among the three hues that hold the most coloured pixels, the average colour of the
+ * most saturated, as `#rrggbb`; null when the picture is grey. The caller makes it readable (core/accent.ts).
+ */
+export function accentFrom(data: Uint8ClampedArray): string | null {
+  const count = data.length / 4;
+  const bins = Array.from({length: HUES}, () => ({n: 0, r: 0, g: 0, b: 0, spread: 0}));
+  let coloured = 0;
+  for (let i = 0; i < count; i++) {
+    const [r, g, b] = [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]];
+    const max = Math.max(r, g, b);
+    const spread = max - Math.min(r, g, b);
+    if (spread < GREY) continue;
+    coloured++;
+    const hue = max === r ? ((g - b) / spread + 6) % 6 : max === g ? (b - r) / spread + 2 : (r - g) / spread + 4;
+    const bin = bins[Math.min(HUES - 1, Math.floor((hue / 6) * HUES))];
+    bin.n++;
+    bin.r += r;
+    bin.g += g;
+    bin.b += b;
+    bin.spread += spread;
+  }
+  if (count === 0 || coloured / count < COLOURED) return null;
+  const dominant = bins
+    .filter(bin => bin.n > 0)
+    .sort((x, y) => y.n - x.n)
+    .slice(0, 3);
+  const best = dominant.reduce((x, y) => (y.spread / y.n > x.spread / x.n ? y : x));
+  const hex = (sum: number) =>
+    Math.round(sum / best.n)
+      .toString(16)
+      .padStart(2, '0');
+  return `#${hex(best.r)}${hex(best.g)}${hex(best.b)}`;
 }

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {boxBlur, cssUrl, frostPlan, luminanceRange, saturate, veilAlpha} from '../../../src/core/frost.ts';
+import {accentFrom, boxBlur, cssUrl, frostPlan, luminanceRange, saturate, veilAlpha} from '../../../src/core/frost.ts';
 
 /** a w by h image of one colour */
 const flat = (w: number, h: number, [r, g, b]: [number, number, number]) => {
@@ -196,5 +196,28 @@ describe('veilAlpha', () => {
     expect(at(0.1)).toBeLessThanOrEqual(at(0));
     expect(veilAlpha({darkest: 0, lightest: 1}, cream, {...light, target: 0.99})).toBe(0.92);
     expect(veilAlpha({darkest: 1, lightest: 1}, cream, light)).toBe(0.55);
+  });
+});
+
+describe('accentFrom', () => {
+  const picture = (...parts: [number, [number, number, number]][]) => {
+    const pixels: number[] = [];
+    for (const [n, [r, g, b]] of parts) for (let i = 0; i < n; i++) pixels.push(r, g, b, 255);
+    return new Uint8ClampedArray(pixels);
+  };
+
+  it('gives nothing for a grey picture', () => {
+    expect(accentFrom(picture([100, [128, 128, 128]], [100, [240, 240, 240]]))).toBeNull();
+    expect(accentFrom(picture([98, [128, 128, 128]], [2, [255, 0, 0]]))).toBeNull();
+  });
+
+  it('gives the colour of the one hue a picture has', () => {
+    expect(accentFrom(picture([50, [200, 200, 200]], [50, [40, 90, 200]]))).toBe('#285ac8');
+  });
+
+  it('among the dominant hues, takes the most saturated', () => {
+    // much dull green, some vivid orange, some muted cyan; a few vivid blue pixels are not among the three largest hues
+    const pixels = picture([60, [110, 150, 100]], [30, [240, 120, 20]], [20, [100, 160, 190]], [5, [0, 0, 255]]);
+    expect(accentFrom(pixels)).toBe('#f07814');
   });
 });
