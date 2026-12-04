@@ -1,11 +1,12 @@
 // Which stored runs the Automations tab shows: what the loader holds, the noise it leaves out, the four runs its flow cards draw,
-// today's runs, the fingerprint of the states that asks for a reload, and the running status's elapsed time.
+// today's runs (and the start of today), the runs whose trace a reason needs (spec 35), the fingerprint of the states that asks for a reload, and the running status's elapsed time.
 // Pattern: pure functions over Home Assistant's `trace/list` rows (Bernhardt, functional core), the rules of the legacy
 // `auNoise()`, `auPicks()`, `renderAuto()`'s filters and `auElapsed()`.
 // Must not: read the clock (`now` and `midnight` are passed in), word anything outside the catalog, or ask Home Assistant.
 import type {AutomationConfig, Trace, TraceSummary} from '../../core/ha.ts';
+import type {Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
-import {asList, triggerKind, type Automation} from '../../providers/automations.ts';
+import {asList, minutesOfDay, triggerKind, type Automation} from '../../providers/automations.ts';
 import {outcomeKind} from './outcome.ts';
 
 /** What the person picked: an automation, and one of its runs or (no `run`) its latest. */
@@ -72,6 +73,31 @@ export const fingerprint = (automations: Automation[]): string =>
 /** The runs since `midnight` that are not noise, the earliest first. */
 export function todayRuns(list: TraceSummary[], midnight: number, noise: (s: TraceSummary) => boolean): TraceSummary[] {
   return list.filter(s => startOf(s) >= midnight && !noise(s)).sort((a, b) => startOf(a) - startOf(b));
+}
+
+/** The start of `now`'s day in the formatters' zone: the model's and the loader's "today" are the same. */
+export const midnightOf = (now: number, fmt: Formatters): number =>
+  now - minutesOfDay(now, fmt) * 60000 - new Date(now).getSeconds() * 1000;
+
+/** How many of today's traces the "Didn't run" list reads its reasons from, the latest first. */
+const REASON_RUNS = 12;
+
+/**
+ * Today's runs whose row alone cannot give a reason: stopped at a check, failed, or ended early (an `aborted` row may be a
+ * run halted among its actions, which only its trace tells), the latest twelve; their traces are read for the list.
+ */
+export function reasonRuns(
+  list: TraceSummary[],
+  midnight: number,
+  noise: (s: TraceSummary) => boolean,
+): TraceSummary[] {
+  return todayRuns(list, midnight, noise)
+    .filter(s => {
+      const kind = outcomeKind(s);
+      return kind === 'stopped' || kind === 'failed' || kind === 'ended';
+    })
+    .reverse()
+    .slice(0, REASON_RUNS);
 }
 
 /** How long a run has been going: `4:07` under an hour, `1 h 05` from an hour on; never negative. */

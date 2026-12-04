@@ -449,7 +449,12 @@ describe.each([
       ...Object.keys(en).filter(
         key =>
           /^automations\.(outcome|reason|didNotRun|missed)\./.test(key) ||
-          ['automations.status.skipped', 'automations.timeline.oneWhy', 'automations.dots.missed'].includes(key),
+          [
+            'automations.status.skipped',
+            'automations.timeline.oneWhy',
+            'automations.timeline.why',
+            'automations.dots.missed',
+          ].includes(key),
       ),
     ],
   ],

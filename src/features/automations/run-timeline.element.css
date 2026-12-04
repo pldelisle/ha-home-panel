@@ -2,3 +2,90 @@
 :host {
   display: contents;
 }
+/* The "Didn't run" list (spec 35): under the legend, a row per run that did not run today, each a 44 pt button in the list rows'
+   recipe (`.aurow`): the time in tabular figures, the automation's name in the secondary colour, the reason under the name,
+   wrapping at any text size; the press and the focus ring are the list rows'. Tokens only. */
+.aunot {
+  margin: -4px 0 16px;
+}
+.aunot h4 {
+  margin: 0 0 4px;
+  font-size: calc(13px * var(--tx));
+  font-weight: 700;
+  color: var(--fg2);
+}
+.aunot ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.aunr {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 2px;
+  align-items: baseline;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--shape-segment);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: calc(14px * var(--tx));
+  text-align: left;
+  cursor: pointer;
+}
+/* the commas a screen reader hears between a row's three parts, so its name is the line it reads */
+.aunr .vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.aunr .t {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.aunr .nm {
+  min-width: 0;
+  color: var(--fg2);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.aunr .why {
+  grid-column: 2;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.aunr:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: -2px;
+}
+.aunr:active {
+  background: var(--nav-sel-bg);
+}
+.aumore {
+  margin: 4px 12px 0;
+  font-size: calc(12px * var(--tx));
+  font-weight: 600;
+  color: var(--fg2);
+}
+:host([design='material']) .aunot h4 {
+  font: var(--type-title-small);
+  letter-spacing: var(--track-title-small);
+}
+:host([design='material']) .aunr {
+  font: var(--type-body-large);
+  letter-spacing: var(--track-body-large);
+}
+:host([design='material']) .aumore {
+  font: var(--type-body-small);
+  letter-spacing: var(--track-body-small);
+}

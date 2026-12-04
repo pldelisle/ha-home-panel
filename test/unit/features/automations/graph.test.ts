@@ -163,14 +163,14 @@ const RUNS: Record<string, ReturnType<typeof lines>> = {
     nodes: ['ntrigger_0 hit 6:52:04 am', 'naction_0 hit 6:52:04 am'],
     edges: ['ntrigger_0 on naction_0'],
   },
-  'morning_window.json run_102': {
+  'morning_blinds.json run_102': {
     sentence: "Hall detects motion at 6:39 am → didn't run because it was 6:39 am, before 7:00 am",
     failed: true,
     waiting: false,
     nodes: ['ntrigger_0 hit 6:39:00 am', 'ncondition_0 no no', 'naction_0 off ', 'nstop stopn '],
     edges: ['ntrigger_0 on ncondition_0', 'ncondition_0 off naction_0', 'ncondition_0 stop nstop'],
   },
-  'morning_window.json run_103': {
+  'morning_blinds.json run_103': {
     sentence: "Hall detects motion at 8:10 am → didn't run because it was Saturday",
     failed: true,
     waiting: false,
@@ -208,7 +208,7 @@ const RUNS: Record<string, ReturnType<typeof lines>> = {
     nodes: ['ntrigger_0 hit 10:00:00 pm', 'naction_0 no Entity fan.office_purifier is unavailab…', 'naction_1 off '],
     edges: ['ntrigger_0 on naction_0', 'naction_0 off naction_1'],
   },
-  'water_heater_below.json run_101': {
+  'water_heater_boost.json run_101': {
     sentence: "At 5:00 am → didn't run because water heater temperature was 52.4°, not below 45°",
     failed: true,
     waiting: false,

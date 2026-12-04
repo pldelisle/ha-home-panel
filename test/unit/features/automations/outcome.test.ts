@@ -69,12 +69,12 @@ const EXPECTED: Record<string, Outcome> = {
   },
   'heating_morning.json run_005': expect.objectContaining({kind: 'ran'}) as Outcome,
   'lights_off_at_sunrise.json run_001': expect.objectContaining({kind: 'ran', steps: 1}) as Outcome,
-  'morning_window.json run_102': {
+  'morning_blinds.json run_102': {
     kind: 'stopped',
     check: 'condition/0',
     reason: {kind: 'time', was: '06:39:00.123456', after: '07:00:00', before: null},
   },
-  'morning_window.json run_103': {kind: 'stopped', check: 'condition/0', reason: {kind: 'weekday', was: 'sat'}},
+  'morning_blinds.json run_103': {kind: 'stopped', check: 'condition/0', reason: {kind: 'weekday', was: 'sat'}},
   'office_light_blink.json run_006': expect.objectContaining({kind: 'ran'}) as Outcome,
   'porch_light_after_dark.json run_104': {
     kind: 'stopped',
@@ -86,7 +86,7 @@ const EXPECTED: Record<string, Outcome> = {
     step: 'action/0',
     message: 'Entity fan.office_purifier is unavailable',
   },
-  'water_heater_below.json run_101': {
+  'water_heater_boost.json run_101': {
     kind: 'stopped',
     check: 'condition/0',
     reason: {

@@ -312,8 +312,19 @@
 .aud.up .n {
   color: var(--fg2);
 }
+/* a missed run (spec 35): hollow, its ring dashed in the secondary colour, so it reads as a run that never started */
+.aud.miss .d {
+  background: var(--card);
+  border: 2.5px dashed var(--fg2);
+  width: 20px;
+  height: 20px;
+}
+.aud.miss .n {
+  color: var(--fg2);
+}
 .app.gl .aud.up .d,
-.app.gl .aud.skip .d {
+.app.gl .aud.skip .d,
+.app.gl .aud.miss .d {
   background: var(--g-tile);
   box-shadow: var(--g-edge-s);
 }
@@ -418,6 +429,10 @@
 .audots i.up {
   background: var(--card);
   border-color: var(--ring);
+}
+.audots i.miss {
+  background: var(--card);
+  border-style: dashed;
 }
 /* the flow's box: the drawing fits, or scrolls with its right edge fading until the end is reached */
 .augraph {

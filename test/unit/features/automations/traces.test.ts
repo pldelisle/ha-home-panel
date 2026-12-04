@@ -4,6 +4,8 @@
 // Must not: read the clock (every instant is a literal) or ask Home Assistant.
 import {describe, expect, test} from 'vitest';
 import type {TraceSummary} from '../../../../src/core/ha.ts';
+import {createFormatters} from '../../../../src/core/i18n/format.ts';
+import {englishLocale} from '../../../../src/core/i18n/locale.ts';
 import {createMessages} from '../../../../src/core/i18n/messages.ts';
 import {
   elapsedText,
@@ -12,6 +14,8 @@ import {
   noiseOf,
   picks,
   todayRuns,
+  midnightOf,
+  reasonRuns,
 } from '../../../../src/features/automations/traces.ts';
 
 const run = (item: string, run_id: string, start: string, more: Partial<TraceSummary> = {}): TraceSummary => ({
@@ -107,4 +111,35 @@ test('elapsedText: minutes and seconds under an hour, hours and minutes after, n
   expect(elapsedText(start, start + 247_000, t)).toBe('4:07');
   expect(elapsedText(start, start + 3_900_000, t)).toBe('1 h 05');
   expect(elapsedText(start, start - 5000, t)).toBe('0:00');
+});
+
+// spec 35: the traces the "Didn't run" list reads its reasons from, and the start of today the loader and the model share
+test('reasonRuns: today’s runs that stopped, failed or ended, not noise, the latest twelve first; midnightOf', () => {
+  const midnight = Date.parse('2026-11-07T00:00:00Z');
+  const row = (id: string, h: number, script_execution: string, item = 'a'): TraceSummary => ({
+    item_id: item,
+    run_id: id,
+    state: 'stopped',
+    script_execution,
+    timestamp: {start: `2026-11-07T${String(h).padStart(2, '0')}:00:00Z`},
+  });
+  const list = [
+    row('ok', 1, 'finished'),
+    row('stop', 2, 'failed_conditions'),
+    row('err', 3, 'error'),
+    row('abort', 4, 'aborted'),
+    row('skip', 5, 'failed_single'),
+    row('noise', 6, 'failed_conditions', 'n'),
+    ...Array.from({length: 12}, (_, i) => row(`s${i}`, 7 + i, 'failed_conditions')),
+  ];
+  const ids = reasonRuns(list, midnight, s => s.item_id === 'n').map(s => s.run_id);
+  expect(ids).toHaveLength(12);
+  expect(ids[0]).toBe('s11');
+  expect(reasonRuns(list.slice(0, 6), midnight, s => s.item_id === 'n').map(s => s.run_id)).toEqual([
+    'abort',
+    'err',
+    'stop',
+  ]);
+  const fmt = createFormatters(englishLocale('America/Toronto'));
+  expect(midnightOf(Date.parse('2026-11-07T14:30:15-05:00'), fmt)).toBe(Date.parse('2026-11-07T00:00:00-05:00'));
 });

@@ -10,8 +10,8 @@ All of them are made up (the first six written on 2026-11-16, the seven of spec 
 - `heating_morning.json`: two triggers and a `choose` whose two options fail, so its `default` runs.
 - `office_light_blink.json`: a `repeat` of three passes over a two-step sequence.
 - `purifier_night_speed.json`: an error on the first service call (`script_execution` `error`).
-- `water_heater_below.json`: a numeric check that failed, its value and its limit under `condition/0/entity_id/0` (spec 35).
-- `morning_window.json`: two runs of a time condition, one too early (`now_time` before `after`) and one on a Saturday (`now_weekday` not in `weekday`).
+- `water_heater_boost.json`: a numeric check that failed, its value and its limit under `condition/0/entity_id/0` (spec 35).
+- `morning_blinds.json`: two runs of a time condition, one too early (`now_time` before `after`) and one on a Saturday (`now_weekday` not in `weekday`).
 - `porch_light_after_dark.json`: a sun condition (`after: sunset`) that failed, with `wanted_time_after`.
 - `any_door_open.json`: an `or` of two state checks, both false, triggered by the second of two triggers.
 - `away_template.json`: a template condition that was false.

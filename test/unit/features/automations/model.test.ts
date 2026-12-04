@@ -120,6 +120,84 @@ describe('automationsModel: the Today card', () => {
     ]);
     expect(view.today.status).toMatch(/ · 12:00 pm$/);
   });
+  // spec 35, Why 6 and 7: what did not run today, under the legend; a dot that did not run says why; a missed clock time
+  test('the "Didn’t run" list: the latest five first with their reasons and the count of the rest, the missed runs merged in', () => {
+    const heating: AutomationConfig = {
+      triggers: [{trigger: 'time', at: '06:00:00'}],
+      conditions: [{condition: 'state', entity_id: 'input_boolean.away', state: 'off'}],
+      actions: [{action: 'light.turn_on'}],
+    };
+    const list = [
+      run('h', 'stop', '2026-11-07T06:00:00Z', {script_execution: 'failed_conditions'}),
+      run('h', 'fail', '2026-11-07T07:00:00Z', {script_execution: 'error'}),
+      run('h', 'ok', '2026-11-07T08:00:00Z'),
+      run('h', 'skip', '2026-11-07T09:00:00Z', {script_execution: 'failed_single'}),
+      run('h', 'a', '2026-11-07T10:00:00Z', {script_execution: 'failed_conditions'}),
+      run('h', 'b', '2026-11-07T10:30:00Z', {script_execution: 'failed_conditions'}),
+      run('h', 'c', '2026-11-07T11:00:00Z', {script_execution: 'failed_max_runs'}),
+    ];
+    const traces = {
+      'h/stop': {
+        trace: {
+          'condition/0': [{result: {result: false}}],
+          'condition/0/entity_id/0': [{result: {result: false, state: 'on', wanted_state: 'off'}}],
+        },
+      },
+    };
+    // the second automation should have run at 1:00 am: it was switched off at midnight and a half
+    const morning: AutomationConfig = {triggers: [{trigger: 'time', at: '01:00'}], actions: []};
+    const automations = [
+      auto('h', {name: 'Heating'}),
+      auto('m', {name: 'Morning', on: false, changed: Date.parse('2026-11-07T00:30:00Z')}),
+    ];
+    const today = automationsModel(
+      inputs(automations, {
+        'input_boolean.away': {state: 'on', attributes: {friendly_name: 'Away mode'}},
+      } as HassEntities),
+      data({list, configs: {h: heating, m: morning}, traces}),
+      null,
+      deps,
+    ).today;
+    expect(today.didNotRun?.title).toBe('Didn’t run'.replace('’', "'"));
+    expect(today.didNotRun?.rows.map(r => [r.time, r.name, r.reason, r.run])).toEqual([
+      ['11:00 am', 'Heating', 'Too many runs were going', 'c'],
+      ['10:30 am', 'Heating', 'Checked, did nothing', 'b'],
+      ['10:00 am', 'Heating', 'Checked, did nothing', 'a'],
+      ['9:00 am', 'Heating', 'Already running', 'skip'],
+      ['7:00 am', 'Heating', 'Failed', 'fail'],
+    ]);
+    expect(today.didNotRun?.more).toBe('and 2 more');
+    expect(today.didNotRun?.rows[0]).toMatchObject({key: 'c', item: 'h'});
+    // the stopped run whose trace was read says why on its dot; the missed one is a fifth mark, in the legend that day
+    // (the line groups the runs an hour apart: the stopped one is an item of its group)
+    expect(today.dots.find(d => d.description.includes('was on'))?.description).toContain(
+      'Heating, checked, did nothing: Input_boolean.away was on',
+    );
+    const miss = today.dots.find(d => d.cls === 'miss');
+    expect(miss).toMatchObject({key: 'miss:m:' + Date.parse('2026-11-07T01:00:00Z'), item: 'm', run: undefined});
+    expect(miss?.description).toBe(
+      '1:00 am Morning, did not start: Didn’t start: it was switched off'.replace(/’/g, "'"),
+    );
+    expect(today.legend.map(l => l.mark)).toEqual(['ran', 'skip', 'now', 'up', 'miss']);
+  });
+  test('a missed run’s reason when it was not active yet, or when the panel cannot tell; nothing listed on a day when all ran', () => {
+    const morning: AutomationConfig = {triggers: [{trigger: 'time', at: ['05:00', '06:00']}], actions: []};
+    const reasons = (changed: number | null) =>
+      automationsModel(
+        inputs([auto('m', {changed})]),
+        data({configs: {m: morning}}),
+        null,
+        deps,
+      ).today.didNotRun?.rows.map(r => r.reason);
+    expect(reasons(Date.parse('2026-11-07T05:30:00Z'))).toEqual([
+      'Didn’t start: no run is stored for that time'.replace('’', "'"),
+      'Didn’t start: it wasn’t active until 5:30 am'.replace(/’/g, "'"),
+    ]);
+    expect(
+      automationsModel(inputs([auto('a')]), data({list: [run('a', 'r', '2026-11-07T08:00:00Z')]}), null, deps).today
+        .didNotRun,
+    ).toBeNull();
+  });
   // the dots' four marks are a legend (the marks the line draws, by their classes), not a paragraph in the caption
   test('the Today card names the four marks of a dot, and its caption no longer explains them', () => {
     const {legend, caption} = automationsModel(inputs([auto('a')]), data(), null, deps).today;

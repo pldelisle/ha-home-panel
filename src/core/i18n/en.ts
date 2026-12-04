@@ -1708,9 +1708,12 @@ export const en = {
   'automations.action.branches': '{n, plural, one {# branch} other {# branches}}',
   'automations.action.unnamed': 'step',
   'automations.timeline.what':
-    '{what, select, scheduled {scheduled} skip {checked, did nothing} now {running} err {error} other {ran}}',
+    '{what, select, scheduled {scheduled} skip {checked, did nothing} now {running} err {error} missed {did not start} other {ran}}',
   'automations.timeline.one': '{time} {name}, {what}',
   'automations.timeline.item': '{name}, {what}',
+  // a dot of a run that did not run, with its reason (spec 35)
+  'automations.timeline.oneWhy': '{time} {name}, {what}: {reason}',
+  'automations.timeline.why': '{text}: {reason}',
   // the flow graph: its gates, its subs and edges, and the run in one sentence (#272)
   'automations.kind.if': 'If',
   'automations.kind.choose': 'Choose',
@@ -1787,6 +1790,13 @@ export const en = {
   'automations.dots.skipped': 'checked, did nothing',
   'automations.dots.now': 'running now',
   'automations.dots.up': 'still to come',
+  'automations.dots.missed': 'did not start',
+  // the "Didn't run" list under the Today line, and a missed run's reason (spec 35)
+  'automations.didNotRun.title': "Didn't run",
+  'automations.didNotRun.more': 'and {n} more',
+  'automations.missed.off': "didn't start: it was switched off",
+  'automations.missed.inactiveUntil': "didn't start: it wasn't active until {time}",
+  'automations.missed.unknown': "didn't start: no run is stored for that time",
   'automations.tile.ranToday': 'Ran today',
   'automations.tile.skipped': '{n} more checked and did nothing',
   'automations.tile.allPassed': 'every run passed its checks',

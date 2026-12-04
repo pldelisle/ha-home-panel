@@ -376,13 +376,13 @@ const EN_FIXTURES = {
     'Light · Turn on Living room lamp',
     'Wait for · Front closed, up to 10 min',
   ],
-  'morning_window.json': [
+  'morning_blinds.json': [
     'Motion · Hall detects motion',
     'Time · after 7:00 am and before 9:00 am and mon, tue, wed, thu, fri',
     'Light · Turn on Kitchen Sink',
   ],
   'porch_light_after_dark.json': ['Door · Front opened', 'Sun · after sunset', 'Light · Turn on Living room lamp'],
-  'water_heater_below.json': [
+  'water_heater_boost.json': [
     'Time · 5:00 am',
     'Value · water heater temperature < 45',
     'Switch · Turn on Water heater',
@@ -423,7 +423,7 @@ const FR_FIXTURES = {
     'Lumière · Allumer Living room lamp',
     'Attendre · Front fermée, au plus 10 min',
   ],
-  'morning_window.json': [
+  'morning_blinds.json': [
     'Mouvement · Hall détecte un mouvement',
     'Heure · après 7 h et avant 9 h et mon, tue, wed, thu, fri',
     'Lumière · Allumer Kitchen Sink',
@@ -433,7 +433,7 @@ const FR_FIXTURES = {
     'Soleil · après sunset',
     'Lumière · Allumer Living room lamp',
   ],
-  'water_heater_below.json': [
+  'water_heater_boost.json': [
     'Heure · 5 h',
     'Valeur · water heater temperature < 45',
     'Interrupteur · Allumer Water heater',

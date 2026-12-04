@@ -4,21 +4,23 @@
 // Pattern: a view model (Fowler, Presentation Model) the cards place, the rules of the legacy `renderAuto()`, worded in the panel's
 // language through the catalog, so French is the catalog's from the first paint.
 // Must not: read the clock or the DOM (the time, the width and the theme's colours are passed in), load anything, or draw.
+import {capitalise} from '../../core/figures.ts';
 import type {AutomationConfig, Trace, TraceSummary} from '../../core/ha.ts';
 import type {HassEntities} from '../../core/hass.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {Names} from '../../core/i18n/names.ts';
-import {minutesOfDay, upcomingRuns, type Automation} from '../../providers/automations.ts';
+import {missedRuns, minutesOfDay, upcomingRuns, type Automation} from '../../providers/automations.ts';
 import {sunNext} from '../../providers/sun.ts';
 import type {Chip} from '../../ui/card-parts.ts';
 import {automationGraph} from './graph.ts';
-import {outcomeKind, runOutcome} from './outcome.ts';
+import {didNotRun, outcomeKind, runOutcome} from './outcome.ts';
+import {outcomeShort} from './outcome-text.ts';
 import {toMermaid, type FlowTokens} from './mermaid-def.ts';
 import {shortAlias} from './sentences.ts';
-import {timelineLayout, isUp, type DotClass, type TimelineDot} from './timeline-layout.ts';
-import {elapsedText, noiseOf, pickedRuns, todayRuns, type Selection, type TracesData} from './traces.ts';
+import {timelineLayout, isMiss, isUp, type DotClass, type TimelineDot} from './timeline-layout.ts';
+import {elapsedText, midnightOf, noiseOf, pickedRuns, todayRuns, type Selection, type TracesData} from './traces.ts';
 
 export interface AutomationsInputs {
   automations: Automation[];
@@ -68,10 +70,22 @@ export interface TodayView {
   /** The hour marks of the line: where each sits (percent) and its label in the house's format. */
   hours: {pct: number; label: string}[];
   dots: DotView[];
-  /** The four marks a dot takes, each with its words, drawn under the line as the flow's lines are. */
-  legend: {mark: 'ran' | 'skip' | 'now' | 'up'; label: string}[];
+  /** The marks a dot takes, each with its words, drawn under the line as the flow's lines are: four, and a fifth on a day with a missed run. */
+  legend: {mark: 'ran' | 'skip' | 'now' | 'up' | 'miss'; label: string}[];
+  /** What did not run today, under the legend (spec 35); null on a day when everything ran. */
+  didNotRun: {title: string; rows: DidNotRunRow[]; more: string | null} | null;
   /** Ran today, Next, and Then: Then is left out when nothing follows Next. */
   tiles: TileView[];
+}
+
+/** A row of the "Didn't run" list: a run that did not run, or a missed one (no `run`); a tap selects it as its dot does. */
+export interface DidNotRunRow {
+  key: string;
+  time: string;
+  name: string;
+  reason: string;
+  item: string;
+  run?: string;
 }
 
 export type CardKind = 'selected' | 'running' | 'decision' | 'completed';
@@ -135,6 +149,8 @@ export const NO_TOKENS: FlowTokens = {ok: '', crit: '', warn: '', card: '', ring
 
 /** The hours the Today line marks. */
 const TIMELINE_HOURS = [0, 6, 12, 18];
+/** The rows the "Didn't run" list shows, the latest first; the rest are counted. */
+const DID_NOT_RUN_ROWS = 5;
 
 const startOf = (s: TraceSummary): number => Date.parse(s.timestamp.start);
 
@@ -217,7 +233,7 @@ interface RunsRead {
 function runsRead(inputs: AutomationsInputs, data: TracesData, fmt: Formatters): RunsRead {
   const list = (data.list ?? []).slice().sort((a, b) => startOf(a) - startOf(b));
   const noise = noiseOf(data.configs);
-  const midnight = inputs.now - minutesOfDay(inputs.now, fmt) * 60000 - new Date(inputs.now).getSeconds() * 1000;
+  const midnight = midnightOf(inputs.now, fmt);
   const today = todayRuns(list, midnight, noise);
   // a run stopped at a check, or refused because it was already running, did not run
   const ran = today.filter(s => {
@@ -267,20 +283,62 @@ export function automationsBar(
 export function todayModel(inputs: AutomationsInputs, data: TracesData, deps: AutomationsDeps): TodayView {
   const {automations, now} = inputs;
   const {t, fmt} = deps;
-  const {today, ran} = runsRead(inputs, data, fmt);
+  const {list, today, ran} = runsRead(inputs, data, fmt);
   const byItem = new Map(automations.filter(a => a.item).map(a => [a.item as string, a]));
+  const words = {t, fmt, states: inputs.states, names: deps.names};
+  const nameOfRun = (item: string) => byItem.get(item)?.name || item;
+
+  // how each of today's runs ended, with its trace once read; a run that did not run has its reason in words
+  const outcomes = today.map(summary => {
+    const config = data.configs[summary.item_id] ?? null;
+    const outcome = runOutcome(summary, data.traces[`${summary.item_id}/${summary.run_id}`] ?? null, config, list);
+    return {summary, outcome, reason: didNotRun(outcome) ? outcomeShort(outcome, config, words) : null};
+  });
+  // a dot's own word already says "did nothing" or "error": the reason is added once the trace has told more
+  const bare = new Set([capitalise(t('automations.dots.skipped')), capitalise(t('automations.outcome.short.error'))]);
+  const known = (reason: string | null) => (reason === null || bare.has(reason) ? undefined : reason);
+  const missed = missedRuns(data.configs, automations, list, now, fmt).map(m => ({
+    ...m,
+    reason: capitalise(
+      m.cause.kind === 'off'
+        ? t('automations.missed.off')
+        : m.cause.kind === 'inactive_until'
+          ? t('automations.missed.inactiveUntil', {time: fmt.time(new Date(m.cause.since))})
+          : t('automations.missed.unknown'),
+    ),
+  }));
 
   // the Today line: runs closer together than a dot is wide share one dot, with the count on it
   const up = comingUp(inputs, data, fmt);
   const dots: TimelineDot[] = [
-    ...today.map(summary => ({
+    ...outcomes.map(({summary, reason}) => ({
       summary,
       mins: minutesOfDay(summary.timestamp.start, fmt),
       item: summary.item_id,
-      name: byItem.get(summary.item_id)?.name || summary.item_id,
+      name: nameOfRun(summary.item_id),
+      reason: known(reason),
     })),
     ...up.map(u => ({up: true as const, ...u})),
+    ...missed.map(m => ({miss: true as const, item: m.item, name: m.name, t: m.t, mins: m.mins, reason: m.reason})),
   ].sort((a, b) => a.mins - b.mins);
+
+  // what did not run today, the latest first: the runs that did not, and the missed runs
+  const rows: DidNotRunRow[] = [
+    ...outcomes
+      .filter(o => o.reason !== null)
+      .map(({summary, reason}) => ({
+        key: summary.run_id,
+        at: Date.parse(summary.timestamp.start),
+        item: summary.item_id,
+        run: summary.run_id,
+        name: nameOfRun(summary.item_id),
+        reason: reason as string,
+      })),
+    ...missed.map(m => ({key: `miss:${m.item}:${m.t}`, at: m.t, item: m.item, name: m.name, reason: m.reason})),
+  ]
+    .sort((a, b) => b.at - a.at)
+    .map(({at, ...row}) => ({...row, time: fmt.time(new Date(at))}));
+  const shown = rows.slice(0, DID_NOT_RUN_ROWS);
   const layout = timelineLayout(dots, inputs.width || 800, now, {t, fmt});
   const skipped = today.filter(s => outcomeKind(s) === 'stopped').length;
   const [next, then] = up;
@@ -293,7 +351,7 @@ export function todayModel(inputs: AutomationsInputs, data: TracesData, deps: Au
     dots: layout.groups.map((g, i) => {
       const d = g.dots[0];
       return {
-        key: isUp(d) ? `up:${d.item}:${d.t}` : `${d.summary.run_id}:${i}`,
+        key: isUp(d) ? `up:${d.item}:${d.t}` : isMiss(d) ? `miss:${d.item}:${d.t}` : `${d.summary.run_id}:${i}`,
         x: g.x,
         cls: g.cls,
         n: g.dots.length,
@@ -301,7 +359,7 @@ export function todayModel(inputs: AutomationsInputs, data: TracesData, deps: Au
         label: g.label,
         description: g.description,
         item: d.item,
-        run: isUp(d) ? undefined : d.summary.run_id,
+        run: isUp(d) || isMiss(d) ? undefined : d.summary.run_id,
       };
     }),
     legend: [
@@ -309,7 +367,15 @@ export function todayModel(inputs: AutomationsInputs, data: TracesData, deps: Au
       {mark: 'skip', label: t('automations.dots.skipped')},
       {mark: 'now', label: t('automations.dots.now')},
       {mark: 'up', label: t('automations.dots.up')},
+      ...(missed.length ? [{mark: 'miss' as const, label: t('automations.dots.missed')}] : []),
     ],
+    didNotRun: shown.length
+      ? {
+          title: t('automations.didNotRun.title'),
+          rows: shown,
+          more: rows.length > shown.length ? t('automations.didNotRun.more', {n: rows.length - shown.length}) : null,
+        }
+      : null,
     tiles: [
       {
         label: t('automations.tile.ranToday'),
