@@ -6,7 +6,7 @@
 :host([hidden]) {
   display: none;
 }
-button {
+.ask {
   width: 44px;
   height: 44px;
   padding: 0;
@@ -20,15 +20,15 @@ button {
   cursor: pointer;
   font: inherit;
 }
-button:focus-visible {
+.ask:focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
 }
-:host([glass]) button {
+:host([glass]) .ask {
   background: var(--hp-frost-fill, var(--g-fill));
   box-shadow: var(--g-nav-rim-s);
 }
-:host([design='material']) button {
+:host([design='material']) .ask {
   width: 48px;
   height: 48px;
   background: var(--control);
@@ -39,17 +39,17 @@ button:focus-visible {
 }
 /* the press: Apple's scale, Material's tonal state layer, as Close's */
 @media (prefers-reduced-motion: no-preference) {
-  button {
+  .ask {
     transition:
       transform var(--motion-press-ms) var(--motion-standard),
       background-color var(--motion-fade-ms) var(--motion-fade),
       box-shadow var(--motion-fade-ms) var(--motion-fade);
   }
 }
-button:active {
+.ask:active {
   transform: scale(var(--press-scale));
 }
-:host([design='material']) button::before {
+:host([design='material']) .ask::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -60,14 +60,14 @@ button:active {
   pointer-events: none;
 }
 @media (hover: hover) {
-  :host([design='material']) button:hover::before {
+  :host([design='material']) .ask:hover::before {
     opacity: var(--state-hover);
   }
 }
-:host([design='material']) button:focus-visible::before {
+:host([design='material']) .ask:focus-visible::before {
   opacity: var(--state-focus);
 }
-:host([design='material']) button:active::before {
+:host([design='material']) .ask:active::before {
   opacity: var(--state-pressed);
 }
 /* a sheet with no tabs takes the button as an action beside Close (sheet.element.css keeps its heading clear of both): on a phone Close is in the corner, so the button sits to its left,
