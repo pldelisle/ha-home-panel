@@ -6,6 +6,7 @@
 import type {AutomationConfig, Trace, TraceSummary} from '../../core/ha.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import {asList, triggerKind, type Automation} from '../../providers/automations.ts';
+import {outcomeKind} from './outcome.ts';
 
 /** What the person picked: an automation, and one of its runs or (no `run`) its latest. */
 export interface Selection {
@@ -24,7 +25,7 @@ const latestFirst = (a: TraceSummary, b: TraceSummary): number => startOf(b) - s
 export function isNoise(summary: TraceSummary, config: AutomationConfig | null | undefined): boolean {
   const triggers = config ? (asList(config.triggers ?? config.trigger) as Record<string, unknown>[]) : [];
   if (triggers.length > 0 && triggers.every(t => triggerKind(t) === 'time_pattern')) return true;
-  return /^time pattern/i.test(summary.trigger ?? '') && summary.script_execution === 'failed_conditions';
+  return /^time pattern/i.test(summary.trigger ?? '') && outcomeKind(summary) === 'stopped';
 }
 
 /** The noise rule with the configs bound, keyed by item id: the predicate `picks` and `todayRuns` take. */
@@ -55,9 +56,12 @@ export function picks(list: TraceSummary[], selection: Selection | null, noise: 
       : all.filter(s => s.item_id === selection.item).sort(latestFirst)[0];
   return {
     selected,
-    running: kept.find(s => s.state === 'running'),
-    decision: kept.find(s => s.script_execution === 'failed_conditions'),
-    completed: kept.find(s => s.state !== 'running' && s.script_execution !== 'failed_conditions'),
+    running: kept.find(s => outcomeKind(s) === 'running'),
+    decision: kept.find(s => outcomeKind(s) === 'stopped'),
+    completed: kept.find(s => {
+      const kind = outcomeKind(s);
+      return kind !== 'running' && kind !== 'stopped';
+    }),
   };
 }
 

@@ -358,6 +358,35 @@ const EN_FIXTURES = {
     'Fan · Set percentage Office purifier',
     'Helper · Kids bedtime → on',
   ],
+  'any_door_open.json': [
+    'Every · 30 min',
+    'Time · 7:00 pm',
+    'Any of · Front is open / Hall is motion',
+    'Climate · Turn off Living room',
+  ],
+  'away_template.json': ['Time · 8:30 am', 'Check · Guest mode off', 'Helper · Heating away → on'],
+  'door_light_halted.json': [
+    'Motion · Hall detects motion',
+    'Light · Turn on Living room lamp',
+    'Doors · Front is open',
+    'Light · Turn off Living room lamp',
+  ],
+  'entrance_light_skipped.json': [
+    'Door · Front opened',
+    'Light · Turn on Living room lamp',
+    'Wait for · Front closed, up to 10 min',
+  ],
+  'morning_window.json': [
+    'Motion · Hall detects motion',
+    'Time · after 7:00 am and before 9:00 am and mon, tue, wed, thu, fri',
+    'Light · Turn on Kitchen Sink',
+  ],
+  'porch_light_after_dark.json': ['Door · Front opened', 'Sun · after sunset', 'Light · Turn on Living room lamp'],
+  'water_heater_below.json': [
+    'Time · 5:00 am',
+    'Value · water heater temperature < 45',
+    'Switch · Turn on Water heater',
+  ],
 };
 const FR_FIXTURES = {
   'entrance_light_until_closed.json': [
@@ -375,6 +404,39 @@ const FR_FIXTURES = {
     'Heure · 22 h',
     'Ventilateur · Set percentage Office purifier',
     'Assistant · Kids bedtime → activé',
+  ],
+  'any_door_open.json': [
+    'Chaque · 30 min',
+    'Heure · 19 h',
+    'L’une de · Front est ouverte / Hall est mouvement',
+    'Climat · Éteindre Living room',
+  ],
+  'away_template.json': ['Heure · 8 h 30', 'Vérification · Guest mode off', 'Assistant · Heating away → activé'],
+  'door_light_halted.json': [
+    'Mouvement · Hall détecte un mouvement',
+    'Lumière · Allumer Living room lamp',
+    'Portes · Front est ouverte',
+    'Lumière · Éteindre Living room lamp',
+  ],
+  'entrance_light_skipped.json': [
+    'Porte · Front s’ouvre',
+    'Lumière · Allumer Living room lamp',
+    'Attendre · Front fermée, au plus 10 min',
+  ],
+  'morning_window.json': [
+    'Mouvement · Hall détecte un mouvement',
+    'Heure · après 7 h et avant 9 h et mon, tue, wed, thu, fri',
+    'Lumière · Allumer Kitchen Sink',
+  ],
+  'porch_light_after_dark.json': [
+    'Porte · Front s’ouvre',
+    'Soleil · après sunset',
+    'Lumière · Allumer Living room lamp',
+  ],
+  'water_heater_below.json': [
+    'Heure · 5 h',
+    'Valeur · water heater temperature < 45',
+    'Interrupteur · Allumer Water heater',
   ],
 };
 

@@ -49,6 +49,59 @@ const FIXTURES = readdirSync(folder)
   .map(f => [f, JSON.parse(readFileSync(new URL(f, folder), 'utf8')) as Fixture] as const);
 
 const RUNS: Record<string, ReturnType<typeof lines>> = {
+  'any_door_open.json run_105': {
+    sentence: "At 7:00 pm → didn't run because none of its 2 checks passed (Front was closed and Hall was clear)",
+    failed: true,
+    waiting: false,
+    nodes: [
+      'ntrigger_0 off ',
+      'ntrigger_1 hit 7:00:00 pm',
+      'ngate hit ',
+      'ncondition_0 no no',
+      'ncondition_0_conditions_0 no no',
+      'ncondition_0_conditions_1 no no',
+      'naction_0 off ',
+      'nstop stopn ',
+    ],
+    edges: [
+      'ntrigger_0 off ngate',
+      'ntrigger_1 on ngate',
+      'ngate on ncondition_0',
+      'ncondition_0 off ncondition_0_conditions_0',
+      'ncondition_0 off ncondition_0_conditions_1',
+      'ncondition_0_conditions_0 off naction_0',
+      'ncondition_0_conditions_1 off naction_0',
+      'ncondition_0_conditions_1 stop nstop',
+    ],
+  },
+  'away_template.json run_106': {
+    sentence: "At 8:30 am → didn't run because its template was false",
+    failed: true,
+    waiting: false,
+    nodes: ['ntrigger_0 hit 8:30:00 am', 'ncondition_0 no no', 'naction_0 off ', 'nstop stopn '],
+    edges: ['ntrigger_0 on ncondition_0', 'ncondition_0 off naction_0', 'ncondition_0 stop nstop'],
+  },
+  'door_light_halted.json run_109': {
+    sentence: 'Hall detects motion at 3:15 pm → stopped after 1 step because Front was closed',
+    failed: false,
+    waiting: false,
+    nodes: ['ntrigger_0 hit 3:15:00 pm', 'naction_0 hit 3:15:00 pm', 'naction_1 no no', 'naction_2 off '],
+    edges: ['ntrigger_0 on naction_0', 'naction_0 on naction_1', 'naction_1 off naction_2'],
+  },
+  'entrance_light_skipped.json run_107': {
+    sentence: 'Front opened at 5:58 pm → now waiting: front closed, up to 10 min',
+    failed: false,
+    waiting: true,
+    nodes: ['ntrigger_0 hit 5:58:00 pm', 'naction_0 hit 5:58:00 pm', 'naction_1 run waiting here since 5:58 pm'],
+    edges: ['ntrigger_0 on naction_0', 'naction_0 run naction_1'],
+  },
+  'entrance_light_skipped.json run_108': {
+    sentence: 'Front opened at 6:00 pm → skipped, its earlier run from 5:58 pm was still going',
+    failed: false,
+    waiting: false,
+    nodes: ['ntrigger_0 hit 6:00:00 pm', 'naction_0 off ', 'naction_1 off '],
+    edges: ['ntrigger_0 off naction_0', 'naction_0 off naction_1'],
+  },
   'entrance_light_until_closed.json run_004': {
     sentence: 'Front opened at 1:47 pm → checks passed → now waiting: front closed, up to 10 min',
     failed: false,
@@ -75,7 +128,7 @@ const RUNS: Record<string, ReturnType<typeof lines>> = {
     edges: ['ntrigger_0 on ncondition_0', 'ncondition_0 on naction_0'],
   },
   'heating_evening.json run_003': {
-    sentence: 'At 6:00 pm → stopped at “Heating away is off”',
+    sentence: "At 6:00 pm → didn't run because Heating away was on",
     failed: true,
     waiting: false,
     nodes: ['ntrigger_0 hit 6:00:00 pm', 'ncondition_0 no no', 'naction_0 off ', 'nstop stopn '],
@@ -110,6 +163,20 @@ const RUNS: Record<string, ReturnType<typeof lines>> = {
     nodes: ['ntrigger_0 hit 6:52:04 am', 'naction_0 hit 6:52:04 am'],
     edges: ['ntrigger_0 on naction_0'],
   },
+  'morning_window.json run_102': {
+    sentence: "Hall detects motion at 6:39 am → didn't run because it was 6:39 am, before 7:00 am",
+    failed: true,
+    waiting: false,
+    nodes: ['ntrigger_0 hit 6:39:00 am', 'ncondition_0 no no', 'naction_0 off ', 'nstop stopn '],
+    edges: ['ntrigger_0 on ncondition_0', 'ncondition_0 off naction_0', 'ncondition_0 stop nstop'],
+  },
+  'morning_window.json run_103': {
+    sentence: "Hall detects motion at 8:10 am → didn't run because it was Saturday",
+    failed: true,
+    waiting: false,
+    nodes: ['ntrigger_0 hit 8:10:00 am', 'ncondition_0 no no', 'naction_0 off ', 'nstop stopn '],
+    edges: ['ntrigger_0 on ncondition_0', 'ncondition_0 off naction_0', 'ncondition_0 stop nstop'],
+  },
   'office_light_blink.json run_006': {
     sentence: 'Hall detects motion at 10:20 am → 3 steps ran in 4 s',
     failed: false,
@@ -127,12 +194,26 @@ const RUNS: Record<string, ReturnType<typeof lines>> = {
       'naction_0_repeat_sequence_1 on naction_0 again',
     ],
   },
+  'porch_light_after_dark.json run_104': {
+    sentence: "Front opened at 12:20 pm → didn't run because it was before sunset",
+    failed: true,
+    waiting: false,
+    nodes: ['ntrigger_0 hit 12:20:00 pm', 'ncondition_0 no no', 'naction_0 off ', 'nstop stopn '],
+    edges: ['ntrigger_0 on ncondition_0', 'ncondition_0 off naction_0', 'ncondition_0 stop nstop'],
+  },
   'purifier_night_speed.json run_007': {
-    sentence: 'At 10:00 pm → error: Entity fan.office_purifier is unavailable',
+    sentence: 'At 10:00 pm → failed at “Set percentage Office purifier”: Entity fan.office_purifier is unavailable',
     failed: false,
     waiting: false,
     nodes: ['ntrigger_0 hit 10:00:00 pm', 'naction_0 no Entity fan.office_purifier is unavailab…', 'naction_1 off '],
     edges: ['ntrigger_0 on naction_0', 'naction_0 off naction_1'],
+  },
+  'water_heater_below.json run_101': {
+    sentence: "At 5:00 am → didn't run because water heater temperature was 52.4°, not below 45°",
+    failed: true,
+    waiting: false,
+    nodes: ['ntrigger_0 hit 5:00:00 am', 'ncondition_0 no no', 'naction_0 off ', 'nstop stopn '],
+    edges: ['ntrigger_0 on ncondition_0', 'ncondition_0 off naction_0', 'ncondition_0 stop nstop'],
   },
 };
 
@@ -142,7 +223,7 @@ describe('every run of the trace fixtures', () => {
   test.each(cases)('%s', (name, d, summary) => {
     const trace = d.traces[summary.run_id];
     const before = JSON.stringify(trace);
-    expect(lines(automationGraph(d.config, trace, summary, EN))).toEqual(RUNS[name]);
+    expect(lines(automationGraph(d.config, trace, summary, EN, d.list))).toEqual(RUNS[name]);
     // the trace it is given stays as it came
     expect(JSON.stringify(trace)).toBe(before);
   });
@@ -335,7 +416,8 @@ const SHAPED: Record<string, ReturnType<typeof lines>> = {
     ],
   },
   'a run stopped by its first check': {
-    sentence: 'Front opened at 7:00 am → stopped at “Kitchen Sink is on”',
+    sentence:
+      "Front opened at 7:00 am → didn't run because none of its 2 checks passed (“Kitchen Sink is on” was not true and its template was false)",
     failed: true,
     waiting: false,
     nodes: [
@@ -587,7 +669,9 @@ describe('the shapes and the ends of a run', () => {
   });
   test('in French', () => {
     const g = automationGraph(CONFIG, SHAPES[1][2], SHAPES[1][3], depsOf('fr'));
-    expect(g.sentence).toBe('Front s’ouvre à 7 h → arrêtée à «\u00a0Kitchen Sink est on\u00a0»');
+    expect(g.sentence).toBe(
+      "Front s’ouvre à 7 h → ne s'est pas exécutée parce qu’aucune de ses 2 vérifications n'a réussi («\u00a0Kitchen Sink est on\u00a0» n'était pas vrai et son gabarit était faux)",
+    );
     // the step times are 24-hour in French, with their seconds
     expect(g.nodes.find(n => n.id === 'ntrigger_0')?.sub).toBe('7 h 00 min 00 s');
   });

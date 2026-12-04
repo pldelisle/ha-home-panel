@@ -14,6 +14,7 @@ import {minutesOfDay, upcomingRuns, type Automation} from '../../providers/autom
 import {sunNext} from '../../providers/sun.ts';
 import type {Chip} from '../../ui/card-parts.ts';
 import {automationGraph} from './graph.ts';
+import {outcomeKind, runOutcome} from './outcome.ts';
 import {toMermaid, type FlowTokens} from './mermaid-def.ts';
 import {shortAlias} from './sentences.ts';
 import {timelineLayout, isUp, type DotClass, type TimelineDot} from './timeline-layout.ts';
@@ -149,7 +150,7 @@ function subLine(
   noise: (s: TraceSummary) => boolean,
   t: Translate,
 ): string {
-  const running = list.filter(s => s.state === 'running' && !noise(s)).length;
+  const running = list.filter(s => outcomeKind(s) === 'running' && !noise(s)).length;
   const off = automations.filter(a => !a.on).length;
   return [
     running ? t('automations.sub.running', {n: running}) : t('automations.sub.idle'),
@@ -171,22 +172,38 @@ export function automationsBrief(automations: Automation[], t: Translate): strin
 
 function statusOf(
   run: TraceSummary | undefined,
+  trace: Trace | null,
   now: number,
   deps: AutomationsDeps,
 ): {tone: StatusTone; text: string; since?: number} {
   const {t, fmt} = deps;
   if (!run) return {tone: 'plain', text: t('automations.status.none')};
   const start = startOf(run);
-  if (run.state === 'running') return {tone: 'warn', text: runningText(start, now, t), since: start};
-  if (run.script_execution === 'failed_conditions')
-    return {tone: 'bad', text: t('automations.status.stopped', {time: fmt.time(new Date(start))})};
-  if (run.script_execution === 'error')
-    return {tone: 'bad', text: t('automations.status.error', {time: fmt.time(new Date(start))})};
-  const finish = run.timestamp.finish;
-  return {
-    tone: 'ok',
-    text: t('automations.status.done', {time: finish ? fmt.timeSeconds(new Date(finish)) : fmt.time(new Date(start))}),
-  };
+  const at = fmt.time(new Date(start));
+  const kind = runOutcome(run, trace, null).kind;
+  switch (kind) {
+    case 'running':
+      return {tone: 'warn', text: runningText(start, now, t), since: start};
+    case 'stopped':
+    case 'halted':
+      return {tone: 'bad', text: t('automations.status.stopped', {time: at})};
+    case 'failed':
+      return {tone: 'bad', text: t('automations.status.error', {time: at})};
+    case 'skipped':
+      return {tone: 'plain', text: t('automations.status.skipped', {time: at})};
+    case 'ran':
+    case 'ended':
+    case 'unknown': {
+      const finish = run.timestamp.finish;
+      return {tone: 'ok', text: t('automations.status.done', {time: finish ? fmt.timeSeconds(new Date(finish)) : at})};
+    }
+  }
+}
+
+/** The colour of a run's dot in the picker: running, did not run, or ran. */
+function pickDot(run: TraceSummary, trace: Trace | null): PickChip['dot'] {
+  const kind = runOutcome(run, trace, null).kind;
+  return kind === 'running' ? 'warn' : kind === 'stopped' || kind === 'failed' || kind === 'halted' ? 'crit' : 'ok';
 }
 
 /** What each part of the page reads of the runs: the list in order, the noise rule, the runs of today and those that ran (not stopped at a condition). */
@@ -202,7 +219,11 @@ function runsRead(inputs: AutomationsInputs, data: TracesData, fmt: Formatters):
   const noise = noiseOf(data.configs);
   const midnight = inputs.now - minutesOfDay(inputs.now, fmt) * 60000 - new Date(inputs.now).getSeconds() * 1000;
   const today = todayRuns(list, midnight, noise);
-  const ran = today.filter(s => s.script_execution !== 'failed_conditions' && s.script_execution !== 'failed_single');
+  // a run stopped at a check, or refused because it was already running, did not run
+  const ran = today.filter(s => {
+    const o = runOutcome(s, null, null);
+    return o.kind !== 'stopped' && !(o.kind === 'skipped' && o.why === 'already_running');
+  });
   return {list, noise, today, ran};
 }
 
@@ -261,7 +282,7 @@ export function todayModel(inputs: AutomationsInputs, data: TracesData, deps: Au
     ...up.map(u => ({up: true as const, ...u})),
   ].sort((a, b) => a.mins - b.mins);
   const layout = timelineLayout(dots, inputs.width || 800, now, {t, fmt});
-  const skipped = today.filter(s => s.script_execution === 'failed_conditions').length;
+  const skipped = today.filter(s => outcomeKind(s) === 'stopped').length;
   const [next, then] = up;
   return {
     title: t('automations.today.title'),
@@ -335,7 +356,13 @@ export function flowModel(
       cards.push({key, kind, item: it, name, title, flow: null});
       return;
     }
-    const graph = automationGraph(config, trace ?? null, run ?? null, {t, fmt, states, names: deps.names});
+    const graph = automationGraph(
+      config,
+      trace ?? null,
+      run ?? null,
+      {t, fmt, states, names: deps.names},
+      data.list ?? [],
+    );
     const runsOf =
       kind === 'selected'
         ? (data.list ?? [])
@@ -352,18 +379,13 @@ export function flowModel(
       title,
       flow: {
         sentence: graph.sentence || (run ? '' : t('automations.card.shapeOnly')),
-        status: statusOf(run, now, deps),
+        status: statusOf(run, trace ?? null, now, deps),
         picker:
           runsOf.length > 1
             ? runsOf.map(x => ({
                 run: x.run_id,
                 sel: !!run && x.run_id === run.run_id,
-                dot:
-                  x.state === 'running'
-                    ? 'warn'
-                    : x.script_execution === 'failed_conditions' || x.script_execution === 'error'
-                      ? 'crit'
-                      : 'ok',
+                dot: pickDot(x, data.traces[`${x.item_id}/${x.run_id}`] ?? null),
                 label: `${fmt.isoDay(startOf(x)) === day ? '' : `${fmt.date(new Date(x.timestamp.start))} `}${fmt.time(new Date(x.timestamp.start))}`,
               }))
             : [],

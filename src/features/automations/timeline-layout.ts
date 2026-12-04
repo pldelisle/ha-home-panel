@@ -7,6 +7,7 @@ import type {TraceSummary} from '../../core/ha.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import {minutesOfDay} from '../../providers/automations.ts';
+import {outcomeKind} from './outcome.ts';
 import {shortAlias} from './sentences.ts';
 
 /** A run of today, or (`up`) a run still to come: its local minutes since midnight, its automation and that one's name. */
@@ -51,17 +52,11 @@ export interface TimelineLayout {
   nowPct: number;
 }
 
-/** The class of one dot. */
+/** The class of one dot, from its run's outcome. */
 export function dotClass(dot: TimelineDot): DotClass {
   if (isUp(dot)) return 'up';
-  const s = dot.summary;
-  return s.state === 'running'
-    ? 'now'
-    : s.script_execution === 'failed_conditions'
-      ? 'skip'
-      : s.script_execution === 'error'
-        ? 'err'
-        : '';
+  const kind = outcomeKind(dot.summary);
+  return kind === 'running' ? 'now' : kind === 'stopped' ? 'skip' : kind === 'failed' ? 'err' : '';
 }
 
 /** A group's class: running wins, then an error; every dot skipped or still to come says so; else it ran. */

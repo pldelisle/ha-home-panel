@@ -1674,8 +1674,6 @@ export const fr: Record<MessageKey, string> = {
   'automations.sentence.at': 'À {what}',
   'automations.sentence.startedAt': '{what} à {time}',
   'automations.sentence.started': 'Démarrée',
-  'automations.sentence.stoppedAt': 'arrêtée à « {check} »',
-  'automations.sentence.skipped': 'sautée, elle tournait déjà',
   'automations.sentence.checksPassed': 'vérifications passées',
   'automations.sentence.inDelay': 'en pause : {delay}',
   'automations.sentence.waiting': 'en attente : {step}',
@@ -1685,6 +1683,31 @@ export const fr: Record<MessageKey, string> = {
   'automations.sentence.ranAtOnce': '{n, plural, one {# étape exécutée} other {# étapes exécutées}} d’un coup',
   'automations.sentence.ranIn': '{n, plural, one {# étape exécutée} other {# étapes exécutées}} en {duration}',
   'automations.sentence.ended': '{text} ({how, select, aborted {interrompue} cancelled {annulée} other {{how}}})',
+  // why a run did not run (spec 35, ADR 0061): the outcome's clause, a row's short reason and the reason of a check
+  'automations.outcome.stopped': "ne s'est pas exécutée {vowel, select, yes {parce qu’} other {parce que }}{reason}",
+  'automations.outcome.halted':
+    'arrêtée après {n, plural, =0 {sa première étape} one {# étape} other {# étapes}} {vowel, select, yes {parce qu’} other {parce que }}{reason}',
+  'automations.outcome.skipped':
+    'ignorée, {since, select, none {elle était déjà en cours} other {son exécution de {time} était encore en cours}}',
+  'automations.outcome.maxRuns': 'ignorée, trop de ses exécutions étaient en cours',
+  'automations.outcome.failed': 'a échoué à « {step} »{message, select, none {} other { : {text}}}',
+  'automations.outcome.short.skipped': 'déjà en cours',
+  'automations.outcome.short.maxRuns': "trop d'exécutions en cours",
+  'automations.outcome.short.failed': 'a échoué à « {step} »',
+  'automations.outcome.short.error': 'a échoué',
+  'automations.reason.state': '{name} était {state}',
+  'automations.reason.value':
+    '{name} était à {value}, {bound, select, below {pas sous {limit}} above {pas au-dessus de {limit}} other {pas entre {low} et {high}}}',
+  'automations.reason.time': 'il était {time}, {bound, select, before {avant {limit}} other {après {limit}}}',
+  'automations.reason.weekday': "c'était {day}",
+  'automations.reason.sun':
+    "c'était {when, select, before {{event, select, sunrise {avant le lever du soleil} other {avant le coucher du soleil}}} other {{event, select, sunrise {après le lever du soleil} other {après le coucher du soleil}}}}",
+  'automations.reason.template': 'son gabarit était faux',
+  'automations.reason.nobodyHome': "personne n'était à la maison",
+  'automations.reason.someoneHome': '{n, plural, one {# personne était} other {# personnes étaient}} à la maison',
+  'automations.reason.noneOf': "aucune de ses {n} vérifications n'a réussi ({parts})",
+  'automations.reason.more': '{text} et {n} de plus',
+  'automations.reason.unstated': "« {check} » n'était pas vrai",
   // a run's time so far: minutes and seconds under an hour, then hours and minutes
   'automations.elapsed': '{hours, plural, =0 {{minutes}:{seconds}} other {{hours} h {minutes}}}',
   'automations.timeline.group': 'De {from} à {to} · {n, plural, one {# exécution} other {# exécutions}} · {items}',
@@ -1722,6 +1745,7 @@ export const fr: Record<MessageKey, string> = {
   'automations.status.none': 'aucune exécution gardée',
   'automations.status.running': 'en cours {elapsed}',
   'automations.status.stopped': 'arrêtée {time}',
+  'automations.status.skipped': 'ignorée {time}',
   'automations.status.error': 'erreur {time}',
   'automations.status.done': 'terminée {time}',
   'automations.legend.taken': 'parcours suivi',

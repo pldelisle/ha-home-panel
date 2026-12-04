@@ -207,6 +207,34 @@ describe('automationsModel: the flow cards', () => {
     );
     expect(plain.cards[0].flow?.status).toEqual({tone: 'ok', text: 'done 7:00 am'});
   });
+  // spec 35, Why 5: a skipped run says so instead of "done", and one halted among its actions is stopped, its dot red
+  test('a skipped run’s status, and a run halted among its actions stopped with a red dot', () => {
+    const halted: TraceSummary = run('a', 'half', '2026-11-07T09:30:00Z', {script_execution: 'aborted'});
+    const runs = [
+      run('a', 'skip', '2026-11-07T09:00:00Z', {script_execution: 'failed_single'}),
+      halted,
+      run('a', 'done', '2026-11-07T08:00:00Z', {
+        timestamp: {start: '2026-11-07T08:00:00Z', finish: '2026-11-07T08:00:01Z'},
+      }),
+    ];
+    const traces = {
+      'a/half': {last_step: 'action/1', trace: {'action/0': [{}], 'action/1': [{result: {result: false}}]}},
+    };
+    const status = (pick: string) =>
+      automationsModel(
+        inputs([auto('a')]),
+        data({list: runs, configs: {a: lamp}, traces}),
+        {item: 'a', run: pick},
+        deps,
+      ).cards[0].flow;
+    expect(status('skip')?.status).toEqual({tone: 'plain', text: 'skipped 9:00 am'});
+    expect(status('half')?.status).toEqual({tone: 'bad', text: 'stopped 9:30 am'});
+    expect(status('half')?.picker.map(c => [c.run, c.dot])).toEqual([
+      ['half', 'crit'],
+      ['skip', 'ok'],
+      ['done', 'ok'],
+    ]);
+  });
   test('a run is drawn once: the selected running run is not drawn again as running now', () => {
     const view = automationsModel(inputs([auto('a')]), data({list, configs: {a: lamp}}), {item: 'a', run: 'now'}, deps);
     expect(view.cards.map(c => [c.kind, c.key])).toEqual([

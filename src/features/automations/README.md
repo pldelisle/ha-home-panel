@@ -9,6 +9,9 @@ src/providers/
   automations.ts           automationsOf(states, names); upcomingRuns(configs, automations, now, sun, fmt); minutesOfDay(t, fmt); asList; triggerKind
 src/features/automations/
   README.md
+  outcome.ts               runOutcome(summary, trace, config, list): the run's closed Outcome (ADR 0061); failingCheck, conditionNodes, outcomeKind, didNotRun
+  reason.ts                checkReason(trace, check, config): why a check was false, the closed Reason; conditionAt
+  outcome-text.ts          reasonText, outcomeClause, outcomeShort, stepLabel: the outcome and the reason in words
   traces.ts                isNoise(summary, config), noiseOf(configs), picks(list, selection, noise), fingerprint(automations), todayRuns(list, midnight, noise), elapsedText(startMs, now, t)
   sentences.ts             triggerText, conditionText, actionText, nameOf, durationText, cut, shortAlias (the names, states, templates and the domain and service key maps stay inside)
   graph.ts                 automationGraph(config, trace, summary, deps): the nodes keyed by the trace's paths, the edges, the run's sentence
@@ -34,7 +37,7 @@ src/features/automations/
   styles.css               the feature's rules, adopted by its elements
 test/unit/
   providers/automations.test.ts
-  features/automations/{traces,sentences,timeline-layout,graph,mermaid-def}.test.ts
+  features/automations/{traces,sentences,timeline-layout,graph,mermaid-def,outcome,reason,outcome-text}.test.ts
   fixtures/traces/*.json    automation traces in the recorder's --traces format
   fixtures/moved/automations.json   the French of each message against the rewrite layer
 ```
@@ -44,6 +47,7 @@ test/unit/
 - The page is the bar and three full-row cards, Today, Last completed and Every automation, in that order until an admin arranges it. On a phone the page is Today's card, then the list (it has no Last completed card); a row (or a dot) selects an automation and asks the sheet host for `automations.flow`, whose sheet draws the selected card `framed` (the sheet says the name and closes). No flow is drawn, and Mermaid is not fetched, until that sheet opens; the selection goes when the sheet closes. A tablet draws the flow cards in the Last completed card, above the list; a page whose admin took that card off draws a pick in the sheet too.
 - The three cards read the runs once, through the hub: the records are asked for while some card is on screen and not while none is, and the hub tells the pane to draw the bar again when the runs its chips count (`3 runs today`, `Next 6:00 pm`) arrive.
 - Today's dots have a legend of four marks (ran, checked and did nothing, running now, still to come), as the flow has its lines.
+- How a run ended is parsed once into an outcome (`runOutcome`, [ADR 0061](../../../docs/adr/0061-a-run-is-parsed-once-into-an-outcome.md), [spec 35](../../../docs/specs/35-why-didnt-it-run.md)): the sentence, the status, the picker's and the line's dots, the cards' picks and the "Didn't run" list read the outcome, never `script_execution`. A run that did not run says why ("didn't run because Away mode was on"), from the failing step's recorded result; a reason the trace does not state quotes the check ("“Only on school days” was not true").
 - A run is noise when its automation's every trigger is a `time_pattern`, or when a time-pattern run stopped at its condition: the tab leaves it out of today's line and the cards, but draws it when it is picked.
 - The sentences say what Home Assistant's config says, never more: a name is the resolver's, a state the panel has no word for is Home Assistant's own, with underscores as spaces (a door's or a motion sensor's as Home Assistant writes it).
 - A config's clock time is read as hours and minutes cut from Home Assistant's text (`18:00:00` is `6:00 pm` in English, `18 h` in French), written by `fmt.clock`, so no zone moves it. Every other time the tab shows is `fmt.time` (`fmt.timeSeconds` for a flow step, `fmt.hourOfDay` for the line's marks).
