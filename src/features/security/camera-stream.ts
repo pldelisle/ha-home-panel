@@ -16,6 +16,8 @@ export interface CameraStreamOptions {
   alt: string;
   /** The one line shown when the camera is offline. */
   offline: string;
+  /** Whether Home Assistant's player draws its playback controls: the sheet's do (the default), the Home card's door view does not (spec 32). */
+  controls?: boolean;
 }
 
 export interface CameraStreamMount {
@@ -34,7 +36,7 @@ interface CameraPlayer extends HTMLElement {
 /** Shows the view in `box`, replacing what it holds; `destroy` takes it out, which ends the stream (the image's request, the player's session). */
 export function mountCameraStream(
   box: HTMLElement,
-  {hass, stateObj, alt, offline}: CameraStreamOptions,
+  {hass, stateObj, alt, offline, controls = true}: CameraStreamOptions,
 ): CameraStreamMount {
   let view: HTMLElement | null;
   if (!isAvailable(stateObj)) {
@@ -45,7 +47,7 @@ export function mountCameraStream(
     player.hass = hass;
     player.stateObj = stateObj;
     player.muted = true;
-    player.controls = true;
+    player.controls = controls;
     player.allowExoPlayer = true;
     view = player;
   } else {

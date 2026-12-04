@@ -263,7 +263,7 @@ describe.each([
       'media.history.onFor',
     ],
   ],
-  // the page's bar chip, the Last motion card, the quick actions and the history's words for a leak sensor, a lock, a garage door and an alarm (spec 44, Dashboards 11) are new words of the redesign, not moved ones
+  // the page's bar chip, the Last motion card, the quick actions and the history's words for a leak sensor, a lock, a garage door and an alarm (spec 44, Dashboards 11) are new words of the redesign, not moved ones; so are the door view's (spec 32)
   [
     'security',
     'security.',
@@ -298,6 +298,9 @@ describe.each([
       'security.totalArmed',
       'security.armedPeriods',
       'security.notArmedInPeriod',
+      'security.doorView.line',
+      'security.doorView.announce',
+      'security.doorView.hide',
     ],
   ],
   [
@@ -352,6 +355,17 @@ describe.each([
       'energy.note.heating.less',
       'energy.note.rest.more',
       'energy.note.rest.less',
+      // the energy rings came after the move (spec 38)
+      'energy.rings.title',
+      'energy.rings.kwh',
+      'energy.rings.pct',
+      'energy.rings.typical',
+      'energy.rings.charging',
+      'energy.rings.learning',
+      'energy.rings.learningCar',
+      'energy.rings.none.heat',
+      'energy.rings.none',
+      'energy.rings.hint',
     ],
   ],
   [
@@ -448,7 +462,26 @@ describe.each([
     ],
   ],
   // the bar's Next chip (spec 44, Dashboards 12) is a new word of the redesign, not a moved one: the catalogs' own test covers its French
-  ['automations', 'automations.', ['src/features/automations/'], [], ['automations.chip.next']],
+  // why a run did not run (spec 35) is new words, not moved ones: the catalogs' own test covers their French
+  [
+    'automations',
+    'automations.',
+    ['src/features/automations/'],
+    [],
+    [
+      'automations.chip.next',
+      ...Object.keys(en).filter(
+        key =>
+          /^automations\.(outcome|reason|didNotRun|missed)\./.test(key) ||
+          [
+            'automations.status.skipped',
+            'automations.timeline.oneWhy',
+            'automations.timeline.why',
+            'automations.dots.missed',
+          ].includes(key),
+      ),
+    ],
+  ],
   // the colour row of the room's sheet (spec 31, B15) is new words, not moved ones: the catalogs' own test covers their French
   // (the name of a linked pair is said by the shell's arranged page, which draws a unit of items)
   [
@@ -483,13 +516,26 @@ describe.each([
   ],
   ['people', 'people.', ['src/features/people/'], []],
   ['stack', 'stack.', ['src/features/stack/'], []],
-  // the room card's capsules (spec 30, A6) are new words of the redesign, not moved ones: the catalogs' own test covers their French
+  // the room card's capsules (spec 30, A6) and the Home sentence (spec 33, said by src/features/live/sentence.ts) are new words, not moved ones: the catalogs' own test covers their French
   [
     'home',
     'home.',
     ['src/shell/'],
     [],
     [
+      'home.sentence.clear',
+      'home.sentence.one',
+      'home.sentence.more',
+      'home.sentence.challenge',
+      'home.sentence.carReaches',
+      'home.sentence.carCharging',
+      'home.sentence.carAt',
+      'home.sentence.doorsClosed',
+      'home.sentence.doorsOpen',
+      'home.sentence.lightsOff',
+      'home.sentence.lightsOn',
+      'home.sentence.clauses',
+      'home.sentence.whole',
       'home.header.lightsOff',
       'home.header.power',
       'home.room.blindsAt',
@@ -502,7 +548,7 @@ describe.each([
   ],
   ['chart', 'chart.', ['src/ui/'], []],
   ['ranges', 'range.', ['src/ui/'], []],
-  // the Navigation choice (spec 40, C18), This screen (spec 41, D12 to D14), People (spec 41, D15), the House wallpaper (3.0.1) and Now Playing (spec 47) are new words, not moved ones: the catalogs' own test covers their French
+  // the Navigation choice (spec 40, C18), This screen (spec 41, D12 to D14), People (spec 41, D15), the look's owners (spec 41, D4 to D9), the House wallpaper (3.0.1) and Now Playing (spec 47) are new words, not moved ones: the catalogs' own test covers their French
   [
     'settings',
     'settings.',
@@ -552,6 +598,25 @@ describe.each([
       'settings.glass.house',
       'settings.nowPlaying',
       'settings.nowPlaying.caption',
+      // whose the look is, and the house's look (spec 41, D4 and D5)
+      'settings.scope.title',
+      'settings.scope.person',
+      'settings.scope.device',
+      'settings.look.useHouse',
+      'settings.look.saveHouse',
+      'settings.look.saveHouseTitle',
+      'settings.look.saveHouseLine',
+      'settings.look.saveHouseConfirm',
+      'settings.look.cancel',
+      'settings.look.notSaved',
+      // dark by the sun or by the clock (spec 41, D7)
+      'settings.theme.sun',
+      'settings.theme.sunCaption',
+      'settings.theme.times',
+      'settings.theme.from',
+      'settings.theme.to',
+      'settings.theme.sunState',
+      'settings.theme.timesState',
     ],
   ],
   // the readings of a room's bar (spec 44, Dashboards 13) are new words, not moved ones

@@ -19,6 +19,12 @@ describe('toggleAppearance', () => {
     expect(toggleAppearance('auto', true)).toBe('light');
     expect(toggleAppearance('auto', false)).toBe('dark');
   });
+  it('on Sunset to sunrise or Between two times, the same: the opposite of what the rule shows now', () => {
+    for (const theme of ['sun', 'times']) {
+      expect(toggleAppearance(theme, true)).toBe('light');
+      expect(toggleAppearance(theme, false)).toBe('dark');
+    }
+  });
 });
 
 describe('appearanceAfterAuto', () => {

@@ -190,6 +190,8 @@ describe('config.wrongType', () => {
     expect(wrong({idle_stack: {enabled: 'yes'}})).toEqual([
       ['idle_stack.enabled', 'config.wrongType', 'yesno', 'text'],
     ]);
+    // the Home sentence's switch (spec 33): "no" is a text, not a yes or a no
+    expect(wrong({home_sentence: 'no'})).toEqual([['home_sentence', 'config.wrongType', 'yesno', 'text']]);
     expect(wrong({car: {battery_kwh: true}})).toEqual([['car.battery_kwh', 'config.wrongType', 'number', 'yesno']]);
     expect(wrong({car: 'red'})).toEqual([['car', 'config.wrongType', 'block', 'text']]);
     expect(wrong({car: ['red']})).toEqual([['car', 'config.wrongType', 'block', 'list']]);
@@ -343,6 +345,99 @@ describe('the ask block', () => {
   });
 });
 
+describe('the door_cameras block (spec 32)', () => {
+  const PAIR = {door: 'binary_sensor.front_door', camera: 'camera.porch'};
+
+  test('one pairing or a list, with or without seconds, has no problem', () => {
+    expect(checkConfig({door_cameras: PAIR})).toEqual([]);
+    expect(
+      checkConfig({
+        door_cameras: [
+          {...PAIR, seconds: 10},
+          {door: 'binary_sensor.garage', camera: 'camera.drive', seconds: 120},
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  test('a door that is not a binary sensor and a camera that is not a camera are named where they are written', () => {
+    expect(checkConfig({door_cameras: {door: 'sensor.front_door', camera: 'camera.porch'}})).toEqual([
+      {
+        path: 'door_cameras.door',
+        key: 'config.doorCameraNotDoor',
+        values: {path: 'door_cameras.door', got: 'sensor.front_door'},
+      },
+    ]);
+    expect(checkConfig({door_cameras: [PAIR, {door: 'binary_sensor.garage', camera: 'image.drive'}]})).toEqual([
+      {
+        path: 'door_cameras[1].camera',
+        key: 'config.doorCameraNotCamera',
+        values: {path: 'door_cameras[1].camera', got: 'image.drive'},
+      },
+    ]);
+  });
+
+  test('seconds is a number from 10 to 120', () => {
+    for (const seconds of [9, 121, 0, -5])
+      expect(checkConfig({door_cameras: {...PAIR, seconds}})).toEqual([
+        {
+          path: 'door_cameras.seconds',
+          key: 'config.doorCameraSeconds',
+          values: {path: 'door_cameras.seconds', got: String(seconds)},
+        },
+      ]);
+    expect(checkConfig({door_cameras: [PAIR, {...PAIR, door: 'binary_sensor.b', seconds: 200}]})[0]).toMatchObject({
+      path: 'door_cameras[1].seconds',
+      key: 'config.doorCameraSeconds',
+    });
+    expect(checkConfig({door_cameras: {...PAIR, seconds: 'sixty'}})[0]).toMatchObject({
+      path: 'door_cameras.seconds',
+      key: 'config.wrongType',
+    });
+  });
+
+  test('a door paired twice keeps its first pairing, and the second is named', () => {
+    expect(checkConfig({door_cameras: [PAIR, {...PAIR, camera: 'camera.hall'}]})).toEqual([
+      {
+        path: 'door_cameras[1].door',
+        key: 'config.doorCameraDuplicate',
+        values: {path: 'door_cameras[1].door', got: 'binary_sensor.front_door'},
+      },
+    ]);
+  });
+
+  test('both keys are required', () => {
+    expect(checkConfig({door_cameras: {door: 'binary_sensor.front_door'}})).toEqual([
+      {path: 'door_cameras', key: 'config.missingKey', values: {path: 'door_cameras', missing: 'camera'}},
+    ]);
+  });
+
+  test('a pairing that is not a block is named once, as the wrong type', () => {
+    const problems = checkConfig({door_cameras: [PAIR, 'binary_sensor.garage']});
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({path: 'door_cameras[1]', key: 'config.wrongType'});
+  });
+
+  test('the messages exist in both languages and say what to do', () => {
+    expect(en['config.doorCameraNotDoor']).toBe(
+      '{path}: {got} is not a door sensor. Its id starts with binary_sensor.',
+    );
+    expect(en['config.doorCameraNotCamera']).toBe('{path}: {got} is not a camera. Its id starts with camera.');
+    expect(en['config.doorCameraSeconds']).toBe('{path}: {got} is not a number of seconds from 10 to 120.');
+    expect(en['config.doorCameraDuplicate']).toBe('{path}: {got} is already paired above; the first pairing is kept.');
+    for (const key of [
+      'config.doorCameraNotDoor',
+      'config.doorCameraNotCamera',
+      'config.doorCameraSeconds',
+      'config.doorCameraDuplicate',
+      'config.doorCameraMissingEntity',
+    ] as const) {
+      expect(en[key]).toContain('{path}');
+      expect(fr[key]).toContain('{path}');
+    }
+  });
+});
+
 describe('checkHouse: what the house says against the settings that name its entities', () => {
   const states = {'ai_task.model': {}, 'sensor.office_temperature': {}};
   const house = (ask: unknown, inHouse: Record<string, unknown> = states) => checkHouse(resolveConfig({ask}), inHouse);
@@ -375,6 +470,43 @@ describe('checkHouse: what the house says against the settings that name its ent
         values: {path: 'ask.exclude[2]', entity: 'constructor'},
       },
     ]);
+  });
+
+  test('a paired door or camera the house does not have is named, and a config without an ask block is checked too', () => {
+    const config = resolveConfig({
+      door_cameras: [
+        {door: 'binary_sensor.front_door', camera: 'camera.porch'},
+        {door: 'binary_sensor.gone', camera: 'camera.gone'},
+      ],
+    });
+    expect(checkHouse(config, {'binary_sensor.front_door': {}, 'camera.porch': {}})).toEqual([
+      {
+        path: 'door_cameras[1].door',
+        key: 'config.doorCameraMissingEntity',
+        values: {path: 'door_cameras[1].door', entity: 'binary_sensor.gone'},
+      },
+      {
+        path: 'door_cameras[1].camera',
+        key: 'config.doorCameraMissingEntity',
+        values: {path: 'door_cameras[1].camera', entity: 'camera.gone'},
+      },
+    ]);
+    // a lone pairing is the list's first
+    expect(
+      checkHouse(resolveConfig({door_cameras: {door: 'binary_sensor.front_door', camera: 'camera.gone'}}), {
+        'binary_sensor.front_door': {},
+      }),
+    ).toEqual([
+      {
+        path: 'door_cameras[0].camera',
+        key: 'config.doorCameraMissingEntity',
+        values: {path: 'door_cameras[0].camera', entity: 'camera.gone'},
+      },
+    ]);
+    const {t} = createMessages({language: 'en', tag: 'en'});
+    expect(t('config.doorCameraMissingEntity', {path: 'door_cameras.camera', entity: 'camera.gone'})).toBe(
+      'door_cameras.camera: camera.gone is not in this house, so this door shows no camera.',
+    );
   });
 
   test('every message fills, in both languages, and names the entity', () => {

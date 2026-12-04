@@ -84,12 +84,12 @@ test.describe('the house picture as the wallpaper', () => {
     await expect(app(house)).not.toHaveClass(/\bgl\b/);
   });
 
-  test('the Glass submenu offers Live, Light and Off, with Live chosen', async ({house}) => {
+  test('the Glass submenu offers the Surface: Glass, Frosted and Paper, with Glass chosen', async ({house}) => {
     await openSubmenu(house, 'glass');
     const options = popup(house).locator('[data-blur-set]');
-    await expect(options).toHaveText(['Live', 'Light', 'Off']);
+    await expect(options).toHaveText(['Glass', 'Frosted', 'Paper']);
     await expect(popup(house).locator('[data-blur-set="live"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(popup(house).getByRole('group', {name: 'Blur'})).toBeVisible();
+    await expect(popup(house).getByRole('group', {name: 'Surface'})).toBeVisible();
   });
 });
 
@@ -212,23 +212,23 @@ test.describe('the Blur setting', () => {
     await expect(app(house)).toHaveClass(/\bmc\b/);
   });
 
-  test('Off is solid: the rail takes the card colour and no filter, no picture', async ({house}) => {
+  test('Off is Paper: the rail takes the opaque paper colour and no filter, no picture', async ({house}) => {
     await chooseBlur(house, 'off');
     expect(await house.page.evaluate(() => localStorage.getItem('home-panel-blur'))).toBe('off');
     const off = await surface(house);
     expect(off.backdrop).toBe('none');
     expect(off.image).toBe('none');
-    expect(off.color).toBe('rgb(255, 255, 255)');
-    // the cards and the tiles are solid too: no filter, no picture, the card's own colour
+    expect(off.color).toBe('rgb(255, 252, 247)');
+    // the cards and the tiles are solid too: no filter, no picture, the paper's own colour
     const {card, tile} = await content(house);
     for (const one of [card, tile]) {
       expect(one.backdrop).toBe('none');
       expect(one.image).not.toContain('blob:');
-      expect(one.color).toBe('rgb(255, 255, 255)');
+      expect(one.color).toBe('rgb(255, 252, 247)');
     }
     await house.tab('home');
     await setTheme(house, 'dark');
-    expect((await surface(house)).color).toBe('rgb(47, 45, 42)');
+    expect((await surface(house)).color).toBe('rgb(48, 45, 41)');
   });
 
   test('is kept on this device: a panel that starts with Light stored is Light', async ({house}) => {
@@ -238,12 +238,12 @@ test.describe('the Blur setting', () => {
   });
 });
 
-test.describe('the Blur setting in French', () => {
+test.describe('the Surface setting in French', () => {
   test.use({houseOpts: {cfg: WITH_HOUSE, time: AFTERNOON, lang: 'fr'}});
 
-  test('is Direct, Léger and Aucun under Flou', async ({house}) => {
+  test('is Verre, Givré and Papier under Surface', async ({house}) => {
     await openSubmenu(house, 'glass');
-    await expect(popup(house).locator('[data-blur-set]')).toHaveText(['Direct', 'Léger', 'Aucun']);
-    await expect(popup(house).getByRole('group', {name: 'Flou'})).toBeVisible();
+    await expect(popup(house).locator('[data-blur-set]')).toHaveText(['Verre', 'Givré', 'Papier']);
+    await expect(popup(house).getByRole('group', {name: 'Surface'})).toBeVisible();
   });
 });

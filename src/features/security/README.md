@@ -18,6 +18,8 @@ src/features/security/
   model.ts                 securityModel(inputs, deps): SecurityViewModel (the camera tiles, the sensor rows, the summary lines, the Home card's)
   history.ts               segments, stripBars, axisLabels, periodStats, axisTicks, durationText, eventRows, statTiles, sheetTexts: the history sheet's rules
   activity.ts              activeOf(sensors), newlyActive(prev, next): string[] (the glow rule), pure
+  door-view.ts             nextDoorView(state, event), doorOpenings(prev, next, pairings): the door view's rule (spec 32), pure
+  door-view-controller.ts  DoorViewController: the panel's one door view, made by the shell, whose state the shell provides by context and the Home card draws
   sheets.ts                CAMERA_SHEET, HISTORY_SHEET, GARAGE_SHEET, entityIdOf(detail)
   dashboard.ts             securityBar(house, {t}), securityLayout(house), the keys' prefixes: the page's pure half (spec 44)
   kinds.ts                 the item kinds: alarm, lock, garage, leak, door, motion, Last motion, no cameras

@@ -1,7 +1,7 @@
 // The kit's press-and-hold: a finger or a mouse button held 800 ms on a page without moving more than the tap slop, or a right click, or the menu key, asks the owner for what a hold means.
 // Pattern: a state machine as a pure transition function over a clock the caller passes (`nextHold`, ADR 0005, as `tile-slide.ts` is for a tile's gestures) inside a Lit reactive controller (Lit docs,
 // Reactive Controllers) that owns the one timer; the owner binds the handlers on the element that holds the page. Spec 40, "Edit mode: Entering" and "The hold and the slide"; spec 36's Ask about
-// menu is its second user, with the same interface.
+// menu is its second user, with the same interface and a shorter hold (`ms`).
 // A hold that completes cancels the tap that follows it (one click is swallowed), and the browser's own menu is kept away while the hold is the owner's (a long press on a phone, a right click).
 // Must not: know what a hold is for, read an element, draw, or fire while the owner says no (`enabled`: a page that cannot be arranged, a non-admin).
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
@@ -23,10 +23,10 @@ export type HoldEvent =
   | {type: 'time'; at: number};
 
 /**
- * The next state. A press is a hold when `time` finds it 800 ms old and it never moved more than 10 px from where it began (the distance in a straight line);
+ * The next state. A press is a hold when `time` finds it `ms` old (800 ms unless the owner chose another length) and it never moved more than 10 px from where it began (the distance in a straight line);
  * a pointer up, a scroll or a move past the slop ends a press that is not a hold yet, and a hold ends at the pointer up.
  */
-export function nextHold(state: HoldState, event: HoldEvent): HoldState {
+export function nextHold(state: HoldState, event: HoldEvent, ms = HOLD_MS): HoldState {
   switch (event.type) {
     case 'down':
       return {phase: 'pressed', x: event.x, y: event.y, at: event.at};
@@ -39,7 +39,7 @@ export function nextHold(state: HoldState, event: HoldEvent): HoldState {
     case 'scroll':
       return state.phase === 'pressed' ? {phase: 'idle'} : state;
     case 'time':
-      return state.phase === 'pressed' && event.at - state.at >= HOLD_MS ? {phase: 'held'} : state;
+      return state.phase === 'pressed' && event.at - state.at >= ms ? {phase: 'held'} : state;
   }
 }
 
@@ -48,6 +48,8 @@ export interface PressHoldOptions {
   enabled: () => boolean;
   /** A hold completed: after 800 ms, or at once for a right click or the menu key. */
   onHold: () => void;
+  /** How long a press lasts before it is a hold; `HOLD_MS` unless given (Ask about's is shorter, spec 36). */
+  ms?: number;
 }
 
 /** A press swallows its click for this long after the pointer lifts: the click follows the lift at once. */
@@ -60,11 +62,13 @@ export class PressHold implements ReactiveController {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private swallow: ReturnType<typeof setTimeout> | undefined;
   private swallowing = false;
+  private readonly ms: number;
 
   constructor(
     private readonly host: ReactiveControllerHost,
     private readonly options: PressHoldOptions,
   ) {
+    this.ms = options.ms ?? HOLD_MS;
     host.addController(this);
   }
 
@@ -89,7 +93,7 @@ export class PressHold implements ReactiveController {
     this.pointerId = e.pointerId;
     this.pointerType = e.pointerType;
     this.state = nextHold(this.state, {type: 'down', x: e.clientX, y: e.clientY, at: Date.now()});
-    this.arm(HOLD_MS);
+    this.arm(this.ms);
   };
 
   readonly onPointerMove = (e: PointerEvent): void => {
@@ -136,7 +140,7 @@ export class PressHold implements ReactiveController {
   };
 
   private send(event: HoldEvent): void {
-    this.state = nextHold(this.state, event);
+    this.state = nextHold(this.state, event, this.ms);
     if (this.state.phase === 'idle') this.cancel();
   }
 
@@ -146,7 +150,7 @@ export class PressHold implements ReactiveController {
     this.timer = setTimeout(() => {
       this.timer = undefined;
       if (this.state.phase !== 'pressed') return;
-      const waited = this.state.at + HOLD_MS - Date.now();
+      const waited = this.state.at + this.ms - Date.now();
       this.send({type: 'time', at: Date.now()});
       const phase = this.phase(); // the event moved it, which the narrowing above cannot see
       if (phase === 'held') this.fire();

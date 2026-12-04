@@ -1,6 +1,17 @@
 // The look model: each key's parse, the precedence of the three owners, and the once-per-browser migration, as tables.
 import {describe, expect, test} from 'vitest';
-import {DEFAULT_LOOK, LOOK_KEYS, migrate, parseLook, resolveLook, type Look} from '../../src/core/look.ts';
+import {
+  DEFAULT_LOOK,
+  LOOK_KEYS,
+  LOOK_SETTINGS,
+  lookOfSettings,
+  lookPatch,
+  migrate,
+  parseLook,
+  resolveLook,
+  settingsOfLook,
+  type Look,
+} from '../../src/core/look.ts';
 import {createSettings} from '../../src/core/settings.ts';
 
 const empty = {getItem: () => null, setItem: () => {}};
@@ -8,10 +19,8 @@ const empty = {getItem: () => null, setItem: () => {}};
 describe('DEFAULT_LOOK', () => {
   test.each(['apple', 'material'] as const)('is what the settings give an empty storage (%s device)', design => {
     const settings = createSettings(empty, {design}).get();
-    const look = DEFAULT_LOOK(design);
-    for (const key of LOOK_KEYS) {
-      if (key in settings) expect(look[key], key).toEqual(settings[key as keyof typeof settings]);
-    }
+    const look = settingsOfLook(DEFAULT_LOOK(design));
+    for (const key of LOOK_SETTINGS) expect(look[key], key).toEqual(settings[key]);
   });
 
   test('has no accent, wallpaper or dark times, and the device design is apple by default', () => {
@@ -180,5 +189,109 @@ describe('migrate', () => {
   test('the look written is a copy', () => {
     const written = migrate({scopeStored: null, browser, person: null}).writePerson;
     expect(written).not.toBe(browser);
+  });
+});
+
+// the browser's settings and the look: the wallpaper is two settings (`wallpaperChoice` and `glass`) and one key of the look
+const settingsWith = (init: Record<string, string>) => {
+  const map = new Map(Object.entries(init));
+  return createSettings({getItem: k => map.get(k) ?? null, setItem: (k, v) => void map.set(k, v)});
+};
+
+describe('lookOfSettings', () => {
+  test('only what this browser stored: a browser that stored nothing has no look of its own', () => {
+    const s = settingsWith({});
+    expect(lookOfSettings(s.get(), key => s.stored(key))).toEqual({});
+  });
+
+  test.each([
+    [{'home-panel-wallpaper': 'house'}, 'house'],
+    [{'home-panel-wallpaper': 'glass', 'home-panel-glass': 'lake'}, 'lake'],
+    [{'home-panel-wallpaper': 'glass', 'home-panel-glass': 'sky'}, 'sky'],
+    [{'home-panel-wallpaper': 'image:ab12'}, 'image:ab12'],
+    [{'home-panel-wallpaper': ''}, null],
+  ])('the wallpaper of %j is %s', (init, wallpaper) => {
+    const s = settingsWith(init);
+    expect(lookOfSettings(s.get(), key => s.stored(key)).wallpaper).toBe(wallpaper);
+  });
+
+  test('a stored "no accent" is a choice: null, which wins over the person\'s', () => {
+    const s = settingsWith({'home-panel-accent': ''});
+    expect(lookOfSettings(s.get(), key => s.stored(key))).toEqual({accent: null});
+  });
+
+  test('every stored key of the look, read as the look reads it', () => {
+    const s = settingsWith({
+      'home-panel-theme': 'times',
+      'home-panel-dark-from': '20:00',
+      'home-panel-dark-to': '07:00',
+      'home-panel-text': 'large',
+      'home-panel-blur': 'off',
+      'home-panel-accent': '#336699',
+      'home-panel-tab': 'climate',
+    });
+    expect(lookOfSettings(s.get(), key => s.stored(key))).toEqual({
+      theme: 'times',
+      darkFrom: '20:00',
+      darkTo: '07:00',
+      text: 'large',
+      blur: 'off',
+      accent: '#336699',
+    });
+  });
+});
+
+describe('settingsOfLook', () => {
+  test.each([
+    [null, '', 'dawn'],
+    ['house', 'house', 'dawn'],
+    ['lake', 'glass', 'lake'],
+    ['sky', 'glass', 'sky'],
+    ['image:ab12', 'image:ab12', 'dawn'],
+  ] as const)('the wallpaper %s is the choice %j over the glass %s', (wallpaper, choice, glass) => {
+    const s = settingsOfLook({...DEFAULT_LOOK(), wallpaper});
+    expect([s.wallpaperChoice, s.glass]).toEqual([choice, glass]);
+  });
+
+  test('round trip: the look of its own settings is itself', () => {
+    const look: Look = {
+      ...DEFAULT_LOOK('material'),
+      theme: 'sun',
+      accent: '#aa3300',
+      wallpaper: 'image:photo-1',
+      text: 'larger',
+      blur: 'light',
+    };
+    const s = {...createSettings(empty).get(), ...settingsOfLook(look)};
+    expect(
+      resolveLook(
+        lookOfSettings(s, () => true),
+        null,
+        null,
+        DEFAULT_LOOK(),
+      ),
+    ).toEqual(look);
+  });
+});
+
+describe('lookPatch', () => {
+  const before = createSettings(empty).get();
+
+  test('one key of the look changes one key', () => {
+    expect(lookPatch(before, 'theme', 'dark')).toEqual({theme: 'dark'});
+  });
+
+  test('a Glass swatch: the glass, then the choice, and the wallpaper follows', () => {
+    const glass = lookPatch(before, 'glass', 'lake');
+    expect(glass).toEqual({glass: 'lake'});
+    expect(lookPatch({...before, glass: 'lake'}, 'wallpaperChoice', 'glass')).toEqual({wallpaper: 'lake'});
+  });
+
+  test('a setting that is not the look changes nothing of it', () => {
+    expect(lookPatch(before, 'tab', 'climate')).toEqual({});
+  });
+
+  test('the accent taken away is null', () => {
+    expect(lookPatch({...before, accent: '#123456'}, 'accent', '')).toEqual({accent: null});
   });
 });

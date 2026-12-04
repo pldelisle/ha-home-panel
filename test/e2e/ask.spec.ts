@@ -9,6 +9,10 @@ import {
   QUESTION,
   QUESTION_ABOVE,
   QUESTION_ATTIC,
+  QUESTION_COMPARE,
+  QUESTION_COMPARE_FR,
+  QUESTION_COMPARE_TOTAL,
+  QUESTION_USUAL,
   QUESTION_DOOR,
   QUESTION_DOOR_FR,
   QUESTION_DOOR_NONE,
@@ -39,6 +43,7 @@ const SUGGESTIONS_EN = [
   'Front door: opened this week?',
   'Bedroom: how warm was it yesterday?',
   'Car charging energy: how much last week?',
+  'Bedroom: is today usual?',
 ];
 
 test.describe('a house without an ask block', () => {
@@ -683,7 +688,7 @@ const suggestionButtons = (house: House) => askSheet(house).locator('.suggestion
 test.describe('the suggested questions', () => {
   test.use({houseOpts: {cfg: ASK_CFG, aiTask: AI_TASK, time: AFTERNOON}});
 
-  test('three from the house’s own sensors are under the field, each a button of at least 44 px', async ({house}) => {
+  test('four from the house’s own sensors are under the field, each a button of at least 44 px', async ({house}) => {
     await withAsk(house);
     await openAsk(house);
     await expect(suggestionButtons(house)).toHaveText(SUGGESTIONS_EN);
@@ -783,6 +788,7 @@ test.describe('the suggested questions in French', () => {
       'Front door\u00a0: quelles ouvertures cette semaine\u00a0?',
       'Bedroom\u00a0: quelle température hier\u00a0?',
       'Énergie de recharge de la voiture\u00a0: combien consommé la semaine dernière\u00a0?',
+      "Bedroom\u00a0: est-ce habituel aujourd'hui\u00a0?",
     ]);
     await expect(askSheet(house).getByRole('group', {name: 'Essayez de demander'})).toBeVisible();
     await sendQuestion(house, 'Ouvre la porte du garage');
@@ -801,5 +807,104 @@ test.describe('a house with nothing to suggest', () => {
     await sendQuestion(house, QUESTION_ATTIC);
     await expect(askMessage(house)).toHaveText(UNSUPPORTED_PLAIN_EN);
     await expect(suggestionButtons(house)).toHaveCount(0);
+  });
+});
+
+test.describe('a comparison (spec 36)', () => {
+  // the recorder reaches back two years, so the week before and the 28 days before are both in it
+  test.use({houseOpts: {cfg: TOTAL_CFG, aiTask: AI_TASK, time: AFTERNOON, longRecorder: true}});
+
+  test('a typed comparison gives two sentences, a chart of both weeks, and the understood line', async ({house}) => {
+    await withAsk(house);
+    await openAsk(house);
+    await sendQuestion(house, QUESTION_COMPARE);
+    const sheet = askSheet(house);
+    await expect(sheet.locator('#ask-summary')).toHaveText(/^Office · last 7 days · \d+\.\d° to \d+\.\d°$/);
+    await expect(sheet.locator('#ask-mean')).toHaveText(/^Mean \d+\.\d°$/);
+    // the two sentences are text in the live region, never only in the chart
+    await expect(sheet.locator('#ask-result #ask-second')).toHaveText(
+      /^(\d+\.\d° (higher|lower) than|About the same as) the 7 days before \(\d+\.\d°\)$/,
+    );
+    await expect(sheet.locator('#ask-understood')).toHaveText('Office · against the period before · last 7 days');
+    await chartDrawn(house);
+    // two lines, the week and the week before, named in the legend
+    await expect(sheet.locator('hp-chart .apexcharts-series')).toHaveCount(2);
+    await expect(sheet.locator('hp-chart .apexcharts-legend')).toContainText('the 7 days before');
+    expect(await house.generated()).toHaveLength(1);
+  });
+
+  test('a meter against the week before is worded as a percentage with both totals', async ({house}) => {
+    await withAsk(house);
+    await openAsk(house);
+    await sendQuestion(house, QUESTION_COMPARE_TOTAL);
+    const sheet = askSheet(house);
+    await expect(sheet.locator('#ask-summary')).toHaveText('House energy · last 7 days');
+    await expect(sheet.locator('#ask-second')).toHaveText(
+      /^(\d+% (more|less) than the 7 days before \([\d,.]+ kWh against [\d,.]+ kWh\)|About the same as the 7 days before \([\d,.]+ kWh\))$/,
+    );
+    await chartDrawn(house);
+  });
+
+  test('against the usual, the band it is placed in is said, and drawn behind the day', async ({house}) => {
+    await withAsk(house);
+    await openAsk(house);
+    await sendQuestion(house, QUESTION_USUAL);
+    const sheet = askSheet(house);
+    await expect(sheet.locator('#ask-summary')).toHaveText(/^Office · today · /);
+    await expect(sheet.locator('#ask-second')).toHaveText(
+      /^(Within what is usual|Higher than usual|Lower than usual) for the last 28 days \(\d+\.\d° to \d+\.\d°\)$/,
+    );
+    await expect(sheet.locator('#ask-understood')).toHaveText('Office · against what is usual · today');
+    await chartDrawn(house);
+    await expect(sheet.locator('hp-chart .apexcharts-yaxis-annotations rect')).toHaveCount(1);
+  });
+
+  test('the fourth suggestion asks whether today is usual, with no call to the AI Task', async ({house}) => {
+    await withAsk(house);
+    await openAsk(house);
+    await expect(suggestionButtons(house)).toHaveCount(4);
+    await suggestionButtons(house).nth(3).click();
+    await expect(askSheet(house).locator('#ask-understood')).toHaveText('Bedroom · against what is usual · today');
+    await expect(askSheet(house).locator('#ask-second')).toBeVisible();
+    expect(await house.generated()).toHaveLength(0);
+  });
+});
+
+test.describe('a comparison with too little history', () => {
+  // the test house's own recorder holds a week of hours: too few days for a band
+  test.use({houseOpts: {cfg: ASK_CFG, aiTask: AI_TASK, time: AFTERNOON}});
+
+  test('the first sentence is given, and the second says there is not enough history yet', async ({house}) => {
+    await withAsk(house);
+    await openAsk(house);
+    await sendQuestion(house, QUESTION_USUAL);
+    const sheet = askSheet(house);
+    await expect(sheet.locator('#ask-summary')).toHaveText(/^Office · today · /);
+    await expect(sheet.locator('#ask-second')).toHaveText('Not enough history yet to say what is usual');
+  });
+});
+
+test.describe('a comparison in French', () => {
+  test.use({
+    houseOpts: {
+      cfg: {...ASK_CFG, names: KEEP_ENGLISH_NAMES},
+      lang: 'fr',
+      aiTask: AI_TASK,
+      time: AFTERNOON,
+      longRecorder: true,
+    },
+  });
+
+  test('the second sentence and the understood line are said in French', async ({house}) => {
+    await withAsk(house);
+    await openAsk(house);
+    await sendQuestion(house, QUESTION_COMPARE_FR);
+    const sheet = askSheet(house);
+    await expect(sheet.locator('#ask-second')).toHaveText(
+      /^(\d+,\d° de (plus|moins) que|À peu près comme) les 7 jours précédents \(\d+,\d°\)$/,
+    );
+    await expect(sheet.locator('#ask-understood')).toHaveText(
+      'Office · par rapport à la période précédente · 7 derniers jours',
+    );
   });
 });

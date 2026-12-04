@@ -8,6 +8,8 @@ import {capitalWords} from '../../core/figures.ts';
 import type {AutomationConfig, Trace, TraceStep, TraceSummary} from '../../core/ha.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import {asList} from '../../providers/automations.ts';
+import {conditionNodes, failingCheck, runOutcome} from './outcome.ts';
+import {outcomeClause} from './outcome-text.ts';
 import {
   actionText,
   conditionText,
@@ -98,6 +100,8 @@ export function automationGraph(
   trace: Trace | null,
   summary: TraceSummary | null,
   deps: SentenceDeps,
+  /** The stored runs, where a skipped run finds the one it overlapped. */
+  runs?: TraceSummary[],
 ): Graph {
   const {t, fmt} = deps;
   // a copy: the gate and a trigger the trace records only by index are added to it, and the caller's trace stays as it came
@@ -265,24 +269,12 @@ export function automationGraph(
   };
   exits = sequence(config.actions || config.action, 'action', exits);
 
-  // a failed check ends the run: the last one to fail, its own deepest, gets a STOP node after it
-  const timeOf = (n: Folding) => {
-    const s = lastOf(n.path);
-    return s?.timestamp ? Date.parse(s.timestamp) : 0;
-  };
-  const failedCheck = nodes
-    .filter(
-      n =>
-        n.cls === 'no' &&
-        n.path.startsWith('condition') &&
-        n.result?.result === false &&
-        !nodes.some(m => m.path.startsWith(`${n.path}/`) && m.cls === 'no'),
-    )
-    .sort((x, y) => timeOf(y) - timeOf(x) || y.path.length - x.path.length)[0];
-  const exec = summary?.script_execution;
-  // the run ended at that check
-  const stopped = !!failedCheck && exec === 'failed_conditions';
-  if (stopped) {
+  // how the run ended, parsed once (ADR 0061); a failed check ends it: the stop hangs off the check `failingCheck` names
+  const outcome = summary ? runOutcome(summary, trace, config, runs) : null;
+  const checkPath = outcome?.kind === 'stopped' ? failingCheck(trace, conditionNodes(config)) : null;
+  const failedCheck = checkPath ? nodes.find(n => n.path === checkPath) : undefined;
+  const stopped = !!failedCheck;
+  if (failedCheck) {
     const stop = add('stop', gateWords('automations.graph.stop'), 'stop');
     byId[stop].cls = 'stopn';
     byId[stop].visited = true;
@@ -338,8 +330,9 @@ export function automationGraph(
           : t('automations.sentence.started');
       parts.push(at ? t('automations.sentence.startedAt', {what, time: at}) : what);
     }
-    if (stopped && failedCheck) parts.push(t('automations.sentence.stoppedAt', {check: cut(failedCheck.label, 60)}));
-    else if (exec === 'failed_single' || exec === 'failed_max_runs') parts.push(t('automations.sentence.skipped'));
+    const kind = outcome?.kind;
+    const clause = outcome ? outcomeClause(outcome, config, deps) : null;
+    if ((kind === 'stopped' || kind === 'skipped') && clause) parts.push(clause);
     else if (nodes.some(n => n.path.startsWith('condition/'))) parts.push(t('automations.sentence.checksPassed'));
     if (waitNode)
       parts.push(
@@ -347,13 +340,15 @@ export function automationGraph(
           ? t('automations.sentence.inDelay', {delay: waitNode.label.toLowerCase()})
           : t('automations.sentence.waiting', {step: cut(waitNode.label, 60).toLowerCase()}),
       );
-    else if (exec === 'error')
+    else if (kind === 'failed')
       parts.push(
-        summary?.error
-          ? t('automations.sentence.errorWith', {message: cut(summary.error, 60)})
-          : t('automations.sentence.error'),
+        clause ??
+          (summary?.error
+            ? t('automations.sentence.errorWith', {message: cut(summary.error, 60)})
+            : t('automations.sentence.error')),
       );
-    else if (exec === 'finished' || exec === 'aborted' || exec === 'cancelled') {
+    else if (kind === 'halted' && clause) parts.push(clause);
+    else if (kind === 'ran' || kind === 'ended' || kind === 'halted') {
       const finish = summary?.timestamp?.finish,
         d = finish && started ? (Date.parse(finish) - Date.parse(started)) / 1000 : null;
       const ran =
@@ -368,7 +363,7 @@ export function automationGraph(
                     ? t('automations.duration', {unit: 'seconds', n: fmt.integer(Math.round(d))})
                     : durationText(Math.round(d), deps),
               });
-      parts.push(exec === 'finished' ? ran : t('automations.sentence.ended', {text: ran, how: exec}));
+      parts.push(outcome?.kind === 'ended' ? t('automations.sentence.ended', {text: ran, how: outcome.how}) : ran);
     }
   }
   return {

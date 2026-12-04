@@ -63,6 +63,7 @@ describe('the house picture', () => {
     expect(paths).toStrictEqual([
       'house_image',
       'wallpaper',
+      'home_sentence',
       'anomaly_notes',
       'car.name',
       'car.color',

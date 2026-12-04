@@ -180,6 +180,11 @@ export type HouseOpts = {
    * browser that will not keep the screen awake does, `none` takes the API away, as on a plain `http://` address. Absent: the browser's own.
    */
   wakeLock?: 'grant' | 'refuse' | 'none';
+  /**
+   * whose the look is on this browser (`home-panel-scope`, spec 41), set before every load: `device` is "Only on this screen", whose look is this browser's
+   * storage alone, as every look was before spec 41; `person` follows the person's user data. Absent: never stored, so the first load migrates.
+   */
+  scope?: 'person' | 'device';
 };
 
 export type House = {
@@ -276,11 +281,14 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         energyPrefs,
         bend,
         nowPlaying,
+        scope,
       ]) => {
         window.PANEL_CFG = cfg;
         window.SYSDATA = sysdata;
         if (sysdataDelay) window.SYSDATA_DELAY = sysdataDelay;
-        window.USERDATA = userdata;
+        // the person's user data outlives a reload, as Home Assistant keeps it: the harness writes each save to the session (harness.html)
+        const kept = sessionStorage.getItem('hp-userdata');
+        window.USERDATA = kept ? (JSON.parse(kept) as object) : userdata;
         window.AUTOMATIONS = automations;
         window.CHARGES = charges;
         window.BEND = bend;
@@ -293,6 +301,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
           if (seed) localStorage.setItem('home-panel-seed', seed);
           if (dock) localStorage.setItem('home-panel-dock', dock);
           if (nowPlaying) localStorage.setItem('home-panel-now-playing', 'on');
+          if (scope) localStorage.setItem('home-panel-scope', scope);
         } catch {
           // storage is blocked: the panel keeps its default theme
         }
@@ -313,6 +322,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         o.energyPrefs ?? null,
         o.bend ?? null,
         o.nowPlaying ?? false,
+        o.scope ?? null,
       ] as const,
     );
     // a Google Fonts request fails the test; it is also aborted, so that a run never depends on the internet

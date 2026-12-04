@@ -28,6 +28,7 @@ const NOTHING: CarFeatureInputs = {
     price: null,
     statusSince: null,
   },
+  charging: null,
 };
 
 // the dashboard's sheets: the detail of a tile (the trend first, then its controls) and the charging history

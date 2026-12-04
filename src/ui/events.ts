@@ -1,4 +1,4 @@
-// The events an element sends up: a request to open a sheet, to close one, a tab or a room view to show, a message for the toast, `hp-empty`, an element with nothing to show, `bar-change`, a card that read what its page's bar says, and `alert-change`, a tab's alert that reads more than the states.
+// The events an element sends up: a request to open a sheet, to close one, a tab or a room view to show, a message for the toast, `hp-empty`, an element with nothing to show, `bar-change`, a card that read what its page's bar says, `alert-change`, a tab's alert that reads more than the states, and `ask-about`, a sensor to open the Ask sheet on (spec 36).
 // Pattern: events up, properties down (Lit docs, Events): an element never imports the shell, it dispatches one of these
 // from itself, and the shell, listening on its root, calls the sheet host or draws the toast; whoever composed the element hears `hp-empty` (the idle screen, since #276).
 // Must not: carry state the shell has to hand back, or be dispatched with `composed: false`: they cross shadow roots.
@@ -20,10 +20,41 @@ export class SheetRequestEvent extends CustomEvent<SheetRequestDetail> {
   }
 }
 
+/** The kinds a catalog entry has, as Ask about names one: a sensor that is both a power and a meter (the car's charger) is asked about as the one the surface shows. */
+export type AskAboutKind = 'binary' | 'measure' | 'meter';
+
+/** The ranges a surface shows, as Ask about passes one: the opening comparison is over the matching period. */
+export type AskAboutRange = 'day' | 'week' | 'month' | 'year';
+
+/** What a surface asks about (spec 36, "How a feature asks"): an entity, the name it shows, and optionally a kind and the range it shows. */
+export interface AskAboutDetail {
+  entity: string;
+  name: string;
+  kind?: AskAboutKind;
+  range?: AskAboutRange;
+}
+
+/** An element asks the shell to open the Ask sheet on a sensor (spec 36, ADR 0057): the shell opens it through the sheet host, with the detail as its scope. */
+export class AskAboutEvent extends CustomEvent<AskAboutDetail> {
+  constructor(detail: AskAboutDetail) {
+    super('ask-about', {bubbles: true, composed: true, detail});
+  }
+}
+
 /** An element's sheet is to close: its Close button, its backdrop or its swipe. The host closes it only if it is the sheet open. */
 export class SheetDismissEvent extends CustomEvent<{id: string}> {
   constructor(id: string) {
     super('sheet-dismiss', {bubbles: true, composed: true, detail: {id}});
+  }
+}
+
+/**
+ * The door view's Hide (spec 32): the Home card asks the shell to end the door view, which its controller holds; the shell's frame hears it, as it hears a
+ * sheet's dismissal, and nothing else ends a view by event.
+ */
+export class DoorViewDismissEvent extends CustomEvent<null> {
+  constructor() {
+    super('door-view-dismiss', {bubbles: true, composed: true, detail: null});
   }
 }
 
@@ -105,10 +136,12 @@ declare global {
     'item-control': ItemControlEvent;
     'sheet-request': SheetRequestEvent;
     'sheet-dismiss': SheetDismissEvent;
+    'door-view-dismiss': DoorViewDismissEvent;
     'tab-select': TabSelectEvent;
     toast: ToastEvent;
     'hp-empty': EmptyEvent;
     'bar-change': BarChangeEvent;
     'alert-change': AlertChangeEvent;
+    'ask-about': AskAboutEvent;
   }
 }

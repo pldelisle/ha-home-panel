@@ -44,9 +44,13 @@ describe('questions.json', () => {
     },
   );
 
-  test('covers the three forms, the nine periods, both kinds of test, a minimum length and at least six unsupported', () => {
+  test('covers the four forms, the ten periods, both kinds of test, a minimum length, both againsts and at least six unsupported', () => {
     const plans = QUESTIONS.map(question => question.expected);
-    expect(new Set(plans.map(plan => plan.form))).toEqual(new Set(['series', 'moments', 'total', 'unsupported']));
+    expect(new Set(plans.map(plan => plan.form))).toEqual(
+      new Set(['series', 'moments', 'total', 'compare', 'unsupported']),
+    );
+    const againsts = plans.flatMap(plan => (plan.form === 'compare' ? [plan.against] : []));
+    expect(new Set(againsts)).toEqual(new Set(['previous', 'usual']));
     expect(plans.filter(plan => plan.form === 'unsupported').length).toBeGreaterThanOrEqual(6);
     const asked = plans.filter(plan => plan.form !== 'unsupported');
     expect(new Set(asked.map(plan => 'period' in plan && plan.period))).toEqual(new Set(PERIODS));

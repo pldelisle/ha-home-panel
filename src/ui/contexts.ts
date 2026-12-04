@@ -1,5 +1,6 @@
-// The ten contexts the shell provides: the store, the API client, the statistics cache, the climate archive, the settings, the optimistic
-// values, the daily forecast, the appearance, the element the open sheet grew out of and a dashboard's range, one typed key each.
+// The contexts the shell provides: the store, the API client, the statistics cache, the climate archive, the settings, the optimistic
+// values, the daily and the hourly forecast, the appearance, the element the open sheet grew out of, a dashboard's range, the door view and whether Ask
+// may be asked about a sensor, one typed key each.
 // Pattern: context protocol (W3C Community Group, Context Protocol; Lit's @lit/context): a provider at the root, a
 // consumer anywhere below finds it by a DOM event, so no level of the tree threads a service through its properties.
 // They live in the kit, not the shell: the kit's controllers consume them, and the kit may not import the shell, so
@@ -11,8 +12,9 @@ import type {StatisticsArchive} from '../core/archive-statistics.ts';
 import type {Blur} from '../core/blur.ts';
 import type {ForecastEntry} from '../core/ha.ts';
 import type {SeedId} from '../core/seeds.ts';
-import type {PanelSettings} from '../core/settings.ts';
+import type {PanelSettings, WallpaperChoice} from '../core/settings.ts';
 import type {Dock} from '../core/dock.ts';
+import type {LookOwners} from '../core/look.ts';
 import type {StatisticsCache} from '../core/statistics-cache.ts';
 import type {PanelStore} from '../core/store.ts';
 import type {OverlayStore} from './overlay-store.ts';
@@ -29,7 +31,10 @@ export const apiContext = createContext<PanelApi>(Symbol('home-panel.api'));
 export const statisticsCacheContext = createContext<StatisticsCache>(Symbol('home-panel.statistics'));
 /** The past the recorder lacks, from ECCC's climate archive (#447): the shell builds it over `fetch`, and the Weather pane puts it behind its caches. */
 export const climateArchiveContext = createContext<StatisticsArchive>(Symbol('home-panel.climate-archive'));
+/** The settings as the panel reads them: the shell's LookController answers the keys of the look from the look in force (ADR 0050). */
 export const settingsContext = createContext<PanelSettings>(Symbol('home-panel.settings'));
+/** What the Settings popup may ask of the look's owners besides a choice: drop the person's own look, save the house's (spec 41, D5). */
+export const lookOwnersContext = createContext<LookOwners>(Symbol('home-panel.look-owners'));
 /** The panel's optimistic values, one store per panel so two panels stay independent (ADR 0023). */
 export const optimisticContext = createContext<OverlayStore>(Symbol('home-panel.optimistic'));
 /**
@@ -59,8 +64,8 @@ export interface Appearance {
     readonly on: boolean;
     /** The wallpaper in force (the sky's pick when Sky is chosen); null when glass is off. */
     readonly wallpaper: string | null;
-    /** The Wallpaper setting: `house` or nothing chosen keep the config's house picture as the wallpaper, `glass` puts the Glass choice in its place. */
-    readonly chosen: '' | 'house' | 'glass';
+    /** The Wallpaper setting: `house` or nothing chosen keep the config's house picture as the wallpaper, `glass` puts the Glass choice in its place, `image:<id>` the person's photo (spec 41). */
+    readonly chosen: WallpaperChoice;
     /** The fill-alpha multiplier (`--g-m`) the transparency setting gives. */
     readonly density: number;
     /** The cards are glass too (the Transparent cards setting); otherwise only the navigation layer is. */
@@ -112,3 +117,22 @@ export interface DashboardRange {
 }
 
 export const dashboardRangeContext = createContext<DashboardRange>(Symbol('home-panel.dashboard-range'));
+
+/**
+ * Whether the house can be asked about a sensor (spec 36, ADR 0057): the Ask sheet is switched on and nothing is being arranged (`enabled`), and the
+ * entities the owner listed in `ask.exclude`. The shell replaces it whole only when one of the two changes, so a consumer compares by reference.
+ */
+export interface AskAvailability {
+  enabled: boolean;
+  excluded: ReadonlySet<string>;
+}
+export const askContext = createContext<AskAvailability>(Symbol('home-panel.ask'));
+
+/**
+ * The door view (spec 32, ADR 0065): the paired door that opened, its camera and the instant the view ends, or null at rest. The shell's one controller
+ * (the Security feature's `DoorViewController`) decides it whatever tab is shown, and the Home tab's Security card reads it; declared here, since the kit may
+ * not import a feature, and the feature names this type as its own.
+ */
+export type DoorViewValue = Readonly<{door: string; camera: string; until: number}> | null;
+
+export const doorViewContext = createContext<DoorViewValue>(Symbol('home-panel.door-view'));

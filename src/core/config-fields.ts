@@ -222,6 +222,7 @@ export const FIELDS: readonly Field[] = [
       none: 'houseSettings.wallpaper.option.none',
     },
   }),
+  yesno('home_sentence', 'house'),
   yesno('anomaly_notes', 'house'),
   text('car.name', 'house'),
   descriptor('car.color', 'house', {kind: 'color'}),
@@ -246,6 +247,12 @@ export const FIELDS: readonly Field[] = [
     text('pins[].room', 'devices'),
     text('pins[].name', 'devices'),
     text('pins[].icon', 'devices'),
+  ]),
+  // the door view's pairings (spec 32) pair two devices, a door sensor and a camera, so they sit beside the pins
+  listOf('door_cameras', 'devices', [
+    entity('door_cameras[].door', 'devices', ['binary_sensor']),
+    entity('door_cameras[].camera', 'devices', ['camera']),
+    descriptor('door_cameras[].seconds', 'devices', {kind: 'number', unit: 's', min: 10, max: 120, step: 5}),
   ]),
   yesno('idle_stack.enabled', 'stack'),
   yesno('idle_stack.sunrise_lights_off', 'stack'),

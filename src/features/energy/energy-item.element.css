@@ -68,6 +68,10 @@ hp-chart-card {
   flex: none;
   color: var(--fg3);
 }
+/* the Today tile (spec 38): the flow card's box, its badge in heating's colour, the outermost ring's */
+.rings .badge {
+  background: color-mix(in srgb, var(--c-heat) 22%, transparent);
+}
 /* the drawing takes the room under the title and sits in the middle of it: it scales with the card's width and stops growing at its own width */
 .flow-body {
   flex: 1;

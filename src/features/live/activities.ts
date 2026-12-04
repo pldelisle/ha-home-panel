@@ -140,6 +140,13 @@ const CAPACITY_RULE_KW = 0.3;
 /** The car's head shows its power from this many kW. */
 const POWER_SHOWN_KW = 0.05;
 
+/** The challenge sensor's phase, `on` read as a reduction as the legacy header read it; null without a challenge. */
+export const challengePhase = (challenge: LiveInputs['hilo']['challenge']): string | null =>
+  challenge ? (challenge.state === 'on' ? 'reduction' : challenge.state) : null;
+
+/** The power the car's charge is read at: the Wallbox's, else Ford's own; what `carActivity` and the Home sentence pass to `chargeEta`. */
+export const chargePower = ({wallbox, car}: LiveInputs): number | null => wallbox.power ?? car?.chargePowerKw ?? null;
+
 /** A time the challenge sensor writes as `2026-11-16 16:00:00`, read as an instant: the legacy space-to-T rule. */
 export function phaseTime(text: string | undefined): number | null {
   const at = Date.parse(String(text || '').replace(' ', 'T'));
@@ -152,7 +159,7 @@ const tickTime = (fmt: Formatters, at: number) => fmt.time(at).replace(/ [ap]m$/
 /** The Hilo challenge from the start of its pre-heat until its recovery ends; null otherwise. */
 export function hiloActivity(inputs: LiveInputs, {t, fmt}: ActivityDeps): Activity | null {
   const {challenge} = inputs.hilo;
-  const state = challenge ? (challenge.state === 'on' ? 'reduction' : challenge.state) : null;
+  const state = challengePhase(challenge);
   if (!challenge || !state || !PHASES.includes(state)) return null;
   const phase = state as Phase;
   const {now} = inputs;
@@ -272,7 +279,7 @@ export function carActivity(
   if (!car || !(car.charging || paused)) return null;
   const {soc} = car;
   const limit = car.limit || 100;
-  const kw = wallbox.power ?? car.chargePowerKw;
+  const kw = chargePower(inputs);
   const eta = chargeEta(inputs, kw);
   const left = eta ? fmt.durationShort(eta - now) : '';
   const charge = percent(fmt, soc) ?? DASH;

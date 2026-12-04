@@ -145,6 +145,28 @@ test.describe('solid surfaces', () => {
   });
 });
 
+test.describe('Paper, the third Surface (spec 41, D6)', () => {
+  test('is an opaque warm card: no blur, no rim light, a flat tint and a two-layer shadow', async ({page}) => {
+    expect(await filter(page, '#outer-paper')).toBe('none');
+    expect(await style(page, '#outer-paper', 'background-color')).toBe('rgb(255, 252, 247)');
+    // the tone is one flat colour: the gradient's two stops are the same
+    const image = await style(page, '#outer-paper', 'background-image');
+    const stops = image.match(/(?:color\(srgb [^)]*\)|rgba?\([^)]*\))/g) ?? [];
+    expect(stops).toHaveLength(2);
+    expect(stops[0]).toBe(stops[1]);
+    const shadow = await style(page, '#outer-paper', 'box-shadow');
+    expect(shadow.split(/,(?![^(]*\))/)).toHaveLength(3); // the ring (none at rest), the tight shadow and the wide one
+    expect(shadow).not.toContain('rgba(255, 255, 255, 0.95)'); // no rim light
+    expect(await style(page, '#well-paper', 'background-color')).toBe('rgb(244, 239, 231)');
+  });
+
+  test('under More Contrast it has a 1 px edge in the text colour', async ({page}) => {
+    await page.emulateMedia({contrast: 'more'});
+    expect(await style(page, '#outer-paper', 'background-color')).toBe('rgb(255, 252, 247)');
+    expect(await style(page, '#outer-paper', 'box-shadow')).toMatch(/\/ 0\.4\) 0px 0px 0px 1px inset/);
+  });
+});
+
 test.describe('light and dark', () => {
   for (const theme of ['light', 'dark'] as const) {
     test(`axe finds nothing serious or critical in ${theme}`, async ({page}) => {

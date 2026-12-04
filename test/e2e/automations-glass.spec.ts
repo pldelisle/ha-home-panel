@@ -143,7 +143,11 @@ test.describe('on WebKit', () => {
 
   test('a person who chose Off keeps it in the pane: solid cards', async ({house}) => {
     tabletOnly();
-    await house.page.evaluate(() => localStorage.setItem('home-panel-blur', 'off'));
+    // this screen's own look ("Only on this screen", spec 41): the browser's storage is the look's owner
+    await house.page.evaluate(() => {
+      localStorage.setItem('home-panel-scope', 'device');
+      localStorage.setItem('home-panel-blur', 'off');
+    });
     await house.page.reload();
     await openAuto(house);
     await expect(app(house)).toHaveAttribute('data-blur', 'off');

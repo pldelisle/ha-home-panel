@@ -50,7 +50,7 @@ jobs:
   e2e:
     needs: [lint, route]
     # The Macs take this repository's own branches and main while the MAC_RUNNER variable is `on` (see e2e-mac), except a
-    # run the route job sends here because both Macs are behind. Forks always run here. `!cancelled()` and lint's own
+    # run the route job sends here because it would finish sooner than on a Mac. Forks always run here. `!cancelled()` and lint's own
     # result, because the route job is skipped for a fork and with the Macs off, which would skip this job too.
     if: ${{ !cancelled() && needs.lint.result == 'success' && (needs.route.outputs.runner == 'github' || !(vars.MAC_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository))) }}
     runs-on: ubuntu-24.04-arm
@@ -72,10 +72,10 @@ jobs:
             test-results/
             playwright-report/
   # Where this run's end-to-end suite goes (docs/mac-runner.md). There are three places: a fast Mac, labelled `home-panel`;
-  # a slower one, labelled `mac-air`, that passes the suite with four workers in about twice the time; and GitHub's own
-  # runners (the e2e job above). A job cannot move once it is queued, so scripts/route-mac.mjs chooses here: the place where
-  # the suite would finish first, counting the suites already waiting in each. A lone pull request always takes the fast
-  # Mac; the slower Mac takes a run when two or more are ahead on the fast one, GitHub when both Macs are that far behind.
+  # a slower one, labelled `mac-air`, that passes the suite with four workers in almost three times the time; and GitHub's
+  # own runners (the e2e job above). A job cannot move once it is queued, so scripts/route-mac.mjs chooses here: the place
+  # where the suite would finish first, counting the suites already waiting in each. A lone pull request always takes the
+  # fast Mac; with one run ahead on it the next goes to GitHub, and the slower Mac takes a run when both are busy.
   # The slower Mac is used only while the repository variable AIR_RUNNER is `on`: set it to anything else when that Mac is
   # away, or a suite sent to it waits. GitHub's runners are used unless the variable HOSTED_OVERFLOW is `off`. On any
   # error the answer is the fast Mac.
@@ -99,11 +99,12 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           OVERFLOW: ${{ vars.AIR_RUNNER }}
           SPILL: ${{ vars.HOSTED_OVERFLOW != 'off' && 'on' || 'off' }}
-          # one run in each place, in minutes (measured 2026-12-04): suite and screenshots on a Mac; on GitHub the
-          # slowest shard takes about 30 and the rest is the wait for its runners, which it shares with every other job
+          # One run in each place, in minutes, measured on 2026-12-04. The fast Mac: the suite in 17 and the
+          # screenshots in 3. The slower Mac: its first whole suite took 54 (two half-suites had suggested 42). GitHub:
+          # the slowest of the four shards took 22 and 23 on the first two runs sent there, 29 the day before.
           FAST_MINUTES: 20
-          SLOW_MINUTES: 42
-          HOSTED_MINUTES: 50
+          SLOW_MINUTES: 54
+          HOSTED_MINUTES: 30
         run: node scripts/route-mac.mjs
   # The same suite on the owner's Macs (self-hosted runners, docs/mac-runner.md), in the same Playwright image run by Docker
   # (Colima, under the runner's own user), so the browser and the fonts are CI's. Only this repository's own branches and main come here, never a fork's
@@ -117,7 +118,7 @@ jobs:
     # `!cancelled()` and lint's own result, so that a route job that failed does not skip the suite: it then takes the fast Mac
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.route.outputs.runner != 'github' && vars.MAC_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ${{ needs.route.outputs.runner || 'home-panel' }}
-    timeout-minutes: ${{ needs.route.outputs.runner == 'mac-air' && 75 || 45 }}
+    timeout-minutes: ${{ needs.route.outputs.runner == 'mac-air' && 90 || 45 }}
     env:
       WORKERS: ${{ needs.route.outputs.runner == 'mac-air' && '4' || '100%' }}
     steps:

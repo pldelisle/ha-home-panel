@@ -2,7 +2,7 @@
 // Pattern: functional core (Bernhardt, Boundaries), the data half of a humble object (Meszaros); each rule is a block of the legacy `derive`
 // (deleted in #241), copied and named. What other readers need too (the hourly flow, the meter's totals, the water heater's day) is in
 // src/providers/power-history.ts (ADR 0028); here is what only Energy reads. kWh; a day's key is the local day of the row's noon.
-// Since spec 37 it also judges yesterday's anomaly notes (notes.ts), over two more windows (the outdoor temperature's and the rate's daily means, shared with Climate) and the challenge sensor's history.
+// Since spec 38 it also reads today's energy rings (rings.ts) from the same days. Since spec 37 it also judges yesterday's anomaly notes (notes.ts), over two more windows (the outdoor temperature's and the rate's daily means, shared with Climate) and the challenge sensor's history.
 // Must not: call the API client or the cache, word anything a person reads, or read the clock or the zone (`now` and the formats are passed in).
 import type {ResolvedConfig} from '../../core/config.ts';
 import {DAY_MS, MINUTE_MS} from '../../core/figures.ts';
@@ -35,6 +35,7 @@ import {
 import {dailyMeans, notedWindow, outdoorDailyWindow, type Has} from '../../providers/reference-days.ts';
 import type {LoadContext} from '../../ui/controllers/windowed-history.ts';
 import {energyNotes, measuredByAll, measuredDays, type AnomalyNote} from './notes.ts';
+import {ringHas, ringReadings, type RingReading} from './rings.ts';
 
 /**
  * The seven windows Energy asks: the four every reader of the power history shares, the 400 days of daily power its detail ranges over, and the anomaly notes' two
@@ -177,6 +178,8 @@ export interface EnergyHistoryData {
   wh14: [string, number][];
   /** Yesterday's anomaly notes (spec 37), judged once per load; none on a usual day. */
   notes: AnomalyNote[];
+  /** Today's energy rings (spec 38): each measured use's kWh so far against its typical day, derived once per load. */
+  rings: RingReading[];
 }
 
 /** Yesterday's anomaly notes from the replies: none when the notes are off. */
@@ -237,5 +240,6 @@ export function deriveEnergyHistory(
     wh24: waterDay(replies.fiveMin25h, {temperature: whT, power: whP}),
     wh14: waterDaily(replies.meter33, whE, keys.today, fmt.isoDay),
     notes: notesOf(replies, config, daily, keys, fmt.isoDay, context),
+    rings: ringReadings(daily, keys.today, ringHas(ids)),
   };
 }

@@ -52,6 +52,10 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Reference days** — The thirty complete days before the day judged that a Typical day is taken over, less the days with no statistics row and the Hilo challenge days; for heating, only those as cold as the day judged (within 3°). Fewer than fourteen (seven for heating) and nothing is judged. Avoid: baseline, training window.
 
+**Energy rings** — The three concentric rings of Energy's Today tile and its sheet (spec 38, ADR 0063): heating outermost, the water heater, the car's charger innermost, each filling as the day goes against its Goal and lapping itself past 100 %; display only. Avoid: gauges, progress circles, activity rings; the kit's `<hp-ring>` is "the ring" of a pill or a bubble, one ring around an icon.
+
+**Goal** — A ring's: the [Typical day](#typical-day) of its use over its Reference days (seven at least; the car's over its charging days, three at least), derived and never set; under 0.5 kWh there is none. Avoid: target, budget.
+
 **Sheet** — A detail view opened from a pane by tapping a tile or card, such as a room's light sheet; it slides up on a phone and is a narrow panel on a tablet. Avoid: modal, dialog (a dialog is the next term).
 
 **Dialog** — A modal interruption an element owns and opens over everything (ADR 0036): a confirmation before an intentional action, such as Unlock or Start, or an editor holding a draft with Cancel and Save, such as the departure editor. A confirmation is the kit's `<hp-dialog>`, which also hosts a small editor whose owner keeps the draft (`keep-draft`: the backdrop never cancels; `confirm-disabled`: Save waits for a valid draft), such as the page editor. Not a detail view: that is a Sheet. Avoid: alert, popup, modal.
@@ -70,6 +74,14 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Status** — A fact the panel reports, written as text with a small coloured dot before it (`.status`, `src/ui/styles/status.css`): the Car's facts, an automation's date and run, Air's ratings, who is home. The dot's tone (ok, warn, bad) adds to the word and never replaces it. Never a filled capsule, which is a button's shape. Avoid: status pill, badge (the pane header's is the icon square). Not the Status checks, the list behind the attention pill.
 
+**Run** — One stored execution of an automation, what a dot of the Today line and a flow card show (`trace/list` row, with its trace once read). Avoid: trace when the person's view is meant, execution, firing.
+
+**Outcome** — How a run ended, one of a closed list: ran, running, stopped (a check of the automation was false), halted (a check among its actions was false), skipped (its mode refused it), failed, ended or unknown (`runOutcome`, ADR 0061). Every surface words the outcome and none reads the trace again. Avoid: status (a fact with a dot, above), result (a step's recorded value in the trace).
+
+**Reason** — Why a run's check was false, in one clause: "Away mode was on", "Office was 21.4°, not below 20°", "it was Saturday" (`checkReason`, ADR 0061); "“<the check>” was not true" when the trace does not say. Avoid: explanation, cause (a missed run's cause is its own word, below).
+
+**Missed run** — A clock-time trigger of an automation that passed today with no run stored at that minute, drawn on the Today line as a hollow dashed dot and listed under "Didn't run" with its cause when the panel can tell (switched off, not active until a time). Claimed only when the stored runs reach back past that time. Avoid: skipped, which is the word for a run its mode refused.
+
 **Range** — How far back a history reaches: Day, Week, Month or Year (`RANGES`, `src/ui/ranges.ts`), or a feature's own such as Energy's Now and Today, chosen with the pane's `<hp-range-tabs>`. A pane has one, at the top, and every card follows it or names its own fixed period; a tile that sets it sets that one. Avoid: period (the recorder's statistics period, one of `5minute`, `hour` and `day`, which a range asks for), span, timeframe.
 
 **Chip** — A small rounded label, in the header (weather, the critical peak, the people), in a Header bar (an icon and a figure: "19.0 °C", "2 heating") or in a sheet (a single bulb, with a check mark when on). A chip is a reading or a choice and never a Tile. Avoid: badge (the rounded square that holds a tile's icon), tag. Not the Pill (the live-activity pill, below).
@@ -85,6 +97,12 @@ The words the panel and its code use. One word per concept: use it in issues, te
 **Attention pill** — The amber pill (red when critical) that appears when a status check has a problem, and opens the Status checks.
 
 **Status checks** — The list of things that need attention, opened from the attention pill or from the live-activity pill's popup. Avoid: status block (removed from the Home card).
+
+**Home sentence** — One or two short sentences under the greeting, on Home only, that say how the house is the way a person would: a Lead, then up to three Clauses ("All good. Car reaches 80% by 6:00 am, doors closed, 2 lights on."). Text, not a control; written by rules, never a model; `home_sentence: false` turns it off and gives the greeting's line its attention count back (spec 33, ADR 0058). Avoid: status line, summary, headline.
+
+**Lead** — The Home sentence's first part, from the Status checks: "All good." when nothing needs attention, else the first (critical first) item's own title, and how many others there are. Avoid: headline, verdict.
+
+**Clause** — One rule's phrase about one subject of the house in the Home sentence (a Hilo challenge, the car, the doors, the lights), said only when the house has that subject; the clauses are joined by the locale's list format. Avoid: fragment, segment.
 
 **Settings popup** — The popup behind the gear in the header: the theme (Dark or Light, and Auto), the design (Liquid Glass or Material), Sleep now, the text size, the glass and its transparency (Apple's only), and the version; for an admin it also opens House settings. Each choice is written to the browser's settings, and the shell applies it; with spec 41 a choice of the Look goes to its Scope's owner instead, the popup gains This screen and, for an admin, People, and it stays reachable in Kiosk mode. Avoid: settings sheet (a sheet is a detail view of a tile), settings dialog.
 
@@ -152,6 +170,10 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Who's home** — The people the panel knows (the `people` option), shown as chips in the header and as the Who's home card on the Home tab; it is also a smart-stack card for 30 minutes after someone arrives or leaves.
 
+**Door view** — The live view the Home tab's Security card shows for 60 seconds (a pairing's `seconds`) after a paired door opens: the door's camera, the width of the card, muted and without controls, under one line that says why ("Front door opened · Porch live"); a tap opens the camera's sheet and Hide ends it. Only the paired door's own sensor starts it, never a camera's motion; an asleep screen wakes on Home for it, outside the Night window (spec 32, ADR 0065). Avoid: doorbell, popup, alert, live activity.
+
+**Door pairing** — One `{door, camera, seconds}` row of the config's `door_cameras`: a door sensor and the camera that shows who came through it, for 10 to 120 seconds. The panel never guesses a pairing from areas or names. Avoid: trigger, automation, link (Lights' word).
+
 **Ask sheet** — The sheet the header's button opens when the config has an `ask` block: a text field, up to three suggested questions and, after a question, one answer; it controls nothing, stores nothing and opens empty every time (spec 29, ADR 0040). Avoid: chat, assistant.
 
 **Sensor catalog** — The list of sensors the panel offers the model with a question: for each a short stable key, a display name, a kind (`binary`, `measure` or `meter`) and a unit, built from the providers' reads and never holding an entity id or a reading. Not the message Catalog. Avoid: entity list, exposure list.
@@ -159,6 +181,14 @@ The words the panel and its code use. One word per concept: use it in issues, te
 **Plan** — What the model returns for a question, parsed once into a closed type: a form (series, moments, total or unsupported), a sensor key from the sensor catalog, a period and, for moments, a test. The model writes no sentence and computes nothing. Avoid: query, intent.
 
 **Answer** — What the Ask sheet draws for a plan: a chart with its low, high and mean, a list of moments with their count and total, or a single figure with a bar per day, computed by the panel from the recorder, with a line saying what it understood. Avoid: response, result.
+
+**Ask about** — The round button in the head of a sheet that shows a sensor's chart or history, or a long press on a room's or a door's tile, that opens the Ask sheet on that sensor, with a comparison already answered (spec 36, ADR 0057). Avoid: point and ask, explain button, context menu.
+
+**Ask scope** — The one sensor an opening of the Ask sheet is about, named by its chip: a typed question is planned with that sensor alone, and removing the chip returns the sheet to the whole house. Not the Look's Scope. Avoid: context, filter, focus.
+
+**Ask comparison** — The answer of the Ask sheet's `compare` plan: a period's mean or total against the same length before it (to the same hour for a period in progress), or against the usual band, in two sentences the panel words. Not Review's Comparison. Avoid: explanation, insight, anomaly.
+
+**Usual band** — The 10th to the 90th percentile, by nearest rank, of a sensor's daily figures (its daily means, or a meter's daily totals) over the 28 days before a period; none under 14 days with rows (`src/core/usual.ts`). Avoid: normal range, baseline, threshold.
 
 **Full test house** — The made-up house in `test/houses/full.mjs` (plain data, read by the harness and by `fakeHass.fromHouse`) with thermostats, a car and a water heater (the Hilo card stays hidden); it is the default house for tests and baselines. Avoid: fixture (recorded, anonymised data that feeds model tests).
 

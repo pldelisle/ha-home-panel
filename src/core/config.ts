@@ -120,6 +120,16 @@ const ask = block({
   cheat_sheet: optional(pattern(string(), /^https:\/\//)),
 });
 
+// a door view's pairing (spec 32, ADR 0065): the door sensor whose opening shows the camera, live on the Home card, for `seconds` (10 to 120, 60 when absent)
+const doorCamera = block({
+  door: pattern(string(), /^binary_sensor\./),
+  camera: pattern(string(), /^camera\./),
+  seconds: optional(number()),
+});
+
+/** The shortest and the longest door view a pairing may ask for, in seconds, and the length without one. */
+export const DOOR_SECONDS = {min: 10, max: 120, default: 60} as const;
+
 // `at` is a time of day, 8:00 or 20:00: the resolver has always read both, and read it trimmed
 const reminder = block({
   at: pattern(string(), /^\s*\d{1,2}:\d{2}\s*$/),
@@ -175,6 +185,8 @@ export const panelConfig = block({
   house_image: optional(either(isRecord, block({day: optional(string()), night: optional(string())}), string())),
   // the house picture is also the wallpaper behind every pane (spec 30); `none` takes that role away and keeps the picture on the Home card
   wallpaper: optional(enums(WALLPAPERS)),
+  // Home's sentence under the greeting (spec 33); false keeps the line's attention count instead
+  home_sentence: optional(boolean()),
   // spec 37: a line on a tile when yesterday stood out from its own thirty days; false turns every note off (no window is read, nothing is drawn)
   anomaly_notes: optional(boolean()),
   car: optional(block({name: optional(string()), color: optional(string()), battery_kwh: optional(number())})),
@@ -205,6 +217,8 @@ export const panelConfig = block({
   ),
   // the AI Task entity behind the Ask sheet; without the block there is no Ask button and no code of the feature loads
   ask: optional(ask),
+  // the door view (spec 32): a door sensor paired with the camera the Home card plays when it opens; one pairing or a list
+  door_cameras: optional(oneOrList(doorCamera)),
   // the device tiles (spec 31): entity ids or globs (`switch.*_led`) left out, and entity ids shown that the default rule leaves out
   devices: optional(
     block({
@@ -305,11 +319,15 @@ export interface ResolvedConfig {
   /** The `names:` block as written, or an empty record; the store's name resolver reads it. */
   names: Record<string, Record<string, string>>;
   stack: {on: boolean; sunriseOff: boolean; reminders: Reminder[]};
+  /** Home says its sentence under the greeting (spec 33, the default), or the config turned it off and the line counts what needs attention. */
+  homeSentence: boolean;
   /**
    * The Ask sheet's AI Task entity, the entities left out of its catalog and the https page its header's Cheat sheet icon opens (null: no icon);
    * null without the block (no button, no feature code).
    */
   ask: {entity: string; exclude: string[]; cheatSheet: string | null} | null;
+  /** The door pairings of the door view (spec 32), in the config's order, the first of each door; empty without the block. */
+  doorCameras: {door: string; camera: string; ms: number}[];
   /** The `climate_station` as written: an ECCC climate identifier, false for none, null to look for the nearest. */
   climateStation: string | false | null;
   /** The device tiles' `hide` (entity ids or globs) and `show` (entity ids), both empty without the block, and the percent a battery is low at, 20 without one (spec 31). */
@@ -452,6 +470,10 @@ function problemOf(failure: Failure): ProblemAt {
     return problemAt(at, 'config.askNotAiTask', {got: String(value)});
   if (failure.refinement === 'pattern' && /^pins(\[\d+\])?\.entity$/.test(pathOf(at)))
     return problemAt(at, 'config.pinNotSensor', {got: String(value)});
+  if (failure.refinement === 'pattern' && /^door_cameras(\[\d+\])?\.door$/.test(pathOf(at)))
+    return problemAt(at, 'config.doorCameraNotDoor', {got: String(value)});
+  if (failure.refinement === 'pattern' && /^door_cameras(\[\d+\])?\.camera$/.test(pathOf(at)))
+    return problemAt(at, 'config.doorCameraNotCamera', {got: String(value)});
   if (failure.refinement === 'pattern' && pathOf(at) === 'ask.cheat_sheet')
     return problemAt(at, 'config.askCheatSheetNotHttps', {got: String(value)});
   if (failure.refinement === 'pattern') return problemAt(at, 'config.notATime', {got: String(value)});
@@ -491,10 +513,33 @@ function findProblems(raw: Record<string, unknown>): ProblemAt[] {
         }),
       );
   });
+  problems.push(...doorCameraProblems(raw.door_cameras));
   // the entity keys are a list of names, not a schema: both spellings are accepted, nothing else
   if (isRecord(raw.entities))
     for (const key of Object.keys(raw.entities))
       if (!ENTITY_KEYS.includes(key)) problems.push(unknownKey(['entities', key], ENTITY_KEYS, 'config.unknownEntity'));
+  return problems;
+}
+
+/**
+ * What the schema cannot say of the door pairings, each with the value in its message: a duration outside 10 to 120 seconds, and a door paired again
+ * (the first pairing is kept, so `prune` drops the later one).
+ */
+function doorCameraProblems(written: unknown): ProblemAt[] {
+  const listed = Array.isArray(written) ? written : written === undefined ? [] : [written];
+  const at = (i: number, key: string): Place =>
+    Array.isArray(written) ? ['door_cameras', i, key] : ['door_cameras', key];
+  const seen = new Set<unknown>();
+  const problems: ProblemAt[] = [];
+  listed.forEach((pairing, i) => {
+    if (!isRecord(pairing)) return;
+    const {seconds, door} = pairing;
+    if (typeof seconds === 'number' && !(seconds >= DOOR_SECONDS.min && seconds <= DOOR_SECONDS.max))
+      problems.push(problemAt(at(i, 'seconds'), 'config.doorCameraSeconds', {got: String(seconds)}));
+    if (typeof door !== 'string') return;
+    if (seen.has(door)) problems.push(problemAt(at(i, 'door'), 'config.doorCameraDuplicate', {got: door}));
+    seen.add(door);
+  });
   return problems;
 }
 
@@ -508,17 +553,29 @@ export function checkConfig(raw: unknown): ConfigProblem[] {
 }
 
 /**
- * What the house says against the settings that name an entity of it: the `ask` entity is not there, an `ask.exclude` id is not. A warning, not a
- * refusal: the setting still applies. `states` is the house's (`hass.states`); the card shows these beside `checkConfig`'s. Never throws.
+ * What the house says against the settings that name an entity of it: the `ask` entity is not there, an `ask.exclude` id is not, a paired door or
+ * camera is not (spec 32: the pairing is inert until it appears). A warning, not a refusal: the setting still applies. `states` is the house's
+ * (`hass.states`); the card shows these beside `checkConfig`'s. A pairing is named by its place in the resolved list. Never throws.
  */
-export function checkHouse(config: Pick<ResolvedConfig, 'ask'>, states: Record<string, unknown>): ConfigProblem[] {
-  const {ask} = config;
-  if (!ask) return [];
+export function checkHouse(
+  config: Pick<ResolvedConfig, 'ask' | 'doorCameras'>,
+  states: Record<string, unknown>,
+): ConfigProblem[] {
+  const {ask, doorCameras} = config;
   const problems: ConfigProblem[] = [];
   const missing = (at: Place, key: MessageKey, entity: string) => problems.push(problemAt(at, key, {entity}).problem);
-  if (!Object.hasOwn(states, ask.entity)) missing(['ask', 'entity'], 'config.askMissingEntity', ask.entity);
-  ask.exclude.forEach((id, i) => {
-    if (!Object.hasOwn(states, id)) missing(['ask', 'exclude', i], 'config.askUnknownExclude', id);
+  if (ask) {
+    if (!Object.hasOwn(states, ask.entity)) missing(['ask', 'entity'], 'config.askMissingEntity', ask.entity);
+    ask.exclude.forEach((id, i) => {
+      if (!Object.hasOwn(states, id)) missing(['ask', 'exclude', i], 'config.askUnknownExclude', id);
+    });
+  }
+  doorCameras.forEach(({door, camera}, i) => {
+    for (const [key, id] of [
+      ['door', door],
+      ['camera', camera],
+    ] as const)
+      if (!Object.hasOwn(states, id)) missing(['door_cameras', i, key], 'config.doorCameraMissingEntity', id);
   });
   return problems;
 }
@@ -644,6 +701,15 @@ const firstWord = (s: unknown): string => {
   return name.trim().split(/\s+/)[0];
 };
 
+/** The door pairings as the panel runs them: in the config's order, the first of each door (the check named the others), the duration in milliseconds. */
+function doorCamerasOf(written: PanelConfig['door_cameras']): ResolvedConfig['doorCameras'] {
+  const pairings: ResolvedConfig['doorCameras'] = [];
+  for (const {door, camera, seconds} of asList(written))
+    if (!pairings.some(p => p.door === door))
+      pairings.push({door, camera, ms: (seconds ?? DOOR_SECONDS.default) * 1000});
+  return pairings;
+}
+
 /**
  * panel.config and the house's states → the settings the panel runs with. It runs on the config without what
  * `checkConfig` reports, so a bad setting takes its default and the rest applies.
@@ -757,11 +823,13 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
     ask: cfg.ask
       ? {entity: cfg.ask.entity, exclude: asList(cfg.ask.exclude), cheatSheet: cfg.ask.cheat_sheet ?? null}
       : null,
+    doorCameras: doorCamerasOf(cfg.door_cameras),
     car: {
       name: cfg.car?.name || null,
       color: cfg.car?.color || null,
       battery_kwh: kwh > 0 ? kwh : null,
     },
+    homeSentence: cfg.home_sentence !== false,
     // the idle clock's smart stack: off turns it off; sunrise_lights_off names the sunrise card for a house whose lights go off at sunrise;
     // reminders are {at: 'HH:MM', title, text, lead (minutes before, 30 by default)}
     stack: {

@@ -22,7 +22,9 @@ src/features/live/
   ids.ts                   liveIds(store): every id readLive reads
   activities.ts            hiloActivity, carActivity, waterActivity: each running activity's pill text, ring and card
   done.ts                  nextDone(previous, activities, inputs): the ten-minute "finished" state, LiveState
-  model.ts                 liveModel(inputs, history, state, deps): the pill, the popup and the state to keep
+  model.ts                 liveModel(inputs, history, state, deps): the pill, the popup, the Home sentence and the state to keep
+  sentence.ts              sentenceLead, CLAUSES and homeSentence(inputs, items, deps): Home's sentence (spec 33)
+  home-sentence.ts         <hp-home-sentence>: the sentence under the greeting's line, on Home
   loader.ts                LiveHistory: the water heater's 25 hours and the charging sessions, through the cache
   peak-chip.ts             <hp-peak-chip>: the header's "Critical peak now" status text with a dot, before the pill (#257)
 ```
@@ -57,3 +59,7 @@ The thresholds are the legacy panel's, compared the same way: the Hydro-Québec 
 | `securityDigest`          | the digest sensor is in the states           | warn on watch, crit on act         | Security digest clear                          |
 
 The legacy `attention()` keeps drawing the popup until #256 switches the header to these rules.
+
+## The Home sentence
+
+Under the greeting on Home, one or two sentences say how the house is ([spec 33](../../../docs/specs/33-home-sentence.md), [ADR 0058](../../../docs/adr/0058-homes-sentence-is-folded-by-rules.md)): "All good. Car charging, at 64%, doors closed, 4 lights on." `sentenceLead` folds the Status checks' items into the lead ("All good.", the one item's title, or the first critical item's title and how many others), so the sentence never words a problem differently from the popup. `CLAUSES` is a second chain in the collecting form, in order `challenge`, `car`, `doors`, `lights`; each returns null where the house has no such subject (or, for the doors, where the lead is an open door), and `homeSentence` keeps the first `MAX_CLAUSES` (three), joins them with `fmt.list` (the locale's list format) and puts each part into a whole catalog message. With nothing wrong and fewer than `MIN_CLAUSES_ALONE` (two) clauses there is no sentence: the bare test house, one light and nothing else, keeps its header. The car's estimate is `chargeEta`, the live activity's own, and the lights are counted as the header bar's capsule counts them. A new subject is one `Clause`, one line in `CLAUSES`, two catalog entries and a test. `<hp-home-sentence>` draws `liveModel`'s `sentence` through `LiveReading`; the shell's greeting places it.

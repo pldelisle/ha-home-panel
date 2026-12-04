@@ -9,7 +9,7 @@ export const ASK_ENTITY = 'ai_task.local_model';
 /** The full house, with the Ask sheet switched on. */
 export const ASK_CFG = {...FULL_CFG, ask: {entity: ASK_ENTITY}};
 
-/** What a model returns for a question about a room's temperature: the six flat fields of the wire, the unused ones null. */
+/** What a model returns for a question about a room's temperature: the seven flat fields of the wire, the unused ones null and `against` none. */
 export const seriesPlan = (sensor: string, period: string) => ({
   form: 'series',
   sensor,
@@ -17,6 +17,7 @@ export const seriesPlan = (sensor: string, period: string) => ({
   test: 'none',
   value: null,
   longer_than_min: null,
+  against: 'none',
 });
 
 /** What a model returns for a question about when something was in a state: a binary sensor's `on` or `off`, a measure's `above` or `below` with its value. */
@@ -32,6 +33,7 @@ export const momentsPlan = (
   test,
   value: options.value ?? null,
   longer_than_min: options.longerThanMin ?? null,
+  against: 'none',
 });
 
 /** The full house with its energy meters named in the config, so the Ask catalog has them: a house's `energy_total` and the water heater's (both are in the test house's states). */
@@ -52,6 +54,18 @@ export const totalPlan = (sensor: string, period: string) => ({
   test: 'none',
   value: null,
   longer_than_min: null,
+  against: 'none',
+});
+
+/** What a model returns for a comparison (spec 36): a measure or a meter over a period, against the period before or what is usual. */
+export const comparePlan = (sensor: string, period: string, against: 'previous' | 'usual') => ({
+  form: 'compare',
+  sensor,
+  period,
+  test: 'none',
+  value: null,
+  longer_than_min: null,
+  against,
 });
 
 /**
@@ -75,6 +89,12 @@ export const AI_TASK = {
     'house use yesterday': totalPlan('energy.house', 'yesterday'),
     'car use over the last seven days': totalPlan('energy.car', 'last_7_days'),
     'maison a-t-elle consommé': totalPlan('energy.house', 'last_7_days'),
+    // a comparison: the week against the week before, and today against the 28 days before it (spec 36)
+    'office warmer than the week before': comparePlan('temp.office', 'last_7_days', 'previous'),
+    'usual in the office today': comparePlan('temp.office', 'today', 'usual'),
+    'house use more than the week before': comparePlan('energy.house', 'last_7_days', 'previous'),
+    'plus chaud que la semaine': comparePlan('temp.office', 'last_7_days', 'previous'),
+    "plus chaud que d'habitude": comparePlan('temp.office', 'today', 'usual'),
   },
 };
 
@@ -91,6 +111,11 @@ export const QUESTION_TOTAL = 'What was the house use over the last seven days?'
 export const QUESTION_TOTAL_CAR = 'What was the car use over the last seven days?';
 export const QUESTION_TOTAL_DAY = 'What was the house use yesterday?';
 export const QUESTION_TOTAL_FR = 'Combien la maison a-t-elle consommé ces sept derniers jours ?';
+export const QUESTION_COMPARE = 'Was the office warmer than the week before?';
+export const QUESTION_USUAL = 'Is it usual in the office today?';
+export const QUESTION_COMPARE_TOTAL = 'Was the house use more than the week before?';
+export const QUESTION_COMPARE_FR = 'Faisait-il plus chaud que la semaine précédente au bureau ?';
+export const QUESTION_USUAL_FR = "Fait-il plus chaud que d'habitude au bureau aujourd'hui ?";
 export const QUESTION_FR = 'Quelle température faisait-il au bureau dans les dernières 24 heures ?';
 
 export const askButton = (house: House) => house.root().locator('#ask');

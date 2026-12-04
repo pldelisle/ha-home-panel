@@ -1,11 +1,12 @@
-// The nine periods of a plan, and the window of the house's calendar each one means.
+// The ten periods of a plan, the window of the house's calendar each one means, and the windows a comparison sets it against (the period before, and the 28 days a usual band is drawn from).
 // Pattern: a closed vocabulary resolved by the panel (ADR 0040, "The model plans, the panel computes"): the model names a period,
 // never a date, so a window is computed from the clock, the house's formatters (which hold the zone) and the week's first day, all parameters (functional core).
 // A start is a stable instant (a local midnight or the top of an hour), so the statistics cache can answer a repeat (ADR 0028).
 // Must not: read the clock or an `Intl` default (the caller passes the clock and the formatters), word a period (the messages do), or know a sensor.
 import type {StatisticsPeriod} from '../../core/ha.ts';
-import {HOUR_MS} from '../../core/figures.ts';
+import {DAY_MS, HOUR_MS} from '../../core/figures.ts';
 import {startOfDay, type Formatters} from '../../core/i18n/format.ts';
+import {USUAL_DAYS} from '../../core/usual.ts';
 
 /** The words a plan may use for when. */
 export const PERIODS = [
@@ -18,6 +19,7 @@ export const PERIODS = [
   'this_month',
   'last_month',
   'last_30_days',
+  'last_365_days',
 ] as const;
 export type Period = (typeof PERIODS)[number];
 
@@ -110,7 +112,87 @@ export function resolvePeriod(
       return between(firstOfMonth(today, -1), firstOfMonth(today, 0), 'day');
     case 'last_30_days':
       return since(midnight(addDays(today, -29)), 'day');
+    case 'last_365_days':
+      return since(midnight(addDays(today, -364)), 'day');
   }
+}
+
+/** A length cut to the whole hours it holds: this morning to 9:40 is compared with yesterday to 9:00, a stable instant the cache can answer again (ADR 0028). */
+export const wholeHours = (ms: number): number => Math.floor(ms / HOUR_MS) * HOUR_MS;
+
+/**
+ * The window a period is compared with (spec 36, "The comparison"; ADR 0057). A period that includes now (`today`, `this_week`, `this_month`) is set against the calendar unit before it, from
+ * that unit's start to the same elapsed time, cut to the hour, so this morning is compared with yesterday morning and never with a whole yesterday. A closed one (`yesterday`, `last_week`,
+ * `last_month`) is set against the unit before it on the calendar, through day keys and never by subtracting milliseconds, so a day of 23 or 25 hours is one day. The last 7, 30 or 365 days,
+ * which begin at a midnight and run to now, are set against as many days before them, to the same elapsed time, so each day sits on its twin and a day's curve is not drawn out of phase;
+ * the last 24 hours against the 24 hours before. The bucket is the period's own.
+ */
+export function previousWindow(
+  period: Period,
+  window: PeriodWindow,
+  now: Date,
+  fmt: Pick<Formatters, 'isoDay'>,
+  weekStart: WeekStart,
+): PeriodWindow {
+  const midnight = (day: string) => new Date(startOfDay(day, fmt));
+  const today = fmt.isoDay(now);
+  const monday = addDays(today, -daysIntoWeek(today, weekStart));
+  const {statistic} = window;
+  const elapsed = wholeHours(now.getTime() - window.start.getTime());
+  // the unit before, cut at the same elapsed time; never past the period's own start (a 31st has no twin in a shorter month)
+  const sameElapsed = (from: string): PeriodWindow => {
+    const start = midnight(from);
+    return {start, end: new Date(Math.min(start.getTime() + elapsed, window.start.getTime())), statistic};
+  };
+  const between = (from: string, to: string): PeriodWindow => ({start: midnight(from), end: midnight(to), statistic});
+  switch (period) {
+    case 'today':
+      return sameElapsed(addDays(today, -1));
+    case 'this_week':
+      return sameElapsed(addDays(monday, -7));
+    case 'this_month':
+      return sameElapsed(firstOfMonth(today, -1));
+    case 'yesterday':
+      return between(addDays(today, -2), addDays(today, -1));
+    case 'last_week':
+      return between(addDays(monday, -14), addDays(monday, -7));
+    case 'last_month':
+      return between(firstOfMonth(today, -2), firstOfMonth(today, -1));
+    case 'last_24h': {
+      const length = wholeHours(window.end.getTime() - window.start.getTime());
+      return {start: new Date(window.start.getTime() - length), end: window.start, statistic};
+    }
+    case 'last_7_days':
+      return sameElapsed(addDays(fmt.isoDay(window.start), -7));
+    case 'last_30_days':
+      return sameElapsed(addDays(fmt.isoDay(window.start), -30));
+    case 'last_365_days':
+      return sameElapsed(addDays(fmt.isoDay(window.start), -365));
+  }
+}
+
+/** The periods "what is usual" can be asked of: a band of 28 days says nothing about a month or a year (spec 36, "The plan grows"). */
+export const USUAL_PERIODS: readonly Period[] = [
+  'today',
+  'yesterday',
+  'last_24h',
+  'this_week',
+  'last_week',
+  'last_7_days',
+];
+
+/**
+ * The window a usual band is drawn from: the 28 days before the period's start, on the calendar of the house (`fmt`), read by the hour for a period of a day or less (so each of
+ * the 28 days can be cut at the hour a day in progress has reached) and by the day beyond.
+ */
+export function usualWindow(period: Period, window: PeriodWindow, fmt: Pick<Formatters, 'isoDay'>): PeriodWindow {
+  const startDay = fmt.isoDay(window.start);
+  // a window that starts on a midnight goes back 28 calendar days; one that starts at an hour (the last 24 hours) goes back 28 days of the clock's length from it
+  const onMidnight = startOfDay(startDay, fmt) === window.start.getTime();
+  const start = onMidnight
+    ? new Date(startOfDay(addDays(startDay, -USUAL_DAYS), fmt))
+    : new Date(window.start.getTime() - USUAL_DAYS * DAY_MS);
+  return {start, end: window.start, statistic: HOURLY_TOTALS.includes(period) ? 'hour' : 'day'};
 }
 
 /**
@@ -120,7 +202,7 @@ export function resolvePeriod(
 export const momentsWindow = (window: PeriodWindow): PeriodWindow =>
   window.statistic === 'day' ? {...window, statistic: 'hour'} : window;
 
-/** The periods of a day or less, whose total is told hour by hour; a longer one is told day by day. */
+/** The periods of a day or less, whose total is told hour by hour and whose usual band is drawn hour by hour; a longer one is told and drawn day by day. */
 const HOURLY_TOTALS: readonly Period[] = ['today', 'yesterday', 'last_24h'];
 
 /**

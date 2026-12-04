@@ -1,10 +1,11 @@
-// The appearance rules as pure functions: dark or light, which wallpaper (none under Material), how dense the glass, how large the text, where the dock sits and what it takes from the page.
+// The appearance rules as pure functions: dark or light (by the device, the sun or the clock), which wallpaper (none under Material), how dense the glass, how large the text, where the dock sits and what it takes from the page.
 // Pattern: functional core (Bernhardt, Boundaries): the controller gathers the settings, the media queries, the sun and
 // the probe; these decide. They are the legacy class's `applyTheme`, `applyGlass` and `applyText` with the reads taken out.
 // Must not: read a setting, a media query, the store or the DOM, or return anything but plain values.
 
 import type {Dock} from '../core/dock.ts';
 import {TEXT_SCALES} from '../core/settings-choices.ts';
+import {inNight, untilNightEdge} from '../core/sleep.ts';
 
 /** The wallpapers the Glass setting offers besides None; `sky` is picked from the time of day and the weather. */
 const WALLPAPERS: readonly string[] = ['dawn', 'lake', 'meadow', 'ember', 'aurora', 'sand', 'sky'];
@@ -22,9 +23,53 @@ const PER_LEVEL = 0.016;
 const BODY_PX = 17;
 const MAX_AUTO_SCALE = 1.6;
 
-/** Dark when the setting says dark; on auto, exactly when the device is dark now. The sun has no part in it. */
-export function isDark(theme: string, deviceDark: boolean): boolean {
-  return theme === 'dark' || (theme === 'auto' && deviceDark);
+/** The look's keys the theme rule reads. */
+export interface ThemeLook {
+  /** `light`, `dark`, `auto`, `sun` or `times` (core/look.ts). */
+  theme: string;
+  /** `HH:MM`, the window of `times`; empty when none was chosen. */
+  darkFrom: string;
+  darkTo: string;
+}
+
+/** What the rule reads besides the look: the device's scheme, the sun, the time and Home Assistant's time zone. */
+export interface ThemeContext {
+  /** The device asks for dark (`prefers-color-scheme`). */
+  deviceDark: boolean;
+  /** `sun.sun` is `below_horizon`; null when the house has no sun entity. */
+  sunBelow: boolean | null;
+  now: number;
+  timeZone: string;
+}
+
+/**
+ * Dark or light (spec 41, D7): `light` and `dark` hold; `auto` is the device's; `sun` is dark while the sun is down (the device's where the house has no sun
+ * entity); `times` is dark from `darkFrom` to `darkTo` in Home Assistant's time zone, across midnight when `darkFrom` is later, and never when the two are
+ * the same or either is empty. Anything else is light.
+ */
+export function isDark(
+  {theme, darkFrom, darkTo}: ThemeLook,
+  {deviceDark, sunBelow, now, timeZone}: ThemeContext,
+): boolean {
+  switch (theme) {
+    case 'dark':
+      return true;
+    case 'auto':
+      return deviceDark;
+    case 'sun':
+      return sunBelow ?? deviceDark;
+    case 'times':
+      return inNight(darkFrom, darkTo, now, timeZone);
+    default:
+      return false;
+  }
+}
+
+/** When the theme next changes by the clock: the next end of `times`'s window, or null for every other theme (the sun's changes come with its state). */
+export function nextThemeChange({theme, darkFrom, darkTo}: ThemeLook, now: number, timeZone: string): Date | null {
+  if (theme !== 'times') return null;
+  const wait = untilNightEdge(darkFrom, darkTo, now, timeZone);
+  return wait === null ? null : new Date(now + wait);
 }
 
 /**

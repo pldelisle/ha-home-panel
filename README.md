@@ -132,6 +132,7 @@ The options can also be written in YAML, as a `config:` block under the `panel_c
 The panel reads one source at a time: the options saved in House settings when there are some, else the YAML block. Under a YAML block, House settings shows it read-only with **Import and edit here**; its menu offers **Copy as YAML** and **Return to YAML** once the options are saved.
 On Energy and Climate a tile says in one line when yesterday stood out from its own month ("Used 3.1 kWh more than usual yesterday."): the water heater, the heating for a day that cold, the rest of the home, a room's temperature. The panel computes it from the recorder's statistics, no reading leaves the house, and a Hilo challenge day is never judged ([spec 37](docs/specs/37-anomaly-notes.md)); `anomaly_notes: false` turns the lines off.
 The house picture is also the wallpaper behind every pane under Liquid Glass, blurred and veiled; `wallpaper: none` keeps it on the weather card and takes it away from behind the panes. Settings has a Blur choice, Live, Light or Off, for a tablet that struggles with live blur.
+Under the greeting, Home says how the house is in a sentence, such as "All good. Car at 64%, doors closed, 2 lights on.", naming first what needs attention; `home_sentence: false` (or Home sentence, off, in House settings) turns it off, and the line under the greeting counts the items that need attention instead.
 A room's card shows a picture behind its name: the `image` you give the room under `rooms:` (a URL, such as a file under `www/`; keep it to about the size of the card, around 600 px wide, because a `/local` file is loaded as it is), else the picture you gave the room's area in Home Assistant, else a glass card with the room's icon.
 A setting the panel cannot use (a misspelled key, a value of the wrong type, an icon outside the list) is ignored and the rest still applies, and a card at the top of the Home tab, shown to admins only, names each one and the spelling meant when it is close. When the options are saved in House settings, each line opens House settings at its field.
 
@@ -271,6 +272,18 @@ Red cards stay on screen alone, and amber cards come first in the rotation. No c
 ```
 
 Room icons can be `sofa`, `door`, `desk`, `bed`, `bath`, `drop`, `car`, `house` and `therm`.
+
+### A door that shows its camera
+
+Pair a door sensor with a camera under `door_cameras`, and when that door opens the Security card on the Home tab plays the camera live, the width of the card and muted, under a line that says why ("Front door opened · Porch live"). After 60 seconds (or the pairing's `seconds`, from 10 to 120) the card goes back to its thumbnails; the door closing does not end it sooner, and opening again starts the time again. Tap the live view to open the camera's sheet, or Hide to dismiss it. A wall tablet showing its idle clock wakes on Home by itself, except in This screen's Night window; a screen someone is using on another tab is left alone, and the view is there if they come back to Home in time.
+
+```yaml
+      door_cameras:
+        - {door: binary_sensor.front_door, camera: camera.porch}
+        - {door: binary_sensor.garage_door, camera: camera.driveway, seconds: 90}
+```
+
+Only the door's own sensor starts it: never a camera's motion, never a door that was already open when the panel loaded. One stream plays at a time, none in a browser tab that is hidden, and nothing is sent to Home Assistant. Without the block nothing changes.
 
 ### Ask the history
 

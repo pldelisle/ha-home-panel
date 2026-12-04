@@ -372,6 +372,8 @@ const PAGE = `page:${KITCHEN.id}`;
 const setBlur = async (house: House, blur: Blur, glassT?: number) => {
   await house.page.evaluate(
     ([b, t]) => {
+      // this screen's own look ("Only on this screen", spec 41): the browser's storage is the look's owner
+      localStorage.setItem('home-panel-scope', 'device');
       localStorage.setItem('home-panel-blur', b);
       if (t !== undefined) localStorage.setItem('home-panel-glass-t', String(t));
     },

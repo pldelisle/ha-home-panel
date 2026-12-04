@@ -1,0 +1,178 @@
+{
+  "recordedAt": "2026-11-08T00:05:00.000Z",
+  "source": "home-assistant 2026.11.0 (made up in its reply shape, not recorded)",
+  "automation": "automation.any_door_open",
+  "config": {
+    "id": "item_104",
+    "alias": "Heating - pause when a door is open",
+    "triggers": [
+      {
+        "trigger": "time_pattern",
+        "minutes": "/30"
+      },
+      {
+        "trigger": "time",
+        "at": "19:00:00"
+      }
+    ],
+    "conditions": [
+      {
+        "condition": "or",
+        "conditions": [
+          {
+            "condition": "state",
+            "entity_id": "binary_sensor.front_door",
+            "state": "on"
+          },
+          {
+            "condition": "state",
+            "entity_id": "binary_sensor.hall_motion",
+            "state": "on"
+          }
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "action": "climate.turn_off",
+        "target": {
+          "entity_id": "climate.living_room"
+        }
+      }
+    ],
+    "mode": "single"
+  },
+  "list": [
+    {
+      "last_step": "condition/0",
+      "run_id": "run_105",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {
+        "start": "2026-11-08T00:00:00.001904+00:00",
+        "finish": "2026-11-08T00:00:00.210477+00:00"
+      },
+      "domain": "automation",
+      "item_id": "item_104",
+      "trigger": "time"
+    }
+  ],
+  "traces": {
+    "run_105": {
+      "last_step": "condition/0",
+      "run_id": "run_105",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {
+        "start": "2026-11-08T00:00:00.001904+00:00",
+        "finish": "2026-11-08T00:00:00.210477+00:00"
+      },
+      "domain": "automation",
+      "item_id": "item_104",
+      "trigger": "time",
+      "trace": {
+        "trigger/1": [
+          {
+            "path": "trigger/1",
+            "timestamp": "2026-11-08T00:00:00.002000+00:00"
+          }
+        ],
+        "condition/0": [
+          {
+            "path": "condition/0",
+            "timestamp": "2026-11-08T00:00:00.003000+00:00",
+            "result": {
+              "result": false
+            }
+          }
+        ],
+        "condition/0/conditions/0": [
+          {
+            "path": "condition/0/conditions/0",
+            "timestamp": "2026-11-08T00:00:00.004000+00:00",
+            "result": {
+              "result": false
+            }
+          }
+        ],
+        "condition/0/conditions/0/entity_id/0": [
+          {
+            "path": "condition/0/conditions/0/entity_id/0",
+            "timestamp": "2026-11-08T00:00:00.005000+00:00",
+            "result": {
+              "result": false,
+              "state": "off",
+              "wanted_state": "on"
+            }
+          }
+        ],
+        "condition/0/conditions/1": [
+          {
+            "path": "condition/0/conditions/1",
+            "timestamp": "2026-11-08T00:00:00.006000+00:00",
+            "result": {
+              "result": false
+            }
+          }
+        ],
+        "condition/0/conditions/1/entity_id/0": [
+          {
+            "path": "condition/0/conditions/1/entity_id/0",
+            "timestamp": "2026-11-08T00:00:00.007000+00:00",
+            "result": {
+              "result": false,
+              "state": "off",
+              "wanted_state": "on"
+            }
+          }
+        ]
+      },
+      "context": {
+        "id": "context_104",
+        "parent_id": null,
+        "user_id": null
+      },
+      "config": {
+        "id": "item_104",
+        "alias": "Heating - pause when a door is open",
+        "triggers": [
+          {
+            "trigger": "time_pattern",
+            "minutes": "/30"
+          },
+          {
+            "trigger": "time",
+            "at": "19:00:00"
+          }
+        ],
+        "conditions": [
+          {
+            "condition": "or",
+            "conditions": [
+              {
+                "condition": "state",
+                "entity_id": "binary_sensor.front_door",
+                "state": "on"
+              },
+              {
+                "condition": "state",
+                "entity_id": "binary_sensor.hall_motion",
+                "state": "on"
+              }
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "action": "climate.turn_off",
+            "target": {
+              "entity_id": "climate.living_room"
+            }
+          }
+        ],
+        "mode": "single"
+      },
+      "blueprint_inputs": null
+    }
+  }
+}
