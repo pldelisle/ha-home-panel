@@ -4,7 +4,7 @@
 import {describe, test, expect} from 'vitest';
 import {FAST, SLOW, HOSTED, choiceIn, route, waiting} from '../../scripts/route-mac.mjs';
 
-const minutes = {fastMinutes: 20, slowMinutes: 42, hostedMinutes: 50};
+const minutes = {fastMinutes: 20, slowMinutes: 54, hostedMinutes: 30};
 const macs = {...minutes, overflow: true, spill: false};
 const all = {...minutes, overflow: true, spill: true};
 const suite = (status, label = FAST, name = 'e2e (mac)') => ({name, status, labels: [label]});
@@ -15,7 +15,7 @@ describe('route between the two Macs', () => {
     expect(route({fast: 0, slow: 0, hosted: 0}, macs)).toBe(FAST);
   });
 
-  test('one run ahead still takes the fast Mac: 40 minutes there, 42 on the slower one', () => {
+  test('one run ahead still takes the fast Mac: 40 minutes there, 54 on the slower one', () => {
     expect(route({fast: 1, slow: 0, hosted: 0}, macs)).toBe(FAST);
   });
 
@@ -23,9 +23,9 @@ describe('route between the two Macs', () => {
     expect(route({fast: 2, slow: 0, hosted: 0}, macs)).toBe(SLOW);
   });
 
-  test('a run already on the slower Mac raises the bar: three ahead on the fast one are not enough, four are', () => {
-    expect(route({fast: 3, slow: 1, hosted: 0}, macs)).toBe(FAST);
-    expect(route({fast: 4, slow: 1, hosted: 0}, macs)).toBe(SLOW);
+  test('a run already on the slower Mac raises the bar: four ahead on the fast one are not enough, five are', () => {
+    expect(route({fast: 4, slow: 1, hosted: 0}, macs)).toBe(FAST);
+    expect(route({fast: 5, slow: 1, hosted: 0}, macs)).toBe(SLOW);
   });
 
   test('with the slower Mac off, the fast Mac whatever waits', () => {
@@ -34,33 +34,35 @@ describe('route between the two Macs', () => {
 });
 
 describe('route with GitHub’s runners as the third place', () => {
-  test('a lone run, and one with a single run ahead, stay on the fast Mac', () => {
+  test('a lone run stays on the fast Mac', () => {
     expect(route({fast: 0, slow: 0, hosted: 0}, all)).toBe(FAST);
-    expect(route({fast: 1, slow: 0, hosted: 0}, all)).toBe(FAST);
   });
 
-  test('the slower Mac comes before GitHub: 42 minutes against 50', () => {
-    expect(route({fast: 2, slow: 0, hosted: 0}, all)).toBe(SLOW);
+  test('one run ahead on the fast Mac: GitHub, 30 minutes against 40', () => {
+    expect(route({fast: 1, slow: 0, hosted: 0}, all)).toBe(HOSTED);
   });
 
-  test('both Macs behind: GitHub', () => {
-    expect(route({fast: 2, slow: 1, hosted: 0}, all)).toBe(HOSTED);
+  test('one ahead on the fast Mac and one on GitHub: the fast Mac again', () => {
+    expect(route({fast: 1, slow: 0, hosted: 1}, all)).toBe(FAST);
   });
 
-  test('a run already on GitHub raises the bar there too', () => {
-    expect(route({fast: 3, slow: 1, hosted: 1}, all)).toBe(FAST);
-    expect(route({fast: 5, slow: 1, hosted: 1}, all)).toBe(SLOW);
-    expect(route({fast: 5, slow: 2, hosted: 1}, all)).toBe(HOSTED);
+  test('the fast Mac and GitHub both busy: the slower Mac, 54 minutes against 60', () => {
+    expect(route({fast: 2, slow: 0, hosted: 1}, all)).toBe(SLOW);
   });
 
-  test('with the slower Mac off, GitHub takes the run once two are ahead on the fast Mac', () => {
+  test('all three busy: wherever it ends first, and a tie goes to a Mac', () => {
+    expect(route({fast: 2, slow: 1, hosted: 1}, all)).toBe(FAST);
+    expect(route({fast: 3, slow: 1, hosted: 1}, all)).toBe(HOSTED);
+  });
+
+  test('with the slower Mac off, GitHub and the fast Mac share the runs', () => {
     const fastAndHosted = {...all, overflow: false};
-    expect(route({fast: 1, slow: 0, hosted: 0}, fastAndHosted)).toBe(FAST);
-    expect(route({fast: 2, slow: 0, hosted: 0}, fastAndHosted)).toBe(HOSTED);
+    expect(route({fast: 1, slow: 0, hosted: 0}, fastAndHosted)).toBe(HOSTED);
+    expect(route({fast: 1, slow: 0, hosted: 1}, fastAndHosted)).toBe(FAST);
   });
 
-  test('a tie goes to a Mac', () => {
-    expect(route({fast: 1, slow: 0, hosted: 0}, {...all, hostedMinutes: 40})).toBe(FAST);
+  test('with GitHub off, the two Macs alone', () => {
+    expect(route({fast: 1, slow: 0, hosted: 0}, {...all, spill: false})).toBe(FAST);
   });
 });
 

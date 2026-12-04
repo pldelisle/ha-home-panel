@@ -1,11 +1,11 @@
 // Chooses where a pull request's end-to-end suite runs (the `route` job of .github/workflows/ci.yml,
 // docs/mac-runner.md). There are three places: a fast self-hosted Mac (label `home-panel`, the whole suite in about 20
-// minutes with the screenshots), a slower one (label `mac-air`, about 42 minutes with four workers) and GitHub's own
-// runners (four shards side by side, about 50 minutes counting the wait for them). GitHub cannot prefer a runner, and
-// a job cannot move once it is queued, so the choice is made here, once, when the run starts: the suite goes where it
-// would finish first, counting the suites already waiting in each place. With nothing waiting that is the fast Mac, so
-// a lone pull request always runs there; the slower Mac takes a run when two or more are ahead of it on the fast one,
-// and GitHub takes one when both Macs are that far behind.
+// minutes with the screenshots), a slower one (label `mac-air`, about 54 minutes with four workers) and GitHub's own
+// runners (four shards side by side, about 30 minutes). GitHub cannot prefer a runner, and a job cannot move once it
+// is queued, so the choice is made here, once, when the run starts: the suite goes where it would finish first,
+// counting the suites already waiting in each place. With nothing waiting that is the fast Mac, so a lone pull request
+// always runs there; with one run ahead on it the next goes to GitHub, and the slower Mac takes a run when both are
+// busy.
 //
 // What it reads: the other runs of the CI workflow that are not finished, and their jobs, through GitHub's REST API
 // with the job's own token (actions: read), and the log of the `route` job of a run that has chosen but whose suite
@@ -143,8 +143,8 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
     overflow: process.env.OVERFLOW === 'on',
     spill: process.env.SPILL === 'on',
     fastMinutes: Number(process.env.FAST_MINUTES) || 20,
-    slowMinutes: Number(process.env.SLOW_MINUTES) || 42,
-    hostedMinutes: Number(process.env.HOSTED_MINUTES) || 50,
+    slowMinutes: Number(process.env.SLOW_MINUTES) || 54,
+    hostedMinutes: Number(process.env.HOSTED_MINUTES) || 30,
   };
   let runner = FAST;
   let why = 'the slower Mac and GitHub’s runners are both off';

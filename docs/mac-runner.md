@@ -8,23 +8,25 @@ The slow half of CI (the end-to-end suite and the screenshots) can run on the ma
 
 The fast Mac runs one Playwright worker per CPU of its Colima VM (`--workers=100%`), so the VM's size sets how much it takes on at once. The slower one runs four.
 
-### Two Macs, and GitHub when both are behind
+### Two Macs and GitHub's runners
 
-There are two Macs. The fast one (an M2 Pro, label `home-panel`) runs the whole suite in about 17 minutes with twelve workers. The slower one (a fanless M1 laptop, label `mac-air`) runs it in about 40 with four. Each runs one job at a time, so several pull requests pushed together wait in line: on 2026-12-04, with the fast Mac alone, the typical wait was an hour, more than GitHub's runners took for the whole run before.
+There are two Macs. The fast one (an M2 Pro, label `home-panel`) runs the whole suite in about 17 minutes with twelve workers. The slower one (a fanless M1 laptop, label `mac-air`) runs it in about 54 with four. Each runs one job at a time, so several pull requests pushed together wait in line: on 2026-12-04, with the fast Mac alone, the typical wait was an hour, more than GitHub's runners took for the whole run before.
 
 GitHub hands a queued job to whichever runner with its label is free. Nothing lets a workflow prefer a runner, and a job cannot move once it is queued. So the two Macs carry different labels, and the `route` job of `ci.yml` chooses where the suite goes when a run starts (`scripts/route-mac.mjs`):
 
 - It counts the end-to-end suites already running or waiting in each place, from the other unfinished runs of the workflow. A run's suite job exists only once its lint has passed, about two minutes in; until then its choice is read from the log of its own `route` job, so that runs started together do not all take the same free place.
-- The suite goes where it would finish first: `(suites ahead + 1) × the minutes one run takes there`, which is 20 on the fast Mac, 42 on the slower one and 50 on GitHub's runners (four shards side by side, and the wait for them).
-- So a lone pull request always takes the fast Mac, and so does one with a single run ahead. The slower Mac takes a run when two or more are ahead on the fast one. GitHub takes one when both Macs are that far behind.
+- The suite goes where it would finish first: `(suites ahead + 1) × the minutes one run takes there`, which is 20 on the fast Mac, 54 on the slower one and 30 on GitHub's runners (four shards side by side). The numbers are in the `route` job of `ci.yml`, with where each was measured.
+- So a lone pull request always takes the fast Mac. With one run ahead on it, the next goes to GitHub's runners. The slower Mac takes a run when the fast Mac and GitHub are both busy.
 - When the count cannot be read, the fast Mac.
 
 | Ahead on the fast Mac | Ahead on the slower Mac | Ahead on GitHub | The suite goes to |
 | --------------------- | ----------------------- | --------------- | ----------------- |
-| 0 or 1                | any                     | any             | the fast Mac      |
-| 2                     | 0                       | any             | the slower Mac    |
-| 2                     | 1                       | 0               | GitHub            |
-| 3                     | 1                       | 1               | the fast Mac      |
+| 0                     | any                     | any             | the fast Mac      |
+| 1                     | any                     | 0               | GitHub            |
+| 1                     | any                     | 1               | the fast Mac      |
+| 2                     | 0                       | 1               | the slower Mac    |
+| 2                     | 1                       | 1               | the fast Mac      |
+| 3                     | 1                       | 1               | GitHub            |
 
 Two repository variables set what may be chosen:
 
@@ -45,9 +47,10 @@ Both were measured on 2026-12-04, on the same half of the suite (shard 2 of 2):
 | Failed tests | 0                             | 43, almost all timeouts | 0                      |
 
 - **One shared label** let the laptop take jobs a merge waited on, at any time, and with one worker per core its timeouts turned the merge check red. Four workers, one per performance core, are 2.3 times faster than eight and pass.
+- The slower Mac's first whole suite in CI, with four workers, took 54 minutes: 3,344 tests passed, one retried, none failed.
 - **Shards** cost the fast Mac time: the two halves take 13 and 7.5 minutes there, 21 in all, against 16 for the suite in one job (each piece installs and builds again). Shards are also equal in number of tests, not in time, so a smaller share for the slow Mac cannot be chosen.
 
-So a single pull request gains nothing from the second Mac. The gain is in a burst: the slower Mac takes whole runs off the queue, which adds about 40% to what the fast Mac does alone, and GitHub's runners take what is left.
+So a single pull request gains nothing from the second Mac. The gain is in a burst: GitHub's runners and the slower Mac take whole runs off the fast Mac's queue.
 
 The workflow `air-trial.yml` measures the slower Mac without gating anything: started by hand (Actions → Air trial → Run workflow), it runs one shard there with a chosen number of workers.
 
@@ -81,6 +84,6 @@ The maintainer's infrastructure repository has a script that does steps 1 to 4 o
 
 ## Turning it off
 
-The slower Mac alone: set `AIR_RUNNER` to `off`. Runs then take the fast Mac, or GitHub's runners when two or more are ahead on it.
+The slower Mac alone: set `AIR_RUNNER` to `off`. Runs then take the fast Mac, or GitHub's runners when one or more are ahead on it.
 
 Both Macs: set `MAC_RUNNER` to `off` (or delete it) before the Mac is away for a while. A job sent to a label with no runner online waits up to a day before it fails, so a sleeping Mac blocks merges. With the variable off, CI is back on GitHub's runners at the next push.
