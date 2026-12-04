@@ -1,4 +1,4 @@
-// AppearanceController: the shell's theme, design, seed, glass, text size, where the dock sits, document background and `live` class, gathered into one frozen Appearance.
+// AppearanceController: the shell's theme, design, seed, glass, text size, where the dock sits, document background, `live` class and StandBy (the house's Night mode, spec 46), gathered into one frozen Appearance.
 // Pattern: Lit reactive controller (Lit docs, Reactive Controllers) wrapping what were six methods of the legacy class; it
 // provides its value by context (ADR 0018, after the Context Protocol) and the pure rules of appearance-rules.ts decide.
 // Must not: read localStorage (the settings module does), hold a rule (the rules do), or write into the frame beyond `.app`'s inline custom properties.
@@ -107,7 +107,7 @@ export class AppearanceController implements ReactiveController {
     host.addController(this);
     this.current = this.compute();
     this.provider = new ContextProvider(host, {context: appearanceContext, initialValue: this.current});
-    // The sun and the weather decide the sky wallpaper, and Night mode StandBy (spec 46); the ids are asked again when the config changes, so a house
+    // The sun and the weather decide the sky wallpaper, and the Night mode entity StandBy (spec 46); the ids are asked again when the config changes, so a house
     // that names its own sun entity is followed. The value is made at once, so the frame's first draw finds it right.
     new StoreController(host, {
       store: options.store,
