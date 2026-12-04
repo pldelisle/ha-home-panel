@@ -180,7 +180,7 @@ function namesOf(ids: unknown, deps: SentenceDeps, word: 'or' | 'and' = 'or'): s
 }
 
 /** A state as words: a door is open or closed, a motion sensor sees motion or is clear; `opened` and `detects motion` for a change. */
-function stateText(id: unknown, value: unknown, deps: SentenceDeps, change = false): string {
+export function stateText(id: unknown, value: unknown, deps: SentenceDeps, change = false): string {
   const kind = kindOf(asList(id)[0], deps.states);
   const one = (raw: unknown): string => {
     const x = str(raw);

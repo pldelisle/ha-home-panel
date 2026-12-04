@@ -3,7 +3,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type {Locator} from '@playwright/test';
 import {test, expect, isPhone, phoneOnly, tabletOnly, KATEX_CHUNK_URL, type House} from './fixtures';
-import {AFTERNOON, FULL_CFG} from './houses';
+import {AFTERNOON, FULL_CFG, WHY_AUTOMATIONS} from './houses';
 import {automations as houseAutomations} from '../houses/full.mjs';
 
 // what an automation's author could type as the alias of a step, each under the 64 characters a label keeps
@@ -472,5 +472,133 @@ test.describe('the Automations page in French', () => {
     const bar = house.root().locator('#pane-auto hp-header-bar');
     await expect(bar.getByRole('heading', {level: 1})).toHaveText('Automatisations');
     await expect(bar.locator('.chiprow > .chip')).toHaveText([/^3 exécutions aujourd/, /^Prochaine à /]);
+  });
+});
+
+// Why didn't it run? (spec 35, ADR 0061): the house's runs today end each their own way and two automations missed a clock
+// time this morning. The Today card lists what did not run under its legend, latest first, each row a 44 pt button that
+// selects its run as its dot does; the dots say the reason; the loader asks for the traces of those runs once, on the tab only.
+test.describe('the Automations page, why it did not run', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, automations: WHY_AUTOMATIONS}});
+
+  const today = (house: House) => house.root().locator('#pane-auto hp-run-timeline');
+  const rows = (house: House) => today(house).locator('.aunot .aunr');
+
+  test('lists the runs that did not run, latest first, each with its reason', async ({house}) => {
+    await openAuto(house);
+    await expect(today(house).getByRole('heading', {name: "Didn't run"})).toBeVisible();
+    await expect(today(house).getByRole('list', {name: "Didn't run"})).toBeVisible();
+    await expect(rows(house).locator('.t')).toHaveText(['11:00 am', '10:00 am', '9:00 am', '7:30 am', '6:00 am']);
+    await expect(rows(house).locator('.nm')).toHaveText([
+      'Water heater - boost when cold',
+      'Entrance - light when the door opens after dark',
+      'Heating - evening setpoints',
+      'Kitchen - lights at breakfast',
+      'Heating - morning setpoints',
+    ]);
+    await expect(rows(house).locator('.why')).toHaveText([
+      /was 52\.4.*not below 45/,
+      /^Failed at “/,
+      /was on$/,
+      /^Didn.t start: it wasn.t active until 8:30 am$/,
+      /^Didn.t start: it was switched off$/,
+    ]);
+    // each row says its whole line, and is a 44 pt target
+    await expect(rows(house).first()).toHaveAccessibleName(
+      /^11:00\sam ?, Water heater - boost when cold ?, Water heater/,
+    );
+    const heights = await rows(house).evaluateAll(els => els.map(e => e.getBoundingClientRect().height));
+    for (const h of heights) expect(h).toBeGreaterThanOrEqual(44);
+    await expect(today(house).locator('.aumore')).toHaveCount(0);
+  });
+
+  test('a dot says why its run did not run, and a missed run is a dashed mark of its own in the legend', async ({
+    house,
+  }) => {
+    await openAuto(house);
+    await expect(today(house).locator('.aud[aria-label*="did not start"]')).not.toHaveCount(0);
+    await expect(today(house).locator('.aud[aria-label*="was on"]')).not.toHaveCount(0);
+    await expect(today(house).locator('.audots span')).toHaveText([
+      'ran',
+      'checked, did nothing',
+      'running now',
+      'still to come',
+      'did not start',
+    ]);
+    const border = await today(house)
+      .locator('.audots i.miss')
+      .evaluate(e => getComputedStyle(e).borderTopStyle);
+    expect(border).toBe('dashed');
+  });
+
+  test('a row selects its run: its card comes first and says why it did not run', async ({house}) => {
+    tabletOnly();
+    await house.tab('auto');
+    await rows(house).nth(2).click();
+    const card = house.root().locator('#pane-auto .auc.ausel');
+    await expect(card.locator('h3')).toHaveText(/^Selected · Heating - evening/);
+    await expect(card.locator('.auhead p')).toContainText("didn't run because");
+  });
+
+  test('on a phone a row opens the run in the flow sheet', async ({house}) => {
+    phoneOnly();
+    await openAuto(house);
+    await rows(house).nth(2).click();
+    const sheet = house.root().locator('#pane-auto hp-sheet .sheet');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('h2')).toContainText('Heating - evening');
+    await expect(house.root().locator('#pane-auto hp-sheet .auc.ausel .auhead p')).toContainText("didn't run because");
+    await house.page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+  });
+
+  test('asks for the traces of the runs that did not run once the tab opens, and not again', async ({house}) => {
+    tabletOnly();
+    const gets = async () => (await house.reads()).filter(r => r.startsWith('trace/get'));
+    expect(await gets()).toEqual([]);
+    await house.tab('auto');
+    await expect(rows(house)).toHaveCount(5);
+    const first = await gets();
+    // the three runs that stopped or failed each have their trace asked for, and no run twice
+    expect(new Set(first).size).toBe(first.length);
+    for (const id of ['heating_evening', 'front_door_light', 'water_heater_boost'])
+      expect(first.some(r => r.includes(id))).toBe(true);
+    await house.clock.runFor(25_000);
+    expect(await gets()).toEqual(first);
+  });
+
+  test('the tab has no serious or critical accessibility finding', async ({house}) => {
+    tabletOnly();
+    await house.tab('auto');
+    await expect(rows(house)).toHaveCount(5);
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    const bad = violations
+      .filter(v => v.impact === 'serious' || v.impact === 'critical')
+      .flatMap(v => v.nodes.map(() => v.id));
+    expect(bad).toEqual([]);
+  });
+});
+
+// the full house: no run today has a reason to give and nothing was missed
+test.describe('the Automations page with nothing that did not run', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
+
+  test('draws no "Didn’t run" list and no missed mark in its legend', async ({house}) => {
+    await openAuto(house);
+    const today = house.root().locator('#pane-auto hp-run-timeline');
+    await expect(today.locator('.audots span')).toHaveCount(4);
+    await expect(today.locator('.aunot')).toHaveCount(0);
+  });
+});
+
+test.describe('the Automations page, why it did not run, in French', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, lang: 'fr', time: AFTERNOON, automations: WHY_AUTOMATIONS}});
+
+  test('says the list and its reasons in French', async ({house}) => {
+    tabletOnly();
+    await house.tab('auto');
+    const today = house.root().locator('#pane-auto hp-run-timeline');
+    await expect(today.getByRole('heading', {name: 'Non exécutées'})).toBeVisible();
+    await expect(today.locator('.aunr .why').last()).toHaveText(/^N.a pas démarré/);
   });
 });

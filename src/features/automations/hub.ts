@@ -9,7 +9,7 @@ import type {PanelStore} from '../../core/store.ts';
 import {automationsOf, type Automation} from '../../providers/automations.ts';
 import {BarChangeEvent} from '../../ui/events.ts';
 import {TracesLoader} from './loader.ts';
-import {fingerprint, type Selection, type TracesData} from './traces.ts';
+import {fingerprint, midnightOf, type Selection, type TracesData} from './traces.ts';
 
 /** A card, or the flow's sheet: an element the hub tells to draw again. */
 export type Subscriber = ReactiveControllerHost & HTMLElement;
@@ -23,8 +23,13 @@ export class AutomationsHub {
   private seen = '';
 
   constructor(private readonly store: PanelStore) {
-    this.loader = new TracesLoader({automations: () => this.automations(), selection: () => this.picked}, () =>
-      this.arrived(),
+    this.loader = new TracesLoader(
+      {
+        automations: () => this.automations(),
+        selection: () => this.picked,
+        midnight: () => midnightOf(Date.now(), this.store.fmt),
+      },
+      () => this.arrived(),
     );
   }
 

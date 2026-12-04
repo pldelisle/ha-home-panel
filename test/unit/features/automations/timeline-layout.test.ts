@@ -32,6 +32,23 @@ test('dotClass: still to come, running, stopped by a check, failed, ran', () => 
   ).toEqual(['up', 'now', 'skip', 'err', '']);
 });
 
+// spec 35: a missed run is a mark of its own, and a dot that did not run says why
+const miss = (h: number): TimelineDot => ({miss: true, t: Date.parse(at(h)), mins: h * 60, item: 'm', name: 'Morning'});
+test('a missed run: its class, a group of them, and its reason said after the dot', () => {
+  expect(dotClass(miss(6))).toBe('miss');
+  const [group, one, why] = timelineLayout(
+    [miss(5), {...miss(5), mins: 301, t: Date.parse(at(5, 1))}, miss(8), {...ran(10), reason: 'Away mode was on'}],
+    800,
+    NOW,
+    deps,
+  ).groups;
+  expect([group.cls, one.cls]).toEqual(['miss', 'miss']);
+  expect(one.description).toBe('8:00 am Morning, did not start');
+  expect(why.description).toBe('10:00 am Group - lights, ran: Away mode was on');
+  const [mixed] = timelineLayout([{...miss(9), reason: 'Switched off'}, ran(9, 5)], 800, NOW, deps).groups;
+  expect(mixed.description).toBe('9:00 am to 9:05 am · 2 runs · Morning, did not start: Switched off · lights, ran');
+});
+
 describe('timelineLayout', () => {
   test('in French the times are 24-hour, as the panel writes them elsewhere', () => {
     const fr = {
