@@ -141,5 +141,5 @@ test('reasonRuns: today’s runs that stopped, failed or ended, not noise, the l
     'stop',
   ]);
   const fmt = createFormatters(englishLocale('America/Toronto'));
-  expect(midnightOf(Date.parse('2026-11-07T14:30:15-05:00'), fmt)).toBe(Date.parse('2026-11-07T00:00:00-05:00'));
+  expect(midnightOf(Date.parse('2026-11-07T14:30:15.750-05:00'), fmt)).toBe(Date.parse('2026-11-07T00:00:00-05:00'));
 });

@@ -77,7 +77,7 @@ export function todayRuns(list: TraceSummary[], midnight: number, noise: (s: Tra
 
 /** The start of `now`'s day in the formatters' zone: the model's and the loader's "today" are the same. */
 export const midnightOf = (now: number, fmt: Formatters): number =>
-  now - minutesOfDay(now, fmt) * 60000 - new Date(now).getSeconds() * 1000;
+  Math.floor(now / 60000) * 60000 - minutesOfDay(now, fmt) * 60000;
 
 /** How many of today's traces the "Didn't run" list reads its reasons from, the latest first. */
 const REASON_RUNS = 12;

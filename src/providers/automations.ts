@@ -116,10 +116,12 @@ export interface Missed {
 const STORED_TRACES = 5;
 /** A clock time passed this long ago at least before it is called missed: a run starts a moment after its minute. */
 const GRACE_MINUTES = 2;
+/** A time trigger's weekdays, Sunday first as `getUTCDay` counts them. */
+const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 /**
  * Today's missed runs: for each automation with an id and a known config, each enabled `time` trigger whose `at` is a literal
- * clock time at least two minutes past, with no stored run of that automation starting within the minute after it. Nothing is
+ * clock time at least two minutes past, with no stored run of that automation starting within the minute after it (a trigger limited to other weekdays is left out). Nothing is
  * claimed where the stored runs do not reach back past that time while they are as many as Home Assistant keeps. An `at` that
  * names an entity, a `sun` trigger and every other kind are left out. A day the clocks change is not handled apart: a time
  * the day skips or repeats is placed as the minutes since midnight say. Sorted by time.
@@ -132,6 +134,8 @@ export function missedRuns(
   fmt: Formatters,
 ): Missed[] {
   const nowM = minutesOfDay(now, fmt),
+    // today's weekday as a time trigger's `weekday` names it (`sat`), from the local day
+    weekday = WEEKDAYS[new Date(`${fmt.isoDay(now)}T12:00:00Z`).getUTCDay()],
     out: Missed[] = [];
   for (const a of automations) {
     const config = a.item ? configs[a.item] : null;
@@ -140,6 +144,7 @@ export function missedRuns(
     const kept = Number((config.trace as {stored_traces?: unknown} | undefined)?.stored_traces) || STORED_TRACES;
     for (const trigger of asList(config.triggers ?? config.trigger) as Record<string, unknown>[]) {
       if (triggerKind(trigger) !== 'time' || trigger.enabled === false) continue;
+      if (trigger.weekday !== undefined && !asList(trigger.weekday).includes(weekday)) continue;
       for (const at of asList(trigger.at)) {
         const m = /^(\d{1,2}):(\d{2})/.exec(String(at));
         if (!m) continue;

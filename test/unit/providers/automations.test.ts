@@ -191,6 +191,13 @@ describe('missedRuns', () => {
     );
     expect(missed.map(m => [m.item, m.mins])).toEqual([['soon', 13 * 60 + 58]]);
   });
+  test('a time trigger limited to other weekdays is not missed today (a Saturday)', () => {
+    const configs = {
+      weekdays: {triggers: [{trigger: 'time', at: '06:00', weekday: ['mon', 'tue', 'wed', 'thu', 'fri']}]},
+      sat: {triggers: [{trigger: 'time', at: '06:00', weekday: 'sat'}]},
+    };
+    expect(missedRuns(configs, [auto('weekdays'), auto('sat')], [], NOW, fmt).map(m => m.item)).toEqual(['sat']);
+  });
   test('sorted by time, and the state’s change read by automationsOf', () => {
     const configs = {a: {triggers: [{trigger: 'time', at: ['09:00', '06:00']}]}};
     expect(missedRuns(configs, [auto('a')], [], NOW, fmt).map(m => m.mins)).toEqual([360, 540]);
