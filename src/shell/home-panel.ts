@@ -120,6 +120,11 @@ import './dashboard-pane.ts'; // defines <hp-dashboard-pane>
 import {homePaneStyles} from './home-pane.ts';
 import type {ForecastEvent} from '../features/weather/forecast-controller.ts';
 import {ASK_SHEET} from '../features/ask/sheets.ts'; // the id alone: the feature's elements are imported on the first tap of the Ask button
+import {BRIEF_SHEET} from '../features/brief/sheets.ts'; // the id alone: the Morning brief's elements are imported the first time it opens (spec 34)
+import {briefDue, briefSubjects} from './brief-due.ts';
+import {foldForecastDays} from '../providers/environment-canada.ts';
+import {findCar} from '../providers/fordpass.ts';
+import {readHomeTemperatures} from '../providers/home-temperatures.ts';
 import {STATUS_SHEET, type LiveActivitiesEvent} from '../features/live/index.ts'; // defines <hp-live-pill> and <hp-status-popup>
 import {CAMERA_SHEET, DoorViewController} from '../features/security/index.ts'; // the door view's controller (spec 32); the feature's elements are the item registry's
 import './more-sheet.ts'; // defines <hp-more-sheet>
@@ -250,6 +255,7 @@ export class HomePanel extends LitElement {
     settingsOpen: {state: true},
     statusOpen: {state: true},
     askLoaded: {state: true},
+    briefLoaded: {state: true},
     houseSettingsLoaded: {state: true},
     houseSettingsAt: {state: true},
     toastNow: {state: true},
@@ -281,6 +287,8 @@ export class HomePanel extends LitElement {
   declare private statusOpen: boolean;
   /** The Ask feature's code has been fetched (the first tap of the header's Ask button): its sheet is drawn from then on. */
   declare private askLoaded: boolean;
+  /** The Morning brief's code has been fetched (it opened once): its sheet is drawn from then on. */
+  declare private briefLoaded: boolean;
   /** House settings' code has been fetched (an admin opened it once): its sheet is drawn from then on, for an admin. */
   declare private houseSettingsLoaded: boolean;
   /** The place a problem of the config card names, which House settings opens on (spec 42, Install 13); null for the gear's way in. */
@@ -459,14 +467,20 @@ export class HomePanel extends LitElement {
     compact: () => this.phone.matches,
     ready: () => this.hass !== undefined,
     onChange: state => {
+      // the Morning brief (spec 34) opens on one edge only: a person's touch waking the screen, never a presence sensor or a change of shape
+      const touchWake = this.idleState === 'idle' && state === 'waking' && this.touchedAsleep;
+      this.touchedAsleep = false;
       if (state === 'idle') this.asleep = asleepMode(this.settings.get().asleep, this.nightWindow.night);
       // This screen's Open on: the screen wakes on its own page (a key that no longer exists shows Home)
       const {openOn} = this.settings.get();
       if (state === 'waking' && openOn !== 'last') this.setTab(openOn);
       this.idleState = state;
       if (state !== 'active') this.edit.send('idle');
+      if (touchWake) this.briefOnWake();
     },
   });
+  // whether the touch the idle timer just heard came while the screen was asleep: the idle timer calls its touch listeners before it moves (the constructor listens)
+  private touchedAsleep = false;
   // This screen's night window, in Home Assistant's time zone: one timer to its next end, where an asleep screen turns black, or back to its While asleep
   private readonly nightWindow = new NightWindow(this, {
     window: () => this.settings.get(),
@@ -671,6 +685,8 @@ export class HomePanel extends LitElement {
     this.settingsOpen = false;
     this.statusOpen = false;
     this.askLoaded = false;
+    this.briefLoaded = false;
+    this.idle.onTouch(() => (this.touchedAsleep = this.idleState === 'idle'));
     this.houseSettingsLoaded = false;
     this.houseSettingsAt = null;
     this.toastNow = null;
@@ -825,6 +841,7 @@ export class HomePanel extends LitElement {
     this.sheets.forget(ROOMS_SHEET);
     this.sheets.forget(LIBRARY_SHEET);
     this.sheets.forget(ASK_SHEET);
+    this.sheets.forget(BRIEF_SHEET);
     this.statusOpen = false;
     this.settingsOpen = false;
     this.edit.send('leave'); // the items it was editing are new elements
@@ -872,6 +889,49 @@ export class HomePanel extends LitElement {
 
   // the sheet's Close button, its backdrop and its swipe
   private readonly onAskClose = (): void => this.sheets.close(ASK_SHEET);
+
+  // The Morning brief at a touch wake (spec 34, ADR 0062): when `briefDue` says so, this screen remembers today and the brief opens. The due check reads only what the entry has
+  // (the forecast the shell holds, the temperatures, whether there is a car); the sheet's own rules are in the chunk.
+  private briefOnWake(): void {
+    const {hass, config, fmt} = this.store;
+    if (!hass) return;
+    const now = Date.now();
+    const today = fmt.isoDay(now);
+    const {inside, outside} = readHomeTemperatures(hass.states, config);
+    const due = briefDue({
+      enabled: config.brief.on,
+      compact: this.phone.matches,
+      hour: fmt.hourNow(now),
+      today,
+      shownDay: this.settings.get().briefDay || null,
+      subjects: briefSubjects({
+        forecastToday: foldForecastDays([...this.forecast.value], at => fmt.isoDay(at)).some(
+          day => day.dayKey === today && (day.hi !== null || day.lo !== null),
+        ),
+        temperatures: inside !== null || outside !== null,
+        car: findCar(hass.states) !== null,
+      }),
+    });
+    if (!due) return;
+    this.settings.set('briefDay', today);
+    this.openBrief();
+  }
+
+  // Opens the Morning brief, from a touch wake or the smart stack's card, and fetches the feature's chunk the first time. The popups close, as for every sheet; a chunk that cannot be
+  // fetched closes the sheet silently: a missing brief is not worth a toast.
+  private openBrief(): void {
+    this.settingsOpen = false;
+    this.statusOpen = false;
+    this.sheets.open(BRIEF_SHEET);
+    if (this.briefLoaded) return;
+    import('../features/brief/index.ts').then(
+      () => (this.briefLoaded = true),
+      () => this.sheets.close(BRIEF_SHEET),
+    );
+  }
+
+  // the brief's Close button, its backdrop, its swipe and its own thirty seconds
+  private readonly onBriefClose = (): void => this.sheets.close(BRIEF_SHEET);
 
   /** The sensor the Ask sheet is open on: the host's detail for it, which only `openAsk` gives. */
   private get askScope(): AskAboutDetail | undefined {
@@ -1707,6 +1767,8 @@ export class HomePanel extends LitElement {
     // the library is the page's, so it opens only while the page is edited (a stale tap on Add, after Done, does nothing)
     else if (id === LIBRARY_SHEET) this.openLibrary();
     else if (id === HOUSE_SETTINGS_SHEET) this.openHouseSettings(detail);
+    // the smart stack's Morning brief card: the brief's chunk may not be there yet
+    else if (id === BRIEF_SHEET) this.openBrief();
     else {
       // the camera's sheet plays the stream now, whatever asked for it: the door view ends, so two streams never play (spec 32)
       if (id === CAMERA_SHEET) this.doorView.dismiss();
@@ -2062,6 +2124,14 @@ export class HomePanel extends LitElement {
               .scope=${this.askScope}
               @sheet-close=${this.onAskClose}
             ></hp-ask-sheet>`
+          : nothing
+      }
+      ${
+        this.briefLoaded
+          ? html`<hp-brief-sheet
+              .open=${this.sheets.isOpen(BRIEF_SHEET)}
+              @sheet-close=${this.onBriefClose}
+            ></hp-brief-sheet>`
           : nothing
       }
       ${
