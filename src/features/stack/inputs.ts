@@ -65,6 +65,8 @@ export interface StackInputs {
   /** The instant the rules are read at, in milliseconds. */
   now: number;
   stack: ResolvedConfig['stack'];
+  /** The Morning brief is on (`morning_brief.enabled`): its card takes a turn in the morning. */
+  brief: boolean;
   /** The door sensors (not the motion ones), by name. */
   doors: SensorInputs[];
   lights: StackLightArea[];
@@ -160,6 +162,7 @@ export function readStack(
   return {
     now,
     stack: config.stack,
+    brief: config.brief.on,
     doors: doorMotionSensors(states, registries, names).filter(s => s.kind === 'door'),
     lights: lightsOf(states, registries, names, config),
     alerts: readAlerts(states, config.entities),

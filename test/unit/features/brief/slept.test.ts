@@ -80,6 +80,12 @@ describe('doors', () => {
     ).toEqual([]);
   });
 
+  test('an opening within one minute says the minute once', () => {
+    const states = {'binary_sensor.patio': [point('on', at(2, 17)), point('off', at(2, 17) + 40_000)]};
+    expect(doors.run(twoDoors, slept({states}), WINDOW, deps)[0].value).toBe('Opened at 2:17 am');
+    expect(doors.run(twoDoors, slept({states}), WINDOW, frDeps)[0].value).toBe('Ouverture à 2 h 17');
+  });
+
   test('in French, in the 24-hour form', () => {
     const lines = doors.run(
       twoDoors,

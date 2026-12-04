@@ -69,6 +69,24 @@ test.describe('a tablet in the morning', () => {
     await expect(lines(house).filter({hasText: 'Now'})).toBeVisible();
   });
 
+  test('until noon the stack’s Morning brief card opens it again, and the second opening asks the recorder nothing new', async ({
+    house,
+  }) => {
+    await wake(house);
+    await expect(lines(house).filter({hasText: /Opened/})).toHaveCount(3);
+    await house.page.keyboard.press('Escape');
+    await expect(briefDialog(house)).toBeHidden();
+    const card = house.root().locator('#hstk .sc');
+    for (let i = 0; i < 6 && (await card.getAttribute('data-k')) !== 'brief'; i++) await house.clock.runFor(20_000);
+    expect(await card.getAttribute('data-k')).toBe('brief');
+    await expect(card).toContainText('Morning brief');
+    await card.click();
+    await expect(briefDialog(house)).toBeVisible();
+    await expect(lines(house).filter({hasText: /Opened/})).toHaveCount(3);
+    const reads = await house.page.evaluate(() => window.house.reads);
+    expect(reads.filter(read => read.startsWith('history/history_during_period'))).toHaveLength(1);
+  });
+
   test('it closes by itself thirty seconds after it opens', async ({house}) => {
     await wake(house);
     await expect(briefDialog(house)).toBeVisible();

@@ -178,6 +178,7 @@ export const fr: Record<MessageKey, string> = {
   'brief.slept': 'Pendant votre sommeil',
   'brief.slept.loading': 'Lecture de l’historique de la nuit…',
   'brief.door.opened': 'Ouverture de {from} à {to}',
+  'brief.door.openedAt': 'Ouverture à {from}',
   'brief.door.openSince': 'Ouverture en cours depuis {from}',
   'brief.doors': 'Portes',
   'brief.doors.more': 'Et {n, plural, one {# autre ouverture} other {# autres ouvertures}}',

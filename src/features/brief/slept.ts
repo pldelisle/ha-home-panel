@@ -78,7 +78,9 @@ export const doors: SleptRule = {
           door.name,
           to >= window.end
             ? t('brief.door.openSince', {from: fmt.time(from)})
-            : t('brief.door.opened', {from: fmt.time(from), to: fmt.time(to)}),
+            : fmt.time(from) === fmt.time(to)
+              ? t('brief.door.openedAt', {from: fmt.time(from)})
+              : t('brief.door.opened', {from: fmt.time(from), to: fmt.time(to)}),
         ),
       );
     const more = openings.length - SLEPT_DOOR_LINES;

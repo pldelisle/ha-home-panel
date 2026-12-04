@@ -3,6 +3,7 @@
 // `stackCards` asks every link, keeping each card in chain order; a card is a view model (data, never HTML) for `<hp-stack-card>` (#266).
 // Must not: import another feature, read the clock or the states (everything comes through `readStack`), or change a threshold: the
 // thresholds are copies of the legacy `stackCards()`'s, which #266 deletes with the legacy stack.
+import {BRIEF_HOURS} from '../../core/config.ts';
 import {capitalise, DASH, DAY_MS, MINUTE_MS} from '../../core/figures.ts';
 import {conditionName} from '../../core/i18n/condition-name.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
@@ -470,6 +471,41 @@ export const agenda: StackRule = {
   },
 };
 
+/** The Morning brief's card, in the brief's morning: today's weather as its body, else a line that says what a tap opens; the tap opens the brief again. */
+export const brief: StackRule = {
+  key: 'brief',
+  run: ({brief: on, forecast, now}, {t, fmt}) => {
+    if (!on || !inHours(fmt.hourNow(now), ...BRIEF_HOURS)) return [];
+    const today = forecast.find(day => day.dayKey === fmt.isoDay(now));
+    const weather = today && (today.hi !== null || today.lo !== null) ? today : null;
+    const condition = weather ? conditionName(weather.condition, t) : '';
+    return [
+      card({
+        key: 'brief',
+        icon: 'sunup',
+        label: t('stack.brief'),
+        color: 'var(--c-home)',
+        right: capitalise(fmt.weekday(now, 'long')),
+        // the brief's sheet id (`BRIEF_SHEET`), spelled out: a feature never imports another
+        go: {sheet: 'brief.sheet'},
+        body: [
+          weather
+            ? {
+                kind: 'weather',
+                condition: weather.condition,
+                label: condition,
+                value: weather.hi === null ? DASH : forecastTemperature(fmt, weather.hi),
+                unit: weather.lo === null ? '' : `/ ${forecastTemperature(fmt, weather.lo)}`,
+                text: condition,
+              }
+            : mid(t('stack.briefFoot')),
+        ],
+        ...(weather ? {foot: t('stack.briefFoot')} : {}),
+      }),
+    ];
+  },
+};
+
 export const awayMode: StackRule = {
   key: 'away',
   run: ({away, lights, power, now}, {t, fmt}) => {
@@ -659,6 +695,7 @@ export const RULES: readonly StackRule[] = [
   peak,
   nowPlaying,
   cameOrLeft,
+  brief,
   agenda,
   awayMode,
   poorAir,

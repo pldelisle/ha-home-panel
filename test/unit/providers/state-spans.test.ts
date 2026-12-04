@@ -4,7 +4,11 @@ import type {HistoryPoint} from '../../../src/core/ha.ts';
 import {joinSegments, stateSpans} from '../../../src/providers/state-spans.ts';
 
 const MIN = 60_000;
-const at = (state: string, minute: number): HistoryPoint => ({state, lastChanged: minute * MIN, lastUpdated: minute * MIN});
+const at = (state: string, minute: number): HistoryPoint => ({
+  state,
+  lastChanged: minute * MIN,
+  lastUpdated: minute * MIN,
+});
 const WINDOW = {start: 0, end: 600 * MIN};
 const minutes = (spans: [number, number][] | undefined) => spans?.map(([from, to]) => [from / MIN, to / MIN]);
 

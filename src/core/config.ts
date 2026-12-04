@@ -131,6 +131,9 @@ const doorCamera = block({
 /** When the Morning brief's sleep window starts the evening before, without `morning_brief.sleep_from`: 22:00. */
 export const DEFAULT_SLEEP_FROM = 22;
 
+/** The Morning brief's morning, in the house's decimal hours: from 5:00 to noon. The shell opens the brief in them and the smart stack's card shows in them. */
+export const BRIEF_HOURS = [5, 12] as const;
+
 /** The shortest and the longest door view a pairing may ask for, in seconds, and the length without one. */
 export const DOOR_SECONDS = {min: 10, max: 120, default: 60} as const;
 

@@ -2,9 +2,7 @@
 // Pattern: a pure decision, functional core (Bernhardt, "Boundaries"): the shell asks it on the idle timer's touch wake and acts on the answer; it sits in the entry bundle, so the decision
 // needs none of the brief's lazy chunk.
 // Must not: read the clock, the settings, the states or the DOM (every input is passed in), import the brief's feature, or open anything.
-
-/** The morning, in the house's decimal hours: from 5:00 to noon, the hours the greeting calls morning. */
-export const BRIEF_HOURS = [5, 12] as const;
+import {BRIEF_HOURS} from '../core/config.ts';
 
 /** A house with fewer of the brief's subjects than this is not interrupted for so little. */
 export const BRIEF_MIN_SUBJECTS = 2;

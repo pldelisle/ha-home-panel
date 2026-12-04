@@ -1,6 +1,7 @@
 // briefDue at every edge of the morning, the device and the house; briefSubjects counts what the due check can know.
 import {describe, expect, test} from 'vitest';
-import {BRIEF_HOURS, briefDue, briefSubjects, type BriefDueInputs} from '../../../src/shell/brief-due.ts';
+import {BRIEF_HOURS} from '../../../src/core/config.ts';
+import {briefDue, briefSubjects, type BriefDueInputs} from '../../../src/shell/brief-due.ts';
 
 const MORNING: BriefDueInputs = {
   enabled: true,

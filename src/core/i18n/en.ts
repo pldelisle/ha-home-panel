@@ -188,6 +188,7 @@ export const en = {
   'brief.slept': 'While you slept',
   'brief.slept.loading': 'Reading the night’s history…',
   'brief.door.opened': 'Opened {from} to {to}',
+  'brief.door.openedAt': 'Opened at {from}',
   'brief.door.openSince': 'Open since {from}',
   'brief.doors': 'Doors',
   'brief.doors.more': 'And {n, plural, one {# more opening} other {# more openings}}',

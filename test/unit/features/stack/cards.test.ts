@@ -7,6 +7,7 @@ import {registriesOf} from '../../../../src/core/registry.ts';
 import {
   agenda,
   awayMode,
+  brief,
   cameOrLeft,
   carLow,
   chargingOvernight,
@@ -27,6 +28,7 @@ import {
   type StackDeps,
   type StackRule,
 } from '../../../../src/features/stack/cards.ts';
+import {BRIEF_SHEET} from '../../../../src/features/brief/sheets.ts';
 import {readStack, type StackInputs} from '../../../../src/features/stack/inputs.ts';
 import type {CarInputs} from '../../../../src/providers/fordpass.ts';
 import type {SensorInputs} from '../../../../src/providers/door-motion.ts';
@@ -80,6 +82,7 @@ describe('the test house', () => {
       'peak',
       'music',
       'who',
+      'brief',
       'agenda',
       'away',
       'air',
@@ -497,6 +500,42 @@ describe('a room’s poor air', () => {
     expect(one(poorAir, {air: [{name: 'Bureau', rating: rating('co2', 1300, 2)}]}, frDeps).label).toBe(
       'Air\u00a0: Bureau',
     );
+  });
+});
+
+describe('the Morning brief, in the morning', () => {
+  const today = {dayKey: store.fmt.isoDay(NOW), at: NOW, hi: 3, lo: -4, condition: 'snowy', pop: 60, isTonight: false};
+
+  test('from 5:00 to noon, with the brief on: today’s weather, and a tap opens the brief', () => {
+    expect(run(brief, {forecast: [today], now: at(4, 59)})).toEqual([]);
+    expect(one(brief, {forecast: [today], now: at(5)})).toMatchObject({
+      key: 'brief',
+      tone: null,
+      filler: false,
+      label: 'Morning brief',
+      right: 'Saturday',
+      go: {sheet: BRIEF_SHEET},
+      body: [{kind: 'weather', condition: 'snowy', value: '3°', unit: '/ -4°', text: 'Snow'}],
+      foot: 'Tap for the day and the night',
+    });
+    expect(one(brief, {forecast: [today], now: at(11, 59)}).key).toBe('brief');
+    expect(run(brief, {forecast: [today], now: at(12)})).toEqual([]);
+    expect(run(brief, {forecast: [today], now: at(7), brief: false})).toEqual([]);
+  });
+
+  test('without today’s forecast, the line that says what a tap opens; in French', () => {
+    expect(one(brief, {forecast: [], now: at(7)})).toMatchObject({
+      body: [{kind: 'mid', text: 'Tap for the day and the night'}],
+      foot: '',
+    });
+    expect(one(brief, {forecast: [{...today, hi: null, lo: null}], now: at(7)}, frDeps)).toMatchObject({
+      label: 'Résumé du matin',
+      right: 'Samedi',
+      body: [{kind: 'mid', text: 'Touchez pour la journée et la nuit'}],
+    });
+    expect(one(brief, {forecast: [{...today, hi: null}], now: at(7)}, frDeps).body).toMatchObject([
+      {kind: 'weather', value: '–', unit: '/ -4°', text: 'Neige'},
+    ]);
   });
 });
 
