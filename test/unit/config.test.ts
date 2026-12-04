@@ -221,6 +221,13 @@ test('light_links: pairs as a list or with a switch; anything else is dropped', 
   ]);
 });
 
+test('night_mode: the alias of night, beside away_mode, and unset by default (spec 46)', () => {
+  expect(resolveConfig({}, {}).entities.night).toBeNull();
+  expect(resolveConfig({entities: {night_mode: 'input_boolean.night_mode'}}, {}).entities.night).toBe(
+    'input_boolean.night_mode',
+  );
+});
+
 test('idle_stack: on by default, reminders need an HH:MM time, away_mode alias', () => {
   expect(resolveConfig({}, {}).stack).toStrictEqual({on: true, sunriseOff: false, reminders: []});
   const c = resolveConfig(

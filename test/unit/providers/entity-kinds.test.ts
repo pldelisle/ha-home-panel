@@ -113,6 +113,7 @@ describe('the full test house', () => {
       'switch.reading_lamp_plug_child_lock', // a configuration entity
       'switch.office_ceiling_relay', // a switch on a light's device
       'input_boolean.kids_bedtime', // a Home mode, with no area
+      'input_boolean.night_mode', // Night mode (spec 46), read by the idle clock, with no area
       'input_boolean.kitchen_lights_linked', // a light link's switch, with no area
     ])
       expect(counted.has(id), id).toBe(false);

@@ -40,3 +40,5 @@ Each rule is a named `StackRule {key, run(inputs, deps): StackCard[]}`, in the l
 ## The history
 
 `StackHistory` asks the three windows Energy's card asks (`powerWindows`' `hour7`, `today` and `meter33`), so the panel-wide cache answers it from theirs, and derives today's hourly flow and the meter's totals.
+
+Under StandBy (spec 46) the frame recolours this element through tokens and a blend layer; nothing here knows.
