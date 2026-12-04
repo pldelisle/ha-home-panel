@@ -1739,9 +1739,12 @@ export const en = {
   'automations.action.branches': '{n, plural, one {# branch} other {# branches}}',
   'automations.action.unnamed': 'step',
   'automations.timeline.what':
-    '{what, select, scheduled {scheduled} skip {checked, did nothing} now {running} err {error} other {ran}}',
+    '{what, select, scheduled {scheduled} skip {checked, did nothing} now {running} err {error} missed {did not start} other {ran}}',
   'automations.timeline.one': '{time} {name}, {what}',
   'automations.timeline.item': '{name}, {what}',
+  // a dot of a run that did not run, with its reason (spec 35)
+  'automations.timeline.oneWhy': '{time} {name}, {what}: {reason}',
+  'automations.timeline.why': '{text}: {reason}',
   // the flow graph: its gates, its subs and edges, and the run in one sentence (#272)
   'automations.kind.if': 'If',
   'automations.kind.choose': 'Choose',
@@ -1765,8 +1768,6 @@ export const en = {
   'automations.sentence.at': 'At {what}',
   'automations.sentence.startedAt': '{what} at {time}',
   'automations.sentence.started': 'Started',
-  'automations.sentence.stoppedAt': 'stopped at “{check}”',
-  'automations.sentence.skipped': 'skipped, it was already running',
   'automations.sentence.checksPassed': 'checks passed',
   'automations.sentence.inDelay': 'now in a {delay}',
   'automations.sentence.waiting': 'now waiting: {step}',
@@ -1776,6 +1777,31 @@ export const en = {
   'automations.sentence.ranAtOnce': '{n, plural, one {# step} other {# steps}} ran at once',
   'automations.sentence.ranIn': '{n, plural, one {# step} other {# steps}} ran in {duration}',
   'automations.sentence.ended': '{text} ({how, select, aborted {aborted} cancelled {cancelled} other {{how}}})',
+  // why a run did not run (spec 35, ADR 0061): the outcome's clause, a row's short reason and the reason of a check
+  'automations.outcome.stopped': "didn't run because {vowel, select, yes {} other {}}{reason}",
+  'automations.outcome.halted':
+    'stopped after {n, plural, =0 {its first step} one {# step} other {# steps}} because {vowel, select, yes {} other {}}{reason}',
+  'automations.outcome.skipped':
+    'skipped, {since, select, none {it was already running} other {its earlier run from {time} was still going}}',
+  'automations.outcome.maxRuns': 'skipped, too many runs of it were going',
+  'automations.outcome.failed': 'failed at “{step}”{message, select, none {} other {: {text}}}',
+  'automations.outcome.short.skipped': 'already running',
+  'automations.outcome.short.maxRuns': 'too many runs were going',
+  'automations.outcome.short.failed': 'failed at “{step}”',
+  'automations.outcome.short.error': 'failed',
+  'automations.reason.state': '{name} was {state}',
+  'automations.reason.value':
+    '{name} was {value}, {bound, select, below {not below {limit}} above {not above {limit}} other {not between {low} and {high}}}',
+  'automations.reason.time': 'it was {time}, {bound, select, before {before {limit}} other {after {limit}}}',
+  'automations.reason.weekday': 'it was {day}',
+  'automations.reason.sun':
+    'it was {when, select, before {before} other {after}} {event, select, sunrise {sunrise} other {sunset}}',
+  'automations.reason.template': 'its template was false',
+  'automations.reason.nobodyHome': 'nobody was home',
+  'automations.reason.someoneHome': '{n, plural, one {# person was} other {# people were}} home',
+  'automations.reason.noneOf': 'none of its {n} checks passed ({parts})',
+  'automations.reason.more': '{text} and {n} more',
+  'automations.reason.unstated': '“{check}” was not true',
   // a run's time so far: minutes and seconds under an hour, then hours and minutes
   'automations.elapsed': '{hours, plural, =0 {{minutes}:{seconds}} other {{hours} h {minutes}}}',
   'automations.timeline.group': '{from} to {to} · {n, plural, one {# run} other {# runs}} · {items}',
@@ -1795,6 +1821,13 @@ export const en = {
   'automations.dots.skipped': 'checked, did nothing',
   'automations.dots.now': 'running now',
   'automations.dots.up': 'still to come',
+  'automations.dots.missed': 'did not start',
+  // the "Didn't run" list under the Today line, and a missed run's reason (spec 35)
+  'automations.didNotRun.title': "Didn't run",
+  'automations.didNotRun.more': 'and {n} more',
+  'automations.missed.off': "didn't start: it was switched off",
+  'automations.missed.inactiveUntil': "didn't start: it wasn't active until {time}",
+  'automations.missed.unknown': "didn't start: no run is stored for that time",
   'automations.tile.ranToday': 'Ran today',
   'automations.tile.skipped': '{n} more checked and did nothing',
   'automations.tile.allPassed': 'every run passed its checks',
@@ -1813,6 +1846,7 @@ export const en = {
   'automations.status.none': 'no run stored',
   'automations.status.running': 'running {elapsed}',
   'automations.status.stopped': 'stopped {time}',
+  'automations.status.skipped': 'skipped {time}',
   'automations.status.error': 'error {time}',
   'automations.status.done': 'done {time}',
   'automations.legend.taken': 'path taken',

@@ -1,0 +1,201 @@
+{
+  "recordedAt": "2026-11-07T13:15:00.000Z",
+  "source": "home-assistant 2026.11.0 (made up in its reply shape, not recorded)",
+  "automation": "automation.morning_blinds",
+  "config": {
+    "id": "item_102",
+    "alias": "Morning - kitchen light on weekdays",
+    "triggers": [
+      {
+        "trigger": "state",
+        "entity_id": "binary_sensor.hall_motion",
+        "to": "on"
+      }
+    ],
+    "conditions": [
+      {
+        "condition": "time",
+        "after": "07:00:00",
+        "before": "09:00:00",
+        "weekday": ["mon", "tue", "wed", "thu", "fri"]
+      }
+    ],
+    "actions": [
+      {
+        "action": "light.turn_on",
+        "target": {
+          "entity_id": "light.kitchen_sink"
+        }
+      }
+    ],
+    "mode": "single"
+  },
+  "list": [
+    {
+      "last_step": "condition/0",
+      "run_id": "run_102",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {
+        "start": "2026-11-06T11:39:00.001904+00:00",
+        "finish": "2026-11-06T11:39:00.210477+00:00"
+      },
+      "domain": "automation",
+      "item_id": "item_102",
+      "trigger": "state of binary_sensor.hall_motion"
+    },
+    {
+      "last_step": "condition/0",
+      "run_id": "run_103",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {
+        "start": "2026-11-07T13:10:00.001904+00:00",
+        "finish": "2026-11-07T13:10:00.210477+00:00"
+      },
+      "domain": "automation",
+      "item_id": "item_102",
+      "trigger": "state of binary_sensor.hall_motion"
+    }
+  ],
+  "traces": {
+    "run_102": {
+      "last_step": "condition/0",
+      "run_id": "run_102",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {
+        "start": "2026-11-06T11:39:00.001904+00:00",
+        "finish": "2026-11-06T11:39:00.210477+00:00"
+      },
+      "domain": "automation",
+      "item_id": "item_102",
+      "trigger": "state of binary_sensor.hall_motion",
+      "trace": {
+        "trigger/0": [
+          {
+            "path": "trigger/0",
+            "timestamp": "2026-11-06T11:39:00.002000+00:00"
+          }
+        ],
+        "condition/0": [
+          {
+            "path": "condition/0",
+            "timestamp": "2026-11-06T11:39:00.003000+00:00",
+            "result": {
+              "result": false,
+              "after": "07:00:00",
+              "now_time": "06:39:00.123456",
+              "before": "09:00:00",
+              "weekday": ["mon", "tue", "wed", "thu", "fri"],
+              "now_weekday": "fri"
+            }
+          }
+        ]
+      },
+      "context": {
+        "id": "context_101",
+        "parent_id": null,
+        "user_id": null
+      },
+      "config": {
+        "id": "item_102",
+        "alias": "Morning - kitchen light on weekdays",
+        "triggers": [
+          {
+            "trigger": "state",
+            "entity_id": "binary_sensor.hall_motion",
+            "to": "on"
+          }
+        ],
+        "conditions": [
+          {
+            "condition": "time",
+            "after": "07:00:00",
+            "before": "09:00:00",
+            "weekday": ["mon", "tue", "wed", "thu", "fri"]
+          }
+        ],
+        "actions": [
+          {
+            "action": "light.turn_on",
+            "target": {
+              "entity_id": "light.kitchen_sink"
+            }
+          }
+        ],
+        "mode": "single"
+      },
+      "blueprint_inputs": null
+    },
+    "run_103": {
+      "last_step": "condition/0",
+      "run_id": "run_103",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {
+        "start": "2026-11-07T13:10:00.001904+00:00",
+        "finish": "2026-11-07T13:10:00.210477+00:00"
+      },
+      "domain": "automation",
+      "item_id": "item_102",
+      "trigger": "state of binary_sensor.hall_motion",
+      "trace": {
+        "trigger/0": [
+          {
+            "path": "trigger/0",
+            "timestamp": "2026-11-07T13:10:00.002000+00:00"
+          }
+        ],
+        "condition/0": [
+          {
+            "path": "condition/0",
+            "timestamp": "2026-11-07T13:10:00.003000+00:00",
+            "result": {
+              "result": false,
+              "after": "07:00:00",
+              "now_time": "08:10:00.5",
+              "before": "09:00:00",
+              "weekday": ["mon", "tue", "wed", "thu", "fri"],
+              "now_weekday": "sat"
+            }
+          }
+        ]
+      },
+      "context": {
+        "id": "context_102",
+        "parent_id": null,
+        "user_id": null
+      },
+      "config": {
+        "id": "item_102",
+        "alias": "Morning - kitchen light on weekdays",
+        "triggers": [
+          {
+            "trigger": "state",
+            "entity_id": "binary_sensor.hall_motion",
+            "to": "on"
+          }
+        ],
+        "conditions": [
+          {
+            "condition": "time",
+            "after": "07:00:00",
+            "before": "09:00:00",
+            "weekday": ["mon", "tue", "wed", "thu", "fri"]
+          }
+        ],
+        "actions": [
+          {
+            "action": "light.turn_on",
+            "target": {
+              "entity_id": "light.kitchen_sink"
+            }
+          }
+        ],
+        "mode": "single"
+      },
+      "blueprint_inputs": null
+    }
+  }
+}

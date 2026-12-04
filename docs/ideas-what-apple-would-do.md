@@ -225,6 +225,8 @@ Idea 35 is spec 37 ([docs/specs/37-anomaly-notes.md](specs/37-anomaly-notes.md),
 
 Idea 1 is spec 46 ([docs/specs/46-standby.md](specs/46-standby.md), #559).
 
+Idea 33 is spec 35 ([docs/specs/35-why-didnt-it-run.md](specs/35-why-didnt-it-run.md), #558).
+
 - [ ] The owner picks the ideas to build (numbers)
 
 - [ ] For \#8: a photo or sketch of each floor with the room names

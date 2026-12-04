@@ -448,12 +448,6 @@
       "translated": "Sunrise à 06:52"
     },
     {"key": "automations.sentence.started", "translated": "Démarrée"},
-    {
-      "key": "automations.sentence.stoppedAt",
-      "values": {"check": "Heating away is off"},
-      "translated": "arrêtée à « Heating away is off »"
-    },
-    {"key": "automations.sentence.skipped", "translated": "sautée, elle tournait déjà"},
     {"key": "automations.sentence.checksPassed", "translated": "vérifications passées"},
     {"key": "automations.sentence.inDelay", "values": {"delay": "wait 5 min"}, "translated": "en pause : wait 5 min"},
     {

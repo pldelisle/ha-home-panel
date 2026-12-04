@@ -1,0 +1,111 @@
+{
+  "recordedAt": "2026-11-07T17:25:00.000Z",
+  "source": "home-assistant 2026.11.0 (made up in its reply shape, not recorded)",
+  "automation": "automation.porch_light_after_dark",
+  "config": {
+    "id": "item_103",
+    "alias": "Entrance - porch light after dark",
+    "triggers": [
+      {
+        "trigger": "state",
+        "entity_id": "binary_sensor.front_door",
+        "to": "on"
+      }
+    ],
+    "conditions": [
+      {
+        "condition": "sun",
+        "after": "sunset"
+      }
+    ],
+    "actions": [
+      {
+        "action": "light.turn_on",
+        "target": {
+          "entity_id": "light.living_room_1"
+        }
+      }
+    ],
+    "mode": "restart"
+  },
+  "list": [
+    {
+      "last_step": "condition/0",
+      "run_id": "run_104",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {
+        "start": "2026-11-07T17:20:00.001904+00:00",
+        "finish": "2026-11-07T17:20:00.210477+00:00"
+      },
+      "domain": "automation",
+      "item_id": "item_103",
+      "trigger": "state of binary_sensor.front_door"
+    }
+  ],
+  "traces": {
+    "run_104": {
+      "last_step": "condition/0",
+      "run_id": "run_104",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {
+        "start": "2026-11-07T17:20:00.001904+00:00",
+        "finish": "2026-11-07T17:20:00.210477+00:00"
+      },
+      "domain": "automation",
+      "item_id": "item_103",
+      "trigger": "state of binary_sensor.front_door",
+      "trace": {
+        "trigger/0": [
+          {
+            "path": "trigger/0",
+            "timestamp": "2026-11-07T17:20:00.002000+00:00"
+          }
+        ],
+        "condition/0": [
+          {
+            "path": "condition/0",
+            "timestamp": "2026-11-07T17:20:00.003000+00:00",
+            "result": {
+              "result": false,
+              "wanted_time_after": "2026-11-07T21:52:00+00:00"
+            }
+          }
+        ]
+      },
+      "context": {
+        "id": "context_103",
+        "parent_id": null,
+        "user_id": null
+      },
+      "config": {
+        "id": "item_103",
+        "alias": "Entrance - porch light after dark",
+        "triggers": [
+          {
+            "trigger": "state",
+            "entity_id": "binary_sensor.front_door",
+            "to": "on"
+          }
+        ],
+        "conditions": [
+          {
+            "condition": "sun",
+            "after": "sunset"
+          }
+        ],
+        "actions": [
+          {
+            "action": "light.turn_on",
+            "target": {
+              "entity_id": "light.living_room_1"
+            }
+          }
+        ],
+        "mode": "restart"
+      },
+      "blueprint_inputs": null
+    }
+  }
+}

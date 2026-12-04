@@ -41,7 +41,11 @@ test.describe('without Reduce Motion', () => {
   });
   test('the items wobble', async ({house}) => {
     await edit(house);
-    await expect(house.page).toHaveScreenshot('home-edit-tablet-apple-light-motion-en.png');
+    // the stack card's 16 px icon is drawn on a turning layer, so its antialiasing differs by a few pixels from one frame to the next on the
+    // Mac runners: it is masked, the wobble of every item stays compared
+    await expect(house.page).toHaveScreenshot('home-edit-tablet-apple-light-motion-en.png', {
+      mask: [house.root().locator('hp-stack-card .si')],
+    });
   });
 });
 
