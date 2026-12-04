@@ -358,6 +358,27 @@ describe("durationShort, the live pill's span: minutes under an hour, then hours
   });
 });
 
+describe("list, the Home sentence's clauses joined by the locale's own list format (spec 33): commas in English, « et » before the last in French", () => {
+  test.each([
+    ['one part', 'en-CA', ['doors closed'], 'doors closed'],
+    ['two parts', 'en-CA', ['doors closed', '2 lights on'], 'doors closed, 2 lights on'],
+    ['three parts', 'en-CA', ['car at 64%', 'doors closed', 'lights off'], 'car at 64%, doors closed, lights off'],
+    ['une partie', 'fr-CA', ['portes fermées'], 'portes fermées'],
+    ['deux parties', 'fr-CA', ['portes fermées', '2 lumières allumées'], 'portes fermées et 2 lumières allumées'],
+    [
+      'trois parties',
+      'fr-CA',
+      ['la voiture à 64 %', 'portes fermées', 'lumières éteintes'],
+      'la voiture à 64 %, portes fermées et lumières éteintes',
+    ],
+  ] as const)('%s', (_name, tag, parts, text) => {
+    expect(make(tag).list([...parts])).toBe(text);
+  });
+  test('no part is an empty string', () => {
+    expect(make('en-CA').list([])).toBe('');
+  });
+});
+
 describe('one formatter per kind of quantity (#417)', () => {
   const en = make('en-CA');
   const fr = make('fr-CA');

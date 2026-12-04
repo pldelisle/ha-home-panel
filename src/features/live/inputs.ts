@@ -1,6 +1,6 @@
 // readLive: what the header's Status checks and live activities read of the house, composed from the providers.
 // Pattern: a composition of readers at one place (ADR 0025): powerNow, hiloRates, hiloChallenge, hiloGateway, hydroQuebec, heatPump,
-// warningCount, findCar and readCar, wallbox, doorMotionSensors, waterHeaterNow, infraAlerts and securityDigest, and the device layer's readAlarms and readLeaks;
+// warningCount, findCar and readCar, wallbox, doorMotionSensors, waterHeaterNow, infraAlerts and securityDigest, lightAreas (for the Home sentence, spec 33), and the device layer's readAlarms and readLeaks;
 // this is the one file that knows which providers the header reads.
 // Must not: import a feature, word anything a person reads, read the clock (`now` is passed in), or touch the DOM or `hass`.
 import type {ResolvedConfig} from '../../core/config.ts';
@@ -21,6 +21,7 @@ import {
   type HiloRates,
 } from '../../providers/hilo.ts';
 import {hydroQuebec, type HydroQuebecInputs} from '../../providers/hydro-quebec.ts';
+import {lightAreas} from '../../providers/light-areas.ts';
 import {
   infraAlerts,
   securityDigest,
@@ -61,6 +62,11 @@ export interface LiveInputs {
   leaks: LeakInputs[];
   /** The percent a battery is low at, or under (`devices.battery_low`): the sensors' batteries are a warning at it. */
   batteryLow: number;
+  /**
+   * The lights of the Lights tab's tiles and how many are on, counted as the header bar's lights capsule and Home's Lights tile count them (each light, not each
+   * tile), so the Home sentence says their number (spec 33); null where the house has no light tile.
+   */
+  lights: {count: number; on: number} | null;
 }
 
 /** The alarm panels' states, found by their ids' domain without reading any other state. */
@@ -76,6 +82,12 @@ const leakStates = (states: HassEntities): HassEntities =>
       id.startsWith('binary_sensor.') && states[id].attributes.device_class === 'moisture' ? [[id, states[id]]] : [],
     ),
   );
+
+/** The lights of the Lights tab's tiles, and those that are on; null with no tile. */
+const lightsOf = (states: HassEntities, registries: Registries, config: ResolvedConfig, names: Names) => {
+  const ids = lightAreas(states, registries, names, config).flatMap(area => area.ids);
+  return ids.length ? {count: ids.length, on: ids.filter(id => states[id]?.state === 'on').length} : null;
+};
 
 /** The inputs of the house at these states, at `now`. */
 export function readLive(
@@ -108,5 +120,6 @@ export function readLive(
     alarms: readAlarms({states: alarmStates(states), ...registries}, config, names),
     leaks: readLeaks({states: leakStates(states), ...registries}, config, names),
     batteryLow: config.devices.batteryLow,
+    lights: lightsOf(states, registries, config, names),
   };
 }

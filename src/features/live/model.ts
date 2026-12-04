@@ -1,6 +1,7 @@
 // liveModel: the header's pill and its popup as a view model, from the activities, the checks and the pill's remembered state.
 // Pattern: Presentation Model (Fowler): one pure function the elements (#256) draw without a rule of their own; the five pill cases are the
-// legacy `laPill()`'s (empty, a problem alone, an activity, a finished one, an activity with a problem's bubble), the popup the legacy `renderAttention()`'s.
+// legacy `laPill()`'s (empty, a problem alone, an activity, a finished one, an activity with a problem's bubble), the popup the legacy `renderAttention()`'s,
+// and Home's sentence (spec 33) from the same items.
 // Must not: read the clock or the states, keep state (the next `LiveState` is returned for the element to keep), or draw.
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {Overlay} from '../../ui/overlay-store.ts';
@@ -17,6 +18,7 @@ import {
 import {runChecks, type CheckDeps, type CheckItem} from './checks.ts';
 import {nextDone, type LiveState} from './done.ts';
 import type {LiveInputs} from './inputs.ts';
+import {homeSentence} from './sentence.ts';
 
 export interface LiveModelDeps extends CheckDeps {
   fmt: Formatters;
@@ -64,6 +66,8 @@ export interface LiveViewModel {
   state: LiveState;
   /** How many activities run: the shell tells the weather chip to slim down when any does. */
   activityCount: number;
+  /** Home's sentence under the greeting (spec 33); null when it would say nothing worth a line. */
+  sentence: string | null;
 }
 
 const ringOf = ({icon, color, progress}: Activity): RingView => ({icon, color, progress});
@@ -123,5 +127,6 @@ export function liveModel(
     },
     state: next,
     activityCount: activities.length,
+    sentence: homeSentence(inputs, items, deps),
   };
 }

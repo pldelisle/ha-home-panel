@@ -473,13 +473,26 @@ describe.each([
   ],
   ['people', 'people.', ['src/features/people/'], []],
   ['stack', 'stack.', ['src/features/stack/'], []],
-  // the room card's capsules (spec 30, A6) are new words of the redesign, not moved ones: the catalogs' own test covers their French
+  // the room card's capsules (spec 30, A6) and the Home sentence (spec 33, said by src/features/live/sentence.ts) are new words, not moved ones: the catalogs' own test covers their French
   [
     'home',
     'home.',
     ['src/shell/'],
     [],
     [
+      'home.sentence.clear',
+      'home.sentence.one',
+      'home.sentence.more',
+      'home.sentence.challenge',
+      'home.sentence.carReaches',
+      'home.sentence.carCharging',
+      'home.sentence.carAt',
+      'home.sentence.doorsClosed',
+      'home.sentence.doorsOpen',
+      'home.sentence.lightsOff',
+      'home.sentence.lightsOn',
+      'home.sentence.clauses',
+      'home.sentence.whole',
       'home.header.lightsOff',
       'home.header.power',
       'home.room.blindsAt',
