@@ -23,7 +23,7 @@ import {
   keepingSaved,
   layoutClass,
   materialise,
-  pickSaved,
+  layoutFor,
   type LayoutOwner,
   nextSize,
   resize,
@@ -219,7 +219,7 @@ export abstract class ArrangedPane extends LitElement {
 
   /** Whose layout the page shows for its class when it is not being edited: the person's own when they saved one (`layoutFor`), else the house's. The shell starts the edit bar on it. */
   ownerShown(): LayoutOwner {
-    return pickSaved(this.personByClass, this.layoutClass) ? 'person' : 'house';
+    return layoutFor(this.page, this.layoutClass, this.userData.parsed.layouts, this.systemData.parsed.layouts).owner;
   }
 
   /** Whose layout the page shows and an edit writes: while it is edited, the edit bar's choice; else the one shown. */
@@ -232,9 +232,9 @@ export abstract class ArrangedPane extends LitElement {
    * edit starts from what is on screen (`materialise`), so nothing jumps.
    */
   protected get savedByClass() {
-    const person = this.personByClass;
-    if (this.owner === 'person' && pickSaved(person, this.layoutClass)) return person;
-    return this.systemData.parsed.layouts?.[this.page];
+    return this.owner === 'person' && this.ownerShown() === 'person'
+      ? this.personByClass
+      : this.systemData.parsed.layouts?.[this.page];
   }
 
   // What the page shows: its defaults, with the house's saved layout on top of them.
