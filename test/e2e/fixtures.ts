@@ -70,6 +70,8 @@ declare global {
       readonly reads: string[];
       /** every `hass-dock-sidebar` value the panel dispatched, in order; the harness keeps the last in `hass.dockedSidebar`, as Home Assistant does */
       readonly dockSidebar: string[];
+      /** every picture the panel sent to Home Assistant's image upload (spec 41, D9), as measured: the id it was answered, its type, bytes and size in pixels */
+      readonly uploads: Array<{id: string; type: string; size: number; width: number; height: number}>;
     };
     /** installed by the fixture with `houseOpts.wakeLock`: the fake screen wake lock's counts, and the page hidden or shown as a tab switch would */
     wakeLocks: {

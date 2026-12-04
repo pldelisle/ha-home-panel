@@ -432,6 +432,43 @@ span.cclb {
   font-size: calc(12px * var(--tx));
   font-weight: 600;
 }
+/* Your own photo (spec 41, D9): the photo in force as a chosen swatch with Remove beside it, then Choose a photo, then where uploads are kept */
+.photorow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.photothumb {
+  display: inline-grid;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px var(--sw-gap, var(--card2)),
+    0 0 0 4px var(--c-home);
+}
+.photothumb .swc {
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.photorow .ccopt {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 44px;
+}
+.photorow .ccopt[disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.photorow .ccopt:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+.photorow .photonote {
+  flex-basis: 100%;
+  padding: 0;
+}
 /* in the module the swatches are one row of round dots, the names for screen readers only (the submenu names them) */
 .swatches.compact {
   /* eight glasses, nine with House (the popup writes how many) */

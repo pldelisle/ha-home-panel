@@ -23,7 +23,9 @@ import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, type PropertyValues} from 'lit';
 import {live} from 'lit/directives/live.js';
 import {ifDefined} from 'lit/directives/if-defined.js';
-import {rejectionReason} from '../core/api.ts';
+import {rejectionReason, type PanelApi} from '../core/api.ts';
+import {photoId, photoUrl} from '../core/photo.ts';
+import {downscalePhoto} from './photo-upload.ts';
 import {BLURS} from '../core/blur.ts';
 import {DOCKS, parseDock} from '../core/dock.ts';
 import {registriesOf} from '../core/registry.ts';
@@ -45,7 +47,7 @@ import type {PanelSettings} from '../core/settings.ts';
 import {TEXT_STEPS, stepOfText, textAfterAuto, textAtStep, toggleAppearance} from '../core/settings-choices.ts';
 import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
-import {lookOwnersContext, settingsContext} from '../ui/contexts.ts';
+import {apiContext, lookOwnersContext, settingsContext} from '../ui/contexts.ts';
 import type {LookOwners} from '../core/look.ts';
 import '../ui/dialog.ts'; // defines <hp-dialog>
 import {ico} from '../ui/icons.ts';
@@ -62,7 +64,7 @@ import {common, settings} from '../ui/styles/index.ts';
 import './people-settings.ts'; // defines <hp-people-settings>
 import {cssUrl} from '../core/frost.ts';
 import {dockChoosable, houseOffered} from './appearance-rules.ts';
-import {SheetRequestEvent} from '../ui/events.ts';
+import {SheetRequestEvent, ToastEvent} from '../ui/events.ts';
 import {HOUSE_SETTINGS_SHEET} from './sheets.ts';
 import type {KioskState} from './kiosk.ts';
 
@@ -159,6 +161,7 @@ export class SettingsPopup extends LitElement {
     view: {state: true},
     askHouse: {state: true},
     lookError: {state: true},
+    uploading: {state: true},
   };
   /** The build's version, which the line at the foot says; the shell passes it so this file knows no build constant. */
   declare version: string;
@@ -179,6 +182,8 @@ export class SettingsPopup extends LitElement {
   declare private askHouse: boolean;
   /** Why the last change of the look's owner was not saved, until the next one. */
   declare private lookError: string;
+  /** A photo the person chose is being brought down and uploaded (spec 41, D9): Choose a photo waits. */
+  declare private uploading: boolean;
 
   static override styles = [common, settings];
 
@@ -189,6 +194,8 @@ export class SettingsPopup extends LitElement {
   /** What the popup may ask of the look's owners (the shell's LookController); absent where nobody provides it. */
   private owners: LookOwners | undefined;
   private unfollow: (() => void) | undefined;
+  /** The API client, for the photo's upload (spec 41, D9). */
+  private api: PanelApi | undefined;
   constructor() {
     super();
     this.version = '';
@@ -201,6 +208,8 @@ export class SettingsPopup extends LitElement {
     this.view = 'modules';
     this.askHouse = false;
     this.lookError = '';
+    this.uploading = false;
+    new ContextConsumer(this, {context: apiContext, callback: api => (this.api = api)});
     new ContextConsumer(this, {context: lookOwnersContext, callback: owners => (this.owners = owners)});
     // The settings arrive by context when the popup connects, again at each reconnection; it follows them from then to its
     // disconnection, so one write, from here or from anywhere, is one render.
@@ -698,7 +707,7 @@ export class SettingsPopup extends LitElement {
     const {t} = this.store.store;
     const {cards, blur} = this.settingsNow();
     return html`<div class="ccm wide swatchmod full">
-        ${this.swatchGroup(material, false)}
+        ${this.swatchGroup(material, false)} ${material ? nothing : this.photoRow()}
         ${
           material
             ? nothing
@@ -818,6 +827,7 @@ export class SettingsPopup extends LitElement {
   // the swatch that is checked: House while the house picture is the wallpaper (chosen, or nothing chosen yet), else the Glass setting's
   private glassChosen(): string {
     const {glass, wallpaperChoice: wallpaper} = this.settingsNow();
+    if (photoId(wallpaper) !== null) return wallpaper;
     const {house, wallpaper: role} = this.store.store.config;
     return houseOffered(house, role) && wallpaper !== 'glass' && glass !== 'none' ? 'house' : glass;
   }
@@ -834,6 +844,71 @@ export class SettingsPopup extends LitElement {
     source.set('glass', value);
     source.set('wallpaperChoice', 'glass');
   }
+
+  // Your own photo (spec 41, D9): Choose a photo, a button over a hidden file field; the photo in force as a thumbnail with Remove; and where uploads are kept
+  private photoRow() {
+    const {t} = this.store.store;
+    const id = photoId(this.settingsNow().wallpaperChoice);
+    return html`<div class="photorow">
+      ${
+        id === null
+          ? nothing
+          : html`<span
+                class="photothumb"
+                role="img"
+                aria-label=${t('settings.photo.yours')}
+                style=${`--sw:${cssUrl(new URL(photoUrl(id, 256), document.baseURI).href)} center / cover`}
+                ><span class="swc" aria-hidden="true">${ico('check', 18)}</span></span
+              >
+              <button type="button" class="ccopt photoremove" data-photo-remove>${t('settings.photo.remove')}</button>`
+      }
+      <button
+        type="button"
+        class="ccopt photochoose"
+        data-photo-choose
+        ?disabled=${this.uploading}
+        aria-busy=${this.uploading ? 'true' : 'false'}
+      >
+        ${ico('plus', 18)}<span>${t(this.uploading ? 'settings.photo.uploading' : 'settings.photo.choose')}</span>
+      </button>
+      <input
+        type="file"
+        accept="image/*"
+        hidden
+        tabindex="-1"
+        aria-hidden="true"
+        data-photo-file
+        @change=${this.onPhotoFile}
+      />
+      <div class="ccv photonote">${t('settings.photo.kept')}</div>
+    </div>`;
+  }
+
+  // a file chosen: brought down to 2560 px and re-encoded, uploaded, then the wallpaper (glass on, Dawn under it, as House does); a file that is not a picture or an upload
+  // Home Assistant refuses says so in a toast and changes nothing
+  private readonly onPhotoFile = async (e: Event): Promise<void> => {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    const {source, api} = this;
+    if (!file || !source || !api || this.uploading) return;
+    const {t} = this.store.store;
+    this.uploading = true;
+    try {
+      const photo = await downscalePhoto(file);
+      if (!photo) {
+        this.dispatchEvent(new ToastEvent(t('settings.photo.notPicture')));
+        return;
+      }
+      const {id} = await api.uploadImage(photo);
+      if (source.get().glass === 'none') source.set('glass', 'dawn');
+      source.set('wallpaperChoice', `image:${id}`);
+    } catch (error) {
+      this.dispatchEvent(new ToastEvent(t('settings.photo.notUploaded', {reason: rejectionReason(error)})));
+    } finally {
+      this.uploading = false;
+    }
+  };
 
   private settingsNow() {
     if (!this.source) throw new Error('SettingsPopup: the settings arrive by context when the popup connects.');
@@ -983,6 +1058,15 @@ export class SettingsPopup extends LitElement {
     }
     if (target.closest('[data-house-settings]')) {
       this.dispatchEvent(new SheetRequestEvent(HOUSE_SETTINGS_SHEET));
+      return;
+    }
+    // Choose a photo opens the browser's file picker; Remove gives the wallpaper back to what it is with nothing chosen (the upload stays in Home Assistant)
+    if (target.closest('[data-photo-choose]')) {
+      this.renderRoot.querySelector<HTMLInputElement>('[data-photo-file]')?.click();
+      return;
+    }
+    if (target.closest('[data-photo-remove]')) {
+      source.set('wallpaperChoice', '');
       return;
     }
     const look = target.closest<HTMLElement>('[data-look]')?.dataset.look;

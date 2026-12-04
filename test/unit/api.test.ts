@@ -700,6 +700,32 @@ describe('listUsers', () => {
   });
 });
 
+describe('uploadImage', () => {
+  test("sends the picture as the form's `file` to Home Assistant's image upload and answers its id", async () => {
+    const {hass, api} = setup();
+    const photo = new Blob([new Uint8Array([1, 2, 3])], {type: 'image/jpeg'});
+    await expect(api.uploadImage(photo)).resolves.toEqual({id: 'upload-1'});
+    expect(hass.uploads).toHaveLength(1);
+    expect(hass.uploads[0]?.type).toBe('image/jpeg');
+    expect(hass.uploads[0]?.size).toBe(3);
+    expect(hass.calls.ws).toEqual([]);
+  });
+
+  test('rejects when Home Assistant refuses the picture, or answers no id', async () => {
+    const photo = new Blob(['x'], {type: 'image/jpeg'});
+    const refused = setup({fetchWithAuth: () => Promise.resolve(new Response('Only jpeg', {status: 400}))});
+    await expect(refused.api.uploadImage(photo)).rejects.toThrow('refused');
+    const empty = setup({fetchWithAuth: () => Promise.resolve(Response.json({}))});
+    await expect(empty.api.uploadImage(photo)).rejects.toThrow('no picture');
+  });
+
+  test('is a write that look-only does not stop: a photo is the look, not a control', async () => {
+    const {api} = setup();
+    api.lookOnly = true;
+    await expect(api.uploadImage(new Blob(['x'], {type: 'image/jpeg'}))).resolves.toEqual({id: 'upload-1'});
+  });
+});
+
 describe('generateData', () => {
   const STRUCTURE = {form: {selector: {select: {options: ['series', 'event']}}, required: true}};
   const PLAN = {form: 'series', sensor: 'sensor.attic_temperature', period: 'week', test: 'none'};

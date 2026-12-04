@@ -832,3 +832,26 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
           expect(failing, 'texts under their contrast, by sheet').toEqual({});
         });
       });
+
+// A person's own photo (spec 41, D9) is drawn as the house picture is, its veil read from its own pixels: the lightest and the darkest photo there can be (the test server serves
+// the made-up pictures for these ids) hold the same contrast on Home, in light and in dark.
+for (const photo of ['lightest', 'darkest'] as const)
+  for (const theme of THEMES)
+    test.describe(`over the ${photo} photo a person uploaded, in ${theme}`, () => {
+      test.use({
+        houseOpts: {
+          cfg: PINS_CFG,
+          time: AFTERNOON,
+          theme,
+          frozen: true,
+          userdata: {home_panel: {look: {theme, wallpaper: `image:${photo}`}}},
+        },
+      });
+
+      test('Home holds 4.5:1 for text and 3:1 for a large figure', async ({house}) => {
+        const app = house.root().locator('.app');
+        await expect(app).toHaveCSS('--hp-wall', new RegExp(`/api/image/serve/${photo}/original`));
+        await expect(app).not.toHaveCSS('--wall-veil-alpha', '');
+        expect(await measurePane(house, 'home'), 'texts under their contrast on Home').toEqual([]);
+      });
+    });

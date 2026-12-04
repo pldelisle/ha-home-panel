@@ -572,6 +572,14 @@ describe.each([
       'settings.people.failed',
       'settings.people.notSaved',
       'settings.glass.house',
+      // your own photo (spec 41, D9)
+      'settings.photo.choose',
+      'settings.photo.uploading',
+      'settings.photo.yours',
+      'settings.photo.remove',
+      'settings.photo.kept',
+      'settings.photo.notPicture',
+      'settings.photo.notUploaded',
       // whose the look is, and the house's look (spec 41, D4 and D5)
       'settings.scope.title',
       'settings.scope.person',

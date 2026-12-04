@@ -1,5 +1,6 @@
 // Static server for the end-to-end tests: /panel/* comes from dist/ (the built panel), /styles/* from src/ui/styles/ (the kit's own stylesheets, for the kit's test pages), /houses/* from test/houses/ (the made-up
-// houses, plain ES modules the unit tests import too), everything else from test/e2e/ (harness.html). Started by Playwright as its web server; PORT picks the port (default 4173).
+// houses, plain ES modules the unit tests import too), /api/image/serve/<id>/* a made-up picture for an upload (spec 41, D9: test/e2e/wallpapers/<id>.svg, else photo.svg),
+// everything else from test/e2e/ (harness.html). Started by Playwright as its web server; PORT picks the port (default 4173).
 import http from 'node:http';
 import {createReadStream, existsSync, statSync} from 'node:fs';
 import {dirname, extname, resolve} from 'node:path';
@@ -25,13 +26,20 @@ const MIME = {
 export function createServer() {
   return http.createServer((req, res) => {
     const u = decodeURIComponent((req.url || '/').split('?')[0]);
-    const f = u.startsWith('/panel/')
-      ? resolve(DIST, '.' + u.slice(6))
-      : u.startsWith('/houses/')
-        ? resolve(HOUSES, '.' + u.slice(7))
-        : u.startsWith('/styles/')
-          ? resolve(STYLES, '.' + u.slice(7))
-          : resolve(HERE, '.' + (u === '/' ? '/harness.html' : u));
+    // Home Assistant's image upload serves an upload at /api/image/serve/<id>/original (and its thumbnails): the harness's ids are made-up pictures
+    const served = /^\/api\/image\/serve\/([\w-]+)\/[\w-]+$/.exec(u);
+    const photo = served && resolve(HERE, 'wallpapers', `${served[1]}.svg`);
+    const f = served
+      ? existsSync(photo)
+        ? photo
+        : resolve(HERE, 'wallpapers', 'photo.svg')
+      : u.startsWith('/panel/')
+        ? resolve(DIST, '.' + u.slice(6))
+        : u.startsWith('/houses/')
+          ? resolve(HOUSES, '.' + u.slice(7))
+          : u.startsWith('/styles/')
+            ? resolve(STYLES, '.' + u.slice(7))
+            : resolve(HERE, '.' + (u === '/' ? '/harness.html' : u));
     const inside = [DIST, HOUSES, STYLES, HERE].some(dir => f.startsWith(dir + '/'));
     if (!inside || !existsSync(f) || !statSync(f).isFile()) {
       res.writeHead(404);
