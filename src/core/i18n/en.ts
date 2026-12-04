@@ -2461,6 +2461,9 @@ export const en = {
   'houseSettings.wallpaper.label': 'Wallpaper',
   'houseSettings.wallpaper.help':
     'House puts the house picture behind every pane; None keeps it on the weather card only. The default is House.',
+  'houseSettings.home_sentence.label': 'Home sentence',
+  'houseSettings.home_sentence.help':
+    'A sentence under the greeting on Home that says how the house is. Turn off to have the line under the greeting count what needs attention instead. The default is on.',
   'houseSettings.car.name.label': 'Car name',
   'houseSettings.car.name.help': 'What the car is called. Left out, the vehicle name from FordPass is used.',
   'houseSettings.car.color.label': 'Car colour',

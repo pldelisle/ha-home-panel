@@ -190,6 +190,8 @@ describe('config.wrongType', () => {
     expect(wrong({idle_stack: {enabled: 'yes'}})).toEqual([
       ['idle_stack.enabled', 'config.wrongType', 'yesno', 'text'],
     ]);
+    // the Home sentence's switch (spec 33): "no" is a text, not a yes or a no
+    expect(wrong({home_sentence: 'no'})).toEqual([['home_sentence', 'config.wrongType', 'yesno', 'text']]);
     expect(wrong({car: {battery_kwh: true}})).toEqual([['car.battery_kwh', 'config.wrongType', 'number', 'yesno']]);
     expect(wrong({car: 'red'})).toEqual([['car', 'config.wrongType', 'block', 'text']]);
     expect(wrong({car: ['red']})).toEqual([['car', 'config.wrongType', 'block', 'list']]);

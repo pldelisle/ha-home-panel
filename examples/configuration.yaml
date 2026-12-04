@@ -19,6 +19,8 @@ panel_custom:
         night: /local/home-panel/house-night.webp
       # none keeps the picture on the weather card and takes it away from behind the panes (the glass wallpapers show instead); default: house
       # wallpaper: none
+      # false: no sentence under the greeting on Home ("All good. Car at 64%, doors closed, 2 lights on."); the line counts what needs attention instead; default: true
+      # home_sentence: false
       car:
         name: My car # default: the FordPass vehicle name
         color: '#2F5FAF' # body colour of the drawing shown when FordPass has no photo

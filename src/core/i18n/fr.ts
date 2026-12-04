@@ -2395,6 +2395,9 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.wallpaper.label': "Fond d'écran",
   'houseSettings.wallpaper.help':
     "Maison place l'image de la maison derrière chaque surface; Aucun la garde seulement sur la carte météo. Par défaut : Maison.",
+  'houseSettings.home_sentence.label': 'Phrase de la maison',
+  'houseSettings.home_sentence.help':
+    'Une phrase sous la salutation, sur Maison, qui dit comment va la maison. Désactivez-la pour que la ligne sous la salutation compte plutôt ce qui demande votre attention. Par défaut, elle est activée.',
   'houseSettings.car.name.label': "Nom de l'auto",
   'houseSettings.car.name.help': "Le nom de l'auto. Sans valeur, le nom du véhicule dans FordPass est utilisé.",
   'houseSettings.car.color.label': "Couleur de l'auto",

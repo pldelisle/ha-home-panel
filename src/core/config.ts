@@ -175,6 +175,8 @@ export const panelConfig = block({
   house_image: optional(either(isRecord, block({day: optional(string()), night: optional(string())}), string())),
   // the house picture is also the wallpaper behind every pane (spec 30); `none` takes that role away and keeps the picture on the Home card
   wallpaper: optional(enums(WALLPAPERS)),
+  // Home's sentence under the greeting (spec 33); false keeps the line's attention count instead
+  home_sentence: optional(boolean()),
   car: optional(block({name: optional(string()), color: optional(string()), battery_kwh: optional(number())})),
   // the snake_case names (ENTITY_ALIAS) or the camelCase keys (DEFAULT_ENTITIES) to an entity id; empty or null clears
   // the default. Which keys are valid is checked beside the schema, against those two lists
@@ -301,6 +303,8 @@ export interface ResolvedConfig {
   /** The `names:` block as written, or an empty record; the store's name resolver reads it. */
   names: Record<string, Record<string, string>>;
   stack: {on: boolean; sunriseOff: boolean; reminders: Reminder[]};
+  /** Home says its sentence under the greeting (spec 33, the default), or the config turned it off and the line counts what needs attention. */
+  homeSentence: boolean;
   /**
    * The Ask sheet's AI Task entity, the entities left out of its catalog and the https page its header's Cheat sheet icon opens (null: no icon);
    * null without the block (no button, no feature code).
@@ -757,6 +761,7 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
       color: cfg.car?.color || null,
       battery_kwh: kwh > 0 ? kwh : null,
     },
+    homeSentence: cfg.home_sentence !== false,
     // the idle clock's smart stack: off turns it off; sunrise_lights_off names the sunrise card for a house whose lights go off at sunrise;
     // reminders are {at: 'HH:MM', title, text, lead (minutes before, 30 by default)}
     stack: {
