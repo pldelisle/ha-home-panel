@@ -277,6 +277,27 @@ export const en = {
   'settings.theme.autoCaption': 'Follows the device',
   // the Appearance module's line under its title when Auto is on: what the device shows now ({state} is Light or Dark)
   'settings.theme.autoState': 'Auto · {state}',
+  // dark by the sun or by the clock (spec 41, D7): two themes beside Light, Dark and Auto, the line under the first, and the two ends of the second
+  'settings.theme.sun': 'Sunset to sunrise',
+  'settings.theme.sunCaption': 'Dark while the sun is down',
+  'settings.theme.times': 'Between two times',
+  'settings.theme.from': 'From',
+  'settings.theme.to': 'To',
+  // the Appearance module's line under its title for the two rules: what the rule is, and what shows now ({state} is Light or Dark; {from} and {to} are HH:MM)
+  'settings.theme.sunState': 'Sunset to sunrise · {state}',
+  'settings.theme.timesState': '{from} to {to} · {state}',
+  // whose the look is (spec 41, ADR 0050): the switch at the top of the popup and the line under it that says which is in force
+  'settings.scope.title': 'Only on this screen',
+  'settings.scope.person': 'Your look follows you to every device',
+  'settings.scope.device': 'This screen keeps its own look',
+  // the house's look (spec 41, D5): drop your own, or (an admin) save the look in force as the house's, which asks first
+  'settings.look.useHouse': "Use the house's look",
+  'settings.look.saveHouse': "Use this as the house's look",
+  'settings.look.saveHouseTitle': "Make this the house's look?",
+  'settings.look.saveHouseLine': 'Everyone who has not chosen a look of their own will see this one.',
+  'settings.look.saveHouseConfirm': "Use as the house's",
+  'settings.look.cancel': 'Cancel',
+  'settings.look.notSaved': "Couldn't save the look: {reason}",
   // the back button of a submenu inside the popup (Control Center's expanded modules)
   'settings.back': 'Back',
   'settings.design.title': 'Design',
@@ -345,13 +366,13 @@ export const en = {
   'settings.transparency.clear': 'Clear',
   // the switch under the glass settings: the cards turn to glass too, as before 2026-11 (the content layer is opaque by default)
   'settings.glassCards': 'Transparent cards',
-  // the Blur choice under the glass: how the glass is blurred (core/blur.ts); Reduce Transparency turns it Off whatever is chosen
-  'settings.blur.title': 'Blur',
-  'settings.blur.live': 'Live',
-  'settings.blur.light': 'Light',
-  'settings.blur.off': 'Off',
-  'settings.blur.hint':
-    'Live blurs what is behind each surface. Light paints a frosted copy of the wallpaper instead, which an older tablet draws more smoothly. Off is solid.',
+  // the Surface choice under the glass (spec 41, D6; the stored `blur` values of core/blur.ts): Glass, Frosted or Paper; Reduce Transparency is Paper whatever is chosen
+  'settings.surface.title': 'Surface',
+  'settings.surface.live': 'Glass',
+  'settings.surface.light': 'Frosted',
+  'settings.surface.off': 'Paper',
+  'settings.surface.hint':
+    'Glass blurs what is behind each surface. Frosted paints a frosted copy of the wallpaper instead, which an older tablet draws more smoothly. Paper is opaque and warm, with a soft shadow and no blur at all.',
   // the Navigation choice under Appearance, on a tablet under Liquid Glass (ADR 0048): where the dock sits, and whether it shows the names
   'settings.dock.title': 'Navigation',
   'settings.dock.bottom': 'At the bottom',

@@ -475,6 +475,17 @@ describe('light types', () => {
   });
 });
 
+describe("the house's look (spec 41, D5)", () => {
+  test('parseSystemData reads look with parseLook: a bad key is absent, a look with nothing good is none', () => {
+    expect(parseSystemData({look: {theme: 'dark', blur: 'paper', text: 'larger'}}).look).toEqual({
+      theme: 'dark',
+      text: 'larger',
+    });
+    expect(parseSystemData({look: {theme: 'night'}}).look).toBeUndefined();
+    expect(parseSystemData({look: 'dark'}).look).toBeUndefined();
+  });
+});
+
 describe('look-only (spec 41, ADR 0052)', () => {
   test('parseSystemData reads look_only as a list of ids, once each, leaving out what is not an id', () => {
     expect(parseSystemData({look_only: ['user-b', 3, '', 'user-b', null, 'user-c']}).look_only).toEqual([

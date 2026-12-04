@@ -757,6 +757,27 @@
   --wall-veil-rgb: 10, 12, 20;
   --wall-veil-lum: 0.03;
 }
+/* Paper, the third Surface (spec 41, D6; glass.css and frame/wallpaper.css): an opaque card a shade warmer than the solid one, its well, how strongly a tone tints
+   it (a share of the tone's wash, flat), and its lift in two layers, a tight shadow at the edge and a wide soft one under it. More Contrast edges it with a ring. */
+.app {
+  --paper-card: #fffcf7;
+  --paper-card-2: #f4efe7;
+  --paper-tint: 0.6;
+  --paper-shadow-tight: 0 1px 2px rgba(60, 50, 40, 0.1);
+  --paper-shadow-wide: 0 12px 28px -14px rgba(60, 50, 40, 0.28);
+  --paper-ring: 0 0 0 0 transparent;
+}
+.app[data-theme='dark'] {
+  --paper-card: #302d29;
+  --paper-card-2: #3a3632;
+  --paper-shadow-tight: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --paper-shadow-wide: 0 14px 32px -14px rgba(0, 0, 0, 0.6);
+}
+@media (prefers-contrast: more) {
+  .app {
+    --paper-ring: inset 0 0 0 1px color-mix(in srgb, var(--fg) 40%, transparent);
+  }
+}
 /* The Material phone's navigation bar (#466): its height without the bottom safe-area inset. The bar, the page's room under its content and what floats
    above the bar (the snackbar) read it. */
 .app.cp[data-design='material'] {
