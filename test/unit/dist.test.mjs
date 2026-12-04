@@ -226,14 +226,17 @@ test('Mermaid is a lazy chunk with its map, not in the entry, which fetches no c
 test('no chunk imports the entry back, and the one file that holds the panel is the only one they import of it', () => {
   // Home Assistant loads home-panel.js?v=…; a chunk importing ../home-panel.js would load a second copy without the
   // query and run the panel's modules twice (a second `Symbol('home-panel.store')`, so no element would find the store). The panel's own code is
-  // one file the entry imports (dist/main-[hash].js), and the Ask feature's chunk and House settings' (spec 42) import that same file by the same URL: one copy of every module.
+  // one file the entry imports (dist/main-[hash].js), and the Ask feature's chunk, House settings' (spec 42) and the Morning brief's (spec 34) import that same file by the same URL: one copy of every module.
   for (const c of chunks) expect(text(c).includes('home-panel.js'), c).toBe(false);
   const shared = chunks.filter(c => text(c).includes(`../${basename(BUNDLE)}`));
   expect(
-    shared.map(c => basename(c)).filter(c => !/^(ask|house-settings)-/.test(c)),
-    'chunks of the panel own code other than the Ask feature and House settings',
+    shared.map(c => basename(c)).filter(c => !/^(ask|house-settings|brief)-/.test(c)),
+    'chunks of the panel own code other than the Ask feature, House settings and the Morning brief',
   ).toEqual([]);
-  expect(shared.length, 'the Ask feature and House settings are lazy chunks that import the panel file').toBe(2);
+  expect(
+    shared.length,
+    'the Ask feature, House settings and the Morning brief are lazy chunks that import the panel file',
+  ).toBe(3);
   // and the panel file imports no chunk but through import(): the page loads it and nothing else until a tab or a tap asks
   expect(readFileSync(BUNDLE, 'utf8')).not.toMatch(STATIC_CHUNK_IMPORT);
 });

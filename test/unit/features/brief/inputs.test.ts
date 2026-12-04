@@ -47,6 +47,28 @@ describe('readBrief', () => {
     expect(read(fullHouse, FULL_CFG, {forecast: [day(1, 9)]}).today).toBeNull();
   });
 
+  test('today’s events, in order: the title, else the calendar’s name', () => {
+    const calendar = (message: string | undefined, start: string) => ({
+      entity_id: 'calendar.family',
+      state: 'off',
+      last_changed: '',
+      last_updated: '',
+      attributes: {
+        friendly_name: 'Family',
+        message,
+        start_time: start,
+        end_time: start.replace(/\d\d:/, '23:'),
+        all_day: false,
+      },
+    });
+    const hass = (states: object) => ({...fullHouse, states: {...fullHouse.states, ...states}}) as FakeHass;
+    const events = read(hass({'calendar.family': calendar('Dentist', '2026-11-07 09:30:00')}), FULL_CFG).events;
+    expect(events).toEqual([{title: 'Dentist', start: Date.parse('2026-11-07T09:30:00-05:00'), allDay: false}]);
+    expect(read(hass({'calendar.family': calendar(undefined, '2026-11-07 09:30:00')}), FULL_CFG).events[0].title).toBe(
+      'Family',
+    );
+  });
+
   test('a bare house: no car, no door, no person, no reading inside', () => {
     const inputs = read(fakeHass.fromHouse(bare));
     expect(inputs.car).toBeNull();

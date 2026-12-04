@@ -152,16 +152,16 @@ export class BriefSheet extends LitElement {
     const {t} = this.storeController.store;
     return html`<div class="body">
       <section class="part" aria-labelledby="brief-today">
-        <h3 class="heading" id="brief-today">${t('brief.today')}</h3>
-        <ul class="att">
+        <h3 class="part-heading" id="brief-today">${t('brief.today')}</h3>
+        <ul class="att lines">
           ${today.map(line => this.row(line))}
         </ul>
       </section>
       <section class="part" aria-labelledby="brief-slept" aria-busy=${'loading' in slept ? 'true' : 'false'}>
-        <h3 class="heading" id="brief-slept">${t('brief.slept')}</h3>
+        <h3 class="part-heading" id="brief-slept">${t('brief.slept')}</h3>
         ${
           'lines' in slept && !quiet
-            ? html`<ul class="att">
+            ? html`<ul class="att lines">
                 ${slept.lines.map(line => this.row(line))}
               </ul>`
             : html`<p class="message" data-slept=${quiet ? 'quiet' : 'loading' in slept ? 'loading' : 'unavailable'}>

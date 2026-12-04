@@ -12,18 +12,18 @@
   display: grid;
   gap: 8px;
 }
-.heading {
+.part-heading {
   margin: 0;
   font-size: calc(15px * var(--tx));
   font-weight: 600;
   color: var(--fg2);
 }
-.att {
+.lines {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.arow {
+.lines > .arow {
   align-items: center;
 }
 .arow .k {
@@ -41,7 +41,7 @@
   line-height: 1.4;
 }
 /* Material's type roles: see tokens.css. */
-:host([design='material']) .heading {
+:host([design='material']) .part-heading {
   font: var(--type-title-small);
   letter-spacing: var(--track-title-small);
 }
