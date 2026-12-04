@@ -14,7 +14,7 @@ There are two Macs. The fast one (an M2 Pro, label `home-panel`) runs the whole 
 
 GitHub hands a queued job to whichever runner with its label is free. Nothing lets a workflow prefer a runner, and a job cannot move once it is queued. So the two Macs carry different labels, and the `route` job of `ci.yml` chooses where the suite goes when a run starts (`scripts/route-mac.mjs`):
 
-- It counts the end-to-end suites already running or waiting in each place, from the other unfinished runs of the workflow.
+- It counts the end-to-end suites already running or waiting in each place, from the other unfinished runs of the workflow. A run's suite job exists only once its lint has passed, about two minutes in; until then its choice is read from the log of its own `route` job, so that runs started together do not all take the same free place.
 - The suite goes where it would finish first: `(suites ahead + 1) × the minutes one run takes there`, which is 20 on the fast Mac, 42 on the slower one and 50 on GitHub's runners (four shards side by side, and the wait for them).
 - So a lone pull request always takes the fast Mac, and so does one with a single run ahead. The slower Mac takes a run when two or more are ahead on the fast one. GitHub takes one when both Macs are that far behind.
 - When the count cannot be read, the fast Mac.
