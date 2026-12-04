@@ -243,6 +243,12 @@ export const FIELDS: readonly Field[] = [
     text('pins[].name', 'devices'),
     text('pins[].icon', 'devices'),
   ]),
+  // the door view's pairings (spec 32) pair two devices, a door sensor and a camera, so they sit beside the pins
+  listOf('door_cameras', 'devices', [
+    entity('door_cameras[].door', 'devices', ['binary_sensor']),
+    entity('door_cameras[].camera', 'devices', ['camera']),
+    descriptor('door_cameras[].seconds', 'devices', {kind: 'number', unit: 's', min: 10, max: 120, step: 5}),
+  ]),
   yesno('idle_stack.enabled', 'stack'),
   yesno('idle_stack.sunrise_lights_off', 'stack'),
   // a row per reminder, put in order, with its time (a native time field, written as a quoted HH:MM), its title, its text and its lead: the shell's reminders editor (spec 42, Install 13),

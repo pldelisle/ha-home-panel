@@ -34,6 +34,9 @@ const sheets = (env: FeatureEnv) =>
     .garageId=${env.sheetOpen(GARAGE_SHEET) ? entityIdOf(env.sheetDetail(GARAGE_SHEET)) : undefined}
   ></hp-security-pane>`;
 
+// the door view's rule (spec 32): its state's type, for the shell that provides it
+export type {DoorView} from './door-view.ts';
+
 export const securityFeature: FeatureDescriptor = {
   key: 'cams',
   title: 'security.title',

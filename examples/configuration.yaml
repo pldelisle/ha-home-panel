@@ -104,6 +104,11 @@ panel_custom:
       #   entity: ai_task.local_model
       #   exclude: [sensor.guest_room_temperature]
       #   cheat_sheet: https://example.com/ask-cheat-sheet # your own page of what to ask: an icon in the sheet's header opens it in a new tab
+      # the door view (see the README): when a paired door opens, Home's Security card plays its camera live for `seconds` (10 to 120, 60 by default);
+      # only the door's own sensor starts it, never a camera's motion. One pairing or a list.
+      # door_cameras:
+      #   - {door: binary_sensor.front_door, camera: camera.porch}
+      #   - {door: binary_sensor.garage_door, camera: camera.driveway, seconds: 90}
       # the Review tab (see the README): prices when the energy dashboard has none, the heat pump, the car's charger, figures of your own, the AI summary
       # review:
       #   open_meteo: true
