@@ -57,6 +57,8 @@ test('Night mode ending while the clock shows gives the clock back its usual loo
   await expect(house.root().locator('#app')).not.toHaveClass(/\bstandby\b/);
   await expect(idle(house)).not.toHaveCSS('background-color', 'rgb(0, 0, 0)');
   await expect.poll(() => layerShows(house)).toBe(false);
+  // at rest the layer does not blend: a blending child would make the overlay an isolated group, and the stack card's glass would blur nothing
+  await expect.poll(() => style(idle(house), 'mix-blend-mode', '::after')).toBe('normal');
 });
 
 test('dimmed, the panel stays under its veil in Night mode: StandBy is the clock only', async ({house}) => {
@@ -92,6 +94,16 @@ test.describe('without Reduce Motion', () => {
     await idle(house).click({position: {x: 10, y: 10}});
     await expect(idle(house)).toBeHidden();
     expect(await style(app, 'animation-play-state', '::before')).not.toBe('paused');
+  });
+
+  test('Night mode ending fades the layer out still blending, and it stops blending once gone', async ({house}) => {
+    await standby(house);
+    await expect.poll(() => layerShows(house)).toBe(true);
+    await house.setState(NIGHT_MODE, {state: 'off'});
+    await expect(house.root().locator('#app')).not.toHaveClass(/\bstandby\b/);
+    // mid-fade the red still multiplies: a plain red wash never shows
+    expect(await style(idle(house), 'mix-blend-mode', '::after')).toBe('multiply');
+    await expect.poll(() => style(idle(house), 'mix-blend-mode', '::after')).toBe('normal');
   });
 });
 

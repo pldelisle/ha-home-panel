@@ -285,7 +285,7 @@
    surfaces of the stack card (the glass recipe's too) transparent with a faint edge; one red multiply layer keeps only the red of each pixel, so a picture or a
    coloured icon is a shade of red too. No element on the idle screen has a rule of its own. Only the clock: dimmed, the panel stays live under its veil, and black is black.
    Night mode starting or ending while the clock shows fades the black and the layer over 1.2 s (the tokens cannot transition: the text switches at once under
-   the fading layer). At rest the layer is hidden as well as transparent, so it paints nothing; while waking the overlay's own fade wins. */
+   the fading layer). At rest the layer is hidden, transparent and does not blend, so it changes nothing; while waking the overlay's own fade wins. */
 .idle[data-asleep='clock']:not(.wake) {
   transition: background-color 1.2s ease-in-out;
 }
@@ -294,13 +294,15 @@
   position: absolute;
   inset: 0;
   background: var(--standby-red);
-  mix-blend-mode: multiply;
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
+  /* the blend only under StandBy, and kept until the fade out ends: a blending child, even hidden, makes the overlay an isolated group,
+     and the stack card's glass then blurs nothing (the idle clock's baselines) */
   transition:
     opacity 1.2s ease-in-out,
-    visibility 0s 1.2s;
+    visibility 0s 1.2s,
+    mix-blend-mode 0s 1.2s allow-discrete;
 }
 .app.standby .idle[data-asleep='clock'] {
   background: #000;
@@ -317,6 +319,7 @@
   --shadow: none;
 }
 .app.standby .idle[data-asleep='clock']::after {
+  mix-blend-mode: multiply;
   opacity: 1;
   visibility: visible;
   transition: opacity 1.2s ease-in-out;
