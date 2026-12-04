@@ -1,13 +1,15 @@
-// The evaluation of a question: statistics rows in, the series a chart draws or a meter's total out; state history or rows in, the spans of a test out; every figure computed here and none by a model.
-// Pattern: a pure function over values (functional core; ADR 0040, "The model plans, the panel computes"); spec 29, "The evaluation".
+// The evaluation of a question: statistics rows in, the series a chart draws or a meter's total out; state history or rows in, the spans of a test out; two windows' rows in, a comparison out
+// (the period against the period before, or against the usual band of the 28 days before: spec 36, ADR 0057); every figure computed here and none by a model.
+// Pattern: a pure function over values (functional core; ADR 0040, "The model plans, the panel computes"); spec 29, "The evaluation". The comparison reuses the series' and the total's own evaluations for each side.
 // `empty` (no rows at all) is its own result, distinct from "no moments matched" (a moments answer with a count of 0): an answer of nothing is not a missing one.
 // Must not: fetch, read the clock (the window carries the period's end, the caller `now`), word a figure, or know a plan (it takes a test and a minimum) or a catalog.
 import {METER_UNIT} from '../../core/api.ts';
 import type {HistoryPoint, StatisticRow, StatisticsPeriod} from '../../core/ha.ts';
 import {HOUR_MS, MINUTE_MS, DAY_MS} from '../../core/figures.ts';
 import {startOfDay, type Formatters} from '../../core/i18n/format.ts';
+import {USUAL_DAYS, usualBand, type UsualBand} from '../../core/usual.ts';
 import {addDays, type PeriodWindow} from './period.ts';
-import type {Test} from './plan.ts';
+import type {Against, Test} from './plan.ts';
 
 /** One bucket of the series: when it starts and its mean. */
 export interface SeriesPoint {
@@ -271,5 +273,172 @@ export function evaluateTotal(
     bucket: daily ? 'day' : 'hour',
     coverage: Math.min(1, covered / Math.max(1, whole)),
     from: kept[0].start,
+  };
+}
+
+/** What a comparison says of the period: higher, lower or about the same as the period before; within, above or below the usual band, or `unknown` with too little history for one. */
+export type Verdict = 'higher' | 'lower' | 'same' | 'usual' | 'above_usual' | 'below_usual' | 'unknown';
+
+/** A comparison: the period's figures, the other side's, the difference and the verdict, and both sides' points on the period's own axis (spec 36, "The comparison"). */
+export interface CompareAnswer {
+  kind: 'compare';
+  against: Against;
+  /** `mean` for a measure, `total` for a meter. */
+  figure: 'mean' | 'total';
+  /** A measure's lowest and highest reading over the period; null for a meter. */
+  low: number | null;
+  high: number | null;
+  /** The period's mean or total. */
+  value: number;
+  /** The period before's mean or total; null against the usual (the band says it), or when the period before has no rows. */
+  other: number | null;
+  /** Against the usual: the period's figure for one day (its mean, or its total over its days); null against the period before. */
+  perDay: number | null;
+  /** `value - other`; null when there is no other. */
+  delta: number | null;
+  /** `value / other - 1`; null when the other is 0 or missing. */
+  ratio: number | null;
+  /** The usual band of the 28 days before; null against the period before, or with fewer than fourteen days of history. */
+  band: UsualBand | null;
+  verdict: Verdict;
+  /** The period, as the series' means or the total's bars (a day with no row is left out). */
+  points: SeriesPoint[];
+  /** The period before's, each moved forward by the distance between the two starts, so both lie on the period's axis; none against the usual. */
+  otherPoints: SeriesPoint[];
+  /** From 0 to 1: how much of the period the recorder covered. */
+  coverage: number;
+  /** From 0 to 1: how much of the other side it covered (the share of the 28 days with a row, against the usual); null when it has no rows at all. */
+  otherCoverage: number | null;
+  /** When the first bucket of the period with a value starts, in milliseconds. */
+  from: number;
+}
+
+/** What a comparison is computed from: both windows and their rows, as the loader read them (a meter's already in kWh), and the calendar of the house. */
+export interface CompareInput {
+  against: Against;
+  kind: 'measure' | 'meter';
+  window: PeriodWindow;
+  rows: readonly StatisticRow[];
+  /** The period before, or the 28 days of the usual band. */
+  other: PeriodWindow;
+  otherRows: readonly StatisticRow[];
+  fmt: Pick<Formatters, 'isoDay'>;
+  /**
+   * Against the usual, for a day still going: how far into each day the 28 days are read, in milliseconds after its midnight (this morning to 9 am against each morning to 9 am).
+   * Absent or null reads each day whole.
+   */
+  dayCut?: number | null;
+}
+
+/** A difference that rounds to nothing at the figure's one displayed decimal is no change. */
+const SAME_UNDER = 0.05;
+
+/** One side of a comparison: its figure, its extremes, its points and its coverage. */
+interface Side {
+  value: number;
+  low: number | null;
+  high: number | null;
+  points: SeriesPoint[];
+  coverage: number;
+  from: number;
+}
+
+/** A side as the series (a measure) or the total (a meter) evaluates it, so a comparison reads its figures the way the other answers do; null for a side with no rows. */
+function sideOf(
+  kind: CompareInput['kind'],
+  rows: readonly StatisticRow[],
+  window: PeriodWindow,
+  fmt: CompareInput['fmt'],
+): Side | null {
+  if (kind === 'measure') {
+    const series = evaluateSeries(rows, window);
+    if (series.kind === 'empty') return null;
+    const {mean, low, high, points, coverage, from} = series;
+    return {value: mean, low, high, points, coverage, from};
+  }
+  const total = evaluateTotal(rows, window, fmt);
+  if (total.kind === 'empty') return null;
+  const points = total.bars.flatMap(bar => (bar.value === null ? [] : [{at: bar.at, value: bar.value}]));
+  return {value: total.total, low: null, high: null, points, coverage: total.coverage, from: total.from};
+}
+
+/**
+ * The 28 days' figures, one per day of the house's calendar: a measure's mean of its buckets' means, a meter's sum of their changes. A bucket outside the window, with no value, or (for a
+ * day still going) past the same hour of its own day is left out.
+ */
+function dailyFigures({other, otherRows, fmt, kind, dayCut}: CompareInput): number[] {
+  const start = other.start.getTime();
+  const end = other.end.getTime();
+  const days = new Map<string, number[]>();
+  for (const row of otherRows) {
+    const value = kind === 'measure' ? row.mean : row.change;
+    if (row.start < start || row.start >= end || !finite(value)) continue;
+    const key = fmt.isoDay(row.start);
+    if (typeof dayCut === 'number' && row.start - startOfDay(key, fmt) >= dayCut) continue;
+    days.set(key, [...(days.get(key) ?? []), value]);
+  }
+  return [...days.values()].map(values => {
+    const sum = values.reduce((total, value) => total + value, 0);
+    return kind === 'measure' ? sum / values.length : sum;
+  });
+}
+
+/** The verdict of a figure for one day against the band: within it, above it or below it; `unknown` without a band. */
+function usualVerdict(perDay: number, band: UsualBand | null): Verdict {
+  if (!band) return 'unknown';
+  if (perDay > band.high) return 'above_usual';
+  return perDay < band.low ? 'below_usual' : 'usual';
+}
+
+/**
+ * A comparison of a period (spec 36, "The comparison"). The figure compared is a measure's mean or a meter's total. Against the period before, the other window is evaluated the same way
+ * and the verdict is the sign of the difference, `same` when it rounds to nothing. Against the usual, the 28 days give one figure a day and the usual band (the core's `usualBand`), and the
+ * period's own figure for a day (its mean, or its total over its days, a day still going counting as one) is placed against it. No rows for the period is `empty`; no rows for the other side
+ * is an answer whose other figure is null and whose verdict is `unknown`.
+ */
+export function evaluateCompare(input: CompareInput): CompareAnswer | EmptyAnswer {
+  const {against, kind, window, fmt} = input;
+  const period = sideOf(kind, input.rows, window, fmt);
+  if (!period) return {kind: 'empty'};
+  const shared = {
+    kind: 'compare' as const,
+    against,
+    figure: kind === 'measure' ? ('mean' as const) : ('total' as const),
+    low: period.low,
+    high: period.high,
+    value: period.value,
+    points: period.points,
+    coverage: period.coverage,
+    from: period.from,
+  };
+  const none = {other: null, perDay: null, delta: null, ratio: null, band: null, otherPoints: []};
+  if (against === 'usual') {
+    const daily = dailyFigures(input);
+    const band = usualBand(daily);
+    const days = Math.max(1, (window.end.getTime() - window.start.getTime()) / DAY_MS);
+    const perDay = kind === 'measure' ? period.value : period.value / days;
+    return {
+      ...shared,
+      ...none,
+      perDay,
+      band,
+      verdict: usualVerdict(perDay, band),
+      otherCoverage: daily.length ? Math.min(1, daily.length / USUAL_DAYS) : null,
+    };
+  }
+  const before = sideOf(kind, input.otherRows, input.other, fmt);
+  if (!before) return {...shared, ...none, verdict: 'unknown', otherCoverage: null};
+  const delta = period.value - before.value;
+  const shift = window.start.getTime() - input.other.start.getTime();
+  return {
+    ...shared,
+    other: before.value,
+    perDay: null,
+    delta,
+    ratio: before.value === 0 ? null : period.value / before.value - 1,
+    band: null,
+    verdict: Math.abs(delta) < SAME_UNDER ? 'same' : delta > 0 ? 'higher' : 'lower',
+    otherPoints: before.points.map(point => ({at: point.at + shift, value: point.value})),
+    otherCoverage: before.coverage,
   };
 }

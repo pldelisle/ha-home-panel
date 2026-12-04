@@ -6,6 +6,8 @@ import {englishLocale} from '../../../../src/core/i18n/locale.ts';
 import {
   momentsWindow,
   PERIODS,
+  previousWindow,
+  usualWindow,
   resolvePeriod,
   totalWindow,
   weekStartOf,
@@ -72,7 +74,11 @@ describe('the nine periods on a Wednesday afternoon', () => {
     expect(window('last_30_days', WEDNESDAY)).toEqual(['2026-10-20T04:00:00.000Z', WEDNESDAY_ISO, 'day']);
   });
 
-  test('the table lists the nine words the plan accepts', () => {
+  test("the last 365 days are 365 calendar days, today among them, daily (a chart's Year)", () => {
+    expect(window('last_365_days', WEDNESDAY)).toEqual(['2025-11-19T05:00:00.000Z', WEDNESDAY_ISO, 'day']);
+  });
+
+  test('the table lists the ten words the plan accepts', () => {
     expect(PERIODS).toEqual([
       'today',
       'yesterday',
@@ -83,6 +89,7 @@ describe('the nine periods on a Wednesday afternoon', () => {
       'this_month',
       'last_month',
       'last_30_days',
+      'last_365_days',
     ]);
   });
 });
@@ -224,5 +231,106 @@ describe('totalWindow', () => {
     const week = resolvePeriod('this_week', new Date(WEDNESDAY), fmt, MONDAY);
     expect(totalWindow('this_week', week)).toEqual({...week, statistic: 'day'});
     expect(of('yesterday').start.toISOString()).toBe('2026-11-17T05:00:00.000Z');
+  });
+});
+
+describe('previousWindow (spec 36): what each period is compared with', () => {
+  const fmt = createFormatters(englishLocale(ZONE));
+  const before = (period: Period, now = WEDNESDAY, weekStart = MONDAY) => {
+    const at = new Date(now);
+    const w = previousWindow(period, resolvePeriod(period, at, fmt, weekStart), at, fmt, weekStart);
+    return [w.start.toISOString(), w.end.toISOString(), w.statistic];
+  };
+
+  test('a period that includes now: the unit before, cut at the same elapsed time to the hour', () => {
+    // 2 pm on Wednesday: 14 hours into today, 2 days and 14 hours into the week, 17 days and 15 hours into the month
+    expect(before('today')).toEqual(['2026-11-17T05:00:00.000Z', '2026-11-17T19:00:00.000Z', '5minute']);
+    expect(before('this_week')).toEqual(['2026-11-09T05:00:00.000Z', '2026-11-11T19:00:00.000Z', 'hour']);
+    expect(before('this_month')).toEqual(['2026-10-01T04:00:00.000Z', '2026-10-18T19:00:00.000Z', 'day']);
+  });
+
+  test('the elapsed time is cut to the hour: 9:40 is compared with 9:00', () => {
+    expect(before('today', '2026-11-18T14:40:00Z').slice(0, 2)).toEqual([
+      '2026-11-17T05:00:00.000Z',
+      '2026-11-17T14:00:00.000Z',
+    ]);
+  });
+
+  test('a closed period: the unit before it on the calendar', () => {
+    expect(before('yesterday')).toEqual(['2026-11-16T05:00:00.000Z', '2026-11-17T05:00:00.000Z', '5minute']);
+    expect(before('last_week')).toEqual(['2026-11-02T05:00:00.000Z', '2026-11-09T05:00:00.000Z', 'hour']);
+    expect(before('last_month')).toEqual(['2026-09-01T04:00:00.000Z', '2026-10-01T04:00:00.000Z', 'day']);
+    expect(before('last_week', WEDNESDAY, SUNDAY).slice(0, 2)).toEqual([
+      '2026-11-01T04:00:00.000Z',
+      '2026-11-08T05:00:00.000Z',
+    ]);
+  });
+
+  test('a rolling period: the window of the same length, cut to the hour, that ends where it starts', () => {
+    expect(before('last_24h')).toEqual(['2026-11-16T19:00:00.000Z', '2026-11-17T19:00:00.000Z', '5minute']);
+    // 6 days and 14 hours
+    expect(before('last_7_days')).toEqual(['2026-11-05T15:00:00.000Z', '2026-11-12T05:00:00.000Z', 'hour']);
+    // 29 days and 15 hours
+    expect(before('last_30_days')).toEqual(['2026-09-20T13:00:00.000Z', '2026-10-20T04:00:00.000Z', 'day']);
+    // 364 days and 14 hours
+    expect(before('last_365_days')).toEqual(['2024-11-19T15:00:00.000Z', '2025-11-19T05:00:00.000Z', 'day']);
+  });
+
+  test('across the change of the clocks: the 25-hour Sunday is one day, and the day before it is one day', () => {
+    // Monday 2 November 2026, 2 pm EST: yesterday is the Sunday the clocks went back, 25 hours long
+    expect(before('yesterday', '2026-11-02T19:00:00Z').slice(0, 2)).toEqual([
+      '2026-10-31T04:00:00.000Z',
+      '2026-11-01T04:00:00.000Z',
+    ]);
+    // that Sunday at 3 pm EST: 16 hours into the day, against the Saturday's first 16 hours
+    expect(before('today', '2026-11-01T20:00:00Z').slice(0, 2)).toEqual([
+      '2026-10-31T04:00:00.000Z',
+      '2026-10-31T20:00:00.000Z',
+    ]);
+  });
+
+  test("at a month's end: the month before is its own length, and the same elapsed time never runs past this month's start", () => {
+    // 31 March, noon EDT: February has 28 days, so the first 30 days and 11 hours of March reach past it
+    expect(before('this_month', '2026-03-31T16:00:00Z').slice(0, 2)).toEqual([
+      '2026-02-01T05:00:00.000Z',
+      '2026-03-01T05:00:00.000Z',
+    ]);
+    expect(before('last_month', '2026-03-31T16:00:00Z').slice(0, 2)).toEqual([
+      '2026-01-01T05:00:00.000Z',
+      '2026-02-01T05:00:00.000Z',
+    ]);
+  });
+
+  test('every one of the ten periods has a window before it that ends no later than its own start', () => {
+    for (const period of PERIODS) {
+      const at = new Date(WEDNESDAY);
+      const own = resolvePeriod(period, at, fmt, MONDAY);
+      const other = previousWindow(period, own, at, fmt, MONDAY);
+      expect(other.end.getTime(), period).toBeLessThanOrEqual(own.start.getTime());
+      expect(other.start.getTime(), period).toBeLessThan(other.end.getTime());
+    }
+  });
+});
+
+describe('usualWindow (spec 36): the 28 days a usual band is drawn from', () => {
+  const fmt = createFormatters(englishLocale(ZONE));
+  const usual = (period: Period) => {
+    const w = usualWindow(period, resolvePeriod(period, new Date(WEDNESDAY), fmt, MONDAY), fmt);
+    return [w.start.toISOString(), w.end.toISOString(), w.statistic];
+  };
+
+  test('the 28 calendar days before the start, by the hour for a day or less', () => {
+    // 21 October is still on summer time (EDT)
+    expect(usual('today')).toEqual(['2026-10-21T04:00:00.000Z', '2026-11-18T05:00:00.000Z', 'hour']);
+    expect(usual('yesterday')).toEqual(['2026-10-20T04:00:00.000Z', '2026-11-17T05:00:00.000Z', 'hour']);
+  });
+
+  test('by the day for a week', () => {
+    expect(usual('this_week')).toEqual(['2026-10-19T04:00:00.000Z', '2026-11-16T05:00:00.000Z', 'day']);
+    expect(usual('last_7_days')).toEqual(['2026-10-15T04:00:00.000Z', '2026-11-12T05:00:00.000Z', 'day']);
+  });
+
+  test('the last 24 hours start on an hour, and go back 28 days of the clock from it', () => {
+    expect(usual('last_24h')).toEqual(['2026-10-20T19:00:00.000Z', '2026-11-17T19:00:00.000Z', 'hour']);
   });
 });
