@@ -1,8 +1,20 @@
 // Ask about, end to end (spec 36, #603, #604): a surface's button in the head of a sheet opens the Ask sheet on that sensor, which answers at once with the panel's own plan and no call to the
 // AI Task; its chip names the sensor and removes it; a typed question while scoped sends one sensor. Without an `ask` block, no surface draws a button.
-import {test, expect, type House} from './fixtures';
+import {test, expect, phoneOnly, type House} from './fixtures';
+import {setTextSize} from './settings-controls';
 import {AFTERNOON, FULL_CFG} from './houses';
-import {AI_TASK, ASK_CFG, QUESTION_ATTIC, askDialog, askField, askSheet, openAsk, sendQuestion, withAsk} from './ask';
+import {
+  AI_TASK,
+  ASK_CFG,
+  QUESTION_ATTIC,
+  TOTAL_CFG,
+  askDialog,
+  askField,
+  askSheet,
+  openAsk,
+  sendQuestion,
+  withAsk,
+} from './ask';
 
 const grid = (house: House) => house.root().locator('#pane-climate hp-dashboard-pane');
 const climateSheets = (house: House) => house.root().locator('#pane-climate hp-climate-pane');
@@ -133,5 +145,134 @@ test.describe('Ask about with the room excluded', () => {
     await openRoomSheet(house, 'bedroom');
     await expect(climateSheets(house).locator('hp-climate-detail')).toBeVisible();
     await expect(climateAsk(house)).toHaveCount(0);
+  });
+});
+
+// #604: the history sheets of a door and of the meters
+const sheetAsk = (house: House, sheet: string) => house.root().locator(`${sheet} hp-ask-about button`);
+
+/** The front door's history sheet, from its tile on the Security page. */
+const openFrontDoorHistory = async (house: House) => {
+  await house.tab('cams');
+  await house
+    .root()
+    .locator('#pane-cams #hdash-cams > [data-key="door:binary_sensor.front_door"]')
+    .getByRole('button', {name: /^Front door/})
+    .click();
+  await expect(house.root().locator('hp-sensor-history hp-sheet h2')).toHaveText('Front door');
+};
+
+test.describe('Ask about on the other surfaces', () => {
+  test.use({houseOpts: {cfg: TOTAL_CFG, aiTask: AI_TASK, time: AFTERNOON, longRecorder: true}});
+
+  test("a door's history sheet opens Ask on its moments over the sheet's range, with no model", async ({house}) => {
+    await withAsk(house);
+    await openFrontDoorHistory(house);
+    const button = sheetAsk(house, 'hp-sensor-history hp-sheet');
+    await expect(button).toHaveAccessibleName('Ask about Front door');
+    await button.click();
+    await expect(askDialog(house, 'Ask about Front door')).toBeVisible();
+    await expect(house.root().locator('hp-sensor-history')).toHaveCount(0);
+    await expect(askSheet(house).locator('#ask-understood')).toHaveText('Front door · open · last 24 hours');
+    await expect(askSheet(house).locator('.suggestion')).toHaveText([
+      'When yesterday?',
+      'When this week?',
+      'Longer than 10 minutes this week?',
+    ]);
+    expect(await house.generated()).toHaveLength(0);
+  });
+
+  test("Energy's detail sheet opens Ask on the house's energy, compared with the period before", async ({house}) => {
+    await withAsk(house);
+    await house.tab('energy');
+    await house.root().locator('hp-energy-item[data-key="energy:today"] hp-chart-card button.tap').click();
+    const button = sheetAsk(house, 'hp-energy-pane hp-sheet:has(hp-energy-detail)');
+    await expect(button).toBeVisible();
+    await button.click();
+    await expect(askDialog(house, 'Ask about House energy')).toBeVisible();
+    await expect(askSheet(house).locator('#ask-summary')).toHaveText(/^House energy · /);
+    await expect(askSheet(house).locator('#ask-understood')).toHaveText(/^House energy · against the period before · /);
+    expect(await house.generated()).toHaveLength(0);
+  });
+
+  test("the water heater's sheet opens Ask on its energy", async ({house}) => {
+    await withAsk(house);
+    await house.tab('energy');
+    await house.root().locator('hp-energy-item[data-key="energy:load:wh"] hp-device-tile button.tap').click();
+    await expect(house.root().locator('hp-water-card')).toBeVisible();
+    await sheetAsk(house, 'hp-energy-pane hp-sheet[data-key="water"]').click();
+    await expect(askDialog(house, 'Ask about Water heater energy')).toBeVisible();
+    await expect(askSheet(house).locator('#ask-understood')).toHaveText(
+      'Water heater energy · against the period before · last 7 days',
+    );
+    expect(await house.generated()).toHaveLength(0);
+  });
+
+  test("the car's charging history opens Ask on the car's charging energy, the meter and not the power", async ({
+    house,
+  }) => {
+    await withAsk(house);
+    await house.tab('car');
+    await house.root().locator('#pane-car hp-car-item[data-key="car:history"] button.tap').click();
+    await sheetAsk(house, 'hp-car-pane hp-sheet.history').click();
+    await expect(askDialog(house, 'Ask about Car charging energy')).toBeVisible();
+    await expect(askSheet(house).locator('#ask-understood')).toHaveText(
+      'Car charging energy · against the period before · last 30 days',
+    );
+    expect(await house.generated()).toHaveLength(0);
+  });
+});
+
+test.describe('Ask about with a door excluded', () => {
+  test.use({
+    houseOpts: {
+      cfg: {...TOTAL_CFG, ask: {...TOTAL_CFG.ask, exclude: ['binary_sensor.front_door']}},
+      aiTask: AI_TASK,
+      time: AFTERNOON,
+    },
+  });
+
+  test("the door's history sheet has no button", async ({house}) => {
+    await withAsk(house);
+    await openFrontDoorHistory(house);
+    await expect(sheetAsk(house, 'hp-sensor-history hp-sheet')).toHaveCount(0);
+  });
+});
+
+test.describe('Ask about beside the range tabs, on a phone at the largest text', () => {
+  test.use({houseOpts: {cfg: TOTAL_CFG, aiTask: AI_TASK, time: AFTERNOON}});
+
+  test('the button shares the tabs’ row where they leave room (Climate’s four), takes the next row under five (Energy’s), and no tab’s word is cut', async ({
+    house,
+  }) => {
+    phoneOnly();
+    await withAsk(house);
+    await setTextSize(house, 'larger');
+    await house.page.keyboard.press('Escape');
+    for (const open of [
+      () => openRoomSheet(house, 'bedroom'),
+      async () => {
+        await house.tab('energy');
+        await house.root().locator('hp-energy-item[data-key="energy:today"] hp-chart-card button.tap').click();
+      },
+    ]) {
+      await open();
+      const sheet = house
+        .root()
+        .locator('hp-sheet[open]')
+        .filter({has: house.page.locator('hp-ask-about')});
+      const button = sheet.locator('hp-ask-about button');
+      await expect(button).toBeVisible();
+      const tabs = sheet.locator('hp-range-tabs [role="tab"]');
+      const [b, first] = [(await button.boundingBox())!, (await tabs.first().boundingBox())!];
+      if ((await tabs.count()) <= 4)
+        expect(Math.abs(b.y + b.height / 2 - (first.y + first.height / 2))).toBeLessThan(8);
+      else expect(b.y).toBeGreaterThan(first.y + first.height);
+      for (const tab of await tabs.all()) {
+        const fits = await tab.evaluate(e => e.scrollWidth <= e.clientWidth + 1);
+        expect(fits, await tab.innerText()).toBe(true);
+      }
+      await house.page.keyboard.press('Escape');
+    }
   });
 });

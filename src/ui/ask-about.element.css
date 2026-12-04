@@ -70,3 +70,15 @@ button:active {
 :host([design='material']) button:active::before {
   opacity: var(--state-pressed);
 }
+/* a sheet with no tabs takes the button as an action beside Close (sheet.element.css keeps its heading clear of both): on a phone Close is in the corner, so the button sits to its left,
+   as the Ask sheet's Cheat sheet link does */
+@media (max-width: 720px) {
+  :host([slot='actions']) {
+    position: absolute;
+    top: 0;
+    right: 52px;
+  }
+  :host([slot='actions'][design='material']) {
+    right: 56px;
+  }
+}

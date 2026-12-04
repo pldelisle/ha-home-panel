@@ -1,8 +1,9 @@
 // Ask about (spec 36, #603, #604), one screenshot each: the Ask sheet opened on a room, with its chip and its opening comparison, on the tablet and the phone, light and dark, in English and French;
-// and Climate's room sheet with its Ask about button after the range tabs, light and dark, in English. The full test house has no `ask` block, so no other baseline draws a button.
+// Climate's room sheet with its Ask about button after the range tabs, light and dark, in English; and a door's history sheet and Energy's detail sheet with theirs, light, in English
+// (the button has no words, and Climate's shots cover its themes). The full test house has no `ask` block, so no other baseline draws a button.
 // Baselines live in test/e2e/__screenshots__/visual/ask-about.spec.ts/ and are recorded only inside the Playwright image (Docker or `container`).
 import {test, expect, fontsLoaded, type House} from '../fixtures';
-import {AI_TASK, ASK_CFG, askSheet, chartDrawn, withAsk} from '../ask';
+import {AI_TASK, ASK_CFG, TOTAL_CFG, askSheet, chartDrawn, withAsk} from '../ask';
 import {AFTERNOON, KEEP_ENGLISH_NAMES, VIEWPORTS} from '../houses';
 import {settled} from './settle';
 
@@ -59,5 +60,33 @@ for (const viewport of ['tablet', 'phone'] as const) {
         });
       }
     }
+
+    test.describe('the other surfaces', () => {
+      test.use({houseOpts: {cfg: TOTAL_CFG, aiTask: AI_TASK, time: AFTERNOON, frozen: true}});
+
+      test("a door's history sheet with its button", async ({house}) => {
+        await withAsk(house);
+        await house.tab('cams');
+        await house
+          .root()
+          .locator('#pane-cams #hdash-cams > [data-key="door:binary_sensor.front_door"]')
+          .getByRole('button', {name: /^Front door/})
+          .click();
+        await expect(house.root().locator('hp-sensor-history hp-ask-about button')).toBeVisible();
+        await expect(house.root().locator('hp-sensor-history .sevents li').first()).toBeVisible();
+        await settled(house);
+        await expect(house.page).toHaveScreenshot(`security-history-ask-about-${viewport}-light-en.png`);
+      });
+
+      test("Energy's detail sheet with its button", async ({house}) => {
+        await withAsk(house);
+        await house.tab('energy');
+        await house.root().locator('hp-energy-item[data-key="energy:today"] hp-chart-card button.tap').click();
+        await expect(house.root().locator('hp-energy-pane hp-sheet hp-ask-about button')).toBeVisible();
+        await expect(house.root().locator('hp-energy-detail .inner > hp-chart .apexcharts-canvas')).toBeVisible();
+        await settled(house);
+        await expect(house.page).toHaveScreenshot(`energy-ask-about-${viewport}-light-en.png`);
+      });
+    });
   });
 }

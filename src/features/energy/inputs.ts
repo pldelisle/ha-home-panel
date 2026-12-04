@@ -25,6 +25,8 @@ export interface WaterInputs {
   name: string;
   /** The house has a water heater: either sensor is in the states, whatever it reads. */
   present: boolean;
+  /** What its sheet's Ask about names (spec 36): its energy meter when the house has one, else its power as a measure; null with neither. */
+  ask: {entity: string; kind: 'meter' | 'measure'} | null;
 }
 
 export interface EnergyInputs {
@@ -40,11 +42,13 @@ export interface EnergyInputs {
   hydroQuebec: HydroQuebecInputs | null;
   wallbox: WallboxInputs;
   water: WaterInputs;
+  /** The house's energy meter (`entities.energy_total`) when it is in the states: what the detail sheet's Ask about names (spec 36); null without one. */
+  meter: string | null;
 }
 
 /** The inputs of the house at these states. */
 export function readEnergy(states: HassEntities, config: ResolvedConfig, names: Names): EnergyInputs {
-  const {whT, whP} = config.entities;
+  const {whT, whP, whE, energy} = config.entities;
   // the first of the two sensors that has a friendly name, resolved: a name in the `names:` block wins
   const named = [whT, whP].find((id): id is string => !!textAttributeOf(states, id, 'friendly_name'));
   return {
@@ -61,7 +65,14 @@ export function readEnergy(states: HassEntities, config: ResolvedConfig, names: 
       power: kilowattsOf(states, whP),
       name: named ? names.name(named).replace(MEASUREMENT, '').trim() : '',
       present: hasState(states, whT) || hasState(states, whP),
+      ask:
+        whE && hasState(states, whE)
+          ? {entity: whE, kind: 'meter'}
+          : whP && hasState(states, whP)
+            ? {entity: whP, kind: 'measure'}
+            : null,
     },
+    meter: energy && hasState(states, energy) ? energy : null,
   };
 }
 

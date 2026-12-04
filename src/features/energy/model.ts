@@ -11,6 +11,7 @@ import {sum} from '../../providers/power-history.ts';
 import type {Names} from '../../core/i18n/names.ts';
 import {roomName} from '../../core/i18n/room-name.ts';
 import type {RangeTab} from '../../ui/range-tabs.ts';
+import type {AskAboutKind, AskAboutRange} from '../../ui/events.ts';
 import {emptyChartText} from '../../ui/chart-notice.ts';
 import {reading, type Reading} from '../../ui/reading.ts';
 import {RANGES} from '../../ui/ranges.ts';
@@ -155,6 +156,8 @@ export interface EnergyDetailView {
   error: string | null;
   /** The range tabs, now to year. */
   ranges: RangeTab<EnergyRange>[];
+  /** The house's energy meter, which the sheet's Ask about names (spec 36), and the range it asks over (none for Now); null without a meter. */
+  ask: {entity: string; range: AskAboutRange | undefined} | null;
   /** Now: the live flow is the whole detail, and the history's cards (the hours, the donut) are for the other ranges. */
   live: boolean;
   main: {title: string; caption: string; legend: LegendItem[]; notice: Notice};
@@ -184,6 +187,8 @@ export interface EnergyViewModel {
     legend: {kind: 'line' | 'bars'; label: string}[];
     /** "Last 24 hours: 3.2 kWh over 2 heating cycles. 14-day average: 4.1 kWh a day."; null before the history loads. */
     line: string | null;
+    /** What the sheet's Ask about names (spec 36): the heater's energy meter, else its power; null with neither. */
+    ask: {entity: string; kind: AskAboutKind} | null;
   };
   hilo: {
     present: boolean;
@@ -416,6 +421,15 @@ function donutBlock(history: EnergyHistoryData | null, deps: DetailDeps): Energy
   };
 }
 
+/** The range of Ask about for each of Energy's ranges (spec 36): Now has no period, Today is the day, and the others are the kit's own. */
+export const ASK_RANGE: Readonly<Record<EnergyRange, AskAboutRange | undefined>> = {
+  now: undefined,
+  today: 'day',
+  week: 'week',
+  month: 'month',
+  year: 'year',
+};
+
 export function energyModel(
   inputs: EnergyInputs,
   history: EnergyHistoryData | null,
@@ -478,6 +492,7 @@ export function energyModel(
       chart: history ? waterChartGeometry(history.wh24, now, {t, fmt}) : null,
       legend: history ? LEGEND.map(({kind, label}) => ({kind, label: t(label)})) : [],
       line: history ? waterLine(history, now, {t, fmt}) : null,
+      ask: water.ask,
     },
     hilo: {
       present: inputs.hiloPresent,
@@ -501,6 +516,7 @@ export function energyModel(
       sub: summary,
       error: error === null ? null : t('energy.historyFailed', {reason: error}),
       ranges: ENERGY_RANGES.map(key => ({range: key, label: t(RANGE_WORDS[key])})),
+      ask: inputs.meter === null ? null : {entity: inputs.meter, range: ASK_RANGE[range]},
       live: range === 'now',
       main: mainBlock(history, detail),
       sankey: sankeyBlock(inputs, history, flow, detail),
