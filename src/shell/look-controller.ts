@@ -88,11 +88,10 @@ export class LookController implements ReactiveController, LookOwners {
   }
 
   async useHouse(): Promise<void> {
-    const {browser, house, deviceDesign} = this.options;
+    const {house, deviceDesign} = this.options;
     if (this.scope === 'device') {
       // this screen keeps its own look: the house's is copied into it, every key, so nothing of the old one stays
-      const look = settingsOfLook(resolveLook(null, null, house(), DEFAULT_LOOK(deviceDesign)));
-      for (const key of LOOK_SETTINGS) browser.set(key, look[key]);
+      this.copyIntoBrowser(resolveLook(null, null, house(), DEFAULT_LOOK(deviceDesign)));
       return;
     }
     await this.user.set({look: {}});
@@ -157,12 +156,14 @@ export class LookController implements ReactiveController, LookOwners {
 
   // Only on this screen: the look in force is copied into the browser first, every key, so nothing changes on screen at that moment; off, the person's is back
   private setScope(scope: Scope): void {
-    const {browser} = this.options;
-    if (scope === 'device') {
-      const look = settingsOfLook(this.look);
-      for (const key of LOOK_SETTINGS) browser.set(key, look[key]);
-    }
-    browser.set('scope', scope);
+    if (scope === 'device') this.copyIntoBrowser(this.look);
+    this.options.browser.set('scope', scope);
+  }
+
+  // every key of a look written to the browser, so nothing of the one before stays
+  private copyIntoBrowser(look: Look): void {
+    const settings = settingsOfLook(look);
+    for (const key of LOOK_SETTINGS) this.options.browser.set(key, settings[key]);
   }
 
   // every listener hears each write of the browser, and a change of the look in force that came with an update (the person's or the house's arrived)
