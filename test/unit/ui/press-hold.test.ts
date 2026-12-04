@@ -61,6 +61,11 @@ describe('nextHold: a fake clock', () => {
     expect(run(down(0), {type: 'time', at: 800}, {type: 'up'}).at(-1)?.phase).toBe('idle');
   });
 
+  test('an owner may choose the length: at 500 ms a press is a hold at 500 and not at 499', () => {
+    expect(nextHold(nextHold(idle, down(0)), {type: 'time', at: 499}, 500).phase).toBe('pressed');
+    expect(nextHold(nextHold(idle, down(0)), {type: 'time', at: 500}, 500).phase).toBe('held');
+  });
+
   test('a hold that has completed stays one through a move', () => {
     expect(run(down(0), {type: 'time', at: 800}, {type: 'move', x: 300, y: 300}).at(-1)?.phase).toBe('held');
   });
@@ -77,7 +82,7 @@ function stub<E>(init: Record<string, unknown>) {
 
 type Listener = (e: never) => void;
 
-function setup(enabled = true) {
+function setup(enabled = true, ms?: number) {
   const host = {
     addController: vi.fn(),
     removeController: vi.fn(),
@@ -91,7 +96,7 @@ function setup(enabled = true) {
     addEventListener: (type: string, fn: Listener) => windowListeners.set(type, fn),
     removeEventListener: (type: string) => windowListeners.delete(type),
   });
-  const hold = new PressHold(host, {enabled: () => state.enabled, onHold});
+  const hold = new PressHold(host, {enabled: () => state.enabled, onHold, ...(ms ? {ms} : {})});
   hold.hostConnected();
   const pointer = (type: string, init: Record<string, unknown> = {}) =>
     ({
@@ -123,6 +128,15 @@ describe('PressHold', () => {
     vi.advanceTimersByTime(100);
     expect(onHold).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(5_000);
+    expect(onHold).toHaveBeenCalledTimes(1);
+  });
+
+  test('a chosen length of 500 ms fires at 500 ms', () => {
+    const {hold, onHold, pointer} = setup(true, 500);
+    hold.onPointerDown(pointer('pointerdown'));
+    vi.advanceTimersByTime(499);
+    expect(onHold).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
     expect(onHold).toHaveBeenCalledTimes(1);
   });
 

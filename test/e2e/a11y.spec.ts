@@ -8,6 +8,8 @@ import {
   AI_TASK,
   ASK_CFG,
   QUESTION,
+  QUESTION_COMPARE,
+  QUESTION_COMPARE_FR,
   QUESTION_DOOR,
   QUESTION_DOOR_FR,
   QUESTION_DOOR_NONE,
@@ -790,6 +792,24 @@ for (const lang of ['en', 'fr'] as const) {
       await expect(house.root().locator('hp-ask-sheet #ask-summary')).toBeVisible();
       await scanDialog(house, 'ask.sheet', 'hp-ask-sheet hp-sheet .sheet', `no moments, ${lang}`);
     });
+
+    test("the Ask sheet opened on a room by Climate's Ask about, and the room's sheet with its button, have no serious or critical finding", async ({
+      house,
+    }) => {
+      await withAsk(house);
+      await house.tab('climate');
+      await house
+        .root()
+        .locator('#pane-climate hp-dashboard-pane hp-device-tile[data-key="bedroom"] button.tap')
+        .click();
+      const ask = house.root().locator('#pane-climate hp-climate-pane hp-sheet hp-ask-about button');
+      await expect(ask).toBeVisible();
+      await scan(house, `climate.detail with Ask about (${lang})`);
+      await ask.click();
+      await expect(house.root().locator('hp-ask-sheet #ask-scope')).toBeVisible();
+      await expect(house.root().locator('hp-ask-sheet #ask-summary')).toBeVisible();
+      await scanDialog(house, 'ask.sheet', 'hp-ask-sheet hp-sheet .sheet', `scoped, ${lang}`);
+    });
   });
 }
 
@@ -807,6 +827,15 @@ for (const lang of ['en', 'fr'] as const) {
       await expect(house.root().locator('hp-ask-sheet #ask-total')).toBeVisible();
       await chartDrawn(house);
       await scanDialog(house, 'ask.sheet', 'hp-ask-sheet hp-sheet .sheet', `total, ${lang}`);
+    });
+
+    test('the Ask sheet with a comparison has no serious or critical finding', async ({house}) => {
+      await withAsk(house);
+      await openAsk(house);
+      await sendQuestion(house, lang === 'fr' ? QUESTION_COMPARE_FR : QUESTION_COMPARE);
+      await expect(house.root().locator('hp-ask-sheet #ask-second')).toBeVisible();
+      await chartDrawn(house);
+      await scanDialog(house, 'ask.sheet', 'hp-ask-sheet hp-sheet .sheet', `comparison, ${lang}`);
     });
   });
 }

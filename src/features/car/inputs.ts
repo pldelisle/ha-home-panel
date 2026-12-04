@@ -14,6 +14,8 @@ export interface CarFeatureInputs {
   ref: CarRef | null;
   car: CarInputs | null;
   charger: WallboxInputs;
+  /** The charger's power sensor when it is in the states, which the Ask catalog offers as the car's charging energy: what the history sheet's Ask about names (spec 36). */
+  charging: string | null;
 }
 
 /** The inputs of the house at these states. */
@@ -23,6 +25,7 @@ export function readCarFeature(states: HassEntities, config: ResolvedConfig, nam
     ref,
     car: ref ? readCar(states, config, names, ref) : null,
     charger: wallbox(states, config),
+    charging: config.entities.evP && states[config.entities.evP] ? config.entities.evP : null,
   };
 }
 

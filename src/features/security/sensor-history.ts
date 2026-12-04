@@ -35,6 +35,7 @@ import '../../ui/range-tabs.ts'; // defines <hp-range-tabs>
 import type {RangeChangeDetail, RangeTab} from '../../ui/range-tabs.ts';
 import {RANGES} from '../../ui/ranges.ts';
 import '../../ui/sheet.ts'; // defines <hp-sheet>
+import '../../ui/ask-about.ts'; // defines <hp-ask-about>
 import {common, inner, tiles} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 
@@ -54,6 +55,9 @@ const TONE: Record<PeriodKind, string> = {
   garage: 'var(--t-warn)',
   alarm: 'var(--m-purple)',
 };
+
+/** The kinds the Ask sheet's catalog holds, whose sheet offers Ask about (spec 36): a door and a motion sensor. */
+const ASKABLE: ReadonlySet<PeriodKind> = new Set(['door', 'motion']);
 
 /** The badge's icon for a kind. */
 const ICON: Record<PeriodKind, IconName> = {
@@ -170,10 +174,22 @@ export class SensorHistory extends LitElement {
         <div slot="sub">${texts.kind}</div>
         <hp-range-tabs
           slot="tabs"
+          class="beside-ask"
           .ranges=${this.tabs()}
           .value=${this.range}
           @range-change=${this.onRange}
         ></hp-range-tabs>
+        ${
+          ASKABLE.has(subject.kind)
+            ? html`<hp-ask-about
+                slot="tabs"
+                .entity=${subject.id}
+                .name=${subject.name}
+                .kind=${'binary'}
+                .range=${this.range}
+              ></hp-ask-about>`
+            : nothing
+        }
         ${cards}
       </hp-sheet>
       ${lens}`;

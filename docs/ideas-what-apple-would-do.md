@@ -215,6 +215,7 @@ From round 5, start with \#47: its first PR fixes a real gap, because Away can s
 
 Idea 46 is spec 29 ([docs/specs/29-ask.md](specs/29-ask.md), #533).
 
+Ideas 25 and 37 are spec 36 ([docs/specs/36-ask-about.md](specs/36-ask-about.md), #560).
 Idea 11 is spec 32 ([docs/specs/32-door-view.md](specs/32-door-view.md), #556).
 
 Idea 35 is spec 37 ([docs/specs/37-anomaly-notes.md](specs/37-anomaly-notes.md), #562).

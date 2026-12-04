@@ -1,4 +1,4 @@
-// The Ask sheet and the header's button, one screenshot each (spec 29, #538, #539): the sheet idle, with a series answered, with a question the panel cannot place, with a question
+// The Ask sheet and the header's button, one screenshot each (spec 29, #538, #539; spec 36): the sheet idle, with a series answered, with a comparison against the period before and against the usual, with a question the panel cannot place, with a question
 // in flight, one that timed out and one the model is not there for, on the
 // tablet and the phone, light and dark, in English and French; and the header with the button once per design (Liquid Glass and Material).
 // Baselines live in test/e2e/__screenshots__/visual/ask.spec.ts/ and are recorded only inside the Playwright image (Docker or `container`).
@@ -7,6 +7,10 @@ import {
   AI_TASK,
   ASK_CFG,
   QUESTION,
+  QUESTION_COMPARE,
+  QUESTION_COMPARE_FR,
+  QUESTION_USUAL,
+  QUESTION_USUAL_FR,
   QUESTION_DOOR,
   QUESTION_DOOR_FR,
   QUESTION_DOOR_NONE,
@@ -38,6 +42,11 @@ const QUESTIONS = {
     none: QUESTION_DOOR_NONE_FR,
     unsupported: 'Ouvre la porte du garage',
   },
+} as const;
+
+const COMPARE = {
+  en: {previous: QUESTION_COMPARE, usual: QUESTION_USUAL},
+  fr: {previous: QUESTION_COMPARE_FR, usual: QUESTION_USUAL_FR},
 } as const;
 
 for (const viewport of ['tablet', 'phone'] as const) {
@@ -124,6 +133,34 @@ for (const viewport of ['tablet', 'phone'] as const) {
               await settle(house);
               await expect(house.page).toHaveScreenshot(`ask-total-${viewport}-${theme}-${lang}.png`);
             });
+          });
+
+          // a comparison (spec 36): the office's week against the week before, two lines; and today against the usual band, shaded behind the day (the recorder reaches back far enough for both)
+          test.describe('a comparison', () => {
+            test.use({
+              houseOpts: {
+                cfg: {...ASK_CFG, ...(lang === 'fr' ? {names: KEEP_ENGLISH_NAMES} : {})},
+                aiTask: AI_TASK,
+                lang,
+                theme,
+                time: AFTERNOON,
+                frozen: true,
+                longRecorder: true,
+              },
+            });
+
+            for (const against of ['previous', 'usual'] as const) {
+              test(`against ${against}`, async ({house}) => {
+                await withAsk(house);
+                await house.tab('lights');
+                await openAsk(house);
+                await sendQuestion(house, COMPARE[lang][against]);
+                await expect(askSheet(house).locator('#ask-second')).toBeVisible();
+                await chartDrawn(house);
+                await settle(house);
+                await expect(house.page).toHaveScreenshot(`ask-compare-${against}-${viewport}-${theme}-${lang}.png`);
+              });
+            }
           });
 
           // the reply is held back for ten minutes of the page's clock, which nothing runs; under the project's reduced motion the progress dot does not breathe, so the pixels are still

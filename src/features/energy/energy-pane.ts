@@ -30,6 +30,7 @@ import {SheetDismissEvent} from '../../ui/events.ts';
 import '../../ui/range-tabs.ts'; // defines <hp-range-tabs>
 import type {RangeChangeDetail} from '../../ui/range-tabs.ts';
 import '../../ui/sheet.ts'; // defines <hp-sheet>
+import '../../ui/ask-about.ts'; // defines <hp-ask-about>
 import {common} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import type {IconName} from '../../ui/icons.ts';
@@ -186,6 +187,18 @@ export class EnergyPane extends LitElement {
                 .value=${this.range.value}
                 @range-change=${this.onRange}
               ></hp-range-tabs>
+              ${
+                // five tabs fill a phone's row at the largest text, so the button takes the next row there rather than cut a tab's word
+                detail.ask
+                  ? html`<hp-ask-about
+                      slot="tabs"
+                      .entity=${detail.ask.entity}
+                      .name=${detail.title}
+                      .kind=${'meter'}
+                      .range=${detail.ask.range ?? null}
+                    ></hp-ask-about>`
+                  : nothing
+              }
               <hp-energy-detail
                 .inSheet=${true}
                 .view=${detail}
@@ -219,7 +232,16 @@ export class EnergyPane extends LitElement {
             'water',
             this.waterOpen,
             water.title,
-            html`<hp-water-card .view=${water} .framed=${true}></hp-water-card>`,
+            html`${
+                water.ask
+                  ? html`<hp-ask-about
+                      slot="actions"
+                      .entity=${water.ask.entity}
+                      .name=${water.title}
+                      .kind=${water.ask.kind}
+                    ></hp-ask-about>`
+                  : nothing
+              }<hp-water-card .view=${water} .framed=${true}></hp-water-card>`,
           )
         : nothing
     }${
