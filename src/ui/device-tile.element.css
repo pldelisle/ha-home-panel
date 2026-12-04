@@ -383,7 +383,8 @@
   line-clamp: 3;
   overflow: hidden;
   margin-top: calc(var(--tile-pad) * 0.3cqmin);
-  max-width: calc(100% - var(--tile-object) * 0.7cqmin);
+  /* clear of the whole object: three lines reach down beside it, where a wide drawing (the radiator) takes its full width */
+  max-width: calc(100% - var(--tile-object) * 1cqmin - 6px);
   font-size: max(calc(11px * var(--tx)), calc(var(--tile-kind) * 1cqmin * var(--tx)));
   font-weight: 500;
   line-height: 1.3;

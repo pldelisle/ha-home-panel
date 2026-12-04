@@ -1,5 +1,5 @@
 ---
-'home-panel': minor
+'ha-home-panel': minor
 ---
 
-When the water heater used clearly more or less energy yesterday than it usually does, its tile on Energy now says so in one line, and so does its sheet.
+Energy now says in one line when yesterday stood out from its own month: the water heater, the heating (against days as cold), or the rest of the home used clearly more or less than usual. The line is on the use's tile and at the top of its sheet, and the history sheet opens with the heating's and the rest's. A Hilo challenge day is never judged, nothing leaves the house, and `anomaly_notes: false` turns the lines off.

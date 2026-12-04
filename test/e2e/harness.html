@@ -180,7 +180,9 @@
             const row = rows[index],
               times = v => (v == null ? v : v * factor);
             reply[id] = rows.map((r, i) =>
-              i === index ? {...row, mean: times(row.mean), min: times(row.min), max: times(row.max), change: times(row.change)} : r,
+              i === index
+                ? {...row, mean: times(row.mean), min: times(row.min), max: times(row.max), change: times(row.change)}
+                : r,
             );
           }
         return reply;

@@ -138,6 +138,22 @@ describe('a load’s sheet', () => {
     data: EnergyHistoryData | null = history(),
   ) => loadView(inputs, data, id, range, {now: NOW, t, fmt});
 
+  test('yesterday’s note of the load atop its sheet; the charger’s is never judged', () => {
+    const noted = history({
+      notes: [
+        {series: 'heating', difference: 4.2, score: 5},
+        {series: 'rest', difference: -1.5, score: -4},
+      ],
+    });
+    expect(view('heat', 'week', noted).note).toBe(
+      'Heating used 4.2 kWh more than usual yesterday, for a day this cold.',
+    );
+    expect(view('rest', 'today', noted).note).toBe('The rest of the home used 1.5 kWh less than usual yesterday.');
+    expect(view('ev', 'today', noted).note).toBeNull();
+    expect(view('heat', 'today').note).toBeNull();
+    expect(view('heat', 'today', null).note).toBeNull();
+  });
+
   test('the ranges the history has, and Now is read as Today', () => {
     expect(view('ev', 'today').ranges.map(tab => tab.label)).toEqual(['Today', 'Week', 'Month', 'Year']);
     expect([...LOAD_RANGES]).toEqual(['today', 'week', 'month', 'year']);

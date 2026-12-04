@@ -64,7 +64,10 @@ function setup(active = true) {
     windows,
     derive: (replies, _config, now, fmt) => ({
       at: now,
-      total: [...replies.hours['sensor.x'], ...replies.days['sensor.x']].reduce((sum, {mean}) => sum + (mean ?? 0), 0),
+      total: [...replies.hours['sensor.x'], ...(replies.days['sensor.x'] ?? [])].reduce(
+        (sum, {mean}) => sum + (mean ?? 0),
+        0,
+      ),
       format: fmt,
     }),
     tag: 'home-panel test history',
@@ -92,10 +95,22 @@ describe('WindowedHistory', () => {
     history.hostConnected();
     await settle();
     expect(calls.map(([, period]) => period)).toEqual(['hour', 'day']);
-    expect(windows).toHaveBeenCalledWith(NOW, {}, 'format');
+    expect(windows).toHaveBeenCalledWith(NOW, {}, 'format', expect.any(Function));
     expect(history.data).toEqual({at: NOW, total: 11, format: 'format'});
     expect(history.error).toBeNull();
     expect(host.requestUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  test('a window with no id is not asked, and its reply is empty', async () => {
+    const {history, calls, windows} = setup();
+    windows.mockReturnValue({
+      hours: {start: START, period: 'hour', ids: ['sensor.x'], types: ['mean']},
+      days: {start: START, period: 'day', ids: [null], types: ['mean']},
+    });
+    history.hostConnected();
+    await settle();
+    expect(calls.map(([, period]) => period)).toEqual(['hour']);
+    expect(history.data?.total).toBe(1);
   });
 
   test('asks nothing while the host is not shown, and loads when it is', async () => {
@@ -199,5 +214,80 @@ describe('WindowedHistory', () => {
     await settle();
     expect(history.error).toBeNull();
     expect(history.data?.total).toBe(6);
+  });
+});
+
+describe('state-history reads and the entities the house has', () => {
+  type Seen = {at: number; present: boolean[]; histories: unknown};
+  const point = {state: 'on', lastUpdated: NOW, lastChanged: NOW};
+
+  function withHistories(
+    history: ((ids: readonly string[]) => Promise<Record<string, unknown[]>>) | undefined,
+    states?: Record<string, unknown>,
+  ) {
+    const statistics = vi.fn(() => Promise.resolve({}));
+    const store = {generation: 1, config: {} as ResolvedConfig, ...(states ? {hass: {states}} : {})};
+    const host = {
+      active: true,
+      addController: () => undefined,
+      removeController: () => undefined,
+      requestUpdate: vi.fn(),
+      updateComplete: Promise.resolve(true),
+    };
+    const read = history ? vi.fn(history) : undefined;
+    const cache = read ? {statistics, history: read} : {statistics};
+    let seen: boolean[] = [];
+    const controller = new WindowedHistory<Record<string, never>, Seen, string>(
+      host,
+      () => ({cache, store, fmt: 'format'}) as unknown as WindowedHistoryDeps<string>,
+      {
+        windows: (_now, _config, _fmt, present) => {
+          seen = [present('sensor.here'), present('sensor.gone'), present(null)];
+          return {};
+        },
+        histories: () => ({
+          challenge: {start: START, ids: ['sensor.here']},
+          none: {start: START, ids: []},
+        }),
+        derive: (_replies, _config, now, _fmt, {histories}) => ({at: now, present: seen, histories}),
+        tag: 'home-panel test history',
+      },
+    );
+    return {controller, read};
+  }
+
+  test('asks each history with ids beside the windows, minimal and without attributes, and hands the points to derive', async () => {
+    const {controller, read} = withHistories(() => Promise.resolve({'sensor.here': [point]}));
+    controller.hostConnected();
+    await settle();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledWith(['sensor.here'], START, {minimal: true, attributes: false});
+    expect(controller.data?.histories).toEqual({challenge: {'sensor.here': [point]}, none: {}});
+  });
+
+  test('a history that fails is none, and no failure of the load', async () => {
+    const {controller} = withHistories(() => Promise.reject(new Error('no history')));
+    controller.hostConnected();
+    await settle();
+    expect(controller.error).toBeNull();
+    expect(controller.data?.histories).toEqual({challenge: {}, none: {}});
+  });
+
+  test('a cache with no history reads none', async () => {
+    const {controller} = withHistories(undefined);
+    controller.hostConnected();
+    await settle();
+    expect(controller.data?.histories).toEqual({challenge: {}, none: {}});
+  });
+
+  test('an entity is present when the store has its state; without the states every named entity counts', async () => {
+    const known = withHistories(undefined, {'sensor.here': {}});
+    known.controller.hostConnected();
+    await settle();
+    expect(known.controller.data?.present).toEqual([true, false, false]);
+    const blind = withHistories(undefined);
+    blind.controller.hostConnected();
+    await settle();
+    expect(blind.controller.data?.present).toEqual([true, true, false]);
   });
 });

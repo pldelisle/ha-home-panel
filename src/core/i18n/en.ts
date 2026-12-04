@@ -2454,6 +2454,9 @@ export const en = {
   'houseSettings.wallpaper.label': 'Wallpaper',
   'houseSettings.wallpaper.help':
     'House puts the house picture behind every pane; None keeps it on the weather card only. The default is House.',
+  'houseSettings.anomaly_notes.label': 'Anomaly notes',
+  'houseSettings.anomaly_notes.help':
+    'A line on a tile when yesterday stood out from its own month: the water heater, the heating, the rest of the home, a room. The default is on.',
   'houseSettings.car.name.label': 'Car name',
   'houseSettings.car.name.help': 'What the car is called. Left out, the vehicle name from FordPass is used.',
   'houseSettings.car.color.label': 'Car colour',

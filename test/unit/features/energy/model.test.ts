@@ -8,6 +8,7 @@ import type {FlowRow} from '../../../../src/providers/power-history.ts';
 import {readEnergy, type EnergyInputs} from '../../../../src/features/energy/inputs.ts';
 import {
   energyModel,
+  noteOf,
   periodsOf,
   type EnergyModelDeps,
   type EnergyViewModel,
@@ -276,6 +277,25 @@ describe('the water heater', () => {
     expect(modelOf(inputsOf(), noted(-2), 'fr').water.note).toBe('A consommé 2,0 kWh de moins que d’habitude hier.');
   });
 
+  test('the heating’s and the rest’s notes say their use, and the heating’s the weather it was judged against', () => {
+    const notes = history({
+      notes: [
+        {series: 'heating', difference: 6.2, score: 5},
+        {series: 'rest', difference: -3.04, score: -4},
+      ],
+    });
+    const say = (language: Language) =>
+      (['heating', 'rest'] as const).map(series => noteOf(notes, series, depsOf(fullHouse, language)));
+    expect(say('en')).toEqual([
+      'Heating used 6.2 kWh more than usual yesterday, for a day this cold.',
+      'The rest of the home used 3.0 kWh less than usual yesterday.',
+    ]);
+    expect(say('fr')).toEqual([
+      'Le chauffage a consommé 6,2 kWh de plus que d’habitude hier, pour une journée aussi froide.',
+      'Le reste de la maison a consommé 3,0 kWh de moins que d’habitude hier.',
+    ]);
+  });
+
   test('without a water heater the card is not present, and neither is its row', () => {
     const hass = houseOf([], [entity('sensor.grid', '2.3')]);
     const store = storeOf(hass, {entities: ENTITIES});
@@ -507,6 +527,20 @@ describe('the detail', () => {
         day(key),
       ),
     ];
+
+    test('the history sheet’s notes: the heating’s and the rest’s, the furthest from usual first, never the water heater’s', () => {
+      const notes = [
+        {series: 'water' as const, difference: 9, score: 12},
+        {series: 'rest' as const, difference: 2.5, score: 4},
+        {series: 'heating' as const, difference: -7, score: -6},
+      ];
+      expect(detail({notes}).notes).toEqual([
+        'Heating used 7.0 kWh less than usual yesterday, for a day this cold.',
+        'The rest of the home used 2.5 kWh more than usual yesterday.',
+      ]);
+      expect(detail({}).notes).toEqual([]);
+      expect(detail(null).notes).toEqual([]);
+    });
 
     test('the tab has no control of its own: the block is a title, a note and a body', () => {
       expect(Object.keys(detail({}).sankey).sort()).toEqual(['body', 'note', 'title']);

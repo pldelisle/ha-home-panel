@@ -2,10 +2,12 @@
 // Pattern: functional core (Bernhardt, Boundaries), the data half of a humble object (Meszaros); each rule is a block of the legacy `derive`
 // (deleted in #241), copied and named. What other readers need too (the hourly flow, the meter's totals, the water heater's day) is in
 // src/providers/power-history.ts (ADR 0028); here is what only Energy reads. kWh; a day's key is the local day of the row's noon.
+// Since spec 37 it also judges yesterday's anomaly notes (notes.ts), over two more windows (the outdoor temperature's and the rate's daily means, shared with Climate) and the challenge sensor's history.
 // Must not: call the API client or the cache, word anything a person reads, or read the clock or the zone (`now` and the formats are passed in).
 import type {ResolvedConfig} from '../../core/config.ts';
 import {DAY_MS, MINUTE_MS} from '../../core/figures.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
+import {challengeDays, challengeHistoryStart, challengeRateWindow} from '../../providers/hilo.ts';
 import {
   dailyChanges,
   dailyPowerWindow,
@@ -30,19 +32,56 @@ import {
   type StatisticsWindow,
   type StatsReply,
 } from '../../providers/power-history.ts';
-import {energyNotes, measuredDays, type AnomalyNote} from './notes.ts';
+import {dailyMeans, outdoorDailyWindow} from '../../providers/reference-days.ts';
+import type {HistoryPoint} from '../../core/ha.ts';
+import type {HassEntities} from '../../core/hass.ts';
+import {energyNotes, measuredByAll, measuredDays, type AnomalyNote} from './notes.ts';
 
-/** The five windows Energy asks: the four every reader of the power history shares, and the 400 days of daily power its detail ranges over. */
+/**
+ * The seven windows Energy asks: the four every reader of the power history shares, the 400 days of daily power its detail ranges over, and the anomaly notes' two
+ * (spec 37): the outdoor temperature's daily means and the rate's daily maximum. Those two ask nothing (no id) when the notes are off or the house lacks the sensor.
+ */
 export interface EnergyWindows extends PowerWindows {
   day400: StatisticsWindow;
+  outdoor33: StatisticsWindow;
+  challenge33: StatisticsWindow;
 }
+
+/** Whether the house has an entity (the kit's `Present`); every named entity counts when left out. */
+type Has = (id: string | null) => boolean;
+const named: Has = id => !!id;
+
+/** The ids of a window only when the notes are on and the house has them. */
+const noted = (window: StatisticsWindow, on: boolean, present: Has): StatisticsWindow => ({
+  ...window,
+  ids: on ? window.ids.filter(id => present(id)) : [],
+});
 
 export function energyWindows(
   now: number,
-  config: Pick<ResolvedConfig, 'entities' | 'rooms'>,
+  config: Pick<ResolvedConfig, 'entities' | 'rooms' | 'anomalyNotes'>,
   fmt: Pick<Formatters, 'hourNow'>,
+  present: Has = named,
 ): EnergyWindows {
-  return {...powerWindows(now, config, fmt), day400: dailyPowerWindow(now, config)};
+  return {
+    ...powerWindows(now, config, fmt),
+    day400: dailyPowerWindow(now, config),
+    outdoor33: noted(outdoorDailyWindow(now, config), config.anomalyNotes, present),
+    challenge33: noted(challengeRateWindow(now, config), config.anomalyNotes, present),
+  };
+}
+
+/** The state history Energy reads: the challenge sensor's, for the anomaly notes' challenge days; nothing without notes or without Hilo. */
+export function energyHistories(
+  now: number,
+  config: Pick<ResolvedConfig, 'entities' | 'anomalyNotes'>,
+  _fmt: unknown,
+  present: Has = named,
+): {challenge: {start: Date; ids: string[]}} {
+  const {defi} = config.entities;
+  return {
+    challenge: {start: challengeHistoryStart(now), ids: config.anomalyNotes && defi && present(defi) ? [defi] : []},
+  };
 }
 
 /** One day's energy by use, in kWh: the heating, the water heater, the charger, the rest of the home, the grid, and each room's own heating. */
@@ -154,12 +193,54 @@ export interface EnergyHistoryData {
   notes: AnomalyNote[];
 }
 
+/** What a derivation reads besides the replies (the kit's `LoadContext`): the challenge sensor's history and the states, for the reward rate. */
+export interface EnergyContext {
+  histories: Readonly<Record<string, Readonly<Record<string, readonly HistoryPoint[]>>>>;
+  states: HassEntities;
+}
+
+/** Yesterday's anomaly notes from the replies: none when the notes are off. */
+function notesOf(
+  replies: EnergyReplies,
+  config: ResolvedConfig,
+  daily: readonly DailyRow[],
+  keys: DayKeys,
+  isoDay: Formatters['isoDay'],
+  {histories, states}: EnergyContext,
+): AnomalyNote[] {
+  if (!config.anomalyNotes) return [];
+  const ids = flowIds(config);
+  const measured = (id: string | null) => measuredDays(replies.day400, id, isoDay);
+  const rooms = ids.rooms.map(measured);
+  return energyNotes(
+    daily,
+    keys,
+    {water: !!ids.waterHeater, heating: ids.rooms.length > 0, outdoor: !!config.entities.outT},
+    {
+      measured: {
+        wh: measured(ids.waterHeater),
+        heat: measuredByAll(rooms),
+        // the rest is the grid less every metered load, so a day is measured when each of them was
+        rest: measuredByAll(
+          [ids.grid, ids.waterHeater, ids.ev]
+            .filter(id => !!id)
+            .map(measured)
+            .concat(rooms),
+        ),
+      },
+      outdoor: dailyMeans(replies.outdoor33, config.entities.outT, isoDay),
+      challenge: challengeDays(replies.challenge33, histories.challenge ?? {}, states, config, isoDay),
+    },
+  );
+}
+
 /** The slices of the windows' replies, as the legacy `derive` made them. */
 export function deriveEnergyHistory(
   replies: EnergyReplies,
-  config: Pick<ResolvedConfig, 'entities' | 'rooms'>,
+  config: ResolvedConfig,
   now: number,
   fmt: Pick<Formatters, 'isoDay' | 'hourNow'>,
+  context: EnergyContext = {histories: {}, states: {}},
 ): EnergyHistoryData {
   const {energy, whE, whT, whP} = config.entities;
   const ids = flowIds(config);
@@ -175,11 +256,6 @@ export function deriveEnergyHistory(
     totals: meterTotals(replies.meter33, replies.today, {energy}, keys, fmt.isoDay),
     wh24: waterDay(replies.fiveMin25h, {temperature: whT, power: whP}),
     wh14: waterDaily(replies.meter33, whE, keys.today, fmt.isoDay),
-    notes: energyNotes(
-      daily,
-      keys,
-      {water: Boolean(whP)},
-      {measured: {wh: measuredDays(replies.day400, ids.waterHeater, fmt.isoDay)}},
-    ),
+    notes: notesOf(replies, config, daily, keys, fmt.isoDay, context),
   };
 }

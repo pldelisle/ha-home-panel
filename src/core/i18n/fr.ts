@@ -2389,6 +2389,9 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.wallpaper.label': "Fond d'écran",
   'houseSettings.wallpaper.help':
     "Maison place l'image de la maison derrière chaque surface; Aucun la garde seulement sur la carte météo. Par défaut : Maison.",
+  'houseSettings.anomaly_notes.label': 'Notes d’écart',
+  'houseSettings.anomaly_notes.help':
+    'Une ligne sur une tuile quand la journée d’hier s’est écartée de son propre mois : le chauffe-eau, le chauffage, le reste de la maison, une pièce. Par défaut : activé.',
   'houseSettings.car.name.label': "Nom de l'auto",
   'houseSettings.car.name.help': "Le nom de l'auto. Sans valeur, le nom du véhicule dans FordPass est utilisé.",
   'houseSettings.car.color.label': "Couleur de l'auto",

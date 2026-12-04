@@ -1,6 +1,7 @@
 // EnergyHistory at the controller seam (ADR 0005): a fake cache, a fake store and a fake host; no Lit element is mounted in Node.
 // The clock is Vitest's, so "fifteen minutes" is a call to advanceTimersByTime and not a wait.
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
+import type {ResolvedConfig} from '../../../../src/core/config.ts';
 import {StaleReply} from '../../../../src/core/api.ts';
 import {DEFAULT_ENTITIES} from '../../../../src/core/entities.ts';
 import type {StatisticRow} from '../../../../src/core/ha.ts';
@@ -264,7 +265,10 @@ describe('deriveEnergyHistory', () => {
     },
     today: {'sensor.meter': [row(midnight, {change: 3})]},
     fiveMin25h: {'sensor.wh_temp': [row(NOW - 3e5, {mean: 50})], 'sensor.wh_power': [row(NOW - 3e5, {mean: 4})]},
+    outdoor33: {},
+    challenge33: {},
   };
+  const noted = {...config, anomalyNotes: true} as unknown as ResolvedConfig;
 
   test('every slice from its window: the hourly week, the days, the months, the meter and the water heater', () => {
     const data = deriveEnergyHistory(replies, config, NOW, fmt);
@@ -292,12 +296,39 @@ describe('deriveEnergyHistory', () => {
       'sensor.grid': days.map(start => row(start, {mean: 3})),
       'sensor.wh_power': days.map((start, i) => row(start, {mean: i === 30 ? 1.5 : 0.5})),
     };
-    const data = deriveEnergyHistory({...replies, day400}, config, NOW, fmt);
+    const data = deriveEnergyHistory({...replies, day400}, noted, NOW, fmt);
     expect(data.notes.map(({series, difference}) => [series, difference])).toEqual([['water', 24]]);
     // 0.6745 × 24 kWh over the MAD's floor of 0.1 kWh (a steady month has no spread)
     expect(data.notes[0].score).toBeCloseTo(161.88, 2);
     expect(
-      deriveEnergyHistory({...replies, day400}, {...config, entities: {...config.entities, whP: null}}, NOW, fmt).notes,
+      deriveEnergyHistory({...replies, day400}, {...noted, entities: {...config.entities, whP: null}}, NOW, fmt).notes,
     ).toEqual([]);
+    // `anomaly_notes: false`
+    expect(deriveEnergyHistory({...replies, day400}, {...noted, anomalyNotes: false}, NOW, fmt).notes).toEqual([]);
+  });
+
+  test('a Hilo challenge day yesterday is no note: from the rate’s maximum, or from the challenge sensor’s history', () => {
+    const days = Array.from({length: 32}, (_, i) => midnight - (31 - i) * DAY);
+    const day400 = {
+      'sensor.grid': days.map(start => row(start, {mean: 3})),
+      'sensor.wh_power': days.map((start, i) => row(start, {mean: i === 30 ? 1.5 : 0.5})),
+    };
+    const {rate, rateReward, defi} = config.entities;
+    const yesterday = midnight - DAY;
+    const states = {[rateReward]: {state: '0.52'}} as never;
+    const byRate = deriveEnergyHistory(
+      {...replies, day400, challenge33: {[rate]: [row(yesterday, {max: 0.52})]}},
+      noted,
+      NOW,
+      fmt,
+      {histories: {}, states},
+    );
+    expect(byRate.notes).toEqual([]);
+    const point = {state: 'on', lastChanged: yesterday + 17 * HOUR, lastUpdated: yesterday + 17 * HOUR};
+    const bySensor = deriveEnergyHistory({...replies, day400}, noted, NOW, fmt, {
+      histories: {challenge: {[defi]: [point]}},
+      states: {},
+    });
+    expect(bySensor.notes).toEqual([]);
   });
 });

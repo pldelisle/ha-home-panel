@@ -34,7 +34,7 @@ import {
   type EnergyHistoryData,
   type MonthSplit,
 } from './history.ts';
-import type {AnomalyNote, NoteSeries} from './notes.ts';
+import {detailNotes, type AnomalyNote, type NoteSeries} from './notes.ts';
 import type {EnergyInputs} from './inputs.ts';
 import {sankeyLayout, type GroupKey, type SankeyGeometry} from './sankey-layout.ts';
 import {waterChartGeometry, type WaterChartGeometry} from './water-chart.ts';
@@ -160,6 +160,8 @@ export interface EnergyDetailView {
   live: boolean;
   main: {title: string; caption: string; legend: LegendItem[]; notice: Notice};
   sankey: {title: string; note: string; body: SankeyBody};
+  /** Yesterday's anomaly notes of the heating and the rest of the home (spec 37), the furthest from usual first, two at most; none on a usual day or before the history loads. */
+  notes: string[];
   donut: {
     title: string;
     hint: string;
@@ -532,6 +534,7 @@ export function energyModel(
       live: range === 'now',
       main: mainBlock(history, detail),
       sankey: sankeyBlock(inputs, history, flow, detail),
+      notes: history ? detailNotes(history.notes).map(note => noteText(note, {t, fmt})) : [],
       donut: donutBlock(history, detail),
     },
   };

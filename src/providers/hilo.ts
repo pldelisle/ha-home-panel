@@ -3,10 +3,13 @@
 // one tier rule; the rules are those of the legacy `rateInfo()` and `lacking().hilo`, deleted in #241.
 // `hiloChallenge`, `hiloRewards` and `hiloPresent` are exported as spec 19 names them: the challenge for the header's peak chip
 // and the live pill (specs 22, 24), the rewards and the presence for the Hilo card (#237), and `hiloGateway` for the Status checks (#254).
-// Must not: word the tier (`Low tier` is a key in the model), read the registry (the config's keys are the discovery), or read the clock.
+// Since spec 37 it also says which days were challenge days (`challengeDays`), from the rate's daily maximum and the challenge sensor's history, which Energy's and Climate's anomaly notes set aside.
+// Must not: word the tier (`Low tier` is a key in the model), read the registry (the config's keys are the discovery), or read the clock (`now` and `isoDay` are passed in).
 import type {ResolvedConfig} from '../core/config.ts';
 import type {HassEntities} from '../core/hass.ts';
+import type {HistoryPoint} from '../core/ha.ts';
 import {attributeOf, hasState, numberOf, textOf} from '../core/states.ts';
+import {NOON_MS, rowsOf, windowStart, type StatisticsWindow, type StatsReply} from './power-history.ts';
 
 /** `challenge` is the reward rate; `current` is a rate that is none of the three Hilo publishes; `unknown`, no current rate. */
 export type HiloTier = 'low' | 'medium' | 'challenge' | 'current' | 'unknown';
@@ -112,3 +115,42 @@ export const claimed = (
   {entities: e}: Pick<ResolvedConfig, 'entities'>,
 ): string[] =>
   [e.rate, e.rateLow, e.rateMed, e.rateReward, e.defi, e.rewards, e.gateway].filter((id): id is string => !!id);
+
+/** How far back the challenge days are read: the reference days' window (spec 37). */
+const CHALLENGE_DAYS = 33;
+
+/** The current rate's daily maximum for 33 days: a day whose maximum reaches the reward rate was a challenge day (spec 37). One definition, so Energy and Climate share the cache's answer. */
+export const challengeRateWindow = (now: number, config: Pick<ResolvedConfig, 'entities'>): StatisticsWindow => ({
+  start: windowStart(now, CHALLENGE_DAYS),
+  period: 'day',
+  ids: [config.entities.rate],
+  types: ['max'],
+});
+
+/** Where the challenge sensor's state history is read from: the same stable start as the rate's window. */
+export const challengeHistoryStart = (now: number): Date => windowStart(now, CHALLENGE_DAYS);
+
+/** The challenge sensor's states that are no challenge. */
+const NO_CHALLENGE: ReadonlySet<string> = new Set(['off', 'unavailable', 'unknown']);
+
+/**
+ * The days of a Hilo challenge (spec 37, ADR 0059), from two sources merged: the days whose current rate reached the reward rate (the rate's daily `max` against the reward rate now, the tier rule
+ * of `hiloRates`, a hair's tolerance for the float), and the days on which the challenge sensor's history holds a state other than off. An unset sensor gives nothing, so a house without Hilo gets none.
+ */
+export function challengeDays(
+  rates: StatsReply,
+  history: Readonly<Record<string, readonly HistoryPoint[]>>,
+  states: HassEntities,
+  config: ResolvedConfig,
+  isoDay: (instant: number) => string,
+): Set<string> {
+  const reward = numberOf(states, config.entities.rateReward);
+  const days = new Set<string>();
+  if (reward !== null)
+    for (const row of rowsOf(rates, config.entities.rate))
+      if (row.max != null && row.max >= reward - 1e-9) days.add(isoDay(row.start + NOON_MS));
+  const defi = config.entities.defi;
+  for (const point of defi ? (history[defi] ?? []) : [])
+    if (!NO_CHALLENGE.has(point.state)) days.add(isoDay(point.lastChanged));
+  return days;
+}

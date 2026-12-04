@@ -345,6 +345,13 @@ describe.each([
       'energy.bill.name',
       'energy.bill.kind',
       'energy.bill.soFar',
+      // the anomaly notes came after the move (spec 37)
+      'energy.note.water.more',
+      'energy.note.water.less',
+      'energy.note.heating.more',
+      'energy.note.heating.less',
+      'energy.note.rest.more',
+      'energy.note.rest.less',
     ],
   ],
   [

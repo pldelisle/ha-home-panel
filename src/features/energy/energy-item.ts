@@ -31,8 +31,8 @@ import {energyIds} from './ids.ts';
 import {energyOf, type EnergyInputs} from './inputs.ts';
 import {EnergyHistory, type EnergyHistoryHost} from './loader.ts';
 import {loadTile} from './loads.ts';
+import {LOAD_NOTES} from './load-view.ts';
 import {energyModel, noteOf, type EnergyViewModel} from './model.ts';
-import type {NoteSeries} from './notes.ts';
 import './power-flow.ts'; // defines <hp-power-flow>
 import {SharedRange} from './range.ts';
 import {
@@ -56,9 +56,6 @@ export type ItemPart = 'now' | 'grid' | 'today' | 'flow' | 'load' | 'alwaysOn' |
 
 /** The parts that draw from the history: the chart card, a load's cost today and the overnight draw. */
 const HISTORY_PARTS: ReadonlySet<ItemPart> = new Set(['today', 'load', 'alwaysOn']);
-
-/** The anomaly note each load's tile carries (spec 37): the charger's is never judged. */
-const LOAD_NOTES: Readonly<Record<LoadId, NoteSeries | null>> = {wh: 'water', ev: null, heat: 'heating', rest: 'rest'};
 
 /** The chips of the chart card, in the order of its tabs: Year is the sheet's. */
 const CARD_RANGES = ['now', 'today', 'week', 'month'] as const satisfies readonly EnergyRange[];
