@@ -144,10 +144,10 @@
     "expected": {"form": "unsupported"}
   },
   {
-    "id": "en-unsupported-two-periods",
+    "id": "en-compare-garage-weeks",
     "language": "en",
     "question": "Was the garage warmer this week than last week?",
-    "expected": {"form": "unsupported"}
+    "expected": {"form": "compare", "sensor": "temp.garage", "period": "this_week", "against": "previous"}
   },
   {
     "id": "en-unsupported-small-talk",
@@ -159,6 +159,42 @@
     "id": "en-unsupported-right-now",
     "language": "en",
     "question": "What is the office temperature right now?",
+    "expected": {"form": "unsupported"}
+  },
+  {
+    "id": "en-compare-living-room-yesterday",
+    "language": "en",
+    "question": "Was the living room warmer yesterday than the day before?",
+    "expected": {"form": "compare", "sensor": "temp.living_room", "period": "yesterday", "against": "previous"}
+  },
+  {
+    "id": "en-compare-car-week",
+    "language": "en",
+    "question": "Did the car charge more this week than last week?",
+    "expected": {"form": "compare", "sensor": "energy.car", "period": "this_week", "against": "previous"}
+  },
+  {
+    "id": "en-compare-office-usual",
+    "language": "en",
+    "question": "Is it warmer than usual in the office today?",
+    "expected": {"form": "compare", "sensor": "temp.office", "period": "today", "against": "usual"}
+  },
+  {
+    "id": "en-compare-house-usual",
+    "language": "en",
+    "question": "Is the house using more energy than usual today?",
+    "expected": {"form": "compare", "sensor": "energy.house", "period": "today", "against": "usual"}
+  },
+  {
+    "id": "en-compare-house-year",
+    "language": "en",
+    "question": "Did the house use more energy over the last 365 days than the year before?",
+    "expected": {"form": "compare", "sensor": "energy.house", "period": "last_365_days", "against": "previous"}
+  },
+  {
+    "id": "en-compare-two-sensors",
+    "language": "en",
+    "question": "Was the office warmer than the bedroom yesterday?",
     "expected": {"form": "unsupported"}
   },
   {
@@ -306,10 +342,10 @@
     "expected": {"form": "unsupported"}
   },
   {
-    "id": "fr-unsupported-two-periods",
+    "id": "fr-compare-office-weeks",
     "language": "fr",
     "question": "Est-ce que le bureau était plus chaud cette semaine que la semaine passée?",
-    "expected": {"form": "unsupported"}
+    "expected": {"form": "compare", "sensor": "temp.office", "period": "this_week", "against": "previous"}
   },
   {
     "id": "fr-unsupported-small-talk",
@@ -321,6 +357,42 @@
     "id": "fr-unsupported-right-now",
     "language": "fr",
     "question": "Quelle température fait-il dans le bureau en ce moment?",
+    "expected": {"form": "unsupported"}
+  },
+  {
+    "id": "fr-compare-living-room-yesterday",
+    "language": "fr",
+    "question": "Le salon était-il plus chaud hier qu'avant-hier?",
+    "expected": {"form": "compare", "sensor": "temp.living_room", "period": "yesterday", "against": "previous"}
+  },
+  {
+    "id": "fr-compare-car-week",
+    "language": "fr",
+    "question": "La voiture a-t-elle rechargé plus cette semaine que la semaine passée?",
+    "expected": {"form": "compare", "sensor": "energy.car", "period": "this_week", "against": "previous"}
+  },
+  {
+    "id": "fr-compare-office-usual",
+    "language": "fr",
+    "question": "Est-ce qu'il fait plus chaud que d'habitude dans le bureau aujourd'hui?",
+    "expected": {"form": "compare", "sensor": "temp.office", "period": "today", "against": "usual"}
+  },
+  {
+    "id": "fr-compare-heater-usual",
+    "language": "fr",
+    "question": "Le chauffe-eau consomme-t-il plus que d'habitude aujourd'hui?",
+    "expected": {"form": "compare", "sensor": "energy.water_heater", "period": "today", "against": "usual"}
+  },
+  {
+    "id": "fr-compare-house-year",
+    "language": "fr",
+    "question": "La maison a-t-elle consommé plus ces 365 derniers jours que l'année d'avant?",
+    "expected": {"form": "compare", "sensor": "energy.house", "period": "last_365_days", "against": "previous"}
+  },
+  {
+    "id": "fr-compare-two-sensors",
+    "language": "fr",
+    "question": "Le bureau était-il plus chaud que la chambre hier?",
     "expected": {"form": "unsupported"}
   }
 ]

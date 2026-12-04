@@ -1,0 +1,121 @@
+{
+  "recordedAt": "2026-11-07T10:05:00.000Z",
+  "source": "home-assistant 2026.11.0 (made up in its reply shape, not recorded)",
+  "automation": "automation.water_heater_boost",
+  "config": {
+    "id": "item_101",
+    "alias": "Water heater - boost when cold",
+    "triggers": [
+      {
+        "trigger": "time",
+        "at": "05:00:00"
+      }
+    ],
+    "conditions": [
+      {
+        "condition": "numeric_state",
+        "entity_id": "sensor.water_heater_temperature",
+        "below": 45
+      }
+    ],
+    "actions": [
+      {
+        "action": "switch.turn_on",
+        "target": {
+          "entity_id": "switch.water_heater"
+        }
+      }
+    ],
+    "mode": "single"
+  },
+  "list": [
+    {
+      "last_step": "condition/0",
+      "run_id": "run_101",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {
+        "start": "2026-11-07T10:00:00.001904+00:00",
+        "finish": "2026-11-07T10:00:00.210477+00:00"
+      },
+      "domain": "automation",
+      "item_id": "item_101",
+      "trigger": "time"
+    }
+  ],
+  "traces": {
+    "run_101": {
+      "last_step": "condition/0",
+      "run_id": "run_101",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {
+        "start": "2026-11-07T10:00:00.001904+00:00",
+        "finish": "2026-11-07T10:00:00.210477+00:00"
+      },
+      "domain": "automation",
+      "item_id": "item_101",
+      "trigger": "time",
+      "trace": {
+        "trigger/0": [
+          {
+            "path": "trigger/0",
+            "timestamp": "2026-11-07T10:00:00.002000+00:00"
+          }
+        ],
+        "condition/0": [
+          {
+            "path": "condition/0",
+            "timestamp": "2026-11-07T10:00:00.003000+00:00",
+            "result": {
+              "result": false
+            }
+          }
+        ],
+        "condition/0/entity_id/0": [
+          {
+            "path": "condition/0/entity_id/0",
+            "timestamp": "2026-11-07T10:00:00.004000+00:00",
+            "result": {
+              "result": false,
+              "state": 52.4,
+              "wanted_state_below": 45
+            }
+          }
+        ]
+      },
+      "context": {
+        "id": "context_100",
+        "parent_id": null,
+        "user_id": null
+      },
+      "config": {
+        "id": "item_101",
+        "alias": "Water heater - boost when cold",
+        "triggers": [
+          {
+            "trigger": "time",
+            "at": "05:00:00"
+          }
+        ],
+        "conditions": [
+          {
+            "condition": "numeric_state",
+            "entity_id": "sensor.water_heater_temperature",
+            "below": 45
+          }
+        ],
+        "actions": [
+          {
+            "action": "switch.turn_on",
+            "target": {
+              "entity_id": "switch.water_heater"
+            }
+          }
+        ],
+        "mode": "single"
+      },
+      "blueprint_inputs": null
+    }
+  }
+}

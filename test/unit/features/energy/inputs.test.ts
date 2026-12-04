@@ -26,7 +26,15 @@ describe('the test house', () => {
     const inputs = readEnergy(states, storeOf(fullHouse, FULL_CFG).config, names);
     expect(inputs.power).toMatchObject({grid: 3.24, waterHeater: 0, ev: 7.1});
     expect(inputs.power.rooms).toHaveLength(4);
-    expect(inputs.water).toEqual({temperature: 50, power: 0, name: '', present: true});
+    // its sheet's Ask about names the heater's power: the test house's config names no energy meter for it, nor a house energy total
+    expect(inputs.water).toEqual({
+      temperature: 50,
+      power: 0,
+      name: '',
+      present: true,
+      ask: {entity: 'sensor.water_heater_power', kind: 'measure'},
+    });
+    expect(inputs.meter).toBeNull();
     expect(inputs.wallbox).toMatchObject({power: 7.1, status: 'Charging', present: true});
     expect(inputs).toMatchObject({hiloPresent: false, challenge: null, rewards: null, hydroQuebec: null});
     expect(inputs.hilo.tier).toBe('unknown');
@@ -103,7 +111,13 @@ describe('the water heater', () => {
     ).water;
 
   test('its temperature, its power in kW, and its name without the measurement', () => {
-    expect(heater('Tank Temperature')).toEqual({temperature: 49.5, power: 1.2, name: 'Tank', present: true});
+    expect(heater('Tank Temperature')).toEqual({
+      temperature: 49.5,
+      power: 1.2,
+      name: 'Tank',
+      present: true,
+      ask: {entity: 'sensor.tank_power', kind: 'measure'},
+    });
   });
 
   test('"water heater" and the French measurement words come off the name too, in any case', () => {
@@ -127,12 +141,34 @@ describe('the water heater', () => {
 
   test('a sensor with an empty name is no name; no sensor reads nothing and is not there', () => {
     expect(heater('').name).toBe('');
-    expect(read([], {entities: WATER}).water).toEqual({temperature: null, power: null, name: '', present: false});
+    expect(read([], {entities: WATER}).water).toEqual({
+      temperature: null,
+      power: null,
+      name: '',
+      present: false,
+      ask: null,
+    });
   });
 
   test('a heater whose sensors are unavailable is still the house’s: present, with no readings', () => {
     const inputs = read([entity('sensor.tank_power', 'unavailable')], {entities: WATER});
     expect(inputs.water).toMatchObject({power: null, present: true});
+  });
+});
+
+describe('what Ask about names (spec 36)', () => {
+  test("the heater's energy meter is preferred to its power, and the house's energy total is the detail's", () => {
+    const store = storeOf(fullHouse, {
+      ...FULL_CFG,
+      entities: {
+        ...FULL_CFG.entities,
+        energy_total: 'sensor.house_energy',
+        water_heater_energy: 'sensor.heater_energy',
+      },
+    });
+    const inputs = readEnergy(fullHouse.states, store.config, store.names);
+    expect(inputs.water.ask).toEqual({entity: 'sensor.heater_energy', kind: 'meter'});
+    expect(inputs.meter).toBe('sensor.house_energy');
   });
 });
 

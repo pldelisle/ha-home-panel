@@ -250,3 +250,87 @@ describe('the moments, form by form', () => {
     expect(parsePlan(reply({form: 'total', sensor: 'door.patio'}), catalog)).toEqual({error: 'form_kind_mismatch'});
   });
 });
+
+describe('a comparison (spec 36): the fourth form and its against field', () => {
+  const compare = (over: Record<string, unknown>) => reply({form: 'compare', against: 'previous', ...over});
+
+  test('against the period before, of a measure and of a meter', () => {
+    expect(parsePlan(compare({period: 'this_week'}), catalog)).toEqual({
+      form: 'compare',
+      sensor: 'temp.office',
+      period: 'this_week',
+      against: 'previous',
+    });
+    expect(parsePlan(compare({sensor: 'energy.car', period: 'last_365_days'}), catalog)).toEqual({
+      form: 'compare',
+      sensor: 'energy.car',
+      period: 'last_365_days',
+      against: 'previous',
+    });
+  });
+
+  test('against what is usual, for a period of a week or less', () => {
+    for (const period of ['today', 'yesterday', 'last_24h', 'this_week', 'last_week', 'last_7_days'])
+      expect(parsePlan(compare({period, against: 'usual'}), catalog)).toEqual({
+        form: 'compare',
+        sensor: 'temp.office',
+        period,
+        against: 'usual',
+      });
+  });
+
+  test('usual over a month or a year is bad_against: a band of 28 days says nothing about it', () => {
+    for (const period of ['this_month', 'last_month', 'last_30_days', 'last_365_days'])
+      expect(parsePlan(compare({period, against: 'usual'}), catalog)).toEqual({error: 'bad_against'});
+  });
+
+  test('a missing, none or unknown against is bad_against', () => {
+    for (const against of [undefined, null, '', 'none', 'last_year', 1])
+      expect(parsePlan(compare({against}), catalog)).toEqual({error: 'bad_against'});
+  });
+
+  test('a comparison of a binary sensor is form_kind_mismatch, before its against is read', () => {
+    expect(parsePlan(compare({sensor: 'door.patio', against: 'nonsense'}), catalog)).toEqual({
+      error: 'form_kind_mismatch',
+    });
+  });
+
+  test('a reply with no against field parses, for each of the three first forms, to exactly the plan it parsed to before', () => {
+    const series = {
+      form: 'series',
+      sensor: 'temp.office',
+      period: 'yesterday',
+      test: 'none',
+      value: null,
+      longer_than_min: null,
+    };
+    const moments = {
+      form: 'moments',
+      sensor: 'door.patio',
+      period: 'this_week',
+      test: 'on',
+      value: null,
+      longer_than_min: 10,
+    };
+    const total = {
+      form: 'total',
+      sensor: 'energy.car',
+      period: 'last_week',
+      test: 'none',
+      value: null,
+      longer_than_min: null,
+    };
+    expect(parsePlan(series, catalog)).toEqual({form: 'series', sensor: 'temp.office', period: 'yesterday'});
+    expect(parsePlan(moments, catalog)).toEqual({
+      form: 'moments',
+      sensor: 'door.patio',
+      period: 'this_week',
+      test: {on: true},
+      longerThanMin: 10,
+    });
+    expect(parsePlan(total, catalog)).toEqual({form: 'total', sensor: 'energy.car', period: 'last_week'});
+    // the word none, or any against at all, changes none of them
+    for (const against of ['none', 'previous', 'usual'])
+      expect(parsePlan({...series, against}, catalog)).toEqual(parsePlan(series, catalog));
+  });
+});

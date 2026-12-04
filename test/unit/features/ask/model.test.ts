@@ -2,7 +2,13 @@
 // request that was cancelled or replaced, even when the same words were asked again, and the view in both languages over the real formatters of a store.
 import {describe, expect, test} from 'vitest';
 import type {Catalog} from '../../../../src/features/ask/catalog.ts';
-import type {EmptyAnswer, MomentsAnswer, SeriesAnswer, TotalAnswer} from '../../../../src/features/ask/evaluate.ts';
+import type {
+  CompareAnswer,
+  EmptyAnswer,
+  MomentsAnswer,
+  SeriesAnswer,
+  TotalAnswer,
+} from '../../../../src/features/ask/evaluate.ts';
 import {
   askReducer,
   askView,
@@ -539,5 +545,185 @@ describe('askView of a total', () => {
   test('a total answer of a plan that is not a total has no words, and no wrong ones', () => {
     const series: AnswerablePlan = {form: 'series', sensor: 'energy.house', period: 'last_week'};
     expect(view(TOTAL, series)).toEqual({message: null, summary: null, mean: null, understood: null, coverage: null});
+  });
+});
+
+describe("askView of a comparison (spec 36): the two sentences, every word the catalog's", () => {
+  const catalog: Catalog = {
+    entries: [
+      {key: 'temp.office', name: 'Office', kind: 'measure', unit: '°'},
+      {key: 'energy.house', name: 'House energy', kind: 'meter', unit: 'kWh'},
+      {key: 'power.grid', name: 'Grid', kind: 'measure', unit: 'W'},
+    ],
+    entityOf: new Map(),
+    omitted: 0,
+  };
+  const day = (n: number) => Date.UTC(2026, 10, 9 + n, 5);
+  const MEASURE: CompareAnswer = {
+    kind: 'compare',
+    against: 'previous',
+    figure: 'mean',
+    low: 18.2,
+    high: 21.4,
+    value: 19.8,
+    other: 19.2,
+    perDay: null,
+    delta: 0.6,
+    ratio: 0.03125,
+    band: null,
+    verdict: 'higher',
+    points: [{at: day(0), value: 19.8}],
+    otherPoints: [{at: day(0), value: 19.2}],
+    coverage: 1,
+    otherCoverage: 1,
+    from: day(0),
+  };
+  const METER: CompareAnswer = {
+    ...MEASURE,
+    figure: 'total',
+    low: null,
+    high: null,
+    value: 37,
+    other: 33,
+    delta: 4,
+    ratio: 37 / 33 - 1,
+  };
+  const USUAL: CompareAnswer = {
+    ...MEASURE,
+    against: 'usual',
+    other: null,
+    delta: null,
+    ratio: null,
+    perDay: 19.8,
+    band: {low: 19.1, high: 20.3},
+    verdict: 'usual',
+    otherPoints: [],
+  };
+  const view = (
+    answer: CompareAnswer,
+    sensor = 'temp.office',
+    period: 'last_7_days' | 'today' | 'yesterday' = 'last_7_days',
+    language: 'en' | 'fr' = 'en',
+  ) => {
+    const {t, fmt} = depsOf(fullHouse, language);
+    const plan: AnswerablePlan = {form: 'compare', sensor, period, against: answer.against};
+    const state: AskState = {at: 'answered', question: '', plan, answer};
+    return askView(state, t, fmt, sensorOf(state, catalog));
+  };
+
+  test("a measure against the period before: the series' line and its mean, then the difference in degrees and the figure before", () => {
+    expect(view(MEASURE)).toEqual({
+      message: null,
+      summary: 'Office · last 7 days · 18.2° to 21.4°',
+      mean: 'Mean 19.8°',
+      second: '0.6° higher than the 7 days before (19.2°)',
+      otherName: 'the 7 days before',
+      understood: 'Office · against the period before · last 7 days',
+      coverage: null,
+    });
+    expect(view({...MEASURE, verdict: 'lower', delta: -0.6, value: 18.6}).second).toBe(
+      '0.6° lower than the 7 days before (19.2°)',
+    );
+    expect(view({...MEASURE, verdict: 'same', delta: 0.01}).second).toBe('About the same as the 7 days before (19.2°)');
+  });
+
+  test("a period before the history holds only part of is said, beside the period's own note", () => {
+    expect(view({...MEASURE, otherCoverage: 0.5}).coverage).toBe('History holds only part of the 7 days before');
+    expect(view({...MEASURE, otherCoverage: 0.5, coverage: 0.5}).coverage).toMatch(
+      /^History starts .+ · History holds only part of the 7 days before$/,
+    );
+    expect(view({...MEASURE, otherCoverage: 0.5}, 'temp.office', 'last_7_days', 'fr').coverage).toBe(
+      'Historique incomplet\u00a0: les 7 jours précédents',
+    );
+    expect(view({...USUAL, otherCoverage: 0.5}, 'temp.office', 'today').coverage).toBeNull();
+  });
+
+  test('a temperature is never worded as a percentage, in either language', () => {
+    for (const language of ['en', 'fr'] as const) {
+      const second = view(MEASURE, 'temp.office', 'last_7_days', language).second ?? '';
+      expect(second).not.toContain('%');
+    }
+  });
+
+  test('a meter: the total, then the percentage with both figures; a power reads as a percentage too', () => {
+    expect(view(METER, 'energy.house')).toMatchObject({
+      summary: 'House energy · last 7 days',
+      total: {value: '37', unit: 'kWh'},
+      mean: null,
+      second: '12% more than the 7 days before (37 kWh against 33 kWh)',
+    });
+    expect(
+      view({...METER, verdict: 'lower', value: 33, other: 37, delta: -4, ratio: 33 / 37 - 1}, 'energy.house').second,
+    ).toBe('11% less than the 7 days before (33 kWh against 37 kWh)');
+    expect(view({...MEASURE, value: 1200, other: 1000, delta: 200, ratio: 0.2}, 'power.grid').second).toBe(
+      '20% more than the 7 days before (1,200 W against 1,000 W)',
+    );
+    // a period before that used nothing has no percentage: the difference is said instead
+    expect(view({...METER, other: 0, delta: 37, ratio: null}, 'energy.house').second).toBe(
+      '37 kWh higher than the 7 days before (0 kWh)',
+    );
+  });
+
+  test('the period before is worded for each period, and a missing one is said', () => {
+    expect(view(MEASURE, 'temp.office', 'today').second).toBe('0.6° higher than yesterday to the same hour (19.2°)');
+    expect(view(MEASURE, 'temp.office', 'yesterday').second).toBe('0.6° higher than the day before (19.2°)');
+    expect(
+      view({...MEASURE, other: null, delta: null, ratio: null, verdict: 'unknown', otherPoints: []}),
+    ).toMatchObject({
+      second: 'No history for the 7 days before to compare with',
+    });
+  });
+
+  test('against the usual: the verdict and the band; a meter says its figure for a day; too little history is said', () => {
+    expect(view(USUAL, 'temp.office', 'today')).toMatchObject({
+      second: 'Within what is usual for the last 28 days (19.1° to 20.3°)',
+      understood: 'Office · against what is usual · today',
+    });
+    expect(view(USUAL, 'temp.office', 'today').otherName).toBeUndefined();
+    expect(view({...USUAL, verdict: 'above_usual'}, 'temp.office', 'today').second).toBe(
+      'Higher than usual for the last 28 days (19.1° to 20.3°)',
+    );
+    expect(view({...USUAL, verdict: 'below_usual'}, 'temp.office', 'today').second).toBe(
+      'Lower than usual for the last 28 days (19.1° to 20.3°)',
+    );
+    const meter: CompareAnswer = {
+      ...USUAL,
+      figure: 'total',
+      low: null,
+      high: null,
+      value: 14,
+      perDay: 14,
+      band: {low: 9, high: 12},
+    };
+    expect(view({...meter, verdict: 'above_usual'}, 'energy.house', 'today').second).toBe(
+      'More than usual for the last 28 days (14 kWh a day, usually 9 kWh to 12 kWh)',
+    );
+    expect(view({...meter, verdict: 'unknown', band: null}, 'energy.house', 'today').second).toBe(
+      'Not enough history yet to say what is usual',
+    );
+  });
+
+  test('in French: the comma, the spaced percent sign and « de plus que »', () => {
+    expect(view(MEASURE, 'temp.office', 'last_7_days', 'fr')).toMatchObject({
+      summary: 'Office · 7 derniers jours · 18,2° à 21,4°',
+      second: '0,6° de plus que les 7 jours précédents (19,2°)',
+      understood: 'Office · par rapport à la période précédente · 7 derniers jours',
+    });
+    expect(view(METER, 'energy.house', 'last_7_days', 'fr').second).toBe(
+      '12 % de plus que les 7 jours précédents (37 kWh contre 33 kWh)',
+    );
+    expect(view(USUAL, 'temp.office', 'today', 'fr').second).toBe(
+      "Dans l'habituel des 28 derniers jours (19,1° à 20,3°)",
+    );
+    expect(view({...USUAL, verdict: 'above_usual'}, 'temp.office', 'today', 'fr').second).toBe(
+      "Plus élevé que d'habitude pour les 28 derniers jours (19,1° à 20,3°)",
+    );
+  });
+
+  test('a comparison answer of a plan that is not a comparison has no words', () => {
+    const {t, fmt} = depsOf(fullHouse, 'en');
+    const series: AnswerablePlan = {form: 'series', sensor: 'temp.office', period: 'last_7_days'};
+    const state: AskState = {at: 'answered', question: '', plan: series, answer: MEASURE};
+    expect(askView(state, t, fmt).summary).toBeNull();
   });
 });

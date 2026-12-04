@@ -110,6 +110,7 @@ describe('ask:record, main', () => {
       'test',
       'value',
       'longer_than_min',
+      'against',
     ]);
     // the catalog is the full test house's, named in the question's language, and holds no entity id
     expect(french.service_data.instructions).toContain('Names are in French.');
