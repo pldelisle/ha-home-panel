@@ -34,13 +34,12 @@ export function safeAccent(hex: string, dark: boolean): SafeAccent {
   const color = hex.toLowerCase();
   const card = dark ? ACCENT_CARD.dark : ACCENT_CARD.light;
   if (readable(color, card)) return {color, on: onColour(color), adjusted: false};
-  const start = oklabLightness(color);
-  const step = dark ? STEP : -STEP;
-  for (let lightness = start + step; lightness >= 0 && lightness <= 1; lightness += step) {
-    const moved = withLightness(color, lightness);
-    if (readable(moved, card)) return {color: moved, on: onColour(moved), adjusted: true};
+  // walk the lightness toward the far end, which always holds (black on the light card with white text on it, white on the dark one with black):
+  // the walk is clamped to it, so it always returns
+  for (let lightness = oklabLightness(color); ;) {
+    lightness = dark ? Math.min(1, lightness + STEP) : Math.max(0, lightness - STEP);
+    const moved = lightness === (dark ? 1 : 0) ? (dark ? '#ffffff' : '#000000') : withLightness(color, lightness);
+    if (readable(moved, card) || moved === '#ffffff' || moved === '#000000')
+      return {color: moved, on: onColour(moved), adjusted: true};
   }
-  // the far end always holds: black on the light card with white text on it, white on the dark one with black
-  const end = dark ? '#ffffff' : '#000000';
-  return {color: end, on: onColour(end), adjusted: true};
 }
