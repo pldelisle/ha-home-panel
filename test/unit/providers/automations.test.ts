@@ -1,6 +1,6 @@
 // The house's automations and today's runs still to come: what automationsOf reads of the made-up house's automation
 // states, minutesOfDay in the house's zone, the sun's next events from sun.sun or its sensors, and upcomingRuns over time
-// and sun triggers.
+// and sun triggers, and missedRuns: a clock time that passed today with no run stored (spec 35).
 // Pattern: example tests at the pure functions over the test house (ADR 0005; Meszaros, xUnit Test Patterns).
 // Must not: read the clock (`now` is the house's reference instant, a Saturday afternoon in Toronto) or hold a real name.
 import {describe, expect, test} from 'vitest';
@@ -11,6 +11,7 @@ import {
   asList,
   automationsOf,
   minutesOfDay,
+  missedRuns,
   upcomingRuns,
   type Automation,
 } from '../../../src/providers/automations.ts';
@@ -52,6 +53,7 @@ test('automationsOf: every automation entity of the house, with its item id, nam
     on: true,
     last: STATES['automation.heating_evening'].attributes.last_triggered as string,
     current: 0,
+    changed: Date.parse(STATES['automation.heating_evening'].last_changed),
   });
 });
 
@@ -112,5 +114,94 @@ describe('upcomingRuns', () => {
     );
     const s = {s: {triggers: [{trigger: 'sun', event: 'sunset'}]}};
     expect(upcomingRuns(s, [auto('s')], NOW, {nextRising: null, nextSetting: null}, fmt)).toEqual([]);
+  });
+});
+
+// spec 35, "The missed run": the table of the spec's Testing Decisions, at 14:00 in Toronto
+describe('missedRuns', () => {
+  const at = (hhmm: string) => Date.parse(`2026-11-07T${hhmm}:00-05:00`);
+  const auto = (item: string | undefined, on = true, changed: number | null = at('00:05')): Automation => ({
+    entity: `automation.${item}`,
+    item,
+    name: `Auto ${item}`,
+    on,
+    last: null,
+    current: 0,
+    changed,
+  });
+  const run = (item: string, start: number, id = String(start)) => ({
+    item_id: item,
+    run_id: id,
+    state: 'stopped',
+    script_execution: 'finished',
+    timestamp: {start: new Date(start).toISOString()},
+  });
+  const morning = {triggers: [{trigger: 'time', at: '06:00:00'}]};
+
+  test('a time that passed without a run is missed, a run within its minute is not', () => {
+    const configs = {a: morning, b: morning};
+    expect(missedRuns(configs, [auto('a'), auto('b')], [run('b', at('06:00') + 450)], NOW, fmt)).toEqual([
+      {item: 'a', name: 'Auto a', t: at('06:00'), mins: 360, cause: {kind: 'unknown'}},
+    ]);
+  });
+  test('the cause: off since before, on since later, off since later', () => {
+    const configs = {off: morning, late: morning, later: morning, never: morning};
+    const causes = missedRuns(
+      configs,
+      [
+        auto('off', false, at('05:00')),
+        auto('late', true, at('07:12')),
+        auto('later', false, at('09:00')),
+        auto('never', true, null),
+      ],
+      [],
+      NOW,
+      fmt,
+    ).map(m => [m.item, m.cause]);
+    expect(causes).toEqual([
+      ['off', {kind: 'off'}],
+      ['late', {kind: 'inactive_until', since: at('07:12')}],
+      ['later', {kind: 'unknown'}],
+      ['never', {kind: 'unknown'}],
+    ]);
+  });
+  test('nothing claimed where the stored runs do not reach back, as many as it keeps', () => {
+    const configs = {a: morning, b: {...morning, trace: {stored_traces: 2}}};
+    const five = [8, 9, 10, 11, 12].map(h => run('a', at(`${h}:00`.padStart(5, '0'))));
+    const two = [run('b', at('08:00')), run('b', at('09:00'))];
+    expect(missedRuns(configs, [auto('a'), auto('b')], [...five, ...two], NOW, fmt)).toEqual([]);
+    // fewer than it keeps: every run it made is there, so the miss is known
+    expect(missedRuns(configs, [auto('a')], five.slice(1), NOW, fmt)).toHaveLength(1);
+  });
+  test('left out: an entity-valued time, a disabled trigger, a sun trigger, no id, no config, a time not two minutes past', () => {
+    const configs = {
+      e: {triggers: [{trigger: 'time', at: 'input_datetime.wake'}]},
+      d: {triggers: [{trigger: 'time', at: '06:00', enabled: false}]},
+      s: {triggers: [{trigger: 'sun', event: 'sunrise'}]},
+      n: morning,
+      soon: {trigger: [{platform: 'time', at: ['13:59', '13:58', '15:00']}]},
+      gone: null,
+    };
+    const missed = missedRuns(
+      configs,
+      [auto('e'), auto('d'), auto('s'), auto(undefined), auto('soon'), auto('gone'), auto('x')],
+      [],
+      NOW,
+      fmt,
+    );
+    expect(missed.map(m => [m.item, m.mins])).toEqual([['soon', 13 * 60 + 58]]);
+  });
+  test('a time trigger limited to other weekdays is not missed today (a Saturday)', () => {
+    const configs = {
+      weekdays: {triggers: [{trigger: 'time', at: '06:00', weekday: ['mon', 'tue', 'wed', 'thu', 'fri']}]},
+      sat: {triggers: [{trigger: 'time', at: '06:00', weekday: 'sat'}]},
+    };
+    expect(missedRuns(configs, [auto('weekdays'), auto('sat')], [], NOW, fmt).map(m => m.item)).toEqual(['sat']);
+  });
+  test('sorted by time, and the state’s change read by automationsOf', () => {
+    const configs = {a: {triggers: [{trigger: 'time', at: ['09:00', '06:00']}]}};
+    expect(missedRuns(configs, [auto('a')], [], NOW, fmt).map(m => m.mins)).toEqual([360, 540]);
+    const states = changed({'automation.heating_evening': {last_changed: 'not a time'}});
+    expect(automationsOf(states, names)[1].changed).toBeNull();
   });
 });

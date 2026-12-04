@@ -4,9 +4,11 @@
 import {describe, expect, test} from 'vitest';
 import type {HistoryPoint, StatisticRow} from '../../../../src/core/ha.ts';
 import {
+  evaluateCompare,
   evaluateMoments,
   evaluateSeries,
   evaluateTotal,
+  type CompareAnswer,
   type TotalAnswer,
 } from '../../../../src/features/ask/evaluate.ts';
 import {createFormatters} from '../../../../src/core/i18n/format.ts';
@@ -456,5 +458,300 @@ describe('evaluateTotal', () => {
     expect(running.coverage).toBe(1);
     // an hour the recorder skipped is a gap of the time axis, and counts against the coverage
     expect(answer([...hours(2), ...hours(5).slice(3)], window).coverage).toBeCloseTo(4 / 6, 9);
+  });
+});
+
+describe('evaluateCompare (spec 36): two windows of literal rows in, a comparison out', () => {
+  const DAY = 864e5;
+  const utc = createFormatters(englishLocale('UTC'));
+  const day = (n: number, hour = 0) => Date.UTC(2026, 10, 9 + n, hour); // n = 0 is Monday 9 November
+  /** A daily bucket of a measure: its mean, and its extremes a degree either side. */
+  const mean = (n: number, value: number): StatisticRow => ({
+    start: day(n),
+    end: day(n) + DAY,
+    mean: value,
+    min: value - 1,
+    max: value + 1,
+  });
+  /** A daily bucket of a meter: what it grew by that day. */
+  const change = (n: number, value: number): StatisticRow => ({start: day(n), end: day(n) + DAY, change: value});
+  const days = (from: number, to: number): PeriodWindow => ({
+    start: new Date(day(from)),
+    end: new Date(day(to)),
+    statistic: 'day',
+  });
+  // this week is Monday 9 to Monday 16; the week before, 2 to 9
+  const week = days(0, 7);
+  const before = days(-7, 0);
+  const previous = (kind: 'measure' | 'meter', rows: StatisticRow[], otherRows: StatisticRow[]) =>
+    evaluateCompare({against: 'previous', kind, window: week, rows, other: before, otherRows, fmt: utc});
+  const seven = (from: number, value: (i: number) => number, make: typeof mean) =>
+    Array.from({length: 7}, (_, i) => make(from + i, value(i)));
+
+  describe('against the period before', () => {
+    test("a measure: the means, the extremes, the difference, and the period before moved onto the week's own axis", () => {
+      const result = previous(
+        'measure',
+        seven(0, () => 20, mean),
+        seven(-7, () => 19.5, mean),
+      ) as CompareAnswer;
+      expect(result).toMatchObject({
+        kind: 'compare',
+        against: 'previous',
+        figure: 'mean',
+        low: 19,
+        high: 21,
+        value: 20,
+        other: 19.5,
+        verdict: 'higher',
+        band: null,
+        perDay: null,
+        coverage: 1,
+        otherCoverage: 1,
+      });
+      expect(result.delta).toBe(0.5);
+      expect(result.otherPoints.map(point => point.at)).toEqual(result.points.map(point => point.at));
+    });
+
+    test('a meter: the totals, the difference and the ratio', () => {
+      const result = previous(
+        'meter',
+        seven(0, () => 5, change),
+        seven(-7, () => 4, change),
+      ) as CompareAnswer;
+      expect(result).toMatchObject({figure: 'total', low: null, high: null, value: 35, other: 28, delta: 7});
+      expect(result.ratio).toBeCloseTo(0.25, 9);
+      expect(result.verdict).toBe('higher');
+    });
+
+    test('lower is lower, and a difference that rounds to nothing at one decimal is the same', () => {
+      expect(
+        previous(
+          'measure',
+          seven(0, () => 19, mean),
+          seven(-7, () => 20, mean),
+        ),
+      ).toMatchObject({
+        verdict: 'lower',
+        delta: -1,
+      });
+      expect(
+        previous(
+          'measure',
+          seven(0, () => 20.04, mean),
+          seven(-7, () => 20, mean),
+        ),
+      ).toMatchObject({
+        verdict: 'same',
+      });
+      expect(
+        previous(
+          'measure',
+          seven(0, () => 20.06, mean),
+          seven(-7, () => 20, mean),
+        ),
+      ).toMatchObject({
+        verdict: 'higher',
+      });
+    });
+
+    test('a period before that used nothing has no ratio, only a difference', () => {
+      expect(
+        previous(
+          'meter',
+          seven(0, () => 2, change),
+          seven(-7, () => 0, change),
+        ),
+      ).toMatchObject({
+        other: 0,
+        ratio: null,
+        delta: 14,
+      });
+    });
+
+    test('partial coverage on each side is said for each side', () => {
+      const result = previous('measure', seven(0, () => 20, mean).slice(3), seven(-7, () => 19, mean).slice(5));
+      expect(result).toMatchObject({coverage: 4 / 7, otherCoverage: 2 / 7, from: day(3)});
+    });
+
+    test("a meter's day with no row is a gap, not a point of 0", () => {
+      const rows = [change(0, 5), change(2, 5)];
+      const result = previous(
+        'meter',
+        rows,
+        seven(-7, () => 1, change),
+      ) as CompareAnswer;
+      expect(result.points.map(point => point.at)).toEqual([day(0), day(2)]);
+      expect(result).toMatchObject({value: 10, other: 7});
+    });
+
+    test('no rows for the period before: the first sentence only, with no verdict', () => {
+      expect(
+        previous(
+          'measure',
+          seven(0, () => 20, mean),
+          [],
+        ),
+      ).toMatchObject({
+        other: null,
+        delta: null,
+        ratio: null,
+        verdict: 'unknown',
+        otherPoints: [],
+        otherCoverage: null,
+      });
+    });
+
+    test('no rows for the period at all is empty, as for the other forms', () => {
+      expect(
+        previous(
+          'measure',
+          [],
+          seven(-7, () => 19, mean),
+        ),
+      ).toEqual({kind: 'empty'});
+      expect(
+        previous(
+          'meter',
+          [],
+          seven(-7, () => 4, change),
+        ),
+      ).toEqual({kind: 'empty'});
+    });
+  });
+
+  describe('against what is usual', () => {
+    // the 28 days before Monday 9 November, one row a day
+    const month = days(-28, 0);
+    const usual = (
+      kind: 'measure' | 'meter',
+      rows: StatisticRow[],
+      otherRows: StatisticRow[],
+      window = week,
+      dayCut: number | null = null,
+    ) => evaluateCompare({against: 'usual', kind, window, rows, other: month, otherRows, fmt: utc, dayCut});
+    // 1 to 28: the band is the 3rd and the 26th
+    const ramp = (make: typeof mean) => Array.from({length: 28}, (_, i) => make(-28 + i, i + 1));
+
+    test('a measure: its mean placed against the band of the 28 daily means', () => {
+      expect(
+        usual(
+          'measure',
+          seven(0, () => 20, mean),
+          ramp(mean),
+        ),
+      ).toMatchObject({
+        against: 'usual',
+        perDay: 20,
+        band: {low: 3, high: 26},
+        verdict: 'usual',
+        other: null,
+        delta: null,
+        otherPoints: [],
+        otherCoverage: 1,
+      });
+      expect(
+        usual(
+          'measure',
+          seven(0, () => 27, mean),
+          ramp(mean),
+        ),
+      ).toMatchObject({verdict: 'above_usual'});
+      expect(
+        usual(
+          'measure',
+          seven(0, () => 2, mean),
+          ramp(mean),
+        ),
+      ).toMatchObject({verdict: 'below_usual'});
+    });
+
+    test("a meter: its total for one day of the week placed against the band of the 28 days' totals", () => {
+      // 7 days of 4 kWh: 4 a day, within 3 to 26
+      expect(
+        usual(
+          'meter',
+          seven(0, () => 4, change),
+          ramp(change),
+        ),
+      ).toMatchObject({
+        value: 28,
+        perDay: 4,
+        verdict: 'usual',
+      });
+    });
+
+    test('a row outside the 28 days, or with no figure, is no day', () => {
+      const stray = [mean(-40, 99), {...mean(-27, 0), mean: null}, mean(3, 99)];
+      expect(
+        usual(
+          'measure',
+          seven(0, () => 20, mean),
+          [...ramp(mean), ...stray],
+        ),
+      ).toMatchObject({
+        band: {low: 3, high: 26},
+        otherCoverage: 1,
+      });
+    });
+
+    test('fewer than fourteen days of history give no band, and the verdict is unknown', () => {
+      expect(
+        usual(
+          'measure',
+          seven(0, () => 20, mean),
+          ramp(mean).slice(15),
+        ),
+      ).toMatchObject({
+        band: null,
+        verdict: 'unknown',
+        otherCoverage: 13 / 28,
+      });
+      expect(
+        usual(
+          'measure',
+          seven(0, () => 20, mean),
+          [],
+        ),
+      ).toMatchObject({verdict: 'unknown', otherCoverage: null});
+    });
+
+    test('hourly rows are added up by day, and a day in progress reads each of the 28 days only to the same hour', () => {
+      // today, Monday 9, to 9 am: 3 kWh an hour so far; each of the 28 days used 1 kWh an hour before 9 and 5 after
+      const hourlyRow = (n: number, hour: number, value: number): StatisticRow => ({
+        start: day(n, hour),
+        end: day(n, hour) + HOUR,
+        change: value,
+      });
+      const today: PeriodWindow = {start: new Date(day(0)), end: new Date(day(0, 9)), statistic: 'hour'};
+      const rows = Array.from({length: 9}, (_, hour) => hourlyRow(0, hour, 3));
+      const past = Array.from({length: 28}, (_, i) =>
+        Array.from({length: 24}, (__, hour) => hourlyRow(-28 + i, hour, hour < 9 ? 1 : 5)),
+      ).flat();
+      const hourlyMonth = {...month, statistic: 'hour' as const};
+      const cut = evaluateCompare({
+        against: 'usual',
+        kind: 'meter',
+        window: today,
+        rows,
+        other: hourlyMonth,
+        otherRows: past,
+        fmt: utc,
+        dayCut: 9 * HOUR,
+      });
+      // 27 kWh this morning against 9 kWh each morning
+      expect(cut).toMatchObject({perDay: 27, band: {low: 9, high: 9}, verdict: 'above_usual'});
+      const whole = evaluateCompare({
+        against: 'usual',
+        kind: 'meter',
+        window: today,
+        rows,
+        other: hourlyMonth,
+        otherRows: past,
+        fmt: utc,
+      });
+      // read whole, each day used 9 + 75 = 84 kWh, and this morning's 27 is below it
+      expect(whole).toMatchObject({band: {low: 84, high: 84}, verdict: 'below_usual'});
+    });
   });
 });

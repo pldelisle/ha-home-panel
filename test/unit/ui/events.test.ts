@@ -2,6 +2,7 @@
 import {expect, test} from 'vitest';
 import {
   AlertChangeEvent,
+  AskAboutEvent,
   BarChangeEvent,
   EmptyEvent,
   ItemControlEvent,
@@ -102,4 +103,11 @@ test('an alert change bubbles and is composed, and carries nothing: the shell as
   expect(e.type).toBe('alert-change');
   expect([e.bubbles, e.composed]).toEqual([true, true]);
   expect(e.detail).toBeNull();
+});
+
+test('an Ask about request bubbles and is composed, and carries the entity, its name, and the kind and the range when given', () => {
+  const e = new AskAboutEvent({entity: 'sensor.office_temperature', name: 'Office', kind: 'measure', range: 'week'});
+  expect(e.type).toBe('ask-about');
+  expect([e.bubbles, e.composed]).toEqual([true, true]);
+  expect(e.detail).toEqual({entity: 'sensor.office_temperature', name: 'Office', kind: 'measure', range: 'week'});
 });

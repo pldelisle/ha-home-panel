@@ -70,6 +70,14 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Status** — A fact the panel reports, written as text with a small coloured dot before it (`.status`, `src/ui/styles/status.css`): the Car's facts, an automation's date and run, Air's ratings, who is home. The dot's tone (ok, warn, bad) adds to the word and never replaces it. Never a filled capsule, which is a button's shape. Avoid: status pill, badge (the pane header's is the icon square). Not the Status checks, the list behind the attention pill.
 
+**Run** — One stored execution of an automation, what a dot of the Today line and a flow card show (`trace/list` row, with its trace once read). Avoid: trace when the person's view is meant, execution, firing.
+
+**Outcome** — How a run ended, one of a closed list: ran, running, stopped (a check of the automation was false), halted (a check among its actions was false), skipped (its mode refused it), failed, ended or unknown (`runOutcome`, ADR 0061). Every surface words the outcome and none reads the trace again. Avoid: status (a fact with a dot, above), result (a step's recorded value in the trace).
+
+**Reason** — Why a run's check was false, in one clause: "Away mode was on", "Office was 21.4°, not below 20°", "it was Saturday" (`checkReason`, ADR 0061); "“<the check>” was not true" when the trace does not say. Avoid: explanation, cause (a missed run's cause is its own word, below).
+
+**Missed run** — A clock-time trigger of an automation that passed today with no run stored at that minute, drawn on the Today line as a hollow dashed dot and listed under "Didn't run" with its cause when the panel can tell (switched off, not active until a time). Claimed only when the stored runs reach back past that time. Avoid: skipped, which is the word for a run its mode refused.
+
 **Range** — How far back a history reaches: Day, Week, Month or Year (`RANGES`, `src/ui/ranges.ts`), or a feature's own such as Energy's Now and Today, chosen with the pane's `<hp-range-tabs>`. A pane has one, at the top, and every card follows it or names its own fixed period; a tile that sets it sets that one. Avoid: period (the recorder's statistics period, one of `5minute`, `hour` and `day`, which a range asks for), span, timeframe.
 
 **Chip** — A small rounded label, in the header (weather, the critical peak, the people), in a Header bar (an icon and a figure: "19.0 °C", "2 heating") or in a sheet (a single bulb, with a check mark when on). A chip is a reading or a choice and never a Tile. Avoid: badge (the rounded square that holds a tile's icon), tag. Not the Pill (the live-activity pill, below).
@@ -159,6 +167,14 @@ The words the panel and its code use. One word per concept: use it in issues, te
 **Plan** — What the model returns for a question, parsed once into a closed type: a form (series, moments, total or unsupported), a sensor key from the sensor catalog, a period and, for moments, a test. The model writes no sentence and computes nothing. Avoid: query, intent.
 
 **Answer** — What the Ask sheet draws for a plan: a chart with its low, high and mean, a list of moments with their count and total, or a single figure with a bar per day, computed by the panel from the recorder, with a line saying what it understood. Avoid: response, result.
+
+**Ask about** — The round button in the head of a sheet that shows a sensor's chart or history, or a long press on a room's or a door's tile, that opens the Ask sheet on that sensor, with a comparison already answered (spec 36, ADR 0057). Avoid: point and ask, explain button, context menu.
+
+**Ask scope** — The one sensor an opening of the Ask sheet is about, named by its chip: a typed question is planned with that sensor alone, and removing the chip returns the sheet to the whole house. Not the Look's Scope. Avoid: context, filter, focus.
+
+**Ask comparison** — The answer of the Ask sheet's `compare` plan: a period's mean or total against the same length before it (to the same hour for a period in progress), or against the usual band, in two sentences the panel words. Not Review's Comparison. Avoid: explanation, insight, anomaly.
+
+**Usual band** — The 10th to the 90th percentile, by nearest rank, of a sensor's daily figures (its daily means, or a meter's daily totals) over the 28 days before a period; none under 14 days with rows (`src/core/usual.ts`). Avoid: normal range, baseline, threshold.
 
 **Full test house** — The made-up house in `test/houses/full.mjs` (plain data, read by the harness and by `fakeHass.fromHouse`) with thermostats, a car and a water heater (the Hilo card stays hidden); it is the default house for tests and baselines. Avoid: fixture (recorded, anonymised data that feeds model tests).
 

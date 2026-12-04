@@ -3,10 +3,10 @@
 // answer with no plan); a reply is dropped unless it is for the request that is in flight (matched by id, not by the words), which is how a cancel is honoured without
 // aborting anything here. `askView` is the humble element's only source of text (ADR 0005). Spec 29, "The model of the sheet".
 // Must not: call a model, fetch, read the clock or the DOM, show a model's own words (the texts are the catalog's), or hold a timer (the timeout is the port's).
-import type {Formatters} from '../../core/i18n/format.ts';
+import {percent, type Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {Catalog, CatalogEntry} from './catalog.ts';
-import type {EmptyAnswer, Moment, MomentsAnswer, SeriesAnswer, TotalAnswer} from './evaluate.ts';
+import type {CompareAnswer, EmptyAnswer, Moment, MomentsAnswer, SeriesAnswer, TotalAnswer} from './evaluate.ts';
 import type {Reading} from '../../ui/reading.ts';
 import type {Period} from './period.ts';
 import {isPlanError, type Plan, type PlanError} from './plan.ts';
@@ -15,7 +15,7 @@ import {isPlanError, type Plan, type PlanError} from './plan.ts';
 export type AnswerablePlan = Exclude<Plan, {form: 'unsupported'}>;
 
 /** What the sheet draws for a question that was answered. */
-export type Answer = SeriesAnswer | MomentsAnswer | TotalAnswer;
+export type Answer = SeriesAnswer | MomentsAnswer | TotalAnswer | CompareAnswer;
 
 export type FailureReason = 'unsupported' | 'timeout' | 'unavailable' | 'empty';
 
@@ -114,6 +114,10 @@ export interface AskView {
   total?: Reading;
   /** What a screen reader hears of a total's bars: "House energy by day, last week". Absent for any other state. */
   bars?: string;
+  /** A comparison's second sentence: "0.6° higher than the 7 days before (19.2°)", "Within what is usual for the last 28 days (19.1° to 20.3°)". Absent for any other state. */
+  second?: string;
+  /** A comparison's other line on the chart, "the 7 days before"; absent against the usual and for any other state. */
+  otherName?: string;
 }
 
 /** One span of a moments answer: "Tue 10:07 am – 10:32 am", "25 min"; `ongoing` when its end reads "still". */
@@ -220,6 +224,105 @@ function totalView(
   };
 }
 
+/** The plan of a comparison. */
+export type ComparePlan = Extract<Plan, {form: 'compare'}>;
+
+/** The units a percentage of means something for: a power, whose double is twice the use. A temperature's is never worded (spec 36, story 13). */
+const RATIO_UNITS: ReadonlySet<string> = new Set(['W', 'kW']);
+
+/** A comparison's second sentence against the period before: the difference as a figure, or (for a meter and a power) as a percentage with both figures; "about the same" when it rounds to nothing. */
+function previousLine(answer: CompareAnswer, before: string, unit: string, t: Translate, fmt: Formatters): string {
+  const {other, delta, ratio, value} = answer;
+  if (other === null || delta === null) return t('ask.compare.noOther', {before});
+  const written = (n: number) => figure(fmt, n, unit);
+  if (answer.verdict === 'same') return t('ask.compare.same', {before, other: written(other)});
+  const up = answer.verdict === 'higher';
+  if (ratio !== null && (answer.figure === 'total' || RATIO_UNITS.has(unit)))
+    return t(up ? 'ask.compare.more' : 'ask.compare.less', {
+      percent: percent(fmt, Math.abs(ratio) * 100),
+      before,
+      value: written(value),
+      other: written(other),
+    });
+  return t(up ? 'ask.compare.higher' : 'ask.compare.lower', {
+    delta: written(Math.abs(delta)),
+    before,
+    other: written(other),
+  });
+}
+
+/** The verdicts against the usual band that have a sentence: the band's own. */
+type UsualVerdict = Extract<CompareAnswer['verdict'], 'usual' | 'above_usual' | 'below_usual'>;
+
+/** The second sentence of each verdict against the usual: "higher" and "lower" for a measure's mean, "more" and "less" (and the figure for a day) for a meter's total. */
+const USUAL_LINES = {
+  mean: {usual: 'ask.compare.usual', above_usual: 'ask.compare.aboveUsual', below_usual: 'ask.compare.belowUsual'},
+  total: {usual: 'ask.compare.usualDaily', above_usual: 'ask.compare.moreUsual', below_usual: 'ask.compare.lessUsual'},
+} as const;
+
+/** A comparison's second sentence against the usual: the verdict and the band it was set against; a meter's says its figure for a day, which is what the band is made of. */
+function usualLine(answer: CompareAnswer, unit: string, t: Translate, fmt: Formatters): string {
+  const {band, perDay, verdict} = answer;
+  if (band === null || perDay === null || !(verdict in USUAL_LINES.mean)) return t('ask.compare.unknown');
+  return t(USUAL_LINES[answer.figure][verdict as UsualVerdict], {
+    low: figure(fmt, band.low, unit),
+    high: figure(fmt, band.high, unit),
+    value: figure(fmt, perDay, unit),
+  });
+}
+
+/**
+ * The view of a comparison: the first sentence is the series' or the total's own line (the low, the high and the mean, or the total), the second says how the period compares, and the understood line
+ * names what it was compared with (spec 36, "The two sentences"). Every word is the catalog's; a model writes none.
+ */
+function compareView(
+  plan: ComparePlan,
+  answer: CompareAnswer,
+  t: Translate,
+  fmt: Formatters,
+  sensor?: CatalogEntry,
+): AskView {
+  const name = sensor?.name ?? plan.sensor;
+  const unit = answer.figure === 'total' ? 'kWh' : (sensor?.unit ?? '');
+  const period = t(`ask.period.${plan.period}`);
+  const before = t(`ask.before.${plan.period}`);
+  const first: Pick<AskView, 'summary' | 'mean' | 'total'> =
+    answer.figure === 'mean' && answer.low !== null && answer.high !== null
+      ? {
+          summary: t('ask.summary.series', {
+            name,
+            period,
+            low: figure(fmt, answer.low, unit),
+            high: figure(fmt, answer.high, unit),
+          }),
+          mean: t('ask.mean', {mean: figure(fmt, answer.value, unit)}),
+        }
+      : {
+          summary: t('ask.summary.total', {name, period}),
+          mean: null,
+          total: {value: fmt.number(answer.value, 1), unit},
+        };
+  return {
+    message: null,
+    ...first,
+    second: answer.against === 'usual' ? usualLine(answer, unit, t, fmt) : previousLine(answer, before, unit, t, fmt),
+    ...(answer.against === 'previous' && answer.otherPoints.length ? {otherName: before} : {}),
+    understood: t(answer.against === 'usual' ? 'ask.understood.usual' : 'ask.understood.previous', {name, period}),
+    coverage: compareCoverage(answer, before, t, fmt),
+  };
+}
+
+/** The coverage of a comparison: the period's own note, and against the period before, a note when the history holds only part of it (spec 36, story 26). */
+function compareCoverage(answer: CompareAnswer, before: string, t: Translate, fmt: Formatters): string | null {
+  const notes = [
+    answer.coverage < 1 ? t('ask.coverage', {date: fmt.date(answer.from)}) : null,
+    answer.against === 'previous' && answer.otherCoverage !== null && answer.otherCoverage < 1
+      ? t('ask.compare.otherCoverage', {before})
+      : null,
+  ].filter((note): note is string => note !== null);
+  return notes.length ? notes.join(' · ') : null;
+}
+
 /**
  * The words of a state, in the panel's language, from the catalog's messages and the store's formatters. `sensor` is what `sensorOf` found; `suggested` is whether the sheet has
  * suggestions to show, which the line of an unsupported question points at.
@@ -256,6 +359,8 @@ export function askView(
       // a moments answer is of a moments plan, the one that has a test; the loader runs the form the plan names, so any other pair has no words
       if (answer.kind === 'moments') return 'test' in plan ? momentsView(plan, answer, t, fmt, sensor) : NOTHING;
       if (answer.kind === 'total') return plan.form === 'total' ? totalView(plan, answer, t, fmt, sensor) : NOTHING;
+      if (answer.kind === 'compare')
+        return plan.form === 'compare' ? compareView(plan, answer, t, fmt, sensor) : NOTHING;
       const name = sensor?.name ?? plan.sensor;
       const unit = sensor?.unit ?? '';
       const period = t(`ask.period.${plan.period}`);

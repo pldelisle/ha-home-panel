@@ -66,20 +66,30 @@ describe('askInstructions', () => {
     for (const word of ['above', 'below', 'longer_than_min', 'null', 'none']) expect(text).toContain(word);
   });
 
+  test('names the comparison, its against field and its two words (spec 36), and leaves a comparison of two periods out of the unsupported line', () => {
+    const text = instructions('x');
+    for (const word of ['compare', 'against', 'previous', 'usual', 'last_365_days']) expect(text).toContain(word);
+    expect(text).toContain('a comparison of two sensors');
+    expect(text).not.toContain('two periods');
+  });
+
   test('carries a version that the recorded replies will name', () => {
-    expect(INSTRUCTIONS_VERSION).toBe(1);
+    expect(INSTRUCTIONS_VERSION).toBe(2);
   });
 });
 
 describe('askStructure', () => {
   const structure = askStructure(catalog);
 
-  test('is the six flat fields, in the order a reply is read', () => {
-    expect(Object.keys(structure)).toEqual(['form', 'sensor', 'period', 'test', 'value', 'longer_than_min']);
+  test('is the seven flat fields, in the order a reply is read', () => {
+    expect(Object.keys(structure)).toEqual(['form', 'sensor', 'period', 'test', 'value', 'longer_than_min', 'against']);
   });
 
-  test('offers the forms, the catalog handles, the nine periods and the five tests as selects', () => {
-    expect(structure.form.selector).toEqual({select: {options: ['series', 'moments', 'total', 'unsupported']}});
+  test('offers the forms, the catalog handles, the ten periods, the five tests and the three againsts as selects', () => {
+    expect(structure.form.selector).toEqual({
+      select: {options: ['series', 'moments', 'total', 'compare', 'unsupported']},
+    });
+    expect(structure.against.selector).toEqual({select: {options: ['none', 'previous', 'usual']}});
     expect(structure.sensor.selector).toEqual({select: {options: ['temp.office', 'door.patio', 'energy.car']}});
     expect(structure.period.selector).toEqual({select: {options: [...PERIODS]}});
     expect(structure.test.selector).toEqual({select: {options: ['none', 'on', 'off', 'above', 'below']}});

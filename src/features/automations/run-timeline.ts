@@ -1,5 +1,6 @@
 // <hp-run-timeline>: the Today card of the Automations tab: the day's line with a dot per run (several close together share one, each a 44 pt button
-// round the drawn dot, the ones still to come hollow), the now line and the hour marks, the legend of the four marks a dot takes, then the tiles (ran today, next, and then when something follows).
+// round the drawn dot, the ones still to come hollow, a missed one dashed), the now line and the hour marks, the legend of the marks a dot takes,
+// the "Didn't run" list when something did not run today (spec 35: a row per run, a button that selects it as its dot does), then the tiles.
 // Pattern: humble object (Meszaros, xUnit Test Patterns): it places the `TodayView` the model laid out (`timelineLayout`) and tells
 // its parent by an event (Lit docs, Events: properties down, events up) which run or automation a dot picks.
 // Must not: lay the dots out, word anything, or select a run itself (the pane holds the selection).
@@ -52,6 +53,32 @@ export class RunTimeline extends LitElement {
         <div class="aulegend audots">
           ${v.legend.map(m => html`<span><i class=${m.mark} aria-hidden="true"></i>${m.label}</span>`)}
         </div>
+        ${
+          v.didNotRun
+            ? html`<div class="aunot">
+                <h4 id="aunot">${v.didNotRun.title}</h4>
+                <ul aria-labelledby="aunot">
+                  ${repeat(
+                    v.didNotRun.rows,
+                    r => r.key,
+                    r =>
+                      html`<li>
+                        <button
+                          type="button"
+                          class="aunr"
+                          data-au=${r.item}
+                          @click=${() => this.dispatchEvent(new SelectRunEvent({item: r.item, run: r.run}))}
+                        >
+                          <span class="t num">${r.time}</span><span class="vh">, </span><span class="nm">${r.name}</span
+                          ><span class="vh">, </span><span class="why">${r.reason}</span>
+                        </button>
+                      </li>`,
+                  )}
+                </ul>
+                ${v.didNotRun.more ? html`<p class="aumore">${v.didNotRun.more}</p>` : nothing}
+              </div>`
+            : nothing
+        }
         <div class="tiles" style="grid-template-columns:repeat(${v.tiles.length},minmax(0,1fr))">
           ${v.tiles.map(
             tile =>

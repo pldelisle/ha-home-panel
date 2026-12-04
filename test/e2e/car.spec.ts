@@ -1409,7 +1409,7 @@ test.describe('the charging wash', () => {
     expect(layers).toMatch(/color\(srgb [\d. ]+ \/ 0\.34\d*\)/);
   });
 
-  test('Reduce Transparency keeps the wash and puts it on the solid card colour; the glass fill is translucent without it', async ({
+  test('Reduce Transparency keeps the wash and puts it on the paper card colour; the glass fill is translucent without it', async ({
     house,
   }) => {
     await house.tab('car');
@@ -1421,8 +1421,10 @@ test.describe('the charging wash', () => {
     await expect(card(house)).not.toHaveCSS('backdrop-filter', 'none');
     await reduceTransparency(house);
     expect(await gradient(house)).toContain('linear-gradient');
-    // the colour layer under the gradient is the solid card (light theme: white), and the blur is gone
-    expect(await fillOf(house)).toBe('rgb(255, 255, 255)');
+    // the colour layer under the gradient is Paper's opaque card (Reduce Transparency is Paper, spec 41; light theme: `--paper-card` #fffcf7), and the
+    // blur is gone
+    // the panel turns its Surface to Paper once it hears the media change, so the fill is polled
+    await expect.poll(() => fillOf(house)).toBe('rgb(255, 252, 247)');
     await expect(card(house)).toHaveCSS('backdrop-filter', 'none');
   });
 

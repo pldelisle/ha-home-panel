@@ -7,6 +7,7 @@ import type {SankeyGeometry, SankeyLabel} from '../../../../src/features/energy/
 import type {FlowRow} from '../../../../src/providers/power-history.ts';
 import {readEnergy, type EnergyInputs} from '../../../../src/features/energy/inputs.ts';
 import {
+  ASK_RANGE,
   energyModel,
   noteOf,
   periodsOf,
@@ -382,6 +383,18 @@ describe('the detail', () => {
     (view.body as {geometry: SankeyGeometry}).geometry.items.filter(
       (item): item is SankeyLabel => item.kind === 'label',
     );
+
+  test("Ask about names the house's energy meter over the tab's range, none for Now, and nothing without a meter (spec 36)", () => {
+    expect(ASK_RANGE).toEqual({now: undefined, today: 'day', week: 'week', month: 'month', year: 'year'});
+    const metered = {...testHouse(), meter: 'sensor.house_energy'};
+    expect(modelOf(metered, null, 'en', null, {range: 'month'}).detail.ask).toEqual({
+      entity: 'sensor.house_energy',
+      range: 'month',
+    });
+    expect(modelOf(metered).detail.ask).toEqual({entity: 'sensor.house_energy', range: undefined});
+    expect(modelOf(testHouse()).detail.ask).toBeNull();
+    expect(modelOf(testHouse()).water.ask).toEqual({entity: 'sensor.water_heater_power', kind: 'measure'});
+  });
 
   test('the header: the title, the pane’s sentence under it, the five tabs from now to year', () => {
     const vm = modelOf(testHouse());

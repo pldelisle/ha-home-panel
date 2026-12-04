@@ -210,6 +210,8 @@ export interface HistoryBlock {
   done: string;
   /** The tabs that choose what the sheet's sessions cover. */
   windows: RangeTab<HistoryWindow>[];
+  /** The charger's power sensor, which the sheet's Ask about names as the car's charging energy (spec 36); null without one. */
+  askEntity: string | null;
   /** `3 sessions · 39 kWh`; `''` until the history loads. */
   line: string;
   /** The year's estimated cost; `''` until the history loads. */
@@ -622,12 +624,17 @@ function sessionsOf(history: CarHistoryData | null, charger: WallboxInputs, deps
 }
 
 /** The history's row and the 30 days of bars its sheet draws; the row is empty until the history loads. */
-function historyOf(history: CarHistoryData | null, charger: WallboxInputs, deps: CarModelDeps): HistoryBlock {
+function historyOf(
+  history: CarHistoryData | null,
+  {charger, charging}: Pick<CarFeatureInputs, 'charger' | 'charging'>,
+  deps: CarModelDeps,
+): HistoryBlock {
   const {t, fmt} = deps;
   const title = t('car.sessions.title');
   const done = t('car.history.done');
   const windows = HISTORY_WINDOWS.map(range => ({range, label: t(`range.${range}.tab`)}));
-  if (!history) return {title, done, windows, line: '', value: '', daily: null};
+  const askEntity = charging;
+  if (!history) return {title, done, windows, askEntity, line: '', value: '', daily: null};
   const {sessions} = history;
   const total = sum(sessions.map(session => session.kwh));
   const price = charger.price ?? DEFAULT_KWH_PRICE;
@@ -635,6 +642,7 @@ function historyOf(history: CarHistoryData | null, charger: WallboxInputs, deps:
     title,
     done,
     windows,
+    askEntity,
     line: t('car.history.line', {n: sessions.length, kwh: fmt.integer(total)}),
     value: sessions.length ? amountText(deps, total * price, false) : '',
     daily: dailyChart(history, deps),
@@ -673,7 +681,7 @@ export function carModel(inputs: CarFeatureInputs, history: CarHistoryData | nul
       sub: subOf(car, deps),
       summary: summaryBlockOf(car, deps),
       status: statusOf(car, deps),
-      history: historyOf(history, charger, deps),
+      history: historyOf(history, inputs, deps),
       sessions: sessionsOf(history, charger, deps),
       ford: fordOf(car, deps),
       last: lastOf(car, history, deps),
