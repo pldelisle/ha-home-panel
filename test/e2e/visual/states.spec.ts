@@ -72,7 +72,8 @@ for (const viewport of ['tablet', 'phone'] as const) {
                 await house.clock.pauseAt(new Date(Date.parse(NIGHT) + 60_000));
                 await house.clock.fastForward(IDLE_AFTER_MS + 1_000);
                 await expect(house.root().locator(`#idle.${asleep}`)).toBeVisible();
-                await settled(house);
+                // the clock is paused, and so is requestAnimationFrame: settled runs its two frames on that clock (settle.ts)
+                await settled(house, {paused: true});
                 await expect(house.page).toHaveScreenshot(`asleep-${asleep}-${viewport}-${theme}-en.png`);
               });
         });
