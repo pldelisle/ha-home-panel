@@ -36,11 +36,8 @@ async function content(house: House) {
   };
   // not the weather card: on a tablet it is a hero on an opaque sky of its own
   const card = await house.root().locator('.card:not(#hwx)').first().evaluate(read);
-  if (isPhone(house)) {
-    await house.root().locator('#moretab').click();
-    await house.root().locator('#morelist hp-stat-tile[key="cams"] button').click();
-    await expect(house.root().locator('#pane-cams')).toBeVisible();
-  } else await house.tab('cams');
+  // on a phone through More, as `house.tab` reaches it (and it closes the settings popup first)
+  await house.tab('cams');
   const tile = await house.root().locator('#pane-cams hp-device-tile .dt').first().evaluate(read);
   return {card, tile};
 }
@@ -50,8 +47,6 @@ async function chooseBlur(house: House, blur: 'live' | 'light' | 'off') {
   await popup(house).locator(`[data-blur-set="${blur}"]`).dispatchEvent('click');
   await expect(app(house)).toHaveAttribute('data-blur', blur);
   await backToModules(house);
-  // closed, as idle-wallpaper.spec.ts does: under a header with Home's sentence (spec 33) the popup reaches down over the dock's last buttons
-  await house.page.keyboard.press('Escape');
 }
 
 test.describe('the house picture as the wallpaper', () => {
