@@ -14,7 +14,7 @@ import './header-capsules.ts'; // defines <hp-header-capsules>
 import headerCss from './header.css?inline';
 import type {ScreenInfo} from './settings-popup.ts';
 import './settings-popup.ts'; // defines <hp-settings-popup>
-import '../features/live/index.ts'; // defines <hp-peak-chip>, <hp-live-pill> and <hp-status-popup>
+import '../features/live/index.ts'; // defines <hp-peak-chip>, <hp-live-pill>, <hp-status-popup> and the greeting's <hp-home-sentence>
 import '../features/people/index.ts'; // defines <hp-who-avatars>
 import '../features/weather/index.ts'; // defines <hp-weather-chip>
 import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';

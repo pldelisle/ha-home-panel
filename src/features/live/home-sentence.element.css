@@ -1,0 +1,23 @@
+/* <hp-home-sentence>: Home's sentence under the greeting's line (spec 33), plain text. The header places the host and gives it the line's colour and
+   type (src/shell/header.css, light DOM); here the text only wraps and, past its lines, ends in an ellipsis: three lines, two on a phone, three again on a
+   phone at the largest text size. Its full text stays its accessible text (the clamp hides pixels, not words). */
+:host {
+  display: block;
+  min-width: 0;
+}
+:host([hidden]) {
+  display: none;
+}
+p {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+:host([compact]:not([large-text])) p {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}

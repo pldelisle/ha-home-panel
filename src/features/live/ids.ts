@@ -1,6 +1,6 @@
 // liveIds: the entity ids the header's Status checks and live activities read, so the store tells the pill (#256) only when one changes.
 // Pattern: the union of what `readLive` reads (the config's integration sensors, each room's three, the car's entities, each door and
-// motion sensor and its battery, each alarm panel and leak sensor) with no id twice, after the store's per-element subscription (ADR 0012).
+// motion sensor and its battery, each alarm panel and leak sensor, and every light, which the Lights tab's tiles are made of) with no id twice, after the store's per-element subscription (ADR 0012).
 // Must not: read a state's value or the clock, import a feature or the shell, or name an entity id (the providers and the house do).
 import {registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
@@ -48,6 +48,8 @@ export function liveIds({hass, config, names}: Pick<PanelStore, 'hass' | 'config
     ...doorMotionSensors(hass.states, registriesOf(hass), names).flatMap(sensor => [sensor.id, sensor.batteryId]),
     ...alarmIds(readAlarms(hass, withSensitive(config), names)),
     ...leakIds(readLeaks(hass, config, names)),
+    // the Home sentence counts the lights on (spec 33); the tiles' grouping reads every light's group membership, so every light is followed
+    ...Object.keys(hass.states).filter(id => id.startsWith('light.')),
   ];
   return [...new Set(ids.filter((id): id is string => !!id))];
 }

@@ -98,6 +98,12 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Status checks** — The list of things that need attention, opened from the attention pill or from the live-activity pill's popup. Avoid: status block (removed from the Home card).
 
+**Home sentence** — One or two short sentences under the greeting, on Home only, that say how the house is the way a person would: a Lead, then up to three Clauses ("All good. Car reaches 80% by 6:00 am, doors closed, 2 lights on."). Text, not a control; written by rules, never a model; `home_sentence: false` turns it off and gives the greeting's line its attention count back (spec 33, ADR 0058). Avoid: status line, summary, headline.
+
+**Lead** — The Home sentence's first part, from the Status checks: "All good." when nothing needs attention, else the first (critical first) item's own title, and how many others there are. Avoid: headline, verdict.
+
+**Clause** — One rule's phrase about one subject of the house in the Home sentence (a Hilo challenge, the car, the doors, the lights), said only when the house has that subject; the clauses are joined by the locale's list format. Avoid: fragment, segment.
+
 **Settings popup** — The popup behind the gear in the header: the theme (Dark or Light, and Auto), the design (Liquid Glass or Material), Sleep now, the text size, the glass and its transparency (Apple's only), and the version; for an admin it also opens House settings. Each choice is written to the browser's settings, and the shell applies it; with spec 41 a choice of the Look goes to its Scope's owner instead, the popup gains This screen and, for an admin, People, and it stays reachable in Kiosk mode. Avoid: settings sheet (a sheet is a detail view of a tile), settings dialog.
 
 **House settings** — The full-height sheet, opened from the Settings popup by an admin, where every option of the config is edited on screen in sections (People, The house, Rooms, Sensors and devices by subject, Scenes and modes, Lights, Devices, The smart stack, Names, and one per optional block); a banner names the Source, Save applies at once and Cancel discards (spec 42). Avoid: config editor, options page.

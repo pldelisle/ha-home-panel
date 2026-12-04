@@ -142,6 +142,20 @@ export const fr: Record<MessageKey, string> = {
   'home.inside': '{n}° à l’intérieur',
   'home.outside': '{n}° dehors',
   'home.attention': '{n, plural, one {# élément à vérifier} other {# éléments à vérifier}}',
+  'home.sentence.clear': 'Tout va bien.',
+  'home.sentence.one': '{title}.',
+  'home.sentence.more':
+    '{title}, et {n, plural, one {# autre élément demande} other {# autres éléments demandent}} votre attention.',
+  'home.sentence.challenge': 'défi Hilo jusqu’à {time}',
+  'home.sentence.carReaches': 'la voiture atteindra {limit} % vers {time}',
+  'home.sentence.carCharging': 'la voiture en recharge, à {n} %',
+  'home.sentence.carAt': 'la voiture à {n} %',
+  'home.sentence.doorsClosed': 'portes fermées',
+  'home.sentence.doorsOpen': '{n, plural, one {# porte ouverte} other {# portes ouvertes}}',
+  'home.sentence.lightsOff': 'lumières éteintes',
+  'home.sentence.lightsOn': '{n, plural, one {# lumière allumée} other {# lumières allumées}}',
+  'home.sentence.clauses': '{list}.',
+  'home.sentence.whole': '{lead} {clauses}',
   'home.clock.updated': 'Mis à jour à {time}',
   'home.header.lightsOff': 'Lumières éteintes',
   'home.header.power': 'Puissance de la maison, {power}',
@@ -2518,6 +2532,9 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.wallpaper.label': "Fond d'écran",
   'houseSettings.wallpaper.help':
     "Maison place l'image de la maison derrière chaque surface; Aucun la garde seulement sur la carte météo. Par défaut : Maison.",
+  'houseSettings.home_sentence.label': 'Phrase de la maison',
+  'houseSettings.home_sentence.help':
+    'Une phrase sous la salutation, sur Maison, qui dit comment va la maison. Désactivez-la pour que la ligne sous la salutation compte plutôt ce qui demande votre attention. Par défaut, elle est activée.',
   'houseSettings.anomaly_notes.label': 'Notes d’écart',
   'houseSettings.anomaly_notes.help':
     'Une ligne sur une tuile quand la journée d’hier s’est écartée de son propre mois : le chauffe-eau, le chauffage, le reste de la maison, une pièce. Par défaut : activé.',

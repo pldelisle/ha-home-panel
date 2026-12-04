@@ -38,6 +38,18 @@ describe('liveIds', () => {
     );
   });
 
+  test('follow every light, which the Home sentence counts (spec 33), groups and members alike', () => {
+    const ids = liveIds(storeOf(fullHouse, FULL_CFG));
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        'light.office_1',
+        'light.kitchen_island',
+        'light.kitchen_island_1',
+        'light.kitchen_sink_1',
+      ]),
+    );
+  });
+
   test('are none before the first states', () => {
     const store = storeOf(fullHouse, FULL_CFG);
     expect(liveIds({...store, hass: null})).toEqual([]);
