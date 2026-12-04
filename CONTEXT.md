@@ -104,6 +104,12 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Clause** — One rule's phrase about one subject of the house in the Home sentence (a Hilo challenge, the car, the doors, the lights), said only when the house has that subject; the clauses are joined by the locale's list format. Avoid: fragment, segment.
 
+**Morning brief** — The sheet a tablet opens on the first touch that wakes it between 5:00 and noon, once a morning per device: what the day holds (Today: the weather, the temperatures, the car, a Hilo challenge or critical peak, the first events, the sunset) and While you slept; it closes by itself after thirty seconds and controls nothing. Every line is a named rule, never a model; until noon a Morning brief card in the smart stack opens it again; `morning_brief: {enabled: false}` turns it off (spec 34, ADR 0062). Avoid: digest, summary, briefing, good-morning screen.
+
+**While you slept** — The Morning brief's second part: what happened in the Sleep window, each door's openings, who came home or left, the car's finished charge, the water heater's heating and the lowest outside temperature, or "A quiet night. Nothing to report." Avoid: night report, overnight log.
+
+**Sleep window** — The span While you slept covers: from `morning_brief.sleep_from` (22:00 by default) the evening before to the wake, in the house's time zone; `slept` in code. Avoid: night (the lights' mode, and This screen's Night window), overnight.
+
 **Settings popup** — The popup behind the gear in the header: the theme (Dark or Light, and Auto), the design (Liquid Glass or Material), Sleep now, the text size, the glass and its transparency (Apple's only), and the version; for an admin it also opens House settings. Each choice is written to the browser's settings, and the shell applies it; with spec 41 a choice of the Look goes to its Scope's owner instead, the popup gains This screen and, for an admin, People, and it stays reachable in Kiosk mode. Avoid: settings sheet (a sheet is a detail view of a tile), settings dialog.
 
 **House settings** — The full-height sheet, opened from the Settings popup by an admin, where every option of the config is edited on screen in sections (People, The house, Rooms, Sensors and devices by subject, Scenes and modes, Lights, Devices, The smart stack, Names, and one per optional block); a banner names the Source, Save applies at once and Cancel discards (spec 42). Avoid: config editor, options page.
