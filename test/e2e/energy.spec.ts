@@ -933,3 +933,48 @@ test.describe("today's bars and costs", () => {
     });
   });
 });
+
+// Spec 37's anomaly notes: a line on a load's tile and at the top of its sheet when yesterday stood out from the load's own thirty days. The test house's smooth curves
+// produce none; the harness bends one day of a sensor's daily statistics (`bend`) to make one.
+const NOTE = '.tnote';
+const WATER_MORE = /^Used \d+(\.\d)? kWh more than usual yesterday\.$/;
+
+test.describe('anomaly notes, on both shapes', () => {
+  // before noon, so the recorder's last daily row is today's and the one before it yesterday's (see MORNING)
+  test.use({houseOpts: {cfg: FULL_CFG, time: MORNING, bend: {id: WATER_POWER, daysAgo: 1, factor: 4}}});
+
+  test.beforeEach(async ({house}) => {
+    await open(house);
+  });
+
+  test('the water heater’s tile says it used more than usual yesterday, and so does its sheet; nothing is a live region or a tab stop', async ({
+    house,
+  }) => {
+    await expect(tileOf(house, 'wh').locator(NOTE)).toHaveText(WATER_MORE);
+    await expect(tileOf(house, 'wh').locator('button.tap')).toHaveAttribute(
+      'aria-label',
+      /Used \d+(\.\d)? kWh more than usual yesterday\.$/,
+    );
+    await expect(tileOf(house, 'ev').locator(NOTE)).toHaveCount(0);
+    await tileOf(house, 'wh').locator('button.tap').click();
+    const note = water(house).locator('hp-note.wnote');
+    await expect(note).toHaveText(WATER_MORE);
+    await expect(note.locator('[aria-live], [tabindex], button')).toHaveCount(0);
+    await expect(note.locator('.mark')).toHaveCount(1);
+    expect(await serious(house)).toEqual([]);
+  });
+});
+
+test.describe('anomaly notes on a usual day', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
+
+  test('the test house’s curves give no note, on the tiles or in the water heater’s sheet', async ({house}) => {
+    await open(house);
+    await expect(tileOf(house, 'wh').locator('.state')).toBeVisible();
+    await expect(itemOf(house, 'energy:today').locator('hp-chart-card .plot')).toBeVisible();
+    await expect(page(house).locator(`hp-device-tile ${NOTE}`)).toHaveCount(0);
+    await tileOf(house, 'wh').locator('button.tap').click();
+    await expect(water(house).locator('.whline')).toBeVisible();
+    await expect(water(house).locator('hp-note')).toHaveCount(0);
+  });
+});

@@ -22,6 +22,7 @@ src/features/energy/
   water-chart.ts           waterChartGeometry(series, now, deps): the 24-hour chart's grid, ticks, bars and line
   history.ts               windows and slices only Energy reads: dailyTotals, groupTotals, roomTotals, monthlyTotals, waterCycles, waterDaily
   loader.ts                EnergyHistory: a reactive controller that loads the windows through the statistics cache when its host is shown
+  notes.ts                 judgeDay, energyNotes, measuredDays: yesterday's anomaly notes (spec 37), each judged use against its own thirty days through src/core/typical.ts
   glance.ts                glance(store, deps), waterGlance(store, deps): the Home pane's Energy and Water heater tiles, from the loaded history, #267
   index.ts                 energyFeature: the descriptor the registry lists: the dashboard (bar, default layout, sheets), the item kinds and the four sheets over the screen
   sheets.ts                the ids of the sheets: the history's, the water heater's, Hilo's and a load's

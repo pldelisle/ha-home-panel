@@ -1037,6 +1037,14 @@ export const fr: Record<MessageKey, string> = {
   'energy.history.hint': 'Ouvre l’historique',
   'energy.hilo.hint': 'Ouvre le tarif et le défi',
   'energy.water.hint': 'Ouvre le chauffe-eau',
+  'energy.note.water.more': 'A consommé {kwh} kWh de plus que d’habitude hier.',
+  'energy.note.water.less': 'A consommé {kwh} kWh de moins que d’habitude hier.',
+  'energy.note.heating.more':
+    'Le chauffage a consommé {kwh} kWh de plus que d’habitude hier, pour une journée aussi froide.',
+  'energy.note.heating.less':
+    'Le chauffage a consommé {kwh} kWh de moins que d’habitude hier, pour une journée aussi froide.',
+  'energy.note.rest.more': 'Le reste de la maison a consommé {kwh} kWh de plus que d’habitude hier.',
+  'energy.note.rest.less': 'Le reste de la maison a consommé {kwh} kWh de moins que d’habitude hier.',
   'energy.used': 'Énergie utilisée',
   'energy.period.today': 'depuis minuit',
   'energy.tile.waterLine': '{temperature} · {state}',

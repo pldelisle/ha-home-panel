@@ -30,6 +30,7 @@ import {
   type StatisticsWindow,
   type StatsReply,
 } from '../../providers/power-history.ts';
+import {energyNotes, measuredDays, type AnomalyNote} from './notes.ts';
 
 /** The five windows Energy asks: the four every reader of the power history shares, and the 400 days of daily power its detail ranges over. */
 export interface EnergyWindows extends PowerWindows {
@@ -149,6 +150,8 @@ export interface EnergyHistoryData {
   totals: MeterTotals;
   wh24: {t: Point[]; p: Point[]};
   wh14: [string, number][];
+  /** Yesterday's anomaly notes (spec 37), judged once per load; none on a usual day. */
+  notes: AnomalyNote[];
 }
 
 /** The slices of the windows' replies, as the legacy `derive` made them. */
@@ -172,5 +175,11 @@ export function deriveEnergyHistory(
     totals: meterTotals(replies.meter33, replies.today, {energy}, keys, fmt.isoDay),
     wh24: waterDay(replies.fiveMin25h, {temperature: whT, power: whP}),
     wh14: waterDaily(replies.meter33, whE, keys.today, fmt.isoDay),
+    notes: energyNotes(
+      daily,
+      keys,
+      {water: Boolean(whP)},
+      {measured: {wh: measuredDays(replies.day400, ids.waterHeater, fmt.isoDay)}},
+    ),
   };
 }

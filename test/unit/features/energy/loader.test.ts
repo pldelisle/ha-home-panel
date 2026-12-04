@@ -281,5 +281,23 @@ describe('deriveEnergyHistory', () => {
     expect(data.totals).toEqual({today: 3, yesterday: 7, d30: 10, month: 10});
     expect(data.wh24).toEqual({t: [[NOW - 3e5, 50]], p: [[NOW - 3e5, 4]]});
     expect(data.wh14).toEqual([['2026-11-08', 2]]);
+    // too few days for a note
+    expect(data.notes).toEqual([]);
+  });
+
+  test('yesterday’s note from the year of days: the water heater at three times its usual mean', () => {
+    // thirty-one days before today at 0.5 kW (12 kWh a day), yesterday at 1.5 kW (36 kWh): 24 kWh more than usual
+    const days = Array.from({length: 32}, (_, i) => midnight - (31 - i) * DAY);
+    const day400 = {
+      'sensor.grid': days.map(start => row(start, {mean: 3})),
+      'sensor.wh_power': days.map((start, i) => row(start, {mean: i === 30 ? 1.5 : 0.5})),
+    };
+    const data = deriveEnergyHistory({...replies, day400}, config, NOW, fmt);
+    expect(data.notes.map(({series, difference}) => [series, difference])).toEqual([['water', 24]]);
+    // 0.6745 × 24 kWh over the MAD's floor of 0.1 kWh (a steady month has no spread)
+    expect(data.notes[0].score).toBeCloseTo(161.88, 2);
+    expect(
+      deriveEnergyHistory({...replies, day400}, {...config, entities: {...config.entities, whP: null}}, NOW, fmt).notes,
+    ).toEqual([]);
   });
 });

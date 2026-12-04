@@ -95,6 +95,7 @@ const history = (over: Partial<EnergyHistoryData> = {}): EnergyHistoryData => ({
     ['2026-11-05', 4],
     ['2026-11-06', 5],
   ],
+  notes: [],
   ...over,
 });
 
@@ -262,6 +263,17 @@ describe('the water heater', () => {
       line: 'Last 24 hours: 0.0 kWh over 0 heating cycles. 2-day average: 4.5 kWh a day.',
     });
     expect(vm.water.legend).toHaveLength(2);
+  });
+
+  test('yesterday’s note: the difference to a decimal under 10 kWh and to the unit from 10 up, more or less; none on a usual day', () => {
+    const noted = (difference: number) =>
+      history({notes: [{series: 'water', difference, score: difference > 0 ? 9 : -9}]});
+    expect(modelOf(inputsOf(), noted(3.14)).water.note).toBe('Used 3.1 kWh more than usual yesterday.');
+    expect(modelOf(inputsOf(), noted(-12.6)).water.note).toBe('Used 13 kWh less than usual yesterday.');
+    expect(modelOf(inputsOf(), history()).water.note).toBeNull();
+    expect(modelOf(inputsOf(), null).water.note).toBeNull();
+    expect(modelOf(inputsOf(), noted(3.14), 'fr').water.note).toBe('A consommé 3,1 kWh de plus que d’habitude hier.');
+    expect(modelOf(inputsOf(), noted(-2), 'fr').water.note).toBe('A consommé 2,0 kWh de moins que d’habitude hier.');
   });
 
   test('without a water heater the card is not present, and neither is its row', () => {

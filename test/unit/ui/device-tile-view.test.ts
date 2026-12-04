@@ -58,6 +58,22 @@ describe('a summary tile: a status line under the figure and a chevron', () => {
   });
 });
 
+describe('a note: an observation under the line (spec 37)', () => {
+  test('none by default; a note is drawn and heard last, after the line', () => {
+    expect(tileView(base, t).note).toBe('');
+    const v = tileView(
+      {name: 'Water heater', state: '0 W', line: '3.2 kWh today', note: 'Used 3.1 kWh more than usual yesterday.'},
+      t,
+    );
+    expect(v.note).toBe('Used 3.1 kWh more than usual yesterday.');
+    expect(v.label).toBe('Water heater, 0 W, 3.2 kWh today, Used 3.1 kWh more than usual yesterday.');
+  });
+  test('an unavailable device keeps only its own word', () => {
+    const v = tileView({...base, note: 'Used 3.1 kWh more than usual yesterday.', unavailable: true}, t);
+    expect([v.note, v.label]).toEqual(['', 'Front door, Unavailable']);
+  });
+});
+
 describe('the tone and the wash', () => {
   test.each<[string, Partial<TileModel>, {tone: string; lit: boolean; wash: object}]>([
     ['at rest, nothing', {tone: 'light'}, {tone: 'light', lit: false, wash: {shape: 'none'}}],

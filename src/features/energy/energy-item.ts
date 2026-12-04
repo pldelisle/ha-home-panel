@@ -31,7 +31,8 @@ import {energyIds} from './ids.ts';
 import {energyOf, type EnergyInputs} from './inputs.ts';
 import {EnergyHistory, type EnergyHistoryHost} from './loader.ts';
 import {loadTile} from './loads.ts';
-import {energyModel, type EnergyViewModel} from './model.ts';
+import {energyModel, noteOf, type EnergyViewModel} from './model.ts';
+import type {NoteSeries} from './notes.ts';
 import './power-flow.ts'; // defines <hp-power-flow>
 import {SharedRange} from './range.ts';
 import {
@@ -55,6 +56,9 @@ export type ItemPart = 'now' | 'grid' | 'today' | 'flow' | 'load' | 'alwaysOn' |
 
 /** The parts that draw from the history: the chart card, a load's cost today and the overnight draw. */
 const HISTORY_PARTS: ReadonlySet<ItemPart> = new Set(['today', 'load', 'alwaysOn']);
+
+/** The anomaly note each load's tile carries (spec 37): the charger's is never judged. */
+const LOAD_NOTES: Readonly<Record<LoadId, NoteSeries | null>> = {wh: 'water', ev: null, heat: 'heating', rest: 'rest'};
 
 /** The chips of the chart card, in the order of its tabs: Year is the sheet's. */
 const CARD_RANGES = ['now', 'today', 'week', 'month'] as const satisfies readonly EnergyRange[];
@@ -307,11 +311,14 @@ export class EnergyItemElement extends LitElement {
     const tile = loadTile(id, inputs, {t: store.t, fmt: store.fmt});
     const hours = this.hours;
     const line = hours ? loadCostLine(id, this.priced, kwhToday(hours), store) : null;
+    const series = LOAD_NOTES[id];
+    const note = series ? noteOf(this.history.data, series, {t: store.t, fmt: store.fmt}) : null;
     return html`<hp-device-tile
       .kind=${tile.kind}
       .name=${tile.name}
       .state=${tile.state}
       .line=${line ?? ''}
+      .note=${note ?? ''}
       .icon=${tile.icon}
       .object=${tile.object}
       .tone=${tile.tone}

@@ -374,6 +374,53 @@
     max-width: 100%;
   }
 }
+/* an observation under the line (an anomaly note, spec 37): the secondary text after a small marker, three lines at most (two on a short tile), clear of the object;
+   it is no alert, so it takes no tone. The sentence is whole in the tile's accessible name and in the sheet the tile opens. */
+.tnote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  margin-top: calc(var(--tile-pad) * 0.3cqmin);
+  max-width: calc(100% - var(--tile-object) * 0.7cqmin);
+  font-size: max(calc(11px * var(--tx)), calc(var(--tile-kind) * 1cqmin * var(--tx)));
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--fg2);
+  /* the second line hangs under the first's words, not under the marker */
+  padding-left: 1.3em;
+  text-indent: -1.3em;
+}
+.tnote .mark {
+  display: inline-block;
+  width: 1em;
+  margin-right: 0.3em;
+  text-indent: 0;
+  vertical-align: -0.12em;
+  color: var(--fg3);
+}
+.tnote .mark svg {
+  width: 1em;
+  height: 1em;
+}
+@container (width < 180px) {
+  .tnote {
+    max-width: 100%;
+  }
+}
+/* a tile under 280 px of height with a note gives up its own line for it: the note is the news of the day, and what the line said is in the sheet */
+@container (height < 280px) {
+  .noted .line {
+    display: none;
+  }
+}
+@container (height < 200px) {
+  .tnote {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
 /* a plain trailing chevron with no box of its own: the tile's tap is the button */
 .chev {
   display: grid;
