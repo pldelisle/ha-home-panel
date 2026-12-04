@@ -126,3 +126,7 @@
     margin-top: 0;
   }
 }
+/* a room's anomaly note (spec 37), under the head's line: the kit's <hp-note> */
+.cdet .big .anote {
+  margin-top: 6px;
+}

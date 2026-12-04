@@ -60,7 +60,14 @@ describe('the house picture', () => {
     const section = sectionOf(draft, 'house');
     const shown = houseImageSection(section, draft.house_image, checkConfig(draft), t);
     const paths = fieldsOf(shown).map(f => f.path);
-    expect(paths).toStrictEqual(['house_image', 'wallpaper', 'car.name', 'car.color', 'car.battery_kwh']);
+    expect(paths).toStrictEqual([
+      'house_image',
+      'wallpaper',
+      'anomaly_notes',
+      'car.name',
+      'car.color',
+      'car.battery_kwh',
+    ]);
     const picture = byPath(shown, 'house_image');
     expect(picture.field).toMatchObject({kind: 'custom', element: 'hp-house-image-field'});
     expect(picture.label).toBe('House picture');

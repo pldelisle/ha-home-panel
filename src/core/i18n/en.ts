@@ -1090,6 +1090,12 @@ export const en = {
   'energy.history.hint': 'Opens the history',
   'energy.hilo.hint': 'Opens the rate and the challenge',
   'energy.water.hint': 'Opens the water heater',
+  'energy.note.water.more': 'Used {kwh} kWh more than usual yesterday.',
+  'energy.note.water.less': 'Used {kwh} kWh less than usual yesterday.',
+  'energy.note.heating.more': 'Heating used {kwh} kWh more than usual yesterday, for a day this cold.',
+  'energy.note.heating.less': 'Heating used {kwh} kWh less than usual yesterday, for a day this cold.',
+  'energy.note.rest.more': 'The rest of the home used {kwh} kWh more than usual yesterday.',
+  'energy.note.rest.less': 'The rest of the home used {kwh} kWh less than usual yesterday.',
   'energy.used': 'Energy used',
   'energy.period.today': 'since midnight',
   'energy.tile.waterLine': '{temperature} · {state}',
@@ -1177,6 +1183,8 @@ export const en = {
   'climate.targetOff': 'Target · Off',
   'climate.heatingNow': 'Heating now',
   'climate.allThermostats': 'all thermostats',
+  'climate.note.colder': '{n}° colder than usual yesterday.',
+  'climate.note.warmer': '{n}° warmer than usual yesterday.',
   'climate.noteRoom': 'The dashed line is the setpoint. Where it stops, the thermostat was off.',
   'climate.noteHeatPump':
     'Readings come from the unit itself. A break in the line means the integration was offline. The unit has no power sensor, so its electricity is counted in Rest of home.',
@@ -2448,6 +2456,9 @@ export const en = {
   'houseSettings.wallpaper.label': 'Wallpaper',
   'houseSettings.wallpaper.help':
     'House puts the house picture behind every pane; None keeps it on the weather card only. The default is House.',
+  'houseSettings.anomaly_notes.label': 'Anomaly notes',
+  'houseSettings.anomaly_notes.help':
+    'A line on a tile when yesterday stood out from its own month: the water heater, the heating, the rest of the home, a room. The default is on.',
   'houseSettings.car.name.label': 'Car name',
   'houseSettings.car.name.help': 'What the car is called. Left out, the vehicle name from FordPass is used.',
   'houseSettings.car.color.label': 'Car colour',

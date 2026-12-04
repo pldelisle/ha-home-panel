@@ -58,6 +58,11 @@ export interface TileModel {
    * A summary tile's grey status line under the figure ("Salon 100% · Office 78%"). It is said after the name and the figure, so a screen reader hears all the tile's words.
    */
   line?: string;
+  /**
+   * An observation under the line, in the secondary text after a small marker (an anomaly note, spec 37: "Used 3.1 kWh more than usual yesterday."). Said last, after the line;
+   * never an alert: no tone, no wash, no tap of its own.
+   */
+  note?: string;
   /** A plain `›` at the top right: the tile leads somewhere (a summary's tab). */
   chevron?: boolean;
   /** The state is a count that changes by itself each second (a timer's): the tile swaps it with no fade. */
@@ -97,6 +102,8 @@ export interface TileView {
   summary: boolean;
   /** The summary's status line; empty with none, and while the device cannot be reached. */
   line: string;
+  /** The note under the line; empty with none, and while the device cannot be reached. */
+  note: string;
   /** A `›` at the top right. */
   chevron: boolean;
   tone: Tone;
@@ -179,13 +186,15 @@ export function tileView(model: TileModel, t: Translate): TileView {
         : {shape: 'fill', fraction: level};
   const kind = model.kind || (model.object ? t(kindMessage(model.object)) : '');
   const line = unavailable ? '' : (model.line ?? '');
+  const note = unavailable ? '' : (model.note ?? '');
   return {
     kind,
     name: model.name,
     state,
-    label: [model.name, state, line].filter(Boolean).join(', '),
+    label: [model.name, state, line, note].filter(Boolean).join(', '),
     summary: model.summary === true,
     line,
+    note,
     chevron: model.chevron === true,
     description: [kind, model.hint].filter(Boolean).join('. '),
     sliderLabel: model.slideLabel || model.name,

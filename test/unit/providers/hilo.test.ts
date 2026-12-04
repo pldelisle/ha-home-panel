@@ -5,6 +5,10 @@ import {describe, expect, test} from 'vitest';
 import {entity, fakeHass} from '../fake-hass.ts';
 import {fullHouse, houseOf, recorded, storeOf} from '../features/media/support.ts';
 import {
+  challengeDays,
+  challengeHistory,
+  challengeHistoryStart,
+  challengeRateWindow,
   hiloChallenge,
   hiloGateway,
   hiloPresent,
@@ -175,5 +179,70 @@ describe('the gateway', () => {
   test('is null where the house has no gateway sensor', () => {
     expect(gateway()).toBeNull();
     expect(hiloGateway(fullHouse.states, storeOf(fullHouse).config)).toBeNull();
+  });
+});
+
+describe('challengeDays', () => {
+  const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
+  const DAY = 864e5;
+  const start = Date.UTC(2026, 10, 17);
+  const rows = (maxes: (number | null)[]) => ({
+    'sensor.rate': maxes.map((max, i) => ({start: start + i * DAY, end: start + (i + 1) * DAY, max})),
+  });
+  const point = (state: string, at: string) => ({state, lastChanged: Date.parse(at), lastUpdated: Date.parse(at)});
+  const withReward = (reward?: string) => {
+    const hass = hilo({current: '0.06', reward});
+    return {states: hass.states, config: storeOf(hass, CFG).config};
+  };
+
+  test('the days whose rate reached the reward rate', () => {
+    const {states, config} = withReward('0.52');
+    const days = challengeDays(rows([0.06, 0.52, null, 0.0891]), {}, states, config, isoDay);
+    expect([...days]).toEqual(['2026-11-18']);
+  });
+
+  test('the days the challenge sensor was other than off, merged with the rate’s', () => {
+    const {states, config} = withReward('0.52');
+    const history = {
+      'sensor.challenge': [
+        point('off', '2026-11-17T08:00:00Z'),
+        point('appreciation', '2026-11-19T15:00:00Z'),
+        point('unavailable', '2026-11-20T15:00:00Z'),
+      ],
+    };
+    expect([...challengeDays(rows([0.06, 0.52]), history, states, config, isoDay)].sort()).toEqual([
+      '2026-11-18',
+      '2026-11-19',
+    ]);
+  });
+
+  test('none without a reward rate and without a history: a house without Hilo has no challenge day', () => {
+    const {states, config} = withReward();
+    expect([...challengeDays(rows([0.52]), {}, states, config, isoDay)]).toEqual([]);
+    const {config: none} = storeOf(fullHouse);
+    expect([...challengeDays({}, {}, fullHouse.states, none, isoDay)]).toEqual([]);
+  });
+
+  test('the rate’s daily maximum for 33 days, from the top of the hour, and the history from the same start', () => {
+    const now = Date.UTC(2026, 10, 21, 9, 37);
+    const {config} = withReward('0.52');
+    const from = new Date(Date.UTC(2026, 10, 21, 9) - 33 * DAY);
+    expect(challengeRateWindow(now, config)).toEqual({
+      start: from,
+      period: 'day',
+      ids: ['sensor.rate'],
+      types: ['max'],
+    });
+    expect(challengeHistoryStart(now)).toEqual(from);
+  });
+
+  test('the challenge sensor’s history is read only with the notes on and the sensor in the house', () => {
+    const now = Date.UTC(2026, 10, 21, 9, 37);
+    const {config} = withReward('0.52');
+    const on = {...config, anomalyNotes: true};
+    expect(challengeHistory(now, on).ids).toEqual(['sensor.challenge']);
+    expect(challengeHistory(now, on, () => false).ids).toEqual([]);
+    expect(challengeHistory(now, {...on, anomalyNotes: false}).ids).toEqual([]);
+    expect(challengeHistory(now, {...on, entities: {...on.entities, defi: null}}).ids).toEqual([]);
   });
 });
