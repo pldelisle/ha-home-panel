@@ -334,7 +334,7 @@ describe('the devices of every kind', () => {
     expect(ofDomain(hass, 'todo')).toEqual(['todo.shopping_list', 'todo.chores']);
     for (const domain of KINDS.filter(d => !['calendar', 'todo'].includes(d)))
       for (const id of ofDomain(hass, domain).filter(
-        id => !/charger|fordpass|adaptive_lighting|kids_bedtime|kitchen_lights_linked/.test(id),
+        id => !/charger|fordpass|adaptive_lighting|kids_bedtime|night_mode|kitchen_lights_linked/.test(id),
       ))
         expect(hass.areas[hass.entities[id]?.area_id], id).toBeDefined();
   });

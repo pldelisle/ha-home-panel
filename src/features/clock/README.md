@@ -26,3 +26,5 @@ src/features/clock/
 ## The element
 
 `<hp-clock>` subscribes to `clockIds` only while `active` (ADR 0012) and redraws every twenty seconds while active (`CLOCK_TICK_MS`). `beside` makes it the smaller clock that sits next to the stack. The drift that keeps the screen from burning in is the idle screen's (`src/shell/drift.ts`), not the clock's.
+
+Under StandBy (spec 46) the frame recolours this element through tokens and a blend layer; nothing here knows.

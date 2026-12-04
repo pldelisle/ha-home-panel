@@ -13,6 +13,8 @@ export const FULL_CFG = {
     ev_charger_current: 'number.charger_max_current',
     ev_charger_pause: 'switch.charger_pause',
     ev_charger_lock: 'lock.charger_lock',
+    // off in the full house: the StandBy specs turn it on (spec 46)
+    night_mode: 'input_boolean.night_mode',
   },
   scenes: ['scene.dinner', 'scene.movie_night'],
   modes: ['input_boolean.kids_bedtime'],

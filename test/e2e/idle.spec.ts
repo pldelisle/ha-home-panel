@@ -72,3 +72,30 @@ test('a panel taken off the page and put back starts its five minutes over', asy
   await expect(house.root().locator('#idle')).toBeVisible();
   await expect(house.root().locator('#iwrap .iclk2 .wxi')).toHaveAttribute('aria-label', 'Mainly sunny');
 });
+
+// StandBy's read (spec 46): the frame carries `standby` while the house's Night mode entity is on, and only then; unavailable is not night.
+test('the frame says standby while the Night mode entity is on, and not when it is off or unavailable', async ({
+  house,
+}) => {
+  const app = house.root().locator('#app');
+  await expect(app).not.toHaveClass(/\bstandby\b/);
+  await house.setState('input_boolean.night_mode', {state: 'on'});
+  await expect(app).toHaveClass(/\bstandby\b/);
+  await house.setState('input_boolean.night_mode', {state: 'off'});
+  await expect(app).not.toHaveClass(/\bstandby\b/);
+  await house.setState('input_boolean.night_mode', {state: 'on'});
+  await expect(app).toHaveClass(/\bstandby\b/);
+  await house.setState('input_boolean.night_mode', {state: 'unavailable'});
+  await expect(app).not.toHaveClass(/\bstandby\b/);
+});
+
+test.describe('a house that names no Night mode', () => {
+  test.use({houseOpts: {cfg: {...FULL_CFG, entities: {}}, time: AFTERNOON}});
+  test('never says standby, whatever an entity of that name says', async ({house}) => {
+    await expect(house.root().locator('#app')).toBeVisible();
+    await house.setState('input_boolean.night_mode', {state: 'on'});
+    await house.clock.fastForward(IDLE_AFTER_MS + 1_000);
+    await expect(house.root().locator('#idle')).toBeVisible();
+    await expect(house.root().locator('#app')).not.toHaveClass(/\bstandby\b/);
+  });
+});
