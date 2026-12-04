@@ -6,6 +6,7 @@ import {DASH, MINUTE_MS} from '../../core/figures.ts';
 import {money, percent, power, temperature, temperatureFigure, type Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {Point} from '../../providers/power-history.ts';
+import {WATER_ON_KW} from '../../providers/power.ts';
 import {fordChargeEnd} from '../../providers/fordpass.ts';
 import {currentSession, DEFAULT_KWH_PRICE, pauseHold, type Session} from '../../providers/wallbox.ts';
 
@@ -118,8 +119,7 @@ const PHASE_TIMES: Record<Phase, [string, string]> = {
   recovery: ['recovery_start', 'recovery_end'],
 };
 
-/** The water heater heats above this many kW; a cycle under five minutes is not a usual one. */
-const WATER_ON_KW = 0.2;
+/** The water heater's points are five-minute means. */
 const POINT_MS = 5 * MINUTE_MS;
 /** A cycle that ended within this long is still the current one. */
 const STILL_OPEN_MS = 15 * MINUTE_MS;

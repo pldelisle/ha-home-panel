@@ -48,6 +48,27 @@ test.describe('a tablet in the morning', () => {
     expect(await house.page.evaluate(() => localStorage.getItem('home-panel-brief-day'))).toBe('2026-11-07');
   });
 
+  test('While you slept lists the night’s door openings from the recorder, in one state-history request', async ({
+    house,
+  }) => {
+    await wake(house);
+    await expect(house.root().getByRole('heading', {name: 'While you slept'})).toBeVisible();
+    const openings = lines(house).filter({hasText: /Opened/});
+    await expect(openings).toHaveCount(3);
+    await expect(openings.first()).toContainText('Opened 11:17 pm to 11:20 pm');
+    // the outside's lowest, from the five-minute minimums the recorder keeps
+    await expect(lines(house).filter({hasText: 'Down to'})).toBeVisible();
+    const reads = await house.page.evaluate(() => window.house.reads);
+    expect(reads.filter(read => read.startsWith('history/history_during_period'))).toHaveLength(1);
+  });
+
+  test('a recorder whose state history is down says so, with Today still shown', async ({house}) => {
+    await house.page.evaluate(() => window.house.failHistory(true));
+    await wake(house);
+    await expect(house.root().getByText('The night’s history could not be read.')).toBeVisible();
+    await expect(lines(house).filter({hasText: 'Now'})).toBeVisible();
+  });
+
   test('it closes by itself thirty seconds after it opens', async ({house}) => {
     await wake(house);
     await expect(briefDialog(house)).toBeVisible();

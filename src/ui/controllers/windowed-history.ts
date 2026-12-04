@@ -4,7 +4,7 @@
 // `EnergyHistory`) does and hands it the host's three hooks; a feature gives it the function that names its windows, the one
 // that derives its data from the replies, and a log tag (ADR 0028). Nothing is asked while the host is hidden,
 // the windows are asked together, and a reply that arrives after the host left or the config changed is dropped. A feature may also name state-history reads (`histories`, Anomaly notes' challenge sensor),
-// asked with the windows, a failed one read as no history; a window with no id is not asked; windows and histories are told which entities the house has (`present`), so an entity a default names and the house lacks is not asked.
+// asked with the windows, a failed one read as no history (the derivation is told which failed); a window with no id is not asked; windows and histories are told which entities the house has (`present`), so an entity a default names and the house lacks is not asked.
 // Must not: call the API client (only the cache), draw or word anything, know what a window is for, retry a failure more than once a minute, or keep the replies it derived from.
 import type {ReactiveController, ReactiveControllerHost} from 'lit';
 import {rejectionReason, StaleReply} from '../../core/api.ts';
@@ -50,6 +50,8 @@ export type Present = (id: string | null) => boolean;
 export interface LoadContext {
   histories: HistoryReplies;
   states: HassEntities;
+  /** The names of the history reads the recorder did not give, for a feature that says so (the Morning brief); none when every read came back. Absent: none failed. */
+  failed?: readonly string[];
 }
 
 /** What a feature gives: its windows, what it derives from the replies, and the tag its failures are logged under. `F` is what it needs of the panel's formats. */
@@ -130,11 +132,11 @@ export class WindowedHistory<W extends Windows<W>, D extends {at: number}, F> im
           reads.map(([name, {start, ids}]) =>
             ids.length && cache.history
               ? cache.history(ids, start, {minimal: true, attributes: false}).then(
-                  points => [name, points] as const,
-                  // a history the recorder did not give is no failure of the load: the feature reads it as none
-                  () => [name, {}] as const,
+                  points => [name, points, false] as const,
+                  // a history the recorder did not give is no failure of the load: the feature reads it as none, and is told which failed
+                  () => [name, {}, true] as const,
                 )
-              : Promise.resolve([name, {}] as const),
+              : Promise.resolve([name, {}, false] as const),
           ),
         ),
       ]);
@@ -142,8 +144,9 @@ export class WindowedHistory<W extends Windows<W>, D extends {at: number}, F> im
       if (this.request !== request) return;
       const replies = Object.fromEntries(names.map((name, index) => [name, answers[index]])) as unknown as Replies<W>;
       this.data = this.spec.derive(replies, store.config, now, fmt, {
-        histories: Object.fromEntries(histories),
+        histories: Object.fromEntries(histories.map(([name, points]) => [name, points])),
         states: states ?? {},
+        failed: histories.filter(([, , failed]) => failed).map(([name]) => name),
       });
       this.generation = generation;
       this.error = null;

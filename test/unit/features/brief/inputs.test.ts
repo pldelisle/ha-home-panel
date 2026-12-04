@@ -3,7 +3,7 @@
 import {describe, expect, test} from 'vitest';
 import {registriesOf} from '../../../../src/core/registry.ts';
 import {briefIds} from '../../../../src/features/brief/ids.ts';
-import {readBrief, type BriefReading} from '../../../../src/features/brief/inputs.ts';
+import {readBrief, sleptSubjects, type BriefReading} from '../../../../src/features/brief/inputs.ts';
 import {fakeHass, type FakeHass} from '../../fake-hass.ts';
 import * as bare from '../../../houses/bare.mjs';
 import {FULL_CFG} from '../../../e2e/houses.ts';
@@ -15,7 +15,7 @@ const read = (hass: FakeHass, config: unknown = {}, over: Partial<BriefReading> 
   return readBrief(hass.states, registriesOf(hass), s.config, s.names, {
     now: WAKE,
     fmt: s.fmt,
-    location: {},
+    location: {latitude: 0, longitude: 0},
     forecast: [],
     ...over,
   });
@@ -75,5 +75,15 @@ describe('briefIds', () => {
     // a motion sensor is never the brief's: nothing it shows is triggered by motion
     expect(ids.some(id => id.includes('motion'))).toBe(false);
     expect(briefIds({...store, hass: undefined} as never)).toEqual([]);
+  });
+});
+
+describe('sleptSubjects', () => {
+  test('the door sensors and the person entities whose history the night reads, never a motion sensor', () => {
+    expect(sleptSubjects(fullHouse.states, registriesOf(fullHouse), store.config, store.names)).toEqual([
+      'binary_sensor.front_door',
+      'person.alex',
+      'person.sam',
+    ]);
   });
 });

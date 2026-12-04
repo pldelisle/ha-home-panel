@@ -218,7 +218,7 @@ describe('WindowedHistory', () => {
 });
 
 describe('state-history reads and the entities the house has', () => {
-  type Seen = {at: number; present: boolean[]; histories: unknown};
+  type Seen = {at: number; present: boolean[]; histories: unknown; failed: readonly string[] | undefined};
   const point = {state: 'on', lastUpdated: NOW, lastChanged: NOW};
 
   function withHistories(
@@ -249,7 +249,7 @@ describe('state-history reads and the entities the house has', () => {
           challenge: {start: START, ids: ['sensor.here']},
           none: {start: START, ids: []},
         }),
-        derive: (_replies, _config, now, _fmt, {histories}) => ({at: now, present: seen, histories}),
+        derive: (_replies, _config, now, _fmt, {histories, failed}) => ({at: now, present: seen, histories, failed}),
         tag: 'home-panel test history',
       },
     );
@@ -263,6 +263,7 @@ describe('state-history reads and the entities the house has', () => {
     expect(read).toHaveBeenCalledTimes(1);
     expect(read).toHaveBeenCalledWith(['sensor.here'], START, {minimal: true, attributes: false});
     expect(controller.data?.histories).toEqual({challenge: {'sensor.here': [point]}, none: {}});
+    expect(controller.data?.failed).toEqual([]);
   });
 
   test('a history that fails is none, and no failure of the load', async () => {
@@ -271,6 +272,8 @@ describe('state-history reads and the entities the house has', () => {
     await settle();
     expect(controller.error).toBeNull();
     expect(controller.data?.histories).toEqual({challenge: {}, none: {}});
+    // the derivation is told which read failed (a read with no id is not asked, so it cannot fail)
+    expect(controller.data?.failed).toEqual(['challenge']);
   });
 
   test('a cache with no history reads none', async () => {

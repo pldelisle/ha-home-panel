@@ -7,15 +7,17 @@ import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import ownCss from './brief-sheet.element.css?inline';
 import {briefIds} from './ids.ts';
-import {readBrief} from './inputs.ts';
+import {readBrief, sleptSubjects} from './inputs.ts';
+import {BriefHistory} from './loader.ts';
 import {briefModel, type BriefModel} from './model.ts';
 import type {BriefLine} from './today.ts';
 import type {ForecastEntry} from '../../core/ha.ts';
+import type {StatisticsCache} from '../../core/statistics-cache.ts';
 import {registriesOf} from '../../core/registry.ts';
 import {PLATFORM_TIMERS, type Timers} from '../../core/timing.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
-import {forecastContext} from '../../ui/contexts.ts';
+import {forecastContext, statisticsCacheContext} from '../../ui/contexts.ts';
 import {ico} from '../../ui/icons.ts';
 import '../../ui/sheet.ts'; // defines <hp-sheet>
 import {common, list} from '../../ui/styles/index.ts';
@@ -32,6 +34,10 @@ const TINT: Readonly<Record<string, string>> = {
   challenge: 'var(--warn)',
   events: 'var(--m-purple)',
   sunset: 'var(--m-amber)',
+  doors: 'var(--c-home)',
+  people: 'var(--m-teal)',
+  water: 'var(--c-wh)',
+  low: 'var(--m-blue)',
 };
 
 export class BriefSheet extends LitElement {
@@ -48,6 +54,8 @@ export class BriefSheet extends LitElement {
   // `design`, `glass` and `compact` as host attributes, which the kit's list rules and the element's own test
   private readonly appearance = new AppearanceConsumer(this);
   private forecast: readonly ForecastEntry[] = [];
+  private cache: StatisticsCache | undefined;
+  private readonly history: BriefHistory;
   private model: BriefModel | null = null;
   private closing: unknown = null;
   /** The sheet's own first focus (Close, as every sheet's) is not the person's: it does not keep the brief. */
@@ -56,6 +64,25 @@ export class BriefSheet extends LitElement {
   constructor() {
     super();
     this.open = false;
+    // the panel's one cache (ADR 0028), asked for before the history's controller so its first update finds it
+    new ContextConsumer(this, {
+      context: statisticsCacheContext,
+      subscribe: false,
+      callback: cache => {
+        this.cache = cache;
+      },
+    });
+    this.history = new BriefHistory(
+      this,
+      () => {
+        const {store} = this.storeController;
+        return {cache: this.cache as StatisticsCache, store, fmt: store.fmt};
+      },
+      () => {
+        const {hass, config, names} = this.storeController.store;
+        return hass ? sleptSubjects(hass.states, registriesOf(hass), config, names) : [];
+      },
+    );
     new ContextConsumer(this, {
       context: forecastContext,
       subscribe: true,
@@ -86,18 +113,26 @@ export class BriefSheet extends LitElement {
       }
     }
     const {hass, config, names, fmt, t} = this.storeController.store;
-    this.model =
-      this.open && hass
-        ? briefModel(
-            readBrief(hass.states, registriesOf(hass), config, names, {
-              now: Date.now(),
-              fmt,
-              location: hass.config,
-              forecast: this.forecast,
-            }),
-            {t, fmt},
-          )
-        : null;
+    if (!this.open || !hass) {
+      this.model = null;
+      return;
+    }
+    const inputs = readBrief(hass.states, registriesOf(hass), config, names, {
+      now: Date.now(),
+      fmt,
+      location: hass.config,
+      forecast: this.forecast,
+    });
+    this.model = briefModel(
+      inputs,
+      {history: this.history.data, failed: this.history.failed, sleepFrom: config.brief.sleepFrom},
+      {t, fmt},
+    );
+  }
+
+  /** The history is read while the brief is on screen. */
+  get active(): boolean {
+    return this.open;
   }
 
   protected override render() {
@@ -113,7 +148,7 @@ export class BriefSheet extends LitElement {
     </hp-sheet>`;
   }
 
-  private renderBody({today}: BriefModel) {
+  private renderBody({today, slept, quiet}: BriefModel) {
     const {t} = this.storeController.store;
     return html`<div class="body">
       <section class="part" aria-labelledby="brief-today">
@@ -121,6 +156,18 @@ export class BriefSheet extends LitElement {
         <ul class="att">
           ${today.map(line => this.row(line))}
         </ul>
+      </section>
+      <section class="part" aria-labelledby="brief-slept" aria-busy=${'loading' in slept ? 'true' : 'false'}>
+        <h3 class="heading" id="brief-slept">${t('brief.slept')}</h3>
+        ${
+          'lines' in slept && !quiet
+            ? html`<ul class="att">
+                ${slept.lines.map(line => this.row(line))}
+              </ul>`
+            : html`<p class="message" data-slept=${quiet ? 'quiet' : 'loading' in slept ? 'loading' : 'unavailable'}>
+                ${t(quiet ? 'brief.quiet' : 'loading' in slept ? 'brief.slept.loading' : 'brief.unavailable')}
+              </p>`
+        }
       </section>
     </div>`;
   }

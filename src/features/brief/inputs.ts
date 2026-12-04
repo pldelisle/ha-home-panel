@@ -57,6 +57,23 @@ export interface BriefReading {
   forecast: readonly ForecastEntry[];
 }
 
+/** The door sensors the night's rule reads (doors, windows, openings, garage doors: never a motion sensor), by name. */
+const briefDoors = (states: HassEntities, registries: Registries, names: Names): BriefDoor[] =>
+  doorMotionSensors(states, registries, names)
+    .filter(sensor => sensor.kind === 'door')
+    .map(({id, name}) => ({id, name}));
+
+/** The entities whose state history While you slept reads: the door sensors and the people's person entities. */
+export const sleptSubjects = (
+  states: HassEntities,
+  registries: Registries,
+  config: ResolvedConfig,
+  names: Names,
+): string[] => [
+  ...briefDoors(states, registries, names).map(door => door.id),
+  ...personEntities(states, config.people).map(person => person.id),
+];
+
 /** The inputs of the house at these states, at `reading.now`. */
 export function readBrief(
   states: HassEntities,
@@ -81,9 +98,7 @@ export function readBrief(
       allDay: e.allDay,
     })),
     sun: sunTimes(latitude, longitude, day),
-    doors: doorMotionSensors(states, registries, names)
-      .filter(sensor => sensor.kind === 'door')
-      .map(({id, name}) => ({id, name})),
+    doors: briefDoors(states, registries, names),
     people: personEntities(states, config.people),
   };
 }
