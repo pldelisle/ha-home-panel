@@ -3,10 +3,11 @@
 // is the MJPEG proxy's image, whose `src` the tests read (the harness never serves it). The page's clock moves with `fastForward`; the harness's `setState` keeps an
 // entity's `last_changed`, so a door is opened with `setStateSince(…, 0)`, which stamps the change "now" as Home Assistant does.
 import AxeBuilder from '@axe-core/playwright';
-import {test, expect, nestedInteractive, type House} from './fixtures';
-import {FULL_CFG} from './houses';
+import {test, expect, nestedInteractive, phoneOnly, tabletOnly, IDLE_AFTER_MS, type House} from './fixtures';
+import {AFTERNOON, FULL_CFG} from './houses';
+import {pressSleepNow} from './idle';
 import {addPorchCamera} from './room-camera';
-import {setTextSize} from './settings-controls';
+import {openSubmenu, popup, setTextSize} from './settings-controls';
 
 const DOOR = 'binary_sensor.front_door';
 const PAIRED = {...FULL_CFG, door_cameras: {door: DOOR, camera: 'camera.porch'}};
@@ -208,6 +209,73 @@ test.describe('at the largest text size', () => {
     await expect(hide).toBeVisible();
     for (const el of [card(house).locator('.dvl'), hide])
       expect(await el.evaluate(e => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1)).toBe(true);
+  });
+});
+
+// The idle clock (#568): an asleep screen wakes on Home for the door, through the idle timer's own touch; a screen in use is left alone
+test.describe('an asleep screen', () => {
+  test.use({houseOpts: {cfg: PAIRED, time: AFTERNOON}});
+  const idle = (house: House) => house.root().locator('#idle');
+
+  test('a tablet on its idle clock wakes on Home with the view, and sleeps again five minutes later', async ({
+    house,
+  }) => {
+    tabletOnly();
+    await addPorchCamera(house, 'living_room');
+    await house.tab('climate');
+    await house.clock.fastForward(IDLE_AFTER_MS + 1_000);
+    await expect(idle(house)).toBeVisible();
+    // the door is what wakes it: nothing is tapped first
+    await open(house);
+    await expect(idle(house)).toBeHidden();
+    await expect(house.root().locator('#pane-home')).toBeVisible();
+    await expect(house.root().locator('#pane-climate')).toBeHidden();
+    await expect(view(house)).toBeVisible();
+    await expect(live(house).locator('img')).toHaveCount(1);
+    await house.clock.fastForward(IDLE_AFTER_MS + 1_000);
+    await expect(idle(house)).toBeVisible();
+  });
+
+  test('a tablet in use on another tab stays there, awake, and the view waits on Home', async ({house}) => {
+    tabletOnly();
+    await addPorchCamera(house, 'living_room');
+    await house.tab('climate');
+    await open(house);
+    await house.clock.fastForward(1_000);
+    await expect(house.root().locator('#pane-climate')).toBeVisible();
+    await expect(idle(house)).toBeHidden();
+    await house.tab('home');
+    await expect(view(house)).toBeVisible();
+  });
+
+  test('in the night window the door does not wake the screen; a touch shows the view', async ({house}) => {
+    tabletOnly();
+    await addPorchCamera(house, 'living_room');
+    // the house is at 14:00 in its time zone: a window from 13:00 to 15:00 holds it
+    await openSubmenu(house, 'screen');
+    await popup(house).getByRole('switch', {name: 'Night'}).dispatchEvent('click');
+    await popup(house).getByLabel('From', {exact: true}).fill('13:00');
+    await popup(house).getByLabel('To', {exact: true}).fill('15:00');
+    await house.page.keyboard.press('Escape');
+    await house.page.keyboard.press('Escape');
+    await expect(house.root().locator('#setpop')).toBeHidden();
+    await house.clock.fastForward(IDLE_AFTER_MS + 1_000);
+    await expect(idle(house)).toBeVisible();
+    await open(house);
+    await house.clock.fastForward(1_000);
+    await expect(idle(house)).toBeVisible();
+  });
+
+  test('a phone put to sleep wakes on Home with the view', async ({house}) => {
+    phoneOnly();
+    await addPorchCamera(house, 'living_room');
+    await house.tab('climate');
+    await pressSleepNow(house);
+    await expect(idle(house)).toBeVisible();
+    await open(house);
+    await expect(idle(house)).toBeHidden();
+    await expect(house.root().locator('#pane-home')).toBeVisible();
+    await expect(view(house)).toBeVisible();
   });
 });
 

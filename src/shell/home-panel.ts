@@ -354,6 +354,13 @@ export class HomePanel extends LitElement {
   private readonly doorView = new DoorViewController(this, {
     store: this.store,
     onChange: view => this.doorViewProvider.setValue(view),
+    // an asleep screen wakes on Home, so the wall tablet answers the door by itself; a screen in use is left alone, and in the night window only a touch wakes one (ADR 0051).
+    // The wake shows This screen's Open on page, so Home is shown after it; both land before the next draw, and setTab's own arm is nothing to a waking screen
+    onStart: () => {
+      if (this.idleState !== 'idle' || this.nightWindow.night) return;
+      this.idle.arm();
+      this.setTab('home');
+    },
   });
   private readonly phone = new MediaQueryController(this, PHONE);
   // Edit mode (spec 40, #694): `viewing`, `editing` or `dragging`, and the three minutes without a touch that end it; a swipe between sections never starts while it is on. An admin's hold on Home or Lights (800 ms, a right click or the
