@@ -71,6 +71,8 @@ export const DEFAULT_ENTITIES = {
   hp: null,
   // an input_boolean that is on while the house is in Away mode (the idle clock shows a card for it)
   away: null,
+  // an entity (input_boolean, switch or binary_sensor) that is on while the house is in Night mode (the idle clock turns to StandBy, spec 46)
+  night: null,
   // the house's own monitoring, from two Home Assistant packages whose names fix these ids: the alerts Prometheus fires and the nightly security digest
   infraAlerts: 'sensor.infra_alerts',
   securityDigest: 'sensor.security_digest',
@@ -147,6 +149,7 @@ export const ENTITY_ALIAS: Record<string, EntityKey> = {
   hydro_quebec_bill: 'hqBill',
   heat_pump: 'hp',
   away_mode: 'away',
+  night_mode: 'night',
   infra_alerts: 'infraAlerts',
   security_digest: 'securityDigest',
 };

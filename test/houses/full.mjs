@@ -135,6 +135,8 @@ b.add('scene.movie_night', 'unknown', {friendly_name: 'Movie night'});
 // the dinner scene sits in the living room, so that room's dashboard has a Scenes row (spec 44, Dashboards 13); the movie night is the house's
 b.add('scene.dinner', fromNow(-7200e3), {friendly_name: 'Dinner'}, {area_id: 'living_room', platform: 'homeassistant'});
 b.add('input_boolean.kids_bedtime', 'off', {friendly_name: 'Kids bedtime'});
+// the house's Night mode (spec 46), off: a spec turns it on, and the idle clock shows as StandBy
+b.add('input_boolean.night_mode', 'off', {friendly_name: 'Night mode'});
 b.add(
   'binary_sensor.front_door',
   'off',

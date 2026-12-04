@@ -1892,6 +1892,8 @@ export class HomePanel extends LitElement {
         gc: a.glass.cards,
         txl: a.largeText,
         live: a.live,
+        // the house is in Night mode: the idle overlay's StandBy rules read it while the clock shows (spec 46, ADR 0060)
+        standby: a.standby,
         mc: a.glass.on && LENS_OK && a.blur === 'live',
       })}"
       id="app"

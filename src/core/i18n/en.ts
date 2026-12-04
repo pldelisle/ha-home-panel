@@ -2797,6 +2797,9 @@ export const en = {
   'houseSettings.entities.away_mode.label': 'Away mode',
   'houseSettings.entities.away_mode.help':
     'An input boolean that is on while the house is in Away mode; the idle clock shows a card for it. Left out, what needs it stays hidden.',
+  'houseSettings.entities.night_mode.label': 'Night mode',
+  'houseSettings.entities.night_mode.help':
+    'An on/off entity (a toggle helper, a switch or a binary sensor) that is on while the house is in Night mode; the idle clock then turns deep red on black. A scene cannot serve: it has no on or off state.',
   'houseSettings.entities.infra_alerts.label': 'Infrastructure alerts',
   'houseSettings.entities.infra_alerts.help':
     'The sensor of the alerts Prometheus fires, shown in the status checks. The default is sensor.infra_alerts.',
