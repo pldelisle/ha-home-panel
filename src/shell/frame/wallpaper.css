@@ -1,7 +1,7 @@
 /* ---- The wallpaper from the house and the blur setting (spec 30, ADR 0042). ----
    data-house on .app: the house picture (config `house_image`, day or night) is the wallpaper; the shell writes it as --hp-wall and its blurred copy
    as --hp-frost-img (src/shell/wallpaper.ts). Without it the glass wallpapers of glass.css stay as they are.
-   data-blur on .app: live (backdrop blur), light (a pre-blurred copy of the wallpaper under each surface's fill, no backdrop filter) or off (solid).
+   data-blur on .app, the Surface (spec 41): live is Glass (backdrop blur), light is Frosted (a pre-blurred copy of the wallpaper under each surface's fill, no backdrop filter), off is Paper (opaque).
    Reduce Transparency is off, and WebKit inside the Automations pane is light: the shell decides, this file draws. */
 /* the picture: the same fixed layer the glass wallpapers use, blurred, saturated and scaled, with the veil over it; scaling pushes the blur's soft edge off screen */
 .app.gl[data-house]::before {
@@ -45,22 +45,25 @@
     linear-gradient(var(--glass-fill), var(--glass-fill)), linear-gradient(var(--wall-veil), var(--wall-veil)),
     var(--hp-frost-img, none) center / cover fixed var(--wbase, var(--bg));
 }
-/* Off: every glass surface is solid, as Reduce Transparency has always made the rail, the popups and the cards (and the recipe's cards, tiles and wells) */
+/* Off is Paper (spec 41, D6): every glass surface is the opaque paper card, as Reduce Transparency has always made the rail, the popups and the cards solid (and the
+   recipe's cards, tiles and wells); the rim light goes, and glass.css draws the flat tint and the two-layer shadow */
 .app.gl[data-blur='off'][data-theme] {
   --g-bd: none;
   --m-bd: none;
   --glass-blur: none;
-  --glass-fill: var(--card);
-  --glass-fill-strong: var(--card);
-  --glass-well-fill: var(--card2);
-  --g-fill: var(--card);
-  --g-dense: var(--card);
-  --g-sel: var(--card);
+  --glass-fill: var(--paper-card);
+  --glass-fill-strong: var(--paper-card);
+  --glass-well-fill: var(--paper-card-2);
+  --glass-rim-top: transparent;
+  --g-fill: var(--paper-card);
+  --g-dense: var(--paper-card);
+  --g-sel: var(--paper-card);
   --g-edge-s: 0 0 #0000;
+  --scrim-bd: none;
 }
-/* the scrim behind a sheet blurs the page live; Light and Off do not. The token reaches the kit's sheets, which draw their scrim in a root of their own (sheet.css) */
-.app.gl[data-blur='light'],
-.app.gl[data-blur='off'] {
+/* the scrim behind a sheet blurs the page live; Light and Off do not (Off sets it with its fills above). The token reaches the kit's sheets, which draw their scrim in a
+   root of their own (sheet.css) */
+.app.gl[data-blur='light'] {
   --scrim-bd: none;
 }
 .app.gl[data-blur='light'] .sheet,

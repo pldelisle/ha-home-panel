@@ -57,6 +57,13 @@ glass off, where a surface that carries the class is the solid card or well (wit
 | Well    | shows a value or a state, and does nothing when tapped | `--glass-well-fill`, no blur, no rim, no shadow (`class="hp-glass-well"`, `--g-tile`); it tints, it never blurs | `--card2`                   | 16 px                    |
 | Control | anything a tap acts on inside a card                   | `--ctl-bg` and `--ctl-edge`: the solid card colour, raised above the wells, the same with glass on or off       | the same                    | 16 px, pills 999         |
 
+**Paper** (spec 41, D6) is the third way a card is drawn under Liquid Glass, chosen in Settings as the Surface (below): the card is opaque, in the theme's warm
+paper colour (`--paper-card`, its well `--paper-card-2`), with no blur and no rim light; a tone is a flat tint of the card at `--paper-tint` of its wash, not a
+diagonal gradient; and the lift is two layers, a tight shadow at the edge and a wide soft one (`--paper-shadow-tight`, `--paper-shadow-wide`). Under More
+Contrast a 1 px ring in the text colour edges it (`--paper-ring`). The dock, the header pill and the sheets are opaque with it. It is what a slow tablet, or
+Reduce Transparency, gets, and it is drawn as a look of its own, not a fallback. Material has no Surface choice. The rules are in `src/ui/styles/glass.css`
+and `src/shell/frame/wallpaper.css` under `data-blur='off'`, which every element's host carries too (`AppearanceConsumer`).
+
 The radii are tokens: a card's is `--shape-card`, which `.app.gl` sets from `--glass-radius` and `--glass-radius-phone`; the header bar's is `--glass-radius-bar` (22 px).
 A card in a sheet or a compact pane takes `--shape-card-compact`.
 
@@ -75,7 +82,7 @@ A card in a sheet or a compact pane takes `--shape-card-compact`.
   with the bulb that switches it in the tile's `aside` slot, a sibling of the tap and never inside it.
 - Nested shapes take the smaller radius: card 26 (22 with glass off), then wells and controls 16, then icon squares 10–12.
 
-## The wallpaper and the Blur setting
+## The wallpaper and the Surface setting
 
 Under Liquid Glass the house's own picture is the wallpaper (spec 30, ADR 0042). The `house_image` of the config, the day's in light and the night's in dark,
 fills the screen behind every pane, fixed while the content scrolls, blurred (`--wall-blur`, 34 px, 30 px on a phone), saturated (`--wall-sat`),
@@ -89,9 +96,9 @@ opacity could do both extremes in both themes, which is why the token is a floor
 (it stays on the Home card); with no picture the glass wallpapers of the Glass setting, and the Sky, show as before and are the base colour under it.
 The wallpaper is Liquid Glass's: Material draws none.
 
-- **The Blur setting** in the Glass submenu of the Settings popup, kept per device (`home-panel-blur`): **Live** (the default) blurs what is behind
-  each surface; **Light** paints a pre-blurred copy of the wallpaper under the surface's fill and uses no `backdrop-filter`; **Off** is solid, the
-  card colour. Reduce Transparency is Off, whatever is chosen. On WebKit, where a live blur ghosts over the Automations flow charts, Live is Light inside
+- **The Surface setting** (spec 41, D6; it was Blur) in the Glass submenu of the Settings popup, part of the look (`blur`, stored as `home-panel-blur` with
+  its three values unchanged): **Glass** (`live`, the default) blurs what is behind each surface; **Frosted** (`light`) paints a pre-blurred copy of the
+  wallpaper under the surface's fill and uses no `backdrop-filter`; **Paper** (`off`) is the opaque paper card above. Reduce Transparency is Paper, whatever is chosen. On WebKit, where a live blur ghosts over the Automations flow charts, Live is Light inside
   that pane. The rules are `resolveBlur` (`src/core/blur.ts`); the frame says the result in `data-blur`.
 - **The frosted fallback.** The copy is the middle of the picture as the scaled wallpaper shows it, drawn once to an offscreen canvas, blurred by the
   wallpaper's and the glass's blur together (`--frost-blur`) and saturated by both (`--frost-sat`), and kept as an object URL in `--hp-frost-img`
