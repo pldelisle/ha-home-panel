@@ -27,6 +27,16 @@ export class SheetDismissEvent extends CustomEvent<{id: string}> {
   }
 }
 
+/**
+ * The door view's Hide (spec 32): the Home card asks the shell to end the door view, which its controller holds; the shell's frame hears it, as it hears a
+ * sheet's dismissal, and nothing else ends a view by event.
+ */
+export class DoorViewDismissEvent extends CustomEvent<null> {
+  constructor() {
+    super('door-view-dismiss', {bubbles: true, composed: true, detail: null});
+  }
+}
+
 /** What to show: a section, a room view by its area (ADR 0039) or a custom page by its id (spec 40); a request names one and never more. */
 export type TabSelectDetail = {key: FeatureKey} | {room: string} | {page: string};
 
@@ -105,6 +115,7 @@ declare global {
     'item-control': ItemControlEvent;
     'sheet-request': SheetRequestEvent;
     'sheet-dismiss': SheetDismissEvent;
+    'door-view-dismiss': DoorViewDismissEvent;
     'tab-select': TabSelectEvent;
     toast: ToastEvent;
     'hp-empty': EmptyEvent;

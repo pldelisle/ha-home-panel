@@ -393,6 +393,12 @@ export const en = {
   'config.askCheatSheetNotHttps': '{path}: {got} is not an https address. It starts with https://.',
   'config.askNotAiTask': '{path}: {got} is not an AI Task entity. Its id starts with ai_task.',
   'config.pinNotSensor': '{path}: {got} is not a sensor. The id of a pinned sensor starts with sensor.',
+  // the door view's pairings (spec 32): a door that is not a binary sensor, a camera that is not a camera, a duration out of bounds, a door paired twice, an entity not in the house
+  'config.doorCameraNotDoor': '{path}: {got} is not a door sensor. Its id starts with binary_sensor.',
+  'config.doorCameraNotCamera': '{path}: {got} is not a camera. Its id starts with camera.',
+  'config.doorCameraSeconds': '{path}: {got} is not a number of seconds from 10 to 120.',
+  'config.doorCameraDuplicate': '{path}: {got} is already paired above; the first pairing is kept.',
+  'config.doorCameraMissingEntity': '{path}: {entity} is not in this house, so this door shows no camera.',
   // what the Ask block's check says about the house (src/features/ask/checks.ts): the entity is not in the house, an excluded id is not, the catalog was cut
   'config.askMissingEntity': '{path}: {entity} is not in this house, so the Ask sheet stays off.',
   'config.askUnknownExclude': '{path}: {entity} is not in this house, so excluding it does nothing.',
@@ -800,6 +806,10 @@ export const en = {
   'security.openLive': 'Open {name} live',
   'security.cameraOffline': 'The camera is offline.',
   'security.liveView': '{name} live',
+  // the door view (spec 32): the line over the live box on the Home card, the announcement a screen reader hears once, and the button that ends it
+  'security.doorView.line': '{door} opened · {camera} live',
+  'security.doorView.announce': '{door} opened. {camera} live.',
+  'security.doorView.hide': 'Hide',
   'security.live': 'Live',
   'security.close': 'Close',
   'security.state.idle': 'Idle',
@@ -2655,6 +2665,17 @@ export const en = {
   'houseSettings.pins.item.icon.label': 'Icon',
   'houseSettings.pins.item.icon.help':
     "One of the panel's icons, such as therm, hum, drop or bolt. Left out, the sensor's class picks one.",
+  'houseSettings.door_cameras.label': 'Door cameras',
+  'houseSettings.door_cameras.help':
+    "A door paired with a camera: when the door opens, Home's Security card plays the camera live. Left out, no door shows a camera.",
+  'houseSettings.door_cameras.item.door.label': 'Door',
+  'houseSettings.door_cameras.item.door.help':
+    'The door sensor whose opening shows the camera; every pairing needs one.',
+  'houseSettings.door_cameras.item.camera.label': 'Camera',
+  'houseSettings.door_cameras.item.camera.help':
+    'The camera that shows who came through the door; every pairing needs one.',
+  'houseSettings.door_cameras.item.seconds.label': 'Seconds live',
+  'houseSettings.door_cameras.item.seconds.help': 'How long the camera plays, from 10 to 120 seconds. Left out, 60.',
   'houseSettings.ask.entity.label': 'AI Task entity',
   'houseSettings.ask.entity.help':
     'The AI Task entity that plans the questions of the Ask sheet. Without this block there is no Ask button.',

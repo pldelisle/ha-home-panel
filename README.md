@@ -271,6 +271,18 @@ Red cards stay on screen alone, and amber cards come first in the rotation. No c
 
 Room icons can be `sofa`, `door`, `desk`, `bed`, `bath`, `drop`, `car`, `house` and `therm`.
 
+### A door that shows its camera
+
+Pair a door sensor with a camera under `door_cameras`, and when that door opens the Security card on the Home tab plays the camera live, the width of the card and muted, under a line that says why ("Front door opened · Porch live"). After 60 seconds (or the pairing's `seconds`, from 10 to 120) the card goes back to its thumbnails; the door closing does not end it sooner, and opening again starts the time again. Tap the live view to open the camera's sheet, or Hide to dismiss it. A wall tablet showing its idle clock wakes on Home by itself, except in This screen's Night window; a screen someone is using on another tab is left alone, and the view is there if they come back to Home in time.
+
+```yaml
+      door_cameras:
+        - {door: binary_sensor.front_door, camera: camera.porch}
+        - {door: binary_sensor.garage_door, camera: camera.driveway, seconds: 90}
+```
+
+Only the door's own sensor starts it: never a camera's motion, never a door that was already open when the panel loaded. One stream plays at a time, none in a browser tab that is hidden, and nothing is sent to Home Assistant. Without the block nothing changes.
+
 ### Ask the history
 
 A button in the header, on every tab, opens a sheet where you type a question about the house, in English or French, such as "how warm was the office yesterday?". The panel draws a chart of that room's temperature, with its low, high and mean, and says in one line what it understood. It appears when the config names a Home Assistant AI Task entity under `ask`, and only if that entity exists; without the block there is no button and none of the feature's code is loaded.
