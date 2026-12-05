@@ -76,7 +76,9 @@ test.describe('the greeting belongs to Home', () => {
   }) => {
     const hello = house.root().locator('#hello');
     await expect(hello.locator('h1')).toBeVisible();
-    await expect(hello.locator('div')).toContainText(/Saturday, November 7 · .*inside/);
+    // a tablet's bar says the date alone, the sentence beside it (the weather card and the Climate tile say the temperatures); a phone keeps them in the line
+    if (test.info().project.name === 'tablet') await expect(hello.locator('div')).toHaveText('Saturday, November 7');
+    else await expect(hello.locator('div')).toContainText(/Saturday, November 7 · .*inside/);
     await expect(house.root().locator('#pane-home hp-pane-header')).toHaveCount(0); // no second title under the greeting
     // Who is home is a card on a phone, not the greeting too; a tablet's Home has no such card, the header's people say it
     await expect(house.root().locator('hp-who-chips')).toHaveCount(test.info().project.name === 'phone' ? 1 : 0);

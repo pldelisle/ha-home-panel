@@ -16,9 +16,12 @@ test.describe('the full house, in English', () => {
     await house.tab('home');
     await expect(sentence(house)).toBeVisible();
     await expect(sentence(house)).toHaveText('All good. Car charging, at 64%, doors closed, 4 lights on.');
-    // under the line, in the greeting's box
+    // in the greeting's box: beside the date on a tablet's bar, which has the room, under the line on a phone
     const [lineBox, sentenceBox] = await Promise.all([line(house).boundingBox(), sentence(house).boundingBox()]);
-    expect(sentenceBox!.y).toBeGreaterThanOrEqual(lineBox!.y + lineBox!.height - 1);
+    if (test.info().project.name === 'tablet') {
+      expect(sentenceBox!.x).toBeGreaterThanOrEqual(lineBox!.x + lineBox!.width);
+      expect(Math.abs(sentenceBox!.y - lineBox!.y)).toBeLessThanOrEqual(4);
+    } else expect(sentenceBox!.y).toBeGreaterThanOrEqual(lineBox!.y + lineBox!.height - 1);
   });
 
   test('follows the house: a door left open leads, and the line does not count it', async ({house}) => {

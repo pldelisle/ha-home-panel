@@ -256,7 +256,13 @@ export class Header extends LitElement {
       return html`<div class="hfold">${this.renderMenu()}${this.renderGear()}${this.renderClock()}</div>`;
     return html`<header class="head${this.tab === 'home' ? '' : ' slim'}${this.bar ? ' bar' : ''}">
       ${this.renderMenu()}
-      <hp-greeting class="hello" id="hello" .attention=${this.attention} ?hidden=${this.tab !== 'home'}></hp-greeting>
+      <hp-greeting
+        class="hello"
+        id="hello"
+        .attention=${this.attention}
+        .brief=${this.bar}
+        ?hidden=${this.tab !== 'home'}
+      ></hp-greeting>
       ${this.tab === 'home' ? nothing : html`<h1 class="sr">${t('header.panel')}</h1>`}
       ${this.people ? this.renderPeople() : nothing}${
         this.bar ? html`<div class="hcaps"><hp-header-capsules></hp-header-capsules></div>` : nothing
