@@ -3255,4 +3255,8 @@ export const fr: Record<MessageKey, string> = {
   'review.col.length': 'Durée',
   'review.col.peak': 'Puissance maximale',
   'review.close': 'Fermer',
+  'diagnostics.copy': 'Copier les diagnostics',
+  'diagnostics.copied': 'Copié',
+  'diagnostics.select':
+    'Ce navigateur ne peut pas copier de lui-même\u00a0: sélectionnez le texte ci-dessous et copiez-le.',
 };
