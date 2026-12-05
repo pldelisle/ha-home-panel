@@ -116,6 +116,7 @@ export function parseSystemData(raw: unknown): PanelSystemData {
     look_only: lookOnlyIds,
     look,
     hide_sensitive: hideSensitive,
+    welcomed,
     ...rest
   } = raw;
   const data: PanelSystemData = {...rest};
@@ -133,6 +134,7 @@ export function parseSystemData(raw: unknown): PanelSystemData {
   const parsedLook = parseLook(look);
   if (Object.keys(parsedLook).length > 0) data.look = parsedLook;
   if (typeof hideSensitive === 'boolean') data.hide_sensitive = hideSensitive;
+  if (typeof welcomed === 'string' && welcomed !== '') data.welcomed = welcomed;
   return data;
 }
 

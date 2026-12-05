@@ -22,6 +22,10 @@ export class SavedConfig {
   /** True from `hold` until the key has been read or the wait is over: the first draw does not happen while it is. */
   held = true;
   private failed = false;
+  /** The last read of the key failed: whatever the config says, the saved options may exist and be unread. */
+  get unread(): boolean {
+    return this.failed;
+  }
   private reading = false;
   private said = new Set<string>();
   private ticket = 0;

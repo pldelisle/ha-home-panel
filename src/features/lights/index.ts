@@ -34,6 +34,15 @@ export const lightsFeature: FeatureDescriptor = {
   icon: 'bulb',
   color: 'var(--warn)',
   phoneBar: true,
+  // what the welcome sheet lists (spec 42, Install 14): the house's lights and the rooms they are in
+  found: ({store}) => {
+    const {hass} = store;
+    if (!hass) return null;
+    const areas = lightAreas(hass.states, registriesOf(hass), store.names, store.config);
+    const lights = areas.reduce((n, area) => n + area.ids.length, 0);
+    const rooms = new Set(areas.flatMap(area => (area.areaId ? [area.areaId] : []))).size;
+    return lights ? store.t('welcome.found.lights', {lights, rooms}) : null;
+  },
   // the sheets are over the screen whichever page asked for them: the dashboard's tile, a room view's, Home's
   overSheets: [ROOM_SHEET, HISTORY_SHEET],
   // the tiles and cards of the page, and the Lights tiles of Home and the room views, are items of the arrangeable pages (spec 40)

@@ -8,7 +8,7 @@
 import {html} from 'lit';
 import {weatherBar, weatherLayout} from './dashboard.ts';
 import {weatherIds} from './ids.ts';
-import {isLocated, readWeather, weatherOf} from './inputs.ts';
+import {WEATHER_SOURCES, isLocated, readWeather, weatherOf} from './inputs.ts';
 import {weatherKinds} from './kinds.ts';
 import {weatherBrief} from './model.ts';
 import {sheetRequestOf} from './sheet-data.ts';
@@ -35,6 +35,13 @@ export const weatherFeature: FeatureDescriptor = {
   icon: 'wx',
   color: 'var(--m-blue)',
   phoneBar: false,
+  // what the welcome sheet lists (spec 42, Install 14): a weather source the house has, which the page itself does not need to be shown
+  found: ({store}) => {
+    const {hass} = store;
+    return hass && WEATHER_SOURCES.some(source => source.present(hass.states, store.config))
+      ? store.t('welcome.found.weather')
+      : null;
+  },
   // the sheets are over the screen whichever page asked for them: the dashboard's items, Home's card
   overSheets: [WEATHER_SHEET, RADAR_SHEET],
   // always shown: a house with no weather entity shows what it has

@@ -33,6 +33,13 @@ export const climateFeature: FeatureDescriptor = {
   icon: 'therm',
   color: 'var(--c-heat)',
   phoneBar: true,
+  // what the welcome sheet lists (spec 42, Install 14): the thermostats, else the heat pump
+  found: ({store}) => {
+    const inputs = climateOf(store);
+    if (!inputs) return null;
+    if (inputs.rooms.length) return store.t('welcome.found.climate', {n: inputs.rooms.length});
+    return inputs.heatPump ? store.t('welcome.found.heatPump') : null;
+  },
   // a house with no thermostat and no heat pump has nothing to show; until the first states arrive the tab is shown
   available: ({store}) => !store.hass || hasClimate(store.hass.states, store.config),
   // the sheets are over the screen whichever page asked for them: the dashboard's tile, a room view's, Home's

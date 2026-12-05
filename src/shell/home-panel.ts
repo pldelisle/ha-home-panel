@@ -115,6 +115,11 @@ import type {
   SystemDataEvent,
 } from '../ui/edit-events.ts';
 import {IdleTimer, type IdleState} from './idle-timer.ts';
+import {discovery, type Discovery} from './discovery.ts';
+import {PANEL_VERSION} from './panel-version.ts';
+import {isQuietScreen} from './quiet-screen.ts';
+import {welcomeDue} from './welcome-due.ts';
+import './welcome-sheet.ts'; // defines <hp-welcome-sheet>
 import {NightWindow} from './night-window.ts';
 import {PresenceWake} from './presence-wake.ts';
 import {KioskController, type WakeLockApi} from './kiosk.ts';
@@ -152,7 +157,7 @@ import './room-pane.ts'; // defines <hp-room-pane>
 import './room-page.ts'; // defines <hp-room-page>, the room view's page grid (spec 40, C12)
 import {parseView, roomColor, roomList, roomOrder, roomTab, visibleView, type Room} from './rooms.ts';
 import {SheetMediator} from './sheet-host.ts';
-import {HOUSE_SETTINGS_SHEET, LIBRARY_SHEET, MORE_SHEET, ROOMS_SHEET} from './sheets.ts';
+import {HOUSE_SETTINGS_SHEET, LIBRARY_SHEET, MORE_SHEET, ROOMS_SHEET, WELCOME_SHEET} from './sheets.ts';
 import {ensureFonts} from '../ui/fonts.ts';
 import {registerGlassProperties} from '../ui/styles/glass-properties.ts';
 import {lens} from '../ui/lens.ts';
@@ -547,6 +552,8 @@ export class HomePanel extends LitElement {
     setTab: key => this.setTab(key),
     // the library's edit state follows its sheet: closed by its Close button, by Escape or by anything else, edit mode is `editing` again
     onClose: id => {
+      // the welcome was seen, however it closed (Done, Close, Escape, or a button that opened House settings): the house is welcomed
+      if (id === WELCOME_SHEET) this.onWelcomeClosed();
       if (id !== LIBRARY_SHEET) return;
       this.libraryAnnouncement = '';
       this.edit.send('closeLibrary');
@@ -1873,6 +1880,47 @@ export class HomePanel extends LitElement {
   // its Close, backdrop and swipe, once it has asked about a change: the host closes it
   private readonly onHouseSettingsClose = (): void => this.sheets.close(HOUSE_SETTINGS_SHEET);
 
+  // The welcome (spec 42, Install 14): the first admin of a fresh install is told what the panel found and what it has no source for, once for the house, at the first quiet moment (`isQuietScreen`, the check the other waiting sheets share).
+  // It is offered once a visit, whether or not the write that follows its closing lands, so a refused write shows it again at the next visit and never twice in one.
+  private welcomeOffered = false;
+  // what the welcome says, as the house was when it opened: the lists do not move while the sheet is up
+  private welcomeLines: Discovery = {found: [], missing: []};
+  // the saved config's source has been worked out at least once, so a house with a YAML block is never taken for one with none
+  private configApplied = false;
+
+  private offerWelcome(): void {
+    if (this.welcomeOffered || !this.store.hass) return;
+    const due = welcomeDue({
+      admin: this.isAdminNow,
+      source: this.store.configSource,
+      sourceKnown: this.configApplied && !this.savedConfig.held && !this.savedConfig.unread,
+      welcomed: this.dockData.parsed.welcomed,
+      dataKnown: this.dockData.settled && !this.dockData.failed,
+      quiet: isQuietScreen({
+        sheet: this.sheets.shown !== null,
+        dialog: this.resetOpen || this.pageEditing !== null || this.pageDeleting !== null,
+        editing: this.editing,
+        idle: this.idleState !== 'active',
+        popup: this.settingsOpen || this.statusOpen,
+      }),
+      offered: this.welcomeOffered,
+    });
+    if (!due) return;
+    this.welcomeOffered = true;
+    this.welcomeLines = discovery(this.env);
+    this.sheets.open(WELCOME_SHEET);
+  }
+
+  // The welcome closed: the house is welcomed, at this version of the panel (the key merges into what Home Assistant holds). A write that fails is only said to the console: the sheet shows again at the next visit.
+  private onWelcomeClosed(): void {
+    this.dockData
+      .set({welcomed: PANEL_VERSION})
+      .catch((error: unknown) => console.warn('home-panel: the welcome was not saved', error));
+  }
+
+  // its Done, Close, backdrop and swipe
+  private readonly onWelcomeClose = (): void => this.sheets.close(WELCOME_SHEET);
+
   // House settings saved the options: this screen takes them at once, without reading the key again, and every pane follows (the store resolves from them)
   private readonly onHouseConfigSaved = (e: HouseConfigSavedEvent): void => {
     e.stopPropagation();
@@ -2141,6 +2189,11 @@ export class HomePanel extends LitElement {
         .open=${this.sheets.isOpen(ROOMS_SHEET)}
         @sheet-close=${this.onRoomsClose}
       ></hp-rooms-sheet>
+      <hp-welcome-sheet
+        .lines=${this.welcomeLines}
+        .open=${this.sheets.isOpen(WELCOME_SHEET)}
+        @sheet-close=${this.onWelcomeClose}
+      ></hp-welcome-sheet>
       <hp-library-sheet
         .groups=${this.libraryGroups}
         .open=${this.sheets.isOpen(LIBRARY_SHEET)}
@@ -2805,6 +2858,7 @@ export class HomePanel extends LitElement {
       else if (this.epoch !== this.activeEpoch) this.syncActive();
     }
     this.revealSelectedTab();
+    this.offerWelcome();
   }
 
   // The tablet's dock scrolls sideways on a screen too narrow for all its buttons (ADR 0043): the view shown, chosen from Home's cards or a remembered one, must not sit out of sight.
@@ -2833,6 +2887,7 @@ export class HomePanel extends LitElement {
       // what the house shows (a tab, a room, an alert) is asked of the descriptors again: they answer by the config
       this.requestFrame();
     }
+    this.configApplied = true;
     this.drawIfNew();
   }
 

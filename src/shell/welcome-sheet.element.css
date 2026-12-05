@@ -1,0 +1,47 @@
+/* <hp-welcome-sheet>'s own rules (spec 42, Install 14): a heading for each list, the kit's rows (list.css) as list items, a button at the end of a missing line, and the two buttons at the foot. The sheet's chrome is <hp-sheet>'s. */
+:host {
+  display: contents;
+}
+ul.att {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.grouphead {
+  margin: 20px 0 10px;
+  color: var(--fg2);
+  font: 600 calc(15px * var(--tx)) var(--f-body);
+  letter-spacing: 0.02em;
+}
+:host([design='material']) .grouphead {
+  font: var(--type-title-small);
+  letter-spacing: var(--track-title-small);
+}
+.group:first-child .grouphead {
+  margin-top: 4px;
+}
+.none {
+  margin: 4px;
+  color: var(--fg2);
+  font-size: calc(15px * var(--tx));
+}
+li.arow {
+  align-items: center;
+}
+.arow .at {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.arow .at b {
+  font-weight: 600;
+}
+.arow .setup {
+  flex: none;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}

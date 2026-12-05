@@ -34,6 +34,14 @@ export const mediaFeature: FeatureDescriptor = {
   icon: 'tv',
   color: 'var(--c-home)',
   phoneBar: false,
+  // what the welcome sheet lists (spec 42, Install 14): the speakers and the television
+  found: ({store}) => {
+    const {hass} = store;
+    if (!hass) return null;
+    const media = readMedia(hass.states, registriesOf(hass), store.names);
+    const n = media.speakers.length + (media.tv ? 1 : 0);
+    return n ? store.t('welcome.found.media', {n}) : null;
+  },
   // a tile's controls are over the screen: the page stays in the page behind them, so a room view's tile opens them and the view stays
   overSheets: [CONTROLS_SHEET],
   // always shown: a house with no player says "Nothing playing", as it did

@@ -45,6 +45,16 @@ export const securityFeature: FeatureDescriptor = {
   icon: 'shield',
   color: 'var(--m-purple)',
   phoneBar: false,
+  // what the welcome sheet lists (spec 42, Install 14): the door sensors, locks, alarms, garage doors, leak sensors and cameras
+  found: ({store}) => {
+    const house = securityHouse(store);
+    if (!house) return null;
+    const n = [house.alarms, house.locks, house.garages, house.leaks, house.doors, house.motions, house.cameras].reduce(
+      (sum, list) => sum + list.length,
+      0,
+    );
+    return n ? store.t('welcome.found.security', {n}) : null;
+  },
   // the legacy word ("Doors closed · motion now"), not the pane's line
   summary: ({store}) => {
     const {hass} = store;

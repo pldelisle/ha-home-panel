@@ -197,6 +197,7 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'review.fig.cost',
   'review.fig.cop',
   'review.fig.cycles',
+  'welcome.found.climate',
 ];
 
 describe('the parity check itself', () => {

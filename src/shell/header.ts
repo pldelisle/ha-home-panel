@@ -12,6 +12,7 @@ import './clock-line.ts'; // defines <hp-clock-line>
 import './greeting.ts'; // defines <hp-greeting>
 import './header-capsules.ts'; // defines <hp-header-capsules>
 import headerCss from './header.css?inline';
+import {PANEL_VERSION} from './panel-version.ts';
 import type {ScreenInfo} from './settings-popup.ts';
 import './settings-popup.ts'; // defines <hp-settings-popup>
 import '../features/live/index.ts'; // defines <hp-peak-chip>, <hp-live-pill>, <hp-status-popup> and the greeting's <hp-home-sentence>
@@ -229,7 +230,7 @@ export class Header extends LitElement {
       ></hp-status-popup>
       <div class="pop" id="setpop" ?hidden=${!this.settingsOpen} role="dialog" aria-label=${t('settings.title')}>
         <hp-settings-popup
-          .version=${__VERSION__}
+          .version=${PANEL_VERSION}
           .statistics=${this.historyAt !== null}
           .arrangeable=${this.arrange}
           .admin=${this.admin}

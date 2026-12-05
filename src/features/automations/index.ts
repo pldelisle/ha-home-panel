@@ -24,6 +24,11 @@ export const automationsFeature: FeatureDescriptor = {
   icon: AUTOMATIONS_ICON,
   color: AUTOMATIONS_COLOR,
   phoneBar: false,
+  // what the welcome sheet lists (spec 42, Install 14)
+  found: ({store}) => {
+    const n = store.hass ? automationsOf(store.hass.states, store.names).length : 0;
+    return n ? store.t('automations.count', {n}) : null;
+  },
   summary: ({store}) => (store.hass ? automationsBrief(automationsOf(store.hass.states, store.names), store.t) : null),
   items: [automationsKind],
   dashboard: {

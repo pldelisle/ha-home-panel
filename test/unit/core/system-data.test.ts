@@ -519,6 +519,15 @@ describe('look-only (spec 41, ADR 0052)', () => {
   });
 });
 
+describe('welcomed (spec 42, Install 14)', () => {
+  test('is the version the welcome sheet was closed at: read when it is text, dropped otherwise', () => {
+    expect(parseSystemData({welcomed: '3.3.0'}).welcomed).toBe('3.3.0');
+    expect(parseSystemData({welcomed: ''})).toEqual({});
+    expect(parseSystemData({welcomed: true})).toEqual({});
+    expect(parseSystemData({dock: {order: [], hidden: []}, welcomed: '3.3.0'}).welcomed).toBe('3.3.0');
+  });
+});
+
 describe('hide sensitive (spec 41, D16)', () => {
   test('is read when it is a boolean, dropped otherwise', () => {
     expect(parseSystemData({hide_sensitive: true}).hide_sensitive).toBe(true);
