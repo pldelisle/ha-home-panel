@@ -68,8 +68,8 @@ export class LookController implements ReactiveController, LookOwners {
   }
 
   /**
-   * The person's user data, the one controller of its key in the shell: what else the shell keeps in it (What's new's `seen_version`, spec 42) is written through it, so that its saves and the look's go one at a time
-   * and neither reads the key before the other has written.
+   * The person's user data as the shell element holds it: what else the shell element keeps in it (What's new's `seen_version`, spec 42) is written through it, so that its saves and the look's go one at a time
+   * and neither reads the key before the other has written. An arranged page holds its own controller of the key, for the person's layouts, whose saves are not queued with these.
    */
   get userData(): UserDataController {
     return this.user;

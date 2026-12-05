@@ -1015,7 +1015,8 @@ export class HomePanel extends LitElement {
           ? newsFor(this.whatsNew.seen, PANEL_VERSION, RELEASES)
           : releaseFor(PANEL_VERSION, RELEASES);
         if (news && releases.length === 0) return this.whatsNew.markSeen();
-        if (news && !this.quiet) return;
+        // the person may have left Home, or opened something, while the chunk came: the sheet waits for the next quiet Home
+        if (news && (!this.quiet || this.viewId !== 'home')) return;
         if (news) this.firstRunShown = true;
         this.whatsNewReleases = releases;
         this.whatsNewLoaded = true;

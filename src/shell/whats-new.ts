@@ -1,6 +1,7 @@
 // WhatsNewController: the release the signed-in person last saw (`seen_version` in their user data, spec 41 and spec 42, Install 16): whether an update came since, the record a first visit makes, and what closing the sheet writes.
-// Pattern: a Lit reactive controller (Lit docs, Reactive Controllers) over the shell's one `UserDataController` (remote-data.ts, the look's: `LookController.userData`): the value is the person's, the same on every device they sign in to,
-// read when the panel answers and written through, each write reading the key again first so a key this screen never saw is kept; sharing the controller makes its saves and the look's go one at a time, so a first visit's record never overwrites a look chosen at the same moment. The rules (`updatedSince`, `isVersion`, `compareVersions`) are the core's.
+// Pattern: a Lit reactive controller (Lit docs, Reactive Controllers) over the shell element's `UserDataController` (remote-data.ts, the look's: `LookController.userData`): the value is the person's, the same on every device they sign in to,
+// read when the panel answers and written through, each write reading the key again first so a key this screen never saw is kept; sharing the controller makes its saves and the look's go one at a time, so a first visit's record never overwrites a look chosen at the same moment (an arranged page's own controller of the
+// key, for the person's layouts, is another instance: its saves are not queued with these, a race as old as the layouts' and the look's). The rules (`updatedSince`, `isVersion`, `compareVersions`) are the core's.
 // Must not: open a sheet or decide when it is quiet enough to (the shell does, with `firstRunDue`), fetch the changelog, toast or draw anything, record a version before the person's data has been read (a failed read is no answer), or lower a version on record.
 import type {ReactiveController} from 'lit';
 import {compareVersions, isVersion, updatedSince} from '../core/whats-new.ts';
@@ -47,21 +48,18 @@ export class WhatsNewController implements ReactiveController {
   hostUpdate(): void {
     if (this.recorded || !this.known || this.seen !== '') return;
     this.recorded = true;
-    this.write();
+    // only when Home Assistant has none either: a `seen` read as '' from a value a save put up before the first read answered is not a first visit
+    this.write(had => !isVersion(had));
   }
 
   /** The person has seen this release's news (the sheet closed): it is on record, unless a newer one already is. */
   markSeen(): void {
-    this.write();
+    this.write(had => !isVersion(had) || compareVersions(had, this.options.version) < 0);
   }
 
-  private write(): void {
+  // writes the running version when `when` says so of the version on record, read fresh (and of the value held, for what is shown at once)
+  private write(when: (had: unknown) => boolean): void {
     const {version} = this.options;
-    this.options.user
-      .set(fresh => {
-        const had = fresh?.seen_version;
-        return isVersion(had) && compareVersions(had, version) >= 0 ? {} : {seen_version: version};
-      })
-      .catch(() => {});
+    this.options.user.set(fresh => (when(fresh?.seen_version) ? {seen_version: version} : {})).catch(() => {});
   }
 }
