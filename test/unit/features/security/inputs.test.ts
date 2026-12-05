@@ -95,11 +95,9 @@ describe('what is read', () => {
       motionId: null,
       state: 'idle',
     });
-    const inputs = readSecurity(states, registries, names, [
-      () => [made('camera.b')],
-      () => [made('camera.a')],
-      () => [],
-    ]);
+    const inputs = readSecurity(states, registries, names, {
+      sources: [() => [made('camera.b')], () => [made('camera.a')], () => []],
+    });
     expect(inputs.cameras.map(c => c.id)).toEqual(['camera.b', 'camera.a']);
   });
 });

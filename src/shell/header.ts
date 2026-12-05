@@ -54,6 +54,7 @@ export class Header extends LitElement {
     arrange: {type: Boolean},
     admin: {type: Boolean},
     lookOnly: {attribute: false},
+    hideSensitive: {attribute: false},
     folded: {type: String, reflect: true},
     covers: {attribute: false},
     screen: {attribute: false},
@@ -84,6 +85,8 @@ export class Header extends LitElement {
   declare admin: boolean;
   /** The ids the house names look-only, for the settings popup's People (spec 41). */
   declare lookOnly: readonly string[];
+  /** The house hides the sensitive kinds from people who are not admins (spec 41, D16), for People; the shell passes it. */
+  declare hideSensitive: boolean;
   /**
    * The header is drawn inside a dashboard pane's bar (spec 44), not as the row above the panes, in three parts, each slotted into `<hp-header-bar>`: `chips` (the weather chip, the peak chip, the live pill, Ask: with the bar's own chips),
    * `end` (the sidebar button, the gear and the clock: the bar's last column) and `popups` (outside the bar's glass so that they blur the page and not the bar: the Status checks and the settings, hanging from the bar's foot).
@@ -114,6 +117,7 @@ export class Header extends LitElement {
     this.arrange = false;
     this.admin = false;
     this.lookOnly = [];
+    this.hideSensitive = false;
     this.folded = undefined;
     this.covers = [];
     this.screen = undefined;
@@ -230,6 +234,7 @@ export class Header extends LitElement {
           .arrangeable=${this.arrange}
           .admin=${this.admin}
           .lookOnly=${this.lookOnly}
+          .hideSensitive=${this.hideSensitive}
           .open=${this.settingsOpen}
           .screen=${this.screen}
         ></hp-settings-popup>

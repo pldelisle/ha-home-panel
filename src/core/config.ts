@@ -331,7 +331,11 @@ export interface ResolvedConfig {
   /** The `climate_station` as written: an ECCC climate identifier, false for none, null to look for the nearest. */
   climateStation: string | false | null;
   /** The device tiles' `hide` (entity ids or globs) and `show` (entity ids), both empty without the block, and the percent a battery is low at, 20 without one (spec 31). */
-  devices: {hide: string[]; show: string[]; batteryLow: number};
+  /**
+   * `hideSensitive` is never the YAML's: the store sets it (`setSensitiveHidden`) when the house's `hide_sensitive` is on and the signed-in person is not an admin
+   * (spec 41, D16), and every reader of the locks, the garage doors and gates, the alarm and the cameras leaves them out (`sensitive`, providers/entity-kinds.ts).
+   */
+  devices: {hide: string[]; show: string[]; batteryLow: number; hideSensitive?: boolean};
   /** The Review tab's settings (spec 45): whether Open-Meteo may stand in where Environment Canada has nothing (default yes). */
   /**
    * The Review's settings (spec 45): whether the weather may fall back to Open-Meteo, the glitch cap (25 kWh without one), and the tariff, null without

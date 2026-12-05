@@ -14,6 +14,7 @@ import type {ForecastEntry} from '../core/ha.ts';
 import type {SeedId} from '../core/seeds.ts';
 import type {PanelSettings, WallpaperChoice} from '../core/settings.ts';
 import type {Dock} from '../core/dock.ts';
+import type {LayoutOwner} from '../core/layout.ts';
 import type {LookOwners} from '../core/look.ts';
 import type {StatisticsCache} from '../core/statistics-cache.ts';
 import type {PanelStore} from '../core/store.ts';
@@ -24,6 +25,8 @@ import type {SheetOrigin} from './sheet-flip.ts';
 // A Symbol key is unique to this module, so another library's context named 'store' cannot answer these requests.
 export const storeContext = createContext<PanelStore>(Symbol('home-panel.store'));
 export const apiContext = createContext<PanelApi>(Symbol('home-panel.api'));
+/** Whose layout edit mode writes (spec 41, D10): `house` (For everyone, an admin's) or `person` (Just me); the shell provides it, an arranged page reads it while it is edited. */
+export const layoutOwnerContext = createContext<LayoutOwner>(Symbol('home-panel.layout-owner'));
 /**
  * The panel's one memo of the recorder's reads, shared by every feature that loads a history (ADR 0028); one per panel,
  * so two panels stay independent. Weather's and Security's own caches stay as they are.

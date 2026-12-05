@@ -67,6 +67,11 @@ export interface PanelSystemData {
   look_only?: string[];
   /** The house's look (spec 41, D5, ADR 0050): what a person who has chosen nothing sees, saved by an admin. Read by `parseSystemData` with `parseLook`. */
   look?: Partial<Look>;
+  /**
+   * Locks, garage doors and gates, the alarm and cameras are left off the screens of everyone who is not an admin (spec 41, D16, ADR 0052): a courtesy of the
+   * interface, not access control. Read by `parseSystemData`; an admin sees everything, always.
+   */
+  hide_sensitive?: boolean;
 }
 
 /** A person Home Assistant knows, as People lists them (`config/auth/list`, read by the API client): never a system user, never an inactive one. */

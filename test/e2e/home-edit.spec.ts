@@ -164,22 +164,7 @@ test.describe('entering', () => {
     }
   });
 
-  test.describe('as someone who is not an admin', () => {
-    test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, admin: false}});
-
-    test('a hold, a right click and the Settings popup do nothing', async ({house}) => {
-      await house.tab('home');
-      await holdOn(house, 'card:people', 1_500);
-      await house.page.mouse.up();
-      await expect(pane(house)).not.toHaveAttribute('editing');
-      const at = await centre(house, 'card:people');
-      await house.page.mouse.click(at.x, at.y, {button: 'right'});
-      await expect(pane(house)).not.toHaveAttribute('editing');
-      await house.root().locator('#gear').click();
-      await expect(house.root().locator('#setpop')).toBeVisible();
-      await expect(house.root().locator('[data-edit]')).toHaveCount(0);
-    });
-  });
+  // someone who is not an admin arranges for themselves alone (spec 41, D10): test/e2e/own-layout.spec.ts
 
   test('a slide on a light tile never enters edit mode, and still dims the room', async ({house}) => {
     await house.tab('lights');

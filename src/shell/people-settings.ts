@@ -1,6 +1,8 @@
-// <hp-people-settings>: People, an admin's part of the settings popup (spec 41): the people Home Assistant knows, each with a Look-only switch, and the sentence that says it is no lock.
+// <hp-people-settings>: People, an admin's part of the settings popup (spec 41): the people Home Assistant knows, each with a Look-only switch, the Hide sensitive switch (D16),
+// and the sentence that says neither is a lock.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the API client's `listUsers` (ADR 0014): it reads the people once it is drawn, draws who is look-only as its owner says
-// (`lookOnly`, the house's `look_only`) and tells a switch's change by `look-only-change` (Lit docs, Events); the shell writes the house's system data (ADR 0052).
+// (`lookOnly`, the house's `look_only`) and tells a switch's change by `look-only-change`, and Hide sensitive's by `hide-sensitive-change` (Lit docs, Events); the shell writes
+// the house's system data (ADR 0052).
 // An admin is listed with the switch off and disabled: an admin is never look-only. The popup draws it in its own grid (`display: contents`), with the popup's stylesheet.
 // Must not: write the system data, decide who is look-only (core/system-data.ts does), or be drawn for a person who is not an admin (the popup decides).
 import {ContextConsumer} from '@lit/context';
@@ -21,14 +23,24 @@ export class LookOnlyChangeEvent extends CustomEvent<{userId: string; on: boolea
   }
 }
 
+/** An admin turned Hide sensitive: the shell writes the house's `hide_sensitive` (spec 41, D16). */
+export class HideSensitiveChangeEvent extends CustomEvent<{on: boolean}> {
+  constructor(on: boolean) {
+    super('hide-sensitive-change', {bubbles: true, composed: true, detail: {on}});
+  }
+}
+
 export class PeopleSettings extends LitElement {
   static override properties = {
     lookOnly: {attribute: false},
+    hideSensitive: {attribute: false},
     users: {state: true},
     failed: {state: true},
   };
   /** The ids the house names look-only, as the shell read them. */
   declare lookOnly: readonly string[];
+  /** The house's `hide_sensitive`, as the shell read it. */
+  declare hideSensitive: boolean;
   /** The people, once read; null while they are read. */
   declare private users: PanelUser[] | null;
   /** Why the people could not be read, in Home Assistant's words; null when they could. */
@@ -42,6 +54,11 @@ export class PeopleSettings extends LitElement {
       :host {
         display: contents;
       }
+      /* the switch's sentence is long, in French above all: it wraps rather than ends in an ellipsis */
+      [data-hide-sensitive] b {
+        white-space: normal;
+        overflow: visible;
+      }
     `,
   ];
 
@@ -51,6 +68,7 @@ export class PeopleSettings extends LitElement {
   constructor() {
     super();
     this.lookOnly = [];
+    this.hideSensitive = false;
     this.users = null;
     this.failed = null;
     // `glass` and `design` come from the shell as host attributes the popup's rules test
@@ -95,6 +113,15 @@ export class PeopleSettings extends LitElement {
                 )}
               </div>`
       }
+      <div class="ccm wide row" data-hide-sensitive>
+        <span class="ccrt"><b>${t('settings.people.hideSensitive')}</b></span>
+        <hp-switch
+          .checked=${this.hideSensitive}
+          .label=${t('settings.people.hideSensitive')}
+          @change=${(e: CustomEvent<SwitchChangeDetail>) =>
+            this.dispatchEvent(new HideSensitiveChangeEvent(e.detail.checked))}
+        ></hp-switch>
+      </div>
       <p class="ccv">${t('settings.people.note')}</p>`;
   }
 }
@@ -105,6 +132,7 @@ declare global {
   }
   interface HTMLElementEventMap {
     'look-only-change': LookOnlyChangeEvent;
+    'hide-sensitive-change': HideSensitiveChangeEvent;
   }
 }
 

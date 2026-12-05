@@ -3,6 +3,7 @@
 // the probe; these decide. They are the legacy class's `applyTheme`, `applyGlass` and `applyText` with the reads taken out.
 // Must not: read a setting, a media query, the store or the DOM, or return anything but plain values.
 
+import {photoId, photoUrl} from '../core/photo.ts';
 import type {Dock} from '../core/dock.ts';
 import {TEXT_SCALES} from '../core/settings-choices.ts';
 import {inNight, untilNightEdge} from '../core/sleep.ts';
@@ -82,18 +83,22 @@ export function glassWallpaper(glass: string, sky: () => string, design = 'apple
 }
 
 /**
- * The picture that is the wallpaper, or null: the house picture of the config (the day's in light, the night's in dark), when glass is on, the
- * config has not turned the role off with `wallpaper: none`, and the person has not chosen a glass wallpaper over it (`chosen` is the Wallpaper
- * setting: `glass` is that choice, `house` or nothing chosen keep the picture). Null leaves the glass wallpaper of the Glass setting, and the Sky.
+ * The picture that is the wallpaper, or null, when glass is on: the person's own photo when the Wallpaper setting is `image:<id>` (spec 41, D9), drawn exactly as the house
+ * picture is; else the house picture of the config (the day's in light, the night's in dark), when the config has not turned the role off with `wallpaper: none` and the
+ * person has not chosen a glass wallpaper over it (`chosen` is the Wallpaper setting: `glass` is that choice, `house` or nothing chosen keep the picture). Null leaves the
+ * glass wallpaper of the Glass setting, and the Sky.
  */
-export function housePicture(
+export function wallPicture(
   house: {day: string | null; night: string | null} | null,
   wallpaper: 'house' | 'none',
   chosen: string,
   glassOn: boolean,
   dark: boolean,
 ): string | null {
-  if (!houseOffered(house, wallpaper) || chosen === 'glass' || !glassOn) return null;
+  if (!glassOn) return null;
+  const photo = photoId(chosen);
+  if (photo !== null) return photoUrl(photo);
+  if (!houseOffered(house, wallpaper) || chosen === 'glass') return null;
   return (dark ? (house?.night ?? house?.day) : (house?.day ?? house?.night)) || null;
 }
 

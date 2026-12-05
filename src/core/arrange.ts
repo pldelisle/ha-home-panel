@@ -8,6 +8,7 @@ import {
   remove,
   type Item,
   type LayoutClass,
+  type LayoutOwner,
   type PageId,
   type SavedByClass,
   type SavedLayout,
@@ -18,6 +19,8 @@ export interface LayoutSnapshot {
   page: PageId;
   cls: LayoutClass;
   layout: SavedLayout | null;
+  /** Whose layout it is (spec 41, D10): the house's when absent, or the person's own. */
+  owner?: LayoutOwner;
 }
 
 /**
