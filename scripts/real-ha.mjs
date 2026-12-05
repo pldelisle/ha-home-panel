@@ -211,12 +211,7 @@ async function waitForRegistry(ws) {
   const entries = await ws.call({type: 'config/entity_registry/list'});
   const templated = entries.filter(entry => entry.platform === 'template').map(e => `${e.entity_id} (${e.unique_id})`);
   console.error(`Template entities in the registry: ${templated.join(', ') || 'none'}`);
-  const states = await ws.call({type: 'get_states'});
-  console.error(`States: ${states.map(state => state.entity_id).join(', ')}`);
-  const {components, config_dir: dir} = await ws.call({type: 'get_config'});
-  console.error(`Config dir ${dir}; components: ${components.filter(c => !c.includes('.')).join(', ')}`);
-  console.error(`Registry entries: ${entries.length}`);
-  const log = spawnSync('docker', ['logs', CONTAINER], {encoding: 'utf8'});
+  const log = spawnSync('docker', ['logs', '--tail', '200', CONTAINER], {encoding: 'utf8'});
   const lines = `${log.stdout ?? ''}${log.stderr ?? ''}`
     .split('\n')
     .filter(line => /error|warning|template/i.test(line));
@@ -242,7 +237,8 @@ function start(tag = 'stable') {
   spawnSync('docker', ['rm', '--force', '--volumes', CONTAINER]);
   docker('pull', '--quiet', `${IMAGE}:${tag}`);
   docker('create', '--name', CONTAINER, '--publish', `${PORT}:8123`, '--env', 'TZ=America/Toronto', `${IMAGE}:${tag}`);
-  docker('cp', path('test/real-ha/house/.'), `${CONTAINER}:/config/`);
+  // the trailing `/.` copies the house's files into /config; `new URL` drops a `.` segment, so it is added after path()
+  docker('cp', `${path('test/real-ha/house/')}.`, `${CONTAINER}:/config/`);
   docker('cp', path('custom_components/'), `${CONTAINER}:/config/`);
   docker('start', CONTAINER);
   console.log(`Started Home Assistant ${tag} (${IMAGE}) as ${CONTAINER} on port ${PORT}`);
@@ -251,7 +247,7 @@ function start(tag = 'stable') {
 function stop() {
   mkdirSync(STATE_DIR, {recursive: true});
   // Home Assistant logs to stderr; the log keeps both streams
-  const logs = spawnSync('docker', ['logs', CONTAINER], {encoding: 'utf8'});
+  const logs = spawnSync('docker', ['logs', '--tail', '200', CONTAINER], {encoding: 'utf8'});
   if (logs.status !== 0) {
     console.log(`There was no ${CONTAINER} to remove.`);
     return;
