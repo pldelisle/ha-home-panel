@@ -58,6 +58,8 @@ export interface PanelHass {
     country?: string | null;
     location_name?: string;
     currency?: string | null;
+    /** Home Assistant's own version (`2026.12.0`), for the diagnostics text. */
+    version?: string;
   };
   /** The signed-in person: `id` is what the system data's `look_only` lists (spec 41). */
   user?: Pick<HassUser, 'id' | 'name' | 'is_admin'>;

@@ -74,6 +74,7 @@ import {WallpaperController} from './wallpaper.ts';
 import {AskWatch} from './ask-watch.ts';
 import type {FeatureDescriptor, FeatureEnv, FeatureKey, ShellChip} from '../ui/feature.ts';
 import {FEATURES, PHONE_ORDER, isFeatureKey} from './features.ts';
+import {diagnostics, handheld, type DiagnosticsPort} from './diagnostics.ts';
 import {movedItem} from '../core/arrange.ts';
 import {
   canAddPage,
@@ -2442,11 +2443,44 @@ export class HomePanel extends LitElement {
         .screen=${this.screenInfo()}
         .lookOnly=${this.dockData.parsed.look_only ?? []}
         .hideSensitive=${this.dockData.parsed.hide_sensitive === true}
+        .diagnostics=${this.diagnosticsPort}
         @look-only-change=${this.onLookOnlyChange}
         @hide-sensitive-change=${this.onHideSensitiveChange}
       ></hp-header>`;
     return folded ? html`${part('chips')}${part('end')}${part('popups')}` : part();
   }
+
+  // Copy diagnostics (spec 42, Install 17): what the panel shows of itself, read when the button is pressed; the clipboard and the share function are the browser's, passed as they are so a test fakes both
+  private readonly diagnosticsPort: DiagnosticsPort = {
+    text: version => {
+      const {store, settings, shown} = this;
+      const {design, theme, blur} = settings.get();
+      return diagnostics({
+        version,
+        haVersion: store.hass?.config.version,
+        moduleUrl: import.meta.url,
+        userAgent: navigator.userAgent,
+        viewport: {width: window.innerWidth, height: window.innerHeight},
+        pixelRatio: window.devicePixelRatio,
+        design,
+        theme,
+        surface: blur,
+        language: store.language,
+        admin: store.isAdmin,
+        subjects: FEATURES.map(f => ({key: f.key, shown: shown[f.key] !== false})),
+        configSource: store.configSource,
+        problems: store.configProblems,
+      });
+    },
+    // asked at the press: a page that gains or loses the clipboard (a permission, an address that became https) is read as it is then
+    get out() {
+      return {
+        clipboard: navigator.clipboard?.writeText ? (text: string) => navigator.clipboard.writeText(text) : undefined,
+        share: typeof navigator.share === 'function' ? (text: string) => navigator.share({text}) : undefined,
+        handheld: handheld({userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints}),
+      };
+    },
+  };
 
   // what This screen offers and reports: the pages it may open on (the dock's rows, then the rooms) and Kiosk's real state
   private screenInfo(): ScreenInfo {

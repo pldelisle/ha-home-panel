@@ -3293,4 +3293,8 @@ export const fr: Record<MessageKey, string> = {
   'welcome.missing.media': 'Médias\u00a0: nécessite un haut-parleur ou un téléviseur',
   'welcome.missing.cams': 'Sécurité\u00a0: nécessite un capteur de porte, une serrure, une alarme ou une caméra',
   'welcome.missing.auto': 'Automatisations\u00a0: nécessite une automatisation',
+  'diagnostics.copy': 'Copier les diagnostics',
+  'diagnostics.copied': 'Copié',
+  'diagnostics.select':
+    'Ce navigateur ne peut pas copier de lui-même\u00a0: sélectionnez le texte ci-dessous et copiez-le.',
 };

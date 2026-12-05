@@ -3333,6 +3333,10 @@ export const en = {
   'welcome.missing.media': 'Media: needs a speaker or a TV',
   'welcome.missing.cams': 'Security: needs a door sensor, a lock, an alarm or a camera',
   'welcome.missing.auto': 'Automations: needs an automation',
+  // Copy diagnostics (spec 42, Install 17): the button at the foot of the settings popup, its toast, and the box to select the text in where nothing could copy it (src/shell/settings-popup.ts)
+  'diagnostics.copy': 'Copy diagnostics',
+  'diagnostics.copied': 'Copied',
+  'diagnostics.select': "This browser can't copy by itself: select the text below and copy it.",
 } as const;
 
 /** Every message key; a key exists when it is written in `en`. */

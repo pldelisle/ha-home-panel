@@ -20,7 +20,9 @@
 // Then Open on, a native select of Last used, the dock's rows and the rooms (`screen.openOn`, the shell's: a key that no longer exists shows as Home), and Kiosk,
 // a switch, with under it the two lines of its real state (`screen.kiosk`, the shell's KioskController's: the sidebar hidden, the screen kept awake or not here) (spec 41, D14).
 // "Now Playing on the idle clock" (spec 47) is a switch row of the device's too: in This screen under While asleep, and on a phone, which has no This screen, at the end of the modules.
-// Must not: apply a setting, open or close itself (its container is the shell's, Done only asks), or know the idle timer.
+// At the foot, beside the version, Copy diagnostics (spec 42, Install 17): the text and the ways out of the device are the shell's (`diagnostics`); the popup only presses them and, where neither
+// the share sheet nor the clipboard answers, shows the text in a box to select, under the version.
+// Must not: apply a setting, open or close itself (its container is the shell's, Done only asks), know the idle timer, or build the diagnostics text.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, type PropertyValues} from 'lit';
 import {live} from 'lit/directives/live.js';
@@ -69,6 +71,7 @@ import './people-settings.ts'; // defines <hp-people-settings>
 import {cssUrl} from '../core/frost.ts';
 import {dockChoosable, houseOffered} from './appearance-rules.ts';
 import {SheetRequestEvent, ToastEvent} from '../ui/events.ts';
+import {deliverDiagnostics, type DiagnosticsPort} from './diagnostics.ts';
 import {HOUSE_SETTINGS_SHEET} from './sheets.ts';
 import {WHATS_NEW_SHEET} from '../features/whats-new/sheets.ts'; // the id alone: Settings' What's new row asks the shell for the sheet (spec 42, Install 16)
 import type {KioskState} from './kiosk.ts';
@@ -169,6 +172,8 @@ export class SettingsPopup extends LitElement {
     screen: {attribute: false},
     lookOnly: {attribute: false},
     hideSensitive: {attribute: false},
+    diagnostics: {attribute: false},
+    shownDiagnostics: {state: true},
     view: {state: true},
     askHouse: {state: true},
     lookError: {state: true},
@@ -191,6 +196,10 @@ export class SettingsPopup extends LitElement {
   declare lookOnly: readonly string[];
   /** The house hides the sensitive kinds from people who are not admins (spec 41, D16), for People; the shell passes it. */
   declare hideSensitive: boolean;
+  /** The diagnostics text and the ways to take it away (spec 42, Install 17); the shell passes them, and the button is not drawn without. */
+  declare diagnostics: DiagnosticsPort | undefined;
+  /** The text of the diagnostics, while neither the share sheet nor the clipboard took it: it is in a box to select. */
+  declare private shownDiagnostics: string | null;
   declare private view: View;
   /** "Use this as the house's look" is asking first (spec 41, D5). */
   declare private askHouse: boolean;
@@ -224,6 +233,8 @@ export class SettingsPopup extends LitElement {
     this.screen = undefined;
     this.lookOnly = [];
     this.hideSensitive = false;
+    this.diagnostics = undefined;
+    this.shownDiagnostics = null;
     this.view = 'modules';
     this.askHouse = false;
     this.lookError = '';
@@ -246,7 +257,10 @@ export class SettingsPopup extends LitElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     // a popup that closes starts over at the modules, as Control Center does
-    if (changed.has('open') && !this.open) this.view = 'modules';
+    if (changed.has('open') && !this.open) {
+      this.view = 'modules';
+      this.shownDiagnostics = null;
+    }
   }
 
   protected override render() {
@@ -257,8 +271,50 @@ export class SettingsPopup extends LitElement {
     const foot = t(this.statistics ? 'settings.versionStatistics' : 'settings.version', {version: this.version});
     return html`<div class="cc" tabindex="-1" data-view=${this.view} @click=${this.onClick} @keydown=${this.onKey}>
       ${this.view === 'modules' ? this.renderModules(phone, design) : this.renderSubmenu(design)}
-      <div class="ccv">${foot}</div>
+      <div class="ccfoot">
+        <div class="ccv">${foot}</div>
+        ${
+          this.diagnostics
+            ? html`<button type="button" class="ccdiag" data-diagnostics="1">${t('diagnostics.copy')}</button>`
+            : nothing
+        }
+        ${this.shownDiagnostics === null ? nothing : this.diagnosticsBox(this.shownDiagnostics)}
+      </div>
     </div>`;
+  }
+
+  // neither the share sheet nor the clipboard took the text (a plain http address has no clipboard): the text in a box, selected, to copy by hand
+  private diagnosticsBox(text: string) {
+    const {t} = this.store.store;
+    return html`<label class="ccdiagbox"
+      ><span>${t('diagnostics.select')}</span
+      ><textarea
+        readonly
+        rows="8"
+        spellcheck="false"
+        data-diagnostics-text="1"
+        .value=${text}
+        @focus=${this.onSelectText}
+      ></textarea>
+    </label>`;
+  }
+
+  private readonly onSelectText = (e: Event): void => {
+    (e.currentTarget as HTMLTextAreaElement).select();
+  };
+
+  // Copy diagnostics: shared on a phone or tablet that can, else copied with a toast, else shown to select
+  private async copyDiagnostics(port: DiagnosticsPort): Promise<void> {
+    const {t} = this.store.store;
+    const text = port.text(this.version);
+    const done = await deliverDiagnostics(text, port.out);
+    // the popup closed while the share sheet or the clipboard was answering: it starts over, without the box
+    if (!this.open) return;
+    this.shownDiagnostics = done === 'shown' ? text : null;
+    if (done === 'copied') this.dispatchEvent(new ToastEvent(t('diagnostics.copied')));
+    if (done !== 'shown') return;
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLTextAreaElement>('[data-diagnostics-text]')?.focus();
   }
 
   // the modules: Appearance and Text size as pills, Sleep now and Design as round buttons, then the Glass (under Material, the Colour) module
@@ -1176,6 +1232,10 @@ export class SettingsPopup extends LitElement {
     }
     if (look === 'save-house') {
       this.askHouse = true;
+      return;
+    }
+    if (target.closest('[data-diagnostics]')) {
+      if (this.diagnostics) void this.copyDiagnostics(this.diagnostics);
       return;
     }
     if (target.closest('[data-done]')) {

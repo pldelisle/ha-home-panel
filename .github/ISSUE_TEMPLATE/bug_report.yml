@@ -1,0 +1,21 @@
+name: Bug report
+description: Something in the panel does not work, or looks wrong.
+labels: [needs-triage]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you saw. A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: |
+        Open Settings (the gear), tap "Copy diagnostics" at the foot of the popup and paste the text here.
+        It holds the panel's and Home Assistant's versions, the browser, the screen and what the panel showed. It holds no name, entity, room, address or option.
+      render: text
+    validations:
+      required: true
