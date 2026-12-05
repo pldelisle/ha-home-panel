@@ -211,7 +211,12 @@ async function waitForRegistry(ws) {
   const entries = await ws.call({type: 'config/entity_registry/list'});
   const templated = entries.filter(entry => entry.platform === 'template').map(e => `${e.entity_id} (${e.unique_id})`);
   console.error(`Template entities in the registry: ${templated.join(', ') || 'none'}`);
-  const log = spawnSync('docker', ['logs', '--tail', '200', CONTAINER], {encoding: 'utf8'});
+  const states = await ws.call({type: 'get_states'});
+  console.error(`States: ${states.map(state => state.entity_id).join(', ')}`);
+  const {components, config_dir: dir} = await ws.call({type: 'get_config'});
+  console.error(`Config dir ${dir}; components: ${components.filter(c => !c.includes('.')).join(', ')}`);
+  console.error(`Registry entries: ${entries.length}`);
+  const log = spawnSync('docker', ['logs', CONTAINER], {encoding: 'utf8'});
   const lines = `${log.stdout ?? ''}${log.stderr ?? ''}`
     .split('\n')
     .filter(line => /error|warning|template/i.test(line));
