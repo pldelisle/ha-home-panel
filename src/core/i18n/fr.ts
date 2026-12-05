@@ -3276,8 +3276,7 @@ export const fr: Record<MessageKey, string> = {
   'welcome.found.review': 'Un bilan mensuel de votre électricité',
   'welcome.found.air': '{n, plural, one {# purificateur d’air} other {# purificateurs d’air}}',
   'welcome.found.media': '{n, plural, one {# lecteur multimédia} other {# lecteurs multimédias}}',
-  'welcome.found.security':
-    '{n, plural, one {# capteur de porte, serrure ou caméra} other {# capteurs de porte, serrures et caméras}}',
+  'welcome.found.security': '{n, plural, one {# appareil de sécurité} other {# appareils de sécurité}}',
   'welcome.missing.lights': 'Lumières\u00a0: aucune lumière trouvée pour l’instant',
   'welcome.missing.climate': 'Climat\u00a0: aucun thermostat configuré pour l’instant',
   'welcome.missing.weather': 'Météo\u00a0: aucune entité météo choisie',

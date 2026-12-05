@@ -22,9 +22,14 @@ export class SavedConfig {
   /** True from `hold` until the key has been read or the wait is over: the first draw does not happen while it is. */
   held = true;
   private failed = false;
-  /** The last read of the key failed: whatever the config says, the saved options may exist and be unread. */
-  get unread(): boolean {
-    return this.failed;
+  // a read has answered, or this screen saved the key itself: `value` is what Home Assistant holds (a wait that ran out says nothing of it)
+  private answered = false;
+  /**
+   * The key has been read and the last read did not fail: `value` is what Home Assistant holds. False while the read is on its way, even once the wait is over and the YAML options are drawn,
+   * and after a read that failed: the saved options may then exist and be unread.
+   */
+  get known(): boolean {
+    return this.answered && !this.failed;
   }
   private reading = false;
   private said = new Set<string>();
@@ -52,13 +57,15 @@ export class SavedConfig {
     new Promise<unknown>(resolve => resolve(this.opts.read())).then(
       value => {
         if (ticket !== this.ticket) return;
+        const was = this.known;
         this.reading = false;
         this.failed = false;
+        this.answered = true;
         const next = value ?? null;
         const moved = JSON.stringify(next) !== JSON.stringify(this.value);
         this.value = next;
-        // a house that has nothing saved has nothing to wait for: the same value, the draw goes on
-        if (this.release() || moved) this.opts.changed();
+        // a house that has nothing saved has nothing to wait for: the same value, the draw goes on; a value that is known at last is said even when it is the same (the welcome waits for it)
+        if (this.release() || moved || !was) this.opts.changed();
       },
       (error: unknown) => {
         if (ticket !== this.ticket) return;
@@ -73,11 +80,13 @@ export class SavedConfig {
   /** This screen saved `value` itself (House settings): it is the key's value from now, at once, and a read still on its way is not taken over it. */
   take(value: unknown): void {
     this.ticket++;
+    const was = this.known;
     this.reading = false;
     this.failed = false;
+    this.answered = true;
     const moved = JSON.stringify(value ?? null) !== JSON.stringify(this.value);
     this.value = value ?? null;
-    if (this.release() || moved) this.opts.changed();
+    if (this.release() || moved || !was) this.opts.changed();
   }
 
   /** The panel is shown again: a read that failed is tried again. */

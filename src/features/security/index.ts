@@ -45,7 +45,7 @@ export const securityFeature: FeatureDescriptor = {
   icon: 'shield',
   color: 'var(--m-purple)',
   phoneBar: false,
-  // what the welcome sheet lists (spec 42, Install 14): the door sensors, locks, alarms, garage doors, leak sensors and cameras
+  // what the welcome sheet lists (spec 42, Install 14): the alarms, locks, garage doors, leak, door and motion sensors and cameras, in one count of security devices
   found: ({store}) => {
     const house = securityHouse(store);
     if (!house) return null;

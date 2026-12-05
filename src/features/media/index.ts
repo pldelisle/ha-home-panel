@@ -3,7 +3,7 @@
 // (`mediaLayout`) and the sheet (`<hp-media-pane>`: a speaker's or the television's history and controls, ADR 0021), and its `items` are the kinds the page is made of (kinds.ts) beside the scene tile Home's row and a custom page draw (scene-item.ts);
 // the shell draws the bar and the page grid, so `pane` is only the sheet again. The sheet is over the screen on every shape (`overSheets`, no `detailSheet`), so a room view's tile opens it over the room, as it did.
 // Its `room` part is the tiles of the players in a room view (ADR 0039), as the cards of a room's dashboard, with the row of the scenes that sit in the room (spec 44). Always shown: a house with no player says so in the bar and has the shell's Scenes row (`card:scenes`) if it has scenes, as it said "Nothing playing" before.
-// Must not: draw or hold state, import another feature, or read an entity beyond what `mediaOf` and the brief line read.
+// Must not: draw or hold state, import another feature, or read an entity beyond what `mediaOf`, the brief line and the welcome's line (`readMedia`) read.
 import {html} from 'lit';
 import {registriesOf} from '../../core/registry.ts';
 import type {FeatureDescriptor, FeatureEnv} from '../../ui/feature.ts';

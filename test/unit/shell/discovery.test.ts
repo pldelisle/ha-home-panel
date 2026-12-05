@@ -33,7 +33,7 @@ describe('discovery on the full house', () => {
       'A monthly review of your electricity',
       '1 air purifier',
       '2 media players',
-      '8 door sensors, locks and cameras',
+      '8 security devices',
       '3 automations',
     ]);
   });

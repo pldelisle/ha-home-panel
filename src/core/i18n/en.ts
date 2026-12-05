@@ -3316,8 +3316,7 @@ export const en = {
   'welcome.found.review': 'A monthly review of your electricity',
   'welcome.found.air': '{n, plural, one {# air purifier} other {# air purifiers}}',
   'welcome.found.media': '{n, plural, one {# media player} other {# media players}}',
-  'welcome.found.security':
-    '{n, plural, one {# door sensor, lock or camera} other {# door sensors, locks and cameras}}',
+  'welcome.found.security': '{n, plural, one {# security device} other {# security devices}}',
   'welcome.missing.lights': 'Lights: no light found yet',
   'welcome.missing.climate': 'Climate: no thermostat set up yet',
   'welcome.missing.weather': 'Weather: no weather entity chosen',

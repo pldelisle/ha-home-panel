@@ -1893,7 +1893,7 @@ export class HomePanel extends LitElement {
     const due = welcomeDue({
       admin: this.isAdminNow,
       source: this.store.configSource,
-      sourceKnown: this.configApplied && !this.savedConfig.held && !this.savedConfig.unread,
+      sourceKnown: this.configApplied && this.savedConfig.known,
       welcomed: this.dockData.parsed.welcomed,
       dataKnown: this.dockData.settled && !this.dockData.failed,
       quiet: isQuietScreen({

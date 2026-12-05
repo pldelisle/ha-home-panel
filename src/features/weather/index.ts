@@ -4,7 +4,7 @@
 // sheets again. Both sheets are over the screen on every shape (`overSheets`, no `detailSheet`), so a tablet opens them over the page, as a phone does. The pane element also holds the forecast's one subscription, so the sheets are drawn, empty, always.
 // It defines `<hp-weather-card>`, the Home pane's weather card (#268), and `<hp-weather-chip>`, the header's chip (#269), which the shell composes, and re-exports `weatherCardLabel` and `weatherCardLabelIds`, the Home pane's reader of the phone's weather card
 // (glance.ts), as Climate re-exports its `glance`. Always shown: a house with no weather entity has the Sun and the Radar and says nothing else.
-// Must not: draw or hold state, import another feature, or read an entity beyond what `readWeather` and the brief line read.
+// Must not: draw or hold state, import another feature, or read an entity beyond what `readWeather`, the brief line and the welcome's line (`WEATHER_SOURCES`) read.
 import {html} from 'lit';
 import {weatherBar, weatherLayout} from './dashboard.ts';
 import {weatherIds} from './ids.ts';

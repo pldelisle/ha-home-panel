@@ -10,7 +10,7 @@ export interface WelcomeState {
   admin: boolean;
   /** Where the options come from. */
   source: ConfigSourceName;
-  /** The saved options have been read (a read that failed leaves the source `none` or `yaml` for a house that may have saved ones). */
+  /** The saved options have been read (a read that failed, or one still on its way after the first draw's wait, leaves the source `none` or `yaml` for a house that may have saved ones). */
   sourceKnown: boolean;
   /** The `welcomed` field of the house's system data, the version the sheet was closed at; undefined when the house has none. */
   welcomed: string | undefined;
