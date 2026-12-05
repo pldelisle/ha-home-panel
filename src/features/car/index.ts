@@ -45,6 +45,8 @@ export const carFeature: FeatureDescriptor = {
   icon: 'car',
   color: 'var(--c-ev)',
   phoneBar: true,
+  // what the welcome sheet lists (spec 42, Install 14)
+  found: ({store}) => (store.hass && findCar(store.hass.states) ? store.t('welcome.found.car') : null),
   // a house with no FordPass car has nothing to show; until the first states arrive the tab is shown
   available: ({store}) => !store.hass || findCar(store.hass.states) !== null,
   // the sheets are over the screen whichever page asked for them: the dashboard's tile, Home's, the live pill's

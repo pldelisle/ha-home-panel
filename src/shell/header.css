@@ -191,8 +191,24 @@ hp-header-capsules {
 .hcap[data-key='energy'] svg {
   color: var(--tile-glow-energy);
 }
-/* a tablet narrower than the sketch's keeps the people and drops the capsules, which the tiles below say as well */
-@media (max-width: 1280px) {
+/* A tablet's Home bar is one band (2.x's header, PR #977): the greeting, the people, the chips and the clock are centred on one line, and under the greeting
+   the date alone, so the bar is the greeting's two lines high and no more; Home's sentence is the Morning brief's, over the stack under the house
+   (src/shell/home-pane.css `.hsay`). The people are the avatars alone, the size of the chips beside them: the house's caption over them pushed them
+   below the chips' line. */
+.app.gl:not(.cp) .head.bar {
+  align-items: center;
+  margin-bottom: 16px;
+}
+.app.gl:not(.cp) .head.bar .hpeople {
+  flex-direction: row;
+  align-items: center;
+}
+.app.gl:not(.cp) .head.bar .hhouse {
+  display: none;
+}
+/* a tablet keeps the people and drops the capsules, which the tiles below say as well: beside the live pill and the clock they squeezed the greeting onto two lines on a
+   12.9-inch iPad (1366 px), and the header grew taller than the tiles; only a screen wider than that (1440 px and more) has the room for them */
+@media (max-width: 1400px) {
   .hcaps {
     display: none;
   }

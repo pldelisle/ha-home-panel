@@ -1,5 +1,5 @@
-// <hp-page-grid>: the kit's grid of sized items (spec 40 ticket C4): 2, 4 or 6 equal columns, each slotted child spanning by its `data-size` (`s` 1 × 1, `w` 2 × 1,
-// `l` 2 × 2, `row` the whole width at the height of its content), in the order of the DOM, never packed back into a hole.
+// <hp-page-grid>: the kit's grid of sized items (spec 40 ticket C4): 2, 4 or 6 equal columns, each slotted child spanning by its `data-size` (`s` 1 × 1, `w` 2 × 1, `t` 1 × 2,
+// `l` 2 × 2, `x` three columns and `row` the whole width, those two at the height of their content), in the order of the DOM, never packed back into a hole.
 // Pattern: slotted component over a CSS grid (Lit docs, Shadow DOM: slots; CSS Grid Layout 1, `grid-auto-flow: row`; CSS Containment 3, container query units
 // for the square): the children stay in the owner's light DOM, so the owner's styles and `repeat` keys keep working; the list roles are set on the children (WAI-ARIA 1.2, list and listitem).
 // Must not: size a child by its own aspect ratio, know a layout, edit mode, the store, a subject or the house, import anything but Lit and the kit's styles, or reorder, pack (`dense`) or draw a child.

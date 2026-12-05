@@ -3,7 +3,7 @@
 // layout (`climateLayout`) and the sheets (`<hp-climate-pane>`: the detail and the history, ADR 0021), and its `items` are the kinds the page is made of (kinds.ts); the shell draws the bar and the page grid, so `pane` is only the sheets again.
 // Both sheets are over the screen on every shape (`overSheets`, no `detailSheet`: a tablet no longer shows the detail in its page). Its `room` part is the room's thermostat tile and its Temperature chart card (`room.items`, spec 44's Dashboards 13), its temperature as a reading of the room's bar (`room.reading`) and its heating capsule on the room's card.
 // The tab is on the phone's bar, so it has no More word. It re-exports `glance`, the Home pane's tile reader (glance.ts, #267), and the ids that tile subscribes to (#268).
-// Must not: draw or hold state, import another feature, or read an entity beyond what `hasClimate` reads.
+// Must not: draw or hold state, import another feature, or read an entity beyond what `hasClimate` and the welcome's line (`climateOf`) read.
 import {html} from 'lit';
 import './climate-pane.ts'; // defines <hp-climate-pane>
 import './climate-room.ts'; // defines <hp-climate-room>
@@ -33,6 +33,13 @@ export const climateFeature: FeatureDescriptor = {
   icon: 'therm',
   color: 'var(--c-heat)',
   phoneBar: true,
+  // what the welcome sheet lists (spec 42, Install 14): the thermostats, else the heat pump
+  found: ({store}) => {
+    const inputs = climateOf(store);
+    if (!inputs) return null;
+    if (inputs.rooms.length) return store.t('welcome.found.climate', {n: inputs.rooms.length});
+    return inputs.heatPump ? store.t('welcome.found.heatPump') : null;
+  },
   // a house with no thermostat and no heat pump has nothing to show; until the first states arrive the tab is shown
   available: ({store}) => !store.hass || hasClimate(store.hass.states, store.config),
   // the sheets are over the screen whichever page asked for them: the dashboard's tile, a room view's, Home's

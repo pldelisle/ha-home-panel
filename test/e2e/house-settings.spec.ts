@@ -18,8 +18,8 @@ const person = (house: House, name: string) =>
 const save = (house: House) => house.root().locator('hp-house-settings #hs-save');
 const cancel = (house: House) => house.root().locator('hp-house-settings #hs-cancel');
 const note = (house: House) => house.root().locator('hp-house-settings .hsnote');
-/** the people Who's home shows on Home, by the chips of its card */
-const whoChips = (house: House) => house.root().locator('#pane-home hp-who-card .status');
+/** the people Home shows as home or away: the chips of the Who's home card on a phone, the header's avatars on a tablet (whose Home has no such card) */
+const whoChips = (house: House) => house.root().locator('#pane-home hp-who-card .status, .head hp-who-avatars .av');
 
 /** the way in: the gear, then House settings */
 const openHouseSettings = async (house: House) => {

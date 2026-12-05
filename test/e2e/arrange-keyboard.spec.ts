@@ -12,6 +12,9 @@ test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 const MAX_TABS = 24;
 
 const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+/** the card these specs hold, move and remove: Who's home on a phone; a tablet has none (the header's people say it), so the smart stack under the weather card there */
+const ITEM = () => (cls() === 'phone' ? 'card:people' : 'card:stack');
+const ITEM_NAME = () => (cls() === 'phone' ? "Who's home" : 'Smart stack');
 const pane = (house: House) => house.root().locator('hp-home-pane');
 const live = (house: House) => house.root().locator('.app > .sr[role="status"]');
 const bar = (house: House) => house.root().getByRole('toolbar', {name: 'Edit this page'});
@@ -81,15 +84,15 @@ test('enter from the Settings popup, move with the arrows, resize from the menu,
   await expect(house.root().locator('#setpop')).toBeHidden();
 
   // the arrow keys move the item that has the focus, and it keeps it
-  const people = item(house, 'card:people');
+  const people = item(house, ITEM());
   await tabTo(house, people);
-  const at = before.indexOf('card:people');
+  const at = before.indexOf(ITEM());
   await house.page.keyboard.press('ArrowRight');
   const moved = [...before];
   moved.splice(at + 1, 0, ...moved.splice(at, 1));
   await expect.poll(() => keys(house)).toEqual(moved);
   await expect(people).toBeFocused();
-  await expect(live(house)).toHaveText(`Who's home, position ${at + 2} of ${before.length}`);
+  await expect(live(house)).toHaveText(`${ITEM_NAME()}, position ${at + 2} of ${before.length}`);
   expect(
     savedHome(house)
       ?.items.map(i => i.key)
@@ -97,11 +100,12 @@ test('enter from the Settings popup, move with the arrows, resize from the menu,
   ).toEqual(moved);
 
   // Enter opens its menu with the focus in it; the arrows go down to a size, Enter picks it and the focus is the item's again
-  const size = (await items(house)).find(i => i.key === 'card:people')!.size;
-  const other = size === 'w' ? 'row' : 'w';
-  const word = {w: 'Wide', row: 'Full row'}[other];
+  const size = (await items(house)).find(i => i.key === ITEM())!.size;
+  // another size the card takes: Who's home goes between wide and a full row, the stack between small, wide and large
+  const other = cls() === 'phone' ? (size === 'w' ? 'row' : 'w') : size === 'w' ? 's' : 'w';
+  const word = {s: 'Small', w: 'Wide', row: 'Full row'}[other];
   await house.page.keyboard.press('Enter');
-  const menu = menuOf(house, 'card:people');
+  const menu = menuOf(house, ITEM());
   await expect(menu).toBeVisible();
   const entryFor = menu.getByRole('menuitemradio', {name: word});
   for (let down = 0; down < 6 && !(await isFocused(entryFor)); down++) await house.page.keyboard.press('ArrowDown');
@@ -109,8 +113,8 @@ test('enter from the Settings popup, move with the arrows, resize from the menu,
   await house.page.keyboard.press('Enter');
   await expect(menu).toBeHidden();
   await expect(people).toBeFocused();
-  await expect.poll(async () => (await items(house)).find(i => i.key === 'card:people')!.size).toBe(other);
-  await expect(live(house)).toHaveText(`Who's home, ${word.toLowerCase()}`);
+  await expect.poll(async () => (await items(house)).find(i => i.key === ITEM())!.size).toBe(other);
+  await expect(live(house)).toHaveText(`${ITEM_NAME()}, ${word.toLowerCase()}`);
 
   // the edit bar is a few Tabs on: Add opens the library, whose first stop is its search field; a row is a button, Enter adds it and the sheet stays open
   const add = bar(house).getByRole('button', {name: 'Add'});
@@ -190,7 +194,7 @@ test('entering, Done and Escape put the focus on the page without scrolling it: 
 // With the menu button and the badge out of the Tab order, a person has to be told what an item does: a hint every item is described by, the same words shown above the bar while an item has the focus (as the dock's are),
 // and a click with no pointer (a screen reader's activation of the focused item, `detail` 0) opening its menu, since a browse mode's Enter is that click and not a key.
 test.describe('the item says what a key does', () => {
-  const unit = (house: House) => item(house, 'card:people');
+  const unit = (house: House) => item(house, ITEM());
   const edit = async (house: House) => {
     await expect(pane(house)).toBeVisible();
     await house.root().locator('#gear').click();
@@ -221,7 +225,7 @@ test.describe('the item says what a key does', () => {
 
   test('a click with no pointer on the focused item opens its menu, and a click with one does not', async ({house}) => {
     await edit(house);
-    const menu = menuOf(house, 'card:people');
+    const menu = menuOf(house, ITEM());
     // a mouse click on an item is the start of a drag that did not move: nothing opens
     const at = (await unit(house).boundingBox())!;
     await house.page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);

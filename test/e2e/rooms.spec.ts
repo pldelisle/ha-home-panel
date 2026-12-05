@@ -548,11 +548,14 @@ test.describe('rooms under Material', () => {
   }) => {
     tabletOnly();
     await expect(chips(house).locator('span')).toHaveText(['Bedroom', 'Garage', 'Kitchen', 'Living room', 'Office']);
-    // right under the six tiles, in their column
-    const tiles = await house.root().locator('#hhome hp-glance-tile').last().boundingBox();
+    // right under the row of the smart stack and the Security card, which sit under the six tiles (the 2.x layout)
+    const boxes = await Promise.all(
+      ['card:stack', 'card:security'].map(key => house.root().locator(`#hhome > [data-key="${key}"]`).boundingBox()),
+    );
+    const above = Math.max(...boxes.map(b => b!.y + b!.height));
     const row = await house.root().locator('#hrooms').boundingBox();
-    expect(row!.y).toBeGreaterThanOrEqual(tiles!.y + tiles!.height);
-    expect(row!.y).toBeLessThan(tiles!.y + tiles!.height + 40);
+    expect(row!.y).toBeGreaterThanOrEqual(above);
+    expect(row!.y).toBeLessThan(above + 40);
     await expect(house.root().locator('#rail #roomstab')).toHaveCount(0);
     // the assist chip: 32 px high, with a 48 px hit area: a tap 6 px above its edge still opens the room
     const chip = chips(house).first();

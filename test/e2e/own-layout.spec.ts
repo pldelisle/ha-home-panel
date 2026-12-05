@@ -47,10 +47,12 @@ test.describe('someone who is not an admin', () => {
     await expect(bar(house).getByRole('button', {name: "Use the house's"})).toBeVisible();
     await expect(house.root().locator('#rail .rtabs')).not.toHaveAttribute('data-arranging');
     await expect(house.root().locator('#addtab')).toHaveCount(0);
-    await drag(house, 'card:people', 'card:weather');
+    // Who's home on a phone; a tablet has no such card (the header's people say it), so the smart stack there
+    const card = cls() === 'phone' ? 'card:people' : 'card:stack';
+    await drag(house, card, 'card:weather');
     await expect.poll(() => writes(house, 'frontend/set_user_data').length).toBeGreaterThan(0);
     const saved = (writes(house, 'frontend/set_user_data').at(-1) as unknown as Saved).value.layouts?.home?.[cls()];
-    expect(saved?.items.map(i => i.key).filter(key => key === 'card:people')).toEqual(['card:people']);
+    expect(saved?.items.map(i => i.key).filter(key => key === card)).toEqual([card]);
     expect(writes(house, 'frontend/set_system_data')).toEqual([]);
   });
 });

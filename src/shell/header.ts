@@ -13,6 +13,7 @@ import './greeting.ts'; // defines <hp-greeting>
 import './header-capsules.ts'; // defines <hp-header-capsules>
 import headerCss from './header.css?inline';
 import type {ScreenInfo} from './settings-popup.ts';
+import type {DiagnosticsPort} from './diagnostics.ts';
 import './settings-popup.ts'; // defines <hp-settings-popup>
 import '../features/live/index.ts'; // defines <hp-peak-chip>, <hp-live-pill>, <hp-status-popup> and the greeting's <hp-home-sentence>
 import '../features/people/index.ts'; // defines <hp-who-avatars>
@@ -21,6 +22,7 @@ import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import type {ShellChip} from '../ui/feature.ts';
 import {ico} from '../ui/icons.ts';
+import {PANEL_VERSION} from './version.ts';
 
 /** The header's rules, joined after the legacy sheet in the shell's root, where the header draws (ADR 0033). */
 export const headerStyles = unsafeCSS(headerCss);
@@ -55,6 +57,7 @@ export class Header extends LitElement {
     admin: {type: Boolean},
     lookOnly: {attribute: false},
     hideSensitive: {attribute: false},
+    diagnostics: {attribute: false},
     folded: {type: String, reflect: true},
     covers: {attribute: false},
     screen: {attribute: false},
@@ -87,6 +90,8 @@ export class Header extends LitElement {
   declare lookOnly: readonly string[];
   /** The house hides the sensitive kinds from people who are not admins (spec 41, D16), for People; the shell passes it. */
   declare hideSensitive: boolean;
+  /** The diagnostics for the settings popup's Copy diagnostics (spec 42, Install 17); the shell passes it. */
+  declare diagnostics: DiagnosticsPort | undefined;
   /**
    * The header is drawn inside a dashboard pane's bar (spec 44), not as the row above the panes, in three parts, each slotted into `<hp-header-bar>`: `chips` (the weather chip, the peak chip, the live pill, Ask: with the bar's own chips),
    * `end` (the sidebar button, the gear and the clock: the bar's last column) and `popups` (outside the bar's glass so that they blur the page and not the bar: the Status checks and the settings, hanging from the bar's foot).
@@ -118,6 +123,7 @@ export class Header extends LitElement {
     this.admin = false;
     this.lookOnly = [];
     this.hideSensitive = false;
+    this.diagnostics = undefined;
     this.folded = undefined;
     this.covers = [];
     this.screen = undefined;
@@ -141,9 +147,21 @@ export class Header extends LitElement {
 
   // The bar (spec 30 ticket A6): on Home under Liquid Glass on a tablet the header is a glass bar and carries who is home and the two capsules between the greeting and
   // the controls; every other tab, the phone and Material keep the plain header, which draws none of them.
+  // Home under glass, on any screen: the line under the greeting is the date alone, and Home's sentence is drawn on the page (over the smart stack on a
+  // tablet, in the Who's home card on a phone; src/shell/items.ts), the owner's choice of 2026-12-05
+  private get brief(): boolean {
+    const a = this.appearance.value;
+    return this.tab === 'home' && !!a && a.glass.on;
+  }
   private get bar(): boolean {
     const a = this.appearance.value;
     return this.tab === 'home' && !!a && a.glass.on && !a.compact;
+  }
+
+  // who is home, as avatars: on Home on every tablet, the bar's or not, since a tablet's Home has no Who's home card of its own (the 2.x layout); a phone keeps the card
+  private get people(): boolean {
+    const a = this.appearance.value;
+    return this.tab === 'home' && !!a && !a.compact;
   }
 
   // the house's own name, as Home Assistant has it, over the people: a caption of the bar, none when the house has none
@@ -229,12 +247,13 @@ export class Header extends LitElement {
       ></hp-status-popup>
       <div class="pop" id="setpop" ?hidden=${!this.settingsOpen} role="dialog" aria-label=${t('settings.title')}>
         <hp-settings-popup
-          .version=${__VERSION__}
+          .version=${PANEL_VERSION}
           .statistics=${this.historyAt !== null}
           .arrangeable=${this.arrange}
           .admin=${this.admin}
           .lookOnly=${this.lookOnly}
           .hideSensitive=${this.hideSensitive}
+          .diagnostics=${this.diagnostics}
           .open=${this.settingsOpen}
           .screen=${this.screen}
         ></hp-settings-popup>
@@ -250,13 +269,16 @@ export class Header extends LitElement {
       return html`<div class="hfold">${this.renderMenu()}${this.renderGear()}${this.renderClock()}</div>`;
     return html`<header class="head${this.tab === 'home' ? '' : ' slim'}${this.bar ? ' bar' : ''}">
       ${this.renderMenu()}
-      <hp-greeting class="hello" id="hello" .attention=${this.attention} ?hidden=${this.tab !== 'home'}></hp-greeting>
+      <hp-greeting
+        class="hello"
+        id="hello"
+        .attention=${this.attention}
+        .brief=${this.brief}
+        ?hidden=${this.tab !== 'home'}
+      ></hp-greeting>
       ${this.tab === 'home' ? nothing : html`<h1 class="sr">${t('header.panel')}</h1>`}
-      ${
-        this.bar
-          ? html`${this.renderPeople()}
-              <div class="hcaps"><hp-header-capsules></hp-header-capsules></div>`
-          : nothing
+      ${this.people ? this.renderPeople() : nothing}${
+        this.bar ? html`<div class="hcaps"><hp-header-capsules></hp-header-capsules></div>` : nothing
       }
       <div class="chips">${this.renderChips(false)}${this.renderAsk()}${this.renderGear()}</div>
       ${this.renderClock()}${this.renderPopups()}

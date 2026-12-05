@@ -105,7 +105,7 @@ export class HpItemControls extends LitElement {
   constructor() {
     super();
     this.items = [];
-    this.labels = {earlier: '', later: '', remove: '', sizes: {s: '', w: '', l: '', row: ''}};
+    this.labels = {earlier: '', later: '', remove: '', sizes: {s: '', w: '', t: '', l: '', x: '', row: ''}};
     this.sliding = false;
     this.boxes = new Map();
     this.openKey = null;

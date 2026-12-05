@@ -183,7 +183,8 @@ test.describe('the banner’s menu, with saved options beside a YAML block', () 
   });
 
   test('Return to YAML asks, then empties the key, and the YAML block is in force again', async ({house}) => {
-    const whoChips = house.root().locator('#pane-home hp-who-card .status');
+    // who is home: the card on a phone, the header's avatars on a tablet (whose Home has no Who's home card)
+    const whoChips = house.root().locator('#pane-home hp-who-card .status, .head hp-who-avatars .av');
     await house.tab('home');
     await expect(whoChips).toHaveCount(1);
     await openSettings(house);

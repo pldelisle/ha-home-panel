@@ -38,6 +38,7 @@ export default defineConfig({
         'src/ui/styles/glass-properties.ts',
         'src/shell/features.ts',
         'src/shell/brief-due.ts', // whether the Morning brief is due at a wake, a pure decision
+        'src/shell/first-run.ts', // the quiet screen and which first-run sheet is due (spec 42), pure decisions
         'src/shell/saved-config.ts', // the saved config's read and the first draw's wait, a state holder tested with a fake read and fake timers
         'src/shell/ask-watch.ts', // the Ask button's watch of the AI Task entity, a controller tested with a fake store and host
         'src/shell/room-parts.ts', // a room view's items, its subjects' blocks and its library's first group, pure functions over the descriptors
@@ -117,6 +118,7 @@ export default defineConfig({
         'src/ui/styles/host.ts': {statements: 100},
         'src/ui/styles/glass-properties.ts': {statements: 100},
         'src/shell/drift.ts': {statements: 100},
+        'src/shell/first-run.ts': {statements: 100, branches: 100},
         'src/shell/features.ts': {statements: 100},
         'src/shell/ask-watch.ts': {statements: 100},
         'src/shell/saved-config.ts': {statements: 100, branches: 100},

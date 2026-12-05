@@ -47,6 +47,8 @@ export type HeaterPicture = 'baseboard' | 'convector' | 'radiator' | 'thermostat
 export interface PanelUserData {
   look?: Partial<Look>;
   layouts?: PanelSystemData['layouts'];
+  /** The release whose news this person has seen (spec 42, Install 16): What's new shows what came after it, and a person with none only has this recorded. Read by `parseUserData`. */
+  seen_version?: string;
 }
 
 /** The panel's value in Home Assistant's frontend system data (key `home_panel`). */
@@ -72,6 +74,8 @@ export interface PanelSystemData {
    * interface, not access control. Read by `parseSystemData`; an admin sees everything, always.
    */
   hide_sensitive?: boolean;
+  /** The version of the panel at which an admin closed the welcome sheet (spec 42, Install 14): the house is welcomed once, whatever the version. Read by `parseSystemData`. */
+  welcomed?: string;
 }
 
 /** A person Home Assistant knows, as People lists them (`config/auth/list`, read by the API client): never a system user, never an inactive one. */

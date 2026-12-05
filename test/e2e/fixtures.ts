@@ -24,6 +24,8 @@ declare global {
     /** what `energy/get_prefs` answers (`houseOpts.energyPrefs`) */
     ENERGY_PREFS: object | null;
     AI_TASK: HouseOpts['aiTask'] | null;
+    /** the house has not been welcomed: the welcome sheet may show (`houseOpts.welcome`); every other house answers that it was */
+    WELCOME: boolean;
     /** the harness-only subject that declares a dashboard (`houseOpts.dash`, test/e2e/dash-feature.mjs) */
     dashFeature: {
       key: string;
@@ -189,6 +191,8 @@ export type HouseOpts = {
    * storage alone, as every look was before spec 41; `person` follows the person's user data. Absent: never stored, so the first load migrates.
    */
   scope?: 'person' | 'device';
+  /** the house has not been welcomed (spec 42, Install 14): the welcome sheet shows to an admin with no options. Absent: the harness answers that it was, so no other test meets the sheet. */
+  welcome?: boolean;
 };
 
 export type House = {
@@ -286,6 +290,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         bend,
         nowPlaying,
         scope,
+        welcome,
       ]) => {
         window.PANEL_CFG = cfg;
         window.SYSDATA = sysdata;
@@ -299,6 +304,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         window.LONG_RECORDER = longRecorder;
         window.ENERGY_PREFS = energyPrefs;
         window.AI_TASK = aiTask;
+        window.WELCOME = welcome;
         try {
           localStorage.setItem('home-panel-theme', theme);
           if (design) localStorage.setItem('home-panel-design', design);
@@ -327,6 +333,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
         o.bend ?? null,
         o.nowPlaying ?? false,
         o.scope ?? null,
+        o.welcome ?? false,
       ] as const,
     );
     // a Google Fonts request fails the test; it is also aborted, so that a run never depends on the internet

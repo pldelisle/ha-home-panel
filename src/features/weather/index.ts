@@ -4,11 +4,11 @@
 // sheets again. Both sheets are over the screen on every shape (`overSheets`, no `detailSheet`), so a tablet opens them over the page, as a phone does. The pane element also holds the forecast's one subscription, so the sheets are drawn, empty, always.
 // It defines `<hp-weather-card>`, the Home pane's weather card (#268), and `<hp-weather-chip>`, the header's chip (#269), which the shell composes, and re-exports `weatherCardLabel` and `weatherCardLabelIds`, the Home pane's reader of the phone's weather card
 // (glance.ts), as Climate re-exports its `glance`. Always shown: a house with no weather entity has the Sun and the Radar and says nothing else.
-// Must not: draw or hold state, import another feature, or read an entity beyond what `readWeather` and the brief line read.
+// Must not: draw or hold state, import another feature, or read an entity beyond what `readWeather`, the brief line and the welcome's line (`WEATHER_SOURCES`) read.
 import {html} from 'lit';
 import {weatherBar, weatherLayout} from './dashboard.ts';
 import {weatherIds} from './ids.ts';
-import {isLocated, readWeather, weatherOf} from './inputs.ts';
+import {WEATHER_SOURCES, isLocated, readWeather, weatherOf} from './inputs.ts';
 import {weatherKinds} from './kinds.ts';
 import {weatherBrief} from './model.ts';
 import {sheetRequestOf} from './sheet-data.ts';
@@ -35,6 +35,13 @@ export const weatherFeature: FeatureDescriptor = {
   icon: 'wx',
   color: 'var(--m-blue)',
   phoneBar: false,
+  // what the welcome sheet lists (spec 42, Install 14): a weather source the house has, which the page itself does not need to be shown
+  found: ({store}) => {
+    const {hass} = store;
+    return hass && WEATHER_SOURCES.some(source => source.present(hass.states, store.config))
+      ? store.t('welcome.found.weather')
+      : null;
+  },
   // the sheets are over the screen whichever page asked for them: the dashboard's items, Home's card
   overSheets: [WEATHER_SHEET, RADAR_SHEET],
   // always shown: a house with no weather entity shows what it has

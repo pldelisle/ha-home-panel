@@ -33,9 +33,10 @@ button.ccm {
 .ccm.textsize {
   grid-column: 1/-1;
 }
-/* "Edit this page", "House settings" and "People" (admin only): a full-width pill of its own, the Text size row's shape (People in half a phone's row read "Personn…" in French) */
+/* "Edit this page", "House settings" and "People" (admin only), and "What's new" (everyone's): a full-width pill of its own, the Text size row's shape (People in half a phone's row read "Personn…" in French, and What's new "Nouveaut…") */
 .ccm.editpage,
 .ccm.housesettings,
+.ccm.whatsnew,
 .ccm.people {
   grid-column: 1/-1;
 }
@@ -651,8 +652,54 @@ span.cclb {
 }
 /* the popup's foot (the version) sits on the bare popup, whatever the wallpaper puts under it: over a white wallpaper in the dark, the secondary grey falls under
    4.5:1 where no card is behind (the taller Appearance submenu of spec 41 moved it there, wallpaper-contrast.spec), so under Liquid Glass it takes the text at 80 % */
-.app.gl:not([data-design='material']) .cc > .ccv:last-child {
+.app.gl:not([data-design='material']) .cc > .ccfoot,
+.app.gl:not([data-design='material']) .cc > .ccfoot > .ccv {
   color: color-mix(in srgb, var(--fg) 80%, transparent);
+}
+/* the foot: the version (a .ccv of its own), and Copy diagnostics beside it (spec 42, Install 17); the box to select the text in, where nothing could copy it, takes the foot's whole width under them */
+.ccfoot {
+  grid-column: 1/-1;
+  font-size: calc(12px * var(--tx));
+  color: var(--fg2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.ccdiag {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.ccdiag:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 2px;
+  border-radius: var(--shape-control);
+}
+.ccdiagbox {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: 6px;
+}
+.ccdiagbox textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--shape-control);
+  background: var(--card);
+  color: var(--fg);
+  font-family: var(--f-mono);
+  font-size: max(16px, calc(12px * var(--tx)));
+  resize: vertical;
 }
 /* the line under This screen sits close to its module */
 .ccnote {
@@ -778,7 +825,7 @@ span.cclb {
   }
 }
 /* a submenu fades in over the popup: a fade is what Reduce Motion allows, so it is the same for everyone */
-.cc[data-view]:not([data-view='modules']) > :not(.ccv) {
+.cc[data-view]:not([data-view='modules']) > :not(.ccv, .ccfoot) {
   animation: cc-in var(--motion-fade-ms) var(--motion-fade);
 }
 @keyframes cc-in {
@@ -844,6 +891,7 @@ span.cclb {
 }
 .app[data-design='material'] .ccm small,
 .app[data-design='material'] .ccv,
+.app[data-design='material'] .ccfoot,
 .app[data-design='material'] .ccnote,
 .app[data-design='material'] .gtrow,
 .app[data-design='material'] .stepends {

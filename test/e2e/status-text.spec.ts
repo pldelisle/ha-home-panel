@@ -39,6 +39,8 @@ const openAir = async (house: House) => {
 };
 
 test('Home’s people say home or away in text with a dot, not in a capsule', async ({house}) => {
+  // a tablet's Home has no Who's home card: the header's people say it
+  test.skip(!isPhone(house), 'the phone has the Who’s home card');
   await house.tab('home');
   const people = house.root().locator('hp-who-chips .status:visible');
   await expectPlainText(people, 1);

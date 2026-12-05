@@ -73,6 +73,7 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'home.sentence.one',
   'home.sentence.clauses',
   'home.sentence.whole',
+  'whatsNew.version',
   // only their arguments and a middle dot: the Morning brief's weather and an event's time and title (spec 34)
   'brief.weather.value',
   'brief.events.at',
@@ -197,6 +198,7 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'review.fig.cost',
   'review.fig.cop',
   'review.fig.cycles',
+  'welcome.found.climate',
 ];
 
 describe('the parity check itself', () => {

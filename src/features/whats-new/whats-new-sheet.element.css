@@ -1,0 +1,42 @@
+/* <hp-whats-new>: What's new's body, a headed list of the changelog's sentences for each release, and Done at the foot (list.css: a well per line, glass under Liquid Glass, Material's list group under Material).
+   The sheet's chrome (backdrop, panel, header, Close) is <hp-sheet>'s. `.app.gl` reads as `:host([glass])`, `.app[data-design]` as `:host([design])`. */
+:host {
+  display: contents;
+}
+.body {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+}
+.release {
+  display: grid;
+  gap: 8px;
+}
+.release-heading {
+  margin: 0;
+  font-size: calc(15px * var(--tx));
+  font-weight: 600;
+  color: var(--fg2);
+}
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.arow .line {
+  font-size: calc(16px * var(--tx));
+  line-height: 1.4;
+  color: var(--fg);
+}
+.done {
+  justify-self: end;
+}
+/* Material's type roles: see tokens.css. */
+:host([design='material']) .release-heading {
+  font: var(--type-title-small);
+  letter-spacing: var(--track-title-small);
+}
+:host([design='material']) .arow .line {
+  font: var(--type-body-large);
+  letter-spacing: var(--track-body-large);
+}

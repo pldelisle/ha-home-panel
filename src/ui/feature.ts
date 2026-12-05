@@ -256,6 +256,11 @@ export interface FeatureDescriptor {
   /** The word under the section in More; absent or null means none. */
   summary?: (env: FeatureEnv) => string | null;
   /**
+   * What this subject found in the house, in a line of its own words with a count where one makes sense ("12 lights in 5 rooms", "3 thermostats", "A car"), or null when the house gives it nothing to show: the welcome
+   * sheet lists it (spec 42, Install 14). The subject counts its own entities and words its own line; the shell never does. Absent means the subject has no source of its own to find: it is found whenever its tab is shown, as its title.
+   */
+  found?: (env: FeatureEnv) => string | null;
+  /**
    * The id of the element sheet that shows this subject's detail (`air.detail`): inline in the pane on a tablet, over the screen on
    * a phone, whichever tab is shown (the pane stays behind the sheet and the tab is not changed).
    */

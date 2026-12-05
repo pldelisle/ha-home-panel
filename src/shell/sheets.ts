@@ -16,6 +16,9 @@ export const LIBRARY_SHEET = 'shell.library';
 /** House settings (spec 42): every option of the config, edited on screen by an admin; the settings popup's House settings opens it. */
 export const HOUSE_SETTINGS_SHEET = 'shell.houseSettings';
 
+/** The welcome (spec 42, Install 14): what the panel found in a fresh install, shown once to the first admin at a quiet moment. */
+export const WELCOME_SHEET = 'shell.welcome';
+
 /** The settings popup behind the gear: Escape or a tap outside closes it. */
 export const SETTINGS_POPUP = 'shell.settings';
 

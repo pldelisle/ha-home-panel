@@ -32,6 +32,8 @@ export const energyFeature: FeatureDescriptor = {
   icon: 'bolt',
   color: 'var(--c-grid)',
   phoneBar: false,
+  // what the welcome sheet lists (spec 42, Install 14): a grid power sensor the house has, the page showing with or without one
+  found: ({store}) => (energyOf(store)?.metered ? store.t('welcome.found.energy') : null),
   // the legacy word ("3.24 kW now"), not the page's sub-line
   summary: ({store}) => moreWord(store),
   // the sheets are over the screen whichever page asked for them: the dashboard's tile, Home's Energy tile, Home's Water heater tile

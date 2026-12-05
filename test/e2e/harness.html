@@ -202,6 +202,16 @@
       let failingHistory = false;
       // the pattern `window.house.failNext` set, until the next matching service call has been rejected
       let failingCall = null;
+      // The welcome sheet (spec 42, Install 14) shows to an admin on a fresh install, so every house but the ones that ask for it (`window.WELCOME`, `houseOpts.welcome`) is already welcomed:
+      // the system data answers `welcomed` for the panel's key, and the harness takes it back out of what the panel writes, so a test's expectation of a write never holds it.
+      const WELCOMED = 'harness';
+      const markWelcomed = (key, value) =>
+        window.WELCOME || key !== 'home_panel' ? value : {...value, welcomed: value?.welcomed ?? WELCOMED};
+      const unmarkWelcomed = m => {
+        if (m.key !== 'home_panel' || m.value?.welcomed !== WELCOMED) return m;
+        const {welcomed, ...rest} = m.value;
+        return {...m, value: rest};
+      };
       let hass = {
         states: read.states,
         entities: read.entities,
@@ -243,9 +253,10 @@
               : m.type === 'frontend/get_system_data'
                 ? // window.SYSDATA_DELAY (ms, set by a test once the panel is up) holds each read back, as a slow connection does
                   (window.SYSDATA_DELAY && (await new Promise(resolve => setTimeout(resolve, window.SYSDATA_DELAY))),
-                  {value: (window.SYSDATA || {})[m.key] ?? null})
+                  {value: markWelcomed(m.key, (window.SYSDATA || {})[m.key] ?? null)})
                 : m.type === 'frontend/set_system_data'
-                  ? (console.log('WS', JSON.stringify(m)),
+                  ? ((m = unmarkWelcomed(m)),
+                    console.log('WS', JSON.stringify(m)),
                     // a save the pattern names (`failNext('set_system_data')`) is refused once, as Home Assistant's socket refuses one, and stores nothing
                     failingCall !== null && m.type.includes(failingCall)
                       ? ((failingCall = null),
