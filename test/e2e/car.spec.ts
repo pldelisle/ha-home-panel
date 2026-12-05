@@ -776,6 +776,16 @@ test.describe('the controls, in the sheets', () => {
     await addComfort(house);
     const dip = async (target: Locator) => {
       await target.scrollIntoViewIfNeeded();
+      // with motion on the sheet is still sliding in: press where the target has come to rest, not where it was a frame ago
+      let last = '';
+      await expect
+        .poll(async () => {
+          const now = JSON.stringify(await target.boundingBox());
+          const still = now === last;
+          last = now;
+          return still;
+        })
+        .toBe(true);
       const box = (await target.boundingBox())!;
       await house.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await house.page.mouse.down();
