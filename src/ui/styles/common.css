@@ -127,4 +127,8 @@ hp-range-tabs.beside-ask:has(+ hp-ask-about:not([hidden])) {
   --g-bd: none;
   --m-bd: none;
   --shadow: none;
+  /* the stack card's hooks for a slot that draws the box itself (the Home pane's); pinned too, as the card reads them */
+  --hp-stack-fill: transparent;
+  --hp-stack-blur: none;
+  --hp-stack-edge: inset 0 0 0 1px rgb(255 255 255 / 0.28);
 }
