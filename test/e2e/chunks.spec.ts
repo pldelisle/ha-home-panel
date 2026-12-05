@@ -5,6 +5,8 @@
 import {test, expect, tabletOnly, countAdded, CHUNK_URL, KATEX_CHUNK_URL, type House} from './fixtures';
 import {ASK_CFG, askButton, askField, openAsk, withAsk} from './ask';
 import {AFTERNOON, FULL_CFG} from './houses';
+import {openSettings, popup} from './settings-controls';
+import {BEHIND, CURRENT, WHATS_NEW_CHUNK, seen, whatsNewDialog} from './whats-new';
 
 // ApexCharts' export name; the chunk is the only file under chunks/ that has it
 const APEX = 'ApexCharts';
@@ -225,5 +227,58 @@ test.describe('the Ask feature chunk', () => {
     await expect(house.root().locator('#toast')).toContainText("The Ask sheet didn't load");
     await expect(askField(house)).toHaveCount(0);
     expect(house.chunksWith(ASK_SHEET_CHUNK)).toEqual([]);
+  });
+});
+
+// What's new's code and the changelog's data are a chunk of their own (spec 42, Install 16): a person with nothing new, or on a first visit, never fetches it; one who is behind fetches it once, when the sheet is about to show.
+// the changelog's data, told by a release's key: only What's new's chunk has it
+const RELEASE_DATA = /lines:\s*\[/;
+const WHATS_NEW_SHEET_CHUNK = /customElements\.define\(["'`]hp-whats-new["'`]/;
+
+test.describe('the What’s new chunk, with nothing new', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, userdata: seen(CURRENT)}});
+
+  test('is not in the first load, and not fetched on Home or by a first visit’s record', async ({house}) => {
+    await house.clock.runFor(4 * 60_000);
+    expect(
+      house.chunkRequests.filter(u => WHATS_NEW_CHUNK.test(u)),
+      'What’s new chunks asked for',
+    ).toEqual([]);
+    expect(house.chunksWith(WHATS_NEW_SHEET_CHUNK)).toEqual([]);
+    expect(house.chunksWith(RELEASE_DATA), 'the changelog’s data').toEqual([]);
+  });
+});
+
+test.describe('the What’s new chunk, a release behind', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, userdata: seen(BEHIND)}});
+
+  test('is fetched once, when the sheet is about to show, and holds the changelog’s data', async ({house}) => {
+    await expect(whatsNewDialog(house)).toBeVisible();
+    expect(house.chunkRequests.filter(u => WHATS_NEW_CHUNK.test(u))).toHaveLength(1);
+    await expect.poll(() => house.chunksWith(WHATS_NEW_SHEET_CHUNK), 'chunks holding the sheet').toHaveLength(1);
+    expect(house.chunksWith(RELEASE_DATA), 'chunks holding the changelog’s data').toEqual(
+      house.chunksWith(WHATS_NEW_SHEET_CHUNK),
+    );
+    // the charts library is not part of it
+    expect(house.chunksWith(APEX)).toEqual([]);
+    // closed and opened again from Settings: no second request
+    const requested = house.chunkRequests.length;
+    await house.root().getByRole('button', {name: 'Done'}).click();
+    await expect(whatsNewDialog(house)).toBeHidden();
+    await openSettings(house);
+    await popup(house).locator('[data-whats-new]').dispatchEvent('click');
+    await expect(whatsNewDialog(house)).toBeVisible();
+    expect(house.chunkRequests).toHaveLength(requested);
+  });
+
+  test('when the chunk cannot be fetched the sheet does not show, and nothing else breaks', async ({house}) => {
+    // a load of the page with the chunk refused: the person's version stays as it was
+    await house.page.route(WHATS_NEW_CHUNK, r => r.abort());
+    await house.page.reload();
+    await house.root().locator('#rail').first().waitFor({state: 'attached'});
+    await house.clock.runFor(2_000);
+    await expect(whatsNewDialog(house)).toHaveCount(0);
+    await house.tab('climate');
+    await house.tab('home');
   });
 });

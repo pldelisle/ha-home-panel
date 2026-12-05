@@ -85,9 +85,10 @@ module.exports = {
     {
       name: 'not-to-unresolvable',
       severity: 'error',
-      comment: 'An import that points nowhere breaks the build. Vite `?inline` CSS imports are resolved by Vite.',
+      comment:
+        "An import that points nowhere breaks the build. Vite `?inline` CSS imports and the build's one virtual module (`virtual:changelog-releases`, vite.config.ts) are resolved by Vite.",
       from: {},
-      to: {couldNotResolve: true, pathNot: '\\?inline$'},
+      to: {couldNotResolve: true, pathNot: ['\\?inline$', '^virtual:changelog-releases$']},
     },
   ],
   options: {

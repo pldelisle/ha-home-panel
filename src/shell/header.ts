@@ -12,7 +12,6 @@ import './clock-line.ts'; // defines <hp-clock-line>
 import './greeting.ts'; // defines <hp-greeting>
 import './header-capsules.ts'; // defines <hp-header-capsules>
 import headerCss from './header.css?inline';
-import {PANEL_VERSION} from './panel-version.ts';
 import type {ScreenInfo} from './settings-popup.ts';
 import './settings-popup.ts'; // defines <hp-settings-popup>
 import '../features/live/index.ts'; // defines <hp-peak-chip>, <hp-live-pill>, <hp-status-popup> and the greeting's <hp-home-sentence>
@@ -22,6 +21,7 @@ import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import type {ShellChip} from '../ui/feature.ts';
 import {ico} from '../ui/icons.ts';
+import {PANEL_VERSION} from './version.ts';
 
 /** The header's rules, joined after the legacy sheet in the shell's root, where the header draws (ADR 0033). */
 export const headerStyles = unsafeCSS(headerCss);

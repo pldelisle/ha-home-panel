@@ -1,4 +1,4 @@
-// When the welcome sheet is due: an admin, on an install with no options, whose house has not been welcomed, at a quiet moment, once a visit.
+// When the welcome is the house's to see: an admin, on an install with no options, whose house has not been welcomed, once the options and the system data have been read.
 import {describe, expect, test} from 'vitest';
 import {welcomeDue, type WelcomeState} from '../../../src/shell/welcome-due.ts';
 
@@ -8,12 +8,10 @@ const fresh: WelcomeState = {
   sourceKnown: true,
   welcomed: undefined,
   dataKnown: true,
-  quiet: true,
-  offered: false,
 };
 
 describe('welcomeDue', () => {
-  test('is due to the first admin of a fresh install at a quiet moment', () => {
+  test('is due to the first admin of a fresh install', () => {
     expect(welcomeDue(fresh)).toBe(true);
   });
 
@@ -24,8 +22,6 @@ describe('welcomeDue', () => {
     ['a house whose saved options could not be read', {sourceKnown: false}],
     ['a house already welcomed', {welcomed: '3.3.0'}],
     ['a house whose system data has not answered', {dataKnown: false}],
-    ['a screen that is not quiet', {quiet: false}],
-    ['a visit that was already offered it', {offered: true}],
   ] as const)('is not due to %s', (_, patch) => {
     expect(welcomeDue({...fresh, ...patch})).toBe(false);
   });

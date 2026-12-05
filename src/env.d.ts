@@ -18,3 +18,9 @@ declare module 'mermaid/dist/mermaid.core.mjs' {
   };
   export default mermaid;
 }
+
+// The last releases of CHANGELOG.md as data, made by the build (scripts/lib/changelog-releases.mjs): what What's new's sheet shows (src/features/whats-new/releases.ts is the only importer).
+declare module 'virtual:changelog-releases' {
+  const releases: {version: string; lines: string[]}[];
+  export default releases;
+}

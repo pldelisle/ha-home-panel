@@ -30,6 +30,7 @@ import {goIdle} from './idle';
 import {openOfficeSheet} from './lights';
 import {backToModules, openSettings, openSubmenu, popup} from './settings-controls';
 import {stopCharging, openFrontDoor, openPopup, pill} from './live';
+import {BEHIND, seen} from './whats-new';
 
 type Result = Awaited<ReturnType<AxeBuilder['analyze']>>['violations'][number];
 
@@ -802,6 +803,20 @@ for (const lang of ['en', 'fr'] as const) {
       await expect(house.root().locator('#idle')).toBeHidden();
       await expect(house.root().locator('hp-brief-sheet li.arow').first()).toBeVisible();
       await scanDialog(house, 'brief.sheet', 'hp-brief-sheet hp-sheet .sheet', lang);
+    });
+  });
+}
+
+// What's new (spec 42, Install 16) is no tab either: after an update, the first quiet moment on Home opens it, so the person's user data says they last saw the release before the running one.
+for (const lang of ['en', 'fr'] as const) {
+  test.describe(`What's new, ${lang}`, () => {
+    test.use({
+      houseOpts: {cfg: {...FULL_CFG, names: KEEP_ENGLISH_NAMES}, lang, time: AFTERNOON, userdata: seen(BEHIND)},
+    });
+
+    test('the sheet has no serious or critical finding', async ({house}) => {
+      await expect(house.root().locator('hp-whats-new li').first()).toBeVisible();
+      await scanDialog(house, 'whatsNew.sheet', 'hp-whats-new hp-sheet .sheet', lang);
     });
   });
 }

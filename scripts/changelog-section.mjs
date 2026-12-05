@@ -28,6 +28,55 @@ export function changelogSection(text, version) {
   return body === '' ? null : body;
 }
 
+/** The version a `## ` heading names (`## 2.0.0 (unreleased)` is 2.0.0): its first word, when it starts like a version number. */
+const headingVersion = line => /^## (\d+\.\d+\.\d+\S*)(?:\s|$)/.exec(line)?.[1] ?? null;
+
+/** What a line of a changelog says, without its Markdown: `**bold**`, `code` and `[a link](url)` become their words. */
+const plain = text =>
+  text
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1');
+
+/**
+ * A section's body as the household reads it: one string for each paragraph, a bullet or a paragraph under one, with the Markdown taken out and a
+ * paragraph's own line breaks folded into spaces. A heading inside the section (`### …`) is not a sentence and is left out.
+ */
+export function sectionLines(body) {
+  const lines = [];
+  let current = null;
+  const end = () => {
+    if (current !== null) lines.push(plain(current));
+    current = null;
+  };
+  for (const raw of body.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line === '' || line.startsWith('#')) end();
+    else if (/^[-*] /.test(line)) {
+      end();
+      current = line.slice(2).trim();
+    } else current = current === null ? line : `${current} ${line}`;
+  }
+  end();
+  return lines;
+}
+
+/**
+ * The newest `count` releases of a changelog that have text, newest first (the file's own order), as `{version, lines}`: what the panel's What's new
+ * sheet shows. A heading that names no version, and a release with no text, are skipped.
+ */
+export function changelogReleases(text, count = 5) {
+  const releases = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (releases.length === count) break;
+    const version = headingVersion(line);
+    const body = version === null ? null : changelogSection(text, version);
+    if (version !== null && body !== null && !releases.some(r => r.version === version))
+      releases.push({version, lines: sectionLines(body)});
+  }
+  return releases;
+}
+
 // run directly (also through a symlink), not when a test imports it
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const [version, file = fileURLToPath(new URL('../CHANGELOG.md', import.meta.url))] = process.argv.slice(2);
