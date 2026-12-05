@@ -12,6 +12,7 @@ import {hiloChallenge, hiloPresent, hiloRates, hiloRewards, type HiloRates} from
 import {hydroQuebec, type HydroQuebecInputs} from '../../providers/hydro-quebec.ts';
 import {powerNow, type PowerNow} from '../../providers/power.ts';
 import {wallbox, type WallboxInputs} from '../../providers/wallbox.ts';
+import type {RingKey} from './rings.ts';
 
 /** The water heater's own name is its sensor's, without the measurement ("Tank Temperature" is "Tank"): the legacy `whName`'s rule, deleted in #239. */
 const MEASUREMENT = /\s*(water heater\s*)?(temperature|température|power|puissance)$/i;
@@ -42,6 +43,8 @@ export interface EnergyInputs {
   hydroQuebec: HydroQuebecInputs | null;
   wallbox: WallboxInputs;
   water: WaterInputs;
+  /** The uses an energy ring is drawn for (spec 38): those whose power sensor is in the states (a room's, the water heater's, the charger's), whatever it reads. */
+  rings: Record<RingKey, boolean>;
   /** The house's energy meter (`entities.energy_total`) when it is in the states: what the detail sheet's Ask about names (spec 36); null without one. */
   meter: string | null;
 }
@@ -71,6 +74,11 @@ export function readEnergy(states: HassEntities, config: ResolvedConfig, names: 
           : whP && hasState(states, whP)
             ? {entity: whP, kind: 'measure'}
             : null,
+    },
+    rings: {
+      heat: config.rooms.some(room => hasState(states, room.power)),
+      wh: hasState(states, whP),
+      ev: hasState(states, config.entities.evP),
     },
     meter: energy && hasState(states, energy) ? energy : null,
   };

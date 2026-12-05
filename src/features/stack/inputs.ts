@@ -9,7 +9,7 @@ import type {Formatters} from '../../core/i18n/format.ts';
 import type {Names} from '../../core/i18n/names.ts';
 import {sunTimes, type SunTimes} from '../../core/sun.ts';
 import {DAY_MS} from '../../core/figures.ts';
-import {isAvailable, textAttributeOf} from '../../core/states.ts';
+import {isAvailable} from '../../core/states.ts';
 import {rateRoom, type RoomRating} from '../../providers/air-quality.ts';
 import {todaysEvents} from '../../providers/calendar.ts';
 import {doorMotionSensors, type SensorInputs} from '../../providers/door-motion.ts';
@@ -18,12 +18,10 @@ import {findCar, readCar, type CarInputs} from '../../providers/fordpass.ts';
 import {hiloChallenge, type HiloChallenge} from '../../providers/hilo.ts';
 import {hydroQuebec, type HydroQuebecInputs} from '../../providers/hydro-quebec.ts';
 import {lightAreas} from '../../providers/light-areas.ts';
-import {speakers} from '../../providers/media-players.ts';
 import {milaRooms} from '../../providers/mila.ts';
+import {readNowPlaying, type NowPlaying as ProvidedNowPlaying} from '../../providers/now-playing.ts';
 import {frozenPresence, presence, type FrozenTracker, type Person} from '../../providers/people.ts';
 import {powerNow, type PowerNow} from '../../providers/power.ts';
-import {samsungTvSource} from '../../providers/samsung-tv.ts';
-import {tvEntitySource} from '../../providers/tv-entity.ts';
 import type {FlowRow, MeterTotals} from '../../providers/power-history.ts';
 import {forecastTime, type ForecastDay, type ForecastEntry, type WeatherAlert} from '../../providers/weather-source.ts';
 
@@ -35,15 +33,8 @@ export interface StackLightArea {
   on: boolean;
 }
 
-/** The speaker that is playing, as the now-playing card shows it. */
-export interface NowPlaying {
-  /** The area's name, else the speaker's own. */
-  place: string;
-  picture: string | null;
-  title: string | null;
-  /** The artist, else the app's name; null when neither says. */
-  artist: string | null;
-}
+/** The speaker that is playing, as the now-playing card shows it: the four fields of the provider's read it draws. */
+export type NowPlaying = Pick<ProvidedNowPlaying, 'place' | 'picture' | 'title' | 'artist'>;
 
 /** One of today's events as the agenda card shows it. */
 export interface StackEvent {
@@ -116,26 +107,9 @@ function lightsOf(
   }));
 }
 
-/** The first speaker that is playing, its place named as the legacy panel named it. */
-function playingOf(states: HassEntities, registries: Registries, names: Names): NowPlaying | null {
-  const tv = findTvId(states, registries);
-  const speaker = speakers(states, registries, names, tv).find(s => states[s.id]?.state === 'playing');
-  if (!speaker) return null;
-  const {id, areaId, name} = speaker;
-  return {
-    place: registries.areas?.[areaId]?.name ? names.name(areaId) : name,
-    picture: textAttributeOf(states, id, 'entity_picture'),
-    title: textAttributeOf(states, id, 'media_title'),
-    artist: textAttributeOf(states, id, 'media_artist') || textAttributeOf(states, id, 'app_name'),
-  };
-}
-
-/**
- * The television the speakers leave out: the first candidate of the TV sources, Samsung's platform first, the order Media's `TV_SOURCES`
- * tries them in. The sources are the providers' own rules; only their order is restated here, since a feature never imports another.
- */
-function findTvId(states: HassEntities, registries: Registries): string | null {
-  return samsungTvSource.candidates(states, registries)[0] ?? tvEntitySource.candidates(states, registries)[0] ?? null;
+/** The four fields of the provider's read the now-playing card draws. */
+function cardOf(now: ProvidedNowPlaying | null): NowPlaying | null {
+  return now && {place: now.place, picture: now.picture, title: now.title, artist: now.artist};
 }
 
 /** The night entry of `today`'s forecast, the legacy `wxDays`' `night`: the last one listed. */
@@ -173,7 +147,8 @@ export function readStack(
     hydroQuebec: hydroQuebec(states, config),
     challenge: hiloChallenge(states, config),
     power: powerNow(states, config),
-    playing: playingOf(states, registries, names),
+    // asked with no hold: the card goes the moment the music pauses, as it always has
+    playing: cardOf(readNowPlaying(states, registries, names)),
     events: todaysEvents(states, registries, now, fmt).map(e => ({
       title: e.message ?? names.name(e.id),
       start: e.start,

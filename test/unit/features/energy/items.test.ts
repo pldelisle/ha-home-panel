@@ -94,6 +94,7 @@ const history = (over: Partial<EnergyHistoryData> = {}): EnergyHistoryData => ({
   wh24: {t: [], p: []},
   wh14: [],
   notes: [],
+  rings: [],
   ...over,
 });
 

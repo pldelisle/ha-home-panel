@@ -18,6 +18,7 @@
 // which leaves out a camera's) by room, a native check box each (spec 41, D13); a write of the list drops a chosen sensor the house no longer offers.
 // Then Open on, a native select of Last used, the dock's rows and the rooms (`screen.openOn`, the shell's: a key that no longer exists shows as Home), and Kiosk,
 // a switch, with under it the two lines of its real state (`screen.kiosk`, the shell's KioskController's: the sidebar hidden, the screen kept awake or not here) (spec 41, D14).
+// "Now Playing on the idle clock" (spec 47) is a switch row of the device's too: in This screen under While asleep, and on a phone, which has no This screen, at the end of the modules.
 // Must not: apply a setting, open or close itself (its container is the shell's, Done only asks), or know the idle timer.
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, type PropertyValues} from 'lit';
@@ -348,7 +349,7 @@ export class SettingsPopup extends LitElement {
         </button>
         ${this.swatchGroup(material, true)} ${material ? nothing : this.transparencyRow()}
       </div>
-      ${phone ? nothing : this.screenModule()}`;
+      ${phone ? this.nowPlayingRow() : this.screenModule()}`;
   }
 
   // Whose the look is (spec 41, ADR 0050): "Only on this screen", a switch, with the line under it saying which is in force; then "Use the house's look", which
@@ -458,8 +459,24 @@ export class SettingsPopup extends LitElement {
           @change=${this.onAsleep}
         ></hp-seg>
       </div>
-      ${this.nightGroup()} ${this.wakeGroup()} ${this.openOnGroup()} ${this.kioskGroup()}
+      ${this.nowPlayingRow()} ${this.nightGroup()} ${this.wakeGroup()} ${this.openOnGroup()} ${this.kioskGroup()}
       <div class="ccnote">${t('settings.screen.note')}</div>`;
+  }
+
+  // Now Playing on the idle clock (spec 47): the idle screen shows the cover while music plays; this device's choice, off until turned on
+  private nowPlayingRow() {
+    const {t} = this.store.store;
+    return html`<div class="ccm wide row nowplaying">
+      <span class="ccic">${ico('spk', 22)}</span>
+      <span class="ccrt"><b>${t('settings.nowPlaying')}</b><small>${t('settings.nowPlaying.caption')}</small></span>
+      <hp-switch
+        local
+        data-screen="nowPlaying"
+        .checked=${this.settingsNow().nowPlaying === 'on'}
+        .label=${t('settings.nowPlaying')}
+        @change=${this.onNowPlaying}
+      ></hp-switch>
+    </div>`;
   }
 
   // Night: a switch, and while it is on the window's two ends as native time fields
@@ -1002,6 +1019,12 @@ export class SettingsPopup extends LitElement {
   private readonly onKiosk = (e: CustomEvent<SwitchChangeDetail>): void => {
     e.stopPropagation();
     this.source?.set('kiosk', e.detail.checked ? 'on' : 'off');
+  };
+
+  // Now Playing on the idle clock: the setting is written, and the shell hands the idle screen the new choice
+  private readonly onNowPlaying = (e: CustomEvent<SwitchChangeDetail>): void => {
+    e.stopPropagation();
+    this.source?.set('nowPlaying', e.detail.checked ? 'on' : 'off');
   };
 
   // a time field emptied is not a choice: the end stays as it was, and the field draws it back

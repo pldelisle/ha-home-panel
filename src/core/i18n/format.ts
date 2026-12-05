@@ -71,6 +71,8 @@ export interface Formatters {
   ago(d: Instant, now: number): Ago;
   /** A span for the live pill: `52 min`, `1 h 50`, `3 h`, at least a minute; the legacy panel's `durTxt` (#257 deletes it), the same in both languages. */
   durationShort(ms: number): string;
+  /** Phrases joined by the locale's own list format, unit type and short style: `car at 64%, doors closed, lights off`; the Home sentence's clauses (spec 33). */
+  list(parts: readonly string[]): string;
 }
 
 const PARTS_CACHE_LIMIT = 20_000;
@@ -256,6 +258,7 @@ export function createFormatters(locale: PanelLocaleSpec): Formatters {
   const clockFormat = new Intl.DateTimeFormat(tag, {timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12});
   const clockParts = partsOf({hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
   const clockS = partsOf({hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'});
+  const listFormat = new Intl.ListFormat(tag, {type: 'unit', style: 'short'});
   const date = dateFormat({month: 'short', day: 'numeric'});
   const dateWeekday = dateFormat({weekday: 'short', month: 'short', day: 'numeric'});
   const dateLong = dateFormat({weekday: 'long', month: 'long', day: 'numeric'});
@@ -349,5 +352,6 @@ export function createFormatters(locale: PanelLocaleSpec): Formatters {
       const rest = minutes % 60;
       return `${Math.floor(minutes / 60)} h${rest ? ` ${String(rest).padStart(2, '0')}` : ''}`;
     },
+    list: parts => listFormat.format(parts),
   };
 }

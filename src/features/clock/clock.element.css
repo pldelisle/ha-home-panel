@@ -50,6 +50,13 @@
 :host([beside]) .iclk2 .wxi {
   width: clamp(62px, 8.5vw, 116px);
 }
+/* the brief clock beside the Now Playing scene (spec 47): the time and the date, a size down */
+:host([brief]) .iclock {
+  font-size: clamp(56px, 7vw, 96px);
+}
+:host([brief]) .idate {
+  margin-top: 6px;
+}
 @media (max-aspect-ratio: 1/1) {
   :host([beside]) .iclock {
     font-size: min(84px, 21vw);

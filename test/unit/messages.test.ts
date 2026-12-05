@@ -69,6 +69,10 @@ describe('the shipped catalogs', () => {
 const SAME_IN_FRENCH: MessageKey[] = [
   'arrange.resized',
   'pages.icon.palette',
+  // only their arguments and a full stop: the Home sentence's lead and its whole (spec 33)
+  'home.sentence.one',
+  'home.sentence.clauses',
+  'home.sentence.whole',
   'air.title',
   'media.samsungTv',
   'media.volumeDownShort',
@@ -109,6 +113,7 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'energy.hiloTile',
   'energy.donut.total',
   'energy.chip.rate',
+  'energy.rings.kwh',
   'energy.tile.waterLine',
   'energy.load.sum',
   'energy.used.costSub',

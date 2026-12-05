@@ -52,6 +52,10 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Reference days** — The thirty complete days before the day judged that a Typical day is taken over, less the days with no statistics row and the Hilo challenge days; for heating, only those as cold as the day judged (within 3°). Fewer than fourteen (seven for heating) and nothing is judged. Avoid: baseline, training window.
 
+**Energy rings** — The three concentric rings of Energy's Today tile and its sheet (spec 38, ADR 0063): heating outermost, the water heater, the car's charger innermost, each filling as the day goes against its Goal and lapping itself past 100 %; display only. Avoid: gauges, progress circles, activity rings; the kit's `<hp-ring>` is "the ring" of a pill or a bubble, one ring around an icon.
+
+**Goal** — A ring's: the [Typical day](#typical-day) of its use over its Reference days (seven at least; the car's over its charging days, three at least), derived and never set; under 0.5 kWh there is none. Avoid: target, budget.
+
 **Sheet** — A detail view opened from a pane by tapping a tile or card, such as a room's light sheet; it slides up on a phone and is a narrow panel on a tablet. Avoid: modal, dialog (a dialog is the next term).
 
 **Dialog** — A modal interruption an element owns and opens over everything (ADR 0036): a confirmation before an intentional action, such as Unlock or Start, or an editor holding a draft with Cancel and Save, such as the departure editor. A confirmation is the kit's `<hp-dialog>`, which also hosts a small editor whose owner keeps the draft (`keep-draft`: the backdrop never cancels; `confirm-disabled`: Save waits for a valid draft), such as the page editor. Not a detail view: that is a Sheet. Avoid: alert, popup, modal.
@@ -94,6 +98,12 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Status checks** — The list of things that need attention, opened from the attention pill or from the live-activity pill's popup. Avoid: status block (removed from the Home card).
 
+**Home sentence** — One or two short sentences under the greeting, on Home only, that say how the house is the way a person would: a Lead, then up to three Clauses ("All good. Car reaches 80% by 6:00 am, doors closed, 2 lights on."). Text, not a control; written by rules, never a model; `home_sentence: false` turns it off and gives the greeting's line its attention count back (spec 33, ADR 0058). Avoid: status line, summary, headline.
+
+**Lead** — The Home sentence's first part, from the Status checks: "All good." when nothing needs attention, else the first (critical first) item's own title, and how many others there are. Avoid: headline, verdict.
+
+**Clause** — One rule's phrase about one subject of the house in the Home sentence (a Hilo challenge, the car, the doors, the lights), said only when the house has that subject; the clauses are joined by the locale's list format. Avoid: fragment, segment.
+
 **Settings popup** — The popup behind the gear in the header: the theme (Dark or Light, and Auto), the design (Liquid Glass or Material), Sleep now, the text size, the glass and its transparency (Apple's only), and the version; for an admin it also opens House settings. Each choice is written to the browser's settings, and the shell applies it; with spec 41 a choice of the Look goes to its Scope's owner instead, the popup gains This screen and, for an admin, People, and it stays reachable in Kiosk mode. Avoid: settings sheet (a sheet is a detail view of a tile), settings dialog.
 
 **House settings** — The full-height sheet, opened from the Settings popup by an admin, where every option of the config is edited on screen in sections (People, The house, Rooms, Sensors and devices by subject, Scenes and modes, Lights, Devices, The smart stack, Names, and one per optional block); a banner names the Source, Save applies at once and Cancel discards (spec 42). Avoid: config editor, options page.
@@ -117,6 +127,10 @@ The words the panel and its code use. One word per concept: use it in issues, te
 **Idle clock** — The big clock shown after a time without a touch on a tablet (This screen's Sleep after, 5 minutes by default, ADR 0051), or by "Sleep now" in the settings; the smart stack sits beside it, or under it on a portrait screen. It is the `clock` way of being Asleep.
 
 **StandBy** — The idle clock's look while the house is in Night mode: everything on the idle screen in one deep red on black (spec 46, ADR 0060). Only the `clock` way of being Asleep has it. Avoid: night clock, red mode, dark mode, dim mode.
+
+**Idle scene** — What the idle screen lays out at an instant: the clock's scene (the clock, with the stack's card beside it) or the Now Playing scene; `idleScene` picks, StandBy first (spec 47, ADR 0064). Avoid: mode, layout, screensaver, view.
+
+**Now Playing scene** — The idle scene while a speaker plays and This screen's "Now Playing on the idle clock" is on: the cover, the title, the artist and the room over the blurred cover, with the brief clock and only the stack's attention cards (spec 47). Avoid: takeover, music screen, now-playing card (that is the smart stack's card).
 
 **Look** — The closed set of settings that follow a person (spec 41, ADR 0050): the Theme and its dark times, the Design, the seed, the accent, the wallpaper, the glass and its level, the cards, the Surface and the text size. Resolved per key: this screen's (only with "Only on this screen"), else the person's, else the House's look, else the default. Sleep, night, presence, the start page and Kiosk are never part of it. Avoid: theme (one key of it), profile, preferences.
 

@@ -1,6 +1,6 @@
-// The Energy item kinds (spec 44, spec 40, "The item registry"): the "Right now" hero, Hilo's tile, today's chart card, the card that draws where the power goes, a figure tile for each load, Always on and Bill estimate, each as a kind a page of the page grid can hold.
+// The Energy item kinds (spec 44, spec 40, "The item registry"): the "Right now" hero, Hilo's tile, the Today tile of the energy rings (spec 38), today's chart card, the card that draws where the power goes, a figure tile for each load, Always on and Bill estimate, each as a kind a page of the page grid can hold.
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); one element, `<hp-energy-item>`, draws them all, told which by `which` and, for a load, `sel`.
-// A kind is known while the house has what it shows: a house with no meter and no load has none of them, one with no Hilo no Grid tile, one with no charger no EV tile, one with no meter no Always on, one with no projected bill no Bill estimate. They are all Cards: a load is not a device of a room.
+// A kind is known while the house has what it shows: a house with no meter and no load has none of them, one with no Hilo no Grid tile, one that measures neither heating, a water heater nor a car no Today tile, one with no charger no EV tile, one with no meter no Always on, one with no projected bill no Bill estimate. They are all Cards: a load is not a device of a room.
 // Must not: read an entity but through `inputs.ts` (`energyOf`), draw (the element does), send a command, or import the shell or another feature.
 import {html} from 'lit';
 import type {Size} from '../../core/layout.ts';
@@ -14,10 +14,12 @@ import {
   LOADS,
   LOAD_PREFIX,
   NOW_KEY,
+  RINGS_KEY,
   TODAY_KEY,
   hasBill,
   hasLoad,
   hasPower,
+  hasRings,
   loadKey,
   loadOf,
 } from './dashboard.ts';
@@ -47,6 +49,10 @@ const hasHqBill = (env: FeatureEnv): boolean => {
   return inputs !== null && hasBill(inputs);
 };
 const hasHilo = (env: FeatureEnv): boolean => energyOf(env.store)?.hiloPresent === true;
+const hasTheRings = (env: FeatureEnv): boolean => {
+  const inputs = energyOf(env.store);
+  return inputs !== null && hasRings(inputs);
+};
 
 /** One of a kind: the key says it whole. */
 const single = (
@@ -71,6 +77,11 @@ export const nowKind = single(NOW_KEY, 'now', {sizes: ['w', 'l', 'row'], default
 
 export const gridKind = single(GRID_KEY, 'grid', {sizes: ['s', 'w'], default: 'w'}, hasHilo, env =>
   env.store.t('energy.flow.grid'),
+);
+
+/** The Today tile: the energy rings, for a house that measures heating, its water heater or its car (spec 38). */
+export const ringsKind = single(RINGS_KEY, 'rings', {sizes: ['s', 'w'], default: 'w'}, hasTheRings, env =>
+  env.store.t('energy.rings.title'),
 );
 
 export const todayKind = single(TODAY_KEY, 'today', {sizes: ['w', 'l', 'row'], default: 'l'}, hasEnergy, env =>
@@ -117,6 +128,7 @@ export const loadKind: ItemKind = {
 export const energyKinds: readonly ItemKind[] = [
   nowKind,
   gridKind,
+  ringsKind,
   todayKind,
   flowKind,
   loadKind,

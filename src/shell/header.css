@@ -24,6 +24,13 @@ hp-header {
   font-size: calc(15px * var(--tx));
   margin-top: 4px;
 }
+/* Home's sentence (spec 33) under the line: the line's colour, one step larger, wrapping in the greeting's box (its clamp is its own) */
+.hello hp-home-sentence {
+  color: var(--fg2);
+  font-size: calc(16px * var(--tx));
+  line-height: 1.3;
+  margin-top: 6px;
+}
 /* the chips take the free space before them (on Home the greeting does), and the row's items hang from its top (`.head`, base.css), so
    the chips, the gear and the clock are in the same place on every tab whatever the left of the row holds (#426) */
 .chips {
@@ -64,6 +71,10 @@ hp-header {
 .app.tabsv.cp .head .hello div {
   font-size: calc(13px * var(--tx));
   margin-top: 1px;
+}
+.app.tabsv.cp .head .hello hp-home-sentence {
+  font-size: calc(14px * var(--tx));
+  margin-top: 4px;
 }
 .app.tabsv.cp .head .chips {
   display: contents;
@@ -188,6 +199,7 @@ hp-header-capsules {
 }
 /* on light glass the grey lines go dark, for contrast */
 .app.gl:not([data-theme='dark']) .hello > div,
+.app.gl:not([data-theme='dark']) .hello > hp-home-sentence,
 .app.gl:not([data-theme='dark']) .clock small {
   color: var(--fg);
 }
@@ -207,6 +219,14 @@ hp-header-capsules {
 .app.cp[data-design='material'] .head .hello div {
   font: var(--type-body-small);
   letter-spacing: var(--track-body-small);
+}
+.app[data-design='material'] .hello hp-home-sentence {
+  font: var(--type-body-large);
+  letter-spacing: var(--track-body-large);
+}
+.app.cp[data-design='material'] .head .hello hp-home-sentence {
+  font: var(--type-body-medium);
+  letter-spacing: var(--track-body-medium);
 }
 .app[data-design='material'] .clock {
   font: var(--type-display-medium);

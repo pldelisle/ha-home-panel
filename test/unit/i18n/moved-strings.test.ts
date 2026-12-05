@@ -355,6 +355,17 @@ describe.each([
       'energy.note.heating.less',
       'energy.note.rest.more',
       'energy.note.rest.less',
+      // the energy rings came after the move (spec 38)
+      'energy.rings.title',
+      'energy.rings.kwh',
+      'energy.rings.pct',
+      'energy.rings.typical',
+      'energy.rings.charging',
+      'energy.rings.learning',
+      'energy.rings.learningCar',
+      'energy.rings.none.heat',
+      'energy.rings.none',
+      'energy.rings.hint',
     ],
   ],
   [
@@ -505,13 +516,26 @@ describe.each([
   ],
   ['people', 'people.', ['src/features/people/'], []],
   ['stack', 'stack.', ['src/features/stack/'], []],
-  // the room card's capsules (spec 30, A6) are new words of the redesign, not moved ones: the catalogs' own test covers their French
+  // the room card's capsules (spec 30, A6) and the Home sentence (spec 33, said by src/features/live/sentence.ts) are new words, not moved ones: the catalogs' own test covers their French
   [
     'home',
     'home.',
     ['src/shell/'],
     [],
     [
+      'home.sentence.clear',
+      'home.sentence.one',
+      'home.sentence.more',
+      'home.sentence.challenge',
+      'home.sentence.carReaches',
+      'home.sentence.carCharging',
+      'home.sentence.carAt',
+      'home.sentence.doorsClosed',
+      'home.sentence.doorsOpen',
+      'home.sentence.lightsOff',
+      'home.sentence.lightsOn',
+      'home.sentence.clauses',
+      'home.sentence.whole',
       'home.header.lightsOff',
       'home.header.power',
       'home.room.blindsAt',
@@ -524,7 +548,7 @@ describe.each([
   ],
   ['chart', 'chart.', ['src/ui/'], []],
   ['ranges', 'range.', ['src/ui/'], []],
-  // the Navigation choice (spec 40, C18), This screen (spec 41, D12 to D14), People (spec 41, D15), the look's owners (spec 41, D4 to D9) and the House wallpaper (3.0.1) are new words, not moved ones: the catalogs' own test covers their French
+  // the Navigation choice (spec 40, C18), This screen (spec 41, D12 to D14), People (spec 41, D15), the look's owners (spec 41, D4 to D9), the House wallpaper (3.0.1) and Now Playing (spec 47) are new words, not moved ones: the catalogs' own test covers their French
   [
     'settings',
     'settings.',
@@ -572,6 +596,8 @@ describe.each([
       'settings.people.failed',
       'settings.people.notSaved',
       'settings.glass.house',
+      'settings.nowPlaying',
+      'settings.nowPlaying.caption',
       // whose the look is, and the house's look (spec 41, D4 and D5)
       'settings.scope.title',
       'settings.scope.person',

@@ -1,9 +1,9 @@
-// <hp-energy-item>: one item of the Energy dashboard (spec 44): the "Right now" hero, Hilo's tile, today's chart card, the card that draws where the power goes, the figure tile of a load, Always on or Bill estimate, as the page grid's cell.
+// <hp-energy-item>: one item of the Energy dashboard (spec 44): the "Right now" hero, Hilo's tile, the Today tile of the energy rings (spec 38), today's chart card, the card that draws where the power goes, the figure tile of a load, Always on or Bill estimate, as the page grid's cell.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model and the pure views: the words and shapes are `energyModel`'s (Hilo's tile), `loadTile`'s (a load), `energyCurve`'s (the chart card), and `cost-view.ts`'s over `price.ts`
 // (today's bars and their tier line, a load's cost, Always on, Bill estimate; priced with `review.tariff`, none without it), drawn with the kit's cards and tiles
-// (`<hp-hero-card>`, `<hp-device-tile>`, `<hp-chart-card>`) and the page's own power flow (`<hp-power-flow>`). A store controller on `energyIds` (ADR 0012), only while the page is on screen; the chart card loads the history through the panel's cache
+// (`<hp-hero-card>`, `<hp-device-tile>`, `<hp-chart-card>`), the page's own power flow (`<hp-power-flow>`) and the rings (`<hp-energy-rings>`, over `ringsView`). A store controller on `energyIds` (ADR 0012), only while the page is on screen; the chart card loads the history through the panel's cache
 // (`EnergyHistory`, ADR 0028) and keeps no range of its own: the page's one range is `SharedRange`'s, which the card's chips choose and the sheets follow. A tap on a tile or a card asks the sheet host for its sheet (ADR 0021): the hero, the chart card
-// and the flow the history (`DETAIL_SHEET`, which opens on a range that draws a chart), the water heater its card, Hilo its card, and a load its own history (`LOAD_SHEET`); the sheets are `<hp-energy-pane>`'s. Nothing on a tile acts: this page only reads.
+// and the flow the history (`DETAIL_SHEET`, which opens on a range that draws a chart), the water heater its card, Hilo its card, the Today tile the rings' sheet (`RINGS_SHEET`), and a load its own history (`LOAD_SHEET`); the sheets are `<hp-energy-pane>`'s. Nothing on a tile acts: this page only reads.
 // Must not: read an entity but through `inputs.ts` (`energyOf`), build a command (there is none), open a sheet itself (it asks), word a string the model does not, or hold the range (`SharedRange` does).
 import {ContextConsumer} from '@lit/context';
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
@@ -23,7 +23,7 @@ import {common, glass} from '../../ui/styles/index.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import {hoursOfToday, isEnergyRange, type EnergyRange} from './charts.ts';
 import {energyCurve} from './curve.ts';
-import {FLOW_KEY, PERIOD_WORDS, loadOf, type LoadId} from './dashboard.ts';
+import {FLOW_KEY, PERIOD_WORDS, RINGS_KEY, loadOf, type LoadId} from './dashboard.ts';
 import itemOwn from './energy-item.element.css?inline';
 import {flowLayout} from './flow-layout.ts';
 import {HOUSE_DRAWING} from './house-drawing.ts';
@@ -32,8 +32,9 @@ import {energyOf, type EnergyInputs} from './inputs.ts';
 import {EnergyHistory, type EnergyHistoryHost} from './loader.ts';
 import {loadTile} from './loads.ts';
 import {LOAD_NOTES} from './load-view.ts';
-import {energyModel, noteOf, type EnergyViewModel} from './model.ts';
+import {energyModel, noteOf, ringsView, type EnergyViewModel, type RingsView} from './model.ts';
 import './power-flow.ts'; // defines <hp-power-flow>
+import './energy-rings.ts'; // defines <hp-energy-rings>
 import {SharedRange} from './range.ts';
 import {
   DAY_SLOTS,
@@ -49,13 +50,13 @@ import {
   type FigureTile,
 } from './cost-view.ts';
 import {alwaysOn, pricedToday, type PricedToday} from './price.ts';
-import {DETAIL_SHEET, HILO_SHEET, LOAD_SHEET, WATER_SHEET} from './sheets.ts';
+import {DETAIL_SHEET, HILO_SHEET, LOAD_SHEET, RINGS_SHEET, WATER_SHEET} from './sheets.ts';
 
-/** Which part of Energy an element is: the hero, Hilo's tile, today's chart card, the flow's card, a load's figure tile, Always on or Bill estimate. */
-export type ItemPart = 'now' | 'grid' | 'today' | 'flow' | 'load' | 'alwaysOn' | 'bill';
+/** Which part of Energy an element is: the hero, Hilo's tile, the rings' Today tile, today's chart card, the flow's card, a load's figure tile, Always on or Bill estimate. */
+export type ItemPart = 'now' | 'grid' | 'rings' | 'today' | 'flow' | 'load' | 'alwaysOn' | 'bill';
 
-/** The parts that draw from the history: the chart card, a load's cost today and the overnight draw. */
-const HISTORY_PARTS: ReadonlySet<ItemPart> = new Set(['today', 'load', 'alwaysOn']);
+/** The parts that draw from the history: the rings, the chart card, a load's cost today and the overnight draw. */
+const HISTORY_PARTS: ReadonlySet<ItemPart> = new Set(['rings', 'today', 'load', 'alwaysOn']);
 
 /** The chips of the chart card, in the order of its tabs: Year is the sheet's. */
 const CARD_RANGES = ['now', 'today', 'week', 'month'] as const satisfies readonly EnergyRange[];
@@ -85,6 +86,7 @@ export class EnergyItemElement extends LitElement {
   private readonly history: EnergyHistory;
   private inputs: EnergyInputs | null = null;
   private view: EnergyViewModel | undefined;
+  private rings: RingsView | undefined;
 
   constructor() {
     super();
@@ -137,6 +139,11 @@ export class EnergyItemElement extends LitElement {
             language: store.language,
           })
         : undefined;
+    // the Today tile reads the rings of the history once it has loaded, their tracks alone before
+    this.rings =
+      this.inputs && this.which === 'rings'
+        ? ringsView(this.inputs.rings, this.history.data?.rings ?? null, {t: store.t, fmt: store.fmt})
+        : undefined;
   }
 
   protected override render() {
@@ -146,6 +153,8 @@ export class EnergyItemElement extends LitElement {
         return this.renderNow(this.inputs);
       case 'grid':
         return this.renderGrid();
+      case 'rings':
+        return this.renderRings();
       case 'today':
         return this.renderToday();
       case 'flow':
@@ -214,6 +223,28 @@ export class EnergyItemElement extends LitElement {
         this.open(HILO_SHEET, 'hilo');
       }}
     ></hp-device-tile>`;
+  }
+
+  // the Today tile: the rings and their short rows in a glass card in the flow card's recipe, the whole card one button whose name says every figure; it opens the rings' sheet
+  private renderRings() {
+    const view = this.rings;
+    if (!view?.present) return nothing;
+    const {t} = this.storeController.store;
+    return html`<section class="flow rings hp-glass" aria-label=${view.title} data-key=${RINGS_KEY}>
+      <div class="flow-head" aria-hidden="true">
+        <span class="badge">${ico('cal', 22)}</span>
+        <span class="name">${view.title}</span>
+        <span class="chev">${ico('chev', 18)}</span>
+      </div>
+      <div class="flow-body" aria-hidden="true"><hp-energy-rings .view=${view} .short=${true}></hp-energy-rings></div>
+      <button
+        type="button"
+        class="tap"
+        aria-label=${view.label}
+        aria-description=${t('energy.rings.hint')}
+        @click=${() => this.open(RINGS_SHEET, 'rings')}
+      ></button>
+    </section>`;
   }
 
   // the chip the chart card shows chosen, and the chips it offers

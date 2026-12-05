@@ -287,6 +287,12 @@ describe('deriveEnergyHistory', () => {
     expect(data.wh14).toEqual([['2026-11-08', 2]]);
     // too few days for a note
     expect(data.notes).toEqual([]);
+    // the rings of the three uses the config names: today so far, and one day of history is not yet a typical day
+    expect(data.rings).toEqual([
+      {key: 'heat', today: 0, goal: {kind: 'learning', days: 1, needed: 7}},
+      {key: 'wh', today: 0, goal: {kind: 'learning', days: 1, needed: 7}},
+      {key: 'ev', today: 0, goal: {kind: 'learning', days: 0, needed: 3}},
+    ]);
   });
 
   test('yesterday’s note from the year of days: the water heater at three times its usual mean', () => {

@@ -113,3 +113,14 @@ describe('the pill', () => {
     });
   });
 });
+
+describe('the Home sentence (spec 33)', () => {
+  test('is on the model, its lead from the same items the popup lists', () => {
+    expect(liveModel(house, null, INITIAL_LIVE_STATE, en).sentence).toBe(
+      'All good. Car charging, at 64%, doors closed, 4 lights on.',
+    );
+    expect(liveModel(problem, null, INITIAL_LIVE_STATE, fr).sentence).toMatch(
+      /^Wallbox hors ligne\. La voiture à 64 %/,
+    );
+  });
+});

@@ -36,6 +36,8 @@ import {
   type MonthSplit,
 } from './history.ts';
 import {detailNotes, type AnomalyNote, type NoteSeries} from './notes.ts';
+import {RING_KEYS, type RingKey, type RingReading} from './rings.ts';
+import {fractionOf, ringsLayout, type RingsGeometry} from './rings-layout.ts';
 import type {EnergyInputs} from './inputs.ts';
 import {sankeyLayout, type GroupKey, type SankeyGeometry} from './sankey-layout.ts';
 import {waterChartGeometry, type WaterChartGeometry} from './water-chart.ts';
@@ -207,6 +209,31 @@ export interface EnergyViewModel {
   /** The phone's tiles, for the sections the house has: the water heater, then Hilo. */
   tiles: PhoneTile[];
   detail: EnergyDetailView;
+  rings: RingsView;
+}
+
+/** A ring's row: the use's word, its kWh so far, the sentence of its goal, and the short figure the tile shows (the percentage, or the kWh when there is none). */
+export interface RingRow {
+  key: RingKey;
+  name: string;
+  kwh: string;
+  line: string;
+  short: string;
+}
+
+/** The Today tile and its sheet (spec 38): the rings' geometry and their rows, worded. */
+export interface RingsView {
+  /** False for a house with none of the three uses: no tile and no sheet. */
+  present: boolean;
+  /** False before the history loads: the tracks alone and no row. */
+  loaded: boolean;
+  title: string;
+  geometry: RingsGeometry | null;
+  rows: RingRow[];
+  /** The tile's line: "69% · 41% · 0%". */
+  tile: string;
+  /** The tile's accessible name: "Today, Room heating 69%, Water heating 41%, EV charging 0%". */
+  label: string;
 }
 
 /** The sentence of each series' note, by direction: no word is glued to a figure in code. */
@@ -450,6 +477,59 @@ function donutBlock(history: EnergyHistoryData | null, deps: DetailDeps): Energy
   };
 }
 
+/** What a ring's goal says, by use: the car's goal is its typical charging day, and heating's absence of one is said as such. */
+function goalLine(reading: RingReading, kwh: (n: number) => string, pct: string | null, t: Translate): string {
+  const car = reading.key === 'ev';
+  const {goal} = reading;
+  switch (goal.kind) {
+    case 'typical':
+      return t(car ? 'energy.rings.charging' : 'energy.rings.typical', {pct: pct ?? '', kwh: kwh(goal.kwh)});
+    case 'learning':
+      return t(car ? 'energy.rings.learningCar' : 'energy.rings.learning', {needed: goal.needed});
+    case 'none':
+      return t(reading.key === 'heat' ? 'energy.rings.none.heat' : 'energy.rings.none');
+  }
+}
+
+/**
+ * The rings of the uses the house has (`has`: their sensors are in the states), worded: before the history (`readings` null) their tracks alone and no row; a house with none of the three, nothing.
+ * The kWh have one decimal (none for 0), the percentage is whole and goes through the catalog's percent.
+ */
+export function ringsView(
+  has: Record<RingKey, boolean>,
+  readings: readonly RingReading[] | null,
+  {t, fmt}: Pick<EnergyModelDeps, 't' | 'fmt'>,
+): RingsView {
+  const title = t('energy.rings.title');
+  // the history reads every use the config names; the house shows those whose sensor it has
+  const loaded = readings?.filter(reading => has[reading.key]) ?? null;
+  const shown =
+    loaded ?? RING_KEYS.filter(key => has[key]).map(key => ({key, today: 0, goal: {kind: 'none' as const}}));
+  if (!shown.length) return {present: false, loaded: false, title, geometry: null, rows: [], tile: '', label: title};
+  const figure = (n: number) => (n === 0 ? fmt.fixed(0, 0) : fmt.fixed(n, 1));
+  const kwh = (n: number) => t('energy.rings.kwh', {kwh: figure(n)});
+  const rows = (loaded ?? []).map((reading): RingRow => {
+    const fraction = fractionOf(reading);
+    const pct = fraction === null ? null : t('energy.rings.pct', {pct: Math.round(fraction * 100)});
+    return {
+      key: reading.key,
+      name: t(GROUP_WORDS[reading.key]),
+      kwh: kwh(reading.today),
+      line: goalLine(reading, n => fmt.fixed(n, 1), pct, t),
+      short: pct ?? kwh(reading.today),
+    };
+  });
+  return {
+    present: true,
+    loaded: loaded !== null,
+    title,
+    geometry: ringsLayout(shown),
+    rows,
+    tile: rows.map(row => row.short).join(' · '),
+    label: [title, ...rows.map(row => `${row.name} ${row.short}`)].join(', '),
+  };
+}
+
 /** The range of Ask about for each of Energy's ranges (spec 36): Now has no period, Today is the day, and the others are the kit's own. */
 export const ASK_RANGE: Readonly<Record<EnergyRange, AskAboutRange | undefined>> = {
   now: undefined,
@@ -553,5 +633,6 @@ export function energyModel(
       notes: history ? detailNotes(history.notes).map(note => noteText(note, {t, fmt})) : [],
       donut: donutBlock(history, detail),
     },
+    rings: ringsView(inputs.rings, history?.rings ?? null, {t, fmt}),
   };
 }
