@@ -47,6 +47,8 @@ export type HeaterPicture = 'baseboard' | 'convector' | 'radiator' | 'thermostat
 export interface PanelUserData {
   look?: Partial<Look>;
   layouts?: PanelSystemData['layouts'];
+  /** The release whose news this person has seen (spec 42, Install 16): What's new shows what came after it, and a person with none only has this recorded. Read by `parseUserData`. */
+  seen_version?: string;
 }
 
 /** The panel's value in Home Assistant's frontend system data (key `home_panel`). */

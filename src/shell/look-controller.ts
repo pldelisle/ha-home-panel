@@ -67,6 +67,14 @@ export class LookController implements ReactiveController, LookOwners {
     browser.subscribe(() => this.tell());
   }
 
+  /**
+   * The person's user data, the one controller of its key in the shell: what else the shell keeps in it (What's new's `seen_version`, spec 42) is written through it, so that its saves and the look's go one at a time
+   * and neither reads the key before the other has written.
+   */
+  get userData(): UserDataController {
+    return this.user;
+  }
+
   /** The look in force: this screen's under "Only on this screen", else the person's once read (the browser's copy until then), then the house's, then the default. */
   get look(): Look {
     const {browser, house, deviceDesign} = this.options;

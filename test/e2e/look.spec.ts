@@ -80,7 +80,9 @@ test.describe('the migration, once per browser', () => {
 
   test("a person who has a look keeps it: this browser's own is dropped in its favour", async ({house}) => {
     await expect(app(house)).toHaveAttribute('data-theme', 'light');
-    expect(userWrites(house)).toHaveLength(0);
+    // nothing is written to the look: the only write is the first visit's record of the version (What's new, spec 42), which keeps the look as it was
+    for (const write of userWrites(house))
+      expect(write.value).toEqual({look: {theme: 'light', text: 'large'}, seen_version: expect.any(String)});
     expect(await house.page.evaluate(() => localStorage.getItem('home-panel-scope'))).toBe('person');
     expect(await house.page.evaluate(() => localStorage.getItem('home-panel-text'))).toBe('large');
   });

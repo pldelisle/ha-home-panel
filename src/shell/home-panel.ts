@@ -120,12 +120,17 @@ import {PresenceWake} from './presence-wake.ts';
 import {KioskController, type WakeLockApi} from './kiosk.ts';
 import type {ScreenInfo} from './settings-popup.ts';
 import {headerStyles, type AskToggleEvent, type SettingsToggleEvent} from './header.ts'; // defines <hp-header>
+import {PANEL_VERSION} from './version.ts';
 import './dashboard-pane.ts'; // defines <hp-dashboard-pane>
 import {homePaneStyles} from './home-pane.ts';
 import type {ForecastEvent} from '../features/weather/forecast-controller.ts';
 import {ASK_SHEET} from '../features/ask/sheets.ts'; // the id alone: the feature's elements are imported on the first tap of the Ask button
 import {BRIEF_SHEET} from '../features/brief/sheets.ts'; // the id alone: the Morning brief's elements are imported the first time it opens (spec 34)
 import {briefDue, briefSubjects} from './brief-due.ts';
+import {WHATS_NEW_SHEET} from '../features/whats-new/sheets.ts'; // the id alone: What's new's elements and the changelog's data are imported the first time it is about to show (spec 42, Install 16)
+import {newsFor, releaseFor, type Release} from '../core/whats-new.ts';
+import {firstRunDue, quietScreen} from './first-run.ts';
+import {WhatsNewController} from './whats-new.ts';
 import {foldForecastDays} from '../providers/environment-canada.ts';
 import {findCar} from '../providers/fordpass.ts';
 import {readHomeTemperatures} from '../providers/home-temperatures.ts';
@@ -260,6 +265,7 @@ export class HomePanel extends LitElement {
     statusOpen: {state: true},
     askLoaded: {state: true},
     briefLoaded: {state: true},
+    whatsNewLoaded: {state: true},
     houseSettingsLoaded: {state: true},
     houseSettingsAt: {state: true},
     toastNow: {state: true},
@@ -294,6 +300,8 @@ export class HomePanel extends LitElement {
   declare private askLoaded: boolean;
   /** The Morning brief's code has been fetched (it opened once): its sheet is drawn from then on. */
   declare private briefLoaded: boolean;
+  /** What's new's code has been fetched (it was about to show once): its sheet is drawn from then on, with the releases it was last asked to show. */
+  declare private whatsNewLoaded: boolean;
   /** House settings' code has been fetched (an admin opened it once): its sheet is drawn from then on, for an admin. */
   declare private houseSettingsLoaded: boolean;
   /** The place a problem of the config card names, which House settings opens on (spec 42, Install 13); null for the gear's way in. */
@@ -359,6 +367,12 @@ export class HomePanel extends LitElement {
     house: () => this.dockData.parsed.look ?? null,
     saveHouse: look => this.dockData.set({look}),
     deviceDesign: DEVICE_DESIGN,
+  });
+  // the release the person last saw (their user data): What's new is due after an update, and a first visit only records the version (spec 42, Install 16)
+  private readonly whatsNew = new WhatsNewController(this, {
+    user: this.lookController.userData,
+    deps: () => (this.answered && this.store.hass ? {api: this.api, store: this.store} : null),
+    version: PANEL_VERSION,
   });
   /** The settings as every part of the panel reads them: the look's keys are the look in force (the person's, this screen's or the house's: ADR 0050). */
   private readonly settings = this.lookController.settings;
@@ -547,6 +561,8 @@ export class HomePanel extends LitElement {
     setTab: key => this.setTab(key),
     // the library's edit state follows its sheet: closed by its Close button, by Escape or by anything else, edit mode is `editing` again
     onClose: id => {
+      // What's new closed, by Done, Close, Escape or another sheet: the person has seen this release's news
+      if (id === WHATS_NEW_SHEET) this.whatsNew.markSeen();
       if (id !== LIBRARY_SHEET) return;
       this.libraryAnnouncement = '';
       this.edit.send('closeLibrary');
@@ -709,6 +725,7 @@ export class HomePanel extends LitElement {
     this.statusOpen = false;
     this.askLoaded = false;
     this.briefLoaded = false;
+    this.whatsNewLoaded = false;
     this.idle.onTouch(() => (this.touchedAsleep = this.idleState === 'idle'));
     this.houseSettingsLoaded = false;
     this.houseSettingsAt = null;
@@ -867,6 +884,9 @@ export class HomePanel extends LitElement {
     this.sheets.forget(LIBRARY_SHEET);
     this.sheets.forget(ASK_SHEET);
     this.sheets.forget(BRIEF_SHEET);
+    // a frame started over takes the sheet with it, unclosed: it was seen
+    if (this.sheets.isOpen(WHATS_NEW_SHEET)) this.whatsNew.markSeen();
+    this.sheets.forget(WHATS_NEW_SHEET);
     this.statusOpen = false;
     this.settingsOpen = false;
     this.edit.send('leave'); // the items it was editing are new elements
@@ -957,6 +977,61 @@ export class HomePanel extends LitElement {
 
   // the brief's Close button, its backdrop, its swipe and its own thirty seconds
   private readonly onBriefClose = (): void => this.sheets.close(BRIEF_SHEET);
+
+  // The first-run sheets wait for a quiet screen (spec 42): no sheet, popup, dialog, edit mode or idle screen
+  private get quiet(): boolean {
+    return quietScreen({
+      sheet: this.sheets.shown !== null,
+      popup: this.settingsOpen || this.statusOpen,
+      dialog: this.resetOpen || this.pageEditing !== null || this.pageDeleting !== null,
+      editing: this.edit.state !== 'viewing',
+      idle: this.idleState !== 'active',
+    });
+  }
+
+  // Asked after every draw: a first-run sheet that is due and has the quiet moment opens. What's new is due on Home after an update, once for each visit (`firstRunDue` holds the order Welcome, What's new, Tour);
+  // the changelog's chunk is fetched only now, when the sheet is about to show.
+  private firstRun(): void {
+    if (this.whatsNewBusy || this.savedConfig.held) return;
+    const due = {'whats-new': this.whatsNew.due && this.viewId === 'home'};
+    if (firstRunDue(due, this.quiet, this.firstRunShown) === 'whats-new') this.openWhatsNew(true);
+  }
+  // a first-run sheet has shown this visit, and What's new's chunk is on its way
+  private firstRunShown = false;
+  private whatsNewBusy = false;
+
+  // Opens What's new and fetches its chunk the first time: after an update (`news`: the releases the person has not seen) or from Settings (the running release). Opened by the update, nothing
+  // shows when the changelog holds nothing newer than what the person saw (it is recorded as seen), and a screen no longer quiet by the time the chunk arrives waits for the next quiet moment.
+  // A chunk that cannot be fetched is skipped for this visit when it came by itself, and said so when the person asked.
+  private openWhatsNew(news: boolean): void {
+    if (this.whatsNewBusy) return;
+    this.whatsNewBusy = true;
+    this.settingsOpen = false;
+    this.statusOpen = false;
+    import('../features/whats-new/index.ts').then(
+      ({RELEASES}) => {
+        this.whatsNewBusy = false;
+        const releases: Release[] = news
+          ? newsFor(this.whatsNew.seen, PANEL_VERSION, RELEASES)
+          : releaseFor(PANEL_VERSION, RELEASES);
+        if (news && releases.length === 0) return this.whatsNew.markSeen();
+        if (news && !this.quiet) return;
+        if (news) this.firstRunShown = true;
+        this.whatsNewReleases = releases;
+        this.whatsNewLoaded = true;
+        this.sheets.open(WHATS_NEW_SHEET);
+      },
+      () => {
+        this.whatsNewBusy = false;
+        if (news) this.firstRunShown = true;
+        else this.toastAct({type: 'show', message: this.store.t('whatsNew.loadFailed'), sticky: false});
+      },
+    );
+  }
+  private whatsNewReleases: readonly Release[] = [];
+
+  // What's new's Done, Close, backdrop and swipe
+  private readonly onWhatsNewClose = (): void => this.sheets.close(WHATS_NEW_SHEET);
 
   /** The sensor the Ask sheet is open on: the host's detail for it, which only `openAsk` gives. */
   private get askScope(): AskAboutDetail | undefined {
@@ -1809,6 +1884,8 @@ export class HomePanel extends LitElement {
     else if (id === HOUSE_SETTINGS_SHEET) this.openHouseSettings(detail);
     // the smart stack's Morning brief card: the brief's chunk may not be there yet
     else if (id === BRIEF_SHEET) this.openBrief();
+    // Settings' What's new: the running release's, whenever the person asks
+    else if (id === WHATS_NEW_SHEET) this.openWhatsNew(false);
     else {
       // the camera's sheet plays the stream now, whatever asked for it: the door view ends, so two streams never play (spec 32)
       if (id === CAMERA_SHEET) this.doorView.dismiss();
@@ -2178,6 +2255,15 @@ export class HomePanel extends LitElement {
               .open=${this.sheets.isOpen(BRIEF_SHEET)}
               @sheet-close=${this.onBriefClose}
             ></hp-brief-sheet>`
+          : nothing
+      }
+      ${
+        this.whatsNewLoaded
+          ? html`<hp-whats-new
+              .open=${this.sheets.isOpen(WHATS_NEW_SHEET)}
+              .releases=${this.whatsNewReleases}
+              @sheet-close=${this.onWhatsNewClose}
+            ></hp-whats-new>`
           : nothing
       }
       ${
@@ -2805,6 +2891,7 @@ export class HomePanel extends LitElement {
       else if (this.epoch !== this.activeEpoch) this.syncActive();
     }
     this.revealSelectedTab();
+    this.firstRun();
   }
 
   // The tablet's dock scrolls sideways on a screen too narrow for all its buttons (ADR 0043): the view shown, chosen from Home's cards or a remembered one, must not sit out of sight.

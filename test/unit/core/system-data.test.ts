@@ -400,6 +400,13 @@ describe('parseUserData (spec 41)', () => {
     });
     expect(parseUserData({layouts: 'none'})).toEqual({});
   });
+
+  test('the version seen (spec 42, Install 16) is kept when it is a version, trimmed, and dropped when it is not', () => {
+    expect(parseUserData({seen_version: '3.2.0', later: 1})).toEqual({seen_version: '3.2.0', later: 1});
+    expect(parseUserData({seen_version: ' 3.4.0-beta.1 '})).toEqual({seen_version: '3.4.0-beta.1'});
+    for (const seen of ['', 'latest', '3.2', 3, null, ['3.2.0']])
+      expect(parseUserData({seen_version: seen})).toEqual({});
+  });
 });
 
 describe('the Review’s kept summaries (spec 45, Review 17)', () => {

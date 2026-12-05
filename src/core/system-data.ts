@@ -1,5 +1,5 @@
 // The panel's value in the frontend's system data, read at the edge: a tolerant parser, the Lights layout that `light_order` migrates to, and the writes of a layout, of a heater picture and of a light's type;
-// who is look-only (`lookOnly`, ADR 0052) and the write that names them; whether sensitive kinds are hidden from people who are not admins (`hidesSensitive`, spec 41 D16); the house's look (`look`, read with `parseLook`, spec 41 D5);
+// who is look-only (`lookOnly`, ADR 0052) and the write that names them; whether sensitive kinds are hidden from people who are not admins (`hidesSensitive`, spec 41 D16); the house's look (`look`, read with `parseLook`, spec 41 D5); the person's `seen_version`, kept only when it is a version (spec 42, Install 16);
 // and the Review's kept summaries under their own key (spec 45, Review 17), read and written the same way.
 // Pattern: parse, don't validate (King, 2019) and tolerant reader (Fowler), with superstruct as `src/core/config.ts` does (ADR 0015); spec 40, "The layout model" and "Saving".
 // A bad leaf is dropped and the rest kept; a key this panel does not know stays as it is, for an older or newer panel on another screen that wrote it.
@@ -14,6 +14,7 @@ import type {
   ReviewSummaryEntry,
 } from './ha.ts';
 import {parseLook} from './look.ts';
+import {isVersion} from './whats-new.ts';
 import {pickSaved, type Item, type LayoutClass, type PageId, type SavedLayout} from './layout.ts';
 
 /** The pictures an admin can give a room's heater, in the order the Picture menu offers them. The core cannot import the kit, so a test holds them to its drawn objects. */
@@ -181,8 +182,9 @@ export const USER_DATA_KEY = 'home_panel';
  */
 export function parseUserData(raw: unknown): PanelUserData {
   if (!isRecord(raw)) return {};
-  const {look, layouts, ...rest} = raw;
+  const {look, layouts, seen_version: seen, ...rest} = raw;
   const data: PanelUserData = {...rest};
+  if (isVersion(seen)) data.seen_version = seen.trim();
   const parsedLook = parseLook(look);
   if (Object.keys(parsedLook).length > 0) data.look = parsedLook;
   const parsedLayouts = parseLayouts(layouts);
