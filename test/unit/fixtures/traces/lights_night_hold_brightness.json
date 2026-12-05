@@ -1,0 +1,148 @@
+{
+  "recordedAt": "2026-12-05T05:37:35.753Z",
+  "source": "home-assistant 2026.11.0",
+  "automation": "automation.lights_night_hold_brightness",
+  "config": {
+    "id": "item_005",
+    "trace": {"stored_traces": 20},
+    "alias": "Night - no brightness ramp-up before sunrise",
+    "description": "Solar midnight: Adaptive Lighting stops changing brightness until sunrise, so nothing brightens before sunrise.",
+    "triggers": [
+      {
+        "trigger": "template",
+        "value_template": "{{ state_attr('sun.sun', 'next_rising') is not none\n   and as_datetime(state_attr('sun.sun', 'next_rising')) < as_datetime(state_attr('sun.sun', 'next_midnight')) }}"
+      },
+      {"trigger": "event", "event_type": "automation_reloaded"},
+      {"trigger": "homeassistant", "event": "start"}
+    ],
+    "conditions": [
+      {
+        "condition": "template",
+        "value_template": "{{ state_attr('sun.sun', 'next_rising') is not none\n   and as_datetime(state_attr('sun.sun', 'next_rising')) < as_datetime(state_attr('sun.sun', 'next_midnight')) }}"
+      }
+    ],
+    "actions": [
+      {
+        "action": "switch.turn_off",
+        "target": {
+          "entity_id": [
+            "switch.adaptive_lighting_office_adapt_brightness",
+            "switch.adaptive_lighting_living_room_adapt_brightness",
+            "switch.adaptive_lighting_tv_adapt_brightness",
+            "switch.adaptive_lighting_staircase_adapt_brightness",
+            "switch.adaptive_lighting_reading_lamp_adapt_brightness",
+            "switch.adaptive_lighting_kitchen_adapt_brightness",
+            "switch.adaptive_lighting_hall_adapt_brightness"
+          ]
+        }
+      }
+    ],
+    "mode": "single"
+  },
+  "list": [
+    {
+      "last_step": "condition/0",
+      "run_id": "run_010",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {"start": "2026-12-04T17:44:28.266908+00:00", "finish": "2026-12-04T17:44:28.267402+00:00"},
+      "domain": "automation",
+      "item_id": "item_005",
+      "trigger": "Home Assistant starting"
+    }
+  ],
+  "traces": {
+    "run_010": {
+      "last_step": "condition/0",
+      "run_id": "run_010",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {"start": "2026-12-04T17:44:28.266908+00:00", "finish": "2026-12-04T17:44:28.267402+00:00"},
+      "domain": "automation",
+      "item_id": "item_005",
+      "trigger": "Home Assistant starting",
+      "trace": {
+        "trigger/2": [
+          {
+            "path": "trigger/2",
+            "timestamp": "2026-12-04T17:44:28.266936+00:00",
+            "changed_variables": {
+              "this": {
+                "entity_id": "automation.lights_night_hold_brightness",
+                "state": "on",
+                "attributes": {
+                  "id": "item_005",
+                  "last_triggered": "2026-12-04T05:24:30.383777+00:00",
+                  "mode": "single",
+                  "current": 0,
+                  "friendly_name": "Night - no brightness ramp-up before sunrise"
+                },
+                "last_changed": "2026-12-04T17:44:18.651985+00:00",
+                "last_reported": "2026-12-04T17:44:18.651985+00:00",
+                "last_updated": "2026-12-04T17:44:18.651985+00:00",
+                "context": {"id": "context_005", "parent_id": null, "user_id": null}
+              },
+              "trigger": {
+                "id": "2",
+                "idx": "2",
+                "alias": null,
+                "platform": "homeassistant",
+                "event": "start",
+                "description": "Home Assistant starting"
+              }
+            }
+          }
+        ],
+        "condition/0": [
+          {
+            "path": "condition/0",
+            "timestamp": "2026-12-04T17:44:28.266949+00:00",
+            "result": {
+              "result": false,
+              "entities": ["sun.sun"]
+            }
+          }
+        ]
+      },
+      "config": {
+        "id": "item_005",
+        "trace": {"stored_traces": 20},
+        "alias": "Night - no brightness ramp-up before sunrise",
+        "description": "Solar midnight: Adaptive Lighting stops changing brightness until sunrise, so nothing brightens before sunrise.",
+        "triggers": [
+          {
+            "trigger": "template",
+            "value_template": "{{ state_attr('sun.sun', 'next_rising') is not none\n   and as_datetime(state_attr('sun.sun', 'next_rising')) < as_datetime(state_attr('sun.sun', 'next_midnight')) }}"
+          },
+          {"trigger": "event", "event_type": "automation_reloaded"},
+          {"trigger": "homeassistant", "event": "start"}
+        ],
+        "conditions": [
+          {
+            "condition": "template",
+            "value_template": "{{ state_attr('sun.sun', 'next_rising') is not none\n   and as_datetime(state_attr('sun.sun', 'next_rising')) < as_datetime(state_attr('sun.sun', 'next_midnight')) }}"
+          }
+        ],
+        "actions": [
+          {
+            "action": "switch.turn_off",
+            "target": {
+              "entity_id": [
+                "switch.adaptive_lighting_office_adapt_brightness",
+                "switch.adaptive_lighting_living_room_adapt_brightness",
+                "switch.adaptive_lighting_tv_adapt_brightness",
+                "switch.adaptive_lighting_staircase_adapt_brightness",
+                "switch.adaptive_lighting_reading_lamp_adapt_brightness",
+                "switch.adaptive_lighting_kitchen_adapt_brightness",
+                "switch.adaptive_lighting_hall_adapt_brightness"
+              ]
+            }
+          }
+        ],
+        "mode": "single"
+      },
+      "blueprint_inputs": null,
+      "context": {"id": "context_007", "parent_id": null, "user_id": null}
+    }
+  }
+}
