@@ -146,6 +146,12 @@ export class Header extends LitElement {
     return this.tab === 'home' && !!a && a.glass.on && !a.compact;
   }
 
+  // who is home, as avatars: on Home on every tablet, the bar's or not, since a tablet's Home has no Who's home card of its own (the 2.x layout); a phone keeps the card
+  private get people(): boolean {
+    const a = this.appearance.value;
+    return this.tab === 'home' && !!a && !a.compact;
+  }
+
   // the house's own name, as Home Assistant has it, over the people: a caption of the bar, none when the house has none
   private renderPeople() {
     const name = this.storeController.store.hass?.config.location_name;
@@ -252,11 +258,8 @@ export class Header extends LitElement {
       ${this.renderMenu()}
       <hp-greeting class="hello" id="hello" .attention=${this.attention} ?hidden=${this.tab !== 'home'}></hp-greeting>
       ${this.tab === 'home' ? nothing : html`<h1 class="sr">${t('header.panel')}</h1>`}
-      ${
-        this.bar
-          ? html`${this.renderPeople()}
-              <div class="hcaps"><hp-header-capsules></hp-header-capsules></div>`
-          : nothing
+      ${this.people ? this.renderPeople() : nothing}${
+        this.bar ? html`<div class="hcaps"><hp-header-capsules></hp-header-capsules></div>` : nothing
       }
       <div class="chips">${this.renderChips(false)}${this.renderAsk()}${this.renderGear()}</div>
       ${this.renderClock()}${this.renderPopups()}
