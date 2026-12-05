@@ -11,6 +11,7 @@
 // which drops the person's own, and for an admin "Use this as the house's look", which asks with the kit's <hp-dialog> first (`lookOwnersContext`, D5).
 // An admin on a page that can be arranged also gets "Edit this page" (`arrangeable`), which only asks (`edit-page`): the shell closes the popup and starts edit mode (spec 40).
 // An admin also gets "House settings" (`admin`), which asks for its sheet with a `SheetRequestEvent` (ADR 0021): the shell closes the popup and opens it (spec 42).
+// Everyone gets "What's new" (`whatsNew.open`), which asks the same way for the sheet of the running release's sentences (spec 42, Install 16).
 // An admin also gets People (spec 41), a submenu drawn by <hp-people-settings>, whose switches go up as `look-only-change` for the shell to save (ADR 0052).
 // Its two sliders are the kit's <hp-slider>, which says `slider-input` as it moves, so a setting follows the finger as the native range's `input` did.
 // This screen's two choices are the kit's <hp-seg>; a phone never sleeps by itself, so it keeps Sleep now as a module and has no This screen (spec 41, D12).
@@ -72,6 +73,7 @@ import {dockChoosable, houseOffered} from './appearance-rules.ts';
 import {SheetRequestEvent, ToastEvent} from '../ui/events.ts';
 import {deliverDiagnostics, type DiagnosticsPort} from './diagnostics.ts';
 import {HOUSE_SETTINGS_SHEET} from './sheets.ts';
+import {WHATS_NEW_SHEET} from '../features/whats-new/sheets.ts'; // the id alone: Settings' What's new row asks the shell for the sheet (spec 42, Install 16)
 import type {KioskState} from './kiosk.ts';
 
 /** What This screen offers and reports, from the shell: the pages it may open on, in the dock's order then the rooms', and Kiosk's real state. */
@@ -404,6 +406,10 @@ export class SettingsPopup extends LitElement {
             </button>`
           : nothing
       }
+      <button type="button" class="ccm pill whatsnew" data-whats-new="1">
+        <span class="ccic">${ico('info', 22)}</span>
+        <span class="cclb"><b>${t('whatsNew.open')}</b></span>
+      </button>
       ${
         this.store.store.isAdmin
           ? html`<button type="button" class="ccm pill people" data-open="people">
@@ -1204,6 +1210,10 @@ export class SettingsPopup extends LitElement {
     }
     if (target.closest('[data-house-settings]')) {
       this.dispatchEvent(new SheetRequestEvent(HOUSE_SETTINGS_SHEET));
+      return;
+    }
+    if (target.closest('[data-whats-new]')) {
+      this.dispatchEvent(new SheetRequestEvent(WHATS_NEW_SHEET));
       return;
     }
     // Choose a photo opens the browser's file picker; Remove gives the wallpaper back to what it is with nothing chosen (the upload stays in Home Assistant)

@@ -22,6 +22,7 @@ import {AppearanceConsumer} from '../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
 import type {ShellChip} from '../ui/feature.ts';
 import {ico} from '../ui/icons.ts';
+import {PANEL_VERSION} from './version.ts';
 
 /** The header's rules, joined after the legacy sheet in the shell's root, where the header draws (ADR 0033). */
 export const headerStyles = unsafeCSS(headerCss);
@@ -246,7 +247,7 @@ export class Header extends LitElement {
       ></hp-status-popup>
       <div class="pop" id="setpop" ?hidden=${!this.settingsOpen} role="dialog" aria-label=${t('settings.title')}>
         <hp-settings-popup
-          .version=${__VERSION__}
+          .version=${PANEL_VERSION}
           .statistics=${this.historyAt !== null}
           .arrangeable=${this.arrange}
           .admin=${this.admin}

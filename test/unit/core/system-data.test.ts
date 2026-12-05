@@ -400,6 +400,13 @@ describe('parseUserData (spec 41)', () => {
     });
     expect(parseUserData({layouts: 'none'})).toEqual({});
   });
+
+  test('the version seen (spec 42, Install 16) is kept when it is a version, trimmed, and dropped when it is not', () => {
+    expect(parseUserData({seen_version: '3.2.0', later: 1})).toEqual({seen_version: '3.2.0', later: 1});
+    expect(parseUserData({seen_version: ' 3.4.0-beta.1 '})).toEqual({seen_version: '3.4.0-beta.1'});
+    for (const seen of ['', 'latest', '3.2', 3, null, ['3.2.0']])
+      expect(parseUserData({seen_version: seen})).toEqual({});
+  });
 });
 
 describe('the Review’s kept summaries (spec 45, Review 17)', () => {
@@ -516,6 +523,15 @@ describe('look-only (spec 41, ADR 0052)', () => {
     expect(withLookOnly(raw, 'user-a', false)).toEqual({look_only: []});
     expect(withLookOnly(null, 'user-b', true)).toEqual({look_only: ['user-b']});
     expect(raw).toEqual({look_only: ['user-a'], dock: {order: ['home'], hidden: []}});
+  });
+});
+
+describe('welcomed (spec 42, Install 14)', () => {
+  test('is the version the welcome sheet was closed at: read when it is text, dropped otherwise', () => {
+    expect(parseSystemData({welcomed: '3.3.0'}).welcomed).toBe('3.3.0');
+    expect(parseSystemData({welcomed: ''})).toEqual({});
+    expect(parseSystemData({welcomed: true})).toEqual({});
+    expect(parseSystemData({dock: {order: [], hidden: []}, welcomed: '3.3.0'}).welcomed).toBe('3.3.0');
   });
 });
 

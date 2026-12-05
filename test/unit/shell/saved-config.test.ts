@@ -256,3 +256,39 @@ describe('take: this screen saved the key itself (House settings)', () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('known: the key has been read (the welcome waits for it, spec 42, Install 14)', () => {
+  test('is not known while the read is on its way, even once the wait is over, and is told when the reply comes with nothing saved', async () => {
+    const {saved, reads, changed} = setup(100);
+    saved.hold();
+    saved.load();
+    expect(saved.known).toBe(false);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(saved.held).toBe(false);
+    expect(saved.known).toBe(false);
+    expect(changed).toHaveBeenCalledTimes(1);
+    reads[0].resolve(null);
+    await settle();
+    expect(saved.known).toBe(true);
+    expect(changed).toHaveBeenCalledTimes(2);
+  });
+
+  test('is not known after a read that failed, and known again once a read answers', async () => {
+    const {saved, reads} = setup();
+    saved.hold();
+    saved.load();
+    reads[0].reject(new Error('down'));
+    await settle();
+    expect(saved.known).toBe(false);
+    saved.shown();
+    reads[1].resolve(null);
+    await settle();
+    expect(saved.known).toBe(true);
+  });
+
+  test('is known once this screen saved the key itself', () => {
+    const {saved} = setup();
+    saved.take({version: 1, config: {}});
+    expect(saved.known).toBe(true);
+  });
+});

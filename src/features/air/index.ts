@@ -45,6 +45,12 @@ export const airFeature: FeatureDescriptor = {
   icon: 'aq',
   color: 'var(--ok)',
   phoneBar: false,
+  // what the welcome sheet lists (spec 42, Install 14): the purifiers
+  found: ({store}) => {
+    const {hass} = store;
+    const n = hass ? milaRooms(hass.states, registriesOf(hass), store.names).length : 0;
+    return n ? store.t('welcome.found.air', {n}) : null;
+  },
   // the legacy word ("Good", "No purifiers") is not the bar's line ("2 purifiers · Good"), and More shows it unchanged
   summary: ({store}) => {
     const {hass} = store;

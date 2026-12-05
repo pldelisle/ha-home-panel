@@ -26,6 +26,7 @@ G["providers"]
 H["shell"]
 I["ui"]
 end
+J["virtual:changelog-releases"]
 A-->3
 A-->4
 A-->8
@@ -42,6 +43,7 @@ D-->G
 D-->1
 D-->7
 D-->B
+D-->J
 F-->H
 G-->A
 H-->A

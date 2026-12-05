@@ -62,6 +62,8 @@ export const reviewFeature: FeatureDescriptor = {
   icon: 'calcheck',
   color: REVIEW_COLOR,
   phoneBar: false,
+  // what the welcome sheet lists (spec 42, Install 14)
+  found: env => (hasReview(env) ? env.store.t('welcome.found.review') : null),
   available: env => hasReview(env),
   // from the 1st to the 3rd, until the tab is opened on this device: the entry's attention mark and "New review" for a screen reader
   alert: env => (hasReview(env) && reviewHubFor(env.store).isNew(Date.now()) ? env.store.t('review.new') : null),

@@ -6,6 +6,7 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import pkg from './package.json' with {type: 'json'};
 import {FONT_SOURCES} from './src/ui/fonts.ts';
+import {changelogReleasesPlugin} from './scripts/lib/changelog-releases.mjs';
 
 // One minified ES module, dist/main-[hash].js, with its source map beside it, which the one-line entry dist/home-panel.js imports (see `advancedChunks` below). The CSS is imported as minified text
 // (`?inline`, src/styles.js) and the version is injected here, from package.json. ApexCharts and Mermaid come from npm
@@ -34,6 +35,10 @@ const chunkMapsWithoutLibrarySources: Plugin = {
       }
   },
 };
+
+// The last five releases of CHANGELOG.md as data (spec 42, Install 16): `virtual:changelog-releases`, imported by src/features/whats-new/releases.ts, so it is built into What's new's lazy chunk and
+// the panel's first load never holds it. The parsing is the release workflow's own (scripts/changelog-section.mjs); test/unit/changelog-releases.test.mjs runs it on a made-up changelog.
+const changelogReleases = changelogReleasesPlugin(fileURLToPath(new URL('./CHANGELOG.md', import.meta.url)));
 
 // LICENSES.md, generated at the root and committed, goes into dist/ and so into the release zip and a manual install
 // (HACS copies the zip's files too). test/unit/licenses.test.mjs fails when the file is out of date.
@@ -96,10 +101,10 @@ const precompress: Plugin = {
 
 // what the shared file holds: the panel's own sources, and the runtime libraries they import (not ApexCharts or Mermaid, which are lazy chunks of their own)
 const SRC = fileURLToPath(new URL('./src/', import.meta.url));
-// ...except the entries of the lazy chunks and what only they hold: ApexCharts' door, the Ask feature and the Morning brief (each one's `sheets.ts` is the one file the shell imports, so it stays in the shared file), the device tile's drawings (`src/ui/objects/`, which import nothing)
+// ...except the entries of the lazy chunks and what only they hold: ApexCharts' door, the Ask feature, the Morning brief and What's new, with the changelog's data it imports (each one's `sheets.ts` is the one file the shell imports, so it stays in the shared file), the device tile's drawings (`src/ui/objects/`, which import nothing)
 // and House settings with its own fields (`*-field.ts`, `*-fields.ts`: People, Install 9; Lights and Devices, Install 12) and editors (`rooms-editor.ts`, Install 11; `reminders-editor.ts` and `names-editor.ts`, Install 13), which only an admin who opens it fetches
 const LAZY_SOURCES =
-  /[\\/]src[\\/](?:core[\\/]apex-lib\.ts|features[\\/](?:ask|brief)[\\/](?!sheets\.ts)|ui[\\/]objects[\\/]|shell[\\/](?:house-settings|[a-z-]+-fields?|(?:rooms|reminders|names)-editor)\.)/;
+  /[\\/]src[\\/](?:core[\\/]apex-lib\.ts|features[\\/](?:ask|brief|whats-new)[\\/](?!sheets\.ts)|ui[\\/]objects[\\/]|shell[\\/](?:house-settings|[a-z-]+-fields?|(?:rooms|reminders|names)-editor)\.)/;
 const PANEL_LIBRARIES =
   /[\\/]node_modules[\\/](?:lit|lit-html|lit-element|@lit|superstruct|@formatjs|intl-messageformat|@material[\\/]material-color-utilities)[\\/]/;
 
@@ -152,5 +157,5 @@ export default defineConfig({
       },
     },
   },
-  plugins: [shipLicenses, shipFonts, chunkMapsWithoutLibrarySources, precompress],
+  plugins: [changelogReleases, shipLicenses, shipFonts, chunkMapsWithoutLibrarySources, precompress],
 });
