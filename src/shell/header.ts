@@ -13,6 +13,7 @@ import './greeting.ts'; // defines <hp-greeting>
 import './header-capsules.ts'; // defines <hp-header-capsules>
 import headerCss from './header.css?inline';
 import type {ScreenInfo} from './settings-popup.ts';
+import type {DiagnosticsPort} from './diagnostics.ts';
 import './settings-popup.ts'; // defines <hp-settings-popup>
 import '../features/live/index.ts'; // defines <hp-peak-chip>, <hp-live-pill>, <hp-status-popup> and the greeting's <hp-home-sentence>
 import '../features/people/index.ts'; // defines <hp-who-avatars>
@@ -55,6 +56,7 @@ export class Header extends LitElement {
     admin: {type: Boolean},
     lookOnly: {attribute: false},
     hideSensitive: {attribute: false},
+    diagnostics: {attribute: false},
     folded: {type: String, reflect: true},
     covers: {attribute: false},
     screen: {attribute: false},
@@ -87,6 +89,8 @@ export class Header extends LitElement {
   declare lookOnly: readonly string[];
   /** The house hides the sensitive kinds from people who are not admins (spec 41, D16), for People; the shell passes it. */
   declare hideSensitive: boolean;
+  /** The diagnostics for the settings popup's Copy diagnostics (spec 42, Install 17); the shell passes it. */
+  declare diagnostics: DiagnosticsPort | undefined;
   /**
    * The header is drawn inside a dashboard pane's bar (spec 44), not as the row above the panes, in three parts, each slotted into `<hp-header-bar>`: `chips` (the weather chip, the peak chip, the live pill, Ask: with the bar's own chips),
    * `end` (the sidebar button, the gear and the clock: the bar's last column) and `popups` (outside the bar's glass so that they blur the page and not the bar: the Status checks and the settings, hanging from the bar's foot).
@@ -118,6 +122,7 @@ export class Header extends LitElement {
     this.admin = false;
     this.lookOnly = [];
     this.hideSensitive = false;
+    this.diagnostics = undefined;
     this.folded = undefined;
     this.covers = [];
     this.screen = undefined;
@@ -235,6 +240,7 @@ export class Header extends LitElement {
           .admin=${this.admin}
           .lookOnly=${this.lookOnly}
           .hideSensitive=${this.hideSensitive}
+          .diagnostics=${this.diagnostics}
           .open=${this.settingsOpen}
           .screen=${this.screen}
         ></hp-settings-popup>

@@ -408,6 +408,10 @@ export const fr: Record<MessageKey, string> = {
   'settings.dock.bottom': 'En bas',
   'settings.dock.side': 'Sur le côté',
   'settings.dock.sideLabels': 'Sur le côté, avec les noms',
+  'settings.diagnostics.copy': 'Copier les diagnostics',
+  'settings.diagnostics.copied': 'Copié',
+  'settings.diagnostics.select':
+    'Ce navigateur ne peut pas copier de lui-même\u00a0: sélectionnez le texte ci-dessous et copiez-le.',
   'settings.version': 'Home panel v{version}',
   'settings.versionStatistics': 'Home panel v{version} · statistiques actualisées aux 15 minutes',
   'settings.people.title': 'Personnes',
