@@ -124,6 +124,9 @@ export function roomPower(states: HassEntities, room: RoomSpec): RoomPower {
 }
 
 /** The live flow, read once for every reader: the grid, the loads, each room, the heat pump. */
+/** The water heater heats above this many kW: the live pill's cycles and the Morning brief's night read the same threshold. */
+export const WATER_ON_KW = 0.2;
+
 /** The water heater now: its power in kW, its temperature, and when its power sensor last changed (null while it is unavailable). */
 export interface WaterHeaterNow {
   power: number | null;

@@ -3,6 +3,7 @@
 // `stackCards` asks every link, keeping each card in chain order; a card is a view model (data, never HTML) for `<hp-stack-card>` (#266).
 // Must not: import another feature, read the clock or the states (everything comes through `readStack`), or change a threshold: the
 // thresholds are copies of the legacy `stackCards()`'s, which #266 deletes with the legacy stack.
+import {BRIEF_HOURS} from '../../core/config.ts';
 import {capitalise, DASH, DAY_MS, MINUTE_MS} from '../../core/figures.ts';
 import {conditionName} from '../../core/i18n/condition-name.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
@@ -17,6 +18,7 @@ import {
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {Pollutant} from '../../providers/air-quality.ts';
 import type {Schedule} from '../../providers/fordpass.ts';
+import type {ForecastDay} from '../../providers/weather-source.ts';
 import type {FlowRow} from '../../providers/power-history.ts';
 import type {IconName} from '../../ui/icons.ts';
 import type {StackInputs} from './inputs.ts';
@@ -145,6 +147,21 @@ function bigTime(at: number, fmt: Formatters): BodyPart {
 
 const big = (value: string, unit = ''): BodyPart => ({kind: 'big', value, unit});
 const mid = (text: string): BodyPart => ({kind: 'mid', text});
+
+/** A day of the forecast as a card's weather part: its condition's icon and name, the high and the low, and `text` under them (tomorrow's card and the Morning brief's). */
+const weatherPart = (
+  day: Pick<ForecastDay, 'condition' | 'hi' | 'lo'>,
+  label: string,
+  text: string,
+  fmt: Formatters,
+): BodyPart => ({
+  kind: 'weather',
+  condition: day.condition,
+  label,
+  value: day.hi === null ? DASH : forecastTemperature(fmt, day.hi),
+  unit: day.lo === null ? '' : `/ ${forecastTemperature(fmt, day.lo)}`,
+  text,
+});
 const chips = (names: string[]): BodyPart => ({
   kind: 'chips',
   names: names.slice(0, 3),
@@ -470,6 +487,30 @@ export const agenda: StackRule = {
   },
 };
 
+/** The Morning brief's card, in the brief's morning: today's weather as its body, else a line that says what a tap opens; the tap opens the brief again. */
+export const brief: StackRule = {
+  key: 'brief',
+  run: ({brief: on, forecast, now}, {t, fmt}) => {
+    if (!on || !inHours(fmt.hourNow(now), ...BRIEF_HOURS)) return [];
+    const today = forecast.find(day => day.dayKey === fmt.isoDay(now));
+    const weather = today && (today.hi !== null || today.lo !== null) ? today : null;
+    const condition = weather ? conditionName(weather.condition, t) : '';
+    return [
+      card({
+        key: 'brief',
+        icon: 'sunup',
+        label: t('stack.brief'),
+        color: 'var(--c-home)',
+        right: capitalise(fmt.weekday(now, 'long')),
+        // the brief's sheet id (`BRIEF_SHEET`), spelled out: a feature never imports another
+        go: {sheet: 'brief.sheet'},
+        body: [weather ? weatherPart(weather, condition, condition, fmt) : mid(t('stack.briefFoot'))],
+        ...(weather ? {foot: t('stack.briefFoot')} : {}),
+      }),
+    ];
+  },
+};
+
 export const awayMode: StackRule = {
   key: 'away',
   run: ({away, lights, power, now}, {t, fmt}) => {
@@ -535,14 +576,12 @@ export const tomorrow: StackRule = {
         right: capitalise(fmt.weekday(next.at, 'long')),
         go: {tab: 'weather'},
         body: [
-          {
-            kind: 'weather',
-            condition: next.condition,
-            label: condition,
-            value: next.hi === null ? DASH : forecastTemperature(fmt, next.hi),
-            unit: next.lo === null ? '' : `/ ${forecastTemperature(fmt, next.lo)}`,
-            text: next.pop ? t('stack.tomorrow.chance', {condition, pop: Math.round(next.pop)}) : condition,
-          },
+          weatherPart(
+            next,
+            condition,
+            next.pop ? t('stack.tomorrow.chance', {condition, pop: Math.round(next.pop)}) : condition,
+            fmt,
+          ),
         ],
         foot: !night
           ? ''
@@ -659,6 +698,7 @@ export const RULES: readonly StackRule[] = [
   peak,
   nowPlaying,
   cameOrLeft,
+  brief,
   agenda,
   awayMode,
   poorAir,

@@ -1,6 +1,6 @@
 // resolveConfig(): panel config + the house's states → what the panel runs with
 import {test, expect} from 'vitest';
-import {resolveConfig, guessIcon, DEFAULT_ENTITIES} from '../../src/core/config.ts';
+import {checkConfig, resolveConfig, guessIcon, DEFAULT_ENTITIES} from '../../src/core/config.ts';
 
 const st = (id: string, attrs: Record<string, unknown> = {}) =>
   [id, {entity_id: id, state: 'on', attributes: attrs}] as const;
@@ -154,6 +154,33 @@ test('home_sentence: Home says its sentence unless the config says false (spec 3
   expect(resolveConfig({home_sentence: false}).homeSentence).toBe(false);
   // a wrong type is a config problem (config-check.test.ts) and the default stands
   expect(resolveConfig({home_sentence: 'no'}).homeSentence).toBe(true);
+});
+
+test('morning_brief: the brief is on and its sleep window starts at 22:00 unless the config says otherwise (spec 34)', () => {
+  expect(resolveConfig({}).brief).toEqual({on: true, sleepFrom: 22});
+  expect(resolveConfig({morning_brief: {enabled: false}}).brief).toEqual({on: false, sleepFrom: 22});
+  expect(resolveConfig({morning_brief: {sleep_from: ' 23:30 '}}).brief).toEqual({on: true, sleepFrom: 23.5});
+  expect(resolveConfig({morning_brief: {sleep_from: '0:45'}}).brief.sleepFrom).toBe(0.75);
+  // a start that is no time of day is a config problem (below) and the default stands
+  expect(resolveConfig({morning_brief: {sleep_from: '25:00'}}).brief.sleepFrom).toBe(22);
+  expect(resolveConfig({morning_brief: {sleep_from: 'soon'}}).brief.sleepFrom).toBe(22);
+});
+
+test('morning_brief: a start that is not a time of day is said where it is written', () => {
+  expect(checkConfig({morning_brief: {sleep_from: '25:00'}})).toEqual([
+    {
+      path: 'morning_brief.sleep_from',
+      key: 'config.notATime',
+      values: {path: 'morning_brief.sleep_from', got: '25:00'},
+    },
+  ]);
+  expect(checkConfig({morning_brief: {sleep_from: '7:60'}})[0]).toMatchObject({key: 'config.notATime'});
+  expect(checkConfig({morning_brief: {sleep_from: 'soon'}})[0]).toMatchObject({
+    path: 'morning_brief.sleep_from',
+    key: 'config.notATime',
+  });
+  expect(checkConfig({morning_brief: {enabled: 'no'}})[0]).toMatchObject({key: 'config.wrongType'});
+  expect(checkConfig({morning_brief: {enabled: true, sleep_from: '21:15'}})).toEqual([]);
 });
 
 test('scenes, modes, Adaptive Lighting areas and car pass through', () => {

@@ -20,6 +20,7 @@ export default defineConfig({
         'src/features/ask/scope.ts', // the Ask scope's pure functions (spec 36): the resolver, the scoped catalog, the opening plan and the scoped suggestions
         'src/features/ask/loader.ts', // the Ask sheet's controller over the AI Task and the statistics cache, tested with a fake API client, cache and host; the sheet that mounts it is proven by the harness
         'src/features/live/loader.ts', // a controller over the statistics cache through the kit's WindowedHistory, tested with a fake cache, store and host
+        'src/features/brief/{today,window,slept,loader}.ts', // the Morning brief's two chains of rules, its sleep window and its loader over the kit's WindowedHistory (spec 34); its sheet is proven by the harness
         'src/features/car/controls.ts', // the controls' view: strings and flags from the inputs, the held values and the draft; the two cards that call it are proven by the harness
         'src/features/car/keys.ts', // the overlay keys, one typed function each; proven through the commands' and the controls' unit tests
         'src/features/car/loader.ts', // a controller over the statistics cache, tested with a fake cache, store and host; the pane that mounts it is proven by the harness
@@ -36,6 +37,7 @@ export default defineConfig({
         'src/ui/styles/host.ts',
         'src/ui/styles/glass-properties.ts',
         'src/shell/features.ts',
+        'src/shell/brief-due.ts', // whether the Morning brief is due at a wake, a pure decision
         'src/shell/saved-config.ts', // the saved config's read and the first draw's wait, a state holder tested with a fake read and fake timers
         'src/shell/ask-watch.ts', // the Ask button's watch of the AI Task entity, a controller tested with a fake store and host
         'src/shell/room-parts.ts', // a room view's items, its subjects' blocks and its library's first group, pure functions over the descriptors

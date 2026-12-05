@@ -1,4 +1,4 @@
-// debounce: a function that runs once, with the last call's arguments, after the calls stop for `ms`.
+// debounce: a function that runs once, with the last call's arguments, after the calls stop for `ms`; and `decimalHour`, a time of day as the hour the clock rules compare.
 // Pattern: a factory over injected timers (Meszaros, test doubles by injection; the debounce of every UI toolkit), so a test
 // moves a clock instead of waiting; a volume tapped five times is one service call (Media's `volume_set`, 450 ms).
 // `PLATFORM_TIMERS` is the default and is shared, so a controller that schedules for itself takes the same clock.
@@ -39,4 +39,10 @@ export function debounce<Args extends unknown[], Handle = unknown>(
     };
   };
   return Object.assign(debounced, {cancel});
+}
+
+/** A time of day as a decimal hour: "20:00" is 20, "7:30" is 7.5 (the smart stack's reminders, the Morning brief's sleep window); null for anything else, an hour of 24 or minutes of 60 included. */
+export function decimalHour(text: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(text.trim());
+  return m && +m[1] < 24 && +m[2] < 60 ? +m[1] + +m[2] / 60 : null;
 }

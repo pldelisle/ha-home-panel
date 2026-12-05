@@ -217,6 +217,8 @@ Idea 46 is spec 29 ([docs/specs/29-ask.md](specs/29-ask.md), #533).
 
 Idea 7 is spec 33 ([docs/specs/33-home-sentence.md](specs/33-home-sentence.md), #561).
 
+Ideas 13 and 28 are spec 34 ([docs/specs/34-morning-brief.md](specs/34-morning-brief.md), #586).
+
 Ideas 25 and 37 are spec 36 ([docs/specs/36-ask-about.md](specs/36-ask-about.md), #560).
 
 Idea 11 is spec 32 ([docs/specs/32-door-view.md](specs/32-door-view.md), #556).

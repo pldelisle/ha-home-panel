@@ -515,7 +515,8 @@ describe.each([
     ],
   ],
   ['people', 'people.', ['src/features/people/'], []],
-  ['stack', 'stack.', ['src/features/stack/'], []],
+  // the Morning brief's card (spec 34) is new words, not moved ones: the catalogs' own test covers their French
+  ['stack', 'stack.', ['src/features/stack/'], [], ['stack.brief', 'stack.briefFoot']],
   // the room card's capsules (spec 30, A6) and the Home sentence (spec 33, said by src/features/live/sentence.ts) are new words, not moved ones: the catalogs' own test covers their French
   [
     'home',

@@ -45,6 +45,7 @@ const DEFAULTS = {
   kiosk: 'off',
   kioskSidebar: '',
   nowPlaying: 'off',
+  briefDay: '',
 };
 
 describe('reading', () => {
@@ -85,6 +86,7 @@ describe('reading', () => {
       'home-panel-dark-from': '20:00',
       'home-panel-dark-to': '07:00',
       'home-panel-scope': 'device',
+      'home-panel-brief-day': '2026-11-07',
     });
     expect(createSettings(storage).get()).toEqual({
       theme: 'dark',
@@ -111,6 +113,7 @@ describe('reading', () => {
       kiosk: 'on',
       kioskSidebar: 'auto',
       nowPlaying: 'on',
+      briefDay: '2026-11-07',
     });
   });
 
@@ -136,6 +139,17 @@ describe('reading', () => {
       'off',
       '',
     ]);
+  });
+
+  test("the Morning brief's day: an ISO day is read back and written as it is; anything else is never shown", () => {
+    const {map, storage} = mapStorage({'home-panel-brief-day': '2026-11-07'});
+    const settings = createSettings(storage);
+    expect(settings.get().briefDay).toBe('2026-11-07');
+    settings.set('briefDay', '2026-11-08');
+    expect(map.get('home-panel-brief-day')).toBe('2026-11-08');
+    for (const bad of ['yesterday', '2026-11-7', '']) {
+      expect(createSettings(mapStorage({'home-panel-brief-day': bad}).storage).get().briefDay).toBe('');
+    }
   });
 
   test('wakeOn is written as JSON and read back as the list', () => {

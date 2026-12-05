@@ -26,6 +26,7 @@ import {
 } from './ask';
 import {AFTERNOON, FULL_CFG, KEEP_ENGLISH_NAMES, PHONE_TABS, SOLAR_BATTERY_PREFS} from './houses';
 import {openRoom} from './rooms-nav';
+import {goIdle} from './idle';
 import {openOfficeSheet} from './lights';
 import {backToModules, openSettings, openSubmenu, popup} from './settings-controls';
 import {stopCharging, openFrontDoor, openPopup, pill} from './live';
@@ -782,6 +783,25 @@ for (const design of ['apple', 'material'] as const) {
       await expect(house.root().locator('#pane-page')).toBeVisible();
       await arrangeThisPage(house);
       await scan(house, `a custom page in edit mode (${design})`);
+    });
+  });
+}
+
+// The Morning brief (spec 34) is no tab either: the first touch that wakes a tablet's idle clock in the morning opens it, so the page's clock starts at 7:10 and moves.
+for (const lang of ['en', 'fr'] as const) {
+  test.describe(`the Morning brief, ${lang}`, () => {
+    test.use({houseOpts: {cfg: {...FULL_CFG, names: KEEP_ENGLISH_NAMES}, lang, time: '2026-11-07T07:10:00-05:00'}});
+    test.beforeEach(tabletOnly);
+
+    test('the brief has no serious or critical finding', async ({house}) => {
+      await goIdle(house);
+      await house
+        .root()
+        .locator('#idle')
+        .click({position: {x: 10, y: 10}});
+      await expect(house.root().locator('#idle')).toBeHidden();
+      await expect(house.root().locator('hp-brief-sheet li.arow').first()).toBeVisible();
+      await scanDialog(house, 'brief.sheet', 'hp-brief-sheet hp-sheet .sheet', lang);
     });
   });
 }

@@ -198,6 +198,8 @@
       let failing = null;
       // a recorder that holds no row at all (`window.house.emptyStatistics(true)`): every statistics request is answered with nothing, as an entity with no history is
       let empty = false;
+      // a recorder whose state history is down (`window.house.failHistory(true)`): every `history/history_during_period` is answered with an error
+      let failingHistory = false;
       // the pattern `window.house.failNext` set, until the next matching service call has been rejected
       let failingCall = null;
       let hass = {
@@ -250,7 +252,8 @@
                         Promise.reject({code: 'unknown_error', message: 'the save failed on purpose'}))
                       : (((window.SYSDATA = window.SYSDATA || {})[m.key] = m.value), null))
                   : (asked.push(m),
-                      m.type === 'recorder/statistics_during_period' && (failing === 'all' || m.period === failing))
+                      (m.type === 'recorder/statistics_during_period' && (failing === 'all' || m.period === failing)) ||
+                        (m.type === 'history/history_during_period' && failingHistory))
                     ? Promise.reject(new Error('the recorder is down'))
                     : m.type === 'recorder/statistics_during_period' && empty
                       ? {}
@@ -364,6 +367,10 @@
         },
         emptyStatistics(on) {
           empty = on;
+        },
+        // the recorder fails every state-history request (false: it answers again)
+        failHistory(on) {
+          failingHistory = on;
         },
         // the next service call whose `domain.service` contains the pattern rejects once, then calls work again (null: cancels it); `'set_system_data'` refuses the next save of the system data, `'set_user_data'` the next of the user data
         failNext(pattern) {
