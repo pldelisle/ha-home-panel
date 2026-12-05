@@ -41,7 +41,7 @@ const KINDS: readonly HomeKind[] = [
   {
     prefix: 'card:weather',
     group: 'cards',
-    sizes: ['l', 'row'],
+    sizes: ['t', 'l', 'row'],
     default: 'l',
     keys: () => ['card:weather'],
     known: always,
@@ -83,7 +83,7 @@ const KINDS: readonly HomeKind[] = [
   {
     prefix: 'card:stack',
     group: 'cards',
-    sizes: ['w', 'l'],
+    sizes: ['s', 'w', 'l'],
     default: 'w',
     keys: () => ['card:stack'],
     known: (_key, _env, cls) => cls !== 'phone',
@@ -103,7 +103,7 @@ const KINDS: readonly HomeKind[] = [
   {
     prefix: 'card:security',
     group: 'cards',
-    sizes: ['l', 'row'],
+    sizes: ['l', 'x', 'row'],
     default: 'l',
     keys: () => ['card:security'],
     known: always,

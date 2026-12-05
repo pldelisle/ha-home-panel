@@ -1,7 +1,7 @@
 /*
  * <hp-page-grid>'s look (spec 40 ticket C4): `--cols` equal columns with `--page-gap` between them, flowing by row and never `dense`. The grid is a size
  * container, so a child's height is a number of the grid's own width: one column is (100cqw - gaps) / columns, and an `s` is that square, a `w` the same
- * high, an `l` two of them and the gap between. A `row` has no height of its own, so its track is as tall as its content, and so has a child marked `data-fit` (any size). A span is clamped to the columns
+ * high, a `t` (a column wide) and an `l` two of them and the gap between; an `x` is three columns wide at the height of its content. A `row` has no height of its own, so its track is as tall as its content, and so has a child marked `data-fit` (any size). A span is clamped to the columns
  * there are: the widest is 2 and a grid has 2 columns at least, so on a grid of two a `w` and an `l` are the full width. The slot has no box (a slot is `display: contents` already): its children are the grid's items, and stay the owner's.
  */
 :host {
@@ -28,10 +28,24 @@
 ::slotted([data-size='w']) {
   grid-column: span 2;
 }
+/* a tall one is a column wide and two high */
+::slotted([data-size='t']) {
+  grid-column: span 1;
+  grid-row: span 2;
+  height: calc(2 * var(--unit) + var(--page-gap, 12px));
+}
 ::slotted([data-size='l']) {
   grid-column: span 2;
   grid-row: span 2;
   height: calc(2 * var(--unit) + var(--page-gap, 12px));
+}
+/* three columns at the height of its content (beside a tall one on a tablet); on a phone's two, the whole width */
+::slotted([data-size='x']) {
+  grid-column: span 3;
+  height: auto;
+}
+:host([columns='2']) ::slotted([data-size='x']) {
+  grid-column: 1 / -1;
 }
 ::slotted([data-size='row']) {
   grid-column: 1 / -1;

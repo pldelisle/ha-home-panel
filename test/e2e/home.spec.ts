@@ -124,7 +124,7 @@ test.describe('on a tablet', () => {
     await expect(house.root().locator('#pane-car')).toBeVisible();
   });
 
-  test('each subject is its own card: the weather, Who’s home and the stack; the Security card and the scenes are in place', async ({
+  test('each subject is its own card: the weather and the stack, with no Who’s home card (the header’s people say it); the Security card and the scenes are in place', async ({
     house,
   }) => {
     await house.tab('home');
@@ -134,11 +134,34 @@ test.describe('on a tablet', () => {
       weather.locator('hp-who-card, hp-smart-stack, #hstk'),
       'the weather card is only the weather',
     ).toHaveCount(0);
-    await expect(house.root().locator('#pane-home #hwho.card hp-who-card')).toBeAttached();
+    await expect(house.root().locator('#pane-home #hwho')).toHaveCount(0);
     await expect(house.root().locator('#pane-home #hstk hp-smart-stack[mode="home"]')).toBeAttached();
     await expect(house.root().locator('#pane-home #hsec hp-security-card .seccard')).toBeVisible();
     await expect(house.root().locator('#pane-home #hscenes hp-scene-tiles')).toBeAttached();
     await expect(house.root().locator('#pane-home #hscenes')).toBeVisible();
+  });
+
+  test('the weather card is a column beside the tiles, three to a row, with the stack under it and the Security card beside the stack', async ({
+    house,
+  }) => {
+    await house.tab('home');
+    const box = async (key: string) => (await house.root().locator(`#hhome > [data-key="${key}"]`).boundingBox())!;
+    const weather = await box('card:weather');
+    const lights = await box('card:glance.lights');
+    const car = await box('card:glance.car');
+    const energy = await box('card:glance.energy');
+    const stack = await box('card:stack');
+    const security = await box('card:security');
+    // the tiles start right of the weather card, three in its first row, and the second row ends where the card does
+    expect(lights.x).toBeGreaterThan(weather.x + weather.width);
+    expect(Math.abs(car.y - lights.y)).toBeLessThan(1);
+    expect(Math.abs(energy.y + energy.height - (weather.y + weather.height))).toBeLessThan(1);
+    // the stack is under the weather card, in its column, and the Security card in the three columns beside it
+    expect(Math.abs(stack.x - weather.x)).toBeLessThan(1);
+    expect(stack.y).toBeGreaterThan(weather.y + weather.height);
+    expect(Math.abs(security.y - stack.y)).toBeLessThan(1);
+    expect(Math.abs(security.x - lights.x)).toBeLessThan(1);
+    expect(Math.abs(security.x + security.width - (car.x + car.width))).toBeLessThan(1);
   });
 });
 

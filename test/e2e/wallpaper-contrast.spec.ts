@@ -608,7 +608,7 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
             await house.page.keyboard.press('Escape');
             await expect(root.locator('hp-library-sheet').getByRole('dialog')).toBeHidden();
             // an item's menu (the moves, the sizes and Remove), then the note that follows a Remove, which has an Undo
-            const box = root.locator('hp-item-controls .box[data-key="card:people"]');
+            const box = root.locator('hp-item-controls .box[data-key="card:weather"]');
             await box.locator('.menu-btn').click();
             await expect(box.getByRole('menu')).toBeVisible();
             await check('an item\u2019s menu', 'hp-item-controls');

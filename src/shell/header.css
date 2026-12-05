@@ -191,8 +191,9 @@ hp-header-capsules {
 .hcap[data-key='energy'] svg {
   color: var(--tile-glow-energy);
 }
-/* a tablet narrower than the sketch's keeps the people and drops the capsules, which the tiles below say as well */
-@media (max-width: 1280px) {
+/* a tablet keeps the people and drops the capsules, which the tiles below say as well: beside the live pill and the clock they squeezed the greeting onto two lines on a
+   12.9-inch iPad (1366 px), and the header grew taller than the tiles; only a screen wider than that (1440 px and more) has the room for them */
+@media (max-width: 1400px) {
   .hcaps {
     display: none;
   }

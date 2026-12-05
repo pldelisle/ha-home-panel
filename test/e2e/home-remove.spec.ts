@@ -8,6 +8,9 @@ test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
 /** the layout class of the project's screen: what the panel saves under */
 const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+/** the card these specs hold, move and remove: Who's home on a phone; a tablet has none (the header's people say it), so the smart stack under the weather card there */
+const ITEM = () => (cls() === 'phone' ? 'card:people' : 'card:stack');
+const ITEM_NAME = () => (cls() === 'phone' ? "Who's home" : 'Smart stack');
 
 const pane = (house: House) => house.root().locator('hp-home-pane');
 const live = (house: House) => house.root().locator('.app > .sr[role="status"]');
@@ -62,9 +65,9 @@ test.describe('the remove badge', () => {
     await enter(house);
     const shown = await keys(house);
     await expect(house.root().locator('hp-item-controls .box:not([hidden]) .badge')).toHaveCount(shown.length);
-    const target = badge(house, 'card:people');
-    await expect(target).toHaveAccessibleName("Remove Who's home");
-    const item = (await house.root().locator('#hhome > [data-key="card:people"]').boundingBox())!;
+    const target = badge(house, ITEM());
+    await expect(target).toHaveAccessibleName(`Remove ${ITEM_NAME()}`);
+    const item = (await house.root().locator(`#hhome > [data-key="${ITEM()}"]`).boundingBox())!;
     const box = (await target.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
@@ -81,23 +84,23 @@ test.describe('the remove badge', () => {
   }) => {
     await enter(house);
     const before = await keys(house);
-    const box = controls(house, 'card:people');
+    const box = controls(house, ITEM());
     await expect(box.locator('.menu-btn')).toHaveAttribute('tabindex', '-1');
     await expect(box.locator('.badge')).toHaveAttribute('tabindex', '-1');
     await expect(box.locator('button:not([tabindex="-1"])')).toHaveCount(0);
     await box.locator('.menu-btn').click();
     await box.getByRole('menuitem', {name: 'Remove'}).click();
-    await expect.poll(() => keys(house)).toEqual(before.filter(k => k !== 'card:people'));
-    await expect.poll(() => saved(house).layout?.hidden).toEqual(['card:people']);
+    await expect.poll(() => keys(house)).toEqual(before.filter(k => k !== ITEM()));
+    await expect.poll(() => saved(house).layout?.hidden).toEqual([ITEM()]);
     await expect(undo(house)).toBeEnabled();
   });
 
   test('a resize is a change Undo takes back', async ({house}) => {
     await enter(house);
     const before = await items(house);
-    const target = before.find(i => i.key === 'card:people')!;
-    await controls(house, 'card:people').locator('.handle').click();
-    await expect.poll(async () => (await items(house)).find(i => i.key === 'card:people')?.size).not.toBe(target.size);
+    const target = before.find(i => i.key === ITEM())!;
+    await controls(house, ITEM()).locator('.handle').click();
+    await expect.poll(async () => (await items(house)).find(i => i.key === ITEM())?.size).not.toBe(target.size);
     await expect(undo(house)).toBeEnabled();
     await undo(house).click();
     await expect.poll(() => items(house)).toEqual(before);
@@ -109,11 +112,11 @@ test.describe('the remove badge', () => {
   }) => {
     await enter(house);
     const before = await keys(house);
-    await badge(house, 'card:people').click();
-    await expect.poll(() => keys(house)).toEqual(before.filter(k => k !== 'card:people'));
-    await expect.poll(() => saved(house).layout?.hidden).toEqual(['card:people']);
+    await badge(house, ITEM()).click();
+    await expect.poll(() => keys(house)).toEqual(before.filter(k => k !== ITEM()));
+    await expect.poll(() => saved(house).layout?.hidden).toEqual([ITEM()]);
     const {layout, classes} = saved(house);
-    expect(layout?.items.map(i => i.key)).not.toContain('card:people');
+    expect(layout?.items.map(i => i.key)).not.toContain(ITEM());
     expect(classes).toEqual([cls()]);
     // the live region says it, and the toast offers it back
     await expect(live(house)).toHaveText('Removed, undo available');
@@ -121,22 +124,22 @@ test.describe('the remove badge', () => {
     await expect(toast(house).getByRole('button', {name: 'Undo'})).toBeVisible();
     await expect(undo(house)).toBeEnabled();
     // the badge went with the item
-    await expect(controls(house, 'card:people')).toHaveCount(0);
+    await expect(controls(house, ITEM())).toHaveCount(0);
   });
 
   test('focus goes to the item that takes the removed one’s place', async ({house}) => {
     await enter(house);
     const before = await keys(house);
-    const at = before.indexOf('card:people');
-    await badge(house, 'card:people').focus();
+    const at = before.indexOf(ITEM());
+    await badge(house, ITEM()).focus();
     await house.page.keyboard.press('Enter');
     await expect(house.root().locator(`#hhome > [data-key="${before[at + 1]}"]`)).toBeFocused();
   });
 
   test('a removed default item stays removed after a reload and when the house gets a new device', async ({house}) => {
     await enter(house);
-    await badge(house, 'card:people').click();
-    await expect.poll(() => saved(house).layout?.hidden).toEqual(['card:people']);
+    await badge(house, ITEM()).click();
+    await expect.poll(() => saved(house).layout?.hidden).toEqual([ITEM()]);
     const kept = await keys(house);
     await house.root().getByRole('button', {name: 'Done'}).click();
     // a new device arrives: Home Assistant says a new state, and the page is read again
@@ -145,7 +148,7 @@ test.describe('the remove badge', () => {
     await house.tab('lights');
     await house.tab('home');
     const now = await keys(house);
-    expect(now).not.toContain('card:people');
+    expect(now).not.toContain(ITEM());
     for (const key of kept) expect(now, `${key} is still on the page`).toContain(key);
     await expect(live(house)).not.toHaveText('Removed, undo available');
   });
@@ -154,7 +157,7 @@ test.describe('the remove badge', () => {
     await enter(house);
     const before = await keys(house);
     await house.failNext('set_system_data');
-    await badge(house, 'card:people').click();
+    await badge(house, ITEM()).click();
     await expect(toast(house)).toContainText("Couldn't save the layout: the save failed on purpose");
     await expect.poll(() => keys(house)).toEqual(before);
     await expect(undo(house)).toBeDisabled();
@@ -164,7 +167,7 @@ test.describe('the remove badge', () => {
   test('with motion allowed the item fades before it goes (180 ms)', async ({house}) => {
     await house.page.emulateMedia({reducedMotion: 'no-preference'});
     await enter(house);
-    const item = house.root().locator('#hhome > [data-key="card:people"]');
+    const item = house.root().locator(`#hhome > [data-key="${ITEM()}"]`);
     // the page's clock runs, so what the item looks like the moment it is marked is recorded as it happens
     await item.evaluate(el => {
       (window as unknown as {seen: string[]}).seen = [];
@@ -175,9 +178,9 @@ test.describe('the remove badge', () => {
         );
       }).observe(el, {attributes: true, attributeFilter: ['data-leaving']});
     });
-    await badge(house, 'card:people').click();
+    await badge(house, ITEM()).click();
     // while it fades its controls are gone
-    await expect(controls(house, 'card:people')).toBeHidden();
+    await expect(controls(house, ITEM())).toBeHidden();
     await expect(item).toHaveCount(0);
     expect(await house.page.evaluate(() => (window as unknown as {seen: string[]}).seen[0])).toBe('true 0.18s none');
     await expect.poll(() => saved(house).writes).toBe(1);
@@ -189,7 +192,7 @@ test.describe('Undo', () => {
     await enter(house);
     await expect(undo(house)).toBeDisabled();
     const before = await keys(house);
-    await badge(house, 'card:people').click();
+    await badge(house, ITEM()).click();
     await expect(undo(house)).toBeEnabled();
     await undo(house).click();
     await expect.poll(() => keys(house)).toEqual(before);
@@ -205,9 +208,9 @@ test.describe('Undo', () => {
   test('takes back the last change first, a move and then a removal, down the stack', async ({house}) => {
     await enter(house);
     const start = await keys(house);
-    await moveEarlier(house, 'card:people');
+    await moveEarlier(house, ITEM());
     const moved = [...start];
-    const at = start.indexOf('card:people');
+    const at = start.indexOf(ITEM());
     moved.splice(at - 1, 0, ...moved.splice(at, 1));
     await expect.poll(() => keys(house)).toEqual(moved);
     await expect.poll(() => saved(house).writes).toBe(1);
@@ -224,7 +227,7 @@ test.describe('Undo', () => {
   test('the toast’s Undo takes back the removal and closes the toast', async ({house}) => {
     await enter(house);
     const before = await keys(house);
-    await badge(house, 'card:people').click();
+    await badge(house, ITEM()).click();
     await toast(house).getByRole('button', {name: 'Undo'}).click();
     await expect.poll(() => keys(house)).toEqual(before);
     await expect(toast(house)).toBeHidden();
@@ -237,7 +240,7 @@ test.describe('Undo', () => {
     house,
   }) => {
     await enter(house);
-    await badge(house, 'card:people').click();
+    await badge(house, ITEM()).click();
     await expect(toast(house).getByRole('button', {name: 'Undo'})).toBeVisible();
     // the toast's own box is the pill inside the host
     const pill = (await house.root().locator('hp-toast #toast').boundingBox())!;
@@ -258,7 +261,7 @@ test.describe('Undo', () => {
 
   test('the toast’s Undo, left until something else was done, takes back nothing', async ({house}) => {
     await enter(house);
-    await badge(house, 'card:people').click();
+    await badge(house, ITEM()).click();
     const withToast = toast(house).getByRole('button', {name: 'Undo'});
     await expect(withToast).toBeVisible();
     await badge(house, 'card:weather').click();
@@ -266,13 +269,13 @@ test.describe('Undo', () => {
     await withToast.click();
     await expect.poll(() => keys(house)).toContain('card:weather');
     await expect(undo(house)).toBeEnabled();
-    expect(await keys(house)).not.toContain('card:people');
+    expect(await keys(house)).not.toContain(ITEM());
   });
 
   test('a refused save leaves the stack as it was', async ({house}) => {
     await enter(house);
-    const removed = (await keys(house)).filter(k => k !== 'card:people');
-    await badge(house, 'card:people').click();
+    const removed = (await keys(house)).filter(k => k !== ITEM());
+    await badge(house, ITEM()).click();
     await expect.poll(() => keys(house)).toEqual(removed);
     await house.failNext('set_system_data');
     await undo(house).click();
@@ -283,7 +286,7 @@ test.describe('Undo', () => {
 
   test('is emptied by leaving: Done, and the next edit has nothing to take back', async ({house}) => {
     await enter(house);
-    await badge(house, 'card:people').click();
+    await badge(house, ITEM()).click();
     await expect(undo(house)).toBeEnabled();
     await house.root().getByRole('button', {name: 'Done'}).click();
     await enter(house);
@@ -294,7 +297,7 @@ test.describe('Undo', () => {
     await enter(house);
     const start = await keys(house);
     // twenty-two moves of one item, back and forth with the arrow keys
-    const people = house.root().locator('#hhome > [data-key="card:people"]');
+    const people = house.root().locator(`#hhome > [data-key="${ITEM()}"]`);
     await people.focus();
     for (let i = 0; i < 22; i++) {
       await house.page.keyboard.press(i % 2 === 0 ? 'ArrowLeft' : 'ArrowRight');
@@ -310,7 +313,7 @@ test.describe('Undo', () => {
 test.describe('Reset this page', () => {
   test('asks first; Escape cancels, nothing is saved and focus returns to Reset', async ({house}) => {
     await enter(house);
-    await badge(house, 'card:people').click();
+    await badge(house, ITEM()).click();
     await expect.poll(() => saved(house).writes).toBe(1);
     await reset(house).click();
     const dialog = house.root().locator('hp-dialog dialog[open]');
@@ -341,7 +344,7 @@ test.describe('Reset this page', () => {
     await house.tab('home');
     const composed = await items(house);
     await enter(house);
-    await badge(house, 'card:people').click();
+    await badge(house, ITEM()).click();
     await expect.poll(() => saved(house).writes).toBe(1);
     await moveEarlier(house, (await keys(house))[1]);
     await expect.poll(() => saved(house).writes).toBe(2);
@@ -360,15 +363,15 @@ test.describe('Reset this page', () => {
 
   test('can be undone: the layout from before the Reset is saved again', async ({house}) => {
     await enter(house);
-    await badge(house, 'card:people').click();
+    await badge(house, ITEM()).click();
     await expect.poll(() => saved(house).writes).toBe(1);
     const arranged = await keys(house);
     await reset(house).click();
     await house.root().locator('hp-dialog dialog[open]').getByRole('button', {name: 'Reset'}).click();
-    await expect.poll(() => keys(house)).toContain('card:people');
+    await expect.poll(() => keys(house)).toContain(ITEM());
     await undo(house).click();
     await expect.poll(() => keys(house)).toEqual(arranged);
-    await expect.poll(() => saved(house).layout?.hidden).toEqual(['card:people']);
+    await expect.poll(() => saved(house).layout?.hidden).toEqual([ITEM()]);
   });
 
   test('on a page with nothing saved it changes nothing and writes nothing', async ({house}) => {
@@ -403,7 +406,7 @@ test.describe('another class and a newer panel’s keys', () => {
 
   test('Reset takes only this screen’s class away', async ({house}) => {
     await enter(house);
-    await badge(house, 'card:people').click();
+    await badge(house, ITEM()).click();
     await expect.poll(() => saved(house).writes).toBe(1);
     await reset(house).click();
     await house.root().locator('hp-dialog dialog[open]').getByRole('button', {name: 'Reset'}).click();

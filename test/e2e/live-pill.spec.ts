@@ -39,6 +39,8 @@ test('14 a door left open shows as an attention pill', async ({house}) => {
 });
 
 test("15 the Who's home card has no Status block: the pill says the rest (2.8.1)", async ({house}) => {
+  // a tablet's Home has no Who's home card since the 2.x layout came back: the header's people say it
+  test.skip(test.info().project.name !== 'phone', 'the phone has the Who’s home card');
   await stopCharging(house);
   await openFrontDoor(house);
   await expect(pill(house)).toContainText(/needs attention/); // there is a problem, and still no Status block on the Home card

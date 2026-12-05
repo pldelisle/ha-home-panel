@@ -71,6 +71,33 @@
 :host([glass]:not([compact])) .hhouse .house {
   max-width: 340px;
 }
+/* A tall card, a column wide (the tablet's Home, two rows of tiles high): the condition goes under the figure, which is a little smaller, and the house takes the room
+   that is left at the card's foot, never more, so the card is no taller than the tiles beside it: its picture is out of the flow and fits the box it is given */
+@container hwx (max-width: 420px) {
+  :host(:not([compact])) .hbig {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  :host([glass]:not([compact])) .hbig .num {
+    font-size: calc(80px * var(--tx));
+  }
+  :host(:not([compact])) .hhouse {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 72px;
+  }
+  :host(:not([compact])) .hhouse .house {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    margin: 0;
+    object-fit: contain;
+    object-position: center bottom;
+  }
+}
 /* a phone's figure under Material; under Liquid Glass it is the hero's (below) */
 .app.tabsv.cp:not(.gl) .hbig .num {
   font-size: calc(60px * var(--tx));

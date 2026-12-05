@@ -78,7 +78,8 @@ test.describe('the greeting belongs to Home', () => {
     await expect(hello.locator('h1')).toBeVisible();
     await expect(hello.locator('div')).toContainText(/Saturday, November 7 · .*inside/);
     await expect(house.root().locator('#pane-home hp-pane-header')).toHaveCount(0); // no second title under the greeting
-    await expect(house.root().locator('hp-who-chips')).toHaveCount(1); // Who is home is the card, not the greeting too
+    // Who is home is a card on a phone, not the greeting too; a tablet's Home has no such card, the header's people say it
+    await expect(house.root().locator('hp-who-chips')).toHaveCount(test.info().project.name === 'phone' ? 1 : 0);
     await house.tab('lights');
     await expect(hello).toBeHidden();
     await expect(house.root().locator('#gear')).toBeVisible();

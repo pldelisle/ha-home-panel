@@ -29,8 +29,8 @@ export function layoutClass({compact, wide}: ScreenShape): LayoutClass {
 /** How many columns a page's grid has for a layout class: 2 on a phone, 4 on a tablet, 6 on a wide screen (Home and Lights share the rule). */
 export const columnsFor = (cls: LayoutClass): 2 | 4 | 6 => (cls === 'phone' ? 2 : cls === 'wide' ? 6 : 4);
 
-/** 1 x 1, 2 x 1, 2 x 2 and every column at the height of its content. */
-export type Size = 's' | 'w' | 'l' | 'row';
+/** 1 x 1, 2 x 1, 1 x 2 (tall), 2 x 2, three columns (or every one, on a phone) and every column, the last two at the height of their content. */
+export type Size = 's' | 'w' | 't' | 'l' | 'x' | 'row';
 
 /** One thing on a page: its key (a prefix and an id, such as `device:light.hall`) and its size. */
 export interface Item {
@@ -173,7 +173,7 @@ export function move(layout: SavedLayout, key: string, beforeKey: string | null,
 }
 
 /** The sizes in the order a tap on the size handle goes through them. */
-const SIZE_ORDER: readonly Size[] = ['s', 'w', 'l', 'row'];
+const SIZE_ORDER: readonly Size[] = ['s', 'w', 't', 'l', 'x', 'row'];
 
 /**
  * The size a tap on the size handle gives: the next of the `allowed` sizes after `current`, in the order s, w, l, row, and the first again after the last. A `current` the kind does not allow

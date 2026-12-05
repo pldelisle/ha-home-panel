@@ -8,8 +8,10 @@ import {AFTERNOON, FULL_CFG} from './houses';
 const WORDS = {
   en: {
     enter: 'Edit mode',
-    move: (at: number, of: number) => `Who's home, position ${at} of ${of}`,
-    resized: {w: "Who's home, wide", row: "Who's home, full row"},
+    // Who's home on a phone; a tablet has no such card (the header's people say it), so the smart stack there
+    move: (name: string, at: number, of: number) => `${name}, position ${at} of ${of}`,
+    name: {phone: "Who's home", tablet: 'Smart stack'},
+    size: {s: 'small', w: 'wide', l: 'large', row: 'full row'},
     removed: 'Removed, undo available',
     added: 'Added Dinner',
     done: 'Done',
@@ -20,8 +22,9 @@ const WORDS = {
   },
   fr: {
     enter: 'Mode modification',
-    move: (at: number, of: number) => `Qui est à la maison, position ${at} sur ${of}`,
-    resized: {w: 'Qui est à la maison, large', row: 'Qui est à la maison, pleine largeur'},
+    move: (name: string, at: number, of: number) => `${name}, position ${at} sur ${of}`,
+    name: {phone: 'Qui est à la maison', tablet: 'Pile intelligente'},
+    size: {s: 'petit', w: 'large', l: 'grand', row: 'pleine largeur'},
     removed: 'Retiré, annulation possible',
     added: 'Ajouté : Dinner',
     done: 'Terminé',
@@ -33,6 +36,10 @@ const WORDS = {
 } as const;
 
 const pane = (house: House) => house.root().locator('hp-home-pane');
+const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+/** the card that is moved and resized: Who's home on a phone, the smart stack on a tablet, and the sizes it goes through */
+const ITEM = () => (cls() === 'phone' ? 'card:people' : 'card:stack');
+const SIZES = () => (cls() === 'phone' ? (['w', 'row'] as const) : (['s', 'w', 'l'] as const));
 /** the frame's live region, the one the edit controller speaks through */
 const frameLive = (house: House) => house.root().locator('.app > .sr[role="status"]');
 const item = (house: House, key: string) => house.root().locator(`#hhome > [data-key="${key}"]`);
@@ -71,16 +78,18 @@ for (const lang of ['en', 'fr'] as const) {
       await expect(frameLive(house)).toHaveText(say.enter);
 
       // move: the arrow key on the item, one place later, with its name and its place of how many
-      const at = before.findIndex(i => i.key === 'card:people');
-      await item(house, 'card:people').focus();
+      const name = say.name[cls()];
+      const at = before.findIndex(i => i.key === ITEM());
+      await item(house, ITEM()).focus();
       await house.page.keyboard.press('ArrowRight');
-      await expect(frameLive(house)).toHaveText(say.move(at + 2, before.length));
+      await expect(frameLive(house)).toHaveText(say.move(name, at + 2, before.length));
 
-      // resize: the handle goes to the other size of Who's home, and the region says the item and the size now
-      const size = (await items(house)).find(i => i.key === 'card:people')!.size as 'w' | 'row';
-      const next = size === 'w' ? 'row' : 'w';
-      await handle(house, 'card:people').click();
-      await expect(frameLive(house)).toHaveText(say.resized[next]);
+      // resize: the handle goes to the card's next size, and the region says the item and the size now
+      const sizes: readonly string[] = SIZES();
+      const size = (await items(house)).find(i => i.key === ITEM())!.size;
+      const next = sizes[(sizes.indexOf(size) + 1) % sizes.length] as keyof typeof say.size;
+      await handle(house, ITEM()).click();
+      await expect(frameLive(house)).toHaveText(`${name}, ${say.size[next]}`);
 
       // remove: the badge, and the words say that Undo is there
       await badge(house, 'card:weather').click();

@@ -3,6 +3,7 @@
 // the keys; what is read back is the page, the live region and the system data the harness logs. The clock is the page's own, so "800 ms" is `runFor`.
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, type House} from './fixtures';
+import type {Size} from '../../src/core/layout';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {callsMessage, OFFICE_TILE} from './lights';
 import {composedTab} from './composed';
@@ -12,6 +13,14 @@ test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
 /** the layout class of the project's screen: what the panel saves under */
 const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+
+/** the card most of these specs hold, move and resize: Who's home on a phone; a tablet has none (the header's people say it), so the smart stack under the weather card there */
+const ITEM = () => (cls() === 'phone' ? 'card:people' : 'card:stack');
+const ITEM_NAME = () => (cls() === 'phone' ? "Who's home" : 'Smart stack');
+/** what draws the card's content, inert while the page is edited */
+const ITEM_BODY = () => (cls() === 'phone' ? 'hp-who-card' : 'hp-smart-stack');
+/** the sizes the card takes, in the order the handle goes through them */
+const ITEM_SIZES = (): readonly Size[] => (cls() === 'phone' ? ['w', 'row'] : ['s', 'w', 'l']);
 
 const pane = (house: House) => house.root().locator('hp-home-pane');
 const live = (house: House) => house.root().locator('.app > .sr[role="status"]');
@@ -44,7 +53,7 @@ const holdOn = async (house: House, key: string, ms: number) => {
 
 const enter = async (house: House) => {
   await house.page.mouse.move(5, 5);
-  await holdOn(house, 'card:people', 900);
+  await holdOn(house, ITEM(), 900);
   await house.page.mouse.up();
   await expect(pane(house)).toHaveAttribute('editing');
 };
@@ -72,7 +81,7 @@ test.describe('entering', () => {
     await house.tab('home');
     // the page's clock stands still, so only `runFor` moves it: a clock that flows goes on while the checks below run, and a slow machine reaches 800 ms in them
     await house.clock.pauseAt((await house.page.evaluate(() => Date.now())) + 1000);
-    await holdOn(house, 'card:people', 700);
+    await holdOn(house, ITEM(), 700);
     await expect(pane(house)).not.toHaveAttribute('editing');
     await expect(bar(house)).toBeHidden();
     await house.clock.runFor(100);
@@ -100,7 +109,8 @@ test.describe('entering', () => {
   }) => {
     await house.tab('home');
     const button = house.root().locator('#hscenes hp-scene-tiles button').filter({hasText: 'Movie night'}).first();
-    await button.scrollIntoViewIfNeeded();
+    // to the middle of the screen: at the foot of a tablet's first screen the dock stands over the scenes row
+    await button.evaluate(el => el.scrollIntoView({block: 'center'}));
     const box = (await button.boundingBox())!;
     await house.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await house.page.mouse.down();
@@ -116,7 +126,7 @@ test.describe('entering', () => {
 
   test('a press that moves 11 px, or is lifted, before 800 ms never enters', async ({house}) => {
     await house.tab('home');
-    const at = await centre(house, 'card:people');
+    const at = await centre(house, ITEM());
     await house.page.mouse.move(at.x, at.y);
     await house.page.mouse.down();
     await house.clock.runFor(500);
@@ -133,7 +143,7 @@ test.describe('entering', () => {
 
   test('a right click and the menu key enter at once', async ({house}) => {
     await house.tab('home');
-    const at = await centre(house, 'card:people');
+    const at = await centre(house, ITEM());
     await house.page.mouse.click(at.x, at.y, {button: 'right'});
     await expect(pane(house)).toHaveAttribute('editing');
     await house.page.keyboard.press('Escape');
@@ -213,7 +223,7 @@ test.describe('on a phone, with a finger', () => {
     };
 
     // a finger held on an item for 800 ms is a hold
-    const at = await centre(house, 'card:people');
+    const at = await centre(house, ITEM());
     await touch('touchStart', at.x, at.y);
     await house.clock.runFor(700);
     await expect(pane(house)).not.toHaveAttribute('editing');
@@ -239,6 +249,8 @@ test.describe('in edit mode', () => {
     await house.tab('home');
     await enter(house);
     const scene = house.root().locator('#hscenes hp-scene-tiles').getByRole('button').filter({hasText: 'Movie night'});
+    // to the middle of the screen: at the foot of a tablet's first screen the dock stands over the scenes row
+    await scene.first().evaluate(el => el.scrollIntoView({block: 'center'}));
     const box = (await house
       .root()
       .locator('#hscenes hp-scene-tiles button')
@@ -259,16 +271,16 @@ test.describe('in edit mode', () => {
   test('each item is a stop of the keyboard with its name, and its content is inert', async ({house}) => {
     await house.tab('home');
     await enter(house);
-    const people = house.root().locator('#hhome > [data-key="card:people"]');
+    const people = house.root().locator(`#hhome > [data-key="${ITEM()}"]`);
     await expect(people).toHaveAttribute('tabindex', '0');
-    await expect(people).toHaveAttribute('aria-label', "Who's home");
-    await expect(people.locator('hp-who-card')).toHaveAttribute('inert');
+    await expect(people).toHaveAttribute('aria-label', ITEM_NAME());
+    await expect(people.locator(ITEM_BODY())).toHaveAttribute('inert');
     // the Rooms title is no item
     const heading = house.root().locator('#hhome > [data-key="heading:rooms"]');
     if (await heading.count()) await expect(heading).not.toHaveAttribute('tabindex');
     await house.root().getByRole('button', {name: 'Done'}).click();
     await expect(people).not.toHaveAttribute('tabindex');
-    await expect(people.locator('hp-who-card')).not.toHaveAttribute('inert');
+    await expect(people.locator(ITEM_BODY())).not.toHaveAttribute('inert');
   });
 
   test('without Reduce Motion the items wobble in two alternating phases, and with it they take a dashed outline', async ({
@@ -295,10 +307,10 @@ test.describe('in edit mode', () => {
     await house.tab('home');
     const before = await items(house);
     await enter(house);
-    await drag(house, 'card:people', 'card:weather');
+    await drag(house, ITEM(), 'card:weather');
     const after = await items(house);
     // the item is put where the weather card was, which gives way: everything else keeps its order and its size
-    const people = before.find(i => i.key === 'card:people')!;
+    const people = before.find(i => i.key === ITEM())!;
     const moved = before.filter(i => i !== people);
     moved.splice(
       before.findIndex(i => i.key === 'card:weather'),
@@ -327,7 +339,7 @@ test.describe('in edit mode', () => {
     const before = await keys(house);
     await enter(house);
     await house.failNext('set_system_data');
-    await drag(house, 'card:people', 'card:weather');
+    await drag(house, ITEM(), 'card:weather');
     await expect(house.root().locator('hp-toast #toast')).toContainText(
       "Couldn't save the layout: the save failed on purpose",
     );
@@ -339,15 +351,15 @@ test.describe('in edit mode', () => {
     await house.tab('home');
     const before = await keys(house);
     await enter(house);
-    const people = house.root().locator('#hhome > [data-key="card:people"]');
+    const people = house.root().locator(`#hhome > [data-key="${ITEM()}"]`);
     await people.focus();
     await house.page.keyboard.press('ArrowLeft');
-    const at = before.indexOf('card:people');
+    const at = before.indexOf(ITEM());
     const moved = [...before];
     moved.splice(at - 1, 0, ...moved.splice(at, 1));
     await expect.poll(() => keys(house)).toEqual(moved);
     await expect(people).toBeFocused();
-    await expect(live(house)).toHaveText(`Who's home, position ${at} of ${before.length}`);
+    await expect(live(house)).toHaveText(`${ITEM_NAME()}, position ${at} of ${before.length}`);
     await expect.poll(() => (lastSave(house) as {value: unknown} | undefined)?.value).toBeTruthy();
   });
 
@@ -356,7 +368,7 @@ test.describe('in edit mode', () => {
   }) => {
     await house.tab('home');
     await enter(house);
-    await drag(house, 'card:people', 'card:weather');
+    await drag(house, ITEM(), 'card:weather');
     const arranged = await keys(house);
 
     await house.root().getByRole('button', {name: 'Done'}).click();
@@ -425,27 +437,28 @@ const savedSize = (house: House, key: string) =>
     lastSave(house) as {value: {layouts: {home: Record<string, {items: {key: string; size: string}[]}>}}} | undefined
   )?.value.layouts.home[cls()].items.find(i => i.key === key)?.size;
 
-/** the two sizes Who's home takes (a wide and a full row), and Weather (a large and a full row): which one an item starts at depends on the screen, the other is what a tap gives */
-const PEOPLE = {w: 'row', row: 'w'} as const;
-const WEATHER = {l: 'row', row: 'l'} as const;
+/** the size a tap on the handle gives: the next of the card's sizes, the first again after the last */
+const nextOf = (sizes: readonly Size[], size: string): Size => sizes[(sizes.indexOf(size as Size) + 1) % sizes.length];
+/** the sizes Weather takes: tall, large and a full row */
+const WEATHER: readonly Size[] = ['t', 'l', 'row'];
 /** the words of the sizes, as the menu and the live region say them (the live region in lower case) */
-const WORD = {s: 'Small', w: 'Wide', l: 'Large', row: 'Full row'} as const;
+const WORD: Record<Size, string> = {s: 'Small', w: 'Wide', t: 'Tall', l: 'Large', x: 'Three columns', row: 'Full row'};
 
 test.describe('sizes and the menu', () => {
   test('the handle goes to the next size the kind allows, wraps, saves with the size and says it', async ({house}) => {
     await house.tab('home');
     await enter(house);
-    // Who's home takes a wide and a full row: a tap goes to the other, and the next tap back
-    const start = (await sizeOf(house, 'card:people')) as keyof typeof PEOPLE;
-    const other = PEOPLE[start];
-    await handle(house, 'card:people').click();
-    await expect.poll(() => sizeOf(house, 'card:people')).toBe(other);
-    await expect(live(house)).toHaveText(`Who's home, ${WORD[other].toLowerCase()}`);
-    await expect.poll(() => savedSize(house, 'card:people')).toBe(other);
-    await handle(house, 'card:people').click();
-    await expect.poll(() => sizeOf(house, 'card:people')).toBe(start);
-    await expect(live(house)).toHaveText(`Who's home, ${WORD[start].toLowerCase()}`);
-    await expect.poll(() => savedSize(house, 'card:people')).toBe(start);
+    // a tap goes to the card's next size, and once past the last back to the first: here, round to where it started
+    const start = (await sizeOf(house, ITEM()))!;
+    let size = start;
+    for (let i = 0; i < ITEM_SIZES().length; i++) {
+      size = nextOf(ITEM_SIZES(), size);
+      await handle(house, ITEM()).click();
+      await expect.poll(() => sizeOf(house, ITEM())).toBe(size);
+      await expect(live(house)).toHaveText(`${ITEM_NAME()}, ${WORD[size as Size].toLowerCase()}`);
+      await expect.poll(() => savedSize(house, ITEM())).toBe(size);
+    }
+    expect(size).toBe(start);
     // a glance tile goes small, wide and back to small
     const tile = (await keys(house)).find(k => k.startsWith('card:glance.'))!;
     expect(await sizeOf(house, tile)).toBe('s');
@@ -453,7 +466,7 @@ test.describe('sizes and the menu', () => {
     await expect.poll(() => sizeOf(house, tile)).toBe('w');
     await handle(house, tile).click();
     await expect.poll(() => sizeOf(house, tile)).toBe('s');
-    await expect.poll(() => saves(house).length).toBe(4);
+    await expect.poll(() => saves(house).length).toBe(ITEM_SIZES().length + 2);
   });
 
   test('an item with one size has no handle, and the handle is a button with a name, by keyboard too', async ({
@@ -464,8 +477,8 @@ test.describe('sizes and the menu', () => {
     await expect(handle(house, 'card:scenes')).toHaveCount(0);
     await expect(menuButton(house, 'card:scenes')).toHaveCount(1);
     const button = handle(house, 'card:weather');
-    const start = (await sizeOf(house, 'card:weather')) as keyof typeof WEATHER;
-    const other = WEATHER[start];
+    const start = (await sizeOf(house, 'card:weather')) as Size;
+    const other = nextOf(WEATHER, start);
     await expect(button).toHaveAccessibleName(`Change the size of Weather, now ${WORD[start]}`);
     await button.focus();
     await house.page.keyboard.press('Enter');
@@ -474,7 +487,7 @@ test.describe('sizes and the menu', () => {
     await expect(button).toHaveAccessibleName(`Change the size of Weather, now ${WORD[other]}`);
     await expect(button).toBeFocused();
     await house.page.keyboard.press('Space');
-    await expect.poll(() => sizeOf(house, 'card:weather')).toBe(start);
+    await expect.poll(() => sizeOf(house, 'card:weather')).toBe(nextOf(WEATHER, other));
   });
 
   test('the controls stand over their item: the handle at its bottom right, the menu button straddling its top right corner', async ({
@@ -494,13 +507,13 @@ test.describe('sizes and the menu', () => {
         target: h.width >= 44 && m.width >= 44,
       };
     };
-    for (const key of ['card:weather', 'card:people'])
+    for (const key of ['card:weather', ITEM()])
       expect(await atCorners(key)).toEqual({handle: true, menu: true, target: true});
     // a resize takes them along
-    const other = PEOPLE[(await sizeOf(house, 'card:people')) as keyof typeof PEOPLE];
-    await handle(house, 'card:people').click();
-    await expect.poll(() => sizeOf(house, 'card:people')).toBe(other);
-    await expect.poll(() => atCorners('card:people')).toEqual({handle: true, menu: true, target: true});
+    const other = nextOf(ITEM_SIZES(), (await sizeOf(house, ITEM()))!);
+    await handle(house, ITEM()).click();
+    await expect.poll(() => sizeOf(house, ITEM())).toBe(other);
+    await expect.poll(() => atCorners(ITEM())).toEqual({handle: true, menu: true, target: true});
     // and they are gone with edit mode
     await house.root().getByRole('button', {name: 'Done'}).click();
     await expect(house.root().locator('hp-item-controls')).toHaveCount(0);
@@ -511,18 +524,18 @@ test.describe('sizes and the menu', () => {
   }) => {
     await house.tab('home');
     await enter(house);
-    await menuButton(house, 'card:people').click();
-    const list = menu(house, 'card:people');
+    await menuButton(house, ITEM()).click();
+    const list = menu(house, ITEM());
     await expect(list).toBeVisible();
-    await expect(list).toHaveAccessibleName("Options for Who's home");
+    await expect(list).toHaveAccessibleName(`Options for ${ITEM_NAME()}`);
     await expect(list.getByRole('menuitem')).toHaveText(['Move earlier', 'Move later', 'Remove']);
-    await expect(list.getByRole('menuitemradio')).toHaveText(['Wide', 'Full row']);
-    const now = await sizeOf(house, 'card:people');
-    await expect(list.getByRole('menuitemradio', {name: 'Wide'})).toHaveAttribute('aria-checked', String(now === 'w'));
-    await expect(list.getByRole('menuitemradio', {name: 'Full row'})).toHaveAttribute(
-      'aria-checked',
-      String(now === 'row'),
-    );
+    await expect(list.getByRole('menuitemradio')).toHaveText(ITEM_SIZES().map(size => WORD[size]));
+    const now = await sizeOf(house, ITEM());
+    for (const size of ITEM_SIZES())
+      await expect(list.getByRole('menuitemradio', {name: WORD[size], exact: true})).toHaveAttribute(
+        'aria-checked',
+        String(now === size),
+      );
     await expect(list.getByRole('menuitem', {name: 'Remove'})).toBeEnabled();
     // the first item cannot go earlier and the last cannot go later
     await house.page.keyboard.press('Escape');
@@ -541,16 +554,16 @@ test.describe('sizes and the menu', () => {
   }) => {
     await house.tab('home');
     await enter(house);
-    await menuButton(house, 'card:people').scrollIntoViewIfNeeded();
+    await menuButton(house, ITEM()).scrollIntoViewIfNeeded();
     // the press and what has the focus right after it, in one task: the popover's `toggle` has not come yet
-    const focused = await menuButton(house, 'card:people').evaluate(button => {
+    const focused = await menuButton(house, ITEM()).evaluate(button => {
       (button as HTMLButtonElement).click();
       return (button.getRootNode() as ShadowRoot).activeElement?.getAttribute('role');
     });
     expect(focused).toBe('menuitem');
     await house.page.keyboard.press('Escape');
-    await expect(menu(house, 'card:people')).toBeHidden();
-    await expect(menuButton(house, 'card:people')).toBeFocused();
+    await expect(menu(house, ITEM())).toBeHidden();
+    await expect(menuButton(house, ITEM())).toBeFocused();
     await expect(pane(house)).toHaveAttribute('editing');
   });
 
@@ -560,28 +573,28 @@ test.describe('sizes and the menu', () => {
     await house.tab('home');
     const before = await keys(house);
     await enter(house);
-    const at = before.indexOf('card:people');
-    await menuButton(house, 'card:people').click();
-    await menu(house, 'card:people').getByRole('menuitem', {name: 'Move earlier'}).click();
+    const at = before.indexOf(ITEM());
+    await menuButton(house, ITEM()).click();
+    await menu(house, ITEM()).getByRole('menuitem', {name: 'Move earlier'}).click();
     const earlier = [...before];
     earlier.splice(at - 1, 0, ...earlier.splice(at, 1));
     await expect.poll(() => keys(house)).toEqual(earlier);
-    await expect(live(house)).toHaveText(`Who's home, position ${at} of ${before.length}`);
-    await expect(menu(house, 'card:people')).toBeHidden();
-    await expect(menuButton(house, 'card:people')).toBeFocused();
+    await expect(live(house)).toHaveText(`${ITEM_NAME()}, position ${at} of ${before.length}`);
+    await expect(menu(house, ITEM())).toBeHidden();
+    await expect(menuButton(house, ITEM())).toBeFocused();
     await expect.poll(() => lastSave(house)).toBeTruthy();
     // and back: later
-    await menuButton(house, 'card:people').click();
-    await menu(house, 'card:people').getByRole('menuitem', {name: 'Move later'}).click();
+    await menuButton(house, ITEM()).click();
+    await menu(house, ITEM()).getByRole('menuitem', {name: 'Move later'}).click();
     await expect.poll(() => keys(house)).toEqual(before);
-    await expect(live(house)).toHaveText(`Who's home, position ${at + 1} of ${before.length}`);
-    await expect(menuButton(house, 'card:people')).toBeFocused();
+    await expect(live(house)).toHaveText(`${ITEM_NAME()}, position ${at + 1} of ${before.length}`);
+    await expect(menuButton(house, ITEM())).toBeFocused();
   });
 
   test('a size picked in the menu is saved, said and checked the next time', async ({house}) => {
     await house.tab('home');
     await enter(house);
-    const other = WEATHER[(await sizeOf(house, 'card:weather')) as keyof typeof WEATHER];
+    const other = nextOf(WEATHER, (await sizeOf(house, 'card:weather'))!);
     await menuButton(house, 'card:weather').click();
     await menu(house, 'card:weather').getByRole('menuitemradio', {name: WORD[other]}).click();
     await expect.poll(() => sizeOf(house, 'card:weather')).toBe(other);
@@ -601,10 +614,10 @@ test.describe('sizes and the menu', () => {
     await house.tab('home');
     const before = await keys(house);
     await enter(house);
-    const people = house.root().locator('#hhome > [data-key="card:people"]');
+    const people = house.root().locator(`#hhome > [data-key="${ITEM()}"]`);
     await people.focus();
     await house.page.keyboard.press('Enter');
-    const list = menu(house, 'card:people');
+    const list = menu(house, ITEM());
     await expect(list).toBeVisible();
     await expect(list.getByRole('menuitem', {name: 'Move earlier'})).toBeFocused();
     await house.page.keyboard.press('ArrowDown');
@@ -613,7 +626,7 @@ test.describe('sizes and the menu', () => {
     expect(await keys(house)).toEqual(before);
     await house.page.keyboard.press('ArrowUp');
     await house.page.keyboard.press('Enter');
-    const at = before.indexOf('card:people');
+    const at = before.indexOf(ITEM());
     const moved = [...before];
     moved.splice(at - 1, 0, ...moved.splice(at, 1));
     await expect.poll(() => keys(house)).toEqual(moved);
@@ -630,7 +643,7 @@ test.describe('sizes and the menu', () => {
     await expect(people).toBeFocused();
     await expect(pane(house)).toHaveAttribute('editing');
     // from its button the menu opens with the arrow, Home and End go to the ends, and Escape gives the focus back to the button
-    await menuButton(house, 'card:people').focus();
+    await menuButton(house, ITEM()).focus();
     await house.page.keyboard.press('ArrowDown');
     await expect(list).toBeVisible();
     await expect(list.locator(':focus')).toHaveCount(1);
@@ -639,11 +652,11 @@ test.describe('sizes and the menu', () => {
     await house.page.keyboard.press('Home');
     // Move earlier can go no further now that the item leads, so the first entry to choose is Move later
     await expect(
-      list.getByRole('menuitem', {name: moved.indexOf('card:people') === 0 ? 'Move later' : 'Move earlier'}),
+      list.getByRole('menuitem', {name: moved.indexOf(ITEM()) === 0 ? 'Move later' : 'Move earlier'}),
     ).toBeFocused();
     await house.page.keyboard.press('Escape');
     await expect(list).toBeHidden();
-    await expect(menuButton(house, 'card:people')).toBeFocused();
+    await expect(menuButton(house, ITEM())).toBeFocused();
     await expect(pane(house)).toHaveAttribute('editing');
     // and Escape with no menu open leaves, as before
     await house.page.keyboard.press('Escape');
@@ -655,20 +668,20 @@ test.describe('sizes and the menu', () => {
   }) => {
     await house.tab('home');
     await enter(house);
-    await expect(house.root().locator('#hhome > [data-key="card:people"]')).toHaveAttribute('tabindex', '0');
+    await expect(house.root().locator(`#hhome > [data-key="${ITEM()}"]`)).toHaveAttribute('tabindex', '0');
     for (const part of ['.handle', '.menu-btn', '.badge']) {
-      await expect(controls(house, 'card:people').locator(part)).toHaveAttribute('tabindex', '-1');
+      await expect(controls(house, ITEM()).locator(part)).toHaveAttribute('tabindex', '-1');
     }
     // out of the Tab key, not out of a screen reader's reach: each is a button with its name
-    await expect(controls(house, 'card:people').getByRole('button', {name: /^Options for /})).toHaveCount(1);
-    await expect(controls(house, 'card:people').getByRole('button', {name: /^Remove /})).toHaveCount(1);
-    await expect(handle(house, 'card:people')).toHaveAccessibleName(/^Change the size of /);
+    await expect(controls(house, ITEM()).getByRole('button', {name: /^Options for /})).toHaveCount(1);
+    await expect(controls(house, ITEM()).getByRole('button', {name: /^Remove /})).toHaveCount(1);
+    await expect(handle(house, ITEM())).toHaveAccessibleName(/^Change the size of /);
   });
 
   test('the controls step aside while an item is lifted, and a drop puts them back', async ({house}) => {
     await house.tab('home');
     await enter(house);
-    const a = await centre(house, 'card:people');
+    const a = await centre(house, ITEM());
     await house.page.mouse.move(a.x, a.y);
     await house.page.mouse.down();
     await house.page.mouse.move(a.x + 40, a.y + 4);
@@ -676,7 +689,7 @@ test.describe('sizes and the menu', () => {
     await house.page.mouse.up();
     await house.clock.runFor(100);
     await expect(house.root().locator('hp-item-controls')).toBeVisible();
-    await expect(handle(house, 'card:people')).toBeVisible();
+    await expect(handle(house, ITEM())).toBeVisible();
   });
 
   test('the items slide to their new places unless Reduce Motion is on', async ({house}) => {
@@ -707,8 +720,8 @@ test.describe('sizes and the menu', () => {
   test('axe finds nothing serious with a menu open', async ({house}) => {
     await house.tab('home');
     await enter(house);
-    await menuButton(house, 'card:people').click();
-    await expect(menu(house, 'card:people')).toBeVisible();
+    await menuButton(house, ITEM()).click();
+    await expect(menu(house, ITEM())).toBeVisible();
     const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
     expect(
       violations
@@ -732,7 +745,7 @@ test.describe('a save made on a house that keeps other things in its system data
   }) => {
     await house.tab('home');
     await enter(house);
-    await drag(house, 'card:people', 'card:weather');
+    await drag(house, ITEM(), 'card:weather');
     await expect.poll(() => lastSave(house)).toBeTruthy();
     const value = (lastSave(house) as {value: Record<string, unknown>}).value;
     expect(value.light_order).toEqual(['office']);
@@ -745,7 +758,7 @@ test.describe('a drop that lands after edit mode ended', () => {
   test('is neither saved nor said: the live region keeps saying Done', async ({house}) => {
     await house.tab('home');
     await enter(house);
-    const a = await centre(house, 'card:people');
+    const a = await centre(house, ITEM());
     const b = await centre(house, 'card:weather');
     await house.page.mouse.move(a.x, a.y);
     await house.page.mouse.down();
@@ -819,18 +832,18 @@ test.describe('in French', () => {
     await house.root().locator('#gear').click();
     await house.root().locator('[data-edit]').click();
     await expect(pane(house)).toHaveAttribute('editing');
-    const FR = {w: 'Large', row: 'Pleine largeur'} as const;
-    const start = (await sizeOf(house, 'card:people')) as keyof typeof PEOPLE;
-    await expect(handle(house, 'card:people')).toHaveAccessibleName(
+    const FR: Partial<Record<Size, string>> = {s: 'Petit', w: 'Large', l: 'Grand', row: 'Pleine largeur'};
+    const start = (await sizeOf(house, ITEM())) as Size;
+    await expect(handle(house, ITEM())).toHaveAccessibleName(
       new RegExp(`^Changer la taille de .+, actuellement ${FR[start]}$`),
     );
-    await handle(house, 'card:people').click();
-    await expect(live(house)).toHaveText(new RegExp(`, ${FR[PEOPLE[start]].toLowerCase()}$`));
-    await menuButton(house, 'card:people').click();
-    const list = menu(house, 'card:people');
+    await handle(house, ITEM()).click();
+    await expect(live(house)).toHaveText(new RegExp(`, ${FR[nextOf(ITEM_SIZES(), start)]!.toLowerCase()}$`));
+    await menuButton(house, ITEM()).click();
+    const list = menu(house, ITEM());
     await expect(list).toHaveAccessibleName(/^Options de /);
     await expect(list.getByRole('menuitem')).toHaveText(['Déplacer plus tôt', 'Déplacer plus tard', 'Retirer']);
-    await expect(list.getByRole('menuitemradio')).toHaveText(['Large', 'Pleine largeur']);
+    await expect(list.getByRole('menuitemradio')).toHaveText(ITEM_SIZES().map(size => FR[size]!));
     await list.getByRole('menuitem', {name: 'Déplacer plus tôt'}).click();
     await expect(live(house)).toContainText(', position ');
   });
