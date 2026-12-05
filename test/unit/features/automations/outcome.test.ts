@@ -2,7 +2,7 @@
 // `script_execution` Home Assistant writes, the failing check against the flow's nodes, the run a skipped one overlapped, and
 // the guard that no fixture parses to `unknown` (a new recording the parser does not understand breaks CI).
 // Pattern: example tests at the pure function over recorded shapes (ADR 0005; Meszaros, xUnit Test Patterns).
-// Must not: read the clock, mount an element, or hold a real name (the made-up traces only).
+// Must not: read the clock, mount an element, or hold a real name (the made-up and the anonymised recorded traces only).
 import {readdirSync, readFileSync} from 'node:fs';
 import {describe, expect, test} from 'vitest';
 import type {AutomationConfig, Trace, TraceSummary} from '../../../../src/core/ha.ts';
@@ -28,33 +28,58 @@ const RUNS = FIXTURES.flatMap(([f, d]) => d.list.map(s => [`${f} ${s.run_id}`, d
 const ms = (iso: string) => Date.parse(iso);
 
 const EXPECTED: Record<string, Outcome> = {
-  'any_door_open.json run_105': {
+  'away_end.json run_002': {
     kind: 'stopped',
     check: 'condition/0',
     reason: {
       kind: 'none_of',
       parts: [
-        {kind: 'state', entity: 'binary_sensor.front_door', was: 'off', wanted: ['on']},
-        {kind: 'state', entity: 'binary_sensor.hall_motion', was: 'off', wanted: ['on']},
+        {kind: 'unstated', at: 'condition/0/conditions/0'},
+        {kind: 'state', entity: 'input_boolean.heating_away', was: 'off', wanted: ['on']},
       ],
     },
   },
-  'away_template.json run_106': {kind: 'stopped', check: 'condition/0', reason: {kind: 'template'}},
+  'away_end.json run_003': {
+    kind: 'stopped',
+    check: 'condition/0',
+    reason: {
+      kind: 'none_of',
+      parts: [
+        {kind: 'unstated', at: 'condition/0/conditions/0'},
+        {kind: 'state', entity: 'input_boolean.heating_away', was: 'off', wanted: ['on']},
+      ],
+    },
+  },
+  'away_start.json run_009': {
+    kind: 'stopped',
+    check: 'condition/1/conditions/1/conditions/0',
+    reason: {kind: 'state', entity: 'zone.home', was: '1', wanted: ['0']},
+  },
+  'away_start.json run_001': {
+    kind: 'stopped',
+    check: 'condition/1/conditions/1/conditions/0',
+    reason: {kind: 'state', entity: 'zone.home', was: '1', wanted: ['0']},
+  },
+  'away_start.json run_006': {
+    kind: 'stopped',
+    check: 'condition/1/conditions/1/conditions/0',
+    reason: {kind: 'state', entity: 'zone.home', was: '1', wanted: ['0']},
+  },
+  // the zone held its wanted state, but not for the `for` of the check: Home Assistant recorded `duration`, not
+  // `wanted_state`, and the reason reads the config's state (#602 report)
+  'away_start.json run_007': {
+    kind: 'stopped',
+    check: 'condition/1/conditions/1/conditions/0',
+    reason: {kind: 'state', entity: 'zone.home', was: '0', wanted: ['0']},
+  },
+  // `steps` counts every action record, an `if`'s own and its checks' included (#602 report)
+  'away_start.json run_005': {kind: 'ran', steps: 12, seconds: 61.523},
+  'away_start.json run_004': {kind: 'skipped', why: 'already_running', since: ms('2026-12-04T21:45:19.054685+00:00')},
   'door_light_halted.json run_109': {
     kind: 'halted',
     step: 'action/1',
     reason: {kind: 'state', entity: 'binary_sensor.front_door', was: 'off', wanted: ['on']},
     steps: 1,
-  },
-  'entrance_light_skipped.json run_107': {
-    kind: 'running',
-    at: 'action/1',
-    since: ms('2026-11-07T22:58:00.001904+00:00'),
-  },
-  'entrance_light_skipped.json run_108': {
-    kind: 'skipped',
-    why: 'already_running',
-    since: ms('2026-11-07T22:58:00.001904+00:00'),
   },
   'entrance_light_until_closed.json run_004': {
     kind: 'running',
@@ -68,6 +93,12 @@ const EXPECTED: Record<string, Outcome> = {
     reason: {kind: 'state', entity: 'input_boolean.heating_away', was: 'on', wanted: ['off']},
   },
   'heating_morning.json run_005': expect.objectContaining({kind: 'ran'}) as Outcome,
+  'heating_office_fan_off.json run_008': {
+    kind: 'stopped',
+    check: 'condition/0',
+    reason: {kind: 'state', entity: 'input_boolean.heating_office_fan_active', was: 'off', wanted: ['on']},
+  },
+  'lights_night_hold_brightness.json run_010': {kind: 'stopped', check: 'condition/0', reason: {kind: 'template'}},
   'lights_off_at_sunrise.json run_001': expect.objectContaining({kind: 'ran', steps: 1}) as Outcome,
   'morning_blinds.json run_102': {
     kind: 'stopped',

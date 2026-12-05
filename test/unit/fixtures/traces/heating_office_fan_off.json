@@ -1,0 +1,179 @@
+{
+  "recordedAt": "2026-12-05T05:37:35.753Z",
+  "source": "home-assistant 2026.11.0",
+  "automation": "automation.heating_office_fan_off",
+  "config": {
+    "id": "item_004",
+    "trace": {"stored_traces": 20},
+    "alias": "Heating - office back to 22.5° → heat pump heat",
+    "triggers": [
+      {
+        "trigger": "template",
+        "value_template": "{{ states('sensor.office_temperature') | float(99) <= 22.5 }}",
+        "for": "00:02:00"
+      }
+    ],
+    "conditions": [
+      {"condition": "state", "entity_id": "input_boolean.heating_office_fan_active", "state": "on"},
+      {"condition": "state", "entity_id": "climate.living_room", "state": "fan_only"}
+    ],
+    "actions": [
+      {
+        "action": "scene.turn_on",
+        "target": {"entity_id": "scene.heating_heat_pump_before_fan"},
+        "continue_on_error": true
+      },
+      {
+        "action": "script.heating_heat_pump_set",
+        "data": {
+          "hvac_mode": "heat",
+          "temperature": "{{ 16 if is_state('input_boolean.heating_away', 'on')\n   else (21 if today_at('06:00') <= now() < today_at('18:00') else 18) }}"
+        }
+      },
+      {
+        "action": "input_boolean.turn_off",
+        "target": {"entity_id": "input_boolean.heating_office_fan_active"}
+      }
+    ],
+    "mode": "single"
+  },
+  "list": [
+    {
+      "last_step": "condition/0/entity_id/0",
+      "run_id": "run_008",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {"start": "2026-12-04T22:07:12.607457+00:00", "finish": "2026-12-04T22:07:12.608300+00:00"},
+      "domain": "automation",
+      "item_id": "item_004",
+      "trigger": "sensor.office_temperature via template"
+    }
+  ],
+  "traces": {
+    "run_008": {
+      "last_step": "condition/0/entity_id/0",
+      "run_id": "run_008",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {"start": "2026-12-04T22:07:12.607457+00:00", "finish": "2026-12-04T22:07:12.608300+00:00"},
+      "domain": "automation",
+      "item_id": "item_004",
+      "trigger": "sensor.office_temperature via template",
+      "trace": {
+        "trigger/0": [
+          {
+            "path": "trigger/0",
+            "timestamp": "2026-12-04T22:07:12.607777+00:00",
+            "changed_variables": {
+              "this": {
+                "entity_id": "automation.heating_office_fan_off",
+                "state": "on",
+                "attributes": {
+                  "id": "item_004",
+                  "last_triggered": "2026-11-20T04:26:41.122448+00:00",
+                  "mode": "single",
+                  "current": 0,
+                  "friendly_name": "Heating - office back to 22.5° → heat pump heat"
+                },
+                "last_changed": "2026-12-04T17:44:18.651541+00:00",
+                "last_reported": "2026-12-04T17:44:18.651541+00:00",
+                "last_updated": "2026-12-04T17:44:18.651541+00:00",
+                "context": {"id": "context_006", "parent_id": null, "user_id": null}
+              },
+              "trigger": {
+                "platform": "template",
+                "entity_id": "sensor.office_temperature",
+                "from_state": {
+                  "entity_id": "sensor.office_temperature",
+                  "state": "23.0",
+                  "attributes": {
+                    "state_class": "measurement",
+                    "unit_of_measurement": "°C",
+                    "device_class": "temperature",
+                    "icon": "mdi:thermometer-high",
+                    "friendly_name": "Office temperature"
+                  },
+                  "last_changed": "2026-12-04T21:44:41.606815+00:00",
+                  "last_reported": "2026-12-04T22:04:27.732002+00:00",
+                  "last_updated": "2026-12-04T21:44:41.606815+00:00",
+                  "context": {"id": "context_024", "parent_id": null, "user_id": null}
+                },
+                "to_state": {
+                  "entity_id": "sensor.office_temperature",
+                  "state": "22.5",
+                  "attributes": {
+                    "state_class": "measurement",
+                    "unit_of_measurement": "°C",
+                    "device_class": "temperature",
+                    "icon": "mdi:thermometer-high",
+                    "friendly_name": "Office temperature"
+                  },
+                  "last_changed": "2026-12-04T22:05:12.594837+00:00",
+                  "last_reported": "2026-12-04T22:22:24.711360+00:00",
+                  "last_updated": "2026-12-04T22:05:12.594837+00:00",
+                  "context": {"id": "context_027", "parent_id": null, "user_id": null}
+                },
+                "id": "0",
+                "idx": "0",
+                "alias": null,
+                "for": {"__type": "<class 'datetime.timedelta'>", "total_seconds": 120},
+                "description": "sensor.office_temperature via template"
+              }
+            }
+          }
+        ],
+        "condition/0": [
+          {
+            "path": "condition/0",
+            "timestamp": "2026-12-04T22:07:12.608018+00:00",
+            "result": {"result": false}
+          }
+        ],
+        "condition/0/entity_id/0": [
+          {
+            "path": "condition/0/entity_id/0",
+            "timestamp": "2026-12-04T22:07:12.608172+00:00",
+            "result": {"result": false, "state": "off", "wanted_state": "on"}
+          }
+        ]
+      },
+      "config": {
+        "id": "item_004",
+        "trace": {"stored_traces": 20},
+        "alias": "Heating - office back to 22.5° → heat pump heat",
+        "triggers": [
+          {
+            "trigger": "template",
+            "value_template": "{{ states('sensor.office_temperature') | float(99) <= 22.5 }}",
+            "for": "00:02:00"
+          }
+        ],
+        "conditions": [
+          {"condition": "state", "entity_id": "input_boolean.heating_office_fan_active", "state": "on"},
+          {"condition": "state", "entity_id": "climate.living_room", "state": "fan_only"}
+        ],
+        "actions": [
+          {
+            "action": "scene.turn_on",
+            "target": {"entity_id": "scene.heating_heat_pump_before_fan"},
+            "continue_on_error": true
+          },
+          {
+            "action": "script.heating_heat_pump_set",
+            "data": {
+              "hvac_mode": "heat",
+              "temperature": "{{ 16 if is_state('input_boolean.heating_away', 'on')\n   else (21 if today_at('06:00') <= now() < today_at('18:00') else 18) }}"
+            }
+          },
+          {
+            "action": "input_boolean.turn_off",
+            "target": {"entity_id": "input_boolean.heating_office_fan_active"}
+          }
+        ],
+        "mode": "single"
+      },
+      "blueprint_inputs": null,
+      "context": {"id": "context_028", "parent_id": "context_027", "user_id": null}
+    }
+  }
+}

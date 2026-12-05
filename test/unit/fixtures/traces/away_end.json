@@ -1,0 +1,356 @@
+{
+  "recordedAt": "2026-12-05T05:37:35.753Z",
+  "source": "home-assistant 2026.11.0",
+  "automation": "automation.away_end",
+  "config": {
+    "id": "item_001",
+    "trace": {"stored_traces": 20},
+    "alias": "Away - end",
+    "triggers": [
+      {"trigger": "numeric_state", "entity_id": "zone.home", "above": 0, "id": "home"},
+      {
+        "trigger": "state",
+        "entity_id": ["binary_sensor.front_door", "binary_sensor.patio_door"],
+        "to": "on",
+        "id": "door"
+      }
+    ],
+    "conditions": [
+      {
+        "condition": "or",
+        "conditions": [
+          {"condition": "trigger", "id": "home"},
+          {"condition": "state", "entity_id": "input_boolean.heating_away", "state": "on", "for": "00:10:00"}
+        ]
+      },
+      {"condition": "state", "entity_id": "input_boolean.heating_away", "state": "on"}
+    ],
+    "actions": [
+      {
+        "action": "input_boolean.turn_off",
+        "target": {"entity_id": "input_boolean.heating_away"}
+      },
+      {
+        "if": [
+          {"condition": "state", "entity_id": "input_boolean.heating_automations", "state": "on"},
+          {
+            "condition": "not",
+            "conditions": [
+              {
+                "condition": "state",
+                "entity_id": "sensor.grid_peak_event",
+                "state": ["reduction", "on"]
+              }
+            ]
+          }
+        ],
+        "then": [{"action": "script.heating_apply_schedule"}]
+      }
+    ],
+    "mode": "single"
+  },
+  "list": [
+    {
+      "last_step": "condition/0/conditions/1/entity_id/0",
+      "run_id": "run_002",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {"start": "2026-12-04T21:24:42.972942+00:00", "finish": "2026-12-04T21:24:42.973714+00:00"},
+      "domain": "automation",
+      "item_id": "item_001",
+      "trigger": "state of binary_sensor.front_door"
+    },
+    {
+      "last_step": "condition/0/conditions/1/entity_id/0",
+      "run_id": "run_003",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {"start": "2026-12-04T21:28:19.725998+00:00", "finish": "2026-12-04T21:28:19.726573+00:00"},
+      "domain": "automation",
+      "item_id": "item_001",
+      "trigger": "state of binary_sensor.front_door"
+    }
+  ],
+  "traces": {
+    "run_002": {
+      "last_step": "condition/0/conditions/1/entity_id/0",
+      "run_id": "run_002",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {"start": "2026-12-04T21:24:42.972942+00:00", "finish": "2026-12-04T21:24:42.973714+00:00"},
+      "domain": "automation",
+      "item_id": "item_001",
+      "trigger": "state of binary_sensor.front_door",
+      "trace": {
+        "trigger/1": [
+          {
+            "path": "trigger/1",
+            "timestamp": "2026-12-04T21:24:42.973095+00:00",
+            "changed_variables": {
+              "this": {
+                "entity_id": "automation.away_end",
+                "state": "on",
+                "attributes": {
+                  "id": "item_001",
+                  "last_triggered": "2026-12-03T18:15:18.793055+00:00",
+                  "mode": "single",
+                  "current": 0,
+                  "friendly_name": "Away - end"
+                },
+                "last_changed": "2026-12-04T17:44:18.649093+00:00",
+                "last_reported": "2026-12-04T17:44:18.649093+00:00",
+                "last_updated": "2026-12-04T17:44:18.649093+00:00",
+                "context": {"id": "context_004", "parent_id": null, "user_id": null}
+              },
+              "trigger": {
+                "id": "door",
+                "idx": "1",
+                "alias": null,
+                "platform": "state",
+                "entity_id": "binary_sensor.front_door",
+                "from_state": {
+                  "entity_id": "binary_sensor.front_door",
+                  "state": "off",
+                  "attributes": {"device_class": "door", "friendly_name": "Front door Door"},
+                  "last_changed": "2026-12-04T17:44:09.102999+00:00",
+                  "last_reported": "2026-12-04T17:44:09.102999+00:00",
+                  "last_updated": "2026-12-04T17:44:09.102999+00:00",
+                  "context": {"id": "context_002", "parent_id": null, "user_id": null}
+                },
+                "to_state": {
+                  "entity_id": "binary_sensor.front_door",
+                  "state": "on",
+                  "attributes": {"device_class": "door", "friendly_name": "Front door Door"},
+                  "last_changed": "2026-12-04T21:24:42.972149+00:00",
+                  "last_reported": "2026-12-04T21:24:42.972149+00:00",
+                  "last_updated": "2026-12-04T21:24:42.972149+00:00",
+                  "context": {"id": "context_011", "parent_id": null, "user_id": null}
+                },
+                "for": null,
+                "attribute": null,
+                "description": "state of binary_sensor.front_door"
+              }
+            }
+          }
+        ],
+        "condition/0": [
+          {
+            "path": "condition/0",
+            "timestamp": "2026-12-04T21:24:42.973367+00:00",
+            "result": {"result": false}
+          }
+        ],
+        "condition/0/conditions/0": [
+          {
+            "path": "condition/0/conditions/0",
+            "timestamp": "2026-12-04T21:24:42.973469+00:00",
+            "result": {"result": false}
+          }
+        ],
+        "condition/0/conditions/1": [
+          {
+            "path": "condition/0/conditions/1",
+            "timestamp": "2026-12-04T21:24:42.973534+00:00",
+            "result": {"result": false}
+          }
+        ],
+        "condition/0/conditions/1/entity_id/0": [
+          {
+            "path": "condition/0/conditions/1/entity_id/0",
+            "timestamp": "2026-12-04T21:24:42.973627+00:00",
+            "result": {"result": false, "state": "off", "wanted_state": "on"}
+          }
+        ]
+      },
+      "config": {
+        "id": "item_001",
+        "trace": {"stored_traces": 20},
+        "alias": "Away - end",
+        "triggers": [
+          {"trigger": "numeric_state", "entity_id": "zone.home", "above": 0, "id": "home"},
+          {
+            "trigger": "state",
+            "entity_id": ["binary_sensor.front_door", "binary_sensor.patio_door"],
+            "to": "on",
+            "id": "door"
+          }
+        ],
+        "conditions": [
+          {
+            "condition": "or",
+            "conditions": [
+              {"condition": "trigger", "id": "home"},
+              {"condition": "state", "entity_id": "input_boolean.heating_away", "state": "on", "for": "00:10:00"}
+            ]
+          },
+          {"condition": "state", "entity_id": "input_boolean.heating_away", "state": "on"}
+        ],
+        "actions": [
+          {
+            "action": "input_boolean.turn_off",
+            "target": {"entity_id": "input_boolean.heating_away"}
+          },
+          {
+            "if": [
+              {"condition": "state", "entity_id": "input_boolean.heating_automations", "state": "on"},
+              {
+                "condition": "not",
+                "conditions": [
+                  {
+                    "condition": "state",
+                    "entity_id": "sensor.grid_peak_event",
+                    "state": ["reduction", "on"]
+                  }
+                ]
+              }
+            ],
+            "then": [{"action": "script.heating_apply_schedule"}]
+          }
+        ],
+        "mode": "single"
+      },
+      "blueprint_inputs": null,
+      "context": {"id": "context_012", "parent_id": "context_011", "user_id": null}
+    },
+    "run_003": {
+      "last_step": "condition/0/conditions/1/entity_id/0",
+      "run_id": "run_003",
+      "state": "stopped",
+      "script_execution": "failed_conditions",
+      "timestamp": {"start": "2026-12-04T21:28:19.725998+00:00", "finish": "2026-12-04T21:28:19.726573+00:00"},
+      "domain": "automation",
+      "item_id": "item_001",
+      "trigger": "state of binary_sensor.front_door",
+      "trace": {
+        "trigger/1": [
+          {
+            "path": "trigger/1",
+            "timestamp": "2026-12-04T21:28:19.726177+00:00",
+            "changed_variables": {
+              "this": {
+                "entity_id": "automation.away_end",
+                "state": "on",
+                "attributes": {
+                  "id": "item_001",
+                  "last_triggered": "2026-12-03T18:15:18.793055+00:00",
+                  "mode": "single",
+                  "current": 0,
+                  "friendly_name": "Away - end"
+                },
+                "last_changed": "2026-12-04T17:44:18.649093+00:00",
+                "last_reported": "2026-12-04T17:44:18.649093+00:00",
+                "last_updated": "2026-12-04T17:44:18.649093+00:00",
+                "context": {"id": "context_004", "parent_id": null, "user_id": null}
+              },
+              "trigger": {
+                "id": "door",
+                "idx": "1",
+                "alias": null,
+                "platform": "state",
+                "entity_id": "binary_sensor.front_door",
+                "from_state": {
+                  "entity_id": "binary_sensor.front_door",
+                  "state": "off",
+                  "attributes": {"device_class": "door", "friendly_name": "Front door Door"},
+                  "last_changed": "2026-12-04T21:25:02.806110+00:00",
+                  "last_reported": "2026-12-04T21:25:02.806110+00:00",
+                  "last_updated": "2026-12-04T21:25:02.806110+00:00",
+                  "context": {"id": "context_014", "parent_id": null, "user_id": null}
+                },
+                "to_state": {
+                  "entity_id": "binary_sensor.front_door",
+                  "state": "on",
+                  "attributes": {"device_class": "door", "friendly_name": "Front door Door"},
+                  "last_changed": "2026-12-04T21:28:19.725552+00:00",
+                  "last_reported": "2026-12-04T21:28:19.725552+00:00",
+                  "last_updated": "2026-12-04T21:28:19.725552+00:00",
+                  "context": {"id": "context_016", "parent_id": null, "user_id": null}
+                },
+                "for": null,
+                "attribute": null,
+                "description": "state of binary_sensor.front_door"
+              }
+            }
+          }
+        ],
+        "condition/0": [
+          {
+            "path": "condition/0",
+            "timestamp": "2026-12-04T21:28:19.726349+00:00",
+            "result": {"result": false}
+          }
+        ],
+        "condition/0/conditions/0": [
+          {
+            "path": "condition/0/conditions/0",
+            "timestamp": "2026-12-04T21:28:19.726387+00:00",
+            "result": {"result": false}
+          }
+        ],
+        "condition/0/conditions/1": [
+          {
+            "path": "condition/0/conditions/1",
+            "timestamp": "2026-12-04T21:28:19.726445+00:00",
+            "result": {"result": false}
+          }
+        ],
+        "condition/0/conditions/1/entity_id/0": [
+          {
+            "path": "condition/0/conditions/1/entity_id/0",
+            "timestamp": "2026-12-04T21:28:19.726514+00:00",
+            "result": {"result": false, "state": "off", "wanted_state": "on"}
+          }
+        ]
+      },
+      "config": {
+        "id": "item_001",
+        "trace": {"stored_traces": 20},
+        "alias": "Away - end",
+        "triggers": [
+          {"trigger": "numeric_state", "entity_id": "zone.home", "above": 0, "id": "home"},
+          {
+            "trigger": "state",
+            "entity_id": ["binary_sensor.front_door", "binary_sensor.patio_door"],
+            "to": "on",
+            "id": "door"
+          }
+        ],
+        "conditions": [
+          {
+            "condition": "or",
+            "conditions": [
+              {"condition": "trigger", "id": "home"},
+              {"condition": "state", "entity_id": "input_boolean.heating_away", "state": "on", "for": "00:10:00"}
+            ]
+          },
+          {"condition": "state", "entity_id": "input_boolean.heating_away", "state": "on"}
+        ],
+        "actions": [
+          {
+            "action": "input_boolean.turn_off",
+            "target": {"entity_id": "input_boolean.heating_away"}
+          },
+          {
+            "if": [
+              {"condition": "state", "entity_id": "input_boolean.heating_automations", "state": "on"},
+              {
+                "condition": "not",
+                "conditions": [
+                  {
+                    "condition": "state",
+                    "entity_id": "sensor.grid_peak_event",
+                    "state": ["reduction", "on"]
+                  }
+                ]
+              }
+            ],
+            "then": [{"action": "script.heating_apply_schedule"}]
+          }
+        ],
+        "mode": "single"
+      },
+      "blueprint_inputs": null,
+      "context": {"id": "context_017", "parent_id": "context_016", "user_id": null}
+    }
+  }
+}
