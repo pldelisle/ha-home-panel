@@ -33,11 +33,12 @@ const STATE_FILE = path('.real-ha/state.json');
 const OWNER = {name: 'Alex Example', username: 'owner', language: 'en'};
 // the client the onboarding signs in as: Home Assistant's frontend uses its own address, and so does this script
 const CLIENT_ID = `${URL_BASE}/`;
-// which room each light of test/real-ha/house/configuration.yaml goes in; the onboarding makes the rooms in English
+// which room each light of test/real-ha/house/configuration.yaml goes in, by the light's unique_id there, and the entity id
+// the tests expect it to have; the onboarding makes the rooms in English
 const ROOMS = {
-  'light.kitchen_light': 'Kitchen',
-  'light.living_room_light': 'Living Room',
-  'light.bedroom_light': 'Bedroom',
+  real_ha_kitchen_light: {entityId: 'light.kitchen_light', room: 'Kitchen'},
+  real_ha_living_room_light: {entityId: 'light.living_room_light', room: 'Living Room'},
+  real_ha_bedroom_light: {entityId: 'light.bedroom_light', room: 'Bedroom'},
 };
 // Home Assistant takes a while to start, longer on a cold runner and the first time it installs its frontend
 const START_TIMEOUT_MS = 5 * 60_000;
@@ -139,14 +140,18 @@ async function seed() {
     // 3. the token the browser signs in with, for a day: the run lasts minutes, and the container is thrown away
     const token = await ws.call({type: 'auth/long_lived_access_token', client_name: 'Nightly run', lifespan: 1});
 
-    // 4. each light in its room, made by the onboarding or here when a version makes other ones
+    // 4. each light in its room, made by the onboarding or here when a version makes other ones. The template lights
+    // enter the entity registry only when the template integration has set up, which is after the onboarding answers,
+    // so this waits for Home Assistant to be running and then for the three lights to be in the registry.
+    await waitForRunning(access);
+    const lights = await waitForRegistry(ws);
     const areas = await ws.call({type: 'config/area_registry/list'});
-    for (const [entityId, name] of Object.entries(ROOMS)) {
+    for (const [uniqueId, {room}] of Object.entries(ROOMS)) {
       const area =
-        areas.find(a => a.name.toLowerCase() === name.toLowerCase()) ??
-        (await ws.call({type: 'config/area_registry/create', name}));
+        areas.find(a => a.name.toLowerCase() === room.toLowerCase()) ??
+        (await ws.call({type: 'config/area_registry/create', name: room}));
       areas.push(area);
-      await ws.call({type: 'config/entity_registry/update', entity_id: entityId, area_id: area.area_id});
+      await ws.call({type: 'config/entity_registry/update', entity_id: lights[uniqueId], area_id: area.area_id});
     }
 
     // 5. the panel's config entry, through the config flow a household goes through in Settings (one step, no field)
@@ -161,8 +166,8 @@ async function seed() {
     const panels = await ws.call({type: 'get_panels'});
     if (!panels['home-panel']) fail('The home_panel entry loaded, but no panel is registered at /home-panel.');
 
-    // 6. the template entities draw their state only once Home Assistant has started; until then they are `unknown`
-    const {version} = await waitForRunning(access);
+    // 6. Home Assistant is running since step 4, so the template entities have drawn their state
+    const {version} = await http('GET', '/api/config', {token: access});
     mkdirSync(STATE_DIR, {recursive: true});
     writeFileSync(STATE_FILE, `${JSON.stringify({url: URL_BASE, token, version}, null, 2)}\n`);
     console.log(`Home Assistant ${version} at ${URL_BASE} is seeded; its token is in ${STATE_FILE}`);
@@ -181,6 +186,26 @@ async function waitForEntry(token) {
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
   return state;
+}
+
+/** The entity id of each light of ROOMS, by its unique_id, once all of them are in the entity registry; a light whose
+ * entity id is not the one the tests expect fails with both ids. */
+async function waitForRegistry(ws) {
+  let missing = Object.keys(ROOMS);
+  for (let tries = 0; tries < 60; tries++) {
+    const entries = await ws.call({type: 'config/entity_registry/list'});
+    const ids = {};
+    for (const entry of entries) if (entry.unique_id in ROOMS) ids[entry.unique_id] = entry.entity_id;
+    missing = Object.keys(ROOMS).filter(uniqueId => !ids[uniqueId]);
+    if (!missing.length) {
+      for (const [uniqueId, {entityId}] of Object.entries(ROOMS))
+        if (ids[uniqueId] !== entityId)
+          fail(`The light ${uniqueId} is ${ids[uniqueId]} in the entity registry; the tests expect ${entityId}.`);
+      return ids;
+    }
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  fail(`These lights never entered the entity registry: ${missing.join(', ')}. See Home Assistant's log.`);
 }
 
 /** Home Assistant's configuration once its state is RUNNING, every integration of the start set up. */
