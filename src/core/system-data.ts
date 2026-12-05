@@ -1,5 +1,5 @@
 // The panel's value in the frontend's system data, read at the edge: a tolerant parser, the Lights layout that `light_order` migrates to, and the writes of a layout, of a heater picture and of a light's type;
-// who is look-only (`lookOnly`, ADR 0052) and the write that names them; the house's look (`look`, read with `parseLook`, spec 41 D5);
+// who is look-only (`lookOnly`, ADR 0052) and the write that names them; whether sensitive kinds are hidden from people who are not admins (`hidesSensitive`, spec 41 D16); the house's look (`look`, read with `parseLook`, spec 41 D5);
 // and the Review's kept summaries under their own key (spec 45, Review 17), read and written the same way.
 // Pattern: parse, don't validate (King, 2019) and tolerant reader (Fowler), with superstruct as `src/core/config.ts` does (ADR 0015); spec 40, "The layout model" and "Saving".
 // A bad leaf is dropped and the rest kept; a key this panel does not know stays as it is, for an older or newer panel on another screen that wrote it.
@@ -107,7 +107,17 @@ function parsePages(raw: unknown): PageEntry[] | null {
 /** What Home Assistant answered for the panel's key, as the panel reads it. A value that is not a record is an empty one; it never throws. */
 export function parseSystemData(raw: unknown): PanelSystemData {
   if (!isRecord(raw)) return {};
-  const {layouts, dock, pages, pictures, light_types: lightTypes, look_only: lookOnlyIds, look, ...rest} = raw;
+  const {
+    layouts,
+    dock,
+    pages,
+    pictures,
+    light_types: lightTypes,
+    look_only: lookOnlyIds,
+    look,
+    hide_sensitive: hideSensitive,
+    ...rest
+  } = raw;
   const data: PanelSystemData = {...rest};
   const parsedLayouts = parseLayouts(layouts);
   if (parsedLayouts) data.layouts = parsedLayouts;
@@ -122,7 +132,19 @@ export function parseSystemData(raw: unknown): PanelSystemData {
   if (Array.isArray(lookOnlyIds)) data.look_only = [...new Set(strings(lookOnlyIds).filter(Boolean))];
   const parsedLook = parseLook(look);
   if (Object.keys(parsedLook).length > 0) data.look = parsedLook;
+  if (typeof hideSensitive === 'boolean') data.hide_sensitive = hideSensitive;
   return data;
+}
+
+/**
+ * Locks, garage doors and gates, the alarm and cameras are hidden from the signed-in person (spec 41, D16, ADR 0052): the house's `hide_sensitive` is on and they are not
+ * an admin. No person is hidden nothing until they are known. Read it on the PARSED value. A courtesy of the interface, not access control.
+ */
+export function hidesSensitive(
+  user: {is_admin?: boolean} | null | undefined,
+  data: PanelSystemData | null | undefined,
+): boolean {
+  return !!user && !user.is_admin && data?.hide_sensitive === true;
 }
 
 /**

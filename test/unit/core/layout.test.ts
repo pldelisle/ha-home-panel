@@ -4,6 +4,7 @@ import {
   add,
   columnsFor,
   layoutClass,
+  layoutFor,
   materialise,
   move,
   nextSize,
@@ -103,6 +104,46 @@ describe('pickSaved', () => {
     ['nothing saved', undefined, 'tablet', null],
   ] as const)('%s', (_name, byClass, cls, expected) => {
     expect(pickSaved(byClass, cls)).toEqual(expected);
+  });
+});
+
+describe('layoutFor (spec 41, D10)', () => {
+  const mine: SavedLayout = {items: [item('b'), item('a')], hidden: []};
+  const ours: SavedLayout = {items: [item('a'), item('c')], hidden: ['b']};
+  const wideOurs: SavedLayout = {items: [item('c')], hidden: []};
+  test.each([
+    [
+      'the person saved one for the page and class',
+      {home: {tablet: mine}},
+      {home: {tablet: ours}},
+      'tablet',
+      'person',
+      mine,
+    ],
+    ['the person saved none: the house’s', {}, {home: {tablet: ours}}, 'tablet', 'house', ours],
+    [
+      'the person saved one for another page: the house’s',
+      {lights: {tablet: mine}},
+      {home: {tablet: ours}},
+      'tablet',
+      'house',
+      ours,
+    ],
+    [
+      'the person saved one for another class: the house’s',
+      {home: {phone: mine}},
+      {home: {tablet: ours}},
+      'tablet',
+      'house',
+      ours,
+    ],
+    ['nobody saved one', null, null, 'tablet', 'house', null],
+    // the wide fallback is within each owner first: the person's tablet wins over the house's own wide
+    ['wide, the person’s tablet lent', {home: {tablet: mine}}, {home: {wide: wideOurs}}, 'wide', 'person', mine],
+    ['wide, the house’s tablet lent', {}, {home: {tablet: ours}}, 'wide', 'house', ours],
+    ['phone never falls back', {home: {tablet: mine}}, {home: {tablet: ours}}, 'phone', 'house', null],
+  ] as const)('%s', (_name, person, house, cls, owner, saved) => {
+    expect(layoutFor('home', cls, person, house)).toEqual({owner, saved});
   });
 });
 

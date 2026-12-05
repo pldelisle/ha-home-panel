@@ -15,7 +15,7 @@ import {ifDefined} from 'lit/directives/if-defined.js';
 import {repeat} from 'lit/directives/repeat.js';
 import {newlyActive, type ActiveSnapshot} from './activity.ts';
 import {securityIds} from './ids.ts';
-import {readSecurity} from './inputs.ts';
+import {readSecurity, securityOptions} from './inputs.ts';
 import {mountCameraStream, type CameraStreamMount} from './camera-stream.ts';
 import {
   SNAPSHOT_MS,
@@ -113,7 +113,7 @@ export class SecurityCard extends LitElement {
     const {store} = this.storeController;
     const {hass} = store;
     if (!hass) return;
-    const inputs = readSecurity(hass.states, registriesOf(hass), store.names);
+    const inputs = readSecurity(hass.states, registriesOf(hass), store.names, securityOptions(store.config));
     const doorView = this.doorView.value ?? null;
     const shown = this.door;
     this.door = doorViewWords(inputs, doorView, {t: store.t, names: store.names});

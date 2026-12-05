@@ -52,6 +52,13 @@ export const en = {
   'arrange.reset.confirm': 'Reset',
   'arrange.reset.cancel': 'Cancel',
   'arrange.resetDone': 'Page reset',
+  // whose layout the edit writes (spec 41, D10)
+  'arrange.owner.label': 'Arrange for',
+  'arrange.owner.house': 'For everyone',
+  'arrange.owner.person': 'Just me',
+  'arrange.owner.useHouse': "Use the house's",
+  'arrange.owner.useHouseTitle': "Use the house's layout of {page}?",
+  'arrange.owner.useHouseLine': 'Your own layout of this page is removed, here and on your other devices.',
   // sizes and moves without a drag (spec 40, C7): the size handle, the item's menu, and what a screen reader hears of a resize
   'arrange.size.s': 'Small',
   'arrange.size.w': 'Wide',
@@ -373,6 +380,14 @@ export const en = {
   'settings.glass.sand': 'Sand',
   'settings.glass.sky': 'Sky',
   'settings.glass.house': 'House',
+  // your own photo as the wallpaper (spec 41, D9)
+  'settings.photo.choose': 'Choose a photo',
+  'settings.photo.uploading': 'Uploading the photo…',
+  'settings.photo.yours': 'Your photo',
+  'settings.photo.remove': 'Remove',
+  'settings.photo.kept': "Photos you upload are kept in Home Assistant's media, under Image Upload.",
+  'settings.photo.notPicture': "That file isn't a picture the panel can read",
+  'settings.photo.notUploaded': "Couldn't upload the photo: {reason}",
   'settings.transparency': 'Transparency',
   'settings.transparency.solid': 'Solid',
   'settings.transparency.clear': 'Clear',
@@ -404,6 +419,7 @@ export const en = {
   'settings.people.loading': 'Reading the people…',
   'settings.people.failed': "Couldn't read the people: {reason}",
   'settings.people.notSaved': "Couldn't save look-only: {reason}",
+  'settings.people.hideSensitive': 'Hide locks, garage doors, the alarm and cameras from people who are not admins',
   // the configuration card: a title, a lead line, one message per kind of problem (src/core/config.ts), a footer;
   // wrongType's {expected} and {got} are plain words (text, number, yesno, list, block, nothing), which the message words
   'config.title': "Check the panel's configuration",

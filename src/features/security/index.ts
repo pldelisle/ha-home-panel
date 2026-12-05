@@ -18,7 +18,7 @@ import type {FeatureDescriptor, FeatureEnv} from '../../ui/feature.ts';
 import {registriesOf} from '../../core/registry.ts';
 import {doorMotionSensors} from '../../providers/door-motion.ts';
 import {securityMoreWord} from './model.ts';
-import {readSecurity, securityAreas, securityHouse} from './inputs.ts';
+import {readSecurity, securityOptions, securityAreas, securityHouse} from './inputs.ts';
 import {anyTriggered, readAlarms} from '../../devices/alarms.ts';
 import {readLeaks, wetLeaks} from '../../devices/leaks.ts';
 import {gatedCovers, readCovers} from '../../devices/covers.ts';
@@ -91,7 +91,13 @@ export const securityFeature: FeatureDescriptor = {
         ...gatedCovers(readCovers(hass, store.config, store.names)),
       ].flatMap(device => (device.areaId ? [device.areaId] : []));
       return [
-        ...new Set([...securityAreas(readSecurity(hass.states, registries, store.names), registries), ...lockAreas]),
+        ...new Set([
+          ...securityAreas(
+            readSecurity(hass.states, registries, store.names, securityOptions(store.config)),
+            registries,
+          ),
+          ...lockAreas,
+        ]),
       ];
     },
     part: (_env, areaId) => html`<hp-security-room .areaId=${areaId}></hp-security-room>`,

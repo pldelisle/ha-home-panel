@@ -222,18 +222,14 @@ test.describe('after a reload with a layout saved for the room', () => {
 test.describe('as someone who is not an admin', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, admin: false}});
 
-  test('a room cannot be edited: no Edit this page, and a hold does nothing', async ({house}) => {
+  // spec 41, D10: a person who is not an admin arranges a room for themselves alone (test/e2e/own-layout.spec.ts covers the write)
+  test('a room is edited for themselves alone: Edit this page enters Just me', async ({house}) => {
     await openRoom(house, 'office');
-    await house.root().locator('#gear').click();
-    await expect(house.root().locator('[data-edit]')).toHaveCount(0);
-    await house.root().locator('#gear').click();
     await expect.poll(() => keys(house)).toEqual(OFFICE);
-    const box = (await room(house).locator('#hroom > [data-key="device:vacuum.office_vacuum"]').boundingBox())!;
-    await house.page.mouse.move(box.x + box.width / 2, box.y + 4);
-    await house.page.mouse.down();
-    await house.clock.runFor(900);
-    await house.page.mouse.up();
-    await expect(page(house)).not.toHaveAttribute('editing');
+    await house.root().locator('#gear').click();
+    await house.root().locator('[data-edit]').click();
+    await expect(page(house)).toHaveAttribute('editing');
+    await expect(house.root().locator('.editbar .editowner')).toHaveText('Just me');
   });
 });
 

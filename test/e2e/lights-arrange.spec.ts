@@ -213,26 +213,13 @@ test.describe('on a phone', () => {
 test.describe('as someone who is not an admin', () => {
   test.use({houseOpts: {cfg: LINK_CFG, admin: false}});
 
-  test('39 a hold, a right click and the Settings popup do nothing', async ({house}) => {
-    await house.tab('lights');
-    const tile = house.root().locator('#pane-lights .lcell:visible').first();
-    await tile.scrollIntoViewIfNeeded();
-    const box = (await tile.boundingBox())!;
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height / 2;
-    await house.page.mouse.move(x, y);
-    await house.page.mouse.down();
-    await house.clock.runFor(1_500);
-    await house.page.mouse.up();
-    await expect(page(house)).not.toHaveAttribute('editing');
-    // the tap the lift of the finger is opens the room's sheet, as it always did
-    await expect(house.root().locator('#sh-light')).toBeVisible();
-    await house.page.keyboard.press('Escape');
-    await expect(house.root().locator('#sh-light')).toBeHidden();
-    await house.page.mouse.click(x, y, {button: 'right'});
-    await expect(page(house)).not.toHaveAttribute('editing');
-    await house.root().locator('#gear').click();
-    await expect(house.root().locator('#setpop')).toBeVisible();
-    await expect(house.root().locator('[data-edit]')).toHaveCount(0);
+  // spec 41, D10: a person who is not an admin arranges a page for themselves alone; the dock stays the house's
+  test('39 Edit this page enters edit mode for themselves alone: Just me, and the dock does not move', async ({
+    house,
+  }) => {
+    await editLights(house);
+    await expect(page(house)).toHaveAttribute('editing');
+    await expect(house.root().locator('.editbar .editowner')).toHaveText('Just me');
+    await expect(house.root().locator('#rail .rtabs')).not.toHaveAttribute('data-arranging');
   });
 });

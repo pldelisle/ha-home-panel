@@ -187,6 +187,8 @@
           }
         return reply;
       };
+      // the pictures the panel uploaded (`fetchWithAuth`), as measured
+      const uploads = [];
       // the live subscriptions the panel holds (`subscribeMessage`), so the test's side can deliver a message to them
       const subscriptions = new Set();
       let forecastRefusals = Number(params.get('refuse_forecast') || 0);
@@ -279,6 +281,18 @@
           },
           subscribeEvents: async () => () => {},
         },
+        // Home Assistant's image upload (spec 41, D9): the picture sent is measured and kept in `window.house.uploads`, and answered with an id
+        // (`photo-<n>`) that the test server serves a made-up picture for (server.mjs, `/api/image/serve/`); any other path is a 404
+        fetchWithAuth: async (path, init) => {
+          const file = init && init.method === 'POST' && init.body instanceof FormData ? init.body.get('file') : null;
+          if (path !== '/api/image/upload' || !(file instanceof Blob)) return new Response(null, {status: 404});
+          const bitmap = await createImageBitmap(file);
+          const id = 'photo-' + (uploads.length + 1);
+          uploads.push({id, type: file.type, size: file.size, width: bitmap.width, height: bitmap.height});
+          bitmap.close();
+          console.log('UPLOAD', JSON.stringify(uploads.at(-1)));
+          return Response.json({id, content_type: file.type, filesize: file.size});
+        },
         hassUrl: p => p,
         formatEntityState: s => s.state,
       };
@@ -339,6 +353,10 @@
         },
         get dockSidebar() {
           return dockSidebar;
+        },
+        // every picture sent to the image upload: its id, type, bytes and size in pixels
+        get uploads() {
+          return uploads;
         },
         // the recorder fails every statistics request of this period (null: it answers again)
         failStatistics(period) {

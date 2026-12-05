@@ -1,6 +1,8 @@
 // Which entities the device tiles show (spec 31): per kind, every entity that counts, with its area, its device and the id its name is asked by, and none that another subject already reads.
 // Pattern: a specification (Evans and Fowler, "Specifications") applied once over the states and the registries; the claims of the other providers are unioned
 // and subtracted (ADR 0025: a shared reading lives in a provider), so "is this switch already the charger's" has one answer.
+// The sensitive kinds (`sensitive`, spec 41 D16) are left out too when the store says the person may not see them (`config.devices.hideSensitive`); the live pill's
+// attention reads them all again (`withSensitive`), by name and with no control.
 // Must not: word anything, read the clock or the DOM, draw a tile, or count an entity another subject claims, whatever the config's `show` says.
 import type {ResolvedConfig} from '../core/config.ts';
 import type {HassEntities, Registries} from '../core/hass.ts';
@@ -67,6 +69,23 @@ const BY_DOMAIN: Readonly<Record<string, DeviceKind>> = {
 };
 
 const domainOf = (id: string): string => id.slice(0, id.indexOf('.'));
+
+/** The garage doors and gates among the covers: what a lock keeps closed. */
+const GATED = new Set(['garage', 'gate']);
+
+/**
+ * The kinds a house may keep from people who are not admins (spec 41, D16): a lock, a cover of class garage or gate, the alarm and a camera. `kind` is a device kind of
+ * spec 31, or `camera`; `deviceClass` is the entity's own.
+ */
+export function sensitive(kind: DeviceKind | 'camera', deviceClass: unknown): boolean {
+  if (kind === 'lock' || kind === 'alarm' || kind === 'camera') return true;
+  return kind === 'cover' && typeof deviceClass === 'string' && GATED.has(deviceClass);
+}
+
+/** The config with every sensitive kind shown: what the attention of the live pill reads, whoever is signed in, so a triggered alarm still reaches it by name. */
+export function withSensitive<C extends Pick<ResolvedConfig, 'devices'>>(config: C): C {
+  return config.devices.hideSensitive ? {...config, devices: {...config.devices, hideSensitive: false}} : config;
+}
 
 /** The kind of `id`, or null: a domain of the table, a battery (`sensor` or `binary_sensor` of class battery) or a leak (`binary_sensor` of class moisture). */
 export function kindOf(id: string, states: HassEntities): DeviceKind | null {
@@ -151,7 +170,7 @@ function leftOutByDefault(
 /**
  * Per kind, the entities that count, in the order of the states: an entity of a kind that is not hidden, not a configuration or
  * diagnostic entity, not a switch on a device with a light or a thermostat, not an `input_boolean` with no area, not in `devices.hide`,
- * and not read by another subject. `devices.show` wins over the default rule and over `hide`, never over another subject's claim.
+ * and not read by another subject. `devices.show` wins over the default rule and over `hide`, never over another subject's claim, nor over `hideSensitive`.
  */
 export function entityKinds(
   states: HassEntities,
@@ -170,6 +189,7 @@ export function entityKinds(
   for (const id of Object.keys(states)) {
     const kind = kindOf(id, states);
     if (!kind || claimed.has(id)) continue;
+    if (config.devices.hideSensitive && sensitive(kind, states[id]?.attributes.device_class)) continue;
     if (
       !shown.has(id) &&
       (leftOutByDefault(id, kind, registries, byDevice) !== null || hidden.some(matches => matches(id)))

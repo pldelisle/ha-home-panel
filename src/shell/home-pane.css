@@ -417,6 +417,19 @@ hp-dashboard-pane > hp-header-bar {
   opacity: 0.4;
   cursor: default;
 }
+/* whose layout the edit writes (spec 41, D10): For everyone or Just me, the kit's segmented control on a row of its own under the buttons; someone who is not an admin reads Just me alone */
+.editowner {
+  flex-basis: 100%;
+  display: flex;
+  justify-content: center;
+}
+span.editowner {
+  min-height: 32px;
+  align-items: center;
+  color: var(--fg2);
+  font-weight: 600;
+  font-size: calc(14px * var(--tx));
+}
 .editbtn:focus-visible,
 .editdone:focus-visible {
   outline: var(--focus-width) solid var(--focus-color);

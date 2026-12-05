@@ -1,6 +1,6 @@
-// WallpaperController: the house picture as the wallpaper, the blurred copy of it that the Light blur paints under a surface's fill, and the
+// WallpaperController: the house picture, or the person's own photo (spec 41, D9), as the wallpaper, the blurred copy of it that the Light blur paints under a surface's fill, and the
 // veil over it that holds the text's contrast on this picture.
-// Pattern: Lit reactive controller (Lit docs, Reactive Controllers) over the pure rules of appearance-rules.ts (`housePicture`) and
+// Pattern: Lit reactive controller (Lit docs, Reactive Controllers) over the pure rules of appearance-rules.ts (`wallPicture`) and
 // core/frost.ts; it writes three custom properties on `.app`, `--hp-wall` (the picture), `--hp-frost-img` (its copy) and `--wall-veil-alpha`
 // (how thick the veil is), which the stylesheets read (frame/wallpaper.css), as the AppearanceController writes `--g-m`. The copy is drawn
 // once per picture and kept as an object URL until the panel leaves the page (spec 30, "The frosted fallback"); the veil is the token's least
@@ -10,7 +10,7 @@ import type {LitElement, ReactiveController} from 'lit';
 import {cssUrl, veilAlpha} from '../core/frost.ts';
 import type {PanelStore} from '../core/store.ts';
 import type {Appearance} from '../ui/contexts.ts';
-import {housePicture} from './appearance-rules.ts';
+import {wallPicture} from './appearance-rules.ts';
 import {frostedCopy, type Frosted, type FrostLook} from './frost-canvas.ts';
 
 export interface WallpaperOptions {
@@ -58,7 +58,7 @@ export class WallpaperController implements ReactiveController {
   get picture(): string | null {
     const {config} = this.options.store;
     const a = this.options.appearance();
-    return housePicture(config.house, config.wallpaper, a.glass.chosen, a.glass.on, a.theme === 'dark');
+    return wallPicture(config.house, config.wallpaper, a.glass.chosen, a.glass.on, a.theme === 'dark');
   }
 
   hostConnected(): void {

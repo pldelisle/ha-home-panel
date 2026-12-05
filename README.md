@@ -239,10 +239,6 @@ On a tablet the same stack also fills the Home card, under Who's home (without t
 
 **Now Playing on the idle clock.** While a speaker plays, the idle clock can show what is playing: the album's cover large, the title, the artist and the room, over the same cover blurred across the screen, with the time and the date smaller beside them. A door left open or a weather warning still shows beside it; the stack's other cards wait until the music stops, and the clock's own screen comes back by itself about fifteen seconds after it does. It is display only: no play, pause or volume, and the cover comes from your Home Assistant and nowhere else. It is off until you turn it on with the **Now Playing on the idle clock** switch, in This screen on a tablet and in the Settings popup's main view on a phone; each tablet and phone keeps its own choice, and there is no config key for it. The television never takes the screen, and under StandBy the red clock always wins.
 
-### A tablet on the wall
-
-This screen, in the Settings popup (the gear) on a tablet, holds the settings of the screen in your hand, not of the person signed in. **Open on** chooses the page the screen shows each time it loads or wakes: the last one used, or any section, room or page of the dock. **Kiosk** hides Home Assistant's sidebar on this browser and keeps the screen awake where the browser allows it; the gear stays, and is the way back. Under the switch the popup says what it could do: browsers keep a screen awake only on an `https://` address, so over a plain `http://` address it says it cannot. On an iPad or an iPhone, the Home Assistant app's own "keep screen on" setting is the dependable way to keep the screen awake.
-
 | Card                                           | When it shows                                                     |
 | ---------------------------------------------- | ----------------------------------------------------------------- |
 | A door open (red, stays until the door closes) | A door sensor open for 5 minutes or more                          |
@@ -330,9 +326,40 @@ The Review tab looks back on a month or a year of the house: the electricity use
 
 `how` is one of `total`, `mean`, `max`, `min`, `hours_above`, `days_above` and `runs`. What leaves the house: the house's location rounded to about 10 km, to Open-Meteo, only when Environment Canada has no station near and `open_meteo` is not false; and the figures in sentences, to your AI Task, only when one is set. A summary an admin writes is kept in Home Assistant's system data (under `home_panel_review`) so the other screens show it.
 
+## Make it yours
+
+Everything in this section is in the Settings popup (the gear), and none of it needs YAML.
+
+- **The look follows you.** Appearance, Text size, Design, Glass and Surface are yours: choose them on the phone and the tablet you sign in on shows them too, because they are saved with your Home Assistant user. **Only on this screen**, under Appearance, keeps a look for the screen in your hand alone, so a wall tablet can stay as it is whoever is signed in.
+- **The house's look.** An admin can make the look they see the house's with **Use this as the house's look**. Everyone who has not chosen a look of their own sees it, and **Use the house's look** takes yours away.
+- **Your photo.** Under Glass, **Choose a photo** puts a picture of your own behind the panel. The panel makes it smaller on your screen first (2560 px on its long side, as a JPEG) and keeps it in Home Assistant's media, under Image Upload, so the other screens you sign in on show it too. **Remove** gives the wallpaper back; the photo itself stays in Home Assistant's media until you delete it there.
+- **Surface.** Glass blurs what is behind each card; Frosted paints a frosted copy of the wallpaper instead, which an older tablet draws more smoothly; Paper is opaque and warm, with a soft shadow and no blur.
+- **Dark by the sun or the clock.** Under Appearance, Auto follows the device, **Sunset to sunrise** is dark while the sun is down where the house is, and **Between two times** is dark between the hours you choose.
+- **Your own layout.** Anyone can arrange Home and the other pages that can be arranged (see [Arrange](#arrange)). Someone who is not an admin arranges them for themselves alone, **Just me**, and the edit bar has **Use the house's** to go back to the house's layout. An admin chooses in the edit bar between **For everyone**, which is the house's layout, and **Just me**. The dock stays the house's: only an admin under For everyone moves it.
+
+En français : l'apparence vous suit sur chaque appareil, ou reste sur cet écran seulement ; Choisir une photo met votre photo derrière le panneau ; Juste moi garde une disposition pour vous seul, et Pour tous est celle de la maison.
+
+## On a wall
+
+**This screen**, in the Settings popup on a tablet, holds the settings of the screen in your hand, not of the person signed in.
+
+- **Sleep after** chooses how long the screen waits without a touch before its idle clock (5 minutes unless you change it, or Never). **While asleep** chooses what the screen shows then: the Clock, the clock Dimmed, or Black.
+- **Night** is a window of hours when the screen goes Black and only a touch wakes it.
+- **Wake when someone is near** wakes the screen when a motion or presence sensor of a room you choose sees someone. Cameras are never used.
+- **Open on** chooses the page the screen shows each time it loads or wakes: the last one used, or any section, room or page of the dock.
+- **Kiosk** hides Home Assistant's sidebar on this browser and keeps the screen awake where the browser allows it; the gear stays, and is the way back. Under the switch the popup says what it could do: browsers keep a screen awake only on an `https://` address, so over a plain `http://` address it says it cannot. On an iPad or an iPhone, the Home Assistant app's own "keep screen on" setting is the dependable way to keep the screen awake; on an Android tablet, the Home Assistant app's own setting or a kiosk browser does the same.
+
+### Look-only and Hide sensitive
+
+An admin can make a person's screens only look: Settings (the gear), **People** lists the people Home Assistant knows, each with a **Look-only** switch. On a look-only screen every switch, stepper, slider and choice that would act is drawn flat, as a well, and sends nothing; a tap that did nothing says "This screen only looks". A tile still opens its sheet, with its history. An admin is never look-only.
+
+Under the people, **Hide locks, garage doors, the alarm and cameras from people who are not admins** takes those off the panel for everyone who is not an admin: the Security card and tab, the rooms, the Devices tab and the library show none of them, and the car's lock is shown without its button. An admin still sees everything.
+
+**These are a courtesy, not a lock.** Look-only and Hide sensitive change what the panel shows. They are not access control: anyone signed in can still reach these devices through Home Assistant, which gives every user every entity. A house that needs real permissions needs Home Assistant's own users and groups.
+
 ## Arrange
 
-An admin can arrange the panel: what each page shows, in which order, and how big. Nothing has a Save button and nothing is written in YAML.
+Anyone can arrange the panel: what each page shows, in which order, and how big. An admin arranges it for the house, and anyone else for themselves. Nothing has a Save button and nothing is written in YAML.
 
 | Edit mode on a tablet                              | The library on a phone                         |
 | -------------------------------------------------- | ---------------------------------------------- |
@@ -347,16 +374,10 @@ An admin can arrange the panel: what each page shows, in which order, and how bi
 - **Pages of your own.** In edit mode the dock ends with a **+** button: a name (up to 24 characters), one of the panel's icons, and then the library opens on the empty page. The page is a section of the dock like the others, for every screen of the house, and a house can have up to eight. Its button's menu renames it, changes its icon or deletes it (it asks before it deletes, and the page and its arrangement are gone for every screen).
 - **The wide layout.** From 1500 px of the panel's own width, a monitor or a television, Home uses six columns. It keeps the tablet's arrangement until you arrange it on a wide screen, and a phone never borrows another screen's arrangement.
 - **A swipe between sections.** On a phone, a sideways swipe on the ground of a page shows the next or the previous section of the dock. It does not start on a tile you slide, on a chart or in edit mode.
-- **Only admins arrange, and the arrangement is the house's.** A Home Assistant user who is not an admin sees the pages as the admin left them, and a hold does nothing. The layouts, the dock and the pages are saved once, in Home Assistant's own system data under the key `home_panel`, so every screen of the house shows the same result, the phone, the tablet and the wide screen each keeping a layout of their own. A zip install has it with no integration. The Lights tab's old order and linked rooms are read as they were, and a linked pair of lights stays one block.
+- **For everyone or Just me.** An admin's edit bar chooses between **For everyone**, the house's arrangement, and **Just me**, their own. Someone who is not an admin arranges for themselves alone (the bar says Just me), and **Use the house's** (it asks first) takes their arrangement away. The dock, its order and the pages are the house's: only an admin under For everyone moves them, adds a page or adds to one. The house's layouts, the dock and the pages are saved once, in Home Assistant's own system data under the key `home_panel`, so every screen of the house shows the same result, the phone, the tablet and the wide screen each keeping a layout of their own; a person's own layouts are saved with their Home Assistant user, under the same key. A zip install has it with no integration. The Lights tab's old order and linked rooms are read as they were, and a linked pair of lights stays one block.
 - **With a keyboard or a screen reader.** Every move has a control with no drag. Tab goes from one tile to the next, and the arrow keys move the tile that has the focus. Each tile tells you what its keys do ("Enter for the menu, arrow keys to move"), and shows it above the bar. Enter or Space, or a screen reader's activation, opens its menu (Move earlier, Move later, each size, Remove); Escape closes the menu, and Escape again leaves edit mode. A screen reader is told "Edit mode", each move ("Who's home, position 3 of 9"), each new size, each removal ("Removed, undo available"), each add and "Done", in English and in French.
 
-En français : maintenez le doigt environ une seconde sur une tuile, ou touchez Modifier cette page dans les réglages, pour déplacer, agrandir, retirer et ajouter des tuiles avec Ajouter, Défaire, Réinitialiser cette page et Terminé. Seuls les administrateurs peuvent le faire, et la disposition est celle de la maison, pour tous les écrans.
-
-## Look-only screens
-
-An admin can make a person's screens only look: Settings (the gear), **People** lists the people Home Assistant knows, each with a **Look-only** switch. On a look-only screen every switch, stepper, slider and choice that would act is drawn flat, as a well, and sends nothing; a tap that did nothing says "This screen only looks". A tile still opens its sheet, with its history. An admin is never look-only.
-
-This changes what the panel shows. It is not a lock: anyone signed in can still reach these devices through Home Assistant. Home Assistant gives every user every entity, so a house that needs real permissions needs Home Assistant's own users and groups.
+En français : maintenez le doigt environ une seconde sur une tuile, ou touchez Modifier cette page dans les réglages, pour déplacer, agrandir, retirer et ajouter des tuiles avec Ajouter, Défaire, Réinitialiser cette page et Terminé. Un administrateur choisit Pour tous, la disposition de la maison, ou Juste moi ; les autres arrangent pour eux seuls, et Prendre celle de la maison reprend celle de la maison.
 
 ## Develop
 

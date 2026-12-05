@@ -409,7 +409,7 @@ function tiresLowOf(states: HassEntities, id: string): boolean {
 /** The car at these states; `config` gives the name and the colour the house chose, and `names` the picture entity's own name. */
 export function readCar(
   states: HassEntities,
-  config: Pick<ResolvedConfig, 'car'>,
+  config: Pick<ResolvedConfig, 'car'> & {devices?: Pick<ResolvedConfig['devices'], 'hideSensitive'>},
   names: Names,
   ref: CarRef,
 ): CarInputs {
@@ -495,7 +495,8 @@ export function readCar(
     remoteCabin: textOf(states, ref.id('select', 'rcctemperature')),
     seats: textOf(states, ref.id('select', 'rccseatfrontleft')),
     honkButton: honkButtonOf(states, ref),
-    lockAvailable: isAvailable(states[lock]),
+    // the car's lock is a lock: no control for a person the house hides the sensitive kinds from (spec 41, D16); its state is still read
+    lockAvailable: isAvailable(states[lock]) && config.devices?.hideSensitive !== true,
   };
 }
 

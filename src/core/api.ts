@@ -172,6 +172,11 @@ export interface PanelApi {
    */
   listUsers(): Promise<PanelUser[]>;
   /**
+   * Uploads a picture to Home Assistant's image upload (`POST /api/image/upload`, the form field `file`, through `hass.fetchWithAuth`: the token never in a URL), which any
+   * signed-in person may do; answers the upload's id. Rejects when Home Assistant refuses it (not a JPEG, PNG or GIF, over 10 MB) or answers no id. Spec 41, D9.
+   */
+  uploadImage(file: Blob): Promise<{id: string}>;
+  /**
    * Calls a Home Assistant service; not named `callService`, which the lint rule keeps for hass alone. On a look-only screen (`lookOnly`) it rejects
    * with a `LookOnly` and sends nothing.
    */
@@ -522,6 +527,19 @@ export function createApi(store: PanelStore): PanelApi {
           )
           .sort((a, b) => a.name.localeCompare(b.name)),
       );
+    },
+
+    // a save is a save, as the system data's: no stale check; the reply is the stored item, of which the panel reads the id
+    async uploadImage(file) {
+      const hass = connected();
+      if (!hass.fetchWithAuth) throw new Error('This Home Assistant cannot take an upload');
+      const form = new FormData();
+      form.append('file', file, 'photo.jpg');
+      const reply = await hass.fetchWithAuth('/api/image/upload', {method: 'POST', body: form});
+      if (!reply.ok) throw new Error(`Home Assistant refused the picture (${reply.status})`);
+      const wire = (await reply.json()) as Wire<{id?: unknown}>;
+      if (typeof wire?.id !== 'string' || !wire.id) throw new Error('Home Assistant answered no picture');
+      return {id: wire.id};
     },
 
     // the one guard of look-only: nothing reaches Home Assistant, whatever the control that asked

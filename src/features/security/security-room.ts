@@ -6,7 +6,7 @@
 // Must not: draw a sheet, mount a stream, read an entity itself, or draw a card the room has nothing for (the empty cameras card is the tab's).
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {securityIds} from './ids.ts';
-import {readSecurity, securityInArea} from './inputs.ts';
+import {readSecurity, securityOptions, securityInArea} from './inputs.ts';
 import {alarmsInArea, readAlarms, type AlarmInputs} from '../../devices/alarms.ts';
 import {coversInArea, gatedCovers, readCovers, type CoverInputs} from '../../devices/covers.ts';
 import {leaksInArea, readLeaks, type LeakInputs} from '../../devices/leaks.ts';
@@ -62,7 +62,11 @@ export class SecurityRoom extends LitElement {
     this.locks = locksInArea(readLocks(hass, store.config, store.names), this.areaId);
     this.garages = coversInArea(gatedCovers(readCovers(hass, store.config, store.names)), this.areaId);
     this.view = securityModel(
-      securityInArea(readSecurity(hass.states, registries, store.names), registries, this.areaId),
+      securityInArea(
+        readSecurity(hass.states, registries, store.names, securityOptions(store.config)),
+        registries,
+        this.areaId,
+      ),
       {
         now: Date.now(),
         t: store.t,

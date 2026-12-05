@@ -16,6 +16,7 @@ import {
   withPicture,
   withLightType,
   LIGHT_TYPES,
+  hidesSensitive,
   lookOnly,
   withLookOnly,
 } from '../../../src/core/system-data.ts';
@@ -515,5 +516,23 @@ describe('look-only (spec 41, ADR 0052)', () => {
     expect(withLookOnly(raw, 'user-a', false)).toEqual({look_only: []});
     expect(withLookOnly(null, 'user-b', true)).toEqual({look_only: ['user-b']});
     expect(raw).toEqual({look_only: ['user-a'], dock: {order: ['home'], hidden: []}});
+  });
+});
+
+describe('hide sensitive (spec 41, D16)', () => {
+  test('is read when it is a boolean, dropped otherwise', () => {
+    expect(parseSystemData({hide_sensitive: true}).hide_sensitive).toBe(true);
+    expect(parseSystemData({hide_sensitive: false}).hide_sensitive).toBe(false);
+    expect(parseSystemData({hide_sensitive: 'yes'})).toEqual({});
+  });
+
+  test.each([
+    ['a person who is not an admin, with it on', {is_admin: false}, {hide_sensitive: true}, true],
+    ['an admin, with it on', {is_admin: true}, {hide_sensitive: true}, false],
+    ['a person who is not an admin, with it off', {is_admin: false}, {hide_sensitive: false}, false],
+    ['a person who is not an admin, the house unread', {is_admin: false}, null, false],
+    ['nobody yet', null, {hide_sensitive: true}, false],
+  ])('%s', (_name, user, data, expected) => {
+    expect(hidesSensitive(user, data)).toBe(expected);
   });
 });

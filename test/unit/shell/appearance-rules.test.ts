@@ -6,7 +6,7 @@ import {
   dockLayout,
   glassDensity,
   glassWallpaper,
-  housePicture,
+  wallPicture,
   houseOffered,
   isDark,
   isLargeText,
@@ -191,29 +191,36 @@ describe('textScale', () => {
   });
 });
 
-describe('housePicture', () => {
+describe('wallPicture', () => {
   const house = {day: '/local/day.webp', night: '/local/night.webp'};
   test('is the day picture in light and the night picture in dark', () => {
-    expect(housePicture(house, 'house', '', true, false)).toBe('/local/day.webp');
-    expect(housePicture(house, 'house', '', true, true)).toBe('/local/night.webp');
+    expect(wallPicture(house, 'house', '', true, false)).toBe('/local/day.webp');
+    expect(wallPicture(house, 'house', '', true, true)).toBe('/local/night.webp');
   });
 
   test('is none without a picture, with the config saying wallpaper none, or with glass off', () => {
-    expect(housePicture(null, 'house', '', true, false)).toBeNull();
-    expect(housePicture(house, 'none', '', true, false)).toBeNull();
-    expect(housePicture(house, 'house', '', false, false)).toBeNull();
+    expect(wallPicture(null, 'house', '', true, false)).toBeNull();
+    expect(wallPicture(house, 'none', '', true, false)).toBeNull();
+    expect(wallPicture(house, 'house', '', false, false)).toBeNull();
   });
 
   test('gives way to a glass wallpaper the person chose, and comes back when they choose House', () => {
-    expect(housePicture(house, 'house', 'glass', true, false)).toBeNull();
-    expect(housePicture(house, 'house', 'house', true, false)).toBe('/local/day.webp');
-    expect(housePicture(house, 'none', 'house', true, false)).toBeNull();
+    expect(wallPicture(house, 'house', 'glass', true, false)).toBeNull();
+    expect(wallPicture(house, 'house', 'house', true, false)).toBe('/local/day.webp');
+    expect(wallPicture(house, 'none', 'house', true, false)).toBeNull();
   });
 
   test('takes the other picture when one of the two is missing', () => {
-    expect(housePicture({day: '/d.webp', night: null}, 'house', '', true, true)).toBe('/d.webp');
-    expect(housePicture({day: null, night: '/n.webp'}, 'house', '', true, false)).toBe('/n.webp');
-    expect(housePicture({day: null, night: null}, 'house', '', true, false)).toBeNull();
+    expect(wallPicture({day: '/d.webp', night: null}, 'house', '', true, true)).toBe('/d.webp');
+    expect(wallPicture({day: null, night: '/n.webp'}, 'house', '', true, false)).toBe('/n.webp');
+    expect(wallPicture({day: null, night: null}, 'house', '', true, false)).toBeNull();
+  });
+
+  test("is the person's own photo when they chose one (spec 41, D9), over the house picture, with or without one; none with glass off", () => {
+    expect(wallPicture(house, 'house', 'image:abc123', true, false)).toBe('/api/image/serve/abc123/original');
+    expect(wallPicture(house, 'house', 'image:abc123', true, true)).toBe('/api/image/serve/abc123/original');
+    expect(wallPicture(null, 'none', 'image:abc123', true, false)).toBe('/api/image/serve/abc123/original');
+    expect(wallPicture(house, 'house', 'image:abc123', false, false)).toBeNull();
   });
 });
 

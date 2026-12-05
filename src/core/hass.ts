@@ -76,6 +76,8 @@ export interface PanelHass {
     returnResponse?: boolean,
   ): Promise<unknown>;
   callWS<T = unknown>(msg: {type: string} & Record<string, unknown>): Promise<T>;
+  /** The frontend's: a `fetch` of one of Home Assistant's own paths with the user's token in the header (never in the URL). The photo upload is its one use (spec 41, D9). */
+  fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
   connection?: Pick<Connection, 'subscribeMessage'>;
 }
 

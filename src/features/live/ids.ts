@@ -4,6 +4,7 @@
 // Must not: read a state's value or the clock, import a feature or the shell, or name an entity id (the providers and the house do).
 import {registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
+import {withSensitive} from '../../providers/entity-kinds.ts';
 import {alarmIds, readAlarms} from '../../devices/alarms.ts';
 import {leakIds, readLeaks} from '../../devices/leaks.ts';
 import {doorMotionSensors} from '../../providers/door-motion.ts';
@@ -45,7 +46,7 @@ export function liveIds({hass, config, names}: Pick<PanelStore, 'hass' | 'config
     ...config.rooms.flatMap(room => [room.climate, room.power, room.temp]),
     ...(car ? carEntityIds(car) : []),
     ...doorMotionSensors(hass.states, registriesOf(hass), names).flatMap(sensor => [sensor.id, sensor.batteryId]),
-    ...alarmIds(readAlarms(hass, config, names)),
+    ...alarmIds(readAlarms(hass, withSensitive(config), names)),
     ...leakIds(readLeaks(hass, config, names)),
     // the Home sentence counts the lights on (spec 33); the tiles' grouping reads every light's group membership, so every light is followed
     ...Object.keys(hass.states).filter(id => id.startsWith('light.')),
