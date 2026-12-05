@@ -15,7 +15,8 @@ import {appearanceContext, type Appearance} from '../ui/contexts.ts';
 import type {InlineSizeController} from '../ui/controllers/inline-size.ts';
 import type {MediaQueryController} from '../ui/controllers/media-query.ts';
 import {StoreController} from '../ui/controllers/store-controller.ts';
-import {SEEDS, parseSeed} from '../core/seeds.ts';
+import {parseSeed, seedHex} from '../core/seeds.ts';
+import {safeAccent} from '../core/accent.ts';
 import {materialScheme} from './material-scheme.ts';
 import {
   dockInset,
@@ -76,11 +77,19 @@ const same = (a: Appearance, b: Appearance): boolean =>
   a.reducedTransparency === b.reducedTransparency &&
   a.blur === b.blur &&
   a.seed === b.seed &&
+  a.accent === b.accent &&
   a.moreContrast === b.moreContrast &&
   a.dock === b.dock &&
   a.lookOnly === b.lookOnly &&
   a.live === b.live &&
   a.standby === b.standby;
+
+// the person's accent under Liquid Glass: the kit's accent token (`--c-home`, which the focus ring and the chosen glyphs read), `--accent` and the text on it
+function accentTokens(accent: string | null, dark: boolean): Record<string, string> {
+  if (accent === null) return {};
+  const {color, on} = safeAccent(accent, dark);
+  return {'--c-home': color, '--accent': color, '--on-accent': on};
+}
 
 export class AppearanceController implements ReactiveController {
   private current: Appearance;
@@ -182,14 +191,18 @@ export class AppearanceController implements ReactiveController {
   }
 
   // Under Material the frame's colour tokens are the scheme's, written inline so they win over the stylesheet's (Increase Contrast
-  // included: its rules are written without !important); under Apple none is written, and what Material wrote is taken away.
+  // included: its rules are written without !important); under Apple only the person's own accent is written (spec 41, D8), made readable
+  // in the theme (core/accent.ts), and with none the stylesheet's tokens stand. What was written before and is not now is taken away.
   private paintScheme(app: HTMLElement, a: Appearance): void {
-    // Apple writes none, whatever the seed: its key does not move with a seed or a contrast it does not use
-    const key = a.design === 'material' ? `material/${a.theme}/${a.seed}/${a.moreContrast}` : 'apple';
+    const material = a.design === 'material';
+    const key = material
+      ? `material/${a.theme}/${seedHex(a.seed, a.accent)}/${a.moreContrast}`
+      : `apple/${a.theme}/${a.accent ?? ''}`;
     if (key === this.schemeKey) return;
     this.schemeKey = key;
-    const tokens =
-      a.design === 'material' ? materialScheme(SEEDS[a.seed], a.theme === 'dark', a.moreContrast ? 1 : 0) : {};
+    const tokens = material
+      ? materialScheme(seedHex(a.seed, a.accent), a.theme === 'dark', a.moreContrast ? 1 : 0)
+      : accentTokens(a.accent, a.theme === 'dark');
     for (const name of this.schemeNames) if (!(name in tokens)) app.style.removeProperty(name);
     for (const [name, value] of Object.entries(tokens)) app.style.setProperty(name, value);
     this.schemeNames = Object.keys(tokens);
@@ -253,6 +266,7 @@ export class AppearanceController implements ReactiveController {
         section: section(),
       }),
       seed: parseSeed(set.seed),
+      accent: set.accent === '' ? null : set.accent,
       moreContrast: moreContrast.matches,
       live: this.touched,
       standby: nightModeOn(this.options.store.hass?.states ?? {}, this.options.store.config),

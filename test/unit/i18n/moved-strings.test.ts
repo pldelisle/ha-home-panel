@@ -627,6 +627,14 @@ describe.each([
       'settings.theme.to',
       'settings.theme.sunState',
       'settings.theme.timesState',
+      // your own colour (spec 41, D8)
+      'settings.accent.title',
+      'settings.accent.custom',
+      'settings.accent.pick',
+      'settings.accent.hex',
+      'settings.accent.default',
+      'settings.accent.fromPhoto',
+      'settings.accent.adjusted',
     ],
   ],
   // the readings of a room's bar (spec 44, Dashboards 13) are new words, not moved ones

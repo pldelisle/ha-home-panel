@@ -346,6 +346,14 @@ export const en = {
   'settings.look.saveHouseConfirm': "Use as the house's",
   'settings.look.cancel': 'Cancel',
   'settings.look.notSaved': "Couldn't save the look: {reason}",
+  // your own colour (spec 41, D8): the accent under Liquid Glass, the seed under Material
+  'settings.accent.title': 'Your colour',
+  'settings.accent.custom': 'Custom',
+  'settings.accent.pick': 'Pick a colour',
+  'settings.accent.hex': 'Hex value',
+  'settings.accent.default': "The panel's own",
+  'settings.accent.fromPhoto': 'From the photo',
+  'settings.accent.adjusted': 'Adjusted to stay readable',
   // the back button of a submenu inside the popup (Control Center's expanded modules)
   'settings.back': 'Back',
   'settings.design.title': 'Design',

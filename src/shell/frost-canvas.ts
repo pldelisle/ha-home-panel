@@ -1,10 +1,10 @@
 // The blurred copy of a wallpaper picture: loads the picture, draws it once to an offscreen canvas, blurs and saturates the pixels,
 // and returns the copy as an object URL a surface paints under its fill (the Light blur, spec 30 "The frosted fallback").
 // Pattern: adapter over the canvas and image APIs (Gamma et al., Design Patterns); the plan and the pixel work are core/frost.ts's.
-// It also reads how light and dark the picture is from the same pixels, for the veil (core/frost.ts).
+// It also reads how light and dark the picture is from the same pixels, for the veil, and the colour a picture suggests (`photoAccent`, spec 41, D8; core/frost.ts).
 // Must not: decide when a copy is wanted or hold one (WallpaperController does), read a setting, or throw: a picture that cannot be
 // read (another origin without CORS, a file that is not a picture, a canvas the browser refuses) answers null.
-import {boxBlur, frostPlan, luminanceRange, saturate, type LuminanceRange} from '../core/frost.ts';
+import {accentFrom, boxBlur, frostPlan, luminanceRange, saturate, type LuminanceRange} from '../core/frost.ts';
 
 /** What the copy is made to match, read from the frame's tokens by the caller. */
 export interface FrostLook {
@@ -69,6 +69,23 @@ export async function frostedCopy(src: string, look: FrostLook): Promise<Frosted
     // a WebP is a few kilobytes at this size; the blob is the browser's, and nothing is sent anywhere
     const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/webp', 0.8));
     return blob ? {url: URL.createObjectURL(blob), range} : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The accent the picture at `src` suggests (core/frost.ts `accentFrom`), read from a small copy; null for a grey picture or one that cannot be read. */
+export async function photoAccent(src: string): Promise<string | null> {
+  try {
+    const image = await load(src);
+    const side = 96;
+    const canvas = document.createElement('canvas');
+    canvas.width = side;
+    canvas.height = side;
+    const context = canvas.getContext('2d', {willReadFrequently: true});
+    if (!context) return null;
+    context.drawImage(image, 0, 0, side, side);
+    return accentFrom(context.getImageData(0, 0, side, side).data);
   } catch {
     return null;
   }

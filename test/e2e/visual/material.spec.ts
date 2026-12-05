@@ -54,8 +54,8 @@ for (const theme of ['light', 'dark'] as const) {
     test('Settings in Material', async ({house}) => {
       await house.root().locator('#gear').click();
       await expect(house.root().locator('#setpop')).toBeVisible();
-      // the seven seeds stand where the wallpapers do under Apple, House chosen
-      await expect(house.root().locator('#setpop .seed')).toHaveCount(7);
+      // the eight seeds (the seven named ones and Custom, from your own colour) stand where the wallpapers do under Apple, House chosen
+      await expect(house.root().locator('#setpop .seed')).toHaveCount(8);
       await expect(house.root().locator('#setpop .seed[aria-checked="true"]')).toHaveAttribute('data-seed', 'house');
       await expect(house.root().locator('#setpop [data-gl]')).toHaveCount(0);
       // the footer prints the release, which every release changes: masked, a version bump leaves the baseline alone

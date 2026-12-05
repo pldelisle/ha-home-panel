@@ -1,4 +1,5 @@
-// Colour arithmetic: the blend of two `#rrggbb` colours in OKLab, and a colour temperature as the white it looks like.
+// Colour arithmetic: the blend of two `#rrggbb` colours in OKLab, a colour's lightness moved in OKLab, WCAG's contrast of two colours, and a colour
+// temperature as the white it looks like.
 // Pattern: pure functions over values (functional core): the blend after Björn Ottosson, "A perceptual color space for image processing" (OKLab, 2020),
 // perceptually even so neighbouring cells of a scale join without a grey band (it replaced the legacy `toOk`, `fromOk` and `lin`, #246); `kelvinRGB`
 // after Tanner Helland's fit (the legacy panel's copy went with its sheet, #262). The OKLab conversion is private; `oklabBlend` assumes `#rrggbb` literals.
@@ -56,6 +57,29 @@ export function oklabBlend(from: string, to: string, f: number): string {
   const start = toOklab(from);
   const end = toOklab(to);
   return fromOklab(start.map((value, axis) => value + (end[axis] - value) * f) as Oklab);
+}
+
+/** A `#rrggbb` colour's OKLab lightness, 0 (black) to 1 (white). */
+export function oklabLightness(hex: string): number {
+  return toOklab(hex)[0];
+}
+
+/** The same hue and chroma at another OKLab lightness, as `#rrggbb` (a channel the display cannot show is clamped). */
+export function withLightness(hex: string, lightness: number): string {
+  const [, a, b] = toOklab(hex);
+  return fromOklab([lightness, a, b]);
+}
+
+/** WCAG 2's relative luminance of a `#rrggbb` colour, 0 (black) to 1 (white). */
+export function relativeLuminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map(at => linear(parseInt(hex.slice(at, at + 2), 16)));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG 2's contrast ratio of two `#rrggbb` colours, 1 to 21. */
+export function contrastRatio(one: string, two: string): number {
+  const [light, dark] = [relativeLuminance(one), relativeLuminance(two)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
 }
 
 /**
