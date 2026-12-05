@@ -549,7 +549,7 @@ describe.each([
   ],
   ['chart', 'chart.', ['src/ui/'], []],
   ['ranges', 'range.', ['src/ui/'], []],
-  // the Navigation choice (spec 40, C18), This screen (spec 41, D12 to D14), People (spec 41, D15), the look's owners (spec 41, D4 to D9), the House wallpaper (3.0.1) and Now Playing (spec 47) and Copy diagnostics (spec 42, Install 17) are new words, not moved ones: the catalogs' own test covers their French
+  // the Navigation choice (spec 40, C18), This screen (spec 41, D12 to D14), People (spec 41, D15), the look's owners (spec 41, D4 to D9), the House wallpaper (3.0.1) and Now Playing (spec 47) are new words, not moved ones: the catalogs' own test covers their French
   [
     'settings',
     'settings.',
@@ -635,10 +635,6 @@ describe.each([
       'settings.accent.default',
       'settings.accent.fromPhoto',
       'settings.accent.adjusted',
-      // Copy diagnostics (spec 42, Install 17)
-      'settings.diagnostics.copy',
-      'settings.diagnostics.copied',
-      'settings.diagnostics.select',
     ],
   ],
   // the readings of a room's bar (spec 44, Dashboards 13) are new words, not moved ones

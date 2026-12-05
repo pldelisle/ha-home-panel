@@ -446,9 +446,6 @@ export const en = {
   'settings.dock.bottom': 'At the bottom',
   'settings.dock.side': 'On the side',
   'settings.dock.sideLabels': 'On the side, with names',
-  'settings.diagnostics.copy': 'Copy diagnostics',
-  'settings.diagnostics.copied': 'Copied',
-  'settings.diagnostics.select': "This browser can't copy by itself: select the text below and copy it.",
   'settings.version': 'Home panel v{version}',
   'settings.versionStatistics': 'Home panel v{version} · statistics refreshed every 15 minutes',
   // People, an admin's part of the settings popup (src/shell/people-settings.ts, spec 41): Home Assistant's users, each with a Look-only switch, and why it is no lock (ADR 0052)
@@ -3298,6 +3295,10 @@ export const en = {
   'review.col.length': 'Length',
   'review.col.peak': 'Highest power',
   'review.close': 'Close',
+  // Copy diagnostics (spec 42, Install 17): the button at the foot of the settings popup, its toast, and the box to select the text in where nothing could copy it (src/shell/settings-popup.ts)
+  'diagnostics.copy': 'Copy diagnostics',
+  'diagnostics.copied': 'Copied',
+  'diagnostics.select': "This browser can't copy by itself: select the text below and copy it.",
 } as const;
 
 /** Every message key; a key exists when it is written in `en`. */

@@ -273,7 +273,7 @@ export class SettingsPopup extends LitElement {
         <span>${foot}</span>
         ${
           this.diagnostics
-            ? html`<button type="button" class="ccdiag" data-diagnostics="1">${t('settings.diagnostics.copy')}</button>`
+            ? html`<button type="button" class="ccdiag" data-diagnostics="1">${t('diagnostics.copy')}</button>`
             : nothing
         }
         ${this.shownDiagnostics === null ? nothing : this.diagnosticsBox(this.shownDiagnostics)}
@@ -285,7 +285,7 @@ export class SettingsPopup extends LitElement {
   private diagnosticsBox(text: string) {
     const {t} = this.store.store;
     return html`<label class="ccdiagbox"
-      ><span>${t('settings.diagnostics.select')}</span
+      ><span>${t('diagnostics.select')}</span
       ><textarea
         readonly
         rows="8"
@@ -306,8 +306,10 @@ export class SettingsPopup extends LitElement {
     const {t} = this.store.store;
     const text = port.text(this.version);
     const done = await deliverDiagnostics(text, port.out);
+    // the popup closed while the share sheet or the clipboard was answering: it starts over, without the box
+    if (!this.open) return;
     this.shownDiagnostics = done === 'shown' ? text : null;
-    if (done === 'copied') this.dispatchEvent(new ToastEvent(t('settings.diagnostics.copied')));
+    if (done === 'copied') this.dispatchEvent(new ToastEvent(t('diagnostics.copied')));
     if (done !== 'shown') return;
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLTextAreaElement>('[data-diagnostics-text]')?.focus();

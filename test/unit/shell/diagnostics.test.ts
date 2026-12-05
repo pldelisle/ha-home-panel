@@ -106,6 +106,12 @@ describe('diagnostics', () => {
     expect(text).toContain('config-problem: entities.* ');
   });
 
+  test('a problem under a custom card’s options keeps only the setting’s name', () => {
+    const text = diagnostics({...ENV, problems: [{path: '_panel_custom.my_card.title', key: 'config.wrongType'}]});
+    expect(text).toContain('config-problem: _panel_custom.* config.wrongType');
+    expect(text).not.toContain('my_card');
+  });
+
   test('puts a user agent that holds a line break back on one line', () => {
     expect(diagnostics({...ENV, userAgent: 'a\nb: c'})).toContain('user-agent: a b: c\n');
   });

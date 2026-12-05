@@ -37,8 +37,8 @@ export function installKind(moduleUrl: string): 'integration' | 'zip' {
   }
 }
 
-// the settings whose keys are the household's own words (an entity, an area, a language's names): nothing under them is printed
-const DICTIONARIES = /^(entities|adaptive_lighting_areas|names)(?![\w])/;
+// the settings whose keys are the household's own words (an entity, an area, a language's names, a custom card's options): nothing under them is printed
+const DICTIONARIES = /^(entities|adaptive_lighting_areas|names|_panel_custom)(?![\w])/;
 // the messages that name a key the panel does not know: the key is whatever was typed, so it is not printed
 const UNKNOWN_KEY: ReadonlySet<string> = new Set([
   'config.unknownKey',
