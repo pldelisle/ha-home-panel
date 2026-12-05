@@ -34,8 +34,9 @@ async function content(house: House) {
     const style = getComputedStyle(el);
     return {backdrop: style.backdropFilter, image: style.backgroundImage, color: style.backgroundColor};
   };
-  // not the weather card: on a tablet it is a hero on an opaque sky of its own
-  const card = await house.root().locator('.card:not(#hwx)').first().evaluate(read);
+  // not the weather card: on a tablet it is a hero on an opaque sky of its own. A tablet's Home has no Who's home card (the header's
+  // avatars say it), so the first glass surface of the Home pane, drawn with the content layer's recipe, stands in for it there
+  const card = await house.root().locator('.card:not(#hwx), #pane-home .hp-glass').first().evaluate(read);
   // the settings popup the Blur was chosen in is still open, and on a tablet it now reaches over the dock: Escape closes it, as a person would, before the tab
   await house.page.keyboard.press('Escape');
   await expect(house.root().locator('#setpop')).toBeHidden();

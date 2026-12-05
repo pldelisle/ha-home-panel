@@ -146,9 +146,21 @@ export class Header extends LitElement {
 
   // The bar (spec 30 ticket A6): on Home under Liquid Glass on a tablet the header is a glass bar and carries who is home and the two capsules between the greeting and
   // the controls; every other tab, the phone and Material keep the plain header, which draws none of them.
+  // Home under glass, on any screen: the line under the greeting is the date alone, and Home's sentence is drawn on the page (over the smart stack on a
+  // tablet, in the Who's home card on a phone; src/shell/items.ts), the owner's choice of 2026-12-05
+  private get brief(): boolean {
+    const a = this.appearance.value;
+    return this.tab === 'home' && !!a && a.glass.on;
+  }
   private get bar(): boolean {
     const a = this.appearance.value;
     return this.tab === 'home' && !!a && a.glass.on && !a.compact;
+  }
+
+  // who is home, as avatars: on Home on every tablet, the bar's or not, since a tablet's Home has no Who's home card of its own (the 2.x layout); a phone keeps the card
+  private get people(): boolean {
+    const a = this.appearance.value;
+    return this.tab === 'home' && !!a && !a.compact;
   }
 
   // the house's own name, as Home Assistant has it, over the people: a caption of the bar, none when the house has none
@@ -256,13 +268,16 @@ export class Header extends LitElement {
       return html`<div class="hfold">${this.renderMenu()}${this.renderGear()}${this.renderClock()}</div>`;
     return html`<header class="head${this.tab === 'home' ? '' : ' slim'}${this.bar ? ' bar' : ''}">
       ${this.renderMenu()}
-      <hp-greeting class="hello" id="hello" .attention=${this.attention} ?hidden=${this.tab !== 'home'}></hp-greeting>
+      <hp-greeting
+        class="hello"
+        id="hello"
+        .attention=${this.attention}
+        .brief=${this.brief}
+        ?hidden=${this.tab !== 'home'}
+      ></hp-greeting>
       ${this.tab === 'home' ? nothing : html`<h1 class="sr">${t('header.panel')}</h1>`}
-      ${
-        this.bar
-          ? html`${this.renderPeople()}
-              <div class="hcaps"><hp-header-capsules></hp-header-capsules></div>`
-          : nothing
+      ${this.people ? this.renderPeople() : nothing}${
+        this.bar ? html`<div class="hcaps"><hp-header-capsules></hp-header-capsules></div>` : nothing
       }
       <div class="chips">${this.renderChips(false)}${this.renderAsk()}${this.renderGear()}</div>
       ${this.renderClock()}${this.renderPopups()}

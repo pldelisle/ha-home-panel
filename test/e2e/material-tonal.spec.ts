@@ -319,7 +319,7 @@ for (const theme of ['light', 'dark'] as const)
         await house.page.keyboard.press('Escape');
         await expect(root.locator('hp-library-sheet').getByRole('dialog')).toBeHidden();
         // an item's menu, the note a Remove leaves, the question Reset asks
-        const box = root.locator('hp-item-controls .box[data-key="card:people"]');
+        const box = root.locator('hp-item-controls .box[data-key="card:weather"]');
         await box.locator('.menu-btn').click();
         await expect(box.getByRole('menu')).toBeVisible();
         await flat('hp-item-controls');

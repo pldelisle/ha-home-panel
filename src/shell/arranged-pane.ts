@@ -381,7 +381,14 @@ export abstract class ArrangedPane extends LitElement {
       earlier: t('arrange.moveEarlier'),
       later: t('arrange.moveLater'),
       remove: t('arrange.menu.remove'),
-      sizes: {s: t('arrange.size.s'), w: t('arrange.size.w'), l: t('arrange.size.l'), row: t('arrange.size.row')},
+      sizes: {
+        s: t('arrange.size.s'),
+        w: t('arrange.size.w'),
+        t: t('arrange.size.t'),
+        l: t('arrange.size.l'),
+        x: t('arrange.size.x'),
+        row: t('arrange.size.row'),
+      },
     };
   }
 

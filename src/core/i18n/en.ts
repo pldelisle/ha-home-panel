@@ -62,7 +62,9 @@ export const en = {
   // sizes and moves without a drag (spec 40, C7): the size handle, the item's menu, and what a screen reader hears of a resize
   'arrange.size.s': 'Small',
   'arrange.size.w': 'Wide',
+  'arrange.size.t': 'Tall',
   'arrange.size.l': 'Large',
+  'arrange.size.x': 'Three columns',
   'arrange.size.row': 'Full row',
   'arrange.resized': '{name}, {size}',
   'arrange.itemMenu': 'Options for {name}',

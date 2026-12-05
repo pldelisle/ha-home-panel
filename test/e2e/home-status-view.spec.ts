@@ -105,16 +105,22 @@ test.describe('the header bar on a wide tablet', () => {
     expect(again).toEqual([]);
   });
 
-  test('at 1180 px the capsules give way and the greeting, the people and the clock stay on one row', async ({
+  test('at 1180 px and at a 12.9-inch iPad’s 1366 px the capsules give way and the greeting, the people and the clock stay on one row', async ({
     house,
   }) => {
     await house.tab('home');
-    await expect(house.root().locator('.head.bar .hcap').first()).toBeHidden();
-    const [hello, clock] = await Promise.all([
-      house.root().locator('.head.bar #hello').boundingBox(),
-      house.root().locator('.head.bar #clock').boundingBox(),
-    ]);
-    expect(Math.abs((hello?.y ?? 0) - (clock?.y ?? 0))).toBeLessThan(60);
+    for (const width of [1180, 1366]) {
+      await house.page.setViewportSize({width, height: 1024});
+      await expect(house.root().locator('.head.bar .hcap').first()).toBeHidden();
+      const [hello, clock, title] = await Promise.all([
+        house.root().locator('.head.bar #hello').boundingBox(),
+        house.root().locator('.head.bar #clock').boundingBox(),
+        house.root().locator('.head.bar #hello h1').boundingBox(),
+      ]);
+      expect(Math.abs((hello?.y ?? 0) - (clock?.y ?? 0)), `${width}`).toBeLessThan(60);
+      // the greeting is one line
+      expect(title?.height ?? 0, `${width}`).toBeLessThan(60);
+    }
   });
 });
 
@@ -153,14 +159,15 @@ test.describe('Material on a tablet', () => {
   });
   test.beforeEach(() => tabletOnly());
 
-  test('the tiles draw no chevron and are four across, on the page grid', async ({house}) => {
+  test('the tiles draw no chevron and are three across beside the weather card, on the page grid', async ({house}) => {
     await house.tab('home');
     await expect(house.root().locator('#hhome hp-device-tile .chev').first()).toBeHidden();
-    // the page grid's four equal columns (spec 40, #693): the tiles are four across at 1024 px, where the left column was 340 px and they were three
+    // the page grid's four equal columns (spec 40, #693): the weather card takes the first, a tall one, and the tiles the three beside it (the 2.x layout)
+    await expect(house.root().locator('#hhome')).toHaveAttribute('columns', '4');
     const columns = await house
       .root()
       .locator('#hhome hp-glance-tile')
       .evaluateAll(es => new Set(es.map(e => Math.round(e.getBoundingClientRect().left))).size);
-    expect(columns).toBe(4);
+    expect(columns).toBe(3);
   });
 });
