@@ -75,8 +75,14 @@ const KINDS: readonly HomeKind[] = [
     keys: () => ['card:people'],
     known: always,
     name: (_key, env) => env.store.t('people.whosHome'),
-    template: (key, size) =>
+    // on a phone under glass, Home's sentence opens the card (the header says the greeting and the date alone): how the house is, then who is in it
+    template: (key, size, env, ctx) =>
       html`<div class="card hwhoc" id="hwho" data-key=${key} data-size=${size} data-fit>
+        ${
+          env.store.config.homeSentence
+            ? html`<hp-home-sentence class="whosay" .active=${ctx.active}></hp-home-sentence>`
+            : nothing
+        }
         <hp-who-card></hp-who-card>
       </div>`,
   },
@@ -88,7 +94,7 @@ const KINDS: readonly HomeKind[] = [
     keys: () => ['card:stack'],
     known: (_key, _env, cls) => cls !== 'phone',
     name: (_key, env) => env.store.t('arrange.item.stack'),
-    template: (key, size, _env, ctx) =>
+    template: (key, size, env, ctx) =>
       html`<div
         class="hstk"
         id="hstk"
@@ -97,6 +103,11 @@ const KINDS: readonly HomeKind[] = [
         ?hidden=${ctx.empty(key)}
         @hp-empty=${emptyOf(key, ctx)}
       >
+        ${
+          env.store.config.homeSentence
+            ? html`<div class="hsay"><hp-home-sentence .active=${ctx.active}></hp-home-sentence></div>`
+            : nothing
+        }
         <hp-smart-stack .mode=${'home'}></hp-smart-stack>
       </div>`,
   },

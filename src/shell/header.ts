@@ -141,6 +141,12 @@ export class Header extends LitElement {
 
   // The bar (spec 30 ticket A6): on Home under Liquid Glass on a tablet the header is a glass bar and carries who is home and the two capsules between the greeting and
   // the controls; every other tab, the phone and Material keep the plain header, which draws none of them.
+  // Home under glass, on any screen: the line under the greeting is the date alone, and Home's sentence is drawn on the page (over the smart stack on a
+  // tablet, in the Who's home card on a phone; src/shell/items.ts), the owner's choice of 2026-12-05
+  private get brief(): boolean {
+    const a = this.appearance.value;
+    return this.tab === 'home' && !!a && a.glass.on;
+  }
   private get bar(): boolean {
     const a = this.appearance.value;
     return this.tab === 'home' && !!a && a.glass.on && !a.compact;
@@ -260,7 +266,7 @@ export class Header extends LitElement {
         class="hello"
         id="hello"
         .attention=${this.attention}
-        .brief=${this.bar}
+        .brief=${this.brief}
         ?hidden=${this.tab !== 'home'}
       ></hp-greeting>
       ${this.tab === 'home' ? nothing : html`<h1 class="sr">${t('header.panel')}</h1>`}

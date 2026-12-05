@@ -191,30 +191,13 @@ hp-header-capsules {
 .hcap[data-key='energy'] svg {
   color: var(--tile-glow-energy);
 }
-/* A tablet's Home bar is one band (2.x's header, PR #977): the greeting, the people, the chips and the clock are centred on one line, and under the greeting the
-   day's line and Home's sentence share one row (the sentence wraps in its own column, or under the date when the column would be narrow), so the bar is the greeting's two lines high and no more. The people are the
-   avatars alone, the size of the chips beside them: the house's caption over them pushed them below the chips' line. */
+/* A tablet's Home bar is one band (2.x's header, PR #977): the greeting, the people, the chips and the clock are centred on one line, and under the greeting
+   the date alone, so the bar is the greeting's two lines high and no more; Home's sentence is the Morning brief's, over the stack under the house
+   (src/shell/home-pane.css `.hsay`). The people are the avatars alone, the size of the chips beside them: the house's caption over them pushed them
+   below the chips' line. */
 .app.gl:not(.cp) .head.bar {
   align-items: center;
   margin-bottom: 16px;
-}
-.app.gl:not(.cp) .head.bar .hello {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 14px;
-}
-.app.gl:not(.cp) .head.bar .hello > h1 {
-  flex: 1 0 100%;
-}
-.app.gl:not(.cp) .head.bar .hello > div {
-  flex: none;
-}
-.app.gl:not(.cp) .head.bar .hello > hp-home-sentence {
-  /* beside the date while it has the room for two lines or so; narrower (an 11-inch iPad, the largest text) it takes a row of its own under the date, as before */
-  flex: 1 1 320px;
-  min-width: 0;
-  font-size: calc(15px * var(--tx));
 }
 .app.gl:not(.cp) .head.bar .hpeople {
   flex-direction: row;

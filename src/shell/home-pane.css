@@ -78,6 +78,47 @@ hp-dashboard-pane > hp-header-bar {
 .hstk[hidden] {
   display: none;
 }
+/* Home's sentence (spec 33) over the stack, a glass card of its own: under glass the header draws the greeting and the date alone, and the sentence
+   is the Morning brief's on a tablet (the owner, 2026-12-05) and the Who's home card's on a phone (`.whosay`). With glass off (Material too) the header
+   says it, so neither draws it. */
+.hsay {
+  display: none;
+}
+.app.gl:not(.cp) .hsay {
+  display: block;
+  flex: none;
+  padding: 14px 18px;
+  border-radius: var(--shape-card);
+  background: var(--hp-frost-card, var(--glass-fill));
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    var(--glass-rim-top-geometry) var(--glass-rim-top),
+    var(--glass-rim-ring-geometry) var(--glass-rim-ring),
+    var(--glass-lift-geometry) var(--glass-lift-color);
+  color: var(--fg);
+  font-size: calc(16px * var(--tx));
+  font-weight: 500;
+  line-height: 1.35;
+  /* a column a third of the header's width: the whole sentence, even in French at the largest text */
+  --hp-sentence-lines: 6;
+}
+.app.gl:not(.cp) .hsay:has(> hp-home-sentence[hidden]) {
+  display: none;
+}
+/* the phone's: the first lines of the Who's home card, in the card's own glass, as large as the card's heading */
+.whosay {
+  display: none;
+}
+.app.gl.cp .whosay:not([hidden]) {
+  display: block;
+  margin-bottom: 14px;
+  color: var(--fg);
+  font-size: calc(17px * var(--tx));
+  font-weight: 500;
+  line-height: 1.35;
+  --hp-sentence-lines: 4;
+}
 /* the configuration card (spec 13): an ordinary card with an amber edge, the colour the attention glow uses, across the pane's
    top; the host stays hidden and empty while the config is clean */
 .cfgerrh {

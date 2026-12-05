@@ -1,4 +1,4 @@
-// Home's sentence (spec 33): under the greeting's line on Home, on the tablet and the phone, in English and French; it follows the house when a
+// Home's sentence (spec 33): over the smart stack under the house on a tablet, at the head of the Who's home card on a phone (2026-12-05), in English and French; it follows the house when a
 // door opens (a new hass), is not on another tab nor on the bare house, takes no tab stop and is no live region, and the line above it no longer
 // counts what needs attention. `home_sentence: false` gives the line its count back and draws no sentence.
 import AxeBuilder from '@axe-core/playwright';
@@ -6,7 +6,10 @@ import {test, expect, fontsLoaded, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {openFrontDoor, stopCharging} from './live';
 
-const sentence = (house: House) => house.root().locator('#hello hp-home-sentence');
+// under glass the header says the greeting and the date alone: the sentence is the Morning brief's on a tablet, over the stack under the house,
+// and the Who's home card's on a phone, its first lines
+const tablet = () => test.info().project.name === 'tablet';
+const sentence = (house: House) => house.root().locator(tablet() ? '#hstk hp-home-sentence' : '#hwho hp-home-sentence');
 const line = (house: House) => house.root().locator('#hello > div');
 
 test.describe('the full house, in English', () => {
@@ -16,12 +19,17 @@ test.describe('the full house, in English', () => {
     await house.tab('home');
     await expect(sentence(house)).toBeVisible();
     await expect(sentence(house)).toHaveText('All good. Car charging, at 64%, doors closed, 4 lights on.');
-    // in the greeting's box: beside the date on a tablet's bar, which has the room, under the line on a phone
-    const [lineBox, sentenceBox] = await Promise.all([line(house).boundingBox(), sentence(house).boundingBox()]);
-    if (test.info().project.name === 'tablet') {
-      expect(sentenceBox!.x).toBeGreaterThanOrEqual(lineBox!.x + lineBox!.width);
-      expect(Math.abs(sentenceBox!.y - lineBox!.y)).toBeLessThanOrEqual(4);
-    } else expect(sentenceBox!.y).toBeGreaterThanOrEqual(lineBox!.y + lineBox!.height - 1);
+    // over the stack's card on a tablet, at the head of the Who's home card on a phone; the greeting draws none
+    const [sentenceBox, belowBox] = await Promise.all([
+      sentence(house).boundingBox(),
+      house
+        .root()
+        .locator(tablet() ? '#hstk hp-smart-stack .scw' : '#hwho hp-who-card .status')
+        .first()
+        .boundingBox(),
+    ]);
+    expect(sentenceBox!.y + sentenceBox!.height).toBeLessThanOrEqual(belowBox!.y);
+    await expect(house.root().locator('#hello hp-home-sentence')).toHaveCount(0);
   });
 
   test('follows the house: a door left open leads, and the line does not count it', async ({house}) => {
