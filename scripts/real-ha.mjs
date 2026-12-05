@@ -205,6 +205,9 @@ async function waitForRegistry(ws) {
     }
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
+  // what Home Assistant logged as warnings and errors says why, where the artifact cannot be opened
+  const logged = await ws.call({type: 'system_log/list'}).catch(() => []);
+  for (const entry of logged) console.error(`${entry.level} ${entry.name}: ${[].concat(entry.message).join(' | ')}`);
   fail(`These lights never entered the entity registry: ${missing.join(', ')}. See Home Assistant's log.`);
 }
 
