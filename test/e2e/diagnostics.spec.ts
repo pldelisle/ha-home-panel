@@ -36,7 +36,7 @@ test.describe('Copy diagnostics', () => {
   test('copies text that starts with the version, and the toast says Copied', async ({house}) => {
     await clipboard(house, 'takes');
     await openSettings(house);
-    const version = /Home panel v(\S+)/.exec((await popup(house).locator('.ccfoot span').textContent()) ?? '')?.[1];
+    const version = /Home panel v(\S+)/.exec((await popup(house).locator('.ccfoot .ccv').textContent()) ?? '')?.[1];
     expect(version).toMatch(/^\d+\.\d+\.\d+/);
     await button(house).click();
     await expect(house.root().locator('hp-toast #toast')).toContainText('Copied');

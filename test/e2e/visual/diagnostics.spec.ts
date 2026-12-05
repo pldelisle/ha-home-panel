@@ -23,7 +23,7 @@ for (const viewport of ['tablet', 'phone'] as const)
         ).toBeVisible();
         await settled(house);
         await expect(house.page).toHaveScreenshot(`diagnostics-button-${viewport}-${theme}.png`, {
-          mask: [house.root().locator('#setpop .ccfoot span')],
+          mask: [house.root().locator('#setpop .ccfoot .ccv')],
         });
       });
 
@@ -41,7 +41,7 @@ for (const viewport of ['tablet', 'phone'] as const)
         await expect(box).toBeVisible();
         await settled(house);
         await expect(house.page).toHaveScreenshot(`diagnostics-fallback-${viewport}-${theme}.png`, {
-          mask: [house.root().locator('#setpop .ccfoot span'), box],
+          mask: [house.root().locator('#setpop .ccfoot .ccv'), box],
         });
       });
     });

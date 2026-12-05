@@ -269,8 +269,8 @@ export class SettingsPopup extends LitElement {
     const foot = t(this.statistics ? 'settings.versionStatistics' : 'settings.version', {version: this.version});
     return html`<div class="cc" tabindex="-1" data-view=${this.view} @click=${this.onClick} @keydown=${this.onKey}>
       ${this.view === 'modules' ? this.renderModules(phone, design) : this.renderSubmenu(design)}
-      <div class="ccv ccfoot">
-        <span>${foot}</span>
+      <div class="ccfoot">
+        <div class="ccv">${foot}</div>
         ${
           this.diagnostics
             ? html`<button type="button" class="ccdiag" data-diagnostics="1">${t('diagnostics.copy')}</button>`
