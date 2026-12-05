@@ -78,16 +78,16 @@ hp-dashboard-pane > hp-header-bar {
 .hstk[hidden] {
   display: none;
 }
-/* Home's sentence (spec 33) over the stack, a glass card of its own: under glass the header draws the greeting and the date alone, and the sentence
-   is the Morning brief's on a tablet (the owner, 2026-12-05) and the Who's home card's on a phone (`.whosay`). With glass off (Material too) the header
-   says it, so neither draws it. */
+/* Home's sentence (spec 33) at the head of the stack's box: under glass the header draws the greeting and the date alone, and the sentence is the
+   Morning brief's on a tablet (the owner, 2026-12-05: one box, the sentence over the turning card) and the Who's home card's on a phone (`.whosay`).
+   The slot is the glass box then, and the stack's card its content (the `--hp-stack-*` hooks take the card's own glass away; an amber or red card
+   keeps its colour, inside the box). With glass off (Material too) the header says the sentence, so neither draws it. */
 .hsay {
   display: none;
 }
-.app.gl:not(.cp) .hsay {
-  display: block;
-  flex: none;
-  padding: 14px 18px;
+.app.gl:not(.cp) .hstk:has(> .hsay) {
+  gap: 0;
+  padding-bottom: 10px;
   border-radius: var(--shape-card);
   background: var(--hp-frost-card, var(--glass-fill));
   -webkit-backdrop-filter: var(--glass-blur);
@@ -96,6 +96,14 @@ hp-dashboard-pane > hp-header-bar {
     var(--glass-rim-top-geometry) var(--glass-rim-top),
     var(--glass-rim-ring-geometry) var(--glass-rim-ring),
     var(--glass-lift-geometry) var(--glass-lift-color);
+  --hp-stack-fill: transparent;
+  --hp-stack-blur: none;
+  --hp-stack-edge: none;
+}
+.app.gl:not(.cp) .hsay {
+  display: block;
+  flex: none;
+  padding: 16px 18px 2px;
   color: var(--fg);
   font-size: calc(16px * var(--tx));
   font-weight: 500;

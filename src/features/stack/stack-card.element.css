@@ -22,11 +22,13 @@
   box-shadow: var(--shadow);
   animation-duration: 0.45s;
 }
+/* a slot that draws the glass box itself (the tablet's Home, with the sentence over the stack: src/shell/home-pane.css) sets the `--hp-stack-*` hooks so
+   the card is the box's content and not a second box */
 :host([glass][mode='home']) .sc:not(.amber, .red) {
-  background: var(--g-card);
-  -webkit-backdrop-filter: var(--m-bd);
-  backdrop-filter: var(--m-bd);
-  box-shadow: var(--m-edge);
+  background: var(--hp-stack-fill, var(--g-card));
+  -webkit-backdrop-filter: var(--hp-stack-blur, var(--m-bd));
+  backdrop-filter: var(--hp-stack-blur, var(--m-bd));
+  box-shadow: var(--hp-stack-edge, var(--m-edge));
 }
 @media (prefers-reduced-transparency: reduce) {
   :host([glass][mode='home']) .sc:not(.amber, .red) {
