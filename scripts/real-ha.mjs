@@ -208,6 +208,14 @@ async function waitForRegistry(ws) {
   // what Home Assistant logged as warnings and errors says why, where the artifact cannot be opened
   const logged = await ws.call({type: 'system_log/list'}).catch(() => []);
   for (const entry of logged) console.error(`${entry.level} ${entry.name}: ${[].concat(entry.message).join(' | ')}`);
+  const entries = await ws.call({type: 'config/entity_registry/list'});
+  const templated = entries.filter(entry => entry.platform === 'template').map(e => `${e.entity_id} (${e.unique_id})`);
+  console.error(`Template entities in the registry: ${templated.join(', ') || 'none'}`);
+  const log = spawnSync('docker', ['logs', '--tail', '200', CONTAINER], {encoding: 'utf8'});
+  const lines = `${log.stdout ?? ''}${log.stderr ?? ''}`
+    .split('\n')
+    .filter(line => /error|warning|template/i.test(line));
+  console.error(lines.slice(-60).join('\n'));
   fail(`These lights never entered the entity registry: ${missing.join(', ')}. See Home Assistant's log.`);
 }
 
