@@ -29,6 +29,30 @@ const pill = (house: House) =>
       overflow: style.overflow,
     };
   });
+/** each visible button of the dock with the boxes of its icon and its name, and whether the name is cut (an ellipsis, or more text than the box shows) */
+const barBoxes = (house: House) =>
+  buttons(house).evaluateAll(els =>
+    els.map(e => {
+      const b = e.getBoundingClientRect();
+      const icon = e.querySelector('svg')!.getBoundingClientRect();
+      const span = e.querySelector('span')!;
+      const label = span.getBoundingClientRect();
+      return {
+        text: span.textContent.trim(),
+        left: b.left,
+        right: b.right,
+        bottom: b.bottom,
+        height: b.height,
+        iconBottom: icon.bottom,
+        labelTop: label.top,
+        labelLeft: label.left,
+        labelRight: label.right,
+        labelBottom: label.bottom,
+        labelWidth: label.width,
+        clipped: span.scrollWidth > span.clientWidth,
+      };
+    }),
+  );
 /** a custom property of the frame resolved as a colour or a shadow, by letting the browser compute it on a probe */
 const resolved = (house: House, property: 'color' | 'background-color' | 'box-shadow', value: string) =>
   house
@@ -398,7 +422,7 @@ test.describe('a house with few sections', () => {
 test.describe('the dock on the phone', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 
-  test('runs across the screen, 62 px high, with the four sections of the bar and More, each named', async ({
+  test('runs across the screen, 62 px high, with the four sections of the bar and More, each named under its icon', async ({
     house,
   }) => {
     phoneOnly();
@@ -417,10 +441,18 @@ test.describe('the dock on the phone', () => {
     for (const name of ['Home', 'Lights', 'Climate', 'Car', 'More']) {
       await expect(house.root().getByRole('tab', {name, exact: true})).toHaveAttribute('title', name);
     }
-    const sizes = await buttons(house).evaluateAll(els =>
-      els.map(e => [e.getBoundingClientRect().width, e.getBoundingClientRect().height]),
-    );
-    expect(sizes).toEqual(Array(5).fill([50, 50]));
+    // the name is drawn under the icon, inside the button, as an iPhone tab bar has it
+    const boxes = await barBoxes(house);
+    expect(boxes.map(b => b.text)).toEqual(['Home', 'Lights', 'Climate', 'Car', 'More']);
+    for (const b of boxes) {
+      expect(b.iconBottom).toBeLessThanOrEqual(b.labelTop);
+      expect(b.labelWidth).toBeGreaterThan(10);
+      expect(b.labelLeft).toBeGreaterThanOrEqual(b.left);
+      expect(b.labelRight).toBeLessThanOrEqual(b.right);
+      expect(b.labelBottom).toBeLessThanOrEqual(b.bottom);
+      expect(b.height).toBe(50);
+      expect(b.clipped).toBe(false);
+    }
     // the open one is lit, and its section is the one that shows
     await expect(house.root().locator('#rail [data-tab="home"]')).toHaveAttribute('aria-selected', 'true');
     expect(await styleOf(house, '#rail [data-tab="home"]', 'box-shadow')).toContain('rgba(80, 140, 230, 0.45)');
@@ -438,6 +470,58 @@ test.describe('the dock on the phone', () => {
     await house.root().locator('#moretab').click();
     await expect(house.root().locator('hp-more-sheet .sheet')).toBeVisible();
     expect((await topAt(house, (p.left + p.right) / 2, (p.top + p.bottom) / 2)).inDock).toBe(false);
+  });
+});
+
+test.describe('the names on the phone bar at the largest text size', () => {
+  for (const lang of ['en', 'fr'] as const) {
+    test.describe(`in ${lang === 'en' ? 'English' : 'French'}`, () => {
+      test.use({houseOpts: {cfg: FULL_CFG, lang, time: AFTERNOON, frozen: true}});
+
+      test('every name shows whole and the bar still fits 393 px', async ({house}) => {
+        phoneOnly();
+        await house.page.evaluate(
+          () => (localStorage.setItem('home-panel-scope', 'device'), localStorage.setItem('home-panel-text', 'larger')),
+        );
+        await house.page.reload();
+        await expect.poll(async () => (await pill(house)).height).toBeGreaterThan(70);
+        const p = await pill(house);
+        expect(p.left).toBeGreaterThanOrEqual(0);
+        expect(p.right).toBeLessThanOrEqual(393);
+        const boxes = await barBoxes(house);
+        expect(boxes).toHaveLength(5);
+        for (const b of boxes) {
+          expect(b.clipped, b.text).toBe(false);
+          expect(b.labelLeft, b.text).toBeGreaterThanOrEqual(b.left);
+          expect(b.labelRight, b.text).toBeLessThanOrEqual(b.right);
+          expect(b.labelBottom, b.text).toBeLessThanOrEqual(b.bottom);
+        }
+        const widths = boxes.map(b => b.right - b.left);
+        expect(boxes[4].right).toBeLessThanOrEqual(p.right);
+        expect(Math.min(...widths)).toBeGreaterThan(40);
+      });
+    });
+  }
+});
+
+test.describe('a section whose name is long on the phone bar', () => {
+  test.use({
+    houseOpts: {
+      cfg: FULL_CFG,
+      time: AFTERNOON,
+      frozen: true,
+      sysdata: {home_panel: {dock: {order: ['lights', 'climate', 'auto']}}},
+    },
+  });
+
+  test('wears its short name, and keeps its whole name for the tooltip and a screen reader', async ({house}) => {
+    phoneOnly();
+    const tab = house.root().locator('#rail [data-tab="auto"]');
+    await expect(tab).toBeVisible();
+    await expect(tab.locator('span')).toHaveText('Routines');
+    await expect(tab).toHaveAttribute('title', 'Automations');
+    await expect(house.root().getByRole('tab', {name: 'Automations', exact: true})).toBeVisible();
+    for (const b of await barBoxes(house)) expect(b.clipped, b.text).toBe(false);
   });
 });
 

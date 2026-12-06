@@ -392,6 +392,8 @@ export const en = {
   'network.issue.coverage': "{component} can't be checked",
   'network.issue.other': '{component} needs a look',
   'nav.more': 'More',
+  // a section's name where the phone bar has room for one short word under its icon (the title stays the tooltip and the name a screen reader reads)
+  'auto.short': 'Routines',
   // the dock and the rail (src/shell/home-panel.ts): the section tabs' name as a list, and the dock's Rooms entry, which is also the Rooms sheet's heading and Home's Rooms section's
   'nav.sections': 'Sections',
   'nav.rooms': 'Rooms',

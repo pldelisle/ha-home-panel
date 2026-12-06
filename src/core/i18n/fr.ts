@@ -375,6 +375,7 @@ export const fr: Record<MessageKey, string> = {
   'network.issue.coverage': 'Impossible de vérifier {component}',
   'network.issue.other': '{component} demande un coup d’œil',
   'nav.more': 'Plus',
+  'auto.short': 'Routines',
   'nav.sections': 'Sections',
   'nav.rooms': 'Pièces',
   'room.back': 'Accueil',

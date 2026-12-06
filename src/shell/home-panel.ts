@@ -99,6 +99,7 @@ import {
   reorderedDock,
   rowIcon,
   rowName,
+  rowShortName,
   showInDock,
   type DockRow,
   type DockSnapshot,
@@ -2852,6 +2853,9 @@ export class HomePanel extends LitElement {
             const page = row.kind === 'page' ? row.page : null;
             const name = rowName(row, t);
             const alert = row.kind === 'feature' ? this.alerts[row.feature.key] : undefined;
+            // the phone's dock draws the name under the icon, short where the long one does not fit; the whole name is still the accessible name
+            const drawn = dock && this.compact ? rowShortName(row, t) : name;
+            const label = alert ? `${name}, ${alert}` : drawn !== name ? name : undefined;
             return html`<button
               type="button"
               class="rtab"
@@ -2869,10 +2873,10 @@ export class HomePanel extends LitElement {
               tabindex=${unit || stopKey === row.key ? 0 : -1}
               title=${ifDefined(dock ? name : undefined)}
               ?data-alert=${alert !== undefined}
-              aria-label=${ifDefined(alert && `${name}, ${alert}`)}
+              aria-label=${ifDefined(label)}
               @click=${() => this.setTab(row.key)}
             >
-              ${ico(rowIcon(row), 24)}<span>${name}</span>${unit ? html`<i class="dockrm" aria-hidden="true">${ico('minus', 14)}</i>` : nothing}${
+              ${ico(rowIcon(row), 24)}<span>${drawn}</span>${unit ? html`<i class="dockrm" aria-hidden="true">${ico('minus', 14)}</i>` : nothing}${
                 unit && page
                   ? html`<i class="dockmenu" aria-hidden="true" title=${t('arrange.itemMenu', {name})}
                       >${ico('dots', 14)}</i

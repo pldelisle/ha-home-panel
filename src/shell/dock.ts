@@ -1,4 +1,4 @@
-// The dock's rows and its edits: which sections the dock, the phone's bar and the More sheet show, and in what order, from the registry, the house's custom pages and the saved `dock` (`order` and `hidden`).
+// The dock's rows and its edits: which sections the dock, the phone's bar and the More sheet show, with what name (the whole one, or the short one under a phone's icon), and in what order, from the registry, the house's custom pages and the saved `dock` (`order` and `hidden`).
 // Pattern: pure functions over plain data (Bernhardt, functional core); the saved value is a list of changes of mind against the registry, read tolerantly as a layout is (spec 40, "The dock and custom pages"):
 // the saved order first, then every other section in the registry's order, a key nothing registers dropped. Each edit returns the whole `dock` to save, so the shell only writes it.
 // Home is always first and cannot be hidden. On a phone the first `BAR_SIZE` rows are the bar and the rest go under More, so the order also chooses the bar.
@@ -35,6 +35,10 @@ const HOME = 'home';
 /** What a row is called: a section by its title in the house's language, a page by the name it was given (not translated). */
 export const rowName = (row: DockRow, t: Translate): string =>
   row.kind === 'feature' ? t(row.feature.title) : row.page.name;
+
+/** What a row is called under its icon on the phone's bar, where a long name does not fit: the section's short name when it has one, else its name. */
+export const rowShortName = (row: DockRow, t: Translate): string =>
+  row.kind === 'feature' && row.feature.shortTitle ? t(row.feature.shortTitle) : rowName(row, t);
 
 /** The icon of a row: a section's own, a page's from the grid (an icon the grid does not offer shows the default). */
 export const rowIcon = (row: DockRow): IconName =>

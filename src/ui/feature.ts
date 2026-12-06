@@ -242,6 +242,8 @@ export interface FeatureDescriptor {
   key: FeatureKey;
   /** The rail label, the pane heading and the More list. */
   title: MessageKey;
+  /** The name for a place too narrow for the title, the phone bar's button under its icon (a name is never cut mid-word): absent when the title fits. The title stays the tooltip and the accessible name. */
+  shortTitle?: MessageKey;
   icon: IconName;
   /** A colour token such as `var(--m-blue)`. */
   color: string;
