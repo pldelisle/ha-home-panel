@@ -324,7 +324,7 @@ export const fr: Record<MessageKey, string> = {
   'network.ports.label': 'Ports\u00a0: {name}',
   'network.port.aria': '{label}, {speed}',
   'network.port.down': 'Aucun lien',
-  'network.port.unknown': 'Aucune lecture',
+  'network.port.unknown': 'Aucune mesure',
   'network.speed.mbps': '{n}\u00a0Mb/s',
   'network.speed.gbps': '{n}\u00a0Gb/s',
   'network.legend.label': 'Vitesse du lien',

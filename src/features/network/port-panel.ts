@@ -48,7 +48,8 @@ export class PortPanelElement extends LitElement {
       style=${`grid-row:${port.row + 1};grid-column:${port.col + 1};--pc:${port.color}`}
       aria-label=${port.aria}
       aria-pressed=${this.selected === port.key ? 'true' : 'false'}
-      @click=${() => this.pick(port.key)}
+      data-key=${port.key}
+      @click=${this.pick}
     >
       <span aria-hidden="true">${port.text}</span>
     </button>`;
@@ -76,10 +77,11 @@ export class PortPanelElement extends LitElement {
     </div>`;
   }
 
-  // an arrow in the template would be a new function at each render; the key is all the owner needs
-  private pick(key: string): void {
-    this.dispatchEvent(new CustomEvent<PortPickDetail>('port-pick', {detail: {key}}));
-  }
+  // an arrow field, so the template hands the same function to every port at every render; the port's key, all the owner needs, is on the button
+  private readonly pick = (e: Event): void => {
+    const key = (e.currentTarget as HTMLElement).dataset['key'];
+    if (key) this.dispatchEvent(new CustomEvent<PortPickDetail>('port-pick', {detail: {key}}));
+  };
 }
 
 declare global {

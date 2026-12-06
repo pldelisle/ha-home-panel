@@ -6,6 +6,7 @@
 :host {
   display: block;
   min-width: 0;
+  overflow-x: auto;
 }
 .panel {
   display: flex;
@@ -16,9 +17,6 @@
   padding: 12px;
   border-radius: var(--shape-tile-badge);
   background: color-mix(in srgb, var(--fg) 7%, transparent);
-}
-:host {
-  overflow-x: auto;
 }
 .grid {
   display: grid;
