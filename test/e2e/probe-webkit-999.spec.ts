@@ -7,59 +7,93 @@ const P = 'PROBE';
 const log = (...a: unknown[]) => console.log(P, ...a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))));
 const pane = (house: any) => house.root().locator('hp-home-pane');
 
-const SETUP = `
-(() => {
-  const w = window;
-  w.__log = [];
-  const t0 = () => Math.round(performance.now());
-  const st = () => 'y=' + scrollY + ' h=' + document.documentElement.scrollHeight;
-  const wrap = (proto, name) => {
-    const orig = proto[name];
-    proto[name] = function (...args) {
-      const before = st();
-      const r = orig.apply(this, args);
-      w.__log.push(name + ' on ' + (this.tagName || 'window') + (this.id ? '#' + this.id : '') + ' ' + JSON.stringify(args[0] ?? null) + ' before ' + before + ' after ' + st() + ' stack ' + new Error().stack.split('\\n').slice(2, 4).join('|').replace(/https?:[^ )]*\\//g, ''));
-      return r;
-    };
-  };
-  wrap(HTMLElement.prototype, 'focus');
-  wrap(Element.prototype, 'scrollIntoView');
-  wrap(window, 'scrollTo');
-  wrap(window, 'scroll');
-  wrap(window, 'scrollBy');
-  let last = scrollY;
-  const loop = () => { if (scrollY !== last) { w.__log.push('RAF scrollY ' + last + '->' + scrollY + ' h=' + document.documentElement.scrollHeight + ' at ' + t0()); last = scrollY; } requestAnimationFrame(loop); };
-  requestAnimationFrame(loop);
-  addEventListener('scroll', () => w.__log.push('scroll event ' + st() + ' at ' + t0()), true);
-  const watch = root => new MutationObserver(ms => w.__log.push('mut ' + ms.length + ' in ' + (root.host?.tagName ?? 'doc') + ' first=' + ms[0].type + ':' + (ms[0].attributeName ?? (ms[0].target.tagName || '')) + ' ' + st() + ' at ' + t0())).observe(root, {subtree: true, childList: true, attributes: true});
-  const hp = document.querySelector('home-panel').shadowRoot;
-  watch(hp);
-  const hhome = hp.querySelector('hp-home-pane'); if (hhome?.shadowRoot) watch(hhome.shadowRoot);
-  w.__st = st;
-})()
-`;
-
-for (const variant of ['normal', 'focus stubbed']) {
+const VARIANTS: Record<string, string> = {
+  baseline: '',
+  'no animation, no transition': `const st=document.createElement('style');st.textContent='*{animation:none!important;transition:none!important}';document.head.append(st);document.querySelector('home-panel').shadowRoot.append(st.cloneNode(true));`,
+  'inert attribute ignored': `const t=Element.prototype.toggleAttribute;Element.prototype.toggleAttribute=function(n,...r){return n==='inert'?false:t.call(this,n,...r)};const s=Element.prototype.setAttribute;Element.prototype.setAttribute=function(n,...r){return n==='inert'?undefined:s.call(this,n,...r)};`,
+  'tabindex ignored': `const t=Element.prototype.setAttribute;Element.prototype.setAttribute=function(n,...r){return n==='tabindex'?undefined:t.call(this,n,...r)};`,
+  'item-controls never connected': `const d=customElements.get('hp-item-controls'); if(d){const c=d.prototype.connectedCallback;d.prototype.connectedCallback=function(){this.style.display='none'}};`,
+  'popup open then close, no edit': 'POPUP',
+  'edit-page event with no popup': 'EVENT',
+};
+for (const [variant, patch] of Object.entries(VARIANTS)) {
   test(`probe 999: ${variant}`, async ({house}) => {
     await expect(pane(house)).toBeVisible();
+    await house.page.evaluate(() => {
+      (window as any).__log = [];
+      let last = scrollY;
+      const loop = () => {
+        if (scrollY !== last) (window as any).__log.push(`scrollY ${last}->${scrollY} at ${Math.round(performance.now())}`);
+        last = scrollY;
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    });
+    if (patch && patch !== 'POPUP' && patch !== 'EVENT') await house.page.evaluate(patch);
     await house.page.evaluate(() => window.scrollTo(0, 120));
-    await house.page.evaluate(SETUP);
-    if (variant === 'focus stubbed')
+    if (patch === 'POPUP') {
+      await house.root().locator('#gear').dispatchEvent('click');
+      await house.page.waitForTimeout(300);
+      await house.root().locator('#gear').dispatchEvent('click');
+    } else if (patch === 'EVENT') {
+      await house.root().locator('#gear').dispatchEvent('click');
+      await house.page.waitForTimeout(300);
       await house.page.evaluate(() => {
-        HTMLElement.prototype.focus = function () {
-          (window as any).__log.push('focus stubbed on ' + this.tagName + (this.id ? '#' + this.id : ''));
-        };
+        const p = document.querySelector('home-panel')!.shadowRoot!.querySelector('hp-settings-popup, #setpop')!;
+        p.dispatchEvent(new CustomEvent('edit-page', {bubbles: true, composed: true}));
       });
-    await house.root().locator('#gear').dispatchEvent('click');
-    await house.page.evaluate(() => ((window as any).__log = [(window as any).__log.join(' ## ').slice(0, 0) + 'after gear ' + (window as any).__st()]));
-    await house.root().locator('[data-edit]').dispatchEvent('click');
-    await expect(pane(house)).toHaveAttribute('editing');
+    } else {
+      await house.root().locator('#gear').dispatchEvent('click');
+      await house.root().locator('[data-edit]').dispatchEvent('click');
+    }
     await house.page.waitForTimeout(800);
-    const out = (await house.page.evaluate(() => (window as any).__log)) as string[];
-    log(`${variant} END y=`, await house.page.evaluate(() => scrollY));
-    for (const l of out) log(`${variant} |`, l);
+    log(`VARIANT ${variant}: end y=`, await house.page.evaluate(() => scrollY), await house.page.evaluate(() => (window as any).__log));
   });
 }
+
+test('probe 999: bisect the attributes of edit mode', async ({house}) => {
+  await expect(pane(house)).toBeVisible();
+  await house.page.evaluate(() => {
+    const w = window as any;
+    w.__rec = [];
+    const hp = document.querySelector('home-panel')!.shadowRoot!;
+    new MutationObserver(ms => {
+      for (const m of ms)
+        if (m.type === 'attributes')
+          w.__rec.push({el: m.target, name: m.attributeName, old: m.oldValue, nw: (m.target as Element).getAttribute(m.attributeName!)});
+    }).observe(hp, {subtree: true, attributes: true, attributeOldValue: true});
+  });
+  await house.page.evaluate(() => window.scrollTo(0, 120));
+  await house.root().locator('#gear').dispatchEvent('click');
+  await house.root().locator('[data-edit]').dispatchEvent('click');
+  await expect(pane(house)).toHaveAttribute('editing');
+  await house.page.waitForTimeout(500);
+  log('real entry ends at y=', await house.page.evaluate(() => scrollY));
+  await house.root().getByRole('button', {name: 'Done'}).click();
+  await expect(pane(house)).not.toHaveAttribute('editing');
+  await house.page.waitForTimeout(500);
+  const names = await house.page.evaluate(() => [...new Set((window as any).__rec.map((r: any) => r.name))] as string[]);
+  log('attribute names seen', names);
+  const trial = async (label: string, filter: string) => {
+    const r = await house.page.evaluate(async f => {
+      const w = window as any;
+      const recs = (w.__rec as any[]).filter(new Function('r', 'return ' + f) as any);
+      window.scrollTo(0, 120);
+      await new Promise(r => setTimeout(r, 100));
+      const y0 = scrollY;
+      for (const r of recs) r.nw === null ? r.el.removeAttribute(r.name) : r.el.setAttribute(r.name, r.nw);
+      await new Promise(r => setTimeout(r, 400));
+      const y1 = scrollY;
+      for (const r of [...recs].reverse()) r.old === null ? r.el.removeAttribute(r.name) : r.el.setAttribute(r.name, r.old);
+      await new Promise(r => setTimeout(r, 200));
+      return {n: recs.length, y0, y1};
+    }, filter);
+    log(`trial ${label}`, r);
+  };
+  for (const n of names) await trial(`attr ${n}`, `r.name === ${JSON.stringify(n)}`);
+  await trial('all', 'true');
+  await trial('all but class and style', "r.name !== 'class' && r.name !== 'style'");
+});
 
 test('probe 1000: the menu key', async ({house}) => {
   await expect(pane(house)).toBeVisible();
