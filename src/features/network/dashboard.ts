@@ -1,11 +1,12 @@
 // networkBar, networkLayout and the item keys: what Network is as a dashboard (spec 44, ADR 0047): the header bar's properties and the default items of the page, from the house's inputs.
 // Pattern: pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core), after Air's `dashboard.ts`: inputs in, the bar and the ordered keys of the page out, every word through `deps.t`.
-// The page is a tile (`s`) for each Wi-Fi network, then a tile for each access point, then a card (`w`) for the gateway and for each switch; a house with no UniFi has none of them. The bar says "Network" and, under it, how many devices
+// The page is a tile (`s`) for each Wi-Fi network, then a tile for each access point, then a card (`w`) for the gateway and for each switch, then the map (`row`) while the house has a gateway; a house with no UniFi has none of them. The bar says "Network" and, under it, how many devices
 // are on the network, when the house can tell, and carries a chip when firmware updates are waiting.
 // Must not: import Lit or the DOM, read an entity (`readNetwork` does), read the clock, word a string but through `deps.t`, or know the shell: a feature never imports it (ADR 0017).
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {Item, Size} from '../../core/layout.ts';
+import type {UnifiInputs} from '../../providers/unifi-network.ts';
 import type {HeaderBarView} from '../../ui/feature.ts';
 import type {NetworkInputs} from './inputs.ts';
 import {networkBrief} from './model.ts';
@@ -14,6 +15,8 @@ import {firmwareCount} from './rules.ts';
 export const WIFI_PREFIX = 'network:wifi:';
 export const AP_PREFIX = 'network:ap:';
 export const DEVICE_PREFIX = 'network:device:';
+/** The key of the map: one item, the full width. */
+export const MAP_KEY = 'network:map';
 
 /** The key of a Wi-Fi network's tile (the entity id of its device count names it) and the network a key names. */
 export const wifiKey = (id: string): string => `${WIFI_PREFIX}${id}`;
@@ -49,9 +52,12 @@ export function networkBar(inputs: NetworkInputs, deps: NetworkBarDeps): HeaderB
   };
 }
 
+/** Whether the house has a gateway, which the map hangs everything from. */
+export const hasGateway = (unifi: UnifiInputs): boolean => unifi.devices.some(device => device.kind === 'gateway');
+
 const item = (key: string, size: Size): Item => ({key, size});
 
-/** The items of the page with nothing saved, the same for a phone, a tablet and a wide screen: a tile for each Wi-Fi network, then one for each access point, each `s`, then a card for the gateway and for each switch, each `w`. */
+/** The items of the page with nothing saved, the same for a phone, a tablet and a wide screen: a tile for each Wi-Fi network, then one for each access point, each `s`, then a card for the gateway and for each switch, each `w`, then the map, a `row`, when the house has a gateway. */
 export function networkLayout(inputs: NetworkInputs): Item[] {
   const {unifi} = inputs;
   if (!unifi) return [];
@@ -59,5 +65,6 @@ export function networkLayout(inputs: NetworkInputs): Item[] {
     ...unifi.wlans.map(({id}) => item(wifiKey(id), 's')),
     ...unifi.devices.filter(device => device.kind === 'ap').map(({id}) => item(apKey(id), 's')),
     ...unifi.devices.filter(device => device.kind !== 'ap').map(({id}) => item(deviceKey(id), 'w')),
+    ...(hasGateway(unifi) ? [item(MAP_KEY, 'row')] : []),
   ];
 }

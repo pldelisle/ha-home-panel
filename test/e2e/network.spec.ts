@@ -2,6 +2,7 @@
 // devices are on the network under it) over the page grid of `<hp-network-item>`s: a tile for each Wi-Fi network with its device count and a tile for each access point with its state and its devices. The test house has a gateway, a switch, two access
 // points and a meshed one, three Wi-Fi networks (Family, Guests and Things) and twelve clients, nine of them home. The bare house has no UniFi: no button, no row.
 // Network 4 adds a card for the gateway and one for the switch (its state, how long it has been up, its CPU and memory as rings and its temperature), and a chip "1 update" in the bar while a firmware update waits.
+// The page ends with the map (Network 5): the gateway at the top, the switch under it, the two access points under the switch and the meshed one, on a dashed line, under the first.
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, phoneOnly, tabletOnly, fontsLoaded, isPhone, type House} from './fixtures';
 import {FULL_CFG, KEEP_ENGLISH_NAMES} from './houses';
@@ -16,6 +17,9 @@ const itemKeys = (house: House) =>
     .root()
     .locator(`${GRID} > [data-key]`)
     .evaluateAll(els => els.map(el => el.getAttribute('data-key')));
+const mapOf = (house: House) => page(house).locator('hp-network-map');
+const picture = (house: House) => mapOf(house).locator('svg[role="img"]');
+const boxOf = (house: House, name: string) => mapOf(house).locator('g.node', {hasText: name});
 const itemOf = (house: House, key: string) => page(house).locator(`hp-network-item[data-key="${key}"]`);
 const tileOf = (house: House, key: string) => itemOf(house, key).locator('hp-stat-tile');
 const cardOf = (house: House, key: string) => page(house).locator(`hp-equipment-card[data-key="${key}"]`);
@@ -34,6 +38,7 @@ const ORDER = [
   'network:ap:u_ap2',
   'network:device:u_gw',
   'network:device:u_sw',
+  'network:map',
 ];
 const ap = (id: string) => `network:ap:${id}`;
 const GARDEN = ap('u_ap3');
@@ -55,7 +60,7 @@ test.describe('a house with the UniFi Network integration', () => {
     await expect(bar(house).locator('.sub')).toHaveText('9 devices');
   });
 
-  test('a tile for each Wi-Fi network, then one for each access point, then a card for the gateway and the switch, in the default order', async ({
+  test('a tile for each Wi-Fi network, then one for each access point, then a card for the gateway and the switch, then the map, in the default order', async ({
     house,
   }) => {
     expect(await itemKeys(house)).toEqual(ORDER);
@@ -196,6 +201,73 @@ test.describe('a house with the UniFi Network integration', () => {
     await expect(library.locator(`button.arow[data-key="${GATEWAY}"]`)).toContainText('Gateway');
   });
 
+  test('the map is the last item of the page, a full row after the tiles and the cards', async ({house}) => {
+    expect((await itemKeys(house)).at(-1)).toBe('network:map');
+    await expect(mapOf(house)).toHaveAttribute('data-size', 'row');
+    await expect(mapOf(house).locator('h2')).toHaveText('Network map');
+  });
+
+  test('the map is one picture, and a screen reader hears one sentence that says how it connects', async ({house}) => {
+    await expect(picture(house)).toHaveAttribute(
+      'aria-label',
+      'Network map: Gateway connects Switch. Switch connects Hall AP, Upstairs AP. Hall AP has Garden AP meshed to it, with no cable.',
+    );
+    await expect(mapOf(house).locator('g.node')).toHaveCount(5);
+    await expect(mapOf(house).locator('g.node.offline')).toHaveCount(0);
+  });
+
+  test('the map draws the gateway above the switch, the switch above the access points, and the meshed one under the first, on a dashed line', async ({
+    house,
+  }) => {
+    await expect(picture(house)).toBeVisible();
+    const top = async (name: string) => (await boxOf(house, name).locator('rect.box').boundingBox())!.y;
+    const left = async (name: string) => (await boxOf(house, name).locator('rect.box').boundingBox())!.x;
+    expect(await top('Gateway')).toBeLessThan(await top('Switch'));
+    expect(await top('Switch')).toBeLessThan(await top('Hall AP'));
+    expect(await top('Hall AP')).toBe(await top('Upstairs AP'));
+    expect(await top('Hall AP')).toBeLessThan(await top('Garden AP'));
+    expect(await left('Hall AP')).toBeLessThan(await left('Upstairs AP'));
+    // three cables and one line that is not: the mesh
+    await expect(mapOf(house).locator('path.edge')).toHaveCount(4);
+    await expect(mapOf(house).locator('path.edge.dashed')).toHaveCount(1);
+  });
+
+  test('an access point set offline is marked on the map and named in its sentence, and the others are not', async ({
+    house,
+  }) => {
+    await house.setState('sensor.hall_ap_state', {state: 'disconnected'});
+    await expect(boxOf(house, 'Hall AP')).toHaveClass(/offline/);
+    await expect(boxOf(house, 'Hall AP').locator('.cross')).toHaveCount(1);
+    await expect(mapOf(house).locator('g.node.offline')).toHaveCount(1);
+    await expect(picture(house)).toHaveAttribute('aria-label', /Hall AP is offline\.$/);
+    await house.setState('sensor.hall_ap_state', {state: 'connected'});
+    await expect(mapOf(house).locator('g.node.offline')).toHaveCount(0);
+    await expect(picture(house)).not.toHaveAttribute('aria-label', /offline/);
+  });
+
+  test('an access point meshed to another is on a cable once its uplink says so', async ({house}) => {
+    // the meshed one moves to the switch (the switch’s MAC): the dashed line is gone
+    await house.setState('sensor.garden_ap_uplink_mac', {state: 'aa:bb:cc:00:00:02'});
+    await expect(mapOf(house).locator('path.edge.dashed')).toHaveCount(0);
+    await expect(picture(house)).not.toHaveAttribute('aria-label', /meshed/);
+  });
+
+  test('the map opens nothing: it is no button and no Tab stop while it fits', async ({house}) => {
+    await expect(picture(house)).toBeVisible();
+    await expect(mapOf(house).getByRole('button')).toHaveCount(0);
+    await expect(mapOf(house).locator('.scroll')).not.toHaveAttribute('tabindex');
+  });
+
+  test('a map wider than its card scrolls sideways and is then a Tab stop', async ({house}) => {
+    await expect(picture(house)).toBeVisible();
+    await mapOf(house).evaluate(el => ((el as HTMLElement).style.width = '160px'));
+    await expect(mapOf(house).locator('.scroll')).toHaveAttribute('tabindex', '0');
+    const [scroll, client] = await mapOf(house)
+      .locator('.scroll')
+      .evaluate(el => [el.scrollWidth, el.clientWidth]);
+    expect(scroll).toBeGreaterThan(client);
+  });
+
   test('a tile and a card open nothing yet, so they are no button and no Tab stop', async ({house}) => {
     await expect(tileOf(house, HALL).locator('.stile')).toBeVisible();
     await expect(itemOf(house, HALL).getByRole('button')).toHaveCount(0);
@@ -273,6 +345,17 @@ test.describe('in French', () => {
     await expect(chipText(house)).toHaveText('1 mise à jour');
     await house.setState('update.switch_firmware', {state: 'on'});
     await expect(chipText(house)).toHaveText('2 mises à jour');
+  });
+
+  test('the map’s title and its sentence are the profile’s', async ({house}) => {
+    await house.tab('network');
+    await expect(mapOf(house).locator('h2')).toHaveText('Carte du réseau');
+    await expect(picture(house)).toHaveAttribute(
+      'aria-label',
+      'Carte du réseau\u00a0: Gateway relie Switch. Switch relie Hall AP et Upstairs AP. Hall AP a Garden AP en maillage, sans câble.',
+    );
+    await house.setState('sensor.hall_ap_state', {state: 'disconnected'});
+    await expect(picture(house)).toHaveAttribute('aria-label', /Hall AP est hors ligne\.$/);
   });
 
   test('has an entry named Réseau in the dock or under More', async ({house}) => {

@@ -1,4 +1,4 @@
-// networkIds, wifiIds, equipmentIds: the entity ids the Network page reads, so the store tells it only when one changes.
+// networkIds, wifiIds, equipmentIds, mapIds: the entity ids the Network page reads, so the store tells it only when one changes.
 // Pattern: the union of what the rules read, with no id twice, after the store's per-element subscription (ADR 0012); it takes the store's public members and walks the registries only, never the states: the store ticks on every
 // state change and the list must stay cheap.
 // Must not: read a state's value or the clock, import a feature or the shell, or name an entity id (the house does).
@@ -16,6 +16,9 @@ const EQUIPMENT_KEYS: ReadonlySet<string> = new Set([
   'device_memory_utilization',
   'device_sub_temperature',
 ]);
+
+/** The translation keys of the entities the map reads: each device's state, which marks it offline, and the MAC of the device above it, which places it. */
+const MAP_KEYS: ReadonlySet<string> = new Set(['device_state', 'device_uplink_mac']);
 
 /** The ids of every enabled entity of the UniFi integration: what the bar (its device count, which is the trackers') and the order of the page's items read; none before the house has been heard. */
 export function networkIds({hass}: Pick<PanelStore, 'hass'>): string[] {
@@ -40,4 +43,11 @@ export function equipmentIds({hass}: Pick<PanelStore, 'hass'>): string[] {
     const key = registries.entities?.[id]?.translation_key;
     return key ? EQUIPMENT_KEYS.has(key) : id.startsWith('sensor.');
   });
+}
+
+/** The ids the map reads: each device's state and uplink. */
+export function mapIds({hass}: Pick<PanelStore, 'hass'>): string[] {
+  if (!hass) return [];
+  const registries = registriesOf(hass);
+  return unifiIds(registries).filter(id => MAP_KEYS.has(registries.entities?.[id]?.translation_key ?? ''));
 }

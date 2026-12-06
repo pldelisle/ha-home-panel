@@ -8,14 +8,15 @@ import {
   deviceKey,
   deviceOfKey,
   networkBar,
+  MAP_KEY,
   networkLayout,
   wifiKey,
   wifiOfKey,
 } from '../../../../src/features/network/dashboard.ts';
-import {equipmentIds, networkIds, wifiIds} from '../../../../src/features/network/ids.ts';
+import {equipmentIds, mapIds, networkIds, wifiIds} from '../../../../src/features/network/ids.ts';
 import {networkFeature} from '../../../../src/features/network/index.ts';
 import {networkOf, readNetwork} from '../../../../src/features/network/inputs.ts';
-import {apKind, deviceKind, networkKinds, wifiKind} from '../../../../src/features/network/kinds.ts';
+import {apKind, deviceKind, mapKind, networkKinds, wifiKind} from '../../../../src/features/network/kinds.ts';
 import {networkBrief, networkModel} from '../../../../src/features/network/model.ts';
 import {registriesOf} from '../../../../src/core/registry.ts';
 import {dashboardDefaults} from '../../../../src/shell/page-layout.ts';
@@ -110,7 +111,7 @@ describe('the ids', () => {
   test('the test house: every enabled entity of the integration for the bar, and a network’s count, an access point’s state and its devices for a tile', () => {
     const {store} = envOf(fullHouse);
     const all = networkIds(store);
-    expect(all).toHaveLength(44);
+    expect(all).toHaveLength(47);
     expect(all).toContain('device_tracker.tablet');
     const tiles = wifiIds(store);
     // a network's count, each piece of equipment's state (the access points' among them) and each access point's devices
@@ -145,14 +146,30 @@ describe('the ids', () => {
     ]);
   });
 
+  test('the map reads each piece of equipment’s state and the uplink of the ones that have one', () => {
+    expect(mapIds(envOf(fullHouse).store).sort()).toEqual([
+      'sensor.garden_ap_state',
+      'sensor.garden_ap_uplink_mac',
+      'sensor.gateway_state',
+      'sensor.hall_ap_state',
+      'sensor.hall_ap_uplink_mac',
+      'sensor.switch_state',
+      'sensor.switch_uplink_mac',
+      'sensor.upstairs_ap_state',
+      'sensor.upstairs_ap_uplink_mac',
+    ]);
+  });
+
   test('a house with no integration reads nothing, and so does a store that has not been told', () => {
     expect(networkIds(envOf(houseOf([])).store)).toEqual([]);
     expect(wifiIds(envOf(houseOf([])).store)).toEqual([]);
     expect(equipmentIds(envOf(houseOf([])).store)).toEqual([]);
+    expect(mapIds(envOf(houseOf([])).store)).toEqual([]);
     const silent = {hass: undefined};
     expect(networkIds(silent)).toEqual([]);
     expect(wifiIds(silent)).toEqual([]);
     expect(equipmentIds(silent)).toEqual([]);
+    expect(mapIds(silent)).toEqual([]);
   });
 });
 
@@ -240,12 +257,23 @@ describe('the model', () => {
       ['Upstairs AP', 'Online', '3', 'ok'],
     ]);
     expect([view.internet, view.devices]).toEqual([null, null]);
+    // the equipment's map: the gateway, the switch, the two access points and the meshed one
+    expect(view.equipment?.map?.nodes.map(node => node.label)).toEqual([
+      'Gateway',
+      'Switch',
+      'Hall AP',
+      'Upstairs AP',
+      'Garden AP',
+    ]);
+    expect(view.equipment?.map?.edges.filter(edge => edge.dashed)).toEqual([
+      {from: 'u_ap1', to: 'u_ap3', dashed: true},
+    ]);
   });
 
-  test('the equipment is the gateway, then the switch: the state, how long it has been up, the CPU and memory as rings and the temperature, and the map is not drawn yet', () => {
+  test('the equipment is the gateway, then the switch: the state, how long it has been up, the CPU and memory as rings and the temperature, and the map under them', () => {
     const {inputs, store} = inputsOf(fullHouse);
     const equipment = networkModel(inputs, modelDeps(store)).equipment;
-    expect(equipment?.map).toBeNull();
+    expect(equipment?.map?.nodes).toHaveLength(5);
     expect(equipment?.firmware).toBe(1);
     expect(equipment?.devices).toEqual([
       {
@@ -417,6 +445,11 @@ describe('the model', () => {
     });
   });
 
+  test('a house with equipment and no gateway has no map', () => {
+    const {inputs, store} = inputsOf(houseOf(accessPoint('connected', '2')));
+    expect(networkModel(inputs, modelDeps(store)).equipment?.map).toBeNull();
+  });
+
   test('the More word is the bar’s line', () => {
     const {inputs, store} = inputsOf(fullHouse);
     expect(networkBrief(inputs, store.t)).toBe('9 devices');
@@ -500,7 +533,13 @@ describe('the layout', () => {
       {key: 'network:ap:u_ap2', size: 's'},
       {key: 'network:device:u_gw', size: 'w'},
       {key: 'network:device:u_sw', size: 'w'},
+      {key: 'network:map', size: 'row'},
     ]);
+  });
+
+  test('the map is left out of a house with no gateway', () => {
+    const {inputs} = inputsOf(houseOf(accessPoint('connected', '2')));
+    expect(networkLayout(inputs)).toEqual([{key: 'network:ap:ap', size: 's'}]);
   });
 
   test('a house with no integration has no item', () => {
@@ -518,7 +557,7 @@ describe('the kinds', () => {
     const {env} = inputsOf(fullHouse);
     expect(networkFeature.items).toBe(networkKinds);
     const all = networkKinds.flatMap(kind => kind.keys(env, 'tablet'));
-    expect(all).toHaveLength(8);
+    expect(all).toHaveLength(9);
     for (const kind of networkKinds)
       for (const key of kind.keys(env, 'tablet')) {
         expect(key.startsWith(kind.prefix), key).toBe(true);
@@ -535,6 +574,20 @@ describe('the kinds', () => {
     expect([wifiKind.group, apKind.group, deviceKind.group]).toEqual(['sensors', 'devices', 'devices']);
     for (const kind of [wifiKind, apKind]) expect([kind.default, kind.sizes]).toEqual(['s', ['s', 'w']]);
     expect([deviceKind.default, deviceKind.sizes]).toEqual(['w', ['w']]);
+  });
+
+  test('the map is a card, the full width and no other size, known while the house has a gateway', () => {
+    const {env} = inputsOf(fullHouse);
+    expect([mapKind.group, mapKind.default, mapKind.sizes]).toEqual(['cards', 'row', ['row']]);
+    expect(mapKind.keys(env, 'tablet')).toEqual([MAP_KEY]);
+    expect(mapKind.known(MAP_KEY, env, 'tablet')).toBe(true);
+    expect(mapKind.name(MAP_KEY, env)).toBe('Network map');
+    // an access point and nothing above it: no gateway, no map
+    const {env: spare} = inputsOf(houseOf(accessPoint('connected', '2')));
+    expect(mapKind.keys(spare, 'tablet')).toEqual([]);
+    expect(mapKind.known(MAP_KEY, spare, 'tablet')).toBe(false);
+    expect(inputsOf(houseOf([])).inputs.unifi).toBeNull();
+    expect(mapKind.known(MAP_KEY, inputsOf(houseOf([])).env, 'tablet')).toBe(false);
   });
 
   test('a key the house does not have is unknown, and a gateway is no access point', () => {
@@ -581,6 +634,9 @@ describe('the kinds', () => {
     const device = deviceKind.template(deviceKey('u_gw'), 'w', env, ctx);
     expect(device.strings.join('')).toContain('<hp-equipment-card');
     expect(device.values).toEqual(['network:device:u_gw', 'w', 'u_gw', true]);
+    const map = mapKind.template(MAP_KEY, 'row', env, ctx);
+    expect(map.strings.join('')).toContain('<hp-network-map');
+    expect(map.values).toEqual([MAP_KEY, 'row', true]);
   });
 });
 

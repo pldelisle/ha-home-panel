@@ -569,12 +569,14 @@ APS.forEach((device, i) => {
     unifi(device.id, 'device_clients'),
   );
 });
-// the meshed access point hangs off the first one
-b.add(
-  'sensor.garden_ap_uplink_mac',
-  'aa:bb:cc:00:00:03',
-  {friendly_name: 'Garden AP Uplink MAC'},
-  unifi('u_ap3', 'device_uplink_mac'),
+// the uplinks: the switch hangs off the gateway, the first two access points off the switch, and the meshed access point off the first one
+[
+  ['switch', 'u_sw', 'Switch', 'aa:bb:cc:00:00:01'],
+  ['hall_ap', 'u_ap1', 'Hall AP', 'aa:bb:cc:00:00:02'],
+  ['upstairs_ap', 'u_ap2', 'Upstairs AP', 'aa:bb:cc:00:00:02'],
+  ['garden_ap', 'u_ap3', 'Garden AP', 'aa:bb:cc:00:00:03'],
+].forEach(([slug, id, name, mac]) =>
+  b.add(`sensor.${slug}_uplink_mac`, mac, {friendly_name: `${name} Uplink MAC`}, unifi(id, 'device_uplink_mac')),
 );
 // the Wi-Fi networks, each a device of its own with the count of the devices on it
 [
