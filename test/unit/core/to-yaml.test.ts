@@ -33,6 +33,7 @@ const FULL = {
   ask: {entity: 'ai_task.planner', exclude: ['sensor.secret'], cheat_sheet: 'https://example.test/cheat'},
   devices: {hide: ['switch.*_led'], show: [], battery_low: 20},
   pins: [{entity: 'sensor.office_co2', room: 'office', name: 'Air', icon: 'bolt'}],
+  network: {watch: ['device_tracker.printer', 'binary_sensor.gateway_link']},
   names: {'Living room': {fr: 'Salon', en: 'Living room'}, 'light.kitchen': {fr: 'Cuisine'}},
 };
 

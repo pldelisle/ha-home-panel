@@ -140,6 +140,10 @@ panel_custom:
       # door_cameras:
       #   - {door: binary_sensor.front_door, camera: camera.porch}
       #   - {door: binary_sensor.garage_door, camera: camera.driveway, seconds: 90}
+      # the Network tab's Devices card (see the README): the devices the house depends on, each listed with whether it is online (and its wired link speed when the UniFi
+      # integration reports one). A UniFi client's device_tracker is online while it is home, a binary_sensor while it is on; one id or a list.
+      # network:
+      #   watch: [device_tracker.office_desktop, binary_sensor.energy_gateway_ping]
       # the Review tab (see the README): prices when the energy dashboard has none, the heat pump, the car's charger, figures of your own, the AI summary
       # review:
       #   open_meteo: true

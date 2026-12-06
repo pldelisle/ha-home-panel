@@ -332,6 +332,15 @@ The Review tab looks back on a month or a year of the house: the electricity use
 
 The Network section shows each Wi-Fi network with how many devices are on it, and each access point with whether it is online and how many devices are on it. The bar says how many devices are home. It appears in the dock, after Cameras (under More on a phone), only when Home Assistant has the **UniFi Network** integration; a house without it never sees it. The panel finds everything from the integration's own entities, so there is nothing to configure. Two sensors are off by default in the integration and are read once you enable them in Home Assistant: the devices on each access point and the line latency. Like every page of the panel, it can be rearranged in edit mode.
 
+The **Devices** card says how many devices are connected and lists the devices the house depends on, each online or offline, with its wired link speed when the integration reports one (the wired clients' link speed is a sensor that is off by default; enable it in Home Assistant). You name the devices under `network.watch`: a UniFi client's device tracker (online while it is `home`) or a binary sensor of your own (online while it is `on`), one id or a list, or in House settings, under Devices. A name you gave in `names:` is the name the card shows. An id the house does not have is listed as a problem on the config card, and has no row until it exists.
+
+```yaml
+      network:
+        watch:
+          - device_tracker.office_desktop
+          - binary_sensor.energy_gateway_ping
+```
+
 ## Optional: the home health bridge
 
 If you run a [Prometheus](https://prometheus.io) monitoring stack with health rules (`home:scope_state` for each area and `home:attention_age_seconds` for each issue), a Home Assistant package can bring them to the panel as sensors: one for each of Internet, DNS, Pi-hole and UniFi, and one for the issues being watched. It also brings what the panel needs to tell whether the internet works: whether real websites answer over IPv4 and IPv6, the response time to two public targets, the speed now, which internet lines are up and their failover priority (from UnPoller), the last speed test, your plan's speed and the drops of the month. Nothing draws them yet; this is the sensors the Network page will read.

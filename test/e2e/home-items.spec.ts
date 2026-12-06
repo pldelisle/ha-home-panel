@@ -110,8 +110,8 @@ test.describe('the groups', () => {
     await enter(house);
     await openLibrary(house);
     const fold = sheet(house).getByRole('button', {name: /^Sensors/});
-    // only the Sensors fold: the Devices, though as many, are listed room by room and open
-    await expect(sheet(house).getByRole('button', {name: /^Devices/})).toHaveCount(0);
+    // only the Sensors fold: the Devices, though as many, are listed room by room and open (a fold is named by its group and its count, so the "Devices on the network" card's row does not match)
+    await expect(sheet(house).getByRole('button', {name: /^Devices \d/})).toHaveCount(0);
     await expect(row(house, 'device:lock.front_door')).toBeVisible();
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
     await expect(sheet(house).locator('.arow[data-key^="sensor:"]')).toHaveCount(0);

@@ -259,6 +259,8 @@ export const panelConfig = block({
       summary: optional(block({entity: optional(pattern(string(), /^ai_task\./)), instructions: optional(string())})),
     }),
   ),
+  // the Network tab (spec 27): the devices the house depends on, each an entity id (a UniFi tracker, or a binary sensor of the household's own), listed on the Devices card with whether it is online
+  network: optional(block({watch: optional(oneOrList(string()))})),
   // sensors pinned as figure tiles on Home or in a room (spec 31): a list of `{entity, room?, name?, icon?}`
   pins: optional(oneOrList(pin)),
   // a name per language, for the name Home Assistant gives (the exact name), an entity id, an area id or a device id
@@ -373,6 +375,8 @@ export interface ResolvedConfig {
   };
   /** The pinned sensors in the order the config lists them; empty without the block (spec 31). */
   pins: PinSpec[];
+  /** The Network tab's settings (spec 27): the watched devices' entity ids in the config's order, each once; empty without the block. */
+  network: {watch: string[]};
 }
 /** One of the household's own figures (`review.figures`). */
 export interface OwnFigureSpec {
@@ -576,14 +580,14 @@ export function checkConfig(raw: unknown): ConfigProblem[] {
 
 /**
  * What the house says against the settings that name an entity of it: the `ask` entity is not there, an `ask.exclude` id is not, a paired door or
- * camera is not (spec 32: the pairing is inert until it appears). A warning, not a refusal: the setting still applies. `states` is the house's
+ * camera is not (spec 32: the pairing is inert until it appears), a watched device is not (spec 27: it has no row). A warning, not a refusal: the setting still applies. `states` is the house's
  * (`hass.states`); the card shows these beside `checkConfig`'s. A pairing is named by its place in the resolved list. Never throws.
  */
 export function checkHouse(
-  config: Pick<ResolvedConfig, 'ask' | 'doorCameras'>,
+  config: Pick<ResolvedConfig, 'ask' | 'doorCameras' | 'network'>,
   states: Record<string, unknown>,
 ): ConfigProblem[] {
-  const {ask, doorCameras} = config;
+  const {ask, doorCameras, network} = config;
   const problems: ConfigProblem[] = [];
   const missing = (at: Place, key: MessageKey, entity: string) => problems.push(problemAt(at, key, {entity}).problem);
   if (ask) {
@@ -598,6 +602,9 @@ export function checkHouse(
       ['camera', camera],
     ] as const)
       if (!Object.hasOwn(states, id)) missing(['door_cameras', i, key], 'config.doorCameraMissingEntity', id);
+  });
+  network.watch.forEach((id, i) => {
+    if (!Object.hasOwn(states, id)) missing(['network', 'watch', i], 'config.networkWatchMissing', id);
   });
   return problems;
 }
@@ -846,6 +853,7 @@ export function resolveConfig(raw: unknown, states?: ConfigStates | null): Resol
       ? {entity: cfg.ask.entity, exclude: asList(cfg.ask.exclude), cheatSheet: cfg.ask.cheat_sheet ?? null}
       : null,
     doorCameras: doorCamerasOf(cfg.door_cameras),
+    network: {watch: [...new Set(asList(cfg.network?.watch))]},
     car: {
       name: cfg.car?.name || null,
       color: cfg.car?.color || null,
