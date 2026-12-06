@@ -32,7 +32,9 @@ async function slide(house: House, tile: ReturnType<typeof tileOf>, share: numbe
   const y = box.y + box.height * 0.5;
   await house.page.mouse.move(x, y);
   await house.page.mouse.down();
-  await house.page.mouse.move(x + 14, y, {steps: 3});
+  // past the slop in one move: the slide is decided where this lands, the same pixel in both engines. In steps of a third, WebKit (which takes
+  // the whole pixels of a mouse position: 67.75 is 67, 72.4 is 72) decides it a step early, at 10 pixels, and the level starts 4 pixels further along
+  await house.page.mouse.move(x + 14, y);
   await house.page.mouse.move(x + 14 + box.width * share, y, {steps: 8});
   await house.page.mouse.up();
 }

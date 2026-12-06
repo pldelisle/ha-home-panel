@@ -63,7 +63,10 @@ test('PROBE fill', async ({house}) => {
   await house.page.emulateMedia({reducedMotion: 'no-preference'});
   const kit = await openKit(house);
   const el = tile(kit, '#slide-tile');
-  for (const [from, to] of [[0.4, 0.9], [0.9, 0.2], [0.2, 0.9]]) {
+  const rect0 = await el.evaluate(e => { const r = e.getBoundingClientRect(); return {top: r.top, bottom: r.bottom, h: innerHeight, sy: scrollY, vh: document.documentElement.clientHeight}; });
+  console.log('PROBE-RECT', test.info().project.name, JSON.stringify(rect0));
+  for (const scroll of [false, true]) for (const [from, to] of [[0.4, 0.9], [0.9, 0.2]]) {
+    if (scroll) await el.scrollIntoViewIfNeeded();
     const out = await el.evaluate(async (e: any, [from, to]: number[]) => {
       const wash = () => e.shadowRoot.querySelector('.wash.fill') as HTMLElement;
       e.level = from;
@@ -84,6 +87,6 @@ test('PROBE fill', async ({house}) => {
       }
       return {w0, first, frames: frames.map(f => f.join('/')).join(' ')};
     }, [from, to]);
-    console.log('PROBE-FILL', test.info().project.name, from, to, JSON.stringify(out));
+    console.log('PROBE-FILL', test.info().project.name, scroll, from, to, JSON.stringify(out));
   }
 });
