@@ -1,12 +1,13 @@
 // TEMPORARY probe for #1004. Removed before merge.
-import AxeBuilder from '@axe-core/playwright';
-import {test, fontsLoaded, panelSettled, type House} from './fixtures';
+import {test} from './fixtures';
 
-test.beforeEach(({house}) => fontsLoaded(house));
 test.use({houseOpts: {design: 'material', theme: 'light'}});
 
-const sample = (house: House) =>
-  house.page.evaluate(() => {
+test('transitions', async ({house}) => {
+  test.setTimeout(60_000);
+  await house.page.addInitScript(() => {
+    const log: string[] = [];
+    (window as unknown as {LOG: string[]}).LOG = log;
     const deep = (sel: string, root: Document | ShadowRoot = document): Element | null => {
       const hit = root.querySelector(sel);
       if (hit) return hit;
@@ -18,53 +19,24 @@ const sample = (house: House) =>
       }
       return null;
     };
-    // the flat-tree parent: a slotted node's slot, a shadow root's host
-    const up = (n: Node): Element | null => {
-      if (n instanceof Element && n.assignedSlot) return n.assignedSlot;
-      const p = n.parentNode;
-      if (!p) return null;
-      return p instanceof ShadowRoot ? p.host : p instanceof Element ? p : null;
-    };
-    const vis = (el: Element) => getComputedStyle(el).visibility;
-    const culprit = (el: Element | null) => {
-      for (let n: Element | null = el; n; n = up(n)) {
-        const parent = up(n);
-        if (vis(n) === 'hidden' && (!parent || vis(parent) !== 'hidden'))
-          return `${n.localName}#${n.id}.${n.className}[${[...n.attributes].map(a => a.name).join(',')}]`;
+    let last = '';
+    const tick = () => {
+      const t = Math.round(performance.now());
+      const hhome = deep('#hhome');
+      const item = deep('#hsec');
+      const slot = item?.assignedSlot ?? null;
+      const sec = deep('.seccard');
+      const v = (e: Element | null) => (e ? getComputedStyle(e).visibility[0] : '-');
+      const now = `hhome=${hhome ? (hhome.hasAttribute('data-unsettled') ? 'U' : 'ok') : '-'} v:hhome=${v(hhome)} slot=${v(slot)} item=${v(item)} sec=${v(sec)} held=${deep('[data-config-held]') ? 'H' : '-'} pend=${deep('[data-pending]') ? 'P' : '-'}`;
+      if (now !== last) {
+        log.push(`${t}ms ${now}`);
+        last = now;
       }
-      return 'none';
+      if (t < 6000) requestAnimationFrame(tick);
     };
-    return {
-      t: Math.round(performance.now()),
-      sec: culprit(deep('.seccard')),
-      room: culprit(deep('button.hroom')),
-      scene: culprit(deep('.scenetile')),
-    };
+    requestAnimationFrame(tick);
   });
-
-test('timeline', async ({house}) => {
-  test.setTimeout(120_000);
-  await house.page.evaluate(() => {
-    const frame = document.querySelector('home-panel')!.shadowRoot!.querySelector('.app')!;
-    const card = Object.assign(document.createElement('hp-room-card'), {
-      areaId: 'living_room',
-      name: 'Living room',
-      icon: 'sofa',
-      image: null,
-      figures: ['21°'],
-      capsules: [],
-    });
-    card.style.cssText = 'position:fixed;left:20px;top:20px;width:300px;height:180px;z-index:50';
-    frame.append(card);
-  });
-  for (let i = 0; i < 40; i++) {
-    const s = await sample(house);
-    const r = await new AxeBuilder({page: house.page}).include('home-panel').withRules(['button-name']).analyze();
-    console.log(`PROBE5 ${JSON.stringify(s)} axe=${r.violations.flatMap(v => v.nodes).length}`);
-    if (i === 25) {
-      await panelSettled(house);
-      console.log('PROBE5 -- panelSettled returned');
-    }
-    await house.page.waitForTimeout(30);
-  }
+  await house.page.reload();
+  await house.page.waitForTimeout(6500);
+  console.log('PROBE6\n' + (await house.page.evaluate(() => (window as unknown as {LOG: string[]}).LOG.join('\n'))));
 });
