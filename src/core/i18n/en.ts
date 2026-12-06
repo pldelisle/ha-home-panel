@@ -3047,6 +3047,21 @@ export const en = {
   'houseSettings.entities.security_digest.label': 'Security digest',
   'houseSettings.entities.security_digest.help':
     'The sensor of the nightly security digest, whose state is ok, watch or act. The default is sensor.security_digest.',
+  'houseSettings.entities.home_health_internet.label': 'Internet health',
+  'houseSettings.entities.home_health_internet.help':
+    "The home health bridge's sensor for the Internet, whose state is a number from 0 to 4. The default is sensor.home_health_internet.",
+  'houseSettings.entities.home_health_dns.label': 'DNS health',
+  'houseSettings.entities.home_health_dns.help':
+    "The home health bridge's sensor for DNS, whose state is a number from 0 to 4. The default is sensor.home_health_dns.",
+  'houseSettings.entities.home_health_pihole.label': 'Pi-hole health',
+  'houseSettings.entities.home_health_pihole.help':
+    "The home health bridge's sensor for Pi-hole, whose state is a number from 0 to 4. The default is sensor.home_health_pihole.",
+  'houseSettings.entities.home_health_unifi.label': 'UniFi health',
+  'houseSettings.entities.home_health_unifi.help':
+    "The home health bridge's sensor for UniFi, whose state is a number from 0 to 4. The default is sensor.home_health_unifi.",
+  'houseSettings.entities.home_health_issues.label': 'Home health issues',
+  'houseSettings.entities.home_health_issues.help':
+    "The home health bridge's sensor of the issues being watched, whose attributes list them. The default is sensor.home_health_issues.",
   // the Review tab (spec 45, Review 7): its name, the bar's stepper and sub-line, and the words its cards and sheets say of a month
   'review.title': 'Review',
   'review.monthYear': '{month} {year}',
