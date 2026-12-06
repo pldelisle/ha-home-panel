@@ -8,25 +8,19 @@ const log = (...a: unknown[]) => console.log(P, ...a.map(x => (typeof x === 'str
 const pane = (house: any) => house.root().locator('hp-home-pane');
 
 const proto = `const P=customElements.get('hp-home-pane').prototype;`;
+const off = (names: string[]) => proto + names.map(n => (n === 'markUnits' || n === 'slide' ? `P.${n}=function(){};` : `P.${n}=function(){return ''};`)).join('');
+const ALL = ['markUnits', 'renderControls', 'slide', 'renderItemHint'];
+const without = (n: string) => off(ALL.filter(x => x !== n));
+const spy = proto + `for (const n of ['markUnits','renderControls','slide','renderItemHint','updated']) { const o=P[n]; P[n]=function(...a){ const y0=scrollY; const r=o.apply(this,a); if(scrollY!==y0) window.__log.push('STEP '+n+' '+y0+'->'+scrollY); return r; }; }`;
 const VARIANTS: Record<string, string> = {
-  baseline: '',
-  'markUnits no-op': proto + `P.markUnits=function(){};`,
-  'renderControls empty': proto + `P.renderControls=function(){return ''};`,
-  'slide no-op': proto + `P.slide=function(){};`,
-  'renderItemHint empty': proto + `P.renderItemHint=function(){return ''};`,
-  'all four no-ops': proto + `P.markUnits=function(){};P.renderControls=function(){return ''};P.slide=function(){};P.renderItemHint=function(){return ''};`,
-  'trace lit updates': `
-    let R=customElements.get('hp-home-pane').prototype; while(R && !Object.prototype.hasOwnProperty.call(R,'performUpdate')) R=Object.getPrototypeOf(R);
-    const orig=R.performUpdate; let depth=0;
-    R.performUpdate=function(){ const y0=scrollY,h0=document.documentElement.scrollHeight; depth++; const r=orig.call(this); depth--; const y1=scrollY; if(y0!==y1) window.__log.push('LIT '+this.tagName+(this.id?'#'+this.id:'')+' update '+y0+'->'+y1+' depth '+depth+' h '+h0+'->'+document.documentElement.scrollHeight); return r; };
-    const chk=(n)=>{const y=scrollY; if(window.__last!==undefined&&window.__last!==y) window.__log.push('between: '+n+' '+window.__last+'->'+y); window.__last=y;};
-    for (const n of ['click','pointerdown','focusin','focusout','transitionstart','animationstart']) addEventListener(n,()=>chk(n),true);
-    const tick=()=>{chk('timer');setTimeout(tick,0)}; tick();
-  `,
-  'class only on app': `document.querySelector('home-panel').shadowRoot.querySelector('.app').classList.add('editing');`,
-  'direct editing=true': 'DIRECT',
-  'direct editing=true, all no-ops': proto + `P.markUnits=function(){};P.renderControls=function(){return ''};P.slide=function(){};P.renderItemHint=function(){return ''};DIRECT`,
-  'popup open then close, no edit': 'POPUP',
+  'spy steps': spy,
+  'only markUnits live': without('markUnits'),
+  'only renderControls live': without('renderControls'),
+  'only slide live': without('slide'),
+  'only renderItemHint live': without('renderItemHint'),
+  'markUnits + renderControls off': off(['markUnits', 'renderControls']),
+  'markUnits + renderItemHint off': off(['markUnits', 'renderItemHint']),
+  'renderControls + renderItemHint off': off(['renderControls', 'renderItemHint']),
 };
 for (const [variant, patch] of Object.entries(VARIANTS)) {
   test(`probe 999: ${variant}`, async ({house}) => {
