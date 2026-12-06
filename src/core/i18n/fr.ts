@@ -333,6 +333,10 @@ export const fr: Record<MessageKey, string> = {
   'network.legend.fast': '2,5\u00a0Gb/s ou plus',
   'network.hint.ports': 'Activez les capteurs de port dans Home Assistant pour voir les ports',
   'network.close': 'Fermer',
+  'network.devicesTitle': 'Appareils',
+  'network.item.devices': 'Appareils du réseau',
+  'network.connected': '{n, plural, one {connecté} other {connectés}}',
+  'network.watched': 'Appareils surveillés',
   'nav.more': 'Plus',
   'nav.sections': 'Sections',
   'nav.rooms': 'Pièces',
@@ -495,6 +499,8 @@ export const fr: Record<MessageKey, string> = {
   'config.doorCameraDuplicate': '{path} : {got} est déjà jumelée plus haut; le premier jumelage est gardé.',
   'config.doorCameraMissingEntity':
     "{path} : {entity} n'existe pas dans cette maison, cette porte ne montre donc aucune caméra.",
+  'config.networkWatchMissing':
+    "{path} : {entity} n'existe pas dans cette maison, l'onglet Réseau n'affiche donc aucune ligne pour lui.",
   'config.askMissingEntity':
     "{path} : {entity} n'existe pas dans cette maison, la fenêtre Demander reste donc éteinte.",
   'config.askUnknownExclude': "{path} : {entity} n'existe pas dans cette maison, l'exclure ne change rien.",
@@ -2821,6 +2827,9 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.pins.item.icon.label': 'Icône',
   'houseSettings.pins.item.icon.help':
     'Une des icônes du panneau, comme therm, hum, drop ou bolt. Sans valeur, la classe du capteur en choisit une.',
+  'houseSettings.network.watch.label': 'Appareils surveillés',
+  'houseSettings.network.watch.help':
+    "Les appareils dont la maison dépend, affichés dans la carte Appareils de l'onglet Réseau avec leur état en ligne ou non. Si vous n'en nommez aucun, aucun n'est affiché.",
   'houseSettings.door_cameras.label': 'Caméras des portes',
   'houseSettings.door_cameras.help':
     "Une porte jumelée à une caméra : quand la porte s'ouvre, la carte Sécurité d'Accueil montre la caméra en direct. Sans valeur, aucune porte ne montre de caméra.",

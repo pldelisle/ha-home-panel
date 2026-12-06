@@ -519,6 +519,62 @@ describe('checkHouse: what the house says against the settings that name its ent
   });
 });
 
+describe('the network block (spec 27, Network 7)', () => {
+  test('a single id and a list are both valid, and so is a block with no watch', () => {
+    expect(checkConfig({network: {watch: 'device_tracker.printer'}})).toEqual([]);
+    expect(checkConfig({network: {watch: ['device_tracker.printer', 'binary_sensor.gateway_link']}})).toEqual([]);
+    expect(checkConfig({network: {}})).toEqual([]);
+  });
+
+  test('a watch that is not text is a wrong type, where it is written, and is dropped', () => {
+    expect(checkConfig({network: {watch: ['device_tracker.printer', 7]}})).toMatchObject([
+      {path: 'network.watch[1]', key: 'config.wrongType'},
+    ]);
+    expect(resolveConfig({network: {watch: ['device_tracker.printer', 7]}}).network).toEqual({
+      watch: ['device_tracker.printer'],
+    });
+    expect(checkConfig({network: {watch: 'device_tracker.printer', extra: 1}})).toMatchObject([
+      {path: 'network.extra'},
+    ]);
+  });
+
+  test('checkHouse names a watched id the house does not have, by its place in the list', () => {
+    const config = resolveConfig({network: {watch: ['device_tracker.printer', 'device_tracker.gone', 'constructor']}});
+    expect(checkHouse(config, {'device_tracker.printer': {}})).toEqual([
+      {
+        path: 'network.watch[1]',
+        key: 'config.networkWatchMissing',
+        values: {path: 'network.watch[1]', entity: 'device_tracker.gone'},
+      },
+      {
+        path: 'network.watch[2]',
+        key: 'config.networkWatchMissing',
+        values: {path: 'network.watch[2]', entity: 'constructor'},
+      },
+    ]);
+    // a lone id is the list's first
+    expect(checkHouse(resolveConfig({network: {watch: 'device_tracker.gone'}}), {})).toEqual([
+      {
+        path: 'network.watch[0]',
+        key: 'config.networkWatchMissing',
+        values: {path: 'network.watch[0]', entity: 'device_tracker.gone'},
+      },
+    ]);
+    expect(checkHouse(resolveConfig({}), {})).toEqual([]);
+  });
+
+  test('the message fills in both languages and names the entity', () => {
+    for (const language of ['en', 'fr']) {
+      const {t} = createMessages({language, tag: language});
+      expect(t('config.networkWatchMissing', {path: 'network.watch[1]', entity: 'device_tracker.gone'})).toContain(
+        'device_tracker.gone',
+      );
+    }
+    expect(en['config.networkWatchMissing']).toContain('{path}');
+    expect(fr['config.networkWatchMissing']).toContain('{path}');
+  });
+});
+
 describe('config.notAPair', () => {
   test('a link of one card, of three, or of something else', () => {
     const at = (path: string) => ({path, key: 'config.notAPair', values: {path}});

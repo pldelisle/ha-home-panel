@@ -3,6 +3,7 @@
 import {describe, expect, test} from 'vitest';
 import type {LayoutClass} from '../../../../src/core/layout.ts';
 import {
+  DEVICES_KEY,
   apKey,
   apOfKey,
   deviceKey,
@@ -13,16 +14,23 @@ import {
   wifiKey,
   wifiOfKey,
 } from '../../../../src/features/network/dashboard.ts';
-import {equipmentIds, mapIds, networkIds, switchIds, wifiIds} from '../../../../src/features/network/ids.ts';
+import {deviceIds, equipmentIds, mapIds, networkIds, switchIds, wifiIds} from '../../../../src/features/network/ids.ts';
 import {networkFeature} from '../../../../src/features/network/index.ts';
 import {networkOf, readNetwork} from '../../../../src/features/network/inputs.ts';
-import {apKind, deviceKind, mapKind, networkKinds, wifiKind} from '../../../../src/features/network/kinds.ts';
+import {
+  apKind,
+  deviceKind,
+  devicesKind,
+  mapKind,
+  networkKinds,
+  wifiKind,
+} from '../../../../src/features/network/kinds.ts';
 import {networkBrief, networkModel, switchSheetModel} from '../../../../src/features/network/model.ts';
 import {SWITCH_SHEET, switchKeyOf} from '../../../../src/features/network/sheets.ts';
 import {registriesOf} from '../../../../src/core/registry.ts';
 import {dashboardDefaults} from '../../../../src/shell/page-layout.ts';
 import type {FeatureEnv} from '../../../../src/ui/feature.ts';
-import type {FakeHass} from '../../fake-hass.ts';
+import {entity, type FakeHass} from '../../fake-hass.ts';
 import {fullHouse, houseOf, NOW, storeOf, type Player} from '../media/support.ts';
 
 const CLASSES: LayoutClass[] = ['phone', 'tablet', 'wide'];
@@ -33,8 +41,8 @@ const envOf = (hass: FakeHass, config: object = {}) => {
     env: {store, features: [networkFeature], rooms: [], roomCards: true, room: null} as unknown as FeatureEnv,
   };
 };
-const inputsOf = (hass: FakeHass) => {
-  const {store, env} = envOf(hass);
+const inputsOf = (hass: FakeHass, config: object = {}) => {
+  const {store, env} = envOf(hass, config);
   return {inputs: networkOf(store)!, store, env};
 };
 /** What the model's words are made with: the store's catalog and formatters, and the instant (the model reads no clock). */
@@ -117,7 +125,7 @@ describe('the ids', () => {
   test('the test house: every enabled entity of the integration for the bar, and a network’s count, an access point’s state and its devices for a tile', () => {
     const {store} = envOf(fullHouse);
     const all = networkIds(store);
-    expect(all).toHaveLength(47);
+    expect(all).toHaveLength(48);
     expect(all).toContain('device_tracker.tablet');
     const tiles = wifiIds(store);
     // a network's count, each piece of equipment's state (the access points' among them) and each access point's devices
@@ -225,7 +233,7 @@ describe('the inputs', () => {
   });
 
   test('a house with no integration has none', () => {
-    expect(inputsOf(houseOf([])).inputs).toEqual({unifi: null, health: null});
+    expect(inputsOf(houseOf([])).inputs).toEqual({unifi: null, health: null, watch: []});
   });
 
   test('is read once for each hass and names, and again for the next', () => {
@@ -234,13 +242,13 @@ describe('the inputs', () => {
     const next = {...fullHouse};
     store.setHass(next);
     expect(networkOf(store)).not.toBeNull();
-    expect(networkOf({hass: undefined, names: store.names})).toBeNull();
+    expect(networkOf({hass: undefined, names: store.names, config: store.config})).toBeNull();
   });
 
   test('is read again for other names over the same hass', () => {
     const {store} = envOf(fullHouse);
     const first = networkOf(store);
-    expect(networkOf({hass: store.hass, names: {...store.names}})).not.toBe(first);
+    expect(networkOf({hass: store.hass, names: {...store.names}, config: store.config})).not.toBe(first);
   });
 
   test('readNetwork reads the states, the registries and the names it is given', () => {
@@ -285,7 +293,7 @@ describe('the model', () => {
       ['Hall AP', 'Online', '4', 'ok'],
       ['Upstairs AP', 'Online', '3', 'ok'],
     ]);
-    expect([view.internet, view.devices]).toEqual([null, null]);
+    expect(view.internet).toBeNull();
     // the equipment's map: the gateway, the switch, the two access points and the meshed one
     expect(view.equipment?.map?.nodes.map(node => node.label)).toEqual([
       'Gateway',
@@ -667,6 +675,7 @@ describe('the layout', () => {
       {key: 'network:ap:u_ap2', size: 's'},
       {key: 'network:device:u_gw', size: 'w'},
       {key: 'network:device:u_sw', size: 'w'},
+      {key: 'network:devices', size: 'w'},
       {key: 'network:map', size: 'row'},
     ]);
   });
@@ -674,6 +683,16 @@ describe('the layout', () => {
   test('the map is left out of a house with no gateway', () => {
     const {inputs} = inputsOf(houseOf(accessPoint('connected', '2')));
     expect(networkLayout(inputs)).toEqual([{key: 'network:ap:ap', size: 's'}]);
+  });
+
+  test('a house with a tracker or a watched device has the Devices card, and one with neither has none', () => {
+    const keys = (house: FakeHass, config?: object) =>
+      networkLayout(inputsOf(house, config).inputs).map(item => item.key);
+    expect(keys(houseOf([BARE_TRACKER]))).toEqual([DEVICES_KEY]);
+    expect(keys(houseOf([...accessPoint('connected'), WLAN]))).not.toContain(DEVICES_KEY);
+    expect(keys(houseOf([...accessPoint('connected'), WLAN]), {network: {watch: ['sensor.spare_state']}})).toContain(
+      DEVICES_KEY,
+    );
   });
 
   test('a house with no integration has no item', () => {
@@ -691,7 +710,7 @@ describe('the kinds', () => {
     const {env} = inputsOf(fullHouse);
     expect(networkFeature.items).toBe(networkKinds);
     const all = networkKinds.flatMap(kind => kind.keys(env, 'tablet'));
-    expect(all).toHaveLength(9);
+    expect(all).toHaveLength(10);
     for (const kind of networkKinds)
       for (const key of kind.keys(env, 'tablet')) {
         expect(key.startsWith(kind.prefix), key).toBe(true);
@@ -700,6 +719,7 @@ describe('the kinds', () => {
       }
     expect(wifiKind.name(wifiKey('sensor.wlan_family_clients'), env)).toBe('Wi-Fi: Family');
     expect(apKind.name(apKey('u_ap1'), env)).toBe('Hall AP');
+    expect(devicesKind.name(DEVICES_KEY, env)).toBe('Devices on the network');
     expect(deviceKind.keys(env, 'tablet')).toEqual(['network:device:u_gw', 'network:device:u_sw']);
     expect(deviceKind.name(deviceKey('u_sw'), env)).toBe('Switch');
   });
@@ -722,6 +742,20 @@ describe('the kinds', () => {
     expect(mapKind.known(MAP_KEY, spare, 'tablet')).toBe(false);
     expect(inputsOf(houseOf([])).inputs.unifi).toBeNull();
     expect(mapKind.known(MAP_KEY, inputsOf(houseOf([])).env, 'tablet')).toBe(false);
+  });
+
+  test('the Devices card is listed under Cards, a wide one by default and a full row at most', () => {
+    expect(devicesKind.group).toBe('cards');
+    expect([devicesKind.default, devicesKind.sizes]).toEqual(['w', ['w', 'row']]);
+  });
+
+  test('the Devices card is known where the house has one, and not for another key', () => {
+    const {env} = inputsOf(fullHouse);
+    expect(devicesKind.known(DEVICES_KEY, env, 'tablet')).toBe(true);
+    expect(devicesKind.known('network:devices:other', env, 'tablet')).toBe(false);
+    const bare = inputsOf(houseOf([])).env;
+    expect(devicesKind.known(DEVICES_KEY, bare, 'tablet')).toBe(false);
+    expect(devicesKind.keys(bare, 'tablet')).toEqual([]);
   });
 
   test('a key the house does not have is unknown, and a gateway is no access point', () => {
@@ -845,5 +879,115 @@ describe('the descriptor', () => {
     } as unknown as FeatureEnv;
     expect(networkFeature.dashboard?.header(silent)).toMatchObject({heading: 'Network', chips: []});
     expect(networkFeature.dashboard?.defaultLayout('tablet', silent)).toEqual([]);
+  });
+});
+
+describe('the Devices card', () => {
+  const WATCH = {network: {watch: ['device_tracker.desktop', 'device_tracker.printer', 'device_tracker.gone']}};
+
+  test('the ids are the trackers, the wired link speeds and the watched ids, and nothing else', () => {
+    const {store} = envOf(fullHouse, WATCH);
+    const ids = deviceIds(store);
+    expect(ids.filter(id => id.startsWith('device_tracker.'))).toHaveLength(13);
+    expect(ids).toContain('sensor.desktop_link_speed');
+    // the watched id the house does not have is still listened to, so the row appears when it does
+    expect(ids).toContain('device_tracker.gone');
+    expect(ids.filter(id => !id.startsWith('device_tracker.'))).toEqual(['sensor.desktop_link_speed']);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(deviceIds({hass: undefined, config: store.config})).toEqual([]);
+  });
+
+  test('a house watching a binary sensor listens to it, once', () => {
+    const house = houseOf([BARE_TRACKER], [entity('binary_sensor.gateway_link', 'on')]);
+    const {store} = envOf(house, {network: {watch: ['binary_sensor.gateway_link', 'device_tracker.lone']}});
+    expect(deviceIds(store)).toEqual(['device_tracker.lone', 'binary_sensor.gateway_link']);
+  });
+
+  test('says how many are connected, then each watched device with its state and link speed', () => {
+    const {inputs, store} = inputsOf(fullHouse, WATCH);
+    expect(networkModel(inputs, modelDeps(store)).devices).toEqual({
+      title: 'Devices',
+      figure: '9',
+      unit: 'connected',
+      rows: [
+        {id: 'device_tracker.desktop', name: 'Desktop', state: 'online', word: 'Online', tone: 'ok', speed: '1 Gb/s'},
+        {id: 'device_tracker.printer', name: 'Printer', state: 'online', word: 'Online', tone: 'ok', speed: undefined},
+      ],
+    });
+  });
+
+  test('a watched tracker that is away reads offline, in the warning tone, with no speed', () => {
+    const away = {
+      ...fullHouse,
+      states: {...fullHouse.states, 'device_tracker.desktop': entity('device_tracker.desktop', 'not_home')},
+    } as FakeHass;
+    const {inputs, store} = inputsOf(away, WATCH);
+    const view = networkModel(inputs, modelDeps(store)).devices;
+    expect(view?.figure).toBe('8');
+    expect(view?.rows[0]).toMatchObject({state: 'offline', word: 'Offline', tone: 'bad', speed: undefined});
+  });
+
+  test('a house with no watched device has the count and no row; one that counts nothing has the rows alone', () => {
+    const none = inputsOf(fullHouse);
+    expect(networkModel(none.inputs, modelDeps(none.store)).devices).toMatchObject({
+      figure: '9',
+      unit: 'connected',
+      rows: [],
+    });
+    const house = houseOf([...accessPoint('connected'), WLAN], [entity('binary_sensor.gateway_link', 'off')]);
+    const only = inputsOf(house, {network: {watch: 'binary_sensor.gateway_link'}});
+    expect(networkModel(only.inputs, modelDeps(only.store)).devices).toEqual({
+      title: 'Devices',
+      figure: undefined,
+      unit: undefined,
+      rows: [
+        {
+          id: 'binary_sensor.gateway_link',
+          name: 'binary_sensor.gateway_link',
+          state: 'offline',
+          word: 'Offline',
+          tone: 'bad',
+          speed: undefined,
+        },
+      ],
+    });
+  });
+
+  test('the link speed is in megabits below a gigabit and in gigabits from there', () => {
+    const wired = (mbps: number) => {
+      const house = houseOf(
+        [
+          ['device_tracker.nas_like', 'home', {friendly_name: 'Box'}, unifi(null, null)],
+          ['sensor.box_speed', String(mbps), {}, unifi('box', 'wired_client_link_speed'), {id: 'box', name: 'Box'}],
+        ],
+        [],
+      );
+      const {inputs, store} = inputsOf(house, {network: {watch: 'device_tracker.nas_like'}});
+      return networkModel(inputs, modelDeps(store)).devices?.rows[0].speed;
+    };
+    expect([wired(100), wired(940), wired(1000), wired(2500), wired(10000)]).toEqual([
+      '100 Mb/s',
+      '940 Mb/s',
+      '1 Gb/s',
+      '2.5 Gb/s',
+      '10 Gb/s',
+    ]);
+  });
+
+  test('in French', () => {
+    const {inputs, store} = inputsOf(inFrench, WATCH);
+    expect(networkModel(inputs, modelDeps(store)).devices).toMatchObject({
+      title: 'Appareils',
+      figure: '9',
+      unit: 'connectés',
+      rows: [{word: 'En ligne', speed: '1\u00a0Gb/s'}, {word: 'En ligne'}],
+    });
+  });
+
+  test('an unknown id is a config problem the store holds, and a known one is not', () => {
+    const {store} = envOf(fullHouse, WATCH);
+    expect(store.configProblems.map(({path, key}) => [path, key])).toEqual([
+      ['network.watch[2]', 'config.networkWatchMissing'],
+    ]);
   });
 });

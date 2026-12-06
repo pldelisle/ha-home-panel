@@ -1,6 +1,6 @@
-// networkModel: the UniFi network in, the strings, figures and tones the Network bar, its Wi-Fi tiles, its access point tiles, its equipment cards and its map place out; switchSheetModel: the same for one switch's or gateway's sheet of ports.
+// networkModel: the UniFi network in, the strings, figures and tones the Network bar, its Wi-Fi tiles, its access point tiles, its equipment cards, its map and its Devices card place out; switchSheetModel: the same for one switch's or gateway's sheet of ports.
 // Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler): it reads no clock (`deps.now` is the instant), no `hass` and no store, words every message through `deps.t` and every number through `deps.fmt`.
-// The blocks that later tickets fill (the Internet and the devices) are null here, so the element never meets a block the model does not word.
+// The block that a later ticket fills (the Internet) is null here, so the element never meets a block the model does not word.
 // Must not: import the DOM, Lit or the shell, read the clock, or hold text the household reads (a catalog key says it).
 import type {MessageKey} from '../../core/i18n/en.ts';
 import {percent, temperature, whole, type Formatters} from '../../core/i18n/format.ts';
@@ -10,7 +10,7 @@ import type {IconName} from '../../ui/icons.ts';
 import type {NetworkInputs} from './inputs.ts';
 import {mapLayout, type MapGeometry} from './map.ts';
 import {PORT_COLORS, portLayout, type PortCell, type PortSpeed} from './ports.ts';
-import {adminHints, firmwareCount, uptimeSpan} from './rules.ts';
+import {adminHints, firmwareCount, uptimeSpan, type WatchState} from './rules.ts';
 
 /** What the model's words are made with, and the instant the uptimes are counted to (the model reads no clock). */
 export interface NetworkModelDeps {
@@ -42,6 +42,30 @@ export interface NetworkTile {
   unit: string | undefined;
   /** `bad` for an access point that is not online, which the tile draws in the warning colour. */
   tone: 'ok' | 'bad';
+}
+
+/** One watched device of the Devices card: its name, whether it is online in words, the tone of the dot and its wired link speed in words when known. */
+export interface DeviceRow {
+  /** The entity id the config names. */
+  id: string;
+  name: string;
+  state: WatchState;
+  /** "Online", "Offline" or "Unknown". */
+  word: string;
+  /** `ok` for a device that is online, `bad` for one that is not, `neutral` for one the house cannot say. */
+  tone: 'ok' | 'bad' | 'neutral';
+  /** "1 Gb/s", "100 Mb/s"; undefined when the device is not online, is not wired or has no reading. */
+  speed: string | undefined;
+}
+
+/** The Devices card: its title, how many devices are connected (undefined when the house tracks none) and the watched devices. */
+export interface DevicesView {
+  title: string;
+  /** The count, "38". */
+  figure: string | undefined;
+  /** What follows it, "connected". */
+  unit: string | undefined;
+  rows: DeviceRow[];
 }
 
 export interface WifiView {
@@ -95,8 +119,20 @@ export interface NetworkViewModel {
   equipment: EquipmentView | null;
   // the blocks of the tickets that follow, which the page does not draw yet
   internet: null;
-  devices: null;
+  /** The Devices card; null for a house with no UniFi, or with no tracker and nothing watched (`hasDevices`). */
+  devices: DevicesView | null;
 }
+
+const WATCH_WORDS: Record<WatchState, MessageKey> = {
+  online: 'network.state.online',
+  offline: 'network.state.offline',
+  unknown: 'network.state.unknown',
+};
+const WATCH_TONES: Record<WatchState, DeviceRow['tone']> = {online: 'ok', offline: 'bad', unknown: 'neutral'};
+
+/** Whether the house has a Devices card: it counts trackers, or names devices to watch. A house with neither has nothing to say ("nothing known" is not "0 connected"). */
+export const hasDevices = ({unifi, watch}: NetworkInputs): boolean =>
+  !!unifi && (unifi.clients.total > 0 || watch.length > 0);
 
 /** The count of devices on the network in words, or '' when the house has no tracker to count: "nothing known" is not "0 devices". */
 function lineOf(unifi: UnifiInputs | null, t: Translate): string {
@@ -105,6 +141,31 @@ function lineOf(unifi: UnifiInputs | null, t: Translate): string {
 
 /** The More sheet's word for the subject: the bar's line, or null when the house has none. */
 export const networkBrief = (inputs: NetworkInputs, t: Translate): string | null => lineOf(inputs.unifi, t) || null;
+
+/** A link speed in words, for a port and a watched device alike: whole megabits below a gigabit, gigabits with at most one decimal from there ("940 Mb/s", "2.5 Gb/s", "10 Gb/s"). */
+const linkSpeed = (mbps: number, {t, fmt}: Pick<NetworkModelDeps, 't' | 'fmt'>): string =>
+  mbps < 1000
+    ? t('network.speed.mbps', {n: fmt.integer(mbps)})
+    : t('network.speed.gbps', {n: fmt.number(mbps / 1000, 1)});
+
+/** The Devices card: the number of devices connected, then the watched devices in the config's order. */
+function devicesOf({unifi, watch}: NetworkInputs, deps: NetworkModelDeps): DevicesView {
+  const {t, fmt} = deps;
+  const counted = !!unifi && unifi.clients.total > 0;
+  return {
+    title: t('network.devicesTitle'),
+    figure: counted ? whole(fmt, unifi.clients.connected) : undefined,
+    unit: counted ? t('network.connected', {n: Math.round(unifi.clients.connected)}) : undefined,
+    rows: watch.map(({id, name, state, mbps}) => ({
+      id,
+      name,
+      state,
+      word: t(WATCH_WORDS[state]),
+      tone: WATCH_TONES[state],
+      speed: mbps === null ? undefined : linkSpeed(mbps, deps),
+    })),
+  };
+}
 
 /** The Network page's view, from the inputs, in the language `deps.t` words. */
 export function networkModel(inputs: NetworkInputs, deps: NetworkModelDeps): NetworkViewModel {
@@ -163,7 +224,7 @@ export function networkModel(inputs: NetworkInputs, deps: NetworkModelDeps): Net
       map: map.nodes.length ? map : null,
     },
     internet: null,
-    devices: null,
+    devices: hasDevices(inputs) && unifi ? devicesOf(inputs, deps) : null,
   };
 }
 
@@ -223,17 +284,14 @@ const SPEED_LEGEND: Record<PortSpeed, MessageKey> = {
 
 /** The sheet of the gateway or the switch the device registry id names; null for an access point, a device the house does not have and a house with no UniFi. */
 export function switchSheetModel(inputs: NetworkInputs, id: string, deps: NetworkModelDeps): SwitchSheetView | null {
-  const {t, fmt} = deps;
+  const {t} = deps;
   const {unifi} = inputs;
   const device = unifi?.devices.find(candidate => candidate.id === id);
   if (!unifi || !device || device.kind === 'ap') return null;
-  // below a gigabit whole megabits, from there gigabits with at most one decimal: 100 Mb/s, 1 Gb/s, 2.5 Gb/s
   const speedWord = (mbps: number | null): string => {
     if (mbps === null) return t('network.port.unknown');
     if (mbps <= 0) return t('network.port.down');
-    return mbps < 1000
-      ? t('network.speed.mbps', {n: fmt.integer(mbps)})
-      : t('network.speed.gbps', {n: fmt.number(mbps / 1000, 1)});
+    return linkSpeed(mbps, deps);
   };
   const view = (cell: PortCell): PortView => {
     const label = cell.name ?? t(cell.sfp ? 'network.sfp' : 'network.port', {n: cell.number ?? 0});

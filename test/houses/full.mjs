@@ -471,7 +471,7 @@ b.add('calendar.recycling', 'off', {
 b.add('todo.shopping_list', '3', {friendly_name: 'Shopping list', supported_features: 1 | 4 | 8});
 b.add('todo.chores', '2', {friendly_name: 'Chores', supported_features: 1 | 4 | 8});
 
-// a UniFi Network house (spec 27): a gateway, a switch (eight ports and two SFP), two access points and a meshed one, three Wi-Fi networks, twelve clients (nine home), the lines' latency and one firmware update.
+// a UniFi Network house (spec 27): a gateway, a switch (eight ports and two SFP), two access points and a meshed one, three Wi-Fi networks, twelve clients (nine home, one of them wired at a gigabit), the lines' latency and one firmware update.
 // The rows are the integration's own shape: `platform: 'unifi'`, a `translation_key` for each role and, on the devices, `model`, `connections` and `via_device_id`; the names and the addresses are made up and nothing here has an area.
 const unifi = (device_id, translation_key) => ({
   platform: 'unifi',
@@ -610,6 +610,14 @@ APS.forEach((device, i) => {
     {friendly_name: name, source_type: 'router'},
     unifi(null, null),
   ),
+);
+// the desktop is wired: the integration's link-speed sensor sits on the client's own device, which takes the client's name (the Network tab's watched devices join the speed to the tracker by that name)
+b.add(
+  'sensor.desktop_link_speed',
+  1000,
+  {unit_of_measurement: 'Mbit/s', friendly_name: 'Desktop Link speed'},
+  {...unifi('u_desktop', 'wired_client_link_speed'), entity_category: 'diagnostic'},
+  {id: 'u_desktop', name: 'Desktop'},
 );
 // the firmware: one waiting on the gateway, the switch up to date
 b.add('update.gateway_firmware', 'on', {friendly_name: 'Gateway Firmware', in_progress: false}, unifi('u_gw', null));
