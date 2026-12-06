@@ -1,6 +1,7 @@
 // Why a run's check was false, parsed once from the failing step's recorded result and the matching condition of the config:
-// the closed `Reason` union the wording reads (a state against the state wanted, a value against its limit, a time against its
-// window, a weekday, the sun, a template, an "any of" whose every part failed, or the check's own words said to be untrue).
+// the closed `Reason` union the wording reads (a state against the state wanted, a state not held for its `for` yet, a value
+// against its limit, a time against its window, a weekday, the sun, a template, a trigger id, an "any of" whose every part
+// failed, an "all of" by its first failing part, or the check's own words said to be untrue).
 // Pattern: parse, don't validate (King; ADR 0061), a pure function (Bernhardt, functional core): every field of a result is
 // optional, and one that lacks what its kind needs is `unstated`, never a thrown error or a guessed value.
 // Must not: word anything (outcome-text.ts does), read the clock or the DOM, or trust a field's type without checking it.

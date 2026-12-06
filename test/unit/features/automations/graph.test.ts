@@ -256,7 +256,7 @@ const RUNS: Record<string, ReturnType<typeof lines>> = {
   },
   'away_start.json run_007': {
     sentence:
-      "Hall clear for 15 min at 4:43 pm → didn't run because none of its 2 checks passed (it was not started by the “scene” trigger and nobody had been home for 15 min yet)",
+      "Hall clear for 15 min at 4:43 pm → didn't run because none of its 2 checks passed (it was not started by the “scene” trigger and the house had not yet been empty for 15 min)",
     failed: true,
     waiting: false,
     nodes: [

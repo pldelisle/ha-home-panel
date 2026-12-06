@@ -78,8 +78,9 @@ const CHECK_RECORD = /\/(?:if|conditions?)(?:\/|$)|\/choose\/\d+$|\/repeat\/(?:w
 /**
  * The action steps a trace visited, the rule the flow's "N steps ran" counts by (graph.ts reads this too): one per action path,
  * with no condition record (an `if`'s own check, a `choose` option and its checks, an entity's record under a check) and no
- * container record (an `if` or a `choose` is a decision, drawn as a diamond, and not a step it took). A container is known by
- * the config when it is held, and by what the trace records (a `choice`, or the paths under it) when it is not.
+ * container record (an `if` or a `choose` is a decision, drawn as a diamond, and not a step it took; a `sequence` block or a
+ * `parallel` only holds the steps under it, which count). A container is known by the config when it is held, and by what the
+ * trace records (a `choice`, or the paths under it) when it is not.
  */
 export function actionSteps(trace: Trace | null, config: AutomationConfig | null = null): string[] {
   const all = Object.keys(trace?.trace ?? {});
@@ -87,16 +88,17 @@ export function actionSteps(trace: Trace | null, config: AutomationConfig | null
     const c = conditionAt(config, p) as Config | undefined;
     return (
       lastOf(trace, p)?.result?.choice !== undefined ||
-      (!!c && typeof c === 'object' && !!(c.if || c.choose)) ||
-      all.some(q => q.startsWith(`${p}/if`) || q.startsWith(`${p}/choose/`))
+      (!!c && typeof c === 'object' && !!(c.if || c.choose || c.parallel || (c.sequence && !c.action))) ||
+      all.some(q => [`${p}/if`, `${p}/choose/`, `${p}/sequence/`, `${p}/parallel/`].some(s => q.startsWith(s)))
     );
   };
   return all.filter(p => (p === 'action' || p.startsWith('action/')) && !CHECK_RECORD.test(p) && !container(p));
 }
 
 /**
- * The `or` above `check`, at any depth, whose own result is false: the reason names every part of it, not the one leaf below an
- * `and` inside it. With several (an `or` in an `or`), the outermost, whose reason holds the inner ones. Null when none.
+ * The `or` above `check`, at any depth, that was false: the reason names every part of it, not the one leaf below an `and`
+ * inside it. With several (an `or` in an `or`), the outermost, whose reason holds the inner ones. Null when none. Every part
+ * must have recorded false, as `checkReason` needs to name them: with a part's record missing, the leaf's own reason is kept.
  */
 function failedOr(trace: Trace | null, config: AutomationConfig | null, check: string): string | null {
   let outer: string | null = null;
@@ -104,15 +106,9 @@ function failedOr(trace: Trace | null, config: AutomationConfig | null, check: s
   for (let m = /^(.*)\/conditions\/\d+$/.exec(path); m; m = /^(.*)\/conditions\/\d+$/.exec(path)) {
     path = m[1];
     const c = conditionAt(config, path) as Config | undefined;
-    if (
-      c &&
-      typeof c === 'object' &&
-      c.condition === 'or' &&
-      !c.alias &&
-      asList(c.conditions).length > 1 &&
-      isFalse(lastOf(trace, path))
-    )
-      outer = path;
+    if (!c || typeof c !== 'object' || c.condition !== 'or' || c.alias) continue;
+    const parts = asList(c.conditions);
+    if (parts.length > 1 && parts.every((_, j) => isFalse(lastOf(trace, `${path}/conditions/${j}`)))) outer = path;
   }
   return outer;
 }

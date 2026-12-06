@@ -74,8 +74,8 @@ const REASONS: [string, Reason, string, string][] = [
   [
     'nobody home, not for long enough',
     {kind: 'not_for_long', entity: 'zone.home', state: '0', seconds: 900},
-    'nobody had been home for 15 min yet',
-    'personne n’était encore à la maison depuis 15 min',
+    'the house had not yet been empty for 15 min',
+    'la maison n’était pas encore vide depuis 15 min',
   ],
   [
     'nobody home',

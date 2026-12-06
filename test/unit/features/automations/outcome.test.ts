@@ -310,6 +310,19 @@ describe('a bare row, for each way Home Assistant writes the end of a run', () =
     expect(runOutcome(row({script_execution: 'failed_conditions'}), passing, config)).toMatchObject({
       check: 'condition/0/conditions/1/conditions/0',
     });
+    // an `or` recorded false with one part's record missing cannot name every part: the leaf keeps its own reason
+    const partial: Trace = {
+      trace: {
+        'condition/0': [{result: {result: false}}],
+        'condition/0/conditions/1': [{result: {result: false}}],
+        'condition/0/conditions/1/conditions/0': [{result: {result: false}}],
+        'condition/0/conditions/1/conditions/0/entity_id/0': [{result: lost(1)}],
+      },
+    };
+    expect(runOutcome(row({script_execution: 'failed_conditions'}), partial, config)).toMatchObject({
+      check: 'condition/0/conditions/1/conditions/0',
+      reason: {kind: 'state', entity: 'input_boolean.a', was: 'off', wanted: ['on']},
+    });
   });
   test('an aborted run whose last step is not a false check among the actions ended', () => {
     const trace: Trace = {last_step: 'action/0', trace: {'action/0': [{error: 'Lost'}]}};
@@ -366,6 +379,29 @@ describe('the steps a run took', () => {
     // without the config, a container is known by its `choice` or by the paths under it
     expect(actionSteps(trace)).toEqual(actionSteps(trace, config));
     expect(actionSteps(null)).toEqual([]);
+  });
+  test('a `sequence` block and a `parallel` hold steps and are none themselves, as the flow draws them', () => {
+    const config: AutomationConfig = {
+      actions: [{sequence: [{delay: 1}, {delay: 2}]}, {parallel: [{sequence: [{delay: 1}]}, {delay: 2}]}],
+    };
+    const trace: Trace = {
+      trace: {
+        'action/0': [{}],
+        'action/0/sequence/0': [ok],
+        'action/0/sequence/1': [ok],
+        'action/1': [{}],
+        'action/1/parallel/0/sequence/0': [ok],
+        'action/1/parallel/1/sequence/0': [ok],
+      },
+    };
+    const steps = [
+      'action/0/sequence/0',
+      'action/0/sequence/1',
+      'action/1/parallel/0/sequence/0',
+      'action/1/parallel/1/sequence/0',
+    ];
+    expect(actionSteps(trace, config)).toEqual(steps);
+    expect(actionSteps(trace)).toEqual(steps);
   });
   test('a run halted after an `if` counts the steps before its check, and not the `if`’s records', () => {
     const config: AutomationConfig = {
