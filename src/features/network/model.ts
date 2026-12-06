@@ -1,12 +1,13 @@
-// networkModel: the UniFi network in, the strings, figures and tones the Network bar, its Wi-Fi tiles, its access point tiles and its equipment cards place out.
+// networkModel: the UniFi network in, the strings, figures and tones the Network bar, its Wi-Fi tiles, its access point tiles, its equipment cards and its map place out.
 // Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler): it reads no clock (`deps.now` is the instant), no `hass` and no store, words every message through `deps.t` and every number through `deps.fmt`.
-// The blocks that later tickets fill (the Internet, the devices, the equipment's map) are null here, so the element never meets a block the model does not word.
+// The blocks that later tickets fill (the Internet and the devices) are null here, so the element never meets a block the model does not word.
 // Must not: import the DOM, Lit or the shell, read the clock, or hold text the household reads (a catalog key says it).
 import type {MessageKey} from '../../core/i18n/en.ts';
 import {percent, temperature, whole, type Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {UnifiInputs, UnifiState} from '../../providers/unifi-network.ts';
 import type {NetworkInputs} from './inputs.ts';
+import {mapLayout, type MapGeometry} from './map.ts';
 import {firmwareCount, uptimeSpan} from './rules.ts';
 
 /** What the model's words are made with, and the instant the uptimes are counted to (the model reads no clock). */
@@ -75,8 +76,8 @@ export interface EquipmentView {
   devices: EquipmentTile[];
   /** The firmware updates waiting, the access points' included (the bar's chip says it). */
   firmware: number;
-  /** The network map, which its ticket (#284) fills. */
-  map: null;
+  /** How the equipment connects; null for a house with no gateway. */
+  map: MapGeometry | null;
 }
 
 export interface NetworkViewModel {
@@ -108,6 +109,7 @@ export function networkModel(inputs: NetworkInputs, deps: NetworkModelDeps): Net
     reading === null
       ? null
       : {value: reading / 100, text: t('network.percent', {n: percent(fmt, reading)}), label: t(label)};
+  const map = mapLayout(unifi?.devices ?? []);
   // the unit follows the figure on the tile with nothing between them: a no-break space is the gap
   const count = (clients: number | null) =>
     clients === null
@@ -151,7 +153,7 @@ export function networkModel(inputs: NetworkInputs, deps: NetworkModelDeps): Net
         };
       }),
       firmware: firmwareCount(unifi),
-      map: null,
+      map: map.nodes.length ? map : null,
     },
     internet: null,
     devices: null,

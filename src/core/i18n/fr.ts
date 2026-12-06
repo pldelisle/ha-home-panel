@@ -311,6 +311,13 @@ export const fr: Record<MessageKey, string> = {
   'network.updates': '{n, plural, one {# mise à jour} other {# mises à jour}}',
   'network.updatesLabel':
     '{n, plural, one {# mise à jour du micrologiciel en attente} other {# mises à jour du micrologiciel en attente}}',
+  'network.map.title': 'Carte du réseau',
+  'network.map.sentence': 'Carte du réseau\u00a0: {clauses}',
+  'network.map.wired': '{parent} relie {children}.',
+  'network.map.meshed': '{parent} a {children} en maillage, sans câble.',
+  'network.map.unknown': 'Liaison inconnue, sous {parent}\u00a0: {children}.',
+  'network.map.alone': '{name} n’a rien de branché.',
+  'network.map.offline': '{n, plural, one {{names} est hors ligne.} other {{names} sont hors ligne.}}',
   'nav.more': 'Plus',
   'nav.sections': 'Sections',
   'nav.rooms': 'Pièces',

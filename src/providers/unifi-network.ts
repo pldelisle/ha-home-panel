@@ -118,7 +118,7 @@ const unifiEntries = ({entities}: Registries): EntityRegistryEntry[] =>
   Object.values(entities ?? {}).filter(entry => entry.platform === 'unifi' && !entry.disabled_by);
 
 /** A MAC address as the panel keeps it, lower-case with colons, from colons, dashes or bare hex; null when it is none. */
-const normalMac = (mac: string | null | undefined): string | null => {
+export const normalMac = (mac: string | null | undefined): string | null => {
   const hex = (mac ?? '').toLowerCase().replace(/[^0-9a-f]/g, '');
   return hex.length === 12 ? (hex.match(/../g) as string[]).join(':') : null;
 };
