@@ -1,0 +1,15 @@
+name: probe-1001
+on:
+  push:
+    branches: [claude/project-thread-pceikg-webkit-1001]
+    paths: ['.github/workflows/probe-1001.yml', 'test/e2e/probe-1001.spec.ts']
+jobs:
+  probe:
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-noble
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright test test/e2e/probe-1001.spec.ts --project=tablet-webkit --trace off --reporter=list --retries=0 --repeat-each=4
