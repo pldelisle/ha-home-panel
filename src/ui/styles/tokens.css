@@ -62,6 +62,11 @@
   --m-sage: #8da399;
   --m-teal: #527b71;
   --m-orange: #b27c43;
+  /* the people avatars (4.5:1, test/unit/avatar-ink.test.mjs): the letter on the fill, home then away; away is its own opaque pair, not a faded copy */
+  --avatar-fill: #8a5a28;
+  --avatar-ink: #ffffff;
+  --avatar-away-fill: #77726b;
+  --avatar-away-ink: #ffffff;
   --m-blue: #587397;
   --m-purple: #8c7185;
   --ok: #758671;
@@ -329,6 +334,10 @@
   --m-sage: #6a8778;
   --m-teal: #8eb4ab;
   --m-orange: #eaba89;
+  --avatar-fill: #eaba89;
+  --avatar-ink: #181715;
+  --avatar-away-fill: #4f4c48;
+  --avatar-away-ink: #e5e3dd;
   --m-blue: #93adcf;
   --m-purple: #c6abbf;
   --ok: #afc0ac;

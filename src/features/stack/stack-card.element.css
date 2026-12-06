@@ -296,14 +296,14 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--m-orange);
-  color: #fff;
+  background: var(--avatar-fill);
+  color: var(--avatar-ink);
   font-weight: 700;
   font-size: 17px;
 }
 :host .sav.away {
-  filter: grayscale(0.9);
-  opacity: 0.55;
+  background: var(--avatar-away-fill);
+  color: var(--avatar-away-ink);
 }
 :host .stag {
   margin-left: auto;

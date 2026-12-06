@@ -127,6 +127,11 @@ hp-range-tabs.beside-ask:has(+ hp-ask-about:not([hidden])) {
   --g-bd: none;
   --m-bd: none;
   --shadow: none;
+  /* the avatars as in the dark theme (4.5:1, test/unit/avatar-ink.test.mjs), whatever the theme under the overlay */
+  --avatar-fill: #eaba89;
+  --avatar-ink: #181715;
+  --avatar-away-fill: #4f4c48;
+  --avatar-away-ink: #e5e3dd;
   /* the stack card's hooks for a slot that draws the box itself (the Home pane's); pinned too, as the card reads them */
   --hp-stack-fill: transparent;
   --hp-stack-blur: none;
