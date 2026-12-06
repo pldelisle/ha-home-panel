@@ -125,6 +125,10 @@ test.describe('a house with the UniFi Network integration', () => {
     for (const scope of SCOPES) await house.setState(`sensor.home_health_${scope}`, {state: 'unknown'});
     for (const key of HEALTH) await expect(tileOf(house, key).locator('.tv')).toHaveText("Can't check");
     await expect(bar(house).locator('.sub')).toHaveText("Can't check the network right now");
+    if (isPhone(house)) {
+      await house.root().locator('#moretab').click();
+      await expect(moreTile(house).locator('small')).toHaveText("Can't check the network right now");
+    }
     // one area that answers brings the devices back
     await house.setState('sensor.home_health_dns', {state: '0'});
     await expect(bar(house).locator('.sub')).toHaveText('9 devices');

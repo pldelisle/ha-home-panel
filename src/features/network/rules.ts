@@ -1,5 +1,5 @@
 // The Network rules: the named pure functions the model and the bar read, each with its own test (spec 27, "The rules and the model").
-// Pattern: small pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core): inputs in, a number, a span or a list out, the instant passed in; the words are the model's. A named function for each rule, tested at known inputs
+// Pattern: small pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core): inputs in, a number, a span or a list out, the instant passed in; the words are the model's, but for the health tiles', which `healthTiles` words through `deps.t` and `deps.fmt`. A named function for each rule, tested at known inputs
 // (spec 27, user story 41; Fowler, Refactoring, "Extract Function"), with a table of what each domain says online in place of a branch for each, so adding a rule is one function and one test.
 // `firmwareCount` is the number of firmware updates waiting; `uptimeSpan` cuts the time since a device came up into a unit and a whole count; `adminHints` is what an admin is told to turn on in Home Assistant when a device
 // has no port sensors or the gateway no latency sensors; `watchList` is the devices the config names, each online or not, with its wired link speed when known.
