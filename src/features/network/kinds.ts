@@ -1,6 +1,6 @@
 // The Network item kinds (spec 44, spec 40, "The item registry"): a Wi-Fi network's tile, an access point's tile, a gateway's or a switch's card and the map of how the equipment connects, each as a kind a page of the page grid can hold.
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); `<hp-network-item>` draws the two tiles, told which by
-// `which` and `sel`, `<hp-equipment-card>` the card and `<hp-network-map>` the map. A kind is known while the house has what it shows: a Wi-Fi network the integration lists, an access point or a gateway or a switch it has a device for
+// `which` and `sel`, `<hp-equipment-card>` the card, which opens the device's sheet of ports, and `<hp-network-map>` the map. A kind is known while the house has what it shows: a Wi-Fi network the integration lists, an access point or a gateway or a switch it has a device for
 // (an item of a device that is gone is hidden), the map while it has a gateway. The library lists the Wi-Fi networks under Sensors, the access points and the equipment under Devices and the map under Cards.
 // Must not: read an entity but through `inputs.ts` (`networkOf`), draw (the element does), send a command, or import the shell or another feature.
 import {html} from 'lit';

@@ -404,6 +404,13 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'air.history', 'hp-air-history hp-sheet .sheet');
     });
 
+    test('the Network switch sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'network');
+      await house.root().locator('#pane-network hp-equipment-card[data-key="network:device:u_sw"] button.tap').click();
+      await expect(house.root().locator('hp-switch-sheet hp-port-panel button').first()).toBeVisible();
+      await scanDialog(house, 'network.switch', 'hp-switch-sheet hp-sheet .sheet');
+    });
+
     test('the Water heater sheet has no serious or critical finding', async ({house}) => {
       await openTab(house, 'energy');
       await house.root().locator('hp-energy-item[data-key="energy:load:wh"] hp-device-tile button.tap').click();

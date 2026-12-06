@@ -1,8 +1,8 @@
 // The Network rules (spec 27, "The rules and the model"): each a named pure function, tested at a known instant.
 // The firmware count reads the integration's `update` entities (an `on` one is waiting, an installing one is still on); the uptime is a span cut from the instant the device came up.
 import {describe, expect, test} from 'vitest';
-import {firmwareCount, uptimeSpan} from '../../../../src/features/network/rules.ts';
-import type {UnifiInputs} from '../../../../src/providers/unifi-network.ts';
+import {adminHints, firmwareCount, uptimeSpan} from '../../../../src/features/network/rules.ts';
+import type {UnifiDevice, UnifiInputs} from '../../../../src/providers/unifi-network.ts';
 
 const update = (id: string, available: boolean, installing = false) => ({id, device: id, available, installing});
 const withUpdates = (updates: UnifiInputs['updates']): UnifiInputs => ({
@@ -63,5 +63,62 @@ describe('uptimeSpan', () => {
 
   test('is null for a device with no known start', () => {
     expect(uptimeSpan(null, NOW)).toBeNull();
+  });
+});
+
+describe('adminHints', () => {
+  const device = (id: string, kind: UnifiDevice['kind'], ports = 0): UnifiDevice => ({
+    id,
+    kind,
+    name: id,
+    mac: null,
+    model: null,
+    state: 'online',
+    upSince: null,
+    cpu: null,
+    memory: null,
+    temperature: null,
+    clients: null,
+    uplink: null,
+    ports: Array.from({length: ports}, (_, i) => ({
+      key: `p${i + 1}`,
+      label: `Port ${i + 1}`,
+      mbps: 1000,
+      id: `${id}_${i}`,
+    })),
+  });
+  const house = (devices: UnifiDevice[], latency: UnifiInputs['latency'] = []): UnifiInputs => ({
+    ...withUpdates([]),
+    devices,
+    latency,
+  });
+  const ADMIN = {isAdmin: true};
+  const MEMBER = {isAdmin: false};
+  const line = {line: 'primary', target: 'google', id: 'sensor.line', ms: 12} as const;
+
+  test('an admin is told which switch and which gateway has no port sensors, and the access points are not asked for any', () => {
+    const unifi = house(
+      [device('gw', 'gateway'), device('sw', 'switch'), device('sw2', 'switch', 8), device('ap', 'ap')],
+      [line],
+    );
+    expect(adminHints(unifi, ADMIN)).toEqual([
+      {hint: 'ports', device: 'gw'},
+      {hint: 'ports', device: 'sw'},
+    ]);
+  });
+
+  test('an admin is told the gateway has no latency sensors, and not when it has them', () => {
+    const bare = house([device('gw', 'gateway', 4)]);
+    expect(adminHints(bare, ADMIN)).toEqual([{hint: 'latency', device: 'gw'}]);
+    expect(adminHints({...bare, latency: [line]}, ADMIN)).toEqual([]);
+  });
+
+  test('a house with no gateway has no latency hint', () => {
+    expect(adminHints(house([device('sw', 'switch', 8)]), ADMIN)).toEqual([]);
+  });
+
+  test('nobody who is not an admin is told anything, and a house with no UniFi has nothing to say', () => {
+    expect(adminHints(house([device('gw', 'gateway'), device('sw', 'switch')]), MEMBER)).toEqual([]);
+    expect(adminHints(null, ADMIN)).toEqual([]);
   });
 });

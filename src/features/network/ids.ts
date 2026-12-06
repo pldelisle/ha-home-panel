@@ -1,4 +1,4 @@
-// networkIds, wifiIds, equipmentIds, mapIds: the entity ids the Network page reads, so the store tells it only when one changes.
+// networkIds, wifiIds, equipmentIds, mapIds, switchIds: the entity ids the Network page reads, so the store tells it only when one changes.
 // Pattern: the union of what the rules read, with no id twice, after the store's per-element subscription (ADR 0012); it takes the store's public members and walks the registries only, never the states: the store ticks on every
 // state change and the list must stay cheap.
 // Must not: read a state's value or the clock, import a feature or the shell, or name an entity id (the house does).
@@ -50,4 +50,14 @@ export function mapIds({hass}: Pick<PanelStore, 'hass'>): string[] {
   if (!hass) return [];
   const registries = registriesOf(hass);
   return unifiIds(registries).filter(id => MAP_KEYS.has(registries.entities?.[id]?.translation_key ?? ''));
+}
+
+/** The translation keys of the entities the switch sheet reads: a device's state and each port's link speed. */
+const SWITCH_KEYS: ReadonlySet<string> = new Set(['device_state', 'port_link_speed']);
+
+/** The ids the switch sheet reads: each device's state and every port's link speed, so a port that flaps redraws the sheet while it is open and nothing else. This reads the registries only, never a state. */
+export function switchIds({hass}: Pick<PanelStore, 'hass'>): string[] {
+  if (!hass) return [];
+  const registries = registriesOf(hass);
+  return unifiIds(registries).filter(id => SWITCH_KEYS.has(registries.entities?.[id]?.translation_key ?? ''));
 }

@@ -56,7 +56,8 @@ export class NetworkMapElement extends LitElement {
     const {store} = this.storeController;
     const inputs = networkOf(store);
     this.geometry = inputs
-      ? (networkModel(inputs, {t: store.t, fmt: store.fmt, now: Date.now()}).equipment?.map ?? null)
+      ? (networkModel(inputs, {t: store.t, fmt: store.fmt, now: Date.now(), isAdmin: store.isAdmin}).equipment?.map ??
+        null)
       : null;
     this.heading = store.t('network.map.title');
     this.label = this.geometry ? mapSentence(this.geometry, store.t, store.fmt) : '';
