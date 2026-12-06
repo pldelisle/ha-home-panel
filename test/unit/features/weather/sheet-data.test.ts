@@ -20,6 +20,8 @@ import {
 } from '../../../../src/features/weather/sheet-data.ts';
 import type {ForecastEntry, WeatherInputs} from '../../../../src/providers/weather-source.ts';
 import {depsOf, HOUR, hourlyFrom, MIDNIGHT} from './sheet-support.ts';
+import {dayList, PAST_DAYS} from '../../../../src/features/weather/sheet-days.ts';
+import {bucketMiddle} from '../../../../src/ui/ranges.ts';
 import {inputsWith, modelFromInputs} from './support.ts';
 
 const TODAY = '2026-11-07';
@@ -156,6 +158,48 @@ describe('hoursOf', () => {
     expect(hoursOf('amount', TODAY, {...rich, units: {kmh: 1, mm: 25.4}}, clock)[15].value).toBeCloseTo(38.1, 6);
     expect(hoursOf('wind', TODAY, {...rich, units: {kmh: null, mm: null}}, clock)).toEqual([]);
     expect(hoursOf('amount', TODAY, {...rich, units: {kmh: 1, mm: null}}, clock)).toEqual([]);
+  });
+});
+
+// the recorder's rows of the week's hours are drawn at the middle of their hour, and the hour the clock is in already has its row: at five past midnight
+// the only point of today is at 00:30, ahead of now, and it must still be today's (the Conditions sheet said "No data for this day" until half past)
+describe.each([
+  ['just after midnight', '2026-11-07T00:05:00-05:00', 1],
+  ['just before the next one', '2026-11-07T23:55:00-05:00', 24],
+])('the hours of a day, %s', (_, at, count) => {
+  const now = Date.parse(at);
+  const today = depsOf('en', now);
+  const tomorrowAt = MIDNIGHT + 24 * HOUR;
+  // the recorder's rows from three days back to the hour `now` is in, at the middle of each hour, as the loader draws them
+  const rows = Array.from(
+    {length: 24 * 3 + count},
+    (_, i) => [MIDNIGHT - 72 * HOUR + i * HOUR + bucketMiddle('week'), i] as [number, number],
+  );
+  const history = {outT: rows, chill: rows};
+  const noHours = {hourly: [], history};
+  const daily: ForecastEntry[] = [
+    {datetime: MIDNIGHT, temperature: 9, templow: 1, condition: 'cloudy'},
+    {datetime: tomorrowAt, temperature: 7, templow: 0, condition: 'rainy'},
+  ];
+  const input = inputOf(RICH, [], daily, {history});
+
+  test('today has the hours the recorder has, the hour now is in among them, with no forecast of hours', () => {
+    const hours = hoursOf('temperature', TODAY, noHours, {now, fmt: today.fmt});
+    expect(hours).toHaveLength(count);
+    expect(hours.every(h => h.source === 'history')).toBe(true);
+    expect(hours.at(-1)?.hour).toBe(count - 1);
+  });
+
+  test('a point of the hour after the one now is in is not read yet', () => {
+    const next: [number, number][] = [[now - (now % HOUR) + HOUR + bucketMiddle('week'), 99]];
+    expect(hoursOf('temperature', TODAY, {hourly: [], history: {outT: next}}, {now, fmt: today.fmt})).toEqual([]);
+  });
+
+  test('the Conditions sheet draws today’s charts, and tomorrow is in the strip', () => {
+    const [temperature] = chartsOf('conditions', TODAY, input, today);
+    expect(temperature.empty).toBe(false);
+    const days = forecastDays([], daily, ms => today.fmt.isoDay(ms));
+    expect(dayList(TODAY, days, PAST_DAYS)).toContain(TOMORROW);
   });
 });
 
