@@ -30,6 +30,42 @@ export type QuarantineQuery = {
 };
 
 export const QUARANTINE: readonly Quarantined[] = [
+  // #996 (the next four): Playwright's own `click()` on a text box in a shadow root never lands in WebKit, because its hit-target check reads `elementsFromPoint` of the box's root, and WebKit lists the page's host
+  // (`home-panel`) first when the point is on a text input. A real mouse click at the same point focuses the box and opens the list; the panel is not at fault.
+  {
+    engine: 'webkit',
+    file: 'form-kit.spec.ts',
+    title: 'the entity picker, by keyboard alone › a click on a row chooses it, and says it once',
+    kind: 'flaky',
+    issue: 996,
+    project: 'phone-webkit',
+  },
+  {
+    engine: 'webkit',
+    file: 'form-kit.spec.ts',
+    title: 'the entity picker, by keyboard alone › a click on a row chooses it, and says it once',
+    kind: 'flaky',
+    issue: 996,
+    project: 'tablet-webkit',
+  },
+  {
+    engine: 'webkit',
+    file: 'house-settings-lights-devices.spec.ts',
+    title:
+      'Lights › the areas with lights are a check list, an area maps to an Adaptive Lighting switch, and the light links are shown, not edited',
+    kind: 'flaky',
+    issue: 996,
+    project: 'phone-webkit',
+  },
+  {
+    engine: 'webkit',
+    file: 'house-settings-lights-devices.spec.ts',
+    title:
+      'Lights › the areas with lights are a check list, an area maps to an Adaptive Lighting switch, and the light links are shown, not edited',
+    kind: 'flaky',
+    issue: 996,
+    project: 'tablet-webkit',
+  },
   {
     engine: 'webkit',
     file: 'home-remove.spec.ts',

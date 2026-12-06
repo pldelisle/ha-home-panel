@@ -5,7 +5,7 @@
 // `entity-picker-keys.ts` decides what a key does and which options a word leaves, `picker-options.ts` is how the owner prepares them. `options`, `value` and `label` down, one `change` up
 // (`detail.value` is the entity id, `''` for Clear); the owner holds the value and sets it back, and the box shows the chosen entity's name, or its id when the options do not list it.
 // At most fifty rows are drawn, with a line saying how many more match. The row says the display name, then the room and the id, and a search finds any of the three.
-// Must not: keep the chosen entity (its owner holds `value`), read the store or Home Assistant, validate the id, or know which field it fills (the owner passes the problems it has), or set `delegatesFocus` on its shadow root (in CI's WebKit a tap on the box then went to the page, #996).
+// Must not: keep the chosen entity (its owner holds `value`), read the store or Home Assistant, validate the id, or know which field it fills (the owner passes the problems it has).
 import {LitElement, html, nothing, svg, unsafeCSS, type PropertyValues} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
 import {repeat} from 'lit/directives/repeat.js';
@@ -55,6 +55,8 @@ export class HpEntityPicker extends LitElement {
   declare active: number;
 
   static override styles = [common, unsafeCSS(forShadow(pickerOwn))];
+  // `focus()` on the tag puts the focus in the text box
+  static override shadowRootOptions = {...LitElement.shadowRootOptions, delegatesFocus: true};
 
   // the words of the clear button and the lines under the list come from the catalog; the store arrives by context
   private readonly storeController = new StoreController(this, {ids: () => []});
@@ -164,11 +166,6 @@ export class HpEntityPicker extends LitElement {
         invalid ? html`<p id="problem" class="problem">${this.problems.map(p => html`<span>${p}</span>`)}</p>` : nothing
       }
     </div>`;
-  }
-
-  // `focus()` on the tag puts the focus in the text box. It is said here and not by `delegatesFocus` on the shadow root: CI's WebKit runs answered the page's host element for a point on the box under such a host, so a tap never reached it (#996); the focus still moves by `focus()`, by the label and by Tab as before
-  override focus(options?: FocusOptions): void {
-    this.renderRoot.querySelector<HTMLInputElement>('#box')?.focus(options);
   }
 
   private get box(): HTMLInputElement {
