@@ -1341,7 +1341,8 @@ export const en = {
   'climate.warmest': 'Warmest',
   'climate.coolest': 'Coolest',
   'climate.tile.opensChart': 'Shows its chart',
-  'climate.tile.line': '{now} now · {status}',
+  // the thermostat tile's accessible name after its reading: the setpoint, then the state ("Bedroom, 20.8°, setpoint 21°, Heating · 1.2 kW")
+  'climate.tile.spoken': 'setpoint {setpoint}, {status}',
   'climate.tile.setpointOf': '{name} setpoint',
   'climate.targetIs': 'Target · {n}°',
   'climate.targetOff': 'Target · Off',

@@ -222,11 +222,11 @@ describe('the tile is the setpoint (Liquid Glass)', () => {
       ...over,
     });
 
-  test('a room that heats: the setpoint is the large state, the reading and the power the small line, the fill is the setpoint between the ends, lit', () => {
+  test('a room that heats: the reading is the large state, the status alone the small line, the fill is the setpoint between the ends, lit', () => {
     const model = climateTileModel(item('bedroom'), undefined, words());
     expect(model).toMatchObject({
-      kind: '20.8° now · Heating · 1.2\u00a0kW',
-      state: '21°',
+      kind: 'Heating · 1.2\u00a0kW',
+      state: '20.8°',
       active: true,
       washed: false,
       level: 0.64,
@@ -237,38 +237,60 @@ describe('the tile is the setpoint (Liquid Glass)', () => {
       tone: 'heat',
     });
     expect(model.slideLabel).toBe('Bedroom setpoint');
+    expect(model.slideText).toBe('21°');
     const view = tileView(model, t);
+    expect(view.label).toBe('Bedroom, 20.8°, setpoint 21°, Heating · 1.2\u00a0kW');
     expect(view.wash).toEqual({shape: 'fill', fraction: 0.64});
     expect(view.slidable).toBe(true);
   });
 
   test('a room that holds its setpoint is on without running: the fill shows and the tile is not lit', () => {
     const model = climateTileModel(item('office'), undefined, words());
-    expect(model).toMatchObject({state: '21°', active: false, washed: true, level: 0.64, slide: true});
+    expect(model).toMatchObject({
+      kind: 'Holding 21°',
+      state: '20.4°',
+      active: false,
+      washed: true,
+      level: 0.64,
+      slide: true,
+    });
+    expect(tileView(model, t).label).toBe('Office, 20.4°, setpoint 21°, Holding 21°');
     expect(tileView(model, t)).toMatchObject({lit: false, washed: true, wash: {shape: 'fill', fraction: 0.64}});
   });
 
   test('a setpoint between the steps is written to the half, as the sheet writes it', () => {
-    expect(climateTileModel(literal({target: target({value: 21.5})}), undefined, words()).state).toBe('21.5°');
+    const model = climateTileModel(literal({target: target({value: 21.5})}), undefined, words());
+    expect(model.state).toBe('19.0°');
+    expect(model.slideText).toBe('21.5°');
+    expect(model.controls?.stepper?.text).toBe('21.5°');
   });
 
   test('off (at or below the frost guard) says Off, has no fill and takes no slide, and its stepper still goes up from it', () => {
     const model = climateTileModel(literal({sub: 'Off', target: target({value: 5})}), undefined, words());
-    expect(model).toMatchObject({state: 'Off', active: false, washed: false, level: undefined, slide: false});
+    expect(model).toMatchObject({
+      kind: 'Off',
+      state: '19.0°',
+      active: false,
+      washed: false,
+      level: undefined,
+      slide: false,
+    });
     expect(model.controls?.stepper).toMatchObject({text: 'Off', value: 5, min: 5, max: 30, step: 0.5});
+    expect(tileView(model, t).label).toBe('Den, 19.0°, setpoint Off, Off');
     expect(tileView(model, t).wash).toEqual({shape: 'none'});
     expect(tileView(model, t).slidable).toBe(false);
   });
 
   test('a setpoint held while a command is out is the one shown, and a held 5 is Off', () => {
     const held = climateTileModel(item('bedroom'), undefined, words({setpoint: 22.5}));
-    expect(held).toMatchObject({state: '22.5°', level: 0.7});
-    expect(climateTileModel(item('bedroom'), undefined, words({setpoint: 5})).state).toBe('Off');
+    expect(held).toMatchObject({state: '20.8°', slideText: '22.5°', level: 0.7});
+    expect(held.controls?.stepper?.text).toBe('22.5°');
+    expect(climateTileModel(item('bedroom'), undefined, words({setpoint: 5})).controls?.stepper?.text).toBe('Off');
   });
 
   test('a slide that reaches the frost guard says Off but stays a slide, so the hand can come back up', () => {
     const model = climateTileModel(item('bedroom'), undefined, words({setpoint: 5}));
-    expect(model).toMatchObject({state: 'Off', level: 0, slide: true, washed: false});
+    expect(model).toMatchObject({state: '20.8°', level: 0, slide: true, washed: false, slideText: 'Off'});
     expect(tileView(model, t).slidable).toBe(true);
   });
 
@@ -313,7 +335,14 @@ describe('the tile is the setpoint (Liquid Glass)', () => {
 
   test('the heat pump has its mode choice, toned by what it does: heat while heating, cool while cooling or in cool mode', () => {
     const heating = climateTileModel(pump(), undefined, words());
-    expect(heating).toMatchObject({state: '22°', tone: 'heat', active: true, object: 'heatPump'});
+    expect(heating).toMatchObject({
+      state: '19.0°',
+      kind: 'Daikin · heating to 22°',
+      slideText: '22°',
+      tone: 'heat',
+      active: true,
+      object: 'heatPump',
+    });
     expect(heating.controls?.modes).toMatchObject({value: 'heat', tone: 'heat', label: 'Heat pump mode'});
     expect(heating.controls?.modes?.options.map(o => o.value)).toEqual(['off', 'heat', 'cool']);
     const cooling = climateTileModel(pump({cool: true, cooling: true}), undefined, words({mode: 'cool'}));
@@ -326,7 +355,7 @@ describe('the tile is the setpoint (Liquid Glass)', () => {
 
   test('the heat pump off says Off, has no stepper and no slide, and keeps its modes so it can be turned on', () => {
     const off = climateTileModel(pump({tone: '', active: false}), undefined, words({mode: 'off'}));
-    expect(off).toMatchObject({state: 'Off', level: undefined, slide: false, active: false, washed: false});
+    expect(off).toMatchObject({state: '19.0°', level: undefined, slide: false, active: false, washed: false});
     expect(off.controls?.stepper).toBeUndefined();
     expect(off.controls?.modes?.value).toBe('off');
   });
@@ -347,9 +376,12 @@ describe('the tile is the setpoint (Liquid Glass)', () => {
     expect(climateTileModel(house, undefined, words())).toEqual(climateTileModel(house));
   });
 
-  test('the French line: the reading, then the status', () => {
+  test('the French tile: the reading large, the status alone, and the name says reading, setpoint, status', () => {
     const fr = createMessages({language: 'fr', tag: 'fr-CA'}).t;
-    expect(climateTileModel(item('bedroom'), undefined, words({t: fr})).kind).toMatch(/maintenant · /);
+    const model = climateTileModel(item('bedroom'), undefined, words({t: fr}));
+    expect(model.kind).not.toMatch(/maintenant/);
+    expect(model.state).toBe(item('bedroom').value);
+    expect(tileView(model, fr).label).toMatch(/^Bedroom, 20.8°, consigne 21°, /);
   });
 });
 

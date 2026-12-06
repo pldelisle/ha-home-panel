@@ -1285,7 +1285,7 @@ export const fr: Record<MessageKey, string> = {
   'climate.warmest': 'Le plus chaud',
   'climate.coolest': 'Le plus frais',
   'climate.tile.opensChart': 'Affiche son graphique',
-  'climate.tile.line': '{now} maintenant · {status}',
+  'climate.tile.spoken': 'consigne {setpoint}, {status}',
   'climate.tile.setpointOf': '{name}, consigne',
   'climate.targetIs': 'Cible · {n}°',
   'climate.targetOff': 'Cible · Éteint',
