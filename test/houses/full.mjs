@@ -509,7 +509,7 @@ b.add(
   'sensor.gateway_uptime',
   fromNow(-12 * 86400e3),
   {device_class: 'timestamp', friendly_name: 'Gateway Uptime'},
-  unifi('u_gw', null),
+  {...unifi('u_gw', null), entity_category: 'diagnostic'},
 );
 b.add(
   'sensor.gateway_temperature',
@@ -534,7 +534,7 @@ b.add(
   'sensor.switch_uptime',
   fromNow(-30 * 86400e3),
   {device_class: 'timestamp', friendly_name: 'Switch Uptime'},
-  unifi('u_sw', null),
+  {...unifi('u_sw', null), entity_category: 'diagnostic'},
 );
 // each port's link speed, 0 for a port with nothing plugged in
 [1000, 1000, 2500, 100, 0, 1000, 0, 1000].forEach((mbps, i) =>
