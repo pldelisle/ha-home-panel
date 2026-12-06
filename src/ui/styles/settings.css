@@ -572,6 +572,15 @@ span.cclb {
   min-width: 0;
   justify-content: center;
 }
+.compact .sw {
+  position: relative;
+}
+/* seven seeds share a phone's row and are 37 wide: the touch reaches 3.5 px past each side, as the segments' does (seg.css, #1020); the cells touch, so a press at the seam goes to the later one */
+.compact .sw::after {
+  content: '';
+  position: absolute;
+  inset: 0 -3.5px;
+}
 .compact .swc {
   width: 28px;
   height: 28px;

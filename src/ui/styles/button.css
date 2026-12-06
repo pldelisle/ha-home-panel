@@ -147,14 +147,6 @@
   color: var(--on-control);
   box-shadow: none;
 }
-.app[data-design='material'] .abtn::after,
-.app[data-design='material'] .btn-clear::after,
-.app[data-design='material'] .btn-tint::after,
-.app[data-design='material'] .btn-destructive::after {
-  content: '';
-  position: absolute;
-  inset: -4px 0;
-}
 .app[data-design='material'] .abtn:disabled,
 .app[data-design='material'] .btn-clear:disabled,
 .app[data-design='material'] .btn-tint:disabled,
@@ -163,4 +155,29 @@
   color: color-mix(in srgb, var(--fg) 38%, transparent);
   opacity: 1;
   cursor: default;
+}
+
+/* ---- Hit areas (HIG, Buttons: 44 x 44 pt; #1020) ----
+   Pattern: an invisible `::after` as wide and as tall as the control or 44 px, whichever is more, centred on it (the timeline dots' recipe, made a rule): a control that is 44 or more
+   is not changed, a smaller one (the bulb on a phone's light tile, the quick action in a tile's corner, the Lights "All off" pill) takes a touch 44 around it without changing how it looks.
+   Two neighbours that reach into each other overlap by a pixel or two; the later in the tree takes the seam. The `:where` leaves the specificity at the pseudo-element's, so a control that is
+   `absolute` or has an `::after` of its own keeps what it has. The same rule is written for the segments in seg.css (a selector lives in one file, styles-split.test.mjs).
+   test/e2e/hit-areas.spec.ts measures every control on every tab and in the main sheets. */
+:where(.abtn),
+:where(.btn-clear),
+:where(.btn-tint),
+:where(.btn-destructive) {
+  position: relative;
+}
+:where(.abtn)::after,
+:where(.btn-clear)::after,
+:where(.btn-tint)::after,
+:where(.btn-destructive)::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  translate: -50% -50%;
 }

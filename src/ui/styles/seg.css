@@ -207,3 +207,16 @@
 .app[data-design='material'] .seg button.more b {
   white-space: nowrap;
 }
+/* The segments' hit area: 44 square at least, the rule of button.css (#1020): the Car's amps are 38 wide on a tablet */
+:where(.seg button) {
+  position: relative;
+}
+:where(.seg button)::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  translate: -50% -50%;
+}

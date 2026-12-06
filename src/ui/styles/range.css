@@ -31,7 +31,8 @@
 .tab::after {
   content: '';
   position: absolute;
-  inset: calc(-1 * var(--hp-range-reach, 0px)) 0;
+  /* 2 px each side as well: five tabs sharing a phone's pill beside an Ask button are 41 wide, and the 4 px gap between two takes 2 of the 3 missing (#1020) */
+  inset: calc(-1 * var(--hp-range-reach, 0px)) -2px;
 }
 .tab[aria-selected='true'] {
   background: var(--card);
