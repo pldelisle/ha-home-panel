@@ -3,7 +3,7 @@ name: probe-webkit-999
 on:
   push:
     branches: [claude/project-thread-pceikg-webkit-999]
-    paths: [.github/workflows/probe-webkit-999.yml]
+    paths: [.github/workflows/probe-webkit-999.yml, test/e2e/probe-webkit-999.spec.ts]
 jobs:
   probe:
     runs-on: ubuntu-24.04-arm

@@ -7,92 +7,72 @@ const P = 'PROBE';
 const log = (...a: unknown[]) => console.log(P, ...a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))));
 const pane = (house: any) => house.root().locator('hp-home-pane');
 
-test('probe 999: where the scroll goes', async ({house}) => {
-  await expect(pane(house)).toBeVisible();
-  const snap = (label: string) =>
-    house.page.evaluate(
-      l => {
-        const d = document.documentElement;
-        const ae = (() => {
-          let a: Element | null = document.activeElement;
-          let last = '';
-          while (a) {
-            last = `${a.tagName.toLowerCase()}${a.id ? '#' + a.id : ''}`;
-            a = (a as any).shadowRoot?.activeElement ?? null;
-          }
-          return last;
-        })();
-        return `${l}: scrollY=${window.scrollY} scrollHeight=${d.scrollHeight} innerH=${innerHeight} bodyOverflow=${getComputedStyle(document.body).overflow} active=${ae}`;
-      },
-      label,
-    );
-  await house.page.evaluate(() => {
-    (window as any).__log = [];
-    addEventListener('scroll', () => (window as any).__log.push(`scroll ${Math.round(performance.now())} y=${scrollY} h=${document.documentElement.scrollHeight}`));
-  });
-  await house.page.evaluate(() => window.scrollTo(0, 120));
-  log(await snap('start'));
-  await house.root().locator('#gear').dispatchEvent('click');
-  log(await snap('after gear'));
-  await house.root().locator('[data-edit]').dispatchEvent('click');
-  log(await snap('right after edit click'));
-  await expect(pane(house)).toHaveAttribute('editing');
-  log(await snap('editing attr'));
-  await expect(house.root().locator('#pane-home')).toBeFocused();
-  log(await snap('pane focused'));
-  await house.page.waitForTimeout(500);
-  log(await snap('+500ms'));
-  log('events', await house.page.evaluate(() => (window as any).__log));
-
-  // experiments in edit mode: does focus({preventScroll}) scroll, does a plain focus
-  const exp = async (label: string, fn: string) => {
-    await house.page.evaluate(() => window.scrollTo(0, 120));
-    await house.page.evaluate(fn);
-    await house.page.waitForTimeout(100);
-    log(await snap(label));
+const SETUP = `
+(() => {
+  const w = window;
+  w.__log = [];
+  const t0 = () => Math.round(performance.now());
+  const st = () => 'y=' + scrollY + ' h=' + document.documentElement.scrollHeight;
+  const wrap = (proto, name) => {
+    const orig = proto[name];
+    proto[name] = function (...args) {
+      const before = st();
+      const r = orig.apply(this, args);
+      w.__log.push(name + ' on ' + (this.tagName || 'window') + (this.id ? '#' + this.id : '') + ' ' + JSON.stringify(args[0] ?? null) + ' before ' + before + ' after ' + st() + ' stack ' + new Error().stack.split('\\n').slice(2, 4).join('|').replace(/https?:[^ )]*\\//g, ''));
+      return r;
+    };
   };
-  const hp = `document.querySelector('home-panel').shadowRoot`;
-  await exp('blur then focus(preventScroll:true) on pane', `${hp}.querySelector('#pane-home').blur(); ${hp}.querySelector('#pane-home').focus({preventScroll:true})`);
-  await exp('plain focus on pane', `${hp}.querySelector('#pane-home').blur(); ${hp}.querySelector('#pane-home').focus()`);
-  await exp('focus() on gear preventScroll', `${hp}.querySelector('#gear').focus({preventScroll:true})`);
-  await exp('focus() on gear plain', `${hp}.querySelector('#gear').blur(); ${hp}.querySelector('#gear').focus()`);
+  wrap(HTMLElement.prototype, 'focus');
+  wrap(Element.prototype, 'scrollIntoView');
+  wrap(window, 'scrollTo');
+  wrap(window, 'scroll');
+  wrap(window, 'scrollBy');
+  let last = scrollY;
+  const loop = () => { if (scrollY !== last) { w.__log.push('RAF scrollY ' + last + '->' + scrollY + ' h=' + document.documentElement.scrollHeight + ' at ' + t0()); last = scrollY; } requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+  addEventListener('scroll', () => w.__log.push('scroll event ' + st() + ' at ' + t0()), true);
+  const watch = root => new MutationObserver(ms => w.__log.push('mut ' + ms.length + ' in ' + (root.host?.tagName ?? 'doc') + ' first=' + ms[0].type + ':' + (ms[0].attributeName ?? (ms[0].target.tagName || '')) + ' ' + st() + ' at ' + t0())).observe(root, {subtree: true, childList: true, attributes: true});
+  const hp = document.querySelector('home-panel').shadowRoot;
+  watch(hp);
+  const hhome = hp.querySelector('hp-home-pane'); if (hhome?.shadowRoot) watch(hhome.shadowRoot);
+  w.__st = st;
+})()
+`;
 
-  // leave edit mode, and enter again without any focus move: does the layout alone scroll?
-  await house.root().getByRole('button', {name: 'Done'}).click();
-  await expect(pane(house)).not.toHaveAttribute('editing');
-  log(await snap('after Done (no re-scroll)'));
-  await house.page.evaluate(() => window.scrollTo(0, 120));
-  await house.root().locator('#gear').dispatchEvent('click');
-  log(await snap('2nd: after gear'));
-  await house.root().locator('[data-edit]').dispatchEvent('click');
-  for (const ms of [0, 16, 50, 100, 300]) {
-    await house.page.waitForTimeout(ms);
-    log(await snap(`2nd: edit click +${ms}`));
-  }
-  log('events2', await house.page.evaluate(() => (window as any).__log));
-});
+for (const variant of ['normal', 'focus stubbed']) {
+  test(`probe 999: ${variant}`, async ({house}) => {
+    await expect(pane(house)).toBeVisible();
+    await house.page.evaluate(() => window.scrollTo(0, 120));
+    await house.page.evaluate(SETUP);
+    if (variant === 'focus stubbed')
+      await house.page.evaluate(() => {
+        HTMLElement.prototype.focus = function () {
+          (window as any).__log.push('focus stubbed on ' + this.tagName + (this.id ? '#' + this.id : ''));
+        };
+      });
+    await house.root().locator('#gear').dispatchEvent('click');
+    await house.page.evaluate(() => ((window as any).__log = [(window as any).__log.join(' ## ').slice(0, 0) + 'after gear ' + (window as any).__st()]));
+    await house.root().locator('[data-edit]').dispatchEvent('click');
+    await expect(pane(house)).toHaveAttribute('editing');
+    await house.page.waitForTimeout(800);
+    const out = (await house.page.evaluate(() => (window as any).__log)) as string[];
+    log(`${variant} END y=`, await house.page.evaluate(() => scrollY));
+    for (const l of out) log(`${variant} |`, l);
+  });
+}
 
 test('probe 1000: the menu key', async ({house}) => {
   await expect(pane(house)).toBeVisible();
   await house.root().locator('#gear').click();
   await house.root().locator('[data-edit]').click();
   await expect(pane(house)).toHaveAttribute('editing');
-  await house.page.evaluate(() => {
-    (window as any).__keys = [];
-    for (const t of ['keydown', 'keyup', 'contextmenu', 'mousedown', 'mouseup', 'pointerdown'])
-      addEventListener(t, e => (window as any).__keys.push(`${t} key=${(e as KeyboardEvent).key ?? ''} code=${(e as KeyboardEvent).code ?? ''} target=${(e.composedPath()[0] as Element)?.tagName}`), true);
-  });
   const tab = house.root().locator('.rtab[data-tab]').nth(1);
   await tab.focus();
-  for (const k of ['ContextMenu', 'Shift+F10', 'F10']) {
-    await house.page.evaluate(() => ((window as any).__keys = []));
-    await house.page.keyboard.press(k);
-    await house.page.waitForTimeout(150);
-    log(`press ${k}`, await house.page.evaluate(() => (window as any).__keys));
-  }
-  await house.page.evaluate(() => ((window as any).__keys = []));
-  await tab.click({button: 'right'});
+  await house.page.evaluate(() => {
+    (window as any).__keys = [];
+    for (const t of ['keydown', 'contextmenu']) addEventListener(t, e => (window as any).__keys.push(t), true);
+  });
+  await house.page.keyboard.press('ContextMenu');
   await house.page.waitForTimeout(150);
-  log('right click', await house.page.evaluate(() => (window as any).__keys));
-  log('ua', await house.page.evaluate(() => navigator.userAgent));
+  log('ContextMenu', await house.page.evaluate(() => (window as any).__keys));
 });
