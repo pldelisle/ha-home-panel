@@ -7,20 +7,15 @@ const P = 'PROBE';
 const log = (...a: unknown[]) => console.log(P, ...a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))));
 const pane = (house: any) => house.root().locator('hp-home-pane');
 
-const proto = `const P=customElements.get('hp-home-pane').prototype;`;
-const off = (names: string[]) => proto + names.map(n => (n === 'markUnits' || n === 'slide' ? `P.${n}=function(){};` : `P.${n}=function(){return ''};`)).join('');
-const ALL = ['markUnits', 'renderControls', 'slide', 'renderItemHint'];
-const without = (n: string) => off(ALL.filter(x => x !== n));
-const spy = proto + `for (const n of ['markUnits','renderControls','slide','renderItemHint','updated']) { const o=P[n]; P[n]=function(...a){ const y0=scrollY; const r=o.apply(this,a); if(scrollY!==y0) window.__log.push('STEP '+n+' '+y0+'->'+scrollY); return r; }; }`;
+const css = (sel: string, rule: string) =>
+  `const sr=document.querySelector('home-panel').shadowRoot.querySelector('hp-page-grid').shadowRoot;const sh=new CSSStyleSheet();sh.replaceSync(${JSON.stringify(sel + '{' + rule + '}')});sr.adoptedStyleSheets=[...sr.adoptedStyleSheets,sh];`;
+const NOFIX = `const real=window.scrollTo.bind(window);window.scrollTo=function(...a){ if (a[0] && a[0].behavior==='instant') { window.__log.push('fix suppressed: scrollTo '+JSON.stringify(a[0])+' at y='+scrollY); return; } return real(...a); };`;
 const VARIANTS: Record<string, string> = {
-  'spy steps': spy,
-  'only markUnits live': without('markUnits'),
-  'only renderControls live': without('renderControls'),
-  'only slide live': without('slide'),
-  'only renderItemHint live': without('renderItemHint'),
-  'markUnits + renderControls off': off(['markUnits', 'renderControls']),
-  'markUnits + renderItemHint off': off(['markUnits', 'renderItemHint']),
-  'renderControls + renderItemHint off': off(['renderControls', 'renderItemHint']),
+  'with the fix': '',
+  'fix suppressed': NOFIX,
+  'fix suppressed, grid container-type normal': NOFIX + css('.grid', 'container-type:normal !important'),
+  'fix suppressed, html overflow-anchor none': NOFIX + `document.documentElement.style.overflowAnchor='none';`,
+  'fix suppressed, slotted children contain none': NOFIX + css('::slotted(*)', 'height:auto !important'),
 };
 for (const [variant, patch] of Object.entries(VARIANTS)) {
   test(`probe 999: ${variant}`, async ({house}) => {

@@ -3,7 +3,7 @@ name: probe-webkit-999
 on:
   push:
     branches: [claude/project-thread-pceikg-webkit-999]
-    paths: [.github/workflows/probe-webkit-999.yml, test/e2e/probe-webkit-999.spec.ts]
+    paths: [src/**, test/e2e/quarantine.ts, .github/workflows/probe-webkit-999.yml, test/e2e/probe-webkit-999.spec.ts]
 jobs:
   probe:
     runs-on: ubuntu-24.04-arm
@@ -13,4 +13,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: npm ci
       - run: npm run build
-      - run: npx playwright test test/e2e/probe-webkit-999.spec.ts --project=tablet-webkit --project=phone-webkit --trace off --reporter=list
+      - run: npx playwright test test/e2e/probe-webkit-999.spec.ts test/e2e/arrange-keyboard.spec.ts --project=tablet-webkit --project=phone-webkit --trace off --reporter=list --workers=2

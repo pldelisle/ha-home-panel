@@ -112,32 +112,6 @@ export const QUARANTINE: readonly Quarantined[] = [
   },
   {
     engine: 'webkit',
-    file: 'arrange-keyboard.spec.ts',
-    title:
-      'entering, Done and Escape put the focus on the page without scrolling it: the header and the item the person looked at stay where they were',
-    kind: 'fails',
-    issue: 999,
-    project: 'phone-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'arrange-keyboard.spec.ts',
-    title:
-      'entering, Done and Escape put the focus on the page without scrolling it: the header and the item the person looked at stay where they were',
-    kind: 'fails',
-    issue: 999,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'arrange-keyboard.spec.ts',
-    title: 'a custom page › is added, renamed and deleted with the keyboard, and each is said',
-    kind: 'fails',
-    issue: 1000,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
     file: 'a11y.spec.ts',
     title: 'the section tabs keyboard pattern › Material rail and bar › the rail on the tablet',
     kind: 'flaky',
