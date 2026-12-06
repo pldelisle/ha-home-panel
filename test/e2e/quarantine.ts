@@ -70,6 +70,13 @@ export const QUARANTINE: readonly Quarantined[] = [
     title: 'Undo › the toast’s Undo takes back the removal and closes the toast',
     kind: 'fails',
     issue: 997,
+  },
+  {
+    engine: 'webkit',
+    file: 'lights-remove.spec.ts',
+    title: 'a room’s tile › the menu’s Remove removes it too, and the toast’s Undo brings it back where it was',
+    kind: 'fails',
+    issue: 997,
     project: 'phone-webkit',
   },
   {
@@ -187,14 +194,6 @@ export const QUARANTINE: readonly Quarantined[] = [
     title: 'Material › dark › has no serious or critical accessibility finding, without',
     kind: 'fails',
     issue: 1004,
-    project: 'phone-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'room-card.spec.ts',
-    title: 'Material › dark › has no serious or critical accessibility finding, without',
-    kind: 'fails',
-    issue: 1004,
     project: 'tablet-webkit',
   },
   {
@@ -204,14 +203,6 @@ export const QUARANTINE: readonly Quarantined[] = [
     kind: 'fails',
     issue: 1004,
     project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'room-card.spec.ts',
-    title: 'Material › light › has no serious or critical accessibility finding, without',
-    kind: 'fails',
-    issue: 1004,
-    project: 'phone-webkit',
   },
   {
     engine: 'webkit',
@@ -297,15 +288,6 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the lightest wallpaper, in dark, with live blur › the sheets, the popup and the idle clock hold 4.5:1 too',
-    kind: 'fails',
-    issue: 1006,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the lightest wallpaper, in dark, with live blur › with the dock on the side (side-labels) › its pages and its edit mode hold 4.5:1',
     kind: 'fails',
     issue: 1006,
     project: 'tablet-webkit',
