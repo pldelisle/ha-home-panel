@@ -261,20 +261,23 @@ export interface HealthIssue {issue: string; scope: ScopeKey | null; component: 
 export interface HealthInputs {
   scopes: Partial<Record<ScopeKey, {state: HealthState; since: number | null}>>; // absent: this house's rules lack the scope; since: last_changed
   issues: HealthIssue[]; // Problem, Unknown, Warning, Recovering, Checking, Maintenance, then the oldest first
-  internet: {
-    web: {v4: boolean | null; v6: boolean | null};
-    rtt: {target: 'cloudflare' | 'google'; ms: number | null}[];
-    bps: {down: number | null; up: number | null};
-    lines: {group: string; up: boolean; priority: number | null}[];
-    speedtest: {downMbps: number; upMbps: number; pingMs: number; at: number} | null;
-    plan: {downMbps: number; upMbps: number} | null;
-    dropsMonth: number | null;
-  };
+  internet: InternetInputs | null; // null when the house has none of the internet's sensors
   dns: {responseMs: number | null; blockedPct: number | null} | null;
   wifi: {aps: {mac: string | null; name: string; airtimePct: number | null; retriesPer100: number | null}[]; weakSignal: number | null} | null;
   vpnUsers: number | null;
   dhcp: {network: string; pct: number}[];
   server: {storagePct: number | null; hottestDriveC: number | null; containersMissing: number | null} | null;
+}
+export interface InternetLine {group: string; up: boolean; priority: number | null} // joined by wan_networkgroup; the lowest priority is the primary
+export interface InternetInputs {
+  web: {v4: boolean | null; v6: boolean | null};
+  rtt: {target: 'cloudflare' | 'google'; ms: number | null}[];
+  bps: {down: number | null; up: number | null};
+  lines: InternetLine[]; // the lowest priority first, a line with none last
+  speedtest: {downMbps: number; upMbps: number; pingMs: number; at: number} | null;
+  plan: {downMbps: number; upMbps: number} | null;
+  dropsMonth: number | null;
+  since: {web: number | null; lines: number | null}; // last_changed in ms: the later of the two web checks, and the lines sensor
 }
 ```
 
@@ -284,12 +287,12 @@ export interface HealthInputs {
 
 `rules.ts` holds the feature's named pure functions, each with its own test. The first two live in the provider instead (`src/providers/home-health.ts`, from #289): spec 28's header and stack read them too and may not import the feature, so the second user, already named, places them where both can read them (the two-adapters rule):
 
-- `internetState(inputs, now)` returns `{state: 'online' | 'degraded' | 'backup' | 'down' | 'unknown'; since: number | null}`, deciding in this order:
+- `internetState(health: HealthInputs | null, latency: readonly {ms: number | null}[], now: number)` returns `{state: 'online' | 'degraded' | 'backup' | 'down' | 'unknown'; since: number | null}`. `health` is null without the bridge; `latency` is the UniFi integration's line latency (`[]` when its sensors are off), structural because a provider imports only the core. `since` is the deciding sensor's `last_changed`, never after `now`. It decides in this order:
   1. No bridge and no latency, or the Internet scope is Unknown: `unknown`.
   2. Both web checks false, or the scope is Problem with `internet_both` or `wan_down`: `down`.
   3. The primary line is down and a backup line is up: `backup`.
   4. The scope is Warning: `degraded`.
-  5. Otherwise `online`. Without the bridge, `online` if any latency reads a number, else `unknown`.
+  5. Otherwise `online`. Without the bridge, or with a bridge whose rules lack the Internet scope, `online` if a web check reads true or any latency (the integration's, or the bridge's response times) reads a number, else `unknown`.
 - `activeLine(lines)`: the line with the lowest failover priority that is up.
 - `healthChips(health)`: five chips. Synology and Containers merge into Home server, the worse one winning in the order Problem, Unknown, Warning, Recovering, Checking, Maintenance, Healthy. Each chip carries the line of its top issue.
 - `weakSignal(health)`: the count, or null.

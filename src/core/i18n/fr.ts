@@ -3033,6 +3033,51 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.entities.home_health_issues.label': 'Problèmes de santé de la maison',
   'houseSettings.entities.home_health_issues.help':
     'Le capteur du pont de santé de la maison pour les problèmes surveillés, dont les attributs les énumèrent. La valeur par défaut est sensor.home_health_issues.',
+  'houseSettings.entities.network_web_v4.label': 'Vérification du Web, IPv4',
+  'houseSettings.entities.network_web_v4.help':
+    "Le capteur du pont de santé de la maison pour si de vrais sites Web sont joignables en IPv4, 1 s'ils le sont et 0 s'ils ne le sont pas. La valeur par défaut est sensor.network_web_v4.",
+  'houseSettings.entities.network_web_v6.label': 'Vérification du Web, IPv6',
+  'houseSettings.entities.network_web_v6.help':
+    "Le capteur du pont de santé de la maison pour si de vrais sites Web sont joignables en IPv6, 1 s'ils le sont et 0 s'ils ne le sont pas. La valeur par défaut est sensor.network_web_v6.",
+  'houseSettings.entities.network_rtt_cloudflare.label': 'Temps de réponse vers Cloudflare',
+  'houseSettings.entities.network_rtt_cloudflare.help':
+    'Le capteur du pont de santé de la maison pour le temps que prend un ping vers Cloudflare, en millisecondes. La valeur par défaut est sensor.network_rtt_cloudflare.',
+  'houseSettings.entities.network_rtt_google.label': 'Temps de réponse vers Google',
+  'houseSettings.entities.network_rtt_google.help':
+    'Le capteur du pont de santé de la maison pour le temps que prend un ping vers Google, en millisecondes. La valeur par défaut est sensor.network_rtt_google.',
+  'houseSettings.entities.network_download.label': 'Vitesse de réception actuelle',
+  'houseSettings.entities.network_download.help':
+    'Le capteur du pont de santé de la maison pour la vitesse de réception actuelle, en bits par seconde. La valeur par défaut est sensor.network_download.',
+  'houseSettings.entities.network_upload.label': "Vitesse d'envoi actuelle",
+  'houseSettings.entities.network_upload.help':
+    "Le capteur du pont de santé de la maison pour la vitesse d'envoi actuelle, en bits par seconde. La valeur par défaut est sensor.network_upload.",
+  'houseSettings.entities.network_lines.label': 'Lignes Internet actives',
+  'houseSettings.entities.network_lines.help':
+    'Le capteur du pont de santé de la maison pour le nombre de lignes Internet actives, dont les attributs énumèrent chaque ligne. La valeur par défaut est sensor.network_lines.',
+  'houseSettings.entities.network_lines_priority.label': 'Priorité des lignes Internet',
+  'houseSettings.entities.network_lines_priority.help':
+    'Le capteur du pont de santé de la maison pour la priorité de bascule de chaque ligne Internet, énumérée dans ses attributs. La valeur par défaut est sensor.network_lines_priority.',
+  'houseSettings.entities.network_speedtest_download.label': 'Test de vitesse, réception',
+  'houseSettings.entities.network_speedtest_download.help':
+    'Le capteur du pont de santé de la maison pour la vitesse de réception du dernier test de vitesse, en Mb/s. La valeur par défaut est sensor.network_speedtest_download.',
+  'houseSettings.entities.network_speedtest_upload.label': 'Test de vitesse, envoi',
+  'houseSettings.entities.network_speedtest_upload.help':
+    "Le capteur du pont de santé de la maison pour la vitesse d'envoi du dernier test de vitesse, en Mb/s. La valeur par défaut est sensor.network_speedtest_upload.",
+  'houseSettings.entities.network_speedtest_ping.label': 'Test de vitesse, ping',
+  'houseSettings.entities.network_speedtest_ping.help':
+    'Le capteur du pont de santé de la maison pour le temps de réponse du dernier test de vitesse, en millisecondes. La valeur par défaut est sensor.network_speedtest_ping.',
+  'houseSettings.entities.network_speedtest_at.label': 'Test de vitesse, heure',
+  'houseSettings.entities.network_speedtest_at.help':
+    "Le capteur du pont de santé de la maison pour l'heure du dernier test de vitesse. La valeur par défaut est sensor.network_speedtest_at.",
+  'houseSettings.entities.network_plan_download.label': 'Forfait, vitesse de réception',
+  'houseSettings.entities.network_plan_download.help':
+    'Le capteur du pont de santé de la maison pour la vitesse de réception du forfait Internet, en Mb/s. La valeur par défaut est sensor.network_plan_download.',
+  'houseSettings.entities.network_plan_upload.label': "Forfait, vitesse d'envoi",
+  'houseSettings.entities.network_plan_upload.help':
+    "Le capteur du pont de santé de la maison pour la vitesse d'envoi du forfait Internet, en Mb/s. La valeur par défaut est sensor.network_plan_upload.",
+  'houseSettings.entities.network_drops_month.label': "Coupures d'Internet ce mois-ci",
+  'houseSettings.entities.network_drops_month.help':
+    "Le capteur du pont de santé de la maison pour le nombre de coupures d'Internet des 30 derniers jours. La valeur par défaut est sensor.network_drops_month.",
   // l'onglet Bilan (spec 45, Review 7)
   'review.title': 'Bilan',
   'review.monthYear': '{month} {year}',
