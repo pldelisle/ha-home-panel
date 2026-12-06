@@ -59,7 +59,7 @@ hp-chart-card {
     background: var(--card2);
   }
 }
-/* ---- the charger's controls: the amps to choose, and its lock, which the kit's tile gives up first as it shrinks ---- */
+/* ---- the charger's controls: the amps to choose, which the kit's tile gives up first as it shrinks; its lock is a labelled row of the sheet ---- */
 .ctl {
   display: flex;
   align-items: center;

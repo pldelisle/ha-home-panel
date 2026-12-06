@@ -1229,15 +1229,35 @@ test.describe('the quick actions, on the tiles', () => {
     await expect(trend(house).getByRole('region', {name: 'Departure times'})).toBeVisible();
   });
 
-  test('the charger’s amps and lock are on its tile, send their calls and open no sheet', async ({house}) => {
+  test('the charger’s amps are on its tile, send their call and open no sheet', async ({house}) => {
     tabletOnly();
     const charger = itemOf(house, 'charger');
     await charger.getByRole('radio', {name: /^24 A/}).click();
     await expectCall(house, /^number\.set_value \{"entity_id":"number\.charger_max_current","value":24\}$/);
     await expect(charger.getByRole('radio', {name: /^24 A/})).toHaveAttribute('aria-checked', 'true');
-    await charger.getByRole('switch', {name: 'Lock charger'}).click();
-    await expectCall(house, /^lock\.lock \{"entity_id":"lock\.charger_lock"\}$/);
     await noSheet(house);
+  });
+
+  // HIG, Toggles: a switch belongs in a labelled list row; on a tile it is a bare control, so the lock is the charger sheet's row ("Lock charger") and the tile has no switch
+  test('no switch on a tile lacks a visible label next to it: the charger’s lock is in its sheet, not on its tile', async ({
+    house,
+  }) => {
+    const tiles = page(house).locator('hp-device-tile, hp-group-tile');
+    await expect(tiles.first()).toBeVisible();
+    for (const sw of await tiles.getByRole('switch').all()) {
+      const name = (await sw.getAttribute('aria-label')) ?? '';
+      const tile = sw.locator('xpath=ancestor::*[self::hp-device-tile or self::hp-group-tile][1]');
+      await expect(
+        tile.getByText(name, {exact: true}).first(),
+        `the switch "${name}" has a visible name`,
+      ).toBeVisible();
+    }
+    await expect(itemOf(house, 'charger').getByRole('switch')).toHaveCount(0);
+    await open(house, 'charger');
+    const row = detail(house).locator('hp-charger-controls hp-switch-row');
+    await expect(row).toContainText('Lock charger');
+    await row.getByRole('switch', {name: 'Lock charger'}).click();
+    await expectCall(house, /^lock\.lock \{"entity_id":"lock\.charger_lock"\}$/);
   });
 
   test('the tiles’ badges are 44 pt targets that keep their names', async ({house}) => {
