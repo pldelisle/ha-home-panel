@@ -75,7 +75,7 @@ test('the swipe walks the bar and then what sits under More, and stops at the la
   // Weather is under More: the More button is the dock's current one
   await expect(house.root().locator('#moretab')).toHaveAttribute('aria-selected', 'true');
   // to the end of the rows, then one more that does nothing
-  for (const key of ['energy', 'review', 'air', 'media', 'cams', 'auto']) {
+  for (const key of ['energy', 'review', 'air', 'media', 'cams', 'network', 'auto']) {
     await swipe(house, previous(key), -120);
     await expect(house.root().locator(`#pane-${key}`)).toBeVisible();
   }
@@ -90,7 +90,20 @@ test('Home is the first row: a swipe to the right on it goes nowhere', async ({h
   await expect(house.root().locator('#pane-home')).toBeVisible();
 });
 
-const ROWS = ['home', 'lights', 'climate', 'car', 'weather', 'energy', 'review', 'air', 'media', 'cams', 'auto'];
+const ROWS = [
+  'home',
+  'lights',
+  'climate',
+  'car',
+  'weather',
+  'energy',
+  'review',
+  'air',
+  'media',
+  'cams',
+  'network',
+  'auto',
+];
 const previous = (key: string) => ROWS[ROWS.indexOf(key) - 1];
 
 test('a swipe that is mostly vertical, or too short, changes nothing', async ({house}) => {

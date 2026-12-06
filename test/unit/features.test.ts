@@ -1,4 +1,4 @@
-// The registry of the ten subjects (src/shell/features.ts): the order of the rail, the phone's bar, the catalog labels and
+// The registry of the thirteen subjects (src/shell/features.ts): the order of the rail, the phone's bar, the catalog labels and
 // the tab that gives way to Home. Pure data and one pure function, tested with literal inputs.
 import {describe, expect, test} from 'vitest';
 import {resolveBlur} from '../../src/core/blur.ts';
@@ -24,7 +24,7 @@ import {roomList} from '../../src/shell/rooms.ts';
 import {FR_MAP} from '../../src/i18n/fr.js';
 
 describe('the registry', () => {
-  test('lists the twelve subjects in rail order: the eleven tabs, and Devices after Media, which has a tab only for a device with no room', () => {
+  test('lists the thirteen subjects in dock order: the twelve tabs, and Devices after Media, which has a tab only for a device with no room', () => {
     expect(FEATURES.map(f => f.key)).toEqual([
       'home',
       'lights',
@@ -37,6 +37,7 @@ describe('the registry', () => {
       'media',
       'devices',
       'cams',
+      'network',
       'auto',
     ]);
   });
@@ -58,6 +59,7 @@ describe('the registry', () => {
       'var(--c-home)',
       'var(--m-blue)',
       'var(--m-purple)',
+      'var(--m-teal)',
       'var(--c-heat)',
     ]);
     for (const f of FEATURES) expect(f.title).toBe(f.key === 'cams' ? 'security.title' : `${f.key}.title`);
@@ -67,8 +69,8 @@ describe('the registry', () => {
   // read the same
   test('reads the rail in French as the rewrite map did', () => {
     const labels: [keyof typeof en, string][] = [
-      // Devices has no rail label yet (spec 31, B16) and the Review came after the map (spec 45): the map never knew them
-      ...FEATURES.filter(f => f.key !== 'devices' && f.key !== 'review').map(
+      // Devices has no rail label yet (spec 31, B16), the Review came after the map (spec 45) and so did Network (spec 27): the map never knew them
+      ...FEATURES.filter(f => f.key !== 'devices' && f.key !== 'review' && f.key !== 'network').map(
         f => [f.title, en[f.title]] as [keyof typeof en, string],
       ),
     ];
@@ -92,13 +94,14 @@ describe('the registry', () => {
       'media',
       'devices',
       'cams',
+      'network',
       'auto',
     ]);
   });
 });
 
 describe('isFeatureKey', () => {
-  test('knows the ten keys and nothing else', () => {
+  test('knows the thirteen keys and nothing else', () => {
     expect(FEATURES.every(f => isFeatureKey(f.key))).toBe(true);
     expect(isFeatureKey('phone')).toBe(false);
     expect(isFeatureKey('')).toBe(false);

@@ -1,0 +1,9 @@
+/*
+ * <hp-network-item>'s own rules (spec 44): its host, a block that is a cell of the page grid (the grid gives it its height and its columns), and the kit's stat tile filling the cell. The stat tile is a `display: contents` element
+ * whose button is its one box, and a button is as wide and as tall as its content unless something stretches it: the host is a one-cell grid, which stretches it to the cell, as the More list's grid does for its tiles. The anatomy and the glass of the tile are the kit's.
+ */
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
