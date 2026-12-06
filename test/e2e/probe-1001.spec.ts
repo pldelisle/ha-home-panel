@@ -1,58 +1,50 @@
 // TEMPORARY PROBE for #1001: removed before the pull request lands.
-import {test, expect, tabletOnly} from './fixtures';
+import {test, expect, tabletOnly, type House} from './fixtures';
 import {FULL_CFG} from './houses';
 
-for (const design of ['material', 'apple'] as const) {
-  test.describe(`rail ${design}`, () => {
-    test.use({houseOpts: {cfg: FULL_CFG, design}});
-    test('timeline', async ({house}) => {
-      tabletOnly();
-      const log = await house.page.evaluate(
-        () =>
-          new Promise<string[]>(resolve => {
-            const t0 = performance.now();
-            const seen = new Map<string, number>();
-            const deep = (root: ParentNode, sel: string): boolean => {
-              if (root.querySelector(sel)) return true;
-              for (const el of root.querySelectorAll('*')) if (el.shadowRoot && deep(el.shadowRoot, sel)) return true;
-              return false;
-            };
-            const things: Record<string, string> = {
-              rail: '#rail .rtab',
-              hroom: 'button.hroom',
-              glanceTile: 'hp-glance-tile',
-              glanceTap: 'hp-glance-tile',
-              stackCard: 'hp-stack-card .scgo, hp-stack-card button.sc, hp-stack-card .sc',
-              hsen: 'hp-security-card button.hsen',
-            };
-            const tick = () => {
-              const hp = document.querySelector('home-panel')!;
-              const root = hp.shadowRoot;
-              for (const [name, sel] of Object.entries(things)) {
-                if (seen.has(name)) continue;
-                let hit = root ? deep(root, sel) : false;
-                if (name === 'glanceTap' && root)
-                  hit = [...root.querySelectorAll('hp-glance-tile')].some(
-                    g => g.shadowRoot && deep(g.shadowRoot, 'button.tap'),
-                  );
-                if (name === 'stackCard' && root)
-                  hit = [...root.querySelectorAll('hp-smart-stack')].some(
-                    g => g.shadowRoot && deep(g.shadowRoot, 'button.scgo, button.sc, .sc'),
-                  );
-                if (hit) seen.set(name, Math.round(performance.now() - t0));
-              }
-              const out = [
-                `fonts=${document.fonts.status}`,
-                `ready=${document.readyState}`,
-                ...[...seen].map(([k, v]) => `${k}@${v}ms`),
-              ];
-              if (seen.size === Object.keys(things).length || performance.now() - t0 > 6000) resolve(out);
-              else setTimeout(tick, 10);
-            };
-            tick();
-          }),
+const where = (house: House) =>
+  house.page.evaluate(() => {
+    const out: string[] = [];
+    let el: Element | null = document.activeElement;
+    while (el) {
+      out.push(
+        el.tagName.toLowerCase() +
+          (el.id ? '#' + el.id : '') +
+          (typeof el.className === 'string' && el.className ? '.' + el.className.split(' ').join('.') : ''),
       );
-      console.log(`PROBE ${design} timeline: ${log.join(' ')}`);
+      el = el.shadowRoot ? el.shadowRoot.activeElement : null;
+    }
+    return out.join(' > ');
+  });
+
+const state = (house: House) =>
+  house.page.evaluate(() => {
+    const hp = document.querySelector('home-panel')!;
+    const tile = hp.shadowRoot!.querySelector('hp-glance-tile');
+    const dt = tile?.shadowRoot?.querySelector('hp-device-tile');
+    const tap = dt?.shadowRoot?.querySelector('button.tap');
+    const cs = tap ? getComputedStyle(tap) : null;
+    const pane = hp.shadowRoot!.querySelector('#pane-home');
+    const pcs = pane ? getComputedStyle(pane) : null;
+    const anims = (document.getAnimations() as Animation[]).length;
+    const fam = [...(document.fonts as unknown as Set<FontFace>)].map(f => `${f.family}:${f.status}`).join(',');
+    return `tap vis=${cs?.visibility} op=${cs?.opacity} disp=${cs?.display} pane vis=${pcs?.visibility} op=${pcs?.opacity} cv=${pcs?.contentVisibility} anims=${anims} fonts=${fam}`;
+  });
+
+for (const delay of [0, 150, 400, 800, 1500]) {
+  test.describe(`delay ${delay}`, () => {
+    test.use({houseOpts: {cfg: FULL_CFG, design: 'material'}});
+    test('walk', async ({house}) => {
+      tabletOnly();
+      await house.page.waitForTimeout(delay);
+      console.log(`PROBE d${delay} state: ${await state(house)}`);
+      await house.root().locator('#rail .rtab[tabindex="0"]').focus();
+      await house.page.keyboard.press('Tab');
+      const a = await where(house);
+      await house.page.keyboard.press('Shift+Tab');
+      const b = await where(house);
+      console.log(`PROBE d${delay} Tab -> ${a} ; Shift+Tab -> ${b}`);
+      console.log(`PROBE d${delay} state after: ${await state(house)}`);
       expect(1).toBe(1);
     });
   });
