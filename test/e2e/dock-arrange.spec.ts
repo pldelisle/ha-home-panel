@@ -7,7 +7,7 @@ import {AFTERNOON, FULL_CFG, PHONE_TABS, TABLET_TABS} from './houses';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
-const phone = () => test.info().project.name === 'phone';
+const phone = () => test.info().project.name.startsWith('phone');
 const rail = (house: House) => house.root().locator('#rail');
 /** the dock's buttons that are on screen, in order: the keys of the sections (the phone's bar, or the tablet's dock without Rooms) */
 const dock = (house: House) =>

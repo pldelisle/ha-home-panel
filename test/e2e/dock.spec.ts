@@ -448,7 +448,7 @@ test.describe('the dock in French', () => {
     for (const name of ['Maison', 'Lumières', 'Climat']) {
       await expect(house.root().getByRole('tab', {name, exact: true})).toHaveAttribute('title', name);
     }
-    if (test.info().project.name === 'phone') {
+    if (test.info().project.name.startsWith('phone')) {
       await expect(house.root().getByRole('tab', {name: 'Plus', exact: true})).toHaveAttribute('title', 'Plus');
       return;
     }
@@ -469,7 +469,7 @@ test.describe('the retired sidebar setting', () => {
     await house.page.reload();
     await expect(rail(house).locator('.rside, .rhead')).toHaveCount(0);
     await expect(house.root().locator('#app')).not.toHaveClass(/\bsbo\b/);
-    if (test.info().project.name !== 'phone') expect((await pill(house)).height).toBe(64);
+    if (!test.info().project.name.startsWith('phone')) expect((await pill(house)).height).toBe(64);
     await house.tab('lights');
     expect(await house.page.evaluate(() => localStorage.getItem('home-panel-sidebar'))).toBe('open');
   });
@@ -515,7 +515,7 @@ test.describe('what is not the dock', () => {
     await expect(house.root().locator('#rail #roomstab')).toHaveCount(0);
     const label = house.root().locator('#rail [data-tab="lights"] span');
     expect((await label.boundingBox())!.width).toBeGreaterThan(10);
-    if (test.info().project.name === 'phone') {
+    if (test.info().project.name.startsWith('phone')) {
       expect((await rail(house).boundingBox())!.width).toBe(393);
     } else {
       expect((await rail(house).boundingBox())!.width).toBe(96);

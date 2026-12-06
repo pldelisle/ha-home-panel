@@ -7,7 +7,7 @@ import {AFTERNOON, FULL_CFG} from './houses';
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
 /** the layout class of the project's screen: what the panel saves under */
-const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+const cls = () => (test.info().project.name.startsWith('phone') ? 'phone' : 'tablet');
 /** the card these specs hold, move and remove: Who's home on a phone; a tablet has none (the header's people say it), so the smart stack under the weather card there */
 const ITEM = () => (cls() === 'phone' ? 'card:people' : 'card:stack');
 const ITEM_NAME = () => (cls() === 'phone' ? "Who's home" : 'Smart stack');
@@ -251,7 +251,7 @@ test.describe('Undo', () => {
     const owner = async () => (await bar(house).locator('.editowner').boundingBox())!.height + 8;
     expect(box.height - (await owner()), 'the buttons are two rows at most').toBeLessThan(2 * 44 + 8 + 2 * 6 + 2);
     // and at the phone's own width the four buttons of English share one row (the bundled font, which sets their widths, is loaded first)
-    if (test.info().project.name === 'phone') {
+    if (test.info().project.name.startsWith('phone')) {
       await fontsLoaded(house);
       await expect
         .poll(async () => (await bar(house).boundingBox())!.height - (await owner()))

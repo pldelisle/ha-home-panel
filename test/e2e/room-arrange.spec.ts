@@ -8,7 +8,7 @@ import {openRoom} from './rooms-nav';
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
 /** the layout class of the project's screen: what the panel saves under */
-const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+const cls = () => (test.info().project.name.startsWith('phone') ? 'phone' : 'tablet');
 
 // the Office has a light, a thermostat, a purifier, a vacuum and a motion sensor, in the room's order: the light, the thermostat, the vacuum and the temperature chart are items of their own (`light:`, `thermostat:`, `device:`,
 // `climate:room-chart:`), the purifier and the sensor one block each, after them

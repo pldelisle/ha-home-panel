@@ -8,7 +8,7 @@ import {editLights} from './lights';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
-const phone = () => test.info().project.name === 'phone';
+const phone = () => test.info().project.name.startsWith('phone');
 /** the layout class of the project's screen: what the panel saves under */
 const cls = () => (phone() ? 'phone' : 'tablet');
 /** the item each project adds: a room card where there are room cards, else a scene */

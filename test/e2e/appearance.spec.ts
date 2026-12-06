@@ -2,7 +2,7 @@
 // Everything is driven as a person drives it: the gear and its popup, the device's own setting, a new hass from Home Assistant,
 // a touch, time passing. What is read back is what the frame shows: attributes and classes on `.app`, custom properties, the page.
 import type {Page} from '@playwright/test';
-import {test, expect, tabletOnly, type House} from './fixtures';
+import {test, expect, chromiumOnly, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {openSettings, openSubmenu, popup, setDesign, setTextSize, setTheme} from './settings-controls';
 
@@ -245,11 +245,8 @@ test('the page takes the colour of the wallpaper in force: it changes with the t
 
 // Playwright cannot emulate prefers-reduced-transparency, so the lens's yielding to it is not tested here. The lens is
 // Chromium's (WebKit drops a url() filter inside backdrop-filter), and the harness runs Chromium.
-test('the glass lens (mc) goes with the glass: present with a wallpaper, gone with None', async ({
-  house,
-  browserName,
-}) => {
-  test.skip(browserName !== 'chromium', 'the lens is Chromium only');
+test('the glass lens (mc) goes with the glass: present with a wallpaper, gone with None', async ({house}) => {
+  chromiumOnly('the lens is Chromium only');
   await expect(app(house)).toHaveClass(/\bgl\b/);
   await expect(app(house)).toHaveClass(/\bmc\b/);
   await choose(house, '[data-gl="none"]');

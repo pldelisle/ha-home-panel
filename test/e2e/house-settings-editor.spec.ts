@@ -21,7 +21,7 @@ const sheet = (house: House) => settings(house).locator('hp-sheet .sheet');
 const save = (house: House) => settings(house).locator('#hs-save');
 const note = (house: House) => settings(house).locator('.hsnote');
 const banner = (house: House) => settings(house).locator('.banner');
-const phone = () => test.info().project.name === 'phone';
+const phone = () => test.info().project.name.startsWith('phone');
 
 const openSettings = async (house: House) => {
   await house.root().locator('#gear').click();

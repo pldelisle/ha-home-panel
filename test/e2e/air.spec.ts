@@ -44,7 +44,7 @@ const periods = async (house: House, sensor: string) => (await asked(house, sens
 
 // Air is under More on a phone
 const openTab = async (house: House) => {
-  if (test.info().project.name === 'phone') {
+  if (test.info().project.name.startsWith('phone')) {
     await house.root().locator('#moretab').click();
     await house.root().locator('#morelist hp-stat-tile[key="air"] button').click();
     await expect(house.root().locator('#pane-air')).toBeVisible();
@@ -387,7 +387,7 @@ test.describe('arranging the page', () => {
   const saved = (house: House) =>
     (
       saves(house).at(-1)!.value as {layouts: Record<string, Record<string, {items: Array<{key: string}>}>>}
-    ).layouts.air[test.info().project.name === 'phone' ? 'phone' : 'tablet'].items.map(i => i.key);
+    ).layouts.air[test.info().project.name.startsWith('phone') ? 'phone' : 'tablet'].items.map(i => i.key);
 
   test('an admin moves the room’s card a place later, and the layout is saved under air', async ({house}) => {
     await openTab(house);

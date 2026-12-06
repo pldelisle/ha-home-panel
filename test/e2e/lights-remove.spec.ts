@@ -7,7 +7,7 @@ import {AFTERNOON, FULL_CFG, LINK_CFG} from './houses';
 import {editLights} from './lights';
 
 /** the layout class of the project's screen: what the panel saves under */
-const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+const cls = () => (test.info().project.name.startsWith('phone') ? 'phone' : 'tablet');
 
 const live = (house: House) => house.root().locator('.app > .sr[role="status"]');
 const bar = (house: House) => house.root().getByRole('toolbar', {name: 'Edit this page'});
@@ -160,7 +160,7 @@ test.describe('a linked room', () => {
   });
 
   test('a room whose tile was removed is still in its room view', async ({house}) => {
-    test.skip(test.info().project.name === 'phone', 'the tablet’s room cards');
+    test.skip(test.info().project.name.startsWith('phone'), 'the tablet’s room cards');
     await editLights(house);
     await badge(house, 'light:office').click();
     await expect.poll(() => tileNames(house)).toEqual(['Island', 'Sink', 'Living room']);

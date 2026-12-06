@@ -3,7 +3,8 @@
 // Reduce Transparency and More Contrast give solid surfaces, glass off and Material draw the solid card, and axe finds nothing in light or dark.
 // It reads computed styles and no pixel: the recipe's baselines are the visual project's, recorded in the container.
 import AxeBuilder from '@axe-core/playwright';
-import {test, expect, type Page} from '@playwright/test';
+import type {Page} from '@playwright/test';
+import {test, expect, chromiumOnly} from './fixtures';
 
 const FILTER = 'blur(28px) saturate(1.8)';
 
@@ -125,6 +126,7 @@ test.describe('where the glass does not apply', () => {
 test.describe('solid surfaces', () => {
   test('Reduce Transparency: the card is opaque and does not blur', async ({page}) => {
     // Playwright's emulateMedia has no reducedTransparency: ask Chromium directly (as live-pill.spec.ts does)
+    chromiumOnly('Playwright has no reduced transparency in any engine, so the test asks Chromium through CDP');
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
     expect(await page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches)).toBe(true);

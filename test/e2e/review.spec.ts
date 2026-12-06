@@ -22,7 +22,7 @@ const power = (house: House) => itemOf(house, 'review:power');
 const sheet = (house: House) => house.root().locator('hp-review-pane hp-sheet');
 const STATISTICS = 'recorder/statistics_during_period';
 
-const isPhone = () => test.info().project.name === 'phone';
+const isPhone = () => test.info().project.name.startsWith('phone');
 
 // the Review is under More on a phone
 const open = async (house: House) => {

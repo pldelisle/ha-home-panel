@@ -135,7 +135,7 @@ test.describe('the full house', () => {
   });
 
   test('in edit mode, the tile is inert and a sideways drag dims nothing', async ({house}) => {
-    test.skip(test.info().project.name === 'phone', 'the tablet’s tile; the phone shares it');
+    test.skip(test.info().project.name.startsWith('phone'), 'the tablet’s tile; the phone shares it');
     await editLights(house);
     // the shell makes the content of each item inert while the page is edited: the slide, the bulb and the tap are out of reach
     await expect(
@@ -151,7 +151,7 @@ test.describe('a room view', () => {
   test.use({houseOpts: {cfg: FULL_CFG}});
 
   test('the same tile dims its room by a slide', async ({house}) => {
-    test.skip(test.info().project.name === 'phone', 'room views are reached from the tablet’s room cards');
+    test.skip(test.info().project.name.startsWith('phone'), 'room views are reached from the tablet’s room cards');
     await openRoom(house, 'office');
     const tile = house.root().locator('#pane-room hp-light-item[data-key="light:office"] hp-light-tile');
     await expect(tile.locator('.state')).toHaveText('78%');
@@ -169,7 +169,7 @@ test.describe('linked rooms', () => {
 
   test('a slide on one tile of a pair dims both rooms in one call', async ({house}) => {
     test.skip(
-      test.info().project.name === 'phone',
+      test.info().project.name.startsWith('phone'),
       'the pair is drawn the same on both; the tablet’s grid shows it whole',
     );
     await house.tab('lights');

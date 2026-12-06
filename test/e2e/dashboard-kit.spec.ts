@@ -3,7 +3,7 @@
 // what it gives up as it shrinks, the glass and Material, Reduce Motion, and axe in both designs and both themes. The pure layout is test/unit/ui/curve-layout.test.ts.
 import AxeBuilder from '@axe-core/playwright';
 import type {Locator} from '@playwright/test';
-import {test, expect, type House} from './fixtures';
+import {test, expect, chromiumOnly, type House} from './fixtures';
 
 type KitEvent = {type: string; id?: string; index?: number; range?: string; level?: number};
 
@@ -67,7 +67,7 @@ test.describe('the header bar', () => {
     const tablet = await where('#bar-tablet');
     expect(tablet).toMatchObject({chipsRight: true, chipsBelow: false, oneRow: true});
     // one row: a 44 px target and the bar's padding (a phone's larger type scale makes the name and its sub-line taller than that)
-    if (test.info().project.name === 'tablet') expect(tablet.height).toBeLessThanOrEqual(64);
+    if (test.info().project.name.startsWith('tablet')) expect(tablet.height).toBeLessThanOrEqual(64);
     expect(await where('#bar-phone')).toMatchObject({chipsBelow: true, oneRow: true});
   });
 
@@ -381,6 +381,7 @@ test.describe('the surfaces', () => {
   test('under Reduce Transparency the bar and the cards are solid: no blur', async ({house}) => {
     const kit = await openDashKit(house);
     // Playwright's emulateMedia has no reducedTransparency (it is silently ignored), so this asks Chromium directly, as car.spec.ts does
+    chromiumOnly('Playwright has no reduced transparency in any engine, so the test asks Chromium through CDP');
     const cdp = await house.page.context().newCDPSession(house.page);
     await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
     for (const sel of ['#bar-tablet', '#chart-w', '#hero-w', '#row-few'])

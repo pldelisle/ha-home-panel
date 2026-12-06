@@ -6,9 +6,9 @@ import {test, expect, type House} from './fixtures';
 import {FULL_CFG, LINK_CFG} from './houses';
 import {editLights, itemKeys, tileNames} from './lights';
 
-const phoneOnly = () => test.skip(test.info().project.name === 'tablet', 'phone layout');
+const phoneOnly = () => test.skip(test.info().project.name.startsWith('tablet'), 'phone layout');
 /** the layout class of the project's screen: what the panel saves under */
-const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+const cls = () => (test.info().project.name.startsWith('phone') ? 'phone' : 'tablet');
 
 const page = (house: House) => house.root().locator('#pane-lights hp-dashboard-pane');
 const live = (house: House) => house.root().locator('.app > .sr[role="status"]');
@@ -189,7 +189,7 @@ test.describe('with a layout saved for the house', () => {
     expect(keys[0]).toBe('light:kitchen');
     expect(keys).not.toContain('light:office');
     expect(keys).toContain('light:living_room');
-    if (test.info().project.name === 'phone') return;
+    if (test.info().project.name.startsWith('phone')) return;
     await house.tab('home');
     await house.root().locator('hp-room-card[area-id="office"]').click();
     await expect(house.root().locator('#pane-room')).toBeVisible();

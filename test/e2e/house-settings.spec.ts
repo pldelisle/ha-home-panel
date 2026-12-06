@@ -132,7 +132,7 @@ test.describe('a house with saved options', () => {
   });
 
   test('lists every section, and draws each through the form', async ({house}) => {
-    test.skip(test.info().project.name === 'phone', 'the phone chooses a section with a select');
+    test.skip(test.info().project.name.startsWith('phone'), 'the phone chooses a section with a select');
     await openHouseSettings(house);
     const sections = house.root().locator('hp-house-settings .sec');
     await expect(sections).toHaveCount(12);
@@ -164,7 +164,7 @@ test.describe('a house with saved options', () => {
   test('another section or the close with a change asks first: Keep editing keeps it, Discard drops it', async ({
     house,
   }) => {
-    test.skip(test.info().project.name === 'phone', 'the phone chooses a section with a select');
+    test.skip(test.info().project.name.startsWith('phone'), 'the phone chooses a section with a select');
     await openHouseSettings(house);
     await person(house, 'Sam').uncheck();
     await house.root().locator('hp-house-settings .sec[data-section="house"]').click();
@@ -191,7 +191,7 @@ test.describe('a house with saved options', () => {
   });
 
   test('on a phone the sections are a select, and another one with a change asks first', async ({house}) => {
-    test.skip(test.info().project.name !== 'phone', 'the phone chooses a section with a select');
+    test.skip(!test.info().project.name.startsWith('phone'), 'the phone chooses a section with a select');
     await openHouseSettings(house);
     const select = house.root().locator('hp-house-settings select.secselect');
     await expect(select).toBeVisible();

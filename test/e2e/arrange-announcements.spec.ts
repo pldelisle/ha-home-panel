@@ -36,7 +36,7 @@ const WORDS = {
 } as const;
 
 const pane = (house: House) => house.root().locator('hp-home-pane');
-const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+const cls = () => (test.info().project.name.startsWith('phone') ? 'phone' : 'tablet');
 /** the card that is moved and resized: Who's home on a phone, the smart stack on a tablet, and the sizes it goes through */
 const ITEM = () => (cls() === 'phone' ? 'card:people' : 'card:stack');
 const SIZES = () => (cls() === 'phone' ? (['w', 'row'] as const) : (['s', 'w', 'l'] as const));

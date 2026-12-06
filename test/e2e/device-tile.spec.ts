@@ -745,7 +745,7 @@ test.describe('it feels like glass: Home’s tiles and cards', () => {
   test('a summary tile, a room’s card and a scene pill dip the same amount', async ({house}) => {
     await expect(glance(house)).toBeVisible();
     // the room cards are the tablet's (a phone's rooms are a row of chips)
-    const phone = test.info().project.name === 'phone';
+    const phone = test.info().project.name.startsWith('phone');
     const pressed = [
       ['a summary tile', glance(house).locator('.dt')],
       ['a scene pill', house.root().locator('#hscenes hp-scene-tiles .scenetile').first()],

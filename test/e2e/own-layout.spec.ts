@@ -4,7 +4,7 @@ import {test, expect, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 
 /** the layout class of the project's screen: what the panel saves under */
-const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+const cls = () => (test.info().project.name.startsWith('phone') ? 'phone' : 'tablet');
 
 const pane = (house: House) => house.root().locator('hp-home-pane');
 const bar = (house: House) => house.root().getByRole('toolbar', {name: 'Edit this page'});

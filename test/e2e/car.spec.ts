@@ -5,7 +5,7 @@
 // The test house has a car at 64 percent with 280 km of range, parked at home (its tracker's coordinates near the house's), locked and charging, a limit of 90 percent, and a Wallbox that says Charging (32 A of 6 to 40, unlocked); it has no departure switch until a test adds one.
 import AxeBuilder from '@axe-core/playwright';
 import type {Locator} from '@playwright/test';
-import {test, expect, expectCall, phoneOnly, tabletOnly, type House} from './fixtures';
+import {test, expect, expectCall, chromiumOnly, phoneOnly, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {setDesign, setTheme} from './settings-controls';
 
@@ -1324,6 +1324,7 @@ const TRANSLUCENT = /^rgba\(.*, 0\.\d+\)$/;
 
 // Playwright's emulateMedia has no reducedTransparency (it is silently ignored), so this asks Chromium directly, as live-pill.spec.ts does
 const reduceTransparency = async (house: House) => {
+  chromiumOnly('Playwright has no reduced transparency in any engine, so the test asks Chromium through CDP');
   const cdp = await house.page.context().newCDPSession(house.page);
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
   expect(await house.page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches)).toBe(true);

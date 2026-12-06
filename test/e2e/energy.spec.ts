@@ -79,7 +79,7 @@ const openTab = async (house: House) => {
   await expect(house.root().locator('#pane-energy')).toBeVisible();
 };
 const open = async (house: House) => {
-  if (test.info().project.name === 'phone') await openTab(house);
+  if (test.info().project.name.startsWith('phone')) await openTab(house);
   else await house.tab('energy');
 };
 
@@ -1012,7 +1012,7 @@ test.describe('arranging the page', () => {
   const saved = (house: House) =>
     (
       saves(house).at(-1)!.value as {layouts: Record<string, Record<string, {items: Array<{key: string}>}>>}
-    ).layouts.energy[test.info().project.name === 'phone' ? 'phone' : 'tablet'].items.map(i => i.key);
+    ).layouts.energy[test.info().project.name.startsWith('phone') ? 'phone' : 'tablet'].items.map(i => i.key);
 
   test('an admin moves the hero a place later, and the layout is saved under energy', async ({house}) => {
     await open(house);

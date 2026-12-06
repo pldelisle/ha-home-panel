@@ -7,7 +7,7 @@ import {AFTERNOON, FULL_CFG} from './houses';
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
 /** the layout class of the project's screen: what the panel saves under */
-const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+const cls = () => (test.info().project.name.startsWith('phone') ? 'phone' : 'tablet');
 
 const pane = (house: House) => house.root().locator('#pane-devices');
 const page = (house: House) => pane(house).locator('hp-dashboard-pane');

@@ -8,7 +8,7 @@ import {addPorchCamera} from './room-camera';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
-const phone = () => test.info().project.name === 'phone';
+const phone = () => test.info().project.name.startsWith('phone');
 const cls = () => (phone() ? 'phone' : 'tablet');
 
 const pane = (house: House) => house.root().locator('hp-home-pane');
