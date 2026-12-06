@@ -1,11 +1,23 @@
-// The Network item kinds (spec 44, spec 40, "The item registry"): a Wi-Fi network's tile and an access point's tile, each as a kind a page of the page grid can hold.
-// Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); one element, `<hp-network-item>`, draws both, told which by
-// `which` and `sel`. A kind is known while the house has what it shows: a Wi-Fi network the integration lists, an access point it has a device for. The library lists the Wi-Fi networks under Sensors and the access points under Devices.
+// The Network item kinds (spec 44, spec 40, "The item registry"): a Wi-Fi network's tile, an access point's tile and a gateway's or a switch's card, each as a kind a page of the page grid can hold.
+// Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); `<hp-network-item>` draws the two tiles, told which by
+// `which` and `sel`, and `<hp-equipment-card>` the card. A kind is known while the house has what it shows: a Wi-Fi network the integration lists, an access point or a gateway or a switch it has a device for (an item of a device that
+// is gone is hidden). The library lists the Wi-Fi networks under Sensors, and the access points and the equipment under Devices.
 // Must not: read an entity but through `inputs.ts` (`networkOf`), draw (the element does), send a command, or import the shell or another feature.
 import {html} from 'lit';
 import type {Size} from '../../core/layout.ts';
 import type {FeatureEnv, ItemContext, ItemKind} from '../../ui/feature.ts';
-import {AP_PREFIX, WIFI_PREFIX, apKey, apOfKey, wifiKey, wifiOfKey} from './dashboard.ts';
+import {
+  AP_PREFIX,
+  DEVICE_PREFIX,
+  WIFI_PREFIX,
+  apKey,
+  apOfKey,
+  deviceKey,
+  deviceOfKey,
+  wifiKey,
+  wifiOfKey,
+} from './dashboard.ts';
+import './equipment-card.ts'; // defines <hp-equipment-card>
 import {networkOf} from './inputs.ts';
 import './network-item.ts'; // defines <hp-network-item>
 import type {ItemPart} from './network-item.ts';
@@ -25,6 +37,9 @@ const draw = (which: ItemPart, sel: string) =>
 const wlansOf = (env: FeatureEnv) => networkOf(env.store)?.unifi?.wlans ?? [];
 const accessPointsOf = (env: FeatureEnv) =>
   (networkOf(env.store)?.unifi?.devices ?? []).filter(device => device.kind === 'ap');
+
+const equipmentOf = (env: FeatureEnv) =>
+  (networkOf(env.store)?.unifi?.devices ?? []).filter(device => device.kind !== 'ap');
 
 /** `network:wifi:<entity id>`: a Wi-Fi network's tile, its name and how many devices are on it. */
 export const wifiKind: ItemKind = {
@@ -53,5 +68,23 @@ export const apKind: ItemKind = {
   template: (key, size, env, ctx) => draw('ap', apOfKey(key))(key, size, env, ctx),
 };
 
+/** `network:device:<device id>`: the card of the gateway or of a switch, its state, how long it has been up, its CPU and memory and its temperature. Wide, and only wide: the card has its rings beside its words. */
+export const deviceKind: ItemKind = {
+  prefix: DEVICE_PREFIX,
+  group: 'devices',
+  sizes: ['w'],
+  default: 'w',
+  keys: env => equipmentOf(env).map(({id}) => deviceKey(id)),
+  known: (key, env) => equipmentOf(env).some(({id}) => id === deviceOfKey(key)),
+  name: (key, env) => equipmentOf(env).find(({id}) => id === deviceOfKey(key))?.name ?? key,
+  template: (key, size, _env, ctx) =>
+    html`<hp-equipment-card
+      data-key=${key}
+      data-size=${size}
+      .sel=${deviceOfKey(key)}
+      .active=${ctx.active}
+    ></hp-equipment-card>`,
+};
+
 /** Every kind Network contributes, in the order the library and a layout meet them. */
-export const networkKinds: readonly ItemKind[] = [wifiKind, apKind];
+export const networkKinds: readonly ItemKind[] = [wifiKind, apKind, deviceKind];

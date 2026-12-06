@@ -30,6 +30,10 @@ export const ICONS = {
   // the Network subject (spec 27): the Wi-Fi arcs over a dot, and an access point, a disc with a wave over it
   wifi: svg`<path d="M3.5 9.5a12 12 0 0 1 17 0M6.5 12.8a8 8 0 0 1 11 0M9.4 16a4 4 0 0 1 5.2 0M12 19.4h.01" stroke-width="2"/>`,
   ap: svg`<rect x="3.5" y="13.5" width="17" height="6" rx="3"/><path d="M7 16.5h.01M8.5 10a5 5 0 0 1 7 0M6 7a8.5 8.5 0 0 1 12 0"/>`,
+  // the equipment of the Network subject: a gateway (a router with its two aerials) and a switch (a rack unit with its ports), and a firmware update waiting (an arrow down into a tray)
+  router: svg`<rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7.5 16.5h.01M11 16.5h.01M7 13V8M17 13V8M7 8 5.5 5.5M17 8l1.5-2.5"/>`,
+  switch: svg`<rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 11.5v1M10 11.5v1M13 11.5v1M16 11.5v1"/>`,
+  download: svg`<path d="M12 4v10M7.5 10 12 14.5l4.5-4.5M5 19h14"/>`,
   wind: svg`<path d="M4 17c2-6 14-6 16 0M7 13l-1-3M12 12V8M17 13l1-3"/>`,
   minus: svg`<path d="M6.5 12h11" stroke-width="3"/>`,
   // the dock's + button in edit mode (a page of the house's own)

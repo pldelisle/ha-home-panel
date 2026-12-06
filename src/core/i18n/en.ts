@@ -317,6 +317,13 @@ export const en = {
   'network.state.offline': 'Offline',
   'network.state.upgrading': 'Updating',
   'network.state.unknown': 'Unknown',
+  'network.up':
+    'Up {unit, select, days {{n, plural, one {# day} other {# days}}} hours {{n, plural, one {# hour} other {# hours}}} other {{n, plural, one {# minute} other {# minutes}}}}',
+  'network.cpu': 'CPU',
+  'network.memory': 'Memory',
+  'network.percent': '{n}%',
+  'network.updates': '{n, plural, one {# update} other {# updates}}',
+  'network.updatesLabel': '{n, plural, one {# firmware update waiting} other {# firmware updates waiting}}',
   'nav.more': 'More',
   // the dock and the rail (src/shell/home-panel.ts): the section tabs' name as a list, and the dock's Rooms entry, which is also the Rooms sheet's heading and Home's Rooms section's
   'nav.sections': 'Sections',

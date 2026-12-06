@@ -15,7 +15,7 @@ export default defineConfig({
       include: [
         'src/core/**/*.ts',
         'src/providers/**/*.ts',
-        'src/features/*/{ids,inputs,model,tiles,history,scenes,commands,colour,flow-layout,water-chart,charts,sankey-layout,schedule,checks,order,layout,state,traces,sentences,timeline-layout,graph,mermaid-def,outcome,reason,outcome-text,activities,done,cards,moon,sheet-chart,sheet-days,sheet-data,sun-sheet,moon-sheet,rotation,card-cache,glance,catalog,period,plan,instructions,evaluate,meter,compare,degree-days,sources,weather,energy,costs,uses,rhythm,outside,indoor,inside,year,appliances,appliance-words,storage,storage-words,utilities,gas,utility-words,figures,figure-words,observations,summary,about,seen,notes,rings,rings-layout}.ts', // the pure files; the elements are proven by the harness
+        'src/features/*/{ids,inputs,model,rules,tiles,history,scenes,commands,colour,flow-layout,water-chart,charts,sankey-layout,schedule,checks,order,layout,state,traces,sentences,timeline-layout,graph,mermaid-def,outcome,reason,outcome-text,activities,done,cards,moon,sheet-chart,sheet-days,sheet-data,sun-sheet,moon-sheet,rotation,card-cache,glance,catalog,period,plan,instructions,evaluate,meter,compare,degree-days,sources,weather,energy,costs,uses,rhythm,outside,indoor,inside,year,appliances,appliance-words,storage,storage-words,utilities,gas,utility-words,figures,figure-words,observations,summary,about,seen,notes,rings,rings-layout}.ts', // the pure files; the elements are proven by the harness
         'src/features/stack/loader.ts', // the same, for the smart stack's Energy-today filler
         'src/features/ask/scope.ts', // the Ask scope's pure functions (spec 36): the resolver, the scoped catalog, the opening plan and the scoped suggestions
         'src/features/ask/loader.ts', // the Ask sheet's controller over the AI Task and the statistics cache, tested with a fake API client, cache and host; the sheet that mounts it is proven by the harness
@@ -78,7 +78,7 @@ export default defineConfig({
         branches: 98,
         'src/core/**/*.ts': {statements: 100},
         'src/providers/**/*.ts': {statements: 100},
-        'src/features/*/{ids,inputs,model,tiles,history,scenes,commands,colour,flow-layout,water-chart,charts,sankey-layout,schedule,checks,order,state,traces,sentences,timeline-layout,graph,mermaid-def,activities,done,cards,moon,sheet-chart,sheet-days,sheet-data,sun-sheet,moon-sheet,rotation,card-cache,glance,catalog,period,plan,instructions,evaluate,meter,compare,degree-days,sources,weather,energy,costs,uses,rhythm,outside,indoor,inside,year,appliances,appliance-words,storage,storage-words,utilities,gas,utility-words,figures,figure-words,observations,summary,about,seen,notes,rings,rings-layout}.ts':
+        'src/features/*/{ids,inputs,model,rules,tiles,history,scenes,commands,colour,flow-layout,water-chart,charts,sankey-layout,schedule,checks,order,state,traces,sentences,timeline-layout,graph,mermaid-def,activities,done,cards,moon,sheet-chart,sheet-days,sheet-data,sun-sheet,moon-sheet,rotation,card-cache,glance,catalog,period,plan,instructions,evaluate,meter,compare,degree-days,sources,weather,energy,costs,uses,rhythm,outside,indoor,inside,year,appliances,appliance-words,storage,storage-words,utilities,gas,utility-words,figures,figure-words,observations,summary,about,seen,notes,rings,rings-layout}.ts':
           {
             statements: 100,
           },

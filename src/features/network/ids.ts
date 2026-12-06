@@ -1,4 +1,4 @@
-// networkIds, wifiIds: the entity ids the Network page reads, so the store tells it only when one changes.
+// networkIds, wifiIds, equipmentIds: the entity ids the Network page reads, so the store tells it only when one changes.
 // Pattern: the union of what the rules read, with no id twice, after the store's per-element subscription (ADR 0012); it takes the store's public members and walks the registries only, never the states: the store ticks on every
 // state change and the list must stay cheap.
 // Must not: read a state's value or the clock, import a feature or the shell, or name an entity id (the house does).
@@ -8,6 +8,14 @@ import {unifiIds} from '../../providers/unifi-network.ts';
 
 /** The translation keys of the entities the Wi-Fi networks' and the access points' tiles read: a network's device count, an access point's state and the devices on it. */
 const WIFI_KEYS: ReadonlySet<string> = new Set(['wlan_clients', 'device_state', 'device_clients']);
+
+/** The translation keys of the entities an equipment card reads: a device's state, its CPU and memory and its temperature. Its uptime has none, and its temperature may have none in an older release. */
+const EQUIPMENT_KEYS: ReadonlySet<string> = new Set([
+  'device_state',
+  'device_cpu_utilization',
+  'device_memory_utilization',
+  'device_sub_temperature',
+]);
 
 /** The ids of every enabled entity of the UniFi integration: what the bar (its device count, which is the trackers') and the order of the page's items read; none before the house has been heard. */
 export function networkIds({hass}: Pick<PanelStore, 'hass'>): string[] {
@@ -19,4 +27,17 @@ export function wifiIds({hass}: Pick<PanelStore, 'hass'>): string[] {
   if (!hass) return [];
   const registries = registriesOf(hass);
   return unifiIds(registries).filter(id => WIFI_KEYS.has(registries.entities?.[id]?.translation_key ?? ''));
+}
+
+/**
+ * The ids the equipment cards read: each device's state, CPU, memory and temperature, and the enabled sensors of the integration that have no translation key (a device's uptime and, in older releases, its temperature), which
+ * the provider finds by their class once the states are read. This reads the registries only, never a state.
+ */
+export function equipmentIds({hass}: Pick<PanelStore, 'hass'>): string[] {
+  if (!hass) return [];
+  const registries = registriesOf(hass);
+  return unifiIds(registries).filter(id => {
+    const key = registries.entities?.[id]?.translation_key;
+    return key ? EQUIPMENT_KEYS.has(key) : id.startsWith('sensor.');
+  });
 }

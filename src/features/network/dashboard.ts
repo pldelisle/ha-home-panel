@@ -1,16 +1,19 @@
 // networkBar, networkLayout and the item keys: what Network is as a dashboard (spec 44, ADR 0047): the header bar's properties and the default items of the page, from the house's inputs.
 // Pattern: pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core), after Air's `dashboard.ts`: inputs in, the bar and the ordered keys of the page out, every word through `deps.t`.
-// The page is a tile (`s`) for each Wi-Fi network, then a tile for each access point; a house with no UniFi has none of them. The bar says "Network" and, under it, how many devices are on the network, when the house can tell.
+// The page is a tile (`s`) for each Wi-Fi network, then a tile for each access point, then a card (`w`) for the gateway and for each switch; a house with no UniFi has none of them. The bar says "Network" and, under it, how many devices
+// are on the network, when the house can tell, and carries a chip when firmware updates are waiting.
 // Must not: import Lit or the DOM, read an entity (`readNetwork` does), read the clock, word a string but through `deps.t`, or know the shell: a feature never imports it (ADR 0017).
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {Item, Size} from '../../core/layout.ts';
 import type {HeaderBarView} from '../../ui/feature.ts';
 import type {NetworkInputs} from './inputs.ts';
-import {networkModel} from './model.ts';
+import {networkBrief} from './model.ts';
+import {firmwareCount} from './rules.ts';
 
 export const WIFI_PREFIX = 'network:wifi:';
 export const AP_PREFIX = 'network:ap:';
+export const DEVICE_PREFIX = 'network:device:';
 
 /** The key of a Wi-Fi network's tile (the entity id of its device count names it) and the network a key names. */
 export const wifiKey = (id: string): string => `${WIFI_PREFIX}${id}`;
@@ -20,32 +23,41 @@ export const wifiOfKey = (key: string): string => key.slice(WIFI_PREFIX.length);
 export const apKey = (id: string): string => `${AP_PREFIX}${id}`;
 export const apOfKey = (key: string): string => key.slice(AP_PREFIX.length);
 
+/** The key of a gateway's or a switch's card (its device registry id names it) and the device a key names. */
+export const deviceKey = (id: string): string => `${DEVICE_PREFIX}${id}`;
+export const deviceOfKey = (key: string): string => key.slice(DEVICE_PREFIX.length);
+
 /** What the bar's words are made with. */
 export interface NetworkBarDeps {
   t: Translate;
   fmt: Formatters;
 }
 
-/** The bar of the page: the Network badge and name, and the number of devices on the network under it; no chips yet. */
+/** The bar of the page: the Network badge and name, the number of devices on the network under it, and a chip "2 updates" while firmware updates wait (the access points' too). */
 export function networkBar(inputs: NetworkInputs, deps: NetworkBarDeps): HeaderBarView {
-  const {line} = networkModel(inputs, deps);
+  const {t} = deps;
+  const line = networkBrief(inputs, t);
+  const firmware = firmwareCount(inputs.unifi);
   return {
     icon: 'wifi',
     color: 'var(--m-teal)',
-    heading: deps.t('network.title'),
+    heading: t('network.title'),
     ...(line && {sub: line}),
-    chips: [],
+    chips: firmware
+      ? [{icon: 'download', text: t('network.updates', {n: firmware}), label: t('network.updatesLabel', {n: firmware})}]
+      : [],
   };
 }
 
 const item = (key: string, size: Size): Item => ({key, size});
 
-/** The items of the page with nothing saved, the same for a phone, a tablet and a wide screen: a tile for each Wi-Fi network, then one for each access point, each `s`. */
+/** The items of the page with nothing saved, the same for a phone, a tablet and a wide screen: a tile for each Wi-Fi network, then one for each access point, each `s`, then a card for the gateway and for each switch, each `w`. */
 export function networkLayout(inputs: NetworkInputs): Item[] {
   const {unifi} = inputs;
   if (!unifi) return [];
   return [
     ...unifi.wlans.map(({id}) => item(wifiKey(id), 's')),
     ...unifi.devices.filter(device => device.kind === 'ap').map(({id}) => item(apKey(id), 's')),
+    ...unifi.devices.filter(device => device.kind !== 'ap').map(({id}) => item(deviceKey(id), 'w')),
   ];
 }

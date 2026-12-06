@@ -1,6 +1,7 @@
 // The Network dashboard (spec 27, Network 3; spec 44 for the page): a Network button in the dock after Cameras and under More on a phone, shown only in a house that has the UniFi Network integration. Its page is a bar ("Network", with how many
 // devices are on the network under it) over the page grid of `<hp-network-item>`s: a tile for each Wi-Fi network with its device count and a tile for each access point with its state and its devices. The test house has a gateway, a switch, two access
 // points and a meshed one, three Wi-Fi networks (Family, Guests and Things) and twelve clients, nine of them home. The bare house has no UniFi: no button, no row.
+// Network 4 adds a card for the gateway and one for the switch (its state, how long it has been up, its CPU and memory as rings and its temperature), and a chip "1 update" in the bar while a firmware update waits.
 import AxeBuilder from '@axe-core/playwright';
 import {test, expect, phoneOnly, tabletOnly, fontsLoaded, isPhone, type House} from './fixtures';
 import {FULL_CFG, KEEP_ENGLISH_NAMES} from './houses';
@@ -13,10 +14,17 @@ const GRID = '#hdash-network';
 const itemKeys = (house: House) =>
   house
     .root()
-    .locator(`${GRID} > hp-network-item`)
+    .locator(`${GRID} > [data-key]`)
     .evaluateAll(els => els.map(el => el.getAttribute('data-key')));
 const itemOf = (house: House, key: string) => page(house).locator(`hp-network-item[data-key="${key}"]`);
 const tileOf = (house: House, key: string) => itemOf(house, key).locator('hp-stat-tile');
+const cardOf = (house: House, key: string) => page(house).locator(`hp-equipment-card[data-key="${key}"]`);
+// the bar's chips are Network's own and the shell's (the weather): the firmware chip is the one that speaks of updates
+const chips = (house: House) =>
+  bar(house)
+    .locator('.chip')
+    .filter({hasText: /update|mises? à jour/});
+const chipText = (house: House) => chips(house).locator('[part="chip-text"]');
 const ORDER = [
   'network:wifi:sensor.wlan_family_clients',
   'network:wifi:sensor.wlan_guests_clients',
@@ -24,11 +32,15 @@ const ORDER = [
   'network:ap:u_ap3',
   'network:ap:u_ap1',
   'network:ap:u_ap2',
+  'network:device:u_gw',
+  'network:device:u_sw',
 ];
 const ap = (id: string) => `network:ap:${id}`;
 const GARDEN = ap('u_ap3');
 const HALL = ap('u_ap1');
 const FAMILY = 'network:wifi:sensor.wlan_family_clients';
+const GATEWAY = 'network:device:u_gw';
+const SWITCH = 'network:device:u_sw';
 
 // the dock's and the More sheet's entries
 const dockButton = (house: House) => house.root().locator('#rail [data-tab="network"]');
@@ -43,7 +55,9 @@ test.describe('a house with the UniFi Network integration', () => {
     await expect(bar(house).locator('.sub')).toHaveText('9 devices');
   });
 
-  test('a tile for each Wi-Fi network, then one for each access point, in the default order', async ({house}) => {
+  test('a tile for each Wi-Fi network, then one for each access point, then a card for the gateway and the switch, in the default order', async ({
+    house,
+  }) => {
     expect(await itemKeys(house)).toEqual(ORDER);
   });
 
@@ -82,6 +96,71 @@ test.describe('a house with the UniFi Network integration', () => {
     await expect(bar(house).locator('.sub')).toHaveText('8 devices');
   });
 
+  test('the gateway’s card says its name and state, how long it has been up, its CPU and memory as rings and its temperature', async ({
+    house,
+  }) => {
+    const card = cardOf(house, GATEWAY);
+    await expect(card.locator('.name')).toHaveText('Gateway');
+    await expect(card.locator('.state')).toHaveText('Online');
+    await expect(card.locator('.line').first()).toHaveText('Up 12 days');
+    await expect(card.locator('.line').nth(1)).toHaveText('52.0°');
+    await expect(card.locator('hp-ring')).toHaveCount(2);
+    await expect(card.locator('.gauge').first().locator('.fig')).toHaveText('9%');
+    await expect(card.locator('.gauge').first().locator('.lab')).toHaveText('CPU');
+    await expect(card.locator('.gauge').nth(1).locator('.fig')).toHaveText('43%');
+    await expect(card.locator('.gauge').nth(1).locator('.lab')).toHaveText('Memory');
+    // the rings are drawn in the subject's colour, whatever the value: the arc is 9 and 43 percent of the way round
+    const arcs = await card
+      .locator('hp-ring')
+      .evaluateAll(rings =>
+        rings.map(ring => ring.shadowRoot?.querySelector('circle[fill="none"]')?.getAttribute('stroke')),
+      );
+    expect(arcs).toEqual(['var(--m-teal)', 'var(--m-teal)']);
+  });
+
+  test('the switch’s card has no ring and no temperature: the test house’s switch reports neither', async ({house}) => {
+    const card = cardOf(house, SWITCH);
+    await expect(card.locator('.name')).toHaveText('Switch');
+    await expect(card.locator('.state')).toHaveText('Online');
+    await expect(card.locator('.line')).toHaveText(['Up 30 days']);
+    await expect(card.locator('hp-ring')).toHaveCount(0);
+  });
+
+  test('a device that goes offline reads offline in the warning colour, and a new CPU reading moves its ring', async ({
+    house,
+  }) => {
+    const card = cardOf(house, GATEWAY);
+    await house.setState('sensor.gateway_state', {state: 'disconnected'});
+    await expect(card.locator('.state')).toHaveText('Offline');
+    await expect(card.locator('.eq')).toHaveClass(/bad/);
+    // the others are as they were
+    await expect(cardOf(house, SWITCH).locator('.state')).toHaveText('Online');
+    await house.setState('sensor.gateway_state', {state: 'connected'});
+    await expect(card.locator('.state')).toHaveText('Online');
+    await house.setState('sensor.gateway_cpu', {state: '88'});
+    await expect(card.locator('.gauge').first().locator('.fig')).toHaveText('88%');
+  });
+
+  test('the uptime follows the device’s start: a device that came up three days ago reads three days', async ({
+    house,
+  }) => {
+    await house.setState('sensor.switch_uptime', {state: new Date(Date.now() - 3.5 * 86400e3).toISOString()});
+    await expect(cardOf(house, SWITCH).locator('.line').first()).toHaveText('Up 3 days');
+  });
+
+  test('the bar says how many firmware updates wait, and the chip goes when they are done', async ({house}) => {
+    // the test house has one, on the gateway
+    await expect(chips(house)).toHaveCount(1);
+    await expect(chipText(house)).toHaveText('1 update');
+    await expect(chips(house).locator('.vh')).toHaveText('1 firmware update waiting');
+    await house.setState('update.switch_firmware', {state: 'on'});
+    await expect(chipText(house)).toHaveText('2 updates');
+    await house.setState('update.gateway_firmware', {state: 'off'});
+    await expect(chipText(house)).toHaveText('1 update');
+    await house.setState('update.switch_firmware', {state: 'off'});
+    await expect(chips(house)).toHaveCount(0);
+  });
+
   test('edit mode removes a tile, and Reset this page brings it back', async ({house}) => {
     await house.root().locator('#gear').click();
     await house.root().locator('[data-edit]').click();
@@ -96,11 +175,13 @@ test.describe('a house with the UniFi Network integration', () => {
     await expect.poll(() => itemKeys(house)).toEqual(ORDER);
   });
 
-  test('the library lists the Wi-Fi networks under Sensors and the access points under Devices', async ({house}) => {
+  test('the library lists the Wi-Fi networks under Sensors and the access points and the equipment under Devices', async ({
+    house,
+  }) => {
     await house.root().locator('#gear').click();
     await house.root().locator('[data-edit]').click();
     // take a network and an access point off, so that the library offers them
-    for (const key of [FAMILY, HALL]) {
+    for (const key of [FAMILY, HALL, GATEWAY]) {
       const box = house.root().locator(`hp-item-controls .box[data-key="${key}"]`);
       await box.locator('.menu-btn').click();
       await box.getByRole('menu').getByRole('menuitem', {name: 'Remove'}).click();
@@ -112,15 +193,20 @@ test.describe('a house with the UniFi Network integration', () => {
     await expect(library.locator(`button.arow[data-key="${FAMILY}"]`)).toContainText('Wi-Fi: Family');
     // the devices are not folded: the access point is a row under the Devices heading
     await expect(library.locator(`button.arow[data-key="${HALL}"]`)).toContainText('Hall AP');
+    await expect(library.locator(`button.arow[data-key="${GATEWAY}"]`)).toContainText('Gateway');
   });
 
-  test('a tile opens nothing yet, so it is no button and no Tab stop', async ({house}) => {
+  test('a tile and a card open nothing yet, so they are no button and no Tab stop', async ({house}) => {
     await expect(tileOf(house, HALL).locator('.stile')).toBeVisible();
     await expect(itemOf(house, HALL).getByRole('button')).toHaveCount(0);
+    await expect(cardOf(house, GATEWAY).locator('.eq')).toBeVisible();
+    await expect(cardOf(house, GATEWAY).getByRole('button')).toHaveCount(0);
+    await expect(cardOf(house, SWITCH).getByRole('button')).toHaveCount(0);
   });
 
   test('has no serious or critical accessibility finding', async ({house}) => {
     await expect(tileOf(house, HALL).locator('.stile')).toBeVisible();
+    await expect(cardOf(house, GATEWAY).locator('.eq')).toBeVisible();
     const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
     expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
   });
@@ -173,6 +259,20 @@ test.describe('in French', () => {
     await expect(tileOf(house, HALL).locator('.tx small')).toHaveText('En ligne');
     await house.setState('sensor.hall_ap_state', {state: 'disconnected'});
     await expect(tileOf(house, HALL).locator('.tx small')).toHaveText('Hors ligne');
+  });
+
+  test('the cards and the chip are the profile’s', async ({house}) => {
+    await house.tab('network');
+    const card = cardOf(house, GATEWAY);
+    await expect(card.locator('.state')).toHaveText('En ligne');
+    await expect(card.locator('.line').first()).toHaveText('Actif depuis 12 jours');
+    await expect(card.locator('.line').nth(1)).toHaveText('52,0°');
+    await expect(card.locator('.gauge').first().locator('.fig')).toHaveText('9\u202f%');
+    await expect(card.locator('.gauge').first().locator('.lab')).toHaveText('Processeur');
+    await expect(card.locator('.gauge').nth(1).locator('.lab')).toHaveText('Mémoire');
+    await expect(chipText(house)).toHaveText('1 mise à jour');
+    await house.setState('update.switch_firmware', {state: 'on'});
+    await expect(chipText(house)).toHaveText('2 mises à jour');
   });
 
   test('has an entry named Réseau in the dock or under More', async ({house}) => {
