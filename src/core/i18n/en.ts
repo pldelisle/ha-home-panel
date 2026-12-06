@@ -1153,7 +1153,6 @@ export const en = {
   'energy.roomsOn': '{on} of {total} rooms on',
   'energy.unavailable': 'Unavailable',
   // the card's four tiles
-  'energy.now': 'Now',
   'energy.today': 'Today',
   'energy.tile.heat': 'Room heating',
   'energy.tile.water': 'Water heating',
