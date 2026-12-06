@@ -9,6 +9,8 @@ import {asList} from '../../providers/automations.ts';
 
 export type Reason =
   | {kind: 'state'; entity: string; was: string; wanted: string[]}
+  /** A state check with `for`: the state was the one wanted, but had not lasted `seconds` yet. */
+  | {kind: 'not_for_long'; entity: string; state: string; seconds: number}
   | {
       kind: 'value';
       entity: string;
@@ -79,10 +81,32 @@ function entityResult(
   return result ? {entity: ids[i], result} : null;
 }
 
+/** A `for` (`00:15:00`, `00:15`, `900`, `{minutes: 15}`) in seconds; null when it is a template, empty, zero or no duration. */
+function forSeconds(v: unknown): number | null {
+  let s: number | null = null;
+  if (typeof v === 'number') s = v;
+  else if (typeof v === 'string') {
+    const m = /^(\d+):(\d{1,2})(?::(\d{1,2}(?:\.\d+)?))?$/.exec(v.trim());
+    if (m) s = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] ?? 0);
+    else if (/^\d+(?:\.\d+)?$/.test(v.trim())) s = Number(v);
+  } else if (v && typeof v === 'object' && !Array.isArray(v)) {
+    const o = v as Record<string, unknown>;
+    const parts = [o.days, o.hours, o.minutes, o.seconds].map(x => (x === undefined ? 0 : num(x)));
+    if (parts.every(x => x !== null))
+      s = (parts[0] as number) * 86400 + (parts[1] as number) * 3600 + (parts[2] as number) * 60 + (parts[3] as number);
+  }
+  return s !== null && Number.isFinite(s) && s > 0 ? s : null;
+}
+
 function stateReason(trace: Trace, check: string, c: Config): Reason {
   const found = entityResult(trace, check, c);
   const was = found && text(found.result.state);
   if (!found || was === null) return UNSTATED;
+  // Home Assistant 2026.11 records `duration` and no `wanted_state` when the state was right but had not lasted `for` yet
+  if (found.result.duration != null && found.result.wanted_state === undefined) {
+    const seconds = forSeconds(c.for);
+    return seconds === null ? UNSTATED : {kind: 'not_for_long', entity: found.entity, state: was, seconds};
+  }
   const wanted = asList(found.result.wanted_state ?? c.state)
     .map(text)
     .filter((x): x is string => x !== null);

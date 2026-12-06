@@ -252,7 +252,7 @@ const RUNS: Record<string, ReturnType<typeof lines>> = {
     ],
   },
   'away_start.json run_007': {
-    sentence: "Hall clear for 15 min at 4:43 pm → didn't run because nobody was home",
+    sentence: "Hall clear for 15 min at 4:43 pm → didn't run because nobody had been home for 15 min yet",
     failed: true,
     waiting: false,
     nodes: [

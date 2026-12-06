@@ -1898,6 +1898,8 @@ export const en = {
   'automations.outcome.short.failed': 'failed at “{step}”',
   'automations.outcome.short.error': 'failed',
   'automations.reason.state': '{name} was {state}',
+  'automations.reason.notFor': '{name} had not yet been {state} for {duration}',
+  'automations.reason.notForNobody': 'nobody had been home for {duration} yet',
   'automations.reason.value':
     '{name} was {value}, {bound, select, below {not below {limit}} above {not above {limit}} other {not between {low} and {high}}}',
   'automations.reason.time': 'it was {time}, {bound, select, before {before {limit}} other {after {limit}}}',

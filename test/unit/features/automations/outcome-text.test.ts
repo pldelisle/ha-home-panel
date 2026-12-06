@@ -60,6 +60,24 @@ const REASONS: [string, Reason, string, string][] = [
     'Front était fermée',
   ],
   [
+    'a state not held long enough',
+    {kind: 'not_for_long', entity: 'input_boolean.away_mode', state: 'on', seconds: 600},
+    'Away mode had not yet been on for 10 min',
+    'Away mode n’était pas encore on depuis 10 min',
+  ],
+  [
+    'a state held for seconds, not minutes',
+    {kind: 'not_for_long', entity: 'binary_sensor.front_door', state: 'off', seconds: 30},
+    'Front had not yet been closed for 30 s',
+    'Front n’était pas encore fermée depuis 30 s',
+  ],
+  [
+    'nobody home, not for long enough',
+    {kind: 'not_for_long', entity: 'zone.home', state: '0', seconds: 900},
+    'nobody had been home for 15 min yet',
+    'personne n’était encore à la maison depuis 15 min',
+  ],
+  [
     'nobody home',
     {kind: 'state', entity: 'zone.home', was: '0', wanted: ['1']},
     'nobody was home',

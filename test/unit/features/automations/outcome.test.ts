@@ -66,11 +66,12 @@ const EXPECTED: Record<string, Outcome> = {
     reason: {kind: 'state', entity: 'zone.home', was: '1', wanted: ['0']},
   },
   // the zone held its wanted state, but not for the `for` of the check: Home Assistant recorded `duration`, not
-  // `wanted_state`, and the reason reads the config's state (#602 report)
+  // `wanted_state`, so the reason is "not yet for 15 min" (#972; the ticket names heating_office_fan_off.json, whose record
+  // does hold `wanted_state`, but this is the recorded run with a `duration`)
   'away_start.json run_007': {
     kind: 'stopped',
     check: 'condition/1/conditions/1/conditions/0',
-    reason: {kind: 'state', entity: 'zone.home', was: '0', wanted: ['0']},
+    reason: {kind: 'not_for_long', entity: 'zone.home', state: '0', seconds: 900},
   },
   // `steps` counts every action record, an `if`'s own and its checks' included (#602 report)
   'away_start.json run_005': {kind: 'ran', steps: 12, seconds: 61.523},

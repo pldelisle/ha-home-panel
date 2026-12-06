@@ -9,7 +9,16 @@ import {capitalise} from '../../core/figures.ts';
 import type {AutomationConfig} from '../../core/ha.ts';
 import {conditionAt} from './reason.ts';
 import type {Outcome, Reason} from './outcome.ts';
-import {actionText, conditionText, cut, joined, nameOf, stateText, type SentenceDeps} from './sentences.ts';
+import {
+  actionText,
+  conditionText,
+  cut,
+  durationText,
+  joined,
+  nameOf,
+  stateText,
+  type SentenceDeps,
+} from './sentences.ts';
 
 type Config = Record<string, unknown>;
 
@@ -76,6 +85,16 @@ export function reasonText(
         name: nameOf(reason.entity, deps),
         state: stateText(reason.entity, reason.was, deps),
       });
+    case 'not_for_long': {
+      const duration = durationText(reason.seconds, deps);
+      if (reason.entity === 'zone.home' && reason.state === '0')
+        return t('automations.reason.notForNobody', {duration});
+      return t('automations.reason.notFor', {
+        name: nameOf(reason.entity, deps),
+        state: stateText(reason.entity, reason.state, deps),
+        duration,
+      });
+    }
     case 'value': {
       if (reason.entity === 'zone.home') return presence(reason.was, deps);
       const {entity, was, above, below} = reason;

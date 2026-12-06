@@ -1834,6 +1834,8 @@ export const fr: Record<MessageKey, string> = {
   'automations.outcome.short.failed': 'a échoué à « {step} »',
   'automations.outcome.short.error': 'a échoué',
   'automations.reason.state': '{name} était {state}',
+  'automations.reason.notFor': "{name} n'était pas encore {state} depuis {duration}",
+  'automations.reason.notForNobody': "personne n'était encore à la maison depuis {duration}",
   'automations.reason.value':
     '{name} était à {value}, {bound, select, below {pas sous {limit}} above {pas au-dessus de {limit}} other {pas entre {low} et {high}}}',
   'automations.reason.time': 'il était {time}, {bound, select, before {avant {limit}} other {après {limit}}}',
