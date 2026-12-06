@@ -37,6 +37,8 @@ export interface DeviceRegistryEntry {
   via_device_id?: string | null;
   /** The device's connections, as Home Assistant lists them: `['mac', 'aa:bb:...']`. */
   connections?: [string, string][];
+  /** For a child device (a switch’s port, in recent Home Assistant releases), the id of the device it belongs to; null or missing otherwise. */
+  parent_device_id?: string | null;
 }
 
 /** One row of the area registry (hass.areas). */

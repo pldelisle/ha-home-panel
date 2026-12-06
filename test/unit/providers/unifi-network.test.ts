@@ -5,7 +5,14 @@ import {houseOf, readingOf, storeOf, type Player} from '../features/media/suppor
 import {unifiDeviceStateIds, unifiIds, unifiNetwork} from '../../../src/providers/unifi-network.ts';
 
 type House = ReturnType<typeof houseOf>;
-type Device = {id: string; name?: string; model?: string | null; connections?: [string, string][]};
+type Device = {
+  id: string;
+  name?: string;
+  name_by_user?: string;
+  model?: string | null;
+  connections?: [string, string][];
+  parent_device_id?: string;
+};
 
 const unifi = (device_id: string | null, translation_key: string | null, extra: object = {}) => ({
   platform: 'unifi',
@@ -102,6 +109,14 @@ describe('the switch’s two sensors with no translation key: the device class s
     });
   });
 
+  test('recent Home Assistant gives the uptime the uptime class', () => {
+    const house = houseOf([
+      sensor('sw_state', 'connected', 'device_state', 'sw', {}, SWITCH),
+      sensor('sw_uptime', '2026-12-01T08:00:00+00:00', null, 'sw', {device_class: 'uptime'}),
+    ]);
+    expect(deviceOf(house, 'sw')?.upSince).toBe(Date.parse('2026-12-01T08:00:00+00:00'));
+  });
+
   test('an entity that is not a sensor has no role without a key', () => {
     const house = houseOf([
       sensor('sw_state', 'connected', 'device_state', 'sw', {}, SWITCH),
@@ -178,6 +193,22 @@ describe('what the registries leave out', () => {
     expect(deviceOf(house, 'lost')).toMatchObject({model: null, mac: null, kind: 'ap'});
   });
 
+  test('a bare MAC is given its colons, and the uplink too', () => {
+    const house = houseOf([
+      sensor('hub_state', 'connected', 'device_state', 'gw', {}, {...GATEWAY, connections: [['mac', 'AABBCC000001']]}),
+      sensor('hub_uplink', 'aabbcc000009', 'device_uplink_mac', 'gw'),
+    ]);
+    expect(deviceOf(house, 'gw')).toMatchObject({mac: 'aa:bb:cc:00:00:01', uplink: 'aa:bb:cc:00:00:09'});
+  });
+
+  test('a MAC that is not twelve hex digits is none', () => {
+    const house = houseOf([
+      sensor('hub_state', 'connected', 'device_state', 'gw', {}, {...GATEWAY, connections: [['mac', 'aa:bb']]}),
+      sensor('hub_uplink', 'none yet', 'device_uplink_mac', 'gw'),
+    ]);
+    expect(deviceOf(house, 'gw')).toMatchObject({mac: null, uplink: null});
+  });
+
   test('a device whose connections hold no MAC has none', () => {
     const house = houseOf([
       sensor('hub_state', 'connected', 'device_state', 'gw', {}, {...GATEWAY, connections: [['zigbee', 'x']]}),
@@ -222,6 +253,11 @@ describe('the kind of a device', () => {
     ['UCG-Ultra', 'gateway'],
     ['UXG-Lite', 'gateway'],
     ['UGW3', 'gateway'],
+    ['USG-Pro-4', 'gateway'],
+    ['USG', 'gateway'],
+    ['UDR', 'gateway'],
+    ['UDW', 'gateway'],
+    ['UX', 'gateway'],
     ['US-8-150W', 'switch'],
     ['USW-Pro-24', 'switch'],
     ['usw-lite-8-poe', 'switch'],
@@ -294,6 +330,49 @@ describe('ports', () => {
       {key: 'n:sensor.sw_bare', label: 'sensor.sw_bare', mbps: 100, id: 'sensor.sw_bare'},
       {key: 'n:sensor.sw_nameless', label: 'sensor.sw_nameless', mbps: 10, id: 'sensor.sw_nameless'},
     ]);
+  });
+
+  test('the switch’s Home Assistant name is what the friendly name starts with, not the panel’s name for it', () => {
+    const house = houseOf([
+      sensor('sw_state', 'connected', 'device_state', 'sw', {}, SWITCH),
+      port('sw_p5', '1000', 'Switch Beta Port 5 Link speed'),
+    ]);
+    const store = storeOf(house, {names: {sw: {en: 'Core switch', fr: 'Commutateur'}}});
+    const read = unifiNetwork(house.states, readingOf(house).registries, store.names);
+    expect(read?.devices[0]).toMatchObject({name: 'Core switch', ports: [{key: 'p5', label: 'Port 5'}]});
+  });
+
+  test('ports on child devices (recent Home Assistant) belong to their switch and are named by the child', () => {
+    const child = (id: string, name: string, extra: Partial<Device> = {}): Device => ({
+      id,
+      name,
+      parent_device_id: 'sw',
+      ...extra,
+    });
+    const house = houseOf([
+      sensor('sw_state', 'connected', 'device_state', 'sw', {}, {...SWITCH, model: null}),
+      sensor('p3', '2500', 'port_link_speed', 'sw-p3', {friendly_name: 'Port 3 Link speed'}, child('sw-p3', 'Port 3')),
+      sensor('sfp1', '10000', 'port_link_speed', 'sw-s1', {}, child('sw-s1', 'SFP+ 1')),
+      sensor('p8', '1000', 'port_link_speed', 'sw-p8', {}, child('sw-p8', 'Port 8', {name_by_user: 'Back office'})),
+      sensor('p9', '100', 'port_link_speed', 'sw-p9', {friendly_name: 'Port 9 Link speed'}, child('sw-p9', '')),
+      sensor('p3_rx', '12', 'port_bandwidth_rx', 'sw-p3'),
+    ]);
+    const devices = read(house)?.devices;
+    expect(devices?.map(d => [d.id, d.kind])).toEqual([['sw', 'switch']]);
+    expect(devices?.[0].ports).toEqual([
+      {key: 'p3', label: 'Port 3', mbps: 2500, id: 'sensor.p3'},
+      {key: 'sfp1', label: 'SFP 1', mbps: 10000, id: 'sensor.sfp1'},
+      {key: 'n:sensor.p8', label: 'Back office', mbps: 1000, id: 'sensor.p8'},
+      {key: 'p9', label: 'Port 9', mbps: 100, id: 'sensor.p9'},
+    ]);
+  });
+
+  test('a switch the registry does not list: the friendly name is read whole', () => {
+    const lost = houseOf([
+      sensor('sw_state', 'connected', 'device_state', 'lost'),
+      sensor('lost_p2', '1000', 'port_link_speed', 'lost', {friendly_name: 'Port 2 Link speed'}),
+    ]);
+    expect(deviceOf(lost, 'lost')?.ports[0]).toMatchObject({key: 'p2', label: 'Port 2'});
   });
 
   test('a friendly name that does not start with the device’s name is read whole', () => {
@@ -373,6 +452,16 @@ describe('Wi-Fi networks, wired clients, trackers and firmware', () => {
     ]);
   });
 
+  test('the equipment’s own trackers are not clients', () => {
+    const tracked = houseOf([
+      sensor('gw_state', 'connected', 'device_state', 'gw', {}, GATEWAY),
+      ['device_tracker.hub', 'home', {}, unifi('gw', null)],
+      ['device_tracker.phone_a', 'home', {}, unifi('pa', null)],
+      ['device_tracker.loose', 'not_home', {}, unifi(null, null)],
+    ]);
+    expect(read(tracked)?.clients).toEqual({connected: 1, total: 2});
+  });
+
   test('a registered tracker with no state is counted but not home', () => {
     const quiet = houseOf([['device_tracker.phone_a', 'home', {}, unifi('pa', null)]]);
     delete quiet.states['device_tracker.phone_a'];
@@ -390,10 +479,7 @@ describe('names', () => {
 
   test('a device renamed in Home Assistant (name_by_user) shows that name', () => {
     const house = houseOf([
-      sensor('gw_state', 'connected', 'device_state', 'gw', {}, {
-        ...GATEWAY,
-        name_by_user: 'Basement router',
-      } as Device),
+      sensor('gw_state', 'connected', 'device_state', 'gw', {}, {...GATEWAY, name_by_user: 'Basement router'}),
     ]);
     expect(read(house)?.devices[0].name).toBe('Basement router');
   });
