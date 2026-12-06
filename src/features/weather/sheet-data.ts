@@ -17,6 +17,7 @@ import type {Messages} from '../../core/i18n/messages.ts';
 import {isDayAt} from '../../core/sun.ts';
 import {forecastTime, type ForecastEntry, type WeatherInputs} from '../../providers/weather-source.ts';
 import type {IconName} from '../../ui/icons.ts';
+import {bucketMiddle} from '../../ui/ranges.ts';
 import type {ConditionsMode} from './cards.ts';
 import {chartModel, intensityBars, type Bar, type ChartModel, type HourPoint} from './sheet-chart.ts';
 import {aqhiRisk, uvWord, type CardsView, type IconSpec} from './model.ts';
@@ -193,7 +194,13 @@ export interface Clock {
 const hourOf = (at: number, fmt: Clock['fmt']): number => Math.floor(fmt.hourNow(at));
 
 /**
- * The hours of the local `day` for a reading: each hour behind `now` from the recorder (the forecast's when it has none), each hour ahead from the forecast. A day with
+ * How far past `now` a recorder point may be dated and still be behind it. The loader draws each row of the week's hourly statistics at the middle of its hour
+ * (`bucketMiddle`), so the hour `now` is in has begun, and has its row, while its point is up to half an hour ahead: a point is behind `now` once its hour has begun.
+ */
+const POINT_LEAD_MS = bucketMiddle('week');
+
+/**
+ * The hours of the local `day` for a reading: each hour behind `now` (the one `now` is in included) from the recorder (the forecast's when it has none), each hour ahead from the forecast. A day with
  * neither gives none. Hours are in order.
  */
 export function hoursOf(field: HourlyField, day: string, input: HoursInput, {now, fmt}: Clock): DayHour[] {
@@ -208,7 +215,7 @@ export function hoursOf(field: HourlyField, day: string, input: HoursInput, {now
   }
   for (const key of [...source.history].reverse()) {
     for (const [at, value] of input.history[key] ?? []) {
-      if (at <= now && fmt.isoDay(at) === day)
+      if (at - POINT_LEAD_MS <= now && fmt.isoDay(at) === day)
         byHour.set(hourOf(at, fmt), {hour: hourOf(at, fmt), value, at, source: 'history'});
     }
   }

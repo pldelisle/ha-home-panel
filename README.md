@@ -332,6 +332,25 @@ The Review tab looks back on a month or a year of the house: the electricity use
 
 The Network section shows each Wi-Fi network with how many devices are on it, and each access point with whether it is online and how many devices are on it. The bar says how many devices are home. It appears in the dock, after Cameras (under More on a phone), only when Home Assistant has the **UniFi Network** integration; a house without it never sees it. The panel finds everything from the integration's own entities, so there is nothing to configure. Two sensors are off by default in the integration and are read once you enable them in Home Assistant: the devices on each access point and the line latency. Like every page of the panel, it can be rearranged in edit mode.
 
+## Optional: the home health bridge
+
+If you run a [Prometheus](https://prometheus.io) monitoring stack with health rules (`home:scope_state` for each area and `home:attention_age_seconds` for each issue), a Home Assistant package can bring them to the panel as sensors: one for each of Internet, DNS, Pi-hole and UniFi, and one for the issues being watched. Nothing draws them yet; this is the sensors the Network page will read.
+
+The panel never contacts Prometheus. Home Assistant asks it every 30 seconds, and the panel reads the sensors like any others, so Home Assistant's own sign-in stays the only door.
+
+1. Copy [`examples/packages/home-health.yaml`](examples/packages/home-health.yaml) to a `packages/` folder in your Home Assistant configuration folder.
+2. In the file, replace `prometheus.local` with the address of your Prometheus (it appears in each resource).
+3. In `configuration.yaml`, load the folder:
+
+   ```yaml
+   homeassistant:
+     packages: !include_dir_named packages
+   ```
+
+4. Reload the REST entities (Developer tools, YAML), or restart Home Assistant.
+
+When the rules have not reported for 30 seconds the sensors read `unknown`, and the panel shows that it cannot check, never that all is well. To use other sensor ids, name them under `entities:` (`home_health_internet`, `home_health_dns`, `home_health_pihole`, `home_health_unifi`, `home_health_issues`) or in House settings, under Sensors and devices.
+
 ## Make it yours
 
 Everything in this section is in the Settings popup (the gear), and none of it needs YAML.
