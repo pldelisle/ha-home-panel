@@ -276,6 +276,16 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Harness** — `test/e2e/harness.html`, the test's side of the seam: it reads the test house (`test/houses/`) into a `hass`, hands it to `<home-panel>` as Home Assistant does, offers `window.house` helpers (set a state, advance time) and logs service calls and system-data writes to the console. The panel exposes no test-only methods.
 
+**Engine** — The browser engine a test project runs the panel in: Chromium or WebKit (the iPad's and the iPhones'), as Playwright's projects name it (spec 39, ADR 0066). Playwright's Linux WebKit shares Safari's layout, style and script engines and not Apple's compositor, fonts stack or GPU. Avoid: browser, when the engine is meant (the browser floor, ADR 0008, is a list of browsers).
+
+**Quarantine** — The one list of the WebKit tests that fail or flake, each entry naming its engine, spec file, test title, kind and issue (spec 39, ADR 0066). `fails` runs the test and fails the build when it passes again, so the entry is deleted; `flaky` does not run it. The work is done when the list is empty. Avoid: skip list, known failures, ignore list.
+
+**Outage** — A named transform of the full test house, `{name, house, config, recorder}`: what is unavailable, what config it turns on and whether the recorder answers ("the kitchen's lights are unavailable", "the heat pump's cloud is down", "Home Assistant is starting"); the harness and the fake `hass` apply the same one by its name (spec 39, ADR 0067). Not a Fixture: a Fixture is a house recorded from a real Home Assistant, and an outage is made up and never deletes an entity. Avoid: broken house, failure fixture, failure scenario.
+
+**Sweep** — The one generic test that opens every tab of the healthy full house and of each Outage, in English and French, on both screens and in both engines, reads every visible text and fails on Garbage (spec 39, ADR 0067). It asserts what must never be on screen and cannot say what should. Avoid: smoke test, crawl, scan.
+
+**Garbage** — What the Sweep's rules report: `NaN`, `undefined`, `null`, `Infinity` or `[object Object]` shown as a value, a message key shown raw, a visible card with nothing in it and, in French, a text that is an English catalog entry whose French differs. Avoid: junk, glitch (a Glitch is a Review's meter step).
+
 **Seam** — A place where behaviour can be changed without editing the code (Feathers). The panel has two for tests: the `hass` seam and pure functions; a third, a real Home Assistant, is crossed only nightly (ADR 0056). Avoid: boundary.
 
 **Adapter** — What stands behind a port: at the API client, `hass` is the production adapter and the fake `hass` of the unit tests and the harness is the second.
