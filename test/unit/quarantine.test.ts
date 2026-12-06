@@ -40,6 +40,10 @@ describe('quarantinedFor', () => {
   });
 });
 
+/** a title is in a spec's text as it is written, or as the start of a template literal that builds it (`has no finding, ${how}`) */
+const titleIsIn = (text: string, title: string): boolean =>
+  text.includes(title) || [...text.matchAll(/`([^`$]{12,})\$\{/g)].some(([, head]) => title.startsWith(head));
+
 describe('the quarantine list', () => {
   test('every entry is WebKit, names an issue, a spec file that exists and a title that is in it', () => {
     for (const e of QUARANTINE) {
@@ -48,7 +52,9 @@ describe('the quarantine list', () => {
       expect(e.issue, where).toBeGreaterThan(0);
       expect(existsSync(new URL(e.file, E2E)), `${where}: the file exists`).toBe(true);
       const last = e.title.split(' › ').at(-1)!;
-      expect(readFileSync(new URL(e.file, E2E), 'utf8'), `${where}: the title is in the file`).toContain(last);
+      expect(titleIsIn(readFileSync(new URL(e.file, E2E), 'utf8'), last), `${where}: the title is in the file`).toBe(
+        true,
+      );
     }
   });
 

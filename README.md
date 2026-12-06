@@ -436,7 +436,7 @@ If `npm run format:check` still fails after one `npm run format`, run `npm run f
 `npm run test:e2e` builds, then runs the Playwright suite (the tablet and phone projects, not the screenshots) against the made-up house;
 `npm run test:e2e -- test/e2e/lights-sheet.spec.ts` runs one file. The first run needs a browser: `npx playwright install chromium`.
 `npm run test:e2e:webkit` runs the same suites on the tablet and the phone in WebKit; the first run needs `npx playwright install webkit`, and the Playwright image has it.
-In CI the `webkit` job runs them in the Playwright image on GitHub's arm64 runner, in four shards beside `test` and `visual`, and uploads `webkit-results-<shard>` (the HTML and JSON reports and the test results) whether it passes or not; it is not a required check until the quarantine is empty (#585).
+In CI the `webkit` job runs them in the Playwright image on GitHub's arm64 runner, in six shards beside `test` and `visual`, and uploads `webkit-results-<shard>` (the HTML and JSON reports and the test results) whether it passes or not; it is not a required check until the quarantine is empty (#585).
 A test that cannot run outside Chromium (CDP) calls `chromiumOnly('reason')` from `test/e2e/fixtures.ts`. A WebKit failure found while enabling is filed as a bug and listed in `test/e2e/quarantine.ts` with its issue, never fixed in the same pull request; a quarantined test that passes again fails the run until its entry is deleted.
 The test server listens on port 4173 unless `E2E_PORT` names another, so several runs can share a machine.
 

@@ -618,7 +618,7 @@ test.describe('the wide layout measures the pane', () => {
     test('a panel of 1600 px is wide', async ({house}) => {
       tabletOnly();
       await house.page.setViewportSize(VIEWPORTS.wide);
-      expect(await wide(house)).toBe(true);
+      await expect.poll(() => wide(house)).toBe(true); // the panel measures itself after the resize, as the next test waits for
     });
   });
 
