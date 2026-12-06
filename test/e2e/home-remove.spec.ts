@@ -236,6 +236,27 @@ test.describe('Undo', () => {
     await expect(pane(house)).toHaveAttribute('editing');
   });
 
+  test('the toast’s Undo is where the finger lands until it lifts: a press on it does not move the toast', async ({
+    house,
+  }) => {
+    await enter(house);
+    const before = await keys(house);
+    await badge(house, ITEM()).click();
+    const action = toast(house).getByRole('button', {name: 'Undo'});
+    await expect(action).toBeVisible();
+    // a press takes a moment, and a browser that is slower between the press and the lift (WebKit's, #997) lets the page redraw in it
+    const at = (await action.boundingBox())!;
+    const x = at.x + at.width / 2;
+    const y = at.y + at.height / 2;
+    await house.page.mouse.move(x, y);
+    await house.page.mouse.down();
+    await house.page.waitForTimeout(400);
+    expect(await action.boundingBox(), 'the toast stayed where the press began').toEqual(at);
+    await house.page.mouse.up();
+    await expect.poll(() => keys(house)).toEqual(before);
+    await expect(toast(house)).toBeHidden();
+  });
+
   test('the toast stands above the edit bar, however many rows the bar wraps into, and not over Add, Undo, Reset or Done', async ({
     house,
   }) => {
