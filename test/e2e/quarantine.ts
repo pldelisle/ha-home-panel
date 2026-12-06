@@ -32,40 +32,6 @@ export type QuarantineQuery = {
 export const QUARANTINE: readonly Quarantined[] = [
   {
     engine: 'webkit',
-    file: 'form-kit.spec.ts',
-    title: 'the entity picker, by keyboard alone › a click on a row chooses it, and says it once',
-    kind: 'flaky',
-    issue: 996,
-    project: 'phone-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'form-kit.spec.ts',
-    title: 'the entity picker, by keyboard alone › a click on a row chooses it, and says it once',
-    kind: 'flaky',
-    issue: 996,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'house-settings-lights-devices.spec.ts',
-    title:
-      'Lights › the areas with lights are a check list, an area maps to an Adaptive Lighting switch, and the light links are shown, not edited',
-    kind: 'flaky',
-    issue: 996,
-    project: 'phone-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'house-settings-lights-devices.spec.ts',
-    title:
-      'Lights › the areas with lights are a check list, an area maps to an Adaptive Lighting switch, and the light links are shown, not edited',
-    kind: 'flaky',
-    issue: 996,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
     file: 'home-remove.spec.ts',
     title: 'Undo › the toast’s Undo takes back the removal and closes the toast',
     kind: 'fails',
