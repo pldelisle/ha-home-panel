@@ -24,6 +24,8 @@
   font: 600 calc(14px * var(--tx)) var(--f-body);
   padding: var(--hp-range-tab-block, 12px) var(--hp-range-tab-inline, 16px);
   min-height: var(--hp-range-tab-height, 44px);
+  /* never narrower than a target (HIG, Buttons: 44 pt; #1020): the target stays inside the tab's own box, as a target reaching sideways would widen the pill's scroll and the tab's own */
+  min-width: 44px;
   border-radius: var(--shape-pill);
   cursor: pointer;
   white-space: nowrap;
@@ -31,8 +33,7 @@
 .tab::after {
   content: '';
   position: absolute;
-  /* 2 px each side as well: five tabs sharing a phone's pill beside an Ask button are 41 wide, and the 4 px gap between two takes 2 of the 3 missing (#1020) */
-  inset: calc(-1 * var(--hp-range-reach, 0px)) -2px;
+  inset: calc(-1 * var(--hp-range-reach, 0px)) 0;
 }
 .tab[aria-selected='true'] {
   background: var(--card);
