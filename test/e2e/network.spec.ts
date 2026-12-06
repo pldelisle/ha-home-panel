@@ -1,5 +1,5 @@
-// The Network dashboard (spec 27, Network 3; spec 44 for the page): a Network button in the dock after Cameras and under More on a phone, shown only in a house that has the UniFi Network integration. Its page is a bar ("Network", with how many
-// devices are on the network under it) over the page grid of `<hp-network-item>`s: a tile for each Wi-Fi network with its device count and a tile for each access point with its state and its devices, then the Devices card (`<hp-devices-card>`: how many devices are
+// The Network dashboard (spec 27, Network 3 and 9; spec 44 for the page): a Network button in the dock after Cameras and under More on a phone, shown only in a house that has the UniFi Network integration or the health bridge. Its page is a bar ("Network", with how many
+// devices are on the network under it) over the page grid of `<hp-network-item>`s: four health tiles first (Internet, DNS, Network and Ad blocking, each with its state's word and the line of its top issue), then a tile for each Wi-Fi network with its device count and a tile for each access point with its state and its devices, then the Devices card (`<hp-devices-card>`: how many devices are
 // connected and the two the full house's config watches, one wired with a link speed). The test house has a gateway, a switch, two access
 // points and a meshed one, three Wi-Fi networks (Family, Guests and Things) and twelve clients, nine of them home. The bare house has no UniFi: no button, no row.
 // Network 6 makes the cards of the gateway and the switch a button that opens the sheet of their ports as on the device's front panel (the test house's switch has eight and two SFP; the gateway has none, which an admin is told).
@@ -31,7 +31,9 @@ const chips = (house: House) =>
     .locator('.chip')
     .filter({hasText: /update|mises? à jour/});
 const chipText = (house: House) => chips(house).locator('[part="chip-text"]');
+const HEALTH = ['network:health:internet', 'network:health:dns', 'network:health:unifi', 'network:health:pihole'];
 const ORDER = [
+  ...HEALTH,
   'network:wifi:sensor.wlan_family_clients',
   'network:wifi:sensor.wlan_guests_clients',
   'network:wifi:sensor.wlan_things_clients',
@@ -52,6 +54,17 @@ const SWITCH = 'network:device:u_sw';
 const DEVICES = 'network:devices';
 const card = (house: House) => page(house).locator(`hp-devices-card[data-key="${DEVICES}"]`);
 const rowOf = (house: House, id: string) => card(house).locator(`li[data-id="${id}"]`);
+const INTERNET = 'network:health:internet';
+const DNS = 'network:health:dns';
+
+// the rules' own rows, as the package's issues sensor keeps them (spec 27, "The bridge package and its contract"): the age is in seconds
+const row = (issue: string, scope: string, phase: string, age = '240', component = 'Gateway') => ({
+  metric: {issue, scope, component, phase},
+  value: [1_700_000_000, age],
+});
+const setIssues = (house: House, ...rows: object[]) =>
+  house.setState('sensor.home_health_issues', {state: String(rows.length), attributes: {result: rows}});
+const SCOPES = ['internet', 'dns', 'pihole', 'unifi'];
 
 // the dock's and the More sheet's entries
 const dockButton = (house: House) => house.root().locator('#rail [data-tab="network"]');
@@ -66,7 +79,72 @@ test.describe('a house with the UniFi Network integration', () => {
     await expect(bar(house).locator('.sub')).toHaveText('9 devices');
   });
 
-  test('a tile for each Wi-Fi network, then one for each access point, then a card for the gateway and the switch, then the map, in the default order', async ({
+  test('the four health tiles come first, each in one word and none with a line while the house is healthy', async ({
+    house,
+  }) => {
+    const names = await Promise.all(HEALTH.map(key => tileOf(house, key).locator('.tx b').textContent()));
+    expect(names).toEqual(['Internet', 'DNS', 'Network', 'Ad blocking']);
+    for (const key of HEALTH) {
+      await expect(tileOf(house, key).locator('.tv')).toHaveText('Good');
+      await expect(tileOf(house, key).locator('.tx small')).toHaveText('');
+      await expect(tileOf(house, key).locator('.stile')).toHaveAttribute('style', /--rc:\s*var\(--ok\)/);
+    }
+    await expect(itemOf(house, INTERNET)).toHaveAttribute('aria-label', 'Internet: Good');
+  });
+
+  test('an Internet Problem turns its tile red with the issue’s line, and the other areas stay as they were', async ({
+    house,
+  }) => {
+    await house.setState('sensor.home_health_internet', {state: '4'});
+    await setIssues(house, row('internet_both', 'Internet', 'Problem'));
+    await expect(tileOf(house, INTERNET).locator('.tv')).toHaveText('Problem');
+    await expect(tileOf(house, INTERNET).locator('.tx small')).toHaveText("The internet can't be reached · 4 min");
+    await expect(tileOf(house, INTERNET).locator('.stile')).toHaveAttribute('style', /--rc:\s*var\(--crit\)/);
+    await expect(itemOf(house, INTERNET)).toHaveAttribute(
+      'aria-label',
+      "Internet: Problem. The internet can't be reached · 4 min",
+    );
+    await expect(tileOf(house, DNS).locator('.tv')).toHaveText('Good');
+    await house.setState('sensor.home_health_internet', {state: '0'});
+    await setIssues(house);
+    await expect(tileOf(house, INTERNET).locator('.tv')).toHaveText('Good');
+    await expect(tileOf(house, INTERNET).locator('.tx small')).toHaveText('');
+  });
+
+  test('a Warning is amber, and an issue the panel does not know reads “{component} needs a look”', async ({house}) => {
+    await house.setState('sensor.home_health_dns', {state: '2'});
+    await setIssues(house, row('brand_new_rule', 'DNS', 'Warning', '180', 'Attic resolver'));
+    await expect(tileOf(house, DNS).locator('.tv')).toHaveText('Warning');
+    await expect(tileOf(house, DNS).locator('.tx small')).toHaveText('Attic resolver needs a look · 3 min');
+    await expect(tileOf(house, DNS).locator('.stile')).toHaveAttribute('style', /--rc:\s*var\(--warn\)/);
+  });
+
+  test('every area unknown says “Can’t check” on each tile, in the bar and, on a phone, under More', async ({
+    house,
+  }) => {
+    for (const scope of SCOPES) await house.setState(`sensor.home_health_${scope}`, {state: 'unknown'});
+    for (const key of HEALTH) await expect(tileOf(house, key).locator('.tv')).toHaveText("Can't check");
+    await expect(bar(house).locator('.sub')).toHaveText("Can't check the network right now");
+    // one area that answers brings the devices back
+    await house.setState('sensor.home_health_dns', {state: '0'});
+    await expect(bar(house).locator('.sub')).toHaveText('9 devices');
+  });
+
+  test('an issue of the home server, which the panel never shows, changes nothing on the page', async ({house}) => {
+    await house.setState('sensor.home_health_internet', {state: '4'});
+    await setIssues(
+      house,
+      row('nas_raid', 'Synology', 'Problem', '600', 'Pool'),
+      row('wan_down', 'Internet', 'Problem'),
+    );
+    // the Internet tile has seen the new rows, and says only its own issue
+    await expect(tileOf(house, INTERNET).locator('.tx small')).toHaveText('The internet line is down · 4 min');
+    expect(await itemKeys(house)).toEqual(ORDER);
+    for (const key of HEALTH.slice(1)) await expect(tileOf(house, key).locator('.tx small')).toHaveText('');
+    await expect(page(house)).not.toContainText(/raid|pool|nas/i);
+  });
+
+  test('the four health tiles, then a tile for each Wi-Fi network, then one for each access point, then a card for the gateway and the switch, then the map, in the default order', async ({
     house,
   }) => {
     expect(await itemKeys(house)).toEqual(ORDER);
@@ -316,6 +394,18 @@ test.describe('a house with the UniFi Network integration', () => {
     await expect(tileOf(house, HALL).locator('.stile')).toBeVisible();
     await expect(itemOf(house, HALL).getByRole('button')).toHaveCount(0);
     await expect(itemOf(house, FAMILY).getByRole('button')).toHaveCount(0);
+  });
+
+  test('the library lists the health tiles under Sensors', async ({house}) => {
+    await house.root().locator('#gear').click();
+    await house.root().locator('[data-edit]').click();
+    const box = house.root().locator(`hp-item-controls .box[data-key="${DNS}"]`);
+    await box.locator('.menu-btn').click();
+    await box.getByRole('menu').getByRole('menuitem', {name: 'Remove'}).click();
+    await house.root().getByRole('button', {name: 'Add'}).click();
+    const library = house.root().locator('hp-library-sheet');
+    await library.getByRole('button', {name: /^Sensors/}).click();
+    await expect(library.locator(`button.arow[data-key="${DNS}"]`)).toContainText('Health: DNS');
   });
 
   test('has no serious or critical accessibility finding', async ({house}) => {
@@ -603,6 +693,23 @@ test.describe('in French', () => {
     await expect(sheetOf(house).locator('.note')).toHaveText(
       'Activez les capteurs de port dans Home Assistant pour voir les ports',
     );
+  });
+
+  test('the health tiles say their area, state and line in French', async ({house}) => {
+    await house.tab('network');
+    await expect(tileOf(house, 'network:health:unifi').locator('.tx b')).toHaveText('Réseau');
+    await expect(tileOf(house, 'network:health:pihole').locator('.tx b')).toHaveText('Blocage des pubs');
+    await expect(tileOf(house, INTERNET).locator('.tv')).toHaveText('Bon');
+    await house.setState('sensor.home_health_internet', {state: '4'});
+    await setIssues(house, row('internet_both', 'Internet', 'Problem'));
+    await expect(tileOf(house, INTERNET).locator('.tv')).toHaveText('Problème');
+    await expect(tileOf(house, INTERNET).locator('.tx small')).toHaveText('Internet est inaccessible · 4 min');
+    await expect(itemOf(house, INTERNET)).toHaveAttribute(
+      'aria-label',
+      'Internet\u00a0: Problème. Internet est inaccessible · 4 min',
+    );
+    for (const scope of SCOPES) await house.setState(`sensor.home_health_${scope}`, {state: 'unknown'});
+    await expect(bar(house).locator('.sub')).toHaveText('Impossible de vérifier le réseau pour le moment');
   });
 
   test('has an entry named Réseau in the dock or under More', async ({house}) => {
