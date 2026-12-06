@@ -965,10 +965,49 @@ test.describe('bare house', () => {
   });
 });
 
+/**
+ * Waits until the page has stopped growing buttons. The panes draw in steps (their chunks arrive, then their layout, which is held hidden for up to half a second, `data-unsettled`, then the stack and the tiles
+ * as each reports), and a hidden button is out of the Tab order: a Tab and a Shift+Tab pressed in the middle of it meet a different next stop each. Chromium's page is done before the first key; WebKit's, slower to
+ * load, is not (#1001). So the walk waits for what a Tab can reach to have stayed the same for as long as the longest pause between two of the steps (0.4 s at the most on a CI runner, so 0.9 s here).
+ */
+const tabOrderSettled = async (house: House) => {
+  await house.page.waitForLoadState('networkidle');
+  await expect(house.root().locator('[data-unsettled]')).toHaveCount(0);
+  await house.page.evaluate(
+    () =>
+      new Promise<void>(resolve => {
+        const reachable = () => {
+          const found: string[] = [];
+          const visit = (root: ParentNode) => {
+            for (const el of root.querySelectorAll<HTMLElement>('*')) {
+              if (el.shadowRoot) visit(el.shadowRoot);
+              if (!el.matches('button, a[href], input, select, textarea, [tabindex]')) continue;
+              if (el.getAttribute('tabindex') === '-1' || el.matches(':disabled')) continue;
+              if (el.checkVisibility({checkVisibilityCSS: true}))
+                found.push(`${el.localName}#${el.id}.${el.className}`);
+            }
+          };
+          visit(document);
+          return found.join('|');
+        };
+        let last = reachable();
+        let since = performance.now();
+        const frame = () => {
+          const now = reachable();
+          if (now !== last) [last, since] = [now, performance.now()];
+          if (performance.now() - since >= 900) resolve();
+          else requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      }),
+  );
+};
+
 // The section tabs are a WAI-ARIA tabs widget (#493): one tab stop (the selected tab's), the arrow keys, Home and End move focus and wrap, Enter selects, and each
 // tab names its pane (aria-controls) while the pane names its tab (role tabpanel, aria-labelledby). The dock (the tablet's and the phone's), Material's rail and
 // Material's bar share the markup, so one walk serves all four.
 const walkTabs = async (house: House, next: string, previous: string, orientation: 'horizontal' | 'vertical') => {
+  await tabOrderSettled(house);
   await expect(house.root().locator('#rail [role="tablist"]')).toHaveAttribute('aria-orientation', orientation);
   const tabs = house.root().locator('#rail .rtab:visible');
   const names = await tabs.evaluateAll(l => l.map(e => e.id));
