@@ -3065,6 +3065,51 @@ export const en = {
   'houseSettings.entities.home_health_issues.label': 'Home health issues',
   'houseSettings.entities.home_health_issues.help':
     "The home health bridge's sensor of the issues being watched, whose attributes list them. The default is sensor.home_health_issues.",
+  'houseSettings.entities.network_web_v4.label': 'Web check, IPv4',
+  'houseSettings.entities.network_web_v4.help':
+    "The home health bridge's sensor for whether real websites can be reached over IPv4, 1 when they can and 0 when they cannot. The default is sensor.network_web_v4.",
+  'houseSettings.entities.network_web_v6.label': 'Web check, IPv6',
+  'houseSettings.entities.network_web_v6.help':
+    "The home health bridge's sensor for whether real websites can be reached over IPv6, 1 when they can and 0 when they cannot. The default is sensor.network_web_v6.",
+  'houseSettings.entities.network_rtt_cloudflare.label': 'Response time to Cloudflare',
+  'houseSettings.entities.network_rtt_cloudflare.help':
+    "The home health bridge's sensor for the time a ping to Cloudflare takes, in milliseconds. The default is sensor.network_rtt_cloudflare.",
+  'houseSettings.entities.network_rtt_google.label': 'Response time to Google',
+  'houseSettings.entities.network_rtt_google.help':
+    "The home health bridge's sensor for the time a ping to Google takes, in milliseconds. The default is sensor.network_rtt_google.",
+  'houseSettings.entities.network_download.label': 'Download speed now',
+  'houseSettings.entities.network_download.help':
+    "The home health bridge's sensor for the speed of the downloads now, in bits per second. The default is sensor.network_download.",
+  'houseSettings.entities.network_upload.label': 'Upload speed now',
+  'houseSettings.entities.network_upload.help':
+    "The home health bridge's sensor for the speed of the uploads now, in bits per second. The default is sensor.network_upload.",
+  'houseSettings.entities.network_lines.label': 'Internet lines up',
+  'houseSettings.entities.network_lines.help':
+    "The home health bridge's sensor for the count of internet lines that are up, whose attributes list each line. The default is sensor.network_lines.",
+  'houseSettings.entities.network_lines_priority.label': 'Internet line priorities',
+  'houseSettings.entities.network_lines_priority.help':
+    "The home health bridge's sensor for the failover priority of each internet line, listed in its attributes. The default is sensor.network_lines_priority.",
+  'houseSettings.entities.network_speedtest_download.label': 'Speed test, download',
+  'houseSettings.entities.network_speedtest_download.help':
+    "The home health bridge's sensor for the download speed of the last speed test, in Mb/s. The default is sensor.network_speedtest_download.",
+  'houseSettings.entities.network_speedtest_upload.label': 'Speed test, upload',
+  'houseSettings.entities.network_speedtest_upload.help':
+    "The home health bridge's sensor for the upload speed of the last speed test, in Mb/s. The default is sensor.network_speedtest_upload.",
+  'houseSettings.entities.network_speedtest_ping.label': 'Speed test, ping',
+  'houseSettings.entities.network_speedtest_ping.help':
+    "The home health bridge's sensor for the response time of the last speed test, in milliseconds. The default is sensor.network_speedtest_ping.",
+  'houseSettings.entities.network_speedtest_at.label': 'Speed test, time',
+  'houseSettings.entities.network_speedtest_at.help':
+    "The home health bridge's sensor for the time of the last speed test. The default is sensor.network_speedtest_at.",
+  'houseSettings.entities.network_plan_download.label': 'Plan, download speed',
+  'houseSettings.entities.network_plan_download.help':
+    "The home health bridge's sensor for the download speed of the internet plan, in Mb/s. The default is sensor.network_plan_download.",
+  'houseSettings.entities.network_plan_upload.label': 'Plan, upload speed',
+  'houseSettings.entities.network_plan_upload.help':
+    "The home health bridge's sensor for the upload speed of the internet plan, in Mb/s. The default is sensor.network_plan_upload.",
+  'houseSettings.entities.network_drops_month.label': 'Internet drops this month',
+  'houseSettings.entities.network_drops_month.help':
+    "The home health bridge's sensor for the number of internet drops in the last 30 days. The default is sensor.network_drops_month.",
   // the Review tab (spec 45, Review 7): its name, the bar's stepper and sub-line, and the words its cards and sheets say of a month
   'review.title': 'Review',
   'review.monthYear': '{month} {year}',

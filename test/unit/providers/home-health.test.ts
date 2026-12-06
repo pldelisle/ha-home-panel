@@ -1,10 +1,22 @@
 // homeHealth, healthIds and parseVector: the bridge package's four scope sensors and its issues sensor, read into HealthInputs.
 // The vectors are what Prometheus's instant query returns, as Home Assistant keeps them in the `result` attribute. Only the four
-// scopes of the panel (Internet, DNS, Pi-hole, UniFi) get through; any other scope's issue is dropped here.
+// scopes of the panel (Internet, DNS, Pi-hole, UniFi) get through; any other scope's issue is dropped here. The internet block
+// (the web checks, the response times, the speed, the two line vectors joined by their group, the speed test, the plan and the month's
+// drops), `internetState`'s five steps and `activeLine` are pure functions of what the bridge and the UniFi integration gave.
 import {describe, expect, test} from 'vitest';
 import {entity} from '../fake-hass.ts';
 import {houseOf, storeOf} from '../features/media/support.ts';
-import {HEALTH_IDS, healthIds, homeHealth, parseVector} from '../../../src/providers/home-health.ts';
+import {
+  activeLine,
+  HEALTH_IDS,
+  healthIds,
+  homeHealth,
+  internetState,
+  parseVector,
+  type HealthInputs,
+  type InternetInputs,
+  type InternetLine,
+} from '../../../src/providers/home-health.ts';
 
 type State = ReturnType<typeof entity>;
 
@@ -47,6 +59,13 @@ describe('the ids', () => {
       home_health_issues: 'sensor.my_issues',
       home_health_unifi: 'sensor.my_unifi',
     });
+  });
+
+  test('every id of the internet block has an override of its own', () => {
+    const keys = Object.keys(HEALTH_IDS);
+    const {config} = storeOf(houseOf([], []), {entities: Object.fromEntries(keys.map(k => [k, `sensor.mine_${k}`]))});
+    expect(healthIds(config)).toEqual(Object.fromEntries(keys.map(k => [k, `sensor.mine_${k}`])));
+    expect(keys).toHaveLength(20);
   });
 
   test('an override is the sensor that is read', () => {
@@ -148,7 +167,7 @@ describe('homeHealth', () => {
     expect(read([issues()])).toMatchObject({scopes: {}, issues: [], issueCount: 0});
   });
 
-  test('the blocks of the later tickets are null', () => {
+  test('the blocks of the later tickets are null, and the internet block is null without the internet sensors', () => {
     expect(read(ALL_OK)).toMatchObject({internet: null, dns: null, wifi: null, vpnUsers: null, dhcp: null});
   });
 });
@@ -252,5 +271,452 @@ describe('the issues', () => {
       },
     ]);
     expect(result?.issueCount).toBe(2);
+  });
+});
+
+// the internet block: what the bridge's `network_*` sensors say of the line, and the two vectors of the lines
+const net = (
+  id: keyof typeof HEALTH_IDS,
+  state: string,
+  changed?: string,
+  attributes: Record<string, unknown> = {},
+) => ({
+  ...entity(HEALTH_IDS[id], state, attributes),
+  ...(changed && {last_changed: changed}),
+});
+const vector = (id: keyof typeof HEALTH_IDS, state: string, rows: unknown[], changed?: string) =>
+  net(id, state, changed, {result: rows});
+const wan = (group: string, value: string | number) => row({wan_networkgroup: group}, value);
+
+/** Every sensor of the internet block, with good values: two lines up, WAN the primary. */
+const GOOD_NET = [
+  net('network_web_v4', '1', '2026-12-01T10:00:00+00:00'),
+  net('network_web_v6', '1', '2026-12-01T11:00:00+00:00'),
+  net('network_rtt_cloudflare', '11.5'),
+  net('network_rtt_google', '14'),
+  net('network_download', '412000000'),
+  net('network_upload', '38000000'),
+  vector('network_lines', '2', [wan('WAN', 1), wan('WAN2', 1)], '2026-12-02T08:00:00+00:00'),
+  vector('network_lines_priority', '2', [wan('WAN', 1), wan('WAN2', 2)]),
+  net('network_speedtest_download', '905.2'),
+  net('network_speedtest_upload', '88.4'),
+  net('network_speedtest_ping', '9'),
+  net('network_speedtest_at', '2026-12-05T04:30:00+00:00'),
+  net('network_plan_download', '1000'),
+  net('network_plan_upload', '100'),
+  net('network_drops_month', '3'),
+];
+const swap = (...replace: State[]) => [
+  ...GOOD_NET.filter(s => !replace.some(r => r.entity_id === s.entity_id)),
+  ...replace,
+];
+const internet = (states: State[]) => read(states)?.internet;
+
+describe('the internet block', () => {
+  test('is read from good vectors: the checks, the times, the speed, the lines, the speed test, the plan and the drops', () => {
+    expect(internet(GOOD_NET)).toEqual({
+      web: {v4: true, v6: true},
+      rtt: [
+        {target: 'cloudflare', ms: 11.5},
+        {target: 'google', ms: 14},
+      ],
+      bps: {down: 412_000_000, up: 38_000_000},
+      lines: [
+        {group: 'WAN', up: true, priority: 1},
+        {group: 'WAN2', up: true, priority: 2},
+      ],
+      speedtest: {downMbps: 905.2, upMbps: 88.4, pingMs: 9, at: Date.parse('2026-12-05T04:30:00+00:00')},
+      plan: {downMbps: 1000, upMbps: 100},
+      dropsMonth: 3,
+      since: {web: Date.parse('2026-12-01T11:00:00+00:00'), lines: Date.parse('2026-12-02T08:00:00+00:00')},
+    });
+  });
+
+  test('is null when the house has none of its sensors, and a bridge of the block alone is a bridge', () => {
+    expect(internet([...ALL_OK, entity('sensor.other', '1')])).toBeNull();
+    const only = read([net('network_download', '5')]);
+    expect(only).toMatchObject({scopes: {}, issues: [], issueCount: 0});
+    expect(only?.internet).toEqual({
+      web: {v4: null, v6: null},
+      rtt: [],
+      bps: {down: 5, up: null},
+      lines: [],
+      speedtest: null,
+      plan: null,
+      dropsMonth: null,
+      since: {web: null, lines: null},
+    });
+  });
+
+  test('reads the ids the entities: map renames', () => {
+    const states = [entity('sensor.my_down', '7'), entity('sensor.my_lines', '1', {result: [wan('WAN', 1)]})];
+    const result = read(states, {entities: {network_download: 'sensor.my_down', network_lines: 'sensor.my_lines'}});
+    expect(result?.internet).toMatchObject({bps: {down: 7, up: null}, lines: [{group: 'WAN', up: true}]});
+  });
+
+  test('a web check is true for 1, false for 0, and no reading for anything else', () => {
+    const web = (v4: string, v6: string) => internet(swap(net('network_web_v4', v4), net('network_web_v6', v6)))?.web;
+    expect(web('1', '0')).toEqual({v4: true, v6: false});
+    expect(web('0.5', 'unknown')).toEqual({v4: null, v6: null});
+    expect(web('2', 'unavailable')).toEqual({v4: null, v6: null});
+  });
+
+  test('a response time is a reading for each target whose sensor exists, null when it has no number', () => {
+    expect(internet(swap(net('network_rtt_google', 'unknown')))?.rtt).toEqual([
+      {target: 'cloudflare', ms: 11.5},
+      {target: 'google', ms: null},
+    ]);
+    expect(internet(GOOD_NET.filter(s => s.entity_id !== HEALTH_IDS.network_rtt_cloudflare))?.rtt).toEqual([
+      {target: 'google', ms: 14},
+    ]);
+  });
+
+  test('a speed or a count that is no number is null', () => {
+    const result = internet(
+      swap(net('network_download', 'NaN'), net('network_upload', 'unavailable'), net('network_drops_month', 'x')),
+    );
+    expect(result).toMatchObject({bps: {down: null, up: null}, dropsMonth: null});
+  });
+
+  test('the web checks are since the later of their two changes, and one check alone is since its own', () => {
+    expect(internet(GOOD_NET)?.since.web).toBe(Date.parse('2026-12-01T11:00:00+00:00'));
+    expect(internet(GOOD_NET.filter(s => s.entity_id !== HEALTH_IDS.network_web_v6))?.since.web).toBe(
+      Date.parse('2026-12-01T10:00:00+00:00'),
+    );
+  });
+
+  test('the speed test needs its four sensors, and its time must be a date', () => {
+    for (const id of ['download', 'upload', 'ping', 'at'] as const) {
+      const without = GOOD_NET.filter(s => s.entity_id !== HEALTH_IDS[`network_speedtest_${id}`]);
+      expect(internet(without)?.speedtest).toBeNull();
+    }
+    expect(internet(swap(net('network_speedtest_at', 'yesterday')))?.speedtest).toBeNull();
+    expect(internet(swap(net('network_speedtest_ping', 'unknown')))?.speedtest).toBeNull();
+  });
+
+  test('the plan needs its two sensors', () => {
+    expect(internet(GOOD_NET.filter(s => s.entity_id !== HEALTH_IDS.network_plan_upload))?.plan).toBeNull();
+    expect(internet(swap(net('network_plan_download', 'unavailable')))?.plan).toBeNull();
+  });
+});
+
+describe('the lines', () => {
+  const lines = (states: State[]) => internet(states)?.lines;
+
+  test('join the two vectors by their wan_networkgroup, in the order of priority', () => {
+    const states = swap(
+      vector('network_lines', '2', [wan('WAN2', 1), wan('WAN', 1)]),
+      vector('network_lines_priority', '2', [wan('WAN2', 2), wan('WAN', 1)]),
+    );
+    expect(lines(states)).toEqual([
+      {group: 'WAN', up: true, priority: 1},
+      {group: 'WAN2', up: true, priority: 2},
+    ]);
+  });
+
+  test('a line the priority vector lacks has no priority, and comes last by its name', () => {
+    const states = swap(
+      vector('network_lines', '3', [wan('WAN3', 1), wan('WAN2', 1), wan('WAN', 1)]),
+      vector('network_lines_priority', '1', [wan('WAN', 1)]),
+    );
+    expect(lines(states)).toEqual([
+      {group: 'WAN', up: true, priority: 1},
+      {group: 'WAN2', up: true, priority: null},
+      {group: 'WAN3', up: true, priority: null},
+    ]);
+  });
+
+  test('a missing line is no line: one that only the priority vector names is dropped', () => {
+    const states = swap(
+      vector('network_lines', '1', [wan('WAN', 1)]),
+      vector('network_lines_priority', '2', [wan('WAN', 1), wan('WAN2', 2)]),
+    );
+    expect(lines(states)).toEqual([{group: 'WAN', up: true, priority: 1}]);
+  });
+
+  test('an unconnected backup (state 0) is a line that is not up, not a line in use', () => {
+    const states = swap(vector('network_lines', '1', [wan('WAN', 1), wan('WAN2', 0)]));
+    expect(lines(states)).toEqual([
+      {group: 'WAN', up: true, priority: 1},
+      {group: 'WAN2', up: false, priority: 2},
+    ]);
+  });
+
+  test('without the priority sensor the lines have no priority', () => {
+    const states = GOOD_NET.filter(s => s.entity_id !== HEALTH_IDS.network_lines_priority);
+    expect(lines(states)).toEqual([
+      {group: 'WAN', up: true, priority: null},
+      {group: 'WAN2', up: true, priority: null},
+    ]);
+  });
+
+  test('without the lines sensor there are no lines, and a vector that is no list is none', () => {
+    expect(lines(GOOD_NET.filter(s => s.entity_id !== HEALTH_IDS.network_lines))).toEqual([]);
+    expect(lines(swap(net('network_lines', '0')))).toEqual([]);
+  });
+
+  test('drop a row with no group or with no number, and a priority with no number is no priority', () => {
+    const states = swap(
+      vector('network_lines', '3', [row({}, 1), wan('WAN', 'NaN'), wan('WAN2', 1)]),
+      vector('network_lines_priority', '2', [wan('WAN2', 'NaN'), row({}, 1)]),
+    );
+    expect(lines(states)).toEqual([{group: 'WAN2', up: true, priority: null}]);
+  });
+
+  test('keep one line for a group that two gateways report: up if either is, the lowest priority', () => {
+    const states = swap(
+      vector('network_lines', '2', [wan('WAN', 0), wan('WAN', 1), wan('WAN', 0)]),
+      vector('network_lines_priority', '2', [wan('WAN', 3), wan('WAN', 1), wan('WAN', 'NaN')]),
+    );
+    expect(lines(states)).toEqual([{group: 'WAN', up: true, priority: 1}]);
+  });
+
+  test('are since the change of the lines sensor', () => {
+    expect(internet(GOOD_NET)?.since.lines).toBe(Date.parse('2026-12-02T08:00:00+00:00'));
+    expect(
+      internet(swap(net('network_download', '1'), vector('network_lines', '1', [], 'soon')))?.since.lines,
+    ).toBeNull();
+  });
+});
+
+describe('activeLine', () => {
+  const line = (group: string, up: boolean, priority: number | null): InternetLine => ({group, up, priority});
+
+  test('is the line with the lowest priority that is up', () => {
+    expect(activeLine([line('WAN2', true, 2), line('WAN', true, 1)])?.group).toBe('WAN');
+    expect(activeLine([line('WAN', false, 1), line('WAN2', true, 2), line('WAN3', true, 3)])?.group).toBe('WAN2');
+  });
+
+  test('is none when no line is up, or there are no lines', () => {
+    expect(activeLine([line('WAN', false, 1), line('WAN2', false, 2)])).toBeNull();
+    expect(activeLine([])).toBeNull();
+  });
+
+  test('puts a line with no priority after the ones that have one, and breaks a tie by the name', () => {
+    expect(activeLine([line('A', true, null), line('B', true, 5)])?.group).toBe('B');
+    expect(activeLine([line('B', true, null), line('A', true, null)])?.group).toBe('A');
+    expect(activeLine([line('B', true, 2), line('A', true, 2)])?.group).toBe('A');
+  });
+});
+
+// internetState: the five steps, at a known instant
+const NOW = Date.parse('2026-12-06T12:00:00+00:00');
+const SINCE = {
+  scope: Date.parse('2026-12-06T11:00:00+00:00'),
+  web: Date.parse('2026-12-06T11:30:00+00:00'),
+  lines: Date.parse('2026-12-06T11:40:00+00:00'),
+};
+const GOOD_LINES: InternetLine[] = [
+  {group: 'WAN', up: true, priority: 1},
+  {group: 'WAN2', up: true, priority: 2},
+];
+const block = (over: Partial<InternetInputs> = {}): InternetInputs => ({
+  web: {v4: true, v6: true},
+  rtt: [],
+  bps: {down: null, up: null},
+  lines: GOOD_LINES,
+  speedtest: null,
+  plan: null,
+  dropsMonth: null,
+  since: {web: SINCE.web, lines: SINCE.lines},
+  ...over,
+});
+const health = (
+  state: HealthInputs['scopes']['internet'] | null = {state: 'healthy', since: SINCE.scope},
+  over: Partial<HealthInputs> = {},
+): HealthInputs => ({
+  scopes: state ? {internet: state} : {},
+  issues: [],
+  issueCount: 0,
+  internet: block(),
+  dns: null,
+  wifi: null,
+  vpnUsers: null,
+  dhcp: null,
+  ...over,
+});
+const scopeOf = (state: NonNullable<HealthInputs['scopes']['internet']>['state']) => ({state, since: SINCE.scope});
+const wanIssue = (issue: string, scope: 'internet' | 'dns' = 'internet') => ({
+  issue,
+  scope,
+  component: 'Line',
+  phase: 'problem' as const,
+  ageS: 60,
+});
+const MS = (...ms: (number | null)[]) => ms.map(v => ({ms: v}));
+
+describe('internetState, step 1: unknown', () => {
+  test('is unknown with no bridge and no latency, since nothing', () => {
+    expect(internetState(null, [], NOW)).toEqual({state: 'unknown', since: null});
+  });
+
+  test('is unknown when the Internet scope is Unknown, since the scope changed', () => {
+    expect(internetState(health(scopeOf('unknown')), MS(10), NOW)).toEqual({state: 'unknown', since: SINCE.scope});
+  });
+
+  test('comes before every other step: an Unknown scope with both web checks false and a backup in use is unknown', () => {
+    const h = health(scopeOf('unknown'), {
+      internet: block({
+        web: {v4: false, v6: false},
+        lines: [{group: 'WAN', up: false, priority: 1}, ...GOOD_LINES.slice(1)],
+      }),
+    });
+    expect(internetState(h, [], NOW).state).toBe('unknown');
+  });
+
+  test('is unknown when the bridge has no Internet scope and nothing else to go on', () => {
+    expect(internetState(health(null, {internet: null}), [], NOW)).toEqual({state: 'unknown', since: null});
+  });
+});
+
+describe('internetState, step 2: down', () => {
+  test('is down when both web checks are false, since the web checks changed', () => {
+    const h = health(scopeOf('healthy'), {internet: block({web: {v4: false, v6: false}})});
+    expect(internetState(h, MS(10), NOW)).toEqual({state: 'down', since: SINCE.web});
+  });
+
+  test('is not down when only one web check is false, or the other has no reading', () => {
+    expect(
+      internetState(health(scopeOf('healthy'), {internet: block({web: {v4: false, v6: true}})}), [], NOW).state,
+    ).toBe('online');
+    expect(
+      internetState(health(scopeOf('healthy'), {internet: block({web: {v4: false, v6: null}})}), [], NOW).state,
+    ).toBe('online');
+    expect(
+      internetState(health(scopeOf('healthy'), {internet: block({web: {v4: null, v6: null}})}), [], NOW).state,
+    ).toBe('online');
+  });
+
+  test.each(['wan_down', 'internet_both'])(
+    'is down when the scope is Problem with the issue %s, since the scope changed',
+    id => {
+      const h = health(scopeOf('problem'), {issues: [wanIssue(id)]});
+      expect(internetState(h, [], NOW)).toEqual({state: 'down', since: SINCE.scope});
+    },
+  );
+
+  test('is not down for a Problem with another issue, or for the issue of another scope, or when the scope is not Problem', () => {
+    expect(internetState(health(scopeOf('problem'), {issues: [wanIssue('wan_slow')]}), [], NOW).state).toBe('online');
+    expect(internetState(health(scopeOf('problem'), {issues: [wanIssue('wan_down', 'dns')]}), [], NOW).state).toBe(
+      'online',
+    );
+    expect(internetState(health(scopeOf('warning'), {issues: [wanIssue('wan_down')]}), [], NOW).state).toBe('degraded');
+  });
+
+  test('comes before the backup: both web checks false while the lines are down is down', () => {
+    const lines = [
+      {group: 'WAN', up: false, priority: 1},
+      {group: 'WAN2', up: true, priority: 2},
+    ];
+    const h = health(scopeOf('healthy'), {internet: block({web: {v4: false, v6: false}, lines})});
+    expect(internetState(h, [], NOW).state).toBe('down');
+  });
+
+  test('is down by the web checks even where the bridge has no Internet scope', () => {
+    const h = health(null, {internet: block({web: {v4: false, v6: false}})});
+    expect(internetState(h, [], NOW)).toEqual({state: 'down', since: SINCE.web});
+  });
+
+  test('has no since when the web checks have none', () => {
+    const h = health(scopeOf('healthy'), {
+      internet: block({web: {v4: false, v6: false}, since: {web: null, lines: null}}),
+    });
+    expect(internetState(h, [], NOW)).toEqual({state: 'down', since: null});
+  });
+});
+
+describe('internetState, step 3: backup', () => {
+  const lines = (primaryUp: boolean, backupUp: boolean): InternetLine[] => [
+    {group: 'WAN2', up: backupUp, priority: 2},
+    {group: 'WAN', up: primaryUp, priority: 1},
+  ];
+  const of = (l: InternetLine[], state: 'healthy' | 'warning' = 'healthy') =>
+    internetState(health(scopeOf(state), {internet: block({lines: l})}), [], NOW);
+
+  test('is backup when the primary line is down and a backup line is up, since the lines changed', () => {
+    expect(of(lines(false, true))).toEqual({state: 'backup', since: SINCE.lines});
+  });
+
+  test('is not backup while the primary is up, an unconnected backup is no backup in use, and two lines down are not either', () => {
+    expect(of(lines(true, true)).state).toBe('online');
+    expect(of(lines(true, false)).state).toBe('online');
+    expect(of(lines(false, false)).state).toBe('online');
+  });
+
+  test('takes the primary to be the lowest priority, whatever the order of the lines or their names', () => {
+    const swapped: InternetLine[] = [
+      {group: 'A', up: true, priority: 2},
+      {group: 'B', up: false, priority: 1},
+    ];
+    expect(of(swapped).state).toBe('backup');
+  });
+
+  test('cannot tell a backup without priorities', () => {
+    const none: InternetLine[] = [
+      {group: 'WAN', up: false, priority: null},
+      {group: 'WAN2', up: true, priority: null},
+    ];
+    expect(of(none).state).toBe('online');
+    expect(of([]).state).toBe('online');
+    expect(of([{group: 'WAN', up: false, priority: 1}]).state).toBe('online');
+  });
+
+  test('comes before a Warning scope', () => {
+    expect(of(lines(false, true), 'warning').state).toBe('backup');
+  });
+
+  test('is not read from lines the house has not: no Internet block is no backup', () => {
+    expect(internetState(health(scopeOf('healthy'), {internet: null}), [], NOW).state).toBe('online');
+  });
+});
+
+describe('internetState, step 4: degraded', () => {
+  test('is degraded when the scope is Warning, since the scope changed', () => {
+    expect(internetState(health(scopeOf('warning')), MS(null), NOW)).toEqual({state: 'degraded', since: SINCE.scope});
+  });
+});
+
+describe('internetState, step 5: online', () => {
+  test.each(['healthy', 'checking'] as const)('is online when the scope is %s, since the scope changed', state => {
+    expect(internetState(health(scopeOf(state)), [], NOW)).toEqual({state: 'online', since: SINCE.scope});
+  });
+
+  test('is online for a Problem that is not a lost line, as the rules decided', () => {
+    expect(internetState(health(scopeOf('problem')), [], NOW).state).toBe('online');
+  });
+
+  test('has no since when the scope has none', () => {
+    expect(internetState(health({state: 'healthy', since: null}), [], NOW)).toEqual({state: 'online', since: null});
+  });
+
+  test('without the bridge is online if any latency reads a number, since nothing', () => {
+    expect(internetState(null, MS(null, 12), NOW)).toEqual({state: 'online', since: null});
+    expect(internetState(null, MS(0), NOW).state).toBe('online');
+  });
+
+  test('without the bridge is unknown when no latency reads a number', () => {
+    expect(internetState(null, MS(null, null), NOW)).toEqual({state: 'unknown', since: null});
+  });
+
+  test('with a bridge that has no Internet scope, reads the latency the same way', () => {
+    expect(internetState(health(null), MS(12), NOW)).toEqual({state: 'online', since: null});
+    expect(internetState(health(null), MS(null), NOW)).toEqual({state: 'unknown', since: null});
+  });
+
+  test('a scope verdict wins over a latency that reads nothing', () => {
+    expect(internetState(health(scopeOf('healthy')), MS(null), NOW).state).toBe('online');
+  });
+});
+
+describe('internetState, the clock', () => {
+  test('never says a since after now: a sensor ahead of the tablet is since now', () => {
+    const ahead = {state: 'warning' as const, since: NOW + 90_000};
+    expect(internetState(health(ahead), [], NOW)).toEqual({state: 'degraded', since: NOW});
+    expect(internetState(health({state: 'warning', since: NOW}), [], NOW).since).toBe(NOW);
+  });
+
+  test('reads from what homeHealth built', () => {
+    const result = read([...ALL_OK, scope('home_health_internet', '2', '2026-12-06T11:00:00+00:00'), ...GOOD_NET]);
+    expect(internetState(result, [], NOW)).toEqual({state: 'degraded', since: SINCE.scope});
   });
 });

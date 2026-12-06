@@ -329,12 +329,12 @@ The Review tab looks back on a month or a year of the house: the electricity use
 
 ## Optional: the home health bridge
 
-If you run a [Prometheus](https://prometheus.io) monitoring stack with health rules (`home:scope_state` for each area and `home:attention_age_seconds` for each issue), a Home Assistant package can bring them to the panel as sensors: one for each of Internet, DNS, Pi-hole and UniFi, and one for the issues being watched. Nothing draws them yet; this is the sensors the Network page will read.
+If you run a [Prometheus](https://prometheus.io) monitoring stack with health rules (`home:scope_state` for each area and `home:attention_age_seconds` for each issue), a Home Assistant package can bring them to the panel as sensors: one for each of Internet, DNS, Pi-hole and UniFi, and one for the issues being watched. It also brings what the panel needs to tell whether the internet works: whether real websites answer over IPv4 and IPv6, the response time to two public targets, the speed now, which internet lines are up and their failover priority (from UnPoller), the last speed test, your plan's speed and the drops of the month. Nothing draws them yet; this is the sensors the Network page will read.
 
 The panel never contacts Prometheus. Home Assistant asks it every 30 seconds, and the panel reads the sensors like any others, so Home Assistant's own sign-in stays the only door.
 
 1. Copy [`examples/packages/home-health.yaml`](examples/packages/home-health.yaml) to a `packages/` folder in your Home Assistant configuration folder.
-2. In the file, replace `prometheus.local` with the address of your Prometheus (it appears in each resource).
+2. In the file, replace `prometheus.local` with the address of your Prometheus (it appears in each resource), and the `instance` of the two response-time probes (`cloudflare.example`, `google.example`) with the `instance` label of your own ICMP probes.
 3. In `configuration.yaml`, load the folder:
 
    ```yaml
@@ -344,7 +344,7 @@ The panel never contacts Prometheus. Home Assistant asks it every 30 seconds, an
 
 4. Reload the REST entities (Developer tools, YAML), or restart Home Assistant.
 
-When the rules have not reported for 30 seconds the sensors read `unknown`, and the panel shows that it cannot check, never that all is well. To use other sensor ids, name them under `entities:` (`home_health_internet`, `home_health_dns`, `home_health_pihole`, `home_health_unifi`, `home_health_issues`) or in House settings, under Sensors and devices.
+When the rules have not reported for 30 seconds the sensors read `unknown`, and the panel shows that it cannot check, never that all is well. To use other sensor ids, name them under `entities:` (`home_health_internet`, `home_health_dns`, `home_health_pihole`, `home_health_unifi`, `home_health_issues`, and for the internet `network_web_v4`, `network_web_v6`, `network_rtt_cloudflare`, `network_rtt_google`, `network_download`, `network_upload`, `network_lines`, `network_lines_priority`, `network_speedtest_download`, `network_speedtest_upload`, `network_speedtest_ping`, `network_speedtest_at`, `network_plan_download`, `network_plan_upload`, `network_drops_month`) or in House settings, under Sensors and devices.
 
 ## Make it yours
 

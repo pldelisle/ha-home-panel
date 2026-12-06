@@ -1,12 +1,16 @@
-// The home's health rules as Home Assistant sensors: four scope sensors (Internet, DNS, Pi-hole, UniFi) and the issues sensor of the
-// bridge package (`examples/packages/home-health.yaml`), read into `HealthInputs`. The package fixes the default ids; the config's `entities:` may rename them.
+// The home's health rules as Home Assistant sensors: four scope sensors (Internet, DNS, Pi-hole, UniFi), the issues sensor and the internet's sensors
+// of the bridge package (`examples/packages/home-health.yaml`), read into `HealthInputs`; and the two pure rules that read them, `internetState` and
+// `activeLine`, here (not in the Network feature) because the header and the smart stack need them too and may not import a feature (the two-adapters rule).
+// The package fixes the default ids; the config's `entities:` may rename them.
 // Pattern: an anti-corruption layer (Evans) over Prometheus's vector shape, parsed once with superstruct at the boundary (ADR 0015: parse, don't validate:
 // a row that does not parse is dropped, `NaN` and `±Inf` are no number); a scope or an issue the panel has no word for is dropped here, so nothing downstream can show it.
-// Must not: call Prometheus (ADR 0068: it reaches the panel only as sensors), hold an address, word anything a person reads, read the clock, or import a feature.
+// Must not: call Prometheus (ADR 0068: it reaches the panel only as sensors), hold an address, word anything a person reads, read the clock (`internetState`
+// is given the time), or import a feature or another provider.
 import {array, is, number, record, string, tuple, type, union} from 'superstruct';
 import type {ResolvedConfig} from '../core/config.ts';
+import type {EntityKey} from '../core/entities.ts';
 import type {HassEntities} from '../core/hass.ts';
-import {attributeOf, hasState, numberOf} from '../core/states.ts';
+import {attributeOf, hasState, numberOf, textOf} from '../core/states.ts';
 
 /** The four areas the panel shows, as the rules' `scope` label names them: Internet, DNS, Pi-hole and UniFi. */
 export type ScopeKey = 'internet' | 'dns' | 'pihole' | 'unifi';
@@ -25,15 +29,29 @@ export interface HealthIssue {
   ageS: number | null;
 }
 
-/** The blocks the later tickets fill in; `null` until then, so a block hides by construction. */
+/** One internet line (`wan_networkgroup`): up when the gateway reports it above 0, and its failover priority (the lowest is the primary). */
+export interface InternetLine {
+  group: string;
+  up: boolean;
+  priority: number | null;
+}
+
+/** What the bridge says of the line; each part reads null, empty or absent when its sensor is not in the house or has no value. */
 export interface InternetInputs {
+  /** Whether real websites can be reached over IPv4 and IPv6; null when there is no reading. */
   web: {v4: boolean | null; v6: boolean | null};
   rtt: {target: 'cloudflare' | 'google'; ms: number | null}[];
+  /** The line's speed now, in bit/s. */
   bps: {down: number | null; up: number | null};
-  lines: {group: string; up: boolean; priority: number | null}[];
+  /** The two line vectors joined by group, the lowest priority first, a line with none last. */
+  lines: InternetLine[];
+  /** The last speed test (the best of the gateways'), `at` in milliseconds; null unless the four sensors read. */
   speedtest: {downMbps: number; upMbps: number; pingMs: number; at: number} | null;
   plan: {downMbps: number; upMbps: number} | null;
+  /** The drops in the last 30 days. */
   dropsMonth: number | null;
+  /** When the sensors that decide `internetState` last changed (`last_changed`, in milliseconds): the later of the web checks, and the lines. */
+  since: {web: number | null; lines: number | null};
 }
 
 export interface HealthInputs {
@@ -43,6 +61,7 @@ export interface HealthInputs {
   issues: HealthIssue[];
   /** The kept issues that are not in Maintenance: computed here, never the sensor's state (which counts every scope). */
   issueCount: number;
+  /** Null when the house has none of the internet's sensors, so the block hides by construction; the blocks below stay null until the later tickets fill them in. */
   internet: InternetInputs | null;
   dns: {responseMs: number | null; blockedPct: number | null} | null;
   wifi: {
@@ -60,19 +79,55 @@ export const HEALTH_IDS = {
   home_health_pihole: 'sensor.home_health_pihole',
   home_health_unifi: 'sensor.home_health_unifi',
   home_health_issues: 'sensor.home_health_issues',
+  network_web_v4: 'sensor.network_web_v4',
+  network_web_v6: 'sensor.network_web_v6',
+  network_rtt_cloudflare: 'sensor.network_rtt_cloudflare',
+  network_rtt_google: 'sensor.network_rtt_google',
+  network_download: 'sensor.network_download',
+  network_upload: 'sensor.network_upload',
+  network_lines: 'sensor.network_lines',
+  network_lines_priority: 'sensor.network_lines_priority',
+  network_speedtest_download: 'sensor.network_speedtest_download',
+  network_speedtest_upload: 'sensor.network_speedtest_upload',
+  network_speedtest_ping: 'sensor.network_speedtest_ping',
+  network_speedtest_at: 'sensor.network_speedtest_at',
+  network_plan_download: 'sensor.network_plan_download',
+  network_plan_upload: 'sensor.network_plan_upload',
+  network_drops_month: 'sensor.network_drops_month',
 } as const;
 export type HealthIdKey = keyof typeof HEALTH_IDS;
 
+/** The `entities:` key that renames each default id (the config's own spelling of the same key, in camel case). */
+const OVERRIDE = {
+  home_health_internet: 'homeHealthInternet',
+  home_health_dns: 'homeHealthDns',
+  home_health_pihole: 'homeHealthPihole',
+  home_health_unifi: 'homeHealthUnifi',
+  home_health_issues: 'homeHealthIssues',
+  network_web_v4: 'networkWebV4',
+  network_web_v6: 'networkWebV6',
+  network_rtt_cloudflare: 'networkRttCloudflare',
+  network_rtt_google: 'networkRttGoogle',
+  network_download: 'networkDownload',
+  network_upload: 'networkUpload',
+  network_lines: 'networkLines',
+  network_lines_priority: 'networkLinesPriority',
+  network_speedtest_download: 'networkSpeedtestDownload',
+  network_speedtest_upload: 'networkSpeedtestUpload',
+  network_speedtest_ping: 'networkSpeedtestPing',
+  network_speedtest_at: 'networkSpeedtestAt',
+  network_plan_download: 'networkPlanDownload',
+  network_plan_upload: 'networkPlanUpload',
+  network_drops_month: 'networkDropsMonth',
+} as const satisfies Record<HealthIdKey, EntityKey>;
+
 /** The ids to read: the defaults, each replaced by the `entities:` override when the config gives one. */
 export function healthIds(config: Pick<ResolvedConfig, 'entities'>): Record<HealthIdKey, string> {
-  const {entities: e} = config;
-  return {
-    home_health_internet: e.homeHealthInternet ?? HEALTH_IDS.home_health_internet,
-    home_health_dns: e.homeHealthDns ?? HEALTH_IDS.home_health_dns,
-    home_health_pihole: e.homeHealthPihole ?? HEALTH_IDS.home_health_pihole,
-    home_health_unifi: e.homeHealthUnifi ?? HEALTH_IDS.home_health_unifi,
-    home_health_issues: e.homeHealthIssues ?? HEALTH_IDS.home_health_issues,
-  };
+  const keys = Object.keys(HEALTH_IDS) as HealthIdKey[];
+  return Object.fromEntries(keys.map(k => [k, config.entities[OVERRIDE[k]] ?? HEALTH_IDS[k]])) as Record<
+    HealthIdKey,
+    string
+  >;
 }
 
 /** One row of a Prometheus instant vector: its labels, its value (null when `NaN` or `±Inf`) and its timestamp. */
@@ -156,6 +211,79 @@ const sinceOf = (states: HassEntities, id: string): number | null => {
   return Number.isNaN(at) ? null : at;
 };
 
+/** The sensors of the internet block: the house has the block when it has any of them. */
+const INTERNET_KEYS: HealthIdKey[] = Object.keys(HEALTH_IDS).filter(k => k.startsWith('network_')) as HealthIdKey[];
+
+/** 1 is true, 0 is false, anything else (no number, 0.5, 2) is no reading. */
+function flagOf(states: HassEntities, id: string): boolean | null {
+  const n = numberOf(states, id);
+  return n === 1 ? true : n === 0 ? false : null;
+}
+
+/** The smaller or the larger of two numbers that may be missing: the one there is, or null when neither is. */
+const best =
+  (pick: (a: number, b: number) => number) =>
+  (a: number | null, b: number | null): number | null =>
+    a === null ? b : b === null ? a : pick(a, b);
+const lowest = best(Math.min);
+const latest = best(Math.max);
+
+/** The primary line first: the lowest priority, then a line with none, each then by its name. */
+function byPriority(a: InternetLine, b: InternetLine): number {
+  const [pa, pb] = [a.priority ?? Infinity, b.priority ?? Infinity];
+  return pa === pb ? a.group.localeCompare(b.group) : pa < pb ? -1 : 1;
+}
+
+/**
+ * The two line vectors joined by `wan_networkgroup`: the state vector says which lines exist and whether each is up (a value above 0; a state that is no
+ * number is no line), the priority vector gives each its priority. A group two gateways both report is one line, up if either is, with the lowest priority.
+ */
+function readLines(states: HassEntities, ids: Record<HealthIdKey, string>): InternetLine[] {
+  const lines = new Map<string, InternetLine>();
+  for (const {metric, value} of parseVector(attributeOf(states, ids.network_lines, 'result'))) {
+    const group = metric.wan_networkgroup;
+    if (!group || value === null) continue;
+    lines.set(group, {group, up: (lines.get(group)?.up ?? false) || value > 0, priority: null});
+  }
+  for (const {metric, value} of parseVector(attributeOf(states, ids.network_lines_priority, 'result'))) {
+    const line = lines.get(metric.wan_networkgroup ?? '');
+    if (line) line.priority = lowest(line.priority, value);
+  }
+  return [...lines.values()].sort(byPriority);
+}
+
+/** The internet's block; null when the house has none of its sensors. */
+function readInternet(states: HassEntities, ids: Record<HealthIdKey, string>): InternetInputs | null {
+  if (!INTERNET_KEYS.some(k => hasState(states, ids[k]))) return null;
+  const n = (k: HealthIdKey) => numberOf(states, ids[k]);
+  const [downMbps, upMbps, pingMs] = [
+    n('network_speedtest_download'),
+    n('network_speedtest_upload'),
+    n('network_speedtest_ping'),
+  ];
+  const at = Date.parse(textOf(states, ids.network_speedtest_at) ?? '');
+  const [planDown, planUp] = [n('network_plan_download'), n('network_plan_upload')];
+  return {
+    web: {v4: flagOf(states, ids.network_web_v4), v6: flagOf(states, ids.network_web_v6)},
+    rtt: (['cloudflare', 'google'] as const).flatMap(target => {
+      const id = ids[`network_rtt_${target}`];
+      return hasState(states, id) ? [{target, ms: numberOf(states, id)}] : [];
+    }),
+    bps: {down: n('network_download'), up: n('network_upload')},
+    lines: readLines(states, ids),
+    speedtest:
+      downMbps !== null && upMbps !== null && pingMs !== null && !Number.isNaN(at)
+        ? {downMbps, upMbps, pingMs, at}
+        : null,
+    plan: planDown !== null && planUp !== null ? {downMbps: planDown, upMbps: planUp} : null,
+    dropsMonth: n('network_drops_month'),
+    since: {
+      web: latest(sinceOf(states, ids.network_web_v4), sinceOf(states, ids.network_web_v6)),
+      lines: sinceOf(states, ids.network_lines),
+    },
+  };
+}
+
 /**
  * The bridge's inputs; null when the house has none of its sensors. A scope sensor that reads no number is `unknown` when every
  * scope sensor reads none (the rules are stale) or when an issue names its scope; otherwise the house's rules lack that scope and it is left out.
@@ -163,7 +291,8 @@ const sinceOf = (states: HassEntities, id: string): number | null => {
 export function homeHealth(states: HassEntities, config: Pick<ResolvedConfig, 'entities'>): HealthInputs | null {
   const ids = healthIds(config);
   const scopes = (Object.keys(SCOPE_SENSOR) as ScopeKey[]).filter(scope => hasState(states, ids[SCOPE_SENSOR[scope]]));
-  if (scopes.length === 0 && !hasState(states, ids.home_health_issues)) return null;
+  const internet = readInternet(states, ids);
+  if (scopes.length === 0 && !hasState(states, ids.home_health_issues) && internet === null) return null;
   const issues = readIssues(attributeOf(states, ids.home_health_issues, 'result'));
   const readings = scopes.map(scope => {
     const id = ids[SCOPE_SENSOR[scope]];
@@ -179,10 +308,69 @@ export function homeHealth(states: HassEntities, config: Pick<ResolvedConfig, 'e
     scopes: result,
     issues,
     issueCount: issues.filter(i => i.phase !== 'maintenance').length,
-    internet: null,
+    internet,
     dns: null,
     wifi: null,
     vpnUsers: null,
     dhcp: null,
   };
+}
+
+/** What the internet is doing, in the five states the panel words. */
+export type InternetStatus = 'online' | 'degraded' | 'backup' | 'down' | 'unknown';
+
+export interface InternetState {
+  state: InternetStatus;
+  /** When the sensor that decided it last changed, in milliseconds, never after `now`; null when that sensor has no time (or nothing decided it). */
+  since: number | null;
+}
+
+/** The issues of the Internet scope that say the house has no internet: both lines lost, or the one line. */
+const NO_INTERNET_ISSUES = new Set(['internet_both', 'wan_down']);
+
+/** The line with the lowest priority that is up, or null when none is: the line the house is using. A line with no priority counts last. */
+export function activeLine(lines: readonly InternetLine[]): InternetLine | null {
+  return lines.filter(l => l.up).sort(byPriority)[0] ?? null;
+}
+
+/** The primary line (the lowest priority) is down while a backup (any other line with a priority) is up. An unconnected backup is not up, so it is not a backup in use. */
+function onBackup(lines: readonly InternetLine[]): boolean {
+  const [primary, ...backups] = lines.filter(l => l.priority !== null).sort(byPriority);
+  return primary !== undefined && !primary.up && backups.some(l => l.up);
+}
+
+/**
+ * Whether the internet works, in the spec's order of five steps; `health` is null without the bridge and `latency` is the UniFi integration's line latency
+ * (`[]` when its sensors are disabled), which stands in for the bridge.
+ *  1. No bridge and no latency, or the Internet scope is Unknown: unknown.
+ *  2. Both web checks false, or the scope is Problem with the issue `internet_both` or `wan_down`: down.
+ *  3. The primary line is down and a backup line is up: backup.
+ *  4. The scope is Warning: degraded.
+ *  5. Otherwise online by the scope; without a scope to go on (no bridge, or a bridge whose rules lack the Internet scope), online if any latency reads a number, else unknown.
+ * `since` is the `last_changed` of the sensor that decided (the scope, the later web check or the lines), so a time without a sensor is null; a sensor
+ * ahead of the tablet's clock reads as now, never as a time to come.
+ */
+export function internetState(
+  health: HealthInputs | null,
+  latency: readonly {ms: number | null}[],
+  now: number,
+): InternetState {
+  const scope = health?.scopes.internet;
+  const block = health?.internet ?? null;
+  const decided = (state: InternetStatus, since: number | null | undefined): InternetState => ({
+    state,
+    since: since == null ? null : Math.min(since, now),
+  });
+  if ((health === null && latency.length === 0) || scope?.state === 'unknown') return decided('unknown', scope?.since);
+  if (block?.web.v4 === false && block.web.v6 === false) return decided('down', block.since.web);
+  if (
+    scope?.state === 'problem' &&
+    health?.issues.some(i => i.scope === 'internet' && NO_INTERNET_ISSUES.has(i.issue))
+  ) {
+    return decided('down', scope.since);
+  }
+  if (block && onBackup(block.lines)) return decided('backup', block.since.lines);
+  if (scope?.state === 'warning') return decided('degraded', scope.since);
+  if (scope) return decided('online', scope.since);
+  return decided(latency.some(l => l.ms !== null) ? 'online' : 'unknown', null);
 }

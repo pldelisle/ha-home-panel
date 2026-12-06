@@ -1,6 +1,7 @@
 // The contract between the bridge package (examples/packages/home-health.yaml) and the provider that reads it: every default id of
 // HEALTH_IDS is a sensor the package defines, with the unit, state class and `result` attribute the contract says, every resource asks
-// with the freshness guard, every `result` sensor stays out of the recorder, and the only host is the placeholder. Later tickets extend it.
+// with its freshness guard (the rules' heartbeat for a rule, the exporter's `up` for a metric), every `result` sensor stays out of the
+// recorder, and the only host is the placeholder. Later tickets extend it.
 import {readFileSync} from 'node:fs';
 import {describe, expect, test} from 'vitest';
 import {parse} from 'yaml';
@@ -11,6 +12,7 @@ interface Sensor {
   unique_id: string;
   unit_of_measurement?: string;
   state_class?: string;
+  device_class?: string;
   value_template: string;
   json_attributes_path?: string;
   json_attributes?: string[];
@@ -30,12 +32,30 @@ const sensors = pkg.rest.flatMap(r => r.sensor);
 const idOf = (s: Sensor) => `sensor.${s.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
 
 /** What the contract says of each default id: its unit, its state class and whether it carries a `result` attribute. */
-const CONTRACT: Record<HealthIdKey, {scope?: string; unit?: string; stateClass?: string; result?: boolean}> = {
+const CONTRACT: Record<
+  HealthIdKey,
+  {scope?: string; unit?: string; stateClass?: string; deviceClass?: string; result?: boolean}
+> = {
   home_health_internet: {scope: 'Internet'},
   home_health_dns: {scope: 'DNS'},
   home_health_pihole: {scope: 'Pi-hole'},
   home_health_unifi: {scope: 'UniFi'},
   home_health_issues: {result: true},
+  network_web_v4: {},
+  network_web_v6: {},
+  network_rtt_cloudflare: {unit: 'ms', stateClass: 'measurement'},
+  network_rtt_google: {unit: 'ms', stateClass: 'measurement'},
+  network_download: {unit: 'bit/s', stateClass: 'measurement'},
+  network_upload: {unit: 'bit/s', stateClass: 'measurement'},
+  network_lines: {result: true},
+  network_lines_priority: {result: true},
+  network_speedtest_download: {unit: 'Mb/s', stateClass: 'measurement'},
+  network_speedtest_upload: {unit: 'Mb/s', stateClass: 'measurement'},
+  network_speedtest_ping: {unit: 'ms', stateClass: 'measurement'},
+  network_speedtest_at: {deviceClass: 'timestamp'},
+  network_plan_download: {unit: 'Mb/s'},
+  network_plan_upload: {unit: 'Mb/s'},
+  network_drops_month: {},
 };
 
 describe('the package', () => {
@@ -53,6 +73,7 @@ describe('the package', () => {
       expect(sensor.unique_id).toBe(id.replace('sensor.', ''));
       expect(sensor.unit_of_measurement).toBe(want.unit);
       expect(sensor.state_class).toBe(want.stateClass);
+      expect(sensor.device_class).toBe(want.deviceClass);
       expect(sensor.json_attributes?.includes('result') ?? false).toBe(want.result ?? false);
       if (want.result) expect(sensor.json_attributes_path).toBe('$.data');
       if (want.scope) expect(sensor.value_template).toContain(`'eq', '${want.scope}'`);
@@ -68,15 +89,49 @@ describe('the package', () => {
     expect(source).not.toMatch(/synology|containers|nas_|disk|storage_|container_|app_/i);
   });
 
+  // a rule is fresh while the rules beat; a metric is fresh while its exporter is up
+  const RULE_GUARD = /^home:\S+ and on\(\) \(time\(\) - home:rules_heartbeat < 30\)$/;
+  const EXPORTER_GUARD = /^[^\n]+ and on\(\) \(up\{job="[a-z0-9-]+"\} == 1\)$/;
+
   test.each(pkg.rest.map(r => [r.params.query, r] as const))(
-    'asks %s with the freshness guard, every 30 s, for 10 s at most',
+    'asks %s with its freshness guard, every 30 s, for 10 s at most',
     (_, r) => {
       expect(r.resource).toBe('http://prometheus.local:9090/api/v1/query');
-      expect(r.params.query).toMatch(/^home:\S+ and on\(\) \(time\(\) - home:rules_heartbeat < 30\)$/);
+      expect(RULE_GUARD.test(r.params.query) || EXPORTER_GUARD.test(r.params.query)).toBe(true);
       expect(r.scan_interval).toBe(30);
       expect(r.timeout).toBe(10);
     },
   );
+
+  test('guards every rule with the heartbeat and every metric with the exporter, never a metric with the heartbeat', () => {
+    const rules = pkg.rest.filter(r => r.params.query.startsWith('home:'));
+    expect(rules).toHaveLength(2);
+    for (const r of pkg.rest) expect(RULE_GUARD.test(r.params.query)).toBe(rules.includes(r));
+    expect(pkg.rest.length - rules.length).toBeGreaterThan(0);
+  });
+
+  test('asks each query once', () => {
+    expect(new Set(pkg.rest.map(r => r.params.query)).size).toBe(pkg.rest.length);
+  });
+
+  test('takes the speed tests and the plan from the gateway that reports the most, the drops from every site', () => {
+    const query = (id: string) => pkg.rest.find(r => r.sensor.some(s => idOf(s) === id))?.params.query;
+    for (const id of ['download', 'upload', 'ping'].map(k => `sensor.network_speedtest_${k}`)) {
+      expect(query(id)).toMatch(/^max\(/);
+    }
+    expect(query('sensor.network_plan_download')).toMatch(/^max\(/);
+    expect(query('sensor.network_drops_month')).toMatch(
+      /^sum\(increase\(unifipoller_site_intenet_drops_total\[30d\]\)\)/,
+    );
+  });
+
+  test('joins the two line vectors by one row for each group', () => {
+    const query = (id: string) => pkg.rest.find(r => r.sensor.some(s => idOf(s) === id))?.params.query;
+    expect(query('sensor.network_lines')).toContain('max by (wan_networkgroup) (unifipoller_wan_interface_state)');
+    expect(query('sensor.network_lines_priority')).toContain(
+      'min by (wan_networkgroup) (unifipoller_wan_failover_priority)',
+    );
+  });
 
   test('keeps every sensor with a result attribute out of the recorder', () => {
     const withResult = sensors.filter(s => s.json_attributes?.includes('result')).map(idOf);
@@ -88,6 +143,10 @@ describe('the package', () => {
     const scopeSensors = sensors.filter(s => s.value_template.includes('selectattr'));
     expect(scopeSensors).toHaveLength(4);
     for (const s of scopeSensors) expect(s.value_template).toMatch(/if r else none/);
+    // every other sensor: an empty vector is none (an unknown sensor), never a 0 that reads as a line that is down
+    for (const s of sensors.filter(s => !scopeSensors.includes(s) && idOf(s) !== HEALTH_IDS.home_health_issues)) {
+      expect(s.value_template, s.name).toMatch(/if value_json\.data\.result else none/);
+    }
   });
 
   test('names no host but the placeholder', () => {

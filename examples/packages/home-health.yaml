@@ -4,14 +4,19 @@
 # To use it:
 #   1. Copy this file to your Home Assistant `packages/` folder.
 #   2. Replace `prometheus.local` with the address of your Prometheus (all resources below).
+#      In the response times, replace the `instance` of each probe target (`cloudflare.example`, `google.example`) with the
+#      `instance` label of your own ICMP probes; the `job` names (`blackbox-internet`, `unpoller`...) are the usual ones, change
+#      them to yours if they differ.
 #   3. In configuration.yaml: `homeassistant: {packages: !include_dir_named packages}`.
 #   4. Reload the REST entities (Developer tools, YAML), or restart Home Assistant.
 #
-# Every query ends with the freshness guard: when the rules have not beaten for 30 seconds the vector is empty, the template
-# returns none and the sensor reads `unknown`, which the panel shows as "can't check", never as healthy.
+# Every query ends with a freshness guard: a rule's query asks that the rules have beaten in the last 30 seconds, and a metric's asks
+# that its exporter is up. When the guard fails the vector is empty, the template returns none and the sensor reads `unknown`,
+# which the panel shows as "can't check", never as healthy or as down.
 # The scope's number is the rules' order: 0 Healthy, 1 Checking, 2 Warning, 3 Unknown, 4 Problem. Recovering and Maintenance
 # are read from the issues' `phase` label, never from the number.
 # A scope the rules lack has no series: its sensor stays `unknown`, and the panel leaves it out when no issue names it.
+# The internet's sensors below the rules are plain metrics; a series that is gone gives an `unknown` sensor, never a 0.
 
 rest:
   # home:scope_state, one sensor for each of the four areas the panel shows
@@ -57,8 +62,197 @@ rest:
         json_attributes:
           - result
 
-# The issues sensor carries the whole vector in `result`: keep it out of the recorder
+  # the web checks: 1 when every external site answers over IPv4 (then over IPv6), 0 when one does not
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: min(probe_success{job="blackbox-external-http"}) and on() (up{job="blackbox-external-http"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network web v4
+        unique_id: network_web_v4
+        value_template: >-
+          {{ value_json.data.result[0].value[1] | int(none) if value_json.data.result else none }}
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: min(probe_success{job="blackbox-external-http-v6"}) and on() (up{job="blackbox-external-http-v6"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network web v6
+        unique_id: network_web_v6
+        value_template: >-
+          {{ value_json.data.result[0].value[1] | int(none) if value_json.data.result else none }}
+
+  # the response time to two public targets, in milliseconds; a probe that failed has no time (the sensor is unknown)
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: 1000 * probe_icmp_duration_seconds{job="blackbox-internet", phase="rtt", instance="cloudflare.example"} and on(instance) (probe_success{job="blackbox-internet", instance="cloudflare.example"} == 1) and on() (up{job="blackbox-internet"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network rtt Cloudflare
+        unique_id: network_rtt_cloudflare
+        unit_of_measurement: ms
+        state_class: measurement
+        value_template: >-
+          {{ value_json.data.result[0].value[1] | float(none) if value_json.data.result else none }}
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: 1000 * probe_icmp_duration_seconds{job="blackbox-internet", phase="rtt", instance="google.example"} and on(instance) (probe_success{job="blackbox-internet", instance="google.example"} == 1) and on() (up{job="blackbox-internet"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network rtt Google
+        unique_id: network_rtt_google
+        unit_of_measurement: ms
+        state_class: measurement
+        value_template: >-
+          {{ value_json.data.result[0].value[1] | float(none) if value_json.data.result else none }}
+
+  # the speed of the line now, in bits per second, over every gateway
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: 8 * sum(rate(unifipoller_device_wan_receive_bytes_total[5m])) and on() (up{job="unpoller"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network download
+        unique_id: network_download
+        unit_of_measurement: bit/s
+        state_class: measurement
+        value_template: >-
+          {{ value_json.data.result[0].value[1] | float(none) if value_json.data.result else none }}
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: 8 * sum(rate(unifipoller_device_wan_transmit_bytes_total[5m])) and on() (up{job="unpoller"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network upload
+        unique_id: network_upload
+        unit_of_measurement: bit/s
+        state_class: measurement
+        value_template: >-
+          {{ value_json.data.result[0].value[1] | float(none) if value_json.data.result else none }}
+
+  # the internet lines, one series for each `wan_networkgroup` (the group of the line): the lines vector says which are up (above 0;
+  # a backup that is not connected reads 0), the priority vector their failover priority (the lowest is the primary). The panel
+  # joins the two by the group. The state is the count of lines that are up, and the vectors stay out of the recorder (below).
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: max by (wan_networkgroup) (unifipoller_wan_interface_state) and on() (up{job="unpoller"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network lines
+        unique_id: network_lines
+        value_template: >-
+          {{ value_json.data.result | map(attribute='value.1') | map('float', 0) | select('gt', 0) | list | count if value_json.data.result else none }}
+        json_attributes_path: '$.data'
+        json_attributes:
+          - result
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: min by (wan_networkgroup) (unifipoller_wan_failover_priority) and on() (up{job="unpoller"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network lines priority
+        unique_id: network_lines_priority
+        value_template: >-
+          {{ value_json.data.result | count if value_json.data.result else none }}
+        json_attributes_path: '$.data'
+        json_attributes:
+          - result
+
+  # the last speed test (the series are for each gateway: the best of them) and the speed of the plan, in Mb/s
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: max(unifipoller_speedtest_download_mbps) and on() (up{job="unpoller"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network speedtest download
+        unique_id: network_speedtest_download
+        unit_of_measurement: Mb/s
+        state_class: measurement
+        value_template: >-
+          {{ value_json.data.result[0].value[1] | float(none) if value_json.data.result else none }}
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: max(unifipoller_speedtest_upload_mbps) and on() (up{job="unpoller"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network speedtest upload
+        unique_id: network_speedtest_upload
+        unit_of_measurement: Mb/s
+        state_class: measurement
+        value_template: >-
+          {{ value_json.data.result[0].value[1] | float(none) if value_json.data.result else none }}
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: max(unifipoller_speedtest_latency_ms) and on() (up{job="unpoller"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network speedtest ping
+        unique_id: network_speedtest_ping
+        unit_of_measurement: ms
+        state_class: measurement
+        value_template: >-
+          {{ value_json.data.result[0].value[1] | float(none) if value_json.data.result else none }}
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: max(unifipoller_speedtest_timestamp_seconds) and on() (up{job="unpoller"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network speedtest at
+        unique_id: network_speedtest_at
+        device_class: timestamp
+        value_template: >-
+          {{ value_json.data.result[0].value[1] | float(0) | timestamp_custom('%Y-%m-%dT%H:%M:%S+00:00', false) if value_json.data.result else none }}
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: max(unifipoller_wan_provider_download_kbps) / 1000 and on() (up{job="unpoller"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network plan download
+        unique_id: network_plan_download
+        unit_of_measurement: Mb/s
+        value_template: >-
+          {{ value_json.data.result[0].value[1] | float(none) if value_json.data.result else none }}
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: max(unifipoller_wan_provider_upload_kbps) / 1000 and on() (up{job="unpoller"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network plan upload
+        unique_id: network_plan_upload
+        unit_of_measurement: Mb/s
+        value_template: >-
+          {{ value_json.data.result[0].value[1] | float(none) if value_json.data.result else none }}
+
+  # the drops of the last 30 days (UnPoller misspells the metric's name); `increase` makes up for a counter that restarts at 0 after a reboot
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: sum(increase(unifipoller_site_intenet_drops_total[30d])) and on() (up{job="unpoller"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network drops month
+        unique_id: network_drops_month
+        value_template: >-
+          {{ value_json.data.result[0].value[1] | float(0) | round(0) | int if value_json.data.result else none }}
+
+# The sensors that carry a vector in `result` are kept out of the recorder
 recorder:
   exclude:
     entities:
       - sensor.home_health_issues
+      - sensor.network_lines
+      - sensor.network_lines_priority

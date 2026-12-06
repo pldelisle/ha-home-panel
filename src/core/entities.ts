@@ -82,6 +82,22 @@ export const DEFAULT_ENTITIES = {
   homeHealthPihole: null,
   homeHealthUnifi: null,
   homeHealthIssues: null,
+  // and the internet's: the line's checks, speed and lines, its speed test and plan, and the drops of the month
+  networkWebV4: null,
+  networkWebV6: null,
+  networkRttCloudflare: null,
+  networkRttGoogle: null,
+  networkDownload: null,
+  networkUpload: null,
+  networkLines: null,
+  networkLinesPriority: null,
+  networkSpeedtestDownload: null,
+  networkSpeedtestUpload: null,
+  networkSpeedtestPing: null,
+  networkSpeedtestAt: null,
+  networkPlanDownload: null,
+  networkPlanUpload: null,
+  networkDropsMonth: null,
 } satisfies Record<string, string | null>;
 /** The keys of DEFAULT_ENTITIES: the entities each card reads. */
 export type EntityKey = keyof typeof DEFAULT_ENTITIES;
@@ -163,6 +179,21 @@ export const ENTITY_ALIAS: Record<string, EntityKey> = {
   home_health_pihole: 'homeHealthPihole',
   home_health_unifi: 'homeHealthUnifi',
   home_health_issues: 'homeHealthIssues',
+  network_web_v4: 'networkWebV4',
+  network_web_v6: 'networkWebV6',
+  network_rtt_cloudflare: 'networkRttCloudflare',
+  network_rtt_google: 'networkRttGoogle',
+  network_download: 'networkDownload',
+  network_upload: 'networkUpload',
+  network_lines: 'networkLines',
+  network_lines_priority: 'networkLinesPriority',
+  network_speedtest_download: 'networkSpeedtestDownload',
+  network_speedtest_upload: 'networkSpeedtestUpload',
+  network_speedtest_ping: 'networkSpeedtestPing',
+  network_speedtest_at: 'networkSpeedtestAt',
+  network_plan_download: 'networkPlanDownload',
+  network_plan_upload: 'networkPlanUpload',
+  network_drops_month: 'networkDropsMonth',
 };
 /** Every key the `entities:` block accepts: both spellings. */
 export const ENTITY_KEYS = [...Object.keys(ENTITY_ALIAS), ...Object.keys(DEFAULT_ENTITIES)];
