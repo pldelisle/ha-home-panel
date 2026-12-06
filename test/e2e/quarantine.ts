@@ -74,24 +74,6 @@ export const QUARANTINE: readonly Quarantined[] = [
   },
   {
     engine: 'webkit',
-    file: 'device-tile.spec.ts',
-    title:
-      'it feels like glass: the fill › it eases over the morph duration when the level changes from outside, and is fixed to the finger while sliding',
-    kind: 'fails',
-    issue: 1002,
-    project: 'phone-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'device-tile.spec.ts',
-    title:
-      'it feels like glass: the fill › it eases over the morph duration when the level changes from outside, and is fixed to the finger while sliding',
-    kind: 'fails',
-    issue: 1002,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
     file: 'car.spec.ts',
     title:
       'the page, on a phone › the charger’s sheet takes a tap on the amps and sends its service call, and the tile has no amps to tap',

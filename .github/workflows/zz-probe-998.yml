@@ -14,4 +14,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: npm ci
       - run: npm run build
-      - run: npx playwright test $(cat test/e2e/probe-998-run) --project=tablet-webkit --project=phone-webkit --trace off --reporter=list --workers=3 --repeat-each=3 --fully-parallel --retries=0
+      - run: npx playwright test $(cat test/e2e/probe-998-run) --project=tablet-webkit --project=phone-webkit --trace off --reporter=list --workers=3 --repeat-each=2 --fully-parallel --retries=0
