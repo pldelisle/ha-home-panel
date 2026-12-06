@@ -43,6 +43,7 @@ const sample = (house: House) =>
   });
 
 test('timeline', async ({house}) => {
+  test.setTimeout(120_000);
   await house.page.evaluate(() => {
     const frame = document.querySelector('home-panel')!.shadowRoot!.querySelector('.app')!;
     const card = Object.assign(document.createElement('hp-room-card'), {
@@ -56,16 +57,14 @@ test('timeline', async ({house}) => {
     card.style.cssText = 'position:fixed;left:20px;top:20px;width:300px;height:180px;z-index:50';
     frame.append(card);
   });
-  const lines: string[] = [];
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 40; i++) {
     const s = await sample(house);
     const r = await new AxeBuilder({page: house.page}).include('home-panel').withRules(['button-name']).analyze();
-    lines.push(`${JSON.stringify(s)} axe=${r.violations.flatMap(v => v.nodes).length}`);
-    if (i === 30) {
+    console.log(`PROBE5 ${JSON.stringify(s)} axe=${r.violations.flatMap(v => v.nodes).length}`);
+    if (i === 25) {
       await panelSettled(house);
-      lines.push('-- panelSettled returned');
+      console.log('PROBE5 -- panelSettled returned');
     }
     await house.page.waitForTimeout(30);
   }
-  console.log('PROBE5\n' + lines.join('\n'));
 });
