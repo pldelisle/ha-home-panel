@@ -24,7 +24,7 @@ export type AskPressTarget = (e: Event) => AskAboutDetail | null;
 export type AskPressHost = ReactiveControllerHost & HTMLElement;
 
 /** The menu key and Shift+F10: what `PressHold` answers on a keyboard. */
-const isMenuKey = (e: KeyboardEvent): boolean => e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey);
+export const isMenuKey = (e: KeyboardEvent): boolean => e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey);
 
 export class AskAboutPress implements ReactiveController {
   private readonly availability: ContextConsumer<typeof askContext, AskPressHost>;

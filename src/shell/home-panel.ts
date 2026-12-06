@@ -53,6 +53,7 @@ import {
 } from '../ui/contexts.ts';
 import {OverlayStore} from '../ui/overlay-store.ts';
 import {ico} from '../ui/icons.ts';
+import {isMenuKey, KEY_MENU_MS} from '../ui/controllers/ask-about-press.ts';
 import {HOLD_SLOP, PressHold} from '../ui/controllers/press-hold.ts';
 import {SectionSwipe} from '../ui/controllers/section-swipe.ts';
 import {swipeTarget, type SwipeDirection} from '../ui/swipe.ts';
@@ -1870,9 +1871,12 @@ export class HomePanel extends LitElement {
     capture: true,
   };
 
-  // In edit mode the menu key, Shift+F10 and a right click on a custom page's button open its menu (Rename, Delete), as the badge at its corner does for a finger
+  // In edit mode the menu key, Shift+F10 and a right click on a custom page's button open its menu (Rename, Delete), as the badge at its corner does for a finger.
+  // The key is answered on its `keydown` (`onDockKey`), not on the `contextmenu` that Chromium makes of it: WebKit makes none, so a menu that waited for one would never open there (#1000).
   private readonly onDockContext = (e: MouseEvent): void => {
     if (!this.dockEditing) return;
+    // the `contextmenu` that follows a menu key the dock has answered is that key's own: the menu is open already (`onKeyMenuEcho` keeps the browser's away)
+    if (this.keyMenuEcho()) return;
     const tab = e
       .composedPath()
       .find((n): n is HTMLElement => n instanceof HTMLElement && n.matches('.rtab[data-tab]'));
@@ -1880,6 +1884,19 @@ export class HomePanel extends LitElement {
     if (!tab || id === null) return;
     e.preventDefault();
     this.openPageMenu(tab, id);
+  };
+
+  // when the menu key (or Shift+F10) last opened a page's menu from the dock, so that the `contextmenu` Chromium makes of the same key does not open it again
+  private dockMenuKeyAt = Number.NEGATIVE_INFINITY;
+
+  private keyMenuEcho(): boolean {
+    return Date.now() - this.dockMenuKeyAt < KEY_MENU_MS;
+  }
+
+  // That `contextmenu` goes to wherever the focus is when Chromium makes it: on Windows it comes with the key's keyup, when the page's menu may have the focus already, out of the dock.
+  // The host hears it wherever it lands in the panel, and the browser's own menu does not open over the page's.
+  private readonly onKeyMenuEcho = (e: Event): void => {
+    if (this.keyMenuEcho()) e.preventDefault();
   };
 
   // The dock's keys: in edit mode an arrow key moves the focused button and Delete hides it, as the kit's drag lets Lights' tiles move; otherwise the tabs' keys (`onTabsKey`).
@@ -1893,6 +1910,12 @@ export class HomePanel extends LitElement {
       if ((e.key === 'Delete' || e.key === 'Backspace') && tab && !e.altKey && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         return this.hideSection(tab.dataset.tab!);
+      }
+      const page = tab ? pageIdOf(tab.dataset.tab!, this.pages) : null;
+      if (isMenuKey(e) && tab && page !== null) {
+        e.preventDefault();
+        this.dockMenuKeyAt = Date.now();
+        return this.openPageMenu(tab, page);
       }
       this.dockReorder.onKeyDown(e);
       if (e.defaultPrevented) return;
@@ -3108,6 +3131,7 @@ export class HomePanel extends LitElement {
     super.connectedCallback();
     window.addEventListener('resize', this.onWindowResize);
     document.addEventListener('visibilitychange', this.onVisible);
+    this.addEventListener('contextmenu', this.onKeyMenuEcho);
     this.setHostInsets();
     if (this.hasUpdated) this.connectFrame();
   }
@@ -3137,6 +3161,7 @@ export class HomePanel extends LitElement {
     this.panelObserver?.disconnect();
     this.panelObserver = undefined;
     window.removeEventListener('resize', this.onWindowResize);
+    this.removeEventListener('contextmenu', this.onKeyMenuEcho);
     document.removeEventListener('visibilitychange', this.onVisible);
     this.savedConfig.stop();
     // the toast goes with the panel: no timer runs for a panel off the page

@@ -66,28 +66,6 @@ export const QUARANTINE: readonly Quarantined[] = [
   },
   {
     engine: 'webkit',
-    file: 'home-remove.spec.ts',
-    title: 'Undo › the toast’s Undo takes back the removal and closes the toast',
-    kind: 'fails',
-    issue: 997,
-  },
-  {
-    engine: 'webkit',
-    file: 'lights-remove.spec.ts',
-    title: 'a room’s tile › the menu’s Remove removes it too, and the toast’s Undo brings it back where it was',
-    kind: 'fails',
-    issue: 997,
-    project: 'phone-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'home-remove.spec.ts',
-    title: 'Undo › the toast’s Undo, left until something else was done, takes back nothing',
-    kind: 'flaky',
-    issue: 997,
-  },
-  {
-    engine: 'webkit',
     file: 'climate-tile.spec.ts',
     title: 'on a phone › a slide from 20 to 22 sets the setpoint: shown at once, one call once the hand rests',
     kind: 'fails',
@@ -108,32 +86,6 @@ export const QUARANTINE: readonly Quarantined[] = [
     title: 'the wheel sends the hue and saturation under the pointer when it lifts',
     kind: 'fails',
     issue: 998,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'arrange-keyboard.spec.ts',
-    title:
-      'entering, Done and Escape put the focus on the page without scrolling it: the header and the item the person looked at stay where they were',
-    kind: 'fails',
-    issue: 999,
-    project: 'phone-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'arrange-keyboard.spec.ts',
-    title:
-      'entering, Done and Escape put the focus on the page without scrolling it: the header and the item the person looked at stay where they were',
-    kind: 'fails',
-    issue: 999,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'arrange-keyboard.spec.ts',
-    title: 'a custom page › is added, renamed and deleted with the keyboard, and each is said',
-    kind: 'fails',
-    issue: 1000,
     project: 'tablet-webkit',
   },
   {

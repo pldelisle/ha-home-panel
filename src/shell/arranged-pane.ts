@@ -159,6 +159,8 @@ export abstract class ArrangedPane extends LitElement {
   protected adding: {key: string; empty: boolean} | undefined;
   // the system data last told to the shell
   protected announced: PanelSystemData | null | undefined;
+  // the document's scroll before edit mode began or ended, until the draw that follows has put it back if it moved (#999)
+  private scrolledFrom: number | undefined;
   // the layout class the page had when editing began, kept until it ends
   protected editedClass: LayoutClass | undefined;
 
@@ -186,6 +188,9 @@ export abstract class ArrangedPane extends LitElement {
     // the class is taken as editing begins and let go as it ends, when it is read again
     if (changed.has('editing')) this.editedClass = undefined;
     if (changed.has('editing') && this.editing) this.editedClass = this.layoutClass;
+    // where the page was scrolled before the grid takes or loses its controls: see `updated`
+    // (set on every update, so a draw that never reached `updated` leaves no stale scroll for a later one to put back over the person's own)
+    this.scrolledFrom = changed.has('editing') && this.hasUpdated ? window.scrollY : undefined;
   }
 
   // What a template asks of the pane: its live state and what the cards say upward; a page adds what its own kinds read.
@@ -736,6 +741,10 @@ export abstract class ArrangedPane extends LitElement {
   }
 
   protected override updated(): void {
+    // WebKit takes the document to the top when the grid's children change as edit mode begins or ends (the controls and the hint come and go): the page is put back where it was, and where Chromium has left it nothing moves (#999)
+    const from = this.scrolledFrom;
+    this.scrolledFrom = undefined;
+    if (from !== undefined && window.scrollY !== from) window.scrollTo({top: from, behavior: 'instant'});
     this.markUnits();
     this.slide();
     // the shell keeps what this page holds of the house's system data, for the next page it builds
