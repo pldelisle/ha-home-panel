@@ -46,14 +46,33 @@ const buttons = (house: House) =>
     return out;
   });
 
-const report = async (house: House, tag: string) => {
+const diag = (house: House) =>
+  house.page.evaluate(() => {
+    const anims = document.getAnimations().map(a => {
+      const t = (a.effect as KeyframeEffect | null)?.target as Element | null;
+      const timing = a.effect?.getComputedTiming();
+      return `${(a as CSSAnimation).animationName ?? '?'}@${t?.localName}.${t?.className} ${a.playState} iter=${timing?.iterations} progress=${timing?.progress}`;
+    });
+    const panes = [...(document.querySelector('home-panel')!.shadowRoot!.querySelectorAll('.pane:not([hidden])') as NodeListOf<HTMLElement>)].map(
+      p => `${p.id || p.className}:opacity=${getComputedStyle(p).opacity}`,
+    );
+    return {anims, panes};
+  });
+
+const axeButtons = async (house: House) => {
   const res = await new AxeBuilder({page: house.page}).include('home-panel').withRules(['button-name']).analyze();
-  console.log(`PROBE ${tag} violations=${res.violations.length} incomplete=${res.incomplete.length}`);
-  for (const v of [...res.violations, ...res.incomplete])
-    for (const n of v.nodes)
-      console.log(`PROBE ${tag} ${v.id} target=${JSON.stringify(n.target)} html=${n.html.slice(0, 400)} why=${n.any.map(a => a.message).join('|')}`);
-  console.log(`PROBE ${tag} textless buttons: ${JSON.stringify(await buttons(house))}`);
+  return res.violations.flatMap(v => v.nodes.map(n => JSON.stringify(n.target)));
 };
+
+const settled = (house: House) =>
+  house.page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter(a => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map(a => a.finished.catch(() => undefined)),
+    ),
+  );
 
 for (const theme of ['light', 'dark'] as const)
   test.describe(theme, () => {
@@ -61,11 +80,16 @@ for (const theme of ['light', 'dark'] as const)
     for (const image of [PICTURE, null]) {
       const tag = `${theme}/${image ? 'pic' : 'none'}`;
       test(`probe ${tag}`, async ({house}) => {
-        await report(house, `${tag}/before-mount`);
         await mount(house, image);
-        await report(house, `${tag}/just-mounted`);
-        await house.page.waitForTimeout(1500);
-        await report(house, `${tag}/after-1500ms`);
+        const d = await diag(house);
+        const found = await axeButtons(house);
+        console.log(`PROBE2 ${tag} raw: found=${found.length} ${found.length ? JSON.stringify(d) : ''}`);
+      });
+      test(`settled ${tag}`, async ({house}) => {
+        await mount(house, image);
+        await settled(house);
+        const found = await axeButtons(house);
+        console.log(`PROBE2 ${tag} settled: found=${found.length} ${found.join(' ')}`);
       });
     }
   });
