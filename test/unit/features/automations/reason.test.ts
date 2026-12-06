@@ -45,6 +45,39 @@ describe('a state check', () => {
       kind: 'unstated',
     });
   });
+  test('a `duration` and no `wanted_state`: the state was right but not held for the `for` of the check', () => {
+    const held = (f: unknown) => ({...STATE, state: 'on', for: f});
+    const found = {
+      'condition/0': {result: false},
+      'condition/0/entity_id/0': {result: false, state: 'on', duration: '2026-11-07T12:00:00+00:00'},
+    };
+    expect(reason(held('00:15:00'), found)).toEqual({
+      kind: 'not_for_long',
+      entity: 'input_boolean.heating_away',
+      state: 'on',
+      seconds: 900,
+    });
+    // the other ways Home Assistant writes a duration
+    expect(reason(held({minutes: 5, seconds: 30}), found)).toMatchObject({seconds: 330});
+    expect(reason(held('00:10'), found)).toMatchObject({seconds: 600});
+    expect(reason(held(45), found)).toMatchObject({seconds: 45});
+    expect(reason(held('45'), found)).toMatchObject({seconds: 45});
+  });
+  test('a `duration` with a `for` that cannot be read, or none: unstated, never the wrong reason', () => {
+    const found = {
+      'condition/0/entity_id/0': {result: false, state: 'on', duration: '2026-11-07T12:00:00+00:00'},
+    };
+    for (const f of [undefined, '{{ states("input_number.x") }}', '', 0, 'soon', {minutes: 'x'}, [], null])
+      expect(reason({...STATE, for: f}, found)).toEqual({kind: 'unstated'});
+  });
+  test('a `wanted_state` wins: a state that really was wrong stays a state reason, `duration` or not', () => {
+    expect(
+      reason(
+        {...STATE, for: '00:15:00'},
+        {'condition/0/entity_id/0': {result: false, state: 'on', wanted_state: 'off', duration: 'x'}},
+      ),
+    ).toMatchObject({kind: 'state', was: 'on', wanted: ['off']});
+  });
   test('an alias, a `not`, a zone or an integration’s own: the check’s own words', () => {
     const found = {'condition/0': {result: false, state: 'on'}};
     expect(reason({...STATE, alias: 'Only on school days'}, found)).toEqual({kind: 'unstated'});
@@ -78,6 +111,60 @@ describe('a value', () => {
     expect(
       reason({condition: 'numeric_state', entity_id: 'sensor.a', below: 'input_number.b'}, {'condition/0': {state: 3}}),
     ).toEqual({kind: 'unstated'});
+  });
+});
+
+describe('a trigger id and an `and`', () => {
+  test('a trigger-id check names the ids it wanted, though it records only its result', () => {
+    expect(reason({condition: 'trigger', id: 'home'}, {'condition/0': {result: false}})).toEqual({
+      kind: 'trigger',
+      ids: ['home'],
+    });
+    expect(reason({condition: 'trigger', id: ['a', 'b']}, {})).toEqual({kind: 'trigger', ids: ['a', 'b']});
+  });
+  test('no id, or an alias: the check’s own words', () => {
+    expect(reason({condition: 'trigger'}, {'condition/0': {result: false}})).toEqual({kind: 'unstated'});
+    expect(reason({condition: 'trigger', id: 'home', alias: 'Came home'}, {})).toEqual({kind: 'unstated'});
+  });
+  test('an `and` is the reason of its first failing part, and an unexplained part is named by its own path', () => {
+    const and = {condition: 'and', conditions: [{condition: 'trigger', id: 'x'}, STATE, {condition: 'zone'}]};
+    expect(
+      reason(and, {
+        'condition/0': {result: false},
+        'condition/0/conditions/0': {result: true},
+        'condition/0/conditions/1': {result: false},
+        'condition/0/conditions/1/entity_id/0': {result: false, state: 'on', wanted_state: 'off'},
+      }),
+    ).toEqual({kind: 'state', entity: 'input_boolean.heating_away', was: 'on', wanted: ['off']});
+    expect(reason(and, {'condition/0/conditions/2': {result: false}})).toEqual({
+      kind: 'unstated',
+      at: 'condition/0/conditions/2',
+    });
+    expect(reason(and, {'condition/0': {result: false}})).toEqual({kind: 'unstated'});
+  });
+  test('an `or` holding an `and`: the part is the `and`’s failing leaf, in one `none_of`', () => {
+    const or = {
+      condition: 'or',
+      conditions: [
+        {condition: 'trigger', id: 'home'},
+        {condition: 'and', conditions: [STATE, {condition: 'zone'}]},
+      ],
+    };
+    expect(
+      reason(or, {
+        'condition/0': {result: false},
+        'condition/0/conditions/0': {result: false},
+        'condition/0/conditions/1': {result: false},
+        'condition/0/conditions/1/conditions/0': {result: false},
+        'condition/0/conditions/1/conditions/0/entity_id/0': {result: false, state: 'on', wanted_state: 'off'},
+      }),
+    ).toEqual({
+      kind: 'none_of',
+      parts: [
+        {kind: 'trigger', ids: ['home']},
+        {kind: 'state', entity: 'input_boolean.heating_away', was: 'on', wanted: ['off']},
+      ],
+    });
   });
 });
 

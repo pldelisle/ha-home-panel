@@ -21,10 +21,10 @@ const focused = (house: House) =>
       : '';
   });
 
-test('opening More lists the seven sections the bar does not hold, with the word each has to say', async ({house}) => {
+test('opening More lists the eight sections the bar does not hold, with the word each has to say', async ({house}) => {
   await moreTab(house).click();
   await expect(sheet(house)).toBeVisible();
-  await expect(tiles(house)).toHaveCount(7);
+  await expect(tiles(house)).toHaveCount(8);
   expect(await tiles(house).evaluateAll(l => l.map(e => e.getAttribute('key')))).toEqual([
     'weather',
     'energy',
@@ -32,6 +32,7 @@ test('opening More lists the seven sections the bar does not hold, with the word
     'air',
     'media',
     'cams',
+    'network',
     'auto',
   ]);
   await expect(tile(house, 'energy').locator('small')).toHaveText(/kW/);
@@ -40,7 +41,7 @@ test('opening More lists the seven sections the bar does not hold, with the word
 test('a closed More draws no tiles: they exist only while the sheet is open', async ({house}) => {
   await expect(tiles(house)).toHaveCount(0);
   await moreTab(house).click();
-  await expect(tiles(house)).toHaveCount(7);
+  await expect(tiles(house)).toHaveCount(8);
   await house.page.keyboard.press('Escape');
   await expect(tiles(house)).toHaveCount(0);
 });

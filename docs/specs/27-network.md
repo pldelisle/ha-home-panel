@@ -6,6 +6,21 @@ Depends on: `<hp-ring>` in the kit (#256), for the tickets that draw a ring.
 Blocks: [28 Home health in the header](28-home-health.md).
 Ships as: the pull requests of "The moves", one per ticket; the visible ones are minor releases, the pure ones patch releases in which nothing visible changes.
 
+## v3 amendments (2026-12-06): read these before any Network ticket
+
+The spec below (and `docs/specs/27-network.md`, the same text) was written on 2026-11-11, before the v3 redesign. Its two providers, its model and rules, the bridge package and its contract, the geometry and the strings all stand. What changed is where the subject sits and how its page is drawn. Where the text below disagrees with this section, this section wins. Ticket #281 copies this section into the spec file.
+
+1. **A thirteenth subject, in the dock.** The registry (`src/shell/features.ts`) lists twelve subjects today: `home`, `lights`, `climate`, `weather`, `car`, `energy`, `review`, `air`, `media`, `devices`, `cams`, `auto`. `network` goes between `cams` and `auto`. Navigation is the icon-only dock (ADR 0043), not a rail; on a phone `phoneBar: false` puts Network under More. Read "eleventh tab", "the rail" and "eleven" below as "thirteenth subject", "the dock" and whatever count the tests hold today (`test/unit/features.test.ts`).
+2. **The page is a dashboard (spec 44, ADR 0047).** There is no bespoke pane layout. The descriptor carries `dashboard: {header, defaultLayout, ids, sheets}` and `items: networkKinds`, modelled on `src/features/air/` (`index.ts`, `dashboard.ts`, `kinds.ts`, `air-item.ts`). Every "card", "tile" or "section" below is an **item kind** on the page grid, with a key (`network:<what>`), a default size (`s`, `w`, `l` or `row`, spec 40) and a `known` that hides it when its inputs are missing. An admin can then move, resize or remove each one in edit mode with no extra code. Use the kit's `<hp-stat-tile>`, `<hp-hero-card>`, `<hp-row-card>`, `<hp-chart-card>`, `<hp-group-tile>` and `<hp-ring>` before writing a new element.
+3. **"The pane header's line" is the header bar.** `networkBar(inputs, deps): HeaderBarView` gives the bar its `heading` ("Network"), its `sub` ("Online · 47 devices · 12 ms", "On the backup line", "Internet down for 4 min", "Can't check the internet right now") and its `chips` (the device count; "2 updates" when firmware waits). There is no `<hp-pane-header>` on a dashboard.
+4. **The default page, top to bottom:** the four health tiles (#288), the Internet card (#290), the DNS card (#291), a tile per Wi-Fi network and per access point (#282), the Devices card (#286), an item per gateway and switch (#283), the map (#284).
+5. **Details open in sheets over the screen on every shape.** v3 draws no detail inline on a tablet: no `detailSheet`. Every sheet is listed in `overSheets` and drawn by `dashboard.sheets` (the Internet detail #294, the switch sheet #285, the access point and Wi-Fi history sheets #295).
+6. **Nothing about the home server or the NAS is shown (owner's rule).** The health areas are four: Internet, DNS, Network (the `UniFi` scope) and Ad blocking (the `Pi-hole` scope). There is no Home server chip, card or strip. The package defines no `Synology` or `Containers` sensor, and `homeHealth` drops any issue whose `scope` label is not one of the four, so the issue ids `nas_*`, `disk*`, `storage_*`, `container_*` and `app_*` need no string. The Home server half of #291 is gone and the NAS maintenance activity (#300) is closed.
+7. **A config option needs its field (ADR 0055).** `network.watch` (#286) gets a field descriptor in `src/core/config-fields.ts`, so House settings edits it and `test/unit/config-fields.test.ts` passes.
+8. **The welcome sheet (spec 42).** The descriptor's `found` gives one line for what the subject found ("A network with 3 access points"), added in #282.
+9. **Baselines.** Adding a dock button changes every full-house shot that shows the dock; #282 re-records them once and says how many (there are 459 baselines today). The Network page's own shots come from the tabs matrix (`test/e2e/visual/tabs.spec.ts`, which captures every shown tab) plus the states each ticket names. The bare house's shots must stay identical.
+10. **Order and blocking links are unchanged:** #281, #282, then #283 to #286 on the UniFi side; #287, #288, then #289 to #294 on the bridge side; #295; the owner's #296; #297.
+
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be read as in RFC 2119.
 
 ## Problem Statement
@@ -202,8 +217,8 @@ export interface UnifiDevice {
 }
 ```
 
-- **Classification by `translation_key`**, never by entity id: `device_state`, `device_cpu_utilization`, `device_memory_utilization`, `device_uplink_mac`, `device_clients`, `device_sub_temperature`, `wlan_clients`, `wan_latency`, `port_link_speed` and `wired_client_link_speed`. Uptime and the switch's temperature have no translation key, so they are classified by the state's `device_class` (`timestamp`, `temperature`). Updates come from domain `update` and trackers from domain `device_tracker`, both with platform `unifi`.
-- **The device's kind** comes from a model table, then a structural fallback. The table: `UDMB` is an access point (the BeaconHD, even though its code starts with `UDM`). `UDM*`, `UCG*`, `UXG*` and `UGW*` are gateways. `US*` and `USW*` are switches. `U6*`, `U7*` and `UAP*` are access points. The fallback: a device with `wan_latency` sensors is a gateway, one with `port_link_speed` and no WLAN role is a switch, and anything else is an access point.
+- **Classification by `translation_key`**, never by entity id: `device_state`, `device_cpu_utilization`, `device_memory_utilization`, `device_uplink_mac`, `device_clients`, `device_sub_temperature`, `wlan_clients`, `wan_latency`, `port_link_speed` and `wired_client_link_speed`. Uptime and the switch's temperature have no translation key, so they are classified by the state's `device_class` (`timestamp` or, in recent Home Assistant, `uptime`; `temperature`). In recent Home Assistant a port is a child device (`parent_device_id`) named after the port; its sensors belong to the switch. Updates come from domain `update` and trackers from domain `device_tracker`, both with platform `unifi`.
+- **The device's kind** comes from a model table, then a structural fallback. The table: `UDMB` is an access point (the BeaconHD, even though its code starts with `UDM`). `UDM*`, `UDR*`, `UDW*`, `UCG*`, `UXG*`, `UX*`, `UGW*` and `USG*` are gateways (`USG*` ahead of the switches' `US*`). `US*` and `USW*` are switches. `U6*`, `U7*` and `UAP*` are access points. The fallback: a device with `wan_latency` sensors is a gateway, one with `port_link_speed` and no WLAN role is a switch, and anything else is an access point.
 - **The latency's line and target** are parsed from the state's `friendly_name` (`/(cloudflare|google|microsoft) (wan2?) latency/i`). `wan2` is the backup line.
 - **States**: `device_state` values `connected` and `disconnected`, the upgrade states and `unavailable` map to the four states above. Numbers are read with `numberOf` from `src/core/states.ts`.
 - **Absence**: the provider returns `null` when no entity in the registry has platform `unifi`. It returns empty lists for disabled families. `hass.entities` lists only enabled entities, so the panel cannot tell "disabled" from "absent", and the admin hints are worded for both.
@@ -246,20 +261,23 @@ export interface HealthIssue {issue: string; scope: ScopeKey | null; component: 
 export interface HealthInputs {
   scopes: Partial<Record<ScopeKey, {state: HealthState; since: number | null}>>; // absent: this house's rules lack the scope; since: last_changed
   issues: HealthIssue[]; // Problem, Unknown, Warning, Recovering, Checking, Maintenance, then the oldest first
-  internet: {
-    web: {v4: boolean | null; v6: boolean | null};
-    rtt: {target: 'cloudflare' | 'google'; ms: number | null}[];
-    bps: {down: number | null; up: number | null};
-    lines: {group: string; up: boolean; priority: number | null}[];
-    speedtest: {downMbps: number; upMbps: number; pingMs: number; at: number} | null;
-    plan: {downMbps: number; upMbps: number} | null;
-    dropsMonth: number | null;
-  };
+  internet: InternetInputs | null; // null when the house has none of the internet's sensors
   dns: {responseMs: number | null; blockedPct: number | null} | null;
   wifi: {aps: {mac: string | null; name: string; airtimePct: number | null; retriesPer100: number | null}[]; weakSignal: number | null} | null;
   vpnUsers: number | null;
   dhcp: {network: string; pct: number}[];
   server: {storagePct: number | null; hottestDriveC: number | null; containersMissing: number | null} | null;
+}
+export interface InternetLine {group: string; up: boolean; priority: number | null} // joined by wan_networkgroup; the lowest priority is the primary
+export interface InternetInputs {
+  web: {v4: boolean | null; v6: boolean | null};
+  rtt: {target: 'cloudflare' | 'google'; ms: number | null}[];
+  bps: {down: number | null; up: number | null};
+  lines: InternetLine[]; // the lowest priority first, a line with none last
+  speedtest: {downMbps: number; upMbps: number; pingMs: number; at: number} | null;
+  plan: {downMbps: number; upMbps: number} | null;
+  dropsMonth: number | null;
+  since: {web: number | null; lines: number | null}; // last_changed in ms: the later of the two web checks, and the lines sensor
 }
 ```
 
@@ -269,12 +287,12 @@ export interface HealthInputs {
 
 `rules.ts` holds the feature's named pure functions, each with its own test. The first two live in the provider instead (`src/providers/home-health.ts`, from #289): spec 28's header and stack read them too and may not import the feature, so the second user, already named, places them where both can read them (the two-adapters rule):
 
-- `internetState(inputs, now)` returns `{state: 'online' | 'degraded' | 'backup' | 'down' | 'unknown'; since: number | null}`, deciding in this order:
+- `internetState(health: HealthInputs | null, latency: readonly {ms: number | null}[], now: number)` returns `{state: 'online' | 'degraded' | 'backup' | 'down' | 'unknown'; since: number | null}`. `health` is null without the bridge; `latency` is the UniFi integration's line latency (`[]` when its sensors are off), structural because a provider imports only the core. `since` is the deciding sensor's `last_changed`, never after `now`. It decides in this order:
   1. No bridge and no latency, or the Internet scope is Unknown: `unknown`.
   2. Both web checks false, or the scope is Problem with `internet_both` or `wan_down`: `down`.
   3. The primary line is down and a backup line is up: `backup`.
   4. The scope is Warning: `degraded`.
-  5. Otherwise `online`. Without the bridge, `online` if any latency reads a number, else `unknown`.
+  5. Otherwise `online`. Without the bridge, or with a bridge whose rules lack the Internet scope, `online` if a web check reads true or any latency (the integration's, or the bridge's response times) reads a number, else `unknown`.
 - `activeLine(lines)`: the line with the lowest failover priority that is up.
 - `healthChips(health)`: five chips. Synology and Containers merge into Home server, the worse one winning in the order Problem, Unknown, Warning, Recovering, Checking, Maintenance, Healthy. Each chip carries the line of its top issue.
 - `weakSignal(health)`: the count, or null.

@@ -308,6 +308,15 @@ export const en = {
   'media.history.onFor': 'On for {duration}',
   'security.title': 'Security',
   'auto.title': 'Automations',
+  'network.title': 'Network',
+  'network.devices': '{n, plural, one {# device} other {# devices}}',
+  'network.devicesUnit': '{n, plural, one {device} other {devices}}',
+  'network.wifi.sub': 'Wi-Fi network',
+  'network.wifiItem': 'Wi-Fi: {name}',
+  'network.state.online': 'Online',
+  'network.state.offline': 'Offline',
+  'network.state.upgrading': 'Updating',
+  'network.state.unknown': 'Unknown',
   'nav.more': 'More',
   // the dock and the rail (src/shell/home-panel.ts): the section tabs' name as a list, and the dock's Rooms entry, which is also the Rooms sheet's heading and Home's Rooms section's
   'nav.sections': 'Sections',
@@ -1892,6 +1901,8 @@ export const en = {
   'automations.outcome.short.failed': 'failed at “{step}”',
   'automations.outcome.short.error': 'failed',
   'automations.reason.state': '{name} was {state}',
+  'automations.reason.notFor': '{name} had not yet been {state} for {duration}',
+  'automations.reason.notForNobody': 'the house had not yet been empty for {duration}',
   'automations.reason.value':
     '{name} was {value}, {bound, select, below {not below {limit}} above {not above {limit}} other {not between {low} and {high}}}',
   'automations.reason.time': 'it was {time}, {bound, select, before {before {limit}} other {after {limit}}}',
@@ -1899,6 +1910,7 @@ export const en = {
   'automations.reason.sun':
     'it was {when, select, before {before} other {after}} {event, select, sunrise {sunrise} other {sunset}}',
   'automations.reason.template': 'its template was false',
+  'automations.reason.trigger': 'it was not started by the {ids} trigger',
   'automations.reason.nobodyHome': 'nobody was home',
   'automations.reason.someoneHome': '{n, plural, one {# person was} other {# people were}} home',
   'automations.reason.noneOf': 'none of its {n} checks passed ({parts})',
@@ -3041,6 +3053,66 @@ export const en = {
   'houseSettings.entities.security_digest.label': 'Security digest',
   'houseSettings.entities.security_digest.help':
     'The sensor of the nightly security digest, whose state is ok, watch or act. The default is sensor.security_digest.',
+  'houseSettings.entities.home_health_internet.label': 'Internet health',
+  'houseSettings.entities.home_health_internet.help':
+    "The home health bridge's sensor for the Internet, whose state is a number from 0 to 4. The default is sensor.home_health_internet.",
+  'houseSettings.entities.home_health_dns.label': 'DNS health',
+  'houseSettings.entities.home_health_dns.help':
+    "The home health bridge's sensor for DNS, whose state is a number from 0 to 4. The default is sensor.home_health_dns.",
+  'houseSettings.entities.home_health_pihole.label': 'Pi-hole health',
+  'houseSettings.entities.home_health_pihole.help':
+    "The home health bridge's sensor for Pi-hole, whose state is a number from 0 to 4. The default is sensor.home_health_pihole.",
+  'houseSettings.entities.home_health_unifi.label': 'UniFi health',
+  'houseSettings.entities.home_health_unifi.help':
+    "The home health bridge's sensor for UniFi, whose state is a number from 0 to 4. The default is sensor.home_health_unifi.",
+  'houseSettings.entities.home_health_issues.label': 'Home health issues',
+  'houseSettings.entities.home_health_issues.help':
+    "The home health bridge's sensor of the issues being watched, whose attributes list them. The default is sensor.home_health_issues.",
+  'houseSettings.entities.network_web_v4.label': 'Web check, IPv4',
+  'houseSettings.entities.network_web_v4.help':
+    "The home health bridge's sensor for whether real websites can be reached over IPv4, 1 when they can and 0 when they cannot. The default is sensor.network_web_v4.",
+  'houseSettings.entities.network_web_v6.label': 'Web check, IPv6',
+  'houseSettings.entities.network_web_v6.help':
+    "The home health bridge's sensor for whether real websites can be reached over IPv6, 1 when they can and 0 when they cannot. The default is sensor.network_web_v6.",
+  'houseSettings.entities.network_rtt_cloudflare.label': 'Response time to Cloudflare',
+  'houseSettings.entities.network_rtt_cloudflare.help':
+    "The home health bridge's sensor for the time a ping to Cloudflare takes, in milliseconds. The default is sensor.network_rtt_cloudflare.",
+  'houseSettings.entities.network_rtt_google.label': 'Response time to Google',
+  'houseSettings.entities.network_rtt_google.help':
+    "The home health bridge's sensor for the time a ping to Google takes, in milliseconds. The default is sensor.network_rtt_google.",
+  'houseSettings.entities.network_download.label': 'Download speed now',
+  'houseSettings.entities.network_download.help':
+    "The home health bridge's sensor for the speed of the downloads now, in bits per second. The default is sensor.network_download.",
+  'houseSettings.entities.network_upload.label': 'Upload speed now',
+  'houseSettings.entities.network_upload.help':
+    "The home health bridge's sensor for the speed of the uploads now, in bits per second. The default is sensor.network_upload.",
+  'houseSettings.entities.network_lines.label': 'Internet lines up',
+  'houseSettings.entities.network_lines.help':
+    "The home health bridge's sensor for the count of internet lines that are up, whose attributes list each line. The default is sensor.network_lines.",
+  'houseSettings.entities.network_lines_priority.label': 'Internet line priorities',
+  'houseSettings.entities.network_lines_priority.help':
+    "The home health bridge's sensor for the failover priority of each internet line, listed in its attributes. The default is sensor.network_lines_priority.",
+  'houseSettings.entities.network_speedtest_download.label': 'Speed test, download',
+  'houseSettings.entities.network_speedtest_download.help':
+    "The home health bridge's sensor for the download speed of the last speed test, in Mb/s. The default is sensor.network_speedtest_download.",
+  'houseSettings.entities.network_speedtest_upload.label': 'Speed test, upload',
+  'houseSettings.entities.network_speedtest_upload.help':
+    "The home health bridge's sensor for the upload speed of the last speed test, in Mb/s. The default is sensor.network_speedtest_upload.",
+  'houseSettings.entities.network_speedtest_ping.label': 'Speed test, ping',
+  'houseSettings.entities.network_speedtest_ping.help':
+    "The home health bridge's sensor for the response time of the last speed test, in milliseconds. The default is sensor.network_speedtest_ping.",
+  'houseSettings.entities.network_speedtest_at.label': 'Speed test, time',
+  'houseSettings.entities.network_speedtest_at.help':
+    "The home health bridge's sensor for the time of the last speed test. The default is sensor.network_speedtest_at.",
+  'houseSettings.entities.network_plan_download.label': 'Plan, download speed',
+  'houseSettings.entities.network_plan_download.help':
+    "The home health bridge's sensor for the download speed of the internet plan, in Mb/s. The default is sensor.network_plan_download.",
+  'houseSettings.entities.network_plan_upload.label': 'Plan, upload speed',
+  'houseSettings.entities.network_plan_upload.help':
+    "The home health bridge's sensor for the upload speed of the internet plan, in Mb/s. The default is sensor.network_plan_upload.",
+  'houseSettings.entities.network_drops_month.label': 'Internet drops this month',
+  'houseSettings.entities.network_drops_month.help':
+    "The home health bridge's sensor for the number of internet drops in the last 30 days. The default is sensor.network_drops_month.",
   // the Review tab (spec 45, Review 7): its name, the bar's stepper and sub-line, and the words its cards and sheets say of a month
   'review.title': 'Review',
   'review.monthYear': '{month} {year}',
@@ -3319,6 +3391,8 @@ export const en = {
   'welcome.found.air': '{n, plural, one {# air purifier} other {# air purifiers}}',
   'welcome.found.media': '{n, plural, one {# media player} other {# media players}}',
   'welcome.found.security': '{n, plural, one {# security device} other {# security devices}}',
+  'welcome.found.network':
+    '{n, plural, =0 {A network} one {A network with # access point} other {A network with # access points}}',
   'welcome.missing.lights': 'Lights: no light found yet',
   'welcome.missing.climate': 'Climate: no thermostat set up yet',
   'welcome.missing.weather': 'Weather: no weather entity chosen',
@@ -3329,6 +3403,25 @@ export const en = {
   'welcome.missing.media': 'Media: needs a speaker or a TV',
   'welcome.missing.cams': 'Security: needs a door sensor, a lock, an alarm or a camera',
   'welcome.missing.auto': 'Automations: needs an automation',
+  // The tour (spec 42, Install 15): a few coach marks over the real panel, once for each person and again from Settings (src/shell/tour-steps.ts, tour.ts)
+  'tour.dock.title': 'Sections live here',
+  'tour.dock.text': 'The dock lists the rooms and subjects of the house. Tap one to go there.',
+  'tour.tap.title': 'Tap a tile for its details',
+  'tour.tap.text': 'A tile gives a subject at a glance. Tapping it opens the whole subject.',
+  'tour.slide.title': 'Slide a light to dim it',
+  'tour.slide.text': 'On a tile that has a level, slide a finger across it to set it, or use the arrow keys.',
+  'tour.pill.title': 'What the house is doing',
+  'tour.pill.text': 'The pill shows what is running or needs a look. Tap it for the checks.',
+  'tour.gear.title': 'Settings are here',
+  'tour.gear.text': 'The look of the panel, the screen and, for an admin, the house options.',
+  'tour.hold.title': 'Hold to rearrange',
+  'tour.hold.text': 'Hold a tile for a moment to arrange the page: drag, resize or remove what is on it.',
+  'tour.progress': '{n} of {total}',
+  'tour.back': 'Back',
+  'tour.next': 'Next',
+  'tour.done': 'Done',
+  'tour.skip': 'Skip',
+  'tour.show': 'Show the tour',
   // Copy diagnostics (spec 42, Install 17): the button at the foot of the settings popup, its toast, and the box to select the text in where nothing could copy it (src/shell/settings-popup.ts)
   'diagnostics.copy': 'Copy diagnostics',
   'diagnostics.copied': 'Copied',

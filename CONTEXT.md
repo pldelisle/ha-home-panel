@@ -8,7 +8,7 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Dock** — The navigation under Liquid Glass, on the tablet and the phone: a glass pill of round, icon-only buttons floating at the bottom of the screen, one per section, the open one with the selection fill, the one blue on its icon and a glow (ADR 0043). It is the rail's `<nav>` and tablist drawn differently (`role="tab"`, one tab stop, arrow keys, `aria-controls`); a button's name is its accessible name and its tooltip, never drawn. The tablet's shows every section the house has, and a Rooms entry that opens the Rooms sheet, and scrolls sideways past eight buttons; the phone's shows the four sections of the bar and More. Material keeps its rail and its bar. It replaced the sidebar of ADR 0038; the `home-panel-sidebar` setting is retired and neither read nor changed. Avoid: sidebar, menu, drawer, toolbar.
 
-**Pane** — What a tab shows: the content of one of the ten subjects on the tablet's dock. A pane that can be arranged is also a Page, and every pane but Home is to be a Dashboard (below), one ticket at a time (ADR 0047); until a pane's ticket lands, Climate, Energy, Car and the other composed panes are panes and not pages. Avoid: page, for a pane that cannot be arranged (Page, below).
+**Pane** — What a tab shows: the content of one of the thirteen subjects on the tablet's dock. A pane that can be arranged is also a Page, and every pane but Home is to be a Dashboard (below), one ticket at a time (ADR 0047); until a pane's ticket lands, Climate, Energy, Car and the other composed panes are panes and not pages. Avoid: page, for a pane that cannot be arranged (Page, below).
 
 **Page** — What a dock section shows when it can be arranged: Home, Lights, Devices, a room view or a custom page; an ordered list of Items, each with a Size, flowed into columns by the panel (ADR 0045). "Page" was once the word to avoid for a Pane; the two now differ: a pane is the subject's content, a page is a pane (or room view) seen as a list the household can arrange. The document's background is still "the document" in code, never "the page". Avoid: screen, board.
 
@@ -262,7 +262,7 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Sheet host** — The shell's one mediator (`SheetHost`, `src/shell/sheet-host.ts`) for which sheet is open, Escape, focus return and where the five detail panels sit. The guest's sheets once registered with it as legacy sheets; now every sheet is opened by its owner's template. Elements ask for a sheet with a `SheetRequestEvent` rather than importing the shell.
 
-**Descriptor** — The data for one of the ten subjects in the shell's registry (`src/shell/features.ts`): key, title, icon, colour, whether it sits on the phone's bar, whether this house shows it, and its pane. The rail, the dock, the phone's bar and the panes are drawn from the list.
+**Descriptor** — The data for one of the thirteen subjects in the shell's registry (`src/shell/features.ts`): key, title, icon, colour, whether it sits on the phone's bar, whether this house shows it, and its pane. The rail, the dock, the phone's bar and the panes are drawn from the list.
 
 **Controller** — A Lit reactive controller: an object an element owns that hooks into its lifecycle, such as `StoreController` (subscribes the element to the entity ids it reads), `MediaQueryController`, `IdleTimer` (a state machine: active, idle, waking), the shell's `AppearanceController` and its counterpart in an element, `AppearanceConsumer`, which reflects the appearance on the element as attributes (`compact`, `glass`) its styles can test. Avoid: mixin.
 
@@ -275,6 +275,16 @@ The words the panel and its code use. One word per concept: use it in issues, te
 **Baseline** — A committed reference screenshot in `test/e2e/__screenshots__/`, recorded and compared only inside the pinned Linux arm64 Playwright image, with an exact match. It is the contract of the rewrite: a restructuring pull request must not change one.
 
 **Harness** — `test/e2e/harness.html`, the test's side of the seam: it reads the test house (`test/houses/`) into a `hass`, hands it to `<home-panel>` as Home Assistant does, offers `window.house` helpers (set a state, advance time) and logs service calls and system-data writes to the console. The panel exposes no test-only methods.
+
+**Engine** — The browser engine a test project runs the panel in: Chromium or WebKit (the iPad's and the iPhones'), as Playwright's projects name it (spec 39, ADR 0066). Playwright's Linux WebKit shares Safari's layout, style and script engines and not Apple's compositor, fonts stack or GPU. Avoid: browser, when the engine is meant (the browser floor, ADR 0008, is a list of browsers).
+
+**Quarantine** — The one list of the WebKit tests that fail or flake, each entry naming its engine, spec file, test title, kind and issue (spec 39, ADR 0066). `fails` runs the test and fails the build when it passes again, so the entry is deleted; `flaky` does not run it. The work is done when the list is empty. Avoid: skip list, known failures, ignore list.
+
+**Outage** — A named transform of the full test house, `{name, house, config, recorder}`: what is unavailable, what config it turns on and whether the recorder answers ("the kitchen's lights are unavailable", "the heat pump's cloud is down", "Home Assistant is starting"); the harness and the fake `hass` apply the same one by its name (spec 39, ADR 0067). Not a Fixture: a Fixture is a house recorded from a real Home Assistant, and an outage is made up and never deletes an entity. Avoid: broken house, failure fixture, failure scenario.
+
+**Sweep** — The one generic test that opens every tab of the healthy full house and of each Outage, in English and French, on both screens and in both engines, reads every visible text and fails on Garbage (spec 39, ADR 0067). It asserts what must never be on screen and cannot say what should. Avoid: smoke test, crawl, scan.
+
+**Garbage** — What the Sweep's rules report: `NaN`, `undefined`, `null`, `Infinity` or `[object Object]` shown as a value, a message key shown raw, a visible card with nothing in it and, in French, a text that is an English catalog entry whose French differs. Avoid: junk, glitch (a Glitch is a Review's meter step).
 
 **Seam** — A place where behaviour can be changed without editing the code (Feathers). The panel has two for tests: the `hass` seam and pure functions; a third, a real Home Assistant, is crossed only nightly (ADR 0056). Avoid: boundary.
 

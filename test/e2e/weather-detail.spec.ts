@@ -25,12 +25,16 @@ const forecastHours = Array.from({length: 72}, (_, i) => ({
   wind_speed: 12 + (i % 24),
 }));
 
-async function goToWeather(house: House) {
+async function openWeather(house: House) {
   if (test.info().project.name === 'phone') {
     await house.root().locator('#moretab').click();
     await house.root().locator('#morelist hp-stat-tile[key="weather"] button').click();
   } else await house.tab('weather');
   await expect(itemOf(house, 'weather:hero')).toBeVisible();
+}
+
+async function goToWeather(house: House) {
+  await openWeather(house);
   await house.page.evaluate(
     ([days, hours]) => {
       window.house.forecast('daily', days);
@@ -151,3 +155,25 @@ test.describe('a phone and a tablet alike', () => {
     await expect(tap).toBeFocused();
   });
 });
+
+// the recorder's hour that the clock is in has its row, drawn at the hour's middle: at five past midnight that is ahead of the clock, and the sheet once said "No data for this day" for today
+// (and, with the house's one daily forecast, had no tomorrow) until half past; the clock is pinned at each end of the day, and no hourly forecast is delivered, so the hours are the recorder's
+for (const [name, time, today, tomorrow] of [
+  ['just after midnight', '2026-12-06T00:05:00-05:00', '2026-12-06', '2026-12-07'],
+  ['just before the next midnight', '2026-12-06T23:55:00-05:00', '2026-12-06', '2026-12-07'],
+] as const) {
+  test.describe(`the Conditions sheet ${name}`, () => {
+    test.use({houseOpts: {cfg: FULL_CFG, time, frozen: true, forecast: true}});
+
+    test('draws today’s charts, with tomorrow in the strip', async ({house}) => {
+      await openWeather(house);
+      await itemOf(house, 'weather:hero').locator('button.tap').click();
+      await expect(dayTab(house, today)).toHaveAttribute('aria-selected', 'true');
+      await expect(dayTab(house, tomorrow)).toBeVisible();
+      await expect(sheet(house).locator('.chart-card svg').first()).toBeVisible();
+      await expect(sheet(house).getByText('No data for this day')).toHaveCount(0);
+      await dayTab(house, tomorrow).click();
+      await expect(dayTab(house, tomorrow)).toHaveAttribute('aria-selected', 'true');
+    });
+  });
+}

@@ -9,7 +9,16 @@ import {capitalise} from '../../core/figures.ts';
 import type {AutomationConfig} from '../../core/ha.ts';
 import {conditionAt} from './reason.ts';
 import type {Outcome, Reason} from './outcome.ts';
-import {actionText, conditionText, cut, joined, nameOf, stateText, type SentenceDeps} from './sentences.ts';
+import {
+  actionText,
+  conditionText,
+  cut,
+  durationText,
+  joined,
+  nameOf,
+  stateText,
+  type SentenceDeps,
+} from './sentences.ts';
 
 type Config = Record<string, unknown>;
 
@@ -76,6 +85,16 @@ export function reasonText(
         name: nameOf(reason.entity, deps),
         state: stateText(reason.entity, reason.was, deps),
       });
+    case 'not_for_long': {
+      const duration = durationText(reason.seconds, deps);
+      if (reason.entity === 'zone.home' && reason.state === '0')
+        return t('automations.reason.notForNobody', {duration});
+      return t('automations.reason.notFor', {
+        name: nameOf(reason.entity, deps),
+        state: stateText(reason.entity, reason.state, deps),
+        duration,
+      });
+    }
     case 'value': {
       if (reason.entity === 'zone.home') return presence(reason.was, deps);
       const {entity, was, above, below} = reason;
@@ -106,6 +125,14 @@ export function reasonText(
       });
     case 'template':
       return t('automations.reason.template');
+    case 'trigger':
+      return t('automations.reason.trigger', {
+        ids: joined(
+          reason.ids.map(id => t('automations.quoted', {text: id})),
+          'automations.list.or',
+          t,
+        ),
+      });
     case 'none_of': {
       const named = reason.parts.slice(0, NAMED_PARTS).map(p => reasonText(p, check, deps, labelOf));
       const rest = reason.parts.length - named.length;

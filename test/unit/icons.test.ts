@@ -18,6 +18,14 @@ describe('the icons', () => {
     expect(ico('cheatsheet', 22).values).toEqual([22, 22, ICONS.cheatsheet]);
     expect(ICONS.cheatsheet).not.toBe(ICONS.ask);
   });
+
+  test('the Network subject has its own two, the Wi-Fi arcs and an access point, neither another icon', () => {
+    expect(ico('wifi', 22).values).toEqual([22, 22, ICONS.wifi]);
+    expect(ico('ap', 22).values).toEqual([22, 22, ICONS.ap]);
+    const others = Object.entries(ICONS).filter(([name]) => name !== 'wifi' && name !== 'ap');
+    for (const name of ['wifi', 'ap'] as const)
+      expect(others.filter(([, icon]) => icon === ICONS[name]).map(([other]) => other)).toEqual([]);
+  });
 });
 
 describe('the icons a custom page can take', () => {

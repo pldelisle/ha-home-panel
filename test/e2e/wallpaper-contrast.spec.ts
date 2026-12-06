@@ -417,7 +417,7 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
                 .locator('#morelist hp-stat-tile')
                 .evaluateAll(l => l.map(e => e.getAttribute('key')!));
               await house.page.keyboard.press('Escape');
-              expect(held.length, 'More lists the other panes').toBe(7);
+              expect(held.length, 'More lists the other panes').toBe(8); // the seven the bar did not hold, and Network
               for (const tab of held) {
                 await openFromMore(house, tab);
                 // the flows of the Automations pane are drawn after the pane is
@@ -430,7 +430,7 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
               }
             }
             expect(opened.length, 'every pane of the screen was visited').toBe(
-              isPhone(house) ? PHONE_TABS.length + 7 : 11,
+              isPhone(house) ? PHONE_TABS.length + 8 : 12, // the eleven panes of a tablet's dock, and Network
             );
             // a room's own view: its picture and readings under the veil, then its tiles
             await openRoom(house, 'living_room');

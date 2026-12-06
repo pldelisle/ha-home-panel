@@ -12,6 +12,7 @@
 // An admin on a page that can be arranged also gets "Edit this page" (`arrangeable`), which only asks (`edit-page`): the shell closes the popup and starts edit mode (spec 40).
 // An admin also gets "House settings" (`admin`), which asks for its sheet with a `SheetRequestEvent` (ADR 0021): the shell closes the popup and opens it (spec 42).
 // Everyone gets "What's new" (`whatsNew.open`), which asks the same way for the sheet of the running release's sentences (spec 42, Install 16).
+// Everyone also gets "Show the tour" (`tour.show`), which only asks (`show-tour`): the shell closes the popup and walks the tour again (spec 42, Install 15).
 // An admin also gets People (spec 41), a submenu drawn by <hp-people-settings>, whose switches go up as `look-only-change` for the shell to save (ADR 0052).
 // Its two sliders are the kit's <hp-slider>, which says `slider-input` as it moves, so a setting follows the finger as the native range's `input` did.
 // This screen's two choices are the kit's <hp-seg>; a phone never sleeps by itself, so it keeps Sleep now as a module and has no This screen (spec 41, D12).
@@ -409,6 +410,10 @@ export class SettingsPopup extends LitElement {
       <button type="button" class="ccm pill whatsnew" data-whats-new="1">
         <span class="ccic">${ico('info', 22)}</span>
         <span class="cclb"><b>${t('whatsNew.open')}</b></span>
+      </button>
+      <button type="button" class="ccm pill showtour" data-tour="1">
+        <span class="ccic">${ico('play', 22)}</span>
+        <span class="cclb"><b>${t('tour.show')}</b></span>
       </button>
       ${
         this.store.store.isAdmin
@@ -1212,6 +1217,10 @@ export class SettingsPopup extends LitElement {
       this.dispatchEvent(new SheetRequestEvent(HOUSE_SETTINGS_SHEET));
       return;
     }
+    if (target.closest('[data-tour]')) {
+      this.dispatchEvent(new CustomEvent('show-tour', {bubbles: true, composed: true}));
+      return;
+    }
     if (target.closest('[data-whats-new]')) {
       this.dispatchEvent(new SheetRequestEvent(WHATS_NEW_SHEET));
       return;
@@ -1395,6 +1404,7 @@ declare global {
     'sleep-now': CustomEvent<void>;
     'settings-close': CustomEvent<void>;
     'edit-page': CustomEvent<void>;
+    'show-tour': CustomEvent<void>;
   }
 }
 

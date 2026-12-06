@@ -46,6 +46,13 @@ for (const viewport of ['tablet', 'phone'] as const) {
             // the full house shows every tab; one that went missing must fail here, not shrink the baseline set quietly
             expect(captured, 'tabs captured').toEqual(TABS[viewport]);
           });
+          // the phone's bar holds four tabs, so the matrix above never opens the ones under More: the Network page is shot here, through the More sheet (Network 3, #282)
+          if (viewport === 'phone')
+            test('the Network page, from More', async ({house}) => {
+              await house.tab('network');
+              await expect(house.root().locator('#pane-network hp-network-item').first()).toBeVisible();
+              await expect(house.page).toHaveScreenshot(`network-phone-${theme}-${lang}.png`);
+            });
         });
       }
     }

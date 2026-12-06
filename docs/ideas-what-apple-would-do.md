@@ -215,6 +215,8 @@ From round 5, start with \#47: its first PR fixes a real gap, because Away can s
 
 Idea 46 is spec 29 ([docs/specs/29-ask.md](specs/29-ask.md), #533).
 
+Idea 84 is spec 39 ([docs/specs/39-webkit-and-outages.md](specs/39-webkit-and-outages.md), #557), without the pull-request comments.
+
 Idea 7 is spec 33 ([docs/specs/33-home-sentence.md](specs/33-home-sentence.md), #561).
 
 Ideas 13 and 28 are spec 34 ([docs/specs/34-morning-brief.md](specs/34-morning-brief.md), #586).

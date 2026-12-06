@@ -407,6 +407,11 @@ describe('parseUserData (spec 41)', () => {
     for (const seen of ['', 'latest', '3.2', 3, null, ['3.2.0']])
       expect(parseUserData({seen_version: seen})).toEqual({});
   });
+
+  test('the tour seen (spec 42, Install 15) is kept only as "done"', () => {
+    expect(parseUserData({tour: 'done', later: 1})).toEqual({tour: 'done', later: 1});
+    for (const tour of ['', 'Done', 'skipped', true, 1, null, ['done']]) expect(parseUserData({tour})).toEqual({});
+  });
 });
 
 describe('the Review’s kept summaries (spec 45, Review 17)', () => {

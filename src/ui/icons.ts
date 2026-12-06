@@ -27,6 +27,9 @@ export const ICONS = {
   coin: svg`<circle cx="12" cy="12" r="8.5"/><path d="M14.6 9.2c-.5-.9-1.5-1.4-2.7-1.4-1.6 0-2.7.8-2.7 2s1 1.7 2.8 2.1c1.8.4 2.8 1 2.8 2.2s-1.2 2.1-2.9 2.1c-1.3 0-2.4-.6-2.9-1.5M12 6v1.8M12 16.2V18"/>`,
   warn: svg`<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3"/>`,
   sunup: svg`<path d="M12 3v4.5M9.5 5.5 12 3l2.5 2.5M4.9 11.4l1.6 1.6M19.1 11.4l-1.6 1.6M3 19h18M7 19a5 5 0 0 1 10 0"/>`,
+  // the Network subject (spec 27): the Wi-Fi arcs over a dot, and an access point, a disc with a wave over it
+  wifi: svg`<path d="M3.5 9.5a12 12 0 0 1 17 0M6.5 12.8a8 8 0 0 1 11 0M9.4 16a4 4 0 0 1 5.2 0M12 19.4h.01" stroke-width="2"/>`,
+  ap: svg`<rect x="3.5" y="13.5" width="17" height="6" rx="3"/><path d="M7 16.5h.01M8.5 10a5 5 0 0 1 7 0M6 7a8.5 8.5 0 0 1 12 0"/>`,
   wind: svg`<path d="M4 17c2-6 14-6 16 0M7 13l-1-3M12 12V8M17 13l1-3"/>`,
   minus: svg`<path d="M6.5 12h11" stroke-width="3"/>`,
   // the dock's + button in edit mode (a page of the house's own)

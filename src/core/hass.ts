@@ -19,6 +19,8 @@ export interface EntityRegistryEntry {
   disabled_by?: string | null;
   /** `diagnostic` or `config` for an entity Home Assistant files under its device's settings; null or missing for a primary one. */
   entity_category?: string | null;
+  /** The key the integration names the entity's role by (`device_state`, `wlan_clients`, ...), which the panel reads before any name or id; null or missing when it has none. */
+  translation_key?: string | null;
 }
 
 /** One row of the device registry (hass.devices). */
@@ -29,6 +31,14 @@ export interface DeviceRegistryEntry {
   name_by_user?: string | null;
   /** The maker the integration reports, as Home Assistant shows it under the device. */
   manufacturer?: string | null;
+  /** The model the integration reports (`UDMB`, `USW-Pro-24`, ...); null or missing when it gives none. */
+  model?: string | null;
+  /** The id of the device this one hangs off (a meshed access point's parent); null or missing when it has none. */
+  via_device_id?: string | null;
+  /** The device's connections, as Home Assistant lists them: `['mac', 'aa:bb:...']`. */
+  connections?: [string, string][];
+  /** For a child device (a switch’s port, in recent Home Assistant releases), the id of the device it belongs to; null or missing otherwise. */
+  parent_device_id?: string | null;
 }
 
 /** One row of the area registry (hass.areas). */
