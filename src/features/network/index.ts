@@ -1,6 +1,6 @@
 // networkFeature: the descriptor of the Network subject, which the registry lists and the shell draws the dock button, the page and the More word from.
 // Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data, and its elements are linked by importing this module. Network is a dashboard (spec 44, ADR 0047): `dashboard` is the bar (`networkBar`) and
-// the default layout (`networkLayout`), and its `items` are the kinds the page is made of (kinds.ts); the shell draws the bar and the page grid. It has no sheet yet (they come with their tickets), so `pane` returns nothing.
+// the default layout (`networkLayout`), and its `items` are the kinds the page is made of (kinds.ts); the shell draws the bar and the page grid; the bar carries the firmware chip. It has no sheet yet (they come with their tickets), so `pane` returns nothing.
 // The subject is shown while the house has an enabled entity of the UniFi integration, and not otherwise; it is under More on a phone. The More word is `networkBrief`, the bar's line.
 // Must not: draw or hold state, import another feature, or read an entity itself (the brief and the found line read the store they are given).
 import {html} from 'lit';

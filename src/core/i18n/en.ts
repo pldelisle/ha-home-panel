@@ -317,6 +317,13 @@ export const en = {
   'network.state.offline': 'Offline',
   'network.state.upgrading': 'Updating',
   'network.state.unknown': 'Unknown',
+  'network.up':
+    'Up {unit, select, days {{n, plural, one {# day} other {# days}}} hours {{n, plural, one {# hour} other {# hours}}} other {{n, plural, one {# minute} other {# minutes}}}}',
+  'network.cpu': 'CPU',
+  'network.memory': 'Memory',
+  'network.percent': '{n}%',
+  'network.updates': '{n, plural, one {# update} other {# updates}}',
+  'network.updatesLabel': '{n, plural, one {# firmware update waiting} other {# firmware updates waiting}}',
   'nav.more': 'More',
   // the dock and the rail (src/shell/home-panel.ts): the section tabs' name as a list, and the dock's Rooms entry, which is also the Rooms sheet's heading and Home's Rooms section's
   'nav.sections': 'Sections',
@@ -765,12 +772,6 @@ export const en = {
   'weather.detail.radarNote':
     'RainViewer, the last 2 hours in 10-minute steps. The bar above the map shows the colours, from light to heavy.',
   'weather.detail.radarFailed': "Weather Radar Card didn't load. Check that it is still installed in HACS.",
-  'weather.detail.hours': 'Next 24 hours',
-  'weather.detail.hoursNote': 'Environment Canada hourly forecast. Bars are the chance of rain or snow.',
-  'weather.detail.noHours': 'No hourly forecast yet.',
-  'weather.detail.days': 'Next days',
-  'weather.detail.daysNote': 'Lows and highs on one scale. The dot is the temperature now.',
-  'weather.detail.noDays': 'No daily forecast yet.',
   'weather.detail.week': 'Last 7 days',
   'weather.detail.weekNote': 'Hourly temperature and dew point. When the two lines meet, expect fog, dew or frost.',
   'weather.detail.windNote': 'Hourly average in km/h. Dots are gusts, when Environment Canada reports them.',

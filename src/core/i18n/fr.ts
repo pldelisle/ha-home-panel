@@ -303,6 +303,14 @@ export const fr: Record<MessageKey, string> = {
   'network.state.upgrading': 'Mise à jour',
   'network.state.offline': 'Hors ligne',
   'network.state.unknown': 'Inconnu',
+  'network.up':
+    'Actif depuis {unit, select, days {{n, plural, one {# jour} other {# jours}}} hours {{n, plural, one {# heure} other {# heures}}} other {{n, plural, one {# minute} other {# minutes}}}}',
+  'network.cpu': 'Processeur',
+  'network.memory': 'Mémoire',
+  'network.percent': '{n}\u202f%',
+  'network.updates': '{n, plural, one {# mise à jour} other {# mises à jour}}',
+  'network.updatesLabel':
+    '{n, plural, one {# mise à jour du micrologiciel en attente} other {# mises à jour du micrologiciel en attente}}',
   'nav.more': 'Plus',
   'nav.sections': 'Sections',
   'nav.rooms': 'Pièces',
@@ -723,14 +731,7 @@ export const fr: Record<MessageKey, string> = {
     'RainViewer, les 2 dernières heures par tranches de 10 minutes. La barre au-dessus de la carte montre les couleurs, de faible à forte.',
   'weather.detail.radarFailed':
     "Weather Radar Card ne s'est pas chargée. Vérifiez qu'elle est toujours installée dans HACS.",
-  'weather.detail.hours': 'Prochaines 24 heures',
-  'weather.detail.hoursNote':
-    "Prévisions horaires d'Environnement Canada. Les barres indiquent la probabilité de pluie ou de neige.",
-  'weather.detail.noHours': 'Pas encore de prévisions horaires.',
-  'weather.detail.days': 'Prochains jours',
-  'weather.detail.daysNote': 'Minimums et maximums sur une même échelle. Le point indique la température actuelle.',
   // the legacy layer has no entry for this line, so the French panel reads it in English; the catalog says what the pane showed
-  'weather.detail.noDays': 'Pas encore de prévisions quotidiennes.',
   'weather.detail.week': '7 derniers jours',
   'weather.detail.weekNote':
     "Température et point de rosée à l'heure. Quand les deux courbes se rejoignent, attendez-vous à du brouillard, de la rosée ou du givre.",
