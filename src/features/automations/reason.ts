@@ -94,8 +94,7 @@ function forSeconds(v: unknown): number | null {
   } else if (v && typeof v === 'object' && !Array.isArray(v)) {
     const o = v as Record<string, unknown>;
     const parts = [o.days, o.hours, o.minutes, o.seconds].map(x => (x === undefined ? 0 : num(x)));
-    if (parts.every(x => x !== null))
-      s = (parts[0] as number) * 86400 + (parts[1] as number) * 3600 + (parts[2] as number) * 60 + (parts[3] as number);
+    if (parts.every(x => x !== null)) s = parts[0] * 86400 + parts[1] * 3600 + parts[2] * 60 + parts[3];
   }
   return s !== null && Number.isFinite(s) && s > 0 ? s : null;
 }

@@ -7,6 +7,7 @@ import {readdirSync, readFileSync} from 'node:fs';
 import {describe, expect, test} from 'vitest';
 import type {AutomationConfig, Trace, TraceSummary} from '../../../../src/core/ha.ts';
 import {
+  actionSteps,
   conditionNodes,
   didNotRun,
   failingCheck,
@@ -97,8 +98,8 @@ const EXPECTED: Record<string, Outcome> = {
       ],
     },
   },
-  // `steps` counts every action record, an `if`'s own and its checks' included (#602 report)
-  'away_start.json run_005': {kind: 'ran', steps: 12, seconds: 61.523},
+  // `steps` counts the steps the graph counts, "4 steps ran": the `if`s' own records and their checks' are not steps (#974)
+  'away_start.json run_005': {kind: 'ran', steps: 4, seconds: 61.523},
   'away_start.json run_004': {kind: 'skipped', why: 'already_running', since: ms('2026-12-04T21:45:19.054685+00:00')},
   'door_light_halted.json run_109': {
     kind: 'halted',
@@ -323,6 +324,69 @@ describe('a bare row, for each way Home Assistant writes the end of a run', () =
       k => didNotRun({kind: k} as Outcome),
     );
     expect(kinds).toEqual(['stopped', 'halted', 'skipped', 'failed']);
+  });
+});
+
+describe('the steps a run took', () => {
+  const ok = {result: {params: {}}};
+  test('a container, a check and an entity’s record under a check are no step; a repeat’s body steps are', () => {
+    const config: AutomationConfig = {
+      actions: [
+        {if: [{condition: 'state', entity_id: 'light.a', state: 'on'}], then: [{delay: 1}]},
+        {choose: [{conditions: '{{ x }}', sequence: [{delay: 1}]}]},
+        {condition: 'state', entity_id: 'light.a', state: 'on'},
+        {repeat: {while: [{condition: 'state', entity_id: 'light.a', state: 'on'}], sequence: [{delay: 1}]}},
+      ],
+    };
+    const trace: Trace = {
+      trace: {
+        'action/0': [{result: {choice: 'then'}}],
+        'action/0/if': [{result: {result: true}}],
+        'action/0/if/condition/0': [{result: {result: true}}],
+        'action/0/if/condition/0/entity_id/0': [{result: {result: true}}],
+        'action/0/then/0': [ok],
+        'action/1': [{}],
+        'action/1/choose/0': [{result: {result: true}}],
+        'action/1/choose/0/conditions/0': [{result: {result: true}}],
+        'action/1/choose/0/sequence/0': [ok],
+        'action/2': [{result: {result: true}}],
+        'action/2/entity_id/0': [{result: {result: true}}],
+        'action/3': [{}],
+        'action/3/repeat/while/0': [{result: {result: true}}],
+        'action/3/repeat/sequence/0': [ok, ok, ok],
+      },
+    };
+    expect(actionSteps(trace, config)).toEqual([
+      'action/0/then/0',
+      'action/1/choose/0/sequence/0',
+      'action/2',
+      'action/3',
+      'action/3/repeat/sequence/0',
+    ]);
+    // without the config, a container is known by its `choice` or by the paths under it
+    expect(actionSteps(trace)).toEqual(actionSteps(trace, config));
+    expect(actionSteps(null)).toEqual([]);
+  });
+  test('a run halted after an `if` counts the steps before its check, and not the `if`’s records', () => {
+    const config: AutomationConfig = {
+      actions: [
+        {if: [{condition: 'state', entity_id: 'light.a', state: 'on'}], then: [{delay: 1}]},
+        {condition: 'state', entity_id: 'light.b', state: 'on'},
+      ],
+    };
+    const trace: Trace = {
+      last_step: 'action/1',
+      trace: {
+        'action/0': [{result: {choice: 'then'}}],
+        'action/0/if': [{result: {result: true}}],
+        'action/0/if/condition/0': [{result: {result: true}}],
+        'action/0/then/0': [ok],
+        'action/1': [{result: {result: false, state: 'off', wanted_state: 'on'}}],
+        'action/1/entity_id/0': [{result: {result: false, state: 'off', wanted_state: 'on'}}],
+      },
+    };
+    expect(runOutcome(row({script_execution: 'aborted'}), trace, config)).toMatchObject({kind: 'halted', steps: 1});
+    expect(runOutcome(row({script_execution: 'cancelled'}), trace, config)).toMatchObject({kind: 'ended', steps: 2});
   });
 });
 
