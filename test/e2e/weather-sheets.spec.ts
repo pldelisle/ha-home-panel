@@ -1,7 +1,7 @@
 // The Weather sheets (spec 44, Dashboards 10; spec 15): `<hp-weather-sheet>` (one detail sheet for every card, by day: the Conditions sheet keeps the hero's seven days and season, the alerts and the forecast's charts under its day view) and `<hp-weather-radar>`, each a sheet
 // over the screen that `<hp-weather-pane>` draws only while it is open; `mountRadar` for the radar (the page's Radar card and its sheet). What a person reads, and what the sheets cost: each test proves a mechanism by what it saves or loads. The day views are in
 // weather-detail.spec.ts, a figure's history in weather-history.spec.ts and the page in weather.spec.ts. Spec: docs/specs/15-weather.md, "The elements" and "Performance, by construction".
-import {test, expect, type House} from './fixtures';
+import {test, expect, chromiumOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {setTheme} from './settings-controls';
 
@@ -29,7 +29,7 @@ const toggleTheme = (house: House) => setTheme(house, 'dark');
 
 // the Weather page: a tablet's tab, or a phone's More list
 async function goToWeather(house: House) {
-  if (test.info().project.name === 'phone') {
+  if (test.info().project.name.startsWith('phone')) {
     await house.root().locator('#moretab').click();
     await house.root().locator('#morelist hp-stat-tile[key="weather"] button').click();
   } else await house.tab('weather');
@@ -194,6 +194,7 @@ test.describe('the alerts on glass', () => {
     }
     // the same rim at every level
     expect(new Set(glass.map(({shadow}) => shadow)).size).toBe(1);
+    chromiumOnly('Playwright has no reduced transparency in any engine, so the test asks Chromium through CDP');
     const cdp = await house.page.context().newCDPSession(house.page);
     await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
     expect(await house.page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches)).toBe(true);

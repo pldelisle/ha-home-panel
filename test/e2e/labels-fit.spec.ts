@@ -50,7 +50,7 @@ for (const lang of ['en', 'fr'] as const) {
     test('the Lights tab cuts none of the labels the issue names', async ({house}) => {
       await house.tab('lights');
       // the lit kitchen tile: the line over its name is drawn in full (the phone drops the colour temperature) and is not among the cut labels
-      const phone = test.info().project.name === 'phone';
+      const phone = test.info().project.name.startsWith('phone');
       const sub = {
         en: phone ? 'Lights · 2 of 3 on' : 'Lights · 2 of 3 on · 3000 K',
         fr: phone ? 'Lumières · 2 sur 3 allumées' : 'Lumières · 2 sur 3 allumées · 3000 K',
@@ -165,7 +165,7 @@ test.describe("Home's sentence at the largest text, in French", () => {
     await house.page.keyboard.press('Escape');
     const sentence = house
       .root()
-      .locator(test.info().project.name === 'tablet' ? '#hstk hp-home-sentence' : '#hwho hp-home-sentence');
+      .locator(test.info().project.name.startsWith('tablet') ? '#hstk hp-home-sentence' : '#hwho hp-home-sentence');
     await expect(sentence).toHaveText(
       'Tout va bien. La voiture en recharge, à 64 %, portes fermées et 4 lumières allumées.',
     );
@@ -187,11 +187,11 @@ test.describe("Home's sentence at the largest text, in French", () => {
       };
     });
     // a tablet's sentence is over the stack, in a column a third as wide, and takes six lines at most there; a phone's, in the Who's home card, four
-    const most = test.info().project.name === 'tablet' ? 6 : 4;
+    const most = test.info().project.name.startsWith('tablet') ? 6 : 4;
     expect(lines).toBeLessThanOrEqual(most);
     expect(clamp).toBe(String(most));
     expect(widthCut).toBe(false);
-    if (test.info().project.name === 'tablet') expect(cut, 'the sentence is cut on a tablet').toBe(false);
+    if (test.info().project.name.startsWith('tablet')) expect(cut, 'the sentence is cut on a tablet').toBe(false);
     expect(await house.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 });

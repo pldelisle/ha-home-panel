@@ -26,7 +26,7 @@ const forecastHours = Array.from({length: 72}, (_, i) => ({
 }));
 
 async function openWeather(house: House) {
-  if (test.info().project.name === 'phone') {
+  if (test.info().project.name.startsWith('phone')) {
     await house.root().locator('#moretab').click();
     await house.root().locator('#morelist hp-stat-tile[key="weather"] button').click();
   } else await house.tab('weather');

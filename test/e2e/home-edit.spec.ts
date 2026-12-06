@@ -2,7 +2,7 @@
 // every spec here runs with unless it says otherwise), a drag or an arrow key moves one, Done leaves, and the order is saved for the house under `layouts.home.<class>`. Driven as a person drives it, with the pointer and
 // the keys; what is read back is the page, the live region and the system data the harness logs. The clock is the page's own, so "800 ms" is `runFor`.
 import AxeBuilder from '@axe-core/playwright';
-import {test, expect, type House} from './fixtures';
+import {test, expect, chromiumOnly, type House} from './fixtures';
 import type {Size} from '../../src/core/layout';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {callsMessage, OFFICE_TILE} from './lights';
@@ -12,7 +12,7 @@ import {pressSleepNow} from './idle';
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 
 /** the layout class of the project's screen: what the panel saves under */
-const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+const cls = () => (test.info().project.name.startsWith('phone') ? 'phone' : 'tablet');
 
 /** the card most of these specs hold, move and resize: Who's home on a phone; a tablet has none (the header's people say it), so the smart stack under the weather card there */
 const ITEM = () => (cls() === 'phone' ? 'card:people' : 'card:stack');
@@ -208,6 +208,7 @@ test.describe('on a phone, with a finger', () => {
   }) => {
     test.skip(cls() !== 'phone', 'the phone swipes between sections');
     await house.tab('home');
+    chromiumOnly('a finger is sent as real touch events through CDP, which only Chromium has');
     const cdp = await house.page.context().newCDPSession(house.page);
     const touch = (type: string, x?: number, y?: number) =>
       cdp.send('Input.dispatchTouchEvent', {type, touchPoints: x === undefined ? [] : [{x, y: y!}]});

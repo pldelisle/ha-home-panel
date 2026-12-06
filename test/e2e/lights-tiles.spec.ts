@@ -6,7 +6,7 @@ import {FULL_CFG} from './houses';
 import {itemKeys, tileNames, callsMessage} from './lights';
 
 const SPLIT_CFG = {...FULL_CFG, split_light_areas: ['kitchen']};
-const isPhone = () => test.info().project.name === 'phone';
+const isPhone = () => test.info().project.name.startsWith('phone');
 
 test.describe('split kitchen', () => {
   test.use({houseOpts: {cfg: SPLIT_CFG}});

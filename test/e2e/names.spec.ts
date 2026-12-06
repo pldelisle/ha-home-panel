@@ -7,7 +7,7 @@ import {roomNames as tileNames} from './lights';
 
 const NAMES_CFG = {...FULL_CFG, names: {'Living room': {fr: 'Salon'}}};
 const OVERRIDES_CFG = {...FULL_CFG, names: {'Living room': {fr: 'Salon'}, Office: {fr: 'Atelier'}}};
-const isPhone = () => test.info().project.name === 'phone';
+const isPhone = () => test.info().project.name.startsWith('phone');
 // the rooms the Climate page names (a tile for each), not the heat pump
 const rooms = (house: House) =>
   house.root().locator('#pane-climate hp-climate-item[data-key^="thermostat:"] hp-device-tile .name');

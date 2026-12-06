@@ -47,7 +47,7 @@ const PHONE = [
   fig('hum'),
   fig('pres'),
 ];
-const isPhoneRun = () => test.info().project.name === 'phone';
+const isPhoneRun = () => test.info().project.name.startsWith('phone');
 const order = () => (isPhoneRun() ? PHONE : TABLET);
 const FIGURES = ['wind', 'hum', 'pres', 'uv', 'aqhi', 'feels', 'normal'].map(fig);
 // the weather entity's own reading comes first, then the outdoor sensor
@@ -75,7 +75,7 @@ const cval = (house: House, tile: string) => figure(house, tile).locator('.cval'
 
 // the Weather page: a tablet's tab, or a phone's More list
 const goToWeather = async (house: House) => {
-  if (test.info().project.name === 'phone') {
+  if (test.info().project.name.startsWith('phone')) {
     await house.root().locator('#moretab').click();
     await house.root().locator('#morelist hp-stat-tile[key="weather"] button').click();
   } else await house.tab('weather');
@@ -413,7 +413,7 @@ test.describe('arranging the page', () => {
   const saved = (house: House) =>
     (
       saves(house).at(-1)!.value as {layouts: Record<string, Record<string, {items: Array<{key: string}>}>>}
-    ).layouts.weather[test.info().project.name === 'phone' ? 'phone' : 'tablet'].items.map(i => i.key);
+    ).layouts.weather[test.info().project.name.startsWith('phone') ? 'phone' : 'tablet'].items.map(i => i.key);
 
   test('an admin moves the Sun card a place earlier, and the layout is saved under weather', async ({house}) => {
     await openWeather(house);

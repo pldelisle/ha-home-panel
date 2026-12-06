@@ -406,7 +406,7 @@ En français : maintenez le doigt environ une seconde sur une tuile, ou touchez 
 
 ## Develop
 
-You need Node 24.5 or later, with npm 11 (what Node 24 ships): `size-limit` 14 requires 24.5 on the 24 line, and Vitest 5 and Vite 8 need less. Every CI job that uses Node runs 24: `setup-node` for the lint, changeset, version and release jobs, and the Playwright image for the test and visual jobs.
+You need Node 24.5 or later, with npm 11 (what Node 24 ships): `size-limit` 14 requires 24.5 on the 24 line, and Vitest 5 and Vite 8 need less. Every CI job that uses Node runs 24: `setup-node` for the lint, changeset, version and release jobs, and the Playwright image for the test, visual and webkit jobs.
 
 ```sh
 npm ci
@@ -435,6 +435,9 @@ If `npm run format:check` still fails after one `npm run format`, run `npm run f
 
 `npm run test:e2e` builds, then runs the Playwright suite (the tablet and phone projects, not the screenshots) against the made-up house;
 `npm run test:e2e -- test/e2e/lights-sheet.spec.ts` runs one file. The first run needs a browser: `npx playwright install chromium`.
+`npm run test:e2e:webkit` runs the same suites on the tablet and the phone in WebKit; the first run needs `npx playwright install webkit`, and the Playwright image has it.
+In CI the `webkit` job runs them in the Playwright image on GitHub's arm64 runner, in six shards beside `test` and `visual`, and uploads `webkit-results-<shard>` (the HTML and JSON reports and the test results) whether it passes or not; it is not a required check until the quarantine is empty (#585).
+A test that cannot run outside Chromium (CDP) calls `chromiumOnly('reason')` from `test/e2e/fixtures.ts`. A WebKit failure found while enabling is filed as a bug and listed in `test/e2e/quarantine.ts` with its issue, never fixed in the same pull request; a quarantined test that passes again fails the run until its entry is deleted.
 The test server listens on port 4173 unless `E2E_PORT` names another, so several runs can share a machine.
 
 `npm run test:coverage` reports coverage for `src/core/`, `src/stack.js` and `src/fonts.js` (text in the terminal, HTML in `coverage/`, uploaded by CI). Everything under `src/core/` must stay at 100% of statements

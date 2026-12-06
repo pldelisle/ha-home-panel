@@ -5,8 +5,8 @@ import {test, expect, type House} from './fixtures';
 import {LINK_CFG} from './houses';
 import {OFFICE_TILE, tileNames} from './lights';
 
-const tabletOnly = () => test.skip(test.info().project.name === 'phone', 'tablet layout');
-const phoneOnly = () => test.skip(test.info().project.name === 'tablet', 'phone layout');
+const tabletOnly = () => test.skip(test.info().project.name.startsWith('phone'), 'tablet layout');
+const phoneOnly = () => test.skip(test.info().project.name.startsWith('tablet'), 'phone layout');
 
 /** the tiles that say they are linked: each room of a pair says to whom, in the line over its name */
 const linked = (house: House) => house.root().locator('#pane-lights .lcell:visible .kind', {hasText: 'Linked with'});

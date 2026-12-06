@@ -276,7 +276,7 @@ test.describe('arranging the page', () => {
   const saved = (house: House) =>
     (
       saves(house).at(-1)!.value as {layouts: Record<string, Record<string, {items: Array<{key: string}>}>>}
-    ).layouts.climate[test.info().project.name === 'phone' ? 'phone' : 'tablet'].items.map(i => i.key);
+    ).layouts.climate[test.info().project.name.startsWith('phone') ? 'phone' : 'tablet'].items.map(i => i.key);
 
   test('an admin moves the house a place later, and the layout is saved under climate', async ({house}) => {
     await house.tab('climate');

@@ -111,7 +111,10 @@ test.describe('on a tablet', () => {
       a => a.cls.includes('panel') && a.keyframes[0]?.transform?.includes('scale'),
     )!;
     expect(grow, 'the panel grows').toBeDefined();
-    expect(grow.keyframes[0].transformOrigin).toBe('left top'); // top left, as the browser says it
+    expect(grow.keyframes[0].transformOrigin?.split(' ').sort(), 'the sheet grows from the tile’s top left').toEqual([
+      'left',
+      'top',
+    ]); // Chromium says `left top`, WebKit `top left`
     expect(grow.keyframes[1].transform).toBe('none');
     expect(grow.duration, 'over the morph token').toBe(300);
     expect(grow.easing).toBe('cubic-bezier(0.32, 0.72, 0, 1)');

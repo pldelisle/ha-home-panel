@@ -1,4 +1,4 @@
-// End-to-end tests: the built panel in Chromium against the made-up house (test/e2e/harness.html), on a tablet and a phone.
+// End-to-end tests: the built panel in Chromium and WebKit against the made-up house (test/e2e/harness.html), on a tablet and a phone.
 // Run: npm run test:e2e   (one file: npm run test:e2e -- test/e2e/tabs.spec.ts)
 import {defineConfig} from '@playwright/test';
 import {VIEWPORTS} from './test/e2e/houses';
@@ -40,6 +40,9 @@ export default defineConfig({
   projects: [
     {name: 'tablet', testIgnore: '**/visual/**', use: {viewport: VIEWPORTS.tablet}},
     {name: 'phone', testIgnore: '**/visual/**', use: {viewport: VIEWPORTS.phone}},
+    // the same behaviour suites in WebKit (ADR 0066); the tests that fail there are in test/e2e/quarantine.ts, each with its issue
+    {name: 'tablet-webkit', testIgnore: '**/visual/**', use: {browserName: 'webkit', viewport: VIEWPORTS.tablet}},
+    {name: 'phone-webkit', testIgnore: '**/visual/**', use: {browserName: 'webkit', viewport: VIEWPORTS.phone}},
     // the specs under visual/ set their own viewport per describe (the baseline names carry it); no retries, so a flaky frame shows
     // and Chromium without partial raster: a tile repainted only in part kept stale pixels from an earlier frame (#485, #505, ADR 0004).
     // Nor in low-end device mode, which Chromium turns on by itself on a machine with 2 GB of memory or less: its compositor then

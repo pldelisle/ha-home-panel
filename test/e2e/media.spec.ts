@@ -3,7 +3,7 @@
 // once, and what the page costs, are tested here with them; the Home tab's scenes row is at the end.
 // Test titles that start with a number are the checks of docs/specs/01-playwright-test.md.
 import AxeBuilder from '@axe-core/playwright';
-import {test, expect, expectCall, phoneOnly, tabletOnly, type House} from './fixtures';
+import {test, expect, expectCall, chromiumOnly, phoneOnly, tabletOnly, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {setDesign} from './settings-controls';
 
@@ -36,7 +36,7 @@ const slider = (house: House) => card(house).getByRole('slider', {name: 'Living 
 const calls = (house: House, prefix: string) => house.calls.filter(c => c.startsWith(prefix));
 // the Media page: a tablet's tab, or a phone's More list
 const goToMedia = async (house: House) => {
-  if (test.info().project.name === 'phone') {
+  if (test.info().project.name.startsWith('phone')) {
     await house.root().locator('#moretab').click();
     await house.root().locator('#morelist hp-stat-tile[key="media"] button').click();
   } else await house.tab('media');
@@ -316,6 +316,7 @@ test.describe('the tablet', () => {
   test('under Reduce Transparency the fill is the opaque tone, not a wash that fades over the well', async ({
     house,
   }) => {
+    chromiumOnly('Playwright has no reduced transparency in any engine, so the test asks Chromium through CDP');
     const cdp = await house.page.context().newCDPSession(house.page);
     await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
     await openMedia(house);
@@ -550,7 +551,7 @@ test.describe('arranging the page', () => {
   const saved = (house: House) =>
     (
       saves(house).at(-1)!.value as {layouts: Record<string, Record<string, {items: Array<{key: string}>}>>}
-    ).layouts.media[test.info().project.name === 'phone' ? 'phone' : 'tablet'].items.map(i => i.key);
+    ).layouts.media[test.info().project.name.startsWith('phone') ? 'phone' : 'tablet'].items.map(i => i.key);
 
   test('an admin moves the television a place earlier, and the layout is saved under media', async ({house}) => {
     await openMedia(house);
@@ -673,6 +674,7 @@ test.describe('the phone', () => {
 
     const sheetSlider = (house: House) => sheet(house).getByRole('slider', {name: 'Living room volume'});
     const touchDrag = async (house: House, x: number, y: number, dx: number, dy: number) => {
+      chromiumOnly('a finger is sent as real touch events through CDP, which only Chromium has');
       const cdp = await house.page.context().newCDPSession(house.page);
       const send = (type: string, px?: number, py?: number) =>
         cdp.send('Input.dispatchTouchEvent', {type, touchPoints: px === undefined ? [] : [{x: px, y: py!}]});

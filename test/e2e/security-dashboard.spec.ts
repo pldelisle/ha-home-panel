@@ -42,7 +42,7 @@ const sheet = (house: House) => sheetPane(house).locator('hp-sheet');
 
 // Security is a tablet's tab, and a phone's More list entry
 const openSecurity = async (house: House) => {
-  if (test.info().project.name === 'phone') {
+  if (test.info().project.name.startsWith('phone')) {
     await house.root().locator('#moretab').click();
     await house.root().locator('#morelist hp-stat-tile[key="cams"] button').click();
   } else await house.tab('cams');
@@ -328,7 +328,7 @@ test.describe('in French', () => {
 });
 
 test.describe('arranged', () => {
-  const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+  const cls = () => (test.info().project.name.startsWith('phone') ? 'phone' : 'tablet');
   /** the last write of the house's system data the panel sent */
   const lastSave = (house: House) =>
     house.ws.filter(m => m.type === 'frontend/set_system_data').at(-1) as

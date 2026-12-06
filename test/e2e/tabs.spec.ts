@@ -316,7 +316,7 @@ test.describe('bare house', () => {
       await house.tab('home');
       await house.setState('light.living_room_1', {attributes: {brightness: 100}});
       await expect(house.root().locator('#hhome [data-pane="lights"]')).toContainText('39%');
-      if (test.info().project.name === 'phone') {
+      if (test.info().project.name.startsWith('phone')) {
         // Energy is under More on a phone; its page draws an item for what the house has, and the bare house has none
         await house.root().locator('#moretab').click();
         await house.root().locator('#morelist hp-stat-tile[key="energy"] button').click();

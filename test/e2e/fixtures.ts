@@ -3,7 +3,9 @@
 // Tests drive the panel through what a person touches and what Home Assistant does (a new `hass`, time passing): never
 // through the element's methods.
 import {test as base, expect, type Locator, type Page} from '@playwright/test';
+import path from 'node:path';
 import {PHONE_TABS, TABLET_TABS} from './houses';
+import {QUARANTINE, quarantinedFor} from './quarantine';
 import {GOOGLE_FONT_HOSTS} from '../google-font-hosts.mjs';
 
 // what harness.html reads before the panel loads, and the helper it exposes afterwards
@@ -266,9 +268,24 @@ const DEFAULTS: Required<Pick<HouseOpts, 'house' | 'lang' | 'theme' | 'admin'>> 
   admin: true,
 };
 
-export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
+export const test = base.extend<{houseOpts: HouseOpts; house: House; quarantine: void}>({
+  // the WebKit quarantine (ADR 0066): applied before the test's body, from its project and its title, so no spec file carries an engine conditional
+  quarantine: [
+    async ({browserName}, use, testInfo) => {
+      const entry = quarantinedFor(QUARANTINE, {
+        browserName,
+        project: testInfo.project.name,
+        file: path.relative(testInfo.project.testDir, testInfo.file),
+        title: testInfo.titlePath.slice(1).join(' › '),
+      });
+      if (entry?.kind === 'fails') testInfo.fail(true, `quarantined: #${entry.issue}`);
+      if (entry?.kind === 'flaky') testInfo.fixme(true, `quarantined: #${entry.issue}`);
+      await use();
+    },
+    {auto: true},
+  ],
   houseOpts: [{}, {option: true}],
-  house: async ({page, houseOpts}, use) => {
+  house: async ({page, houseOpts, browserName}, use) => {
     const o = {...DEFAULTS, ...houseOpts};
     const calls: string[] = [],
       ws: House['ws'] = [],
@@ -378,12 +395,18 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House}>({
           },
         );
     });
-    page.on('pageerror', e => errors.push(e.message));
+    // WebKit raises this one message on most screens: ignored there, and only there, until #988 is fixed (the owner's decision, 2026-12-06).
+    // Exactly this text: any other page error, in either engine, still fails the test.
+    const ignored = (text: string) =>
+      browserName === 'webkit' && text === 'ResizeObserver loop completed with undelivered notifications.';
+    page.on('pageerror', e => {
+      if (!ignored(e.message)) errors.push(e.message);
+    });
     page.on('console', m => {
       const t = m.text();
       if (t.startsWith('SERVICE ')) calls.push(t.slice(8));
       else if (t.startsWith('WS ')) ws.push(JSON.parse(t.slice(3)) as House['ws'][number]);
-      else if (m.type() === 'error' && !/Failed to load resource/.test(t)) errors.push(t);
+      else if (m.type() === 'error' && !/Failed to load resource/.test(t) && !ignored(t)) errors.push(t);
     });
     // counts mutations per shadow root: attachShadow is wrapped before the panel defines its elements, as tabs.spec.ts's observer is
     await page.addInitScript(() => {
@@ -574,8 +597,10 @@ export async function fontsLoaded(house: House) {
 }
 
 // skip a test (or a describe's tests, as a beforeEach) on the wrong project, for checks about one layout
-export const tabletOnly = () => test.skip(test.info().project.name === 'phone', 'tablet layout');
-export const phoneOnly = () => test.skip(test.info().project.name !== 'phone', 'phone layout');
+export const tabletOnly = () => test.skip(test.info().project.name.startsWith('phone'), 'tablet layout');
+export const phoneOnly = () => test.skip(!test.info().project.name.startsWith('phone'), 'phone layout');
+// skip a test that needs a Chromium-only protocol (CDP), and say why; the one place an engine is named in a spec (ADR 0066)
+export const chromiumOnly = (reason: string) => test.skip(test.info().project.use.browserName === 'webkit', reason);
 
 // the panel shows its idle clock after this long without a touch
 export const IDLE_AFTER_MS = 5 * 60_000;

@@ -13,7 +13,8 @@ concurrency:
 # The lint job checks formatting and runs ESLint on a plain Node 24 runner. The test and visual jobs run on GitHub's
 # arm64 runners inside the Playwright image for the pinned version, the same image and Chromium a maintainer uses
 # locally through Docker or `container` (npm run test:visual:docker). The screenshot baselines are recorded in that
-# image, so they compare there.
+# image, so they compare there. The webkit job runs the behaviour suites again in the WebKit that image ships (spec 39),
+# beside test and visual; it is not routed to the Macs and `test` does not wait for it until the gate (#585).
 jobs:
   lint:
     runs-on: ubuntu-24.04-arm
@@ -257,6 +258,40 @@ jobs:
           path: |
             test-results/
             playwright-report/
+  # The behaviour suites again, in the engine of the iPad and the iPhones (spec 39). The image ships WebKit, so nothing is
+  # installed. About 4,300 tests (the tablet-webkit and phone-webkit projects), so six shards of one job each, side by side:
+  # with four, three took 25 to 42 minutes on the first run and the fourth, which holds the wallpaper contrast tests, passed
+  # the 60 minutes (each of those that fails waits out its 30 seconds three times).
+  # Not a gate yet: `test` does not list it in `needs`, and it is not routed to the Macs, until the quarantine is empty (#585).
+  # A test that fails only here is filed and listed in test/e2e/quarantine.ts, not skipped inline. Every shard uploads its
+  # report, its test-results and a JSON report (webkit-results.json) whether it passed or not, so the failures of a run
+  # can be grouped by cause. No traces (--trace off): they cost CPU and the JSON report carries each error.
+  webkit:
+    needs: lint
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-noble
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    env:
+      PLAYWRIGHT_JSON_OUTPUT_NAME: webkit-results.json
+      PLAYWRIGHT_HTML_OPEN: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright test --project=tablet-webkit --project=phone-webkit --trace off --reporter=github,html,json --shard=${{ matrix.shard }}/6
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: webkit-results-${{ matrix.shard }}
+          path: |
+            webkit-results.json
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
   # The screenshots on whichever Mac is free first, for the same branches as e2e-mac, in the same image as the baselines
   # (recorded on a Mac with `container`, an arm64 Linux VM like Colima's).
   visual-mac:

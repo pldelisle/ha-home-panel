@@ -2,7 +2,7 @@
 // slides to a new choice, with one `selection` haptic for a change the person makes. The Air page has both controls: the purifier's mode group on the room's card (Automagic, Manual)
 // and the Day, Week and Month tabs in the sheet the outside card opens.
 import type {Locator} from '@playwright/test';
-import {test, expect, phoneOnly, type House} from './fixtures';
+import {test, expect, chromiumOnly, phoneOnly, type House} from './fixtures';
 import {FULL_CFG} from './houses';
 
 test.use({houseOpts: {cfg: FULL_CFG}});
@@ -201,6 +201,7 @@ test.describe('under Liquid Glass', () => {
 
   test('Reduce Transparency makes the thumb and the track opaque', async ({house}) => {
     // Playwright's emulateMedia has no reducedTransparency: ask Chromium directly (as car.spec.ts does)
+    chromiumOnly('Playwright has no reduced transparency in any engine, so the test asks Chromium through CDP');
     const cdp = await house.page.context().newCDPSession(house.page);
     await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
     const alpha = await modes(house).evaluate(host => {

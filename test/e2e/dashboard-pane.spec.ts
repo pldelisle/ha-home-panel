@@ -9,7 +9,7 @@ import {composedTab} from './composed';
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, dash: true}});
 
 /** the layout class of the project's screen: what the panel saves under */
-const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+const cls = () => (test.info().project.name.startsWith('phone') ? 'phone' : 'tablet');
 
 const DEFAULT = ['dash.hero', 'dash.lamp', 'dash.fan', 'dash.chart', 'dash.scenes', 'dash.history'];
 const GRID = '#hdash-dash';

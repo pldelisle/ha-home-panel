@@ -7,7 +7,7 @@ import {FULL_CFG} from './houses';
 
 // the page's daily list names the days; the hero's sheet holds the season's records: a tablet's Weather tab, or a phone's under More
 async function goToWeather(house: House) {
-  if (test.info().project.name === 'phone') {
+  if (test.info().project.name.startsWith('phone')) {
     await house.root().locator('#moretab').click();
     await house.root().locator('#morelist hp-stat-tile[key="weather"] button').click();
   } else await house.tab('weather');

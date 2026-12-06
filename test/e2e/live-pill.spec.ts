@@ -3,7 +3,7 @@
 // State changes go through the harness, the way Home Assistant hands the panel a new hass.
 // Test titles start with the check's number in docs/specs/01-playwright-test.md.
 import type {Locator} from '@playwright/test';
-import {test, expect, expectCall, isPhone, type House} from './fixtures';
+import {test, expect, expectCall, chromiumOnly, isPhone, type House} from './fixtures';
 import {FULL_CFG} from './houses';
 import {pill, stopCharging, openFrontDoor, openPopup} from './live';
 
@@ -40,7 +40,7 @@ test('14 a door left open shows as an attention pill', async ({house}) => {
 
 test("15 the Who's home card has no Status block: the pill says the rest (2.8.1)", async ({house}) => {
   // a tablet's Home has no Who's home card since the 2.x layout came back: the header's people say it
-  test.skip(test.info().project.name !== 'phone', 'the phone has the Who’s home card');
+  test.skip(!test.info().project.name.startsWith('phone'), 'the phone has the Who’s home card');
   await stopCharging(house);
   await openFrontDoor(house);
   await expect(pill(house)).toContainText(/needs attention/); // there is a problem, and still no Status block on the Home card
@@ -81,6 +81,7 @@ test('46 while the car charges, the attention bubble beside the pill stays tinte
   await expect(bubble).not.toHaveCSS('background-color', CLEAR);
   // with transparency reduced the glass gives way to the opaque card colour, tint included (light theme: white)
   // Playwright's emulateMedia has no reducedTransparency (it is silently ignored), so this asks Chromium directly
+  chromiumOnly('Playwright has no reduced transparency in any engine, so the test asks Chromium through CDP');
   const cdp = await house.page.context().newCDPSession(house.page);
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
   expect(await house.page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches)).toBe(true);
@@ -91,6 +92,7 @@ test('46 while the car charges, the attention bubble beside the pill stays tinte
 // With transparency reduced the tinted pills turn solid like the plain one (#96). Computed style only: the glass value is read first,
 // so the test knows the pill really was see-through before the preference went on.
 const reduceTransparency = async (house: House) => {
+  chromiumOnly('Playwright has no reduced transparency in any engine, so the test asks Chromium through CDP');
   const cdp = await house.page.context().newCDPSession(house.page);
   await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-transparency', value: 'reduce'}]});
   expect(await house.page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches)).toBe(true);

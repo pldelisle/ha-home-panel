@@ -3,7 +3,7 @@
 // shows: attributes on `.app`, custom properties, and computed styles of the rail and of the layer behind the page.
 // The pictures are made-up SVGs under test/e2e/wallpapers/ (a house by day and by night, plain white and plain black); no real place.
 // Reduce Transparency cannot be emulated by Playwright, so it and the WebKit rule are tested as the pure function `resolveBlur`.
-import {test, expect, isPhone, type House} from './fixtures';
+import {test, expect, chromiumOnly, isPhone, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {backToModules, openSubmenu, popup, setTheme} from './settings-controls';
 
@@ -204,8 +204,8 @@ test.describe('the Blur setting', () => {
     await expect(app(house)).toHaveCSS('--hp-frost-img', first);
   });
 
-  test('Light gives the glass lens up, which a backdrop filter needs', async ({house, browserName}) => {
-    test.skip(browserName !== 'chromium', 'the lens is Chromium only');
+  test('Light gives the glass lens up, which a backdrop filter needs', async ({house}) => {
+    chromiumOnly('the lens is Chromium only');
     await expect(app(house)).toHaveClass(/\bmc\b/);
     await chooseBlur(house, 'light');
     await expect(app(house)).not.toHaveClass(/\bmc\b/);

@@ -8,7 +8,7 @@ import {openFrontDoor, stopCharging} from './live';
 
 // under glass the header says the greeting and the date alone: the sentence is the Morning brief's on a tablet, over the stack under the house,
 // and the Who's home card's on a phone, its first lines
-const tablet = () => test.info().project.name === 'tablet';
+const tablet = () => test.info().project.name.startsWith('tablet');
 const sentence = (house: House) => house.root().locator(tablet() ? '#hstk hp-home-sentence' : '#hwho hp-home-sentence');
 const line = (house: House) => house.root().locator('#hello > div');
 

@@ -7,7 +7,7 @@ import {callData, callsMessage, OFFICE_ROW, openOfficeSheet} from './lights';
 
 // a fake clock lets the tests run past the panel's timers (the 60 ms drag release, the 1 s render tick) without waiting
 test.use({houseOpts: {cfg: FULL_CFG, time: '2026-11-07T12:00:00-05:00'}});
-test.skip(() => test.info().project.name === 'phone', 'tablet layout');
+test.skip(() => test.info().project.name.startsWith('phone'), 'tablet layout');
 
 /** an element's top-left corner and size, in page coordinates */
 const box = async (house: House, selector: string) => {

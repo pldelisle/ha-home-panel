@@ -354,7 +354,7 @@ test.describe('the Automations page as a dashboard', () => {
 
   const pane = (house: House) => house.root().locator('#pane-auto');
   const grid = (house: House) => pane(house).locator('#hdash-auto');
-  const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+  const cls = () => (test.info().project.name.startsWith('phone') ? 'phone' : 'tablet');
   const items = (house: House) =>
     grid(house)
       .locator('> [data-key]:not([hidden])')

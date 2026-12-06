@@ -1,7 +1,7 @@
 // The Automations pane on the glass recipe (spec 30, A13; ADR 0042): its cards are surfaces of the kit's recipe, and on WebKit, where a live blur ghosts the previous flow drawing
 // behind it, the pane is drawn with the Light blur: no backdrop filter anywhere on screen, the pre-blurred copy of the wallpaper under each card's fill. The engine here is Chromium
 // whose user agent says Safari (the rule reads the user agent: `isWebKit`, src/core/blur.ts), so what is asserted is the panel's decision and the CSS it gives, not WebKit's compositor.
-import {test, expect, isPhone, tabletOnly, phoneOnly, fontsLoaded, type House} from './fixtures';
+import {test, expect, isPhone, tabletOnly, phoneOnly, chromiumOnly, fontsLoaded, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 
 test.beforeEach(({house}) => fontsLoaded(house));
@@ -11,6 +11,9 @@ const SAFARI =
   'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
 const WITH_HOUSE = {...FULL_CFG, house_image: {day: '/wallpapers/house-day.svg', night: '/wallpapers/house-night.svg'}};
+
+// in a real WebKit the panel decides on the Light blur whatever the setting (that is what this file's WebKit tests prove), so a test of the Live blur has nothing to measure there
+const WEBKIT_DRAWS_LIGHT = 'the Live blur is not drawn in WebKit: the pane takes the Light blur (src/core/blur.ts)';
 
 const app = (house: House) => house.root().locator('#app');
 
@@ -67,6 +70,7 @@ test.describe('on Chromium, with the Live blur', () => {
     house,
   }) => {
     tabletOnly();
+    chromiumOnly(WEBKIT_DRAWS_LIGHT);
     await openAuto(house);
     await expect(app(house)).toHaveAttribute('data-blur', 'live');
     const found = await cards(house);
@@ -181,6 +185,7 @@ test.describe('the flow in a phone’s sheet', () => {
 
   test('draws no glass of its own inside the sheet', async ({house}) => {
     phoneOnly();
+    chromiumOnly(WEBKIT_DRAWS_LIGHT);
     await openAuto(house);
     const pane = house.root().locator('#pane-auto');
     await pane.locator('.aurow[data-au="front_door_light"]').click();

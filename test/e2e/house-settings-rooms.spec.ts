@@ -19,7 +19,7 @@ const editor = (house: House) => settings(house).locator('hp-rooms-editor');
 const room = (house: House, climate: string) => editor(house).locator(`.room[data-room="${climate}"]`);
 const save = (house: House) => settings(house).locator('#hs-save');
 
-const phone = () => test.info().project.name === 'phone';
+const phone = () => test.info().project.name.startsWith('phone');
 
 /** the gear, House settings, then the Rooms section (a select on a phone) */
 const openRooms = async (house: House) => {

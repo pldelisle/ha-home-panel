@@ -1,7 +1,7 @@
 // The swipe between sections on a phone (spec 40, "The wide layout and the swipe", ticket C16): a sideways swipe on a page's ground shows the next or the
 // previous dock row, walking the bar and then what sits under More, and stops at the ends. It never starts on a tile that slides or on a chart.
 // Driven as a person drives it, with a pointer; what is read back is the dock's current button, the setting and the pane on screen.
-import {test, expect, phoneOnly, type House} from './fixtures';
+import {test, expect, chromiumOnly, phoneOnly, type House} from './fixtures';
 import {FULL_CFG} from './houses';
 
 test.use({houseOpts: {cfg: FULL_CFG}, hasTouch: true});
@@ -20,6 +20,7 @@ const drag = async (house: House, x: number, y: number, dx: number, dy = 0) => {
 
 /** a finger down at (x, y), moved by (dx, dy) in steps and lifted: real touch events, which the browser may take as a pan (CDP, as a device sends them) */
 const touchDrag = async (house: House, x: number, y: number, dx: number, dy = 0) => {
+  chromiumOnly('a finger is sent as real touch events through CDP, which only Chromium has');
   const cdp = await house.page.context().newCDPSession(house.page);
   const send = (type: string, px?: number, py?: number) =>
     cdp.send('Input.dispatchTouchEvent', {

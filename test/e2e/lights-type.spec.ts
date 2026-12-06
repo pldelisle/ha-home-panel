@@ -4,7 +4,7 @@ import {test, expect, type House} from './fixtures';
 import {FULL_CFG} from './houses';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: '2026-11-07T12:00:00-05:00'}});
-test.skip(() => test.info().project.name === 'phone', 'tablet layout');
+test.skip(() => test.info().project.name.startsWith('phone'), 'tablet layout');
 
 const sheet = (house: House) => house.root().locator('#sh-light');
 const gear = (house: House) => sheet(house).getByRole('button', {name: 'Settings'});

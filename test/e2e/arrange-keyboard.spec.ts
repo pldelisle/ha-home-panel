@@ -11,7 +11,7 @@ test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
 /** the most Tab presses a walk to one control may take: Home has a dozen items, each a stop of its own, and the bar comes after them */
 const MAX_TABS = 24;
 
-const cls = () => (test.info().project.name === 'phone' ? 'phone' : 'tablet');
+const cls = () => (test.info().project.name.startsWith('phone') ? 'phone' : 'tablet');
 /** the card these specs hold, move and remove: Who's home on a phone; a tablet has none (the header's people say it), so the smart stack under the weather card there */
 const ITEM = () => (cls() === 'phone' ? 'card:people' : 'card:stack');
 const ITEM_NAME = () => (cls() === 'phone' ? "Who's home" : 'Smart stack');
