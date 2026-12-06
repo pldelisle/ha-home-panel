@@ -1843,6 +1843,7 @@ export const fr: Record<MessageKey, string> = {
   'automations.reason.sun':
     "c'était {when, select, before {{event, select, sunrise {avant le lever du soleil} other {avant le coucher du soleil}}} other {{event, select, sunrise {après le lever du soleil} other {après le coucher du soleil}}}}",
   'automations.reason.template': 'son gabarit était faux',
+  'automations.reason.trigger': 'elle n’a pas été lancée par le déclencheur {ids}',
   'automations.reason.nobodyHome': "personne n'était à la maison",
   'automations.reason.someoneHome': '{n, plural, one {# personne était} other {# personnes étaient}} à la maison',
   'automations.reason.noneOf': "aucune de ses {n} vérifications n'a réussi ({parts})",

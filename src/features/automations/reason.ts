@@ -26,6 +26,8 @@ export type Reason =
   /** The sun event (`sunrise`, `sunset`) the check wanted it to be after, or before; only the missed one is kept. */
   | {kind: 'sun'; wantedAfter: string | null; wantedBefore: string | null}
   | {kind: 'template'}
+  /** A trigger-id check (`condition: trigger`): the run was not started by a trigger with one of these ids. */
+  | {kind: 'trigger'; ids: string[]}
   /** An `or` whose every part failed, each part's own reason. */
   | {kind: 'none_of'; parts: Reason[]}
   /** The check's own sentence, said to be untrue; `at` is the part's own path inside a `none_of`. */
@@ -177,6 +179,21 @@ export function checkReason(trace: Trace, check: string, config: AutomationConfi
       return sunReason(trace, check, o);
     case 'template':
       return {kind: 'template'};
+    case 'trigger': {
+      const ids = asList(o.id)
+        .map(text)
+        .filter((x): x is string => !!x);
+      return ids.length ? {kind: 'trigger', ids} : UNSTATED;
+    }
+    case 'and': {
+      // an `and` stops at its first failing part, whose reason is the `and`'s own
+      const parts = asList(o.conditions);
+      const j = parts.findIndex((_, k) => resultAt(trace, `${check}/conditions/${k}`)?.result === false);
+      if (j < 0) return UNSTATED;
+      const at = `${check}/conditions/${j}`;
+      const part = checkReason(trace, at, config);
+      return part.kind === 'unstated' ? {kind: 'unstated', at: part.at ?? at} : part;
+    }
     case 'or': {
       const parts = asList(o.conditions);
       if (parts.length < 2 || !parts.every((_, j) => resultAt(trace, `${check}/conditions/${j}`)?.result === false))
@@ -186,12 +203,12 @@ export function checkReason(trace: Trace, check: string, config: AutomationConfi
         parts: parts.map((_, j) => {
           const at = `${check}/conditions/${j}`;
           const part = checkReason(trace, at, config);
-          return part.kind === 'unstated' ? {kind: 'unstated', at} : part;
+          return part.kind === 'unstated' ? {kind: 'unstated', at: part.at ?? at} : part;
         }),
       };
     }
     default:
-      // a `not`, a zone, a device, a trigger id, an integration's own: the check's own words
+      // a `not`, a zone, a device, an integration's own: the check's own words
       return UNSTATED;
   }
 }

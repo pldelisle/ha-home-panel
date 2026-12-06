@@ -34,7 +34,7 @@ const EXPECTED: Record<string, Outcome> = {
     reason: {
       kind: 'none_of',
       parts: [
-        {kind: 'unstated', at: 'condition/0/conditions/0'},
+        {kind: 'trigger', ids: ['home']},
         {kind: 'state', entity: 'input_boolean.heating_away', was: 'off', wanted: ['on']},
       ],
     },
@@ -45,33 +45,57 @@ const EXPECTED: Record<string, Outcome> = {
     reason: {
       kind: 'none_of',
       parts: [
-        {kind: 'unstated', at: 'condition/0/conditions/0'},
+        {kind: 'trigger', ids: ['home']},
         {kind: 'state', entity: 'input_boolean.heating_away', was: 'off', wanted: ['on']},
       ],
     },
   },
+  // the any-of above the `and` that holds the zone's check wins over that one leaf (#973)
   'away_start.json run_009': {
     kind: 'stopped',
-    check: 'condition/1/conditions/1/conditions/0',
-    reason: {kind: 'state', entity: 'zone.home', was: '1', wanted: ['0']},
+    check: 'condition/1',
+    reason: {
+      kind: 'none_of',
+      parts: [
+        {kind: 'trigger', ids: ['scene']},
+        {kind: 'state', entity: 'zone.home', was: '1', wanted: ['0']},
+      ],
+    },
   },
   'away_start.json run_001': {
     kind: 'stopped',
-    check: 'condition/1/conditions/1/conditions/0',
-    reason: {kind: 'state', entity: 'zone.home', was: '1', wanted: ['0']},
+    check: 'condition/1',
+    reason: {
+      kind: 'none_of',
+      parts: [
+        {kind: 'trigger', ids: ['scene']},
+        {kind: 'state', entity: 'zone.home', was: '1', wanted: ['0']},
+      ],
+    },
   },
   'away_start.json run_006': {
     kind: 'stopped',
-    check: 'condition/1/conditions/1/conditions/0',
-    reason: {kind: 'state', entity: 'zone.home', was: '1', wanted: ['0']},
+    check: 'condition/1',
+    reason: {
+      kind: 'none_of',
+      parts: [
+        {kind: 'trigger', ids: ['scene']},
+        {kind: 'state', entity: 'zone.home', was: '1', wanted: ['0']},
+      ],
+    },
   },
   // the zone held its wanted state, but not for the `for` of the check: Home Assistant recorded `duration`, not
-  // `wanted_state`, so the reason is "not yet for 15 min" (#972; the ticket names heating_office_fan_off.json, whose record
-  // does hold `wanted_state`, but this is the recorded run with a `duration`)
+  // `wanted_state`, so the reason is "not yet for 15 min" (#972)
   'away_start.json run_007': {
     kind: 'stopped',
-    check: 'condition/1/conditions/1/conditions/0',
-    reason: {kind: 'not_for_long', entity: 'zone.home', state: '0', seconds: 900},
+    check: 'condition/1',
+    reason: {
+      kind: 'none_of',
+      parts: [
+        {kind: 'trigger', ids: ['scene']},
+        {kind: 'not_for_long', entity: 'zone.home', state: '0', seconds: 900},
+      ],
+    },
   },
   // `steps` counts every action record, an `if`'s own and its checks' included (#602 report)
   'away_start.json run_005': {kind: 'ran', steps: 12, seconds: 61.523},
@@ -238,6 +262,52 @@ describe('a bare row, for each way Home Assistant writes the end of a run', () =
     ).toMatchObject({
       check: 'condition/2/conditions/0',
       reason: {kind: 'unstated'},
+    });
+  });
+  test('any ancestor `or` that was false wins over a leaf below an `and`, the outermost of several', () => {
+    const state = (n: string) => ({condition: 'state', entity_id: `input_boolean.${n}`, state: 'on'});
+    const config: AutomationConfig = {
+      conditions: [
+        {
+          condition: 'or',
+          conditions: [
+            {condition: 'trigger', id: 'door'},
+            {condition: 'and', conditions: [state('a'), {condition: 'or', conditions: [state('b'), state('c')]}]},
+          ],
+        },
+      ],
+    };
+    const lost = (n: number) => ({result: false, state: 'off', wanted_state: 'on', n});
+    const trace: Trace = {
+      trace: {
+        'condition/0': [{timestamp: '2026-11-07T12:00:01Z', result: {result: false}}],
+        'condition/0/conditions/0': [{timestamp: '2026-11-07T12:00:01Z', result: {result: false}}],
+        'condition/0/conditions/1': [{timestamp: '2026-11-07T12:00:02Z', result: {result: false}}],
+        'condition/0/conditions/1/conditions/0': [{timestamp: '2026-11-07T12:00:02Z', result: {result: false}}],
+        'condition/0/conditions/1/conditions/0/entity_id/0': [{timestamp: '2026-11-07T12:00:02Z', result: lost(1)}],
+      },
+    };
+    expect(runOutcome(row({script_execution: 'failed_conditions'}), trace, config)).toMatchObject({
+      kind: 'stopped',
+      check: 'condition/0',
+      reason: {
+        kind: 'none_of',
+        parts: [
+          {kind: 'trigger', ids: ['door']},
+          {kind: 'state', entity: 'input_boolean.a', was: 'off', wanted: ['on']},
+        ],
+      },
+    });
+    // an `and` whose failing leaf is inside an `or` that was not false (it passed) keeps the leaf: here the `or` is true
+    const passing: Trace = {
+      trace: {
+        'condition/0': [{result: {result: true}}],
+        'condition/0/conditions/1': [{result: {result: false}}],
+        'condition/0/conditions/1/conditions/0': [{result: {result: false}}],
+      },
+    };
+    expect(runOutcome(row({script_execution: 'failed_conditions'}), passing, config)).toMatchObject({
+      check: 'condition/0/conditions/1/conditions/0',
     });
   });
   test('an aborted run whose last step is not a false check among the actions ended', () => {

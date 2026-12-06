@@ -78,14 +78,27 @@ const actionSteps = (trace: Trace | null): string[] =>
     p => (p === 'action' || p.startsWith('action/')) && !/\/entity_id\/\d+$/.test(p),
   );
 
-/** The `or` that holds `check` as one of its parts, when every one of its parts failed: the reason names them all. */
+/**
+ * The `or` above `check`, at any depth, whose own result is false: the reason names every part of it, not the one leaf below an
+ * `and` inside it. With several (an `or` in an `or`), the outermost, whose reason holds the inner ones. Null when none.
+ */
 function failedOr(trace: Trace | null, config: AutomationConfig | null, check: string): string | null {
-  const m = /^(.*)\/conditions\/\d+$/.exec(check);
-  if (!m) return null;
-  const parent = conditionAt(config, m[1]) as Config | undefined;
-  if (!parent || typeof parent !== 'object' || parent.condition !== 'or' || parent.alias) return null;
-  const parts = asList(parent.conditions);
-  return parts.length > 1 && parts.every((_, j) => isFalse(lastOf(trace, `${m[1]}/conditions/${j}`))) ? m[1] : null;
+  let outer: string | null = null;
+  let path = check;
+  for (let m = /^(.*)\/conditions\/\d+$/.exec(path); m; m = /^(.*)\/conditions\/\d+$/.exec(path)) {
+    path = m[1];
+    const c = conditionAt(config, path) as Config | undefined;
+    if (
+      c &&
+      typeof c === 'object' &&
+      c.condition === 'or' &&
+      !c.alias &&
+      asList(c.conditions).length > 1 &&
+      isFalse(lastOf(trace, path))
+    )
+      outer = path;
+  }
+  return outer;
 }
 
 /** The start of the run of the same automation that was still going when `summary` started, among `list`; null when none is stored. */

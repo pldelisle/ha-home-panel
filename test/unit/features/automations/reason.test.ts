@@ -114,6 +114,60 @@ describe('a value', () => {
   });
 });
 
+describe('a trigger id and an `and`', () => {
+  test('a trigger-id check names the ids it wanted, though it records only its result', () => {
+    expect(reason({condition: 'trigger', id: 'home'}, {'condition/0': {result: false}})).toEqual({
+      kind: 'trigger',
+      ids: ['home'],
+    });
+    expect(reason({condition: 'trigger', id: ['a', 'b']}, {})).toEqual({kind: 'trigger', ids: ['a', 'b']});
+  });
+  test('no id, or an alias: the check’s own words', () => {
+    expect(reason({condition: 'trigger'}, {'condition/0': {result: false}})).toEqual({kind: 'unstated'});
+    expect(reason({condition: 'trigger', id: 'home', alias: 'Came home'}, {})).toEqual({kind: 'unstated'});
+  });
+  test('an `and` is the reason of its first failing part, and an unexplained part is named by its own path', () => {
+    const and = {condition: 'and', conditions: [{condition: 'trigger', id: 'x'}, STATE, {condition: 'zone'}]};
+    expect(
+      reason(and, {
+        'condition/0': {result: false},
+        'condition/0/conditions/0': {result: true},
+        'condition/0/conditions/1': {result: false},
+        'condition/0/conditions/1/entity_id/0': {result: false, state: 'on', wanted_state: 'off'},
+      }),
+    ).toEqual({kind: 'state', entity: 'input_boolean.heating_away', was: 'on', wanted: ['off']});
+    expect(reason(and, {'condition/0/conditions/2': {result: false}})).toEqual({
+      kind: 'unstated',
+      at: 'condition/0/conditions/2',
+    });
+    expect(reason(and, {'condition/0': {result: false}})).toEqual({kind: 'unstated'});
+  });
+  test('an `or` holding an `and`: the part is the `and`’s failing leaf, in one `none_of`', () => {
+    const or = {
+      condition: 'or',
+      conditions: [
+        {condition: 'trigger', id: 'home'},
+        {condition: 'and', conditions: [STATE, {condition: 'zone'}]},
+      ],
+    };
+    expect(
+      reason(or, {
+        'condition/0': {result: false},
+        'condition/0/conditions/0': {result: false},
+        'condition/0/conditions/1': {result: false},
+        'condition/0/conditions/1/conditions/0': {result: false},
+        'condition/0/conditions/1/conditions/0/entity_id/0': {result: false, state: 'on', wanted_state: 'off'},
+      }),
+    ).toEqual({
+      kind: 'none_of',
+      parts: [
+        {kind: 'trigger', ids: ['home']},
+        {kind: 'state', entity: 'input_boolean.heating_away', was: 'on', wanted: ['off']},
+      ],
+    });
+  });
+});
+
 describe('a time window and a weekday', () => {
   const TIME = {condition: 'time', after: '07:00:00', before: '09:00:00', weekday: ['mon', 'fri']};
   test('the weekday first, the larger miss', () => {

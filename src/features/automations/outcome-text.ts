@@ -125,6 +125,14 @@ export function reasonText(
       });
     case 'template':
       return t('automations.reason.template');
+    case 'trigger':
+      return t('automations.reason.trigger', {
+        ids: joined(
+          reason.ids.map(id => t('automations.quoted', {text: id})),
+          'automations.list.or',
+          t,
+        ),
+      });
     case 'none_of': {
       const named = reason.parts.slice(0, NAMED_PARTS).map(p => reasonText(p, check, deps, labelOf));
       const rest = reason.parts.length - named.length;

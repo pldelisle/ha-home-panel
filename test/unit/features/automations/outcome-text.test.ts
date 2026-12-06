@@ -145,6 +145,18 @@ const REASONS: [string, Reason, string, string][] = [
     'it was after sunrise',
     'c’était après le lever du soleil',
   ],
+  [
+    'a trigger id',
+    {kind: 'trigger', ids: ['home']},
+    'it was not started by the “home” trigger',
+    'elle n’a pas été lancée par le déclencheur « home »',
+  ],
+  [
+    'two trigger ids',
+    {kind: 'trigger', ids: ['home', 'door']},
+    'it was not started by the “home” or “door” trigger',
+    'elle n’a pas été lancée par le déclencheur « home » ou « door »',
+  ],
   ['a template', {kind: 'template'}, 'its template was false', 'son gabarit était faux'],
   ['unstated', {kind: 'unstated'}, '“Only on school days” was not true', '« Only on school days » n’était pas vrai'],
   [

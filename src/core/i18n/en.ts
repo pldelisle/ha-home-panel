@@ -1907,6 +1907,7 @@ export const en = {
   'automations.reason.sun':
     'it was {when, select, before {before} other {after}} {event, select, sunrise {sunrise} other {sunset}}',
   'automations.reason.template': 'its template was false',
+  'automations.reason.trigger': 'it was not started by the {ids} trigger',
   'automations.reason.nobodyHome': 'nobody was home',
   'automations.reason.someoneHome': '{n, plural, one {# person was} other {# people were}} home',
   'automations.reason.noneOf': 'none of its {n} checks passed ({parts})',
