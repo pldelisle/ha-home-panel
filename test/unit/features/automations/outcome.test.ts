@@ -7,6 +7,7 @@ import {readdirSync, readFileSync} from 'node:fs';
 import {describe, expect, test} from 'vitest';
 import type {AutomationConfig, Trace, TraceSummary} from '../../../../src/core/ha.ts';
 import {
+  actionSteps,
   conditionNodes,
   didNotRun,
   failingCheck,
@@ -34,7 +35,7 @@ const EXPECTED: Record<string, Outcome> = {
     reason: {
       kind: 'none_of',
       parts: [
-        {kind: 'unstated', at: 'condition/0/conditions/0'},
+        {kind: 'trigger', ids: ['home']},
         {kind: 'state', entity: 'input_boolean.heating_away', was: 'off', wanted: ['on']},
       ],
     },
@@ -45,35 +46,60 @@ const EXPECTED: Record<string, Outcome> = {
     reason: {
       kind: 'none_of',
       parts: [
-        {kind: 'unstated', at: 'condition/0/conditions/0'},
+        {kind: 'trigger', ids: ['home']},
         {kind: 'state', entity: 'input_boolean.heating_away', was: 'off', wanted: ['on']},
       ],
     },
   },
+  // the any-of above the `and` that holds the zone's check wins over that one leaf (#973)
   'away_start.json run_009': {
     kind: 'stopped',
-    check: 'condition/1/conditions/1/conditions/0',
-    reason: {kind: 'state', entity: 'zone.home', was: '1', wanted: ['0']},
+    check: 'condition/1',
+    reason: {
+      kind: 'none_of',
+      parts: [
+        {kind: 'trigger', ids: ['scene']},
+        {kind: 'state', entity: 'zone.home', was: '1', wanted: ['0']},
+      ],
+    },
   },
   'away_start.json run_001': {
     kind: 'stopped',
-    check: 'condition/1/conditions/1/conditions/0',
-    reason: {kind: 'state', entity: 'zone.home', was: '1', wanted: ['0']},
+    check: 'condition/1',
+    reason: {
+      kind: 'none_of',
+      parts: [
+        {kind: 'trigger', ids: ['scene']},
+        {kind: 'state', entity: 'zone.home', was: '1', wanted: ['0']},
+      ],
+    },
   },
   'away_start.json run_006': {
     kind: 'stopped',
-    check: 'condition/1/conditions/1/conditions/0',
-    reason: {kind: 'state', entity: 'zone.home', was: '1', wanted: ['0']},
+    check: 'condition/1',
+    reason: {
+      kind: 'none_of',
+      parts: [
+        {kind: 'trigger', ids: ['scene']},
+        {kind: 'state', entity: 'zone.home', was: '1', wanted: ['0']},
+      ],
+    },
   },
   // the zone held its wanted state, but not for the `for` of the check: Home Assistant recorded `duration`, not
-  // `wanted_state`, and the reason reads the config's state (#602 report)
+  // `wanted_state`, so the reason is "not yet for 15 min" (#972)
   'away_start.json run_007': {
     kind: 'stopped',
-    check: 'condition/1/conditions/1/conditions/0',
-    reason: {kind: 'state', entity: 'zone.home', was: '0', wanted: ['0']},
+    check: 'condition/1',
+    reason: {
+      kind: 'none_of',
+      parts: [
+        {kind: 'trigger', ids: ['scene']},
+        {kind: 'not_for_long', entity: 'zone.home', state: '0', seconds: 900},
+      ],
+    },
   },
-  // `steps` counts every action record, an `if`'s own and its checks' included (#602 report)
-  'away_start.json run_005': {kind: 'ran', steps: 12, seconds: 61.523},
+  // `steps` counts the steps the graph counts, "4 steps ran": the `if`s' own records and their checks' are not steps (#974)
+  'away_start.json run_005': {kind: 'ran', steps: 4, seconds: 61.523},
   'away_start.json run_004': {kind: 'skipped', why: 'already_running', since: ms('2026-12-04T21:45:19.054685+00:00')},
   'door_light_halted.json run_109': {
     kind: 'halted',
@@ -239,6 +265,65 @@ describe('a bare row, for each way Home Assistant writes the end of a run', () =
       reason: {kind: 'unstated'},
     });
   });
+  test('any ancestor `or` that was false wins over a leaf below an `and`, the outermost of several', () => {
+    const state = (n: string) => ({condition: 'state', entity_id: `input_boolean.${n}`, state: 'on'});
+    const config: AutomationConfig = {
+      conditions: [
+        {
+          condition: 'or',
+          conditions: [
+            {condition: 'trigger', id: 'door'},
+            {condition: 'and', conditions: [state('a'), {condition: 'or', conditions: [state('b'), state('c')]}]},
+          ],
+        },
+      ],
+    };
+    const lost = (n: number) => ({result: false, state: 'off', wanted_state: 'on', n});
+    const trace: Trace = {
+      trace: {
+        'condition/0': [{timestamp: '2026-11-07T12:00:01Z', result: {result: false}}],
+        'condition/0/conditions/0': [{timestamp: '2026-11-07T12:00:01Z', result: {result: false}}],
+        'condition/0/conditions/1': [{timestamp: '2026-11-07T12:00:02Z', result: {result: false}}],
+        'condition/0/conditions/1/conditions/0': [{timestamp: '2026-11-07T12:00:02Z', result: {result: false}}],
+        'condition/0/conditions/1/conditions/0/entity_id/0': [{timestamp: '2026-11-07T12:00:02Z', result: lost(1)}],
+      },
+    };
+    expect(runOutcome(row({script_execution: 'failed_conditions'}), trace, config)).toMatchObject({
+      kind: 'stopped',
+      check: 'condition/0',
+      reason: {
+        kind: 'none_of',
+        parts: [
+          {kind: 'trigger', ids: ['door']},
+          {kind: 'state', entity: 'input_boolean.a', was: 'off', wanted: ['on']},
+        ],
+      },
+    });
+    // an `and` whose failing leaf is inside an `or` that was not false (it passed) keeps the leaf: here the `or` is true
+    const passing: Trace = {
+      trace: {
+        'condition/0': [{result: {result: true}}],
+        'condition/0/conditions/1': [{result: {result: false}}],
+        'condition/0/conditions/1/conditions/0': [{result: {result: false}}],
+      },
+    };
+    expect(runOutcome(row({script_execution: 'failed_conditions'}), passing, config)).toMatchObject({
+      check: 'condition/0/conditions/1/conditions/0',
+    });
+    // an `or` recorded false with one part's record missing cannot name every part: the leaf keeps its own reason
+    const partial: Trace = {
+      trace: {
+        'condition/0': [{result: {result: false}}],
+        'condition/0/conditions/1': [{result: {result: false}}],
+        'condition/0/conditions/1/conditions/0': [{result: {result: false}}],
+        'condition/0/conditions/1/conditions/0/entity_id/0': [{result: lost(1)}],
+      },
+    };
+    expect(runOutcome(row({script_execution: 'failed_conditions'}), partial, config)).toMatchObject({
+      check: 'condition/0/conditions/1/conditions/0',
+      reason: {kind: 'state', entity: 'input_boolean.a', was: 'off', wanted: ['on']},
+    });
+  });
   test('an aborted run whose last step is not a false check among the actions ended', () => {
     const trace: Trace = {last_step: 'action/0', trace: {'action/0': [{error: 'Lost'}]}};
     expect(runOutcome(row({script_execution: 'aborted'}), trace, null)).toEqual({
@@ -252,6 +337,92 @@ describe('a bare row, for each way Home Assistant writes the end of a run', () =
       k => didNotRun({kind: k} as Outcome),
     );
     expect(kinds).toEqual(['stopped', 'halted', 'skipped', 'failed']);
+  });
+});
+
+describe('the steps a run took', () => {
+  const ok = {result: {params: {}}};
+  test('a container, a check and an entity’s record under a check are no step; a repeat’s body steps are', () => {
+    const config: AutomationConfig = {
+      actions: [
+        {if: [{condition: 'state', entity_id: 'light.a', state: 'on'}], then: [{delay: 1}]},
+        {choose: [{conditions: '{{ x }}', sequence: [{delay: 1}]}]},
+        {condition: 'state', entity_id: 'light.a', state: 'on'},
+        {repeat: {while: [{condition: 'state', entity_id: 'light.a', state: 'on'}], sequence: [{delay: 1}]}},
+      ],
+    };
+    const trace: Trace = {
+      trace: {
+        'action/0': [{result: {choice: 'then'}}],
+        'action/0/if': [{result: {result: true}}],
+        'action/0/if/condition/0': [{result: {result: true}}],
+        'action/0/if/condition/0/entity_id/0': [{result: {result: true}}],
+        'action/0/then/0': [ok],
+        'action/1': [{}],
+        'action/1/choose/0': [{result: {result: true}}],
+        'action/1/choose/0/conditions/0': [{result: {result: true}}],
+        'action/1/choose/0/sequence/0': [ok],
+        'action/2': [{result: {result: true}}],
+        'action/2/entity_id/0': [{result: {result: true}}],
+        'action/3': [{}],
+        'action/3/repeat/while/0': [{result: {result: true}}],
+        'action/3/repeat/sequence/0': [ok, ok, ok],
+      },
+    };
+    expect(actionSteps(trace, config)).toEqual([
+      'action/0/then/0',
+      'action/1/choose/0/sequence/0',
+      'action/2',
+      'action/3',
+      'action/3/repeat/sequence/0',
+    ]);
+    // without the config, a container is known by its `choice` or by the paths under it
+    expect(actionSteps(trace)).toEqual(actionSteps(trace, config));
+    expect(actionSteps(null)).toEqual([]);
+  });
+  test('a `sequence` block and a `parallel` hold steps and are none themselves, as the flow draws them', () => {
+    const config: AutomationConfig = {
+      actions: [{sequence: [{delay: 1}, {delay: 2}]}, {parallel: [{sequence: [{delay: 1}]}, {delay: 2}]}],
+    };
+    const trace: Trace = {
+      trace: {
+        'action/0': [{}],
+        'action/0/sequence/0': [ok],
+        'action/0/sequence/1': [ok],
+        'action/1': [{}],
+        'action/1/parallel/0/sequence/0': [ok],
+        'action/1/parallel/1/sequence/0': [ok],
+      },
+    };
+    const steps = [
+      'action/0/sequence/0',
+      'action/0/sequence/1',
+      'action/1/parallel/0/sequence/0',
+      'action/1/parallel/1/sequence/0',
+    ];
+    expect(actionSteps(trace, config)).toEqual(steps);
+    expect(actionSteps(trace)).toEqual(steps);
+  });
+  test('a run halted after an `if` counts the steps before its check, and not the `if`’s records', () => {
+    const config: AutomationConfig = {
+      actions: [
+        {if: [{condition: 'state', entity_id: 'light.a', state: 'on'}], then: [{delay: 1}]},
+        {condition: 'state', entity_id: 'light.b', state: 'on'},
+      ],
+    };
+    const trace: Trace = {
+      last_step: 'action/1',
+      trace: {
+        'action/0': [{result: {choice: 'then'}}],
+        'action/0/if': [{result: {result: true}}],
+        'action/0/if/condition/0': [{result: {result: true}}],
+        'action/0/then/0': [ok],
+        'action/1': [{result: {result: false, state: 'off', wanted_state: 'on'}}],
+        'action/1/entity_id/0': [{result: {result: false, state: 'off', wanted_state: 'on'}}],
+      },
+    };
+    expect(runOutcome(row({script_execution: 'aborted'}), trace, config)).toMatchObject({kind: 'halted', steps: 1});
+    expect(runOutcome(row({script_execution: 'cancelled'}), trace, config)).toMatchObject({kind: 'ended', steps: 2});
   });
 });
 

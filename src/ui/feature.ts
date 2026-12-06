@@ -13,7 +13,7 @@ import type {RangeTab} from './range-tabs.ts';
 import type {Range} from './ranges.ts';
 import type {IconName} from './icons.ts';
 
-/** The subjects of the panel, in rail order: the eleven tabs, and Devices, which has a room part and a tab only while some device has no room (spec 31). */
+/** The subjects of the panel, in dock order: the twelve tabs, and Devices, which has a room part and a tab only while some device has no room (spec 31). */
 export type FeatureKey =
   | 'home'
   | 'lights'
@@ -26,6 +26,7 @@ export type FeatureKey =
   | 'media'
   | 'devices'
   | 'cams'
+  | 'network'
   | 'auto';
 
 /** What a descriptor may read: this panel's store and the sheet host's answers. */

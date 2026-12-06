@@ -471,6 +471,148 @@ b.add('calendar.recycling', 'off', {
 b.add('todo.shopping_list', '3', {friendly_name: 'Shopping list', supported_features: 1 | 4 | 8});
 b.add('todo.chores', '2', {friendly_name: 'Chores', supported_features: 1 | 4 | 8});
 
+// a UniFi Network house (spec 27): a gateway, a switch (eight ports and two SFP), two access points and a meshed one, three Wi-Fi networks, twelve clients (nine home), the lines' latency and one firmware update.
+// The rows are the integration's own shape: `platform: 'unifi'`, a `translation_key` for each role and, on the devices, `model`, `connections` and `via_device_id`; the names and the addresses are made up and nothing here has an area.
+const unifi = (device_id, translation_key) => ({
+  platform: 'unifi',
+  ...(device_id && {device_id}),
+  ...(translation_key && {translation_key}),
+});
+const unifiDevice = (id, name, model, mac, via = null) => ({
+  id,
+  name,
+  model,
+  connections: [['mac', mac]],
+  ...(via && {via_device_id: via}),
+});
+const GATEWAY = unifiDevice('u_gw', 'Gateway', 'UDMPRO', 'aa:bb:cc:00:00:01');
+const SWITCH = unifiDevice('u_sw', 'Switch', 'US8P150', 'aa:bb:cc:00:00:02', 'u_gw');
+const APS = [
+  unifiDevice('u_ap1', 'Hall AP', 'U7LR', 'aa:bb:cc:00:00:03', 'u_sw'),
+  unifiDevice('u_ap2', 'Upstairs AP', 'U7LR', 'aa:bb:cc:00:00:04', 'u_sw'),
+  unifiDevice('u_ap3', 'Garden AP', 'UDMB', 'aa:bb:cc:00:00:05', 'u_ap1'),
+];
+b.add('sensor.gateway_state', 'connected', {friendly_name: 'Gateway State'}, unifi('u_gw', 'device_state'), GATEWAY);
+b.add(
+  'sensor.gateway_cpu',
+  9,
+  {unit_of_measurement: '%', friendly_name: 'Gateway CPU utilization'},
+  unifi('u_gw', 'device_cpu_utilization'),
+);
+b.add(
+  'sensor.gateway_memory',
+  43,
+  {unit_of_measurement: '%', friendly_name: 'Gateway Memory utilization'},
+  unifi('u_gw', 'device_memory_utilization'),
+);
+b.add(
+  'sensor.gateway_uptime',
+  fromNow(-12 * 86400e3),
+  {device_class: 'timestamp', friendly_name: 'Gateway Uptime'},
+  {...unifi('u_gw', null), entity_category: 'diagnostic'},
+);
+b.add(
+  'sensor.gateway_temperature',
+  52,
+  {device_class: 'temperature', unit_of_measurement: '°C', friendly_name: 'Gateway Temperature'},
+  unifi('u_gw', 'device_sub_temperature'),
+);
+// the latency to three targets on each line: the primary (WAN) and the backup (WAN2)
+for (const [id, name, ms] of [
+  ['wan_cloudflare', 'Cloudflare WAN latency', 11],
+  ['wan_google', 'Google WAN latency', 13],
+  ['wan2_cloudflare', 'Cloudflare WAN2 latency', 38],
+])
+  b.add(
+    `sensor.gateway_${id}`,
+    ms,
+    {unit_of_measurement: 'ms', friendly_name: `Gateway ${name}`},
+    unifi('u_gw', 'wan_latency'),
+  );
+b.add('sensor.switch_state', 'connected', {friendly_name: 'Switch State'}, unifi('u_sw', 'device_state'), SWITCH);
+b.add(
+  'sensor.switch_uptime',
+  fromNow(-30 * 86400e3),
+  {device_class: 'timestamp', friendly_name: 'Switch Uptime'},
+  {...unifi('u_sw', null), entity_category: 'diagnostic'},
+);
+// each port's link speed, 0 for a port with nothing plugged in
+[1000, 1000, 2500, 100, 0, 1000, 0, 1000].forEach((mbps, i) =>
+  b.add(
+    `sensor.switch_port_${i + 1}_link_speed`,
+    mbps,
+    {unit_of_measurement: 'Mbit/s', friendly_name: `Switch Port ${i + 1} Link speed`},
+    unifi('u_sw', 'port_link_speed'),
+  ),
+);
+[10000, 0].forEach((mbps, i) =>
+  b.add(
+    `sensor.switch_sfp_${i + 1}_link_speed`,
+    mbps,
+    {unit_of_measurement: 'Mbit/s', friendly_name: `Switch SFP ${i + 1} Link speed`},
+    unifi('u_sw', 'port_link_speed'),
+  ),
+);
+APS.forEach((device, i) => {
+  const slug = device.name.toLowerCase().replace(' ', '_');
+  b.add(
+    `sensor.${slug}_state`,
+    'connected',
+    {friendly_name: `${device.name} State`},
+    unifi(device.id, 'device_state'),
+    device,
+  );
+  b.add(
+    `sensor.${slug}_clients`,
+    [4, 3, 1][i],
+    {friendly_name: `${device.name} Clients`},
+    unifi(device.id, 'device_clients'),
+  );
+});
+// the meshed access point hangs off the first one
+b.add(
+  'sensor.garden_ap_uplink_mac',
+  'aa:bb:cc:00:00:03',
+  {friendly_name: 'Garden AP Uplink MAC'},
+  unifi('u_ap3', 'device_uplink_mac'),
+);
+// the Wi-Fi networks, each a device of its own with the count of the devices on it
+[
+  ['wlan_family', 'Family', 4],
+  ['wlan_things', 'Things', 3],
+  ['wlan_guests', 'Guests', 1],
+].forEach(([id, name, clients]) =>
+  b.add(`sensor.${id}_clients`, clients, {friendly_name: `${name} Clients`}, unifi(`u_${id}`, 'wlan_clients'), {
+    id: `u_${id}`,
+    name,
+  }),
+);
+// twelve clients, nine of them home
+[
+  'Laptop One',
+  'Laptop Two',
+  'Tablet',
+  'Streaming stick',
+  'Printer',
+  'Speaker',
+  'Thermostat bridge',
+  'Game console',
+  'Desktop',
+  'Phone One',
+  'Phone Two',
+  'Phone Three',
+].forEach((name, i) =>
+  b.add(
+    `device_tracker.${name.toLowerCase().replaceAll(' ', '_')}`,
+    i < 9 ? 'home' : 'not_home',
+    {friendly_name: name, source_type: 'router'},
+    unifi(null, null),
+  ),
+);
+// the firmware: one waiting on the gateway, the switch up to date
+b.add('update.gateway_firmware', 'on', {friendly_name: 'Gateway Firmware', in_progress: false}, unifi('u_gw', null));
+b.add('update.switch_firmware', 'off', {friendly_name: 'Switch Firmware', in_progress: false}, unifi('u_sw', null));
+
 export const {states, entities, devices} = b.data;
 export {areas};
 export const {config, user, users, services} = bare;

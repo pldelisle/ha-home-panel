@@ -285,7 +285,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House; quarantine:
     {auto: true},
   ],
   houseOpts: [{}, {option: true}],
-  house: async ({page, houseOpts}, use) => {
+  house: async ({page, houseOpts, browserName}, use) => {
     const o = {...DEFAULTS, ...houseOpts};
     const calls: string[] = [],
       ws: House['ws'] = [],
@@ -395,12 +395,18 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House; quarantine:
           },
         );
     });
-    page.on('pageerror', e => errors.push(e.message));
+    // WebKit raises this one message on most screens: ignored there, and only there, until #988 is fixed (the owner's decision, 2026-12-06).
+    // Exactly this text: any other page error, in either engine, still fails the test.
+    const ignored = (text: string) =>
+      browserName === 'webkit' && text === 'ResizeObserver loop completed with undelivered notifications.';
+    page.on('pageerror', e => {
+      if (!ignored(e.message)) errors.push(e.message);
+    });
     page.on('console', m => {
       const t = m.text();
       if (t.startsWith('SERVICE ')) calls.push(t.slice(8));
       else if (t.startsWith('WS ')) ws.push(JSON.parse(t.slice(3)) as House['ws'][number]);
-      else if (m.type() === 'error' && !/Failed to load resource/.test(t)) errors.push(t);
+      else if (m.type() === 'error' && !/Failed to load resource/.test(t) && !ignored(t)) errors.push(t);
     });
     // counts mutations per shadow root: attachShadow is wrapped before the panel defines its elements, as tabs.spec.ts's observer is
     await page.addInitScript(() => {

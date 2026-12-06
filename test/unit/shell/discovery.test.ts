@@ -34,6 +34,7 @@ describe('discovery on the full house', () => {
       '1 air purifier',
       '2 media players',
       '8 security devices',
+      'A network with 3 access points',
       '3 automations',
     ]);
   });

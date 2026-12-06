@@ -5,6 +5,16 @@ Depends on: spec 27's #281, #282, #287 and #289; #254 (the checks as a chain), #
 Blocks: nothing.
 Ships as: five pull requests, the tickets of "The moves".
 
+## v3 amendments (2026-12-06): read these before any Home health ticket
+
+The spec below (and `docs/specs/28-home-health.md`) was written on 2026-11-11, before the v3 redesign and before the owner's rule that nothing about the home server or the NAS is shown. Where the text below disagrees with this section, this section wins. Read the amendments at the top of #278 as well. Ticket #281 copies this section into the spec file.
+
+1. **Four health checks, not five:** `internetHealth`, `dnsHealth`, `networkHealth` (the `UniFi` scope) and `adBlockingHealth` (the `Pi-hole` scope). There is no `homeServerHealth`. User story 11 (a hot drive, a degraded pool, a missing container) is dropped.
+2. **No maintenance activity.** The live pill gains nothing: no `'maintenance'` key, no indeterminate ring, no "Data scrub done". User story 5 is dropped and #300 is closed. An issue in Maintenance in one of the four kept scopes shows nothing, as Checking does.
+3. **The pitfall about the Containers scope no longer applies:** that scope is never read.
+4. **Where things are today.** The Status checks and the pill are `src/features/live/` (`checks.ts`, `activities.ts`, `done.ts`, `status-popup.ts`, `live-pill.ts`); the smart stack is `src/features/stack/` (`cards.ts`, `model.ts`). The pill sits in the shell's header row and in a dashboard's header bar. Since this spec, the stack gained the Morning brief card and tomorrow's card, and Home gained its sentence (spec 33): the internet cards of #301 rank above the brief; the Home sentence is out of scope here.
+5. **Tickets left:** #298 (the checks), #299 (an item opens the Network tab), #301 (the internet in the smart stack), #302 (firmware and speed below plan). They wait for #288 and #289.
+
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be read as in RFC 2119.
 
 ## Problem Statement
