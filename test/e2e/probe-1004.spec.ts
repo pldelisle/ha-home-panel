@@ -18,21 +18,27 @@ const sample = (house: House) =>
       }
       return null;
     };
-    const vis = (el: Element | null) => (el ? getComputedStyle(el).visibility : 'none');
-    const sec = deep('.seccard');
-    const host = sec?.getRootNode() instanceof ShadowRoot ? (sec.getRootNode() as ShadowRoot).host : null;
-    const room = deep('button.hroom');
-    const scene = deep('.scenetile');
-    const hhome = deep('#hhome');
+    // the flat-tree parent: a slotted node's slot, a shadow root's host
+    const up = (n: Node): Element | null => {
+      if (n instanceof Element && n.assignedSlot) return n.assignedSlot;
+      const p = n.parentNode;
+      if (!p) return null;
+      return p instanceof ShadowRoot ? p.host : (p as Element);
+    };
+    const vis = (el: Element) => getComputedStyle(el).visibility;
+    const culprit = (el: Element | null) => {
+      for (let n: Element | null = el; n; n = up(n)) {
+        const parent = up(n);
+        if (vis(n) === 'hidden' && (!parent || vis(parent) !== 'hidden'))
+          return `${n.localName}#${n.id}.${n.className}[${[...n.attributes].map(a => a.name).join(',')}]`;
+      }
+      return 'none';
+    };
     return {
       t: Math.round(performance.now()),
-      hhomeUnsettled: hhome?.hasAttribute('data-unsettled'),
-      held: !!deep('[data-config-held]'),
-      sec: vis(sec),
-      host: vis(host),
-      secCV: sec ? (sec as HTMLElement).checkVisibility({visibilityProperty: true}) : null,
-      room: vis(room),
-      scene: vis(scene),
+      sec: culprit(deep('.seccard')),
+      room: culprit(deep('button.hroom')),
+      scene: culprit(deep('.scenetile')),
     };
   });
 
@@ -51,15 +57,15 @@ test('timeline', async ({house}) => {
     frame.append(card);
   });
   const lines: string[] = [];
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 60; i++) {
     const s = await sample(house);
     const r = await new AxeBuilder({page: house.page}).include('home-panel').withRules(['button-name']).analyze();
     lines.push(`${JSON.stringify(s)} axe=${r.violations.flatMap(v => v.nodes).length}`);
-    if (i === 4) {
+    if (i === 30) {
       await panelSettled(house);
       lines.push('-- panelSettled returned');
     }
-    await house.page.waitForTimeout(100);
+    await house.page.waitForTimeout(30);
   }
   console.log('PROBE5\n' + lines.join('\n'));
 });
