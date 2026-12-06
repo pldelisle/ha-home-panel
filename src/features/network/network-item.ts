@@ -51,7 +51,9 @@ export class NetworkItemElement extends LitElement {
     }
     const {store} = this.storeController;
     const inputs = networkOf(store);
-    this.view = inputs ? networkModel(inputs, {t: store.t, fmt: store.fmt, now: Date.now()}) : undefined;
+    this.view = inputs
+      ? networkModel(inputs, {t: store.t, fmt: store.fmt, now: Date.now(), isAdmin: store.isAdmin})
+      : undefined;
   }
 
   protected override render() {

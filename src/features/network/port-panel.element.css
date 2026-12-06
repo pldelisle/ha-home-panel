@@ -1,0 +1,61 @@
+/*
+ * <hp-port-panel>'s own rules: the front panel of a switch, a dark plate with the copper ports in a grid of two rows and the SFP ports in a grid of their own to its right. A port is a rounded square the colour of its link speed
+ * (`--pc`, from the model): filled a little under it and ringed in it when up, an outline alone when down. The number is in the type of the numbers, scaled with the text size; a panel wider than its room (24 + 2 on a phone) scrolls
+ * sideways inside itself rather than shrink a port below a finger's width.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+.panel {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  width: max-content;
+  max-width: none;
+  padding: 12px;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+}
+:host {
+  overflow-x: auto;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 44px);
+  grid-template-rows: repeat(2, 44px);
+  gap: 6px;
+}
+.port {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--pc);
+  border-radius: var(--shape-icon);
+  background: color-mix(in srgb, var(--pc) 28%, transparent);
+  color: var(--fg);
+  font-family: var(--f-num);
+  font-weight: 800;
+  font-size: calc(13px * var(--tx, 1));
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.port.down {
+  background: transparent;
+  color: var(--fg2);
+}
+.port[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 3px var(--bg, transparent),
+    0 0 0 5px var(--pc);
+}
+.port:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: 2px;
+}

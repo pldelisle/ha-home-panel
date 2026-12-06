@@ -1,0 +1,44 @@
+/*
+ * <hp-switch-sheet>'s own rules: the element holds only the sheet, which is fixed to the screen, so it takes no box of its own; inside it, the panel of ports, the line that reads the chosen port out, the legend of the four
+ * colours (a swatch and a word, the outline swatch for a port that is down) and, for an admin, the hint. The inner card is the kit's.
+ */
+:host {
+  display: contents;
+}
+.inner .picked {
+  min-height: calc(20px * var(--tx, 1));
+  margin: 12px 0 0;
+  color: var(--fg);
+  font-weight: 700;
+}
+.speeds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx, 1));
+  font-weight: 600;
+}
+.speeds li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.speeds b {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid var(--pc);
+  border-radius: var(--shape-code);
+  background: color-mix(in srgb, var(--pc) 28%, transparent);
+}
+.speeds b.down {
+  background: transparent;
+}
+.inner .note {
+  color: var(--fg);
+}

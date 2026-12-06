@@ -1,6 +1,7 @@
 // The Network dashboard (spec 27, Network 3; spec 44 for the page): a Network button in the dock after Cameras and under More on a phone, shown only in a house that has the UniFi Network integration. Its page is a bar ("Network", with how many
 // devices are on the network under it) over the page grid of `<hp-network-item>`s: a tile for each Wi-Fi network with its device count and a tile for each access point with its state and its devices. The test house has a gateway, a switch, two access
 // points and a meshed one, three Wi-Fi networks (Family, Guests and Things) and twelve clients, nine of them home. The bare house has no UniFi: no button, no row.
+// Network 6 makes the cards of the gateway and the switch a button that opens the sheet of their ports as on the device's front panel (the test house's switch has eight and two SFP; the gateway has none, which an admin is told).
 // Network 4 adds a card for the gateway and one for the switch (its state, how long it has been up, its CPU and memory as rings and its temperature), and a chip "1 update" in the bar while a firmware update waits.
 // The page ends with the map (Network 5): the gateway at the top, the switch under it, the two access points under the switch and the meshed one, on a dashed line, under the first.
 import AxeBuilder from '@axe-core/playwright';
@@ -268,12 +269,12 @@ test.describe('a house with the UniFi Network integration', () => {
     expect(scroll).toBeGreaterThan(client);
   });
 
-  test('a tile and a card open nothing yet, so they are no button and no Tab stop', async ({house}) => {
+  test('a Wi-Fi tile and an access point’s tile open nothing yet, so they are no button and no Tab stop', async ({
+    house,
+  }) => {
     await expect(tileOf(house, HALL).locator('.stile')).toBeVisible();
     await expect(itemOf(house, HALL).getByRole('button')).toHaveCount(0);
-    await expect(cardOf(house, GATEWAY).locator('.eq')).toBeVisible();
-    await expect(cardOf(house, GATEWAY).getByRole('button')).toHaveCount(0);
-    await expect(cardOf(house, SWITCH).getByRole('button')).toHaveCount(0);
+    await expect(itemOf(house, FAMILY).getByRole('button')).toHaveCount(0);
   });
 
   test('has no serious or critical accessibility finding', async ({house}) => {
@@ -281,6 +282,158 @@ test.describe('a house with the UniFi Network integration', () => {
     await expect(cardOf(house, GATEWAY).locator('.eq')).toBeVisible();
     const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
     expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+});
+
+// the switch sheet (spec 27, Network 6): the sheet over the screen, whose ports are drawn from the switch's `port_link_speed` sensors
+const sheetOf = (house: House) => house.root().locator('hp-switch-sheet');
+const portsOf = (house: House) => sheetOf(house).locator('hp-port-panel button');
+const portNamed = (house: House, name: string) => sheetOf(house).getByRole('button', {name});
+const tapOf = (house: House, key: string) => cardOf(house, key).locator('button.tap');
+// the colour a port is drawn in: its custom property, which the model gave it
+const colorOf = (house: House, name: string) =>
+  portNamed(house, name).evaluate(el => (el as HTMLElement).style.getPropertyValue('--pc'));
+
+test.describe('the switch sheet', () => {
+  test.beforeEach(({house}) => house.tab('network'));
+
+  test('tapping the switch opens its sheet over the page: its name and state, its eight ports and two SFP ports as buttons a screen reader names', async ({
+    house,
+  }) => {
+    await tapOf(house, SWITCH).click();
+    await expect(sheetOf(house).locator('hp-sheet')).toHaveAttribute('open', '');
+    await expect(sheetOf(house).locator('hp-sheet h2')).toHaveText('Switch');
+    await expect(sheetOf(house).locator('hp-sheet > [slot="sub"]')).toHaveText('Online · 10 ports');
+    await expect(portsOf(house)).toHaveCount(10);
+    expect(await portsOf(house).evaluateAll(els => els.map(el => el.getAttribute('aria-label')))).toEqual([
+      'Port 1, 1 Gb/s',
+      'Port 2, 1 Gb/s',
+      'Port 3, 2.5 Gb/s',
+      'Port 4, 100 Mb/s',
+      'Port 5, No link',
+      'Port 6, 1 Gb/s',
+      'Port 7, No link',
+      'Port 8, 1 Gb/s',
+      'SFP 1, 10 Gb/s',
+      'SFP 2, No link',
+    ]);
+    await expect(sheetOf(house).getByRole('group', {name: 'Ports of Switch'})).toBeVisible();
+  });
+
+  test('the ports are placed as on the front panel: odd on the top row, even below, the SFP group to the right', async ({
+    house,
+  }) => {
+    await tapOf(house, SWITCH).click();
+    const box = async (name: string) => (await portNamed(house, name).boundingBox())!;
+    const [one, two, three, sfp1, sfp2] = [
+      await box('Port 1, 1 Gb/s'),
+      await box('Port 2, 1 Gb/s'),
+      await box('Port 3, 2.5 Gb/s'),
+      await box('SFP 1, 10 Gb/s'),
+      await box('SFP 2, No link'),
+    ];
+    expect(two.y, 'port 2 is under port 1').toBeGreaterThan(one.y + one.height - 1);
+    expect(two.x).toBeCloseTo(one.x, 0);
+    expect(three.y, 'port 3 is on the top row').toBeCloseTo(one.y, 0);
+    expect(three.x, 'port 3 is right of port 1').toBeGreaterThan(one.x + one.width - 1);
+    expect(sfp1.x, 'the SFP group is right of the last port').toBeGreaterThan(three.x + 3 * three.width);
+    expect(sfp1.y).toBeCloseTo(one.y, 0);
+    expect(sfp2.y).toBeCloseTo(two.y, 0);
+  });
+
+  test('a port is coloured by its link speed, and the legend names the four colours', async ({house}) => {
+    await tapOf(house, SWITCH).click();
+    expect(await colorOf(house, 'Port 1, 1 Gb/s')).toBe('var(--ok)');
+    expect(await colorOf(house, 'Port 3, 2.5 Gb/s')).toBe('var(--m-blue)');
+    expect(await colorOf(house, 'Port 4, 100 Mb/s')).toBe('var(--warn)');
+    expect(await colorOf(house, 'Port 5, No link')).toBe('var(--fg3)');
+    await expect(portNamed(house, 'Port 5, No link')).toHaveClass(/down/);
+    await expect(portNamed(house, 'Port 1, 1 Gb/s')).not.toHaveClass(/down/);
+    await expect(sheetOf(house).getByRole('list', {name: 'Link speed'}).getByRole('listitem')).toHaveText([
+      'No link',
+      '10 or 100 Mb/s',
+      '1 Gb/s',
+      '2.5 Gb/s or more',
+    ]);
+  });
+
+  test('a port set to 100 through the house changes its colour and its name, and the others are as they were', async ({
+    house,
+  }) => {
+    await tapOf(house, SWITCH).click();
+    await house.setState('sensor.switch_port_1_link_speed', {state: '100'});
+    await expect(portNamed(house, 'Port 1, 100 Mb/s')).toBeVisible();
+    expect(await colorOf(house, 'Port 1, 100 Mb/s')).toBe('var(--warn)');
+    expect(await colorOf(house, 'Port 2, 1 Gb/s')).toBe('var(--ok)');
+    await house.setState('sensor.switch_port_1_link_speed', {state: '0'});
+    await expect(portNamed(house, 'Port 1, No link')).toHaveClass(/down/);
+  });
+
+  test('pressing a port reads it out under the panel and presses it', async ({house}) => {
+    await tapOf(house, SWITCH).click();
+    await portNamed(house, 'Port 4, 100 Mb/s').click();
+    await expect(sheetOf(house).locator('.picked')).toHaveText('Port 4, 100 Mb/s');
+    await expect(portNamed(house, 'Port 4, 100 Mb/s')).toHaveAttribute('aria-pressed', 'true');
+    await expect(portNamed(house, 'Port 2, 1 Gb/s')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('Escape closes the sheet and the focus goes back to the card', async ({house}) => {
+    await tapOf(house, SWITCH).focus();
+    await house.page.keyboard.press('Enter');
+    await expect(portsOf(house)).toHaveCount(10);
+    await house.page.keyboard.press('Escape');
+    await expect(sheetOf(house).locator('hp-sheet')).toHaveCount(0);
+    await expect(tapOf(house, SWITCH)).toBeFocused();
+  });
+
+  test('the Close button closes it too', async ({house}) => {
+    await tapOf(house, SWITCH).click();
+    await sheetOf(house).getByRole('button', {name: 'Close'}).click();
+    await expect(sheetOf(house).locator('hp-sheet')).toHaveCount(0);
+  });
+
+  test('the gateway has no port sensor in the test house: an admin is told what to turn on, and the sheet draws no panel', async ({
+    house,
+  }) => {
+    await tapOf(house, GATEWAY).click();
+    await expect(sheetOf(house).locator('hp-sheet h2')).toHaveText('Gateway');
+    await expect(sheetOf(house).locator('.note')).toHaveText(
+      'Turn on the port sensors in Home Assistant to see the ports',
+    );
+    await expect(portsOf(house)).toHaveCount(0);
+  });
+
+  test('the switch has ports, so it has no hint', async ({house}) => {
+    await tapOf(house, SWITCH).click();
+    await expect(portsOf(house)).toHaveCount(10);
+    await expect(sheetOf(house).locator('.note')).toHaveCount(0);
+  });
+
+  test('the sheet reads nothing before it is opened: a closed sheet holds no port', async ({house}) => {
+    await expect(sheetOf(house).locator('hp-sheet')).toHaveCount(0);
+    await expect(portsOf(house)).toHaveCount(0);
+  });
+
+  test('has no serious or critical accessibility finding', async ({house}) => {
+    await tapOf(house, SWITCH).click();
+    await expect(portsOf(house).first()).toBeVisible();
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+});
+
+test.describe('the switch sheet for a household member who is not an admin', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, admin: false}});
+  test.beforeEach(({house}) => house.tab('network'));
+
+  test('the switch opens its ports, and the gateway, which has none to show and no hint to give, is a card and not a button', async ({
+    house,
+  }) => {
+    await expect(tapOf(house, GATEWAY)).toHaveCount(0);
+    await expect(cardOf(house, GATEWAY).locator('.eq')).toBeVisible();
+    await tapOf(house, SWITCH).click();
+    await expect(portsOf(house)).toHaveCount(10);
+    await expect(sheetOf(house).locator('.note')).toHaveCount(0);
   });
 });
 
@@ -356,6 +509,26 @@ test.describe('in French', () => {
     );
     await house.setState('sensor.hall_ap_state', {state: 'disconnected'});
     await expect(picture(house)).toHaveAttribute('aria-label', /Hall AP est hors ligne\.$/);
+  });
+
+  test('the sheet of the switch is the profile’s: the names, the speeds and the legend, and the hint of the gateway', async ({
+    house,
+  }) => {
+    await house.tab('network');
+    await tapOf(house, SWITCH).click();
+    await expect(sheetOf(house).locator('hp-sheet > [slot="sub"]')).toHaveText('En ligne · 10 ports');
+    await expect(portNamed(house, 'Port 3, 2,5\u00a0Gb/s')).toBeVisible();
+    await expect(portNamed(house, 'Port 4, 100\u00a0Mb/s')).toBeVisible();
+    await expect(portNamed(house, 'Port 5, Aucun lien')).toBeVisible();
+    await expect(sheetOf(house).getByRole('group', {name: 'Ports\u00a0: Switch'})).toBeVisible();
+    await expect(sheetOf(house).getByRole('list', {name: 'Vitesse du lien'}).getByRole('listitem').last()).toHaveText(
+      '2,5\u00a0Gb/s ou plus',
+    );
+    await house.page.keyboard.press('Escape');
+    await tapOf(house, GATEWAY).click();
+    await expect(sheetOf(house).locator('.note')).toHaveText(
+      'Activez les capteurs de port dans Home Assistant pour voir les ports',
+    );
   });
 
   test('has an entry named Réseau in the dock or under More', async ({house}) => {

@@ -83,6 +83,11 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'media.volumeUpShort',
   'media.volume',
   'media.pause',
+  // a number and a word that read the same in both: the port's and the SFP port's name, how many, and the screen reader's "Port 3, 1 Gb/s"
+  'network.port',
+  'network.sfp',
+  'network.ports.count',
+  'network.port.aria',
   'nav.sections',
   'settings.theme.auto',
   'settings.theme.autoState',

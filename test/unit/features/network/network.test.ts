@@ -13,11 +13,12 @@ import {
   wifiKey,
   wifiOfKey,
 } from '../../../../src/features/network/dashboard.ts';
-import {equipmentIds, mapIds, networkIds, wifiIds} from '../../../../src/features/network/ids.ts';
+import {equipmentIds, mapIds, networkIds, switchIds, wifiIds} from '../../../../src/features/network/ids.ts';
 import {networkFeature} from '../../../../src/features/network/index.ts';
 import {networkOf, readNetwork} from '../../../../src/features/network/inputs.ts';
 import {apKind, deviceKind, mapKind, networkKinds, wifiKind} from '../../../../src/features/network/kinds.ts';
-import {networkBrief, networkModel} from '../../../../src/features/network/model.ts';
+import {networkBrief, networkModel, switchSheetModel} from '../../../../src/features/network/model.ts';
+import {SWITCH_SHEET, switchKeyOf} from '../../../../src/features/network/sheets.ts';
 import {registriesOf} from '../../../../src/core/registry.ts';
 import {dashboardDefaults} from '../../../../src/shell/page-layout.ts';
 import type {FeatureEnv} from '../../../../src/ui/feature.ts';
@@ -37,7 +38,12 @@ const inputsOf = (hass: FakeHass) => {
   return {inputs: networkOf(store)!, store, env};
 };
 /** What the model's words are made with: the store's catalog and formatters, and the instant (the model reads no clock). */
-const modelDeps = (store: ReturnType<typeof storeOf>, now = NOW) => ({t: store.t, fmt: store.fmt, now});
+const modelDeps = (store: ReturnType<typeof storeOf>, now = NOW, isAdmin = false) => ({
+  t: store.t,
+  fmt: store.fmt,
+  now,
+  isAdmin,
+});
 const inFrench = {...fullHouse, locale: {language: 'fr'}} as FakeHass;
 
 const unifi = (device_id: string | null, translation_key: string | null, extra: object = {}) => ({
@@ -160,6 +166,27 @@ describe('the ids', () => {
     ]);
   });
 
+  test('the switch sheet reads each device’s state and every port’s link speed, and nothing else', () => {
+    const {store} = envOf(fullHouse);
+    expect(switchIds(store).sort()).toEqual([
+      'sensor.garden_ap_state',
+      'sensor.gateway_state',
+      'sensor.hall_ap_state',
+      'sensor.switch_port_1_link_speed',
+      'sensor.switch_port_2_link_speed',
+      'sensor.switch_port_3_link_speed',
+      'sensor.switch_port_4_link_speed',
+      'sensor.switch_port_5_link_speed',
+      'sensor.switch_port_6_link_speed',
+      'sensor.switch_port_7_link_speed',
+      'sensor.switch_port_8_link_speed',
+      'sensor.switch_sfp_1_link_speed',
+      'sensor.switch_sfp_2_link_speed',
+      'sensor.switch_state',
+      'sensor.upstairs_ap_state',
+    ]);
+  });
+
   test('a house with no integration reads nothing, and so does a store that has not been told', () => {
     expect(networkIds(envOf(houseOf([])).store)).toEqual([]);
     expect(wifiIds(envOf(houseOf([])).store)).toEqual([]);
@@ -170,6 +197,8 @@ describe('the ids', () => {
     expect(wifiIds(silent)).toEqual([]);
     expect(equipmentIds(silent)).toEqual([]);
     expect(mapIds(silent)).toEqual([]);
+    expect(switchIds(envOf(houseOf([])).store)).toEqual([]);
+    expect(switchIds(silent)).toEqual([]);
   });
 });
 
@@ -286,6 +315,7 @@ describe('the model', () => {
         cpu: {value: 0.09, text: '9%', label: 'CPU'},
         memory: {value: 0.43, text: '43%', label: 'Memory'},
         temperature: '52.0°',
+        opens: false,
       },
       {
         id: 'u_sw',
@@ -297,6 +327,7 @@ describe('the model', () => {
         cpu: null,
         memory: null,
         temperature: null,
+        opens: true,
       },
     ]);
   });
@@ -340,6 +371,7 @@ describe('the model', () => {
         cpu: null,
         memory: null,
         temperature: null,
+        opens: false,
       },
     ]);
   });
@@ -453,6 +485,108 @@ describe('the model', () => {
   test('the More word is the bar’s line', () => {
     const {inputs, store} = inputsOf(fullHouse);
     expect(networkBrief(inputs, store.t)).toBe('9 devices');
+  });
+});
+
+describe('the switch sheet', () => {
+  const sheetOf = (hass: FakeHass, id: string, isAdmin = false) => {
+    const {inputs, store} = inputsOf(hass);
+    return switchSheetModel(inputs, id, modelDeps(store, NOW, isAdmin));
+  };
+  /** A switch in a literal house with these ports (a name for each, and the speed it reads), and no other sensor. */
+  const switchOf = (...ports: [name: string, mbps: string][]): Player[] =>
+    ports.map(([name, mbps], i) => [
+      `sensor.lone_port_${i}`,
+      mbps,
+      {friendly_name: `Lone ${name} Link speed`},
+      unifi('lone', 'port_link_speed'),
+      {id: 'lone', name: 'Lone', model: 'USW8'},
+    ]);
+
+  test('the test house’s switch: its name and state, its eight ports and two SFP ports as on its front panel, each with the words a screen reader reads', () => {
+    const view = sheetOf(fullHouse, 'u_sw');
+    expect(view).toMatchObject({id: 'u_sw', name: 'Switch', icon: 'switch', sub: 'Online · 10 ports', hint: null});
+    expect(view?.panel).toMatchObject({cols: 4, sfpCols: 1});
+    expect(view?.panel?.ports.map(port => port.aria)).toEqual([
+      'Port 1, 1 Gb/s',
+      'Port 2, 1 Gb/s',
+      'Port 3, 2.5 Gb/s',
+      'Port 4, 100 Mb/s',
+      'Port 5, No link',
+      'Port 6, 1 Gb/s',
+      'Port 7, No link',
+      'Port 8, 1 Gb/s',
+      'SFP 1, 10 Gb/s',
+      'SFP 2, No link',
+    ]);
+    expect(view?.panel?.ports[3]).toMatchObject({text: '4', speed: '100 Mb/s', color: 'var(--warn)', down: false});
+    expect(view?.panel?.ports[4]).toMatchObject({text: '5', speed: 'No link', color: 'var(--fg3)', down: true});
+    expect(view?.panel?.ports[8]).toMatchObject({text: '1', sfp: true, color: 'var(--m-blue)'});
+  });
+
+  test('the legend names the four colours, in the order of the speeds', () => {
+    expect(sheetOf(fullHouse, 'u_sw')?.legend).toEqual([
+      {speed: 'down', color: 'var(--fg3)', label: 'No link'},
+      {speed: 'slow', color: 'var(--warn)', label: '10 or 100 Mb/s'},
+      {speed: 'full', color: 'var(--ok)', label: '1 Gb/s'},
+      {speed: 'fast', color: 'var(--m-blue)', label: '2.5 Gb/s or more'},
+    ]);
+  });
+
+  test('a port the household named says its name and nothing of a number, and a port with no reading says so', () => {
+    const view = sheetOf(houseOf(switchOf(['Office desk', '1000'], ['Port 2', 'unavailable'])), 'lone');
+    const [desk, second] = view?.panel?.ports ?? [];
+    expect(desk).toMatchObject({label: 'Office desk', aria: 'Office desk, 1 Gb/s', text: ''});
+    expect(second).toMatchObject({label: 'Port 2', aria: 'Port 2, No reading', speed: 'No reading', down: true});
+  });
+
+  test('a speed is whole megabits below a gigabit and gigabits above, with the locale’s separator', () => {
+    const view = sheetOf(houseOf(switchOf(['Port 1', '10'], ['Port 2', '5000'], ['Port 3', '1500'])), 'lone');
+    expect(view?.panel?.ports.map(port => port.speed)).toEqual(['10 Mb/s', '5 Gb/s', '1.5 Gb/s']);
+  });
+
+  test('in French: the words, the decimal comma and the no-break space before the unit', () => {
+    const view = sheetOf(inFrench, 'u_sw');
+    expect(view).toMatchObject({sub: 'En ligne · 10 ports'});
+    expect(view?.panel?.ports.map(port => port.aria).slice(2, 5)).toEqual([
+      'Port 3, 2,5\u00a0Gb/s',
+      'Port 4, 100\u00a0Mb/s',
+      'Port 5, Aucun lien',
+    ]);
+    expect(view?.panel?.ports[8].label).toBe('SFP 1');
+    expect(view?.legend.map(entry => entry.label)).toEqual([
+      'Aucun lien',
+      '10 ou 100\u00a0Mb/s',
+      '1\u00a0Gb/s',
+      '2,5\u00a0Gb/s ou plus',
+    ]);
+  });
+
+  test('a device with no port sensors has no panel, and only an admin is told what to turn on', () => {
+    expect(sheetOf(fullHouse, 'u_gw')).toMatchObject({panel: null, hint: null, sub: 'Online'});
+    expect(sheetOf(fullHouse, 'u_gw', true)?.hint).toBe('Turn on the port sensors in Home Assistant to see the ports');
+    expect(sheetOf(inFrench, 'u_gw', true)?.hint).toBe(
+      'Activez les capteurs de port dans Home Assistant pour voir les ports',
+    );
+  });
+
+  test('a device with ports has no hint, even for an admin', () => {
+    expect(sheetOf(fullHouse, 'u_sw', true)?.hint).toBeNull();
+  });
+
+  test('an access point, a device the house does not have and a house with no integration have no sheet', () => {
+    expect(sheetOf(fullHouse, 'u_ap1')).toBeNull();
+    expect(sheetOf(fullHouse, 'u_nothing')).toBeNull();
+    expect(switchSheetModel({unifi: null, health: null}, 'u_sw', modelDeps(inputsOf(fullHouse).store))).toBeNull();
+  });
+
+  test('a card opens its sheet when its device has ports or the person is an admin (to read the hint)', () => {
+    const opens = (hass: FakeHass, isAdmin: boolean) => {
+      const {inputs, store} = inputsOf(hass);
+      return networkModel(inputs, modelDeps(store, NOW, isAdmin)).equipment?.devices.map(tile => tile.opens);
+    };
+    expect(opens(fullHouse, false)).toEqual([false, true]);
+    expect(opens(fullHouse, true)).toEqual([true, true]);
   });
 });
 
@@ -641,7 +775,7 @@ describe('the kinds', () => {
 });
 
 describe('the descriptor', () => {
-  test('is the thirteenth subject: a teal Wi-Fi button under More on a phone, with the bar and the page of a dashboard and no sheet', () => {
+  test('is the thirteenth subject: a teal Wi-Fi button under More on a phone, with the bar and the page of a dashboard and the switch sheet over the screen', () => {
     expect(networkFeature).toMatchObject({
       key: 'network',
       title: 'network.title',
@@ -649,8 +783,29 @@ describe('the descriptor', () => {
       color: 'var(--m-teal)',
       phoneBar: false,
     });
-    expect(networkFeature.overSheets).toBeUndefined();
-    expect(networkFeature.pane(inputsOf(fullHouse).env).strings.join('')).toBe('');
+    expect(networkFeature.overSheets).toEqual([SWITCH_SHEET]);
+    expect(SWITCH_SHEET).toBe('network.switch');
+    expect(networkFeature.detailSheet).toBeUndefined();
+  });
+
+  test('draws its sheet with the device the sheet host has open, and with none while it is closed', () => {
+    const {env} = inputsOf(fullHouse);
+    const hosted = (id: string | null) =>
+      ({
+        ...env,
+        sheetOpen: (sheet: string) => id !== null && sheet === SWITCH_SHEET,
+        sheetDetail: () => ({key: id}),
+      }) as unknown as FeatureEnv;
+    expect(networkFeature.dashboard?.sheets?.(hosted('u_sw')).values).toEqual(['u_sw']);
+    expect(networkFeature.dashboard?.sheets?.(hosted(null)).values).toEqual([undefined]);
+    // the pane is the same sheets
+    expect(networkFeature.pane(hosted('u_sw')).values).toEqual(['u_sw']);
+  });
+
+  test('reads the device a sheet request names, and nothing from any other detail', () => {
+    expect(switchKeyOf({key: 'u_sw'})).toBe('u_sw');
+    for (const detail of [undefined, null, {}, {key: 3}, {key: ''}, 'u_sw'])
+      expect(switchKeyOf(detail)).toBeUndefined();
   });
 
   test('is shown for a house that has the integration, and not for one that has not; until Home Assistant answers it is shown', () => {

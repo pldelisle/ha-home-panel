@@ -1,7 +1,7 @@
 /*
  * <hp-equipment-card>'s own rules (spec 44): its host, a block that is a cell of the page grid (the grid gives it its height and its columns), and the glass card that fills the cell: the device's badge, name and state, its
  * uptime and temperature on the left, and its CPU and memory rings on the right, which a device with no such sensor does not draw. The surface is the glass recipe's (`class="hp-glass"`); a device that is not online takes the
- * warning colour on its badge and its state. The type scales with the text size (`--tx`) and keeps to the room it has: the name and the lines give up their end with an ellipsis before they run into the rings.
+ * warning colour on its badge and its state; a card that opens a sheet has a tap laid over it. The type scales with the text size (`--tx`) and keeps to the room it has: the name and the lines give up their end with an ellipsis before they run into the rings.
  */
 :host {
   display: block;
@@ -20,6 +20,25 @@
   color: var(--fg);
   font-family: var(--f-body);
   overflow: hidden;
+  position: relative;
+}
+/* a card that opens its device's ports has a tap laid over it, as the television's card has */
+.tap {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.tap:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: -2px;
 }
 .id {
   min-width: 0;

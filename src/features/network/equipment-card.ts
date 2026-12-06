@@ -1,13 +1,15 @@
 // <hp-equipment-card>: one item of the Network dashboard (spec 44): the gateway's or a switch's card, its state, how long it has been up, its CPU and memory as rings and its temperature.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model: the words, the rings' values and the tone are `networkModel`'s, drawn on the kit's glass card with the kit's `<hp-ring>` (no threshold: the rings are in the
 // subject's colour whatever the value, the health rules own what is too high). Its own store controller reads `equipmentIds` (ADR 0012), only while the page is on screen; the uptime is a span from a timestamp, so a `TickController`
-// redraws it every minute, no faster, while the page is on screen. A card opens nothing yet (the switch's front panel is #285): it is a `<div>` and not a button, no Tab stop, no pointer, read as its text.
-// Must not: read an entity but through `inputs.ts` (`networkOf`), send a command, open a sheet, word a string the model does not, or colour a ring by its value.
+// redraws it every minute, no faster, while the page is on screen. A card whose device has ports to show (or whose reader is an admin, who is told what to turn on) is a tap laid over it: a button named "Ports of Switch" that asks for the
+// switch sheet (`SWITCH_SHEET`, ADR 0021) with the device's id; any other card is a `<div>`, no Tab stop and no pointer, read as its text.
+// Must not: read an entity but through `inputs.ts` (`networkOf`), send a command, draw the sheet (`<hp-switch-sheet>` does), word a string the model does not, or colour a ring by its value.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {MINUTE_MS} from '../../core/figures.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {TickController} from '../../ui/controllers/tick.ts';
+import {SheetRequestEvent} from '../../ui/events.ts';
 import {ico} from '../../ui/icons.ts';
 import '../../ui/ring.ts'; // defines <hp-ring>
 import {forShadow} from '../../ui/styles/host.ts';
@@ -15,6 +17,7 @@ import {common, glass} from '../../ui/styles/index.ts';
 import {equipmentIds} from './ids.ts';
 import {networkOf} from './inputs.ts';
 import {networkModel, type EquipmentTile, type GaugeView, type NetworkViewModel} from './model.ts';
+import {SWITCH_SHEET} from './sheets.ts';
 import cardOwn from './equipment-card.element.css?inline';
 
 /** The rings' colour: the subject's, whatever the value. */
@@ -55,7 +58,9 @@ export class EquipmentCardElement extends LitElement {
     }
     const {store} = this.storeController;
     const inputs = networkOf(store);
-    this.view = inputs ? networkModel(inputs, {t: store.t, fmt: store.fmt, now: Date.now()}) : undefined;
+    this.view = inputs
+      ? networkModel(inputs, {t: store.t, fmt: store.fmt, now: Date.now(), isAdmin: store.isAdmin})
+      : undefined;
   }
 
   private gauge(gauge: GaugeView | null) {
@@ -81,7 +86,7 @@ export class EquipmentCardElement extends LitElement {
     const tile = this.view?.equipment?.devices.find(candidate => candidate.id === this.sel);
     if (!tile) return nothing;
     const rings = tile.cpu || tile.memory;
-    return html`<div class="eq hp-glass ${tile.tone}">
+    return html`<div class="eq hp-glass ${tile.tone}${tile.opens ? ' opens' : ''}">
       <div class="id">
         <div class="eq-head">
           <span class="badge" aria-hidden="true">${ico(tile.kind === 'gateway' ? 'router' : 'switch', 22)}</span>
@@ -90,8 +95,25 @@ export class EquipmentCardElement extends LitElement {
         ${this.line(tile)}
       </div>
       ${rings ? html`<div class="rings">${this.gauge(tile.cpu)}${this.gauge(tile.memory)}</div>` : nothing}
+      ${
+        tile.opens
+          ? html`<button
+              type="button"
+              class="tap"
+              aria-label=${this.storeController.store.t('network.ports.label', {name: tile.name})}
+              @click=${this.open}
+            ></button>`
+          : nothing
+      }
     </div>`;
   }
+
+  // arrow fields, so the template hands the same functions at every render
+
+  // the card asks for its device's sheet of ports
+  private readonly open = (): void => {
+    this.dispatchEvent(new SheetRequestEvent(SWITCH_SHEET, {key: this.sel}));
+  };
 }
 
 declare global {
