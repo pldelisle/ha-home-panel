@@ -1,7 +1,7 @@
 /*
  * <hp-who-avatars>'s own rules: the host is a box in the header bar's row; then the avatars, a letter on the person's colour in a circle, those who are away
  * greyed and those who are home with a green ring (`--tile-glow-ok`, the colour of a closed door) standing off the circle by a hair of the bar's own surface.
- * The letter is white on the avatar's colour, as Who's home on the stack draws it (`.sav`).
+ * The letter and the fill are the avatar tokens (`--avatar-ink` on `--avatar-fill`, 4.5:1 in both themes), as Who's home on the stack draws it (`.sav`).
  */
 :host {
   display: block;
@@ -20,14 +20,14 @@
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: var(--m-orange);
-  color: #fff;
+  background: var(--avatar-fill);
+  color: var(--avatar-ink);
   font-weight: 800;
   font-size: calc(16px * var(--tx));
 }
 .av:not(.home) {
-  filter: grayscale(0.9);
-  opacity: 0.6;
+  background: var(--avatar-away-fill);
+  color: var(--avatar-away-ink);
 }
 .av.home {
   box-shadow:
