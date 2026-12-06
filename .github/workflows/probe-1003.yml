@@ -1,0 +1,18 @@
+name: probe-1003
+on:
+  push:
+    branches: [claude/project-thread-pceikg-webkit-1003]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-noble
+    timeout-minutes: 30
+    env:
+      PLAYWRIGHT_HTML_OPEN: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright test test/e2e/probe-1003.spec.ts test/e2e/car.spec.ts -g "charger" --project=phone-webkit --trace off --reporter=list

@@ -164,15 +164,6 @@ export const QUARANTINE: readonly Quarantined[] = [
   },
   {
     engine: 'webkit',
-    file: 'car.spec.ts',
-    title:
-      'the page, on a phone › the charger’s sheet takes a tap on the amps and sends its service call, and the tile has no amps to tap',
-    kind: 'fails',
-    issue: 1003,
-    project: 'phone-webkit',
-  },
-  {
-    engine: 'webkit',
     file: 'room-card.spec.ts',
     title: 'Material › dark › has no serious or critical accessibility finding, with a picture',
     kind: 'fails',
