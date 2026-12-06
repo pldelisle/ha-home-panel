@@ -340,7 +340,11 @@ test.describe('the page, on a phone', () => {
   test('the charger’s sheet takes a tap on the amps and sends its service call, and the tile has no amps to tap', async ({
     house,
   }) => {
-    await expect(itemOf(house, 'charger').getByRole('radio')).toHaveCount(0);
+    // the tile keeps the amps in its DOM and does not draw them (the kit's tile sets `display: none` on its controls under 230 px of height). Playwright's role queries leave them out of the count in Chromium and
+    // not in WebKit, which they cannot ask whether a slotted element sits under a hidden slot parent (#1003), so the test asks what a person sees, in both engines: each amp is there and has no box
+    const tileAmps = itemOf(house, 'charger').getByRole('radio', {includeHidden: true});
+    await expect(tileAmps).toHaveCount(4);
+    for (const amp of await tileAmps.all()) await expect(amp).toBeHidden();
     await open(house, 'charger');
     const amps = detail(house).getByRole('radio', {name: /^24 A/});
     await amps.click();
