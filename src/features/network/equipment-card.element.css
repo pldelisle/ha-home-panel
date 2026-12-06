@@ -1,0 +1,110 @@
+/*
+ * <hp-equipment-card>'s own rules (spec 44): its host, a block that is a cell of the page grid (the grid gives it its height and its columns), and the glass card that fills the cell: the device's badge, name and state, its
+ * uptime and temperature on the left, and its CPU and memory rings on the right, which a device with no such sensor does not draw. The surface is the glass recipe's (`class="hp-glass"`); a device that is not online takes the
+ * warning colour on its badge and its state. The type scales with the text size (`--tx`) and keeps to the room it has: the name and the lines give up their end with an ellipsis before they run into the rings.
+ */
+:host {
+  display: block;
+  min-width: 0;
+  border-radius: var(--shape-card);
+}
+.eq {
+  box-sizing: border-box;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 14px;
+  padding: 14px 16px;
+  border-radius: inherit;
+  color: var(--fg);
+  font-family: var(--f-body);
+  overflow: hidden;
+}
+.id {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.eq-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  aspect-ratio: 1;
+  border-radius: var(--shape-tile-badge);
+  color: var(--m-teal);
+  background: color-mix(in srgb, var(--m-teal) 18%, transparent);
+}
+.eq.bad .badge {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+}
+.words {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.name {
+  font-weight: 800;
+  font-size: calc(16px * var(--tx, 1));
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.state {
+  color: var(--fg2);
+  font-weight: 600;
+  font-size: calc(13px * var(--tx, 1));
+  line-height: 1.3;
+}
+.eq.bad .state {
+  color: var(--warn);
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--fg2);
+  font-weight: 600;
+  font-size: calc(13px * var(--tx, 1));
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ti {
+  display: inline-flex;
+  flex: none;
+}
+.rings {
+  display: flex;
+  gap: 14px;
+}
+.gauge {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+}
+.fig {
+  margin-top: 3px;
+  font-family: var(--f-num);
+  font-weight: 800;
+  font-size: calc(14px * var(--tx, 1));
+  line-height: 1.1;
+}
+.lab {
+  color: var(--fg2);
+  font-weight: 600;
+  font-size: calc(12px * var(--tx, 1));
+  line-height: 1.2;
+}

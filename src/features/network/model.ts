@@ -1,17 +1,19 @@
-// networkModel: the UniFi network in, the strings, figures and tones the Network bar, its Wi-Fi tiles and its access point tiles place out.
-// Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler): it reads no clock, no `hass` and no store, words every message through `deps.t` and every number through `deps.fmt`. The blocks that later tickets
-// fill (the Internet, the devices, the equipment) are null here, so the element never meets a block the model does not word.
+// networkModel: the UniFi network in, the strings, figures and tones the Network bar, its Wi-Fi tiles, its access point tiles and its equipment cards place out.
+// Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler): it reads no clock (`deps.now` is the instant), no `hass` and no store, words every message through `deps.t` and every number through `deps.fmt`.
+// The blocks that later tickets fill (the Internet, the devices, the equipment's map) are null here, so the element never meets a block the model does not word.
 // Must not: import the DOM, Lit or the shell, read the clock, or hold text the household reads (a catalog key says it).
 import type {MessageKey} from '../../core/i18n/en.ts';
-import {whole, type Formatters} from '../../core/i18n/format.ts';
+import {percent, temperature, whole, type Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {UnifiInputs, UnifiState} from '../../providers/unifi-network.ts';
 import type {NetworkInputs} from './inputs.ts';
+import {firmwareCount, uptimeSpan} from './rules.ts';
 
-/** What the model's words are made with. */
+/** What the model's words are made with, and the instant the uptimes are counted to (the model reads no clock). */
 export interface NetworkModelDeps {
   t: Translate;
   fmt: Formatters;
+  now: number;
 }
 
 /** The words of an access point's four states. */
@@ -42,15 +44,51 @@ export interface WifiView {
   accessPoints: NetworkTile[];
 }
 
+/** A ring of an equipment card: how far along (0 to 1, whatever the value: no threshold colours it), its figure ("43%") and the word under it. */
+export interface GaugeView {
+  value: number;
+  text: string;
+  label: string;
+}
+
+/** One card of the page: the gateway or a switch. */
+export interface EquipmentTile {
+  /** The device registry id. */
+  id: string;
+  kind: 'gateway' | 'switch';
+  name: string;
+  /** The device's state in words: "Online". */
+  state: string;
+  /** `bad` for a device that is not online, which the card draws in the warning colour. */
+  tone: 'ok' | 'bad';
+  /** "Up 12 days"; null when the device has no uptime sensor. */
+  uptime: string | null;
+  /** The CPU and memory rings; null for a device with no such sensor, which draws no ring. */
+  cpu: GaugeView | null;
+  memory: GaugeView | null;
+  /** The hottest temperature sensor's reading, "52.0°"; null when it has none. */
+  temperature: string | null;
+}
+
+export interface EquipmentView {
+  /** The gateway, then the switches, each by name. */
+  devices: EquipmentTile[];
+  /** The firmware updates waiting, the access points' included (the bar's chip says it). */
+  firmware: number;
+  /** The network map, which its ticket (#284) fills. */
+  map: null;
+}
+
 export interface NetworkViewModel {
   /** The bar's sub-line ("9 devices"), and the More word; empty when the house cannot say how many devices are on the network. */
   line: string;
   /** The Wi-Fi networks and the access points; null for a house with no UniFi. */
   wifi: WifiView | null;
+  /** The gateway's and the switches' cards and the firmware count; null for a house with no UniFi. */
+  equipment: EquipmentView | null;
   // the blocks of the tickets that follow, which the page does not draw yet
   internet: null;
   devices: null;
-  equipment: null;
 }
 
 /** The count of devices on the network in words, or '' when the house has no tracker to count: "nothing known" is not "0 devices". */
@@ -63,8 +101,13 @@ export const networkBrief = (inputs: NetworkInputs, t: Translate): string | null
 
 /** The Network page's view, from the inputs, in the language `deps.t` words. */
 export function networkModel(inputs: NetworkInputs, deps: NetworkModelDeps): NetworkViewModel {
-  const {t, fmt} = deps;
+  const {t, fmt, now} = deps;
   const {unifi} = inputs;
+  // a ring's figure and word, for a device that has the sensor; the ring is the reading over a hundred
+  const gauge = (reading: number | null, label: MessageKey): GaugeView | null =>
+    reading === null
+      ? null
+      : {value: reading / 100, text: t('network.percent', {n: percent(fmt, reading)}), label: t(label)};
   // the unit follows the figure on the tile with nothing between them: a no-break space is the gap
   const count = (clients: number | null) =>
     clients === null
@@ -91,8 +134,26 @@ export function networkModel(inputs: NetworkInputs, deps: NetworkModelDeps): Net
           tone: state === 'online' ? 'ok' : 'bad',
         })),
     },
+    equipment: unifi && {
+      devices: unifi.devices.flatMap(({id, kind, name, state, upSince, cpu, memory, temperature: hottest}) => {
+        if (kind === 'ap') return [];
+        const span = uptimeSpan(upSince, now);
+        return {
+          id,
+          kind,
+          name,
+          state: t(STATE_WORDS[state]),
+          tone: state === 'online' ? 'ok' : 'bad',
+          uptime: span && t('network.up', {unit: span.unit, n: span.n}),
+          cpu: gauge(cpu, 'network.cpu'),
+          memory: gauge(memory, 'network.memory'),
+          temperature: hottest === null ? null : temperature(fmt, hottest),
+        };
+      }),
+      firmware: firmwareCount(unifi),
+      map: null,
+    },
     internet: null,
     devices: null,
-    equipment: null,
   };
 }

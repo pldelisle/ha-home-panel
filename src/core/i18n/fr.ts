@@ -303,6 +303,14 @@ export const fr: Record<MessageKey, string> = {
   'network.state.upgrading': 'Mise à jour',
   'network.state.offline': 'Hors ligne',
   'network.state.unknown': 'Inconnu',
+  'network.up':
+    'Actif depuis {unit, select, days {{n, plural, one {# jour} other {# jours}}} hours {{n, plural, one {# heure} other {# heures}}} other {{n, plural, one {# minute} other {# minutes}}}}',
+  'network.cpu': 'Processeur',
+  'network.memory': 'Mémoire',
+  'network.percent': '{n}\u202f%',
+  'network.updates': '{n, plural, one {# mise à jour} other {# mises à jour}}',
+  'network.updatesLabel':
+    '{n, plural, one {# mise à jour du micrologiciel en attente} other {# mises à jour du micrologiciel en attente}}',
   'nav.more': 'Plus',
   'nav.sections': 'Sections',
   'nav.rooms': 'Pièces',
