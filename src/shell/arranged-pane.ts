@@ -189,7 +189,8 @@ export abstract class ArrangedPane extends LitElement {
     if (changed.has('editing')) this.editedClass = undefined;
     if (changed.has('editing') && this.editing) this.editedClass = this.layoutClass;
     // where the page was scrolled before the grid takes or loses its controls: see `updated`
-    if (changed.has('editing') && this.hasUpdated) this.scrolledFrom = window.scrollY;
+    // (set on every update, so a draw that never reached `updated` leaves no stale scroll for a later one to put back over the person's own)
+    this.scrolledFrom = changed.has('editing') && this.hasUpdated ? window.scrollY : undefined;
   }
 
   // What a template asks of the pane: its live state and what the cards say upward; a page adds what its own kinds read.

@@ -1875,11 +1875,8 @@ export class HomePanel extends LitElement {
   // The key is answered on its `keydown` (`onDockKey`), not on the `contextmenu` that Chromium makes of it: WebKit makes none, so a menu that waited for one would never open there (#1000).
   private readonly onDockContext = (e: MouseEvent): void => {
     if (!this.dockEditing) return;
-    // the `contextmenu` that follows a menu key the dock has answered is that key's own: the menu is open already
-    if (Date.now() - this.dockMenuKeyAt < KEY_MENU_MS) {
-      e.preventDefault();
-      return;
-    }
+    // the `contextmenu` that follows a menu key the dock has answered is that key's own: the menu is open already (`onKeyMenuEcho` keeps the browser's away)
+    if (this.keyMenuEcho()) return;
     const tab = e
       .composedPath()
       .find((n): n is HTMLElement => n instanceof HTMLElement && n.matches('.rtab[data-tab]'));
@@ -1891,6 +1888,16 @@ export class HomePanel extends LitElement {
 
   // when the menu key (or Shift+F10) last opened a page's menu from the dock, so that the `contextmenu` Chromium makes of the same key does not open it again
   private dockMenuKeyAt = Number.NEGATIVE_INFINITY;
+
+  private keyMenuEcho(): boolean {
+    return Date.now() - this.dockMenuKeyAt < KEY_MENU_MS;
+  }
+
+  // That `contextmenu` goes to wherever the focus is when Chromium makes it: on Windows it comes with the key's keyup, when the page's menu may have the focus already, out of the dock.
+  // The host hears it wherever it lands in the panel, and the browser's own menu does not open over the page's.
+  private readonly onKeyMenuEcho = (e: Event): void => {
+    if (this.keyMenuEcho()) e.preventDefault();
+  };
 
   // The dock's keys: in edit mode an arrow key moves the focused button and Delete hides it, as the kit's drag lets Lights' tiles move; otherwise the tabs' keys (`onTabsKey`).
   private readonly onDockKey = (e: KeyboardEvent): void => {
@@ -3124,6 +3131,7 @@ export class HomePanel extends LitElement {
     super.connectedCallback();
     window.addEventListener('resize', this.onWindowResize);
     document.addEventListener('visibilitychange', this.onVisible);
+    this.addEventListener('contextmenu', this.onKeyMenuEcho);
     this.setHostInsets();
     if (this.hasUpdated) this.connectFrame();
   }
@@ -3153,6 +3161,7 @@ export class HomePanel extends LitElement {
     this.panelObserver?.disconnect();
     this.panelObserver = undefined;
     window.removeEventListener('resize', this.onWindowResize);
+    this.removeEventListener('contextmenu', this.onKeyMenuEcho);
     document.removeEventListener('visibilitychange', this.onVisible);
     this.savedConfig.stop();
     // the toast goes with the panel: no timer runs for a panel off the page
