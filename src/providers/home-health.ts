@@ -346,7 +346,8 @@ function onBackup(lines: readonly InternetLine[]): boolean {
  *  2. Both web checks false, or the scope is Problem with the issue `internet_both` or `wan_down`: down.
  *  3. The primary line is down and a backup line is up: backup.
  *  4. The scope is Warning: degraded.
- *  5. Otherwise online by the scope; without a scope to go on (no bridge, or a bridge whose rules lack the Internet scope), online if any latency reads a number, else unknown.
+ *  5. Otherwise online by the scope. Without a scope to go on (no bridge, or a bridge whose rules lack the Internet scope): online if a web check
+ *     reads true, or any latency (the integration's, or the bridge's response times) reads a number; else unknown.
  * `since` is the `last_changed` of the sensor that decided (the scope, the later web check or the lines), so a time without a sensor is null; a sensor
  * ahead of the tablet's clock reads as now, never as a time to come.
  */
@@ -372,5 +373,7 @@ export function internetState(
   if (block && onBackup(block.lines)) return decided('backup', block.since.lines);
   if (scope?.state === 'warning') return decided('degraded', scope.since);
   if (scope) return decided('online', scope.since);
-  return decided(latency.some(l => l.ms !== null) ? 'online' : 'unknown', null);
+  if (block?.web.v4 === true || block?.web.v6 === true) return decided('online', block.since.web);
+  const answers = [...latency, ...(block?.rtt ?? [])].some(l => l.ms !== null);
+  return decided(answers ? 'online' : 'unknown', null);
 }

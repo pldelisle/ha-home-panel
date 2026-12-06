@@ -698,9 +698,21 @@ describe('internetState, step 5: online', () => {
     expect(internetState(null, MS(null, null), NOW)).toEqual({state: 'unknown', since: null});
   });
 
-  test('with a bridge that has no Internet scope, reads the latency the same way', () => {
-    expect(internetState(health(null), MS(12), NOW)).toEqual({state: 'online', since: null});
-    expect(internetState(health(null), MS(null), NOW)).toEqual({state: 'unknown', since: null});
+  test('with a bridge that has no Internet scope, a web check that reads true is online, since the web checks changed', () => {
+    expect(internetState(health(null), [], NOW)).toEqual({state: 'online', since: SINCE.web});
+    const v6Only = block({web: {v4: null, v6: true}});
+    expect(internetState(health(null, {internet: v6Only}), MS(null), NOW)).toEqual({state: 'online', since: SINCE.web});
+  });
+
+  test('with a bridge that has no Internet scope and no web check that reads true, reads the latency and the response times', () => {
+    const noWeb = (rtt: InternetInputs['rtt'] = []) =>
+      health(null, {internet: block({web: {v4: false, v6: null}, rtt})});
+    expect(internetState(noWeb(), MS(12), NOW)).toEqual({state: 'online', since: null});
+    expect(internetState(noWeb([{target: 'google', ms: 14}]), [], NOW)).toEqual({state: 'online', since: null});
+    expect(internetState(noWeb([{target: 'google', ms: null}]), MS(null), NOW)).toEqual({
+      state: 'unknown',
+      since: null,
+    });
   });
 
   test('a scope verdict wins over a latency that reads nothing', () => {
