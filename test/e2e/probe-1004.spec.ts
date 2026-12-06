@@ -48,15 +48,27 @@ const buttons = (house: House) =>
 
 const diag = (house: House) =>
   house.page.evaluate(() => {
-    const anims = document.getAnimations().map(a => {
-      const t = (a.effect as KeyframeEffect | null)?.target as Element | null;
-      const timing = a.effect?.getComputedTiming();
-      return `${(a as CSSAnimation).animationName ?? '?'}@${t?.localName}.${t?.className} ${a.playState} iter=${timing?.iterations} progress=${timing?.progress}`;
+    const flat = (n: Node): Element | null =>
+      n instanceof ShadowRoot ? n.host : (n.parentNode as Node | null) instanceof ShadowRoot ? (n.parentNode as ShadowRoot).host : (n.parentElement ?? null);
+    const found: Element[] = [];
+    const walk = (root: Document | ShadowRoot) => {
+      root.querySelectorAll('*').forEach(el => {
+        if (el.matches('button.hsen, button.hroom, button.scenetile, .hh')) found.push(el);
+        if (el.shadowRoot) walk(el.shadowRoot);
+      });
+    };
+    walk(document);
+    const describe = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return `${el.localName}.${el.className}[${r.width.toFixed(0)}x${r.height.toFixed(0)}@${r.left.toFixed(0)},${r.top.toFixed(0)}] disp=${s.display} vis=${s.visibility} op=${s.opacity} ov=${s.overflow} cv=${s.contentVisibility} ah=${el.getAttribute('aria-hidden')} inert=${el.hasAttribute('inert')} pos=${s.position}`;
+    };
+    return found.slice(0, 4).map(el => {
+      const chain: string[] = [];
+      for (let n: Element | null = el, k = 0; n && k < 14; n = flat(n), k++) chain.push(describe(n));
+      const kids = [...el.querySelectorAll('*')].slice(0, 6).map(describe);
+      return {chain, kids, text: (el.textContent ?? '').trim().slice(0, 40), fonts: [...document.fonts].filter(f => f.status !== 'loaded').length};
     });
-    const panes = [...(document.querySelector('home-panel')!.shadowRoot!.querySelectorAll('.pane:not([hidden])') as NodeListOf<HTMLElement>)].map(
-      p => `${p.id || p.className}:opacity=${getComputedStyle(p).opacity}`,
-    );
-    return {anims, panes};
   });
 
 const axeButtons = async (house: House) => {
@@ -83,7 +95,7 @@ for (const theme of ['light', 'dark'] as const)
         await mount(house, image);
         const d = await diag(house);
         const found = await axeButtons(house);
-        console.log(`PROBE2 ${tag} raw: found=${found.length} ${found.length ? JSON.stringify(d) : ''}`);
+        console.log(`PROBE2 ${tag} raw: found=${found.length} ${found.length ? JSON.stringify(found) : ''} diag=${found.length ? JSON.stringify(d) : ''}`);
       });
       test(`settled ${tag}`, async ({house}) => {
         await mount(house, image);
