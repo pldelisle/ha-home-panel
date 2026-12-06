@@ -222,6 +222,23 @@ describe('watchList', () => {
     expect(watchList(['device_tracker.printer'], house, names, wiredOf(['Office printer', 940]))[0].mbps).toBe(940);
   });
 
+  test('with the registries, the speed joins by the tracker’s device, so a rename of the tracker alone still joins', () => {
+    const names = createNames({names: {'device_tracker.printer': {en: 'Office printer'}}}, 'en', {
+      states: house,
+      areas: {},
+      devices: {u_printer: {id: 'u_printer', name: 'Printer'}},
+    });
+    const registries = {
+      entities: {'device_tracker.printer': {entity_id: 'device_tracker.printer', device_id: 'u_printer'}},
+      devices: {u_printer: {id: 'u_printer', name: 'Printer'}},
+    } as never;
+    expect(watchList(['device_tracker.printer'], house, names, wiredOf(['Printer', 940]), registries)).toEqual([
+      {id: 'device_tracker.printer', name: 'Office printer', state: 'online', mbps: 940},
+    ]);
+    // without them, the tracker's own name, which the rename changed
+    expect(watchList(['device_tracker.printer'], house, names, wiredOf(['Printer', 940]))[0].mbps).toBeNull();
+  });
+
   test('nothing watched is an empty list', () => {
     expect(watchList([], house, namesOf(house), null)).toEqual([]);
   });

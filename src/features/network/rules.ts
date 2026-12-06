@@ -5,8 +5,9 @@
 // has no port sensors or the gateway no latency sensors; `watchList` is the devices the config names, each online or not, with its wired link speed when known.
 // Must not: import Lit, the DOM or the shell, read the clock (`now` is an argument), word a string, or read an entity (`readNetwork` does) of a domain it does not name: a watched id of any other domain is unknown, not guessed at.
 import {DAY_MS, HOUR_MS, MINUTE_MS} from '../../core/figures.ts';
-import type {HassEntities} from '../../core/hass.ts';
+import type {HassEntities, Registries} from '../../core/hass.ts';
 import type {Names} from '../../core/i18n/names.ts';
+import {nameOwner} from '../../core/registry.ts';
 import type {UnifiInputs} from '../../providers/unifi-network.ts';
 
 /** The number of firmware updates waiting, the access points' counted too. An update that is installing is still waiting: Home Assistant keeps its entity `on` until it is done. */
@@ -83,20 +84,23 @@ function stateOf(id: string, states: HassEntities): WatchState {
 
 /**
  * The watched devices, in the config's order: each id the house has, with its display name, whether it is online and, for a device that is online and wired, its link speed. An id the house does not have has no
- * row (the config card names it, `checkHouse`). The speed is joined from `unifi.wired` by the display name, which is the name the integration's wired sensor and the client's tracker both take from the client.
+ * row (the config card names it, `checkHouse`). The speed is joined from `unifi.wired` by the name of the tracker's device (`nameOwner`, as the provider names the wired sensor), the client's own, so a rename of the
+ * tracker alone in `names:` still joins; without the registries, or for a tracker with no named device, the tracker's own display name.
  */
 export function watchList(
   watch: readonly string[],
   states: HassEntities,
   names: Names,
   unifi: Pick<UnifiInputs, 'wired'> | null,
+  registries: Registries = {},
 ): WatchedDevice[] {
   return watch
     .filter(id => Object.hasOwn(states, id))
     .map(id => {
       const name = names.name(id);
       const state = stateOf(id, states);
-      const mbps = state === 'online' ? (unifi?.wired.find(client => client.name === name)?.mbps ?? null) : null;
+      const owner = names.name(nameOwner(id, registries));
+      const mbps = state === 'online' ? (unifi?.wired.find(client => client.name === owner)?.mbps ?? null) : null;
       return {id, name, state, mbps: mbps !== null && mbps > 0 ? mbps : null};
     });
 }

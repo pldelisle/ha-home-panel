@@ -133,4 +133,4 @@ export const devicesKind: ItemKind = {
 };
 
 /** Every kind Network contributes, in the order the library and a layout meet them. */
-export const networkKinds: readonly ItemKind[] = [wifiKind, apKind, deviceKind, mapKind, devicesKind];
+export const networkKinds: readonly ItemKind[] = [wifiKind, apKind, deviceKind, devicesKind, mapKind];

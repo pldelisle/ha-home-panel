@@ -25,7 +25,7 @@ export function readNetwork(
   watch: readonly string[] = [],
 ): NetworkInputs {
   const unifi = unifiNetwork(states, registries, names);
-  return {unifi, health: null, watch: watchList(watch, states, names, unifi)};
+  return {unifi, health: null, watch: watchList(watch, states, names, unifi, registries)};
 }
 
 // the inputs last read for a hass: the page's items each ask whether the house has them, and every item would read the house again for the same hass (Home Assistant hands over a new one for each change)

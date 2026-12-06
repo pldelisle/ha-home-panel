@@ -142,13 +142,11 @@ function lineOf(unifi: UnifiInputs | null, t: Translate): string {
 /** The More sheet's word for the subject: the bar's line, or null when the house has none. */
 export const networkBrief = (inputs: NetworkInputs, t: Translate): string | null => lineOf(inputs.unifi, t) || null;
 
-/** A link speed in words: whole megabits below a gigabit, gigabits with at most one decimal from there ("940 Mb/s", "2.5 Gb/s", "10 Gb/s"); undefined when there is no reading. */
-const speedOf = (mbps: number | null, {t, fmt}: Pick<NetworkModelDeps, 't' | 'fmt'>): string | undefined => {
-  if (mbps === null) return undefined;
-  return mbps < 1000
+/** A link speed in words, for a port and a watched device alike: whole megabits below a gigabit, gigabits with at most one decimal from there ("940 Mb/s", "2.5 Gb/s", "10 Gb/s"). */
+const linkSpeed = (mbps: number, {t, fmt}: Pick<NetworkModelDeps, 't' | 'fmt'>): string =>
+  mbps < 1000
     ? t('network.speed.mbps', {n: fmt.integer(mbps)})
     : t('network.speed.gbps', {n: fmt.number(mbps / 1000, 1)});
-};
 
 /** The Devices card: the number of devices connected, then the watched devices in the config's order. */
 function devicesOf({unifi, watch}: NetworkInputs, deps: NetworkModelDeps): DevicesView {
@@ -164,7 +162,7 @@ function devicesOf({unifi, watch}: NetworkInputs, deps: NetworkModelDeps): Devic
       state,
       word: t(WATCH_WORDS[state]),
       tone: WATCH_TONES[state],
-      speed: speedOf(mbps, deps),
+      speed: mbps === null ? undefined : linkSpeed(mbps, deps),
     })),
   };
 }
@@ -286,17 +284,14 @@ const SPEED_LEGEND: Record<PortSpeed, MessageKey> = {
 
 /** The sheet of the gateway or the switch the device registry id names; null for an access point, a device the house does not have and a house with no UniFi. */
 export function switchSheetModel(inputs: NetworkInputs, id: string, deps: NetworkModelDeps): SwitchSheetView | null {
-  const {t, fmt} = deps;
+  const {t} = deps;
   const {unifi} = inputs;
   const device = unifi?.devices.find(candidate => candidate.id === id);
   if (!unifi || !device || device.kind === 'ap') return null;
-  // below a gigabit whole megabits, from there gigabits with at most one decimal: 100 Mb/s, 1 Gb/s, 2.5 Gb/s
   const speedWord = (mbps: number | null): string => {
     if (mbps === null) return t('network.port.unknown');
     if (mbps <= 0) return t('network.port.down');
-    return mbps < 1000
-      ? t('network.speed.mbps', {n: fmt.integer(mbps)})
-      : t('network.speed.gbps', {n: fmt.number(mbps / 1000, 1)});
+    return linkSpeed(mbps, deps);
   };
   const view = (cell: PortCell): PortView => {
     const label = cell.name ?? t(cell.sfp ? 'network.sfp' : 'network.port', {n: cell.number ?? 0});
