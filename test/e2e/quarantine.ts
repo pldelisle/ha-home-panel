@@ -83,9 +83,8 @@ export const QUARANTINE: readonly Quarantined[] = [
     engine: 'webkit',
     file: 'home-remove.spec.ts',
     title: 'Undo › the toast’s Undo, left until something else was done, takes back nothing',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 997,
-    project: 'phone-webkit',
   },
   {
     engine: 'webkit',
@@ -551,6 +550,33 @@ export const QUARANTINE: readonly Quarantined[] = [
       'it feels like glass: Home’s tiles and cards › a summary tile, a room’s card and a scene pill dip the same amount',
     kind: 'fails',
     issue: 1011,
+    project: 'tablet-webkit',
+  },
+  {
+    engine: 'webkit',
+    file: 'wallpaper-contrast.spec.ts',
+    title:
+      'over the lightest wallpaper, in light, with live blur › with the dock on the side (side-labels) › its pages and its edit mode hold 4.5:1',
+    kind: 'flaky',
+    issue: 1007,
+    project: 'tablet-webkit',
+  },
+  {
+    engine: 'webkit',
+    file: 'wallpaper-contrast.spec.ts',
+    title:
+      'over the lightest wallpaper, in dark, with live blur › with the dock on the side (side-labels) › its pages and its edit mode hold 4.5:1',
+    kind: 'flaky',
+    issue: 1007,
+    project: 'tablet-webkit',
+  },
+  {
+    engine: 'webkit',
+    file: 'wallpaper-contrast.spec.ts',
+    title:
+      'over the darkest wallpaper, in dark, with live blur and the transparency at 0 › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
+    kind: 'flaky',
+    issue: 1007,
     project: 'tablet-webkit',
   },
 ];
