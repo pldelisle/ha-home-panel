@@ -1,13 +1,14 @@
-// TEMPORARY PROBE for #1001 and #1005: removed before the pull request lands.
+// TEMPORARY PROBE for #1001: removed before the pull request lands.
 import {test, expect, tabletOnly, type House} from './fixtures';
 import {FULL_CFG} from './houses';
-import {NIGHT} from './idle';
 
 const where = (house: House) =>
   house.page.evaluate(() => {
     const out: string[] = [];
     let el: Element | null = document.activeElement;
+    let last: Element | null = null;
     while (el) {
+      last = el;
       out.push(
         el.tagName.toLowerCase() +
           (el.id ? '#' + el.id : '') +
@@ -15,7 +16,34 @@ const where = (house: House) =>
       );
       el = el.shadowRoot ? el.shadowRoot.activeElement : null;
     }
-    return out.join(' > ') + ' | hasFocus=' + document.hasFocus();
+    const r = last?.getBoundingClientRect();
+    return (
+      out.join(' > ') +
+      (r ? ` @${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}` : '') +
+      ' | hasFocus=' +
+      document.hasFocus()
+    );
+  });
+
+// every element the page's tab order could reach, in tree order across the shadow roots, with what makes it unreachable
+const candidates = (house: House) =>
+  house.page.evaluate(() => {
+    const out: string[] = [];
+    const visit = (root: ParentNode, depth: number) => {
+      for (const el of root.querySelectorAll('*')) {
+        if (el.shadowRoot) visit(el.shadowRoot, depth + 1);
+        const e = el as HTMLElement;
+        if (!e.matches('button, a[href], input, select, textarea, [tabindex]')) continue;
+        const cs = getComputedStyle(e);
+        const r = e.getBoundingClientRect();
+        out.push(
+          `${'  '.repeat(depth)}${e.tagName.toLowerCase()}#${e.id}.${typeof e.className === 'string' ? e.className.split(' ').join('.') : ''} tabindex=${e.getAttribute('tabindex')} disabled=${(e as HTMLButtonElement).disabled} hidden=${e.hidden} vis=${cs.visibility} disp=${cs.display} inert=${e.closest('[inert]') !== null} @${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`,
+        );
+      }
+    };
+    const hp = document.querySelector('home-panel');
+    if (hp?.shadowRoot) visit(hp.shadowRoot, 0);
+    return out;
   });
 
 for (const design of ['material', 'apple'] as const) {
@@ -23,70 +51,22 @@ for (const design of ['material', 'apple'] as const) {
     test.use({houseOpts: {cfg: FULL_CFG, design}});
     test('walk', async ({house}) => {
       tabletOnly();
+      await house.page.waitForTimeout(1500);
+      const cs = await candidates(house);
+      const from = cs.findIndex(c => c.includes('tab-home'));
+      for (const c of cs.slice(from, from + 12 + 34)) console.log(`PROBE ${design} cand ${c}`);
       const stop = house.root().locator('#rail .rtab[tabindex="0"]');
       await stop.focus();
-      console.log(`PROBE ${design} after focus(): ${await where(house)}`);
-      for (const key of ['Tab', 'Shift+Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
-        await house.page.keyboard.press(key);
-        console.log(`PROBE ${design} immediately after ${key}: ${await where(house)}`);
-        await house.page.waitForTimeout(300);
-        console.log(`PROBE ${design} 300ms after ${key}: ${await where(house)}`);
+      console.log(`PROBE ${design} start: ${await where(house)}`);
+      for (let i = 0; i < 14; i++) {
+        await house.page.keyboard.press('Tab');
+        console.log(`PROBE ${design} Tab ${i}: ${await where(house)}`);
+      }
+      for (let i = 0; i < 14; i++) {
+        await house.page.keyboard.press('Shift+Tab');
+        console.log(`PROBE ${design} Shift+Tab ${i}: ${await where(house)}`);
       }
       expect(1).toBe(1);
     });
   });
 }
-
-test.describe('stack', () => {
-  test.use({houseOpts: {cfg: FULL_CFG, time: NIGHT}});
-  test('mutations', async ({house}) => {
-    tabletOnly();
-    await expect(house.root().locator('#hstk .sc')).toBeVisible();
-    await house.page.evaluate(() => {
-      const w = window as unknown as {recs: string[]; obs: MutationObserver[]};
-      w.recs = [];
-      w.obs = [];
-      const sel = 'hp-smart-stack, hp-stack-card, hp-who-avatars';
-      const visit = (root: ParentNode) => {
-        for (const el of root.querySelectorAll('*')) {
-          if (el.matches(sel) && el.shadowRoot) {
-            const o = new MutationObserver(records => {
-              for (const r of records) {
-                const t = r.target as Element;
-                w.recs.push(
-                  `${el.tagName.toLowerCase()}: ${r.type} on <${t.nodeName.toLowerCase()} id=${(t as Element).id ?? ''} class=${(t as Element).className ?? ''}> attr=${r.attributeName} old=${JSON.stringify(r.oldValue)} new=${r.attributeName ? JSON.stringify((t as Element).getAttribute(r.attributeName)) : ''} added=${r.addedNodes.length} removed=${r.removedNodes.length}`,
-                );
-              }
-            });
-            o.observe(el.shadowRoot, {
-              childList: true,
-              subtree: true,
-              attributes: true,
-              attributeOldValue: true,
-              characterData: true,
-              characterDataOldValue: true,
-            });
-            w.obs.push(o);
-          }
-          if (el.shadowRoot) visit(el.shadowRoot);
-        }
-      };
-      visit(document);
-      const hp = document.querySelector('home-panel');
-      if (hp?.shadowRoot) visit(hp.shadowRoot);
-      w.recs.push(`observing ${w.obs.length} roots`);
-    });
-    await house.mutations.reset();
-    await house.setState('climate.living_room', {attributes: {temperature: 23}});
-    await house.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-    const n = await house.mutations.count('hp-smart-stack, hp-stack-card, hp-who-avatars');
-    const recs = await house.page.evaluate(() => {
-      const w = window as unknown as {recs: string[]; obs: MutationObserver[]};
-      for (const o of w.obs) o.takeRecords();
-      return w.recs;
-    });
-    console.log(`PROBE stack count=${n}`);
-    for (const r of recs) console.log(`PROBE stack rec: ${r}`);
-    expect(1).toBe(1);
-  });
-});
