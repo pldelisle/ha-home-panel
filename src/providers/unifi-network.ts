@@ -1,0 +1,279 @@
+// The UniFi Network integration: its gateways, switches and access points, Wi-Fi networks, line latency, ports, wired links, firmware and trackers,
+// read from the registries into the generic inputs of spec 27, not a view.
+// Pattern: registry-driven discovery by `translation_key` (never by entity id), the shape Mila and UniFi Protect follow, as an anti-corruption layer
+// (Evans); the rules are spec 27's "The UniFi provider".
+// Must not: word anything a person reads, rate a number, read the clock, match on an entity id, or look past the registries and the states.
+import type {EntityRegistryEntry, HassEntities, Registries} from '../core/hass.ts';
+import type {Names} from '../core/i18n/names.ts';
+import {nameOwner} from '../core/registry.ts';
+import {attributeOf, numberOf, textOf} from '../core/states.ts';
+
+export type UnifiKind = 'gateway' | 'switch' | 'ap';
+export type UnifiState = 'online' | 'offline' | 'upgrading' | 'unknown';
+export type LatencyLine = 'primary' | 'backup';
+export type LatencyTarget = 'cloudflare' | 'google' | 'microsoft';
+
+export interface UnifiPort {
+  /** `p3` for `Port 3`, `sfp1` for `SFP 1`, `n:<entity id>` for a port the household named (it has no number in anything `hass` gives). */
+  key: string;
+  label: string;
+  /** The link speed; 0 is down, null when the sensor has no value. */
+  mbps: number | null;
+  id: string;
+}
+
+export interface UnifiDevice {
+  /** The device registry id. */
+  id: string;
+  kind: UnifiKind;
+  /** Through the display-name resolver. */
+  name: string;
+  /** Lower-case with colons, from the device's connections, for the join with the bridge; null when it has none. */
+  mac: string | null;
+  model: string | null;
+  state: UnifiState;
+  /** When the device came up (the uptime sensor is a timestamp, not a duration), in milliseconds; null when it has none or is not a date. */
+  upSince: number | null;
+  cpu: number | null;
+  memory: number | null;
+  /** The hottest of the device's temperature sensors. */
+  temperature: number | null;
+  /** `device_clients`, disabled by default. */
+  clients: number | null;
+  /** The MAC of the device this one hangs off (`device_uplink_mac`), lower-case with colons. */
+  uplink: string | null;
+  ports: UnifiPort[];
+}
+
+export interface UnifiInputs {
+  /** Gateways, then switches, then access points, each by name. */
+  devices: UnifiDevice[];
+  wlans: {id: string; name: string; clients: number | null}[];
+  /** `[]` when the sensors are disabled. */
+  latency: {line: LatencyLine; target: LatencyTarget; id: string; ms: number | null}[];
+  /** The unifi `device_tracker`s of the clients (not those of the equipment itself): those `home` over all. */
+  clients: {connected: number; total: number};
+  /** `wired_client_link_speed`, by the client's name. */
+  wired: {id: string; name: string; mbps: number | null}[];
+  /** The firmware entities: `device` is the device registry id of the device they belong to (`''` when they have none). */
+  updates: {id: string; device: string; available: boolean; installing: boolean}[];
+}
+
+/** The `translation_key`s that make a device a gateway, a switch or an access point; a client's or a Wi-Fi network's device has none of them. */
+const DEVICE_KEYS = new Set([
+  'device_state',
+  'device_cpu_utilization',
+  'device_memory_utilization',
+  'device_uplink_mac',
+  'device_clients',
+  'device_sub_temperature',
+  'wan_latency',
+  'port_link_speed',
+]);
+
+/** What `device_state` says, as the four states the panel keeps; any other value, `unknown` and `unavailable` included, is `unknown`. */
+const STATES: Record<string, UnifiState> = {
+  connected: 'online',
+  upgrading: 'upgrading',
+  provisioning: 'upgrading',
+  adopting: 'upgrading',
+  disconnected: 'offline',
+  heartbeat_missed: 'offline',
+  isolated: 'offline',
+  inform_error: 'offline',
+};
+
+/**
+ * The model table, in order: `UDMB` (the BeaconHD) is an access point though its code starts with `UDM`, and `USG` a gateway
+ * though it starts with `US`. `UDR` (Dream Router), `UDW` (Dream Wall) and `UX` (Express) are gateways with switch ports, which
+ * the structural fallback would call switches.
+ */
+const MODEL_KINDS: [RegExp, UnifiKind][] = [
+  [/^UDMB/, 'ap'],
+  [/^(UDM|UDR|UDW|UCG|UXG|UX|UGW|USG)/, 'gateway'],
+  [/^US/, 'switch'],
+  [/^(U6|U7|UAP)/, 'ap'],
+];
+
+const KIND_ORDER: Record<UnifiKind, number> = {gateway: 0, switch: 1, ap: 2};
+
+const LATENCY = /(cloudflare|google|microsoft) (wan2?) latency/i;
+const NUMBERED_PORT = /^(port|sfp)\+?\s*(\d+)$/i;
+
+/**
+ * The role an entity plays: its `translation_key`, else, for a sensor, what its device class says (`uptime`, `temperature`);
+ * null when it has none. The uptime's class is `timestamp` in older Home Assistant releases and `uptime` in recent ones.
+ */
+function roleOf(entry: EntityRegistryEntry, states: HassEntities): string | null {
+  const key = entry.translation_key;
+  if (key) return key === 'device_sub_temperature' ? 'temperature' : key;
+  if (!entry.entity_id.startsWith('sensor.')) return null;
+  const deviceClass = attributeOf(states, entry.entity_id, 'device_class');
+  if (deviceClass === 'timestamp' || deviceClass === 'uptime') return 'uptime';
+  return deviceClass === 'temperature' ? 'temperature' : null;
+}
+
+/** The enabled entities of the platform, in the registry's order. */
+const unifiEntries = ({entities}: Registries): EntityRegistryEntry[] =>
+  Object.values(entities ?? {}).filter(entry => entry.platform === 'unifi' && !entry.disabled_by);
+
+/** A MAC address as the panel keeps it, lower-case with colons, from colons, dashes or bare hex; null when it is none. */
+const normalMac = (mac: string | null | undefined): string | null => {
+  const hex = (mac ?? '').toLowerCase().replace(/[^0-9a-f]/g, '');
+  return hex.length === 12 ? (hex.match(/../g) as string[]).join(':') : null;
+};
+
+const kindOf = (model: string | null, roles: Map<string, string[]>): UnifiKind => {
+  const code = (model ?? '').toUpperCase();
+  const known = MODEL_KINDS.find(([pattern]) => pattern.test(code));
+  if (known) return known[1];
+  if (roles.has('wan_latency')) return 'gateway';
+  return roles.has('port_link_speed') ? 'switch' : 'ap';
+};
+
+/** A device's name as Home Assistant prefixes its entities' friendly names with: the household's rename, else its own. */
+const haNameOf = (registries: Registries, id: string): string => {
+  const row = registries.devices?.[id];
+  return row?.name_by_user || row?.name || '';
+};
+
+/**
+ * A port's key and label. In recent Home Assistant releases a port is a child device named after the port (`Port 3`, `SFP+ 1`
+ * or the household's name for it), and that name is the label; in older ones the sensor sits on the switch itself, and the
+ * label is its friendly name less the switch's Home Assistant name and the trailing `Link speed`.
+ */
+function portOf(id: string, states: HassEntities, registries: Registries, switchId: string): Omit<UnifiPort, 'mbps'> {
+  const own = registries.entities?.[id]?.device_id;
+  let label = own && own !== switchId ? haNameOf(registries, own) : '';
+  if (!label) {
+    const friendly = attributeOf(states, id, 'friendly_name');
+    label = typeof friendly === 'string' ? friendly : '';
+    const deviceName = haNameOf(registries, switchId);
+    if (deviceName && label.startsWith(`${deviceName} `)) label = label.slice(deviceName.length + 1);
+  }
+  label = label.replace(/\s*link speed$/i, '').trim();
+  const numbered = NUMBERED_PORT.exec(label);
+  if (!numbered) return {key: `n:${id}`, label: label || id, id};
+  const sfp = numbered[1].toLowerCase() === 'sfp';
+  return {
+    key: `${sfp ? 'sfp' : 'p'}${Number(numbered[2])}`,
+    label: `${sfp ? 'SFP' : 'Port'} ${Number(numbered[2])}`,
+    id,
+  };
+}
+
+/** The devices that are network equipment, one per registry device that carries a role of one, by the entities it has. */
+function equipmentOf(
+  entries: EntityRegistryEntry[],
+  states: HassEntities,
+  registries: Registries,
+  names: Names,
+): UnifiDevice[] {
+  const byDevice = new Map<string, Map<string, string[]>>();
+  for (const entry of entries) {
+    const role = entry.device_id ? roleOf(entry, states) : null;
+    if (!entry.device_id || !role) continue;
+    // a port's child device belongs to its switch: its sensors are the switch's
+    const owner = registries.devices?.[entry.device_id]?.parent_device_id || entry.device_id;
+    const roles = byDevice.get(owner) ?? new Map<string, string[]>();
+    roles.set(role, [...(roles.get(role) ?? []), entry.entity_id]);
+    byDevice.set(owner, roles);
+  }
+  const devices: UnifiDevice[] = [];
+  for (const [id, roles] of byDevice) {
+    // an uptime or a temperature alone is a client's, not equipment's: one of the device keys must be there
+    if (![...roles.keys()].some(role => DEVICE_KEYS.has(role))) continue;
+    const row = registries.devices?.[id];
+    const first = (role: string): string | undefined => roles.get(role)?.[0];
+    const mac = row?.connections?.find(([type]) => type === 'mac')?.[1];
+    const uplink = textOf(states, first('device_uplink_mac'));
+    const temperatures = (roles.get('temperature') ?? [])
+      .map(sensor => numberOf(states, sensor))
+      .filter((n): n is number => n !== null);
+    const name = names.name(id);
+    const upSince = Date.parse(textOf(states, first('uptime')) ?? '');
+    const model = row?.model ?? null;
+    devices.push({
+      id,
+      kind: kindOf(model, roles),
+      name,
+      mac: normalMac(mac),
+      model,
+      state: STATES[textOf(states, first('device_state')) ?? ''] ?? 'unknown',
+      upSince: Number.isNaN(upSince) ? null : upSince,
+      cpu: numberOf(states, first('device_cpu_utilization')),
+      memory: numberOf(states, first('device_memory_utilization')),
+      temperature: temperatures.length ? Math.max(...temperatures) : null,
+      clients: numberOf(states, first('device_clients')),
+      uplink: normalMac(uplink),
+      ports: (roles.get('port_link_speed') ?? []).map(sensor => ({
+        ...portOf(sensor, states, registries, id),
+        mbps: numberOf(states, sensor),
+      })),
+    });
+  }
+  return devices.sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.name.localeCompare(b.name));
+}
+
+/** The unifi entities of a role, in the registry's order. */
+const withKey = (entries: EntityRegistryEntry[], key: string): string[] =>
+  entries.filter(entry => entry.translation_key === key).map(entry => entry.entity_id);
+
+/** The entities of the roles that carry a count or a speed and a name of their own device (a Wi-Fi network, a wired client), by that name. */
+const namedBy = (ids: string[], states: HassEntities, registries: Registries, names: Names) =>
+  ids
+    .map(id => ({id, name: names.name(nameOwner(id, registries)), value: numberOf(states, id)}))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+/** The line and the target a latency sensor measures, from its friendly name; null when the name is neither. */
+function latencyOf(id: string, states: HassEntities): {line: LatencyLine; target: LatencyTarget} | null {
+  const friendly = attributeOf(states, id, 'friendly_name');
+  const found = typeof friendly === 'string' ? LATENCY.exec(friendly) : null;
+  if (!found) return null;
+  return {
+    line: found[2].toLowerCase() === 'wan2' ? 'backup' : 'primary',
+    target: found[1].toLowerCase() as LatencyTarget,
+  };
+}
+
+/** Every enabled entity of the platform: what a reader of the UniFi network subscribes to. */
+export const unifiIds = (registries: Registries): string[] => unifiEntries(registries).map(entry => entry.entity_id);
+
+/** The `device_state` sensors only: what the header's reader subscribes to. */
+export const unifiDeviceStateIds = (registries: Registries): string[] =>
+  withKey(unifiEntries(registries), 'device_state');
+
+/** The UniFi network read from the registries; null when the house has no enabled entity of the platform. */
+export function unifiNetwork(states: HassEntities, registries: Registries, names: Names): UnifiInputs | null {
+  const entries = unifiEntries(registries);
+  if (!entries.length) return null;
+  const inDomain = (domain: string) => entries.filter(entry => entry.entity_id.startsWith(`${domain}.`));
+  const devices = equipmentOf(entries, states, registries, names);
+  // the integration tracks the gateway, the switches and the access points too: they are not clients
+  const equipment = new Set(devices.map(device => device.id));
+  const trackers = inDomain('device_tracker').filter(entry => !equipment.has(entry.device_id ?? ''));
+  return {
+    devices,
+    wlans: namedBy(withKey(entries, 'wlan_clients'), states, registries, names).map(({id, name, value}) => ({
+      id,
+      name,
+      clients: value,
+    })),
+    latency: withKey(entries, 'wan_latency').flatMap(id => {
+      const found = latencyOf(id, states);
+      return found ? [{...found, id, ms: numberOf(states, id)}] : [];
+    }),
+    clients: {connected: trackers.filter(t => states[t.entity_id]?.state === 'home').length, total: trackers.length},
+    wired: namedBy(withKey(entries, 'wired_client_link_speed'), states, registries, names).map(({id, name, value}) => ({
+      id,
+      name,
+      mbps: value,
+    })),
+    updates: inDomain('update').map(({entity_id: id, device_id}) => ({
+      id,
+      device: device_id ?? '',
+      available: states[id]?.state === 'on',
+      installing: attributeOf(states, id, 'in_progress') === true,
+    })),
+  };
+}
