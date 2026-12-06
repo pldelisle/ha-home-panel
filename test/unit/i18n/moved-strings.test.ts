@@ -73,6 +73,27 @@ const read = (move: string) =>
 const ofMove = (prefix: string, except: string[]) =>
   Object.keys(en).filter(key => key.startsWith(prefix) && key !== `${prefix}title` && !except.includes(key));
 
+// the catalogs say every key, so a search that reads them finds every key: a row never lists them, nor the folder that holds them
+const catalogs = ['src/core/i18n/en.ts', 'src/core/i18n/fr.ts'];
+
+/** The text of the sources a row lists: a folder (its path ends with `/`, its `.ts` files) or a single file. */
+const sourceOf = (where: string[]) =>
+  where
+    .flatMap(path => {
+      const url = new URL(`../../../${path}`, import.meta.url);
+      return path.endsWith('/')
+        ? readdirSync(url)
+            .filter(file => file.endsWith('.ts'))
+            .map(file => new URL(file, url))
+        : [url];
+    })
+    .map(url => readFileSync(url, 'utf8'))
+    .join('\n');
+
+/** The keys the source says neither by the key itself nor by the prefix of a computed key. */
+const unsaid = (keys: string[], source: string) =>
+  keys.filter(key => !source.includes(`'${key}'`) && !source.includes(`\`${key.replace(/[^.]+$/, '')}$\{`));
+
 // a move: its fixture, the prefix of the keys it introduced, the folders that say them, and the keys outside the prefix it
 // also introduced (the kit's `common.failed` came with Media's command layer; the kit says it, in src/ui/), and the keys under the prefix it
 // did not (the room view's Back button, `room.back`, #511, is the shell's: src/shell/room-pane.ts; Climate's heating bars' names, #626; the Status
@@ -81,7 +102,7 @@ describe.each([
   [
     'weather',
     'weather.',
-    ['src/features/weather/', 'src/providers/', 'src/core/i18n/'],
+    ['src/features/weather/', 'src/providers/'],
     [],
     // the page's bar and the hints of its cards (spec 44, Dashboards 10)
     [
@@ -637,8 +658,14 @@ describe.each([
       'settings.accent.adjusted',
     ],
   ],
-  // the readings of a room's bar (spec 44, Dashboards 13) are new words, not moved ones
-  ['rooms', 'room.', ['src/core/i18n/'], [], ['room.back', 'room.reading.temperature', 'room.reading.humidity']],
+  // the readings of a room's bar (spec 44, Dashboards 13) are new words, not moved ones; the only key left says a bedroom's name, in a file of the folder (a row names a file as well as a folder)
+  [
+    'rooms',
+    'room.',
+    ['src/core/i18n/room-name.ts'],
+    [],
+    ['room.back', 'room.reading.temperature', 'room.reading.humidity'],
+  ],
 ])('the %s move', (move, prefix, folders, extra, except = []) => {
   const moved = read(move);
 
@@ -664,17 +691,19 @@ describe.each([
   });
 
   test('has no dead message: the feature says every one, by its key or by the prefix of a computed key', () => {
-    const sourceOf = (where: string[]) =>
-      where
-        .map(where => new URL(`../../../${where}`, import.meta.url))
-        .flatMap(folder =>
-          readdirSync(folder)
-            .filter(file => file.endsWith('.ts'))
-            .map(file => readFileSync(new URL(file, folder), 'utf8')),
-        )
-        .join('\n');
-    const unsaid = (keys: string[], source: string) =>
-      keys.filter(key => !source.includes(`'${key}'`) && !source.includes(`\`${key.replace(/[^.]+$/, '')}$\{`));
     expect([...unsaid(ofMove(prefix, except), sourceOf(folders)), ...unsaid(extra, sourceOf(['src/ui/']))]).toEqual([]);
+  });
+
+  test('never searches the catalogs, where every key is written', () => {
+    expect(folders.filter(where => catalogs.some(catalog => catalog === where || catalog.startsWith(where)))).toEqual(
+      [],
+    );
+  });
+
+  test('the dead-message check bites: a made-up key under the prefix is reported', () => {
+    const dead = `${prefix}neverSaidAnywhere`;
+    const keys = ofMove(prefix, except);
+    expect(unsaid(keys, sourceOf(folders))).toEqual([]);
+    expect(unsaid([...keys, dead], sourceOf(folders))).toEqual([dead]);
   });
 });

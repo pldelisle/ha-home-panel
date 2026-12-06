@@ -948,30 +948,6 @@
       "was": "Weather Radar Card ne s'est pas chargée. Vérifiez qu'elle est toujours installée dans HACS."
     },
     {
-      "key": "weather.detail.hours",
-      "was": "Prochaines 24 heures"
-    },
-    {
-      "key": "weather.detail.hoursNote",
-      "was": "Prévisions horaires d'Environnement Canada. Les barres indiquent la probabilité de pluie ou de neige."
-    },
-    {
-      "key": "weather.detail.noHours",
-      "was": "Pas encore de prévisions horaires."
-    },
-    {
-      "key": "weather.detail.days",
-      "was": "Prochains jours"
-    },
-    {
-      "key": "weather.detail.daysNote",
-      "was": "Minimums et maximums sur une même échelle. Le point indique la température actuelle."
-    },
-    {
-      "key": "weather.detail.noDays",
-      "translated": "Pas encore de prévisions quotidiennes."
-    },
-    {
       "key": "weather.detail.week"
     },
     {
