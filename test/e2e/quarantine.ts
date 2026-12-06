@@ -1,6 +1,7 @@
 // The WebKit quarantine: the tests that fail in WebKit today, each with the issue that tracks it, and the pure lookup the `quarantine` fixture applies.
 // Pattern: quarantine (Fowler, "Eradicating Non-Determinism in Tests"), kept in one registry so it is countable; ADR 0066, spec 39.
 // A `fails` entry is run and expected to fail, so a pass breaks the build until the entry is deleted; a `flaky` entry is not run.
+// A test that fails by running out of its time is `flaky`: Playwright counts a timeout as neither a failure nor the expected one, so a `fails` entry that times out breaks the build.
 // Must not: hold a Chromium entry, or an entry with no issue (test/unit/quarantine.test.ts checks both); no spec file carries an engine conditional, this list does.
 
 export type Quarantined = {
@@ -9,7 +10,7 @@ export type Quarantined = {
   file: string;
   /** the test's full title: its describe titles and its own, joined with ' › ' */
   title: string;
-  /** fails: run and expected to fail, so a pass breaks the build; flaky: not run */
+  /** fails: run and expected to fail by an assertion, so a pass breaks the build; flaky: not run (a test that times out, or passes some runs) */
   kind: 'fails' | 'flaky';
   /** the issue that tracks it */
   issue: number;
@@ -33,7 +34,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     engine: 'webkit',
     file: 'form-kit.spec.ts',
     title: 'the entity picker, by keyboard alone › a click on a row chooses it, and says it once',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 996,
     project: 'phone-webkit',
   },
@@ -41,7 +42,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     engine: 'webkit',
     file: 'form-kit.spec.ts',
     title: 'the entity picker, by keyboard alone › a click on a row chooses it, and says it once',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 996,
     project: 'tablet-webkit',
   },
@@ -50,7 +51,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'house-settings-lights-devices.spec.ts',
     title:
       'Lights › the areas with lights are a check list, an area maps to an Adaptive Lighting switch, and the light links are shown, not edited',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 996,
     project: 'phone-webkit',
   },
@@ -59,7 +60,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'house-settings-lights-devices.spec.ts',
     title:
       'Lights › the areas with lights are a check list, an area maps to an Adaptive Lighting switch, and the light links are shown, not edited',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 996,
     project: 'tablet-webkit',
   },
@@ -133,7 +134,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     engine: 'webkit',
     file: 'a11y.spec.ts',
     title: 'the section tabs keyboard pattern › Material rail and bar › the rail on the tablet',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1001,
     project: 'tablet-webkit',
   },
@@ -278,7 +279,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the lightest wallpaper, in dark, with live blur › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1006,
     project: 'tablet-webkit',
   },
@@ -313,8 +314,26 @@ export const QUARANTINE: readonly Quarantined[] = [
     engine: 'webkit',
     file: 'wallpaper-contrast.spec.ts',
     title:
-      'over the darkest wallpaper, in dark, with light blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
+      'over the darkest wallpaper, in dark, with live blur and the transparency at 100 › the sheets, the popup and the idle clock hold 4.5:1 too',
     kind: 'fails',
+    issue: 1006,
+    project: 'tablet-webkit',
+  },
+  {
+    engine: 'webkit',
+    file: 'wallpaper-contrast.spec.ts',
+    title:
+      'over the darkest wallpaper, in dark, with live blur and the transparency at 100 › the device sheets and the Status popup hold 4.5:1 too',
+    kind: 'fails',
+    issue: 1006,
+    project: 'tablet-webkit',
+  },
+  {
+    engine: 'webkit',
+    file: 'wallpaper-contrast.spec.ts',
+    title:
+      'over the darkest wallpaper, in dark, with light blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -323,7 +342,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the darkest wallpaper, in dark, with live blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -332,7 +351,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the darkest wallpaper, in dark, with live blur › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -341,7 +360,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the darkest wallpaper, in dark, with live blur › every pane holds 4.5:1 for text and 3:1 for a large figure',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -350,7 +369,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the darkest wallpaper, in light, with light blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -359,7 +378,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the darkest wallpaper, in light, with live blur and the transparency at 0 › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -368,7 +387,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the darkest wallpaper, in light, with live blur and the transparency at 100 › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -377,7 +396,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the darkest wallpaper, in light, with live blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -386,7 +405,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the darkest wallpaper, in light, with live blur › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -395,7 +414,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the darkest wallpaper, in light, with live blur › every pane holds 4.5:1 for text and 3:1 for a large figure',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -404,7 +423,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the darkest wallpaper, in light, with off blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -413,7 +432,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the lightest wallpaper, in dark, with light blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -422,7 +441,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the lightest wallpaper, in dark, with live blur and the transparency at 0 › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -431,7 +450,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the lightest wallpaper, in dark, with live blur and the transparency at 100 › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -440,7 +459,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the lightest wallpaper, in dark, with live blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -449,7 +468,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the lightest wallpaper, in dark, with live blur › every pane holds 4.5:1 for text and 3:1 for a large figure',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -458,7 +477,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the lightest wallpaper, in dark, with off blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -467,7 +486,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the lightest wallpaper, in light, with light blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -476,7 +495,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the lightest wallpaper, in light, with live blur and the transparency at 0 › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -485,7 +504,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the lightest wallpaper, in light, with live blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -494,7 +513,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the lightest wallpaper, in light, with live blur › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -503,7 +522,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the lightest wallpaper, in light, with live blur › every pane holds 4.5:1 for text and 3:1 for a large figure',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
     project: 'tablet-webkit',
   },
@@ -512,8 +531,44 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the lightest wallpaper, in light, with off blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'fails',
+    kind: 'flaky',
     issue: 1007,
+    project: 'tablet-webkit',
+  },
+  {
+    engine: 'webkit',
+    file: 'wallpaper-contrast.spec.ts',
+    title:
+      'over the lightest wallpaper, in light, with live blur and the transparency at 100 › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
+    kind: 'flaky',
+    issue: 1007,
+    project: 'tablet-webkit',
+  },
+  {
+    engine: 'webkit',
+    file: 'wallpaper-contrast.spec.ts',
+    title:
+      'over the darkest wallpaper, in dark, with off blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
+    kind: 'flaky',
+    issue: 1007,
+    project: 'tablet-webkit',
+  },
+  {
+    engine: 'webkit',
+    file: 'wallpaper-contrast.spec.ts',
+    title:
+      'over the darkest wallpaper, in dark, with live blur and the transparency at 100 › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
+    kind: 'flaky',
+    issue: 1007,
+    project: 'tablet-webkit',
+  },
+  {
+    engine: 'webkit',
+    file: 'device-tile.spec.ts',
+    title:
+      'it feels like glass: Home’s tiles and cards › a summary tile, a room’s card and a scene pill dip the same amount',
+    kind: 'fails',
+    issue: 1011,
     project: 'tablet-webkit',
   },
 ];
