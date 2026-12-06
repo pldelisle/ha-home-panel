@@ -969,6 +969,9 @@ test.describe('bare house', () => {
 // tab names its pane (aria-controls) while the pane names its tab (role tabpanel, aria-labelledby). The dock (the tablet's and the phone's), Material's rail and
 // Material's bar share the markup, so one walk serves all four.
 const walkTabs = async (house: House, next: string, previous: string, orientation: 'horizontal' | 'vertical') => {
+  // The dock and the panes are drawn but hidden (`data-unsettled`, at most half a second) until the house's layout has arrived, and a hidden button is out of the Tab order: a Tab pressed before then lands on
+  // a stop that a moment later is not the next one, and Shift+Tab does not come back to the rail. WebKit's page is slower to load than Chromium's, which is how this showed there (#1001).
+  await expect(house.root().locator('[data-unsettled]')).toHaveCount(0);
   await expect(house.root().locator('#rail [role="tablist"]')).toHaveAttribute('aria-orientation', orientation);
   const tabs = house.root().locator('#rail .rtab:visible');
   const names = await tabs.evaluateAll(l => l.map(e => e.id));
