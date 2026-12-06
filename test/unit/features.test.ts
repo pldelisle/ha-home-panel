@@ -74,13 +74,10 @@ describe('the registry', () => {
         f => [f.title, en[f.title]] as [keyof typeof en, string],
       ),
     ];
-    // the More sheet's Close button, which the sheet draws from the catalog (its title, line and the bar's More left the map
-    // after a byte comparison; the French baseline of the sheet holds them)
-    labels.push(['more.close', en['more.close']]);
     for (const [key, english] of labels) expect(fr[key], key).toBe(FR_MAP[english]);
   });
 
-  test('says More as the rewrite map did, on the bar and in the sheet', () => {
+  test('says More as the rewrite map did, on the bar and on the page', () => {
     expect(fr['more.title']).toBe('Plus');
     expect(fr['nav.more']).toBe(fr['more.title']);
   });

@@ -385,7 +385,6 @@ export const fr: Record<MessageKey, string> = {
   'rooms.close': 'Fermer',
   'more.title': 'Plus',
   'more.sub': 'Toutes les sections',
-  'more.close': 'Fermer',
   'settings.title': 'Réglages',
   'settings.done': 'Terminé',
   'settings.theme.title': 'Apparence',

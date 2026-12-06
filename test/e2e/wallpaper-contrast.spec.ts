@@ -1,7 +1,7 @@
 // Contrast over the wallpaper (spec 30, "Testing Decisions"; ADR 0042): a surface that shows the wallpaper through it has the contrast of what is
 // behind it, which axe cannot read, so this measures the pixels. Every pane is drawn over a plain white and a plain black picture (the lightest
 // and the darkest wallpaper there can be, test/e2e/wallpapers/), in light and in dark, under Live, Light and Off, on the tablet and on the phone. "Every pane" is
-// the tabs of the dock or bar, on a phone the ones More lists too, and a room's own view; the sheets and popups over them (the rooms or More sheet, the settings
+// the tabs of the dock or bar, on a phone the ones More lists too, and a room's own view; the sheets and popups over them (the rooms sheet, the settings
 // popup and its Glass submenu, a light's sheet) and the idle clock are measured as well. The text is taken out of the
 // page (made transparent), the page is photographed, and each text's own box is read for the colour that was behind it; the text's colour, over
 // that, must hold 4.5:1, or 3:1 for a large figure (24 px, or 18.66 px in bold). A text's contrast is its tenth-percentile pixel, so a corner of a
@@ -635,7 +635,7 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
             await expect(editor).toBeHidden();
             if (isPhone(house)) {
               await root.locator('#moretab').click();
-              await root.locator(`hp-more-sheet .morecell[data-key="${PAGE}"] .moremenu`).click();
+              await root.locator(`hp-more-page .morecell[data-key="${PAGE}"] .moremenu`).click();
             } else await root.locator(`.rtab[data-tab="${PAGE}"] .dockmenu`).click();
             await expect(root.locator('hp-page-menu').getByRole('menu')).toBeVisible();
             await check('the page menu', 'hp-page-menu');
@@ -653,17 +653,18 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
             const bad = await measureOver(house, scope);
             if (bad.length) failing[what] = bad;
           };
-          // the sheet that lists the sections the bar does not hold (a phone's More) or the rooms (a tablet's dock)
+          // the page that lists the sections the bar does not hold (a phone's More) or the sheet that lists the rooms (a tablet's dock)
           if (isPhone(house)) {
             await house.root().locator('#moretab').click();
-            await expect(house.root().locator('hp-more-sheet .sheet')).toBeVisible();
-            await check('the More sheet', 'hp-more-sheet');
+            await expect(house.root().locator('#pane-more')).toBeVisible();
+            await check('the More page', 'hp-more-page');
           } else {
             await house.root().locator('#roomstab').click();
             await expect(house.root().locator('hp-rooms-sheet .sheet')).toBeVisible();
             await check('the Rooms sheet', 'hp-rooms-sheet');
           }
           await house.page.keyboard.press('Escape');
+          if (isPhone(house)) await house.root().locator('#tab-home').click(); // More is a page: the tab leaves it
           // the settings popup: the modules, then the Glass submenu that holds the Blur setting
           await openSettings(house);
           await check('the settings popup', 'hp-settings-popup');

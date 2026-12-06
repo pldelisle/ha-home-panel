@@ -62,8 +62,8 @@ export class DoorViewDismissEvent extends CustomEvent<null> {
 export type TabSelectDetail = {key: FeatureKey} | {room: string} | {page: string};
 
 /**
- * An element asks the shell for a tab: a tile of the More sheet, the Home card's header. The shell's frame hears it from anywhere inside
- * it (ADR 0026), closes the More sheet if it is open and shows the tab.
+ * An element asks the shell for a tab: a tile of the More page, the Home card's header. The shell's frame hears it from anywhere inside
+ * it (ADR 0026), shows the tab (the More page gives way to it).
  */
 export class TabSelectEvent extends CustomEvent<TabSelectDetail> {
   constructor(target: FeatureKey | {room: string} | {page: string}) {

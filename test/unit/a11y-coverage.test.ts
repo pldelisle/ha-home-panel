@@ -8,7 +8,6 @@ import {FEATURES, UNDER_MORE} from '../../src/shell/features.ts';
 import {
   HOUSE_SETTINGS_SHEET,
   LIBRARY_SHEET,
-  MORE_SHEET,
   ROOMS_SHEET,
   SETTINGS_POPUP,
   SHELL_POPUPS,
@@ -31,7 +30,7 @@ describe('the accessibility spec covers the registry', () => {
   test('the registry has the twelve tabs the spec scans, and the phone bar the spec opens', () => {
     expect(FEATURES.filter(f => f.key !== 'devices').map(f => f.key)).toEqual(TABLET_TABS);
     expect(FEATURES.filter(f => f.phoneBar).map(f => f.key)).toEqual(PHONE_TABS);
-    // the tabs under More are reached through the sheet, which the spec lists tile by tile
+    // the tabs under More are reached through its page, which the spec lists tile by tile
     expect(UNDER_MORE.filter(f => f.key !== 'devices').map(f => f.key)).toEqual(
       TABLET_TABS.filter(k => !PHONE_TABS.includes(k)),
     );
@@ -51,7 +50,6 @@ describe('the accessibility spec covers the registry', () => {
   });
 
   test('the shell has the sheet and the popups the spec expects', () => {
-    expect(MORE_SHEET).toBe('shell.more');
     expect(ROOMS_SHEET).toBe('shell.rooms');
     expect(LIBRARY_SHEET).toBe('shell.library');
     expect(HOUSE_SETTINGS_SHEET).toBe('shell.houseSettings');
@@ -60,7 +58,7 @@ describe('the accessibility spec covers the registry', () => {
 
   test('every sheet and popup is scanned, and the spec scans nothing the panel does not have', () => {
     const expected = [
-      ...new Set([...featureSheets, MORE_SHEET, ROOMS_SHEET, LIBRARY_SHEET, HOUSE_SETTINGS_SHEET, ...SHELL_POPUPS]),
+      ...new Set([...featureSheets, ROOMS_SHEET, LIBRARY_SHEET, HOUSE_SETTINGS_SHEET, ...SHELL_POPUPS]),
     ].sort();
     expect([...new Set(scanned)].sort()).toEqual(expected);
   });

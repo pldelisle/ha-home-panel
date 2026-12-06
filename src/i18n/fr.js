@@ -292,7 +292,7 @@ export const FR_MAP = {
   'Critical peak now': 'Pointe critique en cours',
   'Critical peak coming': 'Pointe critique à venir',
   'Doors closed': 'Portes fermées',
-  // the More sheet's line for Security ("Doors closed · motion now")
+  // the More page's line for Security ("Doors closed · motion now")
   'motion now': 'mouvement en cours',
   'Wallbox offline': 'Wallbox hors ligne',
   "History didn't load: {n}. Live values still update.":
@@ -496,7 +496,7 @@ export const FR_MAP = {
   Poor: 'Mauvais',
   // the Home tile's line when CO₂ and VOC both run high ("Office: CO₂ 1 500, VOC 400"), no longer drawn by the legacy panel since #268; spec 24's third pull request deletes these entries
   'CO₂ {n}, VOC {n}': 'CO₂ {n}, COV {n}',
-  // ---- doors and windows (the car's status, the More sheet) ----
+  // ---- doors and windows (the car's status, the More page) ----
   'A door is open': 'Une porte est ouverte',
   'A window is open': 'Une fenêtre est ouverte',
   '{n} door open': '{n} porte ouverte',

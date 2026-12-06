@@ -397,11 +397,11 @@ test.describe('the dock’s Rooms entry', () => {
     await expect(house.root().locator('#pane-room hp-header-bar h1')).toHaveText('Living room');
   });
 
-  test('is not on the phone, whose More sheet lists the rooms', async ({house}) => {
+  test('is not on the phone, whose More page lists the rooms', async ({house}) => {
     phoneOnly();
     await expect(house.root().locator('#rail #roomstab')).toBeHidden();
     await house.root().locator('#moretab').click();
-    await expect(house.root().locator('hp-more-sheet .arow[data-room="office"]')).toBeVisible();
+    await expect(house.root().locator('hp-more-page .arow[data-room="office"]')).toBeVisible();
   });
 });
 
@@ -458,7 +458,7 @@ test.describe('the dock on the phone', () => {
     expect(await styleOf(house, '#rail [data-tab="home"]', 'box-shadow')).toContain('rgba(80, 140, 230, 0.45)');
   });
 
-  test('keeps the page clear of it and a sheet over it', async ({house}) => {
+  test("keeps the page clear of it, More's page too (it is a page, and no sheet covers the dock)", async ({house}) => {
     phoneOnly();
     const p = await pill(house);
     await house.page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -468,8 +468,14 @@ test.describe('the dock on the phone', () => {
       .evaluate(e => e.getBoundingClientRect().bottom);
     expect(end).toBeLessThanOrEqual(p.top);
     await house.root().locator('#moretab').click();
-    await expect(house.root().locator('hp-more-sheet .sheet')).toBeVisible();
-    expect((await topAt(house, (p.left + p.right) / 2, (p.top + p.bottom) / 2)).inDock).toBe(false);
+    await expect(house.root().locator('#pane-more')).toBeVisible();
+    await house.page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const more = await house
+      .root()
+      .locator('#pane-more')
+      .evaluate(e => e.getBoundingClientRect().bottom);
+    expect(more).toBeLessThanOrEqual(p.top);
+    expect((await topAt(house, (p.left + p.right) / 2, (p.top + p.bottom) / 2)).inDock).toBe(true);
   });
 });
 
