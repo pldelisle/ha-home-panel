@@ -72,20 +72,45 @@ export function failingCheck(trace: Trace | null, nodes?: ReadonlySet<string>): 
   return leaves[0] ?? null;
 }
 
-/** The distinct action steps the trace visited. */
-const actionSteps = (trace: Trace | null): string[] =>
-  Object.keys(trace?.trace ?? {}).filter(
-    p => (p === 'action' || p.startsWith('action/')) && !/\/entity_id\/\d+$/.test(p),
-  );
+/** A path that records a check or a branch of an action, not a step: an `if`'s check, a `choose` option and its checks, a loop's `while` or `until`. */
+const CHECK_RECORD = /\/(?:if|conditions?)(?:\/|$)|\/choose\/\d+$|\/repeat\/(?:while|until)\/|\/entity_id\/\d+$/;
 
-/** The `or` that holds `check` as one of its parts, when every one of its parts failed: the reason names them all. */
+/**
+ * The action steps a trace visited, the rule the flow's "N steps ran" counts by (graph.ts reads this too): one per action path,
+ * with no condition record (an `if`'s own check, a `choose` option and its checks, an entity's record under a check) and no
+ * container record (an `if` or a `choose` is a decision, drawn as a diamond, and not a step it took; a `sequence` block or a
+ * `parallel` only holds the steps under it, which count). A container is known by the config when it is held, and by what the
+ * trace records (a `choice`, or the paths under it) when it is not.
+ */
+export function actionSteps(trace: Trace | null, config: AutomationConfig | null = null): string[] {
+  const all = Object.keys(trace?.trace ?? {});
+  const container = (p: string): boolean => {
+    const c = conditionAt(config, p) as Config | undefined;
+    return (
+      lastOf(trace, p)?.result?.choice !== undefined ||
+      (!!c && typeof c === 'object' && !!(c.if || c.choose || c.parallel || (c.sequence && !c.action))) ||
+      all.some(q => [`${p}/if`, `${p}/choose/`, `${p}/sequence/`, `${p}/parallel/`].some(s => q.startsWith(s)))
+    );
+  };
+  return all.filter(p => (p === 'action' || p.startsWith('action/')) && !CHECK_RECORD.test(p) && !container(p));
+}
+
+/**
+ * The `or` above `check`, at any depth, that was false: the reason names every part of it, not the one leaf below an `and`
+ * inside it. With several (an `or` in an `or`), the outermost, whose reason holds the inner ones. Null when none. Every part
+ * must have recorded false, as `checkReason` needs to name them: with a part's record missing, the leaf's own reason is kept.
+ */
 function failedOr(trace: Trace | null, config: AutomationConfig | null, check: string): string | null {
-  const m = /^(.*)\/conditions\/\d+$/.exec(check);
-  if (!m) return null;
-  const parent = conditionAt(config, m[1]) as Config | undefined;
-  if (!parent || typeof parent !== 'object' || parent.condition !== 'or' || parent.alias) return null;
-  const parts = asList(parent.conditions);
-  return parts.length > 1 && parts.every((_, j) => isFalse(lastOf(trace, `${m[1]}/conditions/${j}`))) ? m[1] : null;
+  let outer: string | null = null;
+  let path = check;
+  for (let m = /^(.*)\/conditions\/\d+$/.exec(path); m; m = /^(.*)\/conditions\/\d+$/.exec(path)) {
+    path = m[1];
+    const c = conditionAt(config, path) as Config | undefined;
+    if (!c || typeof c !== 'object' || c.condition !== 'or' || c.alias) continue;
+    const parts = asList(c.conditions);
+    if (parts.length > 1 && parts.every((_, j) => isFalse(lastOf(trace, `${path}/conditions/${j}`)))) outer = path;
+  }
+  return outer;
 }
 
 /** The start of the run of the same automation that was still going when `summary` started, among `list`; null when none is stored. */
@@ -122,7 +147,7 @@ export function runOutcome(
       const finish = summary.timestamp.finish;
       return {
         kind: 'ran',
-        steps: actionSteps(trace).length,
+        steps: actionSteps(trace, cfg).length,
         seconds: finish ? (Date.parse(finish) - startOf(summary)) / 1000 : null,
       };
     }
@@ -146,15 +171,15 @@ export function runOutcome(
       const step = trace?.last_step ?? summary.last_step;
       if (step?.startsWith('action/') && isFalse(lastOf(trace, step))) {
         // the steps it took before the check, its own records and the blocks that hold it left out
-        const steps = actionSteps(trace).filter(
+        const steps = actionSteps(trace, cfg).filter(
           p => p !== step && !step.startsWith(`${p}/`) && !p.startsWith(`${step}/`),
         ).length;
         return {kind: 'halted', step, reason: checkReason(trace as Trace, step, cfg), steps};
       }
-      return {kind: 'ended', how: 'aborted', steps: actionSteps(trace).length};
+      return {kind: 'ended', how: 'aborted', steps: actionSteps(trace, cfg).length};
     }
     case 'cancelled':
-      return {kind: 'ended', how: 'cancelled', steps: actionSteps(trace).length};
+      return {kind: 'ended', how: 'cancelled', steps: actionSteps(trace, cfg).length};
     default:
       return {kind: 'unknown', execution: String(execution)};
   }

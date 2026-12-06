@@ -1834,6 +1834,8 @@ export const fr: Record<MessageKey, string> = {
   'automations.outcome.short.failed': 'a échoué à « {step} »',
   'automations.outcome.short.error': 'a échoué',
   'automations.reason.state': '{name} était {state}',
+  'automations.reason.notFor': "{name} n'était pas encore {state} depuis {duration}",
+  'automations.reason.notForNobody': 'la maison n’était pas encore vide depuis {duration}',
   'automations.reason.value':
     '{name} était à {value}, {bound, select, below {pas sous {limit}} above {pas au-dessus de {limit}} other {pas entre {low} et {high}}}',
   'automations.reason.time': 'il était {time}, {bound, select, before {avant {limit}} other {après {limit}}}',
@@ -1841,6 +1843,7 @@ export const fr: Record<MessageKey, string> = {
   'automations.reason.sun':
     "c'était {when, select, before {{event, select, sunrise {avant le lever du soleil} other {avant le coucher du soleil}}} other {{event, select, sunrise {après le lever du soleil} other {après le coucher du soleil}}}}",
   'automations.reason.template': 'son gabarit était faux',
+  'automations.reason.trigger': 'elle n’a pas été lancée par le déclencheur {ids}',
   'automations.reason.nobodyHome': "personne n'était à la maison",
   'automations.reason.someoneHome': '{n, plural, one {# personne était} other {# personnes étaient}} à la maison',
   'automations.reason.noneOf': "aucune de ses {n} vérifications n'a réussi ({parts})",

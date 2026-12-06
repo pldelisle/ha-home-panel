@@ -9,7 +9,7 @@ How an automation's run ended was decided in five places, each from the trace ro
 ## Decision
 
 - **One pure parser** (`runOutcome` in `src/features/automations/outcome.ts`) takes a run's row of `trace/list` and, when held, its trace and its config, and returns a closed discriminated union, the **outcome**: `ran`, `running`, `stopped` (a condition of the automation was false), `halted` (a condition among the actions was false), `skipped` (its mode refused it), `failed`, `ended` or `unknown`.
-- **A failed check is parsed once** (`checkReason` in `reason.ts`) into a closed **reason** union: `state`, `value`, `time`, `weekday`, `sun`, `template`, `none_of` and `unstated`. Every field is optional in the parser; a result that lacks what its kind needs is `unstated`, never a thrown error or a guessed value.
+- **A failed check is parsed once** (`checkReason` in `reason.ts`) into a closed **reason** union: `state`, `not_for_long` (a state check with `for` whose state had not lasted yet), `value`, `time`, `weekday`, `sun`, `template`, `trigger` (a trigger-id check), `none_of` and `unstated`. Every field is optional in the parser; a result that lacks what its kind needs is `unstated`, never a thrown error or a guessed value.
 - **A second pure layer words them** from the catalogs (`outcome-text.ts`, ADR 0013), so a sentence is tested on a literal outcome and a parse without a catalog.
 - **Nothing downstream reads a raw trace field again**: the sentence, the status, the picker's dot, the line's dot, the cards' picks and the "Didn't run" list all take the outcome. `grep script_execution src/features/automations` finds `outcome.ts` only.
 
