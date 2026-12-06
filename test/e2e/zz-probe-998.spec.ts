@@ -5,7 +5,7 @@ import {openOfficeSheet} from './lights';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, frozen: true}});
 
-test('PROBE wheel', async ({house}) => {
+test.skip('PROBE wheel', async ({house}) => {
   await house.setState('switch.adaptive_lighting_office_adapt_color', {state: 'off'});
   await house.setState('light.office_1', {attributes: {color_mode: 'hs', hs_color: [240, 100], rgb_color: [0, 0, 255]}});
   await openOfficeSheet(house);
@@ -31,8 +31,8 @@ test('PROBE wheel', async ({house}) => {
   console.log('PROBE-WHEEL', test.info().project.name, JSON.stringify({box, x, y, ev}));
 });
 
-test('PROBE slide', async ({house}) => {
-  test.skip(!test.info().project.name.startsWith('phone'));
+test.skip('PROBE slide', async ({house}) => {
+
   await house.tab('climate');
   await house.setState('climate.bedroom', {attributes: {temperature: 20}});
   const tl = house.root().locator('#pane-climate hp-dashboard-pane hp-device-tile[data-key="bedroom"]');
@@ -63,38 +63,27 @@ test('PROBE fill', async ({house}) => {
   await house.page.emulateMedia({reducedMotion: 'no-preference'});
   const kit = await openKit(house);
   const el = tile(kit, '#slide-tile');
-  const out = await el.evaluate(async (e: any) => {
-    const log: any[] = [];
-    const wash = () => e.shadowRoot.querySelector('.wash.fill') as HTMLElement;
-    const cs = getComputedStyle(wash());
-    log.push({start: wash().getBoundingClientRect().width, level: e.level, td: cs.transitionDuration, tp: cs.transitionProperty, cw: cs.width, pm: matchMedia('(prefers-reduced-motion: reduce)').matches});
-    e.level = 0.9;
-    await e.updateComplete;
-    log.push({afterUpdate: true, anims: wash().getAnimations().map(a => `${a.constructor.name}:${(a as any).transitionProperty}:${a.playState}:${a.currentTime}`), inline: wash().getAttribute('style')});
-    await new Promise(requestAnimationFrame);
-    log.push({raf1w: wash().getBoundingClientRect().width, anims: wash().getAnimations().map(a => `${(a as any).transitionProperty}:${a.playState}:${a.currentTime}`), tl: document.timeline.currentTime, now: performance.now()});
-    for (let i = 0; i < 25; i++) {
+  for (const [from, to] of [[0.4, 0.9], [0.9, 0.2], [0.2, 0.9]]) {
+    const out = await el.evaluate(async (e: any, [from, to]: number[]) => {
+      const wash = () => e.shadowRoot.querySelector('.wash.fill') as HTMLElement;
+      e.level = from;
+      await e.updateComplete;
+      await new Promise(r => setTimeout(r, 700));
+      const w0 = wash().getBoundingClientRect().width;
+      const t0 = performance.now();
+      e.level = to;
+      await e.updateComplete;
       await new Promise(requestAnimationFrame);
-      log.push({i, w: Math.round(wash().getBoundingClientRect().width * 10) / 10, tl: document.timeline.currentTime, now: Math.round(performance.now())});
-    }
-    return log;
-  });
-  console.log('PROBE-FILL', test.info().project.name, JSON.stringify(out));
-  // variant 2: force a style flush with a different level first, then change
-  const out2 = await el.evaluate(async (e: any) => {
-    const wash = () => e.shadowRoot.querySelector('.wash.fill') as HTMLElement;
-    e.level = 0.2;
-    await e.updateComplete;
-    await new Promise(r => setTimeout(r, 800));
-    const before = wash().getBoundingClientRect().width;
-    e.level = 0.9;
-    await e.updateComplete;
-    const sync = wash().getBoundingClientRect().width;
-    await new Promise(requestAnimationFrame);
-    const raf = wash().getBoundingClientRect().width;
-    await new Promise(r => setTimeout(r, 60));
-    const t60 = wash().getBoundingClientRect().width;
-    return {before, sync, raf, t60, anims: wash().getAnimations().length};
-  });
-  console.log('PROBE-FILL2', test.info().project.name, JSON.stringify(out2));
+      const first = {w: wash().getBoundingClientRect().width, dt: Math.round(performance.now() - t0)};
+      const frames: any[] = [];
+      for (let i = 0; i < 40; i++) {
+        await new Promise(requestAnimationFrame);
+        const a = wash().getAnimations().find((x: any) => x.transitionProperty === 'width') as any;
+        frames.push([Math.round(performance.now() - t0), Math.round(wash().getBoundingClientRect().width), a ? Math.round((a.effect.getComputedTiming().progress ?? -1) * 100) : null, a ? a.startTime : null, a ? a.pending : null]);
+        if (frames.length > 3 && frames.at(-1)[1] === Math.round(w0 / from * to)) break;
+      }
+      return {w0, first, frames: frames.map(f => f.join('/')).join(' ')};
+    }, [from, to]);
+    console.log('PROBE-FILL', test.info().project.name, from, to, JSON.stringify(out));
+  }
 });
