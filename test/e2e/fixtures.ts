@@ -596,13 +596,24 @@ export async function fontsLoaded(house: House) {
   expect(await loadedFontWeights(house), 'Manrope weights loaded').toEqual(FONT_WEIGHTS);
 }
 
-// Waits until the panel has drawn Home as a person sees it. Home's grid, the dock and the frame are held unseen (`visibility: hidden`) until the house's
-// layout, dock and saved config have been read (at most half a second, a second and a half for the config; home-pane.css), so that the default order
-// never flashes before the saved one. A button named by its text has no name while it is held, to a screen reader as to axe, which then reports `button-name`
-// on whatever Home draws: a scan waits for this first. Playwright's `toBeVisible` is false under `visibility: hidden`, so the grid being visible says it.
+// Waits until the panel has drawn Home as a person sees it. A new page is held unseen (`visibility: hidden`) while it waits for the house's layout, dock and saved
+// config (at most half a second, a second and a half for the config; home-pane.css), and its items and the cards inside them take a frame or more each to follow
+// (WebKit, on a loaded runner, took over two seconds). A button named by its text has no name while it is hidden, to a screen reader as to axe, which then reports
+// `button-name` on whatever Home draws: a scan waits for this first. It is settled when no element of the Home pane is `visibility: hidden`, three frames running.
 export async function panelSettled(house: House) {
-  await expect(house.root().locator('#hhome')).toBeVisible();
-  await expect(house.root().locator('[data-unsettled], [data-config-held], [data-pending]')).toHaveCount(0);
+  await house.page.waitForFunction(
+    () => {
+      const w = window as unknown as {settledFrames?: number};
+      const hidden = (el: Element): boolean =>
+        getComputedStyle(el).visibility === 'hidden' ||
+        [...(el.shadowRoot?.children ?? []), ...el.children].some(hidden);
+      const home = document.querySelector('home-panel')?.shadowRoot?.querySelector('.pane-home');
+      w.settledFrames = home && home.querySelector('#hhome') && !hidden(home) ? (w.settledFrames ?? 0) + 1 : 0;
+      return w.settledFrames >= 3;
+    },
+    undefined,
+    {polling: 'raf'},
+  );
 }
 
 // skip a test (or a describe's tests, as a beforeEach) on the wrong project, for checks about one layout
