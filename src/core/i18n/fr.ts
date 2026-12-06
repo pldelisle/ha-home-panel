@@ -3009,6 +3009,21 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.entities.security_digest.label': 'Résumé de sécurité',
   'houseSettings.entities.security_digest.help':
     "Le capteur du résumé de sécurité de la nuit, dont l'état est ok, watch ou act. La valeur par défaut est sensor.security_digest.",
+  'houseSettings.entities.home_health_internet.label': "Santé d'Internet",
+  'houseSettings.entities.home_health_internet.help':
+    "Le capteur du pont de santé de la maison pour Internet, dont l'état est un nombre de 0 à 4. La valeur par défaut est sensor.home_health_internet.",
+  'houseSettings.entities.home_health_dns.label': 'Santé du DNS',
+  'houseSettings.entities.home_health_dns.help':
+    "Le capteur du pont de santé de la maison pour DNS, dont l'état est un nombre de 0 à 4. La valeur par défaut est sensor.home_health_dns.",
+  'houseSettings.entities.home_health_pihole.label': 'Santé de Pi-hole',
+  'houseSettings.entities.home_health_pihole.help':
+    "Le capteur du pont de santé de la maison pour Pi-hole, dont l'état est un nombre de 0 à 4. La valeur par défaut est sensor.home_health_pihole.",
+  'houseSettings.entities.home_health_unifi.label': "Santé d'UniFi",
+  'houseSettings.entities.home_health_unifi.help':
+    "Le capteur du pont de santé de la maison pour UniFi, dont l'état est un nombre de 0 à 4. La valeur par défaut est sensor.home_health_unifi.",
+  'houseSettings.entities.home_health_issues.label': 'Problèmes de santé de la maison',
+  'houseSettings.entities.home_health_issues.help':
+    'Le capteur du pont de santé de la maison pour les problèmes surveillés, dont les attributs les énumèrent. La valeur par défaut est sensor.home_health_issues.',
   // l'onglet Bilan (spec 45, Review 7)
   'review.title': 'Bilan',
   'review.monthYear': '{month} {year}',

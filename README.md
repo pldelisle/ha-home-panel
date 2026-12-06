@@ -327,6 +327,25 @@ The Review tab looks back on a month or a year of the house: the electricity use
 
 `how` is one of `total`, `mean`, `max`, `min`, `hours_above`, `days_above` and `runs`. What leaves the house: the house's location rounded to about 10 km, to Open-Meteo, only when Environment Canada has no station near and `open_meteo` is not false; and the figures in sentences, to your AI Task, only when one is set. A summary an admin writes is kept in Home Assistant's system data (under `home_panel_review`) so the other screens show it.
 
+## Optional: the home health bridge
+
+If you run a [Prometheus](https://prometheus.io) monitoring stack with health rules (`home:scope_state` for each area and `home:attention_age_seconds` for each issue), a Home Assistant package can bring them to the panel as sensors: one for each of Internet, DNS, Pi-hole and UniFi, and one for the issues being watched. Nothing draws them yet; this is the sensors the Network page will read.
+
+The panel never contacts Prometheus. Home Assistant asks it every 30 seconds, and the panel reads the sensors like any others, so Home Assistant's own sign-in stays the only door.
+
+1. Copy [`examples/packages/home-health.yaml`](examples/packages/home-health.yaml) to a `packages/` folder in your Home Assistant configuration folder.
+2. In the file, replace `prometheus.local` with the address of your Prometheus (it appears in each resource).
+3. In `configuration.yaml`, load the folder:
+
+   ```yaml
+   homeassistant:
+     packages: !include_dir_named packages
+   ```
+
+4. Reload the REST entities (Developer tools, YAML), or restart Home Assistant.
+
+When the rules have not reported for 30 seconds the sensors read `unknown`, and the panel shows that it cannot check, never that all is well. To use other sensor ids, name them under `entities:` (`home_health_internet`, `home_health_dns`, `home_health_pihole`, `home_health_unifi`, `home_health_issues`) or in House settings, under Sensors and devices.
+
 ## Make it yours
 
 Everything in this section is in the Settings popup (the gear), and none of it needs YAML.

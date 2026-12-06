@@ -1,0 +1,64 @@
+# The home health bridge: a Home Assistant package that brings a Prometheus monitoring stack's health rules to the panel as sensors.
+# The panel never contacts Prometheus: Home Assistant polls it here, and the panel reads the sensors (docs/adr/0068).
+#
+# To use it:
+#   1. Copy this file to your Home Assistant `packages/` folder.
+#   2. Replace `prometheus.local` with the address of your Prometheus (all resources below).
+#   3. In configuration.yaml: `homeassistant: {packages: !include_dir_named packages}`.
+#   4. Reload the REST entities (Developer tools, YAML), or restart Home Assistant.
+#
+# Every query ends with the freshness guard: when the rules have not beaten for 30 seconds the vector is empty, the template
+# returns none and the sensor reads `unknown`, which the panel shows as "can't check", never as healthy.
+# The scope's number is the rules' order: 0 Healthy, 1 Checking, 2 Warning, 3 Unknown, 4 Problem. Recovering and Maintenance
+# are read from the issues' `phase` label, never from the number.
+# A scope the rules lack has no series: its sensor stays `unknown`, and the panel leaves it out when no issue names it.
+
+rest:
+  # home:scope_state, one sensor for each of the four areas the panel shows
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: home:scope_state and on() (time() - home:rules_heartbeat < 30)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Home health Internet
+        unique_id: home_health_internet
+        value_template: >-
+          {% set r = value_json.data.result | selectattr('metric.scope', 'eq', 'Internet') | list %}
+          {{ r[0].value[1] | int if r else none }}
+      - name: Home health DNS
+        unique_id: home_health_dns
+        value_template: >-
+          {% set r = value_json.data.result | selectattr('metric.scope', 'eq', 'DNS') | list %}
+          {{ r[0].value[1] | int if r else none }}
+      - name: Home health Pihole
+        unique_id: home_health_pihole
+        value_template: >-
+          {% set r = value_json.data.result | selectattr('metric.scope', 'eq', 'Pi-hole') | list %}
+          {{ r[0].value[1] | int if r else none }}
+      - name: Home health UniFi
+        unique_id: home_health_unifi
+        value_template: >-
+          {% set r = value_json.data.result | selectattr('metric.scope', 'eq', 'UniFi') | list %}
+          {{ r[0].value[1] | int if r else none }}
+
+  # home:attention_age_seconds, one series for each issue: labels issue, scope, component and phase; the value is its age in seconds
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: home:attention_age_seconds and on() (time() - home:rules_heartbeat < 30)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Home health issues
+        unique_id: home_health_issues
+        value_template: >-
+          {{ value_json.data.result | rejectattr('metric.phase', 'eq', 'Maintenance') | list | count }}
+        json_attributes_path: '$.data'
+        json_attributes:
+          - result
+
+# The issues sensor carries the whole vector in `result`: keep it out of the recorder
+recorder:
+  exclude:
+    entities:
+      - sensor.home_health_issues

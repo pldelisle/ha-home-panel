@@ -184,6 +184,11 @@ const ENTITY_ROWS: Record<GroupId, EntityRow[]> = {
   monitoring: [
     ['infra_alerts', SENSOR],
     ['security_digest', SENSOR],
+    ['home_health_internet', SENSOR],
+    ['home_health_dns', SENSOR],
+    ['home_health_pihole', SENSOR],
+    ['home_health_unifi', SENSOR],
+    ['home_health_issues', SENSOR],
   ],
 };
 

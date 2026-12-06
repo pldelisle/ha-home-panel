@@ -76,6 +76,12 @@ export const DEFAULT_ENTITIES = {
   // the house's own monitoring, from two Home Assistant packages whose names fix these ids: the alerts Prometheus fires and the nightly security digest
   infraAlerts: 'sensor.infra_alerts',
   securityDigest: 'sensor.security_digest',
+  // the home health bridge's sensors (examples/packages/home-health.yaml): null = the package's own id, which `healthIds` falls back to
+  homeHealthInternet: null,
+  homeHealthDns: null,
+  homeHealthPihole: null,
+  homeHealthUnifi: null,
+  homeHealthIssues: null,
 } satisfies Record<string, string | null>;
 /** The keys of DEFAULT_ENTITIES: the entities each card reads. */
 export type EntityKey = keyof typeof DEFAULT_ENTITIES;
@@ -152,6 +158,11 @@ export const ENTITY_ALIAS: Record<string, EntityKey> = {
   night_mode: 'night',
   infra_alerts: 'infraAlerts',
   security_digest: 'securityDigest',
+  home_health_internet: 'homeHealthInternet',
+  home_health_dns: 'homeHealthDns',
+  home_health_pihole: 'homeHealthPihole',
+  home_health_unifi: 'homeHealthUnifi',
+  home_health_issues: 'homeHealthIssues',
 };
 /** Every key the `entities:` block accepts: both spellings. */
 export const ENTITY_KEYS = [...Object.keys(ENTITY_ALIAS), ...Object.keys(DEFAULT_ENTITIES)];
