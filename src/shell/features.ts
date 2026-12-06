@@ -12,6 +12,7 @@ import {devicesFeature} from '../features/devices/index.ts';
 import {energyFeature} from '../features/energy/index.ts';
 import {lightsFeature} from '../features/lights/index.ts';
 import {mediaFeature} from '../features/media/index.ts';
+import {networkFeature} from '../features/network/index.ts';
 import {reviewFeature} from '../features/review/index.ts';
 import {securityFeature} from '../features/security/index.ts';
 import {weatherFeature} from '../features/weather/index.ts';
@@ -29,6 +30,7 @@ export const FEATURES: readonly FeatureDescriptor[] = [
   mediaFeature,
   devicesFeature,
   securityFeature,
+  networkFeature,
   automationsFeature,
 ];
 

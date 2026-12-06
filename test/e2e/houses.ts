@@ -63,6 +63,7 @@ export const TABLET_TABS = [
   'air',
   'media',
   'cams',
+  'network',
   'auto',
 ];
 export const PHONE_TABS = ['home', 'lights', 'climate', 'car'];

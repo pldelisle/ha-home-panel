@@ -1,0 +1,230 @@
+// The Network dashboard (spec 27, Network 3; spec 44 for the page): a Network button in the dock after Cameras and under More on a phone, shown only in a house that has the UniFi Network integration. Its page is a bar ("Network", with how many
+// devices are on the network under it) over the page grid of `<hp-network-item>`s: a tile for each Wi-Fi network with its device count and a tile for each access point with its state and its devices. The test house has a gateway, a switch, two access
+// points and a meshed one, three Wi-Fi networks (Family, Guests and Things) and twelve clients, nine of them home. The bare house has no UniFi: no button, no row.
+import AxeBuilder from '@axe-core/playwright';
+import {test, expect, phoneOnly, tabletOnly, fontsLoaded, isPhone, type House} from './fixtures';
+import {FULL_CFG, KEEP_ENGLISH_NAMES} from './houses';
+
+test.use({houseOpts: {cfg: FULL_CFG}});
+
+const page = (house: House) => house.root().locator('#pane-network hp-dashboard-pane');
+const bar = (house: House) => page(house).locator('hp-header-bar');
+const GRID = '#hdash-network';
+const itemKeys = (house: House) =>
+  house
+    .root()
+    .locator(`${GRID} > hp-network-item`)
+    .evaluateAll(els => els.map(el => el.getAttribute('data-key')));
+const itemOf = (house: House, key: string) => page(house).locator(`hp-network-item[data-key="${key}"]`);
+const tileOf = (house: House, key: string) => itemOf(house, key).locator('hp-stat-tile');
+const ORDER = [
+  'network:wifi:sensor.wlan_family_clients',
+  'network:wifi:sensor.wlan_guests_clients',
+  'network:wifi:sensor.wlan_things_clients',
+  'network:ap:u_ap3',
+  'network:ap:u_ap1',
+  'network:ap:u_ap2',
+];
+const ap = (id: string) => `network:ap:${id}`;
+const GARDEN = ap('u_ap3');
+const HALL = ap('u_ap1');
+const FAMILY = 'network:wifi:sensor.wlan_family_clients';
+
+// the dock's and the More sheet's entries
+const dockButton = (house: House) => house.root().locator('#rail [data-tab="network"]');
+const moreTile = (house: House) => house.root().locator('#morelist hp-stat-tile[key="network"]');
+
+test.describe('a house with the UniFi Network integration', () => {
+  test.beforeEach(({house}) => house.tab('network'));
+
+  test('the bar says Network as the page’s one heading, with how many devices are home under it', async ({house}) => {
+    await expect(bar(house).getByRole('heading', {level: 1, name: 'Network'})).toBeVisible();
+    await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
+    await expect(bar(house).locator('.sub')).toHaveText('9 devices');
+  });
+
+  test('a tile for each Wi-Fi network, then one for each access point, in the default order', async ({house}) => {
+    expect(await itemKeys(house)).toEqual(ORDER);
+  });
+
+  test('a Wi-Fi network’s tile says its name, that it is a network and how many devices are on it', async ({house}) => {
+    const tile = tileOf(house, FAMILY);
+    await expect(tile.locator('.tx b')).toHaveText('Family');
+    await expect(tile.locator('.tx small')).toHaveText('Wi-Fi network');
+    await expect(tile.locator('.tv')).toHaveText('4 devices');
+    await expect(tileOf(house, 'network:wifi:sensor.wlan_guests_clients').locator('.tv')).toHaveText('1 device');
+  });
+
+  test('an access point’s tile says its name, that it is online and how many devices are on it', async ({house}) => {
+    const tile = tileOf(house, HALL);
+    await expect(tile.locator('.tx b')).toHaveText('Hall AP');
+    await expect(tile.locator('.tx small')).toHaveText('Online');
+    await expect(tile.locator('.tv')).toHaveText('4 devices');
+    await expect(tileOf(house, GARDEN).locator('.tx b')).toHaveText('Garden AP');
+  });
+
+  test('an access point set offline reads offline, with no count, and comes back online', async ({house}) => {
+    await house.setState('sensor.hall_ap_state', {state: 'disconnected'});
+    await expect(tileOf(house, HALL).locator('.tx small')).toHaveText('Offline');
+    await expect(tileOf(house, HALL).locator('.tv')).toHaveCount(0);
+    await expect(tileOf(house, HALL).locator('button')).toHaveClass(/bad/);
+    // the others are as they were
+    await expect(tileOf(house, ap('u_ap2')).locator('.tx small')).toHaveText('Online');
+    await house.setState('sensor.hall_ap_state', {state: 'connected'});
+    await expect(tileOf(house, HALL).locator('.tx small')).toHaveText('Online');
+    await expect(tileOf(house, HALL).locator('.tv')).toHaveText('4 devices');
+  });
+
+  test('a network’s count and the bar’s line follow the house', async ({house}) => {
+    await house.setState('sensor.wlan_family_clients', {state: '7'});
+    await expect(tileOf(house, FAMILY).locator('.tv')).toHaveText('7 devices');
+    await house.setState('device_tracker.tablet', {state: 'not_home'});
+    await expect(bar(house).locator('.sub')).toHaveText('8 devices');
+  });
+
+  test('edit mode removes a tile, and Reset this page brings it back', async ({house}) => {
+    await house.root().locator('#gear').click();
+    await house.root().locator('[data-edit]').click();
+    await expect(page(house)).toHaveAttribute('editing');
+    const box = house.root().locator(`hp-item-controls .box[data-key="${HALL}"]`);
+    await box.locator('.menu-btn').click();
+    await box.getByRole('menu').getByRole('menuitem', {name: 'Remove'}).click();
+    await expect(itemOf(house, HALL)).toHaveCount(0);
+    expect(await itemKeys(house)).toEqual(ORDER.filter(key => key !== HALL));
+    await house.root().getByRole('button', {name: 'Reset this page'}).click();
+    await house.root().getByRole('button', {name: 'Reset', exact: true}).click();
+    await expect.poll(() => itemKeys(house)).toEqual(ORDER);
+  });
+
+  test('the library lists the Wi-Fi networks under Sensors and the access points under Devices', async ({house}) => {
+    await house.root().locator('#gear').click();
+    await house.root().locator('[data-edit]').click();
+    // take a network and an access point off, so that the library offers them
+    for (const key of [FAMILY, HALL]) {
+      const box = house.root().locator(`hp-item-controls .box[data-key="${key}"]`);
+      await box.locator('.menu-btn').click();
+      await box.getByRole('menu').getByRole('menuitem', {name: 'Remove'}).click();
+      await expect(itemOf(house, key)).toHaveCount(0);
+    }
+    await house.root().getByRole('button', {name: 'Add'}).click();
+    const library = house.root().locator('hp-library-sheet');
+    await library.getByRole('button', {name: /^Sensors/}).click();
+    await expect(library.locator(`button.arow[data-key="${FAMILY}"]`)).toContainText('Wi-Fi: Family');
+    // the devices are not folded: the access point is a row under the Devices heading
+    await expect(library.locator(`button.arow[data-key="${HALL}"]`)).toContainText('Hall AP');
+  });
+
+  test('has no serious or critical accessibility finding', async ({house}) => {
+    await expect(tileOf(house, HALL).locator('button')).toBeVisible();
+    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+  });
+});
+
+test.describe('the entry', () => {
+  test('is the dock’s button after Cameras and before Automations, on a tablet', async ({house}) => {
+    tabletOnly();
+    await expect(dockButton(house)).toBeVisible();
+    const keys = await house
+      .root()
+      .locator('#rail .rtab:visible')
+      .evaluateAll(els => els.map(e => (e as HTMLElement).dataset.tab ?? e.id));
+    const at = keys.indexOf('network');
+    expect([keys[at - 1], keys[at + 1]]).toEqual(['cams', 'auto']);
+    await dockButton(house).click();
+    await expect(house.root().locator('#pane-network')).toBeVisible();
+  });
+
+  test('is a row of the More sheet on a phone, with the bar’s line, and not a button of the phone’s bar', async ({
+    house,
+  }) => {
+    phoneOnly();
+    await expect(house.root().locator('#rail [data-tab="network"]:visible')).toHaveCount(0);
+    await house.root().locator('#moretab').click();
+    await expect(moreTile(house)).toHaveCount(1);
+    await expect(moreTile(house).locator('b')).toHaveText('Network');
+    await expect(moreTile(house).locator('small')).toHaveText('9 devices');
+    const keys = await house
+      .root()
+      .locator('#morelist hp-stat-tile')
+      .evaluateAll(els => els.map(e => e.getAttribute('key')));
+    expect(keys.slice(keys.indexOf('cams'))).toEqual(['cams', 'network', 'auto']);
+    await moreTile(house).locator('button').click();
+    await expect(house.root().locator('#pane-network')).toBeVisible();
+    await expect(bar(house).getByRole('heading', {level: 1, name: 'Network'})).toBeVisible();
+  });
+});
+
+test.describe('in French', () => {
+  test.use({houseOpts: {cfg: {...FULL_CFG, names: KEEP_ENGLISH_NAMES}, lang: 'fr'}});
+
+  test('the bar, the tiles and the states are the profile’s', async ({house}) => {
+    await house.tab('network');
+    await expect(bar(house).getByRole('heading', {level: 1, name: 'Réseau'})).toBeVisible();
+    await expect(bar(house).locator('.sub')).toHaveText('9 appareils');
+    await expect(tileOf(house, FAMILY).locator('.tx small')).toHaveText('Réseau Wi-Fi');
+    await expect(tileOf(house, FAMILY).locator('.tv')).toHaveText('4 appareils');
+    await expect(tileOf(house, 'network:wifi:sensor.wlan_guests_clients').locator('.tv')).toHaveText('1 appareil');
+    await expect(tileOf(house, HALL).locator('.tx small')).toHaveText('En ligne');
+    await house.setState('sensor.hall_ap_state', {state: 'disconnected'});
+    await expect(tileOf(house, HALL).locator('.tx small')).toHaveText('Hors ligne');
+  });
+
+  test('has an entry named Réseau in the dock or under More', async ({house}) => {
+    if (isPhone(house)) {
+      await house.root().locator('#moretab').click();
+      await expect(moreTile(house).locator('b')).toHaveText('Réseau');
+    } else await expect(dockButton(house)).toHaveAccessibleName('Réseau');
+  });
+});
+
+test.describe('the bare house, which has no UniFi', () => {
+  test.use({houseOpts: {house: 'bare'}});
+
+  test('has no dock button, no More row and no pane', async ({house}) => {
+    // the registry draws a button for every subject and hides the ones the house does not have
+    await expect(house.root().locator('[data-tab="network"]')).toBeHidden();
+    await expect(house.root().locator('#pane-network')).toBeHidden();
+    if (isPhone(house)) {
+      await house.root().locator('#moretab').click();
+      await expect(moreTile(house)).toHaveCount(0);
+    }
+  });
+});
+
+// the dock holds every button of the full house at the largest text size on a tablet, nothing clipped (#282): measured, not assumed
+test.describe('the dock at the largest text size', () => {
+  test.beforeEach(({house}) => fontsLoaded(house));
+
+  test('fits all thirteen buttons of the full house in the pill, none clipped or scrolled', async ({house}) => {
+    tabletOnly();
+    await house.page.evaluate(
+      () => (localStorage.setItem('home-panel-scope', 'device'), localStorage.setItem('home-panel-text', 'larger')),
+    );
+    await house.page.reload();
+    const strip = house.root().locator('#rail .rtabs');
+    const buttons = house.root().locator('#rail .rtab:visible');
+    // the text grows the buttons to the largest size the dock allows (75 px)
+    await expect.poll(async () => (await buttons.first().boundingBox())!.width).toBeGreaterThan(55);
+    const [scroll, client] = await strip.evaluate(e => [e.scrollWidth, e.clientWidth]);
+    expect(await buttons.count()).toBe(13);
+    expect(scroll, 'the strip scrolls').toBe(client);
+    const pill = (await house.root().locator('#rail').boundingBox())!;
+    const boxes = await buttons.evaluateAll(els =>
+      els.map(e => {
+        const r = e.getBoundingClientRect();
+        return {left: r.left, right: r.right, width: r.width};
+      }),
+    );
+    for (const box of boxes) {
+      expect(box.left, 'a button is clipped on the left').toBeGreaterThanOrEqual(pill.x);
+      expect(box.right, 'a button is clipped on the right').toBeLessThanOrEqual(pill.x + pill.width);
+    }
+    const last = boxes.at(-1)!;
+    // the room left in the pill, which the measure reports
+    test.info().annotations.push({
+      type: 'dock',
+      description: `${boxes.length} buttons of ${boxes[0].width}px; the pill is ${pill.width}px wide and the last button ends ${pill.x + pill.width - last.right}px from its right edge`,
+    });
+  });
+});

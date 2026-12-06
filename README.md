@@ -36,6 +36,7 @@ Every section is optional. A section shows only when its entities exist, so a ho
 | Car         | the [FordPass](https://github.com/itchannel/fordpass-ha) integration                                                                                                                                      |
 | Air         | Mila purifiers and air sensors                                                                                                                                                                            |
 | Security    | door, window and motion sensors, UniFi Protect cameras                                                                                                                                                    |
+| Network     | the [UniFi Network](https://www.home-assistant.io/integrations/unifi/) integration                                                                                                                        |
 | Media       | TVs (Wake-on-LAN), speakers                                                                                                                                                                               |
 | Automations | your automations' own traces, drawn as flow charts                                                                                                                                                        |
 
@@ -326,6 +327,10 @@ The Review tab looks back on a month or a year of the house: the electricity use
 ```
 
 `how` is one of `total`, `mean`, `max`, `min`, `hours_above`, `days_above` and `runs`. What leaves the house: the house's location rounded to about 10 km, to Open-Meteo, only when Environment Canada has no station near and `open_meteo` is not false; and the figures in sentences, to your AI Task, only when one is set. A summary an admin writes is kept in Home Assistant's system data (under `home_panel_review`) so the other screens show it.
+
+### The Network
+
+The Network section shows each Wi-Fi network with how many devices are on it, and each access point with whether it is online and how many devices are on it. The bar says how many devices are home. It appears in the dock, after Cameras (under More on a phone), only when Home Assistant has the **UniFi Network** integration; a house without it never sees it. The panel finds everything from the integration's own entities, so there is nothing to configure. Two sensors are off by default in the integration and are read once you enable them in Home Assistant: the devices on each access point and the line latency. Like every page of the panel, it can be rearranged in edit mode.
 
 ## Make it yours
 
