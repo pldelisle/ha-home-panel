@@ -45,4 +45,4 @@ export const networkFeature: FeatureDescriptor = {
   // no sheet yet
   pane: () => html``,
 };
-export {networkIds, wifiIds} from './ids.ts';
+export {mapIds, networkIds, wifiIds} from './ids.ts';

@@ -1,0 +1,83 @@
+/*
+ * <hp-network-map>'s own rules (spec 44, docs/design.md "Dashboards"): the host, a block that is a cell of the page grid; the card on the glass recipe (`class="hp-glass"`, `--shape-card`) with its title, as the kit's row card has;
+ * and the drawing's look, each colour a kit token: a box is a faint well in the text colour with a hairline, an offline one takes the bad tone on its outline with a cross on its corner (not by colour alone), a cable is a solid line
+ * and a mesh or an unknown uplink is dashed. The drawing keeps between 0.7 and 1.25 of its own size (by the text size, `--tx`), and the box scrolls sideways under that.
+ */
+:host {
+  display: block;
+  min-width: 0;
+  border-radius: var(--shape-card);
+}
+.map-card {
+  box-sizing: border-box;
+  padding: 12px 16px 14px;
+  border-radius: inherit;
+  color: var(--fg);
+  font-family: var(--f-body);
+}
+.title {
+  margin: 0 0 8px;
+  font-family: var(--f-num);
+  font-weight: 800;
+  font-size: calc(16px * var(--tx, 1));
+  line-height: 1.2;
+}
+.scroll {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.scroll::-webkit-scrollbar {
+  display: none;
+}
+.scroll:focus-visible {
+  outline: 2px solid var(--m-teal);
+  outline-offset: 2px;
+}
+svg {
+  display: block;
+  width: 100%;
+  min-width: calc(var(--map-w) * 0.7px * var(--tx, 1));
+  max-width: calc(var(--map-w) * 1.25px * var(--tx, 1));
+  height: auto;
+  margin-inline: auto;
+}
+.edge {
+  fill: none;
+  stroke: var(--fg3);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.edge.dashed {
+  stroke-dasharray: 6 5;
+}
+.node .box {
+  fill: var(--fg);
+  fill-opacity: 0.06;
+  stroke: var(--fg3);
+  stroke-width: 1.2;
+}
+.node .icon {
+  color: var(--m-teal);
+}
+.node text {
+  font-family: var(--f-body);
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--fg);
+}
+.node.offline .box {
+  stroke: var(--tile-glow-bad);
+  stroke-width: 2;
+}
+.node.offline .icon {
+  color: var(--tile-glow-bad);
+}
+.cross circle {
+  fill: var(--tile-glow-bad);
+}
+.cross path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+}

@@ -324,6 +324,14 @@ export const en = {
   'network.percent': '{n}%',
   'network.updates': '{n, plural, one {# update} other {# updates}}',
   'network.updatesLabel': '{n, plural, one {# firmware update waiting} other {# firmware updates waiting}}',
+  // the network map (src/features/network/map.ts): its title, and the sentence a screen reader hears for it
+  'network.map.title': 'Network map',
+  'network.map.sentence': 'Network map: {clauses}',
+  'network.map.wired': '{parent} connects {children}.',
+  'network.map.meshed': '{parent} has {children} meshed to it, with no cable.',
+  'network.map.unknown': 'Uplink unknown, under {parent}: {children}.',
+  'network.map.alone': '{name} has nothing connected to it.',
+  'network.map.offline': '{n, plural, one {{names} is offline.} other {{names} are offline.}}',
   'nav.more': 'More',
   // the dock and the rail (src/shell/home-panel.ts): the section tabs' name as a list, and the dock's Rooms entry, which is also the Rooms sheet's heading and Home's Rooms section's
   'nav.sections': 'Sections',
