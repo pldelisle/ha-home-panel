@@ -2,7 +2,7 @@
 // fails, the readings over the name, the capsules along the bottom, and a tap or Enter that asks for the room view. The harness page mounts a bare card
 // inside the panel's frame, where the tokens and the appearance are, and the pictures are made up (an inline SVG drawn here, never a photograph).
 import AxeBuilder from '@axe-core/playwright';
-import {test, expect, fontsLoaded, type House} from './fixtures';
+import {test, expect, fontsLoaded, panelSettled, type House} from './fixtures';
 
 test.beforeEach(({house}) => fontsLoaded(house));
 
@@ -39,6 +39,12 @@ const mount = (house: House, {image, figures = [], capsules = []}: Mounted) =>
     },
     {image, figures, capsules},
   );
+// the ids of axe's serious and critical findings on the panel once Home is drawn: a scan while Home is still held unseen finds buttons with no name (panelSettled)
+const seriousFindings = async (house: House) => {
+  await panelSettled(house);
+  const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
+  return violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id);
+};
 const card = (house: House) => house.root().locator('#probe-room');
 const asked = (house: House) => house.page.evaluate(() => (window as unknown as {asked: unknown[]}).asked);
 
@@ -96,8 +102,7 @@ test.describe('with a picture', () => {
   });
 
   test('has no serious or critical accessibility finding', async ({house}) => {
-    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
-    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+    expect(await seriousFindings(house)).toEqual([]);
   });
 });
 
@@ -112,8 +117,7 @@ test.describe('without a picture', () => {
   });
 
   test('has no serious or critical accessibility finding', async ({house}) => {
-    const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
-    expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+    expect(await seriousFindings(house)).toEqual([]);
   });
 });
 
@@ -182,8 +186,7 @@ test.describe('Material', () => {
           house,
         }) => {
           await mount(house, {image, figures: ['21°'], capsules: [{icon: 'bulb', label: '2 lights on'}]});
-          const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
-          expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
+          expect(await seriousFindings(house)).toEqual([]);
         });
     });
 });
