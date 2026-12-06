@@ -33,10 +33,11 @@ button.ccm {
 .ccm.textsize {
   grid-column: 1/-1;
 }
-/* "Edit this page", "House settings" and "People" (admin only), and "What's new" (everyone's): a full-width pill of its own, the Text size row's shape (People in half a phone's row read "Personn…" in French, and What's new "Nouveaut…") */
+/* "Edit this page", "House settings" and "People" (admin only), and "What's new" and "Show the tour" (everyone's): a full-width pill of its own, the Text size row's shape (People in half a phone's row read "Personn…" in French, and What's new "Nouveaut…") */
 .ccm.editpage,
 .ccm.housesettings,
 .ccm.whatsnew,
+.ccm.showtour,
 .ccm.people {
   grid-column: 1/-1;
 }
