@@ -212,6 +212,14 @@
         const {welcomed, ...rest} = m.value;
         return {...m, value: rest};
       };
+      // The tour (spec 42, Install 15) shows to a person whose user data has no `tour` on Home, so every house but the ones that ask for it (`window.TOUR`, `houseOpts.tour`) has been through it:
+      // the person's user data answers `tour: 'done'` for the panel's key, and the harness takes it back out of what the panel writes, as the welcome's mark is.
+      const markToured = (key, value) => (window.TOUR || key !== 'home_panel' ? value : {...value, tour: 'done'});
+      const unmarkToured = m => {
+        if (window.TOUR || m.key !== 'home_panel' || m.value?.tour !== 'done') return m;
+        const {tour, ...rest} = m.value;
+        return {...m, value: rest};
+      };
       let hass = {
         states: read.states,
         entities: read.entities,
@@ -239,9 +247,10 @@
         // house's to answer (the registries, the recorder), the way fakeHass.fromHouse answers it in Vitest
         callWS: async m =>
           m.type === 'frontend/get_user_data'
-            ? {value: (window.USERDATA || {})[m.key] ?? null}
+            ? {value: markToured(m.key, (window.USERDATA || {})[m.key] ?? null)}
             : m.type === 'frontend/set_user_data'
-              ? (console.log('WS', JSON.stringify(m)),
+              ? ((m = unmarkToured(m)),
+                console.log('WS', JSON.stringify(m)),
                 // `failNext('set_user_data')` refuses the next save once and stores nothing
                 failingCall !== null && m.type.includes(failingCall)
                   ? ((failingCall = null),

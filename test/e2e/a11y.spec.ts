@@ -31,6 +31,7 @@ import {openOfficeSheet} from './lights';
 import {backToModules, openSettings, openSubmenu, popup} from './settings-controls';
 import {stopCharging, openFrontDoor, openPopup, pill} from './live';
 import {BEHIND, seen} from './whats-new';
+import {expectTour, tourDialog} from './tour';
 
 type Result = Awaited<ReturnType<AxeBuilder['analyze']>>['violations'][number];
 
@@ -817,6 +818,20 @@ for (const lang of ['en', 'fr'] as const) {
     test('the sheet has no serious or critical finding', async ({house}) => {
       await expect(house.root().locator('hp-whats-new li').first()).toBeVisible();
       await scanDialog(house, 'whatsNew.sheet', 'hp-whats-new hp-sheet .sheet', lang);
+    });
+  });
+}
+
+// The tour (spec 42, Install 15) is no tab and no sheet: a modal dialog over Home, once the person's user data has no `tour`; axe scans a step of it, then Escape skips it.
+for (const lang of ['en', 'fr'] as const) {
+  test.describe(`the tour, ${lang}`, () => {
+    test.use({houseOpts: {cfg: {...FULL_CFG, names: KEEP_ENGLISH_NAMES}, lang, time: AFTERNOON, tour: true}});
+
+    test('a step has no serious or critical finding', async ({house}) => {
+      await expectTour(house);
+      await scan(house, `tour.step (${lang})`);
+      await house.page.keyboard.press('Escape');
+      await expect(tourDialog(house)).toBeHidden();
     });
   });
 }

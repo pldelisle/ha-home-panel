@@ -49,6 +49,8 @@ export interface PanelUserData {
   layouts?: PanelSystemData['layouts'];
   /** The release whose news this person has seen (spec 42, Install 16): What's new shows what came after it, and a person with none only has this recorded. Read by `parseUserData`. */
   seen_version?: string;
+  /** The person has been through the tour, or skipped it (spec 42, Install 15): `done`, written on its last step or on Skip. Read by `parseUserData`. */
+  tour?: 'done';
 }
 
 /** The panel's value in Home Assistant's frontend system data (key `home_panel`). */

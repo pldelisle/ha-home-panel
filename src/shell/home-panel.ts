@@ -135,6 +135,10 @@ import {WHATS_NEW_SHEET} from '../features/whats-new/sheets.ts'; // the id alone
 import {newsFor, releaseFor, type Release} from '../core/whats-new.ts';
 import {firstRunDue, quietScreen} from './first-run.ts';
 import {WhatsNewController} from './whats-new.ts';
+import {TourController} from './tour-controller.ts';
+import {tourSteps, type Step, type TourTarget} from './tour-steps.ts';
+import {findTarget, targetsOnScreen} from './tour-targets.ts';
+import './tour.ts'; // defines <hp-tour>
 import {foldForecastDays} from '../providers/environment-canada.ts';
 import {findCar} from '../providers/fordpass.ts';
 import {readHomeTemperatures} from '../providers/home-temperatures.ts';
@@ -270,6 +274,8 @@ export class HomePanel extends LitElement {
     askLoaded: {state: true},
     briefLoaded: {state: true},
     whatsNewLoaded: {state: true},
+    tourSteps: {state: true},
+    tourOpen: {state: true},
     houseSettingsLoaded: {state: true},
     houseSettingsAt: {state: true},
     toastNow: {state: true},
@@ -306,6 +312,10 @@ export class HomePanel extends LitElement {
   declare private briefLoaded: boolean;
   /** What's new's code has been fetched (it was about to show once): its sheet is drawn from then on, with the releases it was last asked to show. */
   declare private whatsNewLoaded: boolean;
+  /** The tour's steps as the screen had them when it started: they do not move while it is up. */
+  declare private tourSteps: readonly Step[];
+  /** The tour is on screen (spec 42, Install 15). */
+  declare private tourOpen: boolean;
   /** House settings' code has been fetched (an admin opened it once): its sheet is drawn from then on, for an admin. */
   declare private houseSettingsLoaded: boolean;
   /** The place a problem of the config card names, which House settings opens on (spec 42, Install 13); null for the gear's way in. */
@@ -377,6 +387,11 @@ export class HomePanel extends LitElement {
     user: this.lookController.userData,
     deps: () => (this.answered && this.store.hass ? {api: this.api, store: this.store} : null),
     version: PANEL_VERSION,
+  });
+  // whether the person has been through the tour (their user data, the same controller): due on Home, on a quiet screen, once the first two seconds are over (spec 42, Install 15)
+  private readonly tour = new TourController(this, {
+    user: this.lookController.userData,
+    deps: () => (this.answered && this.store.hass ? {api: this.api, store: this.store} : null),
   });
   /** The settings as every part of the panel reads them: the look's keys are the look in force (the person's, this screen's or the house's: ADR 0050). */
   private readonly settings = this.lookController.settings;
@@ -732,6 +747,8 @@ export class HomePanel extends LitElement {
     this.askLoaded = false;
     this.briefLoaded = false;
     this.whatsNewLoaded = false;
+    this.tourSteps = [];
+    this.tourOpen = false;
     this.idle.onTouch(() => (this.touchedAsleep = this.idleState === 'idle'));
     this.houseSettingsLoaded = false;
     this.houseSettingsAt = null;
@@ -893,6 +910,8 @@ export class HomePanel extends LitElement {
     // a frame started over takes the sheet with it, unclosed: it was seen
     if (this.sheets.isOpen(WHATS_NEW_SHEET)) this.whatsNew.markSeen();
     this.sheets.forget(WHATS_NEW_SHEET);
+    // a frame started over takes the tour's targets with it: it ends, and was seen as far as it went
+    if (this.tourOpen) this.endTour();
     this.statusOpen = false;
     this.settingsOpen = false;
     this.edit.send('leave'); // the items it was editing are new elements
@@ -989,17 +1008,24 @@ export class HomePanel extends LitElement {
     return quietScreen({
       sheet: this.sheets.shown !== null,
       popup: this.settingsOpen || this.statusOpen,
-      dialog: this.resetOpen || this.pageEditing !== null || this.pageDeleting !== null,
+      dialog: this.resetOpen || this.pageEditing !== null || this.pageDeleting !== null || this.tourOpen,
       editing: this.edit.state !== 'viewing',
       idle: this.idleState !== 'active',
     });
   }
 
   // Asked after every draw: a first-run sheet that is due and has the quiet moment opens, one a visit, in the order `firstRunDue` holds (Welcome, What's new, Tour). The welcome is due to the first admin of a fresh install, on any screen;
-  // What's new is due on Home after an update. The changelog's chunk is fetched only when its sheet is about to show.
+  // What's new is due on Home after an update, and the tour on Home once the first two seconds are over. The changelog's chunk is fetched only when its sheet is about to show.
   private firstRun(): void {
+    // the screen fell asleep under the tour: it ends for this visit (not recorded: the person did not get to it)
+    if (this.tourOpen && this.idleState !== 'active') this.tourOpen = false;
     if (this.whatsNewBusy || this.savedConfig.held) return;
-    const due = {welcome: this.welcomeIsDue, 'whats-new': this.whatsNew.due && this.viewId === 'home'};
+    const home = this.viewId === 'home';
+    const due = {
+      welcome: this.welcomeIsDue,
+      'whats-new': this.whatsNew.due && home,
+      tour: this.tour.due && home && !this.tourTried,
+    };
     switch (firstRunDue(due, this.quiet, this.firstRunShown)) {
       case 'welcome':
         // offered once a visit, whether or not the write that follows its closing lands: a refused write shows it again at the next visit and never twice in one
@@ -1009,8 +1035,54 @@ export class HomePanel extends LitElement {
       case 'whats-new':
         this.openWhatsNew(true);
         break;
+      case 'tour':
+        this.tourTried = true;
+        if (this.startTour()) this.firstRunShown = true;
+        break;
     }
   }
+  // the tour was tried this visit: a screen with nothing to point at is not tried again at every draw
+  private tourTried = false;
+
+  // The tour (spec 42, Install 15): the steps this screen has, read from what is drawn now. False when it has none (a screen with nothing to point at shows no tour, and records nothing).
+  private startTour(): boolean {
+    const onScreen = targetsOnScreen(this.renderRoot);
+    // a look-only screen slides nothing: the slide's step is not walked
+    if (this.looksOnly) onScreen.delete('slider');
+    const steps = tourSteps({onScreen, arrange: this.arrangeable, t: this.store.t});
+    if (steps.length === 0) return false;
+    // tried, whichever way it came: a replay's Done whose write is refused does not bring the first-run tour straight back
+    this.tourTried = true;
+    this.settingsOpen = false;
+    this.statusOpen = false;
+    this.tourSteps = steps;
+    this.tourOpen = true;
+    return true;
+  }
+
+  // The tour's last Done, Skip or Escape, or the frame starting over: the person has been through it
+  private endTour(): void {
+    this.tourOpen = false;
+    this.tour.markDone();
+  }
+
+  // Settings' "Show the tour": the popup closes, Home is shown and the tour walks again, whenever the person asks
+  private readonly onShowTour = (e: Event): void => {
+    e.stopPropagation();
+    this.settingsOpen = false;
+    // the dialog gives focus back to what had it when it opened: the gear, not the popup's row that is gone
+    this.renderRoot.querySelector<HTMLElement>('#gear')?.focus();
+    this.setTab('home');
+    void this.updateComplete.then(() => this.startTour());
+  };
+
+  // where each target is drawn now, for the tour's cut-out
+  private readonly resolveTourTarget = (target: TourTarget): Element | null => findTarget(this.renderRoot, target);
+
+  private readonly onTourClose = (e: Event): void => {
+    e.stopPropagation();
+    this.endTour();
+  };
   // a first-run sheet has shown this visit, and What's new's chunk is on its way
   private firstRunShown = false;
   private whatsNewBusy = false;
@@ -2242,6 +2314,7 @@ export class HomePanel extends LitElement {
       @sleep-now=${this.onSleepNow}
       @settings-close=${this.closeSettingsToGear}
       @edit-page=${this.onEditPage}
+      @show-tour=${this.onShowTour}
       @edit-start=${this.onEditStart}
       @page-menu-pick=${this.onPageMenuPick}
       @edit-drag=${this.onEditDrag}
@@ -2274,6 +2347,12 @@ export class HomePanel extends LitElement {
         .open=${this.sheets.isOpen(WELCOME_SHEET)}
         @sheet-close=${this.onWelcomeClose}
       ></hp-welcome-sheet>
+      <hp-tour
+        .steps=${this.tourSteps}
+        .open=${this.tourOpen}
+        .resolve=${this.resolveTourTarget}
+        @tour-close=${this.onTourClose}
+      ></hp-tour>
       <hp-library-sheet
         .groups=${this.libraryGroups}
         .open=${this.sheets.isOpen(LIBRARY_SHEET)}

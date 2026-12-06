@@ -3295,6 +3295,28 @@ export const fr: Record<MessageKey, string> = {
   'welcome.missing.media': 'Médias\u00a0: nécessite un haut-parleur ou un téléviseur',
   'welcome.missing.cams': 'Sécurité\u00a0: nécessite un capteur de porte, une serrure, une alarme ou une caméra',
   'welcome.missing.auto': 'Automatisations\u00a0: nécessite une automatisation',
+  // La visite guidée (spec 42, Install 15)
+  'tour.dock.title': 'Les sections sont ici',
+  'tour.dock.text': 'Le dock liste les pièces et les sujets de la maison. Touchez-en un pour y aller.',
+  'tour.tap.title': 'Touchez une tuile pour ses détails',
+  'tour.tap.text': 'Une tuile donne un sujet en un coup d’œil. La toucher ouvre le sujet en entier.',
+  'tour.slide.title': 'Glissez sur une lumière pour l’atténuer',
+  'tour.slide.text':
+    'Sur une tuile qui a un niveau, glissez le doigt pour le régler, ou utilisez les flèches du clavier.',
+  'tour.pill.title': 'Ce que fait la maison',
+  'tour.pill.text':
+    'La pastille montre ce qui est en cours ou demande un coup d’œil. Touchez-la pour les vérifications.',
+  'tour.gear.title': 'Les réglages sont ici',
+  'tour.gear.text': 'L’apparence du panneau, l’écran et, pour un administrateur, les options de la maison.',
+  'tour.hold.title': 'Maintenez pour réorganiser',
+  'tour.hold.text':
+    'Maintenez une tuile un instant pour organiser la page : déplacez, redimensionnez ou retirez ce qui s’y trouve.',
+  'tour.progress': '{n} sur {total}',
+  'tour.back': 'Précédent',
+  'tour.next': 'Suivant',
+  'tour.done': 'Terminé',
+  'tour.skip': 'Passer',
+  'tour.show': 'Afficher la visite guidée',
   'diagnostics.copy': 'Copier les diagnostics',
   'diagnostics.copied': 'Copié',
   'diagnostics.select':
