@@ -2,7 +2,7 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns): it draws `message` and `sticky` and says a tap by `toast-dismiss`
 // (Lit docs, Events), and a tap on the action by `toast-action`; when it goes is the shell's, through the pure schedule in toast-schedule.ts.
 // A toast with an action is no live region (its owner says the same, once, in its own); the Material design draws it as a snackbar (toast.element.css): a failure leads with the warn icon, which the Apple look hides.
-// Must not: run a timer, hide itself, word a message, or listen for `ToastEvent` (the shell does).
+// Must not: run a timer, hide itself, word a message, or listen for `ToastEvent` (the shell does); take the focus from the page on a press of the action (the toast moves with the page's hint row).
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
 import {ico} from './icons.ts';
@@ -60,12 +60,19 @@ export class HpToast extends LitElement {
               ><button type="button" class="tdis">${this.dismissLabel}</button>`
           : html`${this.message}${
               this.actionLabel
-                ? html`<button type="button" class="tact" @click=${this.act}>${this.actionLabel}</button>`
+                ? html`<button type="button" class="tact" @mousedown=${this.keepFocus} @click=${this.act}>
+                    ${this.actionLabel}
+                  </button>`
                 : nothing
             }`
       }
     </div>`;
   }
+
+  // A press on the action leaves the focus where it was. The press would take the focus from the item the person was on, which takes the keys' hint away,
+  // and the toast rises by that hint's row (`--toast-lift`): it drops from under the finger between the press and the lift, and the lift lands beside the button.
+  // Chromium's press and lift come too close together to show it; WebKit's do not (#997). Keyboard focus is untouched: Tab and Enter reach the button as before.
+  private readonly keepFocus = (e: MouseEvent): void => e.preventDefault();
 
   // the action is a tap of its own: it is not also a dismissal (the shell dismisses the toast once it has run it)
   private readonly act = (e: Event): void => {

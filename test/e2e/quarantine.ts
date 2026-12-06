@@ -66,22 +66,6 @@ export const QUARANTINE: readonly Quarantined[] = [
   },
   {
     engine: 'webkit',
-    file: 'home-remove.spec.ts',
-    title: 'Undo › the toast’s Undo takes back the removal and closes the toast',
-    kind: 'fails',
-    issue: 997,
-    project: 'phone-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'home-remove.spec.ts',
-    title: 'Undo › the toast’s Undo, left until something else was done, takes back nothing',
-    kind: 'fails',
-    issue: 997,
-    project: 'phone-webkit',
-  },
-  {
-    engine: 'webkit',
     file: 'climate-tile.spec.ts',
     title: 'on a phone › a slide from 20 to 22 sets the setpoint: shown at once, one call once the hand rests',
     kind: 'fails',
