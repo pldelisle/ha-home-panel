@@ -254,6 +254,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* on a tinted tile the secondary words step a little further from the ground (`--glass-text-2-tint`): the tone's wash over the wallpaper left `--fg2` at 3.9:1 (#1016); a neutral tile keeps `--fg2` */
+:host(:not([design='material']):not([data-hp-tone='neutral'])) :is(.kind, .line, .tnote) {
+  color: var(--glass-text-2-tint, var(--fg2));
+}
 .name {
   font-weight: 800;
   font-size: max(calc(var(--tile-name-min) * var(--tx)), calc(var(--tile-name) * 1cqmin * var(--tx)));

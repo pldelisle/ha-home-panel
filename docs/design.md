@@ -35,6 +35,12 @@ What the old rule protected stays protected:
 - **Contrast is measured over the wallpaper.** Text keeps 4.5:1 and large figures 3:1, on the lightest and the darkest wallpaper, in light and dark.
   Text on glass is `--fg` and `--fg2` set from `--glass-text` and `--glass-text-2` (darker than on a solid card); axe runs on every pane in both themes and
   with More Contrast (`test/e2e/a11y.spec.ts`).
+  **Secondary text on a tinted tile** (the device tile's kind line, its summary line and note, when its tone is not neutral) is `--glass-text-2-tint`, a step further from the
+  ground than `--glass-text-2` (light `#3f3a36`, dark `#dcd8d0`): the tone's wash over a warm wallpaper left `--glass-text-2` at 3.9:1 to 4.3:1, and this one keeps 4.9:1 or
+  more. A neutral tile, a card and Material keep `--fg2`. More Contrast and Reduce Transparency make the fill the solid card, where it holds with more room. The figure in heat's ink is
+  `--tone-ink-heat`, lighter in dark (`#f5a37f`) so it holds 3:1 as a large figure with More Contrast too. The DOM cannot see the blur, so
+  `test/e2e/glass-text-contrast.spec.ts` measures text on glass from a screenshot taken with the glyphs made transparent (the ground as painted) on Home, Lights, Climate and
+  Security, on the tablet and the phone, in light and dark, and with More Contrast: under 4.5:1 (3:1 from 24 px, or 18.66 px bold) fails.
 - **Reduce Transparency and More Contrast give solid surfaces.** The fill is the card colour, the blur is none, and under More Contrast the ring is the
   text colour at 40 % so the edge shows. They change tokens, so the class and the surfaces that read tokens follow together
   (`prefers-reduced-transparency: reduce` also makes the navigation layer solid).
