@@ -303,9 +303,10 @@ h1 {
   color: var(--room-ink);
 }
 .bar.photoed .chip {
-  background: var(--room-capsule-bg);
   color: var(--room-ink);
-  box-shadow: none;
+}
+.bar.photoed .chip svg {
+  color: inherit;
 }
 /* the heading takes focus when a room opens, as a landmark does: no ring on a heading that is no control */
 h1:focus {

@@ -9,7 +9,8 @@
 // A room's bar may have a `photo` (spec 44, Dashboards 13): the picture fills the bar as decoration (`alt=""`), a flat scrim is held over all of it, and the texts are the room's ink (white) on that scrim, never on the picture: the
 // bar blurs nothing, the picture is its surface. A picture that cannot be loaded is told upward (`photo-error`), and the owner of the bar then takes `photo` away, so the bar is the glass one again.
 // A period stepper (`period`, the Review's ‹ October 2026 ›) sits in the range's column before the range choice: two named buttons round the period's words, a button disabled where the page gives no step; a step is told upward as `bar-change`, so the page asks for its properties again.
-// Must not: word a string (the page passes it worded), know the page it heads or the house, decide where it sits (the page draws it above the grid), or be an item of the grid: it takes no part in edit mode.
+// The chips are read-only facts, so they are plain text with a small icon (no fill, no edge: a filled capsule is a button, #1018); what opens something (the live pill, a page's "All off") is slotted as a button of its own.
+// Must not: draw a fact as a capsule, word a string (the page passes it worded), know the page it heads or the house, decide where it sits (the page draws it above the grid), or be an item of the grid: it takes no part in edit mode.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {classMap} from 'lit/directives/class-map.js';
 import {ifDefined} from 'lit/directives/if-defined.js';
@@ -41,7 +42,7 @@ export class HpHeaderBar extends LitElement {
   declare heading: string;
   /** An optional short line under the name. */
   declare sub: string | undefined;
-  /** The chips at the right: small glass capsules, each an icon and a figure. */
+  /** The chips at the right: read-only facts as plain text, each an icon and a figure. */
   declare chips: readonly Chip[];
   /** A picture for the bar to take, behind a scrim (a room's): its URL. Absent means the glass bar. */
   declare photo: string | undefined;

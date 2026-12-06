@@ -272,7 +272,7 @@ hp-chart-card {
   flex: 1;
   min-height: 0;
 }
-/* the hero's chips (the lock, the plug, the doors and windows, the cabin): two lines at most beside the car; on a phone, where the car takes half the card, one line of icons alone,
+/* the hero's chips (the lock, the plug, the doors and windows, the cabin): two lines at most beside the car; on a phone, where the car takes half the card, one line of plain icons alone (no capsule: a filled round glyph reads as a button, #1018),
    the Ultra Vehicle Card's status row (docs/car-dashboard-ideas-reddit-2026-12-03.md); the words stay in the card's own label for a screen reader */
 hp-hero-card::part(chips) {
   max-height: calc(2 * 32px * var(--tx, 1) + 8px);
@@ -283,9 +283,6 @@ hp-hero-card::part(chips) {
     flex-wrap: nowrap;
     max-height: none;
     gap: 6px;
-  }
-  hp-hero-card::part(chip) {
-    padding: 0 9px;
   }
   hp-hero-card::part(chip-text) {
     display: none;

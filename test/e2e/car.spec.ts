@@ -98,7 +98,13 @@ test.describe('the page, on a tablet', () => {
     await expect(house.root().getByRole('heading', {level: 1})).toHaveCount(1);
     const chips = bar(house).locator('.chip');
     await expect(chips.filter({hasText: 'Parked at home'})).toHaveCount(1);
-    await expect(chips.filter({hasText: /^Locked$/})).toHaveCount(1);
+    await expect(chips.filter({hasText: /^Locked$/})).toHaveCount(0); // the hero says it, once
+    await expect(
+      house
+        .root()
+        .locator('#pane-car .chip')
+        .filter({hasText: /^Locked$/}),
+    ).toHaveCount(1);
     await expect(chips.filter({hasText: /^checked \d+:\d\d\s?[ap]m$/})).toHaveCount(1);
     // the car has no range choice: each sheet's chart has its own tabs
     await expect(bar(house).locator('hp-range-tabs')).toHaveCount(0);
