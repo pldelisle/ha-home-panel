@@ -23,7 +23,7 @@ const sample = (house: House) =>
       if (n instanceof Element && n.assignedSlot) return n.assignedSlot;
       const p = n.parentNode;
       if (!p) return null;
-      return p instanceof ShadowRoot ? p.host : (p as Element);
+      return p instanceof ShadowRoot ? p.host : p instanceof Element ? p : null;
     };
     const vis = (el: Element) => getComputedStyle(el).visibility;
     const culprit = (el: Element | null) => {
