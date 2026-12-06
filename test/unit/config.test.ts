@@ -362,3 +362,14 @@ test('devices.battery_low is the percent a battery is low at: 20 by default, and
   expect(resolveConfig({devices: {battery_low: 0}}).devices.batteryLow).toBe(20);
   expect(resolveConfig({devices: {battery_low: 100}}).devices.batteryLow).toBe(20);
 });
+
+test("network.watch (spec 27): a single id or a list, in the config's order; empty without the block", () => {
+  expect(resolveConfig({}, {}).network).toStrictEqual({watch: []});
+  expect(resolveConfig({network: {}}, {}).network).toStrictEqual({watch: []});
+  expect(resolveConfig({network: {watch: 'device_tracker.printer'}}, {}).network).toStrictEqual({
+    watch: ['device_tracker.printer'],
+  });
+  expect(
+    resolveConfig({network: {watch: ['device_tracker.printer', 'binary_sensor.gateway_link']}}, {}).network,
+  ).toStrictEqual({watch: ['device_tracker.printer', 'binary_sensor.gateway_link']});
+});

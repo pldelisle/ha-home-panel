@@ -1,0 +1,93 @@
+/*
+ * <hp-devices-card>'s own rules (spec 27, Network 7; spec 44): its host, a block that is a cell of the page grid (the card is as tall as its rows, `data-fit`), and the card on the glass recipe: a head (a badge, the title, how many
+ * devices are connected at the right) over a list of the watched devices, a row each with its name, its wired link speed and its state as the kit's status text (a dot and a word). The surface is the recipe's (`class="hp-glass"`);
+ * Material draws its tonal container and no blur.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+.dv-card {
+  box-sizing: border-box;
+  display: grid;
+  row-gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--shape-card);
+  color: var(--fg);
+  font-family: var(--f-body);
+}
+.dv-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  aspect-ratio: 1;
+  border-radius: var(--shape-tile-badge);
+  background: color-mix(in srgb, var(--m-teal) 22%, transparent);
+  color: var(--fg);
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: calc(17px * var(--tx, 1));
+  font-weight: 800;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.count {
+  flex: none;
+  white-space: nowrap;
+}
+.count b {
+  font-size: calc(26px * var(--tx, 1));
+  font-weight: 800;
+}
+.unit {
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx, 1));
+  font-weight: 600;
+}
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.who {
+  flex: 1;
+  min-width: 0;
+  font-size: calc(15px * var(--tx, 1));
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.speed {
+  flex: none;
+  color: var(--fg2);
+  font-size: calc(13px * var(--tx, 1));
+  font-weight: 600;
+  white-space: nowrap;
+}
+.row .status {
+  flex: none;
+  min-width: 5.5em;
+  justify-content: flex-start;
+}

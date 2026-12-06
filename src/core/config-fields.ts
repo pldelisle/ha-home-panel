@@ -274,6 +274,8 @@ export const FIELDS: readonly Field[] = [
     entity('door_cameras[].camera', 'devices', ['camera']),
     descriptor('door_cameras[].seconds', 'devices', {kind: 'number', unit: 's', min: 10, max: 120, step: 5}),
   ]),
+  // the Network tab's watched devices (spec 27) are devices the household depends on: a tracker of the UniFi integration or a binary sensor of its own
+  entities('network.watch', 'devices', ['device_tracker', 'binary_sensor']),
   yesno('idle_stack.enabled', 'stack'),
   yesno('idle_stack.sunrise_lights_off', 'stack'),
   // a row per reminder, put in order, with its time (a native time field, written as a quoted HH:MM), its title, its text and its lead: the shell's reminders editor (spec 42, Install 13),

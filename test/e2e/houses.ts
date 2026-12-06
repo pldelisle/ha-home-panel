@@ -20,6 +20,8 @@ export const FULL_CFG = {
   scenes: ['scene.dinner', 'scene.movie_night'],
   modes: ['input_boolean.kids_bedtime'],
   car: {color: '#B03A2E'},
+  // the Network tab's Devices card (spec 27): two clients the house depends on, the desktop (wired, with a link speed) and the printer
+  network: {watch: ['device_tracker.desktop', 'device_tracker.printer']},
 };
 
 // The display-name dictionary reads both ways, so the English test house read in French shows Salon, Cuisine, Bureau. The

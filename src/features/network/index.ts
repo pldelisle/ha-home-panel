@@ -15,7 +15,7 @@ import {SWITCH_SHEET, switchKeyOf} from './sheets.ts';
 import './switch-sheet.ts'; // defines <hp-switch-sheet>
 
 // what the page reads before Home Assistant has answered: nothing
-const NOTHING: NetworkInputs = {unifi: null, health: null};
+const NOTHING: NetworkInputs = {unifi: null, health: null, watch: []};
 
 // the dashboard's sheets: the ports of the device the sheet host has open, drawn only while it is
 const sheets = (env: FeatureEnv) =>
