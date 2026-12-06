@@ -24,8 +24,8 @@ export default defineConfig({
         'src/features/car/controls.ts', // the controls' view: strings and flags from the inputs, the held values and the draft; the two cards that call it are proven by the harness
         'src/features/car/keys.ts', // the overlay keys, one typed function each; proven through the commands' and the controls' unit tests
         'src/features/car/loader.ts', // a controller over the statistics cache, tested with a fake cache, store and host; the pane that mounts it is proven by the harness
-        'src/features/network/map.ts', // the network map's layout and its sentence, pure functions over the equipment (spec 27); <hp-network-map> that draws them is proven by the harness
         'src/features/car/map.ts', // the map's loader and mount over the frontend's helpers, tested with a fake page; the element that holds it is proven by the harness
+        'src/features/network/map.ts', // the network map's layout and its sentence, pure functions over the equipment (spec 27); <hp-network-map> that draws them is proven by the harness
         'src/features/security/{door-view,door-view-controller}.ts', // the door view's rule (pure) and its controller, tested with a fake store, host and timers (spec 32)
         'src/features/climate/sender.ts', // a controller over the overlay and the runner, tested with fakes and a fake clock; its two elements are proven by the harness
         'src/features/climate/notes-loader.ts', // the rooms' anomaly notes over the kit's WindowedHistory, tested with a fake cache, store and host; the elements that mount it are proven by the harness
