@@ -67,7 +67,7 @@ test.describe('a house with the UniFi Network integration', () => {
     await house.setState('sensor.hall_ap_state', {state: 'disconnected'});
     await expect(tileOf(house, HALL).locator('.tx small')).toHaveText('Offline');
     await expect(tileOf(house, HALL).locator('.tv')).toHaveCount(0);
-    await expect(tileOf(house, HALL).locator('button')).toHaveClass(/bad/);
+    await expect(tileOf(house, HALL).locator('.stile')).toHaveClass(/bad/);
     // the others are as they were
     await expect(tileOf(house, ap('u_ap2')).locator('.tx small')).toHaveText('Online');
     await house.setState('sensor.hall_ap_state', {state: 'connected'});
@@ -114,8 +114,13 @@ test.describe('a house with the UniFi Network integration', () => {
     await expect(library.locator(`button.arow[data-key="${HALL}"]`)).toContainText('Hall AP');
   });
 
+  test('a tile opens nothing yet, so it is no button and no Tab stop', async ({house}) => {
+    await expect(tileOf(house, HALL).locator('.stile')).toBeVisible();
+    await expect(itemOf(house, HALL).getByRole('button')).toHaveCount(0);
+  });
+
   test('has no serious or critical accessibility finding', async ({house}) => {
-    await expect(tileOf(house, HALL).locator('button')).toBeVisible();
+    await expect(tileOf(house, HALL).locator('.stile')).toBeVisible();
     const {violations} = await new AxeBuilder({page: house.page}).include('home-panel').analyze();
     expect(violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id)).toEqual([]);
   });
@@ -204,7 +209,7 @@ test.describe('the dock at the largest text size', () => {
     await house.page.reload();
     const strip = house.root().locator('#rail .rtabs');
     const buttons = house.root().locator('#rail .rtab:visible');
-    // the text grows the buttons to the largest size the dock allows (75 px)
+    // the largest step of the text size (1.3) grows the buttons from 50 px to 65 px; the dock's own cap, 75 px at 1.5, is reached only by the Auto size on a device whose font is that large
     await expect.poll(async () => (await buttons.first().boundingBox())!.width).toBeGreaterThan(55);
     const [scroll, client] = await strip.evaluate(e => [e.scrollWidth, e.clientWidth]);
     expect(await buttons.count()).toBe(13);

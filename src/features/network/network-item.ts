@@ -1,6 +1,6 @@
 // <hp-network-item>: one item of the Network dashboard (spec 44): a Wi-Fi network's tile or an access point's tile, as the page grid's cell.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model: the words and tones are `networkModel`'s, drawn with the kit's `<hp-stat-tile>`. A store controller on `wifiIds` (ADR 0012), only while the page is on screen.
-// A tile opens nothing yet: the Wi-Fi history's and the access point's sheets come with their tickets.
+// A tile opens nothing yet (the Wi-Fi history's and the access point's sheets come with their tickets), so it is the kit's `still` tile, a `<div>` and not a button: no Tab stop, no pointer, read as its text.
 // Must not: read an entity but through `inputs.ts` (`networkOf`), send a command, open a sheet, or word a string the model does not.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
@@ -67,6 +67,7 @@ export class NetworkItemElement extends LitElement {
       .unit=${tile.unit}
       .tone=${tile.tone === 'bad' ? 'bad' : ''}
       .color=${'var(--m-teal)'}
+      still
     ></hp-stat-tile>`;
   }
 }

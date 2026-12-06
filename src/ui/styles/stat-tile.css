@@ -29,6 +29,13 @@
 .stile:active {
   transform: scale(var(--press-scale-tile));
 }
+/* a tile that opens nothing (`still`, a `<div>`): no pointer and no press */
+.stile.still {
+  cursor: default;
+}
+.stile.still:active {
+  transform: none;
+}
 .stile:focus-visible {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
