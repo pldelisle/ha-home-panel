@@ -317,6 +317,19 @@ test.describe('the page, on a phone', () => {
     await expect(pane(house).locator('hp-sheet .sheet:visible')).toHaveCount(0);
   });
 
+  // #1025 (audit 2026-12-06): the limit's mark on the battery bar is named on the phone as on the tablet, and the three labels of the scale do not run into each other
+  test('the battery bar names its limit mark "Limit 90%", and the scale’s labels keep clear of each other', async ({
+    house,
+  }) => {
+    const labels = itemOf(house, 'hero').locator('.soc .socscale span');
+    await expect(labels).toHaveText(['0%', 'Limit 90%', '100%']);
+    for (const label of await labels.all()) await expect(label).toBeVisible();
+    const boxes = (await labels.all()).map(label => label.boundingBox());
+    const [start, limit, end] = (await Promise.all(boxes)).map(box => box!);
+    expect(start.x + start.width).toBeLessThanOrEqual(limit.x);
+    expect(limit.x + limit.width).toBeLessThanOrEqual(end.x);
+  });
+
   // #427: the sheet over the page is a modal dialog
   test('the sheet a tile opens is a modal dialog, and Home’s car tile opens it too', async ({house}) => {
     await open(house, 'hero');
@@ -1047,6 +1060,27 @@ test.describe('the controls, in the sheets', () => {
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.width).toBeCloseTo(row.width, 0);
     }
+  });
+
+  // #1025 (audit 2026-12-06, the Nov 7 and Nov 17 checks for item 10): a chosen day is told from the others by more than its colour
+  test('the days of the editor are told apart by a check mark, not by colour alone, and by their state for a screen reader', async ({
+    house,
+  }) => {
+    await house.setState(DEPARTURE, {state: 'on'});
+    await openTab(house, 'departure');
+    await departure(house).locator('button.open').click();
+    const monday = editor(house).getByRole('checkbox', {name: 'Every Monday'});
+    const tuesday = editor(house).getByRole('checkbox', {name: 'Every Tuesday'});
+    for (const day of [monday, tuesday]) await expect(day).toHaveAttribute('aria-checked', 'false');
+    await expect(monday.locator('.chk svg')).toHaveCount(0);
+    await monday.click();
+    await expect(monday).toHaveAttribute('aria-checked', 'true');
+    await expect(monday.locator('.chk svg')).toBeVisible();
+    // the next day is still plain: only the chosen one carries the mark
+    await expect(tuesday.locator('.chk svg')).toHaveCount(0);
+    await expect(tuesday).toHaveAttribute('aria-checked', 'false');
+    await monday.click();
+    await expect(monday.locator('.chk svg')).toHaveCount(0);
   });
 
   test('the editor saves only on Save: it waits for a cabin and a day and says why, then sends one call in five-minute steps', async ({

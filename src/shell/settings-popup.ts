@@ -363,27 +363,18 @@ export class SettingsPopup extends LitElement {
       </div>
       ${
         phone
-          ? html`<button
-              type="button"
-              class="ccm sq"
-              data-sleep="1"
-              aria-label=${t('settings.sleepNow')}
-              title=${t('settings.sleepNow')}
-            >
-              <span class="ccic">${ico('clock', 22)}</span
-              ><span class="ccbl" aria-hidden="true">${t('settings.sleepNow')}</span>
+          ? html`<button type="button" class="ccm pill sleepnow" data-sleep="1">
+              <span class="ccic">${ico('clock', 22)}</span>
+              <span class="cclb"><b>${t('settings.sleepNow')}</b></span>
             </button>`
           : nothing
       }
-      <button
-        type="button"
-        class="ccm sq"
-        data-open="design"
-        aria-label=${t('settings.design.title')}
-        title=${t('settings.design.title')}
-      >
-        <span class="ccic">${ico('palette', 22)}</span
-        ><span class="ccbl" aria-hidden="true">${t('settings.design.title')}</span>
+      <button type="button" class="ccm pill design" data-open="design">
+        <span class="ccic">${ico('palette', 22)}</span>
+        <span class="cclb"
+          ><b>${t('settings.design.title')}</b
+          ><small>${t(material ? 'settings.design.material' : 'settings.design.apple')}</small></span
+        >
       </button>
       <button type="button" class="ccm pill textsize" data-open="text">
         <span class="ccic ccaa" aria-hidden="true">Aa</span>

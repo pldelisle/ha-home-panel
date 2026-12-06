@@ -49,8 +49,11 @@ const LIST = () => {
   const list: Element[] = [];
   for (const n of els) {
     if (n.closest('svg') || n.localName === 'style' || n.localName === 'script') continue;
-    // a drawn mark is no text to read (a chevron's `›` is aria-hidden itself: a 3:1 graphic; a tile's words are inside an aria-hidden face, its button names it)
-    if (n.getAttribute('aria-hidden') === 'true') continue;
+    // a drawn mark is no text to read (a tile's words are inside an aria-hidden face, its button names it), except a tile's chevron `›`: the one mark that says
+    // the tile opens something, so it is scored as a graphic, at 3:1 (WCAG 1.4.11; #1025, audit 2026-12-06 item 7)
+    const chevron =
+      n.classList.contains('chev') && (n.getRootNode() as ShadowRoot).host?.localName === 'hp-device-tile';
+    if (n.getAttribute('aria-hidden') === 'true' && !chevron) continue;
     const nodes = [...n.childNodes].filter(c => c.nodeType === 3 && c.textContent!.trim());
     if (!nodes.length) continue;
     // on glass: some surface above it blurs what is behind, or is the recipe's (`hp-glass`: opaque, and still the tile, under Increase Contrast)
@@ -96,7 +99,7 @@ const LIST = () => {
       sel: `${tag(parentOf(n) ?? n)} > ${tag(n)}`,
       fg: [p[0], p[1], p[2]],
       size,
-      need: size >= 24 || (size >= 18.66 && weight >= 700) ? 3 : 4.5,
+      need: chevron || size >= 24 || (size >= 18.66 && weight >= 700) ? 3 : 4.5,
       rect: [r.left, r.top, r.width, r.height],
     });
   }

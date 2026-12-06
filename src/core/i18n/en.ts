@@ -149,6 +149,8 @@ export const en = {
   // the heading every tab but Home has, hidden: the page's one h1 names the panel (the tab's own title is the pane's h2)
   'header.panel': 'Home panel',
   'header.statusChecks': 'Status checks',
+  // the name of the header bar's chips while they scroll sideways (a tab stop of its own)
+  'bar.chips': 'Page details',
   'home.greeting.night': 'Good night',
   'home.greeting.morning': 'Good morning',
   'home.greeting.afternoon': 'Good afternoon',
@@ -2197,7 +2199,6 @@ export const en = {
   'stack.agenda.more': 'and {n} more',
   'stack.agenda.foot': 'From your calendars',
   'stack.brief': 'Morning brief',
-  'stack.briefFoot': 'Tap for the day and the night',
   'stack.away.label': 'Away',
   'stack.away.inside': 'inside',
   'stack.away.lightsOn': '{n, plural, one {# light on} other {# lights on}}',
