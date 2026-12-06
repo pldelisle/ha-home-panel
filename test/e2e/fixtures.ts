@@ -596,6 +596,15 @@ export async function fontsLoaded(house: House) {
   expect(await loadedFontWeights(house), 'Manrope weights loaded').toEqual(FONT_WEIGHTS);
 }
 
+// Waits until the panel has drawn Home as a person sees it. Home's grid, the dock and the frame are held unseen (`visibility: hidden`) until the house's
+// layout, dock and saved config have been read (at most half a second, a second and a half for the config; home-pane.css), so that the default order
+// never flashes before the saved one. A button named by its text has no name while it is held, to a screen reader as to axe, which then reports `button-name`
+// on whatever Home draws: a scan waits for this first. Playwright's `toBeVisible` is false under `visibility: hidden`, so the grid being visible says it.
+export async function panelSettled(house: House) {
+  await expect(house.root().locator('#hhome')).toBeVisible();
+  await expect(house.root().locator('[data-unsettled], [data-config-held], [data-pending]')).toHaveCount(0);
+}
+
 // skip a test (or a describe's tests, as a beforeEach) on the wrong project, for checks about one layout
 export const tabletOnly = () => test.skip(test.info().project.name.startsWith('phone'), 'tablet layout');
 export const phoneOnly = () => test.skip(!test.info().project.name.startsWith('phone'), 'phone layout');

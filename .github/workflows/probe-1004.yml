@@ -12,4 +12,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: npm ci
       - run: npm run build
-      - run: npx playwright test test/e2e/probe-1004.spec.ts --project=tablet-webkit --project=phone-webkit --trace off --retries 0 --repeat-each 6 -g probe --reporter=list
+      - run: npx playwright test test/e2e/room-card.spec.ts --project=tablet-webkit --project=phone-webkit --trace off --retries 0 --repeat-each 8 --reporter=list
