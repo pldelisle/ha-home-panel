@@ -1,6 +1,7 @@
 // Why a run's check was false, parsed once from the failing step's recorded result and the matching condition of the config:
-// the closed `Reason` union the wording reads (a state against the state wanted, a value against its limit, a time against its
-// window, a weekday, the sun, a template, an "any of" whose every part failed, or the check's own words said to be untrue).
+// the closed `Reason` union the wording reads (a state against the state wanted, a state not held for its `for` yet, a value
+// against its limit, a time against its window, a weekday, the sun, a template, a trigger id, an "any of" whose every part
+// failed, an "all of" by its first failing part, or the check's own words said to be untrue).
 // Pattern: parse, don't validate (King; ADR 0061), a pure function (Bernhardt, functional core): every field of a result is
 // optional, and one that lacks what its kind needs is `unstated`, never a thrown error or a guessed value.
 // Must not: word anything (outcome-text.ts does), read the clock or the DOM, or trust a field's type without checking it.
@@ -9,6 +10,8 @@ import {asList} from '../../providers/automations.ts';
 
 export type Reason =
   | {kind: 'state'; entity: string; was: string; wanted: string[]}
+  /** A state check with `for`: the state was the one wanted, but had not lasted `seconds` yet. */
+  | {kind: 'not_for_long'; entity: string; state: string; seconds: number}
   | {
       kind: 'value';
       entity: string;
@@ -24,6 +27,8 @@ export type Reason =
   /** The sun event (`sunrise`, `sunset`) the check wanted it to be after, or before; only the missed one is kept. */
   | {kind: 'sun'; wantedAfter: string | null; wantedBefore: string | null}
   | {kind: 'template'}
+  /** A trigger-id check (`condition: trigger`): the run was not started by a trigger with one of these ids. */
+  | {kind: 'trigger'; ids: string[]}
   /** An `or` whose every part failed, each part's own reason. */
   | {kind: 'none_of'; parts: Reason[]}
   /** The check's own sentence, said to be untrue; `at` is the part's own path inside a `none_of`. */
@@ -79,10 +84,31 @@ function entityResult(
   return result ? {entity: ids[i], result} : null;
 }
 
+/** A `for` (`00:15:00`, `00:15`, `900`, `{minutes: 15}`) in seconds; null when it is a template, empty, zero or no duration. */
+function forSeconds(v: unknown): number | null {
+  let s: number | null = null;
+  if (typeof v === 'number') s = v;
+  else if (typeof v === 'string') {
+    const m = /^(\d+):(\d{1,2})(?::(\d{1,2}(?:\.\d+)?))?$/.exec(v.trim());
+    if (m) s = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] ?? 0);
+    else if (/^\d+(?:\.\d+)?$/.test(v.trim())) s = Number(v);
+  } else if (v && typeof v === 'object' && !Array.isArray(v)) {
+    const o = v as Record<string, unknown>;
+    const parts = [o.days, o.hours, o.minutes, o.seconds].map(x => (x === undefined ? 0 : num(x)));
+    if (parts.every(x => x !== null)) s = parts[0] * 86400 + parts[1] * 3600 + parts[2] * 60 + parts[3];
+  }
+  return s !== null && Number.isFinite(s) && s > 0 ? s : null;
+}
+
 function stateReason(trace: Trace, check: string, c: Config): Reason {
   const found = entityResult(trace, check, c);
   const was = found && text(found.result.state);
   if (!found || was === null) return UNSTATED;
+  // Home Assistant 2026.11 records `duration` and no `wanted_state` when the state was right but had not lasted `for` yet
+  if (found.result.duration != null && found.result.wanted_state === undefined) {
+    const seconds = forSeconds(c.for);
+    return seconds === null ? UNSTATED : {kind: 'not_for_long', entity: found.entity, state: was, seconds};
+  }
   const wanted = asList(found.result.wanted_state ?? c.state)
     .map(text)
     .filter((x): x is string => x !== null);
@@ -153,6 +179,21 @@ export function checkReason(trace: Trace, check: string, config: AutomationConfi
       return sunReason(trace, check, o);
     case 'template':
       return {kind: 'template'};
+    case 'trigger': {
+      const ids = asList(o.id)
+        .map(text)
+        .filter((x): x is string => !!x);
+      return ids.length ? {kind: 'trigger', ids} : UNSTATED;
+    }
+    case 'and': {
+      // an `and` stops at its first failing part, whose reason is the `and`'s own
+      const parts = asList(o.conditions);
+      const j = parts.findIndex((_, k) => resultAt(trace, `${check}/conditions/${k}`)?.result === false);
+      if (j < 0) return UNSTATED;
+      const at = `${check}/conditions/${j}`;
+      const part = checkReason(trace, at, config);
+      return part.kind === 'unstated' ? {kind: 'unstated', at: part.at ?? at} : part;
+    }
     case 'or': {
       const parts = asList(o.conditions);
       if (parts.length < 2 || !parts.every((_, j) => resultAt(trace, `${check}/conditions/${j}`)?.result === false))
@@ -162,12 +203,12 @@ export function checkReason(trace: Trace, check: string, config: AutomationConfi
         parts: parts.map((_, j) => {
           const at = `${check}/conditions/${j}`;
           const part = checkReason(trace, at, config);
-          return part.kind === 'unstated' ? {kind: 'unstated', at} : part;
+          return part.kind === 'unstated' ? {kind: 'unstated', at: part.at ?? at} : part;
         }),
       };
     }
     default:
-      // a `not`, a zone, a device, a trigger id, an integration's own: the check's own words
+      // a `not`, a zone, a device, an integration's own: the check's own words
       return UNSTATED;
   }
 }

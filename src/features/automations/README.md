@@ -9,7 +9,7 @@ src/providers/
   automations.ts           automationsOf(states, names); upcomingRuns(configs, automations, now, sun, fmt); missedRuns(configs, automations, list, now, fmt); minutesOfDay(t, fmt); asList; triggerKind
 src/features/automations/
   README.md
-  outcome.ts               runOutcome(summary, trace, config, list): the run's closed Outcome (ADR 0061); failingCheck, conditionNodes, outcomeKind, didNotRun
+  outcome.ts               runOutcome(summary, trace, config, list): the run's closed Outcome (ADR 0061); failingCheck, conditionNodes, actionSteps (the steps a run took, which the flow's "N steps ran" counts too), outcomeKind, didNotRun
   reason.ts                checkReason(trace, check, config): why a check was false, the closed Reason; conditionAt
   outcome-text.ts          reasonText, outcomeClause, outcomeShort, stepLabel: the outcome and the reason in words
   traces.ts                isNoise(summary, config), noiseOf(configs), picks(list, selection, noise), fingerprint(automations), todayRuns(list, midnight, noise), reasonRuns(list, midnight, noise), midnightOf(now, fmt), elapsedText(startMs, now, t)

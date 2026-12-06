@@ -51,7 +51,7 @@ const FIXTURES = readdirSync(folder)
 const RUNS: Record<string, ReturnType<typeof lines>> = {
   'away_end.json run_002': {
     sentence:
-      "Front or Patio door opened at 4:24 pm → didn't run because none of its 2 checks passed (“the “home” trigger” was not true and Heating away was off)",
+      "Front or Patio door opened at 4:24 pm → didn't run because none of its 2 checks passed (it was not started by the “home” trigger and Heating away was off)",
     failed: true,
     waiting: false,
     nodes: [
@@ -83,7 +83,7 @@ const RUNS: Record<string, ReturnType<typeof lines>> = {
   },
   'away_end.json run_003': {
     sentence:
-      "Front or Patio door opened at 4:28 pm → didn't run because none of its 2 checks passed (“the “home” trigger” was not true and Heating away was off)",
+      "Front or Patio door opened at 4:28 pm → didn't run because none of its 2 checks passed (it was not started by the “home” trigger and Heating away was off)",
     failed: true,
     waiting: false,
     nodes: [
@@ -114,7 +114,8 @@ const RUNS: Record<string, ReturnType<typeof lines>> = {
     ],
   },
   'away_start.json run_009': {
-    sentence: "Hall clear for 15 min at 1:34 pm → didn't run because 1 person was home",
+    sentence:
+      "Hall clear for 15 min at 1:34 pm → didn't run because none of its 2 checks passed (it was not started by the “scene” trigger and 1 person was home)",
     failed: true,
     waiting: false,
     nodes: [
@@ -160,7 +161,8 @@ const RUNS: Record<string, ReturnType<typeof lines>> = {
     ],
   },
   'away_start.json run_001': {
-    sentence: "Front or Patio door closed at 4:25 pm → didn't run because 1 person was home",
+    sentence:
+      "Front or Patio door closed at 4:25 pm → didn't run because none of its 2 checks passed (it was not started by the “scene” trigger and 1 person was home)",
     failed: true,
     waiting: false,
     nodes: [
@@ -206,7 +208,8 @@ const RUNS: Record<string, ReturnType<typeof lines>> = {
     ],
   },
   'away_start.json run_006': {
-    sentence: "Front or Patio door closed at 4:28 pm → didn't run because 1 person was home",
+    sentence:
+      "Front or Patio door closed at 4:28 pm → didn't run because none of its 2 checks passed (it was not started by the “scene” trigger and 1 person was home)",
     failed: true,
     waiting: false,
     nodes: [
@@ -252,7 +255,8 @@ const RUNS: Record<string, ReturnType<typeof lines>> = {
     ],
   },
   'away_start.json run_007': {
-    sentence: "Hall clear for 15 min at 4:43 pm → didn't run because nobody was home",
+    sentence:
+      "Hall clear for 15 min at 4:43 pm → didn't run because none of its 2 checks passed (it was not started by the “scene” trigger and the house had not yet been empty for 15 min)",
     failed: true,
     waiting: false,
     nodes: [

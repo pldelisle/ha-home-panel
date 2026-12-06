@@ -8,7 +8,7 @@ import {capitalWords} from '../../core/figures.ts';
 import type {AutomationConfig, Trace, TraceStep, TraceSummary} from '../../core/ha.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import {asList} from '../../providers/automations.ts';
-import {conditionNodes, failingCheck, runOutcome} from './outcome.ts';
+import {actionSteps, conditionNodes, failingCheck, runOutcome} from './outcome.ts';
 import {outcomeClause} from './outcome-text.ts';
 import {
   actionText,
@@ -310,7 +310,8 @@ export function automationGraph(
   const firedNode = nodes.find(n => n.path.startsWith('trigger/') && n.visited),
     waitNode = nodes.find(n => n.cls === 'run');
   const started = trace?.timestamp ? trace.timestamp.start : summary?.timestamp?.start;
-  const ranSteps = nodes.filter(n => n.path.startsWith('action/') && n.visited && n.shape !== 'diamond').length;
+  // the count the outcome keeps (`steps`), one rule for both
+  const ranSteps = actionSteps(trace, config).length;
   const parts: string[] = [];
   if (trace || summary) {
     const at = started ? fmt.time(new Date(started)) : '';

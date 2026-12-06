@@ -1898,6 +1898,8 @@ export const en = {
   'automations.outcome.short.failed': 'failed at “{step}”',
   'automations.outcome.short.error': 'failed',
   'automations.reason.state': '{name} was {state}',
+  'automations.reason.notFor': '{name} had not yet been {state} for {duration}',
+  'automations.reason.notForNobody': 'the house had not yet been empty for {duration}',
   'automations.reason.value':
     '{name} was {value}, {bound, select, below {not below {limit}} above {not above {limit}} other {not between {low} and {high}}}',
   'automations.reason.time': 'it was {time}, {bound, select, before {before {limit}} other {after {limit}}}',
@@ -1905,6 +1907,7 @@ export const en = {
   'automations.reason.sun':
     'it was {when, select, before {before} other {after}} {event, select, sunrise {sunrise} other {sunset}}',
   'automations.reason.template': 'its template was false',
+  'automations.reason.trigger': 'it was not started by the {ids} trigger',
   'automations.reason.nobodyHome': 'nobody was home',
   'automations.reason.someoneHome': '{n, plural, one {# person was} other {# people were}} home',
   'automations.reason.noneOf': 'none of its {n} checks passed ({parts})',

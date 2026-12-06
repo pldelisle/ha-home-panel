@@ -60,6 +60,24 @@ const REASONS: [string, Reason, string, string][] = [
     'Front était fermée',
   ],
   [
+    'a state not held long enough',
+    {kind: 'not_for_long', entity: 'input_boolean.away_mode', state: 'on', seconds: 600},
+    'Away mode had not yet been on for 10 min',
+    'Away mode n’était pas encore on depuis 10 min',
+  ],
+  [
+    'a state held for seconds, not minutes',
+    {kind: 'not_for_long', entity: 'binary_sensor.front_door', state: 'off', seconds: 30},
+    'Front had not yet been closed for 30 s',
+    'Front n’était pas encore fermée depuis 30 s',
+  ],
+  [
+    'nobody home, not for long enough',
+    {kind: 'not_for_long', entity: 'zone.home', state: '0', seconds: 900},
+    'the house had not yet been empty for 15 min',
+    'la maison n’était pas encore vide depuis 15 min',
+  ],
+  [
     'nobody home',
     {kind: 'state', entity: 'zone.home', was: '0', wanted: ['1']},
     'nobody was home',
@@ -126,6 +144,18 @@ const REASONS: [string, Reason, string, string][] = [
     {kind: 'sun', wantedAfter: null, wantedBefore: 'sunrise'},
     'it was after sunrise',
     'c’était après le lever du soleil',
+  ],
+  [
+    'a trigger id',
+    {kind: 'trigger', ids: ['home']},
+    'it was not started by the “home” trigger',
+    'elle n’a pas été lancée par le déclencheur « home »',
+  ],
+  [
+    'two trigger ids',
+    {kind: 'trigger', ids: ['home', 'door']},
+    'it was not started by the “home” or “door” trigger',
+    'elle n’a pas été lancée par le déclencheur « home » ou « door »',
   ],
   ['a template', {kind: 'template'}, 'its template was false', 'son gabarit était faux'],
   ['unstated', {kind: 'unstated'}, '“Only on school days” was not true', '« Only on school days » n’était pas vrai'],
