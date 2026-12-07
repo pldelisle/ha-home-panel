@@ -272,42 +272,66 @@ async function withoutText(house: House): Promise<Buffer> {
 }
 
 /** the texts whose colour, over what was behind them, falls short: the tenth-percentile contrast against 4.5 (3 for a large figure) */
+const WATCH: unknown[] = [];
 const shortfalls = (house: House, texts: Seen[], png: Buffer) =>
-  house.page.evaluate(
-    async ([texts, base64]) => {
-      const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
-      const bitmap = await createImageBitmap(new Blob([bytes], {type: 'image/png'}));
-      const canvas = document.createElement('canvas');
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
-      const ctx = canvas.getContext('2d', {willReadFrequently: true})!;
-      ctx.drawImage(bitmap, 0, 0);
-      const light = (c: number[]) => {
-        const [r, g, b] = c.map(v => {
-          const s = v / 255;
-          return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      };
-      const bad: {text: string; where: string; ratio: number; need: number}[] = [];
-      for (const t of texts) {
-        const {x, y, width, height} = t.rect;
-        const px = ctx.getImageData(Math.floor(x), Math.floor(y), Math.ceil(width), Math.ceil(height)).data;
-        const ratios: number[] = [];
-        for (let i = 0; i < px.length; i += 8) {
-          const over = [0, 1, 2].map(c => t.color[c] * t.color[3] + px[i + c] * (1 - t.color[3]));
-          const [a, b] = [light(over), light([px[i], px[i + 1], px[i + 2]])];
-          ratios.push((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
+  house.page
+    .evaluate(
+      async ([texts, base64]) => {
+        const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+        const bitmap = await createImageBitmap(new Blob([bytes], {type: 'image/png'}));
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const ctx = canvas.getContext('2d', {willReadFrequently: true})!;
+        ctx.drawImage(bitmap, 0, 0);
+        const light = (c: number[]) => {
+          const [r, g, b] = c.map(v => {
+            const s = v / 255;
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        (window as unknown as {WATCH: unknown[]}).WATCH = [];
+        const bad: {text: string; where: string; ratio: number; need: number}[] = [];
+        for (const t of texts) {
+          const {x, y, width, height} = t.rect;
+          const px = ctx.getImageData(Math.floor(x), Math.floor(y), Math.ceil(width), Math.ceil(height)).data;
+          const ratios: number[] = [];
+          for (let i = 0; i < px.length; i += 8) {
+            const over = [0, 1, 2].map(c => t.color[c] * t.color[3] + px[i + c] * (1 - t.color[3]));
+            const [a, b] = [light(over), light([px[i], px[i + 1], px[i + 2]])];
+            ratios.push((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
+          }
+          ratios.sort((p, q) => p - q);
+          const ratio = ratios[Math.floor(ratios.length * 0.1)];
+          const need = t.large ? 3 : 4.5;
+          const n = px.length / 4;
+          const mean = [0, 1, 2].map(c => Math.round(px.filter((_, k) => k % 4 === c).reduce((p, q) => p + q, 0) / n));
+          const mid = Math.floor(n / 2) * 4;
+          const info = {
+            mean,
+            mid: [px[mid], px[mid + 1], px[mid + 2]],
+            color: t.color.map(v => Math.round(v * 100) / 100),
+            rect: [x, y, width, height].map(Math.round),
+          };
+          if (/Neutral white|Tap one to add|^2$|mark btn/.test(t.text))
+            (window as unknown as {WATCH: unknown[]}).WATCH.push({
+              text: t.text,
+              where: t.where,
+              ratio: Math.round(ratio * 100) / 100,
+              ...info,
+            });
+          if (ratio < need)
+            bad.push({text: t.text, where: t.where, ratio: Math.round(ratio * 100) / 100, need, ...info});
         }
-        ratios.sort((p, q) => p - q);
-        const ratio = ratios[Math.floor(ratios.length * 0.1)];
-        const need = t.large ? 3 : 4.5;
-        if (ratio < need) bad.push({text: t.text, where: t.where, ratio: Math.round(ratio * 100) / 100, need});
-      }
-      return bad;
-    },
-    [texts, png.toString('base64')] as const,
-  );
+        return {bad, watch: (window as unknown as {WATCH: unknown[]}).WATCH};
+      },
+      [texts, png.toString('base64')] as const,
+    )
+    .then(r => {
+      WATCH.push(...r.watch);
+      return r.bad;
+    });
 
 // PROBE (temporary, #1006/#1007): what is still moving or hidden when the page is photographed, and how long each step took
 const probe = async (house: House, label: string, since: number, bad: unknown[], png: Buffer) => {
@@ -334,12 +358,49 @@ const probe = async (house: House, label: string, since: number, bad: unknown[],
     return {running: anims.length, desc, hidden: hidden.length, hiddenSample: hidden.slice(0, 3), unsettled};
   });
   const ms = Date.now() - since;
+  const watched = WATCH.splice(0) as {text: string}[];
+  console.log(`PROBE-WATCH ${label} ${JSON.stringify(watched)}`);
+  const chainOf = watched.find(w => /Neutral white|Tap one/.test(w.text)) ?? (bad[0] as {text: string} | undefined);
   console.log(
     `PROBE ${test.info().titlePath.slice(-3).join(' > ')} | ${label} | ${ms}ms | ${JSON.stringify(info)} | bad=${bad.length}`,
   );
+  if (chainOf) {
+    const chain = await house.page.evaluate(
+      ([first, supports]) => {
+        const found: Element[] = [];
+        const walk = (root: Node): void => {
+          const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+          for (let n = w.nextNode(); n; n = w.nextNode())
+            if ((n.textContent ?? '').trim().startsWith(first) && n.parentElement) found.push(n.parentElement);
+          for (const el of (root as ParentNode).querySelectorAll('*')) if (el.shadowRoot) walk(el.shadowRoot);
+        };
+        walk(document);
+        const out: string[] = [
+          `supports=${supports ? CSS.supports('backdrop-filter', 'blur(1px)') : ''} -webkit=${CSS.supports('-webkit-backdrop-filter', 'blur(1px)')}`,
+        ];
+        let el: Element | null = found[0] ?? null;
+        for (let i = 0; el && i < 14; i++) {
+          const cs = getComputedStyle(el);
+          const bf = cs.backdropFilter || (cs as unknown as Record<string, string>).webkitBackdropFilter;
+          out.push(
+            `${el.tagName.toLowerCase()}.${typeof el.className === 'string' ? el.className.trim().replace(/\s+/g, '.') : ''} bg=${cs.backgroundColor} img=${cs.backgroundImage.slice(0, 160)} bf=${bf} op=${cs.opacity} color=${cs.color} fg2=${cs.getPropertyValue('--fg2')} ink2=${cs.getPropertyValue('--lsheet-ink2')} gm=${cs.getPropertyValue('--g-m')} dense=${cs.getPropertyValue('--g-dense')}`,
+          );
+          el = el.parentElement ?? (el.getRootNode() as ShadowRoot).host ?? null;
+        }
+        return out;
+      },
+      [chainOf.text.slice(0, 12), true] as const,
+    );
+    console.log(`PROBE-CHAIN ${label}\n  ${chain.join('\n  ')}`);
+  }
   if (bad.length) {
     console.log(`PROBE-BAD ${label} ${JSON.stringify(bad)}`);
-    await test.info().attach(`bad-${label}`.replace(/[^\w-]+/g, '_'), {body: png, contentType: 'image/png'});
+    const file = test.info().outputPath(`bad-${label}`.replace(/[^\w-]+/g, '_') + '.png');
+    (await import('node:fs')).writeFileSync(file, png);
+    await test.info().attach('bad', {path: file, contentType: 'image/png'});
+    const live = file.replace('.png', '-live.png');
+    (await import('node:fs')).writeFileSync(live, await house.page.screenshot({animations: 'disabled'}));
+    await test.info().attach('bad-live', {path: live, contentType: 'image/png'});
   }
 };
 
