@@ -81,6 +81,18 @@ export interface TodoItem {
   due: string | null;
 }
 
+/** One repair Home Assistant has waiting (`repairs/list_issues`), as the panel reads it: ignored and dismissed ones are never read. */
+export interface RepairIssue {
+  /** The integration that raised it. */
+  domain: string;
+  /** Its id within the integration (`issue_id`). */
+  id: string;
+  /** Home Assistant's severity; an unknown one reads as `warning`. */
+  severity: 'critical' | 'error' | 'warning';
+  /** When it was raised, in milliseconds; 0 when the wire has no date. */
+  created: number;
+}
+
 export interface ReadOptions {
   /** False takes the reply whatever the config did meanwhile; true (the default) rejects with a StaleReply. */
   stale?: boolean;
@@ -150,6 +162,12 @@ export interface PanelApi {
   /** The items of a to-do list: the list now, then again each time it changes. The returned function unsubscribes. */
   subscribeTodoItems(entityId: string, cb: (items: TodoItem[]) => void): Promise<() => void>;
   /**
+   * The repairs Home Assistant has waiting, ignored ones left out: listed now (`repairs/list_issues`), then listed again each time Home Assistant fires
+   * `repairs_issue_registry_updated` (a `subscribe_events` subscription). A reply that comes after a newer one's is dropped, so the last list wins. The returned
+   * function lets go of the event subscription. Only an admin's panel calls it (spec 49).
+   */
+  subscribeRepairs(cb: (issues: RepairIssue[]) => void): Promise<() => void>;
+  /**
    * The events of one calendar that end after `start` and begin before `end`, by start: asked once, the way a calendar card asks, by opening the
    * calendar's event subscription, taking its first message and closing it again, so no subscription outlives the answer. A calendar that cannot be
    * read rejects, as does one that does not answer in 15 seconds or whose reply has no list of events; an abort rejects with a Cancelled; a reply of a
@@ -192,6 +210,30 @@ interface WireTodoItem {
   summary?: string;
   status?: string;
   due?: string | null;
+}
+interface WireRepairIssue {
+  domain?: string;
+  issue_id?: string;
+  severity?: string;
+  created?: string;
+  ignored?: boolean;
+  dismissed_version?: string | null;
+}
+/** The repairs of a `repairs/list_issues` reply: one without a domain or an id, an ignored one and a dismissed one are not read. */
+function readRepairIssues(wire: Wire<{issues?: Wire<WireRepairIssue[]>}>): RepairIssue[] {
+  return (Array.isArray(wire?.issues) ? wire.issues : []).flatMap(issue => {
+    if (!issue?.domain || !issue.issue_id || issue.ignored === true || typeof issue.dismissed_version === 'string')
+      return [];
+    const created = Date.parse(issue.created ?? '');
+    return [
+      {
+        domain: issue.domain,
+        id: issue.issue_id,
+        severity: issue.severity === 'critical' || issue.severity === 'error' ? issue.severity : 'warning',
+        created: Number.isFinite(created) ? created : 0,
+      },
+    ];
+  });
 }
 type WireStatistics = Record<
   string,
@@ -478,6 +520,29 @@ export function createApi(store: PanelStore): PanelApi {
             ),
           ),
         {type: 'todo/item/subscribe', entity_id: entityId},
+      );
+    },
+
+    async subscribeRepairs(cb) {
+      const hass = connected();
+      const connection = hass.connection;
+      if (!connection) throw new Error('Home Assistant has no live connection yet');
+      // a reply that comes after a newer list's is dropped: the last list wins
+      let latest = 0;
+      const list = async (): Promise<void> => {
+        const mine = ++latest;
+        const issues = readRepairIssues(
+          await hass.callWS<Wire<{issues?: Wire<WireRepairIssue[]>}>>({type: 'repairs/list_issues'}),
+        );
+        if (mine === latest) cb(issues);
+      };
+      await list();
+      return connection.subscribeMessage(
+        () =>
+          void list().catch((error: unknown) =>
+            console.warn(`Home Assistant's repairs could not be listed again: ${rejectionReason(error)}`),
+          ),
+        {type: 'subscribe_events', event_type: 'repairs_issue_registry_updated'},
       );
     },
 

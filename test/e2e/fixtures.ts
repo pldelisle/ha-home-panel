@@ -49,6 +49,8 @@ declare global {
       forecast(type: 'daily' | 'hourly', entries: object[]): void;
       /** delivers a to-do list's items to the live `todo/item/subscribe` subscriptions of that list, as Home Assistant pushes them when they change */
       todoItems(entityId: string, items: object[]): void;
+      /** replaces the repairs Home Assistant has waiting and fires `repairs_issue_registry_updated` to the live subscriptions (spec 49) */
+      repairs(issues: object[]): void;
       /** how many subscriptions with this message `type` the panel holds now */
       subscribed(type: string): number;
       /** the recorder answers every statistics request of this period ('all': of every period) with an error (null: it answers again) */
@@ -235,6 +237,8 @@ export type House = {
   failNext: (pattern: string | null) => Promise<void>;
   /** Home Assistant pushes the list's items (`{uid, summary, status, due?}`) to the panel's `todo/item/subscribe` subscription of that list (`window.house.todoItems`) */
   todoItems: (entityId: string, items: object[]) => Promise<void>;
+  /** Home Assistant's repairs change (`window.house.repairs`): the list is replaced and `repairs_issue_registry_updated` is fired (spec 49) */
+  repairs: (issues: object[]) => Promise<void>;
   /** the signed-in user's profile language changes ('fr' draws the panel again in French); later setState calls keep it */
   setLanguage: (lang: 'en' | 'fr') => Promise<void>;
   /** setState, with last_changed set `agoMs` before now on the page's own clock (faked or not) */
@@ -529,6 +533,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House; quarantine:
       },
       subscribed: type => page.evaluate(type => window.house.subscribed(type), type),
       asked: type => page.evaluate(type => window.house.asked(type), type),
+      repairs: issues => page.evaluate(issues => window.house.repairs(issues), issues),
       reads: () => page.evaluate(() => window.house.reads),
       generated: () => page.evaluate(() => window.house.generated),
       setStateSince: (id, patch, agoMs) =>

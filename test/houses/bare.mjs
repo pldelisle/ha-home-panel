@@ -110,4 +110,19 @@ export const automations = [];
 /** The calendars' events and the to-do lists' items: none in the bare house. */
 export const calendars = {};
 export const todos = {};
-export const house = {states, entities, devices, areas, automations, calendars, todos, config, user, users, services};
+/** The repairs Home Assistant has waiting: none in the bare house. */
+export const repairs = [];
+export const house = {
+  states,
+  entities,
+  devices,
+  areas,
+  automations,
+  calendars,
+  todos,
+  repairs,
+  config,
+  user,
+  users,
+  services,
+};

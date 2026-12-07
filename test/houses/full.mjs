@@ -748,4 +748,19 @@ export const automations = [
     },
   },
 ];
-export const house = {states, entities, devices, areas, automations, calendars, todos, config, user, users, services};
+/** The repairs Home Assistant has waiting (`repairs/list_issues`, spec 49): none in a healthy house. */
+export const repairs = [];
+export const house = {
+  states,
+  entities,
+  devices,
+  areas,
+  automations,
+  calendars,
+  todos,
+  repairs,
+  config,
+  user,
+  users,
+  services,
+};

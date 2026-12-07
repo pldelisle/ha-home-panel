@@ -47,6 +47,7 @@ function defaultReplies(): Map<string, WsReply> {
     ['trace/get', () => ({})],
     ['automation/config', () => ({config: {}})],
     ['lovelace/resources', () => []],
+    ['repairs/list_issues', () => ({issues: []})],
   ]);
 }
 
@@ -159,6 +160,8 @@ export type HouseModule = {
   /** the calendars' events and the to-do lists' items (test/houses/full.mjs); the reader answers their subscriptions */
   calendars?: object;
   todos?: object;
+  /** the repairs Home Assistant has waiting (`repairs/list_issues`) */
+  repairs?: object[];
 };
 
 export type FromHouseOptions = {

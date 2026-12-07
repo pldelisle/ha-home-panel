@@ -146,7 +146,10 @@
         }
         return out;
       };
+      // the repairs Home Assistant has waiting (`window.house.repairs` replaces them); null until the first list reads the house's
+      let repairs = null;
       const answer = m => {
+        if (m.type === 'repairs/list_issues') return {issues: (repairs ??= read.ws(m).issues ?? [])};
         if (m.type === 'energy/get_prefs' && window.ENERGY_PREFS) return window.ENERGY_PREFS;
         if (
           window.LONG_RECORDER &&
@@ -359,6 +362,14 @@
         todoItems(entityId, items) {
           for (const {callback, msg} of subscriptions)
             if (msg.type === 'todo/item/subscribe' && msg.entity_id === entityId) callback({items});
+        },
+        // Home Assistant fires `repairs_issue_registry_updated` when a repair is raised, changed, ignored or fixed: the list is replaced
+        // and every live subscription hears it, so the panel lists again
+        repairs(issues) {
+          repairs = issues;
+          for (const {callback, msg} of subscriptions)
+            if (msg.type === 'subscribe_events' && msg.event_type === 'repairs_issue_registry_updated')
+              callback({event_type: 'repairs_issue_registry_updated', data: {action: 'update'}});
         },
         // the `ai_task.generate_data` calls the panel made so far, as sent: what a test reads to say what the question was
         get generated() {
