@@ -134,7 +134,7 @@ The wallpaper is Liquid Glass's: Material draws none.
 
 ## A room card and its picture
 
-A room is a card with a photograph behind it, `<hp-room-card>` (`src/ui/room-card.ts`, spec 30, A5). Home and the Rooms list draw one for each room.
+A room is a card with a photograph behind it, `<hp-room-card>` (`src/ui/room-card.ts`, spec 30, A5). Home draws one for each room on a Liquid Glass tablet; the Rooms sheet lists rooms as rows (ADR 0043).
 
 - **The picture comes from, in order:** `rooms[].image` in the config (found through the room's thermostat, which says its area), the area's own picture in Home Assistant (`areas[].picture`, no setting needed), then none (a `/local` picture is loaded at its full size, so the configuration reference asks for about 600 px wide; `roomPicture`, `src/core/room-picture.ts`). With none, or when the picture does not load, the card takes the glass surface and the room's icon, large and quiet in a corner, with the page's own text colours.
 - **Text on a photograph always has a veil.** The picture is `object-fit: cover`, lazy-loaded and decoration (`alt=""`); a dark gradient (`--room-veil`) is held under the text at the top and the bottom and fades out past it, so white text (`--room-ink`) holds its contrast on a pale picture. More Contrast makes the veil stronger. This is the one place text is white in both themes, since it sits on a photograph and never on the page.
