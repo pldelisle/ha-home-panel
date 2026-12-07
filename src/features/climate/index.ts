@@ -12,11 +12,24 @@ import {hasClimate, climateOf, readClimate, type ClimateInputs} from './inputs.t
 import {climateKinds} from './kinds.ts';
 import {climateCapsule, climateChip, climateRoomAreas, climateRoomItems} from './room-items.ts';
 import {DETAIL_SHEET, HISTORY_SHEET} from './sheets.ts';
+import {comfortRanges} from '../../core/comfort.ts';
 import {registriesOf} from '../../core/registry.ts';
 import type {FeatureDescriptor, FeatureEnv} from '../../ui/feature.ts';
 
 // what the page reads before Home Assistant has answered: no room, no unit, no outside reading
-const NOTHING: ClimateInputs = {rooms: [], heatPump: null, outside: null, heat: 0, heatPumpOn: false};
+const NOTHING: ClimateInputs = {
+  rooms: [],
+  heatPump: null,
+  outside: null,
+  heat: 0,
+  heatPumpOn: false,
+  readings: new Map(),
+  unit: '°C',
+  comfort: comfortRanges(
+    {temperatureLow: null, temperatureHigh: null, humidityLow: null, humidityHigh: null, openMinutes: null, ignore: []},
+    '°C',
+  ),
+};
 
 // the dashboard's sheets: the detail of a room, the heat pump or the house, and the history that leads with a chart
 const sheets = (env: FeatureEnv) =>

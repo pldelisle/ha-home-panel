@@ -23,6 +23,15 @@ panel_custom:
       # home_sentence: false
       # a line on a tile when yesterday stood out from its own thirty days (the water heater, the heating, the rest of the home, a room); false turns them off; default: true
       # anomaly_notes: false
+      # Climate's comfort ranges (spec 48): the bar names the room furthest outside them, and a door open too long while the heat runs shows beside it;
+      # temperatures are in your house's unit; every key is optional
+      # comfort:
+      #   temperature_low: 19 # default 19 (66 in a house in °F)
+      #   temperature_high: 25 # default 25 (77 in °F)
+      #   humidity_low: 35 # percent; default 35
+      #   humidity_high: 60 # percent; default 60
+      #   open_minutes: 5 # 1 to 60; default 3, 5 or 10 as the outside is at or under 0 °C, at or under 10 °C, or warmer
+      #   ignore: [binary_sensor.bedroom_door] # contacts never counted as an opening; default none
       # the Morning brief (spec 34): on a tablet, the first touch between 5:00 and noon shows the day and what happened while you slept, once a morning per screen;
       # enabled: false turns it off (its smart stack card too); sleep_from is when the sleep window starts the evening before; defaults: true, 22:00
       # morning_brief:

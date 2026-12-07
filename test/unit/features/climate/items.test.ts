@@ -83,7 +83,9 @@ describe('the test house', () => {
     const store = storeOf(fullHouse);
     const ids = climateIds(store);
     expect(ids).toHaveLength(new Set(ids).size);
-    expect(ids).toHaveLength(4 * 3 + 2);
+    // the rooms' three each, the weather and the outside sensor, and the office purifier's humidity sensor (spec 48: the readings' ids)
+    expect(ids).toHaveLength(4 * 3 + 2 + 1);
+    expect(ids).toContain('sensor.office_purifier_humidity');
     expect(ids).not.toContain('sensor.bedroom_target_temperature');
     expect(ids).toEqual(
       expect.arrayContaining(['climate.bedroom', 'sensor.bedroom_power', store.config.entities.weather]),

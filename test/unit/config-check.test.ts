@@ -438,6 +438,81 @@ describe('the door_cameras block (spec 32)', () => {
   });
 });
 
+describe('comfort (spec 48)', () => {
+  test('is resolved with nulls and no ignored contact when left out', () => {
+    expect(resolveConfig({}).comfort).toEqual({
+      temperatureLow: null,
+      temperatureHigh: null,
+      humidityLow: null,
+      humidityHigh: null,
+      openMinutes: null,
+      ignore: [],
+    });
+  });
+
+  test('is resolved as written, one ignored contact or a list without repeats', () => {
+    const comfort = resolveConfig({
+      comfort: {temperature_low: 18, temperature_high: 24, humidity_low: 30, humidity_high: 55, open_minutes: 4},
+    }).comfort;
+    expect(comfort).toMatchObject({
+      temperatureLow: 18,
+      temperatureHigh: 24,
+      humidityLow: 30,
+      humidityHigh: 55,
+      openMinutes: 4,
+    });
+    expect(resolveConfig({comfort: {ignore: 'binary_sensor.a'}}).comfort.ignore).toEqual(['binary_sensor.a']);
+    expect(resolveConfig({comfort: {ignore: ['binary_sensor.a', 'binary_sensor.a']}}).comfort.ignore).toEqual([
+      'binary_sensor.a',
+    ]);
+  });
+
+  test('a pair whose low is not under its high is named at the high, and the default stands', () => {
+    expect(checkConfig({comfort: {temperature_low: 25, temperature_high: 20}})).toEqual([
+      {
+        path: 'comfort.temperature_high',
+        key: 'config.comfortPair',
+        values: {path: 'comfort.temperature_high', low: '25', high: '20'},
+      },
+    ]);
+    expect(resolveConfig({comfort: {humidity_low: 50, humidity_high: 40}}).comfort).toMatchObject({
+      humidityLow: 50,
+      humidityHigh: null,
+    });
+  });
+
+  test('a humidity outside 0 to 100 is named and dropped', () => {
+    expect(checkConfig({comfort: {humidity_high: 120}})[0]).toMatchObject({
+      path: 'comfort.humidity_high',
+      key: 'config.comfortHumidity',
+      values: {path: 'comfort.humidity_high', got: '120'},
+    });
+    expect(checkConfig({comfort: {humidity_low: -1}})[0]).toMatchObject({key: 'config.comfortHumidity'});
+    expect(resolveConfig({comfort: {humidity_high: 120}}).comfort.humidityHigh).toBeNull();
+  });
+
+  test('an open time outside 1 to 60 minutes is named and dropped', () => {
+    for (const open_minutes of [0, 61])
+      expect(checkConfig({comfort: {open_minutes}})).toEqual([
+        {
+          path: 'comfort.open_minutes',
+          key: 'config.comfortMinutes',
+          values: {path: 'comfort.open_minutes', got: String(open_minutes)},
+        },
+      ]);
+    expect(resolveConfig({comfort: {open_minutes: 90}}).comfort.openMinutes).toBeNull();
+    expect(checkConfig({comfort: {open_minutes: 60}})).toEqual([]);
+  });
+
+  test('an ignored contact must be a binary sensor, and the messages exist in both languages', () => {
+    expect(checkConfig({comfort: {ignore: 'light.a'}})[0]).toMatchObject({path: 'comfort.ignore'});
+    for (const key of ['config.comfortPair', 'config.comfortHumidity', 'config.comfortMinutes'] as const) {
+      expect(en[key]).toBeTruthy();
+      expect(fr[key]).toBeTruthy();
+    }
+  });
+});
+
 describe('checkHouse: what the house says against the settings that name its entities', () => {
   const states = {'ai_task.model': {}, 'sensor.office_temperature': {}};
   const house = (ask: unknown, inHouse: Record<string, unknown> = states) => checkHouse(resolveConfig({ask}), inHouse);
