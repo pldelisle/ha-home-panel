@@ -106,6 +106,12 @@ export interface RoomCapsuleFact {
   label: string;
 }
 
+/** What plays in a room now (spec 52): a speaker there is `playing`, the room's television is on. */
+export interface RoomPlaying {
+  music: boolean;
+  tv: boolean;
+}
+
 /**
  * What a room's dashboard is made of, in the order it is laid out (spec 44, "A room"): the room's lights as a group tile, its media, its thermostat, its blinds and other devices, its Scenes row, its sensors and its temperature
  * chart. A subject says which of them an item is, so that the room opens in this order whichever subject lists it; an item with none (a block of a subject that lists no items) comes after them.
@@ -147,6 +153,11 @@ export interface RoomPart {
    * asked once for all the cards of a render, so a subject reads the house once and not once for each room. Lights and Climate fill it.
    */
   capsules?(env: FeatureEnv, areaIds: readonly string[]): ReadonlyMap<string, RoomCapsuleFact>;
+  /**
+   * What plays in each room (spec 52) for the areas asked: a speaker `playing`, the room's television on; a map by area id with no entry for an area where nothing plays;
+   * asked once for all the cards of a render, as `capsules` is. Media fills it.
+   */
+  playing?(env: FeatureEnv, areaIds: readonly string[]): ReadonlyMap<string, RoomPlaying>;
 }
 
 /** The header bar's period stepper (`HeaderBarView.period`): the period's words, the steps either way and the buttons' names. */

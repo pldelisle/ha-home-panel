@@ -566,6 +566,8 @@ describe.each([
       'home.room.heating',
       'home.room.heatingNow',
       'home.room.lightsOff',
+      'home.room.musicPlaying',
+      'home.room.tvOn',
     ],
   ],
   ['chart', 'chart.', ['src/ui/'], []],

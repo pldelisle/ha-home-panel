@@ -224,6 +224,8 @@ export const en = {
   'home.room.heatingNow': 'Heating',
   'home.room.blindsClosed': '{n, plural, one {Blind closed} other {Blinds closed}}',
   'home.room.blindsOpen': '{n, plural, one {Blind open} other {Blinds open}}',
+  'home.room.musicPlaying': 'Music playing',
+  'home.room.tvOn': 'TV on',
   'home.room.blindsAt': '{n, plural, one {Blind} other {Blinds}} {percent} % open',
   'lights.title': 'Lights',
   'climate.title': 'Climate',

@@ -3,6 +3,7 @@
 // (`mediaLayout`) and the sheet (`<hp-media-pane>`: a speaker's or the television's history and controls, ADR 0021), and its `items` are the kinds the page is made of (kinds.ts) beside the scene tile Home's row and a custom page draw (scene-item.ts);
 // the shell draws the bar and the page grid, so `pane` is only the sheet again. The sheet is over the screen on every shape (`overSheets`, no `detailSheet`), so a room view's tile opens it over the room, as it did.
 // Its `room` part is the tiles of the players in a room view (ADR 0039), as the cards of a room's dashboard, with the row of the scenes that sit in the room (spec 44). Always shown: a house with no player says so in the bar and has the shell's Scenes row (`card:scenes`) if it has scenes, as it said "Nothing playing" before.
+// Its `room.playing` says which rooms have music or the television on, for the room cards' playing mark (spec 52).
 // Must not: draw or hold state, import another feature, or read an entity beyond what `mediaOf`, the brief line and the welcome's line (`readMedia`) read.
 import {html} from 'lit';
 import {registriesOf} from '../../core/registry.ts';
@@ -12,6 +13,7 @@ import {mediaIds} from './ids.ts';
 import {mediaOf, readMedia} from './inputs.ts';
 import {mediaKinds} from './kinds.ts';
 import {mediaBrief, mediaRoomAreas} from './model.ts';
+import {roomPlaying} from './room-playing.ts';
 import {hasScenes, roomSceneIds, sceneAreas} from './scenes.ts';
 import {sceneKind} from './scene-item.ts';
 import {CONTROLS_SHEET, controlsKeyOf} from './sheets.ts';
@@ -73,6 +75,11 @@ export const mediaFeature: FeatureDescriptor = {
         : [];
     },
     part: (_env, areaId) => html`<hp-media-room .areaId=${areaId}></hp-media-room>`,
+    // where a speaker plays and the television is on, for the room cards' playing mark (spec 52)
+    playing: ({store}, areaIds) => {
+      const inputs = mediaOf(store);
+      return inputs ? roomPlaying(inputs, areaIds) : new Map();
+    },
   },
   // a scene is an item of the arrangeable pages: one small tile of the scenes row (spec 40); the page's own are a card for each speaker and the television's card; its Scenes row is the shell's `card:scenes`
   items: [sceneKind, ...mediaKinds],

@@ -213,6 +213,8 @@ export const fr: Record<MessageKey, string> = {
   'home.room.heatingNow': 'Chauffage en marche',
   'home.room.blindsClosed': '{n, plural, one {Store fermé} other {Stores fermés}}',
   'home.room.blindsOpen': '{n, plural, one {Store ouvert} other {Stores ouverts}}',
+  'home.room.musicPlaying': 'Musique en cours',
+  'home.room.tvOn': 'Télé allumée',
   'home.room.blindsAt': '{n, plural, one {Store ouvert} other {Stores ouverts}} à {percent} %',
   'lights.title': 'Lumières',
   'climate.title': 'Climat',
