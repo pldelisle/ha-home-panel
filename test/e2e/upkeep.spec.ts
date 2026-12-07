@@ -1,8 +1,8 @@
 // Home Assistant's own health (spec 49, Upkeep): the repairs Home Assistant has waiting, listed once and followed by one subscription for an admin, and never asked for anyone else.
 // The harness answers `repairs/list_issues` and `window.house.repairs` replaces the list and fires `repairs_issue_registry_updated`, as Home Assistant does.
 import AxeBuilder from '@axe-core/playwright';
-import {test, expect, type House} from './fixtures';
-import {FULL_CFG} from './houses';
+import {test, expect, tabletOnly, type House} from './fixtures';
+import {AFTERNOON, FULL_CFG} from './houses';
 import {stopCharging} from './live';
 
 test.use({houseOpts: {cfg: FULL_CFG}});
@@ -161,5 +161,47 @@ test.describe('not an admin', () => {
     const popup = await popupRows(house);
     await expect(popup).toContainText('Front door');
     await expect(popup).not.toContainText(/repair|update|backup/i);
+  });
+});
+
+// the smart stack's quiet card (spec 49, Home health 5): by day, for an admin, while the backup is overdue
+const stackKeys = async (house: House) => {
+  const keys = new Set<string>();
+  for (let turn = 0; turn < 6; turn++) {
+    const k = await house.root().locator('#hstk .sc').getAttribute('data-k');
+    if (k) keys.add(k);
+    await house.clock.runFor(20_000);
+  }
+  return keys;
+};
+const overdueBackup = async (house: House) => {
+  const old = await ago(house, 9 * 864e5);
+  await house.setState('sensor.backup_last_successful_automatic_backup', {state: old});
+  await house.setState('sensor.backup_last_attempted_automatic_backup', {state: old});
+  await house.setState('sensor.backup_next_scheduled_automatic_backup', {state: await ago(house, 6 * 36e5)});
+};
+
+test.describe('the stack, by day', () => {
+  test.beforeEach(tabletOnly);
+  test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}});
+
+  test('an admin’s stack takes a quiet Backup card in its turn while the backup is overdue, and not before', async ({
+    house,
+  }) => {
+    await house.tab('home');
+    expect(await stackKeys(house)).not.toContain('upkeepBackup');
+    await overdueBackup(house);
+    expect(await stackKeys(house)).toContain('upkeepBackup');
+    await expect(house.root().locator('#hstk')).toBeVisible();
+  });
+
+  test.describe('not an admin', () => {
+    test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, admin: false}});
+
+    test('never has the card', async ({house}) => {
+      await house.tab('home');
+      await overdueBackup(house);
+      expect(await stackKeys(house)).not.toContain('upkeepBackup');
+    });
   });
 });

@@ -10,6 +10,7 @@ const key = (over: Partial<CardKey> = {}): CardKey => ({
   history: null,
   forecast: [],
   generation: 1,
+  admin: true,
   ...over,
 });
 
@@ -26,5 +27,13 @@ describe('CardCache', () => {
     for (const over of [{now: NOW + 60_000}, {changes: 1}, {history: {at: NOW}}, {forecast: []}, {generation: 2}])
       cache.get(key({forecast, ...over}), compute);
     expect(compute).toHaveBeenCalledTimes(6);
+  });
+
+  test('a change of admin alone computes the cards again', () => {
+    const cache = new CardCache<string[]>();
+    const compute = vi.fn(() => ['card']);
+    cache.get(key(), compute);
+    cache.get(key({admin: false}), compute);
+    expect(compute).toHaveBeenCalledTimes(2);
   });
 });

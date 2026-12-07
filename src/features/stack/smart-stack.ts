@@ -78,12 +78,12 @@ export class SmartStack extends LitElement {
   }
 
   protected override willUpdate(): void {
-    const {hass, config, names, fmt, t, generation} = this.storeController.store;
+    const {hass, config, names, fmt, t, generation, isAdmin} = this.storeController.store;
     if (!hass) return;
     const now = Date.now();
     const history = this.history.data;
     const forecast = this.forecast;
-    const cards = this.cards.get({changes: this.changes, now, history, forecast, generation}, () =>
+    const cards = this.cards.get({changes: this.changes, now, history, forecast, generation, admin: isAdmin}, () =>
       stackCards(
         readStack(hass.states, registriesOf(hass), config, names, {
           now,
@@ -91,6 +91,7 @@ export class SmartStack extends LitElement {
           location: hass.config,
           forecast: [...forecast],
           history,
+          admin: isAdmin,
         }),
         {t, fmt},
       ),

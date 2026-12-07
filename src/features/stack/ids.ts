@@ -1,7 +1,7 @@
 // stackIds: the entity ids the smart stack's rules read, so the store tells the stack only when one changes.
 // Pattern: the union of what `readStack` reads (the config's sensors for the alerts, the peaks, the power and Away, each room's three,
 // the car's entities, the door sensors, the lights, the speakers, the calendars, who's home and the trackers its people follow, the
-// purifiers' sensors) with no id twice, after the store's per-element subscription (ADR 0012).
+// purifiers' sensors, Home Assistant's backup sensors) with no id twice, after the store's per-element subscription (ADR 0012).
 // Must not: read a state's value or the clock, import a feature or the shell, or name an entity id (the providers and the house do).
 import {registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
@@ -9,6 +9,7 @@ import {attributeOf} from '../../core/states.ts';
 import {doorMotionSensors} from '../../providers/door-motion.ts';
 import {carEntityIds, findCar} from '../../providers/fordpass.ts';
 import {milaIds} from '../../providers/mila.ts';
+import {backupIds} from '../../providers/upkeep.ts';
 import {presenceIds} from '../../providers/people.ts';
 
 /** The sensors the rules read by config key: the four alert feeds, the peaks, the flow and Away. */
@@ -48,6 +49,8 @@ export function stackIds({hass, config, names}: Pick<PanelStore, 'hass' | 'confi
     // the trackers the person entities follow: the "presence not updating" card
     ...people.map(id => attributeOf(hass.states, id, 'source')).filter((id): id is string => typeof id === 'string'),
     ...milaIds(registries),
+    // the backup's sensors, for the quiet Backup overdue card (spec 49)
+    ...(config.upkeep.enabled ? backupIds(registries) : []),
   ];
   return [...new Set(ids.filter((id): id is string => !!id))];
 }

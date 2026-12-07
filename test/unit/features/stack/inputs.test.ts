@@ -16,6 +16,7 @@ const read = (hass: FakeHass, config: unknown = {}, over: Partial<StackReading> 
     location: {},
     forecast: [],
     history: null,
+    admin: false,
     ...over,
   });
 };
@@ -91,6 +92,25 @@ describe('readStack', () => {
     expect(inputs.tonight).toBe('clear-night');
     expect(inputs.forecast[0]).toMatchObject({hi: 5, lo: -2});
     expect(read(hass, {entities: {away: 'input_boolean.missing'}}).away).toBeNull();
+  });
+});
+
+describe('Home Assistant’s backup (spec 49)', () => {
+  test('a non-admin, or a house with upkeep off, reads none; an admin over the test house reads a healthy backup', () => {
+    expect(read(fullHouse, FULL_CFG, {location: fullHouse.config}).upkeep).toBeNull();
+    expect(read(fullHouse, {...FULL_CFG, upkeep: {enabled: false}}, {admin: true}).upkeep).toBeNull();
+    const {upkeep} = read(fullHouse, {...FULL_CFG, upkeep: {backup_overdue_days: 10}}, {admin: true});
+    expect(upkeep).toMatchObject({overdueDays: 10, backup: {running: false}});
+    expect(upkeep?.backup?.lastSuccess).toBe(NOW - 20 * 3600e3);
+  });
+
+  test('the stack listens to the backup’s four sensors, and not the updates', () => {
+    const ids = stackIds(storeOf(fullHouse, FULL_CFG));
+    expect(ids).toContain('sensor.backup_next_scheduled_automatic_backup');
+    expect(ids).not.toContain('update.home_panel_update');
+    expect(stackIds(storeOf(fullHouse, {...FULL_CFG, upkeep: {enabled: false}}))).not.toContain(
+      'sensor.backup_next_scheduled_automatic_backup',
+    );
   });
 });
 

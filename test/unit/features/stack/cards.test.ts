@@ -11,6 +11,7 @@ import {
   cameOrLeft,
   carLow,
   chargingOvernight,
+  upkeepBackupCard,
   doorOpen,
   energyToday,
   lightsUnreachable,
@@ -47,6 +48,7 @@ const house: StackInputs = readStack(fullHouse.states, registriesOf(fullHouse), 
   location: fullHouse.config,
   forecast: [],
   history: null,
+  admin: false,
 });
 const car = house.car!;
 
@@ -88,6 +90,7 @@ describe('the test house', () => {
       'air',
       'tomorrow',
       'car',
+      'upkeepBackup',
       'energy',
       'whoFiller',
     ]);
@@ -671,5 +674,64 @@ describe('the Energy-today filler', () => {
     expect(one(energyToday, {history: {...history, flow: []}})).toMatchObject({body: [{kind: 'big'}], foot: ''});
     expect(run(energyToday, {history, now: at(21)})).toEqual([]);
     expect(run(energyToday, {history: null})).toEqual([]);
+  });
+});
+
+describe('upkeepBackupCard', () => {
+  const LATE = {lastSuccess: NOW - 9 * DAY_MS, lastAttempt: NOW - 9 * DAY_MS, next: NOW - 5 * HOUR_MS, running: false};
+  const upkeep = (backup: Partial<typeof LATE> | null) => ({
+    upkeep: {backup: backup && {...LATE, ...backup}, overdueDays: 7},
+  });
+
+  test('shows from 8:00 to 21:00 only: not at 7:59 or 21:00', () => {
+    const early = {...upkeep({lastSuccess: at(7, 59) - 9 * DAY_MS, next: null}), now: at(7, 59)};
+    expect(run(upkeepBackupCard, early)).toEqual([]);
+    for (const [h, m] of [
+      [8, 0],
+      [20, 59],
+    ] as const)
+      expect(
+        run(upkeepBackupCard, {...upkeep({next: null, lastSuccess: at(h, m) - 9 * DAY_MS}), now: at(h, m)}),
+      ).toHaveLength(1);
+    expect(run(upkeepBackupCard, {...upkeep({next: null, lastSuccess: at(21) - 9 * DAY_MS}), now: at(21)})).toEqual([]);
+  });
+
+  test('is quiet: no tone, no filler, no destination, amber icon, with when the last good backup was', () => {
+    const c = one(upkeepBackupCard, upkeep({}));
+    expect(c).toMatchObject({
+      key: 'upkeepBackup',
+      tone: null,
+      filler: false,
+      go: null,
+      icon: 'clock',
+      color: 'var(--warn)',
+      label: 'Backup',
+      body: [{kind: 'mid', text: 'Overdue'}],
+    });
+    expect(c.foot).toMatch(/^Last good backup on /);
+  });
+
+  test('a failed last attempt says so, and with no success the foot says none has succeeded', () => {
+    const c = one(
+      upkeepBackupCard,
+      upkeep({lastAttempt: NOW - HOUR_MS, lastSuccess: NOW - DAY_MS, next: NOW + HOUR_MS}),
+    );
+    expect(c.body).toEqual([{kind: 'mid', text: 'Last one failed'}]);
+    expect(one(upkeepBackupCard, upkeep({lastSuccess: null, lastAttempt: NOW})).foot).toBe(
+      'No automatic backup has succeeded yet',
+    );
+    expect(one(upkeepBackupCard, upkeep({}), frDeps).label).toBe('Sauvegarde');
+  });
+
+  test('nothing for a non-admin, a house with no backup, a backup that runs, one on time or one not set up', () => {
+    expect(run(upkeepBackupCard, {upkeep: null})).toEqual([]);
+    expect(run(upkeepBackupCard, upkeep(null))).toEqual([]);
+    expect(run(upkeepBackupCard, upkeep({running: true}))).toEqual([]);
+    expect(
+      run(upkeepBackupCard, upkeep({lastSuccess: NOW - HOUR_MS, lastAttempt: NOW - HOUR_MS, next: NOW + HOUR_MS})),
+    ).toEqual([]);
+    expect(run(upkeepBackupCard, upkeep({lastSuccess: null, lastAttempt: null, next: null}))).toEqual([]);
+    // the test house, as an admin, has a healthy backup
+    expect(house.upkeep).toBeNull();
   });
 });

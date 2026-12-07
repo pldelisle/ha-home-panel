@@ -1,7 +1,7 @@
 // readStack: what the smart stack's rules read of the house, composed from the providers at one instant.
 // Pattern: a composition of readers at one place (ADR 0025), as `readLive` is for the header: the door sensors, the light areas, the
 // weather alerts and forecast, the car, who's home and the frozen trackers, the sun, the peaks, the power, the speakers, today's events,
-// Away, the rooms' air and the stack's own history. This is the one file that knows which providers the stack reads.
+// Away, the rooms' air, Home Assistant's backup and the stack's own history. This is the one file that knows which providers the stack reads.
 // Must not: import another feature, word anything a person reads, read the clock (`now` is passed in), or touch the DOM or `hass`.
 import type {ResolvedConfig} from '../../core/config.ts';
 import type {HassEntities, PanelHass, Registries} from '../../core/hass.ts';
@@ -23,6 +23,7 @@ import {readNowPlaying, type NowPlaying as ProvidedNowPlaying} from '../../provi
 import {frozenPresence, presence, type FrozenTracker, type Person} from '../../providers/people.ts';
 import {powerNow, type PowerNow} from '../../providers/power.ts';
 import type {FlowRow, MeterTotals} from '../../providers/power-history.ts';
+import {upkeepBackup, type UpkeepBackup} from '../../providers/upkeep.ts';
 import {forecastTime, type ForecastDay, type ForecastEntry, type WeatherAlert} from '../../providers/weather-source.ts';
 
 /** One light tile as the stack reads it: its name, its lights that stopped answering and since when, and whether any is on. */
@@ -80,6 +81,8 @@ export interface StackInputs {
   /** Tonight's condition: the night entry of today's forecast; null when there is none. */
   tonight: string | null;
   history: StackHistoryData | null;
+  /** The automatic backup and the days it is overdue after, for an admin with `upkeep` on; null otherwise (spec 49). */
+  upkeep: {backup: UpkeepBackup | null; overdueDays: number} | null;
 }
 
 /** What `readStack` takes besides the states: the instant, the formatters' days, the house's place, the forecast and the history. */
@@ -89,6 +92,8 @@ export interface StackReading {
   location: Pick<PanelHass['config'], 'latitude' | 'longitude'>;
   forecast: ForecastEntry[];
   history: StackHistoryData | null;
+  /** The signed-in person is an admin: Home Assistant's own health is theirs alone (spec 49). */
+  admin: boolean;
 }
 
 const ms = (iso: string): number => Date.parse(iso);
@@ -128,7 +133,7 @@ export function readStack(
   names: Names,
   reading: StackReading,
 ): StackInputs {
-  const {now, fmt, location, forecast, history} = reading;
+  const {now, fmt, location, forecast, history, admin} = reading;
   const car = findCar(states);
   const today = fmt.isoDay(now);
   const {latitude = 0, longitude = 0} = location;
@@ -165,5 +170,9 @@ export function readStack(
     forecast: foldForecastDays(forecast, fmt.isoDay),
     tonight: tonightOf(forecast, today, fmt.isoDay),
     history,
+    upkeep:
+      admin && config.upkeep.enabled
+        ? {backup: upkeepBackup(states, registries), overdueDays: config.upkeep.backupOverdueDays}
+        : null,
   };
 }
