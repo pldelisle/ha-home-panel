@@ -358,7 +358,7 @@ const speedTest = async (house: House, down: number, agoH = 2) => {
 test.describe('the speed below the plan', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: NIGHT}});
 
-  test('17 a speed test under half the plan is an amber card with both numbers, and the made-up house’s own is none', async ({
+  test('21 a speed test under half the plan is an amber card with both numbers, and the made-up house’s own is none', async ({
     house,
   }) => {
     await goIdle(house);
@@ -374,7 +374,7 @@ test.describe('the speed below the plan', () => {
     await expect(house.root().locator('#pane-network')).toBeVisible();
   });
 
-  test('18 a test a day old, or at half the plan, makes no card', async ({house}) => {
+  test('22 a test a day old, or at half the plan, makes no card', async ({house}) => {
     await goIdle(house);
     await speedTest(house, 400, 25);
     await expect(house.root().locator('#istk .sc[data-k="netspeed"]')).toHaveCount(0);
@@ -382,7 +382,7 @@ test.describe('the speed below the plan', () => {
     await expect(house.root().locator('#istk .sc[data-k="netspeed"]')).toHaveCount(0);
   });
 
-  test('19 the card reads in French', async ({house}) => {
+  test('23 the card reads in French', async ({house}) => {
     await house.setLanguage('fr');
     await speedTest(house, 400);
     await goIdle(house);
@@ -394,7 +394,7 @@ test.describe('the network updates in the evening', () => {
   // 7:30 pm, with the speaker stopped: the fillers show only when no other card does
   test.use({houseOpts: {cfg: FULL_CFG, time: '2026-11-07T19:30:00-05:00'}});
 
-  test('20 the made-up house’s waiting update is a filler in the evening, and it opens Network', async ({house}) => {
+  test('24 the made-up house’s waiting update is a filler in the evening, and it opens Network', async ({house}) => {
     await house.setState('media_player.living_room_speaker', {state: 'idle'});
     await goIdle(house);
     // the fillers (Energy today, this one and who's home) take turns, a turn every twenty seconds
