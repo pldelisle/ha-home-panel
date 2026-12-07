@@ -49,9 +49,11 @@ const deps: CheckDeps = {t: store.t, fmt: store.fmt, names: store.names, languag
 const french = storeOf({...fullHouse, locale: {...fullHouse.locale, language: 'fr'}}, FULL_CFG);
 const frDeps: CheckDeps = {t: french.t, fmt: french.fmt, names: french.names, language: french.language};
 
-/** The test house at its clock: a car, a Wallbox, four thermostats, a front door and a hall motion sensor; no Hilo, Hydro-Québec, heat pump or warnings sensor. */
+/** The test house at its clock: a car, a Wallbox, four thermostats, a front door and a hall motion sensor, and the home health bridge with its four scopes all healthy; no Hilo, Hydro-Québec, heat pump or warnings sensor. */
 const house: LiveInputs = readLive(fullHouse.states, registriesOf(fullHouse), store.config, store.names, NOW);
 const car = house.car!;
+/** The same house without the home health bridge: no scope, so no area speaks and the UniFi equipment is read from the integration's own devices. */
+const bare: LiveInputs = {...house, health: null};
 
 const run = (check: Check, over: Partial<LiveInputs>, d = deps) => check.run({...house, ...over}, d);
 
@@ -82,8 +84,11 @@ const sensor = (over: Partial<SensorInputs>): SensorInputs => ({
 });
 
 describe('the test house', () => {
-  test('has nothing to check but says the car is locked and the doors closed; the checks of what it lacks say nothing', () => {
-    expect(runChecks(house, deps)).toEqual({items: [], clear: ['Car locked', 'Doors closed']});
+  test('has nothing to check but says the car is locked, the doors closed and the four network areas fine; the checks of what it lacks say nothing', () => {
+    expect(runChecks(house, deps)).toEqual({
+      items: [],
+      clear: ['Car locked', 'Doors closed', 'Internet OK', 'DNS OK', 'Network OK', 'Ad blocking OK'],
+    });
     for (const check of [
       hydroQuebecStale,
       heatPumpOffline,
@@ -92,12 +97,12 @@ describe('the test house', () => {
       weatherWarnings,
       infraAlerts,
       securityDigest,
-      internetHealth,
-      dnsHealth,
-      networkHealth,
-      adBlockingHealth,
     ])
       expect(check.run(house, deps), check.key).toBeNull();
+  });
+
+  test('the same house without the bridge says nothing of the network at all', () => {
+    expect(runChecks(bare, deps)).toEqual({items: [], clear: ['Car locked', 'Doors closed']});
   });
 });
 
@@ -473,7 +478,16 @@ describe('the chain', () => {
     };
     const {items, clear} = runChecks(inputs, deps);
     expect(items.map(item => item.key)).toEqual(['criticalPeak', 'carNotReporting', 'wallboxOffline']);
-    expect(clear).toEqual(['Hydro-Québec updating', 'No weather alerts', 'Car locked', 'Doors closed']);
+    expect(clear).toEqual([
+      'Hydro-Québec updating',
+      'No weather alerts',
+      'Car locked',
+      'Doors closed',
+      'Internet OK',
+      'DNS OK',
+      'Network OK',
+      'Ad blocking OK',
+    ]);
   });
 });
 
@@ -527,9 +541,18 @@ describe('the home health areas', () => {
   });
   const internet = (state: HealthState, ...issues: HealthIssue[]) => ({health: health({internet: state}, issues)});
 
-  test('the test house has no bridge, so no area says anything, not even that it is fine', () => {
+  test('the test house’s bridge has all four scopes healthy: each area says it is fine, and no item', () => {
+    expect([internetHealth, dnsHealth, networkHealth, adBlockingHealth].map(check => check.run(house, deps))).toEqual([
+      {clear: 'Internet OK'},
+      {clear: 'DNS OK'},
+      {clear: 'Network OK'},
+      {clear: 'Ad blocking OK'},
+    ]);
+  });
+
+  test('a house with no bridge has no area saying anything, not even that it is fine', () => {
     for (const check of [internetHealth, dnsHealth, networkHealth, adBlockingHealth])
-      expect(check.run(house, deps), check.key).toBeNull();
+      expect(check.run(bare, deps), check.key).toBeNull();
   });
 
   test('an area the house’s rules lack yields nothing, though the bridge has other areas', () => {
@@ -724,11 +747,12 @@ describe('a UniFi device that is offline, without the bridge', () => {
     ports: [],
     ...over,
   });
-  const unifi = (...devices: UnifiDevice[]) => ({unifi: {devices}});
+  const unifi = (...devices: UnifiDevice[]) => ({health: null, unifi: {devices}});
 
   test('the test house’s equipment is online: no item, and no phrase either', () => {
-    expect(house.unifi?.devices.length).toBeGreaterThan(0);
-    expect(unifiDeviceOffline.run(house, deps)).toEqual({items: []});
+    expect(bare.unifi?.devices.length).toBeGreaterThan(0);
+    expect(unifiDeviceOffline.run(bare, deps)).toEqual({items: []});
+    expect(unifiDeviceOffline.run(house, deps), 'with the bridge, its own issue is the one source').toBeNull();
   });
 
   test('a gateway or a switch offline is red and an access point offline is amber, each by name', () => {

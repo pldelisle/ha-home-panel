@@ -1,5 +1,5 @@
 // The home's health in the Status checks (spec 28, Home health 1): the four areas of the bridge and the UniFi equipment, through the pill and its popup.
-// The bridge's sensors are set through the harness the way Home Assistant hands the panel a new state; the made-up house has no bridge until a test adds one.
+// The bridge's sensors are set through the harness the way Home Assistant hands the panel a new state; the made-up house has the bridge, its four scopes healthy, and a test of a house without it takes its sensors away.
 // Test titles start with the check's number in docs/specs/01-playwright-test.md.
 import type {Locator} from '@playwright/test';
 import {test, expect, type House} from './fixtures';
@@ -33,6 +33,12 @@ const healthyBridge = async (house: House) => {
   await issues(house, []);
 };
 
+/** a house with no bridge: its four scope sensors and its issues sensor are gone, as they are when the package is not installed */
+const withoutBridge = async (house: House) => {
+  for (const area of ['internet', 'dns', 'pihole', 'unifi']) await house.removeState(`sensor.home_health_${area}`);
+  await house.removeState('sensor.home_health_issues');
+};
+
 const crit = (pillLocator: Locator) => expect(pillLocator.locator('.latt')).toHaveAttribute('style', /--crit/);
 const warn = (pillLocator: Locator) => expect(pillLocator.locator('.latt')).toHaveAttribute('style', /--warn/);
 
@@ -40,6 +46,7 @@ test('1 a house with no bridge says nothing of the internet, DNS, the network or
   house,
 }) => {
   await stopCharging(house);
+  await withoutBridge(house);
   await openFrontDoor(house); // something to open the pill on
   const popup = await openPopup(house);
   await expect(popup).toContainText('Front door'); // the popup is open and lists the door: it has the whole Status block
@@ -104,6 +111,7 @@ test('5 an area still being confirmed, or recovering, shows no item: only the re
 
 test('6 without the bridge, a UniFi switch that is offline is red', async ({house}) => {
   await stopCharging(house);
+  await withoutBridge(house);
   await house.setState('sensor.switch_state', {state: 'disconnected'});
   await expect(pill(house)).toContainText(/needs attention/);
   await crit(pill(house));
@@ -134,4 +142,15 @@ test('8 the items read in French', async ({house}) => {
   const popup = await openPopup(house);
   await expect(popup).toContainText('La ligne Internet est coupée · Panne depuis 4 min');
   await expect(popup).toContainText('DNS : OK');
+});
+
+test('9 the made-up house has the bridge with all four areas healthy: the popup says so, and lists no item of the network', async ({
+  house,
+}) => {
+  await stopCharging(house);
+  await openFrontDoor(house); // something to open the pill on
+  const popup = await openPopup(house);
+  for (const phrase of ['Internet OK', 'DNS OK', 'Network OK', 'Ad blocking OK'])
+    await expect(popup).toContainText(phrase);
+  await expect(popup).not.toContainText(/offline|can't check/i);
 });
