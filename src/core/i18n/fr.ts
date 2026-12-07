@@ -406,7 +406,7 @@ export const fr: Record<MessageKey, string> = {
   'network.strip.problem':
     '{area}\u00a0: en panne {span} à {time}{n, plural, =0 {} one {, et une autre fois} other {, et # autres fois}}',
   'network.strip.warning':
-    '{area}\u00a0: attention pendant {span} à {time}{n, plural, =0 {} one {, et une autre fois} other {, et # autres fois}}',
+    '{area}\u00a0: en alerte pendant {span} à {time}{n, plural, =0 {} one {, et une autre fois} other {, et # autres fois}}',
   'network.strip.good': '{area}\u00a0: bon depuis 24 heures',
   'network.strip.goodGaps': '{area}\u00a0: bon, sans lecture pendant {span}',
   'network.strip.none': '{area}\u00a0: aucune lecture depuis 24 heures',

@@ -1,3 +1,9 @@
 :host {
   display: contents;
 }
+/* the `foot` slot: what a parent slots there is the tile's last item, under the words, as wide as the tile, in a tile of any tone */
+slot[name='foot']::slotted(*) {
+  order: 4;
+  align-self: stretch;
+  min-width: 0;
+}

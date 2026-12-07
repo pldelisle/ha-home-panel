@@ -1,11 +1,9 @@
 /*
- * <hp-health-strip>'s own rules (spec 27, Network 14): the host is the foot of a health tile, a block that takes the tile's width under its words (the tile's flex column gives it its place, last); the strip is a thin bar with round ends, its stretches side by side,
+ * <hp-health-strip>'s own rules (spec 27, Network 14): the host is the foot of a health tile, a block under its words (the kit's `foot` slot gives it its place, last, and the tile's width); the strip is a thin bar with round ends, its stretches side by side,
  * each as wide as its time and in the colour of its state (inline, from `stripColor`). A hairline between neighbours keeps two stretches of nearly one colour apart.
  */
 :host {
   display: block;
-  order: 4;
-  align-self: stretch;
   min-width: 0;
   margin-top: 8px;
 }

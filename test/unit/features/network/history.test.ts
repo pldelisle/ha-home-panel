@@ -140,7 +140,7 @@ describe('stripSentence', () => {
   test('says a warning as a warning', () => {
     const strip = healthStrip([at(FROM, '0'), at(NIGHT, '2'), at(NIGHT + 30 * MIN, '0')], NOW);
     expect(words(strip, en, 'DNS')).toBe('DNS: warning for 30 min at 3:10 am');
-    expect(words(strip, fr, 'DNS')).toBe('DNS : attention pendant 30 min à 3 h 10');
+    expect(words(strip, fr, 'DNS')).toBe('DNS : en alerte pendant 30 min à 3 h 10');
   });
 
   test('tells the worst stretch and counts the others, once more or several times more', () => {
