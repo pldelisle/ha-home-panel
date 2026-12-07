@@ -153,6 +153,7 @@ import './library-sheet.ts'; // defines <hp-library-sheet>
 import './custom-page.ts'; // defines <hp-custom-page>, a page of the house's own
 import './page-editor.ts'; // defines <hp-page-editor>
 import './page-menu.ts'; // defines <hp-page-menu>
+import './dock-menu.ts'; // defines <hp-dock-menu>
 import type {PageSaveEvent} from './page-editor.ts';
 import type {PageMenu, PageMenuPickEvent} from './page-menu.ts';
 import type {LibraryAddEvent} from './library-sheet.ts';
@@ -797,6 +798,11 @@ export class HomePanel extends LitElement {
   /** Whether the dock stands on the side, with or without names (ADR 0048): a tablet under Liquid Glass whose Navigation setting says so. */
   private get sideDock(): boolean {
     return this.appearance.value.dock !== 'bottom';
+  }
+
+  /** Whether the dock's tablist lies vertically: the side dock (ADR 0048) and Material's tablet rail. */
+  private get railVertical(): boolean {
+    return this.sideDock || (!this.compact && !this.docked);
   }
 
   /** Whether Home shows the rooms as cards: the dock on a screen that is not a phone. The phone and Material keep Home's Rooms row of chips; the phone's More sheet lists the rooms too. */
@@ -2385,6 +2391,7 @@ export class HomePanel extends LitElement {
       ></hp-library-sheet>
       ${this.pageDialogs()}
       <hp-page-menu data-modal-keep .side=${this.sideDock}></hp-page-menu>
+      <hp-dock-menu data-modal-keep .vertical=${this.railVertical}></hp-dock-menu>
       <hp-more-sheet
         .rows=${this.moreRows}
         .editing=${this.dockEditing}
@@ -2796,7 +2803,6 @@ export class HomePanel extends LitElement {
     const dock = this.docked;
     const editing = this.dockEditing;
     // on the side the dock is a column: the tablist lies vertically (ADR 0048)
-    const side = this.sideDock;
     // The buttons in the dock's order: the rows (Home, then the rest as a drag has it), then the sections the house does not show or the dock hides, which stay in the page, hidden.
     const [home, ...rest] = this.rows;
     const arranged = [...(home ? [home] : []), ...this.dockReorder.arrange(rest, row => row.key)];
@@ -2830,7 +2836,7 @@ export class HomePanel extends LitElement {
         class="rtabs"
         role="tablist"
         aria-label=${t('nav.sections')}
-        aria-orientation=${side || (!this.compact && !dock) ? 'vertical' : 'horizontal'}
+        aria-orientation=${this.railVertical ? 'vertical' : 'horizontal'}
         ?data-arranging=${editing}
         ?data-unsettled=${!this.dockData.settled && !this.dockWaited}
         @focusin=${this.onDockFocus}
