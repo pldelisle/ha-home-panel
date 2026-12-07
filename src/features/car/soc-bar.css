@@ -26,8 +26,9 @@
   font-size: calc(11.5px * var(--tx));
   color: var(--fg2);
 }
-/* in the hero card (`.soc` in car-item.ts) the sub-line already says where the limit stands: when the card is too narrow for the scale's three labels the middle one, which would run into its neighbours, is left to it */
-@container (max-width: 480px) {
+/* in the hero card (`.soc` in car-item.ts) the scale keeps its three labels on a phone too: "Limit 90%" is the only place the mark is named, the sub-line over the bar says where the limit stands only while the car charges (#1025).
+   Only a card too narrow for the three to sit side by side (about 190 px) leaves the middle one to the line */
+@container (max-width: 190px) {
   .soc .socscale span:nth-child(2):not(:last-child) {
     display: none;
   }

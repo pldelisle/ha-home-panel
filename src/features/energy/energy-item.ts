@@ -32,7 +32,7 @@ import {energyOf, type EnergyInputs} from './inputs.ts';
 import {EnergyHistory, type EnergyHistoryHost} from './loader.ts';
 import {loadTile} from './loads.ts';
 import {LOAD_NOTES} from './load-view.ts';
-import {energyModel, noteOf, ringsView, type EnergyViewModel, type RingsView} from './model.ts';
+import {energyModel, legendOf, noteOf, ringsView, type EnergyViewModel, type RingsView} from './model.ts';
 import './power-flow.ts'; // defines <hp-power-flow>
 import './energy-rings.ts'; // defines <hp-energy-rings>
 import {SharedRange} from './range.ts';
@@ -251,7 +251,7 @@ export class EnergyItemElement extends LitElement {
   private get chips(): RangeTab<string>[] {
     const {t} = this.storeController.store;
     const word = (range: (typeof CARD_RANGES)[number]) =>
-      range === 'now' ? t('energy.now') : range === 'today' ? t('energy.today') : t(RANGES[range].tabKey);
+      range === 'now' ? t(RANGES.day.tabKey) : range === 'today' ? t('energy.today') : t(RANGES[range].tabKey);
     return CARD_RANGES.map(range => ({range, label: word(range)}));
   }
 
@@ -275,7 +275,7 @@ export class EnergyItemElement extends LitElement {
     return data ? alwaysOn(data.flow, store.config.review.tariff, {fmt: store.fmt, now: Date.now()}) : null;
   }
 
-  // today's chart card: the energy used over the range the chips chose, as today's hours in stacked bars by load (with the day's lower-price block under them and its cost in the sub-line), or the curve of the other ranges' hours or days; its tap opens the history
+  // today's chart card: the energy used over the range the chips chose, as today's hours in stacked bars by load (with the loads' colours named in a legend under them, as the rings' rows name theirs, and with the day's lower-price block under them and its cost in the sub-line), or the curve of the other ranges' hours or days; its tap opens the history
   private renderToday() {
     const {store} = this.storeController;
     const {t, fmt} = store;
@@ -296,6 +296,7 @@ export class EnergyItemElement extends LitElement {
       .points=${points}
       .bars=${today ? todayBars(today) : undefined}
       .barColors=${TODAY_BAR_COLORS}
+      .legend=${today ? legendOf(t).map(({key, name}) => ({name, color: `var(--c-${key})`})) : []}
       .slots=${DAY_SLOTS}
       .axis=${today ? hourAxis(fmt) : []}
       .meter=${(priced && tierMeter(priced.tier, store)) ?? undefined}

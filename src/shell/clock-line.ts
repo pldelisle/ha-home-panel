@@ -33,7 +33,7 @@ export class ClockLine extends LitElement {
     // "2:00 pm" is the time and its day period, the second drawn smaller; French has none
     const [time, period = ''] = isFrench ? [fmt.time24(now)] : fmt.time(now).split(' ');
     const at = this.answeredAt();
-    return html`${time}<span style="font-size:.45em;margin-left:4px">${period}</span>${
+    return html`${time}<span style="font-size:max(11px,.45em);margin-left:4px">${period}</span>${
         at !== null && isHistoryStale(at, now)
           ? html`<small>${t('home.clock.updated', {time: fmt.time(at)})}</small>`
           : nothing

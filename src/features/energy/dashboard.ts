@@ -45,7 +45,7 @@ const TIER_SHORT: Record<HiloTier, MessageKey> = {
   unknown: 'energy.rate.unknown',
 };
 
-/** What a range is in a sub-line or a sentence ("since midnight", "last 7 days"): the kit's words for the three it has, Energy's own for Now (the last 24 hours the card draws) and Today. */
+/** What a range is in a sub-line or a sentence ("since midnight", "last 7 days"): the kit's words for the four it has (Now is the kit's Day, the last 24 hours the card draws), Energy's own for Today. */
 export const PERIOD_WORDS: Record<EnergyRange, MessageKey> = {
   now: RANGES.day.labelKey,
   today: 'energy.period.today',

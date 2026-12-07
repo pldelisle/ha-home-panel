@@ -3,7 +3,8 @@
 // tile's one lazy chunk (ADR 0041, object-set.ts). A photograph sits under a scrim that holds the text at 4.5:1: the text never sits directly on a photo.
 // Two slots let an owner add what the card's own props do not draw: `art`, a picture of its own that fills the card behind the text (the Car's photograph, which the owner places), and the default slot, a line of its own under the sub-line
 // (the Car's battery bar), which goes first when the card is short. Both are decoration for the pointer: the card's tap lies over them, and its name is made of the card's words.
-// Must not: fetch a reading or a photograph, word a string, know the subject, or draw the text on the picture: the scrim and the column the text keeps to are what make it legible.
+// Its chips are read-only facts: plain text with a small icon, no fill, no edge (a filled capsule is a button, #1018); the card's one button is its tap.
+// Must not: draw a fact as a capsule, fetch a reading or a photograph, word a string, know the subject, or draw the text on the picture: the scrim and the column the text keeps to are what make it legible.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {styleMap} from 'lit/directives/style-map.js';
 import {unsafeSVG} from 'lit/directives/unsafe-svg.js';

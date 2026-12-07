@@ -67,16 +67,17 @@ test('a tile is named without the "›" read aloud', async ({house}) => {
   ).toBeVisible();
 });
 
-test('a tile’s chevron is a plain trailing "›" in the tertiary colour, with no box of its own', async ({house}) => {
+// the secondary colour since #1025: the tertiary gave 2.6:1 on a light tile, under the 3:1 of a graphic
+test('a tile’s chevron is a plain trailing "›" in the secondary colour, with no box of its own', async ({house}) => {
   await house.tab('home');
   const chevron = await house
     .root()
     .locator('#hhome hp-glance-tile[data-key="lights"] hp-device-tile .chev')
     .evaluate(el => {
       const probe = document.createElement('span');
-      probe.style.color = 'var(--fg3)';
+      probe.style.color = 'var(--fg2)';
       el.parentElement!.append(probe);
-      const tertiary = getComputedStyle(probe).color;
+      const secondary = getComputedStyle(probe).color;
       probe.remove();
       const s = getComputedStyle(el);
       return {
@@ -84,13 +85,13 @@ test('a tile’s chevron is a plain trailing "›" in the tertiary colour, with 
         shadow: s.boxShadow,
         radius: s.borderTopLeftRadius,
         color: s.color,
-        tertiary,
+        secondary,
       };
     });
   expect(chevron.background).toBe('rgba(0, 0, 0, 0)');
   expect(chevron.shadow).toBe('none');
   expect(chevron.radius).toBe('0px');
-  expect(chevron.color).toBe(chevron.tertiary);
+  expect(chevron.color).toBe(chevron.secondary);
 });
 
 test('the Security card’s chevron is a plain trailing "›" in the tertiary colour too, with no box', async ({house}) => {
