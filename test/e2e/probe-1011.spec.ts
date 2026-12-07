@@ -6,12 +6,11 @@ test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}, reducedMotion: 'no-prefer
 
 const VARIANTS: Record<string, string> = {
   base: '',
-  noTransition: '.scenetile{transition:none !important}',
-  noBackdrop: '.scenetile{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}',
-  noOverflow: '.scenetile{overflow:visible !important}',
-  willChange: '.scenetile{will-change:transform}',
-  noTransform: ':host{} .scenetile:active{transform:none !important}',
-  noFreeze: '',
+  childrenPE: '.scenetile *{pointer-events:none !important}',
+  tinyScale: '.scenetile:active{transform:scale(0.999) !important}',
+  translate: '.scenetile:active{transform:translateY(1px) !important}',
+  noGlass:
+    '.app.gl .scenetile{background:#888 !important;box-shadow:none !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important}',
 };
 
 for (const [name, css] of Object.entries(VARIANTS)) {
@@ -32,8 +31,25 @@ for (const [name, css] of Object.entries(VARIANTS)) {
         w.ev = [];
         w.t0 = performance.now();
         const log = (s: string) => w.ev.push(`${Math.round(performance.now() - w.t0)}:${s}`);
-        for (const t of ['transitionrun', 'transitionstart', 'transitionend', 'transitioncancel'])
-          el.addEventListener(t, e => log(`${t}:${(e as TransitionEvent).propertyName}`));
+        for (const t of [
+          'transitionrun',
+          'transitionstart',
+          'transitionend',
+          'transitioncancel',
+          'mouseover',
+          'mouseout',
+          'mouseenter',
+          'mouseleave',
+          'pointerover',
+          'pointerout',
+          'pointerenter',
+          'pointerleave',
+          'mousemove',
+          'pointermove',
+        ])
+          el.addEventListener(t, e =>
+            log(`${t}:${(e as TransitionEvent).propertyName ?? (e.target as HTMLElement).localName}`),
+          );
         new MutationObserver(ms => ms.forEach(m => log(`mut:${m.type}:${m.attributeName ?? ''}`))).observe(sr, {
           subtree: true,
           attributes: true,
