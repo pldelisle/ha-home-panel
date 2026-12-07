@@ -2,6 +2,7 @@
 // The bridge's sensors are set through the harness the way Home Assistant hands the panel a new state; the made-up house has the bridge, its four scopes healthy, and a test of a house without it takes its sensors away.
 // Spec 28, Home health 4 adds the internet to the smart stack: the red "Internet down" card, the amber "On the backup line" card, on the Home card and the idle clock.
 // Test titles start with the check's number in docs/specs/01-playwright-test.md.
+import AxeBuilder from '@axe-core/playwright';
 import type {Locator} from '@playwright/test';
 import {test, expect, tabletOnly, type House} from './fixtures';
 import {FULL_CFG} from './houses';
@@ -157,6 +158,73 @@ test('9 the made-up house has the bridge with all four areas healthy: the popup 
   await expect(popup).not.toContainText(/offline|can't check/i);
 });
 
+// where focus is, through every shadow root: does it sit inside the selector's element
+const focusIn = (house: House, selector: string) =>
+  house.page.evaluate(sel => {
+    let el: Element | null = document.activeElement;
+    while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+    for (let node: Node | null = el; node; node = node.parentNode ?? (node as ShadowRoot).host ?? null) {
+      if (node instanceof Element && node.matches(sel)) return true;
+    }
+    return false;
+  }, selector);
+
+test('10 an item of the network is a button: a tap closes the popup and shows the Network tab, with the focus in its view', async ({
+  house,
+}) => {
+  await stopCharging(house);
+  await healthyBridge(house);
+  await issues(house, [{issue: 'wan_down', scope: 'Internet', phase: 'Problem', ageS: 240}]);
+  await scope(house, 'internet', 4);
+  const popup = await openPopup(house);
+  const item = popup.getByRole('button', {name: /The internet line is down/});
+  await expect(item).toBeVisible();
+  const violations = async () =>
+    (await new AxeBuilder({page: house.page}).include('home-panel').analyze()).violations
+      .filter(v => v.impact === 'serious' || v.impact === 'critical')
+      .map(v => v.id);
+  expect(await violations(), 'the popup with its button').toEqual([]);
+  await item.click();
+  await expect(popup).toBeHidden();
+  await expect(house.root().locator('#pane-network')).toBeVisible();
+  await expect(house.root().locator('#rail .rtab[data-tab="network"]').first()).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect.poll(() => focusIn(house, '#pane-network')).toBe(true);
+  expect(await violations(), 'the Network tab').toEqual([]);
+});
+
+test('11 an item of the integration, without the bridge, opens the Network tab too', async ({house}) => {
+  await stopCharging(house);
+  await withoutBridge(house);
+  await house.setState('sensor.switch_state', {state: 'disconnected'});
+  const popup = await openPopup(house);
+  await popup.getByRole('button', {name: /Switch offline/}).click();
+  await expect(popup).toBeHidden();
+  await expect(house.root().locator('#pane-network')).toBeVisible();
+});
+
+test('12 the amber item of an area that cannot be checked opens the Network tab too', async ({house}) => {
+  await stopCharging(house);
+  await healthyBridge(house);
+  await scope(house, 'dns', 3);
+  const popup = await openPopup(house);
+  await popup.getByRole('button', {name: /Can't check DNS right now/}).click();
+  await expect(popup).toBeHidden();
+  await expect(house.root().locator('#pane-network')).toBeVisible();
+});
+
+test('13 an item that is not the network’s stays words: no button, nothing to tap', async ({house}) => {
+  await stopCharging(house);
+  await healthyBridge(house);
+  await openFrontDoor(house);
+  const popup = await openPopup(house);
+  await expect(popup).toContainText('Front door');
+  await expect(popup.locator('button.arow')).toHaveCount(0);
+  await expect(popup.locator('.arow')).not.toHaveCount(0);
+});
+
 // The internet in the smart stack (Home health 4): what the bridge says of the Internet scope and the lines, drawn by the stack on the Home card and beside the idle clock.
 // Each test is at 11:30 pm, when the car and the speaker take turns, so a red card is the one that pins itself and an amber one is the one that goes first.
 const stackKey = (house: House, stack: '#hstk' | '#istk') =>
@@ -198,7 +266,7 @@ const onBackupLine = async (house: House) => {
 test.describe('the internet in the stack', () => {
   test.use({houseOpts: {cfg: FULL_CFG, time: NIGHT}});
 
-  test('10 while the internet is down a red card pins itself on the idle clock, with how long, and its tap opens Network', async ({
+  test('14 while the internet is down a red card pins itself on the idle clock, with how long, and its tap opens Network', async ({
     house,
   }) => {
     await internetDown(house);
@@ -215,7 +283,7 @@ test.describe('the internet in the stack', () => {
     await expect(house.root().locator('#pane-network')).toBeVisible();
   });
 
-  test('11 the card goes the moment the scope leaves Problem, and a Recovering issue does not end it', async ({
+  test('15 the card goes the moment the scope leaves Problem, and a Recovering issue does not end it', async ({
     house,
   }) => {
     await internetDown(house);
@@ -229,7 +297,7 @@ test.describe('the internet in the stack', () => {
     await expect.poll(() => stackKey(house, '#istk')).not.toBe('netdown');
   });
 
-  test('12 on the backup line an amber card says so with the time it switched, and it is not "down"', async ({
+  test('16 on the backup line an amber card says so with the time it switched, and it is not "down"', async ({
     house,
   }) => {
     await onBackupLine(house);
@@ -242,14 +310,14 @@ test.describe('the internet in the stack', () => {
     await expect(card).not.toContainText('down');
   });
 
-  test('13 the card reads in French', async ({house}) => {
+  test('17 the card reads in French', async ({house}) => {
     await house.setLanguage('fr');
     await onBackupLine(house);
     await goIdle(house);
     await expect(house.root().locator('#istk .sc[data-k="netbackup"]')).toContainText('Sur la ligne de secours');
   });
 
-  test('14 a healthy house has no internet card at all', async ({house}) => {
+  test('18 a healthy house has no internet card at all', async ({house}) => {
     await goIdle(house);
     for (const key of ['netdown', 'netbackup', 'netback'])
       await expect(house.root().locator(`#istk .sc[data-k="${key}"]`)).toHaveCount(0);
@@ -260,14 +328,14 @@ test.describe('the internet on the Home card', () => {
   test.beforeEach(tabletOnly);
   test.use({houseOpts: {cfg: FULL_CFG, time: NIGHT}});
 
-  test('15 a tablet’s Home card shows the red card, and a tap opens Network', async ({house}) => {
+  test('19 a tablet’s Home card shows the red card, and a tap opens Network', async ({house}) => {
     await internetDown(house);
     await expect.poll(() => stackKey(house, '#hstk')).toBe('netdown');
     await house.root().locator('#hstk .sc').click();
     await expect(house.root().locator('#pane-network')).toBeVisible();
   });
 
-  test('16 the amber card takes its turn with the car and the speaker on the Home card', async ({house}) => {
+  test('20 the amber card takes its turn with the car and the speaker on the Home card', async ({house}) => {
     await onBackupLine(house);
     await expect(house.root().locator('#hstk .sdots i')).toHaveCount(3);
     for (let i = 0; i < 3 && (await stackKey(house, '#hstk')) !== 'netbackup'; i++) await house.clock.runFor(20_000);
