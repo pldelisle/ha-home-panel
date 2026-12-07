@@ -3,6 +3,7 @@
 // `watchList` is the config's watched devices as the Devices card lists them: expectations are literals over literal states; the names go through the real resolver, so a rename in the config is read as it is on the tablet.
 // The inputs are literal `HealthInputs`, and one test reads the issues through `homeHealth`, so an issue of a scope the panel drops is proven never to reach a tile.
 import {describe, expect, test} from 'vitest';
+import {ISSUE_IDS} from '../../../../src/core/i18n/issue-words.ts';
 import {createNames} from '../../../../src/core/i18n/names.ts';
 import {
   adminHints,
@@ -10,7 +11,6 @@ import {
   downFor,
   firmwareCount,
   healthTiles,
-  ISSUE_IDS,
   lineInUse,
   responseTime,
   uptimeSpan,

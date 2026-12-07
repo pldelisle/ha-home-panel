@@ -12,13 +12,13 @@ import {DAY_MS, HOUR_MS, MINUTE_MS} from '../../core/figures.ts';
 import type {HassEntities, Registries} from '../../core/hass.ts';
 import type {MessageKey} from '../../core/i18n/en.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
+import {issueWords} from '../../core/i18n/issue-words.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {Names} from '../../core/i18n/names.ts';
 import {nameOwner} from '../../core/registry.ts';
 import {
   activeLine,
   type HealthInputs,
-  type HealthIssue,
   type HealthState,
   type InternetLine,
   type InternetState,
@@ -153,31 +153,6 @@ const STATES: Record<HealthState, {word: MessageKey; color: string}> = {
   maintenance: {word: 'network.health.maintenance', color: 'var(--fg3)'},
 };
 
-/** The household's words for each issue id of the four kept scopes. The `nas_*`, `disk*`, `storage_*`, `container_*` and `app_*` ids have none: the provider drops those issues, so nothing downstream meets them. */
-const ISSUE_WORDS = {
-  dns_failure: 'network.issue.dns_failure',
-  dns_failure_v6: 'network.issue.dns_failure_v6',
-  dns_ipv6_unverified: 'network.issue.dns_ipv6_unverified',
-  dns_slow: 'network.issue.dns_slow',
-  https_cloudflare: 'network.issue.https_cloudflare',
-  https_google: 'network.issue.https_google',
-  https_v6_cloudflare: 'network.issue.https_v6_cloudflare',
-  https_v6_google: 'network.issue.https_v6_google',
-  icmp_cloudflare: 'network.issue.icmp_cloudflare',
-  icmp_google: 'network.issue.icmp_google',
-  icmp_v6_cloudflare: 'network.issue.icmp_v6_cloudflare',
-  icmp_v6_google: 'network.issue.icmp_v6_google',
-  internet_both: 'network.issue.internet_both',
-  internet_v6: 'network.issue.internet_v6',
-  pihole_api: 'network.issue.pihole_api',
-  unifi_devices: 'network.issue.unifi_devices',
-  unifi_web: 'network.issue.unifi_web',
-  wan_down: 'network.issue.wan_down',
-} as const satisfies Record<string, MessageKey>;
-
-/** The issue ids the catalog words one by one (the `coverage_*` family has one message for all, with the component). */
-export const ISSUE_IDS: readonly string[] = Object.keys(ISSUE_WORDS);
-
 /** One of the four health tiles. */
 export interface HealthTileView {
   scope: ScopeKey;
@@ -192,14 +167,6 @@ export interface HealthTileView {
   line: string;
   /** What a screen reader says: the area, the state and the line. */
   aria: string;
-}
-
-/** The words of an issue: its catalog message, the `coverage_*` family's, or "{component} needs a look" for an id the panel does not know (a new rule shows up before the panel learns it). */
-function issueWords(issue: HealthIssue, area: string, t: Translate): string {
-  const component = issue.component || area;
-  const known = (ISSUE_WORDS as Record<string, MessageKey | undefined>)[issue.issue];
-  if (known) return t(known);
-  return t(issue.issue.startsWith('coverage_') ? 'network.issue.coverage' : 'network.issue.other', {component});
 }
 
 /**
@@ -225,7 +192,7 @@ export function healthTiles(health: HealthInputs | null, now: number, deps: Heal
       // the rules' age when it is a number, else how long the scope has been where it is
       const ageMs =
         top.ageS !== null ? top.ageS * 1000 : reading.since !== null ? Math.max(0, now - reading.since) : null;
-      const words = issueWords(top, area, t);
+      const words = issueWords(top.issue, top.component || area, t);
       line = ageMs === null ? words : t('network.health.aged', {line: words, age: fmt.durationShort(ageMs)});
     }
     return [

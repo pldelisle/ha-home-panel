@@ -480,6 +480,8 @@ describe.each([
       'live.alarmTriggeredLine',
       'live.leakWet',
       'live.leakWetLine',
+      // the network in the Status checks (spec 28) is new words, not moved ones: the catalogs' own test covers their French
+      ...Object.keys(en).filter(key => key.startsWith('live.check.')),
     ],
   ],
   // the bar's Next chip (spec 44, Dashboards 12) is a new word of the redesign, not a moved one: the catalogs' own test covers its French

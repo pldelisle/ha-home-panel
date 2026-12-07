@@ -50,6 +50,33 @@ describe('liveIds', () => {
     );
   });
 
+  test('follow the bridge’s four scope sensors and its issues sensor, and the UniFi equipment’s state sensors, but no tracker and no port (spec 28)', () => {
+    const store = storeOf(fullHouse, FULL_CFG);
+    const ids = liveIds(store);
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        'sensor.home_health_internet',
+        'sensor.home_health_dns',
+        'sensor.home_health_pihole',
+        'sensor.home_health_unifi',
+        'sensor.home_health_issues',
+        'sensor.gateway_state',
+        'sensor.switch_state',
+      ]),
+    );
+    expect(ids).not.toContain('sensor.home_health_synology');
+    expect(ids).not.toContain('sensor.network_download');
+    expect(ids).not.toContain('device_tracker.laptop_one');
+    expect(ids).not.toContain('sensor.switch_port_1_link_speed');
+    // the household's own ids for the bridge's sensors are followed instead of the defaults
+    const renamed = {
+      ...store,
+      config: {...store.config, entities: {...store.config.entities, homeHealthUnifi: 'sensor.my_unifi_scope'}},
+    };
+    expect(liveIds(renamed)).toContain('sensor.my_unifi_scope');
+    expect(liveIds(renamed)).not.toContain('sensor.home_health_unifi');
+  });
+
   test('are none before the first states', () => {
     const store = storeOf(fullHouse, FULL_CFG);
     expect(liveIds({...store, hass: null})).toEqual([]);
