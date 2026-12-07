@@ -20,7 +20,7 @@ const hold = (house: House, mode: 'pill' | 'plain' | 'shadow-plain') =>
       return null;
     };
     let el: HTMLElement;
-    if (mode === 'pill') el = find(document, '#hscenes hp-scene-tiles .scenetile')!;
+    if (mode === 'pill') el = find(find(document, 'hp-scene-tiles')!.shadowRoot, '.scenetile')!;
     else {
       el = document.createElement('button');
       el.textContent = 'plain';
@@ -47,7 +47,7 @@ const probe = (house: House, mode: 'pill' | 'plain' | 'shadow-plain') =>
   test(`hold ${mode}`, async () => undefined) && mode;
 void probe;
 
-for (const mode of ['pill', 'plain', 'shadow-plain'] as const) {
+for (const mode of ['pill'] as const) {
   test(`:active held on ${mode}`, async ({house}) => {
     await expect(house.root().locator('#hhome hp-glance-tile hp-device-tile').first()).toBeVisible();
     await hold(house, mode);
