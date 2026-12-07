@@ -33,6 +33,8 @@ src/features/media/
   speaker-pod.ts           <hp-speaker-pod>: the cover, the track, the volume control and play, the controls of a speaker's sheet; speaker-pod.element.css
   volume-control.ts        <hp-volume-control>: a speaker's volume slider with its − and +, drawn in the card and in the pod (a tile's slide sets the same level, spec 30 A12); volume-control.element.css
   round-button.css         .media-tone: the Media wash's hue on the kit's `.btn-tint.round` (the TV's power, a speaker's play), adopted by tv-power, speaker-pod and media-tile
+  scene-look.ts            sceneLook, sceneLights, usedLast: a scene's dots from its lights' recorded states at its last run, and the scene used last (spec 51); pure
+  scene-look-loader.ts     SceneLooks: a controller that reads each scene's look from the recorder through the panel's cache, kept ten minutes
   scene-tiles.ts           <hp-scene-tiles>: the Home scenes row, placed by the shell's Home pane, and a room's (`area`); scene-tiles.element.css
 src/core/
   registry.ts              areaOf, isHidden, nameOwner, entitiesByDevice: the registry rules the store, the providers and the features share
@@ -68,6 +70,8 @@ Two rules copy the legacy panel on purpose: the **summary** and the **speakers l
 ## The scenes and the commands
 
 `sceneTiles` lists the visible scenes in the config's order, then alphabetically, then the config's modes that exist. A scene says "Done" while the overlay holds `K.ran(id)` (four seconds, `SCENE_RAN_MS`), else "Last {ago}" when its state is a date, else "Never run"; a mode says On or Off.
+
+A scene's look (spec 51): `SceneLooks` reads the recorder, through the panel's cache, for each scene that names lights and has a time (one `history` call of its lights from that time to fifteen seconds later, with attributes), and `sceneLook` turns each light's last point into a dot (its `rgb_color`, else its colour temperature's white, else the warm white; its brightness as the level; an off light hollow; five at most). A scene with no reply, no point or no lights draws exactly as before. `usedLast` marks the scene with the latest time when two or more have one, and its line reads "Used last {ago}". Nothing here sends a command.
 
 Each command is a pure function returning the kit's `Command`: the service, the optimistic keys it holds (`K`, one typed function per key) and the toast it says on success. The element holds the value the key names and runs the command; nothing here sends. `tvPower(tv, true)` carries the wake-on-LAN button as `fallback` when the house has one, whichever set was chosen, as the legacy `tv()` does.
 

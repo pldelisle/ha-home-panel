@@ -166,6 +166,21 @@ for (const viewport of ['tablet', 'phone'] as const) {
               await expect(house.page).toHaveScreenshot(`lights-back-on-${viewport}-light-en.png`);
             });
 
+          // spec 51: a scene tile's dots (what its lights did when it last ran) and the ring of the scene used last
+          if (viewport === 'tablet')
+            test('scenes look', async ({house}) => {
+              await house.setState('scene.dinner', {
+                attributes: {friendly_name: 'Dinner', entity_id: ['light.living_room_1', 'light.office_1']},
+              });
+              await house.setState('scene.movie_night', {
+                state: new Date(Date.parse(AFTERNOON) - 3600e3).toISOString(),
+              });
+              await house.tab('media');
+              await expect(house.root().locator('hp-scene-tiles .look i').first()).toBeVisible();
+              await settled(house);
+              await expect(house.page).toHaveScreenshot(`scenes-look-tablet-${theme}-en.png`);
+            });
+
           // the phone's More list: the sections the bar does not hold, a word under each (spec 14, the More sheet)
           if (viewport === 'phone') {
             test('More sheet', async ({house}) => {

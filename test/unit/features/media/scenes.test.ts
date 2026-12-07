@@ -40,6 +40,8 @@ describe('the test house', () => {
         active: false,
         pressed: undefined,
         disabled: false,
+        swatches: [],
+        last: false,
       },
       {
         id: 'scene.dinner',
@@ -50,6 +52,8 @@ describe('the test house', () => {
         active: false,
         pressed: undefined,
         disabled: false,
+        swatches: [],
+        last: false,
       },
       {
         id: 'input_boolean.kids_bedtime',
@@ -60,6 +64,8 @@ describe('the test house', () => {
         active: false,
         pressed: 'false',
         disabled: false,
+        swatches: [],
+        last: false,
       },
     ]);
   });
@@ -105,8 +111,29 @@ describe('a scene', () => {
   test('says when it last ran, in minutes, in English and in French', () => {
     expect(line('en', 'scene.a')).toBe('Last 1 min ago');
     expect(line('fr', 'scene.a')).toBe('Il y a 1 min');
-    expect(line('en', 'scene.e')).toBe('Last just now');
-    expect(line('fr', 'scene.e')).toBe("À l'instant");
+  });
+
+  test('marks the latest of the scenes that have run as used last, and words it so', () => {
+    expect(line('en', 'scene.e')).toBe('Used last just now');
+    expect(line('fr', 'scene.e')).toBe("Utilisée à l'instant");
+    const used = tilesOf(house, 'en').filter(tile => tile.last);
+    expect(used.map(tile => tile.id)).toEqual(['scene.e']);
+  });
+
+  test('says Done, not Used last, for a scene just run', () => {
+    expect(line('en', 'scene.e', holding({[K.ran('scene.e')]: true}))).toBe('Done');
+  });
+
+  test('passes the looks it is given through to their scene, and no other', () => {
+    const {states, registries} = readingOf(house);
+    const looks = {'scene.a': [{color: 'rgb(255 167 87)', level: 0.7, on: true}]};
+    const tiles = sceneTiles(states, registries, {scenes: [], modes: []}, nothingHeld, {
+      ...depsOf(house, 'en'),
+      now: NOW,
+      looks,
+    });
+    expect(tiles.find(t => t.id === 'scene.a')?.swatches).toEqual(looks['scene.a']);
+    expect(tiles.find(t => t.id === 'scene.c')?.swatches).toEqual([]);
   });
 
   test('says the date of a run that is a day old or more', () => {
@@ -149,6 +176,26 @@ describe('a scene', () => {
     const hidden = houseOf([], [entity('scene.shown', 'unknown'), entity('scene.hidden', 'unknown')]);
     hidden.entities = {'scene.hidden': {entity_id: 'scene.hidden', hidden: true}};
     expect(tilesOf(hidden, 'en').map(tile => tile.id)).toEqual(['scene.shown']);
+  });
+});
+
+describe('Used last', () => {
+  test('is not marked with one scene that has run, as the test house has', () => {
+    expect(tilesOf(fullHouse, 'en').filter(tile => tile.last)).toEqual([]);
+  });
+
+  test('is marked on the later of two scenes of the test house', () => {
+    const {states, registries} = readingOf(fullHouse);
+    const later = {
+      ...states,
+      'scene.movie_night': {...states['scene.movie_night'], state: new Date(NOW - 3600e3).toISOString()},
+    };
+    const tiles = sceneTiles(later, registries, {scenes: [], modes: []}, nothingHeld, {
+      ...depsOf(fullHouse, 'en'),
+      now: NOW,
+    });
+    expect(tiles.find(t => t.last)?.id).toBe('scene.movie_night');
+    expect(tiles.find(t => t.id === 'scene.movie_night')?.subLine).toBe('Used last 1 h ago');
   });
 });
 

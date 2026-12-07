@@ -281,6 +281,8 @@ export const fr: Record<MessageKey, string> = {
   'media.last':
     "{kind, select, now {À l'instant} minutes {Il y a {n} min} hours {Il y a {n} h} other {Lancée le {date}}}",
   // the legacy panel wrote this French itself for a routine that is off (it never went through the layer, which says Éteint)
+  'media.usedLast':
+    "{kind, select, now {Utilisée à l'instant} minutes {Utilisée en dernier il y a {n} min} hours {Utilisée en dernier il y a {n} h} other {Utilisée en dernier le {date}}}",
   'media.modeIsOff': 'Désactivé',
   'media.chip.playing': '{count} en lecture',
   'media.roomScenes': 'Scènes, {name}',

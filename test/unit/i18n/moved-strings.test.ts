@@ -281,6 +281,8 @@ describe.each([
       'media.history.playedFor',
       // a room's Scenes row (spec 44, Dashboards 13)
       'media.roomScenes',
+      // the scene used last (spec 51)
+      'media.usedLast',
       'media.history.onFor',
     ],
   ],
@@ -525,6 +527,10 @@ describe.each([
       'lights.history.title',
       'lights.history.series',
       'lights.history.failed',
+      // the lights key: Back on, its name and its toast (spec 51)
+      'lights.key.backOn',
+      'lights.key.backOnLabel',
+      'lights.key.backOn.done',
       // the gear's Type menu and its toast (a light's type: suspended, recessed, lamp or wall lamp)
       'lights.type',
       'lights.type.lamp',
