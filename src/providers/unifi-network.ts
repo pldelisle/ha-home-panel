@@ -246,6 +246,17 @@ export const unifiIds = (registries: Registries): string[] => unifiEntries(regis
 export const unifiDeviceStateIds = (registries: Registries): string[] =>
   withKey(unifiEntries(registries), 'device_state');
 
+/** The `wan_latency` sensors only: what the header's stack subscribes to for the internet's state, which the integration's latency stands in for the bridge. */
+export const wanLatencyIds = (registries: Registries): string[] => withKey(unifiEntries(registries), 'wan_latency');
+
+/** The line latency of the gateway(s), read from these sensors alone; `[]` when the sensors are disabled or the integration is not there. */
+export function wanLatency(states: HassEntities, registries: Registries): UnifiInputs['latency'] {
+  return wanLatencyIds(registries).flatMap(id => {
+    const found = latencyOf(id, states);
+    return found ? [{...found, id, ms: numberOf(states, id)}] : [];
+  });
+}
+
 /** The UniFi network read from the registries; null when the house has no enabled entity of the platform. */
 export function unifiNetwork(states: HassEntities, registries: Registries, names: Names): UnifiInputs | null {
   const entries = unifiEntries(registries);
@@ -262,10 +273,7 @@ export function unifiNetwork(states: HassEntities, registries: Registries, names
       name,
       clients: value,
     })),
-    latency: withKey(entries, 'wan_latency').flatMap(id => {
-      const found = latencyOf(id, states);
-      return found ? [{...found, id, ms: numberOf(states, id)}] : [];
-    }),
+    latency: wanLatency(states, registries),
     clients: {connected: trackers.filter(t => states[t.entity_id]?.state === 'home').length, total: trackers.length},
     wired: namedBy(withKey(entries, 'wired_client_link_speed'), states, registries, names).map(({id, name, value}) => ({
       id,

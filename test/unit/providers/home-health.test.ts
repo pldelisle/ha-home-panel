@@ -12,7 +12,9 @@ import {
   HEALTH_IDS,
   healthIds,
   homeHealth,
+  internetOutages,
   internetState,
+  internetStateIds,
   parseVector,
   type HealthInputs,
   type InternetInputs,
@@ -72,6 +74,70 @@ describe('the ids', () => {
   test('an override is the sensor that is read', () => {
     const result = read([entity('sensor.my_unifi', '4')], {entities: {home_health_unifi: 'sensor.my_unifi'}});
     expect(result?.scopes).toEqual({unifi: {state: 'problem', since: Date.parse('2026-01-01T00:00:00+00:00')}});
+  });
+});
+
+describe('internetStateIds', () => {
+  test('are the sensors that decide internetState: the Internet scope, the issues, the web checks, the lines and the response times', () => {
+    expect(internetStateIds(storeOf(houseOf([], [])).config)).toEqual([
+      'sensor.home_health_internet',
+      'sensor.home_health_issues',
+      'sensor.network_web_v4',
+      'sensor.network_web_v6',
+      'sensor.network_lines',
+      'sensor.network_lines_priority',
+      'sensor.network_rtt_cloudflare',
+      'sensor.network_rtt_google',
+    ]);
+  });
+
+  test('follow the config’s overrides', () => {
+    const {config} = storeOf(houseOf([], []), {
+      entities: {home_health_internet: 'sensor.mine', network_web_v4: 'sensor.web4'},
+    });
+    expect(internetStateIds(config)).toContain('sensor.mine');
+    expect(internetStateIds(config)).toContain('sensor.web4');
+    expect(internetStateIds(config)).not.toContain('sensor.home_health_internet');
+  });
+});
+
+describe('internetOutages', () => {
+  const T0 = Date.parse('2026-12-07T10:00:00+00:00');
+  const MIN = 60_000;
+  const at = (minutes: number, state: string) => ({
+    state,
+    lastUpdated: T0 + minutes * MIN,
+    lastChanged: T0 + minutes * MIN,
+  });
+  const window = {start: T0 - 24 * 60 * MIN, end: T0 + 60 * MIN};
+
+  test('a span at Problem (4) runs from its point to the next point that is not Problem', () => {
+    expect(internetOutages([at(-60, '0'), at(0, '4'), at(12, '1'), at(15, '0')], window)).toEqual([
+      {from: T0, to: T0 + 12 * MIN},
+    ]);
+  });
+
+  test('a span still going has no end; one that began before the window starts at the window', () => {
+    expect(internetOutages([at(-2000, '4')], window)).toEqual([{from: window.start, to: null}]);
+    expect(internetOutages([at(-60, '0'), at(30, '4')], window)).toEqual([{from: T0 + 30 * MIN, to: null}]);
+  });
+
+  test('two outages come in order; points out of order are sorted; a gap or any other state ends the span', () => {
+    expect(
+      internetOutages([at(40, '0'), at(30, 'unavailable'), at(20, '4'), at(0, '4'), at(5, '0'), at(25, '4')], window),
+    ).toEqual([
+      {from: T0, to: T0 + 5 * MIN},
+      {from: T0 + 20 * MIN, to: T0 + 30 * MIN},
+    ]);
+  });
+
+  test('the state is read as a number, as the scope sensor is: `4.0` is Problem', () => {
+    expect(internetOutages([at(0, '4.0'), at(12, '0.0')], window)).toEqual([{from: T0, to: T0 + 12 * MIN}]);
+  });
+
+  test('a point after the window’s end is not read, and no point is no outage', () => {
+    expect(internetOutages([at(90, '4')], window)).toEqual([]);
+    expect(internetOutages([], window)).toEqual([]);
   });
 });
 
