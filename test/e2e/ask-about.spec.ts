@@ -32,7 +32,9 @@ const tabsWidth = (house: House) =>
 /** Opens a room's sheet from its Climate tile. */
 const openRoomSheet = async (house: House, key: string) => {
   await house.tab('climate');
-  await grid(house).locator(`hp-device-tile[data-key="${key}"] button.tap`).click();
+  await grid(house)
+    .locator(`hp-device-tile[data-key="${key}"] button.tap`)
+    .click({position: {x: 16, y: 16}});
   await expect(climateSheets(house).locator('hp-sheet')).toHaveAttribute('open', '');
 };
 
@@ -304,7 +306,8 @@ const anyAsk = (house: House) => house.root().getByRole('dialog', {name: /^Ask/}
 const holdMouse = async (house: House, target: Locator, ms: number) => {
   await target.scrollIntoViewIfNeeded();
   const box = (await target.boundingBox())!;
-  await house.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  // the tile's corner: a thermostat's stepper and humidity line sit across its middle (spec 48)
+  await house.page.mouse.move(box.x + 16, box.y + 16);
   await house.page.mouse.down();
   await house.clock.runFor(ms);
   await house.page.mouse.up();

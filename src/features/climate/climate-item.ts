@@ -143,7 +143,9 @@ export class ClimateItemElement extends LitElement {
       return;
     }
     const {t, fmt, names, language} = store;
-    this.items = climateItems(inputs, {t, fmt, names, language, notes: this.notes.notes});
+    // the marks compare the rooms of the Climate page (spec 48); a room view's grid (`#hroom`) holds the same thermostat tile, which has none
+    const marks = this.closest('#hroom') === null;
+    this.items = climateItems(inputs, {t, fmt, names, language, notes: this.notes.notes, ...(marks ? {marks} : {})});
     // the figures and the card that sets every room read the house's detail, which has them: the model's tiles and its controls
     this.view =
       this.which === 'figure' || this.which === 'all'

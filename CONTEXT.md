@@ -48,6 +48,12 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Anomaly note** — One line the panel draws on a tile, and at the top of the sheet it opens, when yesterday stood out from the series' own Reference days ("Used 3.1 kWh more than usual yesterday."): the water heater, the heating, the rest of the home on Energy, a room's temperature on Climate (spec 37, ADR 0059). Display only: no button, notification, attention pill or Status check; it stays until midnight, and nothing is drawn when nothing stands out. Avoid: alert, warning, insight.
 
+**Comfort range** — The temperature and humidity a room is comfortable within, the same for every room: 19 to 25 °C (66 to 77 °F) and 35 to 60 % unless the config's `comfort:` says otherwise (spec 48). A reading at an end is comfortable. Avoid: target, setpoint (a thermostat's), normal, typical (a Reference day's).
+
+**Comfort headline** — The Climate bar's sub-line: the room furthest outside its Comfort ranges, why and its reading ("Bedroom is humid, 64%"), with how many other rooms are out, or "The house is comfortable." (spec 48, ADR 0073). Not an Anomaly note, which stays on the tile. Avoid: alert, summary, status.
+
+**Climate mark** — A small word on a room's tile on the Climate page: Warmest, Coolest, Most humid, Driest (each on one room, when two or more rooms read and differ), and the thermostat's battery when it is low (spec 48). Avoid: badge (the tile's icon), chip (the bar's), tag.
+
 **Typical day** — What "usual" means for a series: the median of its Reference days, with the median absolute deviation as its spread (`typicalDay`, `src/core/typical.ts`); yesterday stands out when it is far from it both by the modified z-score (3.5) and in plain units. Avoid: average day, normal day, baseline (a Baseline is a screenshot).
 
 **Reference days** — The thirty complete days before the day judged that a Typical day is taken over, less the days with no statistics row and the Hilo challenge days; for heating, only those as cold as the day judged (within 3°). Fewer than fourteen (seven for heating) and nothing is judged. Avoid: baseline, training window.
@@ -181,6 +187,10 @@ The words the panel and its code use. One word per concept: use it in issues, te
 **Door view** — The live view the Home tab's Security card shows for 60 seconds (a pairing's `seconds`) after a paired door opens: the door's camera, the width of the card, muted and without controls, under one line that says why ("Front door opened · Porch live"); a tap opens the camera's sheet and Hide ends it. Only the paired door's own sensor starts it, never a camera's motion; an asleep screen wakes on Home for it, outside the Night window (spec 32, ADR 0065). Avoid: doorbell, popup, alert, live activity.
 
 **Door pairing** — One `{door, camera, seconds}` row of the config's `door_cameras`: a door sensor and the camera that shows who came through it, for 10 to 120 seconds. The panel never guesses a pairing from areas or names. Avoid: trigger, automation, link (Lights' word).
+
+**Opening** — A `binary_sensor` of class `door`, `window` or `opening` (not `garage_door`) that `comfort.ignore` does not name, judged against the heating of its area (a room's thermostat or the heat pump), or of the whole house when its area has none; Climate's bar says when one stays open longer than the Open time while that heating runs (spec 48). Avoid: door view (spec 32), Door pairing (a door and a camera), leak.
+
+**Open time** — How long an Opening may stay open while its heating runs before the bar says so: `comfort.open_minutes`, else 3, 5 or 10 minutes as the outside is at or under 0 °C, at or under 10 °C, or above (5 when the outside does not read). Avoid: timeout, delay, grace.
 
 **Ask sheet** — The sheet the header's button opens when the config has an `ask` block: a text field, up to three suggested questions and, after a question, one answer; it controls nothing, stores nothing and opens empty every time (spec 29, ADR 0040). Avoid: chat, assistant.
 

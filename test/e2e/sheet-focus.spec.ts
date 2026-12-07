@@ -305,7 +305,7 @@ test.describe('on a phone', () => {
     await house.tab('climate');
     await root(house)
       .locator('#pane-climate hp-climate-item[data-key="thermostat:bedroom"] hp-device-tile button.tap')
-      .click();
+      .click({position: {x: 16, y: 16}});
     const modal = root(house).locator('#pane-climate hp-climate-pane hp-sheet[open]');
     await expect(modal.getByRole('dialog')).toBeVisible();
     await expectHeld(house, modal);

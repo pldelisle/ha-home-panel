@@ -315,7 +315,7 @@ for (const theme of ['light', 'dark'] as const) {
       await house
         .root()
         .locator('#hdash-climate > hp-climate-item[data-key="thermostat:bedroom"] hp-device-tile button.tap')
-        .click();
+        .click({position: {x: 16, y: 16}});
       const detail = house.root().locator('hp-climate-detail');
       const wellTile = detail.locator('.tile').first();
       await expect(wellTile).toBeVisible();
