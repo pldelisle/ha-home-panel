@@ -311,7 +311,7 @@ rest:
         json_attributes:
           - result
 
-  # Wi-Fi: the devices whose signal is weaker than -75 dB; `or vector(0)` makes "none" a count of 0, and the guard (an exporter that is down) an unknown sensor
+  # Wi-Fi: the devices whose signal is weaker than -75 dBm; `or vector(0)` makes "none" a count of 0, and the guard (an exporter that is down) an unknown sensor
   - resource: http://prometheus.local:9090/api/v1/query
     params:
       query: (count(unifipoller_client_radio_signal_db < -75) or vector(0)) and on() (up{job="unpoller"} == 1)

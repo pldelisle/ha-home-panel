@@ -1,7 +1,7 @@
 // <hp-stat-tile>: the summary tile of the phone, an icon, a label, a line under it and optionally a value, in its own shadow root.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) of the kit: it draws what its properties say and tells its parent
 // by an event (Lit docs, Events: properties down, events up); its look is the kit's `.stile` rules, adopted (ADR 0019). A tile that opens nothing (`still`)
-// is a `<div>`, not a button: no Tab stop, no pointer, no tap (docs/design.md, "a tile without one is not a button"). A tile may carry a `ring` (0 to 1): its icon is then drawn inside the kit's `<hp-ring>`, in the tile's colour, as Network's access points show their airtime.
+// is a `<div>`, not a button: no Tab stop, no pointer, no tap (docs/design.md, "a tile without one is not a button"). A tile may carry a `ring` (0 to 1): its icon is then drawn inside the kit's `<hp-ring>`, in the tile's colour (the text's when the tile has none).
 // Must not: know what it stands for (a section, a room), import a feature or the shell, or draw anything the parent should.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
@@ -90,7 +90,12 @@ export class StatTile extends LitElement {
       this.ring === null
         ? html`<span class="ic">${ico(this.icon, this.size)}</span>`
         : html`<span class="ic ringed"
-            ><hp-ring .value=${this.ring} .color=${'var(--rc)'} .size=${RING_SIZE} .icon=${this.icon}></hp-ring
+            ><hp-ring
+              .value=${this.ring}
+              .color=${'var(--rc, var(--fg2))'}
+              .size=${RING_SIZE}
+              .icon=${this.icon}
+            ></hp-ring
           ></span>`;
     const body = html`${icon}
       ${
