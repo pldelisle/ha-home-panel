@@ -582,6 +582,7 @@ describe('the home health areas', () => {
           key: 'health:wan_down:',
           title: 'Internet',
           line: 'The internet line is down · Down for 4 min',
+          go: {tab: 'network'},
         },
       ],
     });
@@ -617,7 +618,15 @@ describe('the home health areas', () => {
     expect(
       run(dnsHealth, {health: health({dns: 'warning'}, [issue({issue: 'dns_slow', scope: 'dns', phase: 'warning'})])}),
     ).toEqual({
-      items: [{level: 'warn', key: 'health:dns_slow:', title: 'DNS', line: 'Websites are slow to look up · For 4 min'}],
+      items: [
+        {
+          level: 'warn',
+          key: 'health:dns_slow:',
+          title: 'DNS',
+          line: 'Websites are slow to look up · For 4 min',
+          go: {tab: 'network'},
+        },
+      ],
     });
   });
 
@@ -652,11 +661,32 @@ describe('the home health areas', () => {
 
   test('a scope whose number says Problem or Warning with no issue to say why still shows, as an area that needs a look', () => {
     expect(run(internetHealth, internet('problem'))).toEqual({
-      items: [{level: 'crit', key: 'health:other:internet', title: 'Internet', line: 'Internet needs a look'}],
+      items: [
+        {
+          level: 'crit',
+          key: 'health:other:internet',
+          title: 'Internet',
+          line: 'Internet needs a look',
+          go: {tab: 'network'},
+        },
+      ],
     });
     expect(run(dnsHealth, {health: health({dns: 'warning'})})?.items).toEqual([
-      {level: 'warn', key: 'health:other:dns', title: 'DNS', line: 'DNS needs a look'},
+      {level: 'warn', key: 'health:other:dns', title: 'DNS', line: 'DNS needs a look', go: {tab: 'network'}},
     ]);
+  });
+
+  const itemsOf = (check: Check, inputs: Partial<LiveInputs>) => run(check, inputs)?.items ?? [];
+
+  test('every item of the four health areas, whatever its level, asks for the Network tab', () => {
+    const items = [
+      ...itemsOf(internetHealth, internet('problem', issue())),
+      ...itemsOf(dnsHealth, {health: health({dns: 'warning'}, [issue({scope: 'dns', phase: 'warning'})])}),
+      ...itemsOf(networkHealth, {health: health({unifi: 'unknown'})}),
+      ...itemsOf(adBlockingHealth, {health: health({pihole: 'problem'})}),
+    ];
+    expect(items.map(item => item.level)).toEqual(['crit', 'warn', 'warn', 'crit']);
+    expect(items.map(item => item.go)).toEqual(Array(4).fill({tab: 'network'}));
   });
 
   test('Unknown is one amber item for the area, whatever the issues, in each language', () => {
@@ -665,7 +695,15 @@ describe('the home health areas', () => {
       issue({issue: 'dns_slow', scope: 'dns', phase: 'unknown'}),
     ];
     expect(run(dnsHealth, {health: health({dns: 'unknown'}, two)})).toEqual({
-      items: [{level: 'warn', key: 'health:unknown:dns', title: 'DNS', line: "Can't check DNS right now"}],
+      items: [
+        {
+          level: 'warn',
+          key: 'health:unknown:dns',
+          title: 'DNS',
+          line: "Can't check DNS right now",
+          go: {tab: 'network'},
+        },
+      ],
     });
     // the scope's number may still say Warning for a moment while an issue is already Unknown: one item all the same
     expect(run(dnsHealth, {health: health({dns: 'warning'}, two)})?.items).toHaveLength(1);
@@ -741,6 +779,19 @@ describe('the home health areas', () => {
   });
 });
 
+describe('a Status check that opens the Network tab (#299)', () => {
+  test('the test house’s own items, every other check’s, carry no go: they are words only', () => {
+    const others = CHECKS.filter(
+      check => ![internetHealth, dnsHealth, networkHealth, adBlockingHealth, unifiDeviceOffline].includes(check),
+    );
+    const items = others.flatMap(check => {
+      const result = check.run(house, deps);
+      return [...(result?.item ? [result.item] : []), ...(result?.items ?? [])];
+    });
+    expect(items.every(item => item.go === undefined)).toBe(true);
+  });
+});
+
 describe('a UniFi device that is offline, without the bridge', () => {
   const device = (over: Partial<UnifiDevice>): UnifiDevice => ({
     id: 'u_x',
@@ -783,18 +834,21 @@ describe('a UniFi device that is offline, without the bridge', () => {
           key: 'unifiOffline:u_gw',
           title: 'Gateway offline',
           line: 'The gateway has lost its connection, so the internet may be down.',
+          go: {tab: 'network'},
         },
         {
           level: 'crit',
           key: 'unifiOffline:u_sw',
           title: 'Basement switch offline',
           line: 'Whatever hangs off this switch has no network.',
+          go: {tab: 'network'},
         },
         {
           level: 'warn',
           key: 'unifiOffline:u_ap',
           title: 'Hall AP offline',
           line: 'Wi-Fi is weaker where this access point is.',
+          go: {tab: 'network'},
         },
       ],
     });
