@@ -1,0 +1,19 @@
+/*
+ * <hp-climate-opening>'s own rules (spec 48): the pill that sits with the bar's chips. It is the kit's chip; only its door icon is coloured, in the warning ink, while a door has been open longer than the open time.
+ * Nothing is red or green; the text keeps the chip's own ink.
+ */
+:host {
+  display: inline-flex;
+  align-items: center;
+  /* the most urgent thing in the bar: it leads the chips */
+  order: -1;
+}
+.chiprow {
+  flex: none;
+}
+.chip {
+  white-space: nowrap;
+}
+:host([data-state='open']) .chip svg {
+  color: var(--warn);
+}

@@ -171,7 +171,7 @@ test.describe('a house with the UniFi Network integration', () => {
   test('an access point’s tile says its name, that it is online and how many devices are on it', async ({house}) => {
     const tile = tileOf(house, HALL);
     await expect(tile.locator('.tx b')).toHaveText('Hall AP');
-    await expect(tile.locator('.tx small')).toHaveText('Online');
+    await expect(tile.locator('.tx small')).toHaveText('Online · 22% airtime');
     await expect(tile.locator('.tv')).toHaveText('4 devices');
     await expect(tileOf(house, GARDEN).locator('.tx b')).toHaveText('Garden AP');
   });
@@ -182,9 +182,9 @@ test.describe('a house with the UniFi Network integration', () => {
     await expect(tileOf(house, HALL).locator('.tv')).toHaveCount(0);
     await expect(tileOf(house, HALL).locator('.stile')).toHaveClass(/bad/);
     // the others are as they were
-    await expect(tileOf(house, ap('u_ap2')).locator('.tx small')).toHaveText('Online');
+    await expect(tileOf(house, ap('u_ap2')).locator('.tx small')).toHaveText('Online · 35% airtime');
     await house.setState('sensor.hall_ap_state', {state: 'connected'});
-    await expect(tileOf(house, HALL).locator('.tx small')).toHaveText('Online');
+    await expect(tileOf(house, HALL).locator('.tx small')).toHaveText('Online · 22% airtime');
     await expect(tileOf(house, HALL).locator('.tv')).toHaveText('4 devices');
   });
 
@@ -263,7 +263,7 @@ test.describe('a house with the UniFi Network integration', () => {
   test('the Devices card says how many devices are connected and lists the two the config watches', async ({house}) => {
     await expect(card(house).getByRole('group', {name: 'Devices'})).toBeVisible();
     await expect(card(house).locator('.count')).toHaveText('9 connected');
-    await expect(card(house).locator('li')).toHaveCount(2);
+    await expect(card(house).locator('.rows li')).toHaveCount(2);
     // a wired device says its link speed; one with no link speed sensor says none
     await expect(rowOf(house, 'device_tracker.desktop').locator('.who')).toHaveText('Desktop');
     await expect(rowOf(house, 'device_tracker.desktop').locator('.speed')).toHaveText('1 Gb/s');
@@ -590,7 +590,7 @@ test.describe('a watched device the house does not have', () => {
     );
     await house.tab('network');
     await expect(rowOf(house, 'device_tracker.desktop')).toBeVisible();
-    await expect(page(house).locator('hp-devices-card li')).toHaveCount(1);
+    await expect(page(house).locator('hp-devices-card .rows li')).toHaveCount(1);
   });
 });
 
@@ -783,6 +783,129 @@ test.describe('the DNS card', () => {
   });
 });
 
+// Wi-Fi health from the bridge (Network 13): an airtime ring on each access point's tile, the Devices card's weak-signal and VPN counts, and the line that names a DHCP pool at 80 percent or more.
+// The full house's bridge says 22, 35 and 12 percent of airtime (Hall, Upstairs and Garden), 4 devices with a weak signal, no one on the VPN and two pools with room.
+const AIRTIME = 'sensor.network_ap_airtime';
+const POOLS = 'sensor.network_dhcp';
+const pool = (network: string, pct: number) => ({metric: {network}, value: [1_700_000_000, String(pct)]});
+const airtimeOf = (house: House, key: string) => tileOf(house, key).locator('hp-ring');
+const fact = (house: House, id: string) => card(house).locator(`.fact[data-id="${id}"]`);
+const poolLines = (house: House) => card(house).locator('.pools li');
+
+test.describe('the access points’ airtime and the Devices card’s counts', () => {
+  test.beforeEach(({house}) => house.tab('network'));
+
+  test('an access point’s icon sits in a ring as full as its airtime, and its line says the figure', async ({
+    house,
+  }) => {
+    for (const [key, pct] of [
+      [HALL, 22],
+      [ap('u_ap2'), 35],
+      [GARDEN, 12],
+    ] as const) {
+      await expect(airtimeOf(house, key)).toHaveCount(1);
+      await expect
+        .poll(() => airtimeOf(house, key).evaluate((el: HTMLElement & {value: number}) => el.value))
+        .toBeCloseTo(pct / 100);
+      await expect(tileOf(house, key).locator('.tx small')).toHaveText(new RegExp(`${pct}% airtime$`));
+    }
+    // a Wi-Fi network has no ring, and the ring is no button and no Tab stop
+    await expect(airtimeOf(house, FAMILY)).toHaveCount(0);
+    await expect(itemOf(house, HALL).getByRole('button')).toHaveCount(0);
+  });
+
+  test('the ring follows the sensor, and goes with the access point’s row', async ({house}) => {
+    const rows = (hall: number | null) => [
+      ...(hall === null
+        ? []
+        : [{metric: {name: 'Hall AP', mac: 'aa:bb:cc:00:00:03'}, value: [1_700_000_000, String(hall)]}]),
+      {metric: {name: 'Upstairs AP', mac: 'aa:bb:cc:00:00:04'}, value: [1_700_000_000, '35']},
+    ];
+    await house.setState(AIRTIME, {state: '71', attributes: {result: rows(71)}});
+    await expect(tileOf(house, HALL).locator('.tx small')).toHaveText('Online · 71% airtime');
+    await expect
+      .poll(() => airtimeOf(house, HALL).evaluate((el: HTMLElement & {value: number}) => el.value))
+      .toBeCloseTo(0.71);
+    // no row for it: the bridge does not see this access point, so no ring and no figure
+    await house.setState(AIRTIME, {state: '35', attributes: {result: rows(null)}});
+    await expect(tileOf(house, HALL).locator('.tx small')).toHaveText('Online');
+    await expect(airtimeOf(house, HALL)).toHaveCount(0);
+    await expect(airtimeOf(house, ap('u_ap2'))).toHaveCount(1);
+  });
+
+  test('an access point that goes offline loses its ring and comes back with it', async ({house}) => {
+    await house.setState('sensor.hall_ap_state', {state: 'disconnected'});
+    await expect(airtimeOf(house, HALL)).toHaveCount(0);
+    await house.setState('sensor.hall_ap_state', {state: 'connected'});
+    await expect(airtimeOf(house, HALL)).toHaveCount(1);
+  });
+
+  test('without the airtime sensor the tiles are as they were, with no ring', async ({house}) => {
+    await house.removeState(AIRTIME);
+    await expect(tileOf(house, HALL).locator('.tx small')).toHaveText('Online');
+    await expect(page(house).locator('hp-network-item hp-ring')).toHaveCount(0);
+  });
+
+  test('the Devices card counts the devices with a weak signal and the people on the VPN, and follows them', async ({
+    house,
+  }) => {
+    await expect(fact(house, 'weak')).toHaveText('4 with a weak signal');
+    await expect(fact(house, 'vpn')).toHaveText('No one on the VPN');
+    await house.setState('sensor.network_vpn_users', {state: '1'});
+    await expect(fact(house, 'vpn')).toHaveText('1 on the VPN');
+    await house.setState('sensor.network_weak_signal', {state: '0'});
+    await expect(fact(house, 'weak')).toHaveText('None with a weak signal');
+    // the counts are no row of the watched devices
+    await expect(card(house).locator('.rows li')).toHaveCount(2);
+  });
+
+  test('a count goes with its sensor', async ({house}) => {
+    await house.removeState('sensor.network_weak_signal');
+    await expect(fact(house, 'weak')).toHaveCount(0);
+    await expect(fact(house, 'vpn')).toHaveText('No one on the VPN');
+  });
+
+  test('says no DHCP pool is filling up while every pool has room', async ({house}) => {
+    await expect(poolLines(house)).toHaveCount(0);
+  });
+
+  test('names the network whose DHCP pool is at 85 percent, and drops the line when it has room again', async ({
+    house,
+  }) => {
+    await house.setState(POOLS, {state: '85', attributes: {result: [pool('Home', 46), pool('Guests', 85)]}});
+    await expect(poolLines(house)).toHaveCount(1);
+    await expect(poolLines(house).first()).toHaveText('Guests is running out of addresses (85% used)');
+    await expect(poolLines(house).first()).toHaveClass(/warn/);
+    // 80 percent is in: a pool for each, the fullest first
+    await house.setState(POOLS, {state: '97', attributes: {result: [pool('Home', 80), pool('Guests', 97)]}});
+    await expect(poolLines(house)).toHaveText([
+      'Guests is running out of addresses (97% used)',
+      'Home is running out of addresses (80% used)',
+    ]);
+    await house.setState(POOLS, {state: '79', attributes: {result: [pool('Home', 79), pool('Guests', 12)]}});
+    await expect(poolLines(house)).toHaveCount(0);
+  });
+
+  test('the new lines open nothing, so the Devices card is still no button', async ({house}) => {
+    await house.setState(POOLS, {state: '90', attributes: {result: [pool('Guests', 90)]}});
+    await expect(poolLines(house)).toHaveCount(1);
+    await expect(card(house).getByRole('button')).toHaveCount(0);
+  });
+});
+
+test.describe('in French, the airtime and the counts', () => {
+  test.use({houseOpts: {cfg: {...FULL_CFG, names: KEEP_ENGLISH_NAMES}, lang: 'fr'}});
+
+  test('are the profile’s, with the narrow no-break space before the percent', async ({house}) => {
+    await house.tab('network');
+    await expect(tileOf(house, HALL).locator('.tx small')).toHaveText('En ligne · 22 % d’occupation');
+    await expect(fact(house, 'weak')).toHaveText('4 appareils avec un signal faible');
+    await expect(fact(house, 'vpn')).toHaveText('Personne sur le VPN');
+    await house.setState(POOLS, {state: '85', attributes: {result: [pool('Invités', 85)]}});
+    await expect(poolLines(house)).toHaveText('Invités est presque à court d’adresses (85 % utilisées)');
+  });
+});
+
 test.describe('in French', () => {
   test.use({houseOpts: {cfg: {...FULL_CFG, names: KEEP_ENGLISH_NAMES}, lang: 'fr'}});
 
@@ -826,7 +949,7 @@ test.describe('in French', () => {
     await expect(tileOf(house, FAMILY).locator('.tx small')).toHaveText('Réseau Wi-Fi');
     await expect(tileOf(house, FAMILY).locator('.tv')).toHaveText('4 appareils');
     await expect(tileOf(house, 'network:wifi:sensor.wlan_guests_clients').locator('.tv')).toHaveText('1 appareil');
-    await expect(tileOf(house, HALL).locator('.tx small')).toHaveText('En ligne');
+    await expect(tileOf(house, HALL).locator('.tx small')).toHaveText('En ligne · 22\u202f% d’occupation');
     await house.setState('sensor.hall_ap_state', {state: 'disconnected'});
     await expect(tileOf(house, HALL).locator('.tx small')).toHaveText('Hors ligne');
   });

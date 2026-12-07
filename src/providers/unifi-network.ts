@@ -28,6 +28,8 @@ export interface UnifiDevice {
   kind: UnifiKind;
   /** Through the display-name resolver. */
   name: string;
+  /** The controller's own name for the device (Home Assistant's `name`, never the household's `name_by_user`): what the bridge's series call it. Empty when the registry has none. */
+  controllerName: string;
   /** Lower-case with colons, from the device's connections, for the join with the bridge; null when it has none. */
   mac: string | null;
   model: string | null;
@@ -197,6 +199,7 @@ function equipmentOf(
       id,
       kind: kindOf(model, roles),
       name,
+      controllerName: row?.name ?? '',
       mac: normalMac(mac),
       model,
       state: STATES[textOf(states, first('device_state')) ?? ''] ?? 'unknown',

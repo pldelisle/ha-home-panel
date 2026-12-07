@@ -424,6 +424,12 @@ export const en = {
   'network.dns.blocked': 'Lookups blocked, last 24 hours',
   'network.dns.response': 'Response time',
   'network.dns.unknown': "Can't check right now",
+  // the Wi-Fi's health from the bridge (spec 27, Network 13): an access point's airtime, and the Devices card's weak-signal and VPN counts and the DHCP pool that is filling up
+  'network.ap.airtime': '{state} · {share} airtime',
+  'network.devices.weak':
+    '{n, plural, =0 {None with a weak signal} one {# with a weak signal} other {# with a weak signal}}',
+  'network.devices.vpn': '{n, plural, =0 {No one on the VPN} one {# on the VPN} other {# on the VPN}}',
+  'network.devices.dhcp': '{network} is running out of addresses ({share} used)',
   'nav.more': 'More',
   // a section's name where the phone bar has room for one short word under its icon (the title stays the tooltip and the name a screen reader reads)
   'auto.short': 'Routines',
@@ -611,6 +617,9 @@ export const en = {
   // the door view's pairings (spec 32): a door that is not a binary sensor, a camera that is not a camera, a duration out of bounds, a door paired twice, an entity not in the house
   'config.doorCameraNotDoor': '{path}: {got} is not a door sensor. Its id starts with binary_sensor.',
   'config.doorCameraNotCamera': '{path}: {got} is not a camera. Its id starts with camera.',
+  'config.comfortPair': '{path}: {low} is not under {high}.',
+  'config.comfortHumidity': '{path}: {got} is not a humidity from 0 to 100.',
+  'config.comfortMinutes': 'comfort.open_minutes: {got} is not a number of minutes from 1 to 60.',
   'config.doorCameraSeconds': '{path}: {got} is not a number of seconds from 10 to 120.',
   'config.doorCameraDuplicate': '{path}: {got} is already paired above; the first pairing is kept.',
   'config.doorCameraMissingEntity': '{path}: {entity} is not in this house, so this door shows no camera.',
@@ -1524,6 +1533,18 @@ export const en = {
   'climate.setEveryRoom': 'Set every room',
   'climate.history': 'History',
   'climate.history.hint': 'Opens the history',
+  'climate.headline.room':
+    '{room} is {kind, select, cold {cold} warm {warm} humid {humid} other {dry}}, {value}{others, plural, =0 {} one { · 1 more room outside comfort} other { · # more rooms outside comfort}}',
+  'climate.headline.comfortable': 'The house is comfortable.',
+  'climate.percent': '{n}%',
+  'climate.mark.humid': 'Most humid',
+  'climate.mark.dry': 'Driest',
+  'climate.mark.battery': 'Battery {n}%',
+  'climate.tile.air': '{humidity} · dew point {dew}',
+  'climate.opening.open':
+    '{name}{others, plural, =0 {} one { and 1 more} other { and # more}} open {n} min while the heat runs',
+  'climate.opening.closed':
+    '{kind, select, window {Last window closed} other {Last door closed}} {n, plural, =0 {just now} other {# min ago}}',
   'climate.chip.inside': '{n} inside',
   'climate.chip.outside': '{n} outside',
   'climate.chip.heating': '{n} heating',
@@ -2805,6 +2826,24 @@ export const en = {
   'houseSettings.anomaly_notes.label': 'Anomaly notes',
   'houseSettings.anomaly_notes.help':
     'A line on a tile when yesterday stood out from its own month: the water heater, the heating, the rest of the home, a room. The default is on.',
+  'houseSettings.comfort.temperature_low.label': 'Comfortable from',
+  'houseSettings.comfort.temperature_low.help':
+    'The coolest temperature a room may read and still be comfortable, in your house’s unit. Left out: 19° (66° in a house in °F).',
+  'houseSettings.comfort.temperature_high.label': 'Comfortable up to',
+  'houseSettings.comfort.temperature_high.help':
+    'The warmest temperature a room may read and still be comfortable. Left out: 25° (77° in a house in °F).',
+  'houseSettings.comfort.humidity_low.label': 'Humidity from',
+  'houseSettings.comfort.humidity_low.help':
+    'The driest a room may read and still be comfortable, in percent. Left out: 35.',
+  'houseSettings.comfort.humidity_high.label': 'Humidity up to',
+  'houseSettings.comfort.humidity_high.help':
+    'The most humid a room may read and still be comfortable, in percent. Left out: 60.',
+  'houseSettings.comfort.open_minutes.label': 'Door open for',
+  'houseSettings.comfort.open_minutes.help':
+    'How many minutes a door or window may stay open while the heat runs before Climate says so, from 1 to 60. Left out: 3, 5 or 10 minutes as it is colder or warmer outside.',
+  'houseSettings.comfort.ignore.label': 'Never count as an opening',
+  'houseSettings.comfort.ignore.help':
+    'Door, window and opening sensors Climate never counts as open while the heat runs, such as a bedroom door. Left out: every one counts.',
   'houseSettings.car.name.label': 'Car name',
   'houseSettings.car.name.help': 'What the car is called. Left out, the vehicle name from FordPass is used.',
   'houseSettings.car.color.label': 'Car colour',
@@ -3249,6 +3288,21 @@ export const en = {
   'houseSettings.entities.network_dns_blocked.label': 'DNS lookups blocked',
   'houseSettings.entities.network_dns_blocked.help':
     "The home health bridge's sensor for the share of DNS lookups the ad blocker stopped in the last 24 hours, in percent. The default is sensor.network_dns_blocked.",
+  'houseSettings.entities.network_ap_airtime.label': 'Access point airtime',
+  'houseSettings.entities.network_ap_airtime.help':
+    "The home health bridge's sensor for how busy each access point's airtime is, in percent, one row for each access point. The default is sensor.network_ap_airtime.",
+  'houseSettings.entities.network_ap_retries.label': 'Access point retries',
+  'houseSettings.entities.network_ap_retries.help':
+    "The home health bridge's sensor for how many packets each access point had to resend for every 100 sent, one row for each access point. The default is sensor.network_ap_retries.",
+  'houseSettings.entities.network_weak_signal.label': 'Devices with a weak signal',
+  'houseSettings.entities.network_weak_signal.help':
+    "The home health bridge's sensor for the number of devices on Wi-Fi with a weak signal. The default is sensor.network_weak_signal.",
+  'houseSettings.entities.network_vpn_users.label': 'People on the VPN',
+  'houseSettings.entities.network_vpn_users.help':
+    "The home health bridge's sensor for the number of people connected to the VPN right now. The default is sensor.network_vpn_users.",
+  'houseSettings.entities.network_dhcp.label': 'DHCP pool use',
+  'houseSettings.entities.network_dhcp.help':
+    "The home health bridge's sensor for how full each network's pool of addresses is, in percent, and the fullest pool's use as its state. The default is sensor.network_dhcp.",
   // the Review tab (spec 45, Review 7): its name, the bar's stepper and sub-line, and the words its cards and sheets say of a month
   'review.title': 'Review',
   'review.monthYear': '{month} {year}',

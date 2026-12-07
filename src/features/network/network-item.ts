@@ -1,6 +1,7 @@
 // <hp-network-item>: one item of the Network dashboard (spec 44): an area's health tile, a Wi-Fi network's tile or an access point's tile, as the page grid's cell.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model: the words and tones are `networkModel`'s, drawn with the kit's `<hp-stat-tile>`. A store controller on the ids of what it shows, `wifiIds` or `healthTileIds` (ADR 0012), only while the page is on screen.
 // A health tile is the area's name over its state's word in the state's colour (the attention pill's tokens), the top issue's line under it, and the area and the state for a screen reader.
+// An online access point the bridge has an airtime for draws it as a ring around its icon (the kit's `<hp-ring>` through the stat tile's `ring`), in the subject's colour whatever the value; its figure is in the line under the name, for a screen reader.
 // A tile opens nothing yet (the Wi-Fi history's and the access point's sheets come with their tickets), so it is the kit's `still` tile, a `<div>` and not a button: no Tab stop, no pointer, read as its text.
 // Must not: read an entity but through `inputs.ts` (`networkOf`), send a command, open a sheet, or word a string the model does not.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
@@ -100,6 +101,7 @@ export class NetworkItemElement extends LitElement {
       .unit=${tile.unit}
       .tone=${tile.tone === 'bad' ? 'bad' : ''}
       .color=${'var(--m-teal)'}
+      .ring=${tile.airtime}
       still
     ></hp-stat-tile>`;
   }

@@ -76,7 +76,10 @@ test('Automations’ date and the runs’ outcomes are text with a dot', async (
 
 test('Climate’s state is text with a dot, not a capsule', async ({house}) => {
   await house.tab('climate'); // a tile opens the detail in a sheet, on a tablet and on a phone
-  await house.root().locator('#pane-climate hp-climate-item[data-key="thermostat:bedroom"] button.tap').click();
+  await house
+    .root()
+    .locator('#pane-climate hp-climate-item[data-key="thermostat:bedroom"] button.tap')
+    .click({position: {x: 16, y: 16}});
   const state = house.root().locator('#pane-climate hp-climate-detail .big .status');
   await expectPlainText(state, 1);
   await expect(state.locator('i')).toHaveCount(1);

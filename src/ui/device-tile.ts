@@ -18,7 +18,7 @@ import {en} from '../core/i18n/en.ts';
 import type {Translate} from '../core/i18n/messages.ts';
 import {AppearanceConsumer} from './controllers/appearance-consumer.ts';
 import {storeContext} from './contexts.ts';
-import {tileView, type Tone} from './device-tile-view.ts';
+import {tileView, type TileMark, type Tone} from './device-tile-view.ts';
 import {haptic} from './haptics.ts';
 import {ico, type IconName} from './icons.ts';
 import type {ObjectKey} from './object-keys.ts';
@@ -60,6 +60,7 @@ export class HpDeviceTile extends LitElement {
     summary: {type: Boolean},
     line: {},
     note: {},
+    marks: {attribute: false},
     chevron: {type: Boolean},
     counting: {type: Boolean},
     target: {type: Boolean},
@@ -105,6 +106,8 @@ export class HpDeviceTile extends LitElement {
   declare line: string | undefined;
   /** An observation under the line, after a small marker (an anomaly note, spec 37); said last. */
   declare note: string | undefined;
+  /** Small words at the top right that compare this tile with its neighbours (spec 48); said after the state. */
+  declare marks: readonly TileMark[] | undefined;
   /** A plain `›` at the top right, for a tile that leads to a tab. */
   declare chevron: boolean;
   /** The state is a count that changes by itself each second (a timer's): a new one replaces the old with no fade, so the digits do not flicker. */
@@ -193,6 +196,7 @@ export class HpDeviceTile extends LitElement {
         summary: this.summary,
         line: this.line,
         note: this.note,
+        marks: this.marks,
         chevron: this.chevron,
         target: this.target,
         glow: this.glow,
@@ -263,7 +267,16 @@ export class HpDeviceTile extends LitElement {
         <span class="badge" part="badge" aria-hidden="true">${ico(v.icon, 22)}</span>
         ${v.summary ? html`<span class="who" aria-hidden="true"><span class="name">${v.name}</span></span>` : nothing}
         <span class="aside"
-          ><slot name="aside"></slot>${v.chevron ? html`<span class="chev" aria-hidden="true">›</span>` : nothing}</span
+          >${
+            v.marks.length
+              ? html`<span class="marks" aria-hidden="true"
+                  >${v.marks.map(
+                    mark =>
+                      html`<span class="tmark hp-glass-well ${mark.tone === 'warn' ? 'warn' : ''}">${mark.text}</span>`,
+                  )}</span
+                >`
+              : nothing
+          }<slot name="aside"></slot>${v.chevron ? html`<span class="chev" aria-hidden="true">›</span>` : nothing}</span
         >
       </div>
       ${
