@@ -83,7 +83,9 @@ describe('the test house', () => {
     const store = storeOf(fullHouse);
     const ids = climateIds(store);
     expect(ids).toHaveLength(new Set(ids).size);
-    expect(ids).toHaveLength(4 * 3 + 2);
+    // the rooms' three each, the weather and the outside sensor, and the office purifier's humidity sensor (spec 48: the readings' ids)
+    expect(ids).toHaveLength(4 * 3 + 2 + 1);
+    expect(ids).toContain('sensor.office_purifier_humidity');
     expect(ids).not.toContain('sensor.bedroom_target_temperature');
     expect(ids).toEqual(
       expect.arrayContaining(['climate.bedroom', 'sensor.bedroom_power', store.config.entities.weather]),
@@ -267,5 +269,63 @@ describe('readClimate', () => {
     expect(
       outside([thermostat('den', 'heat', {hvac_action: 'heating'}), entity('sensor.den_power', '1.2')], {}),
     ).toMatchObject({heat: 1.2, heatPumpOn: false});
+  });
+});
+
+describe('the rooms’ marks and humidity line (spec 48)', () => {
+  const withMarks = (language: Language = 'en', mutate?: (inputs: ReturnType<typeof readClimate>) => void) => {
+    const store = storeOf(fullHouse);
+    const inputs = readClimate(fullHouse.states, registriesOf(fullHouse), store.config);
+    mutate?.(inputs);
+    return climateItems(inputs, {...depsOf(fullHouse, language), language, marks: true});
+  };
+  const room = (items: ReturnType<typeof withMarks>, id: string) => items.find(item => item.id === id)!;
+
+  test('the office says its humidity and dew point, and is Driest', () => {
+    const office = room(withMarks(), 'office');
+    expect(office.line).toBe('38% · dew point 5.6°');
+    expect(office.marks).toEqual([{text: 'Driest'}]);
+  });
+
+  test('the bedroom, the garage and the living room carry their marks; a room with no humidity has no line', () => {
+    const items = withMarks();
+    expect(room(items, 'bedroom').marks).toEqual([{text: 'Most humid'}]);
+    expect(room(items, 'garage')).toMatchObject({marks: [{text: 'Warmest'}]});
+    expect(room(items, 'garage')).not.toHaveProperty('line');
+    expect(room(items, 'living_room').marks).toEqual([{text: 'Coolest'}]);
+    expect(room(items, 'house')).not.toHaveProperty('marks');
+  });
+
+  test('a low battery is a mark in the warning ink, first', () => {
+    const items = withMarks('en', inputs => {
+      inputs.readings = new Map(inputs.readings).set('office', {
+        ...inputs.readings.get('office')!,
+        battery: 14.6,
+        batteryLow: true,
+      });
+    });
+    expect(room(items, 'office').marks).toEqual([{text: 'Battery 15%', tone: 'warn'}, {text: 'Driest'}]);
+  });
+
+  test('a humidity with no dew point gives the humidity alone', () => {
+    const items = withMarks('en', inputs => {
+      inputs.readings = new Map(inputs.readings).set('office', {...inputs.readings.get('office')!, humidity: 0});
+    });
+    expect(room(items, 'office').line).toBe('0%');
+  });
+
+  test('in French', () => {
+    const items = withMarks('fr');
+    expect(room(items, 'office').marks).toEqual([{text: 'Le plus sec'}]);
+    expect(room(items, 'office').line).toMatch(/^38 % · point de rosée 5,6\s?°$/);
+  });
+
+  test('without `marks`, no item has marks or a line', () => {
+    const store = storeOf(fullHouse);
+    const inputs = readClimate(fullHouse.states, registriesOf(fullHouse), store.config);
+    for (const item of climateItems(inputs, {...depsOf(fullHouse, 'en'), language: 'en'})) {
+      expect(item).not.toHaveProperty('marks');
+      expect(item).not.toHaveProperty('line');
+    }
   });
 });

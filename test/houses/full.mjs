@@ -59,6 +59,9 @@ b.add('lock.charger_lock', 'unlocked');
       min_temp: 5,
       max_temp: 30,
       friendly_name: areas[k].name,
+      // spec 48: the bedroom's thermostat reads its humidity, the office's its battery (an attribute, so the batteries list is unchanged)
+      ...(k === 'bedroom' && {current_humidity: 47}),
+      ...(k === 'office' && {battery_level: 64}),
     },
     {area_id: k, platform: 'demo'},
   );

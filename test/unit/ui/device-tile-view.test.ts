@@ -74,6 +74,30 @@ describe('a note: an observation under the line (spec 37)', () => {
   });
 });
 
+describe('marks: small words that compare a tile with its neighbours (spec 48)', () => {
+  test('none by default; marks are said after the state, before the line and the note', () => {
+    expect(tileView({name: 'Office', state: '20.4°'}, t).marks).toEqual([]);
+    const view = tileView(
+      {
+        name: 'Office',
+        state: '20.4°',
+        marks: [{text: 'Driest'}, {text: 'Battery 15%', tone: 'warn'}],
+        line: '38%',
+        note: 'Warmer',
+      },
+      t,
+    );
+    expect(view.marks).toHaveLength(2);
+    expect(view.label).toBe('Office, 20.4°, Driest, Battery 15%, 38%, Warmer');
+  });
+
+  test('an unavailable tile has none', () => {
+    const view = tileView({name: 'Office', state: '20.4°', unavailable: true, marks: [{text: 'Driest'}]}, t);
+    expect(view.marks).toEqual([]);
+    expect(view.label).not.toContain('Driest');
+  });
+});
+
 describe('the tone and the wash', () => {
   test.each<[string, Partial<TileModel>, {tone: string; lit: boolean; wash: object}]>([
     ['at rest, nothing', {tone: 'light'}, {tone: 'light', lit: false, wash: {shape: 'none'}}],
