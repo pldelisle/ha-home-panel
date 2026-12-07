@@ -2,7 +2,7 @@
 // switch; sees the light links read-only with where they are chosen; hides a device by a glob, with the count of what it matches, and the device leaves its room. The house has saved options, seeded through
 // `sysdata`, and what the panel saved is read from the harness's log of `frontend/set_system_data`, never from the element.
 import AxeBuilder from '@axe-core/playwright';
-import {test, expect, type House} from './fixtures';
+import {test, expect, clickTextBox, type House} from './fixtures';
 import {FULL_CFG, LINK_CFG} from './houses';
 import {openRoom} from './rooms-nav';
 
@@ -72,7 +72,7 @@ test.describe('Lights', () => {
     await al.getByRole('button', {name: 'Add an area'}).click();
     await al.getByRole('combobox', {name: 'Area'}).selectOption('office');
     const picker = al.locator('hp-entity-picker').getByRole('combobox');
-    await picker.click();
+    await clickTextBox(picker);
     // the picker lists the Adaptive Lighting switches alone, never their twins nor another switch
     const options = al.locator('hp-entity-picker').getByRole('option');
     await expect(options).toHaveCount(1);

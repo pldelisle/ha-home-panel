@@ -3,7 +3,7 @@
 // The pure rules are test/unit/ui/entity-picker-keys.test.ts and picker-options.test.ts; the baselines are visual/form-kit.spec.ts.
 import AxeBuilder from '@axe-core/playwright';
 import type {Locator} from '@playwright/test';
-import {test, expect, type House} from './fixtures';
+import {test, expect, clickTextBox, type House} from './fixtures';
 
 type KitEvent = {type: string; id?: string; path?: string; value?: unknown; key?: string; from?: number; to?: number};
 
@@ -197,7 +197,7 @@ test.describe('the entity picker, by keyboard alone', () => {
   test('a click on a row chooses it, and says it once', async ({house}) => {
     const kit = await openFormKit(house);
     const picker = kit.locator('#picker');
-    await picker.getByRole('combobox').click();
+    await clickTextBox(picker.getByRole('combobox'));
     await forget(house);
     await picker.getByRole('option', {name: /Lamp 4.*Office/}).click();
     expect(await heard(house)).toEqual([{type: 'pick', id: 'picker', value: 'light.office_4'}]);
