@@ -1,66 +1,106 @@
 // TEMPORARY probe for #1011, removed after
-import type {Locator} from '@playwright/test';
 import {test, expect, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 
 test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON}, reducedMotion: 'no-preference'});
 
-const sample = (target: Locator) =>
-  target.evaluate(el => {
-    const chain: string[] = [];
-    const r = el.getBoundingClientRect();
-    let root: Document | ShadowRoot = document;
-    for (let i = 0; i < 6; i++) {
-      const list = (root as Document).elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-      chain.push(
-        list
-          .slice(0, 3)
-          .map(e => e.localName + (e.className ? '.' + e.className : ''))
-          .join('>'),
-      );
-      const top = list[0];
-      if (top?.shadowRoot) root = top.shadowRoot;
-      else break;
-    }
-    return {
-      active: el.matches(':active'),
-      hover: el.matches(':hover'),
-      focus: el.matches(':focus'),
-      transform: getComputedStyle(el).transform,
-      transition: getComputedStyle(el).transitionProperty + ' ' + getComputedStyle(el).transitionDuration,
-      chain,
+// holds the mouse on a target for ~600 ms, records :active every 20 ms and the events it and the document hear
+const hold = (house: House, mode: 'pill' | 'plain' | 'shadow-plain') =>
+  house.page.evaluate(async mode => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const find = (root: any, sel: string): HTMLElement | null => {
+      const direct = root.querySelector(sel);
+      if (direct) return direct;
+      for (const el of root.querySelectorAll('*')) {
+        if (el.shadowRoot) {
+          const f = find(el.shadowRoot, sel);
+          if (f) return f;
+        }
+      }
+      return null;
     };
-  });
-
-for (const paused of [true, false]) {
-  test(`scene pill press, clock ${paused ? 'paused' : 'running'}`, async ({house}: {house: House}) => {
-    await expect(house.root().locator('#hhome hp-glance-tile hp-device-tile').first()).toBeVisible();
-    if (paused)
-      await expect(async () => house.clock.pauseAt(await house.page.evaluate(() => Date.now() + 500))).toPass();
-    const pill = house.root().locator('#hscenes hp-scene-tiles .scenetile').first();
-    await pill.scrollIntoViewIfNeeded();
-    const box = (await pill.boundingBox())!;
-    const x = box.x + box.width / 2,
-      y = box.y + box.height / 2;
-    const log: unknown[] = [];
-    log.push(['before', await sample(pill)]);
-    await house.page.mouse.move(x, y);
-    log.push(['hover', await sample(pill)]);
-    await house.page.mouse.down();
-    for (let i = 0; i < 6; i++) {
-      log.push([`down+${i}`, await sample(pill)]);
-      await house.page.waitForTimeout(100).catch(() => undefined);
+    let el: HTMLElement;
+    if (mode === 'pill') el = find(document, '#hscenes hp-scene-tiles .scenetile')!;
+    else {
+      el = document.createElement('button');
+      el.textContent = 'plain';
+      el.style.cssText =
+        'position:fixed;left:20px;top:200px;width:200px;height:80px;z-index:99999;transition:transform .12s';
+      const st = document.createElement('style');
+      st.textContent = '.pp:active{transform:scale(.97)}';
+      el.className = 'pp';
+      if (mode === 'plain') {
+        document.body.append(st, el);
+      } else {
+        const host = document.createElement('div');
+        host.style.cssText = 'position:fixed;left:20px;top:200px;z-index:99999';
+        const sr = host.attachShadow({mode: 'open'});
+        sr.append(st, el);
+        document.body.append(host);
+      }
     }
-    await house.page.mouse.up();
-    console.log(`PROBE paused=${paused} ${JSON.stringify(log)}`);
-    // a pointerdown listener on the pill: does :active then hold?
-    await pill.evaluate(el => el.addEventListener('touchstart', () => undefined, {passive: true}));
-    await house.page.mouse.move(2, 2);
-    await house.page.mouse.move(x, y);
+    (window as unknown as {pp: HTMLElement}).pp = el;
+    return {}; // positions are read by the caller
+  }, mode);
+
+const probe = (house: House, mode: 'pill' | 'plain' | 'shadow-plain') =>
+  test(`hold ${mode}`, async () => undefined) && mode;
+void probe;
+
+for (const mode of ['pill', 'plain', 'shadow-plain'] as const) {
+  test(`:active held on ${mode}`, async ({house}) => {
+    await expect(house.root().locator('#hhome hp-glance-tile hp-device-tile').first()).toBeVisible();
+    await hold(house, mode);
+    const pp = house.page.locator('body'); // placeholder so the page is used
+    void pp;
+    const r = await house.page.evaluate(() => {
+      const el = (window as unknown as {pp: HTMLElement}).pp;
+      el.scrollIntoView({block: 'center'});
+      const b = el.getBoundingClientRect();
+      return {x: b.x + b.width / 2, y: b.y + b.height / 2};
+    });
+    await house.page.evaluate(() => {
+      const w = window as unknown as {pp: HTMLElement; ev: string[]; t0: number};
+      w.ev = [];
+      w.t0 = performance.now();
+      const log = (e: Event) =>
+        w.ev.push(`${Math.round(performance.now() - w.t0)}:${e.type}@${(e.target as HTMLElement)?.localName}`);
+      for (const t of [
+        'pointerdown',
+        'pointerup',
+        'pointercancel',
+        'mousedown',
+        'mouseup',
+        'contextmenu',
+        'dragstart',
+        'selectstart',
+        'focusin',
+        'focusout',
+        'blur',
+        'click',
+        'lostpointercapture',
+        'gotpointercapture',
+        'touchstart',
+        'touchcancel',
+      ])
+        window.addEventListener(t, log, true);
+    });
+    await house.page.mouse.move(r.x, r.y);
     await house.page.mouse.down();
-    await house.page.waitForTimeout(200).catch(() => undefined);
-    console.log(`PROBE2 paused=${paused} ${JSON.stringify(await sample(pill))}`);
+    const samples: string[] = [];
+    for (let i = 0; i < 30; i++) {
+      samples.push(
+        await house.page.evaluate(() => {
+          const w = window as unknown as {pp: HTMLElement; t0: number};
+          return `${Math.round(performance.now() - w.t0)}:${w.pp.matches(':active') ? 'A' : '-'}${w.pp.matches(':hover') ? 'H' : '-'}${w.pp.matches(':focus') ? 'F' : '-'}`;
+        }),
+      );
+      await house.page.waitForTimeout(20);
+    }
+    const ev = await house.page.evaluate(() => (window as unknown as {ev: string[]}).ev);
+    await house.page.mouse.move(2, 2);
     await house.page.mouse.up();
+    console.log(`PROBE ${mode} samples=${samples.join(' ')} events=${ev.join(' ')}`);
     expect(true).toBe(true);
   });
 }
