@@ -71,7 +71,7 @@ export interface Formatters {
   ago(d: Instant, now: number): Ago;
   /** A span for the live pill: `52 min`, `1 h 50`, `3 h`, at least a minute; the legacy panel's `durTxt` (#257 deletes it), the same in both languages. */
   durationShort(ms: number): string;
-  /** A line speed from bits a second: `640 b/s`, `12 kb/s`, `2.5 Mb/s`, `940 Mb/s`, `1.2 Gb/s`; a decimal only under ten, the unit the same in both languages, a number below zero is zero. */
+  /** A line speed from bits a second: `640 b/s`, `12 kb/s`, `2.5 Mb/s`, `940 Mb/s`, `1.2 Gb/s`; a decimal only under ten, the unit the same in both languages after a no-break space (a joined form), a number below zero is zero. */
   bitRate(bps: number): string;
   /** Phrases joined by the locale's own list format, unit type and short style: `car at 64%, doors closed, lights off`; the Home sentence's clauses (spec 33). */
   list(parts: readonly string[]): string;
@@ -381,7 +381,7 @@ export function createFormatters(locale: PanelLocaleSpec): Formatters {
     },
     bitRate: bps => {
       const {value, unit} = bitRateParts(bps);
-      return `${value >= 10 ? integerText(value) : numberText(value, 1)} ${unit}`;
+      return `${value >= 10 ? integerText(value) : numberText(value, 1)}${NO_BREAK_SPACE}${unit}`;
     },
     list: parts => listFormat.format(parts),
   };

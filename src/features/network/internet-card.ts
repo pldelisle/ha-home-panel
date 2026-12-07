@@ -3,7 +3,7 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model's `InternetView`: the words, the figures and the tone are `networkModel`'s, drawn on the glass recipe's card with the kit's status text (a dot and a word, never a capsule); the state is
 // `internetState`'s, read through the provider, never the card's own copy. A card of its own and not the kit's `<hp-hero-card>`: the hero draws one figure and chips, and this card has up to five lines of facts to read side by side.
 // Its own `StoreController` listens to `internetIds` (the bridge's sensors of the internet and the line latency, ADR 0012), only while the page is on screen; "down for 4 min" and "2 h ago" count from a timestamp, so a `TickController`
-// redraws it once a minute, no faster. The detail sheet opens from a later ticket, so the card is no button for now: no Tab stop, no pointer, read as its text, a group named by its title and its state.
+// redraws it once a minute, no faster; when the minute changes the down headline, it asks the page's bar again (`BarChangeEvent`), whose "Internet down for 4 min" counts the same minutes. The detail sheet opens from a later ticket, so the card is no button for now: no Tab stop, no pointer, read as its text, a group named by its title and its state.
 // Must not: read an entity but through `inputs.ts` (`networkOf`), send a command, open a sheet, or word a string the model does not.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
@@ -11,6 +11,7 @@ import {MINUTE_MS} from '../../core/figures.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {TickController} from '../../ui/controllers/tick.ts';
+import {BarChangeEvent} from '../../ui/events.ts';
 import {ico} from '../../ui/icons.ts';
 import {forShadow} from '../../ui/styles/host.ts';
 import {common, glass, status} from '../../ui/styles/index.ts';
@@ -35,6 +36,8 @@ export class InternetCardElement extends LitElement {
   // how long it has been down and how long ago the speed test ran count from a timestamp: a minute is the finest they say
   private readonly tick = new TickController(this, MINUTE_MS, () => this.active);
   private view: InternetView | null | undefined;
+  /** The down headline last drawn ("Down for 4 min"), so a minute that changes it asks the bar again, and no other draw does. */
+  private downHeadline: string | null = null;
 
   constructor() {
     super();
@@ -51,6 +54,12 @@ export class InternetCardElement extends LitElement {
     this.view = inputs
       ? networkModel(inputs, {t: store.t, fmt: store.fmt, now: Date.now(), isAdmin: store.isAdmin}).internet
       : undefined;
+  }
+
+  protected override updated(): void {
+    const down = this.view?.state === 'down' ? this.view.headline : null;
+    if (down !== null && down !== this.downHeadline) this.dispatchEvent(new BarChangeEvent());
+    this.downHeadline = down;
   }
 
   protected override render() {

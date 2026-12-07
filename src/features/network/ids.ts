@@ -36,13 +36,18 @@ export function healthTileIds({config}: Pick<PanelStore, 'config'>): string[] {
   return TILE_KEYS.map(key => ids[key]);
 }
 
-/** The ids of every enabled entity of the UniFi integration and the bridge's sensors: what the bar (its device count, which is the trackers', and whether the house can check at all) and the order of the page's items read; none before the house has been heard. */
-export function networkIds({hass, config}: Pick<PanelStore, 'hass' | 'config'>): string[] {
-  return hass ? [...unifiIds(registriesOf(hass)), ...healthTileIds({config})] : [];
-}
-
 /** The bridge's sensors of the internet (a web check, a response time, a speed, the lines, the speed test, the plan and the drops): every one of the package's `network_*` ids. */
 const INTERNET_SENSORS = (Object.keys(HEALTH_IDS) as HealthIdKey[]).filter(key => key.startsWith('network_'));
+
+/**
+ * The ids of every enabled entity of the UniFi integration and the bridge's sensors: what the bar (its device count, which is the trackers', whether the house can check at all, and the internet's state and response time, which
+ * the web checks, the lines and the response times decide) and the order of the page's items (the Internet card is there while any of them is) read; none before the house has been heard.
+ */
+export function networkIds({hass, config}: Pick<PanelStore, 'hass' | 'config'>): string[] {
+  if (!hass) return [];
+  const ids = healthIds(config);
+  return [...unifiIds(registriesOf(hass)), ...healthTileIds({config}), ...INTERNET_SENSORS.map(key => ids[key])];
+}
 
 /**
  * The ids the Internet card reads: the Internet scope and the issues (the state is the rules'), the bridge's sensors of the internet where the config puts them, and the integration's line latency, which stands in for the bridge

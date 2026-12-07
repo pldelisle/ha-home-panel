@@ -141,8 +141,8 @@ describe('the ids', () => {
   test('the test house: every enabled entity of the integration for the bar, and a network’s count, an access point’s state and its devices for a tile', () => {
     const {store} = envOf(fullHouse);
     const all = networkIds(store);
-    // the integration's 48 entities and the bridge's five sensors the tiles read
-    expect(all).toHaveLength(53);
+    // the integration's 48 entities, the bridge's five sensors the tiles read and its fifteen of the internet the bar reads
+    expect(all).toHaveLength(68);
     expect(all).toContain('device_tracker.tablet');
     expect(all).toContain('sensor.home_health_issues');
     const tiles = wifiIds(store);
@@ -214,7 +214,7 @@ describe('the ids', () => {
   });
 
   test('a house with no integration reads only where the bridge’s sensors would be, and a store that has not been told reads nothing', () => {
-    expect(networkIds(envOf(houseOf([])).store)).toEqual(TILE_IDS);
+    expect(networkIds(envOf(houseOf([])).store)).toEqual(Object.values(HEALTH_IDS));
     expect(wifiIds(envOf(houseOf([])).store)).toEqual([]);
     expect(equipmentIds(envOf(houseOf([])).store)).toEqual([]);
     expect(mapIds(envOf(houseOf([])).store)).toEqual([]);
@@ -1188,8 +1188,8 @@ describe('the Internet card (Network 11)', () => {
       response: {figure: '12', unit: 'ms', label: 'Response time'},
       rows: [
         {id: 'line', label: 'Line in use', value: 'Main line'},
-        {id: 'download', label: 'Download', value: '38 Mb/s'},
-        {id: 'upload', label: 'Upload', value: '4 Mb/s'},
+        {id: 'download', label: 'Download', value: '38\u00a0Mb/s'},
+        {id: 'upload', label: 'Upload', value: '4\u00a0Mb/s'},
         {id: 'speedTest', label: 'Last speed test', value: '612 of 1,000 Mb/s · 2 h ago'},
         {id: 'drops', label: 'Drops', value: '3 this month'},
       ],
@@ -1208,8 +1208,8 @@ describe('the Internet card (Network 11)', () => {
     });
     expect(view?.rows).toEqual([
       {id: 'line', label: 'Ligne utilisée', value: 'Ligne principale'},
-      {id: 'download', label: 'Téléchargement', value: '38 Mb/s'},
-      {id: 'upload', label: 'Téléversement', value: '4 Mb/s'},
+      {id: 'download', label: 'Téléchargement', value: '38\u00a0Mb/s'},
+      {id: 'upload', label: 'Téléversement', value: '4\u00a0Mb/s'},
       {id: 'speedTest', label: 'Dernier test de vitesse', value: '612 sur 1 000 Mb/s · il y a 2 h'},
       {id: 'drops', label: 'Coupures', value: '3 ce mois-ci'},
     ]);
