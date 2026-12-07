@@ -1,5 +1,5 @@
-// The home's health rules as Home Assistant sensors: four scope sensors (Internet, DNS, Pi-hole, UniFi), the issues sensor and the internet's sensors
-// of the bridge package (`examples/packages/home-health.yaml`), read into `HealthInputs`; and the two pure rules that read them, `internetState` and
+// The home's health rules as Home Assistant sensors: four scope sensors (Internet, DNS, Pi-hole, UniFi), the issues sensor, the internet's sensors and the two
+// of DNS of the bridge package (`examples/packages/home-health.yaml`), read into `HealthInputs`; and the two pure rules that read them, `internetState` and
 // `activeLine`, here (not in the Network feature) because the header and the smart stack need them too and may not import a feature (the two-adapters rule).
 // The package fixes the default ids; the config's `entities:` may rename them.
 // Pattern: an anti-corruption layer (Evans) over Prometheus's vector shape, parsed once with superstruct at the boundary (ADR 0015: parse, don't validate:

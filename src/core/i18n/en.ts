@@ -420,7 +420,6 @@ export const en = {
   // the DNS card (spec 27, Network 12): the share of lookups the ad blocker stopped in a rolling 24 hours and how fast DNS answers
   'network.item.dns': 'DNS',
   'network.dns.blocked': 'Lookups blocked, last 24 hours',
-  'network.dns.blockedValue': '{n}%',
   'network.dns.response': 'Response time',
   'network.dns.unknown': "Can't check right now",
   'nav.more': 'More',

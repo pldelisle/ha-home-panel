@@ -1,4 +1,4 @@
-// networkModel: the network in (the UniFi integration's and the health bridge's), the strings, figures and tones the Network bar, its health tiles, its Wi-Fi tiles, its access point tiles, its equipment cards, its map and its Devices card place out; switchSheetModel: the same for one switch's or gateway's sheet of ports.
+// networkModel: the network in (the UniFi integration's and the health bridge's), the strings, figures and tones the Network bar, its health tiles, its Wi-Fi tiles, its access point tiles, its equipment cards, its map, its Internet card, its DNS card and its Devices card place out; switchSheetModel: the same for one switch's or gateway's sheet of ports.
 // Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler): it reads no clock (`deps.now` is the instant), no `hass` and no store, words every message through `deps.t` and every number through `deps.fmt`.
 // The Internet card's block is null for a house with no sign of the internet (no bridge sensor and no line latency), and each line of it is absent when its input is, so the element never meets a block the model does not word.
 // The DNS card's block is null for a house with neither of the bridge's DNS sensors; with one, the other's line is absent, and with both unreadable the card says it can't check.
@@ -352,7 +352,7 @@ function dnsOf(inputs: NetworkInputs, deps: NetworkModelDeps): DnsView | null {
     ...row(
       'blocked',
       'network.dns.blocked',
-      dns.blockedShare === null ? null : t('network.dns.blockedValue', {n: percent(fmt, dns.blockedShare)}),
+      dns.blockedShare === null ? null : t('network.percent', {n: percent(fmt, dns.blockedShare)}),
     ),
     ...row('response', 'network.dns.response', dns.responseMs === null ? null : milliseconds(deps, dns.responseMs)),
   ];

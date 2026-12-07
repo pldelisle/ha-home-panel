@@ -404,7 +404,6 @@ export const fr: Record<MessageKey, string> = {
   // la carte DNS (spec 27, Réseau 12) : la part des recherches que le bloqueur de publicités a arrêtées sur 24 heures glissantes et la vitesse de réponse du DNS
   'network.item.dns': 'DNS',
   'network.dns.blocked': 'Recherches bloquées, dernières 24\u00a0heures',
-  'network.dns.blockedValue': '{n}\u00a0%',
   'network.dns.response': 'Temps de réponse',
   'network.dns.unknown': 'Impossible de vérifier pour le moment',
   'nav.more': 'Plus',

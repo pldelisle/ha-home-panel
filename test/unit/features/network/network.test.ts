@@ -1422,7 +1422,7 @@ describe('the DNS card (Network 12)', () => {
     expect(dnsOf(withDns('18', '9', 'fr'))).toEqual({
       title: 'DNS',
       rows: [
-        {id: 'blocked', label: 'Recherches bloquées, dernières 24\u00a0heures', value: '18\u00a0%'},
+        {id: 'blocked', label: 'Recherches bloquées, dernières 24\u00a0heures', value: '18\u202f%'},
         {id: 'response', label: 'Temps de réponse', value: '9\u00a0ms'},
       ],
       note: null,

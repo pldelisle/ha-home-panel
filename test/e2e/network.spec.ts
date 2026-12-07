@@ -792,7 +792,7 @@ test.describe('in French', () => {
     await expect(dns(house).locator('.row[data-id="blocked"] dt')).toHaveText(
       'Recherches bloquées, dernières 24\u00a0heures',
     );
-    await expect(dnsValue(house, 'blocked')).toHaveText('18\u00a0%');
+    await expect(dnsValue(house, 'blocked')).toHaveText('18\u202f%');
     await expect(dns(house).locator('.row[data-id="response"] dt')).toHaveText('Temps de réponse');
     await expect(dnsValue(house, 'response')).toHaveText('9\u00a0ms');
   });

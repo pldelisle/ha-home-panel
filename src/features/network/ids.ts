@@ -36,9 +36,6 @@ export function healthTileIds({config}: Pick<PanelStore, 'config'>): string[] {
   return TILE_KEYS.map(key => ids[key]);
 }
 
-/** The bridge's sensors of the internet (a web check, a response time, a speed, the lines, the speed test, the plan and the drops): the provider's list, which leaves out the DNS sensors. */
-const INTERNET_SENSORS = INTERNET_KEYS;
-
 /**
  * The ids of every enabled entity of the UniFi integration and the bridge's sensors: what the bar (its device count, which is the trackers', whether the house can check at all, and the internet's state and response time, which
  * the web checks, the lines and the response times decide) and the order of the page's items (the Internet card is there while any of the internet's sensors is, the DNS card while either of DNS's) read; none before the house has been heard.
@@ -49,7 +46,7 @@ export function networkIds({hass, config}: Pick<PanelStore, 'hass' | 'config'>):
   return [
     ...unifiIds(registriesOf(hass)),
     ...healthTileIds({config}),
-    ...INTERNET_SENSORS.map(key => ids[key]),
+    ...INTERNET_KEYS.map(key => ids[key]),
     ...DNS_KEYS.map(key => ids[key]),
   ];
 }
@@ -70,7 +67,7 @@ export function internetIds({hass, config}: Pick<PanelStore, 'hass' | 'config'>)
   const ids = healthIds(config);
   const registries = registriesOf(hass);
   const latency = unifiIds(registries).filter(id => registries.entities?.[id]?.translation_key === 'wan_latency');
-  return [ids.home_health_internet, ids.home_health_issues, ...INTERNET_SENSORS.map(key => ids[key]), ...latency];
+  return [ids.home_health_internet, ids.home_health_issues, ...INTERNET_KEYS.map(key => ids[key]), ...latency];
 }
 
 /** The translation key of a wired client's link speed: the one sensor of the integration the Devices card reads besides the trackers. */
