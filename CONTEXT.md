@@ -174,6 +174,12 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Night mode** — The house-wide entity that is on from bedtime to morning, named `night_mode` under `entities:` (an `input_boolean`, a `switch` or a `binary_sensor`; never a scene, which has no on or off state). While it is on, the idle clock shows as StandBy. Avoid: Night (that word is a room's Adaptive Lighting switch, see **Night**), Night window (this screen's two times, spec 41), sleep mode, bedtime.
 
+**Lights key** — The one key in the Lights bar: All off while any light is on, Back on while every light is off (spec 51). Avoid: all-off button, master switch, toggle all.
+
+**Lights brought back** — The lights Back on turns on: those that turned off within ten minutes of the house going dark (from the recorder), else the config's `lights_key.lights`, else the rooms Adaptive Lighting runs. Avoid: last state, snapshot, restore (a scene's word).
+
+**Used last** — The scene of the Scenes row activated most recently, marked when two or more have run. Avoid: active scene, current scene (Home Assistant keeps no "on" for a scene).
+
 **Who's home** — The people the panel knows (the `people` option), shown as chips in the header and as the Who's home card on the Home tab; it is also a smart-stack card for 30 minutes after someone arrives or leaves.
 
 **Door view** — The live view the Home tab's Security card shows for 60 seconds (a pairing's `seconds`) after a paired door opens: the door's camera, the width of the card, muted and without controls, under one line that says why ("Front door opened · Porch live"); a tap opens the camera's sheet and Hide ends it. Only the paired door's own sensor starts it, never a camera's motion; an asleep screen wakes on Home for it, outside the Night window (spec 32, ADR 0065). Avoid: doorbell, popup, alert, live activity.
