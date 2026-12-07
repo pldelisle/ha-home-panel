@@ -88,10 +88,12 @@ const SAME_IN_FRENCH: MessageKey[] = [
   'network.sfp',
   'network.ports.count',
   'network.port.aria',
-  // the same word in both languages: the areas Internet and DNS, and the line's join (a line, a middle dot and how long it has stood)
+  // the same word in both languages: the areas Internet and DNS, the line's join (a line, a middle dot and how long it has stood) and the Internet card's name and join (the speed test's result, a middle dot and when)
   'network.health.internet',
   'network.health.dns',
   'network.health.aged',
+  'network.item.internet',
+  'network.internet.testAt',
   'auto.short',
   'nav.sections',
   'settings.theme.auto',

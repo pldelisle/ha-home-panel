@@ -1,7 +1,7 @@
 // networkBar, networkLayout and the item keys: what Network is as a dashboard (spec 44, ADR 0047): the header bar's properties and the default items of the page, from the house's inputs.
 // Pattern: pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core), after Air's `dashboard.ts`: inputs in, the bar and the ordered keys of the page out, every word through `deps.t`.
-// The page is the health tiles first (`network:health:<scope>`, `s`, one for each area the house's rules have), then a tile (`s`) for each Wi-Fi network, then a tile for each access point, then a card (`w`) for the gateway and for each switch, then the Devices card (`w`) where the house has one, then the map (`row`) while the house has a gateway, which ends the page; a house with no bridge has no health tile and a house with no UniFi has no other.
-// The bar says "Network" and, under it, how many devices are on the network, when the house can tell, or that it can't check when every area of the bridge is unknown, and carries a chip when firmware updates are waiting.
+// The page is the health tiles first (`network:health:<scope>`, `s`, one for each area the house's rules have), then the Internet card (`l`) where the house has any sign of the internet, then a tile (`s`) for each Wi-Fi network, then a tile for each access point, then a card (`w`) for the gateway and for each switch, then the Devices card (`w`) where the house has one, then the map (`row`) while the house has a gateway, which ends the page; a house with no bridge has no health tile and a house with no UniFi has no other.
+// The bar says "Network" and, under it, whether the internet works with how many devices are on the network and how fast it answers ("Online · 9 devices · 12 ms"), or that it can't check when every area of the bridge is unknown, and carries a chip when firmware updates are waiting.
 // Must not: import Lit or the DOM, read an entity (`readNetwork` does), read the clock, word a string but through `deps.t`, or know the shell: a feature never imports it (ADR 0017).
 import type {Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
@@ -10,7 +10,7 @@ import type {ScopeKey} from '../../providers/home-health.ts';
 import type {UnifiInputs} from '../../providers/unifi-network.ts';
 import type {HeaderBarView} from '../../ui/feature.ts';
 import type {NetworkInputs} from './inputs.ts';
-import {hasDevices, networkBrief} from './model.ts';
+import {hasDevices, hasInternet, networkLine} from './model.ts';
 import {HEALTH_SCOPES, firmwareCount} from './rules.ts';
 
 export const WIFI_PREFIX = 'network:wifi:';
@@ -19,6 +19,8 @@ export const DEVICE_PREFIX = 'network:device:';
 export const HEALTH_PREFIX = 'network:health:';
 /** The key of the map: one item, the full width. */
 export const MAP_KEY = 'network:map';
+/** The key of the Internet card: the one item of its kind. */
+export const INTERNET_KEY = 'network:internet';
 /** The key of the Devices card: the one item of its kind. */
 export const DEVICES_KEY = 'network:devices';
 
@@ -42,12 +44,14 @@ export const healthOfKey = (key: string): string => key.slice(HEALTH_PREFIX.leng
 export interface NetworkBarDeps {
   t: Translate;
   fmt: Formatters;
+  /** The instant the line tells "down for 4 min" against, in milliseconds: the bar reads no clock. */
+  now: number;
 }
 
-/** The bar of the page: the Network badge and name, the number of devices on the network under it ("Can't check the network right now" when every area of the bridge is unknown), and a chip "2 updates" while firmware updates wait (the access points' too). */
+/** The bar of the page: the Network badge and name, the internet's state with the devices and the response time under it ("Online · 9 devices · 12 ms"; "Can't check the network right now" when every area of the bridge is unknown), and a chip "2 updates" while firmware updates wait (the access points' too). */
 export function networkBar(inputs: NetworkInputs, deps: NetworkBarDeps): HeaderBarView {
   const {t} = deps;
-  const line = networkBrief(inputs, t);
+  const line = networkLine(inputs, deps);
   const firmware = firmwareCount(inputs.unifi);
   return {
     icon: 'wifi',
@@ -65,11 +69,12 @@ export const hasGateway = (unifi: UnifiInputs): boolean => unifi.devices.some(de
 
 const item = (key: string, size: Size): Item => ({key, size});
 
-/** The items of the page with nothing saved, the same for a phone, a tablet and a wide screen: the health tiles first (Internet, DNS, Network, Ad blocking), each `s`, then a tile for each Wi-Fi network, then one for each access point, each `s`, then a card for the gateway and for each switch, each `w`, then the Devices card, `w`, where the house has one, then the map, a `row`, when the house has a gateway. */
+/** The items of the page with nothing saved, the same for a phone, a tablet and a wide screen: the health tiles first (Internet, DNS, Network, Ad blocking), each `s`, then the Internet card, `l`, where the house has any sign of the internet, then a tile for each Wi-Fi network, then one for each access point, each `s`, then a card for the gateway and for each switch, each `w`, then the Devices card, `w`, where the house has one, then the map, a `row`, when the house has a gateway. */
 export function networkLayout(inputs: NetworkInputs): Item[] {
   const {unifi, health} = inputs;
   return [
     ...HEALTH_SCOPES.filter(scope => health?.scopes[scope]).map(scope => item(healthKey(scope), 's')),
+    ...(hasInternet(inputs) ? [item(INTERNET_KEY, 'l')] : []),
     ...(unifi?.wlans.map(({id}) => item(wifiKey(id), 's')) ?? []),
     ...(unifi?.devices.filter(device => device.kind === 'ap').map(({id}) => item(apKey(id), 's')) ?? []),
     ...(unifi?.devices.filter(device => device.kind !== 'ap').map(({id}) => item(deviceKey(id), 'w')) ?? []),

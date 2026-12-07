@@ -127,6 +127,18 @@ describe('durationShort', () => {
   });
 });
 
+// a line speed (`fmt.bitRate`, spec 27): the layer leaves a whole figure and its unit as they are, and the French formatter writes the same; a figure with a decimal takes the French comma, which the layer does not write
+// inside a sentence, so that half is compared with the English text's point turned into a comma
+describe('bitRate', () => {
+  test.each([0, 640, 12_000, 12_400, 38_000_000, 940_000_000, 999_600_000, 1_000_000_000, 10e9])('%s bit/s', bps => {
+    expect(fr.bitRate(bps)).toBe(layerText(en.bitRate(bps)));
+  });
+
+  test.each([2_500_000, 1_240_000_000, 9_950_000])('%s bit/s, with a decimal', bps => {
+    expect(fr.bitRate(bps)).toBe(en.bitRate(bps).replace('.', ','));
+  });
+});
+
 describe('the numbers', () => {
   const VALUES = [0, 7, 12.5, 12.56, 999.99, 1234, 1234.5, 1234567, 0.04, 1.005, -3.5, 1.2345];
 
