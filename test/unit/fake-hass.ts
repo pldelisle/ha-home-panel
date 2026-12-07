@@ -9,6 +9,7 @@ import {readFileSync} from 'node:fs';
 import type {HassEntity, PanelHass} from '../../src/core/hass.ts';
 import {REFERENCE_MS} from '../houses/clock.mjs';
 import {answerAiTask, type AiTaskOptions} from '../houses/ai-task.mjs';
+import {applyOutage, OUTAGES} from '../houses/outages.mjs';
 import {readHouse} from '../houses/read.mjs';
 
 /** What `callWS` answers for one message type; a test overrides it, and may return a promise to hold the reply back. */
@@ -171,6 +172,8 @@ export type FromHouseOptions = {
   frenchAreas?: boolean;
   /** replaces the house's automations, as the e2e fixture's `automations` option does */
   automations?: HouseModule['automations'];
+  /** a named outage of test/houses/outages.mjs, applied to the house before it is read, as the harness's `&outage=` does; `recorder-down` makes every statistics request reject */
+  outage?: string;
 } & Partial<PanelHass> & {aiTask?: AiTaskOptions; userData?: Record<string, unknown>};
 
 /**
@@ -179,9 +182,14 @@ export type FromHouseOptions = {
  * the house's own time zone, so the result does not depend on the machine running the test.
  */
 function fromHouse(house: HouseModule, opts: FromHouseOptions = {}): FakeHass {
-  const {now = REFERENCE_MS, frenchAreas, automations, ...init} = opts;
+  const {now = REFERENCE_MS, frenchAreas, automations, outage, ...init} = opts;
   const config = {...house.config, ...init.config};
-  const read = readHouse(house, {now, timeZone: config.time_zone, frenchAreas, automations});
+  const read = readHouse(outage ? (applyOutage(outage, house) as HouseModule) : house, {
+    now,
+    timeZone: config.time_zone,
+    frenchAreas,
+    automations,
+  });
   const hass = fakeHass({
     states: Object.fromEntries(
       Object.entries(read.states as Record<string, Omit<HassEntity, 'context'>>).map(([id, s]) => [
@@ -207,6 +215,9 @@ function fromHouse(house: HouseModule, opts: FromHouseOptions = {}): FakeHass {
   });
   // the replies belong to the house; a test may still override one through `replies`
   for (const type of read.types) hass.replies.set(type, msg => read.ws(msg));
+  // an outage whose recorder is down answers every statistics request with an error, as the harness's `failStatistics('all')` does
+  if (outage && OUTAGES[outage].recorder === 'down')
+    hass.replies.set('recorder/statistics_during_period', () => Promise.reject(new Error('the recorder is down')));
   return hass;
 }
 

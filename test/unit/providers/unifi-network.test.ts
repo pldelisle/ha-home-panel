@@ -65,6 +65,7 @@ describe('a device’s sensors, found by translation key', () => {
           id: 'gw',
           kind: 'gateway',
           name: 'Hub Alpha',
+          controllerName: 'Hub Alpha',
           mac: 'aa:bb:cc:00:00:01',
           model: 'UDM-Pro',
           state: 'online',
@@ -482,5 +483,20 @@ describe('names', () => {
       sensor('gw_state', 'connected', 'device_state', 'gw', {}, {...GATEWAY, name_by_user: 'Basement router'}),
     ]);
     expect(read(house)?.devices[0].name).toBe('Basement router');
+  });
+
+  test('the controller’s name (what the bridge’s series call a device) is Home Assistant’s `name`, never the household’s `name_by_user` nor the panel’s rename', () => {
+    const house = houseOf([
+      sensor('gw_state', 'connected', 'device_state', 'gw', {}, {...GATEWAY, name_by_user: 'Basement router'}),
+    ]);
+    const store = storeOf(house, {names: {gw: {en: 'Main router', fr: 'Routeur principal'}}});
+    const [device] = unifiNetwork(house.states, readingOf(house).registries, store.names)?.devices ?? [];
+    expect([device.name, device.controllerName]).toEqual(['Main router', 'Hub Alpha']);
+    expect(read(house)?.devices[0].controllerName).toBe('Hub Alpha');
+  });
+
+  test('a device with no name in the registry has an empty controller name', () => {
+    const house = houseOf([sensor('x_state', 'connected', 'device_state', 'gw', {}, {id: 'gw', model: 'UDM-Pro'})]);
+    expect(read(house)?.devices[0].controllerName).toBe('');
   });
 });

@@ -126,6 +126,8 @@ export type HouseOpts = {
   /** the panel's `config:` block */
   cfg?: object | null;
   lang?: 'en' | 'fr';
+  /** a named outage of test/houses/outages.mjs, applied to the full house before the panel loads */
+  outage?: string;
   /** the areas carry the French names a French-speaking household gives them (Salon, Cuisine, Bureau) */
   frenchAreas?: boolean;
   theme?: 'light' | 'dark' | 'auto';
@@ -485,7 +487,7 @@ export const test = base.extend<{houseOpts: HouseOpts; house: House; quarantine:
     if (o.time) await page.clock.install({time: new Date(o.time)});
     if (o.time && o.frozen) await page.clock.setFixedTime(new Date(o.time));
     await page.goto(
-      `/?house=${o.house}&lang=${o.lang}&admin=${o.admin ? 1 : 0}${o.frenchAreas ? '&french_areas=1' : ''}${o.two ? '&two=1' : ''}${o.dash ? '&dash=1' : ''}${o.forecast ? '&forecast=1' : ''}${o.refuseForecast ? `&refuse_forecast=${o.refuseForecast}` : ''}`,
+      `/?house=${o.house}&lang=${o.lang}&admin=${o.admin ? 1 : 0}${o.frenchAreas ? '&french_areas=1' : ''}${o.two ? '&two=1' : ''}${o.dash ? '&dash=1' : ''}${o.outage ? `&outage=${o.outage}` : ''}${o.forecast ? '&forecast=1' : ''}${o.refuseForecast ? `&refuse_forecast=${o.refuseForecast}` : ''}`,
     );
     const root = () => page.locator('home-panel');
     await root().locator('#rail').first().waitFor({state: 'attached'});

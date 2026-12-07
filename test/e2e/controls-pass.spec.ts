@@ -351,7 +351,7 @@ test.describe('screen reader', () => {
     await house
       .root()
       .locator('#pane-climate hp-climate-item[data-key="thermostat:bedroom"] hp-device-tile button.tap')
-      .click();
+      .click({position: {x: 16, y: 16}});
     const knob = house.root().locator('#pane-climate hp-climate-pane hp-sheet hp-dial [role="slider"]');
     await expect(knob).toHaveCount(1);
     await expect(knob).toHaveAccessibleName('Setpoint');

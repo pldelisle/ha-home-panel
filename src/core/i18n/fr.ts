@@ -403,6 +403,18 @@ export const fr: Record<MessageKey, string> = {
     '{kind, select, now {à l’instant} minutes {il y a {n}\u00a0min} hours {il y a {n}\u00a0h} other {{date}}}',
   'network.internet.drops': 'Coupures',
   'network.internet.dropsMonth': '{n, plural, =0 {Aucune ce mois-ci} one {# ce mois-ci} other {# ce mois-ci}}',
+  // la carte DNS (spec 27, Réseau 12) : la part des recherches que le bloqueur de publicités a arrêtées sur 24 heures glissantes et la vitesse de réponse du DNS
+  'network.item.dns': 'DNS',
+  'network.dns.blocked': 'Recherches bloquées, dernières 24\u00a0heures',
+  'network.dns.response': 'Temps de réponse',
+  'network.dns.unknown': 'Impossible de vérifier pour le moment',
+  // la santé du Wi-Fi par le pont (spec 27, Réseau 13) : l'occupation d'une borne, et sur la carte Appareils les appareils au signal faible, les personnes sur le VPN et la plage DHCP qui se remplit
+  'network.ap.airtime': '{state} · {share} d’occupation',
+  'network.devices.weak':
+    '{n, plural, =0 {Aucun appareil avec un signal faible} one {# appareil avec un signal faible} other {# appareils avec un signal faible}}',
+  'network.devices.vpn':
+    '{n, plural, =0 {Personne sur le VPN} one {# personne sur le VPN} other {# personnes sur le VPN}}',
+  'network.devices.dhcp': '{network} est presque à court d’adresses ({share} utilisées)',
   'nav.more': 'Plus',
   'auto.short': 'Routines',
   'nav.sections': 'Sections',
@@ -561,6 +573,9 @@ export const fr: Record<MessageKey, string> = {
   'config.doorCameraNotDoor':
     "{path} : {got} n'est pas un capteur de porte. Son identifiant commence par binary_sensor.",
   'config.doorCameraNotCamera': "{path} : {got} n'est pas une caméra. Son identifiant commence par camera.",
+  'config.comfortPair': '{path} : {low} n’est pas sous {high}.',
+  'config.comfortHumidity': '{path} : {got} n’est pas une humidité de 0 à 100.',
+  'config.comfortMinutes': 'comfort.open_minutes : {got} n’est pas un nombre de minutes de 1 à 60.',
   'config.doorCameraSeconds': "{path} : {got} n'est pas un nombre de secondes de 10 à 120.",
   'config.doorCameraDuplicate': '{path} : {got} est déjà jumelée plus haut; le premier jumelage est gardé.',
   'config.doorCameraMissingEntity':
@@ -1454,6 +1469,18 @@ export const fr: Record<MessageKey, string> = {
   'climate.setEveryRoom': 'Régler toutes les pièces',
   'climate.history': 'Historique',
   'climate.history.hint': "Ouvre l'historique",
+  'climate.headline.room':
+    '{room} : {kind, select, cold {trop froid} warm {trop chaud} humid {trop humide} other {trop sec}}, {value}{others, plural, =0 {} one { · 1 autre pièce hors confort} other { · # autres pièces hors confort}}',
+  'climate.headline.comfortable': 'La maison est confortable.',
+  'climate.percent': '{n} %',
+  'climate.mark.humid': 'Le plus humide',
+  'climate.mark.dry': 'Le plus sec',
+  'climate.mark.battery': 'Pile {n} %',
+  'climate.tile.air': '{humidity} · point de rosée {dew}',
+  'climate.opening.open':
+    '{name}{others, plural, =0 {} one { et 1 autre} other { et # autres}} : {n} min d’ouverture, chauffage en marche',
+  'climate.opening.closed':
+    '{kind, select, window {Dernière fenêtre fermée} other {Dernière porte fermée}} {n, plural, =0 {à l’instant} other {il y a # min}}',
   'climate.chip.inside': "{n} à l'intérieur",
   'climate.chip.outside': '{n} dehors',
   'climate.chip.heating': '{n} en chauffe',
@@ -2737,6 +2764,24 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.anomaly_notes.label': 'Notes d’écart',
   'houseSettings.anomaly_notes.help':
     'Une ligne sur une tuile quand la journée d’hier s’est écartée de son propre mois : le chauffe-eau, le chauffage, le reste de la maison, une pièce. Par défaut : activé.',
+  'houseSettings.comfort.temperature_low.label': 'Confortable à partir de',
+  'houseSettings.comfort.temperature_low.help':
+    'La température la plus basse qu’une pièce peut afficher en restant confortable, dans l’unité de votre maison. Sans valeur : 19° (66° dans une maison en °F).',
+  'houseSettings.comfort.temperature_high.label': 'Confortable jusqu’à',
+  'houseSettings.comfort.temperature_high.help':
+    'La température la plus haute qu’une pièce peut afficher en restant confortable. Sans valeur : 25° (77° dans une maison en °F).',
+  'houseSettings.comfort.humidity_low.label': 'Humidité à partir de',
+  'houseSettings.comfort.humidity_low.help':
+    'Le plus sec qu’une pièce peut afficher en restant confortable, en pourcentage. Sans valeur : 35.',
+  'houseSettings.comfort.humidity_high.label': 'Humidité jusqu’à',
+  'houseSettings.comfort.humidity_high.help':
+    'Le plus humide qu’une pièce peut afficher en restant confortable, en pourcentage. Sans valeur : 60.',
+  'houseSettings.comfort.open_minutes.label': 'Porte ouverte depuis',
+  'houseSettings.comfort.open_minutes.help':
+    'Le nombre de minutes qu’une porte ou une fenêtre peut rester ouverte pendant que le chauffage fonctionne avant que Climat le dise, de 1 à 60. Sans valeur : 3, 5 ou 10 minutes selon qu’il fait plus froid ou plus doux dehors.',
+  'houseSettings.comfort.ignore.label': 'Ne jamais compter comme une ouverture',
+  'houseSettings.comfort.ignore.help':
+    'Les capteurs de porte, de fenêtre ou d’ouverture que Climat ne compte jamais comme ouverts pendant que le chauffage fonctionne, comme une porte de chambre. Sans valeur : tous comptent.',
   'houseSettings.car.name.label': "Nom de l'auto",
   'houseSettings.car.name.help': "Le nom de l'auto. Sans valeur, le nom du véhicule dans FordPass est utilisé.",
   'houseSettings.car.color.label': "Couleur de l'auto",
@@ -3218,6 +3263,27 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.entities.network_drops_month.label': "Coupures d'Internet ce mois-ci",
   'houseSettings.entities.network_drops_month.help':
     "Le capteur du pont de santé de la maison pour le nombre de coupures d'Internet des 30 derniers jours. La valeur par défaut est sensor.network_drops_month.",
+  'houseSettings.entities.network_dns_response.label': 'Temps de réponse du DNS',
+  'houseSettings.entities.network_dns_response.help':
+    'Le capteur du pont de santé de la maison pour le temps que met le DNS à répondre, en millisecondes. La valeur par défaut est sensor.network_dns_response.',
+  'houseSettings.entities.network_dns_blocked.label': 'Recherches DNS bloquées',
+  'houseSettings.entities.network_dns_blocked.help':
+    'Le capteur du pont de santé de la maison pour la part des recherches DNS que le bloqueur de publicités a arrêtées au cours des dernières 24 heures, en pourcentage. La valeur par défaut est sensor.network_dns_blocked.',
+  'houseSettings.entities.network_ap_airtime.label': 'Occupation des bornes',
+  'houseSettings.entities.network_ap_airtime.help':
+    'Le capteur du pont de santé de la maison pour l’occupation du canal de chaque borne, en pourcentage, une ligne par borne. La valeur par défaut est sensor.network_ap_airtime.',
+  'houseSettings.entities.network_ap_retries.label': 'Retransmissions des bornes',
+  'houseSettings.entities.network_ap_retries.help':
+    'Le capteur du pont de santé de la maison pour le nombre de paquets que chaque borne a dû renvoyer pour 100 envoyés, une ligne par borne. La valeur par défaut est sensor.network_ap_retries.',
+  'houseSettings.entities.network_weak_signal.label': 'Appareils au signal faible',
+  'houseSettings.entities.network_weak_signal.help':
+    'Le capteur du pont de santé de la maison pour le nombre d’appareils en Wi-Fi dont le signal est faible. La valeur par défaut est sensor.network_weak_signal.',
+  'houseSettings.entities.network_vpn_users.label': 'Personnes sur le VPN',
+  'houseSettings.entities.network_vpn_users.help':
+    'Le capteur du pont de santé de la maison pour le nombre de personnes connectées au VPN en ce moment. La valeur par défaut est sensor.network_vpn_users.',
+  'houseSettings.entities.network_dhcp.label': 'Utilisation des plages DHCP',
+  'houseSettings.entities.network_dhcp.help':
+    'Le capteur du pont de santé de la maison pour le taux d’occupation de la plage d’adresses de chaque réseau, en pourcentage, et celui de la plus pleine comme état. La valeur par défaut est sensor.network_dhcp.',
   // l'onglet Bilan (spec 45, Review 7)
   'review.title': 'Bilan',
   'review.monthYear': '{month} {year}',
