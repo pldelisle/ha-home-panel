@@ -14,6 +14,7 @@ import {issueWords} from '../../core/i18n/issue-words.ts';
 import {roomName, type RoomNameDeps} from '../../core/i18n/room-name.ts';
 import {wetLeaks} from '../../devices/leaks.ts';
 import type {HealthIssue, ScopeKey} from '../../providers/home-health.ts';
+import type {FeatureKey} from '../../ui/feature.ts';
 import type {LiveInputs} from './inputs.ts';
 
 export interface CheckItem {
@@ -22,6 +23,8 @@ export interface CheckItem {
   line: string;
   /** Unique in the popup's list: the check's key, with the sensor's id for a check that names one sensor per item. */
   key: string;
+  /** Where a tap on the item goes (spec 28, #299): the tab it asks the shell for. Absent, the item is words only. */
+  go?: {tab: FeatureKey};
 }
 
 /** What one link says: an item, several (one per sensor), and the phrase it says when all is well; any of them may be absent. */
@@ -300,6 +303,9 @@ const AREAS = {
 } as const satisfies Record<string, {scope: ScopeKey; word: MessageKey}>;
 type Area = keyof typeof AREAS;
 
+/** Where the network's items lead: the Network tab, where the equipment, the internet and the rules' issues are told in full. */
+const NETWORK_TAB = {tab: 'network'} as const satisfies NonNullable<CheckItem['go']>;
+
 /** An issue's line: its words and how long it has stood. The rules' age when it is a number, else how long the area has been where it is; no age when neither is known. */
 function issueLine(issue: HealthIssue, area: string, since: number | null, now: number, {t, fmt}: CheckDeps): string {
   const words = issueWords(issue.issue, issue.component || area, t);
@@ -330,6 +336,7 @@ function healthCheck(key: string, area: Area): Check {
         key: itemKey,
         title: name,
         line,
+        go: NETWORK_TAB,
       });
       const cantCheck = () => item('warn', `health:unknown:${scope}`, t('live.check.health.cantCheck', {area}));
       if (reading.state === 'unknown') return {items: [cantCheck()]};
@@ -386,6 +393,7 @@ export const unifiDeviceOffline: Check = {
           key: `unifiOffline:${device.id}`,
           title: t('live.check.unifiOffline', {name: device.name}),
           line: t('live.check.unifiOfflineLine', {kind: device.kind}),
+          go: NETWORK_TAB,
         })),
     };
   },

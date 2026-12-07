@@ -1,6 +1,7 @@
 // The home's health in the Status checks (spec 28, Home health 1): the four areas of the bridge and the UniFi equipment, through the pill and its popup.
 // The bridge's sensors are set through the harness the way Home Assistant hands the panel a new state; the made-up house has the bridge, its four scopes healthy, and a test of a house without it takes its sensors away.
 // Test titles start with the check's number in docs/specs/01-playwright-test.md.
+import AxeBuilder from '@axe-core/playwright';
 import type {Locator} from '@playwright/test';
 import {test, expect, type House} from './fixtures';
 import {FULL_CFG} from './houses';
@@ -153,4 +154,63 @@ test('9 the made-up house has the bridge with all four areas healthy: the popup 
   for (const phrase of ['Internet OK', 'DNS OK', 'Network OK', 'Ad blocking OK'])
     await expect(popup).toContainText(phrase);
   await expect(popup).not.toContainText(/offline|can't check/i);
+});
+
+// where focus is, through every shadow root: does it sit inside the selector's element
+const focusIn = (house: House, selector: string) =>
+  house.page.evaluate(sel => {
+    let el: Element | null = document.activeElement;
+    while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+    for (let node: Node | null = el; node; node = node.parentNode ?? (node as ShadowRoot).host ?? null) {
+      if (node instanceof Element && node.matches(sel)) return true;
+    }
+    return false;
+  }, selector);
+
+test('10 an item of the network is a button: a tap closes the popup and shows the Network tab, with the focus in its view', async ({
+  house,
+}) => {
+  await stopCharging(house);
+  await healthyBridge(house);
+  await issues(house, [{issue: 'wan_down', scope: 'Internet', phase: 'Problem', ageS: 240}]);
+  await scope(house, 'internet', 4);
+  const popup = await openPopup(house);
+  const item = popup.getByRole('button', {name: /The internet line is down/});
+  await expect(item).toBeVisible();
+  const violations = async () =>
+    (await new AxeBuilder({page: house.page}).include('home-panel').analyze()).violations
+      .filter(v => v.impact === 'serious' || v.impact === 'critical')
+      .map(v => v.id);
+  expect(await violations(), 'the popup with its button').toEqual([]);
+  await item.click();
+  await expect(popup).toBeHidden();
+  await expect(house.root().locator('#pane-network')).toBeVisible();
+  await expect(house.root().locator('#rail .rtab[data-tab="network"]').first()).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect.poll(() => focusIn(house, '#pane-network')).toBe(true);
+  expect(await violations(), 'the Network tab').toEqual([]);
+});
+
+test('11 an item of the integration, and the amber one that cannot be checked, open the Network tab too', async ({
+  house,
+}) => {
+  await stopCharging(house);
+  await withoutBridge(house);
+  await house.setState('sensor.switch_state', {state: 'disconnected'});
+  const popup = await openPopup(house);
+  await popup.getByRole('button', {name: /Switch offline/}).click();
+  await expect(popup).toBeHidden();
+  await expect(house.root().locator('#pane-network')).toBeVisible();
+});
+
+test('12 an item that is not the network’s stays words: no button, nothing to tap', async ({house}) => {
+  await stopCharging(house);
+  await healthyBridge(house);
+  await openFrontDoor(house);
+  const popup = await openPopup(house);
+  await expect(popup).toContainText('Front door');
+  await expect(popup.locator('button.arow')).toHaveCount(0);
+  await expect(popup.locator('.arow')).not.toHaveCount(0);
 });
