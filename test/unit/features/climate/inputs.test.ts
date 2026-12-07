@@ -1,7 +1,7 @@
 // hasClimate: whether a house has something for the Climate tab, the descriptor's `available`: a thermostat in the config, or a heat pump Home Assistant knows. climateOf: null before Home Assistant has answered.
 import {describe, expect, test} from 'vitest';
-import {climateOf, hasClimate, readClimate} from '../../../../src/features/climate/inputs.ts';
-import {fullHouse, readingOf} from '../media/support.ts';
+import {climateOf, hasClimate, openingIds, openingsOf, readClimate} from '../../../../src/features/climate/inputs.ts';
+import {fullHouse, readingOf, storeOf} from '../media/support.ts';
 import {entity} from '../../fake-hass.ts';
 
 const states = (...ids: string[]) => Object.fromEntries(ids.map(id => [id, entity(id, 'heat')]));
@@ -26,6 +26,20 @@ describe('hasClimate', () => {
 describe('climateOf', () => {
   test('is null before Home Assistant has answered', () => {
     expect(climateOf({hass: null, config: {}} as unknown as Parameters<typeof climateOf>[0])).toBeNull();
+  });
+});
+
+describe('openingsOf (spec 48)', () => {
+  test('is empty before Home Assistant has answered', () => {
+    expect(openingsOf({hass: null, config: {}, names: {}} as unknown as Parameters<typeof openingsOf>[0])).toEqual([]);
+  });
+
+  test('reads the test house once per hass and config, and its ids are the sensors', () => {
+    const store = storeOf(fullHouse);
+    const list = openingsOf(store);
+    expect(openingsOf(store)).toBe(list);
+    expect(openingIds(list)).toEqual(list.map(o => o.sensor.id));
+    expect(openingsOf({...store, config: {...store.config}})).not.toBe(list);
   });
 });
 
