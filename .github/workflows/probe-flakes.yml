@@ -13,16 +13,12 @@ jobs:
       fail-fast: false
       matrix:
         spec:
-          - test/e2e/climate.spec.ts
-          - 'test/e2e/a11y.spec.ts -g "settings popup"'
-          - test/e2e/dock-side.spec.ts
-          - test/e2e/device-tile.spec.ts
-          - test/e2e/form-kit.spec.ts
           - test/e2e/zz-probe-dock.spec.ts
+          - test/e2e/zz-probe-goto.spec.ts
     env:
       PLAYWRIGHT_HTML_OPEN: never
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: npm ci
       - run: npm run build
-      - run: npx playwright test ${{ matrix.spec }} --project=tablet-webkit --project=phone-webkit --repeat-each=5 --retries=0 --trace off --reporter=list --workers=3
+      - run: npx playwright test ${{ matrix.spec }} --project=tablet-webkit --project=phone-webkit --repeat-each=${{ contains(matrix.spec, 'zz-probe') && 3 || 5 }} --retries=0 --trace off --reporter=list --workers=3
