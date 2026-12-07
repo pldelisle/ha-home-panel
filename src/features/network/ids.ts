@@ -1,4 +1,4 @@
-// networkIds, wifiIds, equipmentIds, mapIds, switchIds: the entity ids the Network page reads, so the store tells it only when one changes.
+// networkIds, wifiIds, equipmentIds, mapIds, switchIds, deviceIds: the entity ids the Network page reads, so the store tells it only when one changes.
 // Pattern: the union of what the rules read, with no id twice, after the store's per-element subscription (ADR 0012); it takes the store's public members and walks the registries only, never the states: the store ticks on every
 // state change and the list must stay cheap.
 // Must not: read a state's value or the clock, import a feature or the shell, or name an entity id (the house does).
@@ -24,6 +24,9 @@ const MAP_KEYS: ReadonlySet<string> = new Set(['device_state', 'device_uplink_ma
 export function networkIds({hass}: Pick<PanelStore, 'hass'>): string[] {
   return hass ? unifiIds(registriesOf(hass)) : [];
 }
+
+/** The translation key of a wired client's link speed: the one sensor of the integration the Devices card reads besides the trackers. */
+const WIRED_KEY = 'wired_client_link_speed';
 
 /** The ids the Wi-Fi networks' and the access points' tiles read: each network's device count and each access point's state and device count. */
 export function wifiIds({hass}: Pick<PanelStore, 'hass'>): string[] {
@@ -60,4 +63,17 @@ export function switchIds({hass}: Pick<PanelStore, 'hass'>): string[] {
   if (!hass) return [];
   const registries = registriesOf(hass);
   return unifiIds(registries).filter(id => SWITCH_KEYS.has(registries.entities?.[id]?.translation_key ?? ''));
+}
+
+/**
+ * The ids the Devices card reads: the integration's trackers (the count of those that are home), the wired clients' link speeds and the config's watched devices, and nothing else. About sixty trackers change often, so
+ * only this card listens to them.
+ */
+export function deviceIds({hass, config}: Pick<PanelStore, 'hass' | 'config'>): string[] {
+  if (!hass) return [];
+  const registries = registriesOf(hass);
+  const own = unifiIds(registries).filter(
+    id => id.startsWith('device_tracker.') || registries.entities?.[id]?.translation_key === WIRED_KEY,
+  );
+  return [...new Set([...own, ...config.network.watch])];
 }

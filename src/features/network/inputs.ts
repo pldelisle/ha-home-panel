@@ -6,32 +6,40 @@ import type {Names} from '../../core/i18n/names.ts';
 import {registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
 import {unifiNetwork, type UnifiInputs} from '../../providers/unifi-network.ts';
+import {watchList, type WatchedDevice} from './rules.ts';
 
 export interface NetworkInputs {
   /** The UniFi integration's equipment, Wi-Fi networks and clients; null when the house has no enabled entity of the platform. */
   unifi: UnifiInputs | null;
   /** The health bridge's reading (Internet, DNS, Ad blocking); null until its provider exists, and for a house without the bridge. */
   health: null;
+  /** The devices the config's `network.watch` names, each online or not (`watchList`); empty without the option. */
+  watch: WatchedDevice[];
 }
 
-/** The inputs of the house at these states. */
-export const readNetwork = (states: HassEntities, registries: Registries, names: Names): NetworkInputs => ({
-  unifi: unifiNetwork(states, registries, names),
-  health: null,
-});
+/** The inputs of the house at these states, with the watched devices the config names (`network.watch`). */
+export function readNetwork(
+  states: HassEntities,
+  registries: Registries,
+  names: Names,
+  watch: readonly string[] = [],
+): NetworkInputs {
+  const unifi = unifiNetwork(states, registries, names);
+  return {unifi, health: null, watch: watchList(watch, states, names, unifi, registries)};
+}
 
 // the inputs last read for a hass: the page's items each ask whether the house has them, and every item would read the house again for the same hass (Home Assistant hands over a new one for each change)
-const memo = new WeakMap<object, {names: object; inputs: NetworkInputs}>();
+const memo = new WeakMap<object, {names: object; config: object; inputs: NetworkInputs}>();
 
 /**
- * The house's Network inputs as the store has them now, or null before Home Assistant has answered: `readNetwork` over the store's hass, kept for as long as the hass and the names are the same objects, so a page of a
+ * The house's Network inputs as the store has them now, or null before Home Assistant has answered: `readNetwork` over the store's hass, kept for as long as the hass, the names and the config are the same objects, so a page of a
  * dozen items that each ask "does the house have this" reads the house once for each change.
  */
-export function networkOf({hass, names}: Pick<PanelStore, 'hass' | 'names'>): NetworkInputs | null {
+export function networkOf({hass, names, config}: Pick<PanelStore, 'hass' | 'names' | 'config'>): NetworkInputs | null {
   if (!hass) return null;
   const hit = memo.get(hass);
-  if (hit && hit.names === names) return hit.inputs;
-  const inputs = readNetwork(hass.states, registriesOf(hass), names);
-  memo.set(hass, {names, inputs});
+  if (hit && hit.names === names && hit.config === config) return hit.inputs;
+  const inputs = readNetwork(hass.states, registriesOf(hass), names, config.network.watch);
+  memo.set(hass, {names, config, inputs});
   return inputs;
 }

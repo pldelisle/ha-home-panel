@@ -1,13 +1,15 @@
-// The Network item kinds (spec 44, spec 40, "The item registry"): a Wi-Fi network's tile, an access point's tile, a gateway's or a switch's card and the map of how the equipment connects, each as a kind a page of the page grid can hold.
+// The Network item kinds (spec 44, spec 40, "The item registry"): a Wi-Fi network's tile, an access point's tile, a gateway's or a switch's card, the map of how the equipment connects and the Devices card, each as a kind a page of the page grid can hold.
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); `<hp-network-item>` draws the two tiles, told which by
-// `which` and `sel`, `<hp-equipment-card>` the card, which opens the device's sheet of ports, and `<hp-network-map>` the map. A kind is known while the house has what it shows: a Wi-Fi network the integration lists, an access point or a gateway or a switch it has a device for
-// (an item of a device that is gone is hidden), the map while it has a gateway. The library lists the Wi-Fi networks under Sensors, the access points and the equipment under Devices and the map under Cards.
+// `which` and `sel`, `<hp-equipment-card>` the card, which opens the device's sheet of ports, `<hp-network-map>` the map and `<hp-devices-card>` the Devices card. A kind is known while the house has what it shows: a Wi-Fi network the integration lists,
+// an access point or a gateway or a switch it has a device for (an item of a device that is gone is hidden), the map while it has a gateway, the Devices card while there are trackers to count or devices to watch.
+// The library lists the Wi-Fi networks under Sensors, the access points and the equipment under Devices and the map and the Devices card under Cards.
 // Must not: read an entity but through `inputs.ts` (`networkOf`), draw (the element does), send a command, or import the shell or another feature.
 import {html} from 'lit';
 import type {Size} from '../../core/layout.ts';
 import type {FeatureEnv, ItemContext, ItemKind} from '../../ui/feature.ts';
 import {
   AP_PREFIX,
+  DEVICES_KEY,
   DEVICE_PREFIX,
   MAP_KEY,
   WIFI_PREFIX,
@@ -19,8 +21,10 @@ import {
   wifiKey,
   wifiOfKey,
 } from './dashboard.ts';
+import './devices-card.ts'; // defines <hp-devices-card>
 import './equipment-card.ts'; // defines <hp-equipment-card>
 import {networkOf} from './inputs.ts';
+import {hasDevices} from './model.ts';
 import './network-item.ts'; // defines <hp-network-item>
 import './network-map.ts'; // defines <hp-network-map>
 import type {ItemPart} from './network-item.ts';
@@ -107,5 +111,26 @@ export const mapKind: ItemKind = {
     html`<hp-network-map data-key=${key} data-size=${size} .active=${ctx.active}></hp-network-map>`,
 };
 
+const hasDevicesCard = (env: FeatureEnv): boolean => {
+  const inputs = networkOf(env.store);
+  return !!inputs && hasDevices(inputs);
+};
+
+/**
+ * `network:devices`: how many devices are connected, and the devices the config watches with whether each is online and its wired link speed. The card is as tall as its rows (`data-fit`), so a long list is not clipped.
+ * It opens nothing yet.
+ */
+export const devicesKind: ItemKind = {
+  prefix: DEVICES_KEY,
+  group: 'cards',
+  sizes: ['w', 'row'],
+  default: 'w',
+  keys: env => (hasDevicesCard(env) ? [DEVICES_KEY] : []),
+  known: (key, env) => key === DEVICES_KEY && hasDevicesCard(env),
+  name: (_key, env) => env.store.t('network.item.devices'),
+  template: (key, size, _env, ctx) =>
+    html`<hp-devices-card data-key=${key} data-size=${size} data-fit .active=${ctx.active}></hp-devices-card>`,
+};
+
 /** Every kind Network contributes, in the order the library and a layout meet them. */
-export const networkKinds: readonly ItemKind[] = [wifiKind, apKind, deviceKind, mapKind];
+export const networkKinds: readonly ItemKind[] = [wifiKind, apKind, deviceKind, devicesKind, mapKind];

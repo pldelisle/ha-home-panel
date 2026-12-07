@@ -349,6 +349,10 @@ export const en = {
   'network.legend.fast': '2.5 Gb/s or more',
   'network.hint.ports': 'Turn on the port sensors in Home Assistant to see the ports',
   'network.close': 'Close',
+  'network.devicesTitle': 'Devices',
+  'network.item.devices': 'Devices on the network',
+  'network.connected': '{n, plural, one {connected} other {connected}}',
+  'network.watched': 'Watched devices',
   'nav.more': 'More',
   // the dock and the rail (src/shell/home-panel.ts): the section tabs' name as a list, and the dock's Rooms entry, which is also the Rooms sheet's heading and Home's Rooms section's
   'nav.sections': 'Sections',
@@ -538,6 +542,7 @@ export const en = {
   'config.doorCameraSeconds': '{path}: {got} is not a number of seconds from 10 to 120.',
   'config.doorCameraDuplicate': '{path}: {got} is already paired above; the first pairing is kept.',
   'config.doorCameraMissingEntity': '{path}: {entity} is not in this house, so this door shows no camera.',
+  'config.networkWatchMissing': '{path}: {entity} is not in this house, so the Network tab lists no row for it.',
   // what the Ask block's check says about the house (src/features/ask/checks.ts): the entity is not in the house, an excluded id is not, the catalog was cut
   'config.askMissingEntity': '{path}: {entity} is not in this house, so the Ask sheet stays off.',
   'config.askUnknownExclude': '{path}: {entity} is not in this house, so excluding it does nothing.',
@@ -2889,6 +2894,9 @@ export const en = {
   'houseSettings.pins.item.icon.label': 'Icon',
   'houseSettings.pins.item.icon.help':
     "One of the panel's icons, such as therm, hum, drop or bolt. Left out, the sensor's class picks one.",
+  'houseSettings.network.watch.label': 'Watched devices',
+  'houseSettings.network.watch.help':
+    "The devices the house depends on, listed with whether each is online on the Network tab's Devices card. Left out, none is listed.",
   'houseSettings.door_cameras.label': 'Door cameras',
   'houseSettings.door_cameras.help':
     "A door paired with a camera: when the door opens, Home's Security card plays the camera live. Left out, no door shows a camera.",

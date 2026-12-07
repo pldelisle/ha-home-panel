@@ -3,10 +3,10 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over a `StackCard` view model the rules made: every word and figure arrives
 // formatted, and the element places each body part with the legacy `scard`'s classes, so the legacy rules moved here unchanged.
 // Must not: compute or word anything (the rules do), read the store or the clock, stop a tap's propagation (the idle clock wakes on it),
-// or open a sheet or a tab itself (it asks, and the shell answers).
+// or open a sheet or a tab itself (it asks, and the shell answers), or set a style with `styleMap`: it writes every property again on each render, and WebKit's style declaration
+// records that write as a change even when the value is the same (#1005), so a style is a string attribute, which Lit sets only when the string changed.
 import {LitElement, html, nothing, svg, unsafeCSS, type TemplateResult} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
-import {styleMap} from 'lit/directives/style-map.js';
 import type {BodyPart, Go, StackCard} from './cards.ts';
 import type {StackMode} from './model.ts';
 import cardOwn from './stack-card.element.css?inline';
@@ -32,7 +32,7 @@ const big = (value: string, unit: string) =>
 /** The legacy `sring`: the track, the arc to the charge and, when there is one, the limit's tick, around the charge in figures. */
 function ring(percent: number | null, limit: number | null, color: string, size: number): TemplateResult {
   const arc = (RING_AROUND * Math.max(0, Math.min(100, percent ?? 0))) / 100;
-  return html`<span class="sring" style=${styleMap({width: `${size}px`, height: `${size}px`})}
+  return html`<span class="sring" style=${`width:${size}px;height:${size}px`}
     ><svg width=${size} height=${size} viewBox="0 0 124 124" aria-hidden="true">
       ${svg`<circle cx="62" cy="62" r=${RING_R} fill="none" stroke="currentColor" stroke-opacity=".14" stroke-width="11"></circle><circle cx="62" cy="62" r=${RING_R} fill="none" stroke=${color} stroke-width="11" stroke-linecap="round"
         stroke-dasharray="${arc.toFixed(1)} ${RING_AROUND.toFixed(1)}" transform="rotate(-90 62 62)"></circle>${
@@ -76,7 +76,7 @@ function part(p: BodyPart): TemplateResult {
       return html`${p.events.map(
         event =>
           html`<div class="sev">
-            <i style=${styleMap({background: event.color})}></i>
+            <i style=${`background:${event.color}`}></i>
             <div><b>${event.title}</b><small class="num">${event.time}</small></div>
           </div>`,
       )}`;
@@ -87,7 +87,7 @@ function part(p: BodyPart): TemplateResult {
       </div>`;
     case 'bar':
       return html`<div class="sbar">
-        ${p.parts.map(bar => html`<i style=${styleMap({flex: bar.share.toFixed(1), background: bar.color})}></i>`)}
+        ${p.parts.map(bar => html`<i style=${`flex:${bar.share.toFixed(1)};background:${bar.color}`}></i>`)}
       </div>`;
     case 'weather':
       return html`<div class="swx">
@@ -129,7 +129,7 @@ export class StackCardElement extends LitElement {
     const card = this.card;
     if (!card) return nothing;
     const content = html`<div class="sh">
-        <span class="si" style=${styleMap({background: card.color})}>${ico(card.icon, 16)}</span><b>${card.label}</b>${
+        <span class="si" style=${`background:${card.color}`}>${ico(card.icon, 16)}</span><b>${card.label}</b>${
           card.right ? html`<em>${card.right}</em>` : nothing
         }
       </div>

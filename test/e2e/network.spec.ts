@@ -1,5 +1,6 @@
 // The Network dashboard (spec 27, Network 3; spec 44 for the page): a Network button in the dock after Cameras and under More on a phone, shown only in a house that has the UniFi Network integration. Its page is a bar ("Network", with how many
-// devices are on the network under it) over the page grid of `<hp-network-item>`s: a tile for each Wi-Fi network with its device count and a tile for each access point with its state and its devices. The test house has a gateway, a switch, two access
+// devices are on the network under it) over the page grid of `<hp-network-item>`s: a tile for each Wi-Fi network with its device count and a tile for each access point with its state and its devices, then the Devices card (`<hp-devices-card>`: how many devices are
+// connected and the two the full house's config watches, one wired with a link speed). The test house has a gateway, a switch, two access
 // points and a meshed one, three Wi-Fi networks (Family, Guests and Things) and twelve clients, nine of them home. The bare house has no UniFi: no button, no row.
 // Network 6 makes the cards of the gateway and the switch a button that opens the sheet of their ports as on the device's front panel (the test house's switch has eight and two SFP; the gateway has none, which an admin is told).
 // Network 4 adds a card for the gateway and one for the switch (its state, how long it has been up, its CPU and memory as rings and its temperature), and a chip "1 update" in the bar while a firmware update waits.
@@ -39,6 +40,7 @@ const ORDER = [
   'network:ap:u_ap2',
   'network:device:u_gw',
   'network:device:u_sw',
+  'network:devices',
   'network:map',
 ];
 const ap = (id: string) => `network:ap:${id}`;
@@ -47,6 +49,9 @@ const HALL = ap('u_ap1');
 const FAMILY = 'network:wifi:sensor.wlan_family_clients';
 const GATEWAY = 'network:device:u_gw';
 const SWITCH = 'network:device:u_sw';
+const DEVICES = 'network:devices';
+const card = (house: House) => page(house).locator(`hp-devices-card[data-key="${DEVICES}"]`);
+const rowOf = (house: House, id: string) => card(house).locator(`li[data-id="${id}"]`);
 
 // the dock's and the More sheet's entries
 const dockButton = (house: House) => house.root().locator('#rail [data-tab="network"]');
@@ -165,6 +170,42 @@ test.describe('a house with the UniFi Network integration', () => {
     await expect(chipText(house)).toHaveText('1 update');
     await house.setState('update.switch_firmware', {state: 'off'});
     await expect(chips(house)).toHaveCount(0);
+  });
+
+  test('the Devices card says how many devices are connected and lists the two the config watches', async ({house}) => {
+    await expect(card(house).getByRole('group', {name: 'Devices'})).toBeVisible();
+    await expect(card(house).locator('.count')).toHaveText('9 connected');
+    await expect(card(house).locator('li')).toHaveCount(2);
+    // a wired device says its link speed; one with no link speed sensor says none
+    await expect(rowOf(house, 'device_tracker.desktop').locator('.who')).toHaveText('Desktop');
+    await expect(rowOf(house, 'device_tracker.desktop').locator('.speed')).toHaveText('1 Gb/s');
+    await expect(rowOf(house, 'device_tracker.desktop').locator('.status')).toHaveText('Online');
+    await expect(rowOf(house, 'device_tracker.printer').locator('.who')).toHaveText('Printer');
+    await expect(rowOf(house, 'device_tracker.printer').locator('.speed')).toHaveCount(0);
+    await expect(rowOf(house, 'device_tracker.printer').locator('.status')).toHaveText('Online');
+  });
+
+  test('a watched tracker set to not_home reads offline, and the count follows the trackers', async ({house}) => {
+    await house.setState('device_tracker.printer', {state: 'not_home'});
+    await expect(rowOf(house, 'device_tracker.printer').locator('.status')).toHaveText('Offline');
+    await expect(rowOf(house, 'device_tracker.printer').locator('.status')).toHaveClass(/bad/);
+    await expect(card(house).locator('.count')).toHaveText('8 connected');
+    // the other watched device is as it was, and so is the bar
+    await expect(rowOf(house, 'device_tracker.desktop').locator('.status')).toHaveText('Online');
+    await expect(bar(house).locator('.sub')).toHaveText('8 devices');
+    // a wired device that goes away has no link speed
+    await house.setState('device_tracker.desktop', {state: 'not_home'});
+    await expect(rowOf(house, 'device_tracker.desktop').locator('.status')).toHaveText('Offline');
+    await expect(rowOf(house, 'device_tracker.desktop').locator('.speed')).toHaveCount(0);
+    await expect(card(house).locator('.count')).toHaveText('7 connected');
+    await house.setState('device_tracker.printer', {state: 'home'});
+    await expect(rowOf(house, 'device_tracker.printer').locator('.status')).toHaveText('Online');
+    await expect(card(house).locator('.count')).toHaveText('8 connected');
+  });
+
+  test('the Devices card opens nothing, so it is no button and no Tab stop', async ({house}) => {
+    await expect(card(house).locator('li').first()).toBeVisible();
+    await expect(card(house).getByRole('button')).toHaveCount(0);
   });
 
   test('edit mode removes a tile, and Reset this page brings it back', async ({house}) => {
@@ -437,6 +478,30 @@ test.describe('the switch sheet for a household member who is not an admin', () 
   });
 });
 
+test.describe('a watched device the house does not have', () => {
+  test.use({houseOpts: {cfg: {...FULL_CFG, network: {watch: ['device_tracker.desktop', 'device_tracker.gone']}}}});
+
+  test('is a problem on the config card, and has no row on the Devices card', async ({house}) => {
+    await house.tab('home');
+    const card = house.root().locator('.cfgerr');
+    await expect(card.locator('li')).toHaveCount(1);
+    await expect(card.locator('li')).toHaveText(
+      'network.watch[1]: device_tracker.gone is not in this house, so the Network tab lists no row for it.',
+    );
+    await house.tab('network');
+    await expect(rowOf(house, 'device_tracker.desktop')).toBeVisible();
+    await expect(page(house).locator('hp-devices-card li')).toHaveCount(1);
+  });
+});
+
+test.describe('the full house, whose config watches two devices that exist', () => {
+  test('has no config card', async ({house}) => {
+    await house.tab('home');
+    await expect(house.root().locator('#pane-home #hwx')).toBeVisible();
+    await expect(house.root().locator('.cfgerr')).toHaveCount(0);
+  });
+});
+
 test.describe('the entry', () => {
   test('is the dock’s button after Cameras and before Automations, on a tablet', async ({house}) => {
     tabletOnly();
@@ -473,6 +538,15 @@ test.describe('the entry', () => {
 
 test.describe('in French', () => {
   test.use({houseOpts: {cfg: {...FULL_CFG, names: KEEP_ENGLISH_NAMES}, lang: 'fr'}});
+
+  test('the Devices card says Appareils, connectés and the states in French', async ({house}) => {
+    await house.tab('network');
+    await expect(card(house).getByRole('group', {name: 'Appareils'})).toBeVisible();
+    await expect(card(house).locator('.count')).toHaveText('9 connectés');
+    await expect(rowOf(house, 'device_tracker.desktop').locator('.status')).toHaveText('En ligne');
+    await house.setState('device_tracker.printer', {state: 'not_home'});
+    await expect(rowOf(house, 'device_tracker.printer').locator('.status')).toHaveText('Hors ligne');
+  });
 
   test('the bar, the tiles and the states are the profile’s', async ({house}) => {
     await house.tab('network');

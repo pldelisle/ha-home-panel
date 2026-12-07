@@ -90,14 +90,6 @@ export const QUARANTINE: readonly Quarantined[] = [
   },
   {
     engine: 'webkit',
-    file: 'a11y.spec.ts',
-    title: 'the section tabs keyboard pattern › Material rail and bar › the rail on the tablet',
-    kind: 'flaky',
-    issue: 1001,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
     file: 'device-tile.spec.ts',
     title:
       'it feels like glass: the fill › it eases over the morph duration when the level changes from outside, and is fixed to the finger while sliding',
@@ -112,14 +104,6 @@ export const QUARANTINE: readonly Quarantined[] = [
       'it feels like glass: the fill › it eases over the morph duration when the level changes from outside, and is fixed to the finger while sliding',
     kind: 'fails',
     issue: 1002,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'stack-elements.spec.ts',
-    title: 'tablet › a thermostat change gives zero mutations in the stack and the header’s people',
-    kind: 'fails',
-    issue: 1005,
     project: 'tablet-webkit',
   },
   {
