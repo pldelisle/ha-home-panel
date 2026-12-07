@@ -43,6 +43,7 @@ export const ICONS = {
   clock: svg`<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`,
   hum: svg`<path d="M7.5 19.8a9 9 0 1 1 9 0"/><path d="M12 7.5s3 3.2 3 5.4a3 3 0 0 1-6 0c0-2.2 3-5.4 3-5.4z"/>`,
   aq: svg`<path d="M7.5 19.8a9 9 0 1 1 9 0"/><path d="M10 9h.01M14 9h.01M8.5 12h.01M12 11h.01M15.5 12h.01M10 15h.01M14 15h.01M12 13.8h.01"/>`,
+  note: svg`<path d="M15 4v12.5M15 4c0 3 4 3.5 4 5.5"/><ellipse cx="11.8" cy="17" rx="3.2" ry="2.6" transform="rotate(-20 11.8 17)" fill="currentColor"/>`,
   tv: svg`<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 20h8"/>`,
   pp: svg`<path d="M5 6v12l8-6zM16 6v12M20 6v12"/>`,
   spk: svg`<rect x="6" y="3" width="12" height="18" rx="3"/><circle cx="12" cy="7.8" r="1.3"/><circle cx="12" cy="14.5" r="3"/>`,

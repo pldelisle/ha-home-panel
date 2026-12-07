@@ -40,6 +40,29 @@ test.describe('the rooms of the full house', () => {
     await expect(roomsEntry(house)).toHaveCount(1);
   });
 
+  test('a room card says what plays there: a note and a TV for the living room, nothing for the office, and a tap still opens the room', async ({
+    house,
+  }) => {
+    tabletOnly();
+    await house.tab('home');
+    const card = (area: string) => house.root().locator(`#hhome hp-room-card[area-id="${area}"]`);
+    const name = (area: string) => card(area).getByRole('button');
+    await expect(name('living_room')).toHaveAccessibleName(/Music playing, TV on/);
+    await expect(card('living_room').locator('.rc-now svg')).toHaveCount(2);
+    await expect(card('office').locator('.rc-now')).toHaveCount(0);
+    await expect(name('office')).not.toHaveAccessibleName(/Music playing|TV on/);
+    // the glyph goes with the music, without a reload
+    await house.setState('media_player.living_room_speaker', {state: 'paused'});
+    await expect(name('living_room')).not.toHaveAccessibleName(/Music playing/);
+    await expect(name('living_room')).toHaveAccessibleName(/TV on/);
+    await expect(card('living_room').locator('.rc-now svg')).toHaveCount(1);
+    await house.setState('media_player.living_room_tv', {state: 'off'});
+    await expect(card('living_room').locator('.rc-now')).toHaveCount(0);
+    // a tap anywhere on the card opens the room
+    await card('living_room').click();
+    await expect(title(house)).toHaveText('Living room');
+  });
+
   test('a card opens its room: the name, the tiles and the room remembered', async ({house}) => {
     tabletOnly();
     await openRoom(house, 'office');
