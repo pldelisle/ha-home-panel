@@ -355,6 +355,7 @@ export const en = {
   'network.watched': 'Watched devices',
   'nav.more': 'More',
   // the dock and the rail (src/shell/home-panel.ts): the section tabs' name as a list, and the dock's Rooms entry, which is also the Rooms sheet's heading and Home's Rooms section's
+  'dock.holdHint': 'Hold, or press Shift+F10, for quick actions',
   'dock.menu': '{name} quick actions',
   'nav.sections': 'Sections',
   'nav.rooms': 'Rooms',

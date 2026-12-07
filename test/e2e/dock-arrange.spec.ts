@@ -216,7 +216,9 @@ test.describe('in edit mode', () => {
       'Arrow keys move this section, Delete or Backspace hides it from the dock',
     );
     await house.root().getByRole('button', {name: 'Done'}).click();
-    await expect(tab(house, 'lights')).not.toHaveAttribute('aria-describedby');
+    // out of edit mode the button describes its hold instead (spec 50)
+    await expect(tab(house, 'lights')).toHaveAttribute('aria-describedby', 'dockquick');
+    await expect(tab(house, 'climate')).not.toHaveAttribute('aria-describedby');
   });
 
   test('the badge hides a section, the edit bar lists it under Hidden sections, a tap shows it again where the order puts it', async ({

@@ -340,6 +340,7 @@ export const fr: Record<MessageKey, string> = {
   'network.connected': '{n, plural, one {connecté} other {connectés}}',
   'network.watched': 'Appareils surveillés',
   'nav.more': 'Plus',
+  'dock.holdHint': 'Maintenez, ou appuyez sur Maj+F10, pour les actions rapides',
   'dock.menu': 'Actions rapides\u00a0: {name}',
   'nav.sections': 'Sections',
   'nav.rooms': 'Pièces',

@@ -3,6 +3,7 @@
 // too, and its tap does not follow. Without an `ask` block, no surface draws a button and no tile's press is taken.
 import {test, expect, phoneOnly, tabletOnly, type House} from './fixtures';
 import type {Locator} from '@playwright/test';
+import {holdMouse, holdTouch} from './hold';
 import {openRoom} from './rooms-nav';
 import {setTextSize} from './settings-controls';
 import {AFTERNOON, FULL_CFG} from './houses';
@@ -299,33 +300,6 @@ const doorTile = (house: House) =>
 
 /** The Ask sheet, whatever it is about, while it is open. */
 const anyAsk = (house: House) => house.root().getByRole('dialog', {name: /^Ask/});
-
-/** A mouse held on an element's centre for `ms` on the page's clock, then lifted. */
-const holdMouse = async (house: House, target: Locator, ms: number) => {
-  await target.scrollIntoViewIfNeeded();
-  const box = (await target.boundingBox())!;
-  await house.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await house.page.mouse.down();
-  await house.clock.runFor(ms);
-  await house.page.mouse.up();
-};
-
-/** A finger held on an element for `ms`: the pointer events a touch sends, as `touchscreen.tap` cannot hold. */
-const holdTouch = async (house: House, target: Locator, ms: number) => {
-  const box = (await target.boundingBox())!;
-  const at = {
-    clientX: box.x + box.width / 2,
-    clientY: box.y + box.height / 2,
-    pointerId: 7,
-    pointerType: 'touch',
-    isPrimary: true,
-    bubbles: true,
-    composed: true,
-  };
-  await target.dispatchEvent('pointerdown', at);
-  await house.clock.runFor(ms);
-  await target.dispatchEvent('pointerup', at);
-};
 
 /**
  * Whether a right click and a click on a tile's button were prevented by the time they reached the tile's host: a listener added after the controller's, in the same phase (the click's is

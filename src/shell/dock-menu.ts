@@ -1,5 +1,5 @@
 // <hp-dock-menu>: the menu a dock button opens outside edit mode, with its page's dock actions (spec 50, ADR 0071). One menu for the whole dock, hung under, above or beside whichever button asked for it.
-// Pattern: humble object (Meszaros, xUnit Test Patterns) over the kit's `PopoverMenuController` (popover-menu.ts: the top layer, the place, the arrow keys, Escape and the focus handed back), as `<hp-page-menu>` is; Command invoker through the kit's
+// Pattern: humble object (Meszaros, xUnit Test Patterns) over the kit's `PopoverMenuController` (popover-menu.ts: the top layer, the place, the arrow keys, Escape and the focus handed back), as `<hp-page-menu>` is, but a `manual` popover that closes itself on a press outside (a hold opens it with the pointer still down); Command invoker through the kit's
 // `CommandRunner` (ADR 0023), as `<hp-lights-all-off>` is for the bar's pill. Properties down (`vertical`), a method to open it for a button and an event up (`dock-menu-toggle`, so the shell can say which button has a menu open).
 // Must not: decide which actions a page has (its descriptor does), build a command, know which page it is for beyond its name, or draw a dock button.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
@@ -52,7 +52,10 @@ export class DockMenu extends LitElement {
     anchorOf: () => this.anchor,
     rowPx: ROW_PX,
     padPx: PAD_PX,
-    onOpenChange: (_menu, open) => this.dispatchEvent(new DockMenuToggleEvent(open)),
+    onOpenChange: (_menu, open) => {
+      this.watchOutside(open);
+      this.dispatchEvent(new DockMenuToggleEvent(open));
+    },
   });
 
   constructor() {
@@ -99,6 +102,21 @@ export class DockMenu extends LitElement {
     }
   };
 
+  // The menu is a `manual` popover that closes itself on a press outside: a hold opens it while the finger or the button is still down, and the `auto` popover's own light dismiss would close it at that press's pointerup.
+  private watchOutside(open: boolean): void {
+    window.removeEventListener('pointerdown', this.onOutside, true);
+    if (open) window.addEventListener('pointerdown', this.onOutside, true);
+  }
+
+  private readonly onOutside = (e: PointerEvent): void => {
+    if (!e.composedPath().includes(this.menu as EventTarget)) this.close();
+  };
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.watchOutside(false);
+  }
+
   private pick(action: DockAction): void {
     this.menu?.hidePopover();
     this.anchor?.focus();
@@ -111,7 +129,7 @@ export class DockMenu extends LitElement {
     return html`<div
       class="dockmenu-pop"
       role="menu"
-      popover="auto"
+      popover="manual"
       aria-label=${t('dock.menu', {name: this.name})}
       @beforetoggle=${this.onBeforeToggle}
       @toggle=${this.menus.onToggle}
