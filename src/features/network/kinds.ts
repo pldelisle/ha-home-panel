@@ -1,9 +1,9 @@
-// The Network item kinds (spec 44, spec 40, "The item registry"): an area's health tile, the Internet card, a Wi-Fi network's tile, an access point's tile, a gateway's or a switch's card, the map of how the equipment connects and the Devices card, each as a kind a page of the page grid can hold.
+// The Network item kinds (spec 44, spec 40, "The item registry"): an area's health tile, the Internet card, the DNS card, a Wi-Fi network's tile, an access point's tile, a gateway's or a switch's card, the map of how the equipment connects and the Devices card, each as a kind a page of the page grid can hold.
 // Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); `<hp-network-item>` draws the three tiles, told which by
-// `which` and `sel`, `<hp-internet-card>` the Internet card, `<hp-equipment-card>` the card, which opens the device's sheet of ports, `<hp-network-map>` the map and `<hp-devices-card>` the Devices card. A kind is known while the house has what it shows: an area whose scope sensor
+// `which` and `sel`, `<hp-internet-card>` the Internet card, `<hp-dns-card>` the DNS card, `<hp-equipment-card>` the card, which opens the device's sheet of ports, `<hp-network-map>` the map and `<hp-devices-card>` the Devices card. A kind is known while the house has what it shows: an area whose scope sensor
 // exists and is not absent from the rules (#287's note 3), a Wi-Fi network the integration lists, an access point or a gateway or a switch it has a device for (an item of a device that is gone is hidden), the map while it has a gateway,
-// the Devices card while there are trackers to count or devices to watch, the Internet card while the house has any sign of the internet (a sensor of the bridge's, or the integration's line latency).
-// The library lists the health tiles and the Wi-Fi networks under Sensors, the access points and the equipment under Devices and the Internet card, the map and the Devices card under Cards.
+// the Devices card while there are trackers to count or devices to watch, the Internet card while the house has any sign of the internet (a sensor of the bridge's, or the integration's line latency), the DNS card while the bridge has either of its DNS sensors.
+// The library lists the health tiles and the Wi-Fi networks under Sensors, the access points and the equipment under Devices and the Internet card, the DNS card, the map and the Devices card under Cards.
 // Must not: read an entity but through `inputs.ts` (`networkOf`), draw (the element does), send a command, or import the shell or another feature.
 import {html} from 'lit';
 import type {Size} from '../../core/layout.ts';
@@ -11,6 +11,7 @@ import type {FeatureEnv, ItemContext, ItemKind} from '../../ui/feature.ts';
 import {
   AP_PREFIX,
   DEVICES_KEY,
+  DNS_KEY,
   DEVICE_PREFIX,
   HEALTH_PREFIX,
   INTERNET_KEY,
@@ -27,10 +28,11 @@ import {
   wifiOfKey,
 } from './dashboard.ts';
 import './devices-card.ts'; // defines <hp-devices-card>
+import './dns-card.ts'; // defines <hp-dns-card>
 import './equipment-card.ts'; // defines <hp-equipment-card>
 import {networkOf} from './inputs.ts';
 import './internet-card.ts'; // defines <hp-internet-card>
-import {hasDevices, hasInternet} from './model.ts';
+import {hasDevices, hasDns, hasInternet} from './model.ts';
 import './network-item.ts'; // defines <hp-network-item>
 import './network-map.ts'; // defines <hp-network-map>
 import type {ItemPart} from './network-item.ts';
@@ -160,6 +162,27 @@ export const internetKind: ItemKind = {
     html`<hp-internet-card data-key=${key} data-size=${size} data-fit .active=${ctx.active}></hp-internet-card>`,
 };
 
+const hasDnsCard = (env: FeatureEnv): boolean => {
+  const inputs = networkOf(env.store);
+  return !!inputs && hasDns(inputs);
+};
+
+/**
+ * `network:dns`: the share of lookups the ad blocker stopped in the last 24 hours and how fast DNS answers, a line each, absent when its sensor is. As tall as its lines (`data-fit`); it opens nothing, so it is no button.
+ * Known while the bridge has either DNS sensor, so a house without the package has no DNS card.
+ */
+export const dnsKind: ItemKind = {
+  prefix: DNS_KEY,
+  group: 'cards',
+  sizes: ['w', 'row'],
+  default: 'w',
+  keys: env => (hasDnsCard(env) ? [DNS_KEY] : []),
+  known: (key, env) => key === DNS_KEY && hasDnsCard(env),
+  name: (_key, env) => env.store.t('network.item.dns'),
+  template: (key, size, _env, ctx) =>
+    html`<hp-dns-card data-key=${key} data-size=${size} data-fit .active=${ctx.active}></hp-dns-card>`,
+};
+
 /**
  * `network:devices`: how many devices are connected, and the devices the config watches with whether each is online and its wired link speed. The card is as tall as its rows (`data-fit`), so a long list is not clipped.
  * It opens nothing yet.
@@ -180,6 +203,7 @@ export const devicesKind: ItemKind = {
 export const networkKinds: readonly ItemKind[] = [
   healthKind,
   internetKind,
+  dnsKind,
   wifiKind,
   apKind,
   deviceKind,

@@ -419,6 +419,11 @@ export const en = {
   'network.internet.ago': '{kind, select, now {just now} minutes {{n} min ago} hours {{n} h ago} other {{date}}}',
   'network.internet.drops': 'Drops',
   'network.internet.dropsMonth': '{n, plural, =0 {None this month} one {# this month} other {# this month}}',
+  // the DNS card (spec 27, Network 12): the share of lookups the ad blocker stopped in a rolling 24 hours and how fast DNS answers
+  'network.item.dns': 'DNS',
+  'network.dns.blocked': 'Lookups blocked, last 24 hours',
+  'network.dns.response': 'Response time',
+  'network.dns.unknown': "Can't check right now",
   'nav.more': 'More',
   // a section's name where the phone bar has room for one short word under its icon (the title stays the tooltip and the name a screen reader reads)
   'auto.short': 'Routines',
@@ -3233,6 +3238,12 @@ export const en = {
   'houseSettings.entities.network_drops_month.label': 'Internet drops this month',
   'houseSettings.entities.network_drops_month.help':
     "The home health bridge's sensor for the number of internet drops in the last 30 days. The default is sensor.network_drops_month.",
+  'houseSettings.entities.network_dns_response.label': 'DNS response time',
+  'houseSettings.entities.network_dns_response.help':
+    "The home health bridge's sensor for how long DNS takes to answer, in milliseconds. The default is sensor.network_dns_response.",
+  'houseSettings.entities.network_dns_blocked.label': 'DNS lookups blocked',
+  'houseSettings.entities.network_dns_blocked.help':
+    "The home health bridge's sensor for the share of DNS lookups the ad blocker stopped in the last 24 hours, in percent. The default is sensor.network_dns_blocked.",
   // the Review tab (spec 45, Review 7): its name, the bar's stepper and sub-line, and the words its cards and sheets say of a month
   'review.title': 'Review',
   'review.monthYear': '{month} {year}',

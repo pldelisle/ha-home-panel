@@ -65,7 +65,7 @@ describe('the ids', () => {
     const keys = Object.keys(HEALTH_IDS);
     const {config} = storeOf(houseOf([], []), {entities: Object.fromEntries(keys.map(k => [k, `sensor.mine_${k}`]))});
     expect(healthIds(config)).toEqual(Object.fromEntries(keys.map(k => [k, `sensor.mine_${k}`])));
-    expect(keys).toHaveLength(20);
+    expect(keys).toHaveLength(22);
   });
 
   test('an override is the sensor that is read', () => {
@@ -397,6 +397,58 @@ describe('the internet block', () => {
   test('the plan needs its two sensors', () => {
     expect(internet(GOOD_NET.filter(s => s.entity_id !== HEALTH_IDS.network_plan_upload))?.plan).toBeNull();
     expect(internet(swap(net('network_plan_download', 'unavailable')))?.plan).toBeNull();
+  });
+});
+
+describe('the DNS block', () => {
+  const dns = (...states: State[]) => read(states)?.dns;
+
+  test('reads both sensors: the response time in milliseconds and the share of lookups blocked in percent', () => {
+    expect(dns(net('network_dns_response', '9.4'), net('network_dns_blocked', '18.2'))).toEqual({
+      responseMs: 9.4,
+      blockedShare: 18.2,
+    });
+  });
+
+  test('is null when the house has neither sensor, and a block of one sensor is a bridge', () => {
+    expect(dns(...ALL_OK, entity('sensor.other', '1'))).toBeNull();
+    expect(read([net('network_dns_blocked', '18')])).toMatchObject({
+      scopes: {},
+      issues: [],
+      internet: null,
+      dns: {responseMs: null, blockedShare: 18},
+    });
+  });
+
+  test('a missing sensor reads null, and so does one that is no number', () => {
+    expect(dns(net('network_dns_response', '9'))).toEqual({responseMs: 9, blockedShare: null});
+    expect(dns(net('network_dns_blocked', '0'))).toEqual({responseMs: null, blockedShare: 0});
+    for (const bad of ['unknown', 'unavailable', 'NaN', 'x', '']) {
+      expect(dns(net('network_dns_response', bad), net('network_dns_blocked', bad))).toEqual({
+        responseMs: null,
+        blockedShare: null,
+      });
+    }
+    expect(dns(net('network_dns_response', '7'), net('network_dns_blocked', 'unknown'))).toEqual({
+      responseMs: 7,
+      blockedShare: null,
+    });
+  });
+
+  test('a sensor that exists but reads nothing still makes the block, so the house is known to have DNS sensors', () => {
+    expect(dns(net('network_dns_response', 'unknown'))).toEqual({responseMs: null, blockedShare: null});
+  });
+
+  test('is no part of the internet block: a DNS sensor alone makes no Internet card', () => {
+    expect(read([net('network_dns_response', '9')])?.internet).toBeNull();
+    expect(internet([...GOOD_NET, net('network_dns_response', '9')])).toEqual(internet(GOOD_NET));
+  });
+
+  test('reads the ids the entities: map renames', () => {
+    const states = [entity('sensor.my_dns', '12'), entity('sensor.my_blocked', '30')];
+    expect(
+      read(states, {entities: {network_dns_response: 'sensor.my_dns', network_dns_blocked: 'sensor.my_blocked'}})?.dns,
+    ).toEqual({responseMs: 12, blockedShare: 30});
   });
 });
 

@@ -35,6 +35,8 @@ export const ICONS = {
   switch: svg`<rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 11.5v1M10 11.5v1M13 11.5v1M16 11.5v1"/>`,
   // the Internet card of the Network subject (spec 27): a globe, a circle with its meridian and two parallels
   globe: svg`<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c-2.6 2.5-3.8 5.3-3.8 8.5s1.2 6 3.8 8.5M12 3.5c2.6 2.5 3.8 5.3 3.8 8.5s-1.2 6-3.8 8.5"/>`,
+  // the DNS card of the Network subject (spec 27): a signpost, two arrows pointing opposite ways from one post, which is what a lookup does: it says which way a name goes
+  dns: svg`<path d="M12 3v18M12 5.5H6.5l-2.5 2.75L6.5 11H12M12 12.5h5.5l2.5 2.75L17.5 18H12"/>`,
   download: svg`<path d="M12 4v10M7.5 10 12 14.5l4.5-4.5M5 19h14"/>`,
   wind: svg`<path d="M4 17c2-6 14-6 16 0M7 13l-1-3M12 12V8M17 13l1-3"/>`,
   minus: svg`<path d="M6.5 12h11" stroke-width="3"/>`,
