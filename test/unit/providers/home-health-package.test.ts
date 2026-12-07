@@ -58,6 +58,11 @@ const CONTRACT: Record<
   network_drops_month: {},
   network_dns_response: {unit: 'ms', stateClass: 'measurement'},
   network_dns_blocked: {unit: '%', stateClass: 'measurement'},
+  network_ap_airtime: {unit: '%', result: true},
+  network_ap_retries: {result: true},
+  network_weak_signal: {stateClass: 'measurement'},
+  network_vpn_users: {stateClass: 'measurement'},
+  network_dhcp: {unit: '%', result: true},
 };
 
 describe('the package', () => {
@@ -136,6 +141,34 @@ describe('the package', () => {
     );
     expect(source).toMatch(/rolling 24 hours/);
     expect(source).toMatch(/`pihole`/);
+  });
+
+  test('takes the Wi-Fi from UnPoller: the airtime by access point name and MAC, the retries per 100 packets of the user networks, the weak signals, the VPN users and the DHCP pools by network', () => {
+    const query = (id: string) => pkg.rest.find(r => r.sensor.some(s => idOf(s) === id))?.params.query;
+    expect(query('sensor.network_ap_airtime')).toBe(
+      '100 * max by (name, mac) (unifipoller_device_radio_channel_utilization_total_ratio) and on() (up{job="unpoller"} == 1)',
+    );
+    // as the owner's dashboard computes them, with the divisor kept above 0 so an access point with no traffic has no row rather than a NaN
+    expect(query('sensor.network_ap_retries')).toContain(
+      '100 * sum by (name) (rate(unifipoller_device_vap_transmit_retries_total{usage="user"}[5m])) / (sum by (name) (rate(unifipoller_device_vap_transmit_packets_total{usage="user"}[5m])) > 0)',
+    );
+    expect(query('sensor.network_weak_signal')).toBe(
+      '(count(unifipoller_client_radio_signal_db < -75) or vector(0)) and on() (up{job="unpoller"} == 1)',
+    );
+    expect(query('sensor.network_vpn_users')).toBe(
+      'sum(unifipoller_site_remote_user_active) and on() (up{job="unpoller"} == 1)',
+    );
+    expect(query('sensor.network_dhcp')).toBe(
+      'max by (network) (unifipoller_dhcp_utilization_percent) and on() (up{job="unpoller"} == 1)',
+    );
+  });
+
+  test('gives the vectors of the Wi-Fi the busiest value as their state, and colours no threshold', () => {
+    for (const id of ['airtime', 'retries'].map(k => `sensor.network_ap_${k}`).concat('sensor.network_dhcp')) {
+      const sensor = sensors.find(s => idOf(s) === id);
+      expect(sensor?.value_template, id).toContain("map('float', 0) | max");
+      expect(sensor?.state_class, id).toBeUndefined();
+    }
   });
 
   test('joins the two line vectors by one row for each group', () => {

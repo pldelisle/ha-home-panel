@@ -7,6 +7,7 @@
 // scope's, whose number cannot say Recovering or Maintenance (only an issue's `phase` label does): a healthy scope whose top issue is one of those two takes it. The line is the top issue's by the severity order the provider sorted
 // the issues in, in the household's words (`network.issue.<id>`), with how long it has stood; an id the catalog lacks reads "{component} needs a look".
 // The Internet card's three: `lineInUse` says whether the house is on its main line or its backup (the provider's `activeLine` picks the line; this says which kind), `responseTime` is the quickest answer the bridge or the integration has (the line in use's, for the integration), `downFor` is how long the internet has been down.
+// The Wi-Fi's two: `weakSignal` is the bridge's count of devices with a weak signal (null when it has none), `dhcpPressure` the DHCP pools at 80 percent or more, the fullest first. The join of an access point to the bridge's rows is the provider's `apLoad` (the header and the stack need no feature for it).
 // Must not: import Lit, the DOM or the shell, read the clock (`now` is an argument), word a string but through `deps.t` and `deps.fmt` (the model words the rest), read an entity (`readNetwork` does) of a domain it does not name: a watched id of any other domain is unknown, not guessed at, or show an issue the provider dropped or the rules' English labels.
 import {DAY_MS, HOUR_MS, MINUTE_MS} from '../../core/figures.ts';
 import type {HassEntities, Registries} from '../../core/hass.ts';
@@ -18,6 +19,7 @@ import type {Names} from '../../core/i18n/names.ts';
 import {nameOwner} from '../../core/registry.ts';
 import {
   activeLine,
+  type DhcpPool,
   type HealthInputs,
   type HealthState,
   type InternetLine,
@@ -245,6 +247,17 @@ export function responseTime(
   const own = lowestOf(latency.filter(sensor => sensor.line === (inUse ?? 'primary')).map(sensor => sensor.ms));
   return own ?? lowestOf(latency.map(sensor => sensor.ms));
 }
+
+/** The share of a DHCP pool's addresses taken from which the Devices card says the network is running out, in percent. */
+const DHCP_PRESSURE = 80;
+
+/** The number of devices with a weak Wi-Fi signal, as the bridge counts them; null with no bridge, no Wi-Fi block or a sensor that reads no count. 0 is a count. */
+export const weakSignal = (health: Pick<HealthInputs, 'wifi'> | null): number | null =>
+  health?.wifi?.weakSignal ?? null;
+
+/** The DHCP pools at 80 percent or more of their addresses, the fullest first (pools as full as each other keep the bridge's order); none without the sensor. */
+export const dhcpPressure = (health: Pick<HealthInputs, 'dhcp'> | null): DhcpPool[] =>
+  (health?.dhcp ?? []).filter(pool => pool.pct >= DHCP_PRESSURE).sort((a, b) => b.pct - a.pct);
 
 /** How long the internet has been down at `now`, in milliseconds: null unless it is down and a sensor says since when; a time ahead of the clock is no time at all. */
 export function downFor(state: Pick<InternetState, 'state' | 'since'>, now: number): number | null {

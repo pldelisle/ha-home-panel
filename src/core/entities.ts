@@ -100,6 +100,11 @@ export const DEFAULT_ENTITIES = {
   networkDropsMonth: null,
   networkDnsResponse: null,
   networkDnsBlocked: null,
+  networkApAirtime: null,
+  networkApRetries: null,
+  networkWeakSignal: null,
+  networkVpnUsers: null,
+  networkDhcp: null,
 } satisfies Record<string, string | null>;
 /** The keys of DEFAULT_ENTITIES: the entities each card reads. */
 export type EntityKey = keyof typeof DEFAULT_ENTITIES;
@@ -198,6 +203,11 @@ export const ENTITY_ALIAS: Record<string, EntityKey> = {
   network_drops_month: 'networkDropsMonth',
   network_dns_response: 'networkDnsResponse',
   network_dns_blocked: 'networkDnsBlocked',
+  network_ap_airtime: 'networkApAirtime',
+  network_ap_retries: 'networkApRetries',
+  network_weak_signal: 'networkWeakSignal',
+  network_vpn_users: 'networkVpnUsers',
+  network_dhcp: 'networkDhcp',
 };
 /** Every key the `entities:` block accepts: both spellings. */
 export const ENTITY_KEYS = [...Object.keys(ENTITY_ALIAS), ...Object.keys(DEFAULT_ENTITIES)];

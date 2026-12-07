@@ -4,7 +4,7 @@
 // Must not: read a state's value or the clock, import a feature or the shell, or name an entity id (the house does).
 import {registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
-import {DNS_KEYS, INTERNET_KEYS, healthIds} from '../../providers/home-health.ts';
+import {AP_KEYS, COUNT_KEYS, DNS_KEYS, INTERNET_KEYS, healthIds} from '../../providers/home-health.ts';
 import {unifiIds} from '../../providers/unifi-network.ts';
 
 /** The translation keys of the entities the Wi-Fi networks' and the access points' tiles read: a network's device count, an access point's state and the devices on it. */
@@ -48,6 +48,8 @@ export function networkIds({hass, config}: Pick<PanelStore, 'hass' | 'config'>):
     ...healthTileIds({config}),
     ...INTERNET_KEYS.map(key => ids[key]),
     ...DNS_KEYS.map(key => ids[key]),
+    ...AP_KEYS.map(key => ids[key]),
+    ...COUNT_KEYS.map(key => ids[key]),
   ];
 }
 
@@ -73,11 +75,15 @@ export function internetIds({hass, config}: Pick<PanelStore, 'hass' | 'config'>)
 /** The translation key of a wired client's link speed: the one sensor of the integration the Devices card reads besides the trackers. */
 const WIRED_KEY = 'wired_client_link_speed';
 
-/** The ids the Wi-Fi networks' and the access points' tiles read: each network's device count and each access point's state and device count. */
-export function wifiIds({hass}: Pick<PanelStore, 'hass'>): string[] {
+/** The ids the Wi-Fi networks' and the access points' tiles read: each network's device count, each access point's state and device count, and the bridge's airtime and retries of the access points (which need no registry, and a house without the package has none of them). */
+export function wifiIds({hass, config}: Pick<PanelStore, 'hass' | 'config'>): string[] {
   if (!hass) return [];
   const registries = registriesOf(hass);
-  return unifiIds(registries).filter(id => WIFI_KEYS.has(registries.entities?.[id]?.translation_key ?? ''));
+  const ids = healthIds(config);
+  return [
+    ...unifiIds(registries).filter(id => WIFI_KEYS.has(registries.entities?.[id]?.translation_key ?? '')),
+    ...AP_KEYS.map(key => ids[key]),
+  ];
 }
 
 /**
@@ -111,8 +117,8 @@ export function switchIds({hass}: Pick<PanelStore, 'hass'>): string[] {
 }
 
 /**
- * The ids the Devices card reads: the integration's trackers (the count of those that are home), the wired clients' link speeds and the config's watched devices, and nothing else. About sixty trackers change often, so
- * only this card listens to them.
+ * The ids the Devices card reads: the integration's trackers (the count of those that are home), the wired clients' link speeds, the config's watched devices and the bridge's three counts (the weak signals, the VPN users and
+ * the DHCP pools), and nothing else. About sixty trackers change often, so only this card listens to them.
  */
 export function deviceIds({hass, config}: Pick<PanelStore, 'hass' | 'config'>): string[] {
   if (!hass) return [];
@@ -120,5 +126,6 @@ export function deviceIds({hass, config}: Pick<PanelStore, 'hass' | 'config'>): 
   const own = unifiIds(registries).filter(
     id => id.startsWith('device_tracker.') || registries.entities?.[id]?.translation_key === WIRED_KEY,
   );
-  return [...new Set([...own, ...config.network.watch])];
+  const ids = healthIds(config);
+  return [...new Set([...own, ...config.network.watch, ...COUNT_KEYS.map(key => ids[key])])];
 }

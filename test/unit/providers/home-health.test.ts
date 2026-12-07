@@ -8,6 +8,7 @@ import {entity} from '../fake-hass.ts';
 import {houseOf, storeOf} from '../features/media/support.ts';
 import {
   activeLine,
+  apLoad,
   HEALTH_IDS,
   healthIds,
   homeHealth,
@@ -65,7 +66,7 @@ describe('the ids', () => {
     const keys = Object.keys(HEALTH_IDS);
     const {config} = storeOf(houseOf([], []), {entities: Object.fromEntries(keys.map(k => [k, `sensor.mine_${k}`]))});
     expect(healthIds(config)).toEqual(Object.fromEntries(keys.map(k => [k, `sensor.mine_${k}`])));
-    expect(keys).toHaveLength(22);
+    expect(keys).toHaveLength(27);
   });
 
   test('an override is the sensor that is read', () => {
@@ -167,7 +168,7 @@ describe('homeHealth', () => {
     expect(read([issues()])).toMatchObject({scopes: {}, issues: [], issueCount: 0});
   });
 
-  test('the blocks of the later tickets are null, and the internet block is null without the internet sensors', () => {
+  test('every block is null without its sensors: the internet, DNS, the Wi-Fi, the VPN and the DHCP pools', () => {
     expect(read(ALL_OK)).toMatchObject({internet: null, dns: null, wifi: null, vpnUsers: null, dhcp: null});
   });
 });
@@ -449,6 +450,152 @@ describe('the DNS block', () => {
     expect(
       read(states, {entities: {network_dns_response: 'sensor.my_dns', network_dns_blocked: 'sensor.my_blocked'}})?.dns,
     ).toEqual({responseMs: 12, blockedShare: 30});
+  });
+});
+
+describe('the Wi-Fi block', () => {
+  const wifi = (...states: State[]) => read(states)?.wifi;
+  const airtime = (...rows: unknown[]) => vector('network_ap_airtime', '35', rows);
+  const retries = (...rows: unknown[]) => vector('network_ap_retries', '14', rows);
+  const ap = (name: string, mac: string | undefined, value: string | number) =>
+    row(mac === undefined ? {name} : {name, mac}, value);
+
+  test('joins the airtime rows and the retries rows into one access point each, by MAC when both carry one', () => {
+    expect(
+      wifi(
+        airtime(ap('Hall AP', 'AA:BB:CC:00:00:03', '22.4'), ap('Upstairs AP', 'aa-bb-cc-00-00-04', 35)),
+        retries(ap('Upstairs AP', 'aa:bb:cc:00:00:04', '14'), ap('Hall AP', 'aa:bb:cc:00:00:03', 8)),
+        net('network_weak_signal', '4'),
+      ),
+    ).toEqual({
+      aps: [
+        {mac: 'aa:bb:cc:00:00:03', name: 'Hall AP', airtimePct: 22.4, retriesPer100: 8},
+        {mac: 'aa:bb:cc:00:00:04', name: 'Upstairs AP', airtimePct: 35, retriesPer100: 14},
+      ],
+      weakSignal: 4,
+    });
+  });
+
+  test('joins by name when the retries rows (the radios’ series) carry no MAC, and keeps the MAC the airtime rows know', () => {
+    expect(
+      wifi(
+        airtime(ap('Hall AP', 'aa:bb:cc:00:00:03', 22)),
+        retries(ap('Hall AP', undefined, 9), ap('Garden AP', undefined, 120)),
+      )?.aps,
+    ).toEqual([
+      {mac: 'aa:bb:cc:00:00:03', name: 'Hall AP', airtimePct: 22, retriesPer100: 9},
+      {mac: null, name: 'Garden AP', airtimePct: null, retriesPer100: 120},
+    ]);
+  });
+
+  test('two MACs are two access points even under one name, and a row with neither a name nor a MAC is dropped', () => {
+    expect(
+      wifi(
+        airtime(
+          ap('Hall AP', 'aa:bb:cc:00:00:03', 22),
+          ap('Hall AP', 'aa:bb:cc:00:00:04', 40),
+          row({}, 50),
+          row({name: '  '}, 60),
+        ),
+      )?.aps,
+    ).toEqual([
+      {mac: 'aa:bb:cc:00:00:03', name: 'Hall AP', airtimePct: 22, retriesPer100: null},
+      {mac: 'aa:bb:cc:00:00:04', name: 'Hall AP', airtimePct: 40, retriesPer100: null},
+    ]);
+  });
+
+  test('a value that is no number reads null, and a retry rate above 100 is kept: it is a clue, not a fault', () => {
+    expect(wifi(airtime(ap('Hall AP', undefined, 'NaN')), retries(ap('Hall AP', undefined, '240')))?.aps).toEqual([
+      {mac: null, name: 'Hall AP', airtimePct: null, retriesPer100: 240},
+    ]);
+  });
+
+  test('any of the three sensors makes the block, and a sensor with no rows is no access point', () => {
+    expect(wifi(net('network_weak_signal', '2'))).toEqual({aps: [], weakSignal: 2});
+    expect(wifi(airtime())).toEqual({aps: [], weakSignal: null});
+    expect(wifi(retries(ap('Hall AP', undefined, 5)))?.aps).toHaveLength(1);
+    expect(wifi(...ALL_OK)).toBeNull();
+    expect(read([net('network_weak_signal', '2')])).toMatchObject({scopes: {}, internet: null, dns: null});
+  });
+
+  test('the weak-signal count is a count: a negative or a state that is no number reads null', () => {
+    for (const bad of ['-1', 'unknown', 'unavailable', 'x']) {
+      expect(wifi(net('network_weak_signal', bad))?.weakSignal).toBeNull();
+    }
+    expect(wifi(net('network_weak_signal', '0'))?.weakSignal).toBe(0);
+  });
+
+  test('is no part of the internet block, and reads the ids the entities: map renames', () => {
+    expect(read([airtime(), net('network_weak_signal', '1')])?.internet).toBeNull();
+    const states = [entity('sensor.my_air', '20', {result: [ap('Hall AP', undefined, 20)]})];
+    expect(read(states, {entities: {network_ap_airtime: 'sensor.my_air'}})?.wifi?.aps).toHaveLength(1);
+  });
+});
+
+describe('the VPN count and the DHCP pools', () => {
+  const pools = (...rows: unknown[]) => read([vector('network_dhcp', '42', rows)])?.dhcp;
+
+  test('the VPN count is the sensor’s number, 0 included, and null when it reads none', () => {
+    expect(read([net('network_vpn_users', '1')])?.vpnUsers).toBe(1);
+    expect(read([net('network_vpn_users', '0')])?.vpnUsers).toBe(0);
+    for (const bad of ['unknown', 'unavailable', '-2', 'x'])
+      expect(read([net('network_vpn_users', bad)])?.vpnUsers).toBeNull();
+    expect(read(ALL_OK)?.vpnUsers).toBeNull();
+  });
+
+  test('a VPN sensor alone is a bridge', () => {
+    expect(read([net('network_vpn_users', '0')])).toMatchObject({scopes: {}, issues: [], internet: null, vpnUsers: 0});
+  });
+
+  test('the pools are one row for each network, the pools under 80 percent too', () => {
+    expect(pools(row({network: 'Home'}, '42.5'), row({network: 'Guests'}, 85))).toEqual([
+      {network: 'Home', pct: 42.5},
+      {network: 'Guests', pct: 85},
+    ]);
+  });
+
+  test('drops a row with no network or no number, and a sensor with no rows is no pool', () => {
+    expect(
+      pools(row({network: 'Home'}, 'NaN'), row({}, 90), row({network: ' '}, 90), row({network: 'Guests'}, 90)),
+    ).toEqual([{network: 'Guests', pct: 90}]);
+    expect(pools()).toEqual([]);
+  });
+
+  test('is null without the sensor, and a pool sensor alone is a bridge', () => {
+    expect(read(ALL_OK)?.dhcp).toBeNull();
+    expect(read([vector('network_dhcp', '10', [row({network: 'Home'}, 10)])])).toMatchObject({
+      scopes: {},
+      dhcp: [{network: 'Home', pct: 10}],
+    });
+  });
+});
+
+describe('apLoad', () => {
+  const aps = [
+    {mac: 'aa:bb:cc:00:00:03', name: 'Hall AP', airtimePct: 22, retriesPer100: 8},
+    {mac: null, name: 'Garden AP', airtimePct: 12, retriesPer100: null},
+    {mac: 'aa:bb:cc:00:00:06', name: 'Cellar AP', airtimePct: 5, retriesPer100: 1},
+  ];
+  const wifi = {aps, weakSignal: null};
+
+  test('joins by MAC, whatever the device is called', () => {
+    expect(apLoad(wifi, {mac: 'AA:BB:CC:00:00:03', controllerName: 'Renamed in the controller'})).toBe(aps[0]);
+  });
+
+  test('joins by the controller’s name when the row has no MAC, or the device has none', () => {
+    expect(apLoad(wifi, {mac: 'aa:bb:cc:00:00:05', controllerName: 'Garden AP'})).toBe(aps[1]);
+    expect(apLoad(wifi, {mac: null, controllerName: 'Hall AP'})).toBe(aps[0]);
+  });
+
+  test('two MACs that differ are two devices, even under one name', () => {
+    expect(apLoad(wifi, {mac: 'aa:bb:cc:00:00:09', controllerName: 'Hall AP'})).toBeNull();
+  });
+
+  test('is null for an access point the bridge does not see, for one with no name and no MAC, and for a house with no Wi-Fi block', () => {
+    expect(apLoad(wifi, {mac: 'aa:bb:cc:00:00:07', controllerName: 'Roof AP'})).toBeNull();
+    expect(apLoad(wifi, {mac: null, controllerName: ''})).toBeNull();
+    expect(apLoad(wifi, {mac: 'not a mac', controllerName: '  '})).toBeNull();
+    expect(apLoad(null, {mac: 'aa:bb:cc:00:00:03', controllerName: 'Hall AP'})).toBeNull();
   });
 });
 

@@ -16,7 +16,7 @@
 # The scope's number is the rules' order: 0 Healthy, 1 Checking, 2 Warning, 3 Unknown, 4 Problem. Recovering and Maintenance
 # are read from the issues' `phase` label, never from the number.
 # A scope the rules lack has no series: its sensor stays `unknown`, and the panel leaves it out when no issue names it.
-# The internet's and DNS's sensors below the rules are plain metrics; a series that is gone gives an `unknown` sensor, never a 0.
+# The internet's, DNS's and Wi-Fi's sensors below the rules are plain metrics; a series that is gone gives an `unknown` sensor, never a 0.
 
 rest:
   # home:scope_state, one sensor for each of the four areas the panel shows
@@ -278,6 +278,81 @@ rest:
         value_template: >-
           {{ value_json.data.result[0].value[1] | float(none) if value_json.data.result else none }}
 
+  # Wi-Fi: how busy each access point's airtime is, in percent (the radios' channel utilization), one series for each access point with its `name` and, when the
+  # radios' series carry one, its `mac` (the panel joins an access point by the MAC, else by the controller's name). The state is the busiest access point's, and the vector stays out of the recorder (below).
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: 100 * max by (name, mac) (unifipoller_device_radio_channel_utilization_total_ratio) and on() (up{job="unpoller"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network AP airtime
+        unique_id: network_ap_airtime
+        unit_of_measurement: '%'
+        value_template: >-
+          {{ value_json.data.result | map(attribute='value.1') | map('float', 0) | max if value_json.data.result else none }}
+        json_attributes_path: '$.data'
+        json_attributes:
+          - result
+
+  # Wi-Fi: the packets each access point had to resend for every 100 sent, from its user networks' radios (so one series for each `name`). It can exceed 100: it is a clue, not a fault, and the panel colours no
+  # threshold. An access point with no traffic has no series (the divisor is kept above 0, so there is never a NaN). The state is the highest.
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: 100 * sum by (name) (rate(unifipoller_device_vap_transmit_retries_total{usage="user"}[5m])) / (sum by (name) (rate(unifipoller_device_vap_transmit_packets_total{usage="user"}[5m])) > 0) and on() (up{job="unpoller"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network AP retries
+        unique_id: network_ap_retries
+        value_template: >-
+          {{ value_json.data.result | map(attribute='value.1') | map('float', 0) | max if value_json.data.result else none }}
+        json_attributes_path: '$.data'
+        json_attributes:
+          - result
+
+  # Wi-Fi: the devices whose signal is weaker than -75 dB; `or vector(0)` makes "none" a count of 0, and the guard (an exporter that is down) an unknown sensor
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: (count(unifipoller_client_radio_signal_db < -75) or vector(0)) and on() (up{job="unpoller"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network weak signal
+        unique_id: network_weak_signal
+        state_class: measurement
+        value_template: >-
+          {{ value_json.data.result[0].value[1] | int(none) if value_json.data.result else none }}
+
+  # the people connected to the VPN now
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: sum(unifipoller_site_remote_user_active) and on() (up{job="unpoller"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network VPN users
+        unique_id: network_vpn_users
+        state_class: measurement
+        value_template: >-
+          {{ value_json.data.result[0].value[1] | int(none) if value_json.data.result else none }}
+
+  # the DHCP pools' use, in percent, one series for each network (the `network` label; the panel names a network that is running out of addresses at 80 percent). The state is the fullest pool's.
+  - resource: http://prometheus.local:9090/api/v1/query
+    params:
+      query: max by (network) (unifipoller_dhcp_utilization_percent) and on() (up{job="unpoller"} == 1)
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: Network DHCP
+        unique_id: network_dhcp
+        unit_of_measurement: '%'
+        value_template: >-
+          {{ value_json.data.result | map(attribute='value.1') | map('float', 0) | max if value_json.data.result else none }}
+        json_attributes_path: '$.data'
+        json_attributes:
+          - result
+
 # The sensors that carry a vector in `result` are kept out of the recorder
 recorder:
   exclude:
@@ -285,3 +360,6 @@ recorder:
       - sensor.home_health_issues
       - sensor.network_lines
       - sensor.network_lines_priority
+      - sensor.network_ap_airtime
+      - sensor.network_ap_retries
+      - sensor.network_dhcp
