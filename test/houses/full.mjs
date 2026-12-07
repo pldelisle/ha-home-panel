@@ -628,6 +628,45 @@ for (const scope of ['internet', 'dns', 'pihole', 'unifi'])
   b.add(`sensor.home_health_${scope}`, 0, {friendly_name: `Home health ${scope}`});
 b.add('sensor.home_health_issues', 0, {friendly_name: 'Home health issues', result: []});
 
+// the bridge's sensors of the internet (spec 27, Network 11): both web checks up, the response time to two targets, the line's speed now in bit/s, the primary line up and the backup unconnected (a vector row each, joined by the group),
+// the last speed test two hours old at 612 of a 1000 plan, and three drops this month
+const vector = rows => ({
+  result: rows.map(([group, value]) => ({metric: {wan_networkgroup: group}, value: [1_700_000_000, String(value)]})),
+});
+b.add('sensor.network_web_v4', 1, {friendly_name: 'Network web v4'});
+b.add('sensor.network_web_v6', 1, {friendly_name: 'Network web v6'});
+b.add('sensor.network_rtt_cloudflare', 12, {friendly_name: 'Network rtt Cloudflare', unit_of_measurement: 'ms'});
+b.add('sensor.network_rtt_google', 14, {friendly_name: 'Network rtt Google', unit_of_measurement: 'ms'});
+b.add('sensor.network_download', 38_000_000, {friendly_name: 'Network download', unit_of_measurement: 'bit/s'});
+b.add('sensor.network_upload', 4_000_000, {friendly_name: 'Network upload', unit_of_measurement: 'bit/s'});
+b.add('sensor.network_lines', 1, {
+  friendly_name: 'Network lines',
+  ...vector([
+    ['WAN', 1],
+    ['WAN2', 0],
+  ]),
+});
+b.add('sensor.network_lines_priority', 2, {
+  friendly_name: 'Network lines priority',
+  ...vector([
+    ['WAN', 1],
+    ['WAN2', 2],
+  ]),
+});
+b.add('sensor.network_speedtest_download', 612, {
+  friendly_name: 'Network speedtest download',
+  unit_of_measurement: 'Mb/s',
+});
+b.add('sensor.network_speedtest_upload', 41, {friendly_name: 'Network speedtest upload', unit_of_measurement: 'Mb/s'});
+b.add('sensor.network_speedtest_ping', 9, {friendly_name: 'Network speedtest ping', unit_of_measurement: 'ms'});
+b.add('sensor.network_speedtest_at', fromNow(-2 * 3600e3), {
+  friendly_name: 'Network speedtest at',
+  device_class: 'timestamp',
+});
+b.add('sensor.network_plan_download', 1000, {friendly_name: 'Network plan download', unit_of_measurement: 'Mb/s'});
+b.add('sensor.network_plan_upload', 100, {friendly_name: 'Network plan upload', unit_of_measurement: 'Mb/s'});
+b.add('sensor.network_drops_month', 3, {friendly_name: 'Network drops month'});
+
 export const {states, entities, devices} = b.data;
 export {areas};
 export const {config, user, users, services} = bare;

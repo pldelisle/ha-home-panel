@@ -19,6 +19,11 @@ describe('the icons', () => {
     expect(ICONS.cheatsheet).not.toBe(ICONS.ask);
   });
 
+  test('the playing mark has its own note, a stem, a flag and a filled head, no other icon', () => {
+    expect(ico('note', 16).values).toEqual([16, 16, ICONS.note]);
+    expect(Object.entries(ICONS).filter(([name, icon]) => name !== 'note' && icon === ICONS.note)).toEqual([]);
+  });
+
   test('the Network subject has its own two, the Wi-Fi arcs and an access point, neither another icon', () => {
     expect(ico('wifi', 22).values).toEqual([22, 22, ICONS.wifi]);
     expect(ico('ap', 22).values).toEqual([22, 22, ICONS.ap]);

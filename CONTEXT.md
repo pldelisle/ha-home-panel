@@ -76,6 +76,8 @@ The words the panel and its code use. One word per concept: use it in issues, te
 
 **Room card** — A card for a room with its picture behind it, its name, its readings over the name and capsules along the bottom; a tap opens the room view; `<hp-room-card>` (spec 30, A5). The picture is the config's `rooms[].image`, else the area's picture in Home Assistant, else none, and then the card is glass with the room's icon. Avoid: room tile (a room on the Lights tab is a Tile).
 
+**Playing mark** — The small music note (a speaker in the room is playing) or TV glyph (the room's television is on) in a room card's top-right corner, beside its ›; information only, said in the card's accessible name ("Music playing", "TV on"); Media gives it through its room part (`room.playing`, spec 52). Avoid: badge, now-playing card (that is the smart stack's), capsule, indicator light.
+
 **Status** — A fact the panel reports, written as text with a small coloured dot before it (`.status`, `src/ui/styles/status.css`): the Car's facts, an automation's date and run, Air's ratings, who is home. The dot's tone (ok, warn, bad) adds to the word and never replaces it. Never a filled capsule, which is a button's shape. Avoid: status pill, badge (the pane header's is the icon square). Not the Status checks, the list behind the attention pill.
 
 **Run** — One stored execution of an automation, what a dot of the Today line and a flow card show (`trace/list` row, with its trace once read). Avoid: trace when the person's view is meant, execution, firing.

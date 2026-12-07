@@ -358,6 +358,31 @@ describe("durationShort, the live pill's span: minutes under an hour, then hours
   });
 });
 
+describe('bitRate, a line speed in bits a second: kb/s, Mb/s and Gb/s, a decimal only under ten', () => {
+  test.each([
+    ['nothing', 0, '0\u00a0b/s'],
+    ['a few bits', 640, '640\u00a0b/s'],
+    ['twelve kilobits', 12_000, '12\u00a0kb/s'],
+    ['a fraction of a kilobit step', 12_400, '12\u00a0kb/s'],
+    ['a decimal under ten', 2_500_000, '2.5\u00a0Mb/s'],
+    ['a whole figure above ten', 38_000_000, '38\u00a0Mb/s'],
+    ['a figure under a gigabit', 940_000_000, '940\u00a0Mb/s'],
+    ['a gigabit', 1_000_000_000, '1\u00a0Gb/s'],
+    ['a decimal of gigabits', 1_240_000_000, '1.2\u00a0Gb/s'],
+    ['ten gigabits', 10_000_000_000, '10\u00a0Gb/s'],
+    ['rounds up into the next unit', 999_600_000, '1\u00a0Gb/s'],
+    ['a number below zero is zero', -5, '0\u00a0b/s'],
+  ] as const)('%s', (_name, bps, text) => {
+    expect(make('en-CA').bitRate(bps)).toBe(text);
+  });
+
+  test('writes the French decimal comma and keeps the units the same', () => {
+    expect(make('fr-CA').bitRate(2_500_000)).toBe('2,5\u00a0Mb/s');
+    expect(make('fr-CA').bitRate(940_000_000)).toBe('940\u00a0Mb/s');
+    expect(make('fr-CA').bitRate(1_240_000_000)).toBe('1,2\u00a0Gb/s');
+  });
+});
+
 describe("list, the Home sentence's clauses joined by the locale's own list format (spec 33): commas in English, « et » before the last in French", () => {
   test.each([
     ['one part', 'en-CA', ['doors closed'], 'doors closed'],

@@ -140,6 +140,36 @@
   color: var(--fg3);
 }
 
+/* what plays in the room (spec 52): a note while a speaker there plays, a TV while its television is on, left of the ›; the card's ink, still, information only */
+.rc-now {
+  position: absolute;
+  top: 13px;
+  right: 30px;
+  display: flex;
+  gap: 4px;
+}
+.rc-now svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+  stroke-width: 2;
+  opacity: 0.85;
+}
+.plain .rc-now {
+  color: var(--fg2);
+}
+.rc.now1 .rc-head {
+  padding-right: 44px;
+}
+.rc.now2 .rc-head {
+  padding-right: 64px;
+}
+@media (prefers-contrast: more) {
+  .rc-now svg {
+    opacity: 1;
+  }
+}
+
 /* the capsules along the bottom: lights on, blinds, heating; dark glass over a picture */
 .caps {
   display: flex;
@@ -190,6 +220,7 @@
 }
 
 /* ---- Material: a tonal container, no blur (spec 30, A14) ----
+   The playing mark (spec 52) needs no rule here: the card's `color` is already Material's.
    The card is `--card` with no shadow (`--shadow` is none under Material), its press is the state layer and not a scale (`--press-scale-tile` is 1). Over a
    picture the veil stays, since white text never sits on a photograph without one, but the capsules are solid, as under Reduce Transparency above, where
    Liquid Glass blurs what is behind them. A capsule over no picture is already the `.plain .cap` well, which beats `.cap` in both cases. The capsule is

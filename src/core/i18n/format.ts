@@ -71,8 +71,32 @@ export interface Formatters {
   ago(d: Instant, now: number): Ago;
   /** A span for the live pill: `52 min`, `1 h 50`, `3 h`, at least a minute; the legacy panel's `durTxt` (#257 deletes it), the same in both languages. */
   durationShort(ms: number): string;
+  /** A line speed from bits a second: `640 b/s`, `12 kb/s`, `2.5 Mb/s`, `940 Mb/s`, `1.2 Gb/s`; a decimal only under ten, the unit the same in both languages after a no-break space (a joined form), a number below zero is zero. */
+  bitRate(bps: number): string;
   /** Phrases joined by the locale's own list format, unit type and short style: `car at 64%, doors closed, lights off`; the Home sentence's clauses (spec 33). */
   list(parts: readonly string[]): string;
+}
+
+/** The units of a line speed, the same in both languages, each with how many bits a second it is. */
+const BIT_RATE_UNITS = [
+  {unit: 'b/s', per: 1},
+  {unit: 'kb/s', per: 1e3},
+  {unit: 'Mb/s', per: 1e6},
+  {unit: 'Gb/s', per: 1e9},
+] as const;
+
+/** A line speed as a figure and its unit: the largest unit it reaches, one decimal under ten, whole above; a figure that rounds up to a thousand is the next unit's one. A number below zero is zero. */
+function bitRateParts(bps: number): {value: number; unit: string} {
+  const bits = Math.max(0, bps);
+  const rounded = (per: number) => {
+    const value = bits / per;
+    return value >= 10 ? Math.round(value) : Math.round(value * 10) / 10;
+  };
+  let at = BIT_RATE_UNITS.filter(step => bits >= step.per).length - 1;
+  at = Math.max(0, at);
+  if (rounded(BIT_RATE_UNITS[at].per) >= 1000 && at < BIT_RATE_UNITS.length - 1) at += 1;
+  const {unit, per} = BIT_RATE_UNITS[at];
+  return {value: rounded(per), unit};
 }
 
 const PARTS_CACHE_LIMIT = 20_000;
@@ -283,6 +307,15 @@ export function createFormatters(locale: PanelLocaleSpec): Formatters {
   // the top of its local hour in every whole-hour zone; a half-hour zone (Asia/Kolkata) can be given the previous hour
   const cache = new Map<number, DayParts>();
 
+  // Math.round first: Intl rounds a half away from zero, the former `Math.round(v).toLocaleString` does not
+  const integerText = (n: number): string => numberRule(integer.format(Math.round(n)));
+  const numberText = (n: number, maxFraction?: number): string => {
+    const digits = Math.min(maxFraction ?? 1, 2);
+    let format = numbers.get(digits);
+    if (!format) numbers.set(digits, (format = numberFormat(digits)));
+    return numberRule(format.format(n));
+  };
+
   return {
     time: d => timeRule(time.format(d)),
     timeSeconds: d => timeRule(timeS.format(d)),
@@ -317,14 +350,8 @@ export function createFormatters(locale: PanelLocaleSpec): Formatters {
       const part = clockParts(now);
       return Number(part('hour')) + Number(part('minute')) / 60;
     },
-    // Math.round first: Intl rounds a half away from zero, the former `Math.round(v).toLocaleString` does not
-    integer: n => numberRule(integer.format(Math.round(n))),
-    number: (n, maxFraction) => {
-      const digits = Math.min(maxFraction ?? 1, 2);
-      let format = numbers.get(digits);
-      if (!format) numbers.set(digits, (format = numberFormat(digits)));
-      return numberRule(format.format(n));
-    },
+    integer: integerText,
+    number: numberText,
     fixed: (n, digits) => {
       const exactly = Math.min(digits, 2);
       let format = fixedFormats.get(exactly);
@@ -351,6 +378,10 @@ export function createFormatters(locale: PanelLocaleSpec): Formatters {
       if (minutes < 60) return `${minutes} min`;
       const rest = minutes % 60;
       return `${Math.floor(minutes / 60)} h${rest ? ` ${String(rest).padStart(2, '0')}` : ''}`;
+    },
+    bitRate: bps => {
+      const {value, unit} = bitRateParts(bps);
+      return `${value >= 10 ? integerText(value) : numberText(value, 1)}${NO_BREAK_SPACE}${unit}`;
     },
     list: parts => listFormat.format(parts),
   };

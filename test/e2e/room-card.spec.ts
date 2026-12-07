@@ -15,12 +15,17 @@ interface Mounted {
   image: string | null;
   figures?: string[];
   capsules?: {icon: string; label: string}[];
+  playing?: {music: boolean; tv: boolean};
+  playingWords?: string[];
 }
 
 // mounts a card, 300 px wide, as the last child of the panel's frame, and records the room it is asked to show
-const mount = (house: House, {image, figures = [], capsules = []}: Mounted) =>
+const mount = (
+  house: House,
+  {image, figures = [], capsules = [], playing = {music: false, tv: false}, playingWords = []}: Mounted,
+) =>
   house.page.evaluate(
-    ({image, figures, capsules}) => {
+    ({image, figures, capsules, playing, playingWords}) => {
       const frame = document.querySelector('home-panel')!.shadowRoot!.querySelector('.app')!;
       const card = Object.assign(document.createElement('hp-room-card'), {
         areaId: 'living_room',
@@ -29,6 +34,8 @@ const mount = (house: House, {image, figures = [], capsules = []}: Mounted) =>
         image,
         figures,
         capsules,
+        playing,
+        playingWords,
       });
       card.id = 'probe-room';
       card.style.cssText = 'position:fixed;left:20px;top:20px;width:300px;height:180px;z-index:50';
@@ -37,7 +44,7 @@ const mount = (house: House, {image, figures = [], capsules = []}: Mounted) =>
       card.addEventListener('tab-select', e => w.asked.push((e as CustomEvent).detail));
       frame.append(card);
     },
-    {image, figures, capsules},
+    {image, figures, capsules, playing, playingWords},
   );
 // the ids of axe's serious and critical findings on the panel once Home is drawn: a scan while Home is still held unseen finds buttons with no name (panelSettled)
 const seriousFindings = async (house: House) => {
@@ -190,3 +197,68 @@ test.describe('Material', () => {
         });
     });
 });
+
+// what plays in the room (spec 52): a note and/or a TV in the corner, left of the ›, said after the readings in the card's name
+const BOTH = {playing: {music: true, tv: true}, playingWords: ['Music playing', 'TV on']};
+for (const image of [PICTURE, null])
+  test.describe(`the playing mark, ${image ? 'with a picture' : 'without'}`, () => {
+    test('is two glyphs left of the › and clear of the name, said after the readings', async ({house}) => {
+      await mount(house, {image, figures: ['21°'], capsules: [{icon: 'bulb', label: '2 lights on'}], ...BOTH});
+      await expect(card(house).locator('.rc-now svg')).toHaveCount(2);
+      await expect(
+        house.root().getByRole('button', {name: /^Living room 21° Music playing, TV on 2 lights on$/}),
+      ).toBeVisible();
+      const [now, go, name] = await Promise.all([
+        card(house).locator('.rc-now').boundingBox(),
+        card(house).locator('.rc-go').boundingBox(),
+        card(house).locator('.name').boundingBox(),
+      ]);
+      expect(now!.x + now!.width).toBeLessThanOrEqual(go!.x + 1);
+      expect(name!.x + name!.width).toBeLessThanOrEqual(now!.x + 1);
+      // the glyph wears the card's ink, as the › does
+      const colour = (selector: string) =>
+        card(house)
+          .locator(selector)
+          .evaluate(el => getComputedStyle(el).color);
+      if (image) expect(await colour('.rc-now')).toBe(await colour('.rc-go'));
+      else {
+        // with no picture it is `--fg2`, a step stronger than the ›'s `--fg3`
+        const fg2 = await card(house)
+          .locator('.name')
+          .evaluate(el => {
+            const probe = Object.assign(document.createElement('span'), {});
+            probe.style.color = 'var(--fg2)';
+            el.append(probe);
+            const resolved = getComputedStyle(probe).color;
+            probe.remove();
+            return resolved;
+          });
+        expect(await colour('.rc-now')).toBe(fg2);
+      }
+    });
+
+    test('one glyph for one fact, and none for none', async ({house}) => {
+      await mount(house, {image, playing: {music: true, tv: false}, playingWords: ['Music playing']});
+      await expect(card(house).locator('.rc-now svg')).toHaveCount(1);
+      await house.page.evaluate(() => {
+        Object.assign(document.querySelector('home-panel')!.shadowRoot!.querySelector('#probe-room')!, {
+          playing: {music: false, tv: false},
+          playingWords: [],
+        });
+      });
+      await expect(card(house).locator('.rc-now')).toHaveCount(0);
+    });
+  });
+
+for (const theme of ['light', 'dark'] as const)
+  test.describe(`the playing mark, ${theme}, Material`, () => {
+    test.use({houseOpts: {design: 'material', theme}});
+    for (const image of [PICTURE, null])
+      test(`has no serious or critical accessibility finding, ${image ? 'with a picture' : 'without'}`, async ({
+        house,
+      }) => {
+        await mount(house, {image, figures: ['21°'], ...BOTH});
+        await expect(card(house).locator('.rc-now svg')).toHaveCount(2);
+        expect(await seriousFindings(house)).toEqual([]);
+      });
+  });
