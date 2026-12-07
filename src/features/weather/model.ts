@@ -561,7 +561,7 @@ export function weatherChipModel(
   return {temperature: temperature(fmt, inputs.temperature), condition: conditionOf(inputs, sayWith(t, fmt))};
 }
 
-/** The word under Weather in the phone's More sheet: "4° · Partly cloudy", or nothing when the house has no temperature. */
+/** The word under Weather in the phone's More page: "4° · Partly cloudy", or nothing when the house has no temperature. */
 export function weatherBrief(inputs: WeatherInputs, {fmt, t}: Pick<WeatherModelDeps, 'fmt' | 't'>): string {
   if (inputs.temperature === null) return '';
   return `${temperature(fmt, inputs.temperature)} · ${conditionOf(inputs, sayWith(t, fmt))}`;

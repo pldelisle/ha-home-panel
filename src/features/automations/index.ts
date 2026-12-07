@@ -21,6 +21,7 @@ const sheets = (env: FeatureEnv) =>
 export const automationsFeature: FeatureDescriptor = {
   key: 'auto',
   title: 'auto.title',
+  shortTitle: 'auto.short',
   icon: AUTOMATIONS_ICON,
   color: AUTOMATIONS_COLOR,
   phoneBar: false,

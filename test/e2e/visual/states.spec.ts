@@ -1,5 +1,5 @@
 // One screenshot per state a person sees most, beyond the tabs (spec 02, "The matrix": the state rows): the idle clock with its
-// stack card, the light sheet, the live-activity popup, the settings popup, the Status checks, the phone's More sheet, and the
+// stack card, the light sheet, the live-activity popup, the settings popup, the Status checks, the phone's More page, and the
 // phone's Media tab (which More lists, so the tabs' matrix never opens it) with the sheets its tiles open.
 // Baselines live in test/e2e/__screenshots__/visual/states.spec.ts/ and are recorded only inside the Playwright image (Docker or
 // `container`: npm run test:visual:update); a difference is either fixed or approved by updating them in the same pull request.
@@ -182,12 +182,12 @@ for (const viewport of ['tablet', 'phone'] as const) {
               await expect(house.page).toHaveScreenshot(`scenes-look-tablet-${theme}-en.png`);
             });
 
-          // the phone's More list: the sections the bar does not hold, a word under each (spec 14, the More sheet)
+          // the phone's More list: the sections the bar does not hold, a word under each (spec 14, the More page, ADR 0069)
           if (viewport === 'phone') {
-            test('More sheet', async ({house}) => {
+            test('More page', async ({house}) => {
               await house.root().locator('#moretab').click();
-              await expect(house.root().getByRole('dialog', {name: 'More'})).toBeVisible();
-              await expect(house.page).toHaveScreenshot(`more-sheet-${viewport}-${theme}-en.png`);
+              await expect(house.root().locator('#pane-more')).toBeVisible();
+              await expect(house.page).toHaveScreenshot(`more-page-${viewport}-${theme}-en.png`);
             });
 
             // the phone's Media tab: a wide tile per player, the television's with its switch, a speaker's with its play button
@@ -211,48 +211,17 @@ for (const viewport of ['tablet', 'phone'] as const) {
 
             // coming back to More from a section: its tile carries the ring of the one shown
             if (theme === 'light')
-              test('More sheet with a section shown', async ({house}) => {
+              test('More page after a section', async ({house}) => {
                 await house.root().locator('#moretab').click();
-                // the More sheet's tile ("Weather 4° · …"); Home's weather card is named "Weather: 4°, …" and is matched by no space after the word
+                // the More page's tile ("Weather 4° · …"); Home's weather card is named "Weather: 4°, …" and is matched by no space after the word
                 await house
                   .root()
                   .getByRole('button', {name: /^Weather \d/})
                   .click();
                 await expect(house.root().locator('#pane-weather')).toBeVisible();
                 await house.root().locator('#moretab').click();
-                await expect(house.root().getByRole('dialog', {name: 'More'})).toBeVisible();
-                await expect(house.page).toHaveScreenshot(`more-sheet-weather-${viewport}-${theme}-en.png`);
-              });
-
-            // The glass of the sheet bends its backdrop with the Mercury-drop filter, which the guest puts in its container. The
-            // harness's panel (hass first, two draws) loses it (#198, which owns the baselines of the filter); a panel drawn the way
-            // Home Assistant draws it (panel first, one draw) keeps it. The sheet is in a shadow root of its own, and the filter
-            // must still reach it: its panel's backdrop filter names the filter, with no picture to approve.
-            if (theme === 'light')
-              test('More sheet with the Mercury drop', async ({house}) => {
-                await house.page.evaluate(() => {
-                  const w = window as unknown as {
-                    panel: HTMLElement & {narrow: boolean};
-                    hass: object;
-                    PANEL_CFG: object | null;
-                  };
-                  const el = document.createElement('home-panel') as HTMLElement & {
-                    panel: object;
-                    hass: object;
-                    narrow: boolean;
-                  };
-                  el.panel = {config: w.PANEL_CFG};
-                  el.hass = w.hass;
-                  el.narrow = w.panel.narrow;
-                  w.panel.remove();
-                  document.body.appendChild(el);
-                  w.panel = el;
-                });
-                await expect(house.root().locator('#pane-home .hwx')).toBeVisible();
-                await house.root().locator('#moretab').click();
-                const panel = house.root().locator('hp-more-sheet .panel');
-                await expect(panel).toBeVisible();
-                expect(await panel.evaluate(e => getComputedStyle(e).backdropFilter)).toContain('glass-distortion');
+                await expect(house.root().locator('#pane-more')).toBeVisible();
+                await expect(house.page).toHaveScreenshot(`more-page-weather-${viewport}-${theme}-en.png`);
               });
           }
 
@@ -407,16 +376,16 @@ for (const lang of ['en', 'fr'] as const)
     });
   });
 
-// The More sheet in French: its title, its sections and the word under each are French from the first paint.
-test.describe('The More sheet in French', () => {
+// The More page in French: its title, its sections and the word under each are French from the first paint.
+test.describe('The More page in French', () => {
   test.use({
     viewport: VIEWPORTS.phone,
     houseOpts: {cfg: {...FULL_CFG, names: KEEP_ENGLISH_NAMES}, lang: 'fr', time: AFTERNOON, frozen: true},
   });
   test('phone, light', async ({house}) => {
     await house.root().locator('#moretab').click();
-    await expect(house.root().getByRole('dialog', {name: 'Plus'})).toBeVisible();
-    await expect(house.page).toHaveScreenshot('more-sheet-phone-light-fr.png');
+    await expect(house.root().locator('#pane-more')).toBeVisible();
+    await expect(house.page).toHaveScreenshot('more-page-phone-light-fr.png');
   });
 });
 
@@ -482,7 +451,7 @@ for (const lang of ['en', 'fr'] as const) {
 }
 
 // Rooms on the phone and under Material (#511): a room view on the phone, with its Back button, in light and dark; and the same view on Material's
-// tablet in light, where the rail selects no tab; and the phone's Home scrolled to its Rooms row. Material's tablet Home and the phone's More sheet,
+// tablet in light, where the rail selects no tab; and the phone's Home scrolled to its Rooms row. Material's tablet Home and the phone's More page,
 // which now list the rooms, are the matrix's and material.spec.ts's own shots, re-recorded.
 for (const theme of ['light', 'dark'] as const) {
   test.describe(`room view on the phone, ${theme}`, () => {

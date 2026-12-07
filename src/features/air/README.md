@@ -15,7 +15,7 @@ src/features/air/
   dashboard.ts             airBar(inputs, deps): the bar's icon, name, sub-line and chips; airLayout(inputs): the default keys; the keys and their readers (pure)
   kinds.ts                 the item kinds: `air:room:<fan>`, `air:metric:<fan>:<reading>`, `air:outside`, `air:pollen:<kind>`
   item-models.ts           metricTileModel, pollenTileModel, outsideCardModel: what the tiles and the outside card say to the kit (pure)
-  model.ts                 airModel(inputs, deps): AirViewModel: the card, the detail and the sub-line; airHead(inputs, deps): the bar's sub-line and its two chips; through `t`, `fmt` and the overlay; airBrief(rooms, t): the More sheet's word
+  model.ts                 airModel(inputs, deps): AirViewModel: the card, the detail and the sub-line; airHead(inputs, deps): the bar's sub-line and its two chips; through `t`, `fmt` and the overlay; airBrief(rooms, t): the More page's word
   history.ts               metricIds, metricSeries, forRoom, isHistoryRequest, outdoorSeries, chartText, airChartOptions, outdoorAqiOptions, aqhiOptions, statisticsStart, rangeTabs: statistics in, plain-data chart options out
   commands.ts              K (the overlay keys), setMode, setSpeed: `Command` data
   glance.ts                glance(store): the Home pane's Air tile, worded by the model's airGlance, #267

@@ -393,6 +393,8 @@ export const en = {
   'network.issue.coverage': "{component} can't be checked",
   'network.issue.other': '{component} needs a look',
   'nav.more': 'More',
+  // a section's name where the phone bar has room for one short word under its icon (the title stays the tooltip and the name a screen reader reads)
+  'auto.short': 'Routines',
   // the dock and the rail (src/shell/home-panel.ts): the section tabs' name as a list, and the dock's Rooms entry, which is also the Rooms sheet's heading and Home's Rooms section's
   'nav.sections': 'Sections',
   'nav.rooms': 'Rooms',
@@ -403,10 +405,9 @@ export const en = {
   // the tablet's Rooms sheet (src/shell/rooms-sheet.ts), opened by the dock's Rooms entry: the line under its title and its Close button
   'rooms.sub': 'Every room of the house',
   'rooms.close': 'Close',
-  // the phone's More sheet (src/shell/more-sheet.ts): its title, the line under it and its Close button
+  // the phone's More page (src/shell/more-page.ts): its title and the line under it
   'more.title': 'More',
   'more.sub': 'All sections',
-  'more.close': 'Close',
   // the settings popup behind the gear (src/shell/settings-popup.ts); its title is also the gear's and the popup's accessible name (src/shell/header.ts)
   'settings.title': 'Settings',
   'settings.done': 'Done',

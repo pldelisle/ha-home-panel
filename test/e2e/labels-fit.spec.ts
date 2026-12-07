@@ -111,9 +111,9 @@ test.describe('tablet', () => {
   });
 });
 
-// the More sheet's titles fit on one line and its captions in two at 393 px, two tiles to a row, in English and in French (the forecast's own words are long)
+// the More page's titles fit on one line and its captions in two at 393 px, two tiles to a row, in English and in French (the forecast's own words are long)
 for (const lang of ['en', 'fr'] as const) {
-  test.describe(`the More sheet, ${lang}`, () => {
+  test.describe(`the More page, ${lang}`, () => {
     test.beforeEach(phoneOnly);
     test.use({houseOpts: {cfg: FULL_CFG, lang, time: AFTERNOON, frozen: true}});
 

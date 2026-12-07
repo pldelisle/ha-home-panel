@@ -139,7 +139,7 @@ test.describe('hit areas', () => {
     await house.page.keyboard.press('Escape');
     if (isPhone(house)) {
       await house.root().locator('#moretab').click();
-      await expectNoneSmall(house, 'the More sheet');
+      await expectNoneSmall(house, 'the More page');
     } else {
       await house.root().locator('#roomstab').click();
       await expectNoneSmall(house, 'the rooms sheet');
