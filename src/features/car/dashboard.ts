@@ -42,7 +42,7 @@ export interface CarBarDeps {
 }
 
 /**
- * The bar of the page: the Car badge and name (the car's own name under it when the house gave one) and the chips "Parked at home", "Locked" and "checked 1:50 pm", each left out
+ * The bar of the page: the Car badge and name (the car's own name under it when the house gave one) and the chips "Parked at home" and "checked 1:50 pm" (the lock is the hero's chip: the page says "Locked" once), each left out
  * while the car says nothing for it. The car has no range choice: a sheet's history takes its own tabs.
  */
 export function carBar({car}: CarFeatureInputs, {t, fmt}: CarBarDeps): HeaderBarView {
@@ -51,14 +51,6 @@ export function carBar({car}: CarFeatureInputs, {t, fmt}: CarBarDeps): HeaderBar
     ? []
     : [
         ...(where ? [{icon: 'car' as const, text: where}] : []),
-        ...(car.locked === null
-          ? []
-          : [
-              {
-                icon: car.locked ? ('lock' as const) : ('unlock' as const),
-                text: t(car.locked ? 'car.chip.locked' : 'car.chip.unlocked'),
-              },
-            ]),
         ...(car.lastRefresh === null
           ? []
           : [{icon: 'clock' as const, text: t('car.chip.checked', {time: fmt.time(car.lastRefresh)})}]),

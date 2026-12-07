@@ -487,7 +487,7 @@ export const agenda: StackRule = {
   },
 };
 
-/** The Morning brief's card, in the brief's morning: today's weather as its body, else a line that says what a tap opens; the tap opens the brief again. */
+/** The Morning brief's card, in the brief's morning: today's weather as its body, else the date; the tap opens the brief again. */
 export const brief: StackRule = {
   key: 'brief',
   run: ({brief: on, forecast, now}, {t, fmt}) => {
@@ -504,8 +504,8 @@ export const brief: StackRule = {
         right: capitalise(fmt.weekday(now, 'long')),
         // the brief's sheet id (`BRIEF_SHEET`), spelled out: a feature never imports another
         go: {sheet: 'brief.sheet'},
-        body: [weather ? weatherPart(weather, condition, condition, fmt) : mid(t('stack.briefFoot'))],
-        ...(weather ? {foot: t('stack.briefFoot')} : {}),
+        // the card is a button, so no line says that a tap opens it; with no forecast it keeps the date, the one thing it can say
+        body: [weather ? weatherPart(weather, condition, condition, fmt) : mid(fmt.date(now))],
       }),
     ];
   },

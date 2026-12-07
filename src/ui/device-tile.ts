@@ -54,6 +54,8 @@ export class HpDeviceTile extends LitElement {
     acts: {type: Boolean, reflect: true},
     slide: {type: Boolean, reflect: true},
     slideLabel: {},
+    slideText: {},
+    spoken: {},
     hint: {},
     summary: {type: Boolean},
     line: {},
@@ -92,6 +94,10 @@ export class HpDeviceTile extends LitElement {
   declare slide: boolean;
   /** The slider's name for a screen reader ("Kitchen volume"); the tile's name when left out. */
   declare slideLabel: string | undefined;
+  /** What the slider's value says when it is not the large state (see `TileModel.slideText`). */
+  declare slideText: string | undefined;
+  /** Said after the state in the tile's accessible name (see `TileModel.spoken`). */
+  declare spoken: string | undefined;
   /** What a tap does, read after the kind line ("Opens the controls"). */
   declare hint: string | undefined;
   /** A summary tile (Home's status view): the name sits beside the badge and the figure is larger. */
@@ -184,6 +190,8 @@ export class HpDeviceTile extends LitElement {
         // a look-only screen slides nothing: the level is only shown
         slide: this.slide && !this.appearance.value?.lookOnly,
         slideLabel: this.slideLabel,
+        slideText: this.slideText,
+        spoken: this.spoken,
         hint: this.hint,
         summary: this.summary,
         line: this.line,
@@ -325,7 +333,7 @@ export class HpDeviceTile extends LitElement {
               aria-valuemin="0"
               aria-valuemax="100"
               aria-valuenow=${percent ?? 0}
-              aria-valuetext=${/\d/.test(v.state) ? v.state : `${percent ?? 0} %`}
+              aria-valuetext=${v.sliderText}
               @keydown=${this.onKey}
             ></div>`
           : nothing

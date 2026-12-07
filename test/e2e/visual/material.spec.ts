@@ -339,17 +339,17 @@ test.describe('tablet, light, status rows', () => {
     houseOpts: {cfg: FULL_CFG, theme: 'light', design: 'material', time: AFTERNOON, frozen: true},
   });
 
-  test('the Status checks are a list group with a kind-coloured icon, and the fine phrases are chips', async ({
+  test('the Status checks are a list group with a kind-coloured icon, and the fine phrases are plain text', async ({
     house,
   }) => {
     await stopCharging(house);
     await openFrontDoor(house);
     const popup = await openPopup(house);
-    // what is fine is said in chips: the car is locked
-    const chip = popup.locator('.clear span').first();
-    await expect(chip).toBeVisible();
-    expect(await style(chip, 'height')).toBe('32px');
-    expect(await style(chip, 'border-top-left-radius')).toBe('8px');
+    // what is fine is plain text with a dot, not a chip (a capsule is a button, #1018): the car is locked
+    const fine = popup.locator('.clear span').first();
+    await expect(fine).toBeVisible();
+    expect(await style(fine, 'background-color')).toBe('rgba(0, 0, 0, 0)');
+    expect(await style(fine, 'box-shadow')).toBe('none');
     // a second check, so the list is a group of two: the car is left unlocked
     await house.setState('lock.fordpass_test_doorlock', {state: 'unlocked'});
     const rows = popup.locator('.arow');

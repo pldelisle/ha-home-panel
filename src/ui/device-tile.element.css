@@ -276,6 +276,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* on a tinted tile the secondary words step a little further from the ground (`--glass-text-2-tint`): the tone's wash over the wallpaper left `--fg2` at 3.9:1 (#1016); a neutral tile keeps `--fg2` */
+:host(:not([design='material']):not([data-hp-tone='neutral'])) :is(.kind, .line, .tnote) {
+  color: var(--glass-text-2-tint, var(--fg2));
+}
 .name {
   font-weight: 800;
   font-size: max(calc(var(--tile-name-min) * var(--tx)), calc(var(--tile-name) * 1cqmin * var(--tx)));
@@ -462,12 +466,13 @@
   }
 }
 
-/* a plain trailing chevron with no box of its own: the tile's tap is the button */
+/* a plain trailing chevron with no box of its own: the tile's tap is the button. It is a graphic that says the tile opens something, so it holds 3:1 on a light tile (WCAG 1.4.11):
+   `--fg3` was 2.6 to 2.9:1 there, `--fg2` is the next step darker (#1025) */
 .chev {
   display: grid;
   place-items: center;
   flex: none;
-  color: var(--fg3);
+  color: var(--fg2);
   font-size: calc(20px * var(--tx));
   line-height: 1;
 }

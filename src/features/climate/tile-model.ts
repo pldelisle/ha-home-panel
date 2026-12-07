@@ -1,9 +1,9 @@
 // climateTileModel: what a Climate item says to `<hp-device-tile>`: the house's, a room thermostat's or the heat pump's tile, in the heating tone (blue while the heat pump or a central thermostat is in `cool` mode or cools).
 // Pattern: a pure view-model function per kind of device (ADR 0044, "the model is computed by a pure function"; Feathers, The Humble Dialog Box): the words are
 // `climateItems`'s own (the status line, the reading), so a tile and a list row never word an item twice, and the tile's look (wash, badge, object, size) is the kit's, which no feature styles.
-// Under Liquid Glass (spec 43, Controls 13) a thermostat's or the heat pump's tile is its setpoint: the large state is the target ("21°", or "Off"), the small line keeps the reading and the status
-// ("20.0° now · Heating 1.2 kW"), the fill is the setpoint between the unit's ends in its tone, a sideways slide sets it on the unit's step, a tile big enough has a stepper and, for a unit with more than one mode,
-// a choice of them, and the drawing glows while it runs. The held setpoint or mode the element's overlay has comes in as `options`; the words (`t`, `fmt`) come in with it.
+// Under Liquid Glass (spec 43, Controls 13) a thermostat's or the heat pump's tile shows the room first (HIG Layout: the most important value is the most prominent, once; #1024): the large state is the
+// current temperature ("20.8°"), the small line keeps the status alone ("Heating · 1.2 kW", "Holding 21°"), and the setpoint is said once, in the stepper ("21°", or "Off"). The fill is the setpoint
+// between the unit's ends in its tone, a sideways slide sets it on the unit's step, a tile big enough has a stepper and, for a unit with more than one mode, a choice of them, and the drawing glows while it runs. The held setpoint or mode the element's overlay has comes in as `options`; the words (`t`, `fmt`) come in with it.
 // Must not: import Lit or the DOM, read state or the clock, word a string but through `options.t`, or style the tile.
 import type {HeaterPicture} from '../../core/ha.ts';
 import type {Formatters} from '../../core/i18n/format.ts';
@@ -125,12 +125,15 @@ export function climateTileModel(
   const roomOn = !hp && target.value !== null && target.value > OFF_AT_OR_BELOW;
   const level = held !== null && (set || roomOn) ? setpointLevel(held, target.min, target.max) : undefined;
   const sliding = level !== undefined;
-  const status = item.missing === true ? sub : t('climate.tile.line', {now: value, status: sub});
   const modeTone = climateTone(mode ?? null, cooling ? 'cooling' : tone === 'on' ? 'heating' : null);
+  // the setpoint in words: the stepper's own text, "Off" for a unit that is off, and none for a mode that sets none (fan, dry)
+  const setpointText = off ? t('climate.off') : set ? figure(fmt, held) : undefined;
+  const stepperShown = set || (off && !hp);
   return {
     ...base,
-    kind: status,
-    state: off ? t('climate.off') : set ? figure(fmt, held) : value,
+    // the reading stays the large state (`base`); the line is the status alone, and a screen reader hears the reading, then the setpoint and the status
+    spoken: setpointText === undefined ? sub : t('climate.tile.spoken', {setpoint: setpointText, status: sub}),
+    slideText: setpointText,
     // the unit is on without running: the fill shows the setpoint, the drawing is at its normal brightness, and the tile is not lit (Material keeps it neutral)
     washed: !lit && set && sliding,
     level,
@@ -140,17 +143,16 @@ export function climateTileModel(
     target: true,
     glow: true,
     controls: {
-      stepper:
-        set || (off && !hp)
-          ? {
-              value: held ?? target.min,
-              min: target.min,
-              max: target.max,
-              step: target.step,
-              text: off ? t('climate.off') : figure(fmt, held as number),
-              label: t('climate.dial.setpoint'),
-            }
-          : undefined,
+      stepper: stepperShown
+        ? {
+            value: held ?? target.min,
+            min: target.min,
+            max: target.max,
+            step: target.step,
+            text: setpointText as string,
+            label: t('climate.dial.setpoint'),
+          }
+        : undefined,
       modes:
         target.modes && mode !== undefined
           ? {options: target.modes, value: mode, label: t('climate.hpModeLabel'), tone: modeTone}

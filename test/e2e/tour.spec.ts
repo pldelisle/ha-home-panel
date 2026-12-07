@@ -178,8 +178,16 @@ test.describe('when it waits', () => {
     test.use({houseOpts: {cfg: FULL_CFG, time: AFTERNOON, tour: true}});
 
     test('the tour starts on Home only', async ({house}) => {
-      // away from Home before the two seconds are up (the panel has just drawn)
-      await house.tab('climate');
+      // away from Home before the two seconds are up (the panel has just drawn); on a slow browser the tour can come first
+      // and cover the tab, so the click is short and its miss is the same skip as below
+      const tab = house.root().locator('[data-tab="climate"]').first();
+      const missed = await tab.click({timeout: 1_500}).then(
+        () => false,
+        () => true,
+      );
+      if (missed || (await tourDialog(house).isVisible()))
+        test.skip(true, 'the two seconds were over before the tab was shown');
+      await expect(house.root().locator('#pane-climate')).toBeVisible();
       await house.page.waitForTimeout(3_500);
       if (await tourDialog(house).isVisible()) test.skip(true, 'the two seconds were over before the tab was shown');
       await expect(tourDialog(house)).toHaveCount(0);

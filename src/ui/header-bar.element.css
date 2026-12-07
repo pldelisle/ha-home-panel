@@ -83,6 +83,9 @@ h1 {
   scrollbar-width: none;
   padding: 6px 14px 6px 6px;
   margin-block: -6px;
+}
+/* the fade is only for a row that does not fit (`scrolls`, header-bar.ts): a row that fits has nothing cut off to hint at */
+.chipbox.scrolls {
   mask-image: linear-gradient(to right, transparent, #000 6px, #000 calc(100% - 14px), transparent);
 }
 /* a row that scrolls takes focus (header-bar.ts) so the arrow keys scroll it; its ring is drawn inside its box, the fade let go while it shows so the ring is whole */
@@ -90,6 +93,8 @@ h1 {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: calc(-1 * var(--focus-width));
   border-radius: var(--shape-pill);
+}
+.chipbox.scrolls:focus-visible {
   mask-image: none;
 }
 .chipbox::-webkit-scrollbar {
@@ -221,7 +226,11 @@ h1 {
   }
   .chipbox {
     padding-inline-start: 0;
-    mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
+  }
+  /* a phone's row that is cut off fades over its last 28 px, and its padding keeps the last chip clear of the fade once it is scrolled to the end */
+  .chipbox.scrolls {
+    padding-inline-end: 28px;
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
   }
   .chipbox::before {
     display: none;
@@ -315,9 +324,10 @@ h1 {
   color: var(--room-ink);
 }
 .bar.photoed .chip {
-  background: var(--room-capsule-bg);
   color: var(--room-ink);
-  box-shadow: none;
+}
+.bar.photoed .chip svg {
+  color: inherit;
 }
 /* the heading takes focus when a room opens, as a landmark does: no ring on a heading that is no control */
 h1:focus {

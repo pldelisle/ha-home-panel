@@ -22,7 +22,7 @@ hp-device-tile {
 hp-camera-card {
   height: 100%;
 }
-/* the quick action: a round glass button in the tile's aside slot, above its tap (the kit lets a press there be the owner's); the kit's clear button (button.css, spec 43), at the corner's size, smaller than its 44 px minimum which the tile's corner has no room for */
+/* the quick action: a round glass button in the tile's aside slot, above its tap (the kit lets a press there be the owner's); the kit's clear button (button.css, spec 43), at the corner's size (40 px, 36 px on a compact tile), smaller than its 44 px minimum which the tile's corner has no room for; its touch is still 44 square, the kit's `::after` (button.css, #1020) */
 .quick {
   display: grid;
   place-items: center;
@@ -40,12 +40,9 @@ hp-camera-card {
   min-width: 36px;
   min-height: 36px;
 }
-/* Material keeps the plain quiet square it had: no tonal fill, no state layer, no larger target */
+/* Material keeps the plain quiet square it had: no tonal fill, no state layer; its touch is the kit's `::after` (button.css), 44 square as everywhere */
 :host([design='material']) .quick {
   border-radius: var(--shape-icon-lg);
   background: color-mix(in srgb, currentColor 12%, transparent);
   box-shadow: none;
-}
-:host([design='material']) .quick::after {
-  content: none;
 }

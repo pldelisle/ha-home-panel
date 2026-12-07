@@ -1,6 +1,6 @@
 // <hp-climate-tile>: one of the Climate tiles, a thermostat's, the heat pump's or the house's, as the Climate page's items and a room view draw it: the kit's `<hp-device-tile>` over `climateTileModel`.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model: it hands the device tile a model and says what was done, with events up (Lit docs, Events). Under Liquid Glass (spec 43, Controls 13) the tile
-// is the setpoint, so it also sets it: a sideways slide or the keys show the value at once in the panel's overlay and one `climate.set_temperature` follows once the hand rests (`ControlSender`, ADR 0023, 1,100 ms),
+// shows the room's temperature first and also sets the setpoint (#1024): a sideways slide or the keys show the value at once in the panel's overlay and one `climate.set_temperature` follows once the hand rests (`ControlSender`, ADR 0023, 1,100 ms),
 // and a tile big enough (the kit gives up its `controls` slot under 230 px of height) has a stepper and, for the heat pump, its modes (`<hp-seg tone>`). Material keeps the tile it had: no slide, no controls.
 // A tap on the tile says `tile-tap` (the device tile's), which the grid that holds the tile reads with `tileKey`, from `data-key` on this element. A room's tile held half a second, right-clicked or given
 // the menu key asks about its temperature sensor instead (`AskAboutPress`, spec 36), and its tap does not follow.
@@ -107,6 +107,8 @@ export class ClimateTile extends LitElement {
       .level=${model.level}
       .slide=${model.slide ?? false}
       .slideLabel=${model.slideLabel}
+      .slideText=${model.slideText}
+      .spoken=${model.spoken}
       .slideStep=${model.slideStep}
       .target=${model.target ?? false}
       .glow=${model.glow ?? false}
