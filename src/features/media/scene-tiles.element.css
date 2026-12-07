@@ -33,6 +33,10 @@
 .scenetile:active {
   transform: scale(var(--press-scale-tile));
 }
+/* The press is the button's: the dip moves the text under a held pointer, and WebKit then lets go of :active (the dip springs back about 200 ms into a press) as the pointer passes to another child. */
+.scenetile > * {
+  pointer-events: none;
+}
 .scenetile .pic {
   grid-row: 1/3;
   width: 32px;

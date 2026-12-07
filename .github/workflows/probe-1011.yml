@@ -2,7 +2,7 @@ name: probe-1011
 on:
   push:
     branches: [claude/project-thread-pceikg-webkit-1011]
-    paths: ['.github/workflows/probe-1011.yml', 'test/e2e/probe-1011.spec.ts']
+    paths: ['.github/workflows/probe-1011.yml', 'src/**', 'test/e2e/**']
 jobs:
   probe:
     runs-on: ubuntu-24.04-arm
@@ -12,4 +12,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: npm ci
       - run: npm run build
-      - run: npx playwright test test/e2e/probe-1011.spec.ts --project=tablet-webkit --project=phone-webkit --trace off --reporter=list --retries=0
+      - run: >-
+          npx playwright test test/e2e/device-tile.spec.ts test/e2e/form-kit.spec.ts test/e2e/house-settings-lights-devices.spec.ts
+          --project=tablet-webkit --project=phone-webkit --trace off --reporter=list --retries=0
+      - run: npx playwright test test/e2e/device-tile.spec.ts -g 'dip the same amount' --project=tablet-webkit --project=phone-webkit --trace off --reporter=list --retries=0 --repeat-each=10

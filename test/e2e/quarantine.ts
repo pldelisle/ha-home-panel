@@ -32,40 +32,6 @@ export type QuarantineQuery = {
 export const QUARANTINE: readonly Quarantined[] = [
   {
     engine: 'webkit',
-    file: 'form-kit.spec.ts',
-    title: 'the entity picker, by keyboard alone › a click on a row chooses it, and says it once',
-    kind: 'flaky',
-    issue: 996,
-    project: 'phone-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'form-kit.spec.ts',
-    title: 'the entity picker, by keyboard alone › a click on a row chooses it, and says it once',
-    kind: 'flaky',
-    issue: 996,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'house-settings-lights-devices.spec.ts',
-    title:
-      'Lights › the areas with lights are a check list, an area maps to an Adaptive Lighting switch, and the light links are shown, not edited',
-    kind: 'flaky',
-    issue: 996,
-    project: 'phone-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'house-settings-lights-devices.spec.ts',
-    title:
-      'Lights › the areas with lights are a check list, an area maps to an Adaptive Lighting switch, and the light links are shown, not edited',
-    kind: 'flaky',
-    issue: 996,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
     file: 'climate-tile.spec.ts',
     title: 'on a phone › a slide from 20 to 22 sets the setpoint: shown at once, one call once the hand rests',
     kind: 'fails',
@@ -428,15 +394,6 @@ export const QUARANTINE: readonly Quarantined[] = [
       'over the darkest wallpaper, in dark, with live blur and the transparency at 100 › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
     kind: 'flaky',
     issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'device-tile.spec.ts',
-    title:
-      'it feels like glass: Home’s tiles and cards › a summary tile, a room’s card and a scene pill dip the same amount',
-    kind: 'fails',
-    issue: 1011,
     project: 'tablet-webkit',
   },
   {
