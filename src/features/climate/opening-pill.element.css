@@ -5,6 +5,8 @@
 :host {
   display: inline-flex;
   align-items: center;
+  /* the most urgent thing in the bar: it leads the chips */
+  order: -1;
 }
 .chiprow {
   flex: none;

@@ -98,6 +98,8 @@ h1 {
 .chipbox::before {
   content: '';
   margin-inline-start: auto;
+  /* first whatever comes, so a slotted pill that asks to lead the chips (`order: -1`) still sits after it */
+  order: -2;
 }
 .chiprow {
   flex: none;
@@ -189,13 +191,14 @@ h1 {
   grid-template-columns: auto auto minmax(0, 1fr) auto auto;
   grid-template-areas: 'badge who chips range end';
 }
-/* a bar with a sub-line: the name's column gives way before the chips do (the sub-line ends in an ellipsis), so a row of chips that fits keeps its whole width (spec 48: the Comfort headline is a long sub-line) */
+/* a bar with a sub-line (spec 48: the Comfort headline can be long): the chips are sized first, up to their whole row, and the name takes what is left,
+   never less than the room of a short page name, its sub-line ending in an ellipsis; a row of chips longer than the room left (Climate's opening pill) scrolls. */
 @container (width >= 720px) {
   .bar:has(.sub) {
-    grid-template-columns: auto minmax(0, auto) minmax(max-content, 1fr) auto;
+    grid-template-columns: auto minmax(5.5rem, 1fr) minmax(0, max-content) auto;
   }
   .bar.ranged:has(.sub) {
-    grid-template-columns: auto minmax(0, auto) minmax(max-content, 1fr) auto auto;
+    grid-template-columns: auto minmax(5.5rem, 1fr) minmax(0, max-content) auto auto;
   }
 }
 
