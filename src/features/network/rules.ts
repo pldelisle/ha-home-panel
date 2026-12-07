@@ -153,6 +153,9 @@ const STATES: Record<HealthState, {word: MessageKey; color: string}> = {
   maintenance: {word: 'network.health.maintenance', color: 'var(--fg3)'},
 };
 
+/** A state's colour, a CSS token: the tile's, and the strip's for a stretch of that state. */
+export const stateColor = (state: HealthState): string => STATES[state].color;
+
 /** One of the four health tiles. */
 export interface HealthTileView {
   scope: ScopeKey;

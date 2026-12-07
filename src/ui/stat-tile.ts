@@ -2,6 +2,7 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns) of the kit: it draws what its properties say and tells its parent
 // by an event (Lit docs, Events: properties down, events up); its look is the kit's `.stile` rules, adopted (ADR 0019). A tile that opens nothing (`still`)
 // is a `<div>`, not a button: no Tab stop, no pointer, no tap (docs/design.md, "a tile without one is not a button").
+// Its one slot, `foot`, is the last thing in the tile, under the words, for a parent that draws something of its own there (a thin strip, say); with nothing slotted it takes no room.
 // Must not: know what it stands for (a section, a room), import a feature or the shell, or draw anything the parent should.
 import {LitElement, html, nothing, unsafeCSS} from 'lit';
 import {ifDefined} from 'lit/directives/if-defined.js';
@@ -86,7 +87,8 @@ export class StatTile extends LitElement {
               >${this.value}${this.unit ? html`<small>${this.unit}</small>` : nothing}</span
             >`
       }
-      <span class="tx"><b>${this.label}</b><small>${this.sub || NBSP}</small></span>`;
+      <span class="tx"><b>${this.label}</b><small>${this.sub || NBSP}</small></span>
+      <slot name="foot"></slot>`;
     if (this.still) return html`<div class="stile still ${this.tone}" style=${ifDefined(style)}>${body}</div>`;
     return html`<button type="button" class="stile ${this.tone}" style=${ifDefined(style)} @click=${this.open}>
       ${body}

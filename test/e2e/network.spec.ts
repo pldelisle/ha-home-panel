@@ -719,6 +719,121 @@ test.describe('the Internet card', () => {
   });
 });
 
+test.describe('the 24-hour strip in each health tile', () => {
+  const HISTORY = 'history/history_during_period';
+  const stripOf = (house: House, key: string) => itemOf(house, key).locator('hp-health-strip');
+  // the strip's own reads: the ones that name the four scope sensors
+  const mine = async (house: House) =>
+    (await house.asked(HISTORY)).filter(m => (m.entity_ids as string[]).includes('sensor.home_health_internet'));
+
+  test('each of the four tiles has one, as a picture with a sentence: Internet was down for twelve minutes at 3:10, the others were good', async ({
+    house,
+  }) => {
+    await house.tab('network');
+    for (const key of HEALTH) await expect(stripOf(house, key).locator('[role="img"]')).toBeVisible();
+    await expect(stripOf(house, INTERNET).locator('[role="img"]')).toHaveAttribute(
+      'aria-label',
+      'Internet: down 12 min at 3:10 am',
+    );
+    await expect(stripOf(house, DNS).locator('[role="img"]')).toHaveAttribute(
+      'aria-label',
+      'DNS: good for the last 24 hours',
+    );
+    // the day is three stretches for the Internet (good, down, good) and one for the others, the Problem in the colour of the tile's Problem
+    await expect(stripOf(house, INTERNET).locator('span')).toHaveCount(3);
+    await expect(stripOf(house, DNS).locator('span')).toHaveCount(1);
+    await expect(stripOf(house, INTERNET).locator('span[data-state="problem"]')).toHaveCSS('background-color', /rgb/);
+    const widths = await stripOf(house, INTERNET)
+      .locator('span')
+      .evaluateAll(els => els.map(el => el.getBoundingClientRect().width));
+    // twelve minutes of a day is under one percent of the strip, but is seen
+    expect(widths[1]).toBeGreaterThanOrEqual(1);
+    expect(widths[1]).toBeLessThan(widths[0] / 20);
+  });
+
+  test('is in the tile, under its words, and the tile keeps its place in the grid', async ({house}) => {
+    await house.tab('network');
+    const strip = stripOf(house, INTERNET);
+    await expect(strip).toBeVisible();
+    const [tile, words, bar] = await Promise.all([
+      tileOf(house, INTERNET).locator('.stile').boundingBox(),
+      tileOf(house, INTERNET).locator('.tx').boundingBox(),
+      strip.boundingBox(),
+    ]);
+    expect(bar!.y).toBeGreaterThanOrEqual(words!.y + words!.height - 1);
+    expect(bar!.y + bar!.height).toBeLessThanOrEqual(tile!.y + tile!.height);
+    expect(bar!.x).toBeGreaterThanOrEqual(tile!.x);
+    expect(bar!.x + bar!.width).toBeLessThanOrEqual(tile!.x + tile!.width);
+    expect(await itemKeys(house)).toEqual(ORDER);
+  });
+
+  test('is not a Tab stop and the tile is still no button', async ({house}) => {
+    await house.tab('network');
+    await expect(stripOf(house, INTERNET)).toBeVisible();
+    await expect(itemOf(house, INTERNET).getByRole('button')).toHaveCount(0);
+  });
+
+  test('asks the recorder once when the page opens, for the four sensors together, and not again on returning to the tab', async ({
+    house,
+  }) => {
+    await house.tab('network');
+    await expect(stripOf(house, INTERNET)).toBeVisible();
+    const first = await mine(house);
+    expect(first).toHaveLength(1);
+    expect([...(first[0]?.entity_ids as string[])].sort()).toEqual([
+      'sensor.home_health_dns',
+      'sensor.home_health_internet',
+      'sensor.home_health_pihole',
+      'sensor.home_health_unifi',
+    ]);
+    expect(first[0]).toMatchObject({minimal_response: true, no_attributes: true});
+    await house.tab('home');
+    await house.tab('network');
+    await expect(stripOf(house, INTERNET)).toBeVisible();
+    expect(await mine(house)).toHaveLength(1);
+  });
+
+  test('asks once more after a scope’s state changes, and the strip follows', async ({house}) => {
+    await house.tab('network');
+    await expect(stripOf(house, INTERNET)).toBeVisible();
+    expect(await mine(house)).toHaveLength(1);
+    await house.setState('sensor.home_health_dns', {state: '2'});
+    await expect.poll(async () => (await mine(house)).length).toBe(2);
+    // an attribute or an issue that changes nothing of a scope's state asks nothing more
+    await setIssues(house, row('dns_slow', 'DNS', 'Warning', '60', 'Resolver'));
+    await expect(tileOf(house, DNS).locator('.tx small')).toHaveText('Websites are slow to look up · 1 min');
+    expect(await mine(house)).toHaveLength(2);
+  });
+
+  test('is not drawn while the recorder is down, the tile keeps its words, and a failed read is not hurried by a change of state', async ({
+    house,
+  }) => {
+    await house.page.evaluate(() => window.house.failHistory(true));
+    await house.tab('network');
+    await expect(tileOf(house, INTERNET).locator('.tv')).toHaveText('Good');
+    await expect(stripOf(house, INTERNET)).toHaveCount(0);
+    // the loader says why in the console, which is what the failure is for
+    expect(house.errors.join('\n')).toContain('home-panel network history');
+    house.errors.length = 0;
+    await house.page.evaluate(() => window.house.failHistory(false));
+    // the loader asks again no sooner than a minute after a failure: a change of state is not a reason to hurry it, so the strip is still absent
+    await house.setState('sensor.home_health_dns', {state: '2'});
+    await expect(tileOf(house, DNS).locator('.tv')).toHaveText('Warning');
+    await expect(stripOf(house, DNS)).toHaveCount(0);
+  });
+
+  test('is not asked for in a house that has the integration but not the bridge', async ({house}) => {
+    await house.removeState('sensor.home_health_internet');
+    await house.removeState('sensor.home_health_dns');
+    await house.removeState('sensor.home_health_pihole');
+    await house.removeState('sensor.home_health_unifi');
+    await house.removeState('sensor.home_health_issues');
+    await house.tab('network');
+    await expect(page(house).locator('hp-health-strip')).toHaveCount(0);
+    expect(await mine(house)).toHaveLength(0);
+  });
+});
+
 test.describe('in French', () => {
   test.use({houseOpts: {cfg: {...FULL_CFG, names: KEEP_ENGLISH_NAMES}, lang: 'fr'}});
 
@@ -816,6 +931,18 @@ test.describe('in French', () => {
     );
     for (const scope of SCOPES) await house.setState(`sensor.home_health_${scope}`, {state: 'unknown'});
     await expect(bar(house).locator('.sub')).toHaveText('Impossible de vérifier le réseau pour le moment');
+  });
+
+  test('the strip’s sentence is the profile’s', async ({house}) => {
+    await house.tab('network');
+    await expect(itemOf(house, INTERNET).locator('hp-health-strip [role="img"]')).toHaveAttribute(
+      'aria-label',
+      'Internet\u00a0: en panne 12 min à 3 h 10',
+    );
+    await expect(itemOf(house, DNS).locator('hp-health-strip [role="img"]')).toHaveAttribute(
+      'aria-label',
+      'DNS\u00a0: bon depuis 24 heures',
+    );
   });
 
   test('has an entry named Réseau in the dock or under More', async ({house}) => {

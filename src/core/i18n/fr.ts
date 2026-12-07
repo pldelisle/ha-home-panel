@@ -403,6 +403,13 @@ export const fr: Record<MessageKey, string> = {
     '{kind, select, now {à l’instant} minutes {il y a {n}\u00a0min} hours {il y a {n}\u00a0h} other {{date}}}',
   'network.internet.drops': 'Coupures',
   'network.internet.dropsMonth': '{n, plural, =0 {Aucune ce mois-ci} one {# ce mois-ci} other {# ce mois-ci}}',
+  'network.strip.problem':
+    '{area}\u00a0: en panne {span} à {time}{n, plural, =0 {} one {, et une autre fois} other {, et # autres fois}}',
+  'network.strip.warning':
+    '{area}\u00a0: attention pendant {span} à {time}{n, plural, =0 {} one {, et une autre fois} other {, et # autres fois}}',
+  'network.strip.good': '{area}\u00a0: bon depuis 24 heures',
+  'network.strip.goodGaps': '{area}\u00a0: bon, sans lecture pendant {span}',
+  'network.strip.none': '{area}\u00a0: aucune lecture depuis 24 heures',
   'nav.more': 'Plus',
   'auto.short': 'Routines',
   'nav.sections': 'Sections',
