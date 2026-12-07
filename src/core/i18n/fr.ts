@@ -403,6 +403,21 @@ export const fr: Record<MessageKey, string> = {
     '{kind, select, now {à l’instant} minutes {il y a {n}\u00a0min} hours {il y a {n}\u00a0h} other {{date}}}',
   'network.internet.drops': 'Coupures',
   'network.internet.dropsMonth': '{n, plural, =0 {Aucune ce mois-ci} one {# ce mois-ci} other {# ce mois-ci}}',
+  'network.internet.history': 'Historique d’Internet',
+  'network.internet.chartTitle': '{metric}, {range}',
+  'network.internet.speed': 'Vitesse',
+  'network.internet.speedTests': 'Tests de vitesse',
+  'network.internet.captionResponse':
+    'La réponse la plus rapide des vérifications d’Internet. Plus c’est bas, mieux c’est.',
+  'network.internet.captionSpeed':
+    'Ce que la ligne a transporté, en moyenne. Cela montre l’activité d’Internet, pas le maximum possible.',
+  'network.internet.captionTests': 'Un point par test de vitesse.',
+  'network.internet.captionTestsPlan':
+    'Un point par test de vitesse. Les lignes pointillées sont la vitesse du forfait.',
+  'network.internet.noTests': 'Aucun test de vitesse pendant les {range}.',
+  'network.internet.historyLoading': 'Chargement de l’historique…',
+  'network.internet.historyUnavailable': 'L’historique n’est pas disponible pour le moment.',
+  'network.internet.sparkAria': 'Temps de réponse des dernières 24 heures, de {low} à {high}',
   'nav.more': 'Plus',
   'auto.short': 'Routines',
   'nav.sections': 'Sections',

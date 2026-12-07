@@ -135,6 +135,14 @@ const AIR_CURVES = [
   [/^sensor\.outdoor_aqi$/, 36, 18],
 ];
 
+/** The Network bridge's own ranges, `[base, swing]` by id (spec 27, Network 15): the response time in ms and the line's speed in bit/s, so the Internet detail's charts have something to draw; no other entity's curve moves. */
+const NETWORK_CURVES = [
+  [/^sensor\.network_rtt_cloudflare$/, 11, 6],
+  [/^sensor\.network_rtt_google$/, 13, 8],
+  [/^sensor\.network_download$/, 30e6, 25e6],
+  [/^sensor\.network_upload$/, 3e6, 2e6],
+];
+
 /**
  * Smooth made-up curves for the recorder's statistics, one series per known entity id. The rows of an hour or of five minutes start on
  * their boundary, as Home Assistant writes them, whatever minute it is asked at: the last row is the bucket `now` falls in.
@@ -149,7 +157,7 @@ function statisticsOf(states, now, ids, period) {
     for (let i = n; i >= 0; i--) {
       const t = last - i * step,
         w = Math.sin(i / 6) * 0.5 + 0.5;
-      const [, base, swing] = AIR_CURVES.find(([re]) => re.test(id)) ?? [],
+      const [, base, swing] = [...AIR_CURVES, ...NETWORK_CURVES].find(([re]) => re.test(id)) ?? [],
         v =
           base !== undefined
             ? base + swing * w
@@ -179,7 +187,7 @@ function statisticsOf(states, now, ids, period) {
  * attributes, five days ago and two hours ago (the recorder keeps about ten days of state history, so a month's line starts late);
  * the Car's own (spec 44, Dashboards 7): a door lock (`lock.`) was locked, unlocked and locked again, a switch (`switch.`) off then on,
  * a number (`number.`) 16 then 32, and the tire pressure sensor (`sensor.` and `_tirepressure`) four readings in kPa;
- * a light (`light.`) was off, then on for the five hours from seven to two hours ago, then off (so a day's chart of its on-time has a block in it);
+ * a light (`light.`) was off, then on for the five hours from seven to two hours ago, then off (so a day's chart of its on-time has a block in it); the bridge's speed test sensors four results, the last two hours ago (612 down, 41 up);
  * a media player has two hours of play (the television: on) in the last eight, the second still going; every other id has none.
  */
 function historyOf(now, ids) {
@@ -208,6 +216,8 @@ function historyOf(now, ids) {
     at(4, 'NORMAL_OPERATION', {frontLeft: 240, frontRight: 241, rearLeft: 238, rearRight: 239}),
   ];
   const lamp = [at(30, 'off'), at(7, 'on'), at(2, 'off')];
+  // the speed tests: the bridge's sensors keep the last test and change to each new result, so a day holds one, a week three and a month the four
+  const speedTest = results => [300, 52, 26, 2].map((hours, i) => at(hours, String(results[i])));
   const player = (on, off) => [at(30, off), at(7, on), at(5, off), at(2, on)];
   const own = id =>
     id.startsWith('binary_sensor.')
@@ -228,7 +238,11 @@ function historyOf(now, ids) {
                   ? amps
                   : id.startsWith('sensor.') && id.endsWith('_tirepressure')
                     ? tires
-                    : null;
+                    : id === 'sensor.network_speedtest_download'
+                      ? speedTest([590, 605, 598, 612])
+                      : id === 'sensor.network_speedtest_upload'
+                        ? speedTest([38, 40, 39, 41])
+                        : null;
   return Object.fromEntries(ids.flatMap(id => (own(id) ? [[id, own(id)]] : [])));
 }
 

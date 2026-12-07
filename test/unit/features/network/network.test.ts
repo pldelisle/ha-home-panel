@@ -39,7 +39,7 @@ import {
   wifiKind,
 } from '../../../../src/features/network/kinds.ts';
 import {networkBrief, networkModel, switchSheetModel} from '../../../../src/features/network/model.ts';
-import {SWITCH_SHEET, switchKeyOf} from '../../../../src/features/network/sheets.ts';
+import {INTERNET_SHEET, SWITCH_SHEET, switchKeyOf} from '../../../../src/features/network/sheets.ts';
 import {HEALTH_IDS} from '../../../../src/providers/home-health.ts';
 import {registriesOf} from '../../../../src/core/registry.ts';
 import {dashboardDefaults} from '../../../../src/shell/page-layout.ts';
@@ -960,7 +960,7 @@ describe('the kinds', () => {
 });
 
 describe('the descriptor', () => {
-  test('is the thirteenth subject: a teal Wi-Fi button under More on a phone, with the bar and the page of a dashboard and the switch sheet over the screen', () => {
+  test('is the thirteenth subject: a teal Wi-Fi button under More on a phone, with the bar and the page of a dashboard and the switch sheet and the Internet detail over the screen', () => {
     expect(networkFeature).toMatchObject({
       key: 'network',
       title: 'network.title',
@@ -968,23 +968,25 @@ describe('the descriptor', () => {
       color: 'var(--m-teal)',
       phoneBar: false,
     });
-    expect(networkFeature.overSheets).toEqual([SWITCH_SHEET]);
+    expect(networkFeature.overSheets).toEqual([SWITCH_SHEET, INTERNET_SHEET]);
     expect(SWITCH_SHEET).toBe('network.switch');
+    expect(INTERNET_SHEET).toBe('network.internet');
     expect(networkFeature.detailSheet).toBeUndefined();
   });
 
-  test('draws its sheet with the device the sheet host has open, and with none while it is closed', () => {
+  test('draws its sheets: the switch’s with the device the sheet host has open, none while it is closed, and the Internet detail open only when asked for', () => {
     const {env} = inputsOf(fullHouse);
-    const hosted = (id: string | null) =>
+    const hosted = (id: string | null, internet = false) =>
       ({
         ...env,
-        sheetOpen: (sheet: string) => id !== null && sheet === SWITCH_SHEET,
+        sheetOpen: (sheet: string) => (id !== null && sheet === SWITCH_SHEET) || (internet && sheet === INTERNET_SHEET),
         sheetDetail: () => ({key: id}),
       }) as unknown as FeatureEnv;
-    expect(networkFeature.dashboard?.sheets?.(hosted('u_sw')).values).toEqual(['u_sw']);
-    expect(networkFeature.dashboard?.sheets?.(hosted(null)).values).toEqual([undefined]);
+    expect(networkFeature.dashboard?.sheets?.(hosted('u_sw')).values).toEqual(['u_sw', false]);
+    expect(networkFeature.dashboard?.sheets?.(hosted(null)).values).toEqual([undefined, false]);
+    expect(networkFeature.dashboard?.sheets?.(hosted(null, true)).values).toEqual([undefined, true]);
     // the pane is the same sheets
-    expect(networkFeature.pane(hosted('u_sw')).values).toEqual(['u_sw']);
+    expect(networkFeature.pane(hosted('u_sw')).values).toEqual(['u_sw', false]);
   });
 
   test('reads the device a sheet request names, and nothing from any other detail', () => {

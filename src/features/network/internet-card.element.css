@@ -1,7 +1,7 @@
 /*
  * <hp-internet-card>'s own rules (spec 27, Network 11; spec 44): its host, a block that is a cell of the page grid (the card is as tall as its lines, `data-fit`), and the card on the glass recipe: a head (a badge, the title with the
  * headline under it as the kit's status text, and the response time at the right with its caption) over a list of the lines the house has a reading for, a row each with its label and its value. The surface is the recipe's
- * (`class="hp-glass"`); Material draws its tonal container and no blur.
+ * (`class="hp-glass"`); Material draws its tonal container and no blur. Between the head and the lines, the response time's last 24 hours as a sparkline (Network 15); a card that opens the detail has a tap laid over it.
  */
 :host {
   display: block;
@@ -15,6 +15,31 @@
   border-radius: var(--shape-card);
   color: var(--fg);
   font-family: var(--f-body);
+  position: relative;
+}
+/* a card that opens the detail has a tap laid over it, as the equipment card's is */
+.tap {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.tap:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: -2px;
+}
+/* the response time's last 24 hours, as wide as the card, on a box of its own proportions */
+.spark {
+  display: block;
+  width: 100%;
+  height: 40px;
 }
 .in-head {
   display: flex;

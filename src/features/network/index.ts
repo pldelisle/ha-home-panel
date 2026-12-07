@@ -1,7 +1,7 @@
 // networkFeature: the descriptor of the Network subject, which the registry lists and the shell draws the dock button, the page and the More word from.
 // Pattern: plug-in (Fowler, PoEAA, Plugin): the feature's folder says what it is as data, and its elements are linked by importing this module. Network is a dashboard (spec 44, ADR 0047): `dashboard` is the bar (`networkBar`) and
-// the default layout (`networkLayout`) and the sheets (`<hp-switch-sheet>`: a gateway's or a switch's ports as on its front panel, ADR 0021), and its `items` are the kinds the page is made of (kinds.ts); the shell draws the bar and the page grid;
-// the bar says whether the internet works (`networkBar`'s sub-line) and carries the firmware chip. The sheet is over the screen on every shape (`overSheets`, no `detailSheet`), and exists only while the sheet host has it open, so `pane` is only the sheets again.
+// the default layout (`networkLayout`) and the sheets (`<hp-switch-sheet>`: a gateway's or a switch's ports as on its front panel, and `<hp-internet-detail>`: the Internet's history over a day, a week, a month and a year, ADR 0021), and its `items` are the kinds the page is made of (kinds.ts); the shell draws the bar and the page grid;
+// the bar says whether the internet works (`networkBar`'s sub-line) and carries the firmware chip. The sheets are over the screen on every shape (`overSheets`, no `detailSheet`), and exist only while the sheet host has them open, so `pane` is only the sheets again.
 // The subject is shown while the house has an enabled entity of the UniFi integration or the health bridge's sensors, and not otherwise; it is under More on a phone. The More word is `networkBrief`, the bar's line without the devices ("Online · 12 ms").
 // Must not: draw or hold state, import another feature, or read an entity itself (the brief and the found line read the store they are given).
 import {html} from 'lit';
@@ -11,17 +11,19 @@ import {networkIds} from './ids.ts';
 import {networkOf, type NetworkInputs} from './inputs.ts';
 import {networkKinds} from './kinds.ts';
 import {networkBrief} from './model.ts';
-import {SWITCH_SHEET, switchKeyOf} from './sheets.ts';
+import {INTERNET_SHEET, SWITCH_SHEET, switchKeyOf} from './sheets.ts';
+import './internet-detail.ts'; // defines <hp-internet-detail>
 import './switch-sheet.ts'; // defines <hp-switch-sheet>
 
 // what the page reads before Home Assistant has answered: nothing
 const NOTHING: NetworkInputs = {unifi: null, health: null, watch: []};
 
-// the dashboard's sheets: the ports of the device the sheet host has open, drawn only while it is
+// the dashboard's sheets: the ports of the device the sheet host has open, and the Internet detail, each drawn only while it is
 const sheets = (env: FeatureEnv) =>
   html`<hp-switch-sheet
-    .sel=${env.sheetOpen(SWITCH_SHEET) ? switchKeyOf(env.sheetDetail(SWITCH_SHEET)) : undefined}
-  ></hp-switch-sheet>`;
+      .sel=${env.sheetOpen(SWITCH_SHEET) ? switchKeyOf(env.sheetDetail(SWITCH_SHEET)) : undefined}
+    ></hp-switch-sheet
+    ><hp-internet-detail .open=${env.sheetOpen(INTERNET_SHEET)}></hp-internet-detail>`;
 
 export const networkFeature: FeatureDescriptor = {
   key: 'network',
@@ -45,7 +47,7 @@ export const networkFeature: FeatureDescriptor = {
     return inputs ? networkBrief(inputs, {t: store.t, fmt: store.fmt, now: Date.now()}) : null;
   },
   // the sheet is over the screen whichever page asked for it
-  overSheets: [SWITCH_SHEET],
+  overSheets: [SWITCH_SHEET, INTERNET_SHEET],
   items: networkKinds,
   dashboard: {
     header: ({store}) => networkBar(networkOf(store) ?? NOTHING, {t: store.t, fmt: store.fmt, now: Date.now()}),

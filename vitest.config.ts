@@ -26,6 +26,8 @@ export default defineConfig({
         'src/features/car/loader.ts', // a controller over the statistics cache, tested with a fake cache, store and host; the pane that mounts it is proven by the harness
         'src/features/car/map.ts', // the map's loader and mount over the frontend's helpers, tested with a fake page; the element that holds it is proven by the harness
         'src/features/network/map.ts', // the network map's layout and its sentence, pure functions over the equipment (spec 27); <hp-network-map> that draws them is proven by the harness
+        'src/features/network/internet-history.ts', // the Internet detail's sensors, series, options and sparkline, pure functions (spec 27, Network 15); the sheet and the card that draw them are proven by the harness
+        'src/features/network/internet-loader.ts', // the Internet detail's loader over the statistics cache, tested with a fake cache; the sheet and the card that mount it are proven by the harness
         'src/features/security/{door-view,door-view-controller}.ts', // the door view's rule (pure) and its controller, tested with a fake store, host and timers (spec 32)
         'src/features/climate/sender.ts', // a controller over the overlay and the runner, tested with fakes and a fake clock; its two elements are proven by the harness
         'src/features/climate/notes-loader.ts', // the rooms' anomaly notes over the kit's WindowedHistory, tested with a fake cache, store and host; the elements that mount it are proven by the harness
@@ -91,6 +93,8 @@ export default defineConfig({
         'src/features/stack/loader.ts': {statements: 100},
         'src/features/car/loader.ts': {statements: 100},
         'src/features/car/map.ts': {statements: 100},
+        'src/features/network/internet-history.ts': {statements: 100},
+        'src/features/network/internet-loader.ts': {statements: 100},
         'src/features/security/door-view.ts': {statements: 100, branches: 100},
         'src/features/security/door-view-controller.ts': {statements: 100},
         'src/features/climate/sender.ts': {statements: 100},

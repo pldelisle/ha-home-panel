@@ -419,6 +419,20 @@ export const en = {
   'network.internet.ago': '{kind, select, now {just now} minutes {{n} min ago} hours {{n} h ago} other {{date}}}',
   'network.internet.drops': 'Drops',
   'network.internet.dropsMonth': '{n, plural, =0 {None this month} one {# this month} other {# this month}}',
+  // the Internet detail (spec 27, Network 15): the sheet's three charts and what they say, and the card's sparkline
+  'network.internet.history': 'Internet history',
+  'network.internet.chartTitle': '{metric}, {range}',
+  'network.internet.speed': 'Speed',
+  'network.internet.speedTests': 'Speed tests',
+  'network.internet.captionResponse': 'The quickest answer of the internet checks. Lower is better.',
+  'network.internet.captionSpeed':
+    'What the line carried, on average. It shows how busy the internet was, not the most it can do.',
+  'network.internet.captionTests': 'One point for each speed test.',
+  'network.internet.captionTestsPlan': "One point for each speed test. The dashed lines are the plan's speed.",
+  'network.internet.noTests': 'No speed test in the last {range}.',
+  'network.internet.historyLoading': 'Loading history…',
+  'network.internet.historyUnavailable': 'History is not available right now.',
+  'network.internet.sparkAria': 'Response time over the last 24 hours, from {low} to {high}',
   'nav.more': 'More',
   // a section's name where the phone bar has room for one short word under its icon (the title stays the tooltip and the name a screen reader reads)
   'auto.short': 'Routines',
