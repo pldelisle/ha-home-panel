@@ -666,6 +666,43 @@ b.add('sensor.network_speedtest_at', fromNow(-2 * 3600e3), {
 b.add('sensor.network_plan_download', 1000, {friendly_name: 'Network plan download', unit_of_measurement: 'Mb/s'});
 b.add('sensor.network_plan_upload', 100, {friendly_name: 'Network plan upload', unit_of_measurement: 'Mb/s'});
 b.add('sensor.network_drops_month', 3, {friendly_name: 'Network drops month'});
+// and DNS (Network 12): 18 percent of the last 24 hours' lookups blocked, and DNS answering in 9 ms
+b.add('sensor.network_dns_blocked', 18, {friendly_name: 'Network DNS blocked', unit_of_measurement: '%'});
+b.add('sensor.network_dns_response', 9, {friendly_name: 'Network DNS response', unit_of_measurement: 'ms'});
+// and the Wi-Fi's health (Network 13): the airtime of the three access points (22, 35 and 12 percent, by their name and MAC, the series the controller names), their retries per 100 packets (by name alone, as the
+// user networks' radios have no MAC), four devices with a weak signal, no one on the VPN and two DHCP pools with room (under 80 percent)
+const apRows = rows =>
+  rows.map(([name, mac, value]) => ({
+    metric: mac ? {name, mac} : {name},
+    value: [1_700_000_000, String(value)],
+  }));
+b.add('sensor.network_ap_airtime', 35, {
+  friendly_name: 'Network AP airtime',
+  unit_of_measurement: '%',
+  result: apRows([
+    ['Hall AP', 'aa:bb:cc:00:00:03', 22],
+    ['Upstairs AP', 'aa:bb:cc:00:00:04', 35],
+    ['Garden AP', 'aa:bb:cc:00:00:05', 12],
+  ]),
+});
+b.add('sensor.network_ap_retries', 17, {
+  friendly_name: 'Network AP retries',
+  result: apRows([
+    ['Hall AP', null, 9],
+    ['Upstairs AP', null, 17],
+    ['Garden AP', null, 4],
+  ]),
+});
+b.add('sensor.network_weak_signal', 4, {friendly_name: 'Network weak signal'});
+b.add('sensor.network_vpn_users', 0, {friendly_name: 'Network VPN users'});
+b.add('sensor.network_dhcp', 46, {
+  friendly_name: 'Network DHCP',
+  unit_of_measurement: '%',
+  result: [
+    {metric: {network: 'Home'}, value: [1_700_000_000, '46']},
+    {metric: {network: 'Guests'}, value: [1_700_000_000, '12']},
+  ],
+});
 
 export const {states, entities, devices} = b.data;
 export {areas};

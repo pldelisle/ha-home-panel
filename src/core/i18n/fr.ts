@@ -403,6 +403,18 @@ export const fr: Record<MessageKey, string> = {
     '{kind, select, now {à l’instant} minutes {il y a {n}\u00a0min} hours {il y a {n}\u00a0h} other {{date}}}',
   'network.internet.drops': 'Coupures',
   'network.internet.dropsMonth': '{n, plural, =0 {Aucune ce mois-ci} one {# ce mois-ci} other {# ce mois-ci}}',
+  // la carte DNS (spec 27, Réseau 12) : la part des recherches que le bloqueur de publicités a arrêtées sur 24 heures glissantes et la vitesse de réponse du DNS
+  'network.item.dns': 'DNS',
+  'network.dns.blocked': 'Recherches bloquées, dernières 24\u00a0heures',
+  'network.dns.response': 'Temps de réponse',
+  'network.dns.unknown': 'Impossible de vérifier pour le moment',
+  // la santé du Wi-Fi par le pont (spec 27, Réseau 13) : l'occupation d'une borne, et sur la carte Appareils les appareils au signal faible, les personnes sur le VPN et la plage DHCP qui se remplit
+  'network.ap.airtime': '{state} · {share} d’occupation',
+  'network.devices.weak':
+    '{n, plural, =0 {Aucun appareil avec un signal faible} one {# appareil avec un signal faible} other {# appareils avec un signal faible}}',
+  'network.devices.vpn':
+    '{n, plural, =0 {Personne sur le VPN} one {# personne sur le VPN} other {# personnes sur le VPN}}',
+  'network.devices.dhcp': '{network} est presque à court d’adresses ({share} utilisées)',
   'network.strip.problem':
     '{area}\u00a0: en panne {span} à {time}{n, plural, =0 {} one {, et une autre fois} other {, et # autres fois}}',
   'network.strip.warning':
@@ -3194,6 +3206,27 @@ export const fr: Record<MessageKey, string> = {
   'houseSettings.entities.network_drops_month.label': "Coupures d'Internet ce mois-ci",
   'houseSettings.entities.network_drops_month.help':
     "Le capteur du pont de santé de la maison pour le nombre de coupures d'Internet des 30 derniers jours. La valeur par défaut est sensor.network_drops_month.",
+  'houseSettings.entities.network_dns_response.label': 'Temps de réponse du DNS',
+  'houseSettings.entities.network_dns_response.help':
+    'Le capteur du pont de santé de la maison pour le temps que met le DNS à répondre, en millisecondes. La valeur par défaut est sensor.network_dns_response.',
+  'houseSettings.entities.network_dns_blocked.label': 'Recherches DNS bloquées',
+  'houseSettings.entities.network_dns_blocked.help':
+    'Le capteur du pont de santé de la maison pour la part des recherches DNS que le bloqueur de publicités a arrêtées au cours des dernières 24 heures, en pourcentage. La valeur par défaut est sensor.network_dns_blocked.',
+  'houseSettings.entities.network_ap_airtime.label': 'Occupation des bornes',
+  'houseSettings.entities.network_ap_airtime.help':
+    'Le capteur du pont de santé de la maison pour l’occupation du canal de chaque borne, en pourcentage, une ligne par borne. La valeur par défaut est sensor.network_ap_airtime.',
+  'houseSettings.entities.network_ap_retries.label': 'Retransmissions des bornes',
+  'houseSettings.entities.network_ap_retries.help':
+    'Le capteur du pont de santé de la maison pour le nombre de paquets que chaque borne a dû renvoyer pour 100 envoyés, une ligne par borne. La valeur par défaut est sensor.network_ap_retries.',
+  'houseSettings.entities.network_weak_signal.label': 'Appareils au signal faible',
+  'houseSettings.entities.network_weak_signal.help':
+    'Le capteur du pont de santé de la maison pour le nombre d’appareils en Wi-Fi dont le signal est faible. La valeur par défaut est sensor.network_weak_signal.',
+  'houseSettings.entities.network_vpn_users.label': 'Personnes sur le VPN',
+  'houseSettings.entities.network_vpn_users.help':
+    'Le capteur du pont de santé de la maison pour le nombre de personnes connectées au VPN en ce moment. La valeur par défaut est sensor.network_vpn_users.',
+  'houseSettings.entities.network_dhcp.label': 'Utilisation des plages DHCP',
+  'houseSettings.entities.network_dhcp.help':
+    'Le capteur du pont de santé de la maison pour le taux d’occupation de la plage d’adresses de chaque réseau, en pourcentage, et celui de la plus pleine comme état. La valeur par défaut est sensor.network_dhcp.',
   // l'onglet Bilan (spec 45, Review 7)
   'review.title': 'Bilan',
   'review.monthYear': '{month} {year}',

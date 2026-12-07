@@ -1,6 +1,13 @@
 :host {
   display: contents;
 }
+
+/* the icon drawn inside a ring (`ring`): the ring is the badge, so the box has no fill of its own and does not clip the arc */
+.stile .ic.ringed {
+  background: none;
+  overflow: visible;
+}
+
 /* the `foot` slot: what a parent slots there is the tile's last item, under the words, as wide as the tile, in a tile of any tone */
 slot[name='foot']::slotted(*) {
   order: 4;

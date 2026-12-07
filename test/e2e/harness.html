@@ -26,17 +26,25 @@
       //   &kit=dash    the dashboard kit's page (kit.mjs, mountDashKit): the header bar and the chart, hero, group and row cards at s, w, l and row, for dashboard-kit.spec.ts
       //   &kit=form    the settings form's kit page (kit.mjs, mountFormKit): <hp-config-form> with every field kind empty, filled and with a problem, <hp-entity-picker> closed and open and <hp-reorder-list>, for form-kit.spec.ts
       //   &dash=1      a harness-only subject, `dash`, that declares a dashboard (dash-feature.mjs): the shell draws its header bar and page grid, for dashboard-pane.spec.ts
+      //   &outage=<name>  a named outage of the full house (test/houses/outages.mjs, the sweep's): applied to the house before it is read, its config patch over window.PANEL_CFG, and for `recorder-down` every statistics request answers with an error from the start
       //   &two=1       a second panel, window.panel2, in the same page and fed the same hass, with the full house limited to two
       //                rooms and one person (spec 10: each panel shows its own house)
       // window.PANEL_CFG (set before the page loads) becomes the panel's config, as panel_custom's `config:` would.
       import '/panel/home-panel.js';
       import {answerAiTask} from '/houses/ai-task.mjs';
+      import {applyOutage, OUTAGES} from '/houses/outages.mjs';
       import {readHouse} from '/houses/read.mjs';
       const params = new URLSearchParams(location.search),
         full = (params.get('house') || 'full') === 'full';
       // The house is data in test/houses/ (the unit tests read the same modules); the page's own clock and zone decide
       // what its time markers mean. Nothing here describes the house: this page is its hass, and the test's side of the seam.
-      const {house: blueprint} = await import(full ? '/houses/full.mjs' : '/houses/bare.mjs');
+      let {house: blueprint} = await import(full ? '/houses/full.mjs' : '/houses/bare.mjs');
+      // a named outage (`&outage=`) is applied to the blueprint before the house is read, and patches the panel's config; an unknown name throws, listing the known ones
+      const outage = params.get('outage');
+      if (outage) {
+        blueprint = applyOutage(outage, blueprint);
+        window.PANEL_CFG = OUTAGES[outage].config(window.PANEL_CFG ?? {});
+      }
       const now = Date.now(),
         iso = t => new Date(t).toISOString();
       // window.AI_TASK (set before the page loads) is what the AI Task answers: replies keyed by a substring of the question, a delay, a failure
@@ -195,7 +203,7 @@
       // the messages the panel sent through `callWS`, so a test can say how many times it asked the recorder
       const asked = [];
       // a recorder that is down for one statistics period, or for all of them (`window.house.failStatistics`), answering with an error as the socket does
-      let failing = null;
+      let failing = outage && OUTAGES[outage].recorder === 'down' ? 'all' : null;
       // a recorder that holds no row at all (`window.house.emptyStatistics(true)`): every statistics request is answered with nothing, as an entity with no history is
       let empty = false;
       // a recorder whose state history is down (`window.house.failHistory(true)`): every `history/history_during_period` is answered with an error

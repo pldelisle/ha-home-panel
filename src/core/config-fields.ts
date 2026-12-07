@@ -204,6 +204,13 @@ const ENTITY_ROWS: Record<GroupId, EntityRow[]> = {
     ['network_plan_download', SENSOR],
     ['network_plan_upload', SENSOR],
     ['network_drops_month', SENSOR],
+    ['network_dns_response', SENSOR],
+    ['network_dns_blocked', SENSOR],
+    ['network_ap_airtime', SENSOR],
+    ['network_ap_retries', SENSOR],
+    ['network_weak_signal', SENSOR],
+    ['network_vpn_users', SENSOR],
+    ['network_dhcp', SENSOR],
   ],
 };
 
