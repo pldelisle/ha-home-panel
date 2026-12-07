@@ -309,12 +309,47 @@ const shortfalls = (house: House, texts: Seen[], png: Buffer) =>
     [texts, png.toString('base64')] as const,
   );
 
+// PROBE (temporary, #1006/#1007): what is still moving or hidden when the page is photographed, and how long each step took
+const probe = async (house: House, label: string, since: number, bad: unknown[], png: Buffer) => {
+  const info = await house.page.evaluate(() => {
+    const roots: (Document | ShadowRoot)[] = [document];
+    for (let i = 0; i < roots.length; i++)
+      for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
+    const anims = roots
+      .flatMap(r => r.getAnimations())
+      .filter(a => a.playState === 'running' || a.playState === 'pending');
+    const desc = anims.slice(0, 8).map(a => {
+      const t = (a.effect as KeyframeEffect | null)?.target as Element | null;
+      return `${(a as CSSTransition).transitionProperty ?? (a as CSSAnimation).animationName ?? '?'}@${t?.tagName?.toLowerCase()}.${typeof t?.className === 'string' ? t.className : ''}`;
+    });
+    const hidden: string[] = [];
+    for (const r of roots)
+      for (const el of r.querySelectorAll('.btn.badge, .btn.handle, .btn.menu-btn, .rtab, hp-item-controls')) {
+        const v = getComputedStyle(el).visibility;
+        if (v === 'hidden') hidden.push(`${el.tagName.toLowerCase()}.${el.className}`);
+      }
+    const unsettled = [...document.querySelectorAll('home-panel')].flatMap(h => [
+      ...(h.shadowRoot?.querySelectorAll('[data-unsettled]') ?? []),
+    ]).length;
+    return {running: anims.length, desc, hidden: hidden.length, hiddenSample: hidden.slice(0, 3), unsettled};
+  });
+  const ms = Date.now() - since;
+  console.log(
+    `PROBE ${test.info().titlePath.slice(-3).join(' > ')} | ${label} | ${ms}ms | ${JSON.stringify(info)} | bad=${bad.length}`,
+  );
+  if (bad.length) {
+    console.log(`PROBE-BAD ${label} ${JSON.stringify(bad)}`);
+    await test.info().attach(`bad-${label}`.replace(/[^\w-]+/g, '_'), {body: png, contentType: 'image/png'});
+  }
+};
+
 /** the frame has drawn: two animation frames have passed */
 const settled = (house: House) =>
   house.page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
 
 /** photographs a pane as it is and returns the texts and the dock's icons that fall short of their contrast: every text on screen, the pane's own among them */
 const measurePane = async (house: House, tab: string) => {
+  const t0 = Date.now();
   await settled(house);
   const texts = await collect(house, `#pane-${tab}`);
   expect(texts.filter(t => t.inPane).length, `the ${tab} pane shows some text`).toBeGreaterThanOrEqual(1);
@@ -329,15 +364,22 @@ const measurePane = async (house: House, tab: string) => {
     ).toEqual([`icon ${await house.root().locator('#rail .rtab[aria-selected="true"]').first().getAttribute('id')}`]);
   // edit mode's round buttons are marks too: the page in edit mode has them, and any other has none
   const marks = await collectEditMarks(house);
-  return shortfalls(house, [...texts, ...icons, ...marks], await withoutText(house));
+  const png = await withoutText(house);
+  const bad = await shortfalls(house, [...texts, ...icons, ...marks], png);
+  await probe(house, `pane ${tab}`, t0, bad, png);
+  return bad;
 };
 
 /** the same for what lies over a pane (a sheet, a popup, the idle clock): the texts of `scope` alone, since what is behind a sheet's scrim is not read */
 const measureOver = async (house: House, scope: string) => {
+  const t0 = Date.now();
   await settled(house);
   const texts = (await collect(house, scope)).filter(t => t.inPane);
   expect(texts.length, `${scope} shows some text`).toBeGreaterThanOrEqual(1);
-  return shortfalls(house, texts, await withoutText(house));
+  const png = await withoutText(house);
+  const bad = await shortfalls(house, texts, png);
+  await probe(house, `over ${scope}`, t0, bad, png);
+  return bad;
 };
 
 /** a phone's pane that the bar does not hold, which More lists: opened through the sheet, as a person does */
@@ -486,10 +528,6 @@ for (const [wallpaper, picture] of Object.entries(PICTURES))
                   (await collectEditMarks(house)).length,
                   `${tab} in edit mode shows its round buttons`,
                 ).toBeGreaterThan(3);
-                if (tab === 'room')
-                  await house.page.screenshot({
-                    path: `/tmp/claude-0/-home-user/d8d6e8b7-c7b7-5514-9620-291b9f3baafc/scratchpad/dbg-${process.env.DBG}-${Date.now()}.png`,
-                  });
                 const bad = await measurePane(house, tab);
                 if (bad.length) failing[`${tab} in edit mode`] = bad;
                 await stopEditing(house);
