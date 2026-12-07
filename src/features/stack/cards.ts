@@ -17,6 +17,7 @@ import {
 } from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';
 import type {Pollutant} from '../../providers/air-quality.ts';
+import {internetState} from '../../providers/home-health.ts';
 import type {Schedule} from '../../providers/fordpass.ts';
 import type {ForecastDay} from '../../providers/weather-source.ts';
 import type {FlowRow} from '../../providers/power-history.ts';
@@ -117,6 +118,9 @@ const BACKUP_HOURS = [8, 21] as const;
 const WHO_FILLER_HOURS = [7, 22] as const;
 /** A pollutant at this level or above (poor) is worth a card. */
 const AIR_POOR = 2;
+/** "Internet back" shows this long after an outage that lasted more than `BACK_MIN_OUTAGE_MS` (the history is asked only while a change of the scope is that recent): a blip of a minute or less is no news. */
+export const BACK_SHOWN_MS = 30 * MINUTE_MS;
+const BACK_MIN_OUTAGE_MS = MINUTE_MS;
 /** The charging power the overnight card shows at all, in kW. */
 const CHARGING_SHOWN_KW = 0.05;
 
@@ -228,6 +232,77 @@ export const lightsUnreachable: StackRule = {
         go: {tab: 'lights'},
         body: [big(fmt.integer(down.length), t('stack.lights.unit', {n: down.length})), chips(lost.map(a => a.name))],
         foot: t('stack.lights.foot'),
+      }),
+    ];
+  },
+};
+
+/** The internet's state at these inputs: the rules' own, read from the provider, never recomputed here. */
+const internetOf = ({health, latency, now}: StackInputs) => internetState(health, latency, now);
+
+export const internetDown: StackRule = {
+  key: 'internetDown',
+  run: (inputs, {t, fmt}) => {
+    const {state, since} = internetOf(inputs);
+    // `down` only: the backup line is online, and a scope that cannot be checked says nothing of an outage
+    if (state !== 'down') return [];
+    const m = since === null ? null : Math.max(1, minutesSince(inputs.now, since));
+    const began = since === null ? '' : when(since, inputs.now, fmt);
+    return [
+      card({
+        key: 'netdown',
+        icon: 'globe',
+        label: t('stack.internetDown'),
+        color: CRIT,
+        tone: 'red',
+        go: {tab: 'network'},
+        body:
+          m === null
+            ? []
+            : m < 60
+              ? [big(fmt.integer(m), t('stack.unit.minutes'))]
+              : [big(fmt.integer(Math.floor(m / 60)), t('stack.unit.hours')), mid(t('stack.sinceAt', {when: began}))],
+      }),
+    ];
+  },
+};
+
+export const onBackupLine: StackRule = {
+  key: 'onBackupLine',
+  run: (inputs, {t, fmt}) => {
+    const {state, since} = internetOf(inputs);
+    if (state !== 'backup') return [];
+    return [
+      card({
+        key: 'netbackup',
+        icon: 'globe',
+        label: t('stack.onBackupLine'),
+        color: WARN,
+        tone: 'amber',
+        go: {tab: 'network'},
+        body: since === null ? [] : [mid(t('stack.sinceAt', {when: when(since, inputs.now, fmt)}))],
+      }),
+    ];
+  },
+};
+
+/** "Internet back after 12 min": the last outage ended within half an hour, lasted over a minute, and the scope is Healthy now (Recovering is not). */
+export const internetBack: StackRule = {
+  key: 'internetBack',
+  run: (inputs, {t, fmt}) => {
+    const {health, outages, now} = inputs;
+    const last = outages.at(-1);
+    if (!last || last.to === null || now - last.to >= BACK_SHOWN_MS || last.to - last.from <= BACK_MIN_OUTAGE_MS)
+      return [];
+    if (health?.scopes.internet?.state !== 'healthy' || internetOf(inputs).state !== 'online') return [];
+    return [
+      card({
+        key: 'netback',
+        icon: 'globe',
+        label: t('stack.internetBack'),
+        color: 'var(--ok)',
+        go: {tab: 'network'},
+        body: [mid(t('stack.backAfter', {d: fmt.durationShort(last.to - last.from)}))],
       }),
     ];
   },
@@ -715,6 +790,9 @@ export const whoFiller: StackRule = {
 export const RULES: readonly StackRule[] = [
   doorOpen,
   lightsUnreachable,
+  internetDown,
+  onBackupLine,
+  internetBack,
   weatherWarning,
   carLow,
   presenceFrozen,

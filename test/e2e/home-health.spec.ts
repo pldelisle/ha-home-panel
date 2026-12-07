@@ -1,11 +1,13 @@
 // The home's health in the Status checks (spec 28, Home health 1): the four areas of the bridge and the UniFi equipment, through the pill and its popup.
 // The bridge's sensors are set through the harness the way Home Assistant hands the panel a new state; the made-up house has the bridge, its four scopes healthy, and a test of a house without it takes its sensors away.
+// Spec 28, Home health 4 adds the internet to the smart stack: the red "Internet down" card, the amber "On the backup line" card, on the Home card and the idle clock.
 // Test titles start with the check's number in docs/specs/01-playwright-test.md.
 import AxeBuilder from '@axe-core/playwright';
 import type {Locator} from '@playwright/test';
-import {test, expect, type House} from './fixtures';
+import {test, expect, tabletOnly, type House} from './fixtures';
 import {FULL_CFG} from './houses';
 import {pill, stopCharging, openFrontDoor, openPopup} from './live';
+import {NIGHT, goIdle} from './idle';
 
 test.use({houseOpts: {cfg: FULL_CFG}});
 
@@ -221,4 +223,123 @@ test('13 an item that is not the network’s stays words: no button, nothing to 
   await expect(popup).toContainText('Front door');
   await expect(popup.locator('button.arow')).toHaveCount(0);
   await expect(popup.locator('.arow')).not.toHaveCount(0);
+});
+
+// The internet in the smart stack (Home health 4): what the bridge says of the Internet scope and the lines, drawn by the stack on the Home card and beside the idle clock.
+// Each test is at 11:30 pm, when the car and the speaker take turns, so a red card is the one that pins itself and an amber one is the one that goes first.
+const stackKey = (house: House, stack: '#hstk' | '#istk') =>
+  house.root().locator(`${stack} .sc`).getAttribute('data-k');
+
+/** the internet is out for four minutes: the scope at Problem since then, with the rules' issue */
+const internetDown = async (house: House) => {
+  await issues(house, [{issue: 'wan_down', scope: 'Internet', phase: 'Problem', ageS: 240}]);
+  await house.setStateSince('sensor.home_health_internet', {state: '4'}, 4 * 60_000);
+};
+
+/** the main line is down and the backup up, since twelve minutes: the two line vectors the bridge reads */
+const onBackupLine = async (house: House) => {
+  const vector = (rows: [string, number][]) => ({
+    result: rows.map(([group, value]) => ({
+      metric: {wan_networkgroup: group},
+      value: [Date.now() / 1000, String(value)],
+    })),
+  });
+  await house.setState('sensor.network_lines_priority', {
+    attributes: vector([
+      ['WAN', 1],
+      ['WAN2', 2],
+    ]),
+  });
+  await house.setStateSince(
+    'sensor.network_lines',
+    {
+      state: '1',
+      attributes: vector([
+        ['WAN', 0],
+        ['WAN2', 1],
+      ]),
+    },
+    12 * 60_000,
+  );
+};
+
+test.describe('the internet in the stack', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: NIGHT}});
+
+  test('14 while the internet is down a red card pins itself on the idle clock, with how long, and its tap opens Network', async ({
+    house,
+  }) => {
+    await internetDown(house);
+    await goIdle(house);
+    const card = house.root().locator('#istk .sc');
+    await expect(card).toHaveAttribute('data-k', 'netdown');
+    await expect(card).toHaveClass(/red/);
+    await expect(card).toContainText('Internet down');
+    await expect(card).toContainText('min');
+    // red pins itself: the car and the speaker no longer take turns
+    await expect(house.root().locator('#istk .sdots i')).toHaveCount(0);
+    await card.click();
+    await expect(house.root().locator('#idle')).toBeHidden();
+    await expect(house.root().locator('#pane-network')).toBeVisible();
+  });
+
+  test('15 the card goes the moment the scope leaves Problem, and a Recovering issue does not end it', async ({
+    house,
+  }) => {
+    await internetDown(house);
+    await goIdle(house);
+    await expect(house.root().locator('#istk .sc')).toHaveAttribute('data-k', 'netdown');
+    // the rules say Recovering for the issue while the scope is still at Problem: still down
+    await issues(house, [{issue: 'wan_down', scope: 'Internet', phase: 'Recovering', ageS: 250}]);
+    await expect(house.root().locator('#istk .sc')).toHaveAttribute('data-k', 'netdown');
+    await scope(house, 'internet', 0);
+    await issues(house, []);
+    await expect.poll(() => stackKey(house, '#istk')).not.toBe('netdown');
+  });
+
+  test('16 on the backup line an amber card says so with the time it switched, and it is not "down"', async ({
+    house,
+  }) => {
+    await onBackupLine(house);
+    await goIdle(house);
+    const card = house.root().locator('#istk .sc');
+    await expect(card).toHaveAttribute('data-k', 'netbackup');
+    await expect(card).toHaveClass(/amber/);
+    await expect(card).toContainText('On the backup line');
+    await expect(card).toContainText('since 11:18 pm');
+    await expect(card).not.toContainText('down');
+  });
+
+  test('17 the card reads in French', async ({house}) => {
+    await house.setLanguage('fr');
+    await onBackupLine(house);
+    await goIdle(house);
+    await expect(house.root().locator('#istk .sc[data-k="netbackup"]')).toContainText('Sur la ligne de secours');
+  });
+
+  test('18 a healthy house has no internet card at all', async ({house}) => {
+    await goIdle(house);
+    for (const key of ['netdown', 'netbackup', 'netback'])
+      await expect(house.root().locator(`#istk .sc[data-k="${key}"]`)).toHaveCount(0);
+  });
+});
+
+test.describe('the internet on the Home card', () => {
+  test.beforeEach(tabletOnly);
+  test.use({houseOpts: {cfg: FULL_CFG, time: NIGHT}});
+
+  test('19 a tablet’s Home card shows the red card, and a tap opens Network', async ({house}) => {
+    await internetDown(house);
+    await expect.poll(() => stackKey(house, '#hstk')).toBe('netdown');
+    await house.root().locator('#hstk .sc').click();
+    await expect(house.root().locator('#pane-network')).toBeVisible();
+  });
+
+  test('20 the amber card takes its turn with the car and the speaker on the Home card', async ({house}) => {
+    await onBackupLine(house);
+    await expect(house.root().locator('#hstk .sdots i')).toHaveCount(3);
+    for (let i = 0; i < 3 && (await stackKey(house, '#hstk')) !== 'netbackup'; i++) await house.clock.runFor(20_000);
+    await expect(house.root().locator('#hstk .sc')).toHaveClass(/amber/);
+    await expect(house.root().locator('#hstk .sc')).toContainText('On the backup line');
+  });
 });

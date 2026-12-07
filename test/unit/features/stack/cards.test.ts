@@ -14,8 +14,11 @@ import {
   upkeepBackupCard,
   doorOpen,
   energyToday,
+  internetBack,
+  internetDown,
   lightsUnreachable,
   nowPlaying,
+  onBackupLine,
   peak,
   poorAir,
   presenceFrozen,
@@ -33,6 +36,7 @@ import {BRIEF_SHEET} from '../../../../src/features/brief/sheets.ts';
 import {readStack, type StackInputs} from '../../../../src/features/stack/inputs.ts';
 import type {CarInputs} from '../../../../src/providers/fordpass.ts';
 import type {SensorInputs} from '../../../../src/providers/door-motion.ts';
+import type {HealthInputs, HealthIssue, HealthState, InternetLine} from '../../../../src/providers/home-health.ts';
 import type {RoomRating} from '../../../../src/providers/air-quality.ts';
 import {FULL_CFG} from '../../../e2e/houses.ts';
 import {fullHouse, NOW, storeOf} from '../media/support.ts';
@@ -49,6 +53,7 @@ const house: StackInputs = readStack(fullHouse.states, registriesOf(fullHouse), 
   forecast: [],
   history: null,
   admin: false,
+  outages: [],
 });
 const car = house.car!;
 
@@ -76,6 +81,9 @@ describe('the test house', () => {
     expect(RULES.map(r => r.key)).toEqual([
       'door',
       'lights',
+      'internetDown',
+      'onBackupLine',
+      'internetBack',
       'wxwarn',
       'carlow',
       'presence',
@@ -125,6 +133,190 @@ describe('a door left open', () => {
         {kind: 'mid', text: 'Ouverte depuis 11 h 50'},
       ],
     });
+  });
+});
+
+/** The bridge as a literal: the Internet scope at `state` since `since`, with the issues and the lines it is given. */
+const bridge = (
+  state: HealthState,
+  since: number | null,
+  issues: Partial<HealthIssue>[] = [],
+  lines: InternetLine[] = [],
+): HealthInputs => ({
+  scopes: {internet: {state, since}},
+  issues: issues.map(i => ({issue: 'wan_down', scope: 'internet', component: '', phase: 'problem', ageS: 60, ...i})),
+  issueCount: issues.length,
+  internet: {
+    web: {v4: null, v6: null},
+    rtt: [],
+    bps: {down: null, up: null},
+    lines,
+    speedtest: null,
+    plan: null,
+    dropsMonth: null,
+    since: {web: null, lines: since},
+  },
+  dns: null,
+  wifi: null,
+  vpnUsers: null,
+  dhcp: null,
+});
+const NO_INTERNET = [{issue: 'wan_down'}];
+const lines = (primary: boolean, backup: boolean): InternetLine[] => [
+  {group: 'WAN', up: primary, priority: 1},
+  {group: 'WAN2', up: backup, priority: 2},
+];
+
+describe('the internet is down', () => {
+  test('is a red card with how long, which opens the Network tab', () => {
+    const c = one(internetDown, {health: bridge('problem', NOW - 4 * MINUTE_MS, NO_INTERNET)});
+    expect(c).toMatchObject({
+      key: 'netdown',
+      tone: 'red',
+      filler: false,
+      icon: 'globe',
+      label: 'Internet down',
+      go: {tab: 'network'},
+      body: [{kind: 'big', value: '4', unit: 'min'}],
+    });
+  });
+
+  test('counts hours after an hour, with when it began; a time it cannot give leaves the body empty', () => {
+    expect(one(internetDown, {health: bridge('problem', at(11, 50), NO_INTERNET)}).body).toEqual([
+      {kind: 'big', value: '2', unit: 'h'},
+      {kind: 'mid', text: 'since 11:50 am'},
+    ]);
+    expect(one(internetDown, {health: bridge('problem', null, NO_INTERNET)}).body).toEqual([]);
+    // a blip under half a minute still reads one minute, never zero
+    expect(one(internetDown, {health: bridge('problem', NOW - 10_000, NO_INTERNET)}).body).toEqual([
+      {kind: 'big', value: '1', unit: 'min'},
+    ]);
+  });
+
+  test('is for down only: the backup line, a warning, a healthy house or no bridge at all make no red card', () => {
+    expect(run(internetDown, {health: bridge('healthy', NOW)})).toEqual([]);
+    expect(run(internetDown, {health: bridge('warning', NOW)})).toEqual([]);
+    expect(run(internetDown, {health: bridge('problem', NOW, [], lines(false, true))})).toEqual([]);
+    expect(run(internetDown, {health: null, latency: []})).toEqual([]);
+    expect(run(internetDown, house)).toEqual([]);
+  });
+
+  test('a Recovering issue does not end it: it ends when the scope leaves Problem', () => {
+    const recovering = bridge('problem', NOW - 4 * MINUTE_MS, [{phase: 'recovering'}]);
+    expect(one(internetDown, {health: recovering}).tone).toBe('red');
+    expect(run(internetDown, {health: bridge('checking', NOW - MINUTE_MS, [{phase: 'recovering'}])})).toEqual([]);
+  });
+
+  test('when the monitoring cannot be checked it says nothing of an outage', () => {
+    expect(run(internetDown, {health: bridge('unknown', NOW - MINUTE_MS, NO_INTERNET)})).toEqual([]);
+  });
+
+  test('in French', () => {
+    expect(one(internetDown, {health: bridge('problem', at(11, 50), NO_INTERNET)}, frDeps)).toMatchObject({
+      label: 'Internet coupé',
+      body: [
+        {kind: 'big', value: '2', unit: 'h'},
+        {kind: 'mid', text: 'depuis 11 h 50'},
+      ],
+    });
+  });
+});
+
+describe('on the backup line', () => {
+  const backup = (since: number | null) => bridge('healthy', since, [], lines(false, true));
+
+  test('is an amber card with when the house switched, which opens the Network tab', () => {
+    expect(one(onBackupLine, {health: backup(at(12, 2))})).toMatchObject({
+      key: 'netbackup',
+      tone: 'amber',
+      filler: false,
+      icon: 'globe',
+      label: 'On the backup line',
+      go: {tab: 'network'},
+      body: [{kind: 'mid', text: 'since 12:02 pm'}],
+    });
+    expect(one(onBackupLine, {health: backup(null)}).body).toEqual([]);
+  });
+
+  test('is not "down": the house is online, and the red card is not made', () => {
+    const health = backup(NOW);
+    expect(run(internetDown, {health})).toEqual([]);
+    expect(stackCards({...house, health}, deps).map(c => c.key)).toContain('netbackup');
+  });
+
+  test('is for the backup line only: the main line up, both lines down or no bridge make none', () => {
+    expect(run(onBackupLine, {health: bridge('healthy', NOW, [], lines(true, true))})).toEqual([]);
+    expect(run(onBackupLine, {health: bridge('problem', NOW, NO_INTERNET, lines(false, false))})).toEqual([]);
+    expect(run(onBackupLine, {health: null, latency: []})).toEqual([]);
+  });
+
+  test('in French', () => {
+    expect(one(onBackupLine, {health: backup(at(12, 2))}, frDeps)).toMatchObject({
+      label: 'Sur la ligne de secours',
+      body: [{kind: 'mid', text: 'depuis 12 h 02'}],
+    });
+  });
+});
+
+describe('the internet is back', () => {
+  const OUT = at(13, 18); // a 12-minute outage, 13:18 to 13:30; NOW is 14:00
+  const outage = (from: number, to: number | null) => ({from, to});
+  const healthy = bridge('healthy', at(13, 30));
+  const back = (now: number, outages = [outage(OUT, OUT + 12 * MINUTE_MS)], health: HealthInputs | null = healthy) =>
+    run(internetBack, {now, outages, health});
+
+  test('shows for half an hour after an outage, with how long it lasted, and opens the Network tab', () => {
+    const [c] = back(at(13, 40));
+    expect(c).toMatchObject({
+      key: 'netback',
+      tone: null,
+      filler: false,
+      icon: 'globe',
+      label: 'Internet back',
+      go: {tab: 'network'},
+      body: [{kind: 'mid', text: 'after 12 min'}],
+    });
+    expect(back(at(13, 59))).toHaveLength(1);
+  });
+
+  test('goes thirty-one minutes after the outage ended', () => {
+    expect(back(at(14, 1))).toEqual([]);
+    expect(back(at(14, 0))).toEqual([]);
+  });
+
+  test('a 40-second blip is no outage; a minute is not more than a minute', () => {
+    expect(back(at(13, 40), [outage(OUT, OUT + 40_000)])).toEqual([]);
+    expect(back(at(13, 40), [outage(OUT, OUT + MINUTE_MS)])).toEqual([]);
+    expect(back(at(13, 40), [outage(OUT, OUT + MINUTE_MS + 1_000)])).toHaveLength(1);
+  });
+
+  test('reads the last outage, and says an hour and minutes the way the Status checks do', () => {
+    const outages = [outage(at(9), at(9, 20)), outage(at(12, 25), at(13, 30))];
+    expect(back(at(13, 40), outages)[0].body).toEqual([{kind: 'mid', text: 'after 1 h 05'}]);
+  });
+
+  test('waits for Healthy: Checking, Recovering or a Warning is not back, and an outage still going is not over', () => {
+    for (const state of ['checking', 'warning', 'unknown', 'problem'] as const)
+      expect(back(at(13, 40), undefined, bridge(state, at(13, 30)))).toEqual([]);
+    expect(back(at(13, 40), [outage(OUT, null)])).toEqual([]);
+    // the scope Healthy but the web checks both false: it is down, not back
+    const down = {...healthy, internet: {...healthy.internet!, web: {v4: false, v6: false}}};
+    expect(back(at(13, 40), undefined, down)).toEqual([]);
+  });
+
+  test('no history, no bridge or the backup line in use: no card', () => {
+    expect(back(at(13, 40), [])).toEqual([]);
+    expect(back(at(13, 40), undefined, null)).toEqual([]);
+    expect(back(at(13, 40), undefined, bridge('healthy', at(13, 30), [], lines(false, true)))).toEqual([]);
+  });
+
+  test('in French', () => {
+    expect(
+      internetBack.run(
+        {...house, now: at(13, 40), outages: [outage(OUT, OUT + 12 * MINUTE_MS)], health: healthy},
+        frDeps,
+      )[0],
+    ).toMatchObject({label: 'Internet rétabli', body: [{kind: 'mid', text: 'après 12 min'}]});
   });
 });
 

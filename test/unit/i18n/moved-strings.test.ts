@@ -556,7 +556,16 @@ describe.each([
     'stack.',
     ['src/features/stack/'],
     [],
-    ['stack.brief', ...Object.keys(en).filter(key => key.startsWith('stack.upkeep.'))],
+    // the Morning brief's card, and the internet's three (spec 28, Home health 4), which came after the move
+    [
+      'stack.brief',
+      'stack.internetDown',
+      'stack.onBackupLine',
+      'stack.internetBack',
+      'stack.backAfter',
+      'stack.sinceAt',
+      ...Object.keys(en).filter(key => key.startsWith('stack.upkeep.')),
+    ],
   ],
   // the room card's capsules (spec 30, A6) and the Home sentence (spec 33, said by src/features/live/sentence.ts) are new words, not moved ones: the catalogs' own test covers their French
   [

@@ -1,7 +1,7 @@
 // readStack: what the smart stack's rules read of the house, composed from the providers at one instant.
 // Pattern: a composition of readers at one place (ADR 0025), as `readLive` is for the header: the door sensors, the light areas, the
 // weather alerts and forecast, the car, who's home and the frozen trackers, the sun, the peaks, the power, the speakers, today's events,
-// Away, the rooms' air, Home Assistant's backup and the stack's own history. This is the one file that knows which providers the stack reads.
+// Away, the rooms' air, the internet's state (the bridge and the UniFi line latency), Home Assistant's backup and the stack's own history. This is the one file that knows which providers the stack reads.
 // Must not: import another feature, word anything a person reads, read the clock (`now` is passed in), or touch the DOM or `hass`.
 import type {ResolvedConfig} from '../../core/config.ts';
 import type {HassEntities, PanelHass, Registries} from '../../core/hass.ts';
@@ -16,6 +16,7 @@ import {doorMotionSensors, type SensorInputs} from '../../providers/door-motion.
 import {foldForecastDays, readAlerts} from '../../providers/environment-canada.ts';
 import {findCar, readCar, type CarInputs} from '../../providers/fordpass.ts';
 import {hiloChallenge, type HiloChallenge} from '../../providers/hilo.ts';
+import {homeHealth, type HealthInputs, type Outage} from '../../providers/home-health.ts';
 import {hydroQuebec, type HydroQuebecInputs} from '../../providers/hydro-quebec.ts';
 import {lightAreas} from '../../providers/light-areas.ts';
 import {milaRooms} from '../../providers/mila.ts';
@@ -24,6 +25,7 @@ import {frozenPresence, presence, type FrozenTracker, type Person} from '../../p
 import {powerNow, type PowerNow} from '../../providers/power.ts';
 import type {FlowRow, MeterTotals} from '../../providers/power-history.ts';
 import {upkeepBackup, type UpkeepBackup} from '../../providers/upkeep.ts';
+import {wanLatency, type UnifiInputs} from '../../providers/unifi-network.ts';
 import {forecastTime, type ForecastDay, type ForecastEntry, type WeatherAlert} from '../../providers/weather-source.ts';
 
 /** One light tile as the stack reads it: its name, its lights that stopped answering and since when, and whether any is on. */
@@ -81,6 +83,12 @@ export interface StackInputs {
   /** Tonight's condition: the night entry of today's forecast; null when there is none. */
   tonight: string | null;
   history: StackHistoryData | null;
+  /** The home health bridge (spec 27's `homeHealth`) as the internet cards read it; null where the house has no bridge. */
+  health: HealthInputs | null;
+  /** The UniFi integration's line latency, which stands in for the bridge in `internetState`; `[]` where the house has none. */
+  latency: UnifiInputs['latency'];
+  /** The spans the Internet scope sat at Problem in the last 24 hours, in order (the "Internet back" card's rows); `[]` before the history loads. */
+  outages: readonly Outage[];
   /** The automatic backup and the days it is overdue after, for an admin with `upkeep` on; null otherwise (spec 49). */
   upkeep: {backup: UpkeepBackup | null; overdueDays: number} | null;
 }
@@ -94,6 +102,8 @@ export interface StackReading {
   history: StackHistoryData | null;
   /** The signed-in person is an admin: Home Assistant's own health is theirs alone (spec 49). */
   admin: boolean;
+  /** What the outage history derived (`OutageHistory`); `[]` before it loads. */
+  outages: readonly Outage[];
 }
 
 const ms = (iso: string): number => Date.parse(iso);
@@ -133,7 +143,7 @@ export function readStack(
   names: Names,
   reading: StackReading,
 ): StackInputs {
-  const {now, fmt, location, forecast, history, admin} = reading;
+  const {now, fmt, location, forecast, history, outages, admin} = reading;
   const car = findCar(states);
   const today = fmt.isoDay(now);
   const {latitude = 0, longitude = 0} = location;
@@ -170,6 +180,9 @@ export function readStack(
     forecast: foldForecastDays(forecast, fmt.isoDay),
     tonight: tonightOf(forecast, today, fmt.isoDay),
     history,
+    health: homeHealth(states, config),
+    latency: wanLatency(states, registries),
+    outages,
     upkeep:
       admin && config.upkeep.enabled
         ? {backup: upkeepBackup(states, registries), overdueDays: config.upkeep.backupOverdueDays}

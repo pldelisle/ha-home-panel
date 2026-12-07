@@ -14,6 +14,7 @@ import {stackCards, type StackCard} from './cards.ts';
 import {stackIds} from './ids.ts';
 import {readStack} from './inputs.ts';
 import {StackHistory} from './loader.ts';
+import {OutageHistory} from './outage-history.ts';
 import {stackModel, type StackMode, type StackOnly, type StackViewModel} from './model.ts';
 import {STACK_TURN_MS} from './rotation.ts';
 import stackOwn from './smart-stack.element.css?inline';
@@ -45,6 +46,7 @@ export class SmartStack extends LitElement {
   private cache: StatisticsCache | undefined;
   private forecast: readonly ForecastEntry[] = [];
   private readonly history: StackHistory;
+  private readonly outages: OutageHistory;
   private readonly cards = new CardCache<StackCard[]>();
   private view: StackViewModel | null = null;
   /** What the stack last told its container; undefined until the first draw, which always tells it. */
@@ -73,6 +75,11 @@ export class SmartStack extends LitElement {
       const {store} = this.storeController;
       return {cache: this.cache as StatisticsCache, store, fmt: store.fmt};
     });
+    // the Internet scope's spans at Problem, asked again when that sensor changes (the "Internet back" card)
+    this.outages = new OutageHistory(this, () => {
+      const {store} = this.storeController;
+      return {cache: this.cache as StatisticsCache, store};
+    });
     // the turn: every twenty seconds the pick moves on; a tick while the browser tab is hidden is skipped
     new TickController(this, STACK_TURN_MS, () => !document.hidden);
   }
@@ -83,18 +90,22 @@ export class SmartStack extends LitElement {
     const now = Date.now();
     const history = this.history.data;
     const forecast = this.forecast;
-    const cards = this.cards.get({changes: this.changes, now, history, forecast, generation, admin: isAdmin}, () =>
-      stackCards(
-        readStack(hass.states, registriesOf(hass), config, names, {
-          now,
-          fmt,
-          location: hass.config,
-          forecast: [...forecast],
-          history,
-          admin: isAdmin,
-        }),
-        {t, fmt},
-      ),
+    const outages = this.outages.outages;
+    const cards = this.cards.get(
+      {changes: this.changes, now, history, outages, forecast, generation, admin: isAdmin},
+      () =>
+        stackCards(
+          readStack(hass.states, registriesOf(hass), config, names, {
+            now,
+            fmt,
+            location: hass.config,
+            forecast: [...forecast],
+            history,
+            outages,
+            admin: isAdmin,
+          }),
+          {t, fmt},
+        ),
     );
     this.view = stackModel(cards, now, this.mode, this.only);
   }

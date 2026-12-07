@@ -2,7 +2,13 @@
 // how a port, a latency line, a Wi-Fi network and a tracker are read. Houses of literal entities with made-up names, at the hass seam.
 import {describe, expect, test} from 'vitest';
 import {houseOf, readingOf, storeOf, type Player} from '../features/media/support.ts';
-import {unifiDeviceStateIds, unifiIds, unifiNetwork} from '../../../src/providers/unifi-network.ts';
+import {
+  unifiDeviceStateIds,
+  unifiIds,
+  unifiNetwork,
+  wanLatency,
+  wanLatencyIds,
+} from '../../../src/providers/unifi-network.ts';
 
 type House = ReturnType<typeof houseOf>;
 type Device = {
@@ -403,6 +409,20 @@ describe('line latency', () => {
       {line: 'backup', target: 'microsoft', id: 'sensor.l3', ms: 30},
       {line: 'backup', target: 'cloudflare', id: 'sensor.l4', ms: null},
     ]);
+  });
+
+  test('the header and the stack read the latency alone: its ids, and the same rows without the rest of the integration', () => {
+    const {registries, states} = readingOf(house);
+    expect(wanLatencyIds(registries)).toEqual([
+      'sensor.l1',
+      'sensor.l2',
+      'sensor.l3',
+      'sensor.l4',
+      'sensor.l5',
+      'sensor.l6',
+    ]);
+    expect(wanLatency(states, registries)).toEqual(read(house)?.latency);
+    expect(wanLatency({}, {entities: {}})).toEqual([]);
   });
 });
 
