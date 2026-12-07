@@ -3,7 +3,7 @@
 // a new tab or a new outage is swept with no edit here. The rules are negative: they say what must never show, not what a pane should say during an outage (each feature's own tests do).
 // What a run finds that is filed is in `KNOWN`, with its issue; a known finding that is gone fails the run until its line is deleted, so the list cannot rot.
 // Must not: weaken a rule, add a finding to `KNOWN` with no issue, or open a sheet or the More page (the sweep reads the tabs).
-import {test, expect, eachShownTab, fontsLoaded, type House} from './fixtures';
+import {test, expect, eachShownTab, fontsLoaded, slowerInWebKit, type House} from './fixtures';
 import {AFTERNOON, FULL_CFG} from './houses';
 import {OUTAGES} from '../houses/outages.mjs';
 import {settled} from './visual/settle';
@@ -12,13 +12,29 @@ import {judge, KNOWN, runRules, table, type Collected, type Finding} from './swe
 
 const SCENARIOS = ['healthy', ...Object.keys(OUTAGES)];
 
-// the pane is read once the page is at rest: fonts loaded, flows drawn, animations ended, then two equal reads 250 ms apart (a chart draws after its history arrives)
+// Whether the panel still holds something laid out but unseen until its saved order or config arrives (each at most a second and a half):
+// Home's grid and a dashboard's grid (`data-unsettled`), the dock, the panes (`data-pending`) and the whole app (`data-config-held`).
+// A held pane is visible to Playwright while its grid is `visibility: hidden`, and two reads of it are equal and nearly empty, so the sweep waits it out
+// first (WebKit, slower, holds it longer). Through every open shadow root, as the collector reads.
+const heldUnseen = (house: House) =>
+  house.page.evaluate(() => {
+    const held = '[data-unsettled], [data-pending], [data-config-held]';
+    const roots: (Document | ShadowRoot)[] = [document];
+    for (let i = 0; i < roots.length; i++) {
+      if (roots[i].querySelector(held)) return true;
+      for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
+    }
+    return false;
+  });
+
+// the pane is read once the page is at rest: nothing held unseen, fonts loaded, flows drawn, animations ended, then two equal reads 250 ms apart (a chart draws after its history arrives)
 async function collectAtRest(
   house: House,
   tab: string,
   target = house.root().locator(`#pane-${tab}`),
 ): Promise<Collected> {
   await expect(target).toBeVisible();
+  await expect.poll(() => heldUnseen(house), {message: 'the panel holds nothing unseen'}).toBe(false);
   await fontsLoaded(house);
   if (tab === 'auto') {
     await expect(house.root().locator('#pane-auto .augraph svg').first()).toBeVisible({timeout: 10_000});
@@ -47,6 +63,7 @@ for (const scenario of SCENARIOS) {
     test.use({houseOpts: {cfg: FULL_CFG, outage, lang: 'en', time: AFTERNOON}});
 
     test(`${scenario}, en: no garbage on any tab`, async ({house}, testInfo) => {
+      slowerInWebKit(3, 'every tab is read at rest, about nine seconds in Chromium');
       const findings: Finding[] = [];
       const read = (c: Collected, tab: string) => findings.push(...runRules(c, {scenario, tab, language: 'en'}));
       await eachShownTab(house, async (tab, pane) => {
@@ -55,10 +72,10 @@ for (const scenario of SCENARIOS) {
           read(await collectAtRest(house, 'home', house.root().locator('hp-header').first()), 'header');
         read(await collectAtRest(house, tab, pane), tab);
       });
-      // With the recorder down, the panels say so in the console, one `home-panel <feature> <what> Error: the recorder is down` per read that failed, as every feature's own test of a failed read expects.
+      // With the recorder down, the panels say so in the console, one `home-panel <feature> <what> Error: the recorder is down` per read (WebKit may word the error without its `Error: `) that failed, as every feature's own test of a failed read expects.
       // Only those are expected: any other error (a page error, a TypeError a pane logs) stays in `house.errors`, which the fixture fails the test on.
       if (OUTAGES[scenario]?.recorder === 'down') {
-        const said = /^home-panel [\w -]+ Error: the recorder is down(\n|$)/;
+        const said = /^home-panel [\w -]+ (Error: )?the recorder is down(\n|$)/;
         const expected = house.errors.filter(e => said.test(e));
         expect(expected.length, 'the panels say that the recorder is down').toBeGreaterThan(0);
         house.errors.splice(0, house.errors.length, ...house.errors.filter(e => !said.test(e)));
