@@ -674,6 +674,8 @@ test.describe('the Internet card', () => {
     if (isPhone(house)) {
       await house.root().locator('#moretab').click();
       await expect(moreTile(house).locator('small')).toHaveText('Internet down for 4 min');
+      // More is a page of its own on a phone: back to the Network page, whose card listens only while it is shown
+      await moreTile(house).locator('button').click();
     }
     // it comes back
     for (const id of WEB) await house.setState(id, {state: '1'});
