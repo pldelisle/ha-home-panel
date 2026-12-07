@@ -2,12 +2,14 @@
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over the model: the words and tones are `networkModel`'s, drawn with the kit's `<hp-stat-tile>`. A store controller on the ids of what it shows, `wifiIds` or `healthTileIds` (ADR 0012), only while the page is on screen.
 // A health tile is the area's name over its state's word in the state's colour (the attention pill's tokens), the top issue's line under it, and the area and the state for a screen reader.
 // An online access point the bridge has an airtime for draws it as a ring around its icon (the kit's `<hp-ring>` through the stat tile's `ring`), in the subject's colour whatever the value; its figure is in the line under the name, for a screen reader.
-// A tile opens nothing yet (the Wi-Fi history's and the access point's sheets come with their tickets), so it is the kit's `still` tile, a `<div>` and not a button: no Tab stop, no pointer, read as its text.
-// Must not: read an entity but through `inputs.ts` (`networkOf`), send a command, open a sheet, or word a string the model does not.
+// A Wi-Fi network's tile opens its history (`TILE_SHEET`, `{key: <the entity id of its count>}`) and an access point's its sheet (`AP_SHEET`, `{key: <its device id>}`), both over the screen (ADR 0021): the kit's tile is a button and says `tile-open`, which this cell
+// turns into the request. A health tile opens nothing, so it is the kit's `still` tile, a `<div>` and not a button: no Tab stop, no pointer, read as its text.
+// Must not: read an entity but through `inputs.ts` (`networkOf`), send a command, draw a sheet (`<hp-ap-sheet>` and `<hp-network-tile-history>` do), or word a string the model does not.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
 import type {ScopeKey} from '../../providers/home-health.ts';
 import type {IconName} from '../../ui/icons.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
+import {SheetRequestEvent} from '../../ui/events.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import '../../ui/stat-tile.ts'; // defines <hp-stat-tile>
 import {forShadow} from '../../ui/styles/host.ts';
@@ -16,6 +18,7 @@ import {healthTileIds, wifiIds} from './ids.ts';
 import {networkOf} from './inputs.ts';
 import {networkModel, type NetworkViewModel} from './model.ts';
 import itemOwn from './network-item.element.css?inline';
+import {AP_SHEET, TILE_SHEET} from './sheets.ts';
 
 /** Which part of Network an element is: an area's health tile, a Wi-Fi network's tile or an access point's. */
 export type ItemPart = 'health' | 'wifi' | 'ap';
@@ -102,9 +105,17 @@ export class NetworkItemElement extends LitElement {
       .tone=${tile.tone === 'bad' ? 'bad' : ''}
       .color=${'var(--m-teal)'}
       .ring=${tile.airtime}
-      still
+      @tile-open=${this.open}
     ></hp-stat-tile>`;
   }
+
+  // arrow fields, so the template hands the same function at every render
+
+  // a tap on the tile: the Wi-Fi network's history or the access point's sheet, over the screen
+  private readonly open = (event: Event): void => {
+    event.stopPropagation();
+    this.dispatchEvent(new SheetRequestEvent(this.which === 'wifi' ? TILE_SHEET : AP_SHEET, {key: this.sel}));
+  };
 }
 
 declare global {

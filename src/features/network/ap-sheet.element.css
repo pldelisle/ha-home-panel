@@ -1,0 +1,68 @@
+/*
+ * <hp-ap-sheet>'s own rules: the element holds only the sheet, which is fixed to the screen, so it takes no box of its own; inside it, the rings (a ring with its figure and its word under it, side by side and wrapping on a narrow screen)
+ * and the lines (a label and what it says, one to a row, the label at the left). An access point that is not online takes the warning colour on its sub-line. The inner card is the kit's; the type scales with the text size (`--tx`).
+ */
+:host {
+  display: contents;
+}
+[slot='sub'].bad {
+  color: var(--warn);
+}
+.rings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 28px;
+}
+.gauge {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+}
+.fig {
+  margin-top: 4px;
+  font-family: var(--f-num);
+  font-weight: 800;
+  font-size: calc(16px * var(--tx, 1));
+  line-height: 1.1;
+}
+.lab {
+  color: var(--fg2);
+  font-weight: 600;
+  font-size: calc(13px * var(--tx, 1));
+  line-height: 1.2;
+}
+.facts {
+  margin: 0;
+  padding: 0;
+}
+.rings + .facts {
+  margin-top: 16px;
+}
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 14px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  font-size: calc(15px * var(--tx, 1));
+}
+.facts div:first-child {
+  border-top: 0;
+}
+.facts dt {
+  color: var(--fg2);
+  font-weight: 600;
+}
+.facts dd {
+  margin: 0;
+  color: var(--fg);
+  font-weight: 700;
+  text-align: right;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.inner .note {
+  margin-top: 12px;
+  color: var(--fg);
+}

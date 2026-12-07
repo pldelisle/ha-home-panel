@@ -25,7 +25,9 @@ import {
   internetIds,
   mapIds,
   networkIds,
+  apIds,
   switchIds,
+  tileIds,
   wifiIds,
 } from '../../../../src/features/network/ids.ts';
 import {networkFeature} from '../../../../src/features/network/index.ts';
@@ -42,7 +44,14 @@ import {
   wifiKind,
 } from '../../../../src/features/network/kinds.ts';
 import {networkBrief, networkModel, switchSheetModel} from '../../../../src/features/network/model.ts';
-import {SWITCH_SHEET, switchKeyOf} from '../../../../src/features/network/sheets.ts';
+import {
+  AP_SHEET,
+  SWITCH_SHEET,
+  TILE_SHEET,
+  apKeyOf,
+  switchKeyOf,
+  tileKeyOf,
+} from '../../../../src/features/network/sheets.ts';
 import {HEALTH_IDS} from '../../../../src/providers/home-health.ts';
 import {registriesOf} from '../../../../src/core/registry.ts';
 import {dashboardDefaults} from '../../../../src/shell/page-layout.ts';
@@ -218,6 +227,29 @@ describe('the ids', () => {
       'sensor.switch_state',
       'sensor.upstairs_ap_state',
     ]);
+  });
+
+  test('the access point’s sheet reads each device’s state, devices, CPU and memory, the sensors with no key (the uptime), the firmware and the bridge’s airtime and retries', () => {
+    const {store} = envOf(fullHouse);
+    const ids = apIds(store);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of [
+      'sensor.hall_ap_state',
+      'sensor.hall_ap_clients',
+      HEALTH_IDS.network_ap_airtime,
+      HEALTH_IDS.network_ap_retries,
+    ])
+      expect(ids).toContain(id);
+    // the sheet listens to no tracker, no port and no Wi-Fi network's count
+    expect(ids.filter(id => /^device_tracker\.|_link_speed$|^sensor\.wlan_/.test(id))).toEqual([]);
+    expect(apIds(envOf(houseOf([])).store)).toEqual([HEALTH_IDS.network_ap_airtime, HEALTH_IDS.network_ap_retries]);
+    expect(apIds({hass: undefined, config: store.config})).toEqual([]);
+  });
+
+  test('the Wi-Fi history reads the network’s own count and nothing for no network', () => {
+    expect(tileIds('sensor.wlan_family_clients')).toEqual(['sensor.wlan_family_clients']);
+    expect(tileIds(undefined)).toEqual([]);
+    expect(tileIds('')).toEqual([]);
   });
 
   test('a house with no integration reads only where the bridge’s sensors would be, and a store that has not been told reads nothing', () => {
@@ -1000,29 +1032,48 @@ describe('the descriptor', () => {
       color: 'var(--m-teal)',
       phoneBar: false,
     });
-    expect(networkFeature.overSheets).toEqual([SWITCH_SHEET]);
-    expect(SWITCH_SHEET).toBe('network.switch');
+    expect(networkFeature.overSheets).toEqual([SWITCH_SHEET, AP_SHEET, TILE_SHEET]);
+    expect([SWITCH_SHEET, AP_SHEET, TILE_SHEET]).toEqual(['network.switch', 'network.ap', 'network.tile']);
     expect(networkFeature.detailSheet).toBeUndefined();
   });
 
-  test('draws its sheet with the device the sheet host has open, and with none while it is closed', () => {
+  test('draws its sheets with what the sheet host has open, and each of them only while it is open', () => {
     const {env} = inputsOf(fullHouse);
-    const hosted = (id: string | null) =>
+    const hosted = (open: Record<string, string>) =>
       ({
         ...env,
-        sheetOpen: (sheet: string) => id !== null && sheet === SWITCH_SHEET,
-        sheetDetail: () => ({key: id}),
+        sheetOpen: (sheet: string) => sheet in open,
+        sheetDetail: (sheet: string) => ({key: open[sheet]}),
       }) as unknown as FeatureEnv;
-    expect(networkFeature.dashboard?.sheets?.(hosted('u_sw')).values).toEqual(['u_sw']);
-    expect(networkFeature.dashboard?.sheets?.(hosted(null)).values).toEqual([undefined]);
+    // the switch sheet is always there, told which device (or none); the access point's sheet and the history are there only while open
+    const values = (open: Record<string, string>) => {
+      const [sw, ap, tile] = networkFeature.dashboard!.sheets!(hosted(open)).values;
+      const inner = (value: unknown) => (value as {values?: unknown[]}).values?.[0];
+      return [
+        sw,
+        ap === undefined || typeof ap === 'symbol' ? null : inner(ap),
+        tile === undefined || typeof tile === 'symbol' ? null : inner(tile),
+      ];
+    };
+    expect(values({[SWITCH_SHEET]: 'u_sw'})).toEqual(['u_sw', null, null]);
+    expect(values({})).toEqual([undefined, null, null]);
+    expect(values({[AP_SHEET]: 'u_ap1'})).toEqual([undefined, 'u_ap1', null]);
+    expect(values({[TILE_SHEET]: 'sensor.wlan_family_clients'})).toEqual([
+      undefined,
+      null,
+      'sensor.wlan_family_clients',
+    ]);
+    // a request with no key draws nothing of its own
+    expect(values({[AP_SHEET]: ''})).toEqual([undefined, null, null]);
     // the pane is the same sheets
-    expect(networkFeature.pane(hosted('u_sw')).values).toEqual(['u_sw']);
+    expect(networkFeature.pane(hosted({[SWITCH_SHEET]: 'u_sw'})).values?.[0]).toBe('u_sw');
   });
 
-  test('reads the device a sheet request names, and nothing from any other detail', () => {
-    expect(switchKeyOf({key: 'u_sw'})).toBe('u_sw');
-    for (const detail of [undefined, null, {}, {key: 3}, {key: ''}, 'u_sw'])
-      expect(switchKeyOf(detail)).toBeUndefined();
+  test('reads the key a sheet request names, and nothing from any other detail', () => {
+    for (const read of [switchKeyOf, apKeyOf, tileKeyOf]) {
+      expect(read({key: 'u_sw'})).toBe('u_sw');
+      for (const detail of [undefined, null, {}, {key: 3}, {key: ''}, 'u_sw']) expect(read(detail)).toBeUndefined();
+    }
   });
 
   test('is shown for a house that has the integration, and not for one that has not; until Home Assistant answers it is shown', () => {

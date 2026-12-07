@@ -413,6 +413,28 @@ for (const lang of ['en', 'fr'] as const) {
       await scanDialog(house, 'network.switch', 'hp-switch-sheet hp-sheet .sheet');
     });
 
+    test('the Network access point sheet has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'network');
+      await house
+        .root()
+        .locator('#pane-network hp-network-item[data-key="network:ap:u_ap1"] hp-stat-tile button')
+        .click();
+      await expect(house.root().locator('hp-ap-sheet .rings .fig').first()).toBeVisible();
+      await scanDialog(house, 'network.ap', 'hp-ap-sheet hp-sheet .sheet');
+    });
+
+    test('the Network Wi-Fi history has no serious or critical finding', async ({house}) => {
+      await openTab(house, 'network');
+      await house
+        .root()
+        .locator(
+          '#pane-network hp-network-item[data-key="network:wifi:sensor.wlan_family_clients"] hp-stat-tile button',
+        )
+        .click();
+      await expect(house.root().locator('hp-network-tile-history hp-chart .apexcharts-canvas')).toBeVisible();
+      await scanDialog(house, 'network.tile', 'hp-network-tile-history hp-sheet .sheet');
+    });
+
     test('the Water heater sheet has no serious or critical finding', async ({house}) => {
       await openTab(house, 'energy');
       await house.root().locator('hp-energy-item[data-key="energy:load:wh"] hp-device-tile button.tap').click();

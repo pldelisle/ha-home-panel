@@ -398,12 +398,13 @@ test.describe('a house with the UniFi Network integration', () => {
     expect(scroll).toBeGreaterThan(client);
   });
 
-  test('a Wi-Fi tile and an access point’s tile open nothing yet, so they are no button and no Tab stop', async ({
+  test('a Wi-Fi tile and an access point’s tile are buttons that open their sheets (Network 16), and a health tile opens nothing', async ({
     house,
   }) => {
     await expect(tileOf(house, HALL).locator('.stile')).toBeVisible();
-    await expect(itemOf(house, HALL).getByRole('button')).toHaveCount(0);
-    await expect(itemOf(house, FAMILY).getByRole('button')).toHaveCount(0);
+    await expect(itemOf(house, HALL).getByRole('button')).toHaveCount(1);
+    await expect(itemOf(house, FAMILY).getByRole('button')).toHaveCount(1);
+    await expect(itemOf(house, INTERNET).getByRole('button')).toHaveCount(0);
   });
 
   test('the library lists the health tiles under Sensors', async ({house}) => {
@@ -809,9 +810,9 @@ test.describe('the access points’ airtime and the Devices card’s counts', ()
         .toBeCloseTo(pct / 100);
       await expect(tileOf(house, key).locator('.tx small')).toHaveText(new RegExp(`${pct}% airtime$`));
     }
-    // a Wi-Fi network has no ring, and the ring is no button and no Tab stop
+    // a Wi-Fi network has no ring, and the ring is a picture inside the tile's one button, not a button of its own
     await expect(airtimeOf(house, FAMILY)).toHaveCount(0);
-    await expect(itemOf(house, HALL).getByRole('button')).toHaveCount(0);
+    await expect(itemOf(house, HALL).getByRole('button')).toHaveCount(1);
   });
 
   test('the ring follows the sensor, and goes with the access point’s row', async ({house}) => {
