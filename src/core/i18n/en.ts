@@ -2018,7 +2018,6 @@ export const en = {
   'lights.allOff': 'All off',
   'lights.key.backOn': 'Back on',
   'lights.key.backOnLabel': '{n, plural, one {Turn # light back on} other {Turn # lights back on}}',
-  'lights.key.allOffLabel': '{n, plural, one {Turn off # light} other {Turn off all # lights}}',
   'lights.key.backOn.done': '{n, plural, one {# light back on} other {# lights back on}}',
   'lights.done': 'Done',
   'lights.otherLights': 'Other lights',

@@ -294,7 +294,7 @@ for (const theme of ['light', 'dark'] as const) {
       houseOpts: {cfg: FULL_CFG, theme, design: 'material', time: AFTERNOON, frozen: true},
     });
 
-    // since the dashboards (spec 44) All off is the Lights bar's pill, `<hp-lights-all-off>`: still the page's one primary-container button
+    // since the dashboards (spec 44) All off is the Lights bar's pill, `<hp-lights-key>`: still the page's one primary-container button
     test('Lights: All off is the primary-container pill of the bar', async ({house}) => {
       await house.tab('lights');
       const alloff = house.root().locator('#pane-lights [data-l="alloff"]:visible');

@@ -1954,7 +1954,6 @@ export const fr: Record<MessageKey, string> = {
   'lights.allOff': 'Tout éteindre',
   'lights.key.backOn': 'Rallumer',
   'lights.key.backOnLabel': '{n, plural, one {Rallumer # lumière} other {Rallumer # lumières}}',
-  'lights.key.allOffLabel': '{n, plural, one {Éteindre # lumière} other {Éteindre les # lumières}}',
   'lights.key.backOn.done': '{n, plural, one {# lumière rallumée} other {# lumières rallumées}}',
   'lights.done': 'Fait',
   'lights.otherLights': 'Autres lumières',

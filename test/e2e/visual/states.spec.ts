@@ -149,6 +149,23 @@ for (const viewport of ['tablet', 'phone'] as const) {
             await expect(house.page).toHaveScreenshot(`live-popup-${viewport}-${theme}-en.png`);
           });
 
+          // the Lights bar's key once every light is off: Back on (spec 51); the new baselines of the lights key
+          if (theme === 'light')
+            test('lights key Back on', async ({house}) => {
+              await house.tab('lights');
+              for (const id of [
+                'light.office_1',
+                'light.kitchen_island_1',
+                'light.kitchen_island_2',
+                'light.kitchen_island',
+                'light.living_room_1',
+              ])
+                await house.setState(id, {state: 'off'});
+              await expect(house.root().locator('hp-lights-key button[data-l="backon"]')).toBeVisible();
+              await settled(house);
+              await expect(house.page).toHaveScreenshot(`lights-back-on-${viewport}-light-en.png`);
+            });
+
           // the phone's More list: the sections the bar does not hold, a word under each (spec 14, the More sheet)
           if (viewport === 'phone') {
             test('More sheet', async ({house}) => {
