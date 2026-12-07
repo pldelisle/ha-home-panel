@@ -1,13 +1,20 @@
 // The Network rules: the named pure functions the model and the bar read, each with its own test (spec 27, "The rules and the model").
-// Pattern: small pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core): inputs in, a number, a span or a list out, the instant passed in; the words are the model's. A named function for each rule, tested at known inputs
+// Pattern: small pure functions over plain data at the language seam (ADR 0013; Bernhardt, functional core): inputs in, a number, a span or a list out, the instant passed in; the words are the model's, but for the health tiles', which `healthTiles` words through `deps.t` and `deps.fmt`. A named function for each rule, tested at known inputs
 // (spec 27, user story 41; Fowler, Refactoring, "Extract Function"), with a table of what each domain says online in place of a branch for each, so adding a rule is one function and one test.
 // `firmwareCount` is the number of firmware updates waiting; `uptimeSpan` cuts the time since a device came up into a unit and a whole count; `adminHints` is what an admin is told to turn on in Home Assistant when a device
 // has no port sensors or the gateway no latency sensors; `watchList` is the devices the config names, each online or not, with its wired link speed when known.
-// Must not: import Lit, the DOM or the shell, read the clock (`now` is an argument), word a string, or read an entity (`readNetwork` does) of a domain it does not name: a watched id of any other domain is unknown, not guessed at.
+// `healthTiles` is the four health tiles (`cannotCheck` says when none can be checked): one view for each area the house's rules have, in the order Internet, DNS, Network (the `unifi` scope) and Ad blocking (the `pihole` scope), with no merge of scopes. An area's state is its
+// scope's, whose number cannot say Recovering or Maintenance (only an issue's `phase` label does): a healthy scope whose top issue is one of those two takes it. The line is the top issue's by the severity order the provider sorted
+// the issues in, in the household's words (`network.issue.<id>`), with how long it has stood; an id the catalog lacks reads "{component} needs a look".
+// Must not: import Lit, the DOM or the shell, read the clock (`now` is an argument), word a string but through `deps.t` and `deps.fmt` (the model words the rest), read an entity (`readNetwork` does) of a domain it does not name: a watched id of any other domain is unknown, not guessed at, or show an issue the provider dropped or the rules' English labels.
 import {DAY_MS, HOUR_MS, MINUTE_MS} from '../../core/figures.ts';
 import type {HassEntities, Registries} from '../../core/hass.ts';
+import type {MessageKey} from '../../core/i18n/en.ts';
+import type {Formatters} from '../../core/i18n/format.ts';
+import type {Translate} from '../../core/i18n/messages.ts';
 import type {Names} from '../../core/i18n/names.ts';
 import {nameOwner} from '../../core/registry.ts';
+import type {HealthInputs, HealthIssue, HealthState, ScopeKey} from '../../providers/home-health.ts';
 import type {UnifiInputs} from '../../providers/unifi-network.ts';
 
 /** The number of firmware updates waiting, the access points' counted too. An update that is installing is still waiting: Home Assistant keeps its entity `on` until it is done. */
@@ -103,4 +110,133 @@ export function watchList(
       const mbps = state === 'online' ? (unifi?.wired.find(client => client.name === owner)?.mbps ?? null) : null;
       return {id, name, state, mbps: mbps !== null && mbps > 0 ? mbps : null};
     });
+}
+
+/** What the rules' words are made with. */
+export interface HealthDeps {
+  t: Translate;
+  fmt: Formatters;
+}
+
+/** The four areas, in the order the page shows them, with the words of each. */
+const AREAS: readonly {scope: ScopeKey; word: MessageKey}[] = [
+  {scope: 'internet', word: 'network.health.internet'},
+  {scope: 'dns', word: 'network.health.dns'},
+  {scope: 'unifi', word: 'network.health.network'},
+  {scope: 'pihole', word: 'network.health.adBlocking'},
+];
+
+/** The scopes of the four areas, in the order the page shows them, and each area's name. */
+export const HEALTH_SCOPES: readonly ScopeKey[] = AREAS.map(area => area.scope);
+export const HEALTH_AREAS = Object.fromEntries(AREAS.map(area => [area.scope, area.word])) as Record<
+  ScopeKey,
+  MessageKey
+>;
+
+/** The word of each of the seven states, and its colour: the attention pill's tokens for what needs a look (`warn` and `crit`), `ok` for good, and the quiet `fg3` for a phase that is not a fault (checking, recovering, maintenance). */
+const STATES: Record<HealthState, {word: MessageKey; color: string}> = {
+  healthy: {word: 'network.health.healthy', color: 'var(--ok)'},
+  checking: {word: 'network.health.checking', color: 'var(--fg3)'},
+  warning: {word: 'network.health.warning', color: 'var(--warn)'},
+  unknown: {word: 'network.health.unknown', color: 'var(--warn)'},
+  problem: {word: 'network.health.problem', color: 'var(--crit)'},
+  recovering: {word: 'network.health.recovering', color: 'var(--fg3)'},
+  maintenance: {word: 'network.health.maintenance', color: 'var(--fg3)'},
+};
+
+/** The household's words for each issue id of the four kept scopes. The `nas_*`, `disk*`, `storage_*`, `container_*` and `app_*` ids have none: the provider drops those issues, so nothing downstream meets them. */
+const ISSUE_WORDS = {
+  dns_failure: 'network.issue.dns_failure',
+  dns_failure_v6: 'network.issue.dns_failure_v6',
+  dns_ipv6_unverified: 'network.issue.dns_ipv6_unverified',
+  dns_slow: 'network.issue.dns_slow',
+  https_cloudflare: 'network.issue.https_cloudflare',
+  https_google: 'network.issue.https_google',
+  https_v6_cloudflare: 'network.issue.https_v6_cloudflare',
+  https_v6_google: 'network.issue.https_v6_google',
+  icmp_cloudflare: 'network.issue.icmp_cloudflare',
+  icmp_google: 'network.issue.icmp_google',
+  icmp_v6_cloudflare: 'network.issue.icmp_v6_cloudflare',
+  icmp_v6_google: 'network.issue.icmp_v6_google',
+  internet_both: 'network.issue.internet_both',
+  internet_v6: 'network.issue.internet_v6',
+  pihole_api: 'network.issue.pihole_api',
+  unifi_devices: 'network.issue.unifi_devices',
+  unifi_web: 'network.issue.unifi_web',
+  wan_down: 'network.issue.wan_down',
+} as const satisfies Record<string, MessageKey>;
+
+/** The issue ids the catalog words one by one (the `coverage_*` family has one message for all, with the component). */
+export const ISSUE_IDS: readonly string[] = Object.keys(ISSUE_WORDS);
+
+/** One of the four health tiles. */
+export interface HealthTileView {
+  scope: ScopeKey;
+  /** The area's name: "Internet", "DNS", "Network", "Ad blocking". */
+  area: string;
+  state: HealthState;
+  /** The state in one word. */
+  word: string;
+  /** The state's colour, a CSS token the attention pill's levels share. */
+  color: string;
+  /** The top issue's line with how long it has stood; empty when the area has no issue. */
+  line: string;
+  /** What a screen reader says: the area, the state and the line. */
+  aria: string;
+}
+
+/** The words of an issue: its catalog message, the `coverage_*` family's, or "{component} needs a look" for an id the panel does not know (a new rule shows up before the panel learns it). */
+function issueWords(issue: HealthIssue, area: string, t: Translate): string {
+  const component = issue.component || area;
+  const known = (ISSUE_WORDS as Record<string, MessageKey | undefined>)[issue.issue];
+  if (known) return t(known);
+  return t(issue.issue.startsWith('coverage_') ? 'network.issue.coverage' : 'network.issue.other', {component});
+}
+
+/**
+ * The four health tiles at `now` (the clock the page reads, in milliseconds): one for each area the house's rules have, none for a house with no bridge.
+ * The tile's state is the scope's, never the issues' (the two can disagree for a moment, two polls apart), except for the two phases the scope's number cannot carry.
+ */
+export function healthTiles(health: HealthInputs | null, now: number, deps: HealthDeps): HealthTileView[] {
+  if (!health) return [];
+  const {t, fmt} = deps;
+  return AREAS.flatMap(({scope, word}) => {
+    const reading = health.scopes[scope];
+    if (!reading) return [];
+    const area = t(word);
+    // the issues are sorted by the severity order, so the first of the scope is its top one
+    const top = health.issues.find(issue => issue.scope === scope);
+    const state: HealthState =
+      reading.state === 'healthy' && (top?.phase === 'recovering' || top?.phase === 'maintenance')
+        ? top.phase
+        : reading.state;
+    const stateWord = t(STATES[state].word);
+    let line = '';
+    if (top) {
+      // the rules' age when it is a number, else how long the scope has been where it is
+      const ageMs =
+        top.ageS !== null ? top.ageS * 1000 : reading.since !== null ? Math.max(0, now - reading.since) : null;
+      const words = issueWords(top, area, t);
+      line = ageMs === null ? words : t('network.health.aged', {line: words, age: fmt.durationShort(ageMs)});
+    }
+    return [
+      {
+        scope,
+        area,
+        state,
+        word: stateWord,
+        color: STATES[state].color,
+        line,
+        aria: line
+          ? t('network.health.ariaLine', {area, state: stateWord, line})
+          : t('network.health.aria', {area, state: stateWord}),
+      },
+    ];
+  });
+}
+
+/** The bridge has scopes and not one of them can be checked: the rules are stale or the monitoring is down, so the page says it cannot check rather than claim anything. */
+export function cannotCheck(health: HealthInputs | null): boolean {
+  const states = Object.values(health?.scopes ?? {});
+  return states.length > 0 && states.every(scope => scope.state === 'unknown');
 }

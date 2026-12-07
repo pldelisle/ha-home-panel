@@ -51,7 +51,7 @@ export class StatTile extends LitElement {
   declare still: boolean;
   /**
    * What the tile looks like, as the words of the modifier classes it grew from, separated by spaces: `blue`, `grid`,
-   * `home`, `on`, `wide` (with `trail`, its figure after its words), `sel` (the ring of the one shown) and `list` (an icon beside its words, as the More list sets them).
+   * `home`, `on`, `tint` (the icon in the tile's `color`), `wide` (with `trail`, its figure after its words), `sel` (the ring of the one shown) and `list` (an icon beside its words, as the More list sets them).
    */
   declare tone: string;
   /** A colour token for the tile's accent (`--rc`), such as `var(--m-blue)`. */

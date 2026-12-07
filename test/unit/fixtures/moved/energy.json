@@ -184,12 +184,7 @@
       "key": "energy.unavailable"
     },
     {
-      "key": "energy.now",
-      "written": "Direct"
-    },
-    {
-      "key": "energy.today",
-      "written": "Jour"
+      "key": "energy.today"
     },
     {
       "key": "energy.tile.heat",

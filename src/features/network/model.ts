@@ -1,4 +1,4 @@
-// networkModel: the UniFi network in, the strings, figures and tones the Network bar, its Wi-Fi tiles, its access point tiles, its equipment cards, its map and its Devices card place out; switchSheetModel: the same for one switch's or gateway's sheet of ports.
+// networkModel: the network in (the UniFi integration's and the health bridge's), the strings, figures and tones the Network bar, its health tiles, its Wi-Fi tiles, its access point tiles, its equipment cards, its map and its Devices card place out; switchSheetModel: the same for one switch's or gateway's sheet of ports.
 // Pattern: a pure view-model function, a humble object's other half (Meszaros, Fowler): it reads no clock (`deps.now` is the instant), no `hass` and no store, words every message through `deps.t` and every number through `deps.fmt`.
 // The block that a later ticket fills (the Internet) is null here, so the element never meets a block the model does not word.
 // Must not: import the DOM, Lit or the shell, read the clock, or hold text the household reads (a catalog key says it).
@@ -10,12 +10,21 @@ import type {IconName} from '../../ui/icons.ts';
 import type {NetworkInputs} from './inputs.ts';
 import {mapLayout, type MapGeometry} from './map.ts';
 import {PORT_COLORS, portLayout, type PortCell, type PortSpeed} from './ports.ts';
-import {adminHints, firmwareCount, uptimeSpan, type WatchState} from './rules.ts';
+import {
+  adminHints,
+  cannotCheck,
+  firmwareCount,
+  healthTiles,
+  uptimeSpan,
+  type HealthTileView,
+  type WatchState,
+} from './rules.ts';
 
 /** What the model's words are made with, and the instant the uptimes are counted to (the model reads no clock). */
 export interface NetworkModelDeps {
   t: Translate;
   fmt: Formatters;
+  /** The clock the page reads, in milliseconds: how long an issue has stood and how long a device has been up are told against it. */
   now: number;
   /** The person is an admin: a card opens its sheet for the hint on a device with no port sensors, and the sheet says it. */
   isAdmin: boolean;
@@ -111,8 +120,10 @@ export interface EquipmentView {
 }
 
 export interface NetworkViewModel {
-  /** The bar's sub-line ("9 devices"), and the More word; empty when the house cannot say how many devices are on the network. */
+  /** The bar's sub-line ("9 devices"), and the More word; "Can't check the network right now" when every area of the bridge is unknown, and empty when the house cannot say how many devices are on the network. */
   line: string;
+  /** The four health tiles (Internet, DNS, Network, Ad blocking), each for an area the house's rules have; empty for a house with no bridge. */
+  health: HealthTileView[];
   /** The Wi-Fi networks and the access points; null for a house with no UniFi. */
   wifi: WifiView | null;
   /** The gateway's and the switches' cards and the firmware count; null for a house with no UniFi. */
@@ -139,8 +150,12 @@ function lineOf(unifi: UnifiInputs | null, t: Translate): string {
   return unifi && unifi.clients.total > 0 ? t('network.devices', {n: unifi.clients.connected}) : '';
 }
 
+/** The bar's sub-line: that the house can't check when every area of the bridge is unknown (the rules are stale, or the monitoring is down), else how many devices are on the network; '' when it can say neither. */
+export const networkLine = (inputs: NetworkInputs, t: Translate): string =>
+  cannotCheck(inputs.health) ? t('network.cantCheck') : lineOf(inputs.unifi, t);
+
 /** The More sheet's word for the subject: the bar's line, or null when the house has none. */
-export const networkBrief = (inputs: NetworkInputs, t: Translate): string | null => lineOf(inputs.unifi, t) || null;
+export const networkBrief = (inputs: NetworkInputs, t: Translate): string | null => networkLine(inputs, t) || null;
 
 /** A link speed in words, for a port and a watched device alike: whole megabits below a gigabit, gigabits with at most one decimal from there ("940 Mb/s", "2.5 Gb/s", "10 Gb/s"). */
 const linkSpeed = (mbps: number, {t, fmt}: Pick<NetworkModelDeps, 't' | 'fmt'>): string =>
@@ -183,7 +198,8 @@ export function networkModel(inputs: NetworkInputs, deps: NetworkModelDeps): Net
       ? {value: undefined, unit: undefined}
       : {value: whole(fmt, clients), unit: `\u00a0${t('network.devicesUnit', {n: Math.round(clients)})}`};
   return {
-    line: lineOf(unifi, t),
+    line: networkLine(inputs, t),
+    health: healthTiles(inputs.health, now, deps),
     wifi: unifi && {
       networks: unifi.wlans.map(({id, name, clients}) => ({
         id,

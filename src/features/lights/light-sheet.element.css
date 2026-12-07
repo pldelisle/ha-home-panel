@@ -56,7 +56,7 @@
   padding-right: 0;
 }
 #sh-light .ph .ldone {
-  position: static;
+  position: relative;
   flex: none;
   width: auto;
 }

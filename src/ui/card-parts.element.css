@@ -1,7 +1,7 @@
 /*
  * What the kit's dashboard elements draw alike (src/ui/card-parts.ts): a chip, and the words only a screen reader hears.
- * A chip is a small capsule on the glass recipe's well (`hp-glass-well`: a value that tints and does not blur, so a chip inside a bar or a card never blurs twice),
- * an icon and a figure on one line. Under Material it is a tonal capsule with no edge of its own.
+ * A chip is a read-only fact: a small icon and a figure on one line, as plain text, with no fill, no edge and no round end (a filled capsule is a button, #1018; the header's weather and the
+ * kit's `.status` are drawn the same way). A chip that opens something is a button of its own (the live pill, "All off"), never a chip of this row.
  */
 .vh {
   position: absolute;
@@ -15,16 +15,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 16px;
   min-width: 0;
 }
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
-  padding: 0 12px 0 10px;
-  border-radius: var(--shape-chip);
+  min-height: 24px;
+  padding: 0;
   color: var(--fg);
   font-family: var(--f-body);
   font-weight: 700;
@@ -35,8 +34,4 @@
 .chip svg {
   flex: none;
   color: var(--fg2);
-}
-:host([design='material']) .chip {
-  background: var(--card2);
-  box-shadow: none;
 }

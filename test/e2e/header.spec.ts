@@ -197,3 +197,37 @@ for (const {lang, viewport} of [
     });
   });
 }
+
+// A bar's chip strip (#1025, audit 2026-12-06 new findings 7 and 9): a strip that does not fit is a tab stop with a name and fades at its cut edge; a strip that fits is neither
+test.describe('a dashboard bar’s chips', () => {
+  test.use({houseOpts: {cfg: FULL_CFG, time: '2026-11-07T14:00:00-05:00'}});
+
+  const strip = (house: House, tab: string) =>
+    house
+      .root()
+      .locator(`#pane-${tab} hp-header-bar .chipbox`)
+      .evaluate(el => ({
+        cut: el.scrollWidth > el.clientWidth + 1,
+        tabindex: el.getAttribute('tabindex'),
+        role: el.getAttribute('role'),
+        label: el.getAttribute('aria-label'),
+        mask: getComputedStyle(el).maskImage,
+      }));
+
+  test('on a phone, a strip that is cut off has a name and a fade at its edge', async ({house}) => {
+    phoneOnly();
+    await house.tab('car');
+    const state = await strip(house, 'car');
+    expect(state.cut, 'the Car’s chips do not fit a phone').toBe(true);
+    expect(state).toMatchObject({tabindex: '0', role: 'group', label: 'Page details'});
+    expect(state.mask).toContain('linear-gradient');
+  });
+
+  test('on a tablet, a strip that fits has no tab stop, no name and no fade', async ({house}) => {
+    tabletOnly();
+    await house.tab('climate');
+    const state = await strip(house, 'climate');
+    expect(state.cut).toBe(false);
+    expect(state).toMatchObject({tabindex: null, role: null, label: null, mask: 'none'});
+  });
+});

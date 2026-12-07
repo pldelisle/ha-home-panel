@@ -57,9 +57,7 @@ button.arow:focus-visible {
 .clear span {
   font-size: calc(12px * var(--tx));
   color: var(--fg2);
-  background: var(--card2);
-  border-radius: var(--shape-chip);
-  padding: 5px 10px;
+  padding: 5px 0;
 }
 .clear span::before {
   content: '';
@@ -81,9 +79,8 @@ button.arow:focus-visible {
 .ic.acc:is(.warn, .crit) {
   --acc-c: color-mix(in srgb, var(--acc) 40%, var(--fg));
 }
-/* glass: a row and a chip take the tile fill, the icon square mixes its accent into it */
+/* glass: a row and a Rooms chip take the tile fill, the icon square mixes its accent into it (what is fine, `.clear span`, is plain text with a dot: a capsule is a button, #1018) */
 .app.gl .arow,
-.app.gl .clear span,
 .app.gl .hroom {
   background: var(--g-tile);
   box-shadow: var(--g-edge-s);
@@ -94,7 +91,6 @@ button.arow:focus-visible {
 }
 @media (prefers-reduced-transparency: reduce) {
   .app.gl .arow,
-  .app.gl .clear span,
   .app.gl .hroom {
     background: var(--card2);
   }
@@ -102,7 +98,7 @@ button.arow:focus-visible {
 /* The Material design's list and chip (ADR 0037, #468; the chip's rules are Home's Rooms row's too, `.hroom` in home-pane.css): the rows are a group, 2px apart, round at its two ends and nearly square between (the corners are
    `--shape-list-group` and `--shape-list-item`); a row that only tells is a well and one that opens something (a button) is a control with the chevron.
    The icon container is a 40px circle and its colour says the kind (`warn`, `crit`, plain); the headline always says it in words too. The chips
-   of what is fine are Material's assist chips: 32px, an outline-variant edge, the small corner. */
+   of what is fine are plain text with a dot (a capsule is a button, #1018); the Rooms row's (`.hroom`) are Material's assist chips: 32px, an outline-variant edge, the small corner. */
 .app[data-design='material'] .att {
   gap: 2px;
 }
@@ -176,7 +172,6 @@ button.arow:focus-visible {
 .app[data-design='material'] .clear {
   gap: 8px;
 }
-.app[data-design='material'] .clear span,
 .app[data-design='material'] .hroom {
   display: inline-flex;
   align-items: center;
@@ -192,6 +187,10 @@ button.arow:focus-visible {
 .app[data-design='material'] .hroom svg {
   width: 18px;
   height: 18px;
+}
+.app[data-design='material'] .clear span {
+  font: var(--type-label-large);
+  letter-spacing: var(--track-label-large);
 }
 .app[data-design='material'] .clear span::before {
   margin-right: 8px;

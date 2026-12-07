@@ -1,31 +1,37 @@
-// readNetwork: the UniFi network of the house, read into the inputs the model takes.
-// Pattern: a composition of readers (ADR 0025): the UniFi provider today, the health bridge's provider when its ticket comes (`health`), so the feature knows no integration's naming and the model reads one shape.
+// readNetwork: the UniFi network of the house, its health bridge and its watched devices, read into the inputs the model takes.
+// Pattern: a composition of readers (ADR 0025): the UniFi provider (`unifi`), the health bridge's provider (`health`) and the watched devices (`watch`), so the feature knows no integration's naming and the model reads one shape.
 // Must not: rate or word anything, read the clock, or touch the DOM or `hass`.
+import type {ResolvedConfig} from '../../core/config.ts';
 import type {HassEntities, Registries} from '../../core/hass.ts';
 import type {Names} from '../../core/i18n/names.ts';
 import {registriesOf} from '../../core/registry.ts';
 import type {PanelStore} from '../../core/store.ts';
+import {homeHealth, type HealthInputs} from '../../providers/home-health.ts';
 import {unifiNetwork, type UnifiInputs} from '../../providers/unifi-network.ts';
 import {watchList, type WatchedDevice} from './rules.ts';
 
 export interface NetworkInputs {
   /** The UniFi integration's equipment, Wi-Fi networks and clients; null when the house has no enabled entity of the platform. */
   unifi: UnifiInputs | null;
-  /** The health bridge's reading (Internet, DNS, Ad blocking); null until its provider exists, and for a house without the bridge. */
-  health: null;
+  /** The health bridge's reading (Internet, DNS, Network and Ad blocking); null for a house without the bridge. */
+  health: HealthInputs | null;
   /** The devices the config's `network.watch` names, each online or not (`watchList`); empty without the option. */
   watch: WatchedDevice[];
 }
 
-/** The inputs of the house at these states, with the watched devices the config names (`network.watch`). */
+/** The inputs of the house at these states, with the watched devices the config names (`network.watch`) and the bridge's sensors where its `entities` put them. */
 export function readNetwork(
   states: HassEntities,
   registries: Registries,
+  config: Pick<ResolvedConfig, 'entities' | 'network'>,
   names: Names,
-  watch: readonly string[] = [],
 ): NetworkInputs {
   const unifi = unifiNetwork(states, registries, names);
-  return {unifi, health: null, watch: watchList(watch, states, names, unifi, registries)};
+  return {
+    unifi,
+    health: homeHealth(states, config),
+    watch: watchList(config.network.watch, states, names, unifi, registries),
+  };
 }
 
 // the inputs last read for a hass: the page's items each ask whether the house has them, and every item would read the house again for the same hass (Home Assistant hands over a new one for each change)
@@ -39,7 +45,7 @@ export function networkOf({hass, names, config}: Pick<PanelStore, 'hass' | 'name
   if (!hass) return null;
   const hit = memo.get(hass);
   if (hit && hit.names === names && hit.config === config) return hit.inputs;
-  const inputs = readNetwork(hass.states, registriesOf(hass), names, config.network.watch);
+  const inputs = readNetwork(hass.states, registriesOf(hass), config, names);
   memo.set(hass, {names, config, inputs});
   return inputs;
 }

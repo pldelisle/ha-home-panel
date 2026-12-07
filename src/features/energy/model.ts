@@ -65,9 +65,9 @@ const LEGEND: readonly {kind: 'line' | 'bars'; label: MessageKey}[] = [
   {kind: 'bars', label: 'energy.water.power'},
 ];
 
-/** The range tabs' words: the kit's for the three ranges it has, Energy's own `Now` and `Today`. */
+/** The range tabs' words: the kit's for the four it has (the last 24 hours is the kit's Day), Energy's own `Today` (since midnight). */
 const RANGE_WORDS: Record<EnergyRange, MessageKey> = {
-  now: 'energy.now',
+  now: RANGES.day.tabKey,
   today: 'energy.today',
   week: RANGES.week.tabKey,
   month: RANGES.month.tabKey,
@@ -285,7 +285,7 @@ function waterLine(history: EnergyHistoryData, now: number, {t, fmt}: Pick<Energ
 
 type DetailDeps = Required<Pick<EnergyModelDeps, 'now' | 't' | 'fmt' | 'names' | 'language' | 'range'>>;
 
-const legendOf = (t: Translate): LegendItem[] => GROUPS.map(key => ({key, name: t(GROUP_WORDS[key])}));
+export const legendOf = (t: Translate): LegendItem[] => GROUPS.map(key => ({key, name: t(GROUP_WORDS[key])}));
 
 /** The main chart's title, by the shape of the rows it draws. */
 const MAIN_TITLES: Record<MainRows['range'], MessageKey> = {
