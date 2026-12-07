@@ -30,6 +30,8 @@ export type QuarantineQuery = {
 };
 
 export const QUARANTINE: readonly Quarantined[] = [
+  // #1006: the WebKit Playwright ships draws no `backdrop-filter` (a photograph shows the page behind a glass panel sharp), so over the live blur the light sheet's "Neutral white" and the library's hint read 4.18 and 4.16 at the
+  // 10th percentile where Chromium, which blurs, passes (4.93 for the sheet's); Safari blurs it too. Run, and expected to fail until the engine draws the blur.
   {
     engine: 'webkit',
     file: 'wallpaper-contrast.spec.ts',
@@ -44,15 +46,6 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the darkest wallpaper, in dark, with live blur › the sheets, the popup and the idle clock hold 4.5:1 too',
-    kind: 'fails',
-    issue: 1006,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the darkest wallpaper, in light, with live blur › with the dock on the side (side-labels) › its pages and its edit mode hold 4.5:1',
     kind: 'fails',
     issue: 1006,
     project: 'tablet-webkit',
@@ -80,7 +73,7 @@ export const QUARANTINE: readonly Quarantined[] = [
     file: 'wallpaper-contrast.spec.ts',
     title:
       'over the lightest wallpaper, in dark, with live blur › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'flaky',
+    kind: 'fails',
     issue: 1006,
     project: 'tablet-webkit',
   },
@@ -124,261 +117,9 @@ export const QUARANTINE: readonly Quarantined[] = [
     engine: 'webkit',
     file: 'wallpaper-contrast.spec.ts',
     title:
-      'over the darkest wallpaper, in dark, with light blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the darkest wallpaper, in dark, with live blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the darkest wallpaper, in dark, with live blur › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the darkest wallpaper, in dark, with live blur › every pane holds 4.5:1 for text and 3:1 for a large figure',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the darkest wallpaper, in light, with light blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the darkest wallpaper, in light, with live blur and the transparency at 0 › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the darkest wallpaper, in light, with live blur and the transparency at 100 › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the darkest wallpaper, in light, with live blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the darkest wallpaper, in light, with live blur › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the darkest wallpaper, in light, with live blur › every pane holds 4.5:1 for text and 3:1 for a large figure',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the darkest wallpaper, in light, with off blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the lightest wallpaper, in dark, with light blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the lightest wallpaper, in dark, with live blur and the transparency at 0 › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
       'over the lightest wallpaper, in dark, with live blur and the transparency at 100 › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the lightest wallpaper, in dark, with live blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the lightest wallpaper, in dark, with live blur › every pane holds 4.5:1 for text and 3:1 for a large figure',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the lightest wallpaper, in dark, with off blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the lightest wallpaper, in light, with light blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the lightest wallpaper, in light, with live blur and the transparency at 0 › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the lightest wallpaper, in light, with live blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the lightest wallpaper, in light, with live blur › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the lightest wallpaper, in light, with live blur › every pane holds 4.5:1 for text and 3:1 for a large figure',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the lightest wallpaper, in light, with off blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the lightest wallpaper, in light, with live blur and the transparency at 100 › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the darkest wallpaper, in dark, with off blur › a house that has arranged › every page that can be arranged holds 4.5:1 in edit mode',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the darkest wallpaper, in dark, with live blur and the transparency at 100 › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the lightest wallpaper, in light, with live blur › with the dock on the side (side-labels) › its pages and its edit mode hold 4.5:1',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the lightest wallpaper, in dark, with live blur › with the dock on the side (side-labels) › its pages and its edit mode hold 4.5:1',
-    kind: 'flaky',
-    issue: 1007,
-    project: 'tablet-webkit',
-  },
-  {
-    engine: 'webkit',
-    file: 'wallpaper-contrast.spec.ts',
-    title:
-      'over the darkest wallpaper, in dark, with live blur and the transparency at 0 › arranging, over a house that has arranged › the library, the menus, the note and the dialogs hold 4.5:1',
-    kind: 'flaky',
-    issue: 1007,
+    kind: 'fails',
+    issue: 1006,
     project: 'tablet-webkit',
   },
 ];
