@@ -176,7 +176,8 @@ for (const viewport of ['tablet', 'phone'] as const) {
                 state: new Date(Date.parse(AFTERNOON) - 3600e3).toISOString(),
               });
               await house.tab('media');
-              await expect(house.root().locator('hp-scene-tiles .look i').first()).toBeVisible();
+              // the Media pane's row: Home's own scenes row holds the same tiles, hidden on this tab
+              await expect(house.root().locator('#pane-media hp-scene-tiles .look i').first()).toBeVisible();
               await settled(house);
               await expect(house.page).toHaveScreenshot(`scenes-look-tablet-${theme}-en.png`);
             });
