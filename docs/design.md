@@ -536,6 +536,12 @@ When the panel has something to remark rather than report (an anomaly note, spec
 
 Nothing is drawn and no space is kept when there is nothing to say, which is nearly every day. Liquid Glass and Material draw it alike. Why: HIG, Writing (say what happened in plain words) and Color (an observation that is not a problem wears no warning colour). Enforced by `test/unit/ui/device-tile-view.test.ts` ("a note") and the anomaly-note cases of `test/e2e/energy.spec.ts` and `test/e2e/climate.spec.ts`.
 
+## Climate at a glance
+
+Climate says what needs a look in three places (spec 48, ADR 0069), all of them display only: the panel switches nothing for them.
+
+- **The headline** is the bar's sub-line (`HeaderBarView.sub`): the Comfort headline, "Bedroom is humid, 64%" with " · 2 more rooms outside comfort" when others are out too, or "The house is comfortable.". It is the kit's sub-line as every bar has it: the secondary text colour, one line cut with an ellipsis, no tone and no icon, and gone under 420 px of bar width (a phone shows the marks on the tiles instead). It is the headline's place alone: an anomaly note (spec 37) stays on its tile and never goes to the bar, and the headline never goes to a tile. Enforced by `test/unit/features/climate/dashboard.test.ts`, `headline.test.ts` and `test/e2e/climate.spec.ts`.
+
 ## A day against its typical day: the energy rings
 
 Energy's **Today** tile (spec 38, ADR 0063, `energy:rings`, `w` by default, `s` allowed) draws three concentric rings, heating outermost, the water heater, the car's charger innermost, each filling as the day goes against the house's own typical day of that use. The tile is a glass card in the flow card's recipe (a title row with a badge, the drawing, one tap button over the whole card whose name says every figure: "Today, Room heating 69%, Water heating 41%, EV charging 0%"); beside the rings, a short row per ring (a dot, the use's name, its percentage), dropped when the tile is narrower than 250 px. A tap opens the rings' sheet: the rings larger in the feature's box and a list of three rows ("Room heating · 12.4 kWh", then "69% of a typical day (18.0 kWh)" in the secondary text colour), wrapping under the rings at Larger text. The phone uses the same tile and sheet.

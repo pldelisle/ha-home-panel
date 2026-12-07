@@ -1392,6 +1392,10 @@ export const fr: Record<MessageKey, string> = {
   'climate.setEveryRoom': 'Régler toutes les pièces',
   'climate.history': 'Historique',
   'climate.history.hint': "Ouvre l'historique",
+  'climate.headline.room':
+    '{room} : {kind, select, cold {trop froid} warm {trop chaud} humid {trop humide} other {trop sec}}, {value}{others, plural, =0 {} one { · 1 autre pièce hors confort} other { · # autres pièces hors confort}}',
+  'climate.headline.comfortable': 'La maison est confortable.',
+  'climate.percent': '{n} %',
   'climate.chip.inside': "{n} à l'intérieur",
   'climate.chip.outside': '{n} dehors',
   'climate.chip.heating': '{n} en chauffe',

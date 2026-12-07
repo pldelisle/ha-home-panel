@@ -189,6 +189,15 @@ h1 {
   grid-template-columns: auto auto minmax(0, 1fr) auto auto;
   grid-template-areas: 'badge who chips range end';
 }
+/* a bar with a sub-line: the name's column gives way before the chips do (the sub-line ends in an ellipsis), so a row of chips that fits keeps its whole width (spec 48: the Comfort headline is a long sub-line) */
+@container (width >= 720px) {
+  .bar:has(.sub) {
+    grid-template-columns: auto minmax(0, auto) minmax(max-content, 1fr) auto;
+  }
+  .bar.ranged:has(.sub) {
+    grid-template-columns: auto minmax(0, auto) minmax(max-content, 1fr) auto auto;
+  }
+}
 
 /* ---- container queries: two rows under 720 px, then the sub-line goes ---- */
 @container (width < 720px) {

@@ -1453,6 +1453,10 @@ export const en = {
   'climate.setEveryRoom': 'Set every room',
   'climate.history': 'History',
   'climate.history.hint': 'Opens the history',
+  'climate.headline.room':
+    '{room} is {kind, select, cold {cold} warm {warm} humid {humid} other {dry}}, {value}{others, plural, =0 {} one { · 1 more room outside comfort} other { · # more rooms outside comfort}}',
+  'climate.headline.comfortable': 'The house is comfortable.',
+  'climate.percent': '{n}%',
   'climate.chip.inside': '{n} inside',
   'climate.chip.outside': '{n} outside',
   'climate.chip.heating': '{n} heating',

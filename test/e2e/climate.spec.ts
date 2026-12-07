@@ -67,7 +67,8 @@ const barLayout = (house: House) =>
     const box = root.querySelector('.chipbox')!;
     return {
       height: Math.round(host.getBoundingClientRect().height),
-      name: mid(root.querySelector('h1')),
+      // the name block: the sub-line (the Comfort headline) sits under the h1, so the h1 alone is above the row's middle
+      name: mid(root.querySelector('.who')),
       chips: [...root.querySelectorAll('.chip')].map(mid),
       pill: mid(host.querySelector('hp-live-pill')!.shadowRoot!.querySelector('button')),
       range: mid(tab),
@@ -125,6 +126,15 @@ test.describe('the page, on a tablet', () => {
     expect(l.tabTarget).toBeGreaterThanOrEqual(44);
     // a row that fits takes no focus of its own
     await expect(bar(house).locator('.chipbox')).not.toHaveAttribute('tabindex', /./);
+  });
+
+  test('the bar’s sub-line names the room that needs a look, or says the house is comfortable', async ({house}) => {
+    const sub = bar(house).locator('.sub');
+    await expect(sub).toHaveText('The house is comfortable.');
+    await house.setState('climate.bedroom', {attributes: {current_humidity: 64}});
+    await expect(sub).toHaveText('Bedroom is humid, 64%');
+    await house.setState('climate.bedroom', {attributes: {current_humidity: 47}});
+    await expect(sub).toHaveText('The house is comfortable.');
   });
 
   test('the tiles say what the list said: a room’s setpoint, its reading and its power, and the house’s figures', async ({
