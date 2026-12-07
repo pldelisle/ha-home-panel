@@ -227,8 +227,20 @@ const collectEditMarks = (house: House) =>
         if (!button || !svg.checkVisibility()) continue;
         const r = svg.getBoundingClientRect();
         if (r.left < 0 || r.top < 0 || r.right > view.w || r.bottom > view.h) continue;
-        // a button the dock or the edit bar floats over (the page scrolls under them) is not shown: whatever is on top of its centre is not it
-        if (!button.contains(topAt(r.x + r.width / 2, r.y + r.height / 2))) continue;
+        // a button the dock or the edit bar floats over (the page scrolls under them) is not shown: whatever is on top of its centre is not it;
+        // nor one the bar covers in part (its mark half under the bar's edge), whose pixels would be the bar's: each corner of the mark is the button's own
+        const seen = (x: number, y: number) => button.contains(topAt(x, y));
+        const [x0, y0, x1, y1] = [r.left + 1, r.top + 1, r.right - 1, r.bottom - 1];
+        if (
+          ![
+            [r.x + r.width / 2, r.y + r.height / 2],
+            [x0, y0],
+            [x1, y0],
+            [x0, y1],
+            [x1, y1],
+          ].every(([x, y]) => seen(x, y))
+        )
+          continue;
         // and one in the dock's scroll edge, where what scrolls under the dock dissolves (the band is a veil over the page, its fade is not a ground to read against)
         if (r.y + r.height / 2 > view.h - edge) continue;
         out.push({
