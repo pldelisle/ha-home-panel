@@ -674,6 +674,20 @@ export const nestedInteractive = (house: House): Promise<string[]> =>
 export {expect};
 
 /**
+ * Clicks a text box that lives in a shadow root (the entity picker's, a field's). WebKit's `elementsFromPoint` answers the page's host
+ * first, so Playwright's hit-target check ends on `<home-panel>` and says it "intercepts pointer events" (#996): in WebKit the box is
+ * checked to be visible and enabled, then clicked with the real mouse and no hit-target check; Chromium keeps the whole check.
+ */
+export const clickTextBox = async (box: Locator): Promise<void> => {
+  const webkit = box.page().context().browser()?.browserType().name() === 'webkit';
+  if (webkit) {
+    await expect(box).toBeVisible();
+    await expect(box).toBeEnabled();
+  }
+  await box.click({force: webkit});
+};
+
+/**
  * Counts, in every shadow root made from now on, the elements with a class that are added to it: what a draw writes, so a second
  * draw (a chart made twice, a radar mounted twice) shows as a second count. Returns the function that reads the count.
  */
