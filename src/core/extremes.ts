@@ -1,5 +1,5 @@
 // extremes: the highest and the lowest of a list by a reading, the one rule the warmest and the coolest room are chosen by.
-// Pattern: one rule in core for a ranking two features need (ADR 0025's reasoning applied to a rule, ADR 0069): Climate's detail, its marks and
+// Pattern: one rule in core for a ranking two features need (ADR 0025's reasoning applied to a rule, ADR 0073): Climate's detail, its marks and
 // the Review's Indoor card all call it, so the three never disagree about a one-room house or a tie.
 // Must not: word anything, read state or the clock, or sort the list it is given in place.
 

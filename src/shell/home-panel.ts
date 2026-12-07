@@ -99,6 +99,7 @@ import {
   reorderedDock,
   rowIcon,
   rowName,
+  rowShortName,
   showInDock,
   type DockRow,
   type DockSnapshot,
@@ -145,8 +146,8 @@ import {findCar} from '../providers/fordpass.ts';
 import {readHomeTemperatures} from '../providers/home-temperatures.ts';
 import {STATUS_SHEET, type LiveActivitiesEvent} from '../features/live/index.ts'; // defines <hp-live-pill> and <hp-status-popup>
 import {CAMERA_SHEET, DoorViewController} from '../features/security/index.ts'; // the door view's controller (spec 32); the feature's elements are the item registry's
-import './more-sheet.ts'; // defines <hp-more-sheet>
-import type {HideSectionEvent, PageMenuRequestEvent} from './more-sheet.ts';
+import './more-page.ts'; // defines <hp-more-page>
+import type {HideSectionEvent, PageMenuRequestEvent} from './more-page.ts';
 import type {HideSensitiveChangeEvent, LookOnlyChangeEvent} from './people-settings.ts';
 import './rooms-sheet.ts'; // defines <hp-rooms-sheet>
 import './library-sheet.ts'; // defines <hp-library-sheet>
@@ -166,7 +167,7 @@ import './room-pane.ts'; // defines <hp-room-pane>
 import './room-page.ts'; // defines <hp-room-page>, the room view's page grid (spec 40, C12)
 import {parseView, roomColor, roomList, roomOrder, roomTab, visibleView, type Room} from './rooms.ts';
 import {SheetMediator} from './sheet-host.ts';
-import {HOUSE_SETTINGS_SHEET, LIBRARY_SHEET, MORE_SHEET, ROOMS_SHEET, WELCOME_SHEET} from './sheets.ts';
+import {HOUSE_SETTINGS_SHEET, LIBRARY_SHEET, ROOMS_SHEET, WELCOME_SHEET} from './sheets.ts';
 import {ensureFonts} from '../ui/fonts.ts';
 import {registerGlassProperties} from '../ui/styles/glass-properties.ts';
 import {lens} from '../ui/lens.ts';
@@ -267,6 +268,7 @@ export class HomePanel extends LitElement {
     narrow: {type: Boolean},
     panel: {attribute: false},
     selected: {state: true},
+    moreList: {state: true},
     epoch: {state: true},
     idleState: {state: true},
     asleep: {state: true},
@@ -297,6 +299,11 @@ export class HomePanel extends LitElement {
   declare panel: PanelInfo | undefined;
   /** The tab asked for, as the settings remember it, a section or `room:<area_id>`: a hidden or unknown one shows Home (`tab`). */
   declare private selected: string;
+  /**
+   * The phone's More page is shown (ADR 0069): the bar's More button was pressed, and the page lists the sections the bar does not hold. It is no tab of the settings: the tab remembered stays the last view, so a reload opens on it.
+   * It shows over `selected` without changing it (the tile that was last open keeps its ring), and a tap on any view, or a tablet's shape, ends it.
+   */
+  declare private moreList: boolean;
   /** Counts the panel's fresh draws (a new config or language after the first): the frame is keyed on it, so each starts with new elements. */
   declare private epoch: number;
   /** The idle timer's state, drawn as `.app.idle`, the overlay's `hidden` and its `wake` class, and handed to <hp-idle-screen>. */
@@ -611,7 +618,7 @@ export class HomePanel extends LitElement {
   // which tabs this house shows, asked of the descriptors when the answer may have changed (the store told us)
   private stale = true;
   private shown: Readonly<Partial<Record<FeatureKey, boolean>>> = {};
-  // the dock's rows for this screen's shape (`dockRows`): the dock, the phone's bar (the first four) and the More sheet (the rest) are drawn from them; and what the admin hid, for the edit bar's list
+  // the dock's rows for this screen's shape (`dockRows`): the dock, the phone's bar (the first four) and the More page (the rest) are drawn from them; and what the admin hid, for the edit bar's list
   private rows: readonly DockRow[] = [];
   // how many of the rows the phone's bar holds (`barSize`)
   private bar = BAR_SIZE;
@@ -640,9 +647,10 @@ export class HomePanel extends LitElement {
   private drawn: Appearance | undefined;
   private phoneNow = false;
   private idleCompact = this.phone.matches; // what the idle timer was last told about the phone's shape
-  // the word under each section of the More sheet, asked of the descriptors when the sheet opens
+  // the word under each section of the More page, asked of the descriptors when the page is shown, and again after a fresh draw (a new language)
   private moreSummaries: Readonly<Partial<Record<FeatureKey, string | null>>> = {};
-  private moreWasOpen = false;
+  private moreWasShown = false;
+  private moreSummariesEpoch = -1;
   // the one timer of this panel's toast: it sends `expire` when the schedule says a done toast goes
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -740,6 +748,7 @@ export class HomePanel extends LitElement {
     // This screen's Open on, else the last tab
     const {openOn, tab} = this.settings.get();
     this.selected = openingView(openOn, tab);
+    this.moreList = false;
     this.epoch = 0;
     this.idleState = 'active';
     this.asleep = 'clock';
@@ -799,19 +808,19 @@ export class HomePanel extends LitElement {
     return this.appearance.value.dock !== 'bottom';
   }
 
-  /** Whether Home shows the rooms as cards: the dock on a screen that is not a phone. The phone and Material keep Home's Rooms row of chips; the phone's More sheet lists the rooms too. */
+  /** Whether Home shows the rooms as cards: the dock on a screen that is not a phone. The phone and Material keep Home's Rooms row of chips; the phone's More page lists the rooms too. */
   private get roomCards(): boolean {
     return this.docked && !this.phone.matches;
   }
 
-  /** Whether the dock has a Rooms entry: the tablet's dock, once the house has a room (the phone's More sheet lists them there). */
+  /** Whether the dock has a Rooms entry: the tablet's dock, once the house has a room (the phone's More page lists them there). */
   private get roomsEntry(): boolean {
     return this.roomCards && this.rooms.length > 0;
   }
 
-  /** The section shown, or null while a room view or a custom page is. */
+  /** The section shown, or null while a room view, a custom page or the More page is. */
   private get section(): FeatureKey | null {
-    return this.ownView === null ? this.visible : null;
+    return this.ownView === null && !this.moreList ? this.visible : null;
   }
 
   /** The `tab` string of the room view or the custom page shown, or null while a section is: the views that are no section of the registry. */
@@ -819,9 +828,9 @@ export class HomePanel extends LitElement {
     return this.room !== null ? roomTab(this.room) : this.customPage !== null ? pageKey(this.customPage) : null;
   }
 
-  /** What `toldTab` compares: the section's key, or the `tab` string of the room or page. */
+  /** What `toldTab` compares: the section's key, the `tab` string of the room or page, or `more` while the More page shows. */
   private get viewId(): string {
-    return this.ownView ?? this.visible;
+    return this.moreList ? 'more' : (this.ownView ?? this.visible);
   }
 
   /** The language tag the lists are collated in. */
@@ -844,9 +853,29 @@ export class HomePanel extends LitElement {
     if (next !== this.selected) this.swiping = swiping;
     this.closeSheetsOver(this.ownView, next === this.ownView);
     this.selected = next;
+    this.moreList = false;
     this.settings.set('tab', this.selected);
     this.idle.arm();
     this.flush();
+  }
+
+  /** The bar's More button: the More page shows in place of the view (a tap on it again, or Back from a section it opened, returns to the list). Only a phone has it. */
+  private showMore(): void {
+    if (!this.compact) return;
+    // Back is in the pane that goes: the focus follows it to the list (WCAG 2.4.3); the More button keeps the focus it has
+    const fromBack = (this.renderRoot as ShadowRoot).activeElement?.matches('#moreback') === true;
+    this.closeSheetsOver(this.ownView, false);
+    this.moreList = true;
+    this.idle.arm();
+    this.flush();
+    if (fromBack) void this.focusShownView();
+  }
+
+  /** The phone shows a section the bar does not hold, reached from More (or remembered): a Back control above its bar returns to the list. */
+  private get backToMore(): boolean {
+    if (!this.compact || this.moreList) return false;
+    const view = this.customPage !== null ? pageKey(this.customPage) : this.section;
+    return view !== null && this.moreRows.some(row => row.key === view);
   }
 
   /** The dock's rows in the order the bar and then More show them, without the sections the dock hides: what a swipe walks, the house's pages among them. */
@@ -859,7 +888,7 @@ export class HomePanel extends LitElement {
     return this.answered;
   }
 
-  /** The rows of the dock the bar does not hold, which the More sheet lists. */
+  /** The rows of the dock the bar does not hold, which the More page lists. */
   private get moreRows(): readonly DockRow[] {
     return this.rows.slice(this.bar);
   }
@@ -888,7 +917,7 @@ export class HomePanel extends LitElement {
   }
 
   /**
-   * A sheet opened over a room view or a custom page (a detail sheet, a room's light sheet) belongs to that view: leaving it closes the sheet, as More's is.
+   * A sheet opened over a room view or a custom page (a detail sheet, a room's light sheet) belongs to that view: leaving it closes the sheet.
    * Asked by `setTab` and by the frame when the room itself went away (its last tile left) or the page was deleted.
    */
   private closeSheetsOver(view: string | null, stays: boolean): void {
@@ -903,7 +932,6 @@ export class HomePanel extends LitElement {
   // A new config or language draws the frame anew, as the legacy panel's draw did (ADR 0016): new elements, the sheets
   // and the popups closed. The update runs now, so the frame is new before anything else reads it.
   private resetFrame(): void {
-    this.sheets.forget(MORE_SHEET);
     this.sheets.forget(ROOMS_SHEET);
     this.sheets.forget(LIBRARY_SHEET);
     this.sheets.forget(ASK_SHEET);
@@ -921,9 +949,6 @@ export class HomePanel extends LitElement {
   }
 
   // arrow fields, so the template hands the same functions at every render
-
-  // the sheet's Close button, its backdrop and its swipe: the host closes it, if it is still the sheet that is open
-  private readonly onMoreClose = (): void => this.sheets.close(MORE_SHEET);
 
   // the Rooms sheet's Close button, its backdrop and its swipe
   private readonly onRoomsClose = (): void => this.sheets.close(ROOMS_SHEET);
@@ -1454,7 +1479,7 @@ export class HomePanel extends LitElement {
       void this.focusTab(neighbour);
   }
 
-  // The More sheet's badge or Delete: the section leaves the dock from there, without being brought into the bar first.
+  // The More page's badge or Delete: the section leaves the dock from there, without being brought into the bar first.
   private readonly onMoreHide = (e: HideSectionEvent): void => {
     e.stopPropagation();
     this.hideSection(e.detail.key);
@@ -1654,7 +1679,7 @@ export class HomePanel extends LitElement {
     } finally {
       this.deletedHere = null;
     }
-    // the focus stays on a button that is drawn: the next page's, or the next row's when the delete was made from More (whose cell is gone with the sheet)
+    // the focus stays on a button that is drawn: the next page's, or the next row's when the delete was made from More (whose cell is gone with the page)
     void this.focusDockAfterDelete(neighbour);
   }
 
@@ -1674,9 +1699,9 @@ export class HomePanel extends LitElement {
       const button = key === undefined ? null : root.querySelector<HTMLElement>(`.rtab[data-tab="${CSS.escape(key)}"]`);
       return button && button.checkVisibility() ? button : null;
     };
-    // More stays open over the page when the page was deleted from it, and holds the focus: it goes to the neighbour's cell there, or the first one
-    if (this.sheets.isOpen(MORE_SHEET)) {
-      const more = root.querySelector('hp-more-sheet');
+    // More stays on screen when the page was deleted from it: the focus goes to the neighbour's cell there, or the first one
+    if (this.moreList) {
+      const more = root.querySelector('hp-more-page');
       await more?.updateComplete;
       if (more?.focusCell(neighbour)) return;
     }
@@ -1960,9 +1985,8 @@ export class HomePanel extends LitElement {
     this.hold.onPointerUp(e);
   };
 
-  // a tile of the More sheet, a row of the Rooms sheet, a room card or the Home card's header asks for a tab: the sheets close (a no-op when they are not open), then the tab shows
+  // a tile of the More page, a row of the Rooms sheet, a room card or the Home card's header asks for a tab: the sheet closes (a no-op when it is not open), then the tab shows
   private readonly onTabSelect = (e: TabSelectEvent): void => {
-    this.sheets.close(MORE_SHEET);
     this.sheets.close(ROOMS_SHEET);
     const {detail} = e;
     this.setTab('room' in detail ? roomTab(detail.room) : 'page' in detail ? pageKey(detail.page) : detail.key);
@@ -1977,8 +2001,19 @@ export class HomePanel extends LitElement {
     await this.updateComplete;
     await sheetsDrawn();
     const options = {preventScroll: !scroll};
-    if (this.customPage !== null) return this.renderRoot.querySelector('hp-custom-page')?.focusHeading();
-    if (this.room === null) return this.renderRoot.querySelector<HTMLElement>(`#pane-${this.visible}`)?.focus(options);
+    if (this.moreList) return this.renderRoot.querySelector<HTMLElement>('#pane-more')?.focus(options);
+    // a section that More opened has its Back above it: the focus brings the view's top into sight, not the pane's, which would scroll Back away
+    const top = () => {
+      if (scroll && this.backToMore) this.renderRoot.querySelector('#app')?.scrollIntoView({block: 'start'});
+    };
+    if (this.customPage !== null) {
+      this.renderRoot.querySelector('hp-custom-page')?.focusHeading();
+      return top();
+    }
+    if (this.room === null) {
+      this.renderRoot.querySelector<HTMLElement>(`#pane-${this.visible}`)?.focus(options);
+      return top();
+    }
     const pane = this.renderRoot.querySelector('hp-room-pane');
     await pane?.updateComplete;
     await pane?.focusHeading(options);
@@ -2217,8 +2252,8 @@ export class HomePanel extends LitElement {
     }
     this.provideAskAvailability();
     this.phoneNow = this.phone.matches;
-    // More is a phone sheet: the shape left the phone, so it closes, as compactChanged hid every open sheet
-    if (!this.phoneNow) this.sheets.close(MORE_SHEET);
+    // More is a phone page: the shape left the phone, so the view that was under it shows again
+    if (!this.phoneNow) this.moreList = false;
     // the Rooms sheet is the dock's, on a tablet: it closes when the shape or the design moved to one with no Rooms entry (the phone's More lists the rooms there)
     if (!this.roomsEntry) this.sheets.close(ROOMS_SHEET);
     // told here and not in `updated`: the timer's change lands in this very update
@@ -2249,8 +2284,9 @@ export class HomePanel extends LitElement {
     const view = page === null ? visibleView(this.selected, this.reach, this.rooms) : null;
     this.visible = view?.kind === 'feature' ? view.key : 'home';
     const was = this.ownView;
-    this.room = view?.kind === 'room' ? view.areaId : null;
-    this.customPage = page;
+    // the More page shows over the view: no room and no custom page is on screen (`selected` keeps which was)
+    this.room = !this.moreList && view?.kind === 'room' ? view.areaId : null;
+    this.customPage = this.moreList ? null : page;
     // the page that was being arranged was deleted on this screen: edit mode goes on, on Home. Hidden from the dock, or deleted on another screen, it ends edit mode as another tab does
     if (
       this.edit.editing &&
@@ -2268,28 +2304,27 @@ export class HomePanel extends LitElement {
       void this.keepBarFocus();
     }
     // another section, a room or a page ends edit mode: only the page that was entered is arranged (nothing is discarded)
-    if (this.edit.editing && this.viewId !== this.editedView) this.edit.send('leave');
+    // (More shows while the dock is arranged: its cells carry the remove badges, and a tile that opens a section ends it)
+    if (this.edit.editing && this.viewId !== this.editedView && !(this.moreList && this.dockEditing))
+      this.edit.send('leave');
     // a room that went away, or a page that was deleted, with a sheet open over it takes the sheet with it, as leaving it by a tab does
     this.closeSheetsOver(was, this.ownView === was);
-    // Another tab shows by another road than a tile of More (a card of Home, a house that stopped showing it): More closes,
-    // as the legacy panel's tabChanged hid it. No screen reaches this road today, so no test does.
-    if (this.viewId !== before) {
-      this.sheets.close(MORE_SHEET);
-      this.sheets.close(ROOMS_SHEET);
-    }
-    // More opens with the words under its sections as they are now
-    const more = this.sheets.isOpen(MORE_SHEET);
-    if (more && !this.moreWasOpen) {
+    // Another tab shows by another road than a tile of More (a card of Home, a house that stopped showing it): the Rooms sheet closes
+    if (this.viewId !== before) this.sheets.close(ROOMS_SHEET);
+    // More shows with the words under its sections as they are now, and again after a fresh draw (a new language)
+    const more = this.moreList;
+    if (more && (!this.moreWasShown || this.moreSummariesEpoch !== this.epoch)) {
+      this.moreSummariesEpoch = this.epoch;
       const {env} = this;
       this.moreSummaries = Object.fromEntries(this.moreFeatures.map(f => [f.key, f.summary?.(env) ?? null]));
     }
-    this.moreWasOpen = more;
+    this.moreWasShown = more;
   }
 
   // `.app#app` sits outside `keyed`: it is the one frame element a fresh draw keeps; the wrap inside is new at each draw. `mc`
   // turns the Mercury drop on (glass.css), whose filter is `lens`, drawn once and kept through every draw (#198).
   // It is the scope of a modal sheet (`data-modal-scope`, ui/controllers/focus-containment.ts): what is behind an open sheet is inert up to here and never above, in Home Assistant's page; the live region, the toast,
-  // the idle overlay and the page's menu and dialogs (which the More sheet opens over itself) say `data-modal-keep` and stay live.
+  // the idle overlay and the page's menu and dialogs say `data-modal-keep` and stay live.
   protected override render() {
     const a = (this.drawn = this.appearance.value);
     const lang = this.localeTag;
@@ -2385,19 +2420,6 @@ export class HomePanel extends LitElement {
       ></hp-library-sheet>
       ${this.pageDialogs()}
       <hp-page-menu data-modal-keep .side=${this.sideDock}></hp-page-menu>
-      <hp-more-sheet
-        .rows=${this.moreRows}
-        .editing=${this.dockEditing}
-        @hide-section=${this.onMoreHide}
-        @page-menu-request=${this.onMoreMenu}
-        .shown=${this.shown}
-        .rooms=${this.rooms}
-        .roomColor=${roomColor(FEATURES)}
-        .summaries=${this.moreSummaries}
-        .current=${this.customPage !== null ? pageKey(this.customPage) : this.tab}
-        .open=${this.sheets.isOpen(MORE_SHEET)}
-        @sheet-close=${this.onMoreClose}
-      ></hp-more-sheet>
       ${
         this.askLoaded
           ? html`<hp-ask-sheet
@@ -2499,7 +2521,7 @@ export class HomePanel extends LitElement {
           @focusin=${this.onItemFocus}
           @focusout=${this.onItemBlur}
         >
-          ${repeat(
+          ${this.backToMore ? this.renderBack() : nothing}${repeat(
             FEATURES,
             f => f.key,
             f =>
@@ -2514,7 +2536,7 @@ export class HomePanel extends LitElement {
               >
                 ${f.dashboard ? this.renderDashboard(f) : f.pane({...this.env, editing: this.editing && this.section === f.key})}
               </section>`,
-          )}${this.renderRoom()}${this.renderPage()}
+          )}${this.renderRoom()}${this.renderPage()}${this.renderMore()}
         </div>
       </div>
       ${this.renderEditBar()}
@@ -2742,6 +2764,42 @@ export class HomePanel extends LitElement {
     </section>`;
   }
 
+  // The phone's More page (ADR 0069): one pane, drawn only while it shows, so a hidden page holds no tiles. It is the tabpanel of the bar's More button.
+  private renderMore(): TemplateResult {
+    return html`<section
+      class="pane pane-more"
+      id="pane-more"
+      tabindex="-1"
+      role="tabpanel"
+      aria-labelledby="moretab"
+      ?hidden=${!this.moreList}
+    >
+      ${
+        this.moreList
+          ? html`<hp-more-page
+              .rows=${this.moreRows}
+              .editing=${this.dockEditing}
+              @hide-section=${this.onMoreHide}
+              @page-menu-request=${this.onMoreMenu}
+              .shown=${this.shown}
+              .rooms=${this.rooms}
+              .roomColor=${roomColor(FEATURES)}
+              .summaries=${this.moreSummaries}
+              .current=${this.selected}
+            ></hp-more-page>`
+          : nothing
+      }
+    </section>`;
+  }
+
+  // Back above the bar of a section that More opened, as a room view's Back above its bar: a text button with a chevron, named for the page it returns to
+  private renderBack(): TemplateResult {
+    const {t} = this.store;
+    return html`<button type="button" class="moreback" id="moreback" @click=${() => this.showMore()}>
+      ${ico('chevl', 20)}<span>${t('nav.more')}</span>
+    </button>`;
+  }
+
   // What the shell has read of the house's system data, for a page it builds: undefined until it has read it.
   private get seed(): PanelSystemData | null | undefined {
     return this.dockData.settled ? this.dockData.value : undefined;
@@ -2813,7 +2871,7 @@ export class HomePanel extends LitElement {
     const units = new Set(this.dragKeys());
     // the fifth button is the way to the other tabs, so it says More whichever tab shows; it is selected while one of them does
     const more = this.moreFeatures;
-    const underMore = this.moreRows.some(row => row.key === tab);
+    const underMore = this.moreList || this.moreRows.some(row => row.key === tab);
     // in edit mode the dock ends with a + button, which adds a page, while the house has fewer than eight
     const adding = this.tabOn('add');
     // roving tabindex: the list is one tab stop, the selected tab's; the arrow keys move focus inside it (`onTabsKey`). In edit mode every button that can be moved is a stop, as an arrow key moves it
@@ -2852,6 +2910,9 @@ export class HomePanel extends LitElement {
             const page = row.kind === 'page' ? row.page : null;
             const name = rowName(row, t);
             const alert = row.kind === 'feature' ? this.alerts[row.feature.key] : undefined;
+            // the phone's dock draws the name under the icon, short where the long one does not fit; the whole name is still the accessible name
+            const drawn = dock && this.compact ? rowShortName(row, t) : name;
+            const label = alert ? `${name}, ${alert}` : drawn !== name ? name : undefined;
             return html`<button
               type="button"
               class="rtab"
@@ -2869,10 +2930,10 @@ export class HomePanel extends LitElement {
               tabindex=${unit || stopKey === row.key ? 0 : -1}
               title=${ifDefined(dock ? name : undefined)}
               ?data-alert=${alert !== undefined}
-              aria-label=${ifDefined(alert && `${name}, ${alert}`)}
+              aria-label=${ifDefined(label)}
               @click=${() => this.setTab(row.key)}
             >
-              ${ico(rowIcon(row), 24)}<span>${name}</span>${unit ? html`<i class="dockrm" aria-hidden="true">${ico('minus', 14)}</i>` : nothing}${
+              ${ico(rowIcon(row), 24)}<span>${drawn}</span>${unit ? html`<i class="dockrm" aria-hidden="true">${ico('minus', 14)}</i>` : nothing}${
                 unit && page
                   ? html`<i class="dockmenu" aria-hidden="true" title=${t('arrange.itemMenu', {name})}
                       >${ico('dots', 14)}</i
@@ -2922,11 +2983,11 @@ export class HomePanel extends LitElement {
           role="tab"
           id="moretab"
           aria-selected=${underMore}
+          aria-controls=${ifDefined(this.moreList ? 'pane-more' : undefined)}
           tabindex=${stopKey === 'more' ? 0 : -1}
-          aria-haspopup="dialog"
           title=${ifDefined(dock ? t('nav.more') : undefined)}
           ?data-alert=${more.some(f => this.alerts[f.key] !== undefined)}
-          @click=${() => this.sheets.open(MORE_SHEET)}
+          @click=${() => this.showMore()}
         >
           ${ico('more', 24)}<span>${t('nav.more')}</span>
         </button>

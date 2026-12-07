@@ -280,7 +280,7 @@ export function doorViewWords(
 }
 
 /**
- * The More sheet's word under Security: the doors open or "Doors closed", then "motion now" while a motion sensor sees someone
+ * The More page's word under Security: the doors open or "Doors closed", then "motion now" while a motion sensor sees someone
  * (the legacy `moreLines`'s rule, moved with the guest's deletion, #277), in short words: a caption in More is one line in a tile half a phone wide.
  */
 export function securityMoreWord(sensors: readonly SensorInputs[], t: Translate): string {

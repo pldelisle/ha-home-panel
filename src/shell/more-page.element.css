@@ -1,5 +1,20 @@
 :host {
-  display: contents;
+  display: block;
+}
+/* the page's heading and its line, as the sheet's header had them: the title a size up from a pane's, the line in the quiet ink */
+.morehead {
+  margin: 4px 0 2px;
+  font: 700 calc(26px * var(--tx)) var(--f-body);
+  letter-spacing: -0.01em;
+}
+:host([design='material']) .morehead {
+  font: var(--type-headline-small);
+  letter-spacing: var(--track-headline-small);
+}
+.moresub {
+  margin: 0 0 14px;
+  color: var(--fg2);
+  font: 500 calc(14px * var(--tx)) var(--f-body);
 }
 /* The Rooms under the sections: a heading, then the kit's rows (list.css) as buttons, which list.css styles. */
 .roomshead {

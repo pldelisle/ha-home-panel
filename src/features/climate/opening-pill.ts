@@ -1,6 +1,6 @@
 // <hp-climate-opening>: the opening pill of the Climate bar (spec 48): "Front door open 12 min while the heat runs", or "Last door closed 3 min ago"; drawn only while there is something to say.
 // Pattern: humble object (Meszaros, xUnit Test Patterns) over `openingFact` and `openingLine`, with its own store controller (ADR 0012) and a 30 s `TickController`, because the bar is a pure function of the house and must not read
-// the clock (ADR 0069); the shell slots it in the bar (`HeaderBarView.pills`), as Lights does its All off.
+// the clock (ADR 0073); the shell slots it in the bar (`HeaderBarView.pills`), as Lights does its All off.
 // Must not: send a command, open a sheet, be a live region, or hold a string the household reads (the catalog does).
 import {LitElement, nothing, unsafeCSS} from 'lit';
 import {openTimeMs} from '../../core/comfort.ts';

@@ -60,7 +60,7 @@ export const climateFeature: FeatureDescriptor = {
   overSheets: [DETAIL_SHEET, HISTORY_SHEET],
   items: climateKinds,
   dashboard: {
-    // the opening pill counts minutes, so it is its own element: the bar stays a function of the house (ADR 0069)
+    // the opening pill counts minutes, so it is its own element: the bar stays a function of the house (ADR 0073)
     header: ({store}) => ({
       ...climateBar(climateOf(store) ?? NOTHING, store),
       pills: html`<hp-climate-opening slot="chips"></hp-climate-opening>`,

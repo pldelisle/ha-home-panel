@@ -1,6 +1,6 @@
-// comfortLine: the Comfort headline, the Climate bar's sub-line (spec 48, ADR 0069): the room furthest outside its comfort ranges, why and its reading, with how many other rooms are out too, or that the house is comfortable.
+// comfortLine: the Comfort headline, the Climate bar's sub-line (spec 48, ADR 0073): the room furthest outside its comfort ranges, why and its reading, with how many other rooms are out too, or that the house is comfortable.
 // Pattern: a pure function at the language seam (ADR 0013; Bernhardt, functional core) over `comfortHeadline` (src/core/comfort.ts), which holds the judgement; this module only words it.
-// Must not: read an entity (the inputs have it), read the clock, word a string but through `deps.t`, or say an anomaly note (ADR 0069: notes stay on their tiles).
+// Must not: read an entity (the inputs have it), read the clock, word a string but through `deps.t`, or say an anomaly note (ADR 0073: notes stay on their tiles).
 import {comfortHeadline} from '../../core/comfort.ts';
 import {temperatureFigure, type Formatters} from '../../core/i18n/format.ts';
 import type {Translate} from '../../core/i18n/messages.ts';

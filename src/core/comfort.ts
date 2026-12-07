@@ -1,4 +1,4 @@
-// The comfort ranges, the judgement of a room against them, the dew point and the open time (spec 48, ADR 0069).
+// The comfort ranges, the judgement of a room against them, the dew point and the open time (spec 48, ADR 0073).
 // Pattern: pure functions over numbers (Bernhardt, functional core); the dew point is the Magnus formula (Alduchov and Eskridge 1996 constants).
 // Must not: read the clock, `hass`, the DOM or a config file, word anything, or convert a unit it is not given.
 import type {ResolvedConfig} from './config.ts';

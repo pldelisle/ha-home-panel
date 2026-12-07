@@ -3,11 +3,11 @@
 Parent: none; ideas 1, 2 and 3 of `docs/origami-ideas-2026-12-07.md` (PR #1037). Issue: #1044.
 Depends on: nothing open; it builds on Climate as a dashboard (spec 20, spec 44), the anomaly notes (spec 37), the Review's Indoor card (spec 45), the door and motion provider (spec 31), the House settings editor (spec 42) and the providers (ADR 0025), all of which exist.
 Blocks: nothing.
-Ships as: one pull request for the tickets #1045 (Climate at a glance 1, the spec and the ADR), #1047 (2, the reads), #1054 (3, the headline), #1067 (4, an opening while the heat runs) and #1068 (5, live marks); #1069 (6) is the owner's (the live house). ADR: [0069](../adr/0069-climate-is-judged-against-comfort-ranges-in-the-bar.md).
+Ships as: one pull request for the tickets #1045 (Climate at a glance 1, the spec and the ADR), #1047 (2, the reads), #1054 (3, the headline), #1067 (4, an opening while the heat runs) and #1068 (5, live marks); #1069 (6) is the owner's (the live house). ADR: [0073](../adr/0073-climate-is-judged-against-comfort-ranges-in-the-bar.md).
 
 ## Parent
 
-Ideas 1, 2 and 3 of `docs/origami-ideas-2026-12-07.md` ("Climate in one line", "A door open while heating", "Live marks on the rooms"), picked by the owner on 2026-12-07. Ideas only: nothing is taken from Origami (AGPL-3.0) but the idea; every rule, word and drawing here is the panel's own. It follows no open spec: it builds on Climate as a dashboard (spec 20, spec 44, ADR 0047), the anomaly notes (spec 37, ADR 0059), the Review's Indoor card (spec 45), the door and motion provider (spec 31, `src/providers/door-motion.ts`), the House settings editor (spec 42, ADR 0055) and the providers (ADR 0025), all of which exist. One new ADR: 0069, "Climate is judged against comfort ranges in the bar, against its own days on the tiles". Committed as `docs/specs/48-climate-at-a-glance.md` in the one pull request that builds the whole spec.
+Ideas 1, 2 and 3 of `docs/origami-ideas-2026-12-07.md` ("Climate in one line", "A door open while heating", "Live marks on the rooms"), picked by the owner on 2026-12-07. Ideas only: nothing is taken from Origami (AGPL-3.0) but the idea; every rule, word and drawing here is the panel's own. It follows no open spec: it builds on Climate as a dashboard (spec 20, spec 44, ADR 0047), the anomaly notes (spec 37, ADR 0059), the Review's Indoor card (spec 45), the door and motion provider (spec 31, `src/providers/door-motion.ts`), the House settings editor (spec 42, ADR 0055) and the providers (ADR 0025), all of which exist. One new ADR: 0073, "Climate is judged against comfort ranges in the bar, against its own days on the tiles". Committed as `docs/specs/48-climate-at-a-glance.md` in the one pull request that builds the whole spec.
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be read as in RFC 2119.
 
@@ -75,7 +75,7 @@ The anomaly notes stay exactly as they are, on the tiles and in the sheets: the 
 - **The editor.** Every new option gets a field descriptor in `src/core/config-fields.ts` (spec 42, ADR 0055) in the `house` section beside `anomaly_notes`, with `houseSettings.comfort.*.label` and `.help` in `src/core/i18n/en.ts` and `fr.ts`.
 - **Docs.** `docs/design.md` gains "Climate at a glance" (the headline, the pill, the marks: their words, inks and places), its "The device tile" section the `marks` field; `README.md` and `examples/configuration.yaml` the `comfort:` block.
 
-### The decision this spec records (ADR 0069)
+### The decision this spec records (ADR 0073)
 
 **Climate is judged against comfort ranges in the bar, against its own days on the tiles.** Two judgements of a room's climate exist side by side and never merge:
 

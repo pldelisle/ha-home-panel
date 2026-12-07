@@ -154,7 +154,7 @@ function lineOf(unifi: UnifiInputs | null, t: Translate): string {
 export const networkLine = (inputs: NetworkInputs, t: Translate): string =>
   cannotCheck(inputs.health) ? t('network.cantCheck') : lineOf(inputs.unifi, t);
 
-/** The More sheet's word for the subject: the bar's line, or null when the house has none. */
+/** The More page's word for the subject: the bar's line, or null when the house has none. */
 export const networkBrief = (inputs: NetworkInputs, t: Translate): string | null => networkLine(inputs, t) || null;
 
 /** A link speed in words, for a port and a watched device alike: whole megabits below a gigabit, gigabits with at most one decimal from there ("940 Mb/s", "2.5 Gb/s", "10 Gb/s"). */

@@ -22,9 +22,7 @@ interface Scored extends Run {
   ratio: number;
 }
 
-// runs in the page: lists the text runs on glass that can be sampled, and tags their elements `window.__glassRuns` so they can be scrolled to.
-// A run's `i` belongs to its element for the whole test, not to its place in the list: a scroll can add or drop a run (a figure that fades as the page moves),
-// and a place in the list would then hand one run's score to another
+// runs in the page: lists the text runs on glass that can be sampled, and tags their elements `window.__glassRuns` so they can be scrolled to
 const LIST = () => {
   const host = document.querySelector('home-panel')!;
   const els: Element[] = [];
@@ -48,9 +46,8 @@ const LIST = () => {
     .map(e => e.getBoundingClientRect())
     .filter(r => r.width > 0 && r.height > 0);
   const runs: Run[] = [];
-  const w = window as unknown as {__glassIds?: WeakMap<Element, number>; __glassRuns?: Map<number, Element>};
-  const ids = (w.__glassIds ??= new WeakMap());
-  const list = (w.__glassRuns ??= new Map());
+  // a run keeps its index from one pass to the next: a text that shows or hides as the page scrolls (a bar's label) must not shift the others' numbers
+  const list: Element[] = ((window as unknown as {__glassRuns?: Element[]}).__glassRuns ??= []);
   for (const n of els) {
     if (n.closest('svg') || n.localName === 'style' || n.localName === 'script') continue;
     // a drawn mark is no text to read (a tile's words are inside an aria-hidden face, its button names it), except a tile's chevron `›`: the one mark that says
@@ -93,14 +90,9 @@ const LIST = () => {
     const size = parseFloat(cs.fontSize);
     const weight = parseInt(cs.fontWeight) || 400;
     const tag = (e: Element) => e.localName + (e.classList.length ? '.' + [...e.classList].slice(0, 2).join('.') : '');
-    let id = ids.get(n);
-    if (id === undefined) {
-      id = list.size;
-      ids.set(n, id);
-      list.set(id, n);
-    }
+    if (!list.includes(n)) list.push(n);
     runs.push({
-      i: id,
+      i: list.indexOf(n),
       text: nodes
         .map(c => c.textContent!.trim())
         .join(' ')
@@ -184,7 +176,7 @@ async function measure(house: House): Promise<Scored[]> {
   for (let pass = 0; pass < 8 && rest.size; pass++) {
     const runs = await page.evaluate(LIST).then(rs => rs.filter(r => rest.has(r.i)));
     if (!runs.length) break;
-    // a run keeps its `i` from pass to pass (LIST), so a run a scroll adds or drops moves no other's score
+    // a run keeps its index across passes (LIST), so a text that shows only once the page has scrolled cannot take another one's number
     const png = (await groundShot(house)).toString('base64');
     const scored = await page.evaluate(SCORE, {png, runs});
     for (const s of scored) {
@@ -194,7 +186,7 @@ async function measure(house: House): Promise<Scored[]> {
     const next = [...rest][0];
     if (next === undefined) break;
     await page.evaluate(i => {
-      (window as unknown as {__glassRuns: Map<number, Element>}).__glassRuns.get(i)!.scrollIntoView({block: 'center'});
+      (window as unknown as {__glassRuns: Element[]}).__glassRuns[i].scrollIntoView({block: 'center'});
     }, next);
     await page.waitForTimeout(150);
     // an element that cannot reach the screen is not sampled

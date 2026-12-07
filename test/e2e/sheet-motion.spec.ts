@@ -233,23 +233,26 @@ test.describe('on a tablet, from nowhere', () => {
 
 test.describe('on a phone', () => {
   test.beforeEach(() => phoneOnly());
-  test.use({reducedMotion: 'no-preference', houseOpts: {cfg: FULL_CFG}});
+  test.use({reducedMotion: 'no-preference', houseOpts: {cfg: ASK_CFG}});
 
-  // opens More and waits for its slide to end, so that the grabber is where it will stay
+  // the phone's sheet here is the Ask sheet (More is a page, ADR 0069, and no sheet)
+  const SHEET = 'hp-ask-sheet';
+  // opens it and waits for its slide to end, so that the grabber is where it will stay
   const open = async (house: House) => {
-    await house.root().locator('#moretab').click();
-    await expect(house.root().locator('hp-more-sheet').getByRole('dialog')).toBeVisible();
+    await withAsk(house);
+    await openAsk(house);
+    await expect(house.root().locator(SHEET).getByRole('dialog')).toBeVisible();
     await house
       .root()
-      .locator('hp-more-sheet .panel')
+      .locator(`${SHEET} .panel`)
       .evaluate(p => Promise.all(p.getAnimations().map(a => a.finished)));
   };
-  const sheetShown = (house: House) => house.root().locator('hp-more-sheet').getByRole('dialog');
+  const sheetShown = (house: House) => house.root().locator(SHEET).getByRole('dialog');
 
   // drags the grabber down by a share of the panel's height in small, slow steps, and holds there a moment so that the release has no speed
   const dragBy = async (house: House, share: number, release = true) => {
-    const panel = (await house.root().locator('hp-more-sheet .panel').boundingBox())!;
-    const g = (await house.root().locator('hp-more-sheet .grab').boundingBox())!;
+    const panel = (await house.root().locator(`${SHEET} .panel`).boundingBox())!;
+    const g = (await house.root().locator(`${SHEET} .grab`).boundingBox())!;
     const x = g.x + g.width / 2;
     const y = g.y + g.height / 2;
     await house.page.mouse.move(x, y);
@@ -263,10 +266,11 @@ test.describe('on a phone', () => {
   };
 
   test('it slides up over the slide token on the morph curve', async ({house}) => {
-    await house.root().locator('#moretab').click();
+    await withAsk(house);
+    await openAsk(house);
     const slide = await house
       .root()
-      .locator('hp-more-sheet .panel')
+      .locator(`${SHEET} .panel`)
       .evaluate(p => {
         const a = p.getAnimations()[0] as CSSAnimation;
         const frame = (a.effect as KeyframeEffect).getKeyframes()[0];
@@ -286,7 +290,7 @@ test.describe('on a phone', () => {
     await dragBy(house, 0.2);
     await house.page.waitForTimeout(500);
     await expect(sheetShown(house)).toBeVisible();
-    await expect(house.root().locator('hp-more-sheet .panel')).toHaveCSS('transform', 'none');
+    await expect(house.root().locator(`${SHEET} .panel`)).toHaveCSS('transform', 'none');
   });
 
   // the pointer events of one stroke, sent together from the page: Playwright's mouse is too slow to be a flick (its moves are tens of milliseconds apart)
@@ -294,7 +298,7 @@ test.describe('on a phone', () => {
     await open(house);
     await house
       .root()
-      .locator('hp-more-sheet .grab')
+      .locator(`${SHEET} .grab`)
       .evaluate(grab => {
         const send = (type: string, y: number) =>
           grab.dispatchEvent(
@@ -317,7 +321,7 @@ test.describe('on a phone', () => {
     await dragBy(house, 0.45, false);
     const ticks = () => house.page.evaluate(() => (window as unknown as {__haptics: string[]}).__haptics);
     expect(await ticks()).toEqual(['light']);
-    const g = (await house.root().locator('hp-more-sheet .grab').boundingBox())!;
+    const g = (await house.root().locator(`${SHEET} .grab`).boundingBox())!;
     await house.page.mouse.move(g.x + g.width / 2, g.y - 200, {steps: 10}); // back up, well above the close point
     await house.page.waitForTimeout(150);
     expect(await ticks()).toEqual(['light', 'light']);

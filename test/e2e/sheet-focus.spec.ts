@@ -1,5 +1,5 @@
 // A modal sheet holds the keyboard (#834): while it is open Tab and Shift+Tab stay inside it and wrap, what is behind it cannot be reached, and focus goes back to what opened it.
-// Every sheet that says `aria-modal` is driven the way a keyboard drives it: the light sheet (its own chrome), the fan, the cover and the thermostat sheets (<hp-sheet> in a room view), the phone's More sheet and
+// Every sheet that says `aria-modal` is driven the way a keyboard drives it: the light sheet (its own chrome), the fan, the cover and the thermostat sheets (<hp-sheet> in a room view), and
 // an element's sheet over the page. The tablet's inline detail is no modal and keeps the whole page; a sheet that opens while another leaves is held by the new one alone; Material behaves as Liquid Glass does.
 // Nothing outside the panel (the host page around it) is made inert, and the toast with its action, the live region and the idle overlay stay live behind a sheet.
 import {test, expect, phoneOnly, tabletOnly, type House} from './fixtures';
@@ -274,17 +274,17 @@ test.describe('on a tablet', () => {
 test.describe('on a phone', () => {
   test.beforeEach(() => phoneOnly());
 
-  test('the More sheet holds Tab and Shift+Tab, and Escape gives the More tab its focus back', async ({house}) => {
+  test('the More page is no modal: nothing is inert, the bar is a Tab away and Escape changes nothing', async ({
+    house,
+  }) => {
     await root(house).locator('#moretab').focus();
     await root(house).locator('#moretab').press('Enter');
-    const modal = root(house).locator('hp-more-sheet');
-    await expect(modal.getByRole('dialog')).toBeVisible();
-    expect(await inertCount(house)).toBeGreaterThan(0);
-    await expectHeld(house, modal);
-    await house.page.keyboard.press('Escape');
-    await expect(modal.getByRole('dialog')).toBeHidden();
-    expect(await focusedName(house)).toMatch(/button\.rtab\.rmore/);
+    await expect(root(house).locator('#pane-more')).toBeVisible();
     expect(await inertCount(house)).toBe(0);
+    await expect(root(house).locator('hp-more-page [aria-modal="true"]')).toHaveCount(0);
+    await house.page.keyboard.press('Escape');
+    await expect(root(house).locator('#pane-more')).toBeVisible();
+    expect(await focusedName(house)).toMatch(/button\.rtab\.rmore/);
   });
 
   test('an element’s sheet over the page (Energy) holds the keyboard', async ({house}) => {
@@ -323,18 +323,20 @@ test.describe('on a phone', () => {
       .click();
     await expect(root(house).locator('hp-energy-pane hp-sheet[open]').getByRole('dialog')).toBeVisible();
     await root(house).evaluate(panel =>
-      panel
-        .shadowRoot!.querySelector('#hello')!
-        .dispatchEvent(
-          new CustomEvent('sheet-request', {bubbles: true, composed: true, detail: {id: 'shell.more', detail: null}}),
-        ),
+      panel.shadowRoot!.querySelector('#hello')!.dispatchEvent(
+        new CustomEvent('sheet-request', {
+          bubbles: true,
+          composed: true,
+          detail: {id: 'lights.room', detail: {key: 'office'}},
+        }),
+      ),
     );
-    const more = root(house).locator('hp-more-sheet');
-    await expect(more.getByRole('dialog')).toBeVisible();
+    const light = root(house).locator('hp-light-sheet');
+    await expect(root(house).locator('#sh-light')).toBeVisible();
     await expect(root(house).locator('hp-energy-pane hp-sheet[open]').getByRole('dialog')).toBeHidden();
-    await expectHeld(house, more);
+    await expectHeld(house, light);
     await house.page.keyboard.press('Escape');
-    await expect(more.getByRole('dialog')).toBeHidden();
+    await expect(root(house).locator('#sh-light')).toBeHidden();
     expect(await inertCount(house)).toBe(0);
   });
 });

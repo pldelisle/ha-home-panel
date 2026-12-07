@@ -112,7 +112,6 @@ const everyTab = async (house: House) => {
     .root()
     .locator('#morelist hp-stat-tile')
     .evaluateAll(l => l.map(e => e.getAttribute('key')!));
-  await house.page.keyboard.press('Escape');
   for (const tab of held) {
     await openTab(house, tab);
     await scanTab(house, tab);
@@ -162,10 +161,13 @@ const houseSettingsSheet = async (house: House) => {
   await scanDialog(house, 'shell.houseSettings', 'hp-house-settings .sheet');
 };
 
-const moreSheet = async (house: House) => {
+/** the phone's More page (ADR 0069): a tab's page, scanned as a tab is, with More the selected tab and no dialog */
+const morePage = async (house: House) => {
   phoneOnly();
   await house.root().locator('#moretab').click();
-  await scanDialog(house, 'shell.more', 'hp-more-sheet .sheet');
+  await expect(house.root().locator('#pane-more')).toBeVisible();
+  await expect(house.root().locator('hp-more-page [role="dialog"]')).toHaveCount(0);
+  await scan(house, 'the More page');
 };
 
 for (const lang of ['en', 'fr'] as const) {
@@ -680,8 +682,8 @@ for (const lang of ['en', 'fr'] as const) {
       });
     });
 
-    test('the More sheet has no serious or critical finding', async ({house}) => {
-      await moreSheet(house);
+    test('the More page has no serious or critical finding', async ({house}) => {
+      await morePage(house);
     });
 
     test('the Rooms sheet has no serious or critical finding', async ({house}) => {
@@ -770,7 +772,7 @@ for (const design of ['apple', 'material'] as const) {
 }
 
 // A custom page (spec 40, ticket C14, #702) is a page of the dock the house made: edit mode draws it as any page, with the dock's + button beside it. A page saved in the system data is a button of the dock,
-// `.rtab[data-tab="page:<id>"]`; on a phone it is in the More sheet.
+// `.rtab[data-tab="page:<id>"]`; on a phone it is in the More page.
 for (const design of ['apple', 'material'] as const) {
   test.describe(`arranging a custom page, ${design}`, () => {
     test.use({
@@ -963,8 +965,8 @@ test.describe('bare house', () => {
     await settingsPopup(house);
   });
 
-  test('the More sheet has no serious or critical finding', async ({house}) => {
-    await moreSheet(house);
+  test('the More page has no serious or critical finding', async ({house}) => {
+    await morePage(house);
   });
 });
 
@@ -1147,7 +1149,7 @@ test.describe('the section tabs keyboard pattern', () => {
       await expect(house.root().locator('#rail .rtab[tabindex="0"]')).toHaveAttribute('id', 'moretab');
       await house.root().locator('#moretab').focus();
       await house.page.keyboard.press('Enter');
-      await expect(house.root().locator('hp-more-sheet .sheet')).toBeVisible();
+      await expect(house.root().locator('#pane-more')).toBeVisible();
     });
   });
 

@@ -1,5 +1,5 @@
 // Climate marks (spec 48): which small words each room's tile carries on the Climate page: Warmest, Coolest, Most humid, Driest and a low thermostat battery.
-// Pattern: a pure function over the inputs through `extremes` (src/core/extremes.ts), the one rule the Review and the house's detail share (ADR 0069).
+// Pattern: a pure function over the inputs through `extremes` (src/core/extremes.ts), the one rule the Review and the house's detail share (ADR 0073).
 // Must not: word anything (items.ts does), read the clock or an entity, or give a pair of marks when the rooms read the same.
 import {extremes} from '../../core/extremes.ts';
 import type {ClimateInputs} from './inputs.ts';

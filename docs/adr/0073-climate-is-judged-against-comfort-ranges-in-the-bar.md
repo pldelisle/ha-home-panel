@@ -1,4 +1,4 @@
-# 0069: Climate is judged against comfort ranges in the bar, against its own days on the tiles
+# 0073: Climate is judged against comfort ranges in the bar, against its own days on the tiles
 
 Status: accepted (2026-12-07)
 
