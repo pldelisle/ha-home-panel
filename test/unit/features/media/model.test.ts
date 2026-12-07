@@ -502,7 +502,7 @@ describe('the sub-line and the speakers line count what Home Assistant says, as 
   });
 });
 
-// the More sheet's word under Media: what the legacy moreLines said, the input left out, "Nothing playing" when it says nothing else
+// the More page's word under Media: what the legacy moreLines said, the input left out, "Nothing playing" when it says nothing else
 describe('the brief line under More', () => {
   const house = (...states: string[]) =>
     ({tv: null, speakers: states.map((state, i) => speaker({id: `media_player.s${i}`, state}))}) satisfies MediaInputs;

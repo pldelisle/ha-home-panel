@@ -64,7 +64,7 @@ export function waterGlance(
 }
 
 /**
- * The More sheet's word under Energy: the grid's power now, in watts under a kilowatt ("850 W now", "3.24 kW now"), the legacy
+ * The More page's word under Energy: the grid's power now, in watts under a kilowatt ("850 W now", "3.24 kW now"), the legacy
  * `moreLines`'s rule (#277). Null while the grid reads nothing.
  */
 export function moreWord({hass, config, names, t, fmt}: GlanceStore): string | null {

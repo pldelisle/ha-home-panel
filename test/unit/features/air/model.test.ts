@@ -235,7 +235,7 @@ describe('the summary and the card’s state', () => {
   });
 });
 
-describe('the More sheet’s word', () => {
+describe('the More page’s word', () => {
   const brief = (rooms: AirRoomInputs[], language: Language = 'en') => airBrief(rooms, depsOf(fullHouse, language).t);
 
   test('the worst room’s level alone, "No data" when none reads, "No purifiers" without one', () => {

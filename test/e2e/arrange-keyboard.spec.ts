@@ -278,7 +278,7 @@ test.describe('a custom page', () => {
     await house.page.keyboard.press('Escape');
     await expect(libraryDialog(house)).toBeHidden();
 
-    // the phone reaches its pages in the More sheet, so what follows is a tablet's
+    // the phone reaches its pages in the More page, so what follows is a tablet's
     if (cls() === 'phone') return;
     // the menu key on the page's button
     await pageButton(house).focus();

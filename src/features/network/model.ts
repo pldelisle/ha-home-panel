@@ -235,7 +235,7 @@ function lineWith(inputs: NetworkInputs, deps: LineDeps, brief: boolean): string
 /** The bar's sub-line (see `lineWith`). */
 export const networkLine = (inputs: NetworkInputs, deps: LineDeps): string => lineWith(inputs, deps, false);
 
-/** The More sheet's word for the subject: the bar's line without the devices, or null when the house has none. */
+/** The More page's word for the subject: the bar's line without the devices, or null when the house has none. */
 export const networkBrief = (inputs: NetworkInputs, deps: LineDeps): string | null =>
   lineWith(inputs, deps, true) || null;
 

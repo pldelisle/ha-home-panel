@@ -68,7 +68,7 @@ const setIssues = (house: House, ...rows: object[]) =>
   house.setState('sensor.home_health_issues', {state: String(rows.length), attributes: {result: rows}});
 const SCOPES = ['internet', 'dns', 'pihole', 'unifi'];
 
-// the dock's and the More sheet's entries
+// the dock's and the More page's entries
 const dockButton = (house: House) => house.root().locator('#rail [data-tab="network"]');
 const moreTile = (house: House) => house.root().locator('#morelist hp-stat-tile[key="network"]');
 
@@ -614,7 +614,7 @@ test.describe('the entry', () => {
     await expect(house.root().locator('#pane-network')).toBeVisible();
   });
 
-  test('is a row of the More sheet on a phone, with the bar’s line, and not a button of the phone’s bar', async ({
+  test('is a row of the More page on a phone, with the bar’s line, and not a button of the phone’s bar', async ({
     house,
   }) => {
     phoneOnly();
