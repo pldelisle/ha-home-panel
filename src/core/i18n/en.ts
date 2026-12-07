@@ -384,7 +384,7 @@ export const en = {
   'network.issue.internet_both': "The internet can't be reached",
   'network.issue.internet_v6': "The internet can't be reached over IPv6",
   'network.issue.pihole_api': "Ad blocking isn't answering",
-  'network.issue.unifi_devices': "The network equipment can't be checked",
+  'network.issue.unifi_devices': 'Network equipment is offline',
   'network.issue.unifi_web': "The network controller isn't answering",
   'network.issue.wan_down': 'The internet line is down',
   'network.issue.coverage': "{component} can't be checked",
