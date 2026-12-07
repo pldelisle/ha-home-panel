@@ -1,20 +1,26 @@
-// <hp-network-item>: one item of the Network dashboard (spec 44): a Wi-Fi network's tile or an access point's tile, as the page grid's cell.
-// Pattern: humble object (Meszaros, xUnit Test Patterns) over the model: the words and tones are `networkModel`'s, drawn with the kit's `<hp-stat-tile>`. A store controller on `wifiIds` (ADR 0012), only while the page is on screen.
+// <hp-network-item>: one item of the Network dashboard (spec 44): an area's health tile, a Wi-Fi network's tile or an access point's tile, as the page grid's cell.
+// Pattern: humble object (Meszaros, xUnit Test Patterns) over the model: the words and tones are `networkModel`'s, drawn with the kit's `<hp-stat-tile>`. A store controller on the ids of what it shows, `wifiIds` or `healthTileIds` (ADR 0012), only while the page is on screen.
+// A health tile is the area's name over its state's word in the state's colour (the attention pill's tokens), the top issue's line under it, and the area and the state for a screen reader.
 // A tile opens nothing yet (the Wi-Fi history's and the access point's sheets come with their tickets), so it is the kit's `still` tile, a `<div>` and not a button: no Tab stop, no pointer, read as its text.
 // Must not: read an entity but through `inputs.ts` (`networkOf`), send a command, open a sheet, or word a string the model does not.
 import {LitElement, html, nothing, unsafeCSS, type PropertyValues} from 'lit';
+import type {ScopeKey} from '../../providers/home-health.ts';
+import type {IconName} from '../../ui/icons.ts';
 import {StoreController} from '../../ui/controllers/store-controller.ts';
 import {AppearanceConsumer} from '../../ui/controllers/appearance-consumer.ts';
 import '../../ui/stat-tile.ts'; // defines <hp-stat-tile>
 import {forShadow} from '../../ui/styles/host.ts';
 import {common} from '../../ui/styles/index.ts';
-import {wifiIds} from './ids.ts';
+import {healthTileIds, wifiIds} from './ids.ts';
 import {networkOf} from './inputs.ts';
 import {networkModel, type NetworkViewModel} from './model.ts';
 import itemOwn from './network-item.element.css?inline';
 
-/** Which part of Network an element is: a Wi-Fi network's tile or an access point's. */
-export type ItemPart = 'wifi' | 'ap';
+/** Which part of Network an element is: an area's health tile, a Wi-Fi network's tile or an access point's. */
+export type ItemPart = 'health' | 'wifi' | 'ap';
+
+/** The icon of each area: the kit's own, as Network draws no icon of its own yet. */
+const HEALTH_ICONS: Record<ScopeKey, IconName> = {internet: 'wifi', dns: 'link', unifi: 'ap', pihole: 'shield'};
 
 export class NetworkItemElement extends LitElement {
   static override properties = {
@@ -24,7 +30,7 @@ export class NetworkItemElement extends LitElement {
   };
   /** Which part of Network this cell is. */
   declare which: ItemPart;
-  /** The Wi-Fi network's entity id, or the access point's device id. */
+  /** The area's scope (`internet`, `dns`, `unifi` or `pihole`), the Wi-Fi network's entity id, or the access point's device id. */
   declare sel: string;
   /** The page is on screen: a hidden one listens to no entity and keeps what it drew. */
   declare active: boolean;
@@ -32,7 +38,9 @@ export class NetworkItemElement extends LitElement {
   // The element's own rules, its `:host` and the tile that fills the cell, are in network-item.element.css.
   static override styles = [common, unsafeCSS(forShadow(itemOwn))];
 
-  private readonly storeController = new StoreController(this, {ids: store => wifiIds(store)});
+  private readonly storeController = new StoreController(this, {
+    ids: store => (this.which === 'health' ? healthTileIds(store) : wifiIds(store)),
+  });
   // reflects the design, the theme and the glass onto the host, which the kit's tile reads
   private readonly appearance = new AppearanceConsumer(this);
   private view: NetworkViewModel | undefined;
@@ -56,7 +64,30 @@ export class NetworkItemElement extends LitElement {
       : undefined;
   }
 
+  // a health tile: the area, its state's word in the state's colour and the top issue's line, which names its area and state to a screen reader through the cell (a group with a name)
+  private renderHealth() {
+    const tile = this.view?.health.find(candidate => candidate.scope === this.sel);
+    if (!tile) {
+      this.removeAttribute('role');
+      this.removeAttribute('aria-label');
+      return nothing;
+    }
+    this.setAttribute('role', 'group');
+    this.setAttribute('aria-label', tile.aria);
+    return html`<hp-stat-tile
+      .icon=${HEALTH_ICONS[tile.scope]}
+      .size=${22}
+      .label=${tile.area}
+      .sub=${tile.line}
+      .value=${tile.word}
+      .tone=${'tint'}
+      .color=${tile.color}
+      still
+    ></hp-stat-tile>`;
+  }
+
   protected override render() {
+    if (this.which === 'health') return this.renderHealth();
     const tiles = this.which === 'wifi' ? this.view?.wifi?.networks : this.view?.wifi?.accessPoints;
     const tile = tiles?.find(candidate => candidate.id === this.sel);
     if (!tile) return nothing;

@@ -50,6 +50,10 @@ export interface TileModel {
   slide?: boolean;
   /** What the slider is called for a screen reader ("Kitchen volume"); the name when left out. */
   slideLabel?: string;
+  /** What the slider's value says for a screen reader when it is not the large state (a thermostat's setpoint, while the large state is the room's reading); the state when left out. */
+  slideText?: string;
+  /** Said after the state in the tile's accessible name, before the line ("setpoint 21°, Heating · 1.2 kW": a thermostat's setpoint and status, while the kind line is the status alone). */
+  spoken?: string;
   /** What a tap does, said after the kind line to a screen reader ("Opens the controls"); nothing when left out. */
   hint?: string;
   /** A summary tile (Home's status view): the name sits beside the badge in place of under it, and the figure is larger. Said by the owner of the tile, not guessed from its line. */
@@ -98,6 +102,8 @@ export interface TileView {
   description: string;
   /** The slider's name: the owner's `slideLabel`, else the name. */
   sliderLabel: string;
+  /** What the slider's value says: the owner's `slideText`, else the state when it has a figure, else the percent. */
+  sliderText: string;
   /** A summary tile: its name sits beside the badge and a status line follows the figure. */
   summary: boolean;
   /** The summary's status line; empty with none, and while the device cannot be reached. */
@@ -191,13 +197,15 @@ export function tileView(model: TileModel, t: Translate): TileView {
     kind,
     name: model.name,
     state,
-    label: [model.name, state, line, note].filter(Boolean).join(', '),
+    label: [model.name, state, unavailable ? '' : model.spoken, line, note].filter(Boolean).join(', '),
     summary: model.summary === true,
     line,
     note,
     chevron: model.chevron === true,
     description: [kind, model.hint].filter(Boolean).join('. '),
     sliderLabel: model.slideLabel || model.name,
+    sliderText:
+      model.slideText || (/\d/.test(state) ? state : `${level === undefined ? 0 : Math.round(level * 100)} %`),
     tone,
     lit,
     washed,

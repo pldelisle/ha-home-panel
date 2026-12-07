@@ -64,12 +64,15 @@ test.describe('in French', () => {
   test('a catalog toast is in French, and so is the Dismiss of a failure', async ({house}) => {
     tabletOnly();
     await house.tab('car');
+    // the lock is the Charger sheet's labelled row (#1021): the tile opens the sheet
+    await house.root().locator('#pane-car hp-car-item[data-key="car:charger"] button.tap').click();
     await house
       .root()
-      .locator('#pane-car hp-car-item[data-key="car:charger"]')
+      .locator('#pane-car hp-sheet.detail hp-charger-controls')
       .getByRole('switch', {name: 'Verrouiller la borne'})
       .click();
     await expect(toast(house)).toHaveText('Borne verrouillée');
+    await house.page.keyboard.press('Escape');
     await house.failNext('scene.turn_on');
     await house.tab('home');
     await scene(house, 'Movie night').click(); // a name the house gave, which the panel never translates

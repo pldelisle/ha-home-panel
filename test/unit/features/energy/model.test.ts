@@ -2,6 +2,8 @@
 // from literal history, and from the recorded house when the owner has one; in English and in French, where the numbers are French's own.
 import {describe, expect, test} from 'vitest';
 import {HOUR_MS, MINUTE_MS} from '../../../../src/core/figures.ts';
+import {PERIOD_WORDS} from '../../../../src/features/energy/dashboard.ts';
+import {RANGES} from '../../../../src/ui/ranges.ts';
 import type {DailyRow, EnergyHistoryData} from '../../../../src/features/energy/history.ts';
 import type {RingReading} from '../../../../src/features/energy/rings.ts';
 import type {SankeyGeometry, SankeyLabel} from '../../../../src/features/energy/sankey-layout.ts';
@@ -403,7 +405,7 @@ describe('the detail', () => {
     const vm = modelOf(testHouse());
     expect(vm.detail).toMatchObject({title: 'Home energy', sub: vm.summary});
     expect(vm.detail.ranges.map(tab => [tab.range, tab.label])).toEqual([
-      ['now', 'Now'],
+      ['now', 'Day'],
       ['today', 'Today'],
       ['week', 'Week'],
       ['month', 'Month'],
@@ -857,5 +859,30 @@ describe('the recorded house', () => {
     const {body} = vm.detail.sankey;
     if (body.kind !== 'flow') throw new Error('the Sankey of now is the live flow');
     expect(body.flow.nodes).toHaveLength(5);
+  });
+});
+
+// One period vocabulary (#1023): the kit's word for each period it has, in both languages; `Today` (since midnight) is Energy's alone.
+describe.each([
+  ['en', 'Day', 'Today'],
+  ['fr', 'Jour', "Aujourd'hui"],
+] as const)('the period words (%s)', (language, day, today) => {
+  const {t} = depsOf(fullHouse, language);
+  const tabs = modelOf(testHouse(), null, language).detail.ranges;
+  const label = (range: string) => tabs.find(tab => tab.range === range)?.label;
+
+  test("the tabs say the kit's word for each period it has, Day for the last 24 hours", () => {
+    expect(label('now')).toBe(day);
+    expect(label('now')).toBe(t(RANGES.day.tabKey));
+    for (const range of ['week', 'month', 'year'] as const) expect(label(range)).toBe(t(RANGES[range].tabKey));
+  });
+
+  test('Today is its own word and no kit word', () => {
+    expect(label('today')).toBe(today);
+    for (const range of Object.values(RANGES)) expect(label('today')).not.toBe(t(range.tabKey));
+  });
+
+  test('a sentence names the last 24 hours as the kit does', () => {
+    expect(t(PERIOD_WORDS.now)).toBe(t(RANGES.day.labelKey));
   });
 });

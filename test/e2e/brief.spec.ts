@@ -80,6 +80,8 @@ test.describe('a tablet in the morning', () => {
     for (let i = 0; i < 6 && (await card.getAttribute('data-k')) !== 'brief'; i++) await house.clock.runFor(20_000);
     expect(await card.getAttribute('data-k')).toBe('brief');
     await expect(card).toContainText('Morning brief');
+    // the card is a button: no line tells a person to tap it (HIG; #1025)
+    await expect(card).not.toContainText(/tap for/i);
     await card.click();
     await expect(briefDialog(house)).toBeVisible();
     await expect(lines(house).filter({hasText: /Opened/})).toHaveCount(3);

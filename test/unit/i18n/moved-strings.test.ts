@@ -413,7 +413,7 @@ describe.each([
       'climate.pictureSaved',
       'climate.pictureNotSaved',
       // the tile that is the setpoint, and the sheet's target slider (spec 43, Controls 13)
-      'climate.tile.line',
+      'climate.tile.spoken',
       'climate.tile.setpointOf',
       'climate.targetIs',
       'climate.targetOff',
@@ -540,7 +540,7 @@ describe.each([
   ],
   ['people', 'people.', ['src/features/people/'], []],
   // the Morning brief's card (spec 34) is new words, not moved ones: the catalogs' own test covers their French
-  ['stack', 'stack.', ['src/features/stack/'], [], ['stack.brief', 'stack.briefFoot']],
+  ['stack', 'stack.', ['src/features/stack/'], [], ['stack.brief']],
   // the room card's capsules (spec 30, A6) and the Home sentence (spec 33, said by src/features/live/sentence.ts) are new words, not moved ones: the catalogs' own test covers their French
   [
     'home',

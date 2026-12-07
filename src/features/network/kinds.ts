@@ -1,8 +1,9 @@
-// The Network item kinds (spec 44, spec 40, "The item registry"): a Wi-Fi network's tile, an access point's tile, a gateway's or a switch's card, the map of how the equipment connects and the Devices card, each as a kind a page of the page grid can hold.
-// Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); `<hp-network-item>` draws the two tiles, told which by
-// `which` and `sel`, `<hp-equipment-card>` the card, which opens the device's sheet of ports, `<hp-network-map>` the map and `<hp-devices-card>` the Devices card. A kind is known while the house has what it shows: a Wi-Fi network the integration lists,
-// an access point or a gateway or a switch it has a device for (an item of a device that is gone is hidden), the map while it has a gateway, the Devices card while there are trackers to count or devices to watch.
-// The library lists the Wi-Fi networks under Sensors, the access points and the equipment under Devices and the map and the Devices card under Cards.
+// The Network item kinds (spec 44, spec 40, "The item registry"): an area's health tile, a Wi-Fi network's tile, an access point's tile, a gateway's or a switch's card, the map of how the equipment connects and the Devices card, each as a kind a page of the page grid can hold.
+// Pattern: a plug-in kind (Fowler, PoEAA, Plugin) for each, contributed through the descriptor's `items` (ADR 0017: the shell asks, the feature never imports the shell); `<hp-network-item>` draws the three tiles, told which by
+// `which` and `sel`, `<hp-equipment-card>` the card, which opens the device's sheet of ports, `<hp-network-map>` the map and `<hp-devices-card>` the Devices card. A kind is known while the house has what it shows: an area whose scope sensor
+// exists and is not absent from the rules (#287's note 3), a Wi-Fi network the integration lists, an access point or a gateway or a switch it has a device for (an item of a device that is gone is hidden), the map while it has a gateway,
+// the Devices card while there are trackers to count or devices to watch.
+// The library lists the health tiles and the Wi-Fi networks under Sensors, the access points and the equipment under Devices and the map and the Devices card under Cards.
 // Must not: read an entity but through `inputs.ts` (`networkOf`), draw (the element does), send a command, or import the shell or another feature.
 import {html} from 'lit';
 import type {Size} from '../../core/layout.ts';
@@ -11,6 +12,7 @@ import {
   AP_PREFIX,
   DEVICES_KEY,
   DEVICE_PREFIX,
+  HEALTH_PREFIX,
   MAP_KEY,
   WIFI_PREFIX,
   apKey,
@@ -18,6 +20,8 @@ import {
   deviceKey,
   deviceOfKey,
   hasGateway,
+  healthKey,
+  healthOfKey,
   wifiKey,
   wifiOfKey,
 } from './dashboard.ts';
@@ -28,6 +32,7 @@ import {hasDevices} from './model.ts';
 import './network-item.ts'; // defines <hp-network-item>
 import './network-map.ts'; // defines <hp-network-map>
 import type {ItemPart} from './network-item.ts';
+import {HEALTH_AREAS, HEALTH_SCOPES} from './rules.ts';
 
 /** The item as the grid's child: the one element, told which part of Network it is and which network or access point. */
 const draw = (which: ItemPart, sel: string) =>
@@ -41,6 +46,7 @@ const draw = (which: ItemPart, sel: string) =>
     ></hp-network-item>`;
   };
 
+const healthScopesOf = (env: FeatureEnv) => HEALTH_SCOPES.filter(scope => networkOf(env.store)?.health?.scopes[scope]);
 const wlansOf = (env: FeatureEnv) => networkOf(env.store)?.unifi?.wlans ?? [];
 const accessPointsOf = (env: FeatureEnv) =>
   (networkOf(env.store)?.unifi?.devices ?? []).filter(device => device.kind === 'ap');
@@ -51,6 +57,21 @@ const equipmentOf = (env: FeatureEnv) =>
 const hasMap = (env: FeatureEnv): boolean => {
   const unifi = networkOf(env.store)?.unifi;
   return !!unifi && hasGateway(unifi);
+};
+
+/** `network:health:<scope>`: an area's health tile (Internet, DNS, Network or Ad blocking), its state in a word and the line of its top issue. */
+export const healthKind: ItemKind = {
+  prefix: HEALTH_PREFIX,
+  group: 'sensors',
+  sizes: ['s', 'w'],
+  default: 's',
+  keys: env => healthScopesOf(env).map(healthKey),
+  known: (key, env) => healthScopesOf(env).some(scope => scope === healthOfKey(key)),
+  name: (key, env) => {
+    const scope = HEALTH_SCOPES.find(candidate => candidate === healthOfKey(key));
+    return scope ? env.store.t('network.healthItem', {area: env.store.t(HEALTH_AREAS[scope])}) : key;
+  },
+  template: (key, size, env, ctx) => draw('health', healthOfKey(key))(key, size, env, ctx),
 };
 
 /** `network:wifi:<entity id>`: a Wi-Fi network's tile, its name and how many devices are on it. */
@@ -133,4 +154,4 @@ export const devicesKind: ItemKind = {
 };
 
 /** Every kind Network contributes, in the order the library and a layout meet them. */
-export const networkKinds: readonly ItemKind[] = [wifiKind, apKind, deviceKind, devicesKind, mapKind];
+export const networkKinds: readonly ItemKind[] = [healthKind, wifiKind, apKind, deviceKind, devicesKind, mapKind];

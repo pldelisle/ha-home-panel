@@ -95,6 +95,7 @@ export class RoomPane extends LitElement {
         .color=${roomColor(this.features)}
         .heading=${this.name}
         .chips=${chips}
+        .chipsLabel=${t('bar.chips')}
         .photo=${photo}
         @photo-error=${() => this.pictureFailed(found)}
         ><slot name="chips" slot="chips"></slot><slot name="end" slot="end"></slot
