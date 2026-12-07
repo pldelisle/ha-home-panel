@@ -370,7 +370,10 @@ for (const lang of ['en', 'fr'] as const) {
     // the Climate sheets are over the dashboard on every shape: a thermostat's tile opens the detail, the history card the history
     test('the Climate detail sheet has no serious or critical finding', async ({house}) => {
       await house.tab('climate');
-      await house.root().locator('hp-climate-item[data-key="thermostat:bedroom"] hp-device-tile button.tap').click();
+      await house
+        .root()
+        .locator('hp-climate-item[data-key="thermostat:bedroom"] hp-device-tile button.tap')
+        .click({position: {x: 16, y: 16}});
       await expect(house.root().locator('hp-climate-pane hp-climate-detail')).toBeVisible();
       await scanDialog(house, 'climate.detail', 'hp-climate-pane hp-sheet .sheet');
     });
@@ -883,7 +886,7 @@ for (const lang of ['en', 'fr'] as const) {
       await house
         .root()
         .locator('#pane-climate hp-dashboard-pane hp-device-tile[data-key="bedroom"] button.tap')
-        .click();
+        .click({position: {x: 16, y: 16}});
       const ask = house.root().locator('#pane-climate hp-climate-pane hp-sheet hp-ask-about button');
       await expect(ask).toBeVisible();
       await scan(house, `climate.detail with Ask about (${lang})`);

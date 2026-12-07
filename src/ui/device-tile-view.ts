@@ -25,6 +25,12 @@ export const TONES = [
 export type Tone = (typeof TONES)[number];
 
 /** What a subject passes: its words already worded, and flags, never a style (ADR 0044). */
+/** One small word of a tile's marks: "Warmest", "Battery 15%". A `warn` one is in the warning ink. */
+export interface TileMark {
+  text: string;
+  tone?: 'warn';
+}
+
 export interface TileModel {
   /** The small line over the name ("Door", "Lights · 4 bulbs"); the object's own word when left out. */
   kind?: string;
@@ -63,6 +69,8 @@ export interface TileModel {
    * never an alert: no tone, no wash, no tap of its own.
    */
   note?: string;
+  /** Small words at the top right that compare this tile with its neighbours (Climate's Warmest, spec 48); said after the state. A `warn` one is in the warning ink. */
+  marks?: readonly TileMark[];
   /** A plain `›` at the top right: the tile leads somewhere (a summary's tab). */
   chevron?: boolean;
   /** The state is a count that changes by itself each second (a timer's): the tile swaps it with no fade. */
@@ -104,6 +112,8 @@ export interface TileView {
   line: string;
   /** The note under the line; empty with none, and while the device cannot be reached. */
   note: string;
+  /** The marks at the top right; empty with none, and while the device cannot be reached. */
+  marks: readonly TileMark[];
   /** A `›` at the top right. */
   chevron: boolean;
   tone: Tone;
@@ -187,14 +197,16 @@ export function tileView(model: TileModel, t: Translate): TileView {
   const kind = model.kind || (model.object ? t(kindMessage(model.object)) : '');
   const line = unavailable ? '' : (model.line ?? '');
   const note = unavailable ? '' : (model.note ?? '');
+  const marks = unavailable ? [] : (model.marks ?? []);
   return {
     kind,
     name: model.name,
     state,
-    label: [model.name, state, line, note].filter(Boolean).join(', '),
+    label: [model.name, state, ...marks.map(mark => mark.text), line, note].filter(Boolean).join(', '),
     summary: model.summary === true,
     line,
     note,
+    marks,
     chevron: model.chevron === true,
     description: [kind, model.hint].filter(Boolean).join('. '),
     sliderLabel: model.slideLabel || model.name,

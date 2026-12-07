@@ -332,7 +332,7 @@ test('on a phone a sheet opened from a tab covers the screen, its backdrop from 
   ] as const) {
     await house.tab(tab);
     const pane = house.root().locator(`#pane-${tab}`);
-    await pane.locator(target).click();
+    await pane.locator(target).click({position: {x: 16, y: 16}});
     const sheet = house.root().locator(`#pane-${tab} .sheet`).filter({visible: true}).first();
     await expect(sheet).toBeVisible();
     const viewport = house.page.viewportSize()!;

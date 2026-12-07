@@ -110,6 +110,8 @@ export function climateTileModel(
     icon,
     acts: true,
     ...(item.note ? {note: item.note} : {}),
+    ...(item.marks ? {marks: item.marks} : {}),
+    ...(item.line ? {line: item.line} : {}),
   };
   if (!options?.glass || !target || lost) return base;
   const {t, fmt} = options;

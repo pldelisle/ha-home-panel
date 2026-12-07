@@ -403,6 +403,10 @@ describe.each([
       'climate.opening.closed',
       'climate.opening.open',
       'climate.percent',
+      'climate.mark.humid',
+      'climate.mark.dry',
+      'climate.mark.battery',
+      'climate.tile.air',
       // the rooms' anomaly notes came after the move (spec 37)
       'climate.note.colder',
       'climate.note.warmer',
