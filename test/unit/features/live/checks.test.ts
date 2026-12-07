@@ -4,6 +4,7 @@
 import {describe, expect, test} from 'vitest';
 import {registriesOf} from '../../../../src/core/registry.ts';
 import {
+  adBlockingHealth,
   alarmTriggered,
   carNotReporting,
   carUnlocked,
@@ -11,6 +12,7 @@ import {
   criticalPeak,
   DOOR_OPEN_MS,
   doorOpenTenMinutes,
+  dnsHealth,
   doorsClosed,
   heatPumpOffline,
   leakWet,
@@ -18,12 +20,15 @@ import {
   HYDRO_QUEBEC_STALE_MS,
   hydroQuebecStale,
   infraAlerts,
+  internetHealth,
+  networkHealth,
   runChecks,
   securityDigest,
   sensorBatteryLow,
   sensorOffline,
   thermostatsNotReporting,
   tirePressureLow,
+  unifiDeviceOffline,
   wallboxOffline,
   weatherWarnings,
   type Check,
@@ -32,7 +37,9 @@ import {
 import {readLive, type LiveInputs} from '../../../../src/features/live/inputs.ts';
 import type {HeatPumpInputs} from '../../../../src/providers/heat-pump.ts';
 import type {HydroQuebecInputs} from '../../../../src/providers/hydro-quebec.ts';
+import type {HealthInputs, HealthIssue, HealthState, ScopeKey} from '../../../../src/providers/home-health.ts';
 import type {InfraAlert} from '../../../../src/providers/infra-monitoring.ts';
+import type {UnifiDevice} from '../../../../src/providers/unifi-network.ts';
 import type {SensorInputs} from '../../../../src/providers/door-motion.ts';
 import {FULL_CFG} from '../../../e2e/houses.ts';
 import {fullHouse, NOW, storeOf} from '../media/support.ts';
@@ -85,6 +92,10 @@ describe('the test house', () => {
       weatherWarnings,
       infraAlerts,
       securityDigest,
+      internetHealth,
+      dnsHealth,
+      networkHealth,
+      adBlockingHealth,
     ])
       expect(check.run(house, deps), check.key).toBeNull();
   });
@@ -424,7 +435,7 @@ describe('the security digest', () => {
 });
 
 describe('the chain', () => {
-  test('is the alarm first, then a wet leak sensor, then the fourteen rules in the legacy order, then the monitoring’s two', () => {
+  test('is the alarm first, then a wet leak sensor, then the fourteen rules in the legacy order, then the network’s five, then the monitoring’s two', () => {
     expect(CHECKS.map(check => check.key)).toEqual([
       'alarmTriggered',
       'leakWet',
@@ -442,6 +453,11 @@ describe('the chain', () => {
       'sensorBatteryLow',
       'doorsClosed',
       'wallboxOffline',
+      'internetHealth',
+      'dnsHealth',
+      'networkHealth',
+      'adBlockingHealth',
+      'unifiDeviceOffline',
       'infraAlerts',
       'securityDigest',
     ]);
@@ -483,5 +499,303 @@ describe('an alarm going off', () => {
       ],
     });
     expect(runChecks(inputs, deps).items[0].key).toBe('alarmTriggered:alarm_control_panel.house_alarm');
+  });
+});
+
+describe('the home health areas', () => {
+  const issue = (over: Partial<HealthIssue> = {}): HealthIssue => ({
+    issue: 'wan_down',
+    scope: 'internet',
+    component: '',
+    phase: 'problem',
+    ageS: 240,
+    ...over,
+  });
+  const health = (
+    scopes: Partial<Record<ScopeKey, HealthState>>,
+    issues: HealthIssue[] = [],
+    since: number | null = null,
+  ): HealthInputs => ({
+    scopes: Object.fromEntries(Object.entries(scopes).map(([scope, state]) => [scope, {state, since}])),
+    issues,
+    issueCount: issues.length,
+    internet: null,
+    dns: null,
+    wifi: null,
+    vpnUsers: null,
+    dhcp: null,
+  });
+  const internet = (state: HealthState, ...issues: HealthIssue[]) => ({health: health({internet: state}, issues)});
+
+  test('the test house has no bridge, so no area says anything, not even that it is fine', () => {
+    for (const check of [internetHealth, dnsHealth, networkHealth, adBlockingHealth])
+      expect(check.run(house, deps), check.key).toBeNull();
+  });
+
+  test('an area the house’s rules lack yields nothing, though the bridge has other areas', () => {
+    const inputs = {health: health({dns: 'healthy'})};
+    expect(run(internetHealth, inputs)).toBeNull();
+    expect(run(networkHealth, inputs)).toBeNull();
+    expect(run(adBlockingHealth, inputs)).toBeNull();
+    expect(run(dnsHealth, inputs)).toEqual({clear: 'DNS OK'});
+  });
+
+  test('a Problem is a red item: the area’s word, the issue’s line and how long it has stood, keyed by the issue and its component', () => {
+    expect(run(internetHealth, internet('problem', issue()))).toEqual({
+      items: [
+        {
+          level: 'crit',
+          key: 'health:wan_down:',
+          title: 'Internet',
+          line: 'The internet line is down · Down for 4 min',
+        },
+      ],
+    });
+    expect(run(internetHealth, internet('problem', issue()), frDeps)?.items?.[0]).toMatchObject({
+      title: 'Internet',
+      line: 'La ligne Internet est coupée · Panne depuis 4 min',
+    });
+  });
+
+  test('one red item per Problem, each with its own key, and the amber ones after: the issues are the rules’ order', () => {
+    const result = run(networkHealth, {
+      health: health({unifi: 'problem'}, [
+        issue({issue: 'unifi_devices', scope: 'unifi', component: 'Switch', ageS: 60}),
+        issue({issue: 'unifi_devices', scope: 'unifi', component: 'Hall AP', ageS: 3600}),
+        issue({issue: 'unifi_web', scope: 'unifi', phase: 'warning', ageS: 600}),
+        issue({issue: 'wan_down', scope: 'internet'}),
+      ]),
+    });
+    expect(result?.items?.map(item => [item.level, item.key, item.title])).toEqual([
+      ['crit', 'health:unifi_devices:Switch', 'Network'],
+      ['crit', 'health:unifi_devices:Hall AP', 'Network'],
+      ['warn', 'health:unifi_web:', 'Network'],
+    ]);
+    expect(result?.items?.map(item => item.line)).toEqual([
+      "The network equipment can't be checked · Down for 1 min",
+      "The network equipment can't be checked · Down for 1 h",
+      "The network controller isn't answering · For 10 min",
+    ]);
+    expect(result?.clear).toBeUndefined();
+  });
+
+  test('a Warning is an amber item with its age', () => {
+    expect(
+      run(dnsHealth, {health: health({dns: 'warning'}, [issue({issue: 'dns_slow', scope: 'dns', phase: 'warning'})])}),
+    ).toEqual({
+      items: [{level: 'warn', key: 'health:dns_slow:', title: 'DNS', line: 'Websites are slow to look up · For 4 min'}],
+    });
+  });
+
+  test('when the rules give no age the item says how long the area has been where it is, and with neither, no age at all', () => {
+    const noAge = issue({ageS: null});
+    expect(
+      run(internetHealth, {health: health({internet: 'problem'}, [noAge], NOW - 5 * 60_000)})?.items?.[0].line,
+    ).toBe('The internet line is down · Down for 5 min');
+    expect(run(internetHealth, {health: health({internet: 'problem'}, [noAge], NOW + 60_000)})?.items?.[0].line).toBe(
+      'The internet line is down · Down for 1 min',
+    );
+    expect(run(internetHealth, internet('problem', noAge))?.items?.[0].line).toBe('The internet line is down');
+  });
+
+  test('an issue the panel has no word for reads that its component needs a look, and a nameless one names the area', () => {
+    expect(
+      run(adBlockingHealth, {
+        health: health({pihole: 'warning'}, [
+          issue({issue: 'new_rule', scope: 'pihole', phase: 'warning', component: 'Resolver'}),
+        ]),
+      })?.items?.[0].line,
+    ).toBe('Resolver needs a look · For 4 min');
+    expect(
+      run(adBlockingHealth, {
+        health: health({pihole: 'warning'}, [issue({issue: 'new_rule', scope: 'pihole', phase: 'warning'})]),
+      })?.items?.[0],
+    ).toMatchObject({
+      title: 'Ad blocking',
+      line: 'Ad blocking needs a look · For 4 min',
+    });
+  });
+
+  test('a scope whose number says Problem or Warning with no issue to say why still shows, as an area that needs a look', () => {
+    expect(run(internetHealth, internet('problem'))).toEqual({
+      items: [{level: 'crit', key: 'health:other:internet', title: 'Internet', line: 'Internet needs a look'}],
+    });
+    expect(run(dnsHealth, {health: health({dns: 'warning'})})?.items).toEqual([
+      {level: 'warn', key: 'health:other:dns', title: 'DNS', line: 'DNS needs a look'},
+    ]);
+  });
+
+  test('Unknown is one amber item for the area, whatever the issues, in each language', () => {
+    const two = [
+      issue({issue: 'dns_failure', scope: 'dns', phase: 'unknown'}),
+      issue({issue: 'dns_slow', scope: 'dns', phase: 'unknown'}),
+    ];
+    expect(run(dnsHealth, {health: health({dns: 'unknown'}, two)})).toEqual({
+      items: [{level: 'warn', key: 'health:unknown:dns', title: 'DNS', line: "Can't check DNS right now"}],
+    });
+    // the scope's number may still say Warning for a moment while an issue is already Unknown: one item all the same
+    expect(run(dnsHealth, {health: health({dns: 'warning'}, two)})?.items).toHaveLength(1);
+    expect(run(networkHealth, {health: health({unifi: 'unknown'})}, frDeps)?.items?.[0]).toMatchObject({
+      title: 'Réseau',
+      line: 'Impossible de vérifier le réseau pour le moment',
+    });
+    expect(run(adBlockingHealth, {health: health({pihole: 'unknown'})})?.items?.[0].line).toBe(
+      "Can't check ad blocking right now",
+    );
+    expect(run(internetHealth, {health: health({internet: 'unknown'})})?.items?.[0].line).toBe(
+      "Can't check the internet right now",
+    );
+    expect(run(networkHealth, {health: health({unifi: 'unknown'})})?.items?.[0].line).toBe(
+      "Can't check the network right now",
+    );
+  });
+
+  test('Checking and Maintenance show nothing: no item and no phrase', () => {
+    expect(run(internetHealth, internet('checking', issue({phase: 'checking'})))).toEqual({});
+    expect(run(internetHealth, internet('checking'))).toEqual({});
+    expect(run(internetHealth, internet('healthy', issue({phase: 'maintenance'})))).toEqual({});
+    expect(run(internetHealth, internet('healthy', issue({phase: 'checking'})))).toEqual({});
+  });
+
+  test('Recovering gives the clear phrase “recovering”, and no item', () => {
+    expect(run(internetHealth, internet('healthy', issue({phase: 'recovering'})))).toEqual({
+      clear: 'Internet recovering',
+    });
+    expect(
+      run(
+        adBlockingHealth,
+        {health: health({pihole: 'healthy'}, [issue({scope: 'pihole', phase: 'recovering'})])},
+        frDeps,
+      ),
+    ).toEqual({
+      clear: 'Blocage des pubs\u00a0: en reprise',
+    });
+  });
+
+  test('Healthy gives the clear phrase “OK”, in each language', () => {
+    expect(run(internetHealth, internet('healthy'))).toEqual({clear: 'Internet OK'});
+    expect(run(networkHealth, {health: health({unifi: 'healthy'})})).toEqual({clear: 'Network OK'});
+    expect(run(adBlockingHealth, {health: health({pihole: 'healthy'})})).toEqual({clear: 'Ad blocking OK'});
+    expect(run(internetHealth, internet('healthy'), frDeps)).toEqual({clear: 'Internet\u00a0: OK'});
+  });
+
+  test('an issue of another area never shows under this one', () => {
+    const inputs = {
+      health: health({internet: 'healthy', dns: 'healthy'}, [
+        issue({issue: 'dns_slow', scope: 'dns', phase: 'warning'}),
+      ]),
+    };
+    expect(run(internetHealth, inputs)).toEqual({clear: 'Internet OK'});
+  });
+
+  test('a Problem in one area turns the pill red, and the chain keeps the four in their order after the Wallbox', () => {
+    const inputs: LiveInputs = {
+      ...house,
+      wallbox: {...house.wallbox, status: null},
+      health: health({internet: 'healthy', dns: 'warning', unifi: 'problem', pihole: 'healthy'}, [
+        issue({issue: 'dns_slow', scope: 'dns', phase: 'warning'}),
+        issue({issue: 'unifi_web', scope: 'unifi'}),
+      ]),
+    };
+    const {items, clear} = runChecks(inputs, deps);
+    expect(items.map(item => [item.level, item.key])).toEqual([
+      ['warn', 'wallboxOffline'],
+      ['warn', 'health:dns_slow:'],
+      ['crit', 'health:unifi_web:'],
+    ]);
+    expect(clear).toEqual(['Car locked', 'Doors closed', 'Internet OK', 'Ad blocking OK']);
+  });
+});
+
+describe('a UniFi device that is offline, without the bridge', () => {
+  const device = (over: Partial<UnifiDevice>): UnifiDevice => ({
+    id: 'u_x',
+    kind: 'switch',
+    name: 'Basement switch',
+    mac: null,
+    model: null,
+    state: 'offline',
+    upSince: null,
+    cpu: null,
+    memory: null,
+    temperature: null,
+    clients: null,
+    uplink: null,
+    ports: [],
+    ...over,
+  });
+  const unifi = (...devices: UnifiDevice[]) => ({unifi: {devices}});
+
+  test('the test house’s equipment is online: no item, and no phrase either', () => {
+    expect(house.unifi?.devices.length).toBeGreaterThan(0);
+    expect(unifiDeviceOffline.run(house, deps)).toEqual({items: []});
+  });
+
+  test('a gateway or a switch offline is red and an access point offline is amber, each by name', () => {
+    expect(
+      run(
+        unifiDeviceOffline,
+        unifi(
+          device({id: 'u_gw', kind: 'gateway', name: 'Gateway'}),
+          device({id: 'u_sw'}),
+          device({id: 'u_ap', kind: 'ap', name: 'Hall AP'}),
+        ),
+      ),
+    ).toEqual({
+      items: [
+        {
+          level: 'crit',
+          key: 'unifiOffline:u_gw',
+          title: 'Gateway offline',
+          line: 'The gateway has lost its connection, so the internet may be down.',
+        },
+        {
+          level: 'crit',
+          key: 'unifiOffline:u_sw',
+          title: 'Basement switch offline',
+          line: 'Whatever hangs off this switch has no network.',
+        },
+        {
+          level: 'warn',
+          key: 'unifiOffline:u_ap',
+          title: 'Hall AP offline',
+          line: 'Wi-Fi is weaker where this access point is.',
+        },
+      ],
+    });
+    expect(run(unifiDeviceOffline, unifi(device({kind: 'ap', name: 'Hall AP'})), frDeps)?.items?.[0]).toMatchObject({
+      title: 'Hall AP hors ligne',
+      line: 'Le Wi-Fi est plus faible là où se trouve ce point d’accès.',
+    });
+  });
+
+  test('a device that is updating, unknown or online is not offline', () => {
+    expect(
+      run(
+        unifiDeviceOffline,
+        unifi(device({state: 'upgrading'}), device({state: 'unknown'}), device({state: 'online'})),
+      ),
+    ).toEqual({items: []});
+  });
+
+  test('yields nothing when the house has no UniFi integration', () => {
+    expect(run(unifiDeviceOffline, {unifi: null})).toBeNull();
+  });
+
+  test('yields nothing whenever the bridge has the UniFi scope, even Healthy: the rules’ issue is the one source, so there is no duplicate', () => {
+    const offline = unifi(device({}));
+    for (const state of ['healthy', 'problem', 'unknown', 'checking'] as const)
+      expect(
+        run(unifiDeviceOffline, {...offline, health: {scopes: {unifi: {state, since: null}}} as HealthInputs}),
+      ).toBeNull();
+  });
+
+  test('with a bridge whose rules lack the UniFi scope, the integration speaks again', () => {
+    const inputs = {
+      ...unifi(device({})),
+      health: {scopes: {internet: {state: 'healthy', since: null}}} as HealthInputs,
+    };
+    expect(run(unifiDeviceOffline, inputs)?.items).toHaveLength(1);
+    expect(run(unifiDeviceOffline, {...unifi(device({})), health: null})?.items).toHaveLength(1);
   });
 });
