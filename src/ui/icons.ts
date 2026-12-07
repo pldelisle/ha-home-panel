@@ -33,6 +33,8 @@ export const ICONS = {
   // the equipment of the Network subject: a gateway (a router with its two aerials) and a switch (a rack unit with its ports), and a firmware update waiting (an arrow down into a tray)
   router: svg`<rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7.5 16.5h.01M11 16.5h.01M7 13V8M17 13V8M7 8 5.5 5.5M17 8l1.5-2.5"/>`,
   switch: svg`<rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 11.5v1M10 11.5v1M13 11.5v1M16 11.5v1"/>`,
+  // the Internet card of the Network subject (spec 27): a globe, a circle with its meridian and two parallels
+  globe: svg`<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c-2.6 2.5-3.8 5.3-3.8 8.5s1.2 6 3.8 8.5M12 3.5c2.6 2.5 3.8 5.3 3.8 8.5s-1.2 6-3.8 8.5"/>`,
   download: svg`<path d="M12 4v10M7.5 10 12 14.5l4.5-4.5M5 19h14"/>`,
   wind: svg`<path d="M4 17c2-6 14-6 16 0M7 13l-1-3M12 12V8M17 13l1-3"/>`,
   minus: svg`<path d="M6.5 12h11" stroke-width="3"/>`,
